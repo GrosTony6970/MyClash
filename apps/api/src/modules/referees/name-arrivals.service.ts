@@ -1,0 +1,228 @@
+/**
+ * A referee whose name enters a bout at that time is replaced (ADR-016, 2026-12-13).
+ *
+ * Paul referees semi-final 1 and wins his quarter-final. Whatever wrote his name into the semi-final,
+ * the database noted it (`bout_name_arrivals`, migration 0311). The worker reads the notes every 5 s,
+ * Event by Event: it keeps those that are still true (`arrivals-of-notes.ts`), asks the referee board
+ * for the first duty they take away and who is free (`nextClash`, the one checker), and swaps it with
+ * one database function that also stores what it did (`replace_referee_duty`, 0312). Then it asks again.
+ *
+ * Nothing here is in the way of a pad (hard rule 3): the pad's save writes the note and goes on.
+ *
+ * The races, named:
+ *   - two bouts that end together: one worker, one duty at a time, the Event read again before each;
+ *   - a duty or a person that moved between the judgement and the swap: the function answers `gone` or
+ *     `stale`, and the duty is judged again, three times at most;
+ *   - a note written while a scan runs stays: a scan forgets the notes it read, by id;
+ *   - a door of the app that writes a duty between the function's check and its commit (ADR-016).
+ */
+import { BeforeApplicationShutdown, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { databaseFailed } from '../../common/database-failed';
+import { logReason, OwnWordsError } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
+import { inListChunks } from '../../common/postgrest-in-list';
+import { TimedScan } from '../../common/timed-scan';
+import { SupabaseService } from '../supabase/supabase.service';
+import { arrivalsOfNotes, NAME_NOTE_SELECT, type NameNote } from './arrivals-of-notes';
+import { AssignmentBoardService } from './assignment-board.service';
+import type { Arrival } from './clashing-duties';
+import type { ClashPlan } from './next-clash';
+
+const NOTES_PER_SCAN = 500;
+/** How often one duty is judged again when it, or the new referee, moved meanwhile. */
+const TRIES_PER_DUTY = 3;
+/** How long the notes wait after each failed check; after one more they are given up. */
+const RETRY_AFTER_MS = [5_000, 30_000, 120_000, 600_000];
+const LAST_TRY = RETRY_AFTER_MS.length + 1;
+
+/** 'stopping': the worker stops, between two duties. The notes stay and are read again. */
+type CheckEnd = 'checked' | 'stopping';
+
+@Injectable()
+export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationShutdown {
+  private readonly logger = new Logger(NameArrivalsService.name);
+  /** Every 5 s, one at a time. A stop ends the scan in flight before its next duty. */
+  private readonly scan = new TimedScan(
+    { name: 'Name-arrivals', everyMs: 5_000, logger: this.logger },
+    () => this.runOnce(),
+  );
+
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly board: AssignmentBoardService,
+  ) {}
+
+  /** The worker process alone calls it (workers/worker-role.ts, ruling 809). */
+  start(): void {
+    this.scan.start();
+  }
+
+  onModuleDestroy(): void {
+    this.scan.stop();
+  }
+
+  async beforeApplicationShutdown(): Promise<void> {
+    await this.scan.settled();
+  }
+
+  /** One scan. A failed Event is tried again later and does not stop the next one. */
+  async runOnce(): Promise<void> {
+    for (const [eventId, notes] of await this.readNotes()) {
+      if (this.scan.stopping()) return;
+      try {
+        if ((await this.checkEvent(eventId, notes)) === 'stopping') return;
+        await this.forget(notes);
+      } catch (err) {
+        await this.tryLater(notes, err);
+      }
+    }
+  }
+
+  /** The notes whose time has come, oldest first, by Event. */
+  private async readNotes(): Promise<Map<string, NameNote[]>> {
+    const { data, error } = await this.supabase.service
+      .from('bout_name_arrivals')
+      .select(NAME_NOTE_SELECT)
+      .lte('next_try_at', new Date().toISOString())
+      .order('next_try_at')
+      .limit(NOTES_PER_SCAN);
+    if (error) throw databaseFailed('the read of bout_name_arrivals', error);
+    const byEvent = new Map<string, NameNote[]>();
+    for (const note of (data ?? []) as NameNote[]) {
+      byEvent.set(note.event_id, [...(byEvent.get(note.event_id) ?? []), note]);
+    }
+    return byEvent;
+  }
+
+  private async checkEvent(eventId: string, notes: readonly NameNote[]): Promise<CheckEnd> {
+    const arrivals = await arrivalsOfNotes(this.supabase.service, notes);
+    if (!(await this.anyReferees(eventId, arrivals))) return 'checked';
+
+    const handled = new Set<string>();
+    const refusals = new Map<string, number>();
+    let givenUp = false;
+    for (;;) {
+      if (this.scan.stopping()) return 'stopping';
+      const clash = await this.board.nextClash(eventId, arrivals, handled);
+      if (!clash) break;
+      if (clash.taking === 'started') {
+        await this.storeStarted(eventId, clash);
+        for (const id of clash.rowIds) handled.add(id);
+        continue;
+      }
+      if ((await this.swap(eventId, clash, clash.taking)) === 'done') continue;
+      const duty = clash.rowIds[0]!;
+      refusals.set(duty, (refusals.get(duty) ?? 0) + 1);
+      if (refusals.get(duty) === TRIES_PER_DUTY) {
+        for (const id of clash.rowIds) handled.add(id);
+        givenUp = true;
+      }
+    }
+    if (givenUp) {
+      throw new OwnWordsError(`a referee duty changed at each of ${TRIES_PER_DUTY} tries`);
+    }
+    return 'checked';
+  }
+
+  /** Most Fighters referee nothing: the whole board is read only when one of them does. */
+  private async anyReferees(eventId: string, arrivals: readonly Arrival[]): Promise<boolean> {
+    for (const people of inListChunks(arrivals.map((arrival) => arrival.personId))) {
+      const { data, error } = await this.supabase.service
+        .from('referee_assignments')
+        .select('id')
+        .eq('event_id', eventId)
+        .in('person_id', people)
+        .limit(1);
+      if (error) throw databaseFailed('the read of referee_assignments', error);
+      if ((data ?? []).length > 0) return true;
+    }
+    return false;
+  }
+
+  /** `done`, or why nothing was written: `gone`, `stale` (migration 0312). */
+  private async swap(
+    eventId: string,
+    clash: ClashPlan,
+    taking: { personId: string; dutyRowIds: string[] } | null,
+  ): Promise<unknown> {
+    const { data, error } = await this.supabase.service.rpc('replace_referee_duty', {
+      p_event_id: eventId,
+      p_row_ids: clash.rowIds,
+      p_person_id: taking?.personId ?? null,
+      p_seen_row_ids: taking?.dutyRowIds ?? [],
+      p_cause: clash.cause,
+      p_unit_name: clash.unitName,
+    });
+    if (error) throw databaseFailed('the call of replace_referee_duty', error);
+    return data;
+  }
+
+  /** A duty under way stays as it is; the organisers are told, once however often it is found. */
+  private async storeStarted(eventId: string, clash: ClashPlan): Promise<void> {
+    const { error } = await this.supabase.service.from('referee_duty_changes').upsert(
+      {
+        event_id: eventId,
+        leaving_person_id: clash.leaving.personId,
+        taking_person_id: null,
+        outcome: 'started',
+        cause: clash.cause,
+        unit_name: clash.unitName,
+        first_row_id: clash.rowIds[0]!,
+        was_locked: false,
+      },
+      { onConflict: 'first_row_id,outcome', ignoreDuplicates: true },
+    );
+    if (error) throw databaseFailed('the write of referee_duty_changes', error);
+  }
+
+  private async forget(notes: readonly NameNote[]): Promise<void> {
+    for (const ids of inListChunks(notes.map((note) => note.id))) {
+      const { error } = await this.supabase.service
+        .from('bout_name_arrivals')
+        .delete()
+        .in('id', ids);
+      if (error) throw databaseFailed('the delete of bout_name_arrivals', error);
+    }
+  }
+
+  /**
+   * A failed check: its notes wait, longer each time. After the fifth it is reported and they go: the
+   * clash then shows in red on the referee screens, as after any other change. A failure in here is
+   * logged and leaves the notes as they were, so the next scan tries again.
+   */
+  private async tryLater(notes: readonly NameNote[], cause: unknown): Promise<void> {
+    const byAttempts = new Map<number, NameNote[]>();
+    for (const note of notes) {
+      byAttempts.set(note.attempts, [...(byAttempts.get(note.attempts) ?? []), note]);
+    }
+    try {
+      for (const [attempts, group] of byAttempts) {
+        const tries = attempts + 1;
+        this.logger.warn(
+          `The check of the names that entered a bout failed, try ${tries} of ${LAST_TRY}: ${logReason(cause)}`,
+        );
+        const waitMs = RETRY_AFTER_MS[attempts];
+        if (waitMs === undefined) await this.giveUp(group, cause);
+        else await this.wait(group, tries, waitMs);
+      }
+    } catch (err) {
+      this.logger.warn(`The notes of a failed check were not moved: ${logReason(err)}`);
+    }
+  }
+
+  private async wait(notes: readonly NameNote[], tries: number, waitMs: number): Promise<void> {
+    const next_try_at = new Date(Date.now() + waitMs).toISOString();
+    for (const ids of inListChunks(notes.map((note) => note.id))) {
+      const { error } = await this.supabase.service
+        .from('bout_name_arrivals')
+        .update({ attempts: tries, next_try_at })
+        .in('id', ids);
+      if (error) throw databaseFailed('the write of bout_name_arrivals', error);
+    }
+  }
+
+  private async giveUp(notes: readonly NameNote[], cause: unknown): Promise<void> {
+    captureApiException(cause, { door: 'referees/name-arrivals' });
+    await this.forget(notes);
+  }
+}

@@ -253,10 +253,11 @@ test("the API's source names ten processor queues, every one resolved", () => {
 });
 
 const WORKER_LINE =
-  'MyClash worker started: the queue consumers and the auto-lock run here; /health on 127.0.0.1:4000';
+  'MyClash worker started: the queue consumers, the auto-lock and the check of new names run here; /health on 127.0.0.1:4000';
 const workerLog = (before = [], after = []) =>
   [
     nest('LOG', 'MatchAutoLockService', 'Auto-lock scan every 60 s'),
+    nest('LOG', 'NameArrivalsService', 'Name-arrivals scan every 5 s'),
     ...before,
     mapped('/health', 'GET'),
     STARTED,
@@ -264,7 +265,7 @@ const workerLog = (before = [], after = []) =>
     ...after,
   ].join('\n');
 
-test("a worker's clean start: its line, the auto-lock, GET /health alone, no warning", () => {
+test("a worker's clean start: its line, both scans, GET /health alone, no warning", () => {
   assert.deepEqual(workerBootFindings(workerLog()), []);
   // A job's warning after the start belongs to the job.
   assert.deepEqual(workerBootFindings(workerLog([], [nest('WARN', 'Job', 'probe-marker')])), []);
@@ -274,7 +275,8 @@ test("a worker's start is red when it serves the API, skips its jobs or warns", 
   const asApi = [mapped('/api/v1/version', 'GET'), STARTED, LISTENING].join('\n');
   assert.deepEqual(workerBootFindings(asApi), [
     'The worker never logged "MyClash worker started".',
-    'The worker never started the auto-lock scan.',
+    'The worker never logged "Auto-lock scan every 60 s".',
+    'The worker never logged "Name-arrivals scan every 5 s".',
     'The worker started the API ("MyClash API listening on").',
     'The worker maps 1 route(s), not GET /health alone: GET /api/v1/version.',
   ]);
@@ -291,9 +293,11 @@ test("a worker's start is red when it serves the API, skips its jobs or warns", 
   ]);
 });
 
-test('the API is red when it starts the auto-lock scan', () => {
-  const log = startLog([nest('LOG', 'MatchAutoLockService', 'Auto-lock scan every 60 s')]);
-  assert.deepEqual(apiBootFindings(log, OPERATIONS), [
-    'The API started the auto-lock scan: only the worker runs it (ruling 809).',
-  ]);
+test('the API is red when it starts a scan of the worker', () => {
+  for (const line of ['Auto-lock scan every 60 s', 'Name-arrivals scan every 5 s']) {
+    const log = startLog([nest('LOG', 'ProbeService', line)]);
+    assert.deepEqual(apiBootFindings(log, OPERATIONS), [
+      `The API logged "${line}": only the worker runs a scan (ruling 809).`,
+    ]);
+  }
 });

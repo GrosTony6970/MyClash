@@ -5,6 +5,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { fastifyAdapterOptions } from '../common/fastify-adapter-options';
 import { enableGracefulStop } from '../common/graceful-stop';
 import { MatchAutoLockService } from '../modules/matches/match-auto-lock.service';
+import { NameArrivalsService } from '../modules/referees/name-arrivals.service';
 import { WorkerHealthModule } from './worker-health.module';
 
 /** The two parts of a started worker, for whoever stops it. */
@@ -15,12 +16,14 @@ export interface StartedWorker {
 
 /**
  * What only the worker runs (rulings 808, 809): the queue consumers, which the API's graph
- * builds but does not start (`manualRegistration`, workers.module.ts), and the auto-lock scan.
+ * builds but does not start (`manualRegistration`, workers.module.ts), and the two scans: the
+ * auto-lock, and the check of the names that entered a bout.
  * `register()` is synchronous: a bad processor class throws here, and the start fails.
  */
 export async function startWorkerRole(jobs: Pick<INestApplicationContext, 'get'>): Promise<void> {
   jobs.get(BullRegistrar).register();
   jobs.get(MatchAutoLockService).start();
+  jobs.get(NameArrivalsService).start();
 }
 
 /**
@@ -47,7 +50,7 @@ export async function startWorker(
   );
   await health.listen(port, '127.0.0.1');
   console.info(
-    `MyClash worker started: the queue consumers and the auto-lock run here; /health on 127.0.0.1:${port}`,
+    `MyClash worker started: the queue consumers, the auto-lock and the check of new names run here; /health on 127.0.0.1:${port}`,
   );
   return { jobs, health };
 }

@@ -392,6 +392,11 @@
       "hits": 2,
       "why": "the protest door judges its side with `named-side.ts` against the bout's side keys and teams from `sideKindsOf` (`:173`), so a side still null on the bout is refused (`:146`-`:156`), and writes it in the column of its kind (`:95`); the two hits are the Registration columns of the bout's read (`:24`)"
     },
+    "apps/api/src/modules/referees/arrivals-of-notes.ts": {
+      "verdict": "side-key",
+      "hits": 6,
+      "why": "reads a note of a name that entered a bout (0311) against the bout as it is now: both kinds of each side, each keyed with `sideKey`; a Registration is its Fighter, a team its named members (`teamRostersOf`, ruling 1106)"
+    },
     "apps/api/src/modules/referees/assignment-board.service.ts": {
       "verdict": "side-key",
       "hits": 48,

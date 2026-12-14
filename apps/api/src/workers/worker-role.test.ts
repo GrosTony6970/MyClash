@@ -4,6 +4,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { BullRegistrar } from '@nestjs/bullmq';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MatchAutoLockService } from '../modules/matches/match-auto-lock.service';
+import { NameArrivalsService } from '../modules/referees/name-arrivals.service';
 import { startWorker, startWorkerRole, type StartedWorker } from './worker-role';
 
 /**
@@ -13,24 +14,27 @@ import { startWorker, startWorkerRole, type StartedWorker } from './worker-role'
  */
 function fakeJobs(register = vi.fn()) {
   const start = vi.fn();
+  const startNames = vi.fn();
   const close = vi.fn().mockResolvedValue(undefined);
   // A spy: the real one would add SIGTERM/SIGINT listeners to the test process.
   const enableShutdownHooks = vi.fn();
   const get = vi.fn((token: unknown) => {
     if (token === BullRegistrar) return { register };
     if (token === MatchAutoLockService) return { start };
+    if (token === NameArrivalsService) return { start: startNames };
     throw new Error(`unexpected token ${String(token)}`);
   });
   const context = { get, close, enableShutdownHooks } as unknown as INestApplicationContext;
-  return { context, register, start, enableShutdownHooks };
+  return { context, register, start, startNames, enableShutdownHooks };
 }
 
 describe('startWorkerRole', () => {
-  it('starts the queue consumers and the auto-lock scan, once each', async () => {
+  it('starts the queue consumers and the two scans, once each', async () => {
     const jobs = fakeJobs();
     await startWorkerRole(jobs.context);
     expect(jobs.register).toHaveBeenCalledTimes(1);
     expect(jobs.start).toHaveBeenCalledTimes(1);
+    expect(jobs.startNames).toHaveBeenCalledTimes(1);
   });
 
   it('fails the start when a consumer cannot be registered (register() throws, it never rejects)', async () => {
