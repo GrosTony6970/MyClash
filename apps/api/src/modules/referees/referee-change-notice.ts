@@ -6,8 +6,8 @@
  *   - to the club's admins and owners, always: one message for all the changes of one telling;
  *   - to the new referee, when the plan is locked: what the lock sends for a duty
  *     (`auto-assign.controller.ts`). On an open plan nobody has been told a duty yet;
- *   - to the referee taken off, when the plan is locked and the Tournament is public: the lock's own
- *     message is held back for a draft, so he never heard of that duty.
+ *   - to the referee taken off, when the plan is locked, by the bar of the lock's own message
+ *     (`tournamentRings`): that one is held back for a draft, so he never heard of that duty.
  *
  * Then it marks them told. So a worker that stops between the swap and the messages sends them at
  * its next scan. A message that fails is logged, and its change counts as told: the queue is the one
@@ -18,10 +18,10 @@
  * Neither function throws, and no line of the log holds an id of a person.
  */
 import type { Logger } from '@nestjs/common';
-import { isPublicTournamentEmbed } from '../../common/auth/competition-visibility';
 import { databaseFailed } from '../../common/database-failed';
 import { logReason, OwnWordsError } from '../../common/log-reason';
 import { inListChunks } from '../../common/postgrest-in-list';
+import { tournamentRings } from '../../workers/alert-visibility';
 import type { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
 import type { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
 import { accountEmails } from '../notifications/account-emails';
@@ -124,7 +124,7 @@ async function profilesOf(
 }
 
 /** The Tournaments of `changes` whose duties their referees had been told of. */
-async function publicTournaments(
+async function ringingTournaments(
   d: RefereeNoticeDeps,
   changes: readonly ChangeRow[],
 ): Promise<Set<string>> {
@@ -133,11 +133,11 @@ async function publicTournaments(
   for (const piece of inListChunks(ids)) {
     const { data, error } = await d.supabase.service
       .from('tournaments')
-      .select('id, status, events(status, event_kind)')
+      .select('id, status, events(status)')
       .in('id', piece);
     if (error) throw databaseFailed('the read of tournaments', error);
-    for (const row of (data ?? []) as Array<{ id: string }>) {
-      if (isPublicTournamentEmbed(row)) shown.add(row.id);
+    for (const row of (data ?? []) as Array<{ id: string; status: string; events: unknown }>) {
+      if (tournamentRings(row)) shown.add(row.id);
     }
   }
   return shown;
@@ -157,7 +157,7 @@ async function tellTakenOff(
   changes: readonly ChangeRow[],
   profiles: ReadonlyMap<string, Profile>,
 ): Promise<void> {
-  const shown = await publicTournaments(d, changes);
+  const shown = await ringingTournaments(d, changes);
   const told = changes.flatMap((change) => {
     if (change.tournament_id === null || !shown.has(change.tournament_id)) return [];
     const userId = profiles.get(change.leaving_person_id)?.account;

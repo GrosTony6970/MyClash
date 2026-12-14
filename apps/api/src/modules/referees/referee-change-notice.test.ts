@@ -218,9 +218,16 @@ describe('tellRefereeChanges', () => {
     expect(lockCalls).toEqual([]);
   });
 
+  it('tells him at a Test Event too: the lock had told him his duty there', async () => {
+    const test = { id: 't1', status: 'running', events: { status: 'running', event_kind: 'test' } };
+    const { d, sent } = world([change('c1')], { tournament: test });
+    await tellRefereeChanges(d, 'e1');
+    expect(of(sent(), 'referee_duty_removed')).toHaveLength(1);
+  });
+
   it.each([
     ['a draft Tournament', { status: 'draft', events: { status: 'running' } }],
-    ['a test Event', { status: 'running', events: { status: 'running', event_kind: 'test' } }],
+    ['a draft Event', { status: 'running', events: { status: 'draft' } }],
   ])(
     'does not tell the referee taken off about %s: he was never told of it',
     async (_what, row) => {

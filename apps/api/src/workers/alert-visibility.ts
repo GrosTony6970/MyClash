@@ -41,8 +41,8 @@ const tournamentOf = (holder: Row): Row => one(one(holder?.['phases'])?.['tourna
 const eventRings = (event: Row): boolean =>
   Boolean(event?.['status']) && isPublicEvent({ status: event?.['status'] });
 
-/** A published, running or completed Tournament of an Event that rings. */
-const tournamentRings = (tournament: Row): boolean =>
+/** A published, running or completed Tournament of an Event that rings, a TEST Event included. */
+export const tournamentRings = (tournament: Row): boolean =>
   PUBLIC_TOURNAMENT_STATUSES.has(String(tournament?.['status'])) &&
   eventRings(one(tournament?.['events']));
 
