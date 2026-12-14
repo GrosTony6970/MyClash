@@ -2372,23 +2372,26 @@ export class AssignmentBoardService {
     if (!replaceAutoAssigned && assignments.length === 1) {
       const row = rows[0]!;
       if (row.scope_type === 'pool' && row.pool_id) {
-        await this.supabase.service
+        const { error } = await this.supabase.service
           .from('referee_assignments')
           .delete()
           .eq('event_id', eventId)
           .eq('scope_type', 'pool')
           .eq('pool_id', row.pool_id)
           .eq('role', row.role);
+        // Written anyway, two people would hold the role, and the board shows one.
+        if (error) throw databaseFailed('the write of referee_assignments', error);
       } else {
         const matchIds = rows.map((r) => r.match_id).filter((id): id is string => id !== null);
         if (matchIds.length > 0) {
-          await this.supabase.service
+          const { error } = await this.supabase.service
             .from('referee_assignments')
             .delete()
             .eq('event_id', eventId)
             .eq('scope_type', 'match')
             .in('match_id', matchIds)
             .eq('role', row.role);
+          if (error) throw databaseFailed('the write of referee_assignments', error);
         }
       }
     }
