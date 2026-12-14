@@ -6,7 +6,8 @@
  * Event by Event: it keeps those that are still true (`arrivals-of-notes.ts`), asks the referee board
  * for the first duty they take away and who is free (`nextClash`, the one checker), and swaps it with
  * one database function that also stores what it did (`replace_referee_duty`, 0312). Then it asks again.
- * At its end a scan tells every change not told yet (`referee-change-notice.ts`), one a stopped worker
+ * Then it sets the "your bout starts soon" of the bouts the names entered: a bout placed before its
+ * Fighters were known had none. At its end a scan tells every change not told yet (`referee-change-notice.ts`), one a stopped worker
  * left included.
  *
  * Nothing here is in the way of a pad (hard rule 3): the pad's save writes the note and goes on.
@@ -28,6 +29,7 @@ import { TimedScan } from '../../common/timed-scan';
 import { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
 import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
+import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { arrivalsOfNotes, NAME_NOTE_SELECT, type NameNote } from './arrivals-of-notes';
 import { AssignmentBoardService } from './assignment-board.service';
@@ -68,6 +70,7 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
     private readonly notifications: NotificationSchedulerService,
     private readonly followNotifications: FollowNotificationSchedulerService,
     private readonly notificationEvents: NotificationEventsService,
+    private readonly matchAlerts: MatchAlertRefresherService,
     private readonly config: ConfigService,
   ) {}
 
@@ -99,6 +102,7 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
       if (this.scan.stopping()) return;
       try {
         if ((await this.checkEvent(eventId, notes)) === 'stopping') return;
+        await this.remind(notes);
         await this.forget(notes);
       } catch (err) {
         await this.tryLater(notes, err);
@@ -241,6 +245,30 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
     if (error) throw databaseFailed('the write of referee_duty_changes', error);
   }
 
+  /**
+   * The reminders of the bouts these names entered, for those that still wait to be fought. Only once
+   * their check is over: a reminder already due rings at once, so each retry would ring it again.
+   * Never throws: a missed reminder must not keep the notes.
+   */
+  private async remind(notes: readonly NameNote[]): Promise<void> {
+    const entered = new Set(notes.flatMap((note) => note.match_id ?? []));
+    try {
+      const waiting: string[] = [];
+      for (const ids of inListChunks([...entered])) {
+        const { data, error } = await this.supabase.service
+          .from('matches')
+          .select('id')
+          .eq('status', 'scheduled')
+          .in('id', ids);
+        if (error) throw databaseFailed('the read of matches', error);
+        waiting.push(...((data ?? []) as Array<{ id: string }>).map((row) => row.id));
+      }
+      if (waiting.length > 0) await this.matchAlerts.refresh(waiting);
+    } catch (err) {
+      this.logger.warn(`The reminders of new names were not set: ${logReason(err)}`);
+    }
+  }
+
   private async forget(notes: readonly NameNote[]): Promise<void> {
     for (const ids of inListChunks(notes.map((note) => note.id))) {
       const { error } = await this.supabase.service
@@ -291,6 +319,7 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
   private async giveUp(notes: readonly NameNote[], cause: unknown): Promise<void> {
     captureApiException(cause, { door: 'referees/name-arrivals' });
     await tellArrivalCheckFailed(this.noticeDeps, notes[0]!.event_id, notes[0]!.id);
+    await this.remind(notes);
     await this.forget(notes);
   }
 }
