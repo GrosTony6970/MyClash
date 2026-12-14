@@ -19,6 +19,7 @@ to you.
 | End a bout when a hit reaches the point cap (in pools and Swiss rounds, also at the doubles limit) | When that hit reaches MyClash (without network, the scorekeeper ends it)                      |
 | Move a bout's winner to the next round                                                             | When the bout ends                                                                            |
 | Fill the bracket from the pool standings                                                           | When the last pool bout ends, if the bracket is generated                                     |
+| Replace a referee who now has to fight, and tell the admins                                        | When a name enters a bout (see [Staff and referees](/en/guide/staff-referees))                |
 | Pair the next Swiss round                                                                          | When the last bout of the round ends                                                          |
 | Keep every standing up to date                                                                     | All the time: standings are calculated each time they are shown                               |
 | Lock a finished pool or bracket against changes                                                    | 15 minutes after its last bout (on by default; see the tournament's **Auto-lock** tab)        |

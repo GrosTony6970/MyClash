@@ -60,6 +60,18 @@ you fight in, at another time), **Pool running** (refereeing while your own pool
 **Two roles**, **Attending a Workshop**, **Rest between duties** and **Capacity**, plus a
 **Daily bout cap** (0 means no cap).
 
+## When a referee has to fight
+
+You can assign the referees of a bracket before you know who will fight in it. When a name enters a
+bout and that person referees it, or referees elsewhere at that time, MyClash takes them off within
+seconds, even when the assignments are locked. The best free referee takes the place, and the admins
+of your organisation get a message.
+
+- **Nobody is free:** the place stays empty, and the message says so.
+- **The pool they referee has started:** nothing changes. The message asks you to look.
+- **A bout gets its time later:** MyClash replaces nobody. The clash shows in red on the
+  **Assignments** tab.
+
 <aside class="guide-warn">
   <p><strong>Hard to undo.</strong> <strong>Clear all</strong> deletes every assignment. While the
   assignments are locked, auto-assign and <strong>Clear all</strong> are off: click

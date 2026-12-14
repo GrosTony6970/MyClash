@@ -110,10 +110,11 @@ left four rules to choose a level and a unit. The code they replace:
 
 ### The lock holds at every door
 
-- A `confirmed` assignment is never replaced or deleted without unlocking the board first. Every
+- A `confirmed` assignment is never replaced or deleted without unlocking the board first, but for
+  the one case of 2026-12-13, below. Every
   door that writes an assignment answers "locked" with a 409, the same way every door asks the
   checker.
-- **Confirm is the only sender of notifications.** After the board is confirmed, a Pool's time or
+- **Confirm is the only sender of notifications**, but for that same case. After the board is confirmed, a Pool's time or
   piste may still move (ADR-016 allows later changes and shows them red or amber). Nothing is sent
   for that by itself; the change accumulates and the board shows the duty as changed since the last
   confirmation. Pressing Confirm again sends one message per duty whose start, piste, person or
@@ -158,3 +159,15 @@ left four rules to choose a level and a unit. The code they replace:
 - **Re-notify a referee on every material change to a confirmed duty.** Rejected by the operator:
   a board under repair would send a message per drag. Confirm, pressed again, sends the changes.
 - **Never re-notify.** Rejected: a referee would learn of a moved duty only from their schedule page.
+
+## 2026-12-13 — a referee who now fights is replaced, locked or not
+
+The lock protects a referee from a duty that changes after he was told. It cannot keep him on a piste
+where he has to fight (hard rule 8). So when his name enters a Match at that time, the worker replaces
+him on a locked board too (decisions 37 and 43; ADR-016 has the whole rule).
+
+- The new duty is `confirmed`, as the old one was. The board stays locked.
+- The new referee gets what Confirm sends for a duty. The one taken off is told that the duty is gone.
+  On a board that is not locked neither is told: nobody had been told any duty.
+- Rest, the cap and availability never replace anybody. They still decide who may be put in: only a
+  person the checker calls Fine.

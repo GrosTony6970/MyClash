@@ -258,22 +258,22 @@ server-side.
 
 ### 4.1 Service responsibilities
 
-| Service             | Responsibility                                                                                                                                                                                                                                                                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `web-public`        | Public/Spectator + Competitor PWA. SSR public pages (`/e/[eventSlug]/...`).                                                                                                                                                                                                                                                                       |
-| `web-staff`         | Scorekeeper PWA. Heavily client-side, IndexedDB-backed.                                                                                                                                                                                                                                                                                           |
-| `web-admin`         | Organizer Admin + Super Admin SPA-like experience.                                                                                                                                                                                                                                                                                                |
-| `web-marketing`     | Astro, prerendered and served by Caddy — `myclash.fr` apex landing page.                                                                                                                                                                                                                                                                          |
-| `api`               | NestJS — domain logic, REST, BullMQ producer.                                                                                                                                                                                                                                                                                                     |
-| `worker`            | The api image started with `--worker`: every BullMQ consumer (the ten queues: notifications, HEMA Ratings sync, Event status ticker, Event archive, data quality, TLS and runtime-health monitors, data retention, photo clean-up, spar-request expiry) and the auto-lock scan. Serves `/health` alone, on 127.0.0.1. The `api` runs no consumer. |
-| `db`                | Postgres 17 from the Supabase image (`supabase/postgres:17.6.1.160`), with the Supabase init scripts.                                                                                                                                                                                                                                             |
-| `redis`             | Redis 8 — cache + BullMQ queue + pub/sub. 512 MB max, appendonly.                                                                                                                                                                                                                                                                                 |
-| `supabase-auth`     | GoTrue — password, email magic link and Google OAuth, JWT-based session.                                                                                                                                                                                                                                                                          |
-| `supabase-realtime` | Phoenix Channels broadcasting Postgres row changes to subscribers.                                                                                                                                                                                                                                                                                |
-| `supabase-storage`  | S3-compatible object storage for fighter photos, Event assets and Workshop pictures. Event photos are not here: they have their own bucket (§27).                                                                                                                                                                                                 |
-| `supabase-rest`     | PostgREST over the public schema, served at `/rest/v1`.                                                                                                                                                                                                                                                                                           |
-| `traefik`           | Reverse proxy + TLS termination (Let's Encrypt). Routes by hostname to every public-facing service.                                                                                                                                                                                                                                               |
-| `ops-runner`        | Bearer-authed sidecar with `/var/run/docker.sock` mounted. Backups, restore, container lifecycle. See §17.4.                                                                                                                                                                                                                                      |
+| Service             | Responsibility                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `web-public`        | Public/Spectator + Competitor PWA. SSR public pages (`/e/[eventSlug]/...`).                                                                                                                                                                                                                                                                                                                |
+| `web-staff`         | Scorekeeper PWA. Heavily client-side, IndexedDB-backed.                                                                                                                                                                                                                                                                                                                                    |
+| `web-admin`         | Organizer Admin + Super Admin SPA-like experience.                                                                                                                                                                                                                                                                                                                                         |
+| `web-marketing`     | Astro, prerendered and served by Caddy — `myclash.fr` apex landing page.                                                                                                                                                                                                                                                                                                                   |
+| `api`               | NestJS — domain logic, REST, BullMQ producer.                                                                                                                                                                                                                                                                                                                                              |
+| `worker`            | The api image started with `--worker`: every BullMQ consumer (the ten queues: notifications, HEMA Ratings sync, Event status ticker, Event archive, data quality, TLS and runtime-health monitors, data retention, photo clean-up, spar-request expiry) and two scans: the auto-lock, and the names that entered a bout. Serves `/health` alone, on 127.0.0.1. The `api` runs no consumer. |
+| `db`                | Postgres 17 from the Supabase image (`supabase/postgres:17.6.1.160`), with the Supabase init scripts.                                                                                                                                                                                                                                                                                      |
+| `redis`             | Redis 8 — cache + BullMQ queue + pub/sub. 512 MB max, appendonly.                                                                                                                                                                                                                                                                                                                          |
+| `supabase-auth`     | GoTrue — password, email magic link and Google OAuth, JWT-based session.                                                                                                                                                                                                                                                                                                                   |
+| `supabase-realtime` | Phoenix Channels broadcasting Postgres row changes to subscribers.                                                                                                                                                                                                                                                                                                                         |
+| `supabase-storage`  | S3-compatible object storage for fighter photos, Event assets and Workshop pictures. Event photos are not here: they have their own bucket (§27).                                                                                                                                                                                                                                          |
+| `supabase-rest`     | PostgREST over the public schema, served at `/rest/v1`.                                                                                                                                                                                                                                                                                                                                    |
+| `traefik`           | Reverse proxy + TLS termination (Let's Encrypt). Routes by hostname to every public-facing service.                                                                                                                                                                                                                                                                                        |
+| `ops-runner`        | Bearer-authed sidecar with `/var/run/docker.sock` mounted. Backups, restore, container lifecycle. See §17.4.                                                                                                                                                                                                                                                                               |
 
 **The worker's own rules.** Its night jobs run on UTC (`workers/cron-zone.ts` `utcCron`, ruling
 829). The system page's queue tile counts each queue's consumers; a queue read at 0 is read again
@@ -287,6 +287,9 @@ since its last write. It reads page by page (PostgREST cuts a read at 1000 rows)
 that are over (completed or archived: their results are frozen, ruling 841), runs one scan at a
 time, logs a lock the database refuses and goes on, and a stop waits for the scan (ruling 831): read
 as "the scan ends after the lock in progress", the wait capped at 30 s (`SCAN_STOP_WAIT_MS`, `common/timed-scan.ts`).
+The second scan (`modules/referees/name-arrivals.service.ts`, every 5 s) replaces a referee whose name
+entered a bout (§11quater.2) by the same rules: one at a time, and a stop waits for the duty in progress.
+CI's start check (`scripts/check-api-boot.mjs`) reads both scans' lines in the worker and neither in the API.
 
 > The three frontends could be a single Next.js app with route-based feature flags. **Decision: keep them as three apps in the monorepo**, sharing UI components via a `packages/ui` workspace. This isolates the scoring app (offline-first, very different UX) and the admin app (heavier, desktop-first) from the lean public PWA.
 >
@@ -4462,6 +4465,7 @@ Web Push (VAPID), no native app. Users opt in from their profile screen. Prefere
 | Your refereeing slot starts           | 10 min before     | main only  |
 | Your workshop starts                  | 15 min before     | main only  |
 | Your referee assignment changed       | immediate         | yes        |
+| You no longer referee: you fight then | immediate         | yes        |
 | Your exchange correction refused      | immediate         | yes        |
 | Workshop you enrolled in cancelled    | immediate         | main only  |
 | Workshop you enrolled in moved        | 10 min after      | yes        |
@@ -4477,15 +4481,17 @@ Web Push (VAPID), no native app. Users opt in from their profile screen. Prefere
 | Your spar starts                      | 10 min before     | yes        |
 | A fighter sent a safety report        | immediate         | none       |
 | A bracket could not fill itself       | immediate         | none       |
+| A referee was replaced: he fights     | immediate         | none       |
 
-"yes" = its own switch (`PREFERENCE_TOGGLE_COLUMNS`; the two referee rows share "Schedule changes", the five FightBook rows share "FightBook")
+"yes" = its own switch (`PREFERENCE_TOGGLE_COLUMNS`; the rows about a referee's assignment and a moved Workshop share "Schedule changes", the five FightBook rows share "FightBook")
 and the main switch (`enabled`); "main only" = the main switch alone, the lead time being a setting,
 not a switch; "push only" = the main switch stops the push, and the broadcast then goes by email.
 "none" = the safety report goes to the club's admins, or to the super admins, like any notice: a push
 to a phone that is set up, else an email. It passes the main switch (`PASSES_MAIN_SWITCH`, ruling
 698): an admin whose main switch is off still gets it, by email, without a buzz. It has no switch of
 its own and no names or reason in its text (§11septies.8). The notice of a bracket that could not
-fill itself goes the same way (§11sexies.7).
+fill itself goes the same way (§11sexies.7), and so does that of a referee replaced because he fights
+(§11quater.2). Both reach the club's admins through `notifications/event-admins.ts`.
 "Your spar starts" (`spar_starting`) is a scheduled notice with preference `fightbook`, by push only
 (no email fallback, ruling 746). It is set once, when a Spar with a time becomes agreed, and
 re-checked when it fires: a cancelled or finished Spar, or an account that no longer holds the
@@ -4550,7 +4556,9 @@ fighter, drops it (§11septies.10).
   round or a bracket is one duty per bout and role. A bout that is DELETED from a Pool that stays
   moves that Pool's duties too, and cannot be named any more: the Pool is named instead
   (`refreshPools`), by the two writes that do it, a Pool member added or removed and a
-  force-deleted Fighter. A bout created with a time goes through the same seam as a moved one.
+  force-deleted Fighter. A bout created with a time goes through the same seam as a moved one. A bout
+  placed before its Fighters are known has nobody to remind: the worker's check of new names sends it
+  through the seam again when they arrive (`referees/name-arrivals.service.ts`).
 - A duty alert that has rung does not ring again for the same start (operator ruling 221,
   `apps/api/src/workers/duty-alert-rings.ts`). The two duty kinds stay in the queue for a day
   after they complete, with the start they were set for and what the worker answered (`sent`, or
@@ -4716,6 +4724,32 @@ every reader works the duty's window out from the Matches it covers (migration 0
 
 - Manual override is always available — the admin can drag any qualified user into any cell; the system recomputes warnings live.
 
+**A name that enters a bout replaces its referee** (ADR-016 and ADR-019, 2026-12-13). Paul referees
+semi-final 1 and wins his quarter-final: he is taken off, the best free referee takes the place, and the
+organisers are told.
+
+1. **The note.** Two triggers write `bout_name_arrivals` (migration 0311): one row per side a waiting
+   bout did not have (a Registration or a team), and one per Person who takes a seat of a team. A colour
+   swap, a cleared side and a completed bout write none. A pad's save writes the note in its own
+   statement and waits for nothing else (hard rule 3). A restored archive takes out the notes of its own
+   bouts (`exports/archive-name-arrivals.ts`).
+2. **The check.** The worker reads the notes every 5 s, a note 10 s old at least (a Swiss round gets its
+   times after its names), Event by Event. `arrivals-of-notes.ts` keeps those still true. The board's
+   `nextClash` re-judges every duty with the one checker and answers the first one to act on
+   (`clashing-duties.ts`: a duty on the bout, the crew of its whole Pool, or `fights_overlap` against that
+   bout) and who takes it (`free-referee.ts`: the auto-assign engine asked for one place, in the role that
+   leaves, over every duty of the Event).
+3. **The swap.** `replace_referee_duty` (migration 0312) moves the rows to the new person with their
+   scope, role and lock, or leaves the place empty, and stores what it did in `referee_duty_changes`, in
+   one transaction. `gone` (the duty moved) and `stale` (the new person got another duty) write nothing,
+   and the duty is judged again, three times at most. Then the worker asks for the next one.
+4. **The messages** (`referee-change-notice.ts`) are read from that table, so a worker stopped between a
+   swap and its messages sends them when it starts again: one to the admins and owners for all the
+   changes; on a locked plan, one to the referee taken off and the lock's own to the new one.
+
+A failed check waits 5 s, 30 s, 2 min, then 10 min; the fifth is reported, the organisers are asked to
+look, and the notes go. Both tables have RLS on and no rule: only the API reads and writes them.
+
 **A team's named members are checked; the rest are not** (CLAUDE.md rule 8; ADR-016, 2026-11-13;
 ruling 1106). Every named member of a team, a Slot holder or a Reserve, fights the whole team Match,
 in a Pool and in the bracket. The board reads the members of every team on it once
@@ -4744,7 +4778,7 @@ The auto-assign is **one-click + always overridable**. The expected workflow:
 1. Organizer clicks "Auto-assign referees".
 2. UI shows: assigned cells (green), warning cells (amber, with reason on hover), unassigned cells (red, with rejection reasons).
 3. Organizer fixes red cells manually, ignores or fixes amber cells.
-4. When done, clicks "Lock assignments" — referee_assignments rows transition to `assigned`, push notifications go out (subject to user prefs).
+4. When done, clicks "Lock assignments" — referee_assignments rows transition to `confirmed`, push notifications go out (subject to user prefs).
 
 ### 11quater.4 Referee rating maintenance
 
@@ -6865,7 +6899,7 @@ The production stack is defined in [`infra/docker-compose.prod.yml`](../infra/do
 | `supabase-meta`     | `myclash-supabase-meta`     | `supabase/postgres-meta:v0.96.8`           | Schema/DDL API for Studio. **Unrouted**, on `myclash-dbadmin` only: nothing routes to it and only `supabase-studio` uses it.               |
 | `supabase-studio`   | `myclash-supabase-studio`   | `supabase/studio`                          | Operator DB console at `studio.${DOMAIN}`. Bypasses RLS — see §17.5.                                                                       |
 | `api`               | `myclash-api`               | Built from `apps/api/Dockerfile`           | NestJS REST on internal port 4000. Starts after `db`, `redis`; no database URL (§17.7).                                                    |
-| `worker`            | `myclash-worker`            | Same as `api`, started with `--worker`     | Every BullMQ consumer (the ten queues of the `worker` row above) and the auto-lock scan; `/health` alone, on 127.0.0.1.                    |
+| `worker`            | `myclash-worker`            | Same as `api`, started with `--worker`     | Every BullMQ consumer (the ten queues of the `worker` row above) and the two scans; `/health` alone, on 127.0.0.1.                         |
 | `web-admin`         | `myclash-web-admin`         | Built from `apps/web-admin/Dockerfile`     | Next.js 16 on internal port 3000. Routed at `admin.${DOMAIN}`.                                                                             |
 | `web-public`        | `myclash-web-public`        | Built from `apps/web-public/Dockerfile`    | Next.js 16 on internal port 3000. Routed at `app.${DOMAIN}`.                                                                               |
 | `web-staff`         | `myclash-web-staff`         | Built from `apps/web-staff/Dockerfile`     | Next.js 16 on internal port 3000. Routed at `staff.${DOMAIN}`.                                                                             |

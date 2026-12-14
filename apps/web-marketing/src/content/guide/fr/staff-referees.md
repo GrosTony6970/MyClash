@@ -64,6 +64,18 @@ pendant que sa propre poule tourne ailleurs), **Deux rôles**, **Participation �
 **Repos entre arbitrages** et **Capacité**, plus un **Plafond quotidien de combats** (0 = aucune
 limite).
 
+## Quand un arbitre doit combattre
+
+Vous pouvez affecter les arbitres d'un tableau avant de savoir qui y combattra. Quand un nom entre
+dans un combat et que cette personne l'arbitre, ou arbitre ailleurs à la même heure, MyClash lui
+retire l'arbitrage en quelques secondes, même si les affectations sont verrouillées. Le meilleur
+arbitre libre prend la place, et les administrateurs de votre organisation reçoivent un message.
+
+- **Personne n'est libre :** la place reste vide, et le message le dit.
+- **La poule à arbitrer a déjà commencé :** rien ne change. Le message vous demande de vérifier.
+- **Un combat reçoit son horaire plus tard :** MyClash ne remplace personne. Le conflit s'affiche en
+  rouge dans l'onglet **Affectations**.
+
 <aside class="guide-warn">
   <p><strong>Difficile à annuler.</strong> <strong>Tout effacer</strong> supprime toutes les
   affectations. Tant que les affectations sont verrouillées, le calcul automatique et

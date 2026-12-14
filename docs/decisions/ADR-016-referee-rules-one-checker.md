@@ -137,7 +137,8 @@ slate, with its own switch, and it never blocks.
     app's doors do not. Named, not fixed: the full fix is the judge inside the write's
     transaction, under a Postgres advisory lock on the Event.
 - **Locked** = any confirmed Pool or bout assignment in the Event; every door that writes an assignment
-  answers 409 while it is locked (ADR-019). The lock itself refuses while a duty is
+  answers 409 while it is locked (ADR-019). The worker's replacement of a referee who now fights is
+  the one write that goes through a lock (2026-12-13, below). The lock itself refuses while a duty is
   Impossible, unless the organiser sends anyway over exactly the duties it listed (ruling 138). Deleting a bout or a Pool is not a referee
   door: its crew goes with it, locked or not (ruling 137).
 - **Auto-assign never picks a Discouraged candidate.** An empty slot lists every reason, in the
@@ -149,7 +150,8 @@ slate, with its own switch, and it never blocks.
 - **The schedule board's instant check calls the same checker.** The second detector retires, and
   `apps/api/src/modules/phases/conflict-check.controller.ts` answers from the checker.
 - **Changes that are not assignments are allowed.** Moving a Match or Pool, programme generate,
-  editing availability and editing a Workshop all go through.
+  editing availability and editing a Workshop all go through. One of them also acts: a name that
+  enters a Match takes a referee who now has to fight off the duty (2026-12-13, below).
   - A rule they break shows on the board as Impossible (red) or Discouraged (amber).
   - Confirming the referee board while anything is Impossible asks "send anyway?".
 
@@ -254,3 +256,41 @@ The checker keeps its own block ids. Three verdicts change:
 These change only the whole-block rule, which is Discouraged. The Impossible rules keep their
 reach: a Fighter's own bout, at its own time, is still two places at once. The board reads the bars
 once per read; a failed read is an error, never "no bar".
+
+## 2026-12-13 — a name that enters a Match replaces its referee
+
+Marie prepares Sunday's bracket on Friday and puts Paul on semi-final 1 as its referee. Paul wins his
+quarter-final, so he fights in semi-final 1. Until now he stayed its referee until somebody saw the
+red line. The operator decided (decisions 36, 37, 39, 42 and 43) that MyClash acts.
+
+**What happens.** When a name enters a Match, that person loses each duty she now has to fight through:
+the duty on that Match, the crew of the whole Pool it is in, and a duty anywhere in the Event at that
+time, another Tournament's included. The best free referee takes the place, in the same role. The
+Event's admins and owners are told. The plan may be locked or not.
+
+- Every way in counts: a result, a corrected result, a forfeit, a bye, a bracket filled or placed by
+  hand, a Swiss pairing, a reserve, a seat moved in a Pool, a Match made by hand, a member who joins a
+  team. The database notes each new name (migration 0311), so no door has to remember.
+- The worker does it, seconds later. No scoring pad waits for it.
+
+**What stays as it was.**
+
+- **Only a fight removes a referee.** Rest, availability, a Workshop, two roles, the daily cap and two
+  duties at once still only show, red or amber.
+- **Only a Fine person is put in.** When nobody is, the place stays empty and the message says so.
+- **A duty that has started is left alone**: a half fought Pool keeps its referee, and the organisers
+  are told to look.
+- **A crew the organiser confirmed over "own Pool" for that Pool stays.** The own-Pool switch is not
+  read: it lets an organiser choose, not a draw.
+- **Nobody comes back by herself**: a corrected result puts the first referee back nowhere.
+
+**What it does not see.**
+
+- A Match that gets its first time after its names, or whose time changes: the clash shows in red and
+  nobody is replaced. The organiser is building the programme at that moment.
+- A Fighter linked to her Global Person after her name entered the Match: seen at the next new name.
+- An organiser who locked over a clash ("send anyway", ruling 138) loses that referee when a seat edit
+  writes the Pool's Matches again: every name of the Pool enters again.
+- The race of the doors, above, stays open for this writer too: a door that writes a duty between the
+  check of the swap and its commit. Two replacements at once are ordered by a lock in the database
+  (migration 0312).

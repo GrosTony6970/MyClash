@@ -23,6 +23,7 @@ compte n'en reçoit aucune, seulement ce que vous envoyez à la main.
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Un combat est placé au planning                                        | Ses deux combattants, et les personnes qui les suivent : un rappel avant le combat (10 minutes au départ) | Interrupteur général seulement                                            |
 | Vous cliquez sur **Verrouiller les affectations** sur la page Arbitres | Chaque arbitre : son affectation, puis un rappel avant son premier combat                                 | **Changements d'horaire** (le message) ; interrupteur général (le rappel) |
+| Un arbitre doit combattre, et les affectations sont verrouillées       | L'arbitre retiré, et celui qui prend la place                                                             | **Changements d'horaire**                                                 |
 | Une réservation d'atelier est confirmée                                | La personne : un rappel avant la séance                                                                   | Interrupteur général seulement                                            |
 | Une séance d'atelier est déplacée ou annulée                           | Toutes les personnes inscrites, liste d'attente comprise                                                  | **Changements d'horaire** (un déplacement)                                |
 | Une place se libère en liste d'attente                                 | La personne qui l'obtient                                                                                 | Interrupteur général seulement                                            |
@@ -64,6 +65,8 @@ personne sans compte son pass pour l'accueil.
 
 - **Les signalements de sécurité** de FightBook parviennent aux administrateurs et au propriétaire
   de votre organisation, par téléphone ou par email.
+- **Un arbitre remplacé parce qu'il combat** et **un tableau qui n'a pas pu se remplir** leur
+  parviennent de la même façon.
 - Rien d'autre : les signalements de photos, les demandes de suppression et le reste ne sont pas
   notifiés. Regardez leurs pages.
 
