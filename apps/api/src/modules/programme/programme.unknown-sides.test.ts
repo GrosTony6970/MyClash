@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { doubleElimBracket } from '@myclash/rules/scheduling';
 import { mockSupabase, selectsFor, type SupabaseRow } from '../../common/testing/supabase-chain';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type * as MatchLengths from '../schedule/match-lengths';
 import type * as MatchScheduler from '../schedule/match-scheduler';
 import { scheduleMatches } from '../schedule/match-scheduler';
@@ -183,6 +184,27 @@ describe('a double elimination without names', () => {
       'id, round, position, source_a_ref, source_b_ref',
     );
     expect(selectsFor(supabase.from, 'phases')).toContain('type, config_json');
+  });
+});
+
+describe('a re-fan whose bracket cannot be read', () => {
+  it.each(['phases'])('fails on %s, and places nothing: the order would be lost', async (table) => {
+    quietFailedCalls();
+    const supabase = mockSupabase({
+      ...bracketTables(),
+      [table]: { data: null, error: { message: 'statement timeout' } },
+    });
+    const placement = { placeMatches: vi.fn(() => Promise.resolve()) };
+    const service = new ProgrammeService(supabase as never, {} as never, placement as never);
+    await expect(
+      service.scheduleGroupUnchecked('event-1', {
+        matchIds: bracketBouts.map((row) => row['id'] as string),
+        liceIds: pistes.map((l) => l.id),
+        startTime: '2026-12-13T10:00:00.000Z',
+        mode: 'bracket-branch',
+      }),
+    ).rejects.toThrow('the read of phases');
+    expect(placement.placeMatches).not.toHaveBeenCalled();
   });
 });
 

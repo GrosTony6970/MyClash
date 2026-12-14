@@ -2243,18 +2243,22 @@ export class ProgrammeService {
   private async loadBracketShape(slotIds: string[]): Promise<BracketShape | undefined> {
     const ids = [...new Set(slotIds)];
     if (ids.length === 0) return undefined;
-    const { data: slots } = await this.supabase.service
+    // A failed read is a fault, never "no bracket": without its shape no bout waits for the bouts
+    // that feed it, and a semi-final could be placed beside its own quarter-finals.
+    const { data: slots, error: slotsErr } = await this.supabase.service
       .from('bracket_slots')
       .select('phase_id')
       .in('id', ids)
       .limit(1);
+    if (slotsErr) throw databaseFailed('the read of bracket_slots', slotsErr);
     const phaseId = (slots ?? [])[0]?.['phase_id'] as string | undefined;
     if (!phaseId) return undefined;
-    const { data: phase } = await this.supabase.service
+    const { data: phase, error: phaseErr } = await this.supabase.service
       .from('phases')
       .select('type, config_json')
       .eq('id', phaseId)
       .maybeSingle();
+    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
     const row = phase as { type: string; config_json: PhaseConfig | null } | null;
     return row ? { type: row.type, config: row.config_json ?? {} } : undefined;
   }
