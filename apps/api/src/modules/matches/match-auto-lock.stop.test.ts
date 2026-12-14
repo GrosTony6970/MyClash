@@ -5,7 +5,8 @@ import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { supabaseFrom } from '../../common/testing/supabase-chain';
 import { SupabaseService } from '../supabase/supabase.service';
-import { AUTO_LOCK_STOP_WAIT_MS, MatchAutoLockService } from './match-auto-lock.service';
+import { SCAN_STOP_WAIT_MS } from '../../common/timed-scan';
+import { MatchAutoLockService } from './match-auto-lock.service';
 import { MatchesService } from './matches.service';
 
 /** A read that answers only when `answer` settles: every filter returns the read itself. */
@@ -182,13 +183,13 @@ describe('MatchAutoLockService: a stop waits for the scan, bounded', () => {
     const module = await scanning();
     let done = false;
     const closed = module.close().then(() => (done = true));
-    await vi.advanceTimersByTimeAsync(AUTO_LOCK_STOP_WAIT_MS - 1);
+    await vi.advanceTimersByTimeAsync(SCAN_STOP_WAIT_MS - 1);
     expect(done).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     await closed;
     expect(done).toBe(true);
     expect(warn).toHaveBeenCalledWith(
-      'Auto-lock lock still running 30 s after the stop: the stop goes on',
+      'Auto-lock scan still running 30 s after the stop: the stop goes on',
     );
   });
 

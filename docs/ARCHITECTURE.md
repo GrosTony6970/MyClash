@@ -286,7 +286,7 @@ locks a finished Pool, or a whole finished non-pool phase, once the Tournament's
 since its last write. It reads page by page (PostgREST cuts a read at 1000 rows), skips Events
 that are over (completed or archived: their results are frozen, ruling 841), runs one scan at a
 time, logs a lock the database refuses and goes on, and a stop waits for the scan (ruling 831): read
-as "the scan ends after the lock in progress", the wait capped at 30 s (`AUTO_LOCK_STOP_WAIT_MS`).
+as "the scan ends after the lock in progress", the wait capped at 30 s (`SCAN_STOP_WAIT_MS`, `common/timed-scan.ts`).
 
 > The three frontends could be a single Next.js app with route-based feature flags. **Decision: keep them as three apps in the monorepo**, sharing UI components via a `packages/ui` workspace. This isolates the scoring app (offline-first, very different UX) and the admin app (heavier, desktop-first) from the lean public PWA.
 >

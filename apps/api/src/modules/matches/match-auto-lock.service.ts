@@ -3,6 +3,7 @@ import { DEFAULT_TOURNAMENT_LOCK_CONFIG, type TournamentLockConfig } from '@mycl
 import { isOver } from '../../common/live-status';
 import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
 import { readEveryRowById, type PageAnswer } from '../../common/read-every-row-by-id';
+import { TimedScan } from '../../common/timed-scan';
 import { SupabaseService } from '../supabase/supabase.service';
 import { MatchesService } from './matches.service';
 
@@ -37,93 +38,38 @@ const FINISHED = ['completed', 'voided'];
 const groupKey = (phase: ScanPhase, poolId: string | null): string =>
   phase.pool ? `${phase.id}/${poolId ?? 'no-pool'}` : phase.id;
 
-/** How long a stop waits for the scan in flight, counted from the stop. */
-export const AUTO_LOCK_STOP_WAIT_MS = 30_000;
-
 @Injectable()
 export class MatchAutoLockService implements OnModuleDestroy, BeforeApplicationShutdown {
   private readonly logger = new Logger(MatchAutoLockService.name);
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private inFlight: Promise<number> | null = null;
-  private scanStartedAt = 0;
-  /** The module is closing: the scan in flight stops before its next lock. */
-  private closing = false;
-  private stopBy = 0;
+  /** Every 60 s, one at a time. A stop ends the scan in flight before its next lock. */
+  private readonly scan = new TimedScan(
+    { name: 'Auto-lock', everyMs: 60_000, logger: this.logger },
+    () => this.runOnce(),
+  );
 
   constructor(
     private readonly supabase: SupabaseService,
     private readonly matches: MatchesService,
   ) {}
 
-  /**
-   * Starts the scan, every 60 s. The worker process alone calls it (workers/worker-role.ts,
-   * ruling 809): every process that builds this module used to start its own timer, so the api
-   * and the worker both scanned and both wrote.
-   */
+  /** The worker process alone calls it (workers/worker-role.ts, ruling 809). */
   start(): void {
-    this.timer = setInterval(() => this.tick(), 60_000);
-    this.logger.log('Auto-lock scan every 60 s');
+    this.scan.start();
   }
 
-  /**
-   * One scan at a time (ruling 831): the first scan after a deploy can lock a backlog for longer
-   * than the 60 s tick, and a second scan beside it would read and write the same groups. The
-   * promise kept is the caught one: a failed scan is a warning, never a rejection, so whoever
-   * waits for it cannot fail. A skipped tick says so: a scan held by a call that does not answer
-   * (fetch gives up after ~300 s) must not hide.
-   */
-  private tick(): void {
-    if (this.inFlight) {
-      const seconds = Math.round((Date.now() - this.scanStartedAt) / 1000);
-      this.logger.warn(`Auto-lock scan still running after ${seconds} s: this tick is skipped`);
-      return;
-    }
-    this.scanStartedAt = Date.now();
-    this.inFlight = this.runOnce()
-      .catch((err: unknown) => {
-        this.logger.warn(`Auto-lock scan failed: ${err instanceof Error ? err.message : err}`);
-        return 0;
-      })
-      .finally(() => {
-        this.inFlight = null;
-      });
-  }
-
-  /**
-   * A stop: no new scan, and the scan in flight ends at its next lock (`closing`). It does not wait
-   * here: Nest destroys modules one at a time, the global BullModule last, and a wait here would
-   * hold every queue Worker open, taking new jobs. The wait is in `beforeApplicationShutdown`,
-   * which Nest runs after every module is destroyed, the Workers' drain included.
-   */
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.closing = true;
-    this.stopBy = Date.now() + AUTO_LOCK_STOP_WAIT_MS;
+    this.scan.stop();
   }
 
-  /**
-   * A stop waits for the scan in flight (ruling 831), at most until 30 s after the stop began: it
-   * ends after the lock in progress, and one lock has no time limit of its own. So the stop costs
-   * the longer of the Workers' drain and this wait, never their sum.
-   */
   async beforeApplicationShutdown(): Promise<void> {
-    if (!this.inFlight) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<'deadline'>((done) => {
-      timer = setTimeout(() => done('deadline'), Math.max(0, this.stopBy - Date.now()));
-    });
-    const ended = await Promise.race([this.inFlight, deadline]);
-    clearTimeout(timer);
-    if (ended === 'deadline') {
-      this.logger.warn('Auto-lock lock still running 30 s after the stop: the stop goes on');
-    }
+    await this.scan.settled();
   }
 
   /**
    * One scan. It reads only what can lock, every row of it (ruling 831), then locks each finished
    * group whose wait is over. A module that closes ends the scan: every later page is skipped and
-   * no further lock is made (`closing`, checked before each), so rows a stop cut short never lock.
-   * What is left waits for the next start. A read PostgREST refuses throws; `tick` logs it.
+   * no further lock is made (`stopping`, checked before each), so rows a stop cut short never lock.
+   * What is left waits for the next start. A read PostgREST refuses throws; `TimedScan` logs it.
    */
   async runOnce(now = new Date()): Promise<number> {
     const groups = await this.readCandidateGroups(await this.readPhases());
@@ -244,7 +190,7 @@ export class MatchAutoLockService implements OnModuleDestroy, BeforeApplicationS
         const ordered = query().order('id');
         return (after === undefined ? ordered : ordered.gt('id', after)).limit(READ_PAGE);
       },
-      { shouldStop: () => this.closing },
+      { shouldStop: () => this.scan.stopping() },
     );
     return rows;
   }
@@ -266,7 +212,7 @@ export class MatchAutoLockService implements OnModuleDestroy, BeforeApplicationS
     let locked = 0;
     for (const match of group) {
       // A Bracket is one group of many bouts: a stop waits for one lock, not the whole phase.
-      if (this.closing) return locked;
+      if (this.scan.stopping()) return locked;
       if (match['locked_at']) continue;
       if (await this.lockOne(match)) locked += 1;
     }
