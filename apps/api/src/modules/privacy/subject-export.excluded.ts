@@ -70,6 +70,9 @@ export const SUBJECT_EXPORT_EXCLUDED_TABLES = new Set<string>([
   // A queue the worker empties in seconds (0311): "this Person entered this team". The seat itself
   // is exported (`team_slots`), and the row is gone before a request could be answered.
   'bout_name_arrivals',
+  // What a check did to a referee duty, gone a day after it was told (0312). The person was sent
+  // it, and the duties she holds are exported (`referee_assignments`).
+  'referee_duty_changes',
 
   // renamed away — the name survives only in pre-rename migration text
   'fighters', // renamed to global_persons in 0023, which IS exported

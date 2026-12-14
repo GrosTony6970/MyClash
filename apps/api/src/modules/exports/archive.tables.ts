@@ -700,6 +700,9 @@ export const ARCHIVE_EXCLUDED_TABLES = new Set<string>([
   // A queue the worker empties in seconds (0311): a name that just entered a bout. A restore writes
   // its own bouts, and takes the notes they write back out (`archive-name-arrivals.ts`).
   'bout_name_arrivals',
+  // What a check did to a referee duty, kept until a day after it was told (0312): ids of rows and
+  // people of the source Event, read by the messages alone.
+  'referee_duty_changes',
   // Per-device sync heartbeat: describes the TABLETS that ran the event, not
   // the event. Restoring it into a copy would claim devices that never synced
   // to that copy, and its whole value is being current rather than historical.

@@ -67,6 +67,13 @@ export const VERDICTS = [
     visible: [],
     hidden: ['7e800000-0000-4000-8000-00000000000a'],
   },
+  // What a check did to a referee duty has no rule (0312).
+  {
+    table: 'referee_duty_changes',
+    key: 'id',
+    visible: [],
+    hidden: ['dc400000-0000-4000-8000-00000000000a'],
+  },
   // A note that a name entered a bout has no rule (0311): hidden even for a public bout.
   {
     table: 'bout_name_arrivals',
@@ -328,6 +335,8 @@ export const API_ONLY_WRITES = [
   // A frozen rating and an acceptance, past the API's composition check (0304).
   { table: 'team_member_ratings', key: 'id', row: '7e700000-0000-4000-8000-00000000000a' },
   { table: 'team_rule_exceptions', key: 'id', row: '7e800000-0000-4000-8000-00000000000a' },
+  // What a check did to a referee duty, which the messages are read from (0312).
+  { table: 'referee_duty_changes', key: 'id', row: 'dc400000-0000-4000-8000-00000000000a' },
   // A name that entered a bout, which takes a referee off a duty (0311).
   { table: 'bout_name_arrivals', key: 'id', row: 'a4400000-0000-4000-8000-00000000000a' },
 ];
