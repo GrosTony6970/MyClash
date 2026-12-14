@@ -5,6 +5,7 @@ import { afterblowModeInForce } from '@myclash/types';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { RulesetResolver } from '../matches/ruleset-resolver.service';
 import type { StandingsMember } from '../pool-standings/compute-rows';
+import { hitsByMatch } from '../pool-standings/hits-by-match';
 import { normalizeRulesetVersion } from '../events/ruleset-defaults';
 import { parseSwissConfig, type SwissConfig } from './dto/swiss-config.dto';
 import { databaseFailed } from '../../common/database-failed';
@@ -125,29 +126,9 @@ export async function loadScoringInputs(
   exchangesByMatch: Map<string, Exchange[]>;
   forfeitCountByReg: Map<string, number>;
 }> {
-  const exchangesByMatch = new Map<string, Exchange[]>();
+  const exchangesByMatch = await hitsByMatch(supabase.service, matchIds);
   const forfeitCountByReg = new Map<string, number>();
   if (matchIds.length === 0) return { exchangesByMatch, forfeitCountByReg };
-
-  const { data: exRows, error: exErr } = await supabase.service
-    .from('exchanges')
-    .select('match_id, type, first_striker_color, first_strike_value, afterblow_value, voided')
-    .in('match_id', matchIds)
-    .eq('voided', false);
-  if (exErr) throw databaseFailed('the read of exchanges', exErr);
-  for (const r of (exRows ?? []) as Array<Record<string, unknown>>) {
-    // computeAggregates reads only these fields; a minimal Exchange is enough.
-    const ex = {
-      type: r['type'],
-      firstStrikerColor: r['first_striker_color'],
-      firstStrikeValue: r['first_strike_value'],
-      afterblowValue: r['afterblow_value'],
-      voided: r['voided'],
-    } as unknown as Exchange;
-    const list = exchangesByMatch.get(r['match_id'] as string);
-    if (list) list.push(ex);
-    else exchangesByMatch.set(r['match_id'] as string, [ex]);
-  }
 
   const { data: ffRows, error: ffErr } = await supabase.service
     .from('match_forfeits')

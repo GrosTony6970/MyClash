@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { hitPages } from './hit-pages.fixtures';
 import { PoolStandingsService } from './pool-standings.service';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 import { selectsFor } from '../../common/testing/supabase-chain';
@@ -241,14 +242,14 @@ describe('PoolStandingsService', () => {
       ],
       error: null,
     });
-    const exchangesChain = makeAwaitableChain({ data: [], error: null });
+    const [noHits] = hitPages([]);
     const forfeitsChain = makeAwaitableChain({ data: [], error: null });
     fromMock
       .mockReturnValueOnce(tournamentChain)
       .mockReturnValueOnce(phaseChain)
       .mockReturnValueOnce(poolsChain)
       .mockReturnValueOnce(matchesChain)
-      .mockReturnValueOnce(exchangesChain)
+      .mockReturnValueOnce(noHits)
       .mockReturnValueOnce(forfeitsChain);
 
     const service = makeService();
@@ -324,35 +325,32 @@ describe('PoolStandingsService', () => {
       error: null,
     });
     // reg-1 (red) clean 2; reg-2 (blue) clean 1; one double.
-    const exchangesChain = makeAwaitableChain({
-      data: [
-        {
-          match_id: 'm1',
-          type: 'clean',
-          first_striker_color: 'red',
-          first_strike_value: 2,
-          afterblow_value: null,
-          voided: false,
-        },
-        {
-          match_id: 'm1',
-          type: 'clean',
-          first_striker_color: 'blue',
-          first_strike_value: 1,
-          afterblow_value: null,
-          voided: false,
-        },
-        {
-          match_id: 'm1',
-          type: 'double',
-          first_striker_color: null,
-          first_strike_value: null,
-          afterblow_value: null,
-          voided: false,
-        },
-      ],
-      error: null,
-    });
+    const [hits, noMoreHits] = hitPages([
+      {
+        match_id: 'm1',
+        type: 'clean',
+        first_striker_color: 'red',
+        first_strike_value: 2,
+        afterblow_value: null,
+        voided: false,
+      },
+      {
+        match_id: 'm1',
+        type: 'clean',
+        first_striker_color: 'blue',
+        first_strike_value: 1,
+        afterblow_value: null,
+        voided: false,
+      },
+      {
+        match_id: 'm1',
+        type: 'double',
+        first_striker_color: null,
+        first_strike_value: null,
+        afterblow_value: null,
+        voided: false,
+      },
+    ]);
     const forfeitsChain = makeAwaitableChain({
       data: [{ forfeiting_registration_id: 'reg-2', match_id: 'm1' }],
       error: null,
@@ -362,7 +360,8 @@ describe('PoolStandingsService', () => {
       .mockReturnValueOnce(phaseChain)
       .mockReturnValueOnce(poolsChain)
       .mockReturnValueOnce(matchesChain)
-      .mockReturnValueOnce(exchangesChain)
+      .mockReturnValueOnce(hits)
+      .mockReturnValueOnce(noMoreHits)
       .mockReturnValueOnce(forfeitsChain);
 
     const service = makeService();

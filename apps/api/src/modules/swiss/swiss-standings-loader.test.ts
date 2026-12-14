@@ -168,7 +168,7 @@ describe('loadScoringInputs', () => {
           { match_id: 'm2', type: 'single', first_striker_color: 'blue', voided: false },
           { match_id: 'm1', type: 'single', first_striker_color: 'red', voided: true },
           { match_id: 'm-elsewhere', type: 'single', first_striker_color: 'red', voided: false },
-        ],
+        ].map((hit, i) => ({ id: `x${i}`, ...hit })),
       },
       match_forfeits: { rows: [] },
     });

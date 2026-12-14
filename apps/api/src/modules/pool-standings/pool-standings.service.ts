@@ -4,6 +4,7 @@ import type { StandingsColumn, RankingRule, Exchange, Ruleset } from '@myclash/r
 import { afterblowModeInForce } from '@myclash/types';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import { computeStandingsRows } from './compute-rows';
+import { hitsByMatch } from './hits-by-match';
 import { applyRanking, type StandingsRow } from '@myclash/rules/results';
 import { sideKey } from '@myclash/types/side-key';
 import { withSideOf, type CompletedBout, type PoolWithMembers } from './pool-rows';
@@ -174,39 +175,11 @@ export class PoolStandingsService {
     // which is why those columns showed 0. We now derive them from the
     // `exchanges` table via the canonical computeAggregates/computeScore.
     const completedMatchIds = matchRows.filter((m) => m.status === 'completed').map((m) => m.id);
-    const exchangesByMatch = new Map<string, Exchange[]>();
+    const exchangesByMatch = await hitsByMatch(this.supabase.service, completedMatchIds);
     const forfeitCountByReg = new Map<string, number>();
     // The live forfeit's policy, per bout: what a duel bout's points read (call 24).
     const forfeitPolicyByMatch = new Map<string, string>();
     if (completedMatchIds.length > 0) {
-      const { data: exRows, error: exErr } = await this.supabase.service
-        .from('exchanges')
-        .select('match_id, type, first_striker_color, first_strike_value, afterblow_value, voided')
-        .in('match_id', completedMatchIds)
-        .eq('voided', false);
-      if (exErr) throw databaseFailed('the read of exchanges', exErr);
-      for (const r of (exRows ?? []) as Array<{
-        match_id: string;
-        type: string;
-        first_striker_color: string | null;
-        first_strike_value: number | null;
-        afterblow_value: number | null;
-        voided: boolean;
-      }>) {
-        // computeAggregates only reads type/firstStrikerColor/firstStrikeValue/
-        // afterblowValue/voided — build a minimal Exchange and cast.
-        const ex = {
-          type: r.type,
-          firstStrikerColor: r.first_striker_color,
-          firstStrikeValue: r.first_strike_value,
-          afterblowValue: r.afterblow_value,
-          voided: r.voided,
-        } as unknown as Exchange;
-        const list = exchangesByMatch.get(r.match_id);
-        if (list) list.push(ex);
-        else exchangesByMatch.set(r.match_id, [ex]);
-      }
-
       const { data: ffRows, error: ffErr } = await this.supabase.service
         .from('match_forfeits')
         .select('match_id, forfeiting_registration_id, forfeiting_team_id, score_policy')

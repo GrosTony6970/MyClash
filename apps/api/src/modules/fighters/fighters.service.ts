@@ -1756,13 +1756,15 @@ export class FightersService {
   }
 
   private async fetchCareerExchanges(matchIds: string[]): Promise<CareerExchangeInput[]> {
-    const { data, error } = await this.supabase.service
-      .from('exchanges')
-      .select('id, match_id, type, voided')
-      .in('match_id', matchIds);
-    if (error) throw databaseFailed('the read of exchanges', error);
+    // Every one: PostgREST answers 1000 rows at most, and a career holds more.
+    const rows = await readEveryRowOfListOrFault<Row>('the read of exchanges', matchIds, (piece) =>
+      this.supabase.service
+        .from('exchanges')
+        .select('id, match_id, type, voided')
+        .in('match_id', piece),
+    );
 
-    return ((data ?? []) as Row[]).map((row) => ({
+    return rows.map((row) => ({
       id: String(row['id']),
       matchId: String(row['match_id']),
       type: String(row['type']),

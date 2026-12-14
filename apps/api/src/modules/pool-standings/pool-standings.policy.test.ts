@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { hitPages } from './hit-pages.fixtures';
 import { PoolStandingsService } from './pool-standings.service';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 
@@ -104,7 +105,7 @@ describe('standings — a forfeited bout', () => {
           error: null,
         }),
       )
-      .mockReturnValueOnce(makeAwaitableChain({ data: [], error: null }))
+      .mockReturnValueOnce(hitPages([])[0])
       .mockReturnValueOnce(
         makeAwaitableChain({
           data: [{ forfeiting_registration_id: 'reg-2', match_id: 'm1' }],

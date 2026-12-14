@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { hitPages } from './hit-pages.fixtures';
 import { PoolStandingsService } from './pool-standings.service';
 import { createFormulaRuleset } from '@myclash/rulesets';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
@@ -64,6 +65,24 @@ describe('ruleset resolution', () => {
     // directly, so even once resolved, an org pool was ranked by the federal
     // formula. This uses the SAME fixture as the TF_v1 test above — where
     // TF_v1 produces 5 and 1 — with a ruleset that scores 10 per victory.
+    const hits = hitPages([
+      {
+        match_id: 'm1',
+        type: 'clean',
+        first_striker_color: 'red',
+        first_strike_value: 2,
+        afterblow_value: null,
+        voided: false,
+      },
+      {
+        match_id: 'm1',
+        type: 'clean',
+        first_striker_color: 'blue',
+        first_strike_value: 1,
+        afterblow_value: null,
+        voided: false,
+      },
+    ]);
     fromMock
       .mockReturnValueOnce(
         makeChain({
@@ -116,29 +135,8 @@ describe('ruleset resolution', () => {
           error: null,
         }),
       )
-      .mockReturnValueOnce(
-        makeAwaitableChain({
-          data: [
-            {
-              match_id: 'm1',
-              type: 'clean',
-              first_striker_color: 'red',
-              first_strike_value: 2,
-              afterblow_value: null,
-              voided: false,
-            },
-            {
-              match_id: 'm1',
-              type: 'clean',
-              first_striker_color: 'blue',
-              first_strike_value: 1,
-              afterblow_value: null,
-              voided: false,
-            },
-          ],
-          error: null,
-        }),
-      )
+      .mockReturnValueOnce(hits[0])
+      .mockReturnValueOnce(hits[1])
       .mockReturnValueOnce(makeAwaitableChain({ data: [], error: null }));
 
     const custom = createFormulaRuleset(
@@ -233,6 +231,24 @@ describe('ruleset resolution', () => {
     //
     // Same fixture as the TF_v1 score test: reg-1 wins with targetPoints 2,
     // timesHit 1 → default (1*3 + 2) / 1 = 5. With winBonus 10 → 12.
+    const hits = hitPages([
+      {
+        match_id: 'm1',
+        type: 'clean',
+        first_striker_color: 'red',
+        first_strike_value: 2,
+        afterblow_value: null,
+        voided: false,
+      },
+      {
+        match_id: 'm1',
+        type: 'clean',
+        first_striker_color: 'blue',
+        first_strike_value: 1,
+        afterblow_value: null,
+        voided: false,
+      },
+    ]);
     fromMock
       .mockReturnValueOnce(
         makeChain({
@@ -290,29 +306,8 @@ describe('ruleset resolution', () => {
           error: null,
         }),
       )
-      .mockReturnValueOnce(
-        makeAwaitableChain({
-          data: [
-            {
-              match_id: 'm1',
-              type: 'clean',
-              first_striker_color: 'red',
-              first_strike_value: 2,
-              afterblow_value: null,
-              voided: false,
-            },
-            {
-              match_id: 'm1',
-              type: 'clean',
-              first_striker_color: 'blue',
-              first_strike_value: 1,
-              afterblow_value: null,
-              voided: false,
-            },
-          ],
-          error: null,
-        }),
-      )
+      .mockReturnValueOnce(hits[0])
+      .mockReturnValueOnce(hits[1])
       .mockReturnValueOnce(makeAwaitableChain({ data: [], error: null }));
 
     const service = new PoolStandingsService(
