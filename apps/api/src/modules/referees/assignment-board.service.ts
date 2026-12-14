@@ -61,7 +61,10 @@ import { resolvePoolBlocks } from '../schedule/pool-block-ends';
 import { READ_PAGE, inListChunks } from '../../common/postgrest-in-list';
 import { inBracketOrder } from './bracket-board-order';
 import { type PageAnswer, PageReadFailed } from '../../common/read-every-row-by-id';
-import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
+import {
+  readEveryRowInChunks,
+  readEveryRowOfListOrFault,
+} from '../../common/read-every-row-in-chunks';
 import { loadInstructorIds, loadWorkshopSessions } from './workshop-sessions';
 import { instructorBusy } from './instructor-busy';
 import { refereeBoardLocked } from './referee-lock';
@@ -1876,12 +1879,7 @@ export class AssignmentBoardService {
 
   private async listRegistrations(tournamentIds: string[]): Promise<RegistrationRow[]> {
     if (tournamentIds.length === 0) return [];
-    const { data, error } = await this.supabase.service
-      .from('registrations')
-      .select('id, person_id, tournament_id, persons(global_person_id)')
-      .in('tournament_id', tournamentIds)
-      .in('status', ['registered', 'checked_in']);
-    if (error) throw databaseFailed('the read of registrations', error);
+    // Every page (ruling 1138): past the 1000-row cut, a Fighter would look free to referee.
     type Raw = {
       id: string;
       person_id: string;
@@ -1889,7 +1887,17 @@ export class AssignmentBoardService {
       persons?:
         { global_person_id: string | null } | Array<{ global_person_id: string | null }> | null;
     };
-    return ((data ?? []) as Raw[]).map((row) => {
+    const rows = await readEveryRowOfListOrFault<Raw>(
+      'the read of registrations',
+      tournamentIds,
+      (piece) =>
+        this.supabase.service
+          .from('registrations')
+          .select('id, person_id, tournament_id, persons(global_person_id)')
+          .in('tournament_id', piece)
+          .in('status', ['registered', 'checked_in']),
+    );
+    return rows.map((row) => {
       const person = this.firstRelation(row.persons);
       return {
         id: row.id,
@@ -1904,13 +1912,18 @@ export class AssignmentBoardService {
     // R4: include match-scoped (bracket) assignments alongside pool-scoped
     // ones. The board's roleSlot matcher looks them up by pool_id OR by
     // the synthetic match-id (via the pool's matchId field).
-    const { data, error } = await this.supabase.service
-      .from('referee_assignments')
-      .select('id, person_id, pool_id, match_id, role, status, auto_assigned, conflicts_jsonb')
-      .eq('event_id', eventId)
-      .in('scope_type', ['pool', 'match']);
-    if (error) throw databaseFailed('the read of referee_assignments', error);
-    return (data ?? []) as RefereeAssignmentRow[];
+    // Every page (ruling 1138): a duty past the 1000-row cut would not exist for the checker, and
+    // its referee could be booked twice at one time (hard rule 8).
+    return readEveryRowOfListOrFault<RefereeAssignmentRow & Record<string, unknown>>(
+      'the read of referee_assignments',
+      ['pool', 'match'],
+      (scopes) =>
+        this.supabase.service
+          .from('referee_assignments')
+          .select('id, person_id, pool_id, match_id, role, status, auto_assigned, conflicts_jsonb')
+          .eq('event_id', eventId)
+          .in('scope_type', scopes),
+    );
   }
 
   private async previewFromContext(

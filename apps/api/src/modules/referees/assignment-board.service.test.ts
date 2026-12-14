@@ -183,6 +183,18 @@ interface BoardReadOptions {
   pureRefereeName?: { given_name: string; family_name: string };
 }
 
+/**
+ * The page after the registrations' last one, then the duties: both reads are paged by id, and stop
+ * on an empty page.
+ */
+function queueDutyReads(assignments: unknown[]) {
+  const empty = () => makeChain({ data: [], error: null });
+  fromMock
+    .mockReturnValueOnce(empty())
+    .mockReturnValueOnce(makeChain({ data: assignments, error: null }));
+  if (assignments.length > 0) fromMock.mockReturnValueOnce(empty());
+}
+
 type FailingRead = 'events' | 'event_referee_tournaments' | 'event_referee_days';
 const FAILED = { data: null, error: { message: 'connection reset' } };
 
@@ -262,8 +274,9 @@ function queueBoardReads(assignments: unknown[] = [], options: BoardReadOptions 
         ],
         error: null,
       }),
-    )
-    .mockReturnValueOnce(makeChain({ data: assignments, error: null }))
+    );
+  queueDutyReads(assignments);
+  fromMock
     // R4: bracket phases query (returns empty so these tests stay
     // pool-only — the bracket loader short-circuits and asks nothing
     // further). Other R4-specific tests cover the bracket path.
@@ -847,22 +860,21 @@ describe('AssignmentBoardService', () => {
         // listPhases filters type='pool' → none, so listPools is skipped entirely
         .mockReturnValueOnce(makeChain({ data: [], error: null }));
       queueCandidateReads();
-      fromMock
-        .mockReturnValueOnce(
-          makeChain({
-            data: [
-              {
-                id: 'reg-fighter-ref',
-                person_id: FIGHTER_REF_PERSONS_ID,
-                tournament_id: 'tournament-1',
-                persons: { global_person_id: FIGHTER_REF_GLOBAL_ID },
-              },
-            ],
-            error: null,
-          }),
-        )
-        .mockReturnValueOnce(makeChain({ data: assignments, error: null }))
-        .mockReturnValueOnce(makeChain({ data: [], error: null })); // bracket phases
+      fromMock.mockReturnValueOnce(
+        makeChain({
+          data: [
+            {
+              id: 'reg-fighter-ref',
+              person_id: FIGHTER_REF_PERSONS_ID,
+              tournament_id: 'tournament-1',
+              persons: { global_person_id: FIGHTER_REF_GLOBAL_ID },
+            },
+          ],
+          error: null,
+        }),
+      );
+      queueDutyReads(assignments);
+      fromMock.mockReturnValueOnce(makeChain({ data: [], error: null })); // bracket phases
       queueSwissPhaseReads();
     }
 
@@ -977,6 +989,8 @@ describe('AssignmentBoardService', () => {
       await service.getBoard('event-1');
 
       expect(selectsFor(fromMock as never, 'registrations')).toEqual([
+        // Paged: the second page is empty.
+        'id, person_id, tournament_id, persons(global_person_id)',
         'id, person_id, tournament_id, persons(global_person_id)',
         'id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))',
       ]);
@@ -1565,39 +1579,39 @@ describe('AssignmentBoardService', () => {
           }),
         );
       queueCandidateReads();
+      fromMock.mockReturnValueOnce(
+        makeChain({
+          data: [
+            {
+              id: 'reg-fighter-ref',
+              person_id: FIGHTER_REF_PERSONS_ID,
+              tournament_id: 'tournament-1',
+              persons: { global_person_id: FIGHTER_REF_GLOBAL_ID },
+            },
+            {
+              id: 'reg-b',
+              person_id: BLUE_PERSONS_ID,
+              tournament_id: 'tournament-1',
+              persons: { global_person_id: BLUE_GLOBAL_ID },
+            },
+            {
+              id: 'reg-c',
+              person_id: 'persons-row-c',
+              tournament_id: 'tournament-1',
+              persons: { global_person_id: C_GLOBAL_ID },
+            },
+            {
+              id: 'reg-d',
+              person_id: 'persons-row-d',
+              tournament_id: 'tournament-1',
+              persons: { global_person_id: D_GLOBAL_ID },
+            },
+          ],
+          error: null,
+        }),
+      );
+      queueDutyReads(assignments);
       fromMock
-        .mockReturnValueOnce(
-          makeChain({
-            data: [
-              {
-                id: 'reg-fighter-ref',
-                person_id: FIGHTER_REF_PERSONS_ID,
-                tournament_id: 'tournament-1',
-                persons: { global_person_id: FIGHTER_REF_GLOBAL_ID },
-              },
-              {
-                id: 'reg-b',
-                person_id: BLUE_PERSONS_ID,
-                tournament_id: 'tournament-1',
-                persons: { global_person_id: BLUE_GLOBAL_ID },
-              },
-              {
-                id: 'reg-c',
-                person_id: 'persons-row-c',
-                tournament_id: 'tournament-1',
-                persons: { global_person_id: C_GLOBAL_ID },
-              },
-              {
-                id: 'reg-d',
-                person_id: 'persons-row-d',
-                tournament_id: 'tournament-1',
-                persons: { global_person_id: D_GLOBAL_ID },
-              },
-            ],
-            error: null,
-          }),
-        )
-        .mockReturnValueOnce(makeChain({ data: assignments, error: null }))
         .mockReturnValueOnce(makeChain({ data: [], error: null })) // bracket phases
         .mockReturnValueOnce(makeChain({ data: [], error: null })) // swiss phases
         .mockReturnValueOnce(makeChain({ data: [], error: null })); // workshops
