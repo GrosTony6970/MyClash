@@ -174,7 +174,7 @@ describe('fetchRefereeSkillIndex', () => {
 
     await expect(fetchRefereeSkillIndex(sb.client, ['a'])).resolves.toEqual(new Map());
     expect(warn.mock.calls.map(([line]) => line)).toEqual([
-      'the read of referee_skills failed, the roles are shown by their id: query_canceled (57014)',
+      'the read of referee_skills failed, the roles are shown without their name: query_canceled (57014)',
     ]);
   });
 });

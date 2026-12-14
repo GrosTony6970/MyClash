@@ -71,6 +71,7 @@ const TABLES: Record<string, TableSeed> = {
     ],
   },
   notification_preferences: { rows: [] },
+  referee_skills: { rows: [{ id: 'arbitre_table', name: 'Table', color: 'purple' }] },
 };
 const BOOM = { data: null, error: { message: 'boom' } };
 
@@ -196,7 +197,7 @@ describe('a duty that rings for nobody loses the alert that waits, and keeps one
 });
 
 describe('many duties at once: a retime of the bouts hands every locked duty they start', () => {
-  it('sets each account its own alerts, reading the holders, the switches and the bouts in sets', async () => {
+  it('sets each account its own alerts, reading the holders, the switches, the bouts and the roles in sets', async () => {
     const { service, db, added } = setup();
 
     await service.scheduleRefereeDutiesStarting(DUTIES, NOW);
@@ -213,6 +214,7 @@ describe('many duties at once: a retime of the bouts hands every locked duty the
       'matches',
       'matches',
       'notification_preferences',
+      'referee_skills',
     ]);
     expect(selectsFor(db.from, 'global_persons')).toEqual(['id, claimed_by_user_id']);
     expect(filtersFor(db.from, 'global_persons', 'in')).toEqual([

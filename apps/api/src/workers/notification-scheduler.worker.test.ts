@@ -391,6 +391,10 @@ describe('notification scheduler jobs', () => {
           data: [{ user_id: 'user-1', enabled: true, referee_starting_minutes_before: '12' }],
           error: null,
         },
+        referee_skills: {
+          data: [{ id: 'arbitre_table', name: 'Table', color: 'purple' }],
+          error: null,
+        },
       });
 
     it("uses referee lead preferences, timed from its own Pool's earliest placed Match", async () => {
@@ -413,7 +417,7 @@ describe('notification scheduler jobs', () => {
           kind: 'referee_starting',
           userId: 'user-1',
           title: 'Arbitrage imminent / Referee slot starting soon',
-          body: 'Bientôt : arbitre_table. / arbitre_table starts soon.',
+          body: 'Bientôt : Table. / Table starts soon.',
         }),
         expect.objectContaining({ delay: 18 * 60_000 }),
       );
@@ -426,9 +430,13 @@ describe('notification scheduler jobs', () => {
       ]);
     });
 
-    it('calls a duty with no role "your referee assignment", in each language', async () => {
+    // A skill deleted since has no name: its id is not shown instead.
+    it.each([
+      ['no role', null],
+      ['a role whose skill is gone', 'custom-camera'],
+    ])('calls a duty with %s "your referee assignment", in each language', async (_, role) => {
       const queue = makeQueue();
-      const from = withDutyMatches(tables({ pool_id: 'pool-1', role: null }));
+      const from = withDutyMatches(tables({ pool_id: 'pool-1', role }));
       const service = new NotificationSchedulerService(
         queue as never,
         { service: { from } } as never,

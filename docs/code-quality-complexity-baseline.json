@@ -317,7 +317,7 @@
     "apps/api/src/modules/notifications/broadcast-notifications.service.ts:128",
     "apps/api/src/modules/notifications/broadcast-notifications.service.ts:419",
     "apps/api/src/modules/notifications/event-handlers/notification-events.service.test.ts:129",
-    "apps/api/src/modules/notifications/event-handlers/notification-events.service.ts:274",
+    "apps/api/src/modules/notifications/event-handlers/notification-events.service.ts:276",
     "apps/api/src/modules/organizations/organizations.service.ts:279",
     "apps/api/src/modules/organizer-ai-assistant/organizer-ai-assistant.service.ts:222",
     "apps/api/src/modules/organizer-ai-assistant/organizer-ai-assistant.service.ts:629",

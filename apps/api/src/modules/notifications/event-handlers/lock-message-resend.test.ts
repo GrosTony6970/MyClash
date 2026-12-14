@@ -43,7 +43,7 @@ beforeEach(() => {
           event_id: 'e-winter',
           status: 'confirmed',
           person_id: 'gp-marc',
-          role: 'Referee',
+          role: 'arbitre_table',
           pools: { phases: { tournament_id: 't-winter-secret' } },
           matches: null,
         },
@@ -52,6 +52,7 @@ beforeEach(() => {
     global_persons: {
       rows: [{ id: 'gp-marc', claimed_by_user_id: 'u-marc' }],
     },
+    referee_skills: { rows: [{ id: 'arbitre_table', name: 'Table', color: 'purple' }] },
   });
   queue = keepingQueue();
   const getAuthAdminUser = async () => ({ ok: true, status: 200, data: { id: 'u-marc' } });

@@ -118,7 +118,7 @@ export async function fetchRefereeSkillIndex(
     .in('id', ids);
   if (error) {
     logger.warn(
-      `the read of referee_skills failed, the roles are shown by their id: ${databaseReason(error)}`,
+      `the read of referee_skills failed, the roles are shown without their name: ${databaseReason(error)}`,
     );
     return byId;
   }

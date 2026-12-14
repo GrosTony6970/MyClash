@@ -11,13 +11,13 @@ import { refereesChanged } from './referee-change-texts';
 describe('the notices of the Tournament day', () => {
   it('the lock message names the duty and its bout', () => {
     const title = "Affectation d'arbitrage mise à jour / Referee assignment updated";
-    expect(texts.lockMessage('arbitre_table', 'L1-P1-M1')).toEqual({
+    expect(texts.lockMessage('Table', 'L1-P1-M1')).toEqual({
       title,
-      body: 'Mise à jour : arbitre_table, L1-P1-M1. / arbitre_table for L1-P1-M1 has been updated.',
+      body: 'Mise à jour : Table, L1-P1-M1. / Table for L1-P1-M1 has been updated.',
       emailSubject: title,
     });
-    expect(texts.lockMessage('arbitre_table', null).body).toBe(
-      'Mise à jour : arbitre_table. / arbitre_table has been updated.',
+    expect(texts.lockMessage('Table', null).body).toBe(
+      'Mise à jour : Table. / Table has been updated.',
     );
   });
 
@@ -89,13 +89,11 @@ describe('the notices of the Tournament day', () => {
     expect(texts.matchStarting(null).body).toBe(
       'Votre combat commence bientôt. / Your match starts soon.',
     );
-    expect(texts.refereeStarting('arbitre_table', 'L1-P1-M1')).toEqual({
+    expect(texts.refereeStarting('Table', 'L1-P1-M1')).toEqual({
       title: 'Arbitrage imminent / Referee slot starting soon',
-      body: 'Bientôt : arbitre_table, L1-P1-M1. / arbitre_table starts soon for L1-P1-M1.',
+      body: 'Bientôt : Table, L1-P1-M1. / Table starts soon for L1-P1-M1.',
     });
-    expect(texts.refereeStarting('arbitre_table', null).body).toBe(
-      'Bientôt : arbitre_table. / arbitre_table starts soon.',
-    );
+    expect(texts.refereeStarting('Table', null).body).toBe('Bientôt : Table. / Table starts soon.');
   });
 
   it('the title of a refused correction: its body is the organiser’s own reason', () => {

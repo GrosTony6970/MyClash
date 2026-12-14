@@ -67,8 +67,12 @@ export const withSubject = (text: NoticeText): NoticeEmailText => ({
   emailSubject: text.title,
 });
 
-export function lockMessage(role: string | null, bout: string | null | undefined): NoticeEmailText {
-  const values = { role: or(role, 'notices.lock.yourDuty') };
+/** `roleName`: the skill's name, never the id a duty stores (`fetchRefereeSkillIndex`). */
+export function lockMessage(
+  roleName: string | null | undefined,
+  bout: string | null | undefined,
+): NoticeEmailText {
+  const values = { role: or(roleName, 'notices.lock.yourDuty') };
   return withSubject({
     title: bilingual('notices.lock.title'),
     body: bout
@@ -196,8 +200,12 @@ export function workshopStarting(workshop: string | null | undefined): NoticeTex
   };
 }
 
-export function refereeStarting(role: string | null, bout: string | null | undefined): NoticeText {
-  const values = { role: or(role, 'notices.refereeStarting.yourDuty') };
+/** `roleName`: as `lockMessage`'s. */
+export function refereeStarting(
+  roleName: string | null | undefined,
+  bout: string | null | undefined,
+): NoticeText {
+  const values = { role: or(roleName, 'notices.refereeStarting.yourDuty') };
   return {
     title: bilingual('notices.refereeStarting.title'),
     body: bout

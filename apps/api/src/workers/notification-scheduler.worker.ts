@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { fetchRefereeSkillIndex } from '../modules/matches/referee-assignment-index';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../modules/matches/round-code.helper';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue, Processor } from '@nestjs/bullmq';
@@ -10,6 +11,7 @@ import {
   matchStarting,
   refereeStarting,
   workshopStarting,
+  type NoticeText,
 } from '../modules/notifications/notice-texts/notice-texts';
 import { readDutyStarts } from '../modules/schedule/duty-windows';
 import { SupabaseService } from '../modules/supabase/supabase.service';
@@ -702,24 +704,31 @@ export class NotificationSchedulerService {
     // Read only once a reminder can be set.
     const starts = await this.refereeDutyStarts(told.map((one) => one.duty));
     if (!starts) return;
+    const roles = told.map((one) => one.duty.role ?? '');
+    const skills = await fetchRefereeSkillIndex(this.supabase.service, roles);
     await Promise.all(
       told.map(({ duty, userId }) => {
         const at = starts.get(duty.id) ?? null;
-        return this.setOwnDutyAlert(duty, userId, preferences.get(userId), at, now);
+        const text = refereeStarting(
+          skills.get(duty.role ?? '')?.name,
+          roundCodeOrNull(duty.matches),
+        );
+        return this.setOwnDutyAlert(duty.id, text, userId, preferences.get(userId), at, now);
       }),
     );
   }
 
   /** One duty's own alert: set it, keep the record of one that rang, or remove one that waits. */
   private async setOwnDutyAlert(
-    duty: RefereeAssignmentRow,
+    dutyId: string,
+    text: NoticeText,
     userId: string,
     preference: Partial<NotificationPreferenceRow> | undefined,
     startsAt: string | null,
     now: Date,
   ): Promise<void> {
     const held = await this.queue.getJob(
-      buildNotificationJobId('referee_starting', duty.id, userId),
+      buildNotificationJobId('referee_starting', dutyId, userId),
     );
     const rings = startsAt !== null && preference?.enabled !== false;
     const step = rings ? dutyAlertStep(startsAt, now, held) : 'remove';
@@ -731,11 +740,11 @@ export class NotificationSchedulerService {
     }
     await this.scheduleReminder({
       kind: 'referee_starting',
-      entityId: duty.id,
+      entityId: dutyId,
       userId,
       startsAt,
       leadMinutes: readLeadMinutes(preference, 'referee_starting_minutes_before', 10),
-      ...refereeStarting(duty.role, roundCodeOrNull(duty.matches)),
+      ...text,
       url: '/notifications',
       now,
     });

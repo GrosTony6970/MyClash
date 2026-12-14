@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { fetchRefereeSkillIndex } from '../../matches/referee-assignment-index';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../../matches/round-code.helper';
 import { announcesOnPublish, asEventKind } from '@myclash/types';
 import { isPublicTournamentEmbed } from '../../../common/auth/competition-visibility';
@@ -69,11 +70,12 @@ export class NotificationEventsService {
     const contact = await this.refereeAccount(row.id, row.person_id);
     if (!contact) return;
 
+    const skills = await fetchRefereeSkillIndex(this.supabase.service, [row.role ?? '']);
     const message: ScheduledNotificationJob = {
       kind: 'assignment_changed',
       entityId: row.id,
       userId: contact.userId,
-      ...texts.lockMessage(row.role, roundCodeOrNull(row.matches)),
+      ...texts.lockMessage(skills.get(row.role ?? '')?.name, roundCodeOrNull(row.matches)),
       url: '/notifications',
       email: contact.email,
       preference: 'schedule_changes',

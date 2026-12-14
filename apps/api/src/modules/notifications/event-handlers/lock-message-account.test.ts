@@ -22,7 +22,7 @@ const DUTY: SupabaseRow = {
   id: 'd-marc',
   event_id: 'e-open',
   person_id: HIS_PROFILE,
-  role: 'Referee',
+  role: 'arbitre_table',
   matches: {
     match_number_label: 'L1-PA-M1',
     phases: { config_json: null, tournaments: { weapon: 'longsword' } },
@@ -43,11 +43,15 @@ const HIS_ACCOUNT: Account = {
   data: { id: MARC, email: 'marc@example.com' },
 };
 
+/** The role of a duty is a skill's id; the skill holds the name a reader knows. */
+const TABLE_SKILL: SupabaseRow = { id: 'arbitre_table', name: 'Table', color: 'purple' };
+
 /** The Open's roster is left out on purpose: the double throws on a table nobody seeded. */
 function tables(profiles: SupabaseRow[], duty: SupabaseRow = DUTY): Record<string, TableSeed> {
   return {
     referee_assignments: { rows: [duty] },
     global_persons: { rows: profiles },
+    referee_skills: { rows: [TABLE_SKILL] },
   };
 }
 
@@ -71,7 +75,7 @@ const toMarc = (email: string | null) => ({
   entityId: 'd-marc',
   userId: MARC,
   title: "Affectation d'arbitrage mise à jour / Referee assignment updated",
-  body: 'Mise à jour : Referee, LSW-P1-M1. / Referee for LSW-P1-M1 has been updated.',
+  body: 'Mise à jour : Table, LSW-P1-M1. / Table for LSW-P1-M1 has been updated.',
   url: '/notifications',
   email,
   emailSubject: "Affectation d'arbitrage mise à jour / Referee assignment updated",
@@ -134,6 +138,24 @@ describe("the lock message of Marc's duty", () => {
     expect(selectsFor(db.from, 'referee_assignments')).toEqual([
       'id, person_id, role, matches ( match_number_label, phases(config_json,tournaments(weapon)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number) )',
     ]);
+  });
+});
+
+describe('a role whose name is not known', () => {
+  const NO_NAME =
+    "Mise à jour : votre affectation d'arbitrage, LSW-P1-M1. / Your referee assignment for LSW-P1-M1 has been updated.";
+  const bodyWith = async (skills: TableSeed) =>
+    (await locked({ ...tables([PROFILE]), referee_skills: skills })).map(
+      (job) => (job as { body: string }).body,
+    );
+
+  it('a skill deleted since: the message never shows its id', async () => {
+    expect(await bodyWith({ rows: [] })).toEqual([NO_NAME]);
+  });
+
+  it('the skills cannot be read: Marc is told all the same, and the log says so', async () => {
+    expect(await bodyWith({ error: { message: 'boom' } })).toEqual([NO_NAME]);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });
 
