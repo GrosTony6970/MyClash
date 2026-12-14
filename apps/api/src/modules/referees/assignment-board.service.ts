@@ -1916,22 +1916,20 @@ export class AssignmentBoardService {
   private async previewFromContext(
     context: Awaited<ReturnType<AssignmentBoardService['loadContext']>>,
   ) {
-    // R3 + R4: feed the engine each pool's resolved slot list. The
-    // `kind` field (added in R4) selects which slice of the resolved
-    // config applies: 'pool' uses config.pool, 'bracket' uses
-    // config.bracket, 'finals' uses config.finals. Pools whose
-    // tournament has no Staffing config get `slotDefinitions: undefined`,
+    // R3 + R4: feed the engine each unit's resolved slot list, the slice of its
+    // kind (`slotsForKind`, the owner every screen reads). A unit whose
+    // tournament has no Staffing config gets `slotDefinitions: undefined`,
     // which makes the engine fall back to LEGACY_DEFAULT_SLOTS.
     const poolSlots: RefereePoolSlot[] = context.pools.map((pool) => {
       const config = context.slotConfigByTournament.get(pool.tournamentId);
       const kind = pool.kind ?? 'pool';
-      const sourceSlots =
-        kind === 'finals' ? config?.finals : kind === 'bracket' ? config?.bracket : config?.pool;
-      const slotDefinitions = sourceSlots?.map((s) => ({
-        index: s.index,
-        displayName: s.displayName,
-        allowedSkillIds: s.allowedSkillIds,
-      }));
+      const slotDefinitions =
+        config &&
+        slotsForKind(config, kind).map((s) => ({
+          index: s.index,
+          displayName: s.displayName,
+          allowedSkillIds: s.allowedSkillIds,
+        }));
       return {
         poolId: pool.id,
         poolName: pool.name,
