@@ -52,6 +52,8 @@ import {
   type MatchKind,
 } from '../schedule/planned-length';
 import { poolBottleneckMinutes } from './pool-bottleneck';
+import { poolRoundCounts, type PoolRoundCount } from './pool-round-counts';
+import { poolBarsAfter, poolRoundOverlapWarnings } from './pool-round-overlaps';
 import {
   DAY_LAST_MIN,
   planBlockMove,
@@ -418,6 +420,7 @@ export class ProgrammeService {
     eventId: string,
     b: SaveProgrammeDto['blocks'][number],
     sortOrder: number,
+    storedRounds: ReadonlyMap<string, number>,
   ): Record<string, unknown> {
     return {
       id: UUID_RE.test(b.id) ? b.id : randomUUID(),
@@ -428,12 +431,29 @@ export class ProgrammeService {
       label: b.label,
       competition_id: b.competitionId ?? null,
       competition_phase: b.competitionPhase ?? null,
+      // Left out, a bar keeps the round it has (a page opened before the rounds); a new one is 1.
+      competition_round: b.competitionRound ?? storedRounds.get(b.id) ?? 1,
       workshop_id: b.workshopId ?? null,
       lice_count: b.liceCount,
       start_time: b.startTime,
       end_time: b.endTime,
       color_hex: b.colorHex ?? null,
     };
+  }
+
+  /** The pool round each bar of the Event holds now, by its id (0314). */
+  private async storedBarRounds(eventId: string): Promise<Map<string, number>> {
+    const { data, error } = await this.supabase.service
+      .from('event_programme_blocks')
+      .select('id, competition_round')
+      .eq('event_id', eventId);
+    if (error) throw databaseFailed('the read of event_programme_blocks', error);
+    return new Map(
+      ((data ?? []) as Array<{ id: string; competition_round: number | null }>).map((row) => [
+        row.id,
+        row.competition_round ?? 1,
+      ]),
+    );
   }
 
   /**
@@ -476,7 +496,14 @@ export class ProgrammeService {
       return [];
     }
 
-    const inserts = dto.blocks.map((b, i) => this.toBlockRow(eventId, b, i));
+    // A page opened before the rounds sends no round: only an existing Pools bar then needs its
+    // stored one (a new bar, and any other bar, is round 1).
+    const unsentRound = dto.blocks.some(
+      (b) =>
+        b.competitionRound === undefined && b.competitionPhase === 'pool' && UUID_RE.test(b.id),
+    );
+    const storedRounds = unsentRound ? await this.storedBarRounds(eventId) : new Map();
+    const inserts = dto.blocks.map((b, i) => this.toBlockRow(eventId, b, i, storedRounds));
 
     const { data, error } = await this.supabase.service
       .from('event_programme_blocks')
@@ -596,10 +623,8 @@ export class ProgrammeService {
     interface TournamentStats {
       id: string;
       name: string;
-      poolMatchCount: number;
-      /** Matches per pool, ordered by pool sort order — drives the strict
-       *  one-pool-per-lice bottleneck estimate. */
-      poolPerPoolCounts: number[];
+      /** Each pool round that has bouts, with its bouts per Pool (one bar each). */
+      poolRounds: PoolRoundCount[];
       /**
        * Bouts the WHOLE Swiss phase will produce — `roundCount × ⌈entrants/2⌉`
        * — not the bouts that happen to exist yet. Rounds are paired one at a
@@ -617,54 +642,20 @@ export class ProgrammeService {
     for (const t of tournaments) {
       const { data: phasesData } = await this.supabase.service
         .from('phases')
-        // config_json carries the Swiss roundCount the block estimate needs.
-        .select('id, type, config_json')
+        // config_json carries the Swiss roundCount the block estimate needs; round, the pool round.
+        .select('id, type, round, config_json')
         .eq('tournament_id', t.id);
       const phases = (phasesData ?? []) as Array<{
         id: string;
         type: string;
+        round: number | null;
         config_json?: unknown;
       }>;
 
-      const poolPhaseIds = phases.filter((p) => p.type === 'pool').map((p) => p.id);
-
-      let poolMatchCount = 0;
-      let poolPerPoolCounts: number[] = [];
-      if (poolPhaseIds.length > 0) {
-        const { data: poolsData } = await this.supabase.service
-          .from('pools')
-          // sort_order lives HERE. `matches.pool_sort_order` does not exist, so
-          // the per-pool query below 400'd and every pool count read as zero —
-          // the estimate silently modelled an event with no pool matches.
-          .select('id, sort_order')
-          .in('phase_id', poolPhaseIds);
-        const pools = (poolsData ?? []) as Array<{ id: string; sort_order: number | null }>;
-        const sortOrderByPool = new Map(pools.map((p) => [p.id, p.sort_order ?? 0]));
-        const poolIds = pools.map((p) => p.id);
-        if (poolIds.length > 0) {
-          // Per-pool match counts (ordered by pool sort order) so the
-          // estimate models strict one-pool-per-lice placement — the busiest
-          // lice, not total/lices. One row per match; tally in JS.
-          const { data: poolMatchRows } = await this.supabase.service
-            .from('matches')
-            .select('pool_id')
-            .in('pool_id', poolIds);
-          const byPool = new Map<string, { count: number; sortOrder: number }>();
-          for (const r of (poolMatchRows ?? []) as Array<{ pool_id: string | null }>) {
-            if (!r.pool_id) continue;
-            const cur = byPool.get(r.pool_id) ?? {
-              count: 0,
-              sortOrder: sortOrderByPool.get(r.pool_id) ?? 0,
-            };
-            cur.count += 1;
-            byPool.set(r.pool_id, cur);
-          }
-          poolPerPoolCounts = [...byPool.values()]
-            .sort((a, b) => a.sortOrder - b.sortOrder)
-            .map((v) => v.count);
-          poolMatchCount = poolPerPoolCounts.reduce((sum, c) => sum + c, 0);
-        }
-      }
+      const poolRounds = await poolRoundCounts(
+        this.supabase.service,
+        phases.filter((p) => p.type === 'pool'),
+      );
 
       // Bracket matches, split into elimination (earlier rounds) and finals
       // (the highest round — gold + bronze). Shares loadBracketMatches with
@@ -683,8 +674,7 @@ export class ProgrammeService {
       tournamentStats.push({
         id: t.id,
         name: t.name,
-        poolMatchCount,
-        poolPerPoolCounts,
+        poolRounds,
         swissMatchCount,
         bracketMatchCount,
         finalsMatchCount,
@@ -711,7 +701,10 @@ export class ProgrammeService {
     let middayInserted = false;
 
     const push = (
-      partial: Omit<ProgrammeBlock, 'id' | 'eventId' | 'sortOrder' | 'generatedAt' | 'colorHex'>,
+      partial: Omit<
+        ProgrammeBlock,
+        'id' | 'eventId' | 'sortOrder' | 'generatedAt' | 'colorHex' | 'competitionRound'
+      > & { competitionRound?: number },
       neededMin = 0,
     ): void => {
       // A zero-minute break or admin bar means "none". The programme save
@@ -724,6 +717,7 @@ export class ProgrammeService {
         sortOrder: sortOrder++,
         colorHex: null,
         generatedAt: null,
+        competitionRound: 1,
         ...partial,
       };
       blocks.push(b);
@@ -798,15 +792,16 @@ export class ProgrammeService {
     });
     advance(cfg.refereeMeetingDurationMinutes);
 
-    // Pool sessions
-    for (const t of tournamentStats) {
-      if (t.poolMatchCount === 0) continue;
+    // Pool sessions: one bar per pool round, round 2 after round 1 (S2 part 2).
+    for (const { t, round, perPoolCounts } of tournamentStats.flatMap((t) =>
+      t.poolRounds.map((r) => ({ t, ...r })),
+    )) {
       maybeInsertMidday();
       const poolMin = sheetLengthFor('pool', cfg, t.id);
       // Pools run strict one-per-lice, so wall-clock = the busiest lice, not
       // ceil(total / lices). liceCount reflects the lices actually occupied.
       const { minutes: neededMin, licesUsed } = poolBottleneckMinutes(
-        t.poolPerPoolCounts,
+        perPoolCounts,
         parallelLice,
         poolMin,
         cfg.matchGapSeconds,
@@ -816,9 +811,14 @@ export class ProgrammeService {
         {
           dayIndex,
           blockType: 'competition',
-          label: `${t.name} — Pools`,
+          // The bar's own name, as the planner stores it: "— Pools" for one round.
+          label:
+            t.poolRounds.length === 1 && round === 1
+              ? `${t.name} — Pools`
+              : `${t.name} — Pools, round ${round}`,
           competitionId: t.id,
           competitionPhase: 'pool',
+          competitionRound: round,
           workshopId: null,
           liceCount: Math.max(1, licesUsed),
           startTime: clampedMinToTime(cursor),
@@ -1012,16 +1012,19 @@ export class ProgrammeService {
       ),
     ];
     if (competitionTournamentIds.length > 0) {
-      const { data: phaseVenueRows } = await this.supabase.service
+      const { data: phaseVenueRows, error: phaseVenueErr } = await this.supabase.service
         .from('tournament_phase_venues')
-        .select('tournament_id, phase_kind, venue_id')
+        .select('tournament_id, phase_kind, round, venue_id')
         .in('tournament_id', competitionTournamentIds);
+      if (phaseVenueErr) throw databaseFailed('the read of tournament_phase_venues', phaseVenueErr);
       for (const r of (phaseVenueRows ?? []) as Array<{
         tournament_id: string;
         phase_kind: string;
+        round: number | null;
         venue_id: string | null;
       }>) {
-        if (r.venue_id) phaseVenueByKey.set(`${r.tournament_id}:${r.phase_kind}`, r.venue_id);
+        const key = `${r.tournament_id}:${r.phase_kind}:${r.round ?? 1}`;
+        if (r.venue_id) phaseVenueByKey.set(key, r.venue_id);
       }
     }
 
@@ -1059,6 +1062,8 @@ export class ProgrammeService {
     // (storedStart > cursor) are preserved. Competition durations come from the
     // realized schedule, so the cursor reflects how long pools actually run.
     const cursorByDay: Record<number, number> = {};
+    // The times each bar was rewritten to, from what its bouts realized.
+    const realizedTimes = new Map<string, { start: string; end: string }>();
 
     for (const rawBlock of blocksData ?? []) {
       const block = this.mapBlock(rawBlock as Record<string, unknown>);
@@ -1085,6 +1090,8 @@ export class ProgrammeService {
           block.competitionPhase,
           {
             splitFinals: tournamentsWithFinalsBlock.has(block.competitionId),
+            // A Pools bar places its own round's bouts (0314).
+            poolRound: block.competitionRound,
           },
         );
         // Restrict this block's lices to its phase's assigned venue, if any
@@ -1096,7 +1103,9 @@ export class ProgrammeService {
             : block.competitionPhase === 'swiss'
               ? 'swiss'
               : 'bracket';
-        const phaseVenueId = phaseVenueByKey.get(`${block.competitionId}:${phaseKind}`) ?? null;
+        const venueRound = phaseKind === 'pool' ? block.competitionRound : 1;
+        const phaseVenueId =
+          phaseVenueByKey.get(`${block.competitionId}:${phaseKind}:${venueRound}`) ?? null;
         const candidateLices = phaseVenueId
           ? allLices.filter((l) => l.venue_id === phaseVenueId)
           : allLices;
@@ -1243,6 +1252,10 @@ export class ProgrammeService {
             })
             .eq('id', block.id);
           if (syncErr) throw databaseFailed('the write of event_programme_blocks', syncErr);
+          realizedTimes.set(block.id, {
+            start: clampedMinToTime(effStartMin),
+            end: clampedMinToTime(realizedEndMin),
+          });
 
           // The bar just written is CLAMPED at 23:59 if the run went past
           // midnight, while the bouts inside it were placed by millisecond
@@ -1320,6 +1333,9 @@ export class ProgrammeService {
       .eq('event_id', eventId);
     if (stampErr) throw databaseFailed('the write of event_programme_blocks', stampErr);
 
+    // Call 6: a round's Pools bar that starts before the round before it ends, as Generate left
+    // the bars (the times it just wrote, else the stored ones). A warning; nothing is refused.
+    warnings.push(...poolRoundOverlapWarnings(poolBarsAfter(blocksData ?? [], realizedTimes)));
     return { matchesScheduled, workshopSessionsCreated, warnings, blockDiagnostics };
   }
 
@@ -1884,6 +1900,7 @@ export class ProgrammeService {
         label: dto.label,
         competition_id: dto.competitionId ?? null,
         competition_phase: dto.competitionPhase ?? null,
+        competition_round: dto.competitionRound ?? 1,
         workshop_id: dto.workshopId ?? null,
         lice_count: dto.liceCount ?? 0,
         start_time: dto.startTime,
@@ -2012,7 +2029,7 @@ export class ProgrammeService {
   private async fetchCompetitionMatches(
     tournamentId: string,
     phase: string | null,
-    opts?: { splitFinals?: boolean },
+    opts?: { splitFinals?: boolean; poolRound?: number },
   ): Promise<
     Array<{
       id: string;
@@ -2033,12 +2050,20 @@ export class ProgrammeService {
     }>
   > {
     if (phase === 'pool') {
-      const { data: phasesData } = await this.supabase.service
+      const { data: phasesData, error: phasesErr } = await this.supabase.service
         .from('phases')
-        .select('id, type')
+        .select('id, type, round')
         .eq('tournament_id', tournamentId);
-      const phases = (phasesData ?? []) as Array<{ id: string; type: string }>;
-      const poolPhaseIds = phases.filter((p) => p.type === 'pool').map((p) => p.id);
+      if (phasesErr) throw databaseFailed('the read of phases', phasesErr);
+      const phases = (phasesData ?? []) as Array<{
+        id: string;
+        type: string;
+        round: number | null;
+      }>;
+      // The bar's own round only: round 1's bouts never land in round 2's bar (0314).
+      const poolPhaseIds = phases
+        .filter((p) => p.type === 'pool' && (p.round ?? 1) === (opts?.poolRound ?? 1))
+        .map((p) => p.id);
       if (poolPhaseIds.length === 0) return [];
 
       // Pool sort_order joins back to the scheduler so pool i lands on
@@ -2372,6 +2397,9 @@ export class ProgrammeService {
       if (timeToMin(block.endTime) <= timeToMin(block.startTime)) {
         throw new BadRequestException(`Block "${block.label}" must end after it starts`);
       }
+      if ((block.competitionRound ?? 1) !== 1 && block.competitionPhase !== 'pool') {
+        throw new BadRequestException(`Only a Pools block has a pool round: "${block.label}"`);
+      }
 
       if (block.blockType !== 'competition') continue;
 
@@ -2402,6 +2430,7 @@ export class ProgrammeService {
       label: raw['label'] as string,
       competitionId: (raw['competition_id'] as string | null) ?? null,
       competitionPhase: (raw['competition_phase'] as ProgrammeBlock['competitionPhase']) ?? null,
+      competitionRound: (raw['competition_round'] as number | null) ?? 1,
       workshopId: (raw['workshop_id'] as string | null) ?? null,
       liceCount: raw['lice_count'] as number,
       startTime: trimSeconds(raw['start_time'] as string),

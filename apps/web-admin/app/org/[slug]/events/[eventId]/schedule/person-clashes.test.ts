@@ -4,6 +4,7 @@
  * fixtures and why they look the way they do: person-clashes.fixtures.ts.
  */
 import { describe, expect, it } from 'vitest';
+import { poolBarKey } from '@myclash/schedule-core';
 import { detectConflicts } from './conflict-detection';
 import type { PersonClashMatch } from './person-clashes';
 import {
@@ -77,8 +78,20 @@ describe('personClashes — the block rule', () => {
     const bar = { startMs: Date.parse(at('13:00')), endMs: Date.parse(at('15:00')) };
     const matches = [...pool, lyonBout('T1', '14:10')];
 
-    expect(check(matches, annaSides, new Map([['t-ls', [bar]]]))).toHaveLength(1);
-    expect(check(matches, annaSides, new Map([['t-team-other', [bar]]]))).toEqual([]);
+    expect(check(matches, annaSides, new Map([[poolBarKey('t-ls', 1), [bar]]]))).toHaveLength(1);
+    expect(check(matches, annaSides, new Map([[poolBarKey('t-team-other', 1), [bar]]]))).toEqual(
+      [],
+    );
+  });
+
+  it("never stretches a round 1 Pool to round 2's bar (0314)", () => {
+    // Round 2's bar runs 13:00 to 15:00; her round 1 Pool ends at 14:00, Lyon fights at 14:10.
+    const pool = longswordPool1.slice(0, 3);
+    const bar = { startMs: Date.parse(at('13:00')), endMs: Date.parse(at('15:00')) };
+    const matches = [...pool, lyonBout('T1', '14:10')];
+    expect(check(matches, annaSides, new Map([[poolBarKey('t-ls', 2), [bar]]]))).toEqual([]);
+    const second = matches.map((m) => (m.poolId ? { ...m, poolRound: 2 } : m));
+    expect(check(second, annaSides, new Map([[poolBarKey('t-ls', 2), [bar]]]))).toHaveLength(1);
   });
 
   it('leaves a voided bout out: a block where her only bout is voided is not hers', () => {

@@ -31,6 +31,7 @@ import {
   blockSpans,
   busyBlocks,
   clashPairs,
+  poolBarKey,
   type BlockPhase,
   type BlockSpan,
   type ClashItem,
@@ -66,6 +67,7 @@ export type PersonClashMatch = Pick<
   | 'phaseId'
   | 'poolId'
   | 'poolName'
+  | 'poolRound'
   | 'tournamentId'
   | 'tournamentName'
   | 'outcome'
@@ -131,7 +133,7 @@ function boardSpans(
     const blockKey = blockOf(m);
     if (blockKey === undefined) continue;
     if (m.poolId && m.tournamentId) {
-      barsByPool.set(m.poolId, barsByTournament.get(m.tournamentId) ?? []);
+      barsByPool.set(m.poolId, barsByTournament.get(poolBarKey(m.tournamentId, m.poolRound)) ?? []);
     }
     const window = placedWindow(m);
     bouts.push({
@@ -253,7 +255,7 @@ function peopleOnTwoSides(
 
 interface ClashArgs {
   matches: readonly PersonClashMatch[];
-  /** The Pool-phase bars as instants, by Tournament (`poolBarWindows`). */
+  /** The Pool-phase bars as instants, by Tournament and round (`poolBarWindows`). */
   poolBars: ReadonlyMap<string, readonly TimeWindowMs[]>;
   /** Event IANA zone — every printed time is read in it. */
   tz: string;

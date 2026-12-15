@@ -17,6 +17,15 @@ export function barDay(firstDay: string, dayIndex: number): string | null {
  * (a day's run that went late) lands on the next day's clock, as the old `setHours(25, …)` did.
  * Null on a bad day or a negative minute.
  */
+/**
+ * The key of a Tournament's Pools bar of one pool round (S2 part 2, migration 0314): each round
+ * has its own bar, so a Pool's span ends with its own round's bar, never with another's. A Pool
+ * or a bar that names no round is round 1 (a page or a phone opened before the rounds).
+ */
+export function poolBarKey(tournamentId: string, round: number | null | undefined): string {
+  return `${tournamentId}:${round ?? 1}`;
+}
+
 export function barInstant(day: string, minuteOfDay: number, zone: string): string | null {
   const onDay = addDays(day, Math.floor(minuteOfDay / 1440));
   const minute = minuteOfDay % 1440;

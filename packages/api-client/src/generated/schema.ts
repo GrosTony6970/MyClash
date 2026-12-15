@@ -12271,6 +12271,7 @@ export interface components {
         competitionId?: string | null;
         /** @enum {string|null} */
         competitionPhase?: 'pool' | 'swiss' | 'bracket' | 'finals' | null;
+        competitionRound?: number;
         /** Format: uuid */
         workshopId?: string | null;
         liceCount: number;
@@ -12328,6 +12329,7 @@ export interface components {
       competitionId?: string | null;
       /** @enum {string|null} */
       competitionPhase?: 'pool' | 'swiss' | 'bracket' | 'finals' | null;
+      competitionRound?: number;
       /** Format: uuid */
       workshopId?: string | null;
       colorHex?: string | null;

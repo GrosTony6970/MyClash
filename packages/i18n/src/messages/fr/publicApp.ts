@@ -517,6 +517,7 @@ export const publicApp = {
       referee: 'Arbitre',
       eliminationBlock: 'Élimination',
       poolsBlock: 'Poules',
+      poolRoundBlock: 'Poules, tour {round}',
       conflictsWith: 'En conflit avec : {items}',
       live: 'En direct',
       won: 'Gagné {a}–{b}',

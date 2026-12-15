@@ -152,6 +152,11 @@ export interface AssignmentBoardPool {
   bracketMaxRound?: number;
   /** Swiss-only: the round this unit belongs to. Undefined for other kinds. */
   swissRound?: number;
+  /**
+   * A real Pool's pool round (0313): its span ends with its own round's Pools bar
+   * (`poolBarKey`). Undefined for other kinds.
+   */
+  poolRound?: number;
   /** Swiss-only: `swiss_rounds.id`, so the frontend can target the round's clear path. */
   swissRoundId?: string;
   /**
@@ -422,6 +427,8 @@ interface TournamentRow {
 interface PhaseRow {
   id: string;
   tournament_id: string;
+  /** The pool round (0313). */
+  round: number | null;
 }
 
 /** The person embed shared by the pool-member and Swiss-entrant projections. */
@@ -1203,11 +1210,11 @@ export class AssignmentBoardService {
 
     const tournamentIds = tournaments.map((t) => t.id);
     const phases = await this.listPhases(tournamentIds);
-    const phaseToTournament = new Map(phases.map((p) => [p.id, p.tournament_id]));
+    const phaseById = new Map(phases.map((p) => [p.id, p]));
     const tournamentById = new Map(tournaments.map((t) => [t.id, t]));
     const pools = await this.listPools(
       phases.map((p) => p.id),
-      phaseToTournament,
+      phaseById,
       tournamentById,
     );
     const candidates = await this.listCandidates(eventId);
@@ -1715,7 +1722,7 @@ export class AssignmentBoardService {
     if (tournamentIds.length === 0) return [];
     const { data, error } = await this.supabase.service
       .from('phases')
-      .select('id, tournament_id')
+      .select('id, tournament_id, round')
       .in('tournament_id', tournamentIds)
       .eq('type', 'pool');
     if (error) throw databaseFailed('the read of phases', error);
@@ -1724,7 +1731,7 @@ export class AssignmentBoardService {
 
   private async listPools(
     phaseIds: string[],
-    phaseToTournament: Map<string, string>,
+    phaseById: Map<string, PhaseRow>,
     tournamentById: Map<string, TournamentRow>,
   ): Promise<DraftBoardUnit[]> {
     if (phaseIds.length === 0) return [];
@@ -1739,8 +1746,8 @@ export class AssignmentBoardService {
 
     return ((data ?? []) as unknown as PoolRow[]).map((pool) => {
       const matches = pool.matches ?? [];
-      const phaseTournamentId = phaseToTournament.get(pool.phase_id);
-      const tournament = phaseTournamentId ? tournamentById.get(phaseTournamentId) : undefined;
+      const phase = phaseById.get(pool.phase_id);
+      const tournament = phase ? tournamentById.get(phase.tournament_id) : undefined;
       const liceId = matches.find((m) => m.lice_id)?.lice_id ?? null;
       const members = (pool.pool_members ?? []).map((member) => this.boardSeat(pool.id, member));
 
@@ -1749,6 +1756,7 @@ export class AssignmentBoardService {
         name: pool.name,
         tournamentId: tournament?.id ?? '',
         tournamentName: tournament?.name ?? '',
+        poolRound: phase?.round ?? 1,
         liceId,
         members,
         matches: matches.map((match) => ({

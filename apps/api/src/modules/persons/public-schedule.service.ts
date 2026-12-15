@@ -94,6 +94,9 @@ export interface ScheduleMatch {
   /** The Pool this bout belongs to — the key into `PersonSchedule.poolSpans`. Null
    *  for a Swiss or bracket bout. */
   poolId: string | null;
+  /** The pool round of that Pool (0313), whose own Pools bar its span ends with
+   *  (`poolBarKey`); null for a Swiss or bracket bout. A page sent no round reads round 1. */
+  poolRound: number | null;
   poolName: string | null;
   tournamentName: string | null;
   /** Tournament (competition) id — pairs with `phase` to key the scheduled
@@ -204,6 +207,8 @@ export interface PersonSchedule {
 /** A fighter's bout's phase, as `fetchMatches` embeds it. */
 type FighterBoutPhase = {
   type?: string | null;
+  /** The pool round of a Pool phase (0313); 1 for any other. */
+  round?: number | null;
   tournaments: { id: string; name: string; scoring_config_json?: unknown; status?: string } | null;
 } | null;
 
@@ -375,7 +380,7 @@ export class PublicScheduleService {
         lices ( name ),
         bracket_slots ( round ),
         swiss_rounds ( round_number ),
-        phases ( type, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )
+        phases ( type, round, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )
       `,
       )
       .or(filter)
@@ -429,6 +434,7 @@ export class PublicScheduleService {
           outcome: side.outcome,
           isRed: side.isRed,
           poolId: (m['pool_id'] as string | null) ?? null,
+          poolRound: m['pool_id'] ? (phase?.round ?? 1) : null,
           poolName: pool?.name ?? null,
           tournamentName: phase?.tournaments?.name ?? null,
           tournamentId: phase?.tournaments?.id ?? null,

@@ -69,15 +69,35 @@ export function scheduleWorkshops(
  * before the API sent it) keeps the bare Tournament title.
  */
 export function fightGroup(
-  match: Pick<ScheduleMatch, 'tournamentName' | 'phase'>,
-  t: (key: string) => string,
+  match: Pick<ScheduleMatch, 'tournamentName' | 'phase' | 'poolRound'>,
+  t: (key: string, params?: Record<string, string | number>) => string,
 ): { key: string; title: string } {
   const tournament = match.tournamentName ?? t('publicApp.me.hub.competing');
-  const phase = match.phase ? phaseWord(t, match.phase) : null;
+  // A later pool round is a group of its own (0313): "Longsword Open · Pools, round 2".
+  const round = match.phase === 'pool' ? (match.poolRound ?? 1) : 1;
+  const phase =
+    round > 1
+      ? t('publicApp.me.schedule.poolRoundBlock', { round })
+      : match.phase
+        ? phaseWord(t, match.phase)
+        : null;
   return {
-    key: `f:${match.tournamentName ?? ''}:${match.phase ?? ''}`,
+    key: `f:${match.tournamentName ?? ''}:${match.phase ?? ''}${round > 1 ? `:${round}` : ''}`,
     title: phase ? `${tournament} · ${phase}` : tournament,
   };
+}
+
+/**
+ * The key of a competition bar's end (`phaseWindowsFrom`) and of a bout's look-up of it: the
+ * Tournament and the phase, and for the Pools the pool round (0314). A bout or a bar that names no
+ * round, a phone's copy of before the rounds included, is round 1.
+ */
+export function phaseEndKey(
+  tournamentId: string,
+  phase: string,
+  poolRound: number | null | undefined,
+): string {
+  return phase === 'pool' ? `${tournamentId}:pool:${poolRound ?? 1}` : `${tournamentId}:${phase}`;
 }
 
 /** One referee card per pool / bracket-tier assignment (the many per-match

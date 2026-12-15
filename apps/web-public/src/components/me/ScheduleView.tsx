@@ -28,6 +28,7 @@ import {
   fightGroup,
   fightHeaderEnd,
   partitionAtBars,
+  phaseEndKey,
   scheduleWorkshops,
   type RefereeAggregate,
   type ScheduleWorkshop,
@@ -275,7 +276,9 @@ export function ScheduleView({
       const start = item.data.scheduledAt ? new Date(item.data.scheduledAt).getTime() : null;
       const blockEnd =
         item.data.tournamentId && item.data.phase
-          ? (phaseEndByKey?.get(`${item.data.tournamentId}:${item.data.phase}`) ?? null)
+          ? (phaseEndByKey?.get(
+              phaseEndKey(item.data.tournamentId, item.data.phase, item.data.poolRound),
+            ) ?? null)
           : null;
       return {
         pool: item.data.poolName,

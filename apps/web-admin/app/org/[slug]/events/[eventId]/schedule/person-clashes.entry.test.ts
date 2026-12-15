@@ -5,6 +5,7 @@
  * the Fighter's, or the team's, never once per member.
  */
 import { describe, expect, it } from 'vitest';
+import { poolBarKey } from '@myclash/schedule-core';
 import { sideClashes, type PersonClashMatch } from './person-clashes';
 import {
   ANNA,
@@ -21,7 +22,9 @@ import {
 } from './person-clashes.fixtures';
 
 const bars = (tournamentId: string, from: string, to: string) =>
-  new Map([[tournamentId, [{ startMs: Date.parse(at(from)), endMs: Date.parse(at(to)) }]]]);
+  new Map([
+    [poolBarKey(tournamentId, 1), [{ startMs: Date.parse(at(from)), endMs: Date.parse(at(to)) }]],
+  ]);
 const entries = (matches: PersonClashMatch[], poolBars = new Map()) =>
   sideClashes({ matches, poolBars, tz: TZ, words: WORDS });
 

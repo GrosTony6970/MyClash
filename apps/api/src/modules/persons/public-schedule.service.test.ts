@@ -9,6 +9,7 @@ import {
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { resolveNextBoutEnds } from '../schedule/next-bout-end';
 import { resolvePoolBlocks } from '../schedule/pool-block-ends';
+import { poolBarKey } from '@myclash/schedule-core';
 import {
   buildService,
   fighterMatch,
@@ -413,7 +414,7 @@ describe("PublicScheduleService.getSchedule — a fighter's own Match lengths", 
         'blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url), ' +
         'pools ( name, sort_order ), lices ( name ), ' +
         'bracket_slots ( round ), swiss_rounds ( round_number ), ' +
-        'phases ( type, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )',
+        'phases ( type, round, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )',
     );
   });
 
@@ -506,7 +507,7 @@ describe("PublicScheduleService.getSchedule — a fighter's Pools", () => {
     poolBlocks.mockResolvedValue(
       new Map([
         [
-          't-1',
+          poolBarKey('t-1', 1),
           [
             {
               startMs: Date.parse('2027-05-22T07:00:00.000Z'),
@@ -529,6 +530,33 @@ describe("PublicScheduleService.getSchedule — a fighter's Pools", () => {
     expect(schedule.poolSpans.map((s) => [s.poolId, s.startsAt, s.endsAt])).toEqual([
       ['pool-2', '2027-05-22T07:00:00.000Z', '2027-05-22T10:00:00.000Z'],
     ]);
+  });
+
+  it("a round 1 Pool that overruns into round 2's bar does not stretch to its end (0314)", async () => {
+    // Round 1's bar ends at 09:00, round 2's runs 09:00 to 12:00; Laure's Pool 2 ends at 09:33.
+    windowsAre({});
+    poolBouts.mockResolvedValue([
+      blockBout('first', { poolId: 'pool-2' }, '2027-05-22T07:00:00Z', '2027-05-22T07:10:00Z'),
+      blockBout('last', { poolId: 'pool-2' }, '2027-05-22T09:23:00Z', '2027-05-22T09:33:00Z'),
+    ]);
+    const window = (from: string, to: string) => [
+      { startMs: Date.parse(from), endMs: Date.parse(to) },
+    ];
+    poolBlocks.mockResolvedValue(
+      new Map([
+        [poolBarKey('t-1', 1), window('2027-05-22T07:00:00Z', '2027-05-22T09:00:00Z')],
+        [poolBarKey('t-1', 2), window('2027-05-22T09:00:00Z', '2027-05-22T12:00:00Z')],
+      ]),
+    );
+    const { service } = buildService(rows([]), {
+      registrations: [{ id: 'reg-1', tournament_id: 't-1' }],
+      matches: [fighterMatch('p1', null, 'published', { id: 'pool-2', name: 'Pool 2' })],
+    });
+
+    const schedule = await service.getSchedule('e-1', 'p-1', null);
+
+    expect(schedule.matches[0]?.poolRound).toBe(1);
+    expect(schedule.poolSpans.map((s) => s.endsAt)).toEqual(['2027-05-22T09:33:00.000Z']);
   });
 
   /**

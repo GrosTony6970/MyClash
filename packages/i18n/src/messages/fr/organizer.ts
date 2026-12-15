@@ -2493,6 +2493,8 @@ export const organizer = {
         "Rien n'a été placé sur la grille. Statut par bloc ci-dessous — corrigez les blocs signalés et réessayez.",
       diagNoMatches: ' · aucun match dans cette compétition — le tirage a-t-il été effectué ?',
       diagNoLices: ' · le bloc demande 0 lice',
+      poolRoundOverlaps:
+        '{bar} commence avant la fin du tour de poules précédent : ses combattants ne sont pas encore connus.',
       dayTab: 'Jour {n}',
       noBlocksForDay:
         'Aucun bloc pour ce jour. Utilisez « Générer le programme » ou ajoutez des blocs manuellement.',

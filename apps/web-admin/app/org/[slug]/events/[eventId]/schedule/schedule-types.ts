@@ -57,6 +57,8 @@ export interface ProgrammeBlockRow {
 export interface PoolBarRow {
   /** The Tournament the bar is for. */
   competitionId: string;
+  /** The pool round the bar places (0314): a Pool ends with its own round's bar. */
+  competitionRound: number;
   dayIndex: number;
   startTime: string;
   endTime: string;
@@ -151,6 +153,11 @@ export interface ScheduleMatch {
    *  on the grid card. Null for bracket / finals matches. */
   poolId: string | null;
   poolName: string | null;
+  /**
+   * The pool round of a Pool bout (0313): its Pool ends with its own round's bar. Null for a
+   * Swiss or bracket bout; absent from an answer of before the rounds, which reads as round 1.
+   */
+  poolRound?: number | null;
   /** The bout's Phase: a Swiss or bracket phase is one block on the person check. */
   phaseId: string | null;
   /** The bout's Tournament: its Pool-phase bars (`PoolBarRow`) are keyed by it. */

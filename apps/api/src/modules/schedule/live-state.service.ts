@@ -306,6 +306,7 @@ export class LiveStateService {
       label: r['label'] as string,
       competitionId: (r['competition_id'] as string | null) ?? null,
       competitionPhase: (r['competition_phase'] as ProgrammePhase | null) ?? null,
+      competitionRound: (r['competition_round'] as number | null) ?? 1,
       workshopId: (r['workshop_id'] as string | null) ?? null,
       liceCount: r['lice_count'] as number,
       startTime: r['start_time'] as string,

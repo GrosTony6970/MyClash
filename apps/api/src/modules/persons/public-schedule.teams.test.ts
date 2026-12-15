@@ -222,7 +222,7 @@ describe("PublicScheduleService.getSchedule — a member's team Matches", () => 
         'red_team:teams!matches_red_team_id_fkey(id,name,color,logo_url),' +
         'blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url), ' +
         'pools ( name, sort_order ), lices ( name ), bracket_slots ( round ), swiss_rounds ( round_number ), ' +
-        'phases ( type, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )',
+        'phases ( type, round, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )',
     ]);
     // Her rows, in one read: the retired ones for who fought, the live ones her seats.
     expect(filtersFor(db.from, 'team_slots', 'in')[0]).toEqual(['person_id', ['p-anna']]);

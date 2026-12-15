@@ -5,6 +5,7 @@
  * this the banner's live group and the server's group disagreed about the same duty.
  */
 import { describe, expect, it } from 'vitest';
+import { poolBarKey } from '@myclash/schedule-core';
 import type { RefereeConflictMatch } from './referee-conflict-rows';
 import { build, codesOf, denisIs, match, onBout, onPool } from './referee-conflict-rows.fixtures';
 
@@ -52,11 +53,11 @@ describe('buildRefereeConflictRows — a Fighter’s Pool span', () => {
     };
     const bar = { startMs: Date.parse(at('13:00')), endMs: Date.parse(at('14:00')) };
     expect(build(args)).toEqual([]);
-    expect(codesOf(build({ ...args, poolBars: new Map([['t-longsword', [bar]]]) }))).toEqual([
-      ['own_pool_span'],
-    ]);
+    expect(
+      codesOf(build({ ...args, poolBars: new Map([[poolBarKey('t-longsword', 1), [bar]]]) })),
+    ).toEqual([['own_pool_span']]);
     // Another Tournament's bar is not this Pool's.
-    expect(build({ ...args, poolBars: new Map([['t-rapier', [bar]]]) })).toEqual([]);
+    expect(build({ ...args, poolBars: new Map([[poolBarKey('t-rapier', 1), [bar]]]) })).toEqual([]);
   });
 });
 
@@ -82,7 +83,7 @@ describe('buildRefereeConflictRows — a Pool crew keeps its hull', () => {
       matches: [inPool1('P1a', '13:00'), elsewhere('13:30')],
       assignments: [onPool('p1')],
       registrations: [denisIs('reg-red-P2a')],
-      poolBars: new Map([['t-longsword', [bar]]]),
+      poolBars: new Map([[poolBarKey('t-longsword', 1), [bar]]]),
     });
     expect(rows).toEqual([]);
   });

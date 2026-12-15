@@ -4,6 +4,7 @@ import {
   fightGroup,
   fightHeaderEnd,
   partitionAtBars,
+  phaseEndKey,
   refereeAssignmentKey,
   scheduleWorkshops,
 } from './schedule-model';
@@ -100,6 +101,26 @@ describe('fightGroup', () => {
   it('keeps the bare Tournament title for a bout with no phase', () => {
     expect(fightGroup(open(null), t).title).toBe('Longsword Open');
     expect(fightGroup({ tournamentName: null, phase: null }, t).title).toBe('Competing');
+  });
+
+  it('puts a later pool round in its own group, with its round (0313)', () => {
+    const words = (key: string, params?: Record<string, string | number>) =>
+      key === 'publicApp.me.schedule.poolRoundBlock' ? `Pools, round ${params?.['round']}` : t(key);
+    const first = fightGroup({ ...open('pool'), poolRound: 1 }, words);
+    const second = fightGroup({ ...open('pool'), poolRound: 2 }, words);
+    expect(second.title).toBe('Longsword Open · Pools, round 2');
+    expect(second.key).not.toBe(first.key);
+    // A phone's copy of before the rounds sends no round: round 1's group, as before.
+    expect(fightGroup(open('pool'), words)).toEqual(first);
+  });
+});
+
+describe('phaseEndKey', () => {
+  it("keys a Pools bar by its round, and reads no round as round 1 (a phone's old copy)", () => {
+    expect(phaseEndKey('t-1', 'pool', undefined)).toBe(phaseEndKey('t-1', 'pool', 1));
+    expect(phaseEndKey('t-1', 'pool', null)).toBe(phaseEndKey('t-1', 'pool', 1));
+    expect(phaseEndKey('t-1', 'pool', 2)).not.toBe(phaseEndKey('t-1', 'pool', 1));
+    expect(phaseEndKey('t-1', 'bracket', 2)).toBe(phaseEndKey('t-1', 'bracket', 1));
   });
 });
 

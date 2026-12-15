@@ -58,6 +58,7 @@ const loaded = (sides: SidePeople[]): RefereeConflictInputsResult => ({
 /** Anna's Pool bar runs 13:00–15:00 on New York's clock: her Pool meets Lyon's bout. */
 const BAR: PoolBarRow = {
   competitionId: 't-ls',
+  competitionRound: 1,
   dayIndex: 0,
   startTime: '13:00',
   endTime: '15:00',

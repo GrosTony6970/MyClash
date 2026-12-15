@@ -106,6 +106,9 @@ const programmeBlockSchema = z
     label: z.string().min(1),
     competitionId: z.uuid().nullish(),
     competitionPhase: z.enum(['pool', 'swiss', 'bracket', 'finals']).nullish(),
+    // The pool round of a Pools bar (0314). Left out on a bar that exists, its stored round stays:
+    // a page opened before the rounds sends none, and must not move round 2's bar to round 1.
+    competitionRound: z.number().int().min(1).max(3).optional(),
     workshopId: z.uuid().nullish(),
     liceCount: z.number().int().min(0),
     startTime: z.string().regex(HH_MM),
@@ -212,6 +215,7 @@ const createBlockSchema = z
     liceCount: z.number().int().min(0).optional(),
     competitionId: z.uuid().nullish(),
     competitionPhase: z.enum(['pool', 'swiss', 'bracket', 'finals']).nullish(),
+    competitionRound: z.number().int().min(1).max(3).optional(),
     workshopId: z.uuid().nullish(),
     colorHex: z.string().regex(HEX_COLOR).nullish(),
   })

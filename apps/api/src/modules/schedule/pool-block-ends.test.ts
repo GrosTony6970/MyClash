@@ -6,6 +6,7 @@ import type * as EventClock from '../../common/event-clock';
 import { OwnWordsError } from '../../common/log-reason';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { poolBarKey } from '@myclash/schedule-core';
 import { resolvePoolBlocks } from './pool-block-ends';
 
 // The real clock, watched: which owner places a bar is part of what is tested.
@@ -62,7 +63,7 @@ describe('resolvePoolBlocks', () => {
     expect(blocks).toEqual(
       new Map([
         [
-          't-long',
+          poolBarKey('t-long', 1),
           [
             { startMs: at('2027-05-22T07:00:00Z'), endMs: at('2027-05-22T10:00:00Z') },
             { startMs: at('2027-05-23T07:00:00Z'), endMs: at('2027-05-23T08:00:00Z') },
@@ -72,7 +73,7 @@ describe('resolvePoolBlocks', () => {
     );
     expect(log.warn).not.toHaveBeenCalled();
     expect(selectsFor(supabase.from, 'event_programme_blocks')).toEqual([
-      'competition_id, day_index, start_time, end_time',
+      'competition_id, competition_round, day_index, start_time, end_time',
     ]);
     expect(filtersFor(supabase.from, 'event_programme_blocks', 'eq')).toEqual([
       ['event_id', EVENT],
@@ -81,6 +82,18 @@ describe('resolvePoolBlocks', () => {
     ]);
     expect(filtersFor(supabase.from, 'event_programme_blocks', 'in')).toEqual([
       ['competition_id', ['t-long']],
+    ]);
+  });
+
+  it('keys each pool round of a Tournament apart (0314)', async () => {
+    const second = bar({ competition_round: 2, start_time: '13:30:00', end_time: '16:00:00' });
+    const { client } = db({ rows: [bar({}), second] });
+    const blocks = await resolvePoolBlocks(client, { warn: vi.fn() }, EVENT, ['t-long']);
+    expect(blocks.get(poolBarKey('t-long', 1))).toEqual([
+      { startMs: at('2027-05-22T07:00:00Z'), endMs: at('2027-05-22T10:00:00Z') },
+    ]);
+    expect(blocks.get(poolBarKey('t-long', 2))).toEqual([
+      { startMs: at('2027-05-22T11:30:00Z'), endMs: at('2027-05-22T14:00:00Z') },
     ]);
   });
 
@@ -107,7 +120,7 @@ describe('resolvePoolBlocks', () => {
 
     const blocks = await resolvePoolBlocks(client, { warn: vi.fn() }, EVENT, ['t-long']);
 
-    expect(blocks.get('t-long')).toEqual([
+    expect(blocks.get(poolBarKey('t-long', 1))).toEqual([
       { startMs: at('2027-05-22T18:00:00Z'), endMs: at('2027-05-22T22:00:00Z') },
     ]);
     expect(vi.mocked(barInstant).mock.calls).toEqual([

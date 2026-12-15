@@ -28,6 +28,8 @@ interface PhaseRow {
   id: string;
   type: string;
   tournament_id: string;
+  /** The pool round of a Pool phase (0313); 1 for any other. */
+  round: number | null;
   /**
    * Bracket-type phases stash `bracketSize` (and `mainBracketSize` for
    * double-elim) here at bracket-generation time — see
@@ -122,7 +124,7 @@ export class ScheduleGridService {
     // buildRoundCode to resolve round labels (R16/QF/SF/F) instead of B{round}.
     const { data: phasesData, error: phasesErr } = await this.supabase.service
       .from('phases')
-      .select('id, type, tournament_id, config_json')
+      .select('id, type, tournament_id, round, config_json')
       .in('tournament_id', tournamentIds);
     if (phasesErr) throw databaseFailed('the read of phases', phasesErr);
     const phases = ((phasesData ?? []) as PhaseRow[]).filter((p) => Boolean(p.id));
@@ -266,6 +268,7 @@ export class ScheduleGridService {
         phaseType: phase?.type ?? null,
         poolId: m.pool_id,
         poolName: pool?.name ?? null,
+        poolRound: m.pool_id ? (phase?.round ?? 1) : null,
         phaseId: m.phase_id,
         tournamentId: phase?.tournament_id ?? null,
         outcome: boardOutcome(m),

@@ -1,9 +1,10 @@
-import { barDay, barInstant, type TimeWindowMs } from '@myclash/schedule-core';
+import { barDay, barInstant, poolBarKey, type TimeWindowMs } from '@myclash/schedule-core';
 import { hhmmToMinutes } from './programme-block-slots';
 import type { PoolBarRow } from './schedule-types';
 
 /**
- * The Pool-phase bars as instants, keyed by Tournament: what `blockSpans` stretches a Pool by
+ * The Pool-phase bars as instants, keyed by Tournament and pool round (`poolBarKey`, 0314): what
+ * `blockSpans` stretches a Pool by
  * (operator, 2026-11-27). The board's person check and its live referee check both read it.
  *
  * A bar's HH:MM is on the Event's clock (`barDay` / `barInstant`, the one owner of "a bar →
@@ -29,7 +30,8 @@ export function poolBarWindows(
     const end = day && barInstant(day, hhmmToMinutes(bar.endTime), tz);
     if (!start || !end) continue;
     const window = { startMs: Date.parse(start), endMs: Date.parse(end) };
-    byTournament.set(bar.competitionId, [...(byTournament.get(bar.competitionId) ?? []), window]);
+    const key = poolBarKey(bar.competitionId, bar.competitionRound);
+    byTournament.set(key, [...(byTournament.get(key) ?? []), window]);
   }
   return byTournament;
 }

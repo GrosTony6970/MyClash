@@ -4,6 +4,7 @@ import {
   blockKeyOf,
   blockSpans,
   busyBlocks,
+  poolBarKey,
   type BlockPhase,
   type OwnBout,
   type SpanBout,
@@ -34,11 +35,11 @@ export async function fightSpans(
   eventId: string,
   matches: readonly ScheduleMatch[],
 ): Promise<{ poolSpans: PoolSpan[]; phaseSpans: PhaseSpan[] }> {
-  const { pools, phases, tournamentOf } = blocksNamed(matches);
+  const { pools, phases, barOf, tournamentIds } = blocksNamed(matches);
   const [poolBouts, phaseBouts, bars] = await Promise.all([
     resolvePoolBouts(db, logger, eventId, [...pools.keys()]),
     resolvePhaseBouts(db, logger, eventId, [...phases.keys()]),
-    resolvePoolBlocks(db, logger, eventId, [...new Set(tournamentOf.values())]),
+    resolvePoolBlocks(db, logger, eventId, [...tournamentIds]),
   ]);
   const keyed = (bout: BlockBoutWindow, phase: BlockPhase | undefined): SpanBout[] => {
     const blockKey = blockKeyOf({ ...bout, phase });
@@ -49,7 +50,7 @@ export async function fightSpans(
       ...poolBouts.flatMap((bout) => keyed(bout, 'pool')),
       ...phaseBouts.flatMap((bout) => keyed(bout, phases.get(bout.phaseId)?.kind)),
     ],
-    new Map([...tournamentOf].map(([poolId, t]) => [poolId, bars.get(t) ?? []])),
+    new Map([...barOf].map(([poolId, key]) => [poolId, bars.get(key) ?? []])),
   );
   const busy = busyBlocks(matches, spans, teamBracketBouts(matches, phaseBouts));
 
@@ -127,7 +128,9 @@ function teamBracketBouts(
 function blocksNamed(matches: readonly ScheduleMatch[]) {
   const pools = new Map<string, Omit<PoolSpan, 'startsAt' | 'endsAt'>>();
   const phases = new Map<string, Omit<PhaseSpan, 'startsAt' | 'endsAt'>>();
-  const tournamentOf = new Map<string, string>();
+  // Each Pool's bar key (`poolBarKey`): its Tournament and its own pool round (0314).
+  const barOf = new Map<string, string>();
+  const tournamentIds = new Set<string>();
   for (const m of matches) {
     if (m.poolId) {
       pools.set(m.poolId, {
@@ -135,7 +138,10 @@ function blocksNamed(matches: readonly ScheduleMatch[]) {
         poolName: m.poolName,
         tournamentName: m.tournamentName,
       });
-      if (m.tournamentId) tournamentOf.set(m.poolId, m.tournamentId);
+      if (m.tournamentId) {
+        barOf.set(m.poolId, poolBarKey(m.tournamentId, m.poolRound));
+        tournamentIds.add(m.tournamentId);
+      }
     } else if (m.phase === 'bracket' || m.phase === 'swiss') {
       phases.set(m.phaseId, {
         phaseId: m.phaseId,
@@ -144,7 +150,7 @@ function blocksNamed(matches: readonly ScheduleMatch[]) {
       });
     }
   }
-  return { pools, phases, tournamentOf };
+  return { pools, phases, barOf, tournamentIds };
 }
 
 const isoOf = (ms: number | null): string | null =>

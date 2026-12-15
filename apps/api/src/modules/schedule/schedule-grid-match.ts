@@ -45,6 +45,11 @@ export interface ScheduleGridMatch {
    *  matches by pool. Null for bracket / finals matches. */
   poolId: string | null;
   poolName: string | null;
+  /**
+   * The pool round of a Pool bout (0313): the board ends its Pool with its own round's bar
+   * (`poolBarKey`). Null for a Swiss or bracket bout.
+   */
+  poolRound: number | null;
   /** The bout's Phase: a Swiss or bracket phase is one block on the board's person check. */
   phaseId: string | null;
   /** The bout's Tournament: a Pool-phase programme bar is keyed by it. */

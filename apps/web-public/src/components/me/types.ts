@@ -39,6 +39,9 @@ export interface ScheduleMatch {
   /** The bout's Pool — the key into `PersonSchedule.poolSpans`. Null for a Swiss or
    *  bracket bout; absent in a copy cached before the API sent it. */
   poolId?: string | null;
+  /** The pool round of that Pool (0313): its header ends with its own round's bar. Absent in a
+   *  copy cached before the rounds, which reads as round 1 (`phaseEndKey`). */
+  poolRound?: number | null;
   poolName: string | null;
   tournamentName: string | null;
   /** Tournament (competition) id — pairs with `phase` to key the scheduled

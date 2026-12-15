@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { barDay, barInstant } from './bar-clock';
+import { barDay, barInstant, poolBarKey } from './bar-clock';
+
+describe('poolBarKey', () => {
+  it('parts the rounds of one Tournament, and reads no round as round 1', () => {
+    expect(poolBarKey('t-1', 2)).not.toBe(poolBarKey('t-1', 1));
+    expect(poolBarKey('t-1', null)).toBe(poolBarKey('t-1', 1));
+    expect(poolBarKey('t-1', undefined)).toBe(poolBarKey('t-1', 1));
+    expect(poolBarKey('t-2', 1)).not.toBe(poolBarKey('t-1', 1));
+  });
+});
 
 describe('barDay', () => {
   it('counts calendar days from the first day', () => {

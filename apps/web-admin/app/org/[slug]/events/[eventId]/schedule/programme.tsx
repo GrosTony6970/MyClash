@@ -21,6 +21,7 @@ import {
   timeToMin,
 } from './programme-timeline';
 import { loadPlannerBlocks } from './schedule-reads';
+import { savedBlockOf } from './programme-payload';
 import { mutateSchedule, refusalText } from './schedule-mutations';
 import { ProgrammeSheetInputs } from './sheet-inputs';
 import type { ProgrammeSheet } from './useProgrammeSheet';
@@ -241,20 +242,7 @@ export function ProgrammePlanner({
     // a fresh suggestion can persist it without waiting for setBlocks
     // to flush through React's render cycle.
     const source = blocksOverride ?? blocks;
-    const payloadBlocks = source.map((b) => ({
-      id: b.id,
-      dayIndex: b.dayIndex,
-      sortOrder: b.sortOrder,
-      blockType: b.blockType,
-      label: b.label,
-      competitionId: b.competitionId,
-      competitionPhase: b.competitionPhase,
-      workshopId: b.workshopId,
-      liceCount: b.liceCount,
-      startTime: b.startTime,
-      endTime: b.endTime,
-      colorHex: b.colorHex ?? null,
-    }));
+    const payloadBlocks = source.map(savedBlockOf);
     // Through the board's own transport, which throws on a refusal — the
     // contract the three callers below already rely on.
     const saved = await mutateSchedule<ProgrammeBlock[]>(
@@ -396,6 +384,7 @@ export function ProgrammePlanner({
       dayIndex: activeDay,
       sortOrder,
       blockType: 'admin',
+      competitionRound: 1,
       label: '',
       competitionId: null,
       competitionPhase: null,
@@ -542,6 +531,15 @@ export function ProgrammePlanner({
             {generateResult.matchesScheduled === 0 && (
               <div className="mt-1">{t('organizer.schedulePage.planner.generatedNothing')}</div>
             )}
+            {generateResult.warnings
+              .filter((w) => w.code === 'pool_round_overlaps')
+              .map((w) => (
+                <div key={w.blockId} className="mt-1 text-warning" role="status">
+                  {t('organizer.schedulePage.planner.poolRoundOverlaps', {
+                    bar: blocks.find((b) => b.id === w.blockId)?.label ?? '',
+                  })}
+                </div>
+              ))}
             {generateResult.blockDiagnostics && generateResult.blockDiagnostics.length > 0 && (
               <ul className="mt-2 space-y-0.5 text-xs">
                 {generateResult.blockDiagnostics.map((d) => {

@@ -180,7 +180,7 @@ describe('the referee board under a Pool bar (call 19 (b))', () => {
   it('reads the bars once, for the Tournaments that hold a Pool only', async () => {
     await service.getBoard('event-1');
     expect(selectsFor(supabase.from, 'event_programme_blocks')).toEqual([
-      'competition_id, day_index, start_time, end_time',
+      'competition_id, competition_round, day_index, start_time, end_time',
     ]);
     expect(filtersFor(supabase.from, 'event_programme_blocks', 'in')).toEqual([
       ['competition_id', ['t-open', 't-sabre']],

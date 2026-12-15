@@ -10,6 +10,7 @@
  * at 16:00, the Final at 17:00). Every bout is ten minutes.
  */
 import { describe, expect, it } from 'vitest';
+import { poolBarKey } from '@myclash/schedule-core';
 import type { AssignmentBoardPool } from './assignment-board.service';
 import { groupIdOf, spanIdOf } from './block-commitments';
 import {
@@ -21,6 +22,7 @@ import {
   judge,
   ms,
   poolA,
+  roundBars,
   seat,
   spanOf,
   spans,
@@ -48,8 +50,23 @@ describe('(b) a Pool reaches the end of the programme bar it overlaps', () => {
     expect(spanOf('paul', units, { poolBars: bars(['13:00', '15:00']) })?.window?.endMs).toBe(
       ms('10:20'),
     );
-    const sabre = new Map([['t-sabre', [{ startMs: ms('09:00'), endMs: ms('12:00') }]]]);
+    const sabre = new Map([
+      [poolBarKey('t-sabre', 1), [{ startMs: ms('09:00'), endMs: ms('12:00') }]],
+    ]);
     expect(spanOf('paul', units, { poolBars: sabre })?.window?.endMs).toBe(ms('10:20'));
+  });
+
+  it("a round 1 Pool that overruns to 13:35 does not stretch to round 2's bar (0314)", () => {
+    // Round 1's bar runs 09:00 to 12:00, round 2's 13:30 to 16:00. Pool A's last bout ends 13:35.
+    const units = [poolA([bout('a3', '13:25', 'reg-lea', 'reg-marc')])];
+    const poolBars = new Map([...bars(['09:00', '12:00']), ...roundBars(2, ['13:30', '16:00'])]);
+    expect(spanOf('paul', units, { poolBars })?.window?.endMs).toBe(ms('13:35'));
+  });
+
+  it("a round 2 Pool ends with round 2's bar, never round 1's", () => {
+    const units = [{ ...poolA(), poolRound: 2 }];
+    const poolBars = new Map([...bars(['09:30', '18:00']), ...roundBars(2, ['09:30', '12:00'])]);
+    expect(spanOf('paul', units, { poolBars })?.window?.endMs).toBe(ms('12:00'));
   });
 
   it('stretches the Pool span only: a Pool crew keeps the hull of its bouts', () => {

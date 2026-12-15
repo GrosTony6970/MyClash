@@ -522,6 +522,7 @@ export const publicApp = {
       eliminationBlock: 'Elimination',
       /** A fighter's Pool phase, as a schedule group names it: "Longsword Open · Pools". */
       poolsBlock: 'Pools',
+      poolRoundBlock: 'Pools, round {round}',
       conflictsWith: 'Conflicts with: {items}',
       live: 'Live',
       won: 'Won {a}–{b}',

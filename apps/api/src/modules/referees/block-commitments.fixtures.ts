@@ -7,6 +7,7 @@ import {
   checkReferee,
   type RefereeCommitment,
 } from '@myclash/rulesets/scheduling/referee-checker';
+import { poolBarKey } from '@myclash/schedule-core';
 import type { AssignmentBoardPool } from './assignment-board.service';
 import type { CommitmentInputs } from './block-commitments';
 import { boardClock, buildCommitments, type unitTarget } from './event-commitments';
@@ -118,9 +119,17 @@ export const spanOf = (
   over = {},
 ): FightPool | undefined => spans(units, over).find((c) => c.personId === personId);
 
-/** Pool bars of Longsword, as `resolvePoolBlocks` keys them: by Tournament. */
-export const bars = (...windows: Array<[string, string]>) =>
-  new Map([['t-ls', windows.map(([from, to]) => ({ startMs: ms(from), endMs: ms(to) }))]]);
+/** Pool bars of Longsword's round 1, as `resolvePoolBlocks` keys them: by Tournament and round. */
+export const bars = (...windows: Array<[string, string]>) => roundBars(1, ...windows);
+
+/** Pool bars of one pool round of Longsword (0314). */
+export const roundBars = (round: number, ...windows: Array<[string, string]>) =>
+  new Map([
+    [
+      poolBarKey('t-ls', round),
+      windows.map(([from, to]) => ({ startMs: ms(from), endMs: ms(to) })),
+    ],
+  ]);
 
 export const SWITCHES = {
   ownPool: true,

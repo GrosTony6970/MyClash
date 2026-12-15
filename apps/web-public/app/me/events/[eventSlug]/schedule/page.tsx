@@ -13,6 +13,7 @@ import {
 } from '@/components/me/EventHubChrome';
 import { ReadFailed } from '@/components/me/ReadFailed';
 import { ScheduleView } from '@/components/me/ScheduleView';
+import { phaseEndKey } from '@/components/me/schedule-model';
 import { useMyEvents, useProgramme } from '@/components/me/hooks';
 import { useMySchedule } from '@/components/me/use-my-schedule';
 import type { ProgrammeContextRow } from '@/components/me/types';
@@ -22,8 +23,8 @@ const DEFAULT_TZ = 'Europe/Paris';
 // windows are already represented by the user's own bouts + workshops.
 const CONTEXT_BLOCK_TYPES = new Set<ProgrammeBlock['blockType']>(['break', 'admin']);
 
-/** Scheduled end (epoch ms) of every competition phase block, keyed
- *  `${competitionId}:${competitionPhase}`. A fight group's header ends no earlier
+/** Scheduled end (epoch ms) of every competition phase block, keyed by `phaseEndKey`
+ *  (Tournament, phase, and a Pools bar's round). A fight group's header ends no earlier
  *  than its block (e.g. 11:30, rounded up by the generator), and later when a bout
  *  runs past it. Same wall-clock→UTC path as `toContextRows`. */
 function phaseWindowsFrom(
@@ -43,7 +44,7 @@ function phaseWindowsFrom(
     if (!endIso) continue;
     const endMs = new Date(endIso).getTime();
     if (Number.isNaN(endMs)) continue;
-    const key = `${block.competitionId}:${block.competitionPhase}`;
+    const key = phaseEndKey(block.competitionId, block.competitionPhase, block.competitionRound);
     const prev = map.get(key);
     // Keep the latest end if a phase is split across multiple blocks.
     if (prev == null || endMs > prev) map.set(key, endMs);

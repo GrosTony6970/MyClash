@@ -57,7 +57,7 @@ export interface ScheduleBootstrap {
 
 /** A programme row as `/events/:id/programme` sends it: the bar, and what competition it is for. */
 type ProgrammeRow = ProgrammeBlockRow &
-  Partial<Pick<ProgrammeBlock, 'competitionId' | 'competitionPhase'>>;
+  Partial<Pick<ProgrammeBlock, 'competitionId' | 'competitionPhase' | 'competitionRound'>>;
 
 /** A refused read: which endpoint said no, and what it said. */
 export interface ReadFailure {
@@ -95,6 +95,7 @@ export function poolBarsOnly(blocks: readonly ProgrammeRow[]): PoolBarRow[] {
       ? [
           {
             competitionId: b.competitionId,
+            competitionRound: b.competitionRound ?? 1,
             dayIndex: b.dayIndex,
             startTime: b.startTime,
             endTime: b.endTime,

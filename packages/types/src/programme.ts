@@ -10,6 +10,11 @@ export interface ProgrammeBlock {
   label: string;
   competitionId: string | null;
   competitionPhase: ProgrammePhase | null;
+  /**
+   * The pool round a Pools bar places (0314): each round has its own bar. 1 for every bar that
+   * is not a Pools bar.
+   */
+  competitionRound: number;
   workshopId: string | null;
   liceCount: number;
   startTime: string;
@@ -21,6 +26,11 @@ export interface ProgrammeBlock {
 
 export interface BlockWarning {
   blockId: string;
+  /**
+   * A warning a screen words itself: `pool_round_overlaps`, a Pools bar of a round that starts
+   * before the round before it ends (S2 part 2, call 6). Absent on an overflow warning.
+   */
+  code?: 'pool_round_overlaps';
   message: string;
   suggestedEndTime: string;
   overflowMinutes: number;

@@ -2501,6 +2501,8 @@ export const organizer = {
         'Nothing landed on the grid. Per-block status below — fix the flagged blocks and try again.',
       diagNoMatches: ' · no matches in this competition — has the draw run?',
       diagNoLices: ' · block requested 0 lices',
+      poolRoundOverlaps:
+        '{bar} starts before the pool round before it ends: its Fighters are not known yet.',
       dayTab: 'Day {n}',
       noBlocksForDay: 'No blocks for this day. Use Generate schedule or add blocks manually.',
       addBlock: '+ Add block',

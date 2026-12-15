@@ -21,6 +21,7 @@ import type { RefereeCommitment } from '@myclash/rulesets/scheduling/referee-che
 import {
   blockSpans,
   eliminationEnd,
+  poolBarKey,
   type BlockSpan,
   type SpanBout,
   type TimeWindowMs,
@@ -39,7 +40,8 @@ export interface CommitmentInputs extends SideFighters {
   assignments: readonly BoardAssignmentRow[];
   sessions: readonly WorkshopSessionCommitments[];
   /**
-   * The Pool-phase programme bars, keyed by Tournament id (`resolvePoolBlocks`): a Pool's span
+   * The Pool-phase programme bars, keyed by Tournament and pool round (`resolvePoolBlocks`,
+   * `poolBarKey`): a Pool's span
    * ends no earlier than the end of a bar it overlaps. Required, so no builder forgets them.
    */
   poolBars: ReadonlyMap<string, readonly TimeWindowMs[]>;
@@ -162,7 +164,9 @@ function spansOf(
   for (const [blockKey, units] of blocks) {
     for (const unit of units) {
       const poolId = (unit.kind ?? 'pool') === 'pool' ? unit.id : null;
-      if (poolId !== null) barsByPool.set(poolId, poolBars.get(unit.tournamentId) ?? []);
+      if (poolId !== null) {
+        barsByPool.set(poolId, poolBars.get(poolBarKey(unit.tournamentId, unit.poolRound)) ?? []);
+      }
       for (const bout of unit.matches) {
         const window = boutWindowMs(bout);
         bouts.push({

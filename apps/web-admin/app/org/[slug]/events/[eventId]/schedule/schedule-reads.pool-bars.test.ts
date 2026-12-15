@@ -44,7 +44,13 @@ const PROGRAMME = [
   bar('lunch', { blockType: 'break', competitionId: null, competitionPhase: null }),
   bar('no-tournament', { competitionId: null }),
 ];
-const POOL_BAR = { competitionId: 't-ls', dayIndex: 1, startTime: '09:00', endTime: '12:00' };
+const POOL_BAR = {
+  competitionId: 't-ls',
+  competitionRound: 1,
+  dayIndex: 1,
+  startTime: '09:00',
+  endTime: '12:00',
+};
 
 describe('poolBarsOnly', () => {
   it("keeps a competition's Pool-phase bars, with their Tournament, and nothing else", () => {

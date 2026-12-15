@@ -2,6 +2,7 @@ import { BadRequestException, type Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 import { barDay, barInstant, readEventClock } from '../../common/event-clock';
+import { poolBarKey } from '@myclash/schedule-core';
 
 /**
  * A fighter's Pool ends no earlier than its programme block (operator, 2026-11-27).
@@ -26,6 +27,7 @@ export interface BlockWindow {
 
 interface BarRow {
   competition_id: string;
+  competition_round: number | null;
   day_index: number;
   start_time: string;
   end_time: string;
@@ -42,7 +44,8 @@ function barEdge(day: string, time: string, zone: string): string | null {
 }
 
 /**
- * The Pool-phase bars of these Tournaments, keyed by Tournament id. No Tournament reads
+ * The Pool-phase bars of these Tournaments, keyed by Tournament and pool round (`poolBarKey`,
+ * 0314): a round 1 Pool that overruns ends with round 1's bar, never with round 2's. No Tournament reads
  * nothing. A failed read is refused or a fault (`databaseFailed`), and a bar that cannot be
  * placed on the Event's clock is a 400 naming the Event (ruling 1138): read as "no bar", every
  * Pool would end at its last bout and its Fighters would look free while the bar still runs. An
@@ -60,7 +63,7 @@ export async function resolvePoolBlocks(
     readEventClock(db, eventId, logger),
     db
       .from('event_programme_blocks')
-      .select('competition_id, day_index, start_time, end_time')
+      .select('competition_id, competition_round, day_index, start_time, end_time')
       .eq('event_id', eventId)
       .eq('block_type', 'competition')
       .eq('competition_phase', 'pool')
@@ -77,7 +80,8 @@ export async function resolvePoolBlocks(
       );
     }
     const window = { startMs: Date.parse(start), endMs: Date.parse(end) };
-    byTournament.set(row.competition_id, [...(byTournament.get(row.competition_id) ?? []), window]);
+    const key = poolBarKey(row.competition_id, row.competition_round);
+    byTournament.set(key, [...(byTournament.get(key) ?? []), window]);
   }
   return byTournament;
 }

@@ -51,7 +51,13 @@ import {
   type RefereeVerdict,
   type StoredRefereeReason,
 } from '@myclash/rulesets/scheduling/referee-checker';
-import { blockSpans, hullMs, matchWindowMs, type TimeWindowMs } from '@myclash/schedule-core';
+import {
+  blockSpans,
+  hullMs,
+  matchWindowMs,
+  poolBarKey,
+  type TimeWindowMs,
+} from '@myclash/schedule-core';
 import type { TeamMemberPerson } from '@myclash/types/team-view';
 import { hhmmInZone } from './conflict-detection';
 
@@ -70,12 +76,14 @@ export interface RefereeConflictMatch {
   blueSideId: string | null;
   poolId: string | null;
   poolName: string | null;
-  /** The Pool-phase bars are keyed by it. */
+  /** The Pool-phase bars are keyed by it, and by the Pool's round. */
   tournamentId: string | null;
+  /** The pool round of a Pool bout (0313); absent or null reads as round 1. */
+  poolRound?: number | null;
   tournamentName: string | null;
 }
 
-/** The Pool-phase bars as instants, by Tournament (`poolBarWindows`). */
+/** The Pool-phase bars as instants, by Tournament and round (`poolBarWindows`). */
 type PoolBars = ReadonlyMap<string, readonly TimeWindowMs[]>;
 
 /** One referee duty. Mirrors the API payload. */
@@ -173,8 +181,9 @@ function fightPoolWindow(
   bouts: readonly RefereeConflictMatch[],
   poolBars: PoolBars,
 ): TimeWindowMs | null {
-  const tournamentId = bouts.find((b) => b.tournamentId)?.tournamentId;
-  const bars = new Map([[poolId, (tournamentId && poolBars.get(tournamentId)) || []]]);
+  const named = bouts.find((b) => b.tournamentId);
+  const key = named?.tournamentId ? poolBarKey(named.tournamentId, named.poolRound) : undefined;
+  const bars = new Map([[poolId, (key && poolBars.get(key)) || []]]);
   const spanBouts = bouts.map((bout) => {
     const window = windowOf(bout);
     return {
