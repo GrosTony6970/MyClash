@@ -781,8 +781,11 @@ describe('PhasesService', () => {
       // One decoy per filter on the lookup: another tournament's pool phase,
       // and this tournament's BRACKET phase. Neither is this tournament's pool
       // phase — and dropping either filter finds one of them and walks on into
-      // a `tournaments` read that is not seeded at all.
+      // a `matches` delete.
       const { service, supabase } = makeService({
+        tournaments: {
+          rows: [{ id: 'tournament-1', events: { organization_id: 'org-1' } }],
+        },
         phases: {
           rows: [
             { id: 'pool-elsewhere', tournament_id: 'other-tournament', type: 'pool' },
@@ -793,8 +796,22 @@ describe('PhasesService', () => {
 
       // Should resolve without throwing or making destructive calls.
       await expect(service.deleteAllPools('tournament-1', 'user-1')).resolves.toBeUndefined();
-      expect(queriedTables(supabase.from)).toEqual(['phases']);
+      expect(queriedTables(supabase.from)).toEqual(['tournaments', 'phases']);
       expect(supabase.writes).toEqual([]);
+    });
+
+    it('deleteAllPools refuses a caller who is no admin before it reads a Pool phase', async () => {
+      // Answered or refused first, a stranger would learn which rounds the Tournament has.
+      mockOrgs.assertOrgRole.mockRejectedValueOnce(new Error('Requires admin role or higher'));
+      const { service, supabase } = makeService({
+        tournaments: {
+          rows: [{ id: 'tournament-1', events: { organization_id: 'org-1' } }],
+        },
+        phases: { rows: [{ id: 'phase-1', tournament_id: 'tournament-1', type: 'pool' }] },
+      });
+
+      await expect(service.deleteAllPools('tournament-1', 'user-1')).rejects.toThrow('admin');
+      expect(queriedTables(supabase.from)).toEqual(['tournaments']);
     });
 
     /**

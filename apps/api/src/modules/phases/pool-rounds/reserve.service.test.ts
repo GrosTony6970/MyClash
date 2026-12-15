@@ -40,6 +40,17 @@ interface World {
   held?: string | null;
   /** `replace_pool_seat`'s answer. */
   answer?: string;
+  /** Ranked after round 1, but cut before it: under "score first" she may rank high. */
+  cutEarlier?: string[];
+}
+
+/** The ranking after round 1, those of `cutEarlier` cut before it. */
+function rankingWith(cutEarlier: readonly string[]) {
+  const ranked = oneRoundAfter(RANKED, [{ poolId: 'pool-1', ids: RANKED }]);
+  const rows = ranked.rows.map((row) =>
+    cutEarlier.includes(row.entrantId) ? { ...row, lastRound: 0 } : row,
+  );
+  return { ...ranked, rows };
 }
 
 function world(w: World = {}) {
@@ -79,7 +90,7 @@ function world(w: World = {}) {
       replace_pool_seat: answer('replace_pool_seat', w.answer ?? 'done'),
     },
   );
-  const after = oneRoundAfter(RANKED, [{ poolId: 'pool-1', ids: RANKED }]);
+  const after = rankingWith(w.cutEarlier ?? []);
   const rankingAfter = vi.fn(async () => after);
   const service = new ReserveService(
     supabase as never,
@@ -116,7 +127,7 @@ describe("who would take Ann's seat of round 2", () => {
     expect(filtersFor(supabase.from, 'pool_members', 'eq')).toEqual([['pools.phase_id', 'r2']]);
   });
 
-  it.each(['started', 'forfeit_recorded'])(
+  it.each(['round_over', 'started', 'forfeit_recorded'])(
     'a bout of hers %s: Replace waits, and the reserve is named',
     async (held) => {
       const { service } = world({ held });
@@ -127,6 +138,12 @@ describe("who would take Ann's seat of round 2", () => {
       });
     },
   );
+
+  it('never one who did not fight the round before, as the draw would never pick her: Dan, not Cleo', async () => {
+    const { service } = world({ cutEarlier: ['cleo'] });
+
+    expect((await service.reserveOf('pool-5', 'ann')).reserve?.entrantId).toBe('dan');
+  });
 
   it('nobody left: Cleo seated, Dan out', async () => {
     const { service } = world({ seated: ['ann', 'ben', 'cleo'], out: ['dan'] });
@@ -175,6 +192,7 @@ describe("Cleo takes Ann's seat", () => {
   it.each([
     ['gone', 'seat_gone'],
     ['taken', 'reserve_taken'],
+    ['round_over', 'seat_round_over'],
     ['started', 'seat_started'],
     ['forfeit_recorded', 'seat_forfeit_recorded'],
   ])('the database answers %s: 409 %s, and no audit line', async (answer, code) => {

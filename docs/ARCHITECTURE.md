@@ -4700,7 +4700,8 @@ Tournament and round.
   before has a bout left (`round_not_over`), and writes every seat and every name into the prepared
   bouts in one transaction, or nothing. Pools, pistes, times and referees stay. With nothing
   prepared it prepares first; a field that changed since adds or removes seats and bouts, the last
-  Pools first. The new Pools are made **balanced** (the ranking snaked over the Pools) or **by
+  Pools first, and never makes a Pool of one: a field smaller than the Pools prepared fills fewer
+  of them, so every Fighter who goes on has a seat. The new Pools are made **balanced** (the ranking snaked over the Pools) or **by
   strength** (filled from the top), then Fighters are swapped to part clubs and pairs that already
   met (`drawRound`, `packages/rules/src/scheduling/round-draw.ts`: `localSearch` with a cost for a
   pair that met and for a Fighter away from her home row, then every swap that still lowers the
@@ -4709,9 +4710,15 @@ Tournament and round.
   with an account is told her Pool, piste and time, or her place (`pool-round-notice.ts`).
 - **After the draw** the Pools page compares the round with the ranking at each read
   (`roundAgreement`): a round 1 result corrected meanwhile shows "no longer agrees", and nobody
-  moves until a new draw. Until a Fighter's first bout of the round starts, **Replace** on her seat
-  gives it to the next Fighter of the ranking still in (`replace_pool_seat`, 0316, under the phase's
-  lock): same bouts, pistes, times and referees.
+  moves until a new draw. Until a Fighter's first bout of the round starts, and while the round is
+  not over, **Replace** on her seat gives it to the next Fighter of the ranking still in who fought
+  the round before (`replace_pool_seat`, 0316 and 0318, under the phase's lock): same bouts,
+  pistes, times and referees. A round over answers `seat_round_over`: its results may already have
+  filled a bracket or drawn the next round.
+- **One lock per Tournament.** `write_pool_round` and `renumber_prepared_rounds` take an advisory
+  lock of the Tournament's pool rounds before any row (0318), so two round writes queue and never
+  deadlock. A round stands on the round before: a Pool of round 3 is refused while round 2 has none,
+  and a round's last Pool is not deleted while a later round exists (`round-locks.ts`).
 
 See `berger.ts` for the round construction and the pool match labels.
 

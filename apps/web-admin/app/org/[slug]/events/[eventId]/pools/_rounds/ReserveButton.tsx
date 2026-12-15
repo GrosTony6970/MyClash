@@ -12,10 +12,11 @@ const apiUrl = getPublicApiUrl();
 /** `GET /pools/:id/members/:entrantId/reserve` (0316). */
 interface ReserveAnswer {
   reserve: { entrantId: string; name: string; place: number } | null;
-  why: 'ok' | 'started' | 'forfeit_recorded' | 'nobody_left';
+  why: 'ok' | 'round_over' | 'started' | 'forfeit_recorded' | 'nobody_left';
 }
 
 const WAITS: Record<Exclude<ReserveAnswer['why'], 'ok'>, string> = {
+  round_over: 'organizer.pools.rounds.replaceRoundOver',
   started: 'organizer.pools.rounds.replaceStarted',
   forfeit_recorded: 'organizer.pools.rounds.replaceForfeit',
   nobody_left: 'organizer.pools.rounds.replaceNobody',

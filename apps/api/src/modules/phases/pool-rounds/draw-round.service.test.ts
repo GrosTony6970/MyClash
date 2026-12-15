@@ -38,7 +38,22 @@ interface World {
   round2?: { drawn_at: string | null } | null;
   answers?: string[];
   out?: string[];
+  /** Round 2 prepared as two Pools, Pool 2 and Pool 3, each one bout with nobody. */
+  twoPrepared?: boolean;
 }
+
+const pool3 = (w: World) =>
+  w.twoPrepared
+    ? [
+        {
+          id: 'pool-3',
+          phase_id: 'r2',
+          sort_order: 2,
+          name: 'Pool 3',
+          matches: [{ id: 'b2', match_number_label: 'L1-P3-M1' }],
+        },
+      ]
+    : [];
 
 /** Round 1 (Pool 1, Ann v Ben fought) and round 2 as `w` asks, its Pool 2 one bout with nobody. */
 function tables(w: World): Record<string, { rows: SupabaseRow[] }> {
@@ -75,6 +90,7 @@ function tables(w: World): Record<string, { rows: SupabaseRow[] }> {
           name: 'Pool 2',
           matches: [{ id: 'b1', match_number_label: 'L1-P2-M1' }],
         },
+        ...pool3(w),
       ],
     },
     matches: {
@@ -153,6 +169,15 @@ describe('the draw of round 2', () => {
     ]);
     expect(draw).toMatchObject({ how: 'balanced', field: ['ann', 'ben'], tiePick: [] });
     expect(seen).toBeNull();
+  });
+
+  it('a field too small for the Pools prepared: fewer Pools, every Fighter seated', async () => {
+    // Two Pools prepared, three go on: Pools of 2 and 1 would leave the third with no bout.
+    const { service, writes } = world({ goOn: 3, twoPrepared: true });
+    await service.drawRound(T, 2, ASK, 'u-1');
+    const { writes: plan } = writes[0]!;
+    expect(plan.pools.map((pool) => pool.members!.length)).toEqual([3]);
+    expect(plan.removePools).toEqual(['pool-3']);
   });
 
   it('Ann and Ben met in round 1: the draw counts the repeated bout, never refuses it', async () => {

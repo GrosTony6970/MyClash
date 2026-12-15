@@ -71,6 +71,13 @@ takes every swap that still lowers that cost; it never refuses, and it names the
   format below the rounds that exist (0313).
 - **One reserve into two seats at once:** the reserve takes a seat under the phase's lock
   (`replace_pool_seat`, migration 0316), so the second is refused (`reserve_taken`).
+- **A write of round 2 and one of round 3 at once:** each round write locks its phase and then
+  renumbers the prepared rounds after it, so two could hold one phase each and wait for the other.
+  Both take one advisory lock of the Tournament's pool rounds first (0318): they queue.
+- **A reserve after the round ended:** the round is over once every bout is completed or voided,
+  and its results may have filled the bracket. Replace is refused then (`round_over`, 0318). The
+  round's last other bout saved at the same moment still passes: a result takes no round lock,
+  and putting one on every result save would slow the pad (hard rule 3).
 - **A seat edit after the draw** stays inside its own round: a Fighter's seats of other rounds are not
   read as hers.
 

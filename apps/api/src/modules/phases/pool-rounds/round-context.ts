@@ -6,7 +6,8 @@ import {
   type TournamentFormat,
 } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../../common/database-failed';
-import { phaseOfRound, poolPhasesOf, type PoolPhase } from '../pool-phases';
+import { poolPhasesOf, type PoolPhase } from '../pool-phases';
+import { assertRoundBeforeExists } from './round-locks';
 
 /**
  * What preparing and drawing a pool round read first (S2 part 2): the format, the Pool phases and
@@ -38,11 +39,6 @@ export async function roundContext(
       message: `The Tournament has ${format.poolRounds} pool round(s): round ${round} is not one it prepares or draws.`,
     });
   }
-  if (!phaseOfRound(phases, (round - 1) as PoolRound)) {
-    throw new ConflictException({
-      code: 'round_before_missing',
-      message: `Pool round ${round - 1} has no Pools yet: make it first.`,
-    });
-  }
+  assertRoundBeforeExists(phases, round);
   return { format, phases, organizationId: row?.events?.organization_id ?? null };
 }

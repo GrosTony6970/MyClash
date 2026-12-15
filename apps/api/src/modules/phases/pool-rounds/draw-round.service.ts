@@ -252,7 +252,9 @@ function drawInto(
   },
 ): { writes: RoundWrites; record: DrawRecord } {
   const { dto } = ask;
-  const sizes = roundPoolSizes(ask.entrants.length, now.length);
+  // No Pool of one: a field smaller than the Pools prepared fills fewer Pools, the last go.
+  const pools = Math.max(1, Math.min(now.length, Math.floor(ask.entrants.length / 2)));
+  const sizes = roundPoolSizes(ask.entrants.length, pools);
   const seed = randomInt(2 ** 31);
   const draw = drawRound({
     entrants: ask.entrants,

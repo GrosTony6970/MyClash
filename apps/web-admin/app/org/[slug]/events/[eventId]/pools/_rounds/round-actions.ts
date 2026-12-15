@@ -72,8 +72,12 @@ const REFUSALS: Readonly<Record<string, string>> = {
   round_not_in_format: 'organizer.pools.rounds.refusal.round_not_in_format',
   round_before_missing: 'organizer.pools.rounds.refusal.round_before_missing',
   later_round_drawn: 'organizer.pools.rounds.refusal.later_round_drawn',
+  later_round_exists: 'organizer.pools.rounds.refusal.later_round_exists',
+  pool_size_below_two: 'organizer.pools.rounds.refusal.pool_size_below_two',
   seat_gone: 'organizer.pools.rounds.refusal.seat_gone',
   reserve_taken: 'organizer.pools.rounds.refusal.reserve_taken',
+  reserve_round_one: 'organizer.pools.rounds.refusal.reserve_round_one',
+  seat_round_over: 'organizer.pools.rounds.refusal.seat_round_over',
   seat_started: 'organizer.pools.rounds.refusal.seat_started',
   seat_forfeit_recorded: 'organizer.pools.rounds.refusal.seat_forfeit_recorded',
 };

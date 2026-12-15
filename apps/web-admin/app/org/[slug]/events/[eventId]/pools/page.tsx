@@ -29,6 +29,7 @@ import { StandingsTab } from './_tabs/StandingsTab';
 import { RefereesTab } from './_tabs/RefereesTab';
 import { parseHashTab } from './parse-hash-tab';
 import { RegenerateConfirms } from './RegenerateConfirms';
+import { refusalSentence } from './_rounds/round-actions';
 import { namesOf } from './_rounds/round-names';
 import { PreparedPools } from './_rounds/PreparedPools';
 import { ReserveButton } from './_rounds/ReserveButton';
@@ -401,7 +402,7 @@ export default function PoolsPage() {
       if (!r.ok) {
         // A pool is refused by what still points at it — a scored bout, a
         // referee crew — and that sentence is the one the operator can act on.
-        const message = failureMessage(r, t, t('admin.common.couldNotDeletePool'));
+        const message = refusalSentence(r, t, t('admin.common.couldNotDeletePool'));
         if (message) throw new Error(message);
         return;
       }
@@ -431,7 +432,7 @@ export default function PoolsPage() {
         { method: 'DELETE' },
       );
       if (!r.ok) {
-        const message = failureMessage(r, t, t('admin.common.couldNotClearPoolLayout'));
+        const message = refusalSentence(r, t, t('admin.common.couldNotClearPoolLayout'));
         if (message) throw new Error(message);
         return;
       }
@@ -460,7 +461,7 @@ export default function PoolsPage() {
         { method: 'POST' },
       );
       if (!r.ok) {
-        const message = failureMessage(r, t, t('admin.common.couldNotAddEmptyPool'));
+        const message = refusalSentence(r, t, t('admin.common.couldNotAddEmptyPool'));
         if (message) throw new Error(message);
         return;
       }

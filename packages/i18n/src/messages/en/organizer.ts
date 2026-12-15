@@ -3372,6 +3372,7 @@ export const organizer = {
       replaceForfeit:
         'A forfeit or a card was recorded by hand on a bout of {name}. Take it back first, then withdraw them on the Fighters page.',
       replaceNobody: 'Nobody is left to take the seat.',
+      replaceRoundOver: 'The round is over: its seats no longer go to a reserve.',
       replaced: '{reserve} takes the seat.',
       refusal: {
         round_not_over: 'The round before is not over: the draw waits for its last bout.',
@@ -3384,8 +3385,12 @@ export const organizer = {
         round_not_in_format: "This round is not in the tournament's format.",
         round_before_missing: 'The round before has no Pools yet: make it first.',
         later_round_drawn: 'A later round is drawn: this round can no longer change.',
+        later_round_exists: 'A later round exists: delete it first.',
+        pool_size_below_two: 'Too many Pools for the Fighters: a Pool would have fewer than 2.',
         seat_gone: 'This Fighter has no seat in the round any more.',
         reserve_taken: 'The reserve is out of the tournament, or already has a seat in the round.',
+        reserve_round_one: 'A seat of round 1 has no reserve: edit the Pools by hand.',
+        seat_round_over: 'The round is over: its seats no longer go to a reserve.',
         seat_started: 'A bout of this Fighter has started: the seat can no longer change.',
         seat_forfeit_recorded:
           'A forfeit or a card was recorded by hand on a bout of this Fighter: take it back first.',

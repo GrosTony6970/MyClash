@@ -271,6 +271,7 @@ import { phaseOfRound, poolPhasesOf, poolsBefore, type PoolPhase } from './pool-
 import {
   assertNoLaterRound,
   assertNoLaterRoundDrawn,
+  assertRoundBeforeExists,
   thenRenumber,
 } from './pool-rounds/round-locks';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
@@ -3337,10 +3338,22 @@ export class PhasesService {
     const ctx = await this.assertPoolEditAuth(poolId, userId);
     await this.assertPoolEditable(poolId);
     const phases = await poolPhasesOf(this.supabase.service, ctx.tournamentId);
-    assertNoLaterRoundDrawn(phases, phases.find((phase) => phase.id === ctx.phaseId)?.round ?? 1);
+    const round = phases.find((phase) => phase.id === ctx.phaseId)?.round ?? 1;
+    assertNoLaterRoundDrawn(phases, round);
+    // Its last Pool takes the phase with it (`deletePoolRows`): a later round would stand on none.
+    if ((await this.poolCountOf(ctx.phaseId)) === 1) assertNoLaterRound(phases, round);
     await thenRenumber(this.renumberDeps(), ctx.tournamentId, phases, () =>
       this.deletePoolRows(poolId, ctx.phaseId),
     );
+  }
+
+  private async poolCountOf(phaseId: string): Promise<number> {
+    const { count, error } = await this.supabase.service
+      .from('pools')
+      .select('id', { count: 'exact', head: true })
+      .eq('phase_id', phaseId);
+    if (error) throw databaseFailed('the read of pools', error);
+    return count ?? 0;
   }
 
   /** A Pool's bouts, seats and row, then its phase when it was the last Pool. */
@@ -3384,11 +3397,7 @@ export class PhasesService {
    * no pool phase yet.
    */
   async deleteAllPools(tournamentId: string, userId: string, round?: PoolRound): Promise<void> {
-    // One pool round, the last by default; never one a later round stands on (0315).
-    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
-    const phase = round === undefined ? phases.at(-1) : phaseOfRound(phases, round);
-    if (!phase) return;
-    assertNoLaterRound(phases, phase.round);
+    // The caller first: an answer or a refusal before it would tell a stranger what rounds exist.
     if (this.orgs) {
       const { data: tournament, error: tournamentErr } = await this.supabase.service
         .from('tournaments')
@@ -3401,6 +3410,11 @@ export class PhasesService {
       if (!organizationId) throw new BadRequestException('Could not resolve organization');
       await this.orgs.assertOrgRole(organizationId, userId, 'admin');
     }
+    // One pool round, the last by default; never one a later round stands on (0315).
+    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
+    const phase = round === undefined ? phases.at(-1) : phaseOfRound(phases, round);
+    if (!phase) return;
+    assertNoLaterRound(phases, phase.round);
 
     const phaseId = (phase as { id: string }).id;
     // Same rule its two siblings enforce per pool — see assertPoolPhaseEditable.
@@ -3459,6 +3473,7 @@ export class PhasesService {
     let phaseId: string;
     const phases = await poolPhasesOf(this.supabase.service, tournamentId);
     assertNoLaterRoundDrawn(phases, round);
+    assertRoundBeforeExists(phases, round);
     const existing = phaseOfRound(phases, round);
     if (existing) {
       phaseId = existing.id;

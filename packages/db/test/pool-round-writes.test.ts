@@ -45,6 +45,16 @@ describe('the writers of a pool round', () => {
     expect(body).toContain('perform public.renumber_prepared_rounds(ph.tournament_id)');
   });
 
+  it.each(['write_pool_round', 'renumber_prepared_rounds'])(
+    "%s takes the Tournament's round lock before any row lock (0318): two writers queue",
+    (name) => {
+      const body = functionStatement(sql, name);
+      const roundLock = body.indexOf("pg_advisory_xact_lock(hashtextextended('pool_rounds:' ||");
+      expect(roundLock).toBeGreaterThan(0);
+      expect(body.indexOf('for no key update')).toBeGreaterThan(roundLock);
+    },
+  );
+
   it('renumber_prepared_rounds goes on after the highest number before, and leaves a drawn round', () => {
     const body = functionStatement(sql, 'renumber_prepared_rounds');
     expect(body).toContain('if ph.round > 1 and ph.drawn_at is null then');

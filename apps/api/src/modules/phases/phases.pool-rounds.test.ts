@@ -35,6 +35,18 @@ describe('Add Pool, in a round', () => {
     ]);
   });
 
+  it('refuses a Pool of round 3 while round 2 has none: no phase of round 3 with nothing under it', async () => {
+    const onlyRoundOne = { rows: [TWO_ROUNDS.rows[0]!] };
+    const { service, supabase } = makeService({ phases: onlyRoundOne, pools: POOLS_WITH_NEW });
+
+    const error = await service.addEmptyPool(T, 'user-1', 3).catch((e: unknown) => e);
+
+    expect((error as { getResponse: () => unknown }).getResponse()).toMatchObject({
+      code: 'round_before_missing',
+    });
+    expect(supabase.writes).toEqual([]);
+  });
+
   it('adds to round 1 when no round is named, as before', async () => {
     const { service, supabase } = makeService({ phases: TWO_ROUNDS, pools: POOLS_WITH_NEW });
 

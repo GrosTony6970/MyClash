@@ -15,7 +15,7 @@ import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset'
 import { outSinceByEntrantOf } from '../out-entrants';
 
 /** Why "Replace" waits, as `pool_seat_replace_refusal` says it (0316). */
-type Held = 'started' | 'forfeit_recorded';
+type Held = 'round_over' | 'started' | 'forfeit_recorded';
 
 export interface ReserveAnswer {
   /** The next Fighter of the ranking after the round before, still in, with no seat in the round. */
@@ -37,6 +37,10 @@ const REFUSALS: Record<string, { code: string; message: string }> = {
   taken: {
     code: 'reserve_taken',
     message: 'The reserve is out of the Tournament, or already has a seat in the round.',
+  },
+  round_over: {
+    code: 'seat_round_over',
+    message: 'The round is over: its seats no longer go to a reserve.',
   },
   started: {
     code: 'seat_started',
@@ -122,7 +126,12 @@ export class ReserveService {
       outSinceByEntrantOf(db, seat.tournamentId, 'individual'),
       seatedIn(db, seat.phaseId),
     ]);
-    const next = after.rows.find((row) => !out.has(row.entrantId) && !seated.has(row.entrantId));
+    // Only a Fighter of the round before, as `roundCut` reads it: under "score first" one cut
+    // earlier may rank above them, and the draw would never have picked her.
+    const next = after.rows.find(
+      (row) =>
+        row.lastRound === seat.round - 1 && !out.has(row.entrantId) && !seated.has(row.entrantId),
+    );
     return next ? { entrantId: next.entrantId, name: next.displayName, place: next.rank } : null;
   }
 
@@ -162,7 +171,9 @@ async function seatPoolOf(db: SupabaseClient, poolId: string): Promise<SeatPool>
   return { poolId, phaseId: row.phase_id, round, tournamentId: row.phases.tournament_id };
 }
 
-/** Why the seat may not go to a reserve now, or null (`pool_seat_replace_refusal`, 0316). */
+const HELD: readonly unknown[] = ['round_over', 'started', 'forfeit_recorded'];
+
+/** Why the seat may not go to a reserve now, or null (`pool_seat_replace_refusal`, 0316, 0318). */
 async function refusalOf(db: SupabaseClient, phaseId: string, entrantId: string) {
   const { data, error } = await db.rpc('pool_seat_replace_refusal', {
     p_phase: phaseId,
@@ -170,7 +181,7 @@ async function refusalOf(db: SupabaseClient, phaseId: string, entrantId: string)
   });
   if (error) throw databaseFailed('the call of pool_seat_replace_refusal', error);
   if (data === null) return null;
-  if (data !== 'started' && data !== 'forfeit_recorded') {
+  if (!HELD.includes(data)) {
     throw new Error(`pool_seat_replace_refusal answered ${String(data)}`);
   }
   return data as Held;

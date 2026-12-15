@@ -961,6 +961,11 @@
       "hits": 6,
       "why": "0311's trigger again, plus whether an older bout of the same Pool already names the side: the side counts by its one id, a Registration or a team, compared with the four side columns of that bout"
     },
+    "packages/db/migrations/0318_replace_seat_round_over.sql": {
+      "verdict": "individual-only",
+      "hits": 15,
+      "why": "S2 part 2, the closing review: 0316's refusal of a reserve (her bouts found by their two Registrations) gains `round_over`, and 0315's draw and renumbering are redefined with one lock per Tournament, their bodies unchanged; pool rounds are for individual Tournaments only (0313), so a round's bout names no team"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,

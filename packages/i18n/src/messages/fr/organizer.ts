@@ -3345,6 +3345,7 @@ export const organizer = {
       replaceForfeit:
         "Un forfait ou un carton a été saisi à la main sur un assaut de {name}. Annulez-le d'abord, puis retirez ce combattant sur la page Combattants.",
       replaceNobody: 'Il ne reste personne pour prendre la place.',
+      replaceRoundOver: 'Le tour est terminé : ses places ne passent plus à un remplaçant.',
       replaced: '{reserve} prend la place.',
       refusal: {
         round_not_over:
@@ -3360,8 +3361,14 @@ export const organizer = {
         round_not_in_format: 'Ce tour ne fait pas partie de la formule du tournoi.',
         round_before_missing: "Le tour précédent n'a pas encore de poules : créez-les d'abord.",
         later_round_drawn: 'Un tour suivant est tiré : ce tour ne peut plus changer.',
+        later_round_exists: "Un tour suivant existe : supprimez-le d'abord.",
+        pool_size_below_two:
+          'Trop de poules pour les combattants : une poule aurait moins de 2 combattants.',
         seat_gone: "Ce combattant n'a plus de place dans ce tour.",
         reserve_taken: 'Le remplaçant est sorti du tournoi, ou a déjà une place dans ce tour.',
+        reserve_round_one:
+          "Une place du tour 1 n'a pas de remplaçant : modifiez les poules à la main.",
+        seat_round_over: 'Le tour est terminé : ses places ne passent plus à un remplaçant.',
         seat_started: 'Un assaut de ce combattant a commencé : la place ne peut plus changer.',
         seat_forfeit_recorded:
           "Un forfait ou un carton a été saisi à la main sur un assaut de ce combattant : annulez-le d'abord.",

@@ -10,6 +10,8 @@
  *     API's follow then forfeits it for Ben, Review Focus 3);
  *   - a bout running, one with a `started_at`, one completed with no forfeit: `started`;
  *   - a forfeit recorded by hand, a card not voided for Ben before the Start: `forfeit_recorded`;
+ *   - every bout of the round ended, hers by an automatic forfeit: `round_over` (0318). Round 2
+ *     keeps another Pool with a bout to fight, so no other case ends it;
  *     a voided card is no refusal;
  *   - each refusal writes nothing; Dan, who has no seat: `gone`; Ben, seated, or Cleo withdrawn,
  *     as the reserve: `taken`; the web roles run neither function.
@@ -33,6 +35,13 @@ async function reserveWorld(q, event, slug, { danInPool6 = false } = {}) {
   const [{ out }] = await q`SELECT public.write_pool_round(${w.r2}, ${null}, 0, ${w.copy},
                                         ${q.json(writes)}, ${q.json({ how: 'balanced' })}) AS out`;
   if (out !== 'done') throw new Error(`the draw answered ${out}`);
+  // Another Pool of round 2 still fighting, so a forfeit of Ann's ends no round (0318).
+  const [{ open }] = await q`INSERT INTO pools (phase_id, name, sort_order)
+                             VALUES (${w.r2}, 'Pool 9', 90) RETURNING id AS open`;
+  const [{ openBout }] = await q`INSERT INTO matches (phase_id, match_rules_id, pool_id, status)
+                                 VALUES (${w.r2}, ${w.copy}, ${open}, 'scheduled')
+                                 RETURNING id AS "openBout"`;
+  Object.assign(w, { open, openBout });
   if (danInPool6) {
     await q`INSERT INTO pool_members (pool_id, registration_id, seed)
             SELECT id, ${w.reg.dan}, 1 FROM pools WHERE phase_id = ${w.r2} AND name = 'Pool 6'`;
@@ -68,7 +77,7 @@ async function roundOf(q, w) {
     await q`SELECT m.id, m.red_registration_id AS red, m.blue_registration_id AS blue, m.status,
                    m.lice_id AS lice, m.scheduled_at AS at, m.match_number_label AS label,
                    (SELECT count(*)::int FROM referee_assignments ra WHERE ra.match_id = m.id) AS duties
-              FROM matches m WHERE m.phase_id = ${w.r2}`;
+              FROM matches m WHERE m.phase_id = ${w.r2} AND m.pool_id <> ${w.open}`;
   const seats = await q`SELECT pm.registration_id AS id FROM pool_members pm
                           JOIN pools p ON p.id = pm.pool_id WHERE p.phase_id = ${w.r2}`;
   const [{ forfeits }] = await q`SELECT count(*)::int AS forfeits FROM match_forfeits f
@@ -157,6 +166,14 @@ const REFUSED = [
     'a forfeit of hers recorded by hand: forfeit_recorded',
     'forfeit_recorded',
     (tx, w) => forfeitedFor(tx, w, w.reg.ann, w.reg.ben, { auto: false }),
+  ],
+  [
+    'every bout of the round ended, hers by a forfeit MyClash made: round_over (0318)',
+    'round_over',
+    async (tx, w) => {
+      await forfeitedFor(tx, w, w.reg.ann, w.reg.ben);
+      await tx`UPDATE matches SET status = 'completed' WHERE id = ${w.openBout}`;
+    },
   ],
   [
     'a yellow card for Ben before the Start: forfeit_recorded',

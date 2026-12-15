@@ -28,9 +28,11 @@ const reported = () => vi.mocked(captureApiException).mock.calls;
 describe('deletePool — a failed call never deletes the Pool phase', () => {
   /** The Pool read by its context, then its delete, then the read of the Pools left. */
   const POOL_1: ChainResult = { data: pool('pool-1'), error: null };
+  /** The count of its phase's Pools, read before the delete: Pool 1 is the last. */
+  const LAST: ChainResult = { data: null, count: 1, error: null };
 
   it('deletes the phase when the last Pool goes (the fixture the cases below break)', async () => {
-    const { service, supabase } = makeService({ pools: [POOL_1, NO_ROWS, NO_ROWS] });
+    const { service, supabase } = makeService({ pools: [POOL_1, LAST, NO_ROWS, NO_ROWS] });
 
     await service.deletePool('pool-1', 'user-1');
 
@@ -40,7 +42,7 @@ describe('deletePool — a failed call never deletes the Pool phase', () => {
   // The Pool is gone by then, and a second press would answer "Pool not found".
   it('a failed read of the Pools left is reported, never "none left": Pool 2 and its bouts stay', async () => {
     quietFailedCalls();
-    const { service, supabase } = makeService({ pools: [POOL_1, NO_ROWS, TIMEOUT, NO_ROWS] });
+    const { service, supabase } = makeService({ pools: [POOL_1, LAST, NO_ROWS, TIMEOUT, NO_ROWS] });
 
     await service.deletePool('pool-1', 'user-1');
 
@@ -61,7 +63,7 @@ describe('deletePool — a failed call never deletes the Pool phase', () => {
       error: null,
     };
     const { service } = makeService({
-      pools: [POOL_1, NO_ROWS, NO_ROWS],
+      pools: [POOL_1, LAST, NO_ROWS, NO_ROWS],
       phases: [ROUND_1, NO_ANSWER, NO_ROWS],
     });
 
@@ -70,6 +72,33 @@ describe('deletePool — a failed call never deletes the Pool phase', () => {
     expect(reported()).toEqual([
       [new OwnWordsError('the write of phases: no code'), { door: 'phases/pool-delete' }],
     ]);
+  });
+});
+
+describe('deletePool — the last Pool of a round a later round stands on', () => {
+  it('is refused (409 later_round_exists), and nothing is written', async () => {
+    const { service, supabase } = makeService({
+      pools: [
+        { data: pool('pool-1'), error: null },
+        { data: null, count: 1, error: null },
+      ],
+      phases: [
+        {
+          data: [
+            { id: 'phase-1', round: 1, drawn_at: null },
+            { id: 'phase-2', round: 2, drawn_at: null },
+          ],
+          error: null,
+        },
+      ],
+    });
+
+    const error = await service.deletePool('pool-1', 'user-1').catch((e: unknown) => e);
+
+    expect((error as { getResponse?: () => unknown }).getResponse?.()).toMatchObject({
+      code: 'later_round_exists',
+    });
+    expect(supabase.writes).toEqual([]);
   });
 });
 

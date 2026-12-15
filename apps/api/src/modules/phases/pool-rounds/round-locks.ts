@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PoolRound } from '@myclash/types/tournament-format';
 import { captureApiException } from '../../../common/observability/sentry';
 import { logReason } from '../../../common/log-reason';
-import { isDrawn, type PoolPhase } from '../pool-phases';
+import { isDrawn, phaseOfRound, type PoolPhase } from '../pool-phases';
 import { renumberPreparedRounds } from './pool-round-writes';
 
 /**
@@ -17,6 +17,16 @@ export function assertNoLaterRoundDrawn(phases: readonly PoolPhase[], round: Poo
     throw new ConflictException({
       code: 'later_round_drawn',
       message: `Pool round ${later.round} is drawn: the Pools of round ${round} no longer change.`,
+    });
+  }
+}
+
+/** A round stands on the round before: a Pool of round 3 is refused while round 2 has none. */
+export function assertRoundBeforeExists(phases: readonly PoolPhase[], round: PoolRound): void {
+  if (round > 1 && !phaseOfRound(phases, (round - 1) as PoolRound)) {
+    throw new ConflictException({
+      code: 'round_before_missing',
+      message: `Pool round ${round - 1} has no Pools yet: make it first.`,
     });
   }
 }

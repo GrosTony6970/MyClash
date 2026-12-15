@@ -6,7 +6,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { captureApiException } from '../../../common/observability/sentry';
 import { quietFailedCalls } from '../../../common/testing/quiet-failed-calls';
 import type { PoolPhase } from '../pool-phases';
-import { assertNoLaterRound, assertNoLaterRoundDrawn, thenRenumber } from './round-locks';
+import {
+  assertNoLaterRound,
+  assertNoLaterRoundDrawn,
+  assertRoundBeforeExists,
+  thenRenumber,
+} from './round-locks';
 
 vi.mock('../../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 
@@ -35,6 +40,12 @@ describe('the locks of a round', () => {
     );
     // A drawn round of its own, or an earlier one, does not lock it.
     expect(codeOf(() => assertNoLaterRoundDrawn([phase(1), phase(2, DRAWN)], 2))).toBeNull();
+  });
+
+  it('a Pool of round 3 needs a round 2: round_before_missing, as prepare and draw say', () => {
+    expect(codeOf(() => assertRoundBeforeExists([phase(1)], 3))).toBe('round_before_missing');
+    expect(codeOf(() => assertRoundBeforeExists([phase(1), phase(2)], 3))).toBeNull();
+    expect(codeOf(() => assertRoundBeforeExists([], 1))).toBeNull();
   });
 
   it("round 1's Pools are deleted only while no later round exists", () => {
