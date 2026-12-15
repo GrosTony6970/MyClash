@@ -26,6 +26,7 @@ function FighterCell({
   teamColour: string | null;
   isWinner: boolean;
 }) {
+  const { t } = useI18n();
   return (
     // `whitespace-nowrap`, and the table below carries a min-width: the grid
     // lives in a max-w-3xl column, so a `w-full` table would compress the
@@ -40,7 +41,7 @@ function FighterCell({
         />
         <TournamentColorDot color={teamColour} size="md" />
         <span className={isWinner ? 'font-bold text-foreground' : 'font-medium'}>
-          {name || '—'}
+          {name || t('common.toBeDecided')}
         </span>
         {club && (
           <span className="shrink-0 rounded bg-border px-1.5 py-0.5 text-xs text-foreground-secondary">

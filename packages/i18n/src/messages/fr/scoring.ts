@@ -361,6 +361,7 @@ export const scoring = {
     allMatchesEmpty: 'Aucun assaut sur cette lice pour le moment.',
     refereeLabel: 'Arbitre',
     poolsSection: 'Poules',
+    poolRound: 'Tour {round}',
     bracketSection: 'Tableau',
     poolMatchesOnLice: '{onLice} assauts sur {total} sur cette lice',
     poolReferees: 'Arbitres',

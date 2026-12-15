@@ -370,6 +370,8 @@ export const scoring = {
     allMatchesEmpty: 'No match on this lice yet.',
     refereeLabel: 'Referee',
     poolsSection: 'Pools',
+    // The pad's Pool list, under each pool round's title (S2 part 2).
+    poolRound: 'Round {round}',
     bracketSection: 'Bracket',
     poolMatchesOnLice: '{onLice} of {total} matches on this lice',
     poolReferees: 'Referees',

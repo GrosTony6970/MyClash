@@ -18,6 +18,8 @@ export interface FocusReferee {
 export interface FocusPool {
   poolId: string;
   poolName: string;
+  /** Its pool round (0313); none reads as round 1. */
+  round?: number;
   referees?: readonly FocusReferee[];
   liceNames?: readonly string[];
   matches: ReadonlyArray<{ id: string; lice_id: string | null }>;
@@ -26,6 +28,8 @@ export interface FocusPool {
 export interface LicePoolSummary {
   poolId: string;
   poolName: string;
+  /** Its pool round (S2 part 2). */
+  round: number;
   /** Ids of this pool's matches that run on this lice. */
   onThisLice: string[];
   /** Every match in the pool, wherever it runs. */
@@ -57,6 +61,7 @@ export function buildLicePoolSummaries(
     return {
       poolId: pool.poolId,
       poolName: pool.poolName,
+      round: pool.round ?? 1,
       onThisLice,
       total: pool.matches.length,
       anyOnThisLice: onThisLice.length > 0,
@@ -76,10 +81,29 @@ export function buildLicePoolSummaries(
  * make the section disagree with every other list of pools in the product.
  */
 export function orderLicePoolSummaries(summaries: readonly LicePoolSummary[]): LicePoolSummary[] {
+  // Each part by pool round (S2 part 2); a stable sort keeps the organiser's order inside a round.
+  const byRound = (part: LicePoolSummary[]) => [...part].sort((a, b) => a.round - b.round);
   return [
-    ...summaries.filter((summary) => summary.anyOnThisLice),
-    ...summaries.filter((summary) => !summary.anyOnThisLice),
+    ...byRound(summaries.filter((summary) => summary.anyOnThisLice)),
+    ...byRound(summaries.filter((summary) => !summary.anyOnThisLice)),
   ];
+}
+
+/**
+ * The round whose title goes above the summary at `index` of the ordered list: the first of its
+ * round in its part (this piste's Pools, then the others), when the list spans several rounds.
+ */
+export function roundTitleBefore(
+  ordered: readonly LicePoolSummary[],
+  index: number,
+): number | null {
+  const several = ordered.some((summary) => summary.round !== ordered[0]?.round);
+  const here = ordered[index];
+  if (!several || !here) return null;
+  const before = ordered[index - 1];
+  const starts =
+    !before || before.round !== here.round || before.anyOnThisLice !== here.anyOnThisLice;
+  return starts ? here.round : null;
 }
 
 /** Minimal shape of a bracket slot. */

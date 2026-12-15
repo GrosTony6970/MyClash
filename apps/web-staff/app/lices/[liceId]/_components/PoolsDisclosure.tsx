@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, Fragment } from 'react';
 import { CollapsibleSection } from '@myclash/ui';
 import type { TournamentScoringConfig } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -8,6 +8,7 @@ import { useLazyFetch } from '../../../../src/hooks/useLazyFetch';
 import {
   buildLicePoolSummaries,
   orderLicePoolSummaries,
+  roundTitleBefore,
   type LicePoolSummary,
 } from '../../../../src/components/lice-pool-focus';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
@@ -155,16 +156,22 @@ export function PoolsDisclosure({
           standings.reload();
         }}
       />
-      {summaries.map((summary) => (
-        <PoolCard
-          key={summary.poolId}
-          summary={summary}
-          pool={poolRows.find((p) => p.poolId === summary.poolId)}
-          liceId={liceId}
-          columns={standings.data?.columns}
-          rows={standingsByPool.get(summary.poolId)?.rows}
-          scoringConfig={scoringConfig}
-        />
+      {summaries.map((summary, index) => (
+        <Fragment key={summary.poolId}>
+          {roundTitleBefore(summaries, index) !== null && (
+            <h3 className="px-1 text-xs font-bold uppercase tracking-widest text-muted">
+              {t('scoring.lice.poolRound', { round: roundTitleBefore(summaries, index)! })}
+            </h3>
+          )}
+          <PoolCard
+            summary={summary}
+            pool={poolRows.find((p) => p.poolId === summary.poolId)}
+            liceId={liceId}
+            columns={standings.data?.columns}
+            rows={standingsByPool.get(summary.poolId)?.rows}
+            scoringConfig={scoringConfig}
+          />
+        </Fragment>
       ))}
     </CollapsibleSection>
   );

@@ -776,7 +776,7 @@
     "apps/web-public/src/components/workshops/WorkshopCard.tsx:80",
     "apps/web-public/src/lib/supabase-browser.ts:68",
     "apps/web-staff/app/lices/[liceId]/_components/BracketDisclosure.tsx:94",
-    "apps/web-staff/app/lices/[liceId]/_components/PoolsDisclosure.tsx:110",
+    "apps/web-staff/app/lices/[liceId]/_components/PoolsDisclosure.tsx:111",
     "apps/web-staff/app/lices/[liceId]/page.tsx:108",
     "apps/web-staff/app/lices/page.tsx:45",
     "apps/web-staff/app/matches/[matchId]/page.tsx:38",
