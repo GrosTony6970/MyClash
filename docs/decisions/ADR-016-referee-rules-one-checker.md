@@ -281,9 +281,12 @@ Event's admins and owners are told. The plan may be locked or not.
 - **A duty that has started is left alone**: a half fought Pool keeps its referee, and the organisers
   are told to look.
 - **A crew the organiser confirmed over "own Pool" for that Pool stays.** The own-Pool switch is not
-  read: it lets an organiser choose, not a draw. So with that rule off nothing was confirmed and
-  nothing is stored, and a seat added to or taken from that Pool, which writes all its Matches again,
-  replaces a referee who was put on her own Pool by hand.
+  read: it lets an organiser choose, not a draw.
+- **A crew of a Pool she was already in stays** (the operator's ruling of 2026-12-15, "leave Maya
+  there"). With the own-Pool rule off, Marie puts Maya by hand on Pool 1, where Maya fights; later a
+  seat added to Pool 1 writes all its Matches again, and Maya's name enters each of them. The note says
+  she was already in that Pool (migration 0317), so she keeps the Pool. A name new to the Pool (a seat
+  added, a draw into prepared Pools) still takes it away, and a duty on her own Match always does.
 - **Nobody comes back by herself**: a corrected result puts the first referee back nowhere.
 
 **What it does not see.**

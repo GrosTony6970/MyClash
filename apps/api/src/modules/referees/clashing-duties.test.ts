@@ -14,7 +14,12 @@ import { clashingDuties, type Arrival, type JudgedDuty } from './clashing-duties
 
 const PAUL = 'paul';
 const arrival = (...matchIds: string[]): Arrival[] => [
-  { personId: PAUL, matchIds: new Set(matchIds) },
+  { personId: PAUL, matchIds: new Set(matchIds), knownIn: new Set() },
+];
+
+/** His name entered these bouts again, the Pool's bouts written while he was in it (0317). */
+const again = (...matchIds: string[]): Arrival[] => [
+  { personId: PAUL, matchIds: new Set(matchIds), knownIn: new Set(matchIds) },
 ];
 
 const target = (over: Partial<RefereeTarget> = {}): RefereeTarget => ({
@@ -92,6 +97,23 @@ describe('clashingDuties', () => {
     // Every bout of the Pool was made again by a seat edit, so every member's name "arrives" again.
     const stored = [{ code: 'own_pool' as const, label: 'Sabre · Pool 2' }];
     expect(causes([poolCrew({ stored }, [ownPool])], arrival('b1', 'b2'))).toEqual([]);
+  });
+
+  it('leaves the crew of a Pool he was already in, its bouts written again ("leave Maya there")', () => {
+    // The own-Pool switch is off: nothing was confirmed. Somebody else was seated in his Pool.
+    expect(causes([poolCrew()], again('b1', 'b2'))).toEqual([]);
+  });
+
+  it('takes it when one bout of them is new to him, as a draw into his Pool is', () => {
+    const [mixed] = again('b1');
+    const arrivals = [{ ...mixed!, matchIds: new Set(['b1', 'b2']) }];
+    expect(causes([poolCrew()], arrivals)).toEqual(['fights-in-it']);
+  });
+
+  it('takes his own bout, written again or not: hard rule 8', () => {
+    expect(causes([duty({ target: target({ matchIds: ['b2'] }) })], again('b2'))).toEqual([
+      'fights-in-it',
+    ]);
   });
 
   it('leaves it after the Pool or the Tournament was renamed: the confirm is for this row', async () => {

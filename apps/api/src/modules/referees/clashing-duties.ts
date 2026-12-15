@@ -21,6 +21,11 @@ import type {
 export interface Arrival {
   personId: string;
   matchIds: ReadonlySet<string>;
+  /**
+   * Those of `matchIds` that are Pool bouts written again while she was already in that Pool (0317):
+   * entering them takes no Pool duty away (the "Own Pool" ruling of 2026-12-15, "leave Maya there").
+   */
+  knownIn: ReadonlySet<string>;
 }
 
 /** One existing duty: the rows it is stored in, what it covers, the checker's verdict on it. */
@@ -45,14 +50,22 @@ export type ClashCause = 'fights-in-it' | 'fights-then';
 const ownPoolConfirmed = (duty: JudgedDuty) =>
   duty.stored.some((reason) => reason.code === 'own_pool');
 
-function causeOf(duty: JudgedDuty, entered: ReadonlySet<string>): ClashCause | null {
-  const fightsInIt = duty.target.matchIds.some((id) => entered.has(id) && duty.fights.has(id));
-  if (fightsInIt && (duty.target.scope === 'match' || !ownPoolConfirmed(duty))) {
-    return 'fights-in-it';
-  }
+/**
+ * A bout of her own takes its duty away always (hard rule 8). A Pool's crew goes when she entered one
+ * of its bouts new to that Pool; not for a Pool she was already in, whose bouts were written again,
+ * nor one the organiser confirmed her on.
+ */
+function causeOf(duty: JudgedDuty, arrival: Arrival): ClashCause | null {
+  const entered = (id: string) => arrival.matchIds.has(id) && duty.fights.has(id);
+  const { scope, matchIds } = duty.target;
+  if (scope === 'match' && matchIds.some(entered)) return 'fights-in-it';
+  const newToIt = matchIds.some((id) => entered(id) && !arrival.knownIn.has(id));
+  if (scope !== 'match' && newToIt && !ownPoolConfirmed(duty)) return 'fights-in-it';
   const fightsThen = duty.verdict.reasons.some(
     (reason) =>
-      reason.code === 'fights_overlap' && reason.against !== null && entered.has(reason.against.id),
+      reason.code === 'fights_overlap' &&
+      reason.against !== null &&
+      arrival.matchIds.has(reason.against.id),
   );
   return fightsThen ? 'fights-then' : null;
 }
@@ -65,7 +78,7 @@ export function clashingDuties<Duty extends JudgedDuty>(
   return duties.flatMap((duty) => {
     const arrival = arrivals.find((a) => a.personId === duty.personId);
     if (!arrival || duty.progress === 'over') return [];
-    const cause = causeOf(duty, arrival.matchIds);
+    const cause = causeOf(duty, arrival);
     return cause === null ? [] : [{ ...duty, cause }];
   });
 }

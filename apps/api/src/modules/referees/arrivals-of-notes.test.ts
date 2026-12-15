@@ -66,6 +66,7 @@ const note = (over: Partial<NameNote>): NameNote => ({
   team_id: null,
   person_id: null,
   attempts: 0,
+  already_in_pool: false,
   ...over,
 });
 
@@ -118,6 +119,24 @@ describe('arrivalsOfNotes', () => {
     expect(await entered(db, note({ match_id: 'semi-1', registration_id: 'reg-guest' }))).toEqual(
       [],
     );
+  });
+
+  it('keeps the bouts of a Pool she was already in apart, unless a note says she is new to one', async () => {
+    const db = world({
+      matches: [
+        bout('semi-1', { red_registration_id: 'reg-paul' }),
+        bout('bronze', { blue_registration_id: 'reg-paul' }),
+      ],
+    });
+    const known = { registration_id: 'reg-paul', already_in_pool: true };
+    const arrivals = await arrivalsOfNotes(db.service as never, [
+      note({ id: 'n1', match_id: 'semi-1', ...known }),
+      note({ id: 'n2', match_id: 'bronze', ...known }),
+      note({ id: 'n3', match_id: 'bronze', registration_id: 'reg-paul' }),
+    ]);
+    expect(arrivals.map((a) => [[...a.matchIds], [...a.knownIn]])).toEqual([
+      [['semi-1', 'bronze'], ['semi-1']],
+    ]);
   });
 
   it('joins the notes of one person', async () => {

@@ -4730,14 +4730,17 @@ organisers are told.
 
 1. **The note.** Two triggers write `bout_name_arrivals` (migration 0311): one row per side a waiting
    bout did not have (a Registration or a team), and one per Person who takes a seat of a team. A colour
-   swap, a cleared side and a completed bout write none. A pad's save writes the note in its own
+   swap, a cleared side and a completed bout write none. A Pool bout written again says whether an
+   older bout of that Pool already named the side (`already_in_pool`, migration 0317): the bouts of a
+   seat edit are inserted before the older ones go, and an update (a draw) is never "already". A pad's
+   save writes the note in its own
    statement and waits for nothing else (hard rule 3). A restored archive takes out the notes of its own
    bouts (`exports/archive-name-arrivals.ts`).
 2. **The check.** The worker reads the notes every 5 s, a note 10 s old at least (a Swiss round gets its
    times after its names), Event by Event. `arrivals-of-notes.ts` keeps those still true. The board's
    `nextClash` re-judges every duty with the one checker and answers the first one to act on
-   (`clashing-duties.ts`: a duty on the bout, the crew of its whole Pool, or `fights_overlap` against that
-   bout) and who takes it (`free-referee.ts`: the auto-assign engine asked for one place, in the role that
+   (`clashing-duties.ts`: a duty on the bout, the crew of its whole Pool unless she was already in that
+   Pool, or `fights_overlap` against that bout) and who takes it (`free-referee.ts`: the auto-assign engine asked for one place, in the role that
    leaves, over every duty of the Event).
 3. **The swap.** `replace_referee_duty` (migration 0312) moves the rows to the new person with their
    scope, role and lock, or leaves the place empty, and stores what it did in `referee_duty_changes`, in

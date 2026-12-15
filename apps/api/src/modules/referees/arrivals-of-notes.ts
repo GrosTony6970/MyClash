@@ -26,10 +26,12 @@ export interface NameNote {
   team_id: string | null;
   person_id: string | null;
   attempts: number;
+  /** A Pool bout written again, whose side was already in that Pool (0317). */
+  already_in_pool: boolean;
 }
 
 export const NAME_NOTE_SELECT =
-  'id, event_id, match_id, registration_id, team_id, person_id, attempts';
+  'id, event_id, match_id, registration_id, team_id, person_id, attempts, already_in_pool';
 
 interface SideRow extends Record<string, unknown> {
   id: string;
@@ -114,19 +116,41 @@ export async function arrivalsOfNotes(
     ...(await waitingBouts(db, 'blue_team_id', joined)),
   ];
 
-  const entered = new Map<string, Set<string>>();
-  const enter = (person: string | null, matchIds: readonly string[]) => {
-    if (person === null || matchIds.length === 0) return;
-    const seen = entered.get(person) ?? new Set<string>();
-    for (const id of matchIds) seen.add(id);
-    entered.set(person, seen);
-  };
+  const book = arrivalsBook();
   for (const note of stillThere) {
-    for (const person of peopleOfSide(note, fighters, rosters)) enter(person, [note.match_id!]);
+    for (const person of peopleOfSide(note, fighters, rosters)) {
+      book.enter(person, [note.match_id!], note.already_in_pool);
+    }
   }
   for (const note of memberNotes) {
     const ofTeam = teamBouts.filter((bout) => holds(bout, note.team_id!)).map((bout) => bout.id);
-    enter(memberOf(note, rosters), ofTeam);
+    book.enter(memberOf(note, rosters), ofTeam, false);
   }
-  return [...entered].map(([personId, matchIds]) => ({ personId, matchIds }));
+  return book.arrivals();
+}
+
+/**
+ * Each Person's bouts, and those she entered only as one already in their Pool (0317): a bout one
+ * note says she was new to is new, whatever another note says.
+ */
+function arrivalsBook() {
+  const entered = new Map<string, { all: Set<string>; known: Set<string>; fresh: Set<string> }>();
+  return {
+    enter(person: string | null, matchIds: readonly string[], alreadyInPool: boolean) {
+      if (person === null || matchIds.length === 0) return;
+      const seen = entered.get(person) ?? { all: new Set(), known: new Set(), fresh: new Set() };
+      for (const id of matchIds) {
+        seen.all.add(id);
+        (alreadyInPool ? seen.known : seen.fresh).add(id);
+      }
+      entered.set(person, seen);
+    },
+    arrivals(): Arrival[] {
+      return [...entered].map(([personId, { all, known, fresh }]) => ({
+        personId,
+        matchIds: all,
+        knownIn: new Set([...known].filter((id) => !fresh.has(id))),
+      }));
+    },
+  };
 }

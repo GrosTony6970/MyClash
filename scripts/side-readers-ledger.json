@@ -956,6 +956,11 @@
       "hits": 17,
       "why": "S2 part 2: a reserve takes a Fighter's seat of a pool round; her bouts are found by their two Registrations and replaced by new ones with the reserve's Registration on her side; pool rounds are for individual Tournaments only (0313), so a round's bout names no team"
     },
+    "packages/db/migrations/0317_name_already_in_pool.sql": {
+      "verdict": "side-key",
+      "hits": 6,
+      "why": "0311's trigger again, plus whether an older bout of the same Pool already names the side: the side counts by its one id, a Registration or a team, compared with the four side columns of that bout"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,
@@ -1035,6 +1040,11 @@
       "hits": 4,
       "why": "stub rows the E2E server returns; reads no side"
     },
+    "scripts/lib/name-arrivals-probe.mjs": {
+      "verdict": "no-side-read",
+      "hits": 8,
+      "why": "probes 0311's note of a new name and 0317's `already_in_pool`: writes a bout's Registration sides and a team side, then reads the notes, never the sides"
+    },
     "scripts/lib/pool-round-draw-names-probe.mjs": {
       "verdict": "individual-only",
       "hits": 3,
@@ -1064,11 +1074,6 @@
       "verdict": "no-side-read",
       "hits": 2,
       "why": "writes one forfeit row to probe the draw CHECK; reads no side"
-    },
-    "scripts/lib/name-arrivals-probe.mjs": {
-      "verdict": "no-side-read",
-      "hits": 4,
-      "why": "probes 0311's note of a new name: writes a bout's Registration sides and a team side, then reads the notes, never the sides"
     },
     "scripts/lib/pool-seat-reserve-probe.mjs": {
       "verdict": "individual-only",

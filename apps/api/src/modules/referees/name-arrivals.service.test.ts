@@ -54,7 +54,7 @@ describe('NameArrivalsService', () => {
 
     expect(nextClash.mock.calls[0]![0]).toBe('e1');
     expect(nextClash.mock.calls[0]![1]).toEqual([
-      { personId: 'paul', matchIds: new Set(['semi-1']) },
+      { personId: 'paul', matchIds: new Set(['semi-1']), knownIn: new Set() },
     ]);
     expect(db.rpc.mock.calls).toEqual([
       [
@@ -81,7 +81,7 @@ describe('NameArrivalsService', () => {
     nextClash.mockResolvedValue(null);
     await service.runOnce();
     expect(selectsFor(db.from, 'bout_name_arrivals')[0]).toBe(
-      'id, event_id, match_id, registration_id, team_id, person_id, attempts',
+      'id, event_id, match_id, registration_id, team_id, person_id, attempts, already_in_pool',
     );
     expect(filtersFor(db.from, 'bout_name_arrivals', 'lte')).toEqual([
       ['next_try_at', NOW.toISOString()],

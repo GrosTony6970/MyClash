@@ -110,7 +110,7 @@ const referee = (personId: string, rating: number) => ({
 });
 
 const paulEnters = (...matchIds: string[]): Arrival[] => [
-  { personId: 'paul', matchIds: new Set(matchIds) },
+  { personId: 'paul', matchIds: new Set(matchIds), knownIn: new Set() },
 ];
 
 describe('nextClash', () => {

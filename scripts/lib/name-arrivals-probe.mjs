@@ -15,7 +15,10 @@
  *   - a note names the Event of the bout, and is not read before 10 seconds;
  *   - a roster saved with no change: 0; a member added: 1, hers; a member moved to another seat: 1;
  *     a member taken off: 0;
- *   - neither web role reads a row or writes one.
+ *   - neither web role reads a row or writes one;
+ *   - 0317, `already_in_pool`: a Pool bout inserted while an older bout of that Pool names the side,
+ *     true; a bout of another Pool, a name written into an existing bout (a draw), the bouts of one
+ *     transaction (a Pool made at once), false.
  */
 import { rolledBack, rolledBackCase } from './lineup-write-kit.mjs';
 import { replace, seat } from './team-roster-race.mjs';
@@ -243,10 +246,118 @@ async function closedToWebRoles({ watch, check, event }) {
   }
 }
 
+// ── 0317: already in the Pool ────────────────────────────────────────────────
+
+const POOL = { one: id('41'), two: id('42') };
+const OLD = { one: id('51'), two: id('52'), prepared: id('53') };
+const NEW = { one: id('61'), two: id('62') };
+
+/** A bout of `pool`, made by an earlier transaction when `older` (its `created_at` a minute back). */
+const poolBout = (tx, boutId, pool, red, blue, older) =>
+  tx`INSERT INTO matches (id, phase_id, match_rules_id, pool_id, red_registration_id, blue_registration_id, created_at)
+     VALUES (${boutId}, ${PHASE}, ${COPY}, ${pool}, ${red}, ${blue},
+             now() - ${older ? '1 minute' : '0 seconds'}::interval)`;
+
+/** Who was noted, and whether as already in the Pool: `name:true`. */
+const notedInPool = async (tx) =>
+  (
+    await tx`SELECT coalesce(registration_id, team_id) AS who, already_in_pool AS known
+               FROM bout_name_arrivals ORDER BY 1`
+  ).map((row) => `${row.who}:${row.known}`);
+
+/**
+ * Two Pools of the seed's phase, the bouts `before` makes, the notes forgotten, then `act`: the notes
+ * it writes, as `notedInPool` reads them.
+ */
+async function poolCase({ watch, check, event }, what, { before, act }, wanted) {
+  await rolledBackCase(
+    { watch },
+    check,
+    what,
+    async (tx) => {
+      await start(tx, event);
+      await tx`INSERT INTO pools (id, phase_id, name, sort_order)
+               VALUES (${POOL.one}, ${PHASE}, 'Arrivals 1', 91), (${POOL.two}, ${PHASE}, 'Arrivals 2', 92)`;
+      await before(tx);
+      await forget(tx);
+      await act(tx);
+      return notedInPool(tx);
+    },
+    (found) => same(found, wanted),
+  );
+}
+
+const was = (name, known) => `${name}:${known}`;
+
+/** A Pool written again: who was in it is "already", in that Pool only. */
+async function writtenAgain(conns) {
+  const { anna, ben, cleo } = REG;
+  // Pool 1 written again with Cleo seated: Anna and Ben were in it, Cleo was not.
+  await poolCase(
+    conns,
+    'a Pool bout written again: its older bout names who was already in the Pool',
+    {
+      before: (tx) => poolBout(tx, OLD.one, POOL.one, anna, ben, true),
+      act: async (tx) => {
+        await poolBout(tx, NEW.one, POOL.one, anna, cleo, false);
+        await poolBout(tx, NEW.two, POOL.one, ben, cleo, false);
+      },
+    },
+    [was(anna, true), was(ben, true), was(cleo, false), was(cleo, false)].sort(),
+  );
+  // Anna fought in Pool 2 before, never in Pool 1; Ben did in Pool 1.
+  await poolCase(
+    conns,
+    'a bout of another Pool does not make her already in this one',
+    {
+      before: async (tx) => {
+        await poolBout(tx, OLD.one, POOL.one, ben, cleo, true);
+        await poolBout(tx, OLD.two, POOL.two, anna, cleo, true);
+      },
+      act: (tx) => poolBout(tx, NEW.one, POOL.one, anna, ben, false),
+    },
+    [was(anna, false), was(ben, true)].sort(),
+  );
+}
+
+/** A draw and a Pool made at once: nobody is "already". */
+async function neverAlready(conns) {
+  const { anna, ben, cleo } = REG;
+  const nothing = async () => {};
+  await poolCase(
+    conns,
+    'a name written into an existing bout is never already in the Pool: a draw',
+    {
+      before: async (tx) => {
+        await poolBout(tx, OLD.one, POOL.one, anna, ben, true);
+        await poolBout(tx, OLD.prepared, POOL.one, null, null, true);
+      },
+      act: (tx) =>
+        tx`UPDATE matches SET red_registration_id = ${anna}, blue_registration_id = ${cleo}
+            WHERE id = ${OLD.prepared}`,
+    },
+    [was(anna, false), was(cleo, false)].sort(),
+  );
+  await poolCase(
+    conns,
+    'a Pool made at once is new to everyone in it: its bouts are of one transaction',
+    {
+      before: nothing,
+      act: async (tx) => {
+        await poolBout(tx, NEW.one, POOL.one, anna, ben, false);
+        await poolBout(tx, NEW.two, POOL.one, anna, cleo, false);
+      },
+    },
+    [was(anna, false), was(anna, false), was(ben, false), was(cleo, false)].sort(),
+  );
+}
+
 export async function nameArrivalsCases(conns) {
   await insertedBout(conns);
   await changedSides(conns);
   await teamSide(conns);
   await rosterCases(conns);
   await closedToWebRoles(conns);
+  await writtenAgain(conns);
+  await neverAlready(conns);
 }
