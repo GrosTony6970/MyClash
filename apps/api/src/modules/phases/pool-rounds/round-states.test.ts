@@ -4,7 +4,7 @@
  * is prepared, Pool 2, its bout with no time.
  */
 import { describe, expect, it } from 'vitest';
-import { mockSupabase } from '../../../common/testing/supabase-chain';
+import { mockSupabase, selectsFor } from '../../../common/testing/supabase-chain';
 import { poolRoundStates } from './round-states';
 
 const T = 't-1';
@@ -41,14 +41,20 @@ function db() {
           phase_id: 'r1',
           sort_order: 0,
           pool_members: ['a', 'b', 'c', 'd'].map(seat),
-          matches: [{ match_number_label: 'L1-P1-M1', scheduled_at: '2026-12-19T09:00:00Z' }],
+          matches: [
+            {
+              match_number_label: 'L1-P1-M1',
+              scheduled_at: '2026-12-19T09:00:00Z',
+              status: 'completed',
+            },
+          ],
         },
         {
           id: 'pool-2',
           phase_id: 'r2',
           sort_order: 1,
           pool_members: [],
-          matches: [{ match_number_label: 'L1-P2-M1', scheduled_at: null }],
+          matches: [{ match_number_label: 'L1-P2-M1', scheduled_at: null, status: 'scheduled' }],
         },
       ],
     },
@@ -75,5 +81,19 @@ describe('poolRoundStates', () => {
     expect(states[1]!.boutsWithoutTime).toEqual(['LSW-P2-M1']);
     expect(states[0]!.boutsWithoutTime).toEqual([]);
     expect(states.every((s) => s.ties.length === 0 && s.agrees === null)).toBe(true);
+  });
+
+  it('says which round has a bout started: round 2 not yet, so its ranking card is open', async () => {
+    const supabase = db();
+    const states = await poolRoundStates(
+      supabase.service as never,
+      async () => ({ roundOver: false }) as never,
+      T,
+    );
+    expect(states.map((s) => s.started)).toEqual([true, false, false]);
+    // The double ignores projections: a status left out of the read would read as not started.
+    expect(selectsFor(supabase.from, 'pools')).toContain(
+      'sort_order, pool_members(registration_id), matches(match_number_label, scheduled_at, status)',
+    );
   });
 });

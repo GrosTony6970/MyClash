@@ -81,6 +81,20 @@ export const FORFEIT_RULES_READ = {
 };
 
 /** What every tab and every step reads, by path. */
+/** Round 1 of a Tournament of one pool round, as `GET …/pool-rounds` answers it. */
+export const POOL_ROUND_ONE = {
+  round: 1,
+  state: 'drawn',
+  fighters: 8,
+  pools: 1,
+  boutsLeftBefore: null,
+  ties: [],
+  agrees: null,
+  repeatedBouts: null,
+  boutsWithoutTime: [],
+  started: false,
+};
+
 export const TOURNAMENT_READS: Record<string, unknown> = {
   [TOURNAMENT]: TOURNAMENT_ROW,
   // The forfeit block of Match rules and Step 1 (ruling 70): the Tournament's own pin, None (the
@@ -94,6 +108,8 @@ export const TOURNAMENT_READS: Record<string, unknown> = {
       { id: 'pe-1', ref_number: '1', short_name: 'Late', group_number: 1, sanctions: [] },
     ],
   },
+  // One pool round, drawn by Generate Pools: the Format tab's rounds line (S2 part 2).
+  [`${TOURNAMENT}/pool-rounds`]: [POOL_ROUND_ONE],
   [`${TOURNAMENT}/phase-venues`]: {
     pools: [{ round: 1, venue: { id: 'v-1' } }],
     swiss: { id: 'v-1' },

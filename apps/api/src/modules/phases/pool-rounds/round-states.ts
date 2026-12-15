@@ -28,11 +28,17 @@ export type RankingAfterRead = (tournamentId: string, round: PoolRound) => Promi
 
 /** The bout statuses that end a bout. */
 const ENDED = '(completed,voided)';
+/** The bout statuses of a bout that started. */
+const STARTED: readonly string[] = ['running', 'paused', 'completed'];
 
 interface PoolRow {
   sort_order: number | null;
   pool_members: Array<{ registration_id: string | null }> | null;
-  matches: Array<{ match_number_label: string | null; scheduled_at: string | null }> | null;
+  matches: Array<{
+    match_number_label: string | null;
+    scheduled_at: string | null;
+    status: string | null;
+  }> | null;
 }
 
 /**
@@ -81,6 +87,9 @@ export async function poolRoundStates(
         agrees,
         repeatedBouts: drawn && round > 1 ? record.repeatedBouts : null,
         boutsWithoutTime: withoutTime(pools, weapon),
+        started: pools.some((pool) =>
+          (pool.matches ?? []).some((bout) => STARTED.includes(bout.status ?? '')),
+        ),
       };
     }),
   );
@@ -146,7 +155,9 @@ async function weaponOf(db: SupabaseClient, tournamentId: string): Promise<strin
 async function poolsOf(db: SupabaseClient, phaseId: string): Promise<PoolRow[]> {
   const { data, error } = await db
     .from('pools')
-    .select('sort_order, pool_members(registration_id), matches(match_number_label, scheduled_at)')
+    .select(
+      'sort_order, pool_members(registration_id), matches(match_number_label, scheduled_at, status)',
+    )
     .eq('phase_id', phaseId)
     .order('sort_order', { ascending: true });
   if (error) throw databaseFailed('the read of pools', error);

@@ -98,4 +98,9 @@ export interface PoolRoundState {
   repeatedBouts: number | null;
   /** The codes of its bouts with no time. */
   boutsWithoutTime: string[];
+  /**
+   * A bout of the round is running, paused or completed. Round 2's settles the ranking card (spec,
+   * call 8): the format screen shows it closed.
+   */
+  started: boolean;
 }

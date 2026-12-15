@@ -575,7 +575,7 @@
     "apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/[tournamentId]/settings/page.tsx:59",
     "apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/_components/AttachToLeaguePanel.tsx:54",
     "apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/_components/TournamentRowActions.tsx:39",
-    "apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/_components/TournamentVenuesEditor.tsx:72",
+    "apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/_components/TournamentVenuesEditor.tsx:104",
     "apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/_shared/DisplayPreview.tsx:42",
     "apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/_shared/LevelAtTimeEditor.tsx:170",
     "apps/web-admin/app/org/[slug]/events/[eventId]/tournaments/page.tsx:103",

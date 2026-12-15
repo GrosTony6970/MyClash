@@ -131,6 +131,42 @@ describe('the Format step', () => {
     await tap('Next');
     expect(saves()).toEqual([['PATCH', { wizardStep: 2 }]]);
   });
+
+  it('Next saves the format, then the venues, then the step (S2 part 2)', async () => {
+    await openStep(2);
+    await act(async () => (control('2') as HTMLInputElement).click());
+    await set('Fighters who go on', '24');
+    await set('Pools venue, round 2', 'v-2');
+    await tap('Next');
+    expect(saves()).toEqual([
+      [
+        'PATCH',
+        { format: { poolRounds: 2, cuts: [{ goOn: 24, by: 'overall' }], ranking: 'last-round' } },
+      ],
+      [
+        'PUT',
+        {
+          pools: [
+            { round: 1, venueId: 'v-1' },
+            { round: 2, venueId: 'v-2' },
+          ],
+          swiss: 'v-1',
+          bracket: 'v-1',
+        },
+      ],
+      ['PATCH', { wizardStep: 2 }],
+    ]);
+    expect(current()).toBe('3/3Match rules');
+  });
+
+  it('a refused format stops Next: no venue, no step', async () => {
+    const served = { [`PUT ${PHASE_VENUES}`]: {} };
+    await openStep(2, {}, { [`PATCH ${TOURNAMENT}`]: LOST, ...served });
+    await act(async () => (control('2') as HTMLInputElement).click());
+    await tap('Next');
+    expect(saves().map(([method]) => method)).toEqual(['PATCH']);
+    expect(current()).toBe('2/3Format');
+  });
 });
 const LOST = refused({ ok: false, kind: 'network' } as never);
 

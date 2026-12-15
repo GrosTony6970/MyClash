@@ -5,17 +5,20 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { FormatFields } from '../../_shared/FormatFields';
 import { PhaseVenuePicks } from '../../_shared/PhaseVenuePicks';
 import { usePhaseVenues } from '../../_shared/usePhaseVenues';
 import { useDirtyReport } from '../../_shared/useSavedSnapshot';
+import { useTournamentFormat } from '../../_shared/useTournamentFormat';
 import { StepNav, StepTitle, type StepProps } from './StepNav';
 
 const apiUrl = getPublicApiUrl();
 
 /**
- * Step 2, where each phase runs: the venue picks of the settings Format tab. Next saves them when
- * one changed (they used to be lost unless their own Save was pressed), then records the step. A
- * step that cannot be recorded keeps the venues saved: the next Next sends the step alone.
+ * Step 2, the settings Format tab's fields: the pool rounds and who goes on, then where each phase
+ * runs. Next saves the format, then the venues, each when it changed, then records the step; it
+ * stops at the first refusal, and what was saved before it stays. A step that cannot be recorded
+ * keeps them saved: the next Next sends the step alone.
  */
 export function Step2Format({
   tournamentId,
@@ -32,13 +35,16 @@ export function Step2Format({
 }) {
   const { t } = useI18n();
   const phases = usePhaseVenues(tournamentId, eventId);
+  const format = useTournamentFormat(tournamentId);
+  const rounds = format.team ? 1 : format.format.poolRounds;
   const { recording, record } = useRecordStep(tournamentId, onNext);
-  const busy = phases.saving || recording;
-  useDirtyReport(phases.dirty, report.onDirtyChange);
+  const busy = phases.saving || format.saving || recording;
+  useDirtyReport(phases.dirty || format.dirty, report.onDirtyChange);
   useDirtyReport(busy, report.onBusyChange);
 
   async function next() {
-    if (phases.dirty && !(await phases.save())) return;
+    if (!(await format.save())) return;
+    if (phases.dirty && !(await phases.save(rounds))) return;
     await record();
   }
 
@@ -46,15 +52,16 @@ export function Step2Format({
     <div className="space-y-4">
       <StepTitle>{t('organizer.tournaments.settings.tabs.format')}</StepTitle>
       <p className="text-sm text-muted">{t('organizer.tournaments.venuesEditor.help')}</p>
-      <fieldset disabled={busy} className="min-w-0">
-        <PhaseVenuePicks phases={phases} />
+      <fieldset disabled={busy} className="min-w-0 space-y-4">
+        <FormatFields format={format} />
+        <PhaseVenuePicks phases={phases} rounds={rounds} />
       </fieldset>
       <StepNav
         onBack={onBack}
         onNext={() => void next()}
         nextLabel={t('actions.next')}
         busy={busy}
-        held={phases.status === 'loading'}
+        held={phases.status === 'loading' || format.status === 'loading'}
         readOnly={readOnly}
       />
     </div>

@@ -2,13 +2,25 @@
 
 import { useI18n } from '@myclash/next-i18n/client';
 import { RulesFormState } from './RulesFormState';
-import type { PhaseVenueKind, PhaseVenuesState, VenueOption } from './usePhaseVenues';
+import {
+  POOL_ROUND_KIND,
+  type PhaseVenueKind,
+  type PhaseVenuesState,
+  type VenueOption,
+} from './usePhaseVenues';
 
 /**
  * The venue picks of a Tournament's phases, for the settings Format tab and the wizard's Format
- * step. Each surface owns its save (`usePhaseVenues`).
+ * step. Each surface owns its save (`usePhaseVenues`). With several pool rounds (`rounds`), one
+ * pick per round, and no Swiss: a Tournament with pool rounds has no Swiss phase (0313).
  */
-export function PhaseVenuePicks({ phases }: { phases: PhaseVenuesState }) {
+export function PhaseVenuePicks({
+  phases,
+  rounds = 1,
+}: {
+  phases: PhaseVenuesState;
+  rounds?: number;
+}) {
   const { t } = useI18n();
   if (phases.status !== 'ready') {
     return (
@@ -26,17 +38,13 @@ export function PhaseVenuePicks({ phases }: { phases: PhaseVenuesState }) {
       </p>
     );
   }
-  const LABELS: Record<PhaseVenueKind, string> = {
-    pool: t('organizer.tournaments.venuesEditor.pools'),
-    swiss: t('organizer.tournaments.venuesEditor.swiss'),
-    bracket: t('organizer.tournaments.venuesEditor.bracket'),
-  };
+  const picks = picksOf(rounds, t);
   return (
     <fieldset className="space-y-3 rounded-md border border-border p-4">
-      {(['pool', 'swiss', 'bracket'] as const).map((kind) => (
+      {picks.map(([kind, label]) => (
         <VenueSelect
           key={kind}
-          label={LABELS[kind]}
+          label={label}
           value={phases.picks[kind]}
           venues={phases.venues}
           onChange={(id) => phases.pick(kind, id)}
@@ -44,6 +52,26 @@ export function PhaseVenuePicks({ phases }: { phases: PhaseVenuesState }) {
       ))}
     </fieldset>
   );
+}
+
+/** The picks shown, each with its label: one per pool round when there are several. */
+function picksOf(
+  rounds: number,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): Array<[PhaseVenueKind, string]> {
+  const pools: Array<[PhaseVenueKind, string]> =
+    rounds === 1
+      ? [
+          ['pool', t('organizer.tournaments.venuesEditor.pools')],
+          ['swiss', t('organizer.tournaments.venuesEditor.swiss')],
+        ]
+      : ([1, 2, 3] as const)
+          .filter((round) => round <= rounds)
+          .map((round) => [
+            POOL_ROUND_KIND[round],
+            t('organizer.tournaments.venuesEditor.poolsRound', { round }),
+          ]);
+  return [...pools, ['bracket', t('organizer.tournaments.venuesEditor.bracket')]];
 }
 
 function VenueSelect({

@@ -13,13 +13,24 @@ export interface VenueOption {
   name: string;
 }
 
-/** The phases a Tournament gives a venue to. Finals run with the bracket and share its venue. */
-export type PhaseVenueKind = 'pool' | 'swiss' | 'bracket';
+/**
+ * The phases a Tournament gives a venue to: each pool round (`pool` is round 1), Swiss and the
+ * bracket. Finals run with the bracket and share its venue.
+ */
+export type PhaseVenueKind = 'pool' | 'pool2' | 'pool3' | 'swiss' | 'bracket';
+
+/** The venue pick of each pool round. */
+export const POOL_ROUND_KIND: Readonly<Record<1 | 2 | 3, PhaseVenueKind>> = {
+  1: 'pool',
+  2: 'pool2',
+  3: 'pool3',
+};
+const poolRounds = (rounds: number) => ([1, 2, 3] as const).filter((round) => round <= rounds);
 
 /** The venue picked for each phase; `''` is none. */
 export type PhaseVenues = Record<PhaseVenueKind, string>;
 
-const NONE: PhaseVenues = { pool: '', swiss: '', bracket: '' };
+const NONE: PhaseVenues = { pool: '', pool2: '', pool3: '', swiss: '', bracket: '' };
 
 type Status = 'loading' | 'failed' | 'ready';
 
@@ -43,18 +54,23 @@ async function readPhaseVenues(tournamentId: string, eventId: string) {
       .filter((v) => v['hosts_tournament'] !== false)
       .map((v): VenueOption => ({ id: String(v['id']), name: String(v['name']) })),
     saved: {
-      // Round 1's: the picks of the other rounds come with the format's rounds.
-      pool: stored.data.pools?.find((pool) => pool.round === 1)?.venue?.id ?? '',
+      pool: venueOfRound(stored.data, 1),
+      pool2: venueOfRound(stored.data, 2),
+      pool3: venueOfRound(stored.data, 3),
       swiss: stored.data.swiss?.id ?? '',
       bracket: stored.data.bracket?.id ?? '',
     },
   };
 }
 
+const venueOfRound = (stored: StoredPhaseVenues, round: number): string =>
+  stored.pools?.find((pool) => pool.round === round)?.venue?.id ?? '';
+
 /**
  * The venue of each phase of a Tournament: the ONE read and the ONE save, for the settings Format
- * tab and the wizard's Format step. A save sends the three picks; it steers where new bouts are
- * scheduled and moves none.
+ * tab and the wizard's Format step. A save sends the pick of each pool round the format has
+ * (`rounds`; a round left out keeps its venue), Swiss and the bracket; it steers where new bouts
+ * are scheduled and moves none.
  */
 export function usePhaseVenues(tournamentId: string, eventId: string) {
   const { t } = useI18n();
@@ -65,14 +81,17 @@ export function usePhaseVenues(tournamentId: string, eventId: string) {
   );
   const [saving, setSaving] = useState(false);
 
-  /** Sends the picks; whether they are stored now. */
-  async function save(): Promise<boolean> {
+  /** Sends the picks of `rounds` pool rounds, Swiss and bracket; whether they are stored now. */
+  async function save(rounds = 1): Promise<boolean> {
     const sent = picks;
     setSaving(true);
     const r = await apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}/phase-venues`, {
       method: 'PUT',
       body: {
-        pools: [{ round: 1, venueId: sent.pool || null }],
+        pools: poolRounds(rounds).map((round) => ({
+          round,
+          venueId: sent[POOL_ROUND_KIND[round]] || null,
+        })),
         swiss: sent.swiss || null,
         bracket: sent.bracket || null,
       },

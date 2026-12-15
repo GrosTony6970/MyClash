@@ -5,16 +5,19 @@ import { useState } from 'react';
 import { useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { FormatFields } from '../_shared/FormatFields';
 import { PhaseVenuePicks } from '../_shared/PhaseVenuePicks';
 import { usePhaseVenues, type PhaseVenueKind, type PhaseVenues } from '../_shared/usePhaseVenues';
+import { useTournamentFormat } from '../_shared/useTournamentFormat';
 import { useDirtyReport } from '../_shared/useSavedSnapshot';
 
 const apiUrl = getPublicApiUrl();
 
 /**
- * The settings Format tab: the venue of each phase (`PhaseVenuePicks`, shared with the wizard's
- * Format step). Saving stores INTENT: it steers future scheduling but does not move existing
- * matches. The explicit "Move now" buttons re-point a phase's already-scheduled matches on demand;
+ * The settings Format tab: the pool rounds and who goes on (`FormatFields`), then the venue of each
+ * phase (`PhaseVenuePicks`), both shared with the wizard's Format step. One Save: the format, then
+ * the venues; a refused format stops it. Saving a venue stores INTENT: it steers future scheduling
+ * but does not move existing matches. The explicit "Move now" buttons re-point a phase's already-scheduled matches on demand;
  * they are the settings' alone, a Tournament in the wizard has no match to move.
  */
 export function TournamentVenuesEditor({
@@ -37,13 +40,8 @@ export function TournamentVenuesEditor({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t } = useI18n();
-  const toast = useToast();
-  const phases = usePhaseVenues(tournamentId, eventId);
-  useDirtyReport(phases.dirty, onDirtyChange);
-
-  async function save() {
-    if (await phases.save()) toast.success(t('organizer.tournaments.venuesEditor.saved'));
-  }
+  const { phases, format, rounds, savable, save } = useFormatTab(tournamentId, eventId);
+  useDirtyReport(phases.dirty || format.dirty, onDirtyChange);
 
   return (
     <div className="space-y-4">
@@ -53,19 +51,53 @@ export function TournamentVenuesEditor({
         </h2>
         <p className="mt-1 text-sm text-muted">{t('organizer.tournaments.venuesEditor.help')}</p>
       </div>
-      <PhaseVenuePicks phases={phases} />
+      <fieldset disabled={readOnly} className="min-w-0">
+        <FormatFields format={format} />
+      </fieldset>
+      <PhaseVenuePicks phases={phases} rounds={rounds} />
       <button
         type="button"
         onClick={() => void save()}
-        disabled={phases.saving || phases.venues.length === 0 || readOnly}
+        disabled={phases.saving || format.saving || !savable || readOnly}
         title={readOnlyWhy}
         className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
       >
-        {phases.saving ? t('common.saving') : t('organizer.tournaments.settings.save')}
+        {phases.saving || format.saving
+          ? t('common.saving')
+          : t('organizer.tournaments.settings.save')}
       </button>
       <MoveNow tournamentId={tournamentId} saved={phases.saved} readOnly={readOnly} />
     </div>
   );
+}
+
+/** The tab's two halves and its one Save: the format, then the venues; a refused format stops it. */
+function useFormatTab(tournamentId: string, eventId: string) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const phases = usePhaseVenues(tournamentId, eventId);
+  const format = useTournamentFormat(tournamentId);
+  const rounds = format.team ? 1 : format.format.poolRounds;
+  // Venues read whole, and at least one to pick: a save from a failed read would write "none"
+  // over venues nobody saw.
+  const venuesSavable = phases.status === 'ready' && phases.venues.length > 0;
+
+  async function save() {
+    if (!(await format.save())) return;
+    if (venuesSavable && !(await phases.save(rounds))) return;
+    toast.success(t('organizer.tournaments.venuesEditor.saved'));
+  }
+  return { phases, format, rounds, savable: venuesSavable || format.dirty, save };
+}
+
+/** "Move now" of a phase: a pool round's bouts by its round, Swiss and the bracket whole. */
+const POOL_ROUND_OF: Partial<Record<PhaseVenueKind, number>> = { pool: 1, pool2: 2, pool3: 3 };
+function applyPath(tournamentId: string, kind: PhaseVenueKind): string {
+  const round = POOL_ROUND_OF[kind];
+  // Each path written whole: the route contract test reads the literal.
+  return round
+    ? `/api/v1/tournaments/${tournamentId}/phase-venues/pool/apply?round=${round}`
+    : `/api/v1/tournaments/${tournamentId}/phase-venues/${kind}/apply`;
 }
 
 /** Moves the matches a phase already has onto its SAVED venue: none for a phase with none. */
@@ -84,12 +116,9 @@ function MoveNow({
 
   async function moveNow(kind: PhaseVenueKind) {
     setMoving(kind);
-    const r = await apiRequest<{ moved?: number }>(
-      apiUrl,
-      // The Pools: round 1's bouts, the round this tab picks a venue for.
-      `/api/v1/tournaments/${tournamentId}/phase-venues/${kind}/apply${kind === 'pool' ? '?round=1' : ''}`,
-      { method: 'POST' },
-    );
+    const r = await apiRequest<{ moved?: number }>(apiUrl, applyPath(tournamentId, kind), {
+      method: 'POST',
+    });
     setMoving(null);
     if (r.ok) {
       toast.success(t('organizer.tournaments.venuesEditor.moved', { count: r.data.moved ?? 0 }));
@@ -103,6 +132,8 @@ function MoveNow({
 
   const LABELS: Array<[PhaseVenueKind, string]> = [
     ['pool', t('organizer.tournaments.venuesEditor.movePools')],
+    ['pool2', t('organizer.tournaments.venuesEditor.movePoolsRound', { round: 2 })],
+    ['pool3', t('organizer.tournaments.venuesEditor.movePoolsRound', { round: 3 })],
     ['swiss', t('organizer.tournaments.venuesEditor.moveSwiss')],
     ['bracket', t('organizer.tournaments.venuesEditor.moveBracket')],
   ];
