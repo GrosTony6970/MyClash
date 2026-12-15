@@ -299,7 +299,7 @@ write "dashboard: no address in the prompt" as the last line of your last messag
    node .claude/skills/myclash-ops/dashboard-snapshot.mjs /tmp/myclash-ops <type> "<subject>"
    ```
 
-   It prints `snapshot <n> bytes` and writes `/tmp/myclash-ops/snapshot.json`.
+   It prints `snapshot <n> bytes, built <time>` and writes `/tmp/myclash-ops/snapshot.json`.
 
 2. Load the `ArtifactData` tool with `ToolSearch` (query `ArtifactData`).
 3. Upload the file with the `Artifact` tool: `action: "publish"`, `asset: true`,
@@ -310,8 +310,8 @@ write "dashboard: no address in the prompt" as the last line of your last messag
 5. Update it with `ArtifactData`: `action: "update"`, `collection: "datasets"`,
    `doc_id: "snapshot"`, `url`, `if_version`: the version you read, and `data` holding exactly
    `source` (`kind: "file"`, `url`: the new `/_blob/<id>`, `name: "snapshot.json"`,
-   `format: "json"`) and `updated` (`at`: the time now from `date -u +%Y-%m-%dT%H:%M:%SZ`,
-   `by: "MyClash ops"`).
+   `format: "json"`) and `updated` (`at`: the time after `built` in the builder's line, copied
+   exactly, `by: "MyClash ops"`).
 
 One attempt. When a step fails (the builder's exit code is not 0, a tool is refused, a version
 conflict), stop this section and write "dashboard: not published, <step> <the error's first

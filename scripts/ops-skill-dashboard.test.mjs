@@ -204,6 +204,14 @@ describe('buildSnapshot, a healthy round', () => {
     assert.deepEqual(snap.logs[1], { service: 'worker', read: 'failed' });
   });
 
+  it("strips a terminal's colour codes from a log line", () => {
+    const files = healthyFiles();
+    files['log-api.json'].lines = [
+      '\u001b[33m[Nest] 1  - \u001b[39mWARN \u001b[38;5;3m[Photo]\u001b[39m',
+    ];
+    assert.deepEqual(build(files).logs[0].lines, ['[Nest] 1  - WARN [Photo]']);
+  });
+
   it('lists the inventory for the CVE page', () => {
     assert.deepEqual(snap.inventory, [
       { component: 'API container', version: '1.4.0' },

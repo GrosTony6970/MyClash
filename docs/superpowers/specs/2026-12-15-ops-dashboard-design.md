@@ -66,7 +66,9 @@ node .claude/skills/myclash-ops/dashboard-snapshot.mjs /tmp/myclash-ops <type> "
 It reads what the round, the repairs and the report left in the folder (`versions.json`,
 `runtime-health.json`, `containers.json`, `events-live.json`, `backups.json`, `tls.json`,
 `host.json`, `log-*.json`, `round.txt`, `act.txt`, `report.txt`), writes `<dir>/snapshot.json`,
-and prints one line, `snapshot <n> bytes`. It never prints an answer. `snapshot.json` joins
+and prints one line, `snapshot <n> bytes, built <time>` (the run copies that time into the
+dataset's `updated.at`: the first live run rounded the time it was told to read). It never prints
+an answer. `snapshot.json` joins
 `RUN_FILES` in `door.mjs`, so the next round's `clearRun` removes it (and the "ours" list of the
 `clearRun` test in `scripts/ops-skill.test.mjs`).
 

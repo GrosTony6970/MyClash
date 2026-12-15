@@ -101,8 +101,13 @@ describe('the script', () => {
     });
     assert.equal(run.status, 0, run.stderr);
     const written = readFileSync(path.join(dir, 'snapshot.json'), 'utf8');
-    assert.equal(run.stdout, `snapshot ${Buffer.byteLength(written)} bytes\n`);
     const snap = JSON.parse(written);
+    // The time the run copies into `updated.at` is the snapshot's own, to the second.
+    assert.match(snap.run.builtAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/u);
+    assert.equal(
+      run.stdout,
+      `snapshot ${Buffer.byteLength(written)} bytes, built ${snap.run.builtAt}\n`,
+    );
     assert.equal(snap.deploy.behindMain, 'unknown');
     assert.deepEqual(snap.host, { read: 'failed' });
     assert.equal(snap.run.subject, 'MyClash ops · daily');
@@ -147,6 +152,7 @@ describe('the skill', () => {
     "the dashboard builder's",
     'artifact tools write only the dashboard named in your prompt',
     '`if_version`: the version you read',
+    '`at`: the time after `built` in the builder',
     '- `daily`: the round (§3), the repairs (§7), the report (§5), the dashboard (§9).',
   ]) {
     it(`names ${text}`, () => {

@@ -5,7 +5,7 @@
  *
  * It reads what the round, the repairs and the report left in `<dir>` and writes
  * `<dir>/snapshot.json`, which the run then uploads to the dashboard (SKILL.md §9). It prints one
- * line, `snapshot <n> bytes`, and never an answer.
+ * line, `snapshot <n> bytes, built <time>`, and never an answer.
  *
  * Built field by field, as `maskBackups` is (`apps/api/src/modules/ops-agent/mask.ts`): only the
  * fields named here pass, so a field the door adds later never reaches the page, and neither an
@@ -42,6 +42,7 @@ const HOST = /^[a-z0-9.-]{1,100}$/u;
 const MEASURED = new Set(['healthy', 'warning', 'critical']);
 const LOG_LINES = 5;
 const LOG_LINE_MAX = 200;
+const ANSI = /\u001b\[[0-9;]*m/gu;
 const MAIN = 'refs/remotes/origin/main';
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : null);
@@ -276,7 +277,8 @@ function logsPart(files, services) {
     if (!isObject(log) || !Array.isArray(log.lines)) return { service, read: 'failed' };
     const lines = [];
     for (const line of [...log.lines].reverse()) {
-      const cut = String(line).slice(0, LOG_LINE_MAX);
+      // A terminal's colour codes (NestJS logs carry them) would print as noise on the page.
+      const cut = String(line).replace(ANSI, '').slice(0, LOG_LINE_MAX);
       if (!lines.includes(cut)) lines.push(cut);
       if (lines.length === LOG_LINES) break;
     }
@@ -468,10 +470,11 @@ function main([dir, type, subject = '']) {
     return 2;
   }
   const files = readRunFiles(dir);
+  const builtAt = new Date().toISOString().replace(/\.\d+Z$/u, 'Z');
   const snapshot = buildSnapshot(files, {
     type,
     subject,
-    builtAt: new Date().toISOString(),
+    builtAt,
     behindMain: commitsBehind(files['versions.json']?.runningCommit, cloneGit),
     logServices: logServices(readFileSync(SERVICES_FILE, 'utf8')),
     restartable: RESTARTABLE_SERVICES,
@@ -479,7 +482,8 @@ function main([dir, type, subject = '']) {
   });
   const body = JSON.stringify(snapshot);
   writeFileSync(path.join(dir, 'snapshot.json'), body);
-  console.log(`snapshot ${Buffer.byteLength(body)} bytes`);
+  // The run copies this time into the dataset's `updated.at` (SKILL.md §9): one clock for both.
+  console.log(`snapshot ${Buffer.byteLength(body)} bytes, built ${builtAt}`);
   return 0;
 }
 
