@@ -30,13 +30,13 @@ import { RefereeConflictBanner } from './RefereeConflictBanner';
 import { useScheduleUndo, type DeletedBlock, type MatchPosition } from './useScheduleUndo';
 import { DetailedGridView } from './DetailedGridView';
 import { draggedMatchIds, type DragPayload } from './drag-payload';
+import { unscheduledPoolsOf } from './unscheduled-pools';
 import type {
   HeaderRunGroup,
   Lice,
   ProgrammeBlockRow,
   ScheduleMatch,
   UnscheduledBracketRound,
-  UnscheduledPool,
 } from './schedule-types';
 import { blockLiceChange, liceSelectionChanged, runUnschedulePlan } from './block-run-plans';
 import { newBreakDraftFromCell } from './new-break-draft';
@@ -924,28 +924,7 @@ export function ScheduleGrid({
   // a whole pool onto a cell instead of placing fights one by one.
   // Brackets are intentionally excluded — they need a different
   // grouping (by round) which is a separate sprint.
-  const unscheduledPools = useMemo<UnscheduledPool[]>(() => {
-    const byPool = new Map<string, UnscheduledPool>();
-    for (const m of unscheduled) {
-      if (!m.poolId || !m.poolName) continue;
-      const existing = byPool.get(m.poolId);
-      if (!existing) {
-        byPool.set(m.poolId, {
-          poolId: m.poolId,
-          poolName: m.poolName,
-          tournamentName: m.tournamentName,
-          matchIds: [m.id],
-        });
-      } else {
-        existing.matchIds.push(m.id);
-      }
-    }
-    return Array.from(byPool.values()).sort((a, b) =>
-      `${a.tournamentName ?? ''}|${a.poolName}`.localeCompare(
-        `${b.tournamentName ?? ''}|${b.poolName}`,
-      ),
-    );
-  }, [unscheduled]);
+  const unscheduledPools = useMemo(() => unscheduledPoolsOf(unscheduled), [unscheduled]);
 
   // Set of match ids that belong to a fully-unscheduled pool; the
   // sidebar hides those individual chips (the pool block takes their
@@ -1448,8 +1427,8 @@ export function ScheduleGrid({
           m.roundCode || m.matchNumberLabel,
           m.tournamentName ?? '',
           t('organizer.schedulePage.grid.versus', {
-            a: m.redFighterName ?? '?',
-            b: m.blueFighterName ?? '?',
+            a: m.redFighterName ?? t('common.toBeDecided'),
+            b: m.blueFighterName ?? t('common.toBeDecided'),
           }),
         ],
       }))

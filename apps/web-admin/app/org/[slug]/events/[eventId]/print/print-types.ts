@@ -102,4 +102,6 @@ export interface PrintLabels {
   notes: string;
   /** A referee whose name is blank: never their id (X2). */
   unknownReferee: string;
+  /** A side of a prepared Pool bout, named at the draw (S2 part 2). */
+  toBeDecided: string;
 }

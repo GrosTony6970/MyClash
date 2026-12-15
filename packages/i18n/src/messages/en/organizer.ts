@@ -13,6 +13,8 @@ export const organizer = {
    * this section exists not to repeat.
    */
   printPack: {
+    roundsLabel: 'Pool rounds',
+    allRounds: 'All rounds',
     title: 'Print pack',
     breadcrumb: 'Print pack',
     description:
@@ -3326,6 +3328,7 @@ export const organizer = {
     rounds: {
       switchAria: 'Pool rounds',
       roundTab: 'Round {round}',
+      poolInRound: '{pool} · Round {round}',
       missing: 'Round {round} is not prepared yet.',
       prepared: 'Round {round} is prepared: its names come with the draw.',
       drawn: 'Round {round} is drawn.',

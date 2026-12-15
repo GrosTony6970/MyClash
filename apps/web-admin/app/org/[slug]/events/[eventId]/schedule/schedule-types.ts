@@ -98,6 +98,8 @@ export interface HeaderRunGroup {
 export interface UnscheduledPool {
   poolId: string;
   poolName: string;
+  /** Its pool round (S2 part 2); a bout of before the rounds reads as round 1. */
+  poolRound: number;
   tournamentName: string | null;
   matchIds: string[];
 }

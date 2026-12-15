@@ -9,6 +9,8 @@ export const organizer = {
       "Votre navigateur a bloqué la fenêtre d'impression. Autorisez les pop-ups pour ce site et réessayez.",
   },
   printPack: {
+    roundsLabel: 'Tours de poules',
+    allRounds: 'Tous les tours',
     title: 'Dossier papier',
     breadcrumb: 'Dossier papier',
     description:
@@ -3297,6 +3299,7 @@ export const organizer = {
     rounds: {
       switchAria: 'Tours de poules',
       roundTab: 'Tour {round}',
+      poolInRound: '{pool} · Tour {round}',
       missing: "Le tour {round} n'est pas encore préparé.",
       prepared: 'Le tour {round} est préparé : ses noms viennent avec le tirage.',
       drawn: 'Le tour {round} est tiré.',

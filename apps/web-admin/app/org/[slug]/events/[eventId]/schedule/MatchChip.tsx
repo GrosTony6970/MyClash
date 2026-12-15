@@ -62,8 +62,8 @@ export function MatchChip({ match, slug, eventId, saving, onDragStart, onDragEnd
       </div>
       <p className="text-muted truncate">
         {t('organizer.schedulePage.grid.versus', {
-          a: match.redFighterName ?? '?',
-          b: match.blueFighterName ?? '?',
+          a: match.redFighterName ?? t('common.toBeDecided'),
+          b: match.blueFighterName ?? t('common.toBeDecided'),
         })}
       </p>
     </div>

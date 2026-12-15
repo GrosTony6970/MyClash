@@ -13,6 +13,7 @@
 
 import { localeToBcp47, type AppLocale } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
+import { poolWithRound } from '@/lib/pool-round-label';
 import { slotRoleName } from '@/lib/referee-role-name';
 import { nameOrUnknown } from '@myclash/ui';
 import type { RefereeReason, RefereeVerdict } from '@myclash/rulesets/scheduling/referee-checker';
@@ -41,6 +42,8 @@ export interface PoolCardPool<S extends PoolCardRoleSlot> {
   /** Absent on a real Pool, or 'pool'; a bracket bout and a Swiss round are units of the board too. */
   kind?: 'pool' | 'swiss' | 'bracket' | 'finals';
   name: string;
+  /** A Pool's pool round (0313); none reads as round 1. */
+  poolRound?: number;
   tournamentName: string;
   scheduledStart: string | null;
   scheduledEnd: string | null;
@@ -109,7 +112,9 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <p className="font-semibold text-foreground">
-            {pool.tournamentName ? `${pool.tournamentName} – ${pool.name}` : pool.name}
+            {pool.tournamentName
+              ? `${pool.tournamentName} – ${poolWithRound(pool.name, pool.poolRound, t)}`
+              : poolWithRound(pool.name, pool.poolRound, t)}
           </p>
           {pool.scheduledStart && (
             <p className="text-xs text-muted">

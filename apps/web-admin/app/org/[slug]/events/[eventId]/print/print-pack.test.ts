@@ -33,7 +33,10 @@ const LABELS: PrintLabels = {
   blue: 'Bleu',
   notes: 'Notes',
   unknownReferee: 'Arbitre inconnu',
+  toBeDecided: 'À définir',
 };
+/** A Pool keeps its name: one pool round. */
+const NAME = (name: string) => name;
 
 const META: PrintTournamentMeta = {
   eventName: 'FAL 2026',
@@ -98,7 +101,7 @@ function apiPool(overrides: Partial<ApiPoolWithMatches> = {}): ApiPoolWithMatche
 
 describe('poolsToPrint', () => {
   it('derives the roster from the bouts, deduped and in first-appearance order', () => {
-    const [pool] = poolsToPrint([apiPool()], LICES, LABELS.unknownReferee);
+    const [pool] = poolsToPrint([apiPool()], LICES, LABELS, NAME);
     expect(pool?.fighters).toEqual([
       { name: 'Jean Dupont', club: 'LYA' },
       { name: 'Marie Martin', club: null },
@@ -109,7 +112,7 @@ describe('poolsToPrint', () => {
   it('lists two Fighters who share a name as two, by their side keys', () => {
     const pool = apiPool();
     pool.matches[1]!.blue_name = 'Jean Dupont';
-    const [printed] = poolsToPrint([pool], LICES, LABELS.unknownReferee);
+    const [printed] = poolsToPrint([pool], LICES, LABELS, NAME);
     expect(printed?.fighters.map((f) => f.name)).toEqual([
       'Jean Dupont',
       'Marie Martin',
@@ -139,7 +142,7 @@ describe('poolsToPrint', () => {
         teamBout('m3', paris, metz),
       ],
     });
-    const [printed] = poolsToPrint([pool], LICES, LABELS.unknownReferee);
+    const [printed] = poolsToPrint([pool], LICES, LABELS, NAME);
     expect(printed?.fighters).toEqual([
       { name: 'Lyon Blades', club: null },
       { name: 'Paris Rapiers', club: null },
@@ -150,12 +153,12 @@ describe('poolsToPrint', () => {
   it('prints a referee with no name as "unknown referee", never dropped and never an id (X2)', () => {
     const pool = apiPool();
     pool.matches[0]!.referees = [{ refereeName: ' ' }, { refereeName: 'Paul Durand' }];
-    const [printed] = poolsToPrint([pool], LICES, LABELS.unknownReferee);
+    const [printed] = poolsToPrint([pool], LICES, LABELS, NAME);
     expect(printed?.matches[0]?.referees).toEqual(['Arbitre inconnu', 'Paul Durand']);
   });
 
   it('resolves lice ids to names', () => {
-    const [pool] = poolsToPrint([apiPool()], LICES, LABELS.unknownReferee);
+    const [pool] = poolsToPrint([apiPool()], LICES, LABELS, NAME);
     expect(pool?.matches[0]?.liceName).toBe('Piste 1');
   });
 
@@ -165,7 +168,7 @@ describe('poolsToPrint', () => {
    * `scheduledAt` is required on `PrintMatch`, so a hardcoded null compiles.
    */
   it('carries the planned start through, and null for an unplaced bout', () => {
-    const [pool] = poolsToPrint([apiPool()], LICES, LABELS.unknownReferee);
+    const [pool] = poolsToPrint([apiPool()], LICES, LABELS, NAME);
     expect(pool?.matches[0]?.scheduledAt).toBe('2026-06-06T14:30:00.000Z');
     expect(pool?.matches[1]?.scheduledAt).toBeNull();
   });
@@ -175,7 +178,7 @@ describe('poolsToPrint', () => {
     // reads as a bug — see the no-raw-ids rule.
     const pool = apiPool();
     pool.matches[0]!.lice_id = 'lice-that-was-deleted';
-    const [printed] = poolsToPrint([pool], LICES, LABELS.unknownReferee);
+    const [printed] = poolsToPrint([pool], LICES, LABELS, NAME);
     expect(printed?.matches[0]?.liceName).toBeNull();
   });
 });
@@ -282,7 +285,7 @@ describe('bracketToPrint', () => {
 });
 
 describe('printPackHtml', () => {
-  const pools = poolsToPrint([apiPool()], LICES, LABELS.unknownReferee);
+  const pools = poolsToPrint([apiPool()], LICES, LABELS, NAME);
   const bracketRounds = bracketToPrint(
     [bracketSlot({ roundCode: 'F' })],
     SINGLE_ELIM_2,
@@ -344,7 +347,7 @@ describe('printPackHtml', () => {
     const html = printPackHtml({
       meta: META,
       labels: LABELS,
-      pools: poolsToPrint([nasty], LICES, LABELS.unknownReferee),
+      pools: poolsToPrint([nasty], LICES, LABELS, NAME),
       bracketRounds: [],
       allMatches: [],
       sections: ['pools'],
@@ -363,7 +366,7 @@ describe('printJoinedPacksHtml (O22: "All Tournaments")', () => {
   const pack = (tournamentName: string, poolName: string) => ({
     meta: { ...META, tournamentName },
     labels: LABELS,
-    pools: poolsToPrint([apiPool({ poolName })], LICES, LABELS.unknownReferee),
+    pools: poolsToPrint([apiPool({ poolName })], LICES, LABELS, NAME),
     bracketRounds: [],
     allMatches: [],
     sections: ['pools'] as const,

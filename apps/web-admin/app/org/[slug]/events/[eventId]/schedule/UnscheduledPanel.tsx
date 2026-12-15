@@ -2,6 +2,7 @@
 
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
+import { poolWithRound } from '@/lib/pool-round-label';
 import { MatchChip } from './MatchChip';
 import type { DragPayload } from './drag-payload';
 import type { ScheduleMatch, UnscheduledBracketRound, UnscheduledPool } from './schedule-types';
@@ -199,7 +200,7 @@ export function UnscheduledPanel({
                     <GroupChip
                       key={pool.poolId}
                       tone="pool"
-                      label={pool.poolName}
+                      label={poolWithRound(pool.poolName, pool.poolRound, t)}
                       sublabel={t('organizer.schedulePage.grid.groupChipSub', {
                         tournament: pool.tournamentName ?? '',
                         count: pool.matchIds.length,
@@ -208,7 +209,7 @@ export function UnscheduledPanel({
                         count: pool.matchIds.length,
                       })}
                       selectAria={t('organizer.schedulePage.grid.selectAria', {
-                        label: pool.poolName,
+                        label: poolWithRound(pool.poolName, pool.poolRound, t),
                       })}
                       ticked={tickedKeys.has(`pool:${pool.poolId}`)}
                       onToggleTicked={() => onToggleTicked(`pool:${pool.poolId}`)}

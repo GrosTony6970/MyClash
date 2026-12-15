@@ -27,6 +27,7 @@ import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { RoundNamer } from './build-print-data';
 import { packInput } from './pack-input';
+import { poolWithRound } from '@/lib/pool-round-label';
 import { printRoundName } from './print-round-name';
 import { printJoinedPacksHtml, printPackHtml, type PrintSectionKey } from './print-pack';
 import { printedAt } from './print-shell';
@@ -102,6 +103,7 @@ function sheetLabels(t: (key: string) => string): PrintLabels {
     blue: t('organizer.printPack.sheet.blue'),
     notes: t('organizer.printPack.sheet.notes'),
     unknownReferee: t('common.unknownName.referee'),
+    toBeDecided: t('common.toBeDecided'),
   };
 }
 
@@ -129,6 +131,8 @@ export default function PrintPackPage() {
   );
   const [lices, setLices] = useState<Map<string, string>>(new Map());
   const [sections, setSections] = useState<PrintSectionKey[]>(['pools', 'bracket', 'pistes']);
+  // The pool round to print, or every round (S2 part 2).
+  const [printRound, setPrintRound] = useState<number | null>(null);
   const [eventLoaded, setEventLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -172,6 +176,16 @@ export default function PrintPackPage() {
   const labels = useMemo(() => sheetLabels(t), [t]);
 
   const roundName = useCallback<RoundNamer>((round, shape) => printRoundName(round, shape, t), [t]);
+  const poolTitle = useCallback(
+    (name: string, round: number) => poolWithRound(name, round, t),
+    [t],
+  );
+  // The pool rounds the packs hold: a choice only when there are several.
+  const poolRounds = useMemo(
+    () =>
+      [...new Set(packs.packs.flatMap((pack) => pack.pools.map((pool) => pool.round ?? 1)))].sort(),
+    [packs.packs],
+  );
 
   /** Each pack that has a bout to print; the time is stamped when Print is pressed. */
   const printable = useMemo(
@@ -186,10 +200,12 @@ export default function PrintPackPage() {
             roundName,
             labels,
             sections,
+            round: printRound,
+            poolTitle,
           }),
         )
         .filter((input) => input.allMatches.length > 0),
-    [packs.packs, eventName, eventTz, lices, roundName, labels, sections],
+    [packs.packs, eventName, eventTz, lices, roundName, labels, sections, printRound, poolTitle],
   );
 
   // Derived, never stored: the event list has to have landed, and the packs on
@@ -249,6 +265,28 @@ export default function PrintPackPage() {
             {tournaments.map((tournament) => (
               <option key={tournament.id} value={tournament.id}>
                 {tournament.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {poolRounds.length > 1 && (
+        <label className="mt-6 block">
+          <span className="text-sm font-semibold text-foreground">
+            {t('organizer.printPack.roundsLabel')}
+          </span>
+          <select
+            value={printRound ?? ''}
+            onChange={(event) =>
+              setPrintRound(event.target.value === '' ? null : Number(event.target.value))
+            }
+            className="mt-2 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground"
+          >
+            <option value="">{t('organizer.printPack.allRounds')}</option>
+            {poolRounds.map((round) => (
+              <option key={round} value={round}>
+                {t('organizer.pools.rounds.roundTab', { round })}
               </option>
             ))}
           </select>

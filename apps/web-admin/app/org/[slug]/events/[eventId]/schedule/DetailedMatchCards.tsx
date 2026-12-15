@@ -88,7 +88,7 @@ export function DetailedMatchCards({
               gridRow: `${rowFor(slot)} / span ${span}`, // rowFor already carries the reserved pool-header rows
               margin: '1px',
             }}
-            title={`${m.roundCode || m.matchNumberLabel} · ${t('organizer.schedulePage.grid.ctrlClickHint')}${m.tournamentName ? ` · ${m.tournamentName}` : ''}${m.poolName ? ` · ${m.poolName}` : ''}: ${t('organizer.schedulePage.grid.versus', { a: m.redFighterName ?? '?', b: m.blueFighterName ?? '?' })}`}
+            title={`${m.roundCode || m.matchNumberLabel} · ${t('organizer.schedulePage.grid.ctrlClickHint')}${m.tournamentName ? ` · ${m.tournamentName}` : ''}${m.poolName ? ` · ${m.poolName}` : ''}: ${t('organizer.schedulePage.grid.versus', { a: m.redFighterName ?? t('common.toBeDecided'), b: m.blueFighterName ?? t('common.toBeDecided') })}`}
           >
             <span className="truncate">{m.roundCode || m.matchNumberLabel}</span>
           </div>

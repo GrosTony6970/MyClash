@@ -13,12 +13,20 @@ export interface PackContext {
   roundName: RoundNamer;
   labels: PrintLabels;
   sections: readonly PrintSectionKey[];
+  /** The pool round to print, or null for every round (S2 part 2). */
+  round: number | null;
+  /** A Pool named with its round when there are several (`poolWithRound`). */
+  poolTitle: (name: string, round: number) => string;
 }
 
 /** What one Tournament's reads print as. Pure: the page reads, this draws. */
 export function packInput(pack: TournamentPack, context: PackContext): PrintPackInput {
   const { detail, bracket } = pack;
-  const pools = poolsToPrint(pack.pools, context.lices, context.labels.unknownReferee);
+  const chosen =
+    context.round === null
+      ? pack.pools
+      : pack.pools.filter((pool) => (pool.round ?? 1) === context.round);
+  const pools = poolsToPrint(chosen, context.lices, context.labels, context.poolTitle);
   const bracketRounds = bracket
     ? bracketToPrint(
         bracket.slots,

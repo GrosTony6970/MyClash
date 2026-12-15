@@ -34,6 +34,7 @@ const LABELS: PrintLabels = {
   blue: 'Bleu',
   notes: 'Notes',
   unknownReferee: 'Arbitre inconnu',
+  toBeDecided: 'À définir',
 };
 
 const META: PrintTournamentMeta = {
