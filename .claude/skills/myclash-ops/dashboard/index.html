@@ -208,7 +208,7 @@
       </table>
     </div>
     <h2 style="margin-top: var(--cds-gap-lg)">Checked</h2>
-    <p class="mc-muted">npm packages: <span data-draw="cve-npm" data-source="cveSummary" data-field="npm" data-row="0">—</span>. Each component below was looked up on advisory sites; "faces the Internet" comes from the map.</p>
+    <p class="mc-muted">npm packages: <span data-draw="cve-npm" data-source="cveSummary" data-field="npm" data-row="0">—</span>. OSV, asked by the script itself for the exact version: <span data-draw="cve-osv" data-source="cveSummary" data-field="osv" data-row="0">—</span>. Each component below was looked up on advisory sites; "faces the Internet" comes from the map.</p>
     <div class="mc-scroll">
       <table id="mc-cve-components" data-source="cveComponents" data-row-key="component">
         <thead><tr><th data-field="component">Component</th><th data-field="version">Version</th><th data-field="exposed">Faces the Internet</th><th data-field="findings">Advisories found</th><th data-field="link">Pages read</th></tr></thead>
@@ -455,7 +455,7 @@
     description: 'When the Monday analysis ran, its counts, and the versions production runs now that differ from the ones it looked at.',
     fn: (cve, snapshot) => {
       const c = analysis(cve);
-      if (!c) return [{ state: 'none', toHandle: null, setAside: null, builtAt: null, model: null, commit: null, npm: 'no analysis yet', changes: '' }];
+      if (!c) return [{ state: 'none', toHandle: null, setAside: null, builtAt: null, model: null, commit: null, npm: 'no analysis yet', osv: 'no analysis yet', changes: '' }];
       const s = obj(snapshot);
       const now = new Map((ok(s?.versions) ? s.versions.rows : []).map((r) => [r.label, r.version]));
       if (ok(s?.host)) { now.set(s.host.os, s.host.osVersion); now.set('Linux kernel', s.host.kernel); now.set('Docker', s.host.docker); }
@@ -473,6 +473,7 @@
         npm: c.npm?.read === 'ok'
           ? `${c.npm.advisories} advisories in the packages production ships${c.npm.dropped ? `, and ${c.npm.dropped} with no advisory id, not listed` : ''}`
           : `not read (${c.npm?.reason ?? 'unknown'})`,
+        osv: (c.osv ?? []).map((o) => `${o.component} ${o.read === 'ok' ? `${o.advisories} advisories` : `not read (${o.reason})`}`).join(', ') || 'no component asked',
         changes: changes.join(' · '),
       }];
     },
@@ -487,7 +488,7 @@
     const ruledOut = by ? `no "${by.search}" in ${(by.paths ?? []).join(', ')} at production's commit ${String(by.commit ?? '').slice(0, 12)}` : null;
     return {
       key: `${r.component} ${r.id}`,
-      component: r.kind === 'npm' ? `${r.component} (npm)` : r.component,
+      component: r.kind === 'npm' ? `${r.component} (npm)` : r.kind === 'osv' ? `${r.component} (OSV)` : r.component,
       version: r.version,
       id: r.id,
       severity: r.severity,
@@ -548,6 +549,7 @@
   field('cve-model', 'model', asText, 'cveSummary');
   field('cve-commit', 'commit', asText, 'cveSummary');
   field('cve-npm', 'npm', asText, 'cveSummary');
+  field('cve-osv', 'osv', asText, 'cveSummary');
   field('cve-changes', 'changes', asText, 'cveSummary');
 
   dash.draw('cve-band', (el) => {

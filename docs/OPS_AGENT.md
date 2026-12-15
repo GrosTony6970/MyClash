@@ -110,6 +110,9 @@ published, then:
   client certificates…) by searching the repo at production's commit; the script runs the same
   search again and refuses the claim if the word is there (ruling 1024). A setting outside the repo,
   such as the Docker daemon's own configuration, stays "unsure".
+- asks OSV itself, before the run looks anything up, for the components OSV can match exactly
+  (Traefik, Docker): those advisories are on the page every Monday whatever the run does, and only
+  a search of the repo can set one aside (ruling 1025).
 
 It sends no email and no push. When production's versions change after a Monday, the page says
 "versions changed since this analysis" until the next Monday run.

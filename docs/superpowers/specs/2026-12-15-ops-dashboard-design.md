@@ -512,3 +512,68 @@ commit in `components.json`: both fixed.
   found and named.
 - Live: one run by hand; the two Traefik rows and the Node TLS row move to "set aside: not affected"
   with their search; the Docker AuthZ row stays.
+- Live run 2026-12-15 19:10 (`5e1e01b7c`): published, 12 to handle. The run wrote no `ruledOutBy`
+  (it searched for `authz` and rightly kept Docker's row `unsure`), and it wrote **no Traefik row**:
+  it could not open `community.traefik.io` and did not fall back to OSV, where the first run had
+  found three. Two runs of one skill gave different answers: the check refuses a bad row but cannot
+  make a run thorough. Slice 2c answers that.
+
+## Slice 2c — an OSV baseline the script reads itself (design)
+
+### Ruling (slice 2c)
+
+| Ruling | Story                                                                                                                  | Ruling                                                                                                                                                                                              |
+| ------ | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1025   | The first run found 3 Traefik advisories through OSV; the second found none, and the check cannot make a run thorough. | **`prepare` queries OSV itself** for every component OSV can match exactly, so those rows appear every Monday whatever the run does. The run adds vendor advisories and judges ranges and features. |
+
+The operator also adds `community.traefik.io` to the environment's hosts (ruling 1022's list).
+
+### What OSV can match (probe, 2026-12-15)
+
+`POST https://api.osv.dev/v1/query` with production's versions: Traefik as Go
+`github.com/traefik/traefik/v3` (15 advisories; a leading `v` makes no difference) and Docker as
+Go `github.com/moby/moby` (8, the AuthZ bypass among them). No match for Supabase Auth, PostgREST
+or Node.js. Debian's `linux` returns 1,579: the snapshot's kernel string is not a package version,
+so it cannot filter. Bitnami's Redis and Postgres are other builds. GHSA records carry a severity
+word (`database_specific.severity`); Go's own `GO-…` records carry none and repeat a GHSA's CVE.
+
+### Design (slice 2c)
+
+- `OSV_PACKAGES` in `cve-watch.mjs`: `traefik` → Go `github.com/traefik/traefik/v3`, `docker` →
+  Go `github.com/moby/moby`. A test holds each key to one of the looked-up components.
+- `prepare` queries OSV once per such component (one `fetch` each, 30 s, through the cloud proxy:
+  it relaunches itself with `relaunchThroughProxy` from the ops skill's `env-proxy.mjs`, one owner)
+  and writes `osv.json`, field by field: per component its package and `read`, and each advisory's
+  id, CVE aliases, severity, summary (cut to 200) and link (`https://osv.dev/vulnerability/<id>`).
+  A `GO-…` record whose CVEs a GHSA record already holds is dropped (one row per advisory). A
+  severity word maps to the four of the checker (`MEDIUM` and `MODERATE` read `moderate`); a missing
+  one reads `high` (doubt means report). A failed query is `read: "unread"` with the reason: the
+  run's own lookup still covers that component, and the page says OSV was not read.
+- `build` turns each OSV advisory into a row (`kind: "osv"`, `affected: "yes"`: OSV matched the
+  exact version). A finding of the run on the same component with the same id, or one of its CVE or
+  GHSA aliases, takes the row's place when it is `yes` or `unsure` (keeping the higher of the two
+  severities: a finding never lowers an OSV advisory), or when it is `no` **with** a `ruledOutBy`
+  that the check accepts. A `no` without one is a fault: OSV matched this version, so only a search
+  of the repo can set it aside.
+- `osv.json` sits in the folder the run writes, so `build` refuses one that does not name each
+  looked-up component of `OSV_PACKAGES` ("run prepare again"): a missing file never reads as "OSV
+  found nothing". An answer with no `vulns` key is OSV's own "no advisory" (an empty list).
+- The review before commit (2026-12-15) found the severity door (a replacing finding written `low`
+  set a critical OSV row aside, reproduced) and the silent missing `osv.json`: both fixed, and the
+  GHSA alias and the per-component match gained tests. `next_page_token` is not followed: the
+  largest answer today is 81 records, with no token.
+- The skill: read `osv.json`; for each OSV advisory, decide whether it needs a feature (step 6);
+  never write it again otherwise. `cve.json` gains `osv` (per component: package, read, count).
+- The page marks an OSV row "(OSV)" and says in Checked which components OSV matched.
+
+### Verification (slice 2c)
+
+- `scripts/ops-skill-cve-osv.test.mjs`. The query: the version minus its `v`; a non-200 (with a
+  good-looking body), an answer whose `vulns` is not a list, a network error each leave the
+  component unread, never empty; records field by field, with a link the module makes; a `GO-…`
+  duplicate dropped, a `GO-…` with its own CVE kept; severity words mapped, a missing one `high`.
+- `build`: OSV rows decided as any row; a run finding replaces one only as above, by id, CVE or GHSA
+  alias, on its own component, never lowering the severity; a bare `no` on an OSV advisory refused;
+  an `osv.json` without a component refused; the table's keys are looked-up components.
+- Each seen red with its guard removed, same collected count. Live: one run; Traefik's and Docker's
+  OSV rows present.

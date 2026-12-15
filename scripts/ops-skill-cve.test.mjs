@@ -119,6 +119,19 @@ describe('lookupComponents', () => {
 });
 
 const COMPONENTS = lookupComponents(SNAPSHOT, TOPOLOGY);
+
+/** An osv.json naming every OSV component of `components` as unread (OSV is not this test's matter). */
+const osvFor = (components) => ({
+  components: (components?.lookup ?? [])
+    .filter((c) => c.key === 'traefik' || c.key === 'docker')
+    .map((c) => ({
+      component: c.component,
+      key: c.key,
+      package: 'p',
+      read: 'unread',
+      reason: 'not asked',
+    })),
+});
 const OSV = 'https://osv.dev/vulnerability/';
 const checkedAll = () =>
   COMPONENTS.lookup.map((c) => ({
@@ -157,6 +170,7 @@ const NPM = {
 const make = (findings, checked = checkedAll()) =>
   buildCve({
     components: COMPONENTS,
+    osv: osvFor(COMPONENTS),
     npm: NPM,
     findings: { checked, findings },
     model: 'claude-sonnet-5-5',
@@ -267,6 +281,7 @@ describe('buildCve, the decisions', () => {
   it('a model name that is not a word is written as unknown', () => {
     const out = buildCve({
       components: COMPONENTS,
+      osv: osvFor(COMPONENTS),
       npm: NPM,
       findings: { checked: checkedAll(), findings: [] },
       model: 'x; rm -rf /',
@@ -280,6 +295,7 @@ describe('nothing to look up is not "all clear"', () => {
   const run = (components) =>
     buildCve({
       components,
+      osv: osvFor(components),
       npm: NPM,
       findings: { checked: [], findings: [] },
       model: 'm',
