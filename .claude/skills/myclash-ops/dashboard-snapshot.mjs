@@ -473,7 +473,16 @@ export function cloneGit(args) {
     maxBuffer: 64 * 1024 * 1024,
     timeout: args[0] === 'fetch' ? 120_000 : 30_000,
   });
-  return { status: run.status ?? 1, stdout: run.stdout ?? '' };
+  return spawnResult(run);
+}
+
+/**
+ * A git call's answer. A git killed by its timeout or a signal, or one that never started, has no
+ * exit code: it reads -1, never 1, which `git grep` uses for "nothing found" (the CVE watch's
+ * ruled-out check would then pass on a search that never ran).
+ */
+export function spawnResult(run) {
+  return { status: run.status ?? -1, stdout: run.stdout ?? '' };
 }
 
 function main([dir, type, subject = '']) {

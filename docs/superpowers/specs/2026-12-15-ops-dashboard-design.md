@@ -445,3 +445,70 @@ The watched session writes `datasets/cve` once, with an empty `cve.json` that th
 - Each test seen red with its fix removed, with the same number of tests collected.
 - Live: run "MyClash CVE watch" once by hand; the `cve` dataset is updated; every row has a source
   link; the operator opens `#cve`.
+- Done 2026-12-15 (`54b5d4ba1`, `31bb92551`): two live runs, 144 s and 100 s, 10 to handle and 12
+  set aside. The first published a `cve.json` whose list sat under a top-level `rows`: the Data type
+  loads a JSON file's `rows`, `data` or `results` as its whole content, so the page said "no
+  analysis yet". The list is `entries` now, and a test bans the three keys. The page's check then
+  read `passed`, and the operator saw the tables. The Monday schedule is on.
+
+## Slice 2b — ruling an advisory out by the deployed configuration (design)
+
+### Why
+
+The first analysis put 10 rows in "to handle", and 4 of them depend on a setting the run could not
+see: two Traefik advisories need NTLM or Negotiate authentication (to a backend, or through
+ForwardAuth), a Node.js advisory needs TLS client certificates (`requestCert`), and a Docker one
+needs an AuthZ plugin. The run marked them `unsure`, which counts as affected (doubt means report).
+The repo holds the deployed configuration and the code, at the commit production runs.
+
+### Ruling (2026-12-15)
+
+| Ruling | Story                                                                             | Ruling                                                                                                                                              |
+| ------ | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1024   | 4 of the first 10 rows "to handle" hang on a setting MyClash likely does not use. | **The Monday run may rule an advisory out by the repo at production's commit**, so such rows read "not affected" with the search as their evidence. |
+
+### Design
+
+- A finding may carry `ruledOutBy: {search}` with `affected: "no"`: a fixed word (letters,
+  digits, `.`, `_`, `-`, not first; 2 to 40 characters). The run never picks where to look.
+- `prepare` writes production's commit into `components.json` (from the snapshot's
+  `deploy.runningCommit`; anything but 40 hex characters is `null`).
+- `build` checks each such claim itself, through the clone's git (the snapshot builder's
+  `cloneGit`, one owner; injected in tests). It checks the commit again (`components.json` sits in
+  the folder the run writes), checks that the clone holds it (`git rev-parse --verify
+<commit>^{commit}`), and runs `git grep -F -i -I -l -e <search> <commit> -- infra apps packages`:
+  always the whole deployed configuration and all the code. Only exit code 1 means "nothing found":
+  exit 0 is a match, a fault that names the file, and any other exit is the fault "search failed".
+  A git killed by its timeout, or one that never started, reads -1 (`spawnResult`), never 1. An
+  unknown commit, or a clone without it, is a fault too, and nothing is written: the run corrects
+  the finding (`unsure`, or another word) and builds once more, as for any fault. Arguments go to
+  git as a list, never through a shell; the word's characters keep it from reading as an option.
+- A ruled-out row is "set aside: not affected", and the page says which word was looked for, where,
+  at which commit.
+- The skill says what a search cannot rule out: a setting held outside the repo (the Docker daemon's
+  configuration, the host's packages). Those rows stay `unsure` until the host read of slice 9.
+- Absence in the repo is the evidence on purpose: a feature MyClash switched on is written in its
+  compose file, its Traefik configuration or its code. A word the configuration spells differently
+  is the residual risk; the page shows the word, so the operator can judge it.
+- Not changed: a plain `affected: "no"` (a version outside the advisory's range) still needs no
+  search. A tricked run could hide an advisory more simply by leaving it out, which no check catches.
+
+The review (2026-12-15, before commit) found that run-picked paths let a claim through: a file
+named with a trailing `/` passed the existence check while `git grep` read it as a folder and
+searched nothing (reproduced), and `README.md` alone could "prove" an absence. The scope is now
+fixed. It also found that `cloneGit` read a killed git as exit 1, and that `build` trusted the
+commit in `components.json`: both fixed.
+
+### Verification (slice 2b)
+
+- `scripts/ops-skill-cve-ruled-out.test.mjs`: `build` accepts a ruled-out finding when the fake git
+  exits 1, with the exact `grep` arguments; ignores the run's own paths; refuses it when git finds a
+  file (the fault names it), when git fails (128) or is killed (-1), when the commit is unknown or
+  malformed (`HEAD~400`, `--no-index`), when the clone lacks it, when the word has a forbidden
+  character, and when `affected` is not `no`; `spawnResult` reads a missing exit code as -1;
+  `components.json` carries the commit. Each seen red with its guard removed, same collected count.
+- The page reads `ruledOutBy` (the page-fields test).
+- Real git, production's commit: `ntlm`, `forwardAuth` and `requestCert` are absent; `traefik` is
+  found and named.
+- Live: one run by hand; the two Traefik rows and the Node TLS row move to "set aside: not affected"
+  with their search; the Docker AuthZ row stays.

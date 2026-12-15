@@ -483,6 +483,8 @@
     const fix = r.kind === 'npm'
       ? (r.fixedOnMain === true ? 'already fixed on main: a deploy fixes it' : r.fixedOnMain === false ? 'still on main' : 'main not read')
       : (r.fixedIn ? `fixed in ${r.fixedIn}` : null);
+    const by = obj(r.ruledOutBy);
+    const ruledOut = by ? `no "${by.search}" in ${(by.paths ?? []).join(', ')} at production's commit ${String(by.commit ?? '').slice(0, 12)}` : null;
     return {
       key: `${r.component} ${r.id}`,
       component: r.kind === 'npm' ? `${r.component} (npm)` : r.component,
@@ -490,7 +492,7 @@
       id: r.id,
       severity: r.severity,
       why: r.reason,
-      detail: [r.summary, r.kind === 'npm' && r.path ? `through ${r.path}` : null, r.exposed ? null : 'does not face the Internet', fix].filter(Boolean).join(' · '),
+      detail: [r.summary, r.kind === 'npm' && r.path ? `through ${r.path}` : null, r.exposed ? null : 'does not face the Internet', ruledOut, fix].filter(Boolean).join(' · '),
       link: r.link,
     };
   };

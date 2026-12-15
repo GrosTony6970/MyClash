@@ -106,6 +106,10 @@ published, then:
   `main`'s), and marks each advisory that `main` no longer lists as "already fixed on main";
 - decides each row: **to handle** when it is critical or high, its component faces the Internet (as
   the stack map says), and it is not shown unaffected; **set aside** otherwise, with the reason.
+- rules out an advisory that needs a feature MyClash does not switch on (NTLM, ForwardAuth, TLS
+  client certificates…) by searching the repo at production's commit; the script runs the same
+  search again and refuses the claim if the word is there (ruling 1024). A setting outside the repo,
+  such as the Docker daemon's own configuration, stays "unsure".
 
 It sends no email and no push. When production's versions change after a Monday, the page says
 "versions changed since this analysis" until the next Monday run.
