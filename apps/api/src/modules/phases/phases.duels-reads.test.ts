@@ -50,6 +50,7 @@ const viewBout = (id: string, label: string) => ({
   match_id: id,
   pool_id: 'pool-1',
   tournament_id: 'tournament-1',
+  phase_id: 'phase-1',
   phase_type: 'pool',
   lice_id: null,
   lice_name: null,

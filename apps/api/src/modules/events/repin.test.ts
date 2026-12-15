@@ -81,13 +81,44 @@ describe('repinTournamentRuleset: one audited write', () => {
       },
     });
     // A standings row is named by its entrant: a team id in a team Tournament, never under
-    // `registrationId`.
+    // `registrationId`. Each row says its pool round (0313).
     expect(audit['placings_before']).toEqual([
-      { rank: 1, entrantId: 'r1', displayName: 'Alice', stats: { score: 5 } },
+      { round: 1, rank: 1, entrantId: 'r1', displayName: 'Alice', stats: { score: 5 } },
     ]);
     const changes = audit['changes'] as Array<{ path: string; locked: boolean }>;
     expect(changes.map((change) => change.path)).toContain('engine');
     expect(changes.every((change) => change.locked)).toBe(true);
+  });
+
+  it('keeps the placings of every drawn pool round, each row with its round (0313)', async () => {
+    const pool = (id: string, round: number, drawnAt: string | null) => ({
+      id,
+      tournament_id: 't1',
+      type: 'pool',
+      round,
+      drawn_at: drawnAt,
+    });
+    const { svc, calls, poolStandings } = harness({
+      phases: [
+        pool('ph-1', 1, null),
+        pool('ph-2', 2, '2026-12-15T13:00:00Z'),
+        pool('ph-3', 3, null),
+      ],
+    });
+
+    await svc.repinTournamentRuleset('t1', dto(), 'u1');
+
+    const audit = calls()[0]!['p_audit'] as Record<string, unknown>;
+    expect((audit['placings_before'] as Array<{ round: number }>).map((r) => r.round)).toEqual([
+      1, 2,
+    ]);
+    // Before the re-pin, then after it: rounds 1 and 2 each time, never the prepared round 3.
+    expect(poolStandings.getPoolStandings.mock.calls).toEqual([
+      ['t1', 'overall', 1],
+      ['t1', 'overall', 2],
+      ['t1', 'overall', 1],
+      ['t1', 'overall', 2],
+    ]);
   });
 
   it('keeps the forfeit rules the Tournament holds, raw, as it read them (0246)', async () => {

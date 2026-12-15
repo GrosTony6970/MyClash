@@ -48,6 +48,7 @@
     "src/modules/staff/live-board.fixtures.ts",
     "src/modules/swiss/swiss.fixtures.ts",
     "src/modules/phases/phases.pool-faults.fixtures.ts",
+    "src/modules/pool-standings/pool-rounds.fixtures.ts",
     "src/modules/protests/protests.fixtures.ts",
     // The line-up doors' seeded tables and `record_match_lineup`, shared by their test files. It
     // imports vitest.

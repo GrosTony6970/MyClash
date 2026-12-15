@@ -8,6 +8,7 @@ import { I18nProvider } from '@/i18n/I18nProvider';
 import PoolsPage from './page';
 import type { PoolSeat } from '@myclash/types/pool-standings';
 import type { PoolMemberSeat } from './pool-seats';
+import { poolsRead } from './pools-read.fixtures';
 
 /**
  * Pools of teams (rulings 971, 1134). A team has no club: the generation spreads teams by seed, by
@@ -80,7 +81,7 @@ function serve(kind: 'team' | 'individual', members: PoolMemberSeat[], waiting: 
       }
       if (path === '/api/v1/tournaments/t1/pools') {
         const pools = members.length > 0 ? [{ id: 'p1', name: 'Pool 1', members }] : [];
-        return { ok: true, data: { phaseId: members.length > 0 ? 'ph1' : null, pools } };
+        return { ok: true, data: poolsRead(members.length > 0 ? 'ph1' : null, pools) };
       }
       if (path === '/api/v1/tournaments/t1/unassigned-fighters') {
         return { ok: true, data: waiting };

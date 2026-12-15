@@ -89,7 +89,7 @@ function standings(
   });
   const service = new PoolStandingsService(supabase as never, resolver as never);
   const rowsOf = async () => {
-    const result = await service.getPoolStandings('t-1', 'overall');
+    const result = await service.getPoolStandings('t-1', 'overall', 1);
     return 'rows' in result ? result.rows : [];
   };
   const statsOf = async (entrantId: string) =>

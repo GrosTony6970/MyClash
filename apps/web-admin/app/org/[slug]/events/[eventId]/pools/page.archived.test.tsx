@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
 import { openArchivedPage, openEventPage, type OpenedPage } from '../archived-page.fixtures';
 import PoolsPage from './page';
+import { poolsRead } from './pools-read.fixtures';
 
 /**
  * The Pools page of an archived Event (ruling 377). The server refuses every
@@ -54,13 +55,10 @@ const member = (registrationId: string, personName: string, seed: number) => ({
 
 const READS = {
   '/api/v1/events/ev1/tournaments': [{ id: 't1', name: 'Longsword' }],
-  '/api/v1/tournaments/t1/pools': {
-    phaseId: 'phase-1',
-    pools: [
-      { id: 'p1', name: 'Pool A', members: [member('r1', 'Ana', 1), member('r2', 'Ben', 2)] },
-      { id: 'p2', name: 'Pool B', members: [member('r3', 'Cy', 3), member('r4', 'Dee', 4)] },
-    ],
-  },
+  '/api/v1/tournaments/t1/pools': poolsRead('phase-1', [
+    { id: 'p1', name: 'Pool A', members: [member('r1', 'Ana', 1), member('r2', 'Ben', 2)] },
+    { id: 'p2', name: 'Pool B', members: [member('r3', 'Cy', 3), member('r4', 'Dee', 4)] },
+  ]),
   '/api/v1/tournaments/t1/unassigned-fighters': [seat('r5', 'Eve')],
   '/api/v1/tournaments/t1/conflict-check': { conflicts: [] },
 };

@@ -271,6 +271,8 @@ import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
+import type { PoolRound } from '@myclash/types/tournament-format';
+import { phaseOfRound, poolPhasesOf, poolsBefore } from './pool-phases';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { databaseReason, logReason } from '../../common/log-reason';
@@ -328,7 +330,8 @@ export class PhasesService {
     this.logger.log(
       `generatePools: tournament=${tournamentId} dto=${JSON.stringify(dto)} force=${force}`,
     );
-    const existing = await existingPhase(this.supabase.service, tournamentId, ['pool']);
+    // Generate Pools makes round 1 (0313): the later rounds are prepared and drawn.
+    const existing = phaseOfRound(await poolPhasesOf(this.supabase.service, tournamentId), 1);
     if (existing && !force) {
       throw new ConflictException(
         'A pool phase already exists for this tournament. Use ?force=true to regenerate.',
@@ -541,9 +544,11 @@ export class PhasesService {
         // land us here when fighterCount === 1. Skip match generation; the
         // pool + lone pool_member row stand on their own.
         if (entrantIds.length >= 2) {
+          // The Pool part of the label is its number, never a letter: past 26 Pools the letter
+          // was `[` (0313: round 2 goes on from round 1's last number).
           bergerMatches = bergerSchedule(entrantIds.length, {
             liceLabel: '1',
-            poolLabel: String.fromCharCode(65 + i),
+            poolLabel: String(i + 1),
           });
 
           if (bergerMatches.length > 0) {
@@ -1372,20 +1377,18 @@ export class PhasesService {
   private async loadPoolSeedingContext(
     tournamentId: string,
   ): Promise<{ hasPoolPhase: boolean; perPool: PerPoolStandings | null }> {
-    const { data: poolPhase, error: poolPhaseError } = await this.supabase.service
-      .from('phases')
-      .select('id')
-      .eq('tournament_id', tournamentId)
-      .eq('type', 'pool')
-      .maybeSingle();
-    // A fault is not "no pool phase": that would seed the bracket from the Registrations.
-    if (poolPhaseError) throw databaseFailed('the read of phases', poolPhaseError);
-    if (!poolPhase) return { hasPoolPhase: false, perPool: null };
+    // A fault throws, never "no pool phase": that would seed the bracket from the Registrations.
+    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
+    if (phases.length === 0) return { hasPoolPhase: false, perPool: null };
     if (!this.poolStandings) return { hasPoolPhase: true, perPool: null };
     // Need per-pool data to (a) check completion + (b) feed the snake builder
     // for by-pool-place mode. Fetched by-pool regardless of mode for a single
     // source of truth.
-    const byPoolResponse = await this.poolStandings.getPoolStandings(tournamentId, 'by-pool');
+    const byPoolResponse = await this.poolStandings.getPoolStandings(
+      tournamentId,
+      'by-pool',
+      'shown',
+    );
     return { hasPoolPhase: true, perPool: 'pools' in byPoolResponse ? byPoolResponse.pools : [] };
   }
 
@@ -1493,7 +1496,11 @@ export class PhasesService {
     }
 
     const movable = await this.movableOut(tournamentId, input);
-    const overallResponse = await this.poolStandings!.getPoolStandings(tournamentId, 'overall');
+    const overallResponse = await this.poolStandings!.getPoolStandings(
+      tournamentId,
+      'overall',
+      'shown',
+    );
     const rows = 'rows' in overallResponse ? overallResponse.rows : [];
     return {
       ok: true,
@@ -1547,25 +1554,21 @@ export class PhasesService {
     return standings?.phaseId != null && !swissIsOver(standings);
   }
 
+  /** Every pool round's phase, and every Pool, each with its round (0313). */
   async listTournamentPools(tournamentId: string) {
-    const { data: phase, error: phaseError } = await this.supabase.service
-      .from('phases')
-      .select('id')
-      .eq('tournament_id', tournamentId)
-      .eq('type', 'pool')
-      .maybeSingle();
-    if (phaseError) throw databaseFailed('the read of phases', phaseError);
-    if (!phase) return { phaseId: null, pools: [] };
+    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
+    const rounds = phases.map((p) => ({ round: p.round, phaseId: p.id, drawnAt: p.drawnAt }));
+    if (phases.length === 0) return { rounds, pools: [] };
+    const roundOfPhase = new Map(phases.map((p) => [p.id, p.round]));
 
-    const phaseId = (phase as { id: string }).id;
     const { data, error } = await this.supabase.service
       .from('pools')
       .select(
         // 0083 retired registrations.fighter_id; identity flows via
         // persons.global_person_id. A seat holds a Registration or a team (0282).
-        'id, name, sort_order, pool_members(registration_id, team_id, seed, registrations(id, persons(given_name, family_name, clubs(name), hema_ratings_id, global_persons(hema_ratings_id))), teams(id, name, color, logo_url))',
+        'id, name, sort_order, phase_id, pool_members(registration_id, team_id, seed, registrations(id, persons(given_name, family_name, clubs(name), hema_ratings_id, global_persons(hema_ratings_id))), teams(id, name, color, logo_url))',
       )
-      .eq('phase_id', phaseId)
+      .in('phase_id', [...roundOfPhase.keys()])
       .order('sort_order', { ascending: true });
     if (error) throw databaseFailed('the read of pools', error);
 
@@ -1574,10 +1577,11 @@ export class PhasesService {
     const teamRatings = await this.poolTeamRatings(tournamentId, rows);
 
     return {
-      phaseId,
+      rounds,
       pools: rows.map((pool) => ({
         id: pool['id'],
         name: pool['name'],
+        round: roundOfPhase.get(pool['phase_id'] as string) ?? 1,
         members: ((pool['pool_members'] ?? []) as Array<Record<string, unknown>>).map((member) => ({
           ...poolSeatOf(
             member['registrations'] as PoolSeatRegistration | null,
@@ -2468,7 +2472,8 @@ export class PhasesService {
    */
   private async computePoolGate(tournamentId: string): Promise<{
     hasPoolPhase: boolean;
-    poolsCompleted: boolean;
+    /** Null when the standings could not be read: not known, never "finished". */
+    poolsCompleted: boolean | null;
     /** Handed to the drift diff so it never recomputes standings. */
     perPool: PerPoolStandings | null;
   }> {
@@ -2482,8 +2487,9 @@ export class PhasesService {
         poolsCompleted: perPool.every((p) => p.status === 'completed'),
         perPool,
       };
-    } catch {
-      return { hasPoolPhase: true, poolsCompleted: true, perPool: null };
+    } catch (error) {
+      this.logger.warn(`The Pools gate of tournament ${tournamentId}: ${logReason(error)}`);
+      return { hasPoolPhase: true, poolsCompleted: null, perPool: null };
     }
   }
 
@@ -2520,6 +2526,8 @@ export class PhasesService {
     return {
       poolId: row['id'] as string,
       poolName: row['name'] as string,
+      /** Its number in every bout code: its place among the Tournament's Pools, from 1. */
+      poolNumber: ((row['sort_order'] as number | null) ?? 0) + 1,
       phaseId: phase['id'] as string,
       tournamentId: (tournament['tournament_id'] as string) ?? (phase['tournament_id'] as string),
       eventId: tournament['event_id'] as string,
@@ -3153,17 +3161,17 @@ export class PhasesService {
 
   /** When the new bouts were made, by the database's clock; null when one seat or none makes no bout. */
   private async insertPoolBouts(
-    pool: { poolId: string; poolName: string; phaseId: string; entrantKind: EntrantKind },
+    pool: { poolId: string; poolNumber: number; phaseId: string; entrantKind: EntrantKind },
     entrantIds: Array<string | null>,
     rulesetStamp: MatchRulesetStamp,
   ): Promise<string | null> {
     if (entrantIds.length < 2) return null;
 
-    const poolNumberLabel =
-      typeof pool.poolName === 'string' ? pool.poolName.replace(/\D+/gu, '') || '1' : '1';
+    // The Pool's number from its place (`sort_order`), as every bout code reads it: a name typed by
+    // hand ("Final pool", "Pool B2") names no number.
     const bergerMatches = bergerSchedule(entrantIds.length, {
       liceLabel: '1',
-      poolLabel: poolNumberLabel,
+      poolLabel: String(pool.poolNumber),
     });
     const matchInserts = bergerMatches.map((bm) => ({
       phase_id: pool.phaseId,
@@ -3334,13 +3342,8 @@ export class PhasesService {
    * no pool phase yet.
    */
   async deleteAllPools(tournamentId: string, userId: string): Promise<void> {
-    const { data: phase, error: phaseErr } = await this.supabase.service
-      .from('phases')
-      .select('id, tournament_id')
-      .eq('tournament_id', tournamentId)
-      .eq('type', 'pool')
-      .maybeSingle();
-    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
+    // The last pool round: deleting it never leaves a later round behind (0313).
+    const phase = (await poolPhasesOf(this.supabase.service, tournamentId)).at(-1);
     if (!phase) return;
     if (this.orgs) {
       const { data: tournament, error: tournamentErr } = await this.supabase.service
@@ -3393,6 +3396,7 @@ export class PhasesService {
   async addEmptyPool(
     tournamentId: string,
     userId: string,
+    round: PoolRound = 1,
   ): Promise<{ id: string; name: string; sortOrder: number }> {
     // Org auth — same check generatePools does (org admin).
     if (this.orgs) {
@@ -3409,7 +3413,7 @@ export class PhasesService {
     }
 
     let phaseId: string;
-    const existing = await existingPhase(this.supabase.service, tournamentId, ['pool']);
+    const existing = phaseOfRound(await poolPhasesOf(this.supabase.service, tournamentId), round);
     if (existing) {
       phaseId = existing.id;
     } else {
@@ -3418,28 +3422,34 @@ export class PhasesService {
         .insert({
           tournament_id: tournamentId,
           type: 'pool',
+          round,
           sort_order: 1,
           status: 'pending',
           config_json: { poolCount: 0, costReport: null },
         })
         .select('id')
         .single();
-      if (phaseError || !phase) throw databaseFailed('the write of phases', phaseError ?? {});
+      if (phaseError || !phase) {
+        throw (
+          entrantKindRefusal(phaseError) ?? databaseFailed('the write of phases', phaseError ?? {})
+        );
+      }
       phaseId = (phase as { id: string }).id;
     }
 
-    // Next sort_order = max existing + 1.
+    // Next sort_order = max existing + 1, after every Pool of the rounds before (decision 30).
     const { data: existingPools, error: poolsErr } = await this.supabase.service
       .from('pools')
       .select('sort_order')
       .eq('phase_id', phaseId);
     // A fault is not "no Pool yet": a second "Pool 1" would be made.
     if (poolsErr) throw databaseFailed('the read of pools', poolsErr);
+    const first = await poolsBefore(this.supabase.service, tournamentId, round);
     const nextSortOrder =
-      ((existingPools ?? []).reduce(
+      (existingPools ?? []).reduce(
         (max, p) => Math.max(max, (p as { sort_order: number }).sort_order ?? 0),
-        -1,
-      ) ?? -1) + 1;
+        first - 1,
+      ) + 1;
 
     const { data: pool, error: poolError } = await this.supabase.service
       .from('pools')
@@ -3465,6 +3475,8 @@ export class PhasesService {
     Array<{
       poolId: string;
       poolName: string;
+      /** The pool round the Pool is in (0313). */
+      round: PoolRound;
       /** Pool-scope referee defaults — the pool's crew, not a per-match override. */
       referees: Array<{ role: string; roleLabel: string; roleColor: string; name: string }>;
       /** Distinct pistes this pool's matches run on. A pool is NOT pinned to one. */
@@ -3472,18 +3484,13 @@ export class PhasesService {
       matches: unknown[];
     }>
   > {
-    // 1. Get the pool phase
+    // 1. The Pool phases, every pool round (0313).
     // Every read below is strict: a fault is not "no Pools" or "no bouts", which the Matches tab
     // and the piste screen would show as true.
-    const { data: phase, error: phaseErr } = await this.supabase.service
-      .from('phases')
-      .select('id')
-      .eq('tournament_id', tournamentId)
-      .eq('type', 'pool')
-      .maybeSingle();
-    if (phaseErr) throw databaseFailed('the read of phases', phaseErr);
-    if (!phase) return [];
-    const phaseId = (phase as { id: string }).id;
+    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
+    if (phases.length === 0) return [];
+    const roundOfPhase = new Map(phases.map((p) => [p.id, p.round]));
+    const phaseIds = [...roundOfPhase.keys()];
 
     // 1b. Tournament weapon — needed by buildRoundCode so the FE
     // renders the same canonical code (LSW-P1-M1) that the
@@ -3504,8 +3511,8 @@ export class PhasesService {
     // 2. Get pools ordered by sort_order
     const { data: pools, error: poolsErr } = await this.supabase.service
       .from('pools')
-      .select('id, name, sort_order')
-      .eq('phase_id', phaseId)
+      .select('id, name, sort_order, phase_id')
+      .in('phase_id', phaseIds)
       .order('sort_order', { ascending: true });
     if (poolsErr) throw databaseFailed('the read of pools', poolsErr);
     if (!pools || pools.length === 0) return [];
@@ -3516,8 +3523,7 @@ export class PhasesService {
       .select(
         'match_id, pool_id, lice_id, lice_name, lice_number, red_registration_id, blue_registration_id, red_name, blue_name, red_club, blue_club, red_score, blue_score, winner_registration_id, status, match_number_label, scheduled_at, red_team_id, blue_team_id, winner_team_id, red_team_color, blue_team_color, red_round_wins, blue_round_wins',
       )
-      .eq('tournament_id', tournamentId)
-      .eq('phase_type', 'pool')
+      .in('phase_id', phaseIds)
       .order('match_number_label', { ascending: true });
     if (viewErr) throw databaseFailed('the read of vw_tournament_query_matches', viewErr);
 
@@ -3682,70 +3688,71 @@ export class PhasesService {
       );
     }
 
-    return ((pools ?? []) as Array<{ id: string; name: string; sort_order: number }>).map(
-      (pool) => {
-        const poolNumber = pool.sort_order + 1;
-        const poolMatches = matchesByPool.get(pool.id) ?? [];
-        return {
-          poolId: pool.id,
-          poolName: pool.name,
-          // Pool-scope defaults only. The per-match merge belongs on the rows:
-          // projecting it here would put one match's override in a header that
-          // does not describe every match under it.
-          referees: Array.from(poolDefaults.get(pool.id) ?? [], ([role, val]) => ({
-            role,
-            roleLabel: val.roleLabel,
-            roleColor: val.roleColor,
-            name: val.refereeName,
-          })),
-          // An array, not a field: `pools` has no lice_id, a pool's piste is
-          // derived from its matches, and nothing in the schema stops a pool
-          // being split across two pistes.
-          liceNames: Array.from(
-            new Set(poolMatches.map((m) => m.lice_name).filter((n): n is string => !!n)),
-          ),
-          matches: poolMatches.map((m, idx) => ({
-            id: m.match_id,
-            pool_id: m.pool_id,
-            round_number: idx + 1,
-            red_registration_id: m.red_registration_id,
-            blue_registration_id: m.blue_registration_id,
-            red_name: m.red_name ?? '',
-            red_club_abbrev: m.red_club ?? null,
-            blue_name: m.blue_name ?? '',
-            blue_club_abbrev: m.blue_club ?? null,
-            red_score: m.red_score,
-            blue_score: m.blue_score,
-            // Snake, as the tab and a realtime row name them (correction 23).
-            red_round_wins: m.red_round_wins,
-            blue_round_wins: m.blue_round_wins,
-            // A bout deleted between the two reads has no copy read: no duels, and a log line.
-            duels: duelFlagOf(duelFlags, m.match_id),
-            winner_registration_id: m.winner_registration_id,
-            red_team_id: m.red_team_id,
-            blue_team_id: m.blue_team_id,
-            winner_team_id: m.winner_team_id,
-            red_team_color: m.red_team_color,
-            blue_team_color: m.blue_team_color,
-            status: m.status,
-            lice_id: m.lice_id,
-            lice_name: m.lice_name ?? null,
-            lice_number: m.lice_number ?? null,
-            scheduled_at: m.scheduled_at,
-            match_number_label: m.match_number_label,
-            referees: resolveReferees(m.match_id, m.pool_id),
-            roundCode: buildRoundCode({
-              weapon,
-              poolNumber,
-              bracketRound: null,
-              bracketSize: null,
-              matchNumberLabel: m.match_number_label,
-              roundNumber: idx + 1,
-            }),
-          })),
-        };
-      },
-    );
+    return (
+      (pools ?? []) as Array<{ id: string; name: string; sort_order: number; phase_id: string }>
+    ).map((pool) => {
+      const poolNumber = pool.sort_order + 1;
+      const poolMatches = matchesByPool.get(pool.id) ?? [];
+      return {
+        poolId: pool.id,
+        poolName: pool.name,
+        round: roundOfPhase.get(pool.phase_id) ?? 1,
+        // Pool-scope defaults only. The per-match merge belongs on the rows:
+        // projecting it here would put one match's override in a header that
+        // does not describe every match under it.
+        referees: Array.from(poolDefaults.get(pool.id) ?? [], ([role, val]) => ({
+          role,
+          roleLabel: val.roleLabel,
+          roleColor: val.roleColor,
+          name: val.refereeName,
+        })),
+        // An array, not a field: `pools` has no lice_id, a pool's piste is
+        // derived from its matches, and nothing in the schema stops a pool
+        // being split across two pistes.
+        liceNames: Array.from(
+          new Set(poolMatches.map((m) => m.lice_name).filter((n): n is string => !!n)),
+        ),
+        matches: poolMatches.map((m, idx) => ({
+          id: m.match_id,
+          pool_id: m.pool_id,
+          round_number: idx + 1,
+          red_registration_id: m.red_registration_id,
+          blue_registration_id: m.blue_registration_id,
+          red_name: m.red_name ?? '',
+          red_club_abbrev: m.red_club ?? null,
+          blue_name: m.blue_name ?? '',
+          blue_club_abbrev: m.blue_club ?? null,
+          red_score: m.red_score,
+          blue_score: m.blue_score,
+          // Snake, as the tab and a realtime row name them (correction 23).
+          red_round_wins: m.red_round_wins,
+          blue_round_wins: m.blue_round_wins,
+          // A bout deleted between the two reads has no copy read: no duels, and a log line.
+          duels: duelFlagOf(duelFlags, m.match_id),
+          winner_registration_id: m.winner_registration_id,
+          red_team_id: m.red_team_id,
+          blue_team_id: m.blue_team_id,
+          winner_team_id: m.winner_team_id,
+          red_team_color: m.red_team_color,
+          blue_team_color: m.blue_team_color,
+          status: m.status,
+          lice_id: m.lice_id,
+          lice_name: m.lice_name ?? null,
+          lice_number: m.lice_number ?? null,
+          scheduled_at: m.scheduled_at,
+          match_number_label: m.match_number_label,
+          referees: resolveReferees(m.match_id, m.pool_id),
+          roundCode: buildRoundCode({
+            weapon,
+            poolNumber,
+            bracketRound: null,
+            bracketSize: null,
+            matchNumberLabel: m.match_number_label,
+            roundNumber: idx + 1,
+          }),
+        })),
+      };
+    });
   }
 
   /**

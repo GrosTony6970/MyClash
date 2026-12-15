@@ -218,7 +218,7 @@ describe('a forced "generate Pools again" over fought bouts', () => {
     quietFailedCalls();
     letIn(OWNER);
     const s = pools(true, [
-      { data: POOL_PHASE, error: null },
+      { data: [POOL_PHASE], error: null },
       { data: null, error: { message: 'the phase stayed' } },
     ]);
 

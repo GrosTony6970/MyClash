@@ -18,16 +18,18 @@ export interface PoolSeats {
   members: Array<{ sideId: string }>;
 }
 
-/** The Pool phase of a Tournament and its Pools, in their order. */
+/** Round 1's Pool phase of a Tournament and its Pools, in their order. */
 export async function poolsOf(
   api: Api,
   tournamentId: string,
 ): Promise<{ phaseId: string; pools: PoolSeats[] }> {
-  const read = await api.json<{ phaseId: string | null; pools: PoolSeats[] }>(
-    await api.get(`tournaments/${tournamentId}/pools`),
-  );
-  if (!read.phaseId) throw new Error(`Tournament ${tournamentId} has no Pool phase`);
-  return { phaseId: read.phaseId, pools: read.pools };
+  const read = await api.json<{
+    rounds: Array<{ round: number; phaseId: string }>;
+    pools: Array<PoolSeats & { round: number }>;
+  }>(await api.get(`tournaments/${tournamentId}/pools`));
+  const first = read.rounds.find((r) => r.round === 1);
+  if (!first) throw new Error(`Tournament ${tournamentId} has no Pool phase`);
+  return { phaseId: first.phaseId, pools: read.pools.filter((pool) => pool.round === 1) };
 }
 
 /** The side keys seated in a Pool, sorted. */

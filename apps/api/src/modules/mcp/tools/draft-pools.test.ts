@@ -55,9 +55,12 @@ describe('draft_pools saves one draft', () => {
     });
     expectNoRawIds(withoutLink(answer));
     // This Tournament's Pool phase only: another Tournament's Pools and this one's bracket are not.
-    expect(selectsFor(h.supabase.from, 'phases')).toEqual(['id']);
-    expect(filtersFor(h.supabase.from, 'phases', 'eq')).toEqual([['tournament_id', TOURNAMENT]]);
-    expect(filtersFor(h.supabase.from, 'phases', 'in')).toEqual([['type', ['pool']]]);
+    // Read through the one reader of the Pool phases, every round (0313).
+    expect(selectsFor(h.supabase.from, 'phases')).toEqual(['id, round, drawn_at, config_json']);
+    expect(filtersFor(h.supabase.from, 'phases', 'eq')).toEqual([
+      ['tournament_id', TOURNAMENT],
+      ['type', 'pool'],
+    ]);
   });
 
   // Call 25: the saved draft's own answer, the line the assistant page shows. No team id.

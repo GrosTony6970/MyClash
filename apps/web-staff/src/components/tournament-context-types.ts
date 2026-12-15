@@ -23,6 +23,8 @@ export interface PoolReferee {
 export interface PoolWithMatches {
   poolId: string;
   poolName: string;
+  /** The pool round the Pool is in (0313). Absent in a copy the pad saved before: round 1. */
+  round?: number;
   /** Pool-scope defaults — the pool's crew, not any one match's override. */
   referees: PoolReferee[];
   /**
@@ -90,6 +92,8 @@ export interface PoolStandingsPayload {
   pools: Array<{
     poolId: string;
     poolName: string;
+    /** The pool round the Pool is in (0313). Absent in a copy the pad saved before: round 1. */
+    round?: number;
     status: string;
     rows: PoolStandingsRow[];
   }>;

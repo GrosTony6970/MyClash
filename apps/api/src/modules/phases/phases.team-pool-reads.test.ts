@@ -84,7 +84,7 @@ describe('listTournamentPools — a Pool of teams', () => {
       },
     ]);
     expect(selectsFor(supabase.from, 'pools')).toEqual([
-      'id, name, sort_order, pool_members(registration_id, team_id, seed, registrations(id, persons(given_name, family_name, clubs(name), hema_ratings_id, global_persons(hema_ratings_id))), teams(id, name, color, logo_url))',
+      'id, name, sort_order, phase_id, pool_members(registration_id, team_id, seed, registrations(id, persons(given_name, family_name, clubs(name), hema_ratings_id, global_persons(hema_ratings_id))), teams(id, name, color, logo_url))',
     ]);
   });
 
@@ -189,6 +189,7 @@ describe('listPoolsWithMatches — a team bout', () => {
             match_id: 'm-1',
             pool_id: 'pool-1',
             tournament_id: 'tournament-1',
+            phase_id: 'phase-1',
             phase_type: 'pool',
             lice_id: null,
             lice_name: null,

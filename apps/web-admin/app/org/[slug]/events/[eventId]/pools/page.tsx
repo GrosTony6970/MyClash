@@ -64,9 +64,10 @@ interface Pool {
   members: PoolMemberSeat[];
 }
 
+/** Every pool round's phase, and every Pool with its round (0313). */
 interface PoolsResponse {
-  phaseId: string | null;
-  pools: Pool[];
+  rounds: Array<{ round: number; phaseId: string; drawnAt: string | null }>;
+  pools: Array<Pool & { round: number }>;
 }
 
 const UNASSIGNED_DROP_ID = '__unassigned__';
@@ -239,9 +240,10 @@ export default function PoolsPage() {
 
     if (poolsRes.ok) {
       const data = poolsRes.data;
-      const nextPools = Array.isArray(data) ? data : data.pools;
+      // Round 1 only, until the page shows the pool rounds one by one.
+      const nextPools = Array.isArray(data) ? data : data.pools.filter((p) => p.round === 1);
       if (!Array.isArray(data)) {
-        setPoolPhaseId(data.phaseId);
+        setPoolPhaseId(data.rounds.find((r) => r.round === 1)?.phaseId ?? null);
       }
       setPools(nextPools);
       setExistingPhase(nextPools.length > 0);

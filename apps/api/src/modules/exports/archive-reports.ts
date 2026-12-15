@@ -17,6 +17,7 @@
  */
 import { CSV_STANDARD, csvRow, formatRoundCode, roundCodeShapeFromConfig } from '@myclash/types';
 import { boardOf } from '@myclash/types/screen-board';
+import { phaseOrderOf } from '@myclash/types/tournament-format';
 import { copyHoldsDuels } from '../matches/list-board';
 import { rankingsRows } from './archive-rankings';
 import { sideName, type SideNames } from './archive-report-sides';
@@ -102,8 +103,15 @@ export function buildTournamentReportRows(
  * hits after its bout, by sequence. An organiser reads each bout's hits together.
  */
 function inBoutOrder(matches: ArchiveRow[], phases: ArchiveRow[]): ArchiveRow[] {
+  // The pool rounds, Swiss, the bracket (`phaseOrderOf`); an archive made before 0313 has no round.
   const phaseOrder = new Map(
-    phases.map((phase) => [phase['id'], Number(phase['sort_order'] ?? 0)]),
+    phases.map((phase) => [
+      phase['id'],
+      phaseOrderOf({
+        type: String(phase['type'] ?? ''),
+        round: typeof phase['round'] === 'number' ? phase['round'] : null,
+      }),
+    ]),
   );
   const label = (match: ArchiveRow) => String(match['match_number_label'] ?? '');
   return [...matches].sort(

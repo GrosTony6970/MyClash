@@ -6,6 +6,7 @@ import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import PoolsPage from './page';
+import { poolsRead } from './pools-read.fixtures';
 
 /**
  * When the Pools page runs the fighter/referee conflict check.
@@ -80,7 +81,7 @@ function serve(tournaments: Array<{ id: string; name: string }>, clashes: Record
   vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string) => {
     if (path === '/api/v1/events/ev1/tournaments') return { ok: true, data: tournaments };
     const [, tournamentId = '', read] = TOURNAMENT_PATH.exec(path) ?? [];
-    if (read === 'pools') return { ok: true, data: { phaseId: null, pools: [] } };
+    if (read === 'pools') return { ok: true, data: poolsRead(null) };
     if (read === 'unassigned-fighters') return { ok: true, data: [] };
     if (read === 'conflict-check') return { ok: true, data: clashes[tournamentId] ?? CLEAN };
     throw new Error(`unexpected request ${path}`);

@@ -376,6 +376,7 @@ describe("a team Pool's words", () => {
     const pool = (members: PoolMember[]) => ({
       id: 'p-1',
       name: 'Pool A',
+      round: 1,
       members,
       referees: [],
       standings: [],

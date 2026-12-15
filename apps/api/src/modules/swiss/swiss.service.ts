@@ -70,8 +70,8 @@ export class SwissService {
       .insert({
         tournament_id: tournamentId,
         type: 'swiss',
-        // pool = 1, swiss = 2, bracket = 3, so a three-stage tournament orders
-        // deterministically wherever phases are listed.
+        // A list orders phases by `phaseOrderOf` (@myclash/types/tournament-format), not by this
+        // number: a bracket stores 2 too.
         sort_order: 2,
         status: 'pending',
         config_json: config,
@@ -79,7 +79,8 @@ export class SwissService {
       .select('id')
       .maybeSingle();
     // A switch to team that committed after the kind check above: the database refuses a team
-    // Tournament's Swiss phase (0290), and the door names it as its own check does.
+    // Tournament's Swiss phase (0290), and the door names it as its own check does. It refuses a
+    // Swiss phase beside several pool rounds too (0313, `swiss_with_pool_rounds`).
     if (error) throw entrantKindRefusal(error) ?? databaseFailed('the write of phases', error);
     if (!inserted) throw new BadRequestException('Swiss phase insert persisted nothing');
     const phaseId = (inserted as { id: string }).id;

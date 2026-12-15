@@ -603,7 +603,7 @@ export class PeopleContextService {
       tournamentIds.map(async (tId) => {
         let rows: PoolStandingsRow[];
         try {
-          const standings = await this.poolStandings.getPoolStandings(tId, 'overall');
+          const standings = await this.poolStandings.getPoolStandings(tId, 'overall', 'shown');
           rows = 'rows' in standings ? standings.rows : [];
         } catch (err) {
           // No pool phase / unregistered ruleset / etc. — rank stays null.

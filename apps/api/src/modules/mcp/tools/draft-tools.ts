@@ -14,6 +14,7 @@ import { generateBracketSchema, generatePoolsSchema } from '../../phases/dto/pha
 import { buildBracketShape, refuseBracketAboveEntrants } from '../../phases/bracket-shape';
 import { countBracketEntrants } from '../../phases/entrant-reads';
 import { existingPhase } from '../../phases/existing-phase';
+import { poolPhasesOf } from '../../phases/pool-phases';
 import { assertTeamBracketType } from '../../phases/team-bracket-ranking';
 import { teamDrawOf, type TeamSpread } from '../../phases/team-pool-draw';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
@@ -145,7 +146,7 @@ export async function draftPools(
   if (isRefusal(gate)) return gate;
   const found = await readableTournamentIn(gate.event, args.tournament, caller, deps);
   if (isRefusal(found)) return found;
-  if (await existingPhase(deps.supabase.service, found.tournamentId, ['pool'])) {
+  if ((await poolPhasesOf(deps.supabase.service, found.tournamentId)).length > 0) {
     return {
       refusal: `The Tournament "${args.tournament}" already has Pools. Change them in MyClash.`,
     };
@@ -240,7 +241,7 @@ export async function draftBracket(
   const found = await readableTournamentIn(gate.event, args.tournament, caller, deps);
   if (isRefusal(found)) return found;
   // Either type refuses, as Generate Bracket refuses either without `force`.
-  const types = ['single_elim', 'double_elim'];
+  const types = ['single_elim', 'double_elim'] as const;
   if (await existingPhase(deps.supabase.service, found.tournamentId, types)) {
     return {
       refusal: `The Tournament "${args.tournament}" already has a bracket. Change it in MyClash.`,

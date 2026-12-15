@@ -69,7 +69,11 @@ export class TournamentPlacementService {
   async getTournamentPlacements(tournamentId: string): Promise<TournamentPlacements> {
     let rows: PoolStandingsRow[];
     try {
-      const standings = (await this.poolStandings.getPoolStandings(tournamentId, 'overall')) as {
+      const standings = (await this.poolStandings.getPoolStandings(
+        tournamentId,
+        'overall',
+        'shown',
+      )) as {
         rows?: PoolStandingsRow[];
       };
       rows = standings.rows ?? [];

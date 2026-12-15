@@ -111,9 +111,10 @@ interface BracketResult {
    * phase at all (straight-to-bracket). Mirrors the server-side
    * gate `populateBracket` enforces, so the auto-populate button
    * can disable + warn before the click instead of catching a 409
-   * after.
+   * after. Null when the API could not read the standings: not known
+   * (0313), never "finished".
    */
-  poolsCompleted?: boolean;
+  poolsCompleted?: boolean | null;
   /**
    * Whether this tournament has a pool phase configured at all.
    * When false, populateBracket falls through to the
@@ -1469,6 +1470,13 @@ export default function BracketPage() {
               {bracket.poolsCompleted === false && (
                 <p role="status" className="text-xs font-medium text-warning">
                   ⚠ {t('organizer.bracket.autoPopulatePoolsNotFinished')}
+                </p>
+              )}
+              {/* The standings could not be read: not known, never "finished" (0313). The fill
+                  stays open; the API checks the Pools again when it is pressed. */}
+              {bracket.poolsCompleted === null && (
+                <p role="status" className="text-xs font-medium text-warning">
+                  ⚠ {t('organizer.bracket.autoPopulatePoolsUnknown')}
                 </p>
               )}
               <div className="flex flex-wrap items-end gap-3">

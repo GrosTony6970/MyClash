@@ -75,7 +75,7 @@ describe('1500 hits, in a database that answers 1000 rows at most', () => {
     });
     const service = new PoolStandingsService(supabase as never, resolver as never);
 
-    const overall = await service.getPoolStandings('t-1', 'overall');
+    const overall = await service.getPoolStandings('t-1', 'overall', 1);
 
     const rows = 'rows' in overall ? overall.rows : [];
     expect(rows.map((row) => [row.entrantId, row.stats['hitsGiven']])).toEqual([

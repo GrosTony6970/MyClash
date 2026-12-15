@@ -7,6 +7,7 @@ import type * as ApiClient from '@myclash/api-client';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import PoolsPage from './page';
 import type { PoolMemberSeat } from './pool-seats';
+import { poolsRead } from './pools-read.fixtures';
 
 /**
  * The rule-8 notice of the Pools page (CLAUDE.md rule 8; ADR-016, 2026-11-13). The page assigns
@@ -126,10 +127,9 @@ function serve(
         if (read === 'failed') return FAILED as never;
         return {
           ok: true,
-          data: {
-            phaseId: `ph-${tournament}`,
-            pools: [{ id: 'p1', name: 'Pool A', members: membersOf(kinds[tournament]!) }],
-          },
+          data: poolsRead(`ph-${tournament}`, [
+            { id: 'p1', name: 'Pool A', members: membersOf(kinds[tournament]!) },
+          ]),
         };
       }
       if (what === 'teams') return teamsAnswer(teams[tournament] ?? 'unchecked');

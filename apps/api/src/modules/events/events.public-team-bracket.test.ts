@@ -303,7 +303,10 @@ describe('the public bracket', () => {
   });
 });
 
-/** The base's reads of the public answer of a running Tournament with a bracket. */
+/**
+ * The base's reads of the public answer of a running Tournament with a bracket. The second read of
+ * `phases` is the one reader of the Pool phases (`poolPhasesOf`, 0313): every pool round's Pools.
+ */
 const PUBLIC_READ_CALLS = [
   'events',
   'tournaments',
@@ -313,6 +316,7 @@ const PUBLIC_READ_CALLS = [
   'registrations',
   'registrations',
   'matches',
+  'phases',
   'bracket_slots',
   'matches',
   'matches',

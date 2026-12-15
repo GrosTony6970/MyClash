@@ -149,7 +149,7 @@ describe('tournament_standings', () => {
     });
     // The pool tables come from the pool-standings service, by the Tournament the first call
     // gated, in the by-pool view.
-    expect(d.getPoolStandings).toHaveBeenCalledWith(id(2), 'by-pool');
+    expect(d.getPoolStandings).toHaveBeenCalledWith(id(2), 'by-pool', 'shown');
     expect(result).toEqual({
       tournament: { name: 'Longsword', status: 'running' },
       swiss: null,

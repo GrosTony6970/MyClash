@@ -60,7 +60,7 @@ describe('PoolStandingsService', () => {
       data: { id: 't-1', ruleset_code: 'TF_v1', ruleset_version: '1.0.0' },
       error: null,
     });
-    const phaseChain = makeChain({ data: { id: 'phase-1' }, error: null });
+    const phaseChain = makeAwaitableChain({ data: [{ id: 'phase-1', round: 1 }], error: null });
     const poolsChain = makeAwaitableChain({ data: [], error: null });
     const matchesChain = makeAwaitableChain({ data: [], error: null });
 
@@ -71,7 +71,7 @@ describe('PoolStandingsService', () => {
       .mockReturnValueOnce(matchesChain);
 
     const service = makeService();
-    const result = await service.getPoolStandings('t-1', 'overall');
+    const result = await service.getPoolStandings('t-1', 'overall', 1);
 
     expect(result.rulesetCode).toBe('TF_v1');
     expect(result.columns.length).toBeGreaterThan(0);
@@ -87,7 +87,7 @@ describe('PoolStandingsService', () => {
       data: { id: 't-1', ruleset_code: 'TF_v1', ruleset_version: '1.0.0' },
       error: null,
     });
-    const phaseChain = makeChain({ data: { id: 'phase-1' }, error: null });
+    const phaseChain = makeAwaitableChain({ data: [{ id: 'phase-1', round: 1 }], error: null });
     const poolsChain = makeAwaitableChain({ data: [], error: null });
     const matchesChain = makeAwaitableChain({ data: [], error: null });
     fromMock
@@ -97,7 +97,7 @@ describe('PoolStandingsService', () => {
       .mockReturnValueOnce(matchesChain);
 
     const service = makeService();
-    await service.getPoolStandings('t-1', 'overall');
+    await service.getPoolStandings('t-1', 'overall', 1);
 
     const selectArg = String((poolsChain.select as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]);
     expect(selectArg).toContain('persons(id, given_name, family_name');
@@ -109,7 +109,7 @@ describe('PoolStandingsService', () => {
       data: { id: 't-1', ruleset_code: 'TF_v1', ruleset_version: '1.0.0' },
       error: null,
     });
-    const phaseChain = makeChain({ data: { id: 'phase-1' }, error: null });
+    const phaseChain = makeAwaitableChain({ data: [{ id: 'phase-1', round: 1 }], error: null });
     const poolsChain = makeAwaitableChain({
       data: [
         {
@@ -141,7 +141,7 @@ describe('PoolStandingsService', () => {
       .mockReturnValueOnce(matchesChain);
 
     const service = makeService();
-    const result = (await service.getPoolStandings('t-1', 'overall')) as {
+    const result = (await service.getPoolStandings('t-1', 'overall', 1)) as {
       rows: Array<{ displayName: string }>;
     };
 
@@ -157,7 +157,7 @@ describe('PoolStandingsService', () => {
       data: { id: 't-1', ruleset_code: 'TF_v1', ruleset_version: '1.0.0' },
       error: null,
     });
-    const phaseChain = makeChain({ data: { id: 'phase-1' }, error: null });
+    const phaseChain = makeAwaitableChain({ data: [{ id: 'phase-1', round: 1 }], error: null });
     const poolsChain = makeAwaitableChain({ data: [], error: null });
     const matchesChain = makeAwaitableChain({ data: [], error: null });
     fromMock
@@ -167,7 +167,7 @@ describe('PoolStandingsService', () => {
       .mockReturnValueOnce(matchesChain);
 
     const service = makeService();
-    await service.getPoolStandings('t-1', 'overall');
+    await service.getPoolStandings('t-1', 'overall', 1);
 
     const selectArg = String((matchesChain.select as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]);
     expect(selectArg).toContain('red_score');
@@ -180,7 +180,7 @@ describe('PoolStandingsService', () => {
       data: { id: 't-1', ruleset_code: 'TF_v1', ruleset_version: '1.0.0' },
       error: null,
     });
-    const phaseChain = makeChain({ data: { id: 'phase-1' }, error: null });
+    const phaseChain = makeAwaitableChain({ data: [{ id: 'phase-1', round: 1 }], error: null });
     const poolsChain = makeAwaitableChain({ data: [], error: null });
     const matchesChain = makeAwaitableChain({
       data: null,
@@ -192,7 +192,7 @@ describe('PoolStandingsService', () => {
       .mockReturnValueOnce(poolsChain)
       .mockReturnValueOnce(matchesChain);
 
-    const standings = makeService().getPoolStandings('t-1', 'overall');
+    const standings = makeService().getPoolStandings('t-1', 'overall', 1);
     await expect(standings).rejects.toThrow('the read of matches: undefined_column (42703)');
   });
 
@@ -201,7 +201,7 @@ describe('PoolStandingsService', () => {
       data: { id: 't-1', ruleset_code: 'TF_v1', ruleset_version: '1.0.0' },
       error: null,
     });
-    const phaseChain = makeChain({ data: { id: 'phase-1' }, error: null });
+    const phaseChain = makeAwaitableChain({ data: [{ id: 'phase-1', round: 1 }], error: null });
     const poolsChain = makeAwaitableChain({
       data: [
         {
@@ -253,7 +253,7 @@ describe('PoolStandingsService', () => {
       .mockReturnValueOnce(forfeitsChain);
 
     const service = makeService();
-    const result = (await service.getPoolStandings('t-1', 'by-pool')) as {
+    const result = (await service.getPoolStandings('t-1', 'by-pool', 1)) as {
       pools: Array<{
         status: string;
         rows: Array<{ entrantId: string; stats: Record<string, number> }>;
@@ -283,7 +283,7 @@ describe('PoolStandingsService', () => {
       data: { id: 't-1', ruleset_code: 'TF_v1', ruleset_version: '1.0.0' },
       error: null,
     });
-    const phaseChain = makeChain({ data: { id: 'phase-1' }, error: null });
+    const phaseChain = makeAwaitableChain({ data: [{ id: 'phase-1', round: 1 }], error: null });
     const poolsChain = makeAwaitableChain({
       data: [
         {
@@ -365,7 +365,7 @@ describe('PoolStandingsService', () => {
       .mockReturnValueOnce(forfeitsChain);
 
     const service = makeService();
-    return service.getPoolStandings('t-1', 'by-pool').then((result) => {
+    return service.getPoolStandings('t-1', 'by-pool', 1).then((result) => {
       const pool = (
         result as {
           pools: Array<{

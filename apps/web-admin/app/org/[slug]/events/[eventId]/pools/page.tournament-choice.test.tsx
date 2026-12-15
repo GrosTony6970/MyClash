@@ -6,6 +6,7 @@ import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import PoolsPage from './page';
+import { poolsRead } from './pools-read.fixtures';
 
 /**
  * O7 (ruled 2026-10-14): the Pools page shows the Tournament its address names, then the
@@ -56,7 +57,7 @@ const POOLS_READ = /^\/api\/v1\/tournaments\/([^/]+)\/pools$/;
 function serve() {
   vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string) => {
     if (path === '/api/v1/events/ev1/tournaments') return { ok: true, data: TOURNAMENTS };
-    if (POOLS_READ.test(path)) return { ok: true, data: { phaseId: null, pools: [] } };
+    if (POOLS_READ.test(path)) return { ok: true, data: poolsRead(null) };
     if (path.endsWith('/unassigned-fighters')) return { ok: true, data: [] };
     if (path.endsWith('/conflict-check')) return { ok: true, data: { conflicts: [] } };
     throw new Error(`unexpected request ${path}`);

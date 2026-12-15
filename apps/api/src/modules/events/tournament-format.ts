@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { tournamentFormatOf, type TournamentFormat } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
+import { poolPhasesOf } from '../phases/pool-phases';
 
 /**
  * A Tournament's format in a save (`PATCH /tournaments/:id`, `format`): its pool rounds, who goes on
@@ -66,22 +67,6 @@ export type TournamentFormatSchemaIsTheContract = AssertTrue<
 /** The started statuses of a bout: what makes the ranking card settled. */
 const STARTED = ['running', 'paused', 'completed'];
 
-interface RoundRow {
-  id: string;
-  round: number;
-  drawn_at: string | null;
-}
-
-async function poolRoundsOf(db: SupabaseClient, tournamentId: string): Promise<RoundRow[]> {
-  const { data, error } = await db
-    .from('phases')
-    .select('id, round, drawn_at')
-    .eq('tournament_id', tournamentId)
-    .eq('type', 'pool');
-  if (error) throw databaseFailed('the read of phases', error);
-  return (data ?? []) as RoundRow[];
-}
-
 async function anyBoutStarted(db: SupabaseClient, phaseId: string): Promise<boolean> {
   const { data, error } = await db
     .from('matches')
@@ -112,11 +97,11 @@ export async function formatColumnOfSave(
   const cutsChanged = [0, 1].filter((at) => !sameCut(before.cuts[at], sent.cuts[at]));
   const cardChanged = before.ranking !== sent.ranking;
   if (cutsChanged.length === 0 && !cardChanged && before.poolRounds === sent.poolRounds) return {};
-  const rounds = await poolRoundsOf(db, tournamentId);
+  const rounds = await poolPhasesOf(db, tournamentId);
   for (const at of cutsChanged) {
     // `cuts[at]` decides who plays round `at + 2`.
     const next = rounds.find((phase) => phase.round === at + 2);
-    if (next?.drawn_at) {
+    if (next?.drawnAt) {
       throw new ConflictException({
         code: 'format_round_drawn',
         round: at + 1,

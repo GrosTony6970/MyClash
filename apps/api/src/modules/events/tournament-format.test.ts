@@ -78,7 +78,7 @@ describe('the save', () => {
     expect(writesTo(h.db, 'tournaments').map((w) => w.row)).toEqual([
       expect.objectContaining({ format_json: TWO }),
     ]);
-    expect(selectsFor(h.db.from, 'phases')).toContain('id, round, drawn_at');
+    expect(selectsFor(h.db.from, 'phases')).toContain('id, round, drawn_at, config_json');
   });
 
   it('writes no format when the save sends none', async () => {

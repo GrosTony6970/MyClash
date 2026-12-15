@@ -129,10 +129,10 @@ function standingsServices(supabase: unknown) {
   const realSwiss = new SwissStandingsService(supabase as never, rulesets as never);
   return {
     pool: {
-      getPoolStandings: (id: string, mode: 'by-pool' | 'overall') =>
+      getPoolStandings: (id: string, mode: 'by-pool' | 'overall', round: 1 | 'shown' | 'every') =>
         KNOWN.has(id)
           ? Promise.resolve({ tournament: id, mode })
-          : realPool.getPoolStandings(id, mode),
+          : realPool.getPoolStandings(id, mode, round),
     },
     swiss: {
       getSwissStandings: (id: string) =>
@@ -196,8 +196,8 @@ async function answer(call: Promise<unknown>, id: string): Promise<string> {
 }
 
 const ROUTES = {
-  poolStandings: (id: string, r: never) => pool.get(id, 'overall', r),
-  poolStandingsByPool: (id: string, r: never) => pool.get(id, 'by-pool', r),
+  poolStandings: (id: string, r: never) => pool.get(id, 'overall', undefined, r),
+  poolStandingsByPool: (id: string, r: never) => pool.get(id, 'by-pool', undefined, r),
   swissStandings: (id: string, r: never) => swiss.getStandings(id, r),
   swissRounds: (id: string, r: never) => swiss.getRounds(id, r),
   statsOverview: (id: string, r: never) => stats.overview(id, r),

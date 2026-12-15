@@ -27,7 +27,11 @@ describe('TournamentQueryToolsService · get_pool_standings reads the public poo
   it('reads the by-pool table of this Tournament and touches no match', async () => {
     await service.execute(tournament, 'get_pool_standings', {}, en);
 
-    expect(poolStandings.getPoolStandings).toHaveBeenCalledWith(tournament.tournamentId, 'by-pool');
+    expect(poolStandings.getPoolStandings).toHaveBeenCalledWith(
+      tournament.tournamentId,
+      'by-pool',
+      'every',
+    );
     expect(fromMock).not.toHaveBeenCalled();
   });
 

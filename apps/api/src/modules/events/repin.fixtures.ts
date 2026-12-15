@@ -62,7 +62,9 @@ const applying =
     return { data: 'repin-1', error: null };
   };
 
-export function harness(opts: { row?: Row; isSuperAdmin?: boolean; offered?: string | null } = {}) {
+export function harness(
+  opts: { row?: Row; isSuperAdmin?: boolean; offered?: string | null; phases?: Row[] } = {},
+) {
   const row = { ...RUNNING_TF, ...opts.row };
   const tournamentRows = [row];
   const rpcAnswer = vi.fn(applying(tournamentRows));
@@ -76,6 +78,10 @@ export function harness(opts: { row?: Row; isSuperAdmin?: boolean; offered?: str
       penalty_rulesets: { rows: [] },
       tournament_ruleset_repins: { rows: [] },
       audit_log: { rows: [] },
+      // Round 1's Pool phase: the snapshot of the placings reads every drawn round (0313).
+      phases: {
+        rows: opts.phases ?? [{ id: 'ph-1', tournament_id: 't1', type: 'pool', round: 1 }],
+      },
     },
     { [RPC]: (args) => rpcAnswer(args) },
   );
@@ -100,5 +106,5 @@ export function harness(opts: { row?: Row; isSuperAdmin?: boolean; offered?: str
     rulesHash,
   );
   const calls = () => db.rpc.mock.calls.filter(([name]) => name === RPC).map(([, args]) => args!);
-  return { svc, db, row, rpcAnswer, calls, rulesHash, selectableRulesets };
+  return { svc, db, row, rpcAnswer, calls, rulesHash, selectableRulesets, poolStandings };
 }

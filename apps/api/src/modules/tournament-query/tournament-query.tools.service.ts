@@ -433,7 +433,11 @@ export class TournamentQueryToolsService {
   ) {
     // The public Tournament page's table: the ruleset's columns and ranking, not our own count.
     // The `weapon` argument is ignored: a Tournament has one weapon.
-    const standings = await this.poolStandings.getPoolStandings(tournament.tournamentId, 'by-pool');
+    const standings = await this.poolStandings.getPoolStandings(
+      tournament.tournamentId,
+      'by-pool',
+      'every',
+    );
     if (!('pools' in standings)) {
       return empty(t, 'queryAnswers.empty.pools', 'get_pool_standings', args);
     }

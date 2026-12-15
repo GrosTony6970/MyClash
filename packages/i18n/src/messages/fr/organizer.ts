@@ -2039,6 +2039,8 @@ export const organizer = {
     autoPopulateModeOverall: 'Rang général',
     autoPopulateModeByPoolPlace: 'Par place en poule',
     autoPopulatePoolsNotFinished: 'Les poules ne sont pas encore terminées',
+    autoPopulatePoolsUnknown:
+      "Nous n'avons pas pu vérifier si les poules sont terminées. Rechargez la page avant de remplir le tableau.",
     autoPopulateNoPoolData:
       "Aucune poule n'a encore de résultat : générez les poules et faites disputer leurs combats d'abord.",
     autoPopulateSwissNotFinished:

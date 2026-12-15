@@ -13,6 +13,7 @@ import {
 import { SWISS_DEFAULTS, type GenerateSwissDto } from './dto/swiss.dto';
 import type { RankedEntrant } from '@myclash/rules/results';
 import { databaseFailed } from '../../common/database-failed';
+import { phaseOfRound, poolPhasesOf } from '../phases/pool-phases';
 
 export interface RatingCoverage {
   rated: number;
@@ -158,15 +159,11 @@ export class SwissSeedingService {
     sourcePhaseId: string | null,
     stillIn: ReadonlySet<string>,
   ): Promise<{ order: string[]; sourcePhaseId: string }> {
-    const query = this.supabase.service
-      .from('phases')
-      .select('id, type, status')
-      .eq('tournament_id', tournamentId)
-      .eq('type', 'pool');
-    const { data, error } = sourcePhaseId ? await query.eq('id', sourcePhaseId) : await query;
-    if (error) throw databaseFailed('the read of phases', error);
-
-    const phase = ((data ?? []) as Array<{ id: string; type: string; status: string }>)[0];
+    // Round 1: a Tournament with a Swiss phase has one pool round (0313).
+    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
+    const phase = sourcePhaseId
+      ? phases.find((p) => p.id === sourcePhaseId)
+      : phaseOfRound(phases, 1);
     if (!phase) {
       throw new BadRequestException({
         code: 'pool_phase_missing',
@@ -188,7 +185,7 @@ export class SwissSeedingService {
       });
     }
 
-    const standings = await this.poolStandings.getPoolStandings(tournamentId, 'by-pool');
+    const standings = await this.poolStandings.getPoolStandings(tournamentId, 'by-pool', 1);
     const pools = 'pools' in standings ? standings.pools : [];
     const ranked = buildCrossPoolSnakeRanking(
       pools.map((pool) => ({

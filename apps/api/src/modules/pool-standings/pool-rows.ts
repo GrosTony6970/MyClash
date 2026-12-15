@@ -19,6 +19,8 @@ import { sideLabel, type TeamEmbed } from '../matches/side-label';
 export interface PoolWithMembers {
   id: string;
   name: string;
+  /** Its phase: the pool round it is in (0313). */
+  phase_id: string;
   pool_members: Array<{
     registration_id: string | null;
     team_id?: string | null;

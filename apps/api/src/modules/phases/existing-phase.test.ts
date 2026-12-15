@@ -6,7 +6,7 @@ import { OwnWordsError } from '../../common/log-reason';
 import { existingPhase } from './existing-phase';
 
 const PHASES = [
-  { id: 'pool-elsewhere', tournament_id: 'other', type: 'pool' },
+  { id: 'bracket-elsewhere', tournament_id: 'other', type: 'single_elim' },
   { id: 'bracket-here', tournament_id: 't-1', type: 'single_elim' },
   { id: 'pool-here', tournament_id: 't-1', type: 'pool' },
 ];
@@ -16,15 +16,15 @@ const db = (seed: Parameters<typeof mockSupabase>[0]) => mockSupabase(seed);
 afterEach(() => vi.restoreAllMocks());
 
 describe('existingPhase', () => {
-  it("finds the Tournament's phase of the type asked, and asks for its id only", async () => {
+  it("finds the Tournament's bracket of the type asked, and asks for its id only", async () => {
     const supabase = db({ phases: { rows: PHASES } });
     const found = await existingPhase(supabase.service as unknown as SupabaseClient, 't-1', [
-      'pool',
+      'single_elim',
     ]);
-    expect(found?.id).toBe('pool-here');
+    expect(found?.id).toBe('bracket-here');
     expect(selectsFor(supabase.from, 'phases')).toEqual(['id']);
     expect(filtersFor(supabase.from, 'phases', 'eq')).toEqual([['tournament_id', 't-1']]);
-    expect(filtersFor(supabase.from, 'phases', 'in')).toEqual([['type', ['pool']]]);
+    expect(filtersFor(supabase.from, 'phases', 'in')).toEqual([['type', ['single_elim']]]);
   });
 
   it('finds a bracket of either elimination type', async () => {
@@ -50,20 +50,20 @@ describe('existingPhase', () => {
     const failed = { message: 'reset near lea@example.com', code: '08006' };
     const supabase = db({ phases: { data: null, error: failed } });
     const fault = await existingPhase(supabase.service as unknown as SupabaseClient, 't-1', [
-      'pool',
+      'single_elim',
     ]).catch((e: unknown) => e);
     expect(fault).toBeInstanceOf(OwnWordsError);
     expect((fault as Error).message).toBe('the read of phases: connection_failure (08006)');
     expect(error.mock.calls).toEqual([['the read of phases failed: connection_failure (08006)']]);
   });
 
-  // Two Pool phases (PGRST116 on the one-row read): the answer the other Pool-phase reads give.
+  // Two bracket phases (PGRST116 on the one-row read): the answer the other one-row reads give.
   it('answers two phases with the 400 database_refused, as the other reads of the phase do', async () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const twoRows = { message: 'multiple rows', code: 'PGRST116' };
     const supabase = db({ phases: { data: null, error: twoRows } });
     const refused = await existingPhase(supabase.service as unknown as SupabaseClient, 't-1', [
-      'pool',
+      'single_elim',
     ]).catch((e: unknown) => e);
     expect(refused).toBeInstanceOf(BadRequestException);
     expect((refused as BadRequestException).getResponse()).toMatchObject({

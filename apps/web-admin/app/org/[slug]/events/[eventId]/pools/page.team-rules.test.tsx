@@ -7,6 +7,7 @@ import type * as ApiClient from '@myclash/api-client';
 import type { PoolSeat } from '@myclash/types/pool-standings';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import PoolsPage from './page';
+import { poolsRead } from './pools-read.fixtures';
 
 /**
  * The Pools page's Generate banner (slice 7a T13, Call 23). Team Longsword holds a Club rule and
@@ -82,7 +83,7 @@ function serve(kind: 'team' | 'individual') {
         return { ok: true, data: [row] } as never;
       }
       if (path === '/api/v1/tournaments/t1/pools') {
-        return { ok: true, data: { phaseId: null, pools: [] } } as never;
+        return { ok: true, data: poolsRead(null) } as never;
       }
       if (path === '/api/v1/tournaments/t1/unassigned-fighters') {
         return { ok: true, data: [lyonSeat] } as never;

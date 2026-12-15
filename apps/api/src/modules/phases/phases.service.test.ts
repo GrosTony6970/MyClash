@@ -2256,6 +2256,7 @@ describe('PhasesService', () => {
       match_id: id,
       pool_id: 'pool-1',
       tournament_id: 'tournament-1',
+      phase_id: 'phase-1',
       phase_type: 'pool',
       lice_id: null,
       lice_name: null,
@@ -2281,11 +2282,19 @@ describe('PhasesService', () => {
      * shared across every tournament in the deploy, so the two filters on it
      * are the only things holding the boundary, and a decoy in a pool nobody
      * renders would prove nothing. Both sort last, so a leak shows up as an
-     * extra match rather than a reordering.
+     * extra match rather than a reordering. The bouts are read by the Pool phases' ids (0313).
      */
     const VIEW_DECOYS: SupabaseRow[] = [
-      viewMatch('m-elsewhere', { tournament_id: 'tournament-9', match_number_label: 'ZZZ-1' }),
-      viewMatch('m-bracket', { phase_type: 'single_elim', match_number_label: 'ZZZ-2' }),
+      viewMatch('m-elsewhere', {
+        tournament_id: 'tournament-9',
+        phase_id: 'phase-elsewhere',
+        match_number_label: 'ZZZ-1',
+      }),
+      viewMatch('m-bracket', {
+        phase_id: 'phase-bracket',
+        phase_type: 'single_elim',
+        match_number_label: 'ZZZ-2',
+      }),
     ];
 
     const listService = (seed: Record<string, TableSeed> = {}) =>

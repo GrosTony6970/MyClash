@@ -212,7 +212,7 @@ describe('the reseed does what the fill does after the slots', () => {
     expect(selectsFor(world.db.from, 'phases')).toEqual([
       'id, tournament_id, type, created_at, tournaments(event_id, entrant_kind, events(organization_id))',
       'id, type, config_json, created_at, tournament_id, tournaments!inner(event_id, entrant_kind, events!inner(organization_id))',
-      'id',
+      'id, round, drawn_at, config_json',
     ]);
     expect(selectsFor(world.db.from, 'registrations')).toEqual(['id, out_since']);
     expect(world.db.rpc.mock.calls).toEqual([

@@ -122,6 +122,18 @@ describe("the bracket page's seeding lines are statuses (S10 review Minor 1)", (
     expect(lineSaying('⚠ Pools have not finished yet').getAttribute('role')).toBe('status');
   });
 
+  // The API could not read the standings (0313): not known, never "finished".
+  it('the notice that the Pools could not be checked', async () => {
+    server.saved = {
+      t1: { ...bracket('overall'), poolsCompleted: null } as unknown as ReturnType<typeof bracket>,
+    };
+    await openPage();
+    const line = lineSaying(
+      '⚠ We could not check whether the Pools are finished. Reload the page before you fill the bracket.',
+    );
+    expect(line.getAttribute('role')).toBe('status');
+  });
+
   it("the fill's success", async () => {
     server.saved = { t1: bracket('overall') };
     await openPage();

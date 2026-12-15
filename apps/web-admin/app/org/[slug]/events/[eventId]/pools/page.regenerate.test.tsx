@@ -6,6 +6,7 @@ import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import PoolsPage from './page';
+import { poolsRead } from './pools-read.fixtures';
 
 /**
  * "Regenerate" on Pools that hold fought bouts (ruling 280).
@@ -67,7 +68,7 @@ function serve(answers: unknown[]) {
         return { ok: true, data: [{ id: 't1', name: 'Longsword' }] };
       }
       if (path === '/api/v1/tournaments/t1/pools') {
-        return { ok: true, data: { phaseId: 'phase-1', pools: [] } };
+        return { ok: true, data: poolsRead('phase-1') };
       }
       if (path === '/api/v1/tournaments/t1/unassigned-fighters') return { ok: true, data: [] };
       if (path === '/api/v1/tournaments/t1/conflict-check') {

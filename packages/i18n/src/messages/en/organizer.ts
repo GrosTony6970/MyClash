@@ -2031,6 +2031,8 @@ export const organizer = {
     autoPopulateModeOverall: 'Overall rank',
     autoPopulateModeByPoolPlace: 'By Pool place',
     autoPopulatePoolsNotFinished: 'Pools have not finished yet',
+    autoPopulatePoolsUnknown:
+      'We could not check whether the Pools are finished. Reload the page before you fill the bracket.',
     autoPopulateNoPoolData: 'No pool has a result yet: generate the pools and fight them first.',
     autoPopulateSwissNotFinished:
       'Seeding by Swiss rank needs a finished Swiss phase ({roundsCompleted} of {roundCount} rounds are complete). Finish its rounds, or finalise the standings early if the phase is cut short.',

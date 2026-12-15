@@ -172,7 +172,7 @@ describe('rankFromCompletedPools', () => {
     // The cross-Pool order of the bracket (`buildCrossPoolSnakeRanking`): every winner, then every
     // second with the Pools the other way round, then every third.
     expect(order).toEqual(['a1', 'b1', 'b2', 'a2', 'a3', 'b3']);
-    expect(getPoolStandings).toHaveBeenCalledWith('t1', 'by-pool');
+    expect(getPoolStandings).toHaveBeenCalledWith('t1', 'by-pool', 1);
     expect(queriedTables(supabase.from)).toEqual(['phases', 'matches']);
     // Reported even though the caller did not name it — the config schema
     // requires a sourcePhaseId, and this is the only place that knows it.

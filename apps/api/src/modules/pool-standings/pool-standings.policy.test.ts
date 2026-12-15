@@ -60,7 +60,7 @@ describe('standings — a forfeited bout', () => {
           error: null,
         }),
       )
-      .mockReturnValueOnce(makeChain({ data: { id: 'phase-1' }, error: null }))
+      .mockReturnValueOnce(makeAwaitableChain({ data: [{ id: 'phase-1', round: 1 }], error: null }))
       .mockReturnValueOnce(
         makeAwaitableChain({
           data: [
@@ -121,7 +121,7 @@ describe('standings — a forfeited bout', () => {
       } as never,
     );
 
-    const result = (await service.getPoolStandings('t-1', 'overall')) as {
+    const result = (await service.getPoolStandings('t-1', 'overall', 1)) as {
       rows: Array<{ entrantId: string; stats: Record<string, number> }>;
     };
     const r1 = result.rows.find((r) => r.entrantId === 'reg-1')!;

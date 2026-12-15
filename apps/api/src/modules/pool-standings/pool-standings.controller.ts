@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
+import { poolRoundOfQuery } from '../phases/pool-phases';
 import { canReadTournament, publicReader } from '../../common/auth/competition-visibility';
 import { Public } from '../../common/auth/public.decorator';
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -43,16 +44,21 @@ export class PoolStandingsController {
   @ApiOperation({ summary: 'Compute pool standings for a tournament' })
   @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
   @ApiQuery({ name: 'mode', enum: ['by-pool', 'overall'], required: false })
+  @ApiQuery({ name: 'round', enum: ['1', '2', '3'], required: false })
   async get(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
     @Query('mode') modeRaw: string | undefined,
+    @Query('round') roundRaw: string | undefined,
     @Req() req: FastifyRequest,
   ) {
+    const round = poolRoundOfQuery(roundRaw);
     const deps = { supabase: this.supabase, orgs: this.orgs };
     if (!(await canReadTournament(deps, tournamentId, publicReader(req)))) {
       throw new NotFoundException(`Tournament ${tournamentId} not found`);
     }
-    const mode = modeRaw === 'by-pool' ? 'by-pool' : 'overall';
-    return this.service.getPoolStandings(tournamentId, mode);
+    // No round: by Pool, every round; overall, the round a reader is shown.
+    return modeRaw === 'by-pool'
+      ? this.service.getPoolStandings(tournamentId, 'by-pool', round ?? 'every')
+      : this.service.getPoolStandings(tournamentId, 'overall', round ?? 'shown');
   }
 }

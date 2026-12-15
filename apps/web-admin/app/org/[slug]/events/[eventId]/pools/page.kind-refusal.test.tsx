@@ -9,6 +9,7 @@ import { I18nProvider } from '@/i18n/I18nProvider';
 import PoolsPage from './page';
 import type { PoolSeat } from '@myclash/types/pool-standings';
 import type { PoolMemberSeat } from './pool-seats';
+import { poolsRead } from './pools-read.fixtures';
 
 /**
  * The refusals of a Tournament's kind of entrant, on the Pools page. A generation that sends a field
@@ -76,7 +77,7 @@ function serve(members: PoolMemberSeat[], waiting: PoolSeat[], refusal: unknown)
       }
       if (path === '/api/v1/tournaments/t1/pools') {
         const pools = members.length > 0 ? [{ id: 'p1', name: 'Pool 1', members }] : [];
-        return { ok: true, data: { phaseId: members.length > 0 ? 'ph1' : null, pools } };
+        return { ok: true, data: poolsRead(members.length > 0 ? 'ph1' : null, pools) };
       }
       if (path === '/api/v1/tournaments/t1/unassigned-fighters') {
         return { ok: true, data: waiting };

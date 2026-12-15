@@ -21,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { PhasesService } from './phases.service';
+import { poolRoundOfQuery } from './pool-phases';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { SupabaseService } from '../supabase/supabase.service';
 import { GenerateBracketDto } from './dto/phases.dto';
@@ -138,12 +139,15 @@ export class PhasesController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Append a single empty pool to the layout (org admin+)' })
   @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  @ApiQuery({ name: 'round', enum: ['1', '2', '3'], required: false })
   async addEmptyPool(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Query('round') roundRaw: string | undefined,
     @Req() req: FastifyRequest,
   ) {
+    const round = poolRoundOfQuery(roundRaw);
     const userId = await resolveRequestUserId(req, this.supabase);
-    return this.phases.addEmptyPool(tournamentId, userId);
+    return this.phases.addEmptyPool(tournamentId, userId, round);
   }
 
   /**

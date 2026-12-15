@@ -148,6 +148,7 @@ describe('listPoolsWithMatches — a failed read is a fault, not "no Pools"', ()
         {
           match_id: 'm-1',
           tournament_id: T,
+          phase_id: 'phase-1',
           phase_type: 'pool',
           pool_id: 'pool-1',
           red_registration_id: 'reg-ada',

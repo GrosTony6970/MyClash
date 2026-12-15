@@ -53,7 +53,7 @@ describe('ruleset resolution', () => {
           error: null,
         }),
       )
-      .mockReturnValueOnce(makeChain({ data: { id: 'phase-1' }, error: null }))
+      .mockReturnValueOnce(makeAwaitableChain({ data: [{ id: 'phase-1', round: 1 }], error: null }))
       .mockReturnValueOnce(makeAwaitableChain({ data: [], error: null }))
       .mockReturnValueOnce(makeAwaitableChain({ data: [], error: null }));
   }
@@ -90,7 +90,7 @@ describe('ruleset resolution', () => {
           error: null,
         }),
       )
-      .mockReturnValueOnce(makeChain({ data: { id: 'phase-1' }, error: null }))
+      .mockReturnValueOnce(makeAwaitableChain({ data: [{ id: 'phase-1', round: 1 }], error: null }))
       .mockReturnValueOnce(
         makeAwaitableChain({
           data: [
@@ -171,7 +171,7 @@ describe('ruleset resolution', () => {
       } as never,
     );
 
-    const result = (await service.getPoolStandings('t-1', 'overall')) as {
+    const result = (await service.getPoolStandings('t-1', 'overall', 1)) as {
       rulesetCode: string;
       columns: Array<{ key: string }>;
       rows: Array<{ entrantId: string; rank: number; stats: Record<string, number> }>;
@@ -197,7 +197,7 @@ describe('ruleset resolution', () => {
     );
     const service = new PoolStandingsService(mockSupabase as never, { resolve } as never);
 
-    await service.getPoolStandings('t-1', 'overall');
+    await service.getPoolStandings('t-1', 'overall', 1);
 
     // Tournaments predating the createTournament fix store the raw '1'. The
     // resolver's registry short-circuit is the ONLY path that can serve a
@@ -220,7 +220,7 @@ describe('ruleset resolution', () => {
       } as never,
     );
 
-    await expect(service.getPoolStandings('t-1', 'overall')).rejects.toThrow(/not registered/);
+    await expect(service.getPoolStandings('t-1', 'overall', 1)).rejects.toThrow(/not registered/);
   });
 
   it('applies a ruleset-configured winBonus to the TF_v1 score', async () => {
@@ -261,7 +261,7 @@ describe('ruleset resolution', () => {
           error: null,
         }),
       )
-      .mockReturnValueOnce(makeChain({ data: { id: 'phase-1' }, error: null }))
+      .mockReturnValueOnce(makeAwaitableChain({ data: [{ id: 'phase-1', round: 1 }], error: null }))
       .mockReturnValueOnce(
         makeAwaitableChain({
           data: [
@@ -318,7 +318,7 @@ describe('ruleset resolution', () => {
       } as never,
     );
 
-    const result = (await service.getPoolStandings('t-1', 'overall')) as {
+    const result = (await service.getPoolStandings('t-1', 'overall', 1)) as {
       rows: Array<{ entrantId: string; stats: Record<string, number> }>;
     };
 

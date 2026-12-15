@@ -10,6 +10,7 @@
 
 import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { allowsRatingsExport, asEventKind } from '@myclash/types';
+import { phaseOrderOf } from '@myclash/types/tournament-format';
 import { FORFEIT_REASONS } from '@myclash/rulesets';
 import { databaseFailed } from '../../common/database-failed';
 import { inListChunks, READ_PAGE } from '../../common/postgrest-in-list';
@@ -159,7 +160,7 @@ export class ExportsService {
             pools ( sort_order ),
             bracket_slots ( round ),
             swiss_rounds ( round_number ),
-            phases!inner ( tournament_id, type, sort_order, config_json ),
+            phases!inner ( tournament_id, type, round, config_json ),
             red_reg:registrations!red_registration_id ( id, person_id ),
             blue_reg:registrations!blue_registration_id ( id, person_id )
           `,
@@ -381,13 +382,12 @@ function byTimeThenId(a: Row, b: Row): number {
   return at !== 0 ? at : String(a['id']).localeCompare(String(b['id']));
 }
 
-/** Phase order, then match label — so a re-export is byte-identical. */
+/** Phase order (`phaseOrderOf`), then match label — so a re-export is byte-identical. */
 function sortMatches(rows: Row[]): Row[] {
+  const orderOf = (row: Row) => phaseOrderOf(row['phases'] as { type: string; round?: number });
   return [...rows].sort((a, b) => {
-    const phaseA = (a['phases'] as Row | null)?.['sort_order'];
-    const phaseB = (b['phases'] as Row | null)?.['sort_order'];
-    const orderA = typeof phaseA === 'number' ? phaseA : 0;
-    const orderB = typeof phaseB === 'number' ? phaseB : 0;
+    const orderA = orderOf(a);
+    const orderB = orderOf(b);
     if (orderA !== orderB) return orderA - orderB;
     const labelA = (a['match_number_label'] as string | null) ?? '';
     const labelB = (b['match_number_label'] as string | null) ?? '';

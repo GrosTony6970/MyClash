@@ -339,5 +339,5 @@ export function seedingWorld(setup: Setup) {
     poolStandings as never,
     setup.strategy === 'by-swiss-rank' ? (swissOf(field) as never) : undefined,
   );
-  return { db, service };
+  return { db, service, poolStandings };
 }

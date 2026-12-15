@@ -7,6 +7,7 @@ import type * as ApiClient from '@myclash/api-client';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import PoolsPage from './page';
 import type { PoolSeat } from '@myclash/types/pool-standings';
+import { poolsRead } from './pools-read.fixtures';
 
 /**
  * A seat edit that failed, on the Pools page. The API has no transaction there: an edit answered with
@@ -78,7 +79,7 @@ function serve(answer: () => unknown, kind: PoolSeat['kind'] = 'individual') {
           { id: 'p1', name: 'Pool 1', members: [seat('Ada', 1), seat('Ben', 2)] },
           { id: 'p2', name: 'Pool 2', members: [seat('Cleo', 1)] },
         ];
-        return { ok: true, data: { phaseId: 'ph1', pools } };
+        return { ok: true, data: poolsRead('ph1', pools) };
       }
       if (path === '/api/v1/tournaments/t1/unassigned-fighters') {
         return { ok: true, data: [seatOf('Eve', kind)] };

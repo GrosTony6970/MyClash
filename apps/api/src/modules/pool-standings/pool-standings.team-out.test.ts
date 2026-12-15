@@ -22,7 +22,7 @@ const resolver = {
 };
 
 const POOLS_SELECT =
-  'id, name, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url, out_status))';
+  'id, name, phase_id, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url, out_status))';
 
 const team = (id: string, name: string, outStatus: unknown): SupabaseRow => ({
   registration_id: null,
@@ -89,11 +89,11 @@ describe('getPoolStandings — an out team (ruling 1348)', () => {
   it('Lyon withdrawn, Paris in: by Pool and overall, each row its word; the reads as before', async () => {
     const { service, supabase } = world([LYON_OUT, PARIS_IN]);
 
-    const byPool = await service.getPoolStandings('t-1', 'by-pool');
+    const byPool = await service.getPoolStandings('t-1', 'by-pool', 1);
     const pool = 'pools' in byPool ? byPool.pools[0]! : null;
     expect(outOf(pool!.rows)).toEqual({ 'team-lyon': 'withdrawn', 'team-paris': null });
 
-    const overall = await service.getPoolStandings('t-1', 'overall');
+    const overall = await service.getPoolStandings('t-1', 'overall', 1);
     const rows = 'rows' in overall ? overall.rows : [];
     expect(outOf(rows)).toEqual({ 'team-lyon': 'withdrawn', 'team-paris': null });
 
@@ -107,7 +107,7 @@ describe('getPoolStandings — an out team (ruling 1348)', () => {
 
   it('Disqualified is said as Disqualified', async () => {
     const { service } = world([team('team-lyon', 'Lyon Blades', 'disqualified'), PARIS_IN]);
-    const overall = await service.getPoolStandings('t-1', 'overall');
+    const overall = await service.getPoolStandings('t-1', 'overall', 1);
     expect(outOf('rows' in overall ? overall.rows : [])).toEqual({
       'team-lyon': 'disqualified',
       'team-paris': null,
@@ -116,7 +116,7 @@ describe('getPoolStandings — an out team (ruling 1348)', () => {
 
   it('a stored word the code does not know reads as in (the one total reader)', async () => {
     const { service } = world([team('team-lyon', 'Lyon Blades', 'banana'), PARIS_IN]);
-    const overall = await service.getPoolStandings('t-1', 'overall');
+    const overall = await service.getPoolStandings('t-1', 'overall', 1);
     expect(outOf('rows' in overall ? overall.rows : [])).toEqual({
       'team-lyon': null,
       'team-paris': null,
@@ -129,7 +129,7 @@ describe('getPoolStandings — an out team (ruling 1348)', () => {
       fighter('reg-ben', 'Ben', 'active'),
     ]);
 
-    const overall = await service.getPoolStandings('t-1', 'overall');
+    const overall = await service.getPoolStandings('t-1', 'overall', 1);
     const rows = 'rows' in overall ? overall.rows : [];
     expect(outOf(rows)).toEqual({ 'reg-anna': null, 'reg-ben': null });
     expect(rows.map((row) => row.kind)).toEqual(['individual', 'individual']);

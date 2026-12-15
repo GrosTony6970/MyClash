@@ -19523,7 +19523,9 @@ export interface operations {
   };
   PhasesController_addEmptyPool: {
     parameters: {
-      query?: never;
+      query?: {
+        round?: '1' | '2' | '3';
+      };
       header?: never;
       path: {
         tournamentId: string;
@@ -20594,6 +20596,7 @@ export interface operations {
   PoolStandingsController_get: {
     parameters: {
       query?: {
+        round?: '1' | '2' | '3';
         mode?: 'by-pool' | 'overall';
       };
       header?: never;

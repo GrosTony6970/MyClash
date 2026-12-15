@@ -35,6 +35,8 @@ export interface StandingRow extends Pick<PoolStandingsRow, 'colour' | 'logoUrl'
 export interface Pool {
   id: string;
   name: string;
+  /** The pool round the Pool is in (0313). */
+  round: number;
   members: PoolMember[];
   referees: PoolReferee[];
   standings: StandingRow[];

@@ -140,6 +140,7 @@ import { assertTeamRulesFit } from '../teams/composition/rules-fit';
 import { compositionCountsOf } from '../teams/composition/composition-counts';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { formatColumnOfSave } from './tournament-format';
+import { isDrawn, poolPhasesOf } from '../phases/pool-phases';
 import {
   appliedRow,
   assertConfirmedName,
@@ -1079,10 +1080,10 @@ export class EventsService {
       persons.map((person) => person.club_id).filter((clubId): clubId is string => Boolean(clubId)),
     );
 
-    // Index phases by tournament. A tournament has at most one phase of each
-    // kind, and all three can coexist: pools → Swiss → bracket is a valid
-    // three-stage tournament (decision 10).
-    const poolPhaseByTournament = new Map<string, { id: string }>();
+    // Index phases by tournament. A tournament has one Pool phase per pool round (0313) and at
+    // most one phase of each other kind, and all three can coexist: pools → Swiss → bracket is a
+    // valid three-stage tournament (decision 10).
+    const poolPhasesByTournament = new Map<string, string[]>();
     const swissPhaseByTournament = new Map<
       string,
       { id: string; config_json: Record<string, unknown> | null }
@@ -1093,7 +1094,8 @@ export class EventsService {
     >();
     for (const phase of phases) {
       if (phase.type === 'pool') {
-        poolPhaseByTournament.set(phase.tournament_id, { id: phase.id });
+        const rounds = poolPhasesByTournament.get(phase.tournament_id) ?? [];
+        poolPhasesByTournament.set(phase.tournament_id, [...rounds, phase.id]);
       } else if (phase.type === 'swiss') {
         swissPhaseByTournament.set(phase.tournament_id, {
           id: phase.id,
@@ -1110,7 +1112,7 @@ export class EventsService {
 
     // Count pools per pool-phase (single batched query bounded by the
     // number of tournaments that already generated their pool phase).
-    const poolPhaseIds = Array.from(poolPhaseByTournament.values()).map((p) => p.id);
+    const poolPhaseIds = Array.from(poolPhasesByTournament.values()).flat();
     const poolCountByPhase = new Map<string, number>();
     if (poolPhaseIds.length > 0) {
       const { data: poolRows, error: poolsErr } = await this.supabase.service
@@ -1150,7 +1152,7 @@ export class EventsService {
       },
       workshops,
       tournaments: tournaments.map((tournament) => {
-        const poolPhase = poolPhaseByTournament.get(tournament.id);
+        const poolRounds = poolPhasesByTournament.get(tournament.id) ?? [];
         const swissPhase = swissPhaseByTournament.get(tournament.id);
         const elimPhase = elimPhaseByTournament.get(tournament.id);
         const bracketSize = elimPhase
@@ -1163,7 +1165,8 @@ export class EventsService {
           status: tournament.status,
           color: tournament.color ?? null,
           rulesetCode: tournament.ruleset_code ?? null,
-          poolCount: poolPhase ? (poolCountByPhase.get(poolPhase.id) ?? 0) : 0,
+          // Every round's Pools (0313): round 2's go on counting after round 1's.
+          poolCount: poolRounds.reduce((sum, id) => sum + (poolCountByPhase.get(id) ?? 0), 0),
           // The CONFIGURED round count, not the rounds generated so far: the
           // overview answers "how long is this format", and a Swiss phase on
           // the morning of the event has exactly one round in the table.
@@ -1688,16 +1691,16 @@ export class EventsService {
       tournamentHeader['completedMatchCount'] = completedAgg.count ?? 0;
     }
 
-    const poolPhase = phaseRows.find((phase) => phase['type'] === 'pool');
     const bracketPhase = phaseRows.find(
       (phase) => phase['type'] === 'single_elim' || phase['type'] === 'double_elim',
     );
     const swiss = await this.resolveSwissSummary(phaseRows);
 
-    const pools =
-      poolPhase && typeof poolPhase['id'] === 'string'
-        ? await this.getPublishedPools(poolPhase['id'], eventId)
-        : [];
+    // Every pool round, each Pool with its round: the first Pool phase found is not "the" one.
+    const pools = await this.getPublishedPools(
+      await poolPhasesOf(this.supabase.service, tournamentId),
+      eventId,
+    );
     const bracket =
       bracketPhase && typeof bracketPhase['id'] === 'string'
         ? await this.getPublishedBracket(bracketPhase, eventId)
@@ -1805,27 +1808,23 @@ export class EventsService {
     const tournamentId = (tournament as { id: string }).id;
     const weapon = (tournament as { weapon: string | null }).weapon ?? null;
 
-    // 1. Pool phase.
-    const { data: phaseRow } = await this.supabase.service
-      .from('phases')
-      .select('id, config_json')
-      .eq('tournament_id', tournamentId)
-      .eq('type', 'pool')
-      .maybeSingle();
-    if (!phaseRow) return { tournamentId, sideColors, timezone, pools: [] };
-    const phaseId = (phaseRow as { id: string }).id;
+    // 1. The Pool phases: every pool round (0313).
+    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
+    if (phases.length === 0) return { tournamentId, sideColors, timezone, pools: [] };
+    const roundOfPhase = new Map(phases.map((phase) => [phase.id, phase.round]));
 
     // 2. Pools (id + name + sort_order so we can compute the canonical
     //    pool number `P{sort_order + 1}` for the round code).
     const { data: poolsData } = await this.supabase.service
       .from('pools')
-      .select('id, name, sort_order')
-      .eq('phase_id', phaseId)
+      .select('id, name, sort_order, phase_id')
+      .in('phase_id', [...roundOfPhase.keys()])
       .order('sort_order', { ascending: true });
     const pools = (poolsData ?? []) as Array<{
       id: string;
       name: string;
       sort_order: number | null;
+      phase_id: string;
     }>;
     if (pools.length === 0) return { tournamentId, sideColors, timezone, pools: [] };
 
@@ -1887,6 +1886,7 @@ export class EventsService {
         return {
           poolId: pool.id,
           poolName: pool.name,
+          round: roundOfPhase.get(pool.phase_id) ?? 1,
           matches: rows.map((m) => ({
             matchId: m.id,
             roundCode: buildRoundCode({
@@ -2797,14 +2797,20 @@ export class EventsService {
     return (data ?? []) as Array<Record<string, unknown> & { id: string }>;
   }
 
-  private async getPublishedPools(phaseId: string, eventId: string) {
+  /** The Pools of every pool round, each with its `round` (0313), in their order. */
+  private async getPublishedPools(
+    phases: ReadonlyArray<{ id: string; round: number }>,
+    eventId: string,
+  ) {
+    if (phases.length === 0) return [];
+    const roundOfPhase = new Map(phases.map((phase) => [phase.id, phase.round]));
     // 1. Pools + members: a seat holds a Registration (→ persons → clubs) or a team (0282).
     const { data, error } = await this.supabase.service
       .from('pools')
       .select(
-        'id, name, pool_members(registration_id, team_id, seed, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url))',
+        'id, name, phase_id, pool_members(registration_id, team_id, seed, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url))',
       )
-      .eq('phase_id', phaseId)
+      .in('phase_id', [...roundOfPhase.keys()])
       .order('sort_order', { ascending: true });
     if (error) throw databaseFailed('the read of pools', error);
 
@@ -2813,6 +2819,7 @@ export class EventsService {
     const poolRows = (data ?? []) as unknown as Array<{
       id: string;
       name: string;
+      phase_id: string;
       pool_members: PublicPoolMemberRow[] | null;
     }>;
 
@@ -2852,6 +2859,7 @@ export class EventsService {
     return poolRows.map((pool) => ({
       id: pool.id,
       name: pool.name,
+      round: roundOfPhase.get(pool.phase_id) ?? 1,
       liceName: scheduleByPool.get(pool.id)?.liceName ?? null,
       liceColorHex: scheduleByPool.get(pool.id)?.liceColorHex ?? null,
       startAt: scheduleByPool.get(pool.id)?.startAt ?? null,
@@ -4188,21 +4196,29 @@ export class EventsService {
    * before/after survives later match edits. A tournament that cannot yet
    * produce standings records an empty snapshot rather than failing the re-pin.
    * Each row is named by its entrant (`entrantId`): a Registration, or a team in a team
-   * Tournament's Pools.
+   * Tournament's Pools. Every drawn pool round is taken, each row with its `round` (0313).
    */
   private async snapshotPlacings(tournamentId: string): Promise<Array<Record<string, unknown>>> {
-    if (!this.poolStandings) {
+    const standings = this.poolStandings;
+    if (!standings) {
       throw new BadRequestException('Standings service unavailable; cannot audit a re-pin.');
     }
     try {
-      const standings = await this.poolStandings.getPoolStandings(tournamentId, 'overall');
-      const rows = 'rows' in standings ? standings.rows : [];
-      return rows.map((r) => ({
-        rank: r.rank,
-        entrantId: r.entrantId,
-        displayName: r.displayName,
-        stats: r.stats,
-      }));
+      const rounds = (await poolPhasesOf(this.supabase.service, tournamentId)).filter(isDrawn);
+      const tables = await Promise.all(
+        rounds.map(async ({ round }) => {
+          const table = await standings.getPoolStandings(tournamentId, 'overall', round);
+          const rows = 'rows' in table ? table.rows : [];
+          return rows.map((r) => ({
+            round,
+            rank: r.rank,
+            entrantId: r.entrantId,
+            displayName: r.displayName,
+            stats: r.stats,
+          }));
+        }),
+      );
+      return tables.flat();
     } catch {
       return [];
     }

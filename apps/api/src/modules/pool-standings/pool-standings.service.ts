@@ -14,6 +14,8 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { RulesetResolver } from '../matches/ruleset-resolver.service';
 import { normalizeRulesetVersion } from '../events/ruleset-defaults';
 import { databaseFailed } from '../../common/database-failed';
+import type { PoolRound } from '@myclash/types/tournament-format';
+import { poolPhasesOf, shownRound } from '../phases/pool-phases';
 
 // Re-exported so existing consumers keep importing StandingsRow from here.
 export type { StandingsRow } from '@myclash/rules/results';
@@ -52,6 +54,8 @@ export type PoolStandingsResponse =
       pools: Array<{
         poolId: string;
         poolName: string;
+        /** The pool round the Pool is in (0313). */
+        round: PoolRound;
         status: 'in_progress' | 'completed';
         rows: PoolStandingsRow[];
       }>;
@@ -64,9 +68,30 @@ export class PoolStandingsService {
     private readonly rulesets: RulesetResolver,
   ) {}
 
+  /**
+   * The standings of one pool round, or by Pool of every round. The round is REQUIRED, so each
+   * caller says which it means: two rounds in one overall table would hold a Fighter twice.
+   * `'shown'` is the round a reader who names none is shown (`shownRound`: the last drawn one).
+   */
+  async getPoolStandings(
+    tournamentId: string,
+    mode: 'overall',
+    round: PoolRound | 'shown',
+  ): Promise<PoolStandingsResponse>;
+  async getPoolStandings(
+    tournamentId: string,
+    mode: 'by-pool',
+    round: PoolRound | 'shown' | 'every',
+  ): Promise<PoolStandingsResponse>;
   async getPoolStandings(
     tournamentId: string,
     mode: 'by-pool' | 'overall',
+    round: PoolRound | 'shown' | 'every',
+  ): Promise<PoolStandingsResponse>;
+  async getPoolStandings(
+    tournamentId: string,
+    mode: 'by-pool' | 'overall',
+    round: PoolRound | 'shown' | 'every',
   ): Promise<PoolStandingsResponse> {
     // 1. Tournament + ruleset.
     const { data: tournament, error: tournamentError } = await this.supabase.service
@@ -123,20 +148,19 @@ export class PoolStandingsService {
       contentFingerprint: contentHash ? contentHash.slice(0, 12) : null,
     };
 
-    // 2. Pool phase for this tournament.
-    const { data: phase, error: phaseError } = await this.supabase.service
-      .from('phases')
-      .select('id')
-      .eq('tournament_id', tournamentId)
-      .eq('type', 'pool')
-      .maybeSingle();
-    if (phaseError) throw databaseFailed('the read of phases', phaseError);
-    const phaseId = (phase as { id?: string } | null)?.id;
-    if (!phaseId) {
+    // 2. The Pool phases asked for: one round, or every round by Pool.
+    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
+    const wanted =
+      round === 'every'
+        ? phases
+        : phases.filter((p) => p.round === (round === 'shown' ? shownRound(phases) : round));
+    if (wanted.length === 0) {
       return mode === 'overall'
         ? { rulesetCode, rulesetVersion, ruleset: rulesetMeta, columns, rows: [] }
         : { rulesetCode, rulesetVersion, ruleset: rulesetMeta, columns, pools: [] };
     }
+    const phaseIds = wanted.map((p) => p.id);
+    const roundOfPhase = new Map(wanted.map((p) => [p.id, p.round]));
 
     // 3. Pools + members.
     const { data: pools, error: poolsError } = await this.supabase.service
@@ -146,9 +170,9 @@ export class PoolStandingsService {
         // `global_persons`. Compose the visible name from given+family
         // in computeRows below.
         // A seat holds a Registration or a team (0282); a team's out status marks its row (1348).
-        'id, name, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url, out_status))',
+        'id, name, phase_id, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url, out_status))',
       )
-      .eq('phase_id', phaseId)
+      .in('phase_id', phaseIds)
       .order('sort_order', { ascending: true });
     if (poolsError) throw databaseFailed('the read of pools', poolsError);
     const poolRows = (pools ?? []) as unknown as PoolWithMembers[];
@@ -165,7 +189,7 @@ export class PoolStandingsService {
       .select(
         'id, pool_id, status, red_registration_id, blue_registration_id, red_team_id, blue_team_id, red_score, blue_score, winner_registration_id, winner_team_id, end_reason, rounds_json, current_round',
       )
-      .eq('phase_id', phaseId);
+      .in('phase_id', phaseIds);
     if (matchesError) throw databaseFailed('the read of matches', matchesError);
     const matchRows = (matches ?? []) as Array<CompletedBout & { pool_id: string; status: string }>;
 
@@ -230,7 +254,8 @@ export class PoolStandingsService {
         afterblowMode,
         duels,
       ).map(withSide);
-      return { poolId: pool.id, poolName: pool.name, status: poolStatus, rows };
+      const poolRound = roundOfPhase.get(pool.phase_id) ?? 1;
+      return { poolId: pool.id, poolName: pool.name, round: poolRound, status: poolStatus, rows };
     });
 
     if (mode === 'by-pool') {

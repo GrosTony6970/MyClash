@@ -167,6 +167,7 @@ export async function tournamentStandings(
       ? ((await deps.poolStandings.getPoolStandings(
           standings.tournament.id,
           'by-pool',
+          'shown',
         )) as PoolTables)
       : null;
   return {

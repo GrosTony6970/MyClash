@@ -2636,6 +2636,11 @@ describe('EventsService', () => {
       const participantCountChain = makeAwaitableChain({ count: 0, error: null });
       const waitlistCountChain = makeAwaitableChain({ count: 0, error: null });
       const completedMatchCountChain = makeAwaitableChain({ count: 0, error: null });
+      // The one reader of the Pool phases (0313): every pool round.
+      const poolPhasesChain = makeAwaitableChain({
+        data: [{ id: 'phase-pool-1', round: 1 }],
+        error: null,
+      });
       // Referees fetch fires only when there are pools — pools is empty so
       // referee_assignments shouldn't be queried at all in this test. We
       // assert that below.
@@ -2647,6 +2652,7 @@ describe('EventsService', () => {
           participantCountChain,
           waitlistCountChain,
           completedMatchCountChain,
+          poolPhasesChain,
           poolsChain,
         ]),
       );
@@ -2709,6 +2715,11 @@ describe('EventsService', () => {
       const participantCountChain = makeAwaitableChain({ count: 0, error: null });
       const waitlistCountChain = makeAwaitableChain({ count: 0, error: null });
       const completedMatchCountChain = makeAwaitableChain({ count: 0, error: null });
+      // The one reader of the Pool phases (0313): every pool round.
+      const poolPhasesChain = makeAwaitableChain({
+        data: [{ id: 'phase-pool-1', round: 1 }],
+        error: null,
+      });
 
       fromMock.mockImplementation(
         dispatchWithRulesetResolution([
@@ -2718,6 +2729,7 @@ describe('EventsService', () => {
           participantCountChain,
           waitlistCountChain,
           completedMatchCountChain,
+          poolPhasesChain,
           poolsChain,
           refereesChain,
           poolMatchesChain,
@@ -2767,6 +2779,8 @@ describe('EventsService', () => {
       const participantCountChain = makeAwaitableChain({ count: 0, error: null });
       const waitlistCountChain = makeAwaitableChain({ count: 0, error: null });
       const completedMatchCountChain = makeAwaitableChain({ count: 0, error: null });
+      // The one reader of the Pool phases (0313): none here.
+      const noPoolPhases = makeAwaitableChain({ data: [], error: null });
       // slot-1 → match-1 (has a referee); slot-2 → match-2 (no referee); slot-3 → no match.
       const bracketSlotsChain = makeAwaitableChain({
         data: [
@@ -2862,6 +2876,7 @@ describe('EventsService', () => {
           participantCountChain,
           waitlistCountChain,
           completedMatchCountChain,
+          noPoolPhases,
           bracketSlotsChain,
           bracketMatchesChain,
           // The bouts are read page after page by id: the second page is empty.

@@ -7,7 +7,8 @@
  * Anna, Ben, Chloé, Dan; Pool 2 Eve, Fanny, Gus, Hana; Pool 3 Ivan, Jade, Karl, Lena. Each case
  * where the base answered otherwise says what it answered.
  */
-import { describe, expect, it } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 import { queriedTables, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { seedingWorld, T } from './phases.seeding-out.fixtures';
 import { BASE_8, seat, slotsAfter, slotWrites, teamSeat } from './phases.seeding-writes.fixtures';
@@ -290,5 +291,15 @@ describe('the bracket read sends the stored fill choice (Call 3)', () => {
       emptySeats: 0,
       populateSeedingMode: null,
     });
+  });
+});
+
+// A standings read that fails is not "the Pools are finished": the gate is not known (0313, Task 2).
+describe('the bracket read when the Pool standings cannot be read', () => {
+  it('says the Pools gate is not known, never finished', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const w = world();
+    w.poolStandings.getPoolStandings.mockRejectedValue(new Error('the read of matches: timeout'));
+    expect(await readHead(w)).toMatchObject({ hasPoolPhase: true, poolsCompleted: null });
   });
 });

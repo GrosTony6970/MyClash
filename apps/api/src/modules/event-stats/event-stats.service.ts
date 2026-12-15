@@ -211,7 +211,7 @@ export class EventStatsService {
     await this.assertTournamentInEvent(eventId, tournamentId);
 
     const [standings, fighterStats] = await Promise.all([
-      this.poolStandings.getPoolStandings(tournamentId, 'overall'),
+      this.poolStandings.getPoolStandings(tournamentId, 'overall', 'shown'),
       this.stats.getFighterStats(tournamentId),
     ]);
 
