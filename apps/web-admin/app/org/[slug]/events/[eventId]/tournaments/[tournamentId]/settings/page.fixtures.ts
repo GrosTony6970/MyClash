@@ -95,7 +95,7 @@ export const TOURNAMENT_READS: Record<string, unknown> = {
     ],
   },
   [`${TOURNAMENT}/phase-venues`]: {
-    pool: { id: 'v-1' },
+    pools: [{ round: 1, venue: { id: 'v-1' } }],
     swiss: { id: 'v-1' },
     bracket: { id: 'v-1' },
   },

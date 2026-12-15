@@ -32,7 +32,7 @@ afterEach(() => opened.page.unmount());
 
 const PHASE_VENUES = `${TOURNAMENT}/phase-venues`;
 const VENUES = '/api/v1/events/ev1/venues';
-const STORED = { pool: { id: 'v-1' }, swiss: null, bracket: { id: 'v-2' } };
+const STORED = { pools: [{ round: 1, venue: { id: 'v-1' } }], swiss: null, bracket: { id: 'v-2' } };
 const LOAD_ERROR = 'Could not load venues.';
 const alert = () => document.body.querySelector('[role="alert"]')?.textContent ?? '';
 async function tap(label: string) {
@@ -49,7 +49,9 @@ describe('the venues of a Tournament’s phases', () => {
 
     await act(async () => type(control('Pools venue'), 'v-2'));
     await tap('Save changes');
-    expect(opened.saved).toEqual([{ pool: 'v-2', swiss: null, bracket: 'v-2' }]);
+    expect(opened.saved).toEqual([
+      { pools: [{ round: 1, venueId: 'v-2' }], swiss: null, bracket: 'v-2' },
+    ]);
   });
 
   it.each([

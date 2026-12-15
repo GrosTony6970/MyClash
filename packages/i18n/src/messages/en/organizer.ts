@@ -1247,6 +1247,7 @@ export const organizer = {
       saveError: 'Could not save venues.',
       loadError: 'Could not load venues.',
       poolsAt: 'Pools: {venue}',
+      poolRoundAt: 'Pools, round {round}: {venue}',
       swissAt: 'Swiss: {venue}',
       bracketAt: 'Bracket: {venue}',
       swiss: 'Swiss rounds venue',

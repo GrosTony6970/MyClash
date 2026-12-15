@@ -46,13 +46,23 @@ interface Tournament {
   isTeam: boolean;
   /** A team Tournament's teams (`teamCount`, sent on its row only): its entrants, not `registered`. */
   teamCount: number;
-  /** Venue each phase runs at (pools / swiss / bracket can differ) — drives the
+  /** Venue each phase runs at (each pool round / swiss / bracket can differ) — drives the
    *  Venue(s) column. Finals run with the bracket, so they share its venue. */
   phaseVenues: {
-    pool: { id: string; name: string } | null;
+    pools: Array<{ round: number; venue: { id: string; name: string } }>;
     swiss: { id: string; name: string } | null;
     bracket: { id: string; name: string } | null;
   };
+}
+
+/** Each pool round's venue, by round; a round with none is left out. */
+function parsePoolVenues(value: unknown): Tournament['phaseVenues']['pools'] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry: unknown) => {
+    const row = (entry ?? {}) as Record<string, unknown>;
+    const venue = parsePhaseVenue(row['venue']);
+    return venue && typeof row['round'] === 'number' ? [{ round: row['round'], venue }] : [];
+  });
 }
 
 function parsePhaseVenue(value: unknown): { id: string; name: string } | null {
@@ -77,7 +87,9 @@ function normalizeTournament(row: Record<string, unknown>): Tournament {
     isTeam: row['entrant_kind'] === 'team',
     teamCount: typeof row['teamCount'] === 'number' ? row['teamCount'] : 0,
     phaseVenues: {
-      pool: parsePhaseVenue((row['phaseVenues'] as Record<string, unknown> | undefined)?.['pool']),
+      pools: parsePoolVenues(
+        (row['phaseVenues'] as Record<string, unknown> | undefined)?.['pools'],
+      ),
       swiss: parsePhaseVenue(
         (row['phaseVenues'] as Record<string, unknown> | undefined)?.['swiss'],
       ),
@@ -307,17 +319,22 @@ export default function EventTournamentsPage() {
                     {tournament.weapon ?? '-'}
                   </DataTableCell>
                   <DataTableCell className="text-foreground-secondary">
-                    {tournament.phaseVenues.pool ||
+                    {tournament.phaseVenues.pools.length > 0 ||
                     tournament.phaseVenues.swiss ||
                     tournament.phaseVenues.bracket ? (
                       <div className="flex flex-col gap-0.5 text-xs">
-                        {tournament.phaseVenues.pool && (
-                          <span>
-                            {t('organizer.tournaments.venuesEditor.poolsAt', {
-                              venue: tournament.phaseVenues.pool.name,
-                            })}
+                        {tournament.phaseVenues.pools.map(({ round, venue }) => (
+                          <span key={round}>
+                            {round === 1 && tournament.phaseVenues.pools.length === 1
+                              ? t('organizer.tournaments.venuesEditor.poolsAt', {
+                                  venue: venue.name,
+                                })
+                              : t('organizer.tournaments.venuesEditor.poolRoundAt', {
+                                  round,
+                                  venue: venue.name,
+                                })}
                           </span>
-                        )}
+                        ))}
                         {tournament.phaseVenues.swiss && (
                           <span>
                             {t('organizer.tournaments.venuesEditor.swissAt', {

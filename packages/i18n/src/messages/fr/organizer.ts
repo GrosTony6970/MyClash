@@ -1253,6 +1253,7 @@ export const organizer = {
       saveError: "Impossible d'enregistrer les lieux.",
       loadError: 'Impossible de charger les lieux.',
       poolsAt: 'Poules : {venue}',
+      poolRoundAt: 'Poules, tour {round} : {venue}',
       swissAt: 'Suisse : {venue}',
       bracketAt: 'Tableau : {venue}',
       swiss: 'Lieu des rondes suisses',

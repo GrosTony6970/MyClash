@@ -173,7 +173,7 @@ const ROUTES: Record<string, Route> = {
   phaseVenues: {
     call: (id, r) => controller.getTournamentPhaseVenues(id, r),
     unknown: NOBODY,
-    unknownAnswer: { value: { pool: null, swiss: null, bracket: null } },
+    unknownAnswer: { value: { pools: [], swiss: null, bracket: null } },
     visible: T_OPEN,
     hidden: [
       { ref: T_IN_DRAFT_EVENT, staff: DRAFT_EVENT_STAFF },

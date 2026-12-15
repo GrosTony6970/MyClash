@@ -7857,7 +7857,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Move now: re-point a phase's existing matches onto its assigned venue's lices (org admin+). */
+    /** Move now: re-point a phase's existing matches onto its assigned venue's lices (org admin+). For the Pools, one pool round's (default 1). */
     post: operations['VenuesController_applyTournamentPhaseVenue'];
     delete?: never;
     options?: never;
@@ -13383,8 +13383,11 @@ export interface components {
       venueIds: string[];
     };
     SetTournamentPhaseVenuesDto: {
-      /** Format: uuid */
-      pool?: string | null;
+      pools?: {
+        round: 1 | 2 | 3;
+        /** Format: uuid */
+        venueId: string | null;
+      }[];
       /** Format: uuid */
       swiss?: string | null;
       /** Format: uuid */
@@ -25851,7 +25854,9 @@ export interface operations {
   };
   VenuesController_applyTournamentPhaseVenue: {
     parameters: {
-      query?: never;
+      query?: {
+        round?: '1' | '2' | '3';
+      };
       header?: never;
       path: {
         tournamentId: string;

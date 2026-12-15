@@ -105,7 +105,7 @@ describe('the Format step', () => {
     await set('Bracket venue', 'v-2');
     await tap('Next');
     expect(saves()).toEqual([
-      ['PUT', { pool: 'v-1', swiss: 'v-1', bracket: 'v-2' }],
+      ['PUT', { pools: [{ round: 1, venueId: 'v-1' }], swiss: 'v-1', bracket: 'v-2' }],
       ['PATCH', { wizardStep: 2 }],
     ]);
     expect(current()).toBe('3/3Match rules');

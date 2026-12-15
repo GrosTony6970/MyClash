@@ -3045,11 +3045,27 @@ describe('EventsService', () => {
         error: null,
       });
 
-      // NEW: per-phase venue assignment (pools @ Hall A, bracket @ Hall B).
+      // Per-phase venues: round 2's Pools @ Hall C, round 1's @ Hall A, bracket @ Hall B (0314).
       const phaseVenuesChain = makeAwaitableChain({
         data: [
-          { tournament_id: 't-1', phase_kind: 'pool', venues: { id: 'v-1', name: 'Hall A' } },
-          { tournament_id: 't-1', phase_kind: 'bracket', venues: { id: 'v-2', name: 'Hall B' } },
+          {
+            tournament_id: 't-1',
+            phase_kind: 'pool',
+            round: 2,
+            venues: { id: 'v-3', name: 'Hall C' },
+          },
+          {
+            tournament_id: 't-1',
+            phase_kind: 'pool',
+            round: 1,
+            venues: { id: 'v-1', name: 'Hall A' },
+          },
+          {
+            tournament_id: 't-1',
+            phase_kind: 'bracket',
+            round: 1,
+            venues: { id: 'v-2', name: 'Hall B' },
+          },
         ],
         error: null,
       });
@@ -3084,7 +3100,7 @@ describe('EventsService', () => {
         scheduledStart: string | null;
         scheduledEnd: string | null;
         phaseVenues: {
-          pool: { id: string; name: string } | null;
+          pools: Array<{ round: number; venue: { id: string; name: string } | null }>;
           swiss: { id: string; name: string } | null;
           bracket: { id: string; name: string } | null;
         };
@@ -3103,11 +3119,17 @@ describe('EventsService', () => {
         bracketFightsCompleted: 1,
         refereeCount: 2,
         phaseVenues: {
-          pool: { id: 'v-1', name: 'Hall A' },
+          pools: [
+            { round: 1, venue: { id: 'v-1', name: 'Hall A' } },
+            { round: 2, venue: { id: 'v-3', name: 'Hall C' } },
+          ],
           swiss: null,
           bracket: { id: 'v-2', name: 'Hall B' },
         },
       });
+      expect(phaseVenuesChain.select).toHaveBeenCalledWith(
+        'tournament_id, phase_kind, round, venues(id, name)',
+      );
     });
 
     // Team Tournaments, slice 1b-1: a team Tournament's entrants are its teams. The admin list

@@ -879,7 +879,10 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
       await step(`assign ${id.slice(0, 8)} → tournament venue`, async () =>
         reqOk(
           await put(`tournaments/${id}/phase-venues`, {
-            data: { pool: tournamentVenueId, bracket: tournamentVenueId },
+            data: {
+              pools: [{ round: 1, venueId: tournamentVenueId }],
+              bracket: tournamentVenueId,
+            },
           }),
         ),
       );

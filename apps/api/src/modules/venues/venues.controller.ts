@@ -14,13 +14,16 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Req,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { SupabaseService } from '../supabase/supabase.service';
-import { VenuesService, isPhaseVenueKind } from './venues.service';
+import { VenuesService } from './venues.service';
+import { isPhaseVenueKind } from './phase-venue-writes';
+import { poolRoundOfQuery } from '../phases/pool-phases';
 
 async function getUserId(req: FastifyRequest, supabase: SupabaseService): Promise<string> {
   const authHeader = req.headers['authorization'];
@@ -240,20 +243,23 @@ export class VenuesController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Move now: re-point a phase's existing matches onto its assigned venue's lices (org admin+).",
+      "Move now: re-point a phase's existing matches onto its assigned venue's lices (org admin+). For the Pools, one pool round's (default 1).",
   })
   @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
   @ApiParam({ name: 'kind', enum: ['pool', 'swiss', 'bracket'] })
+  @ApiQuery({ name: 'round', enum: ['1', '2', '3'], required: false })
   async applyTournamentPhaseVenue(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
     @Param('kind') kind: string,
     @Req() req: FastifyRequest,
+    @Query('round') roundRaw?: string,
   ) {
     const userId = await getUserId(req, this.supabase);
     if (!isPhaseVenueKind(kind)) {
       throw new BadRequestException("kind must be 'pool', 'swiss' or 'bracket'");
     }
-    return this.venues.applyTournamentPhaseVenue(tournamentId, kind, userId);
+    const round = poolRoundOfQuery(roundRaw) ?? 1;
+    return this.venues.applyTournamentPhaseVenue(tournamentId, kind, userId, round);
   }
 
   // ── Public slug-based variant for the public event page ────────────────────

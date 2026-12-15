@@ -56,12 +56,24 @@ const setEventVenuesSchema = z
   .strict();
 export class SetEventVenuesDto extends createZodDto(setEventVenuesSchema) {}
 
-// Per-phase-type venue assignment for a tournament. An omitted key leaves that
-// phase's venue unchanged; an explicit `null` clears it (`.nullable()` so the FE
-// can send null to clear — see the zod null-to-clear gotcha in memory).
+// Per-phase-type venue assignment for a tournament, one per pool round (0314). An omitted key,
+// or a pool round left out of `pools`, leaves that venue unchanged; an explicit `null` clears it
+// (`.nullable()` so the FE can send null to clear — see the zod null-to-clear gotcha in memory).
+const poolRoundVenueSchema = z
+  .object({
+    round: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    venueId: z.uuid().nullable(),
+  })
+  .strict();
 const setTournamentPhaseVenuesSchema = z
   .object({
-    pool: z.uuid().nullable().optional(),
+    pools: z
+      .array(poolRoundVenueSchema)
+      .max(3)
+      .refine((pools) => new Set(pools.map((p) => p.round)).size === pools.length, {
+        message: 'Each pool round at most once',
+      })
+      .optional(),
     swiss: z.uuid().nullable().optional(),
     bracket: z.uuid().nullable().optional(),
   })

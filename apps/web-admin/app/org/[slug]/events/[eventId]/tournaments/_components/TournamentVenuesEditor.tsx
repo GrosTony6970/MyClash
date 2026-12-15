@@ -86,7 +86,8 @@ function MoveNow({
     setMoving(kind);
     const r = await apiRequest<{ moved?: number }>(
       apiUrl,
-      `/api/v1/tournaments/${tournamentId}/phase-venues/${kind}/apply`,
+      // The Pools: round 1's bouts, the round this tab picks a venue for.
+      `/api/v1/tournaments/${tournamentId}/phase-venues/${kind}/apply${kind === 'pool' ? '?round=1' : ''}`,
       { method: 'POST' },
     );
     setMoving(null);

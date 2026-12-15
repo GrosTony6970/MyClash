@@ -25,27 +25,20 @@ import type {
   UpdateVenueDto,
 } from './dto/venues.dto';
 import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
+import type { PoolRound } from '@myclash/types/tournament-format';
+import { noPhaseVenues, type TournamentPhaseVenues } from './phase-venues';
+import {
+  boutsToMove,
+  phaseIdsToMove,
+  phaseVenueWrites,
+  readPhaseVenues,
+  storedPhaseVenue,
+  writePhaseVenue,
+  type PhaseVenueAssignments,
+  type PhaseVenueKind,
+} from './phase-venue-writes';
 
 type Row = Record<string, unknown>;
-
-type PhaseVenue = { id: string; name: string } | null;
-/**
- * 'finals' run with the bracket, so there is no separate key for them. Swiss
- * does get its own: a Swiss phase can occupy a different hall from the bracket
- * that follows it, and before this it silently rode the bracket assignment.
- */
-type TournamentPhaseVenues = { pool: PhaseVenue; swiss: PhaseVenue; bracket: PhaseVenue };
-
-/** No venue for any phase: an unknown Tournament's answer, and so a hidden one's. */
-const noPhaseVenues = (): TournamentPhaseVenues => ({ pool: null, swiss: null, bracket: null });
-
-/** The assignable phase-venue kinds, iterated by both the read and the write. */
-const PHASE_VENUE_KINDS = ['pool', 'swiss', 'bracket'] as const;
-export type PhaseVenueKind = (typeof PHASE_VENUE_KINDS)[number];
-
-export function isPhaseVenueKind(value: string): value is PhaseVenueKind {
-  return (PHASE_VENUE_KINDS as readonly string[]).includes(value);
-}
 
 /**
  * Venues — org-level catalogue of physical locations reusable
@@ -622,38 +615,18 @@ export class VenuesService {
   ): Promise<TournamentPhaseVenues> {
     const deps = { supabase: this.supabase, orgs: this.orgs };
     if (!(await canReadTournament(deps, tournamentId, reader))) return noPhaseVenues();
-    return this.readTournamentPhaseVenues(tournamentId);
-  }
-
-  /** Unchecked: the public read above and the organiser's write decide. */
-  private async readTournamentPhaseVenues(tournamentId: string): Promise<TournamentPhaseVenues> {
-    const { data, error } = await this.supabase.service
-      .from('tournament_phase_venues')
-      .select('phase_kind, venues(id, name)')
-      .eq('tournament_id', tournamentId);
-    if (error) throw databaseFailed('the read of tournament_phase_venues', error);
-    const out = noPhaseVenues();
-    for (const row of (data ?? []) as unknown as Array<{
-      phase_kind: string;
-      venues: { id: string; name: string } | null;
-    }>) {
-      const venue = row.venues
-        ? { id: String(row.venues.id), name: String(row.venues.name) }
-        : null;
-      if (isPhaseVenueKind(row.phase_kind)) out[row.phase_kind] = venue;
-    }
-    return out;
+    return readPhaseVenues(this.supabase.service, tournamentId);
   }
 
   /**
-   * Set a tournament's per-phase venue (org-admin). An omitted key leaves that
-   * phase unchanged; `null` clears it. Assigning a venue links it to the event +
+   * Set a tournament's per-phase venue (org-admin), one per pool round (0314). An omitted round
+   * or kind is left unchanged; `null` clears it. Assigning a venue links it to the event +
    * seeds its lices (via {@link ensureEventVenueLinked}) so the phase has pistes
    * to schedule on. This stores intent only — existing matches are not moved.
    */
   async setTournamentPhaseVenues(
     tournamentId: string,
-    assignments: Partial<Record<PhaseVenueKind, string | null>>,
+    assignments: PhaseVenueAssignments,
     userId: string,
   ): Promise<TournamentPhaseVenues> {
     const { data: tournament, error: tErr } = await this.supabase.service
@@ -676,15 +649,15 @@ export class VenuesService {
     await this.orgs.assertOrgRole(orgId, userId, 'admin');
 
     // Validate any provided venue belongs to this org.
-    const requestedVenueIds = PHASE_VENUE_KINDS.map((kind) => assignments[kind]).filter(
-      (v): v is string => typeof v === 'string',
-    );
+    const writes = phaseVenueWrites(assignments);
+    const requestedVenueIds = writes.flatMap((w) => (w.venueId === null ? [] : [w.venueId]));
     if (requestedVenueIds.length > 0) {
-      const { data: orgVenues } = await this.supabase.service
+      const { data: orgVenues, error: venuesErr } = await this.supabase.service
         .from('venues')
         .select('id')
         .eq('organization_id', orgId)
         .in('id', requestedVenueIds);
+      if (venuesErr) throw databaseFailed('the read of venues', venuesErr);
       const valid = new Set(((orgVenues ?? []) as Array<{ id: string }>).map((v) => String(v.id)));
       for (const id of requestedVenueIds) {
         if (!valid.has(id)) {
@@ -693,31 +666,13 @@ export class VenuesService {
       }
     }
 
-    for (const kind of PHASE_VENUE_KINDS) {
-      if (!(kind in assignments)) continue; // omitted → leave unchanged
-      const venueId = assignments[kind] ?? null;
-      if (venueId === null) {
-        await this.supabase.service
-          .from('tournament_phase_venues')
-          .delete()
-          .eq('tournament_id', tournamentId)
-          .eq('phase_kind', kind);
-        continue;
-      }
-      await this.supabase.service.from('tournament_phase_venues').upsert(
-        {
-          tournament_id: tournamentId,
-          phase_kind: kind,
-          venue_id: venueId,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'tournament_id,phase_kind' },
-      );
+    for (const write of writes) {
+      await writePhaseVenue(this.supabase.service, tournamentId, write);
       // Make the venue part of the event + give the phase pistes to schedule on.
-      await this.ensureEventVenueLinked(eventId, venueId);
+      if (write.venueId !== null) await this.ensureEventVenueLinked(eventId, write.venueId);
     }
 
-    return this.readTournamentPhaseVenues(tournamentId);
+    return readPhaseVenues(this.supabase.service, tournamentId);
   }
 
   /**
@@ -725,12 +680,14 @@ export class VenuesService {
    * venue's lices (round-robin, preserving scheduled_at), org-admin. This is the
    * explicit, on-demand counterpart to the intent stored by
    * {@link setTournamentPhaseVenues} — it never runs automatically. 'finals'
-   * run with the bracket, so the kinds are pool | swiss | bracket.
+   * run with the bracket, so the kinds are pool | swiss | bracket. A pool move moves the bouts
+   * of one pool round, with its own venue (0314).
    */
   async applyTournamentPhaseVenue(
     tournamentId: string,
     kind: PhaseVenueKind,
     userId: string,
+    poolRound: PoolRound = 1,
   ): Promise<{ moved: number; venueId: string }> {
     const { data: tournament, error: tErr } = await this.supabase.service
       .from('tournaments')
@@ -750,55 +707,33 @@ export class VenuesService {
     if (!event) throw new NotFoundException(`Event ${eventId} not found`);
     await this.orgs.assertOrgRole(String((event as Row)['organization_id']), userId, 'admin');
 
-    const { data: pvRow } = await this.supabase.service
-      .from('tournament_phase_venues')
-      .select('venue_id')
-      .eq('tournament_id', tournamentId)
-      .eq('phase_kind', kind)
-      .maybeSingle();
-    const venueId = pvRow ? String((pvRow as Row)['venue_id'] ?? '') || null : null;
+    const db = this.supabase.service;
+    const round = kind === 'pool' ? poolRound : 1;
+    const venueId = await storedPhaseVenue(db, tournamentId, kind, round);
     if (!venueId) throw new BadRequestException(`No ${kind} venue is assigned for this tournament`);
 
-    // Phases of this kind. Swiss now has its own venue, so it must NOT be
-    // swept along by a bracket move — that would drag a whole Swiss phase into
-    // the elimination hall the moment the organiser applied the bracket venue.
-    const phaseTypes: Record<PhaseVenueKind, string[]> = {
-      pool: ['pool'],
-      swiss: ['swiss'],
-      bracket: ['single_elim', 'double_elim'],
-    };
-    const { data: phaseRows } = await this.supabase.service
-      .from('phases')
-      .select('id')
-      .eq('tournament_id', tournamentId)
-      .in('type', phaseTypes[kind]);
-    const phaseIds = ((phaseRows ?? []) as Array<{ id: string }>).map((p) => String(p.id));
+    const phaseIds = await phaseIdsToMove(db, tournamentId, kind, round);
     if (phaseIds.length === 0) return { moved: 0, venueId };
 
     // Target lices = the event's lices at the assigned venue.
-    const { data: liceRows } = await this.supabase.service
+    const { data: liceRows, error: licesErr } = await db
       .from('lices')
       .select('id, sort_order')
       .eq('event_id', eventId)
       .eq('venue_id', venueId)
       .order('sort_order', { ascending: true });
+    if (licesErr) throw databaseFailed('the read of lices', licesErr);
     const venueLiceIds = ((liceRows ?? []) as Array<{ id: string }>).map((l) => String(l.id));
     if (venueLiceIds.length === 0) {
       throw new BadRequestException('The assigned venue has no lices in this event');
     }
 
-    const { data: matchRows } = await this.supabase.service
-      .from('matches')
-      .select('id, scheduled_at')
-      .in('phase_id', phaseIds);
-    const matches = ((matchRows ?? []) as Array<{ id: string; scheduled_at: string | null }>)
-      .slice()
-      .sort((a, b) => {
-        const sa = a.scheduled_at ?? '';
-        const sb = b.scheduled_at ?? '';
-        if (sa !== sb) return sa < sb ? -1 : 1;
-        return a.id < b.id ? -1 : 1;
-      });
+    const matches = (await boutsToMove(db, phaseIds)).slice().sort((a, b) => {
+      const sa = a.scheduled_at ?? '';
+      const sb = b.scheduled_at ?? '';
+      if (sa !== sb) return sa < sb ? -1 : 1;
+      return a.id < b.id ? -1 : 1;
+    });
     if (matches.length === 0) return { moved: 0, venueId };
 
     // Round-robin across the venue's lices → one UPDATE per target lice.

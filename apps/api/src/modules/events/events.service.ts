@@ -167,6 +167,7 @@ import {
   loadPinnablePenaltyRulesetVersion,
 } from '../penalties/penalty-version.util';
 import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
+import { PHASE_VENUE_COLUMNS, phaseVenuesOf, type PhaseVenueRow } from '../venues/phase-venues';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { databaseReason } from '../../common/log-reason';
 import type { ListBoard } from '@myclash/types/screen-board';
@@ -2179,31 +2180,19 @@ export class EventsService {
     // Per-phase venue assignment (pools / swiss / bracket) → drives the
     // tournament-list "Venue(s)" column. One grouped query across all
     // tournaments.
-    type PhaseVenue = { id: string; name: string } | null;
-    type TournamentPhaseVenues = { pool: PhaseVenue; swiss: PhaseVenue; bracket: PhaseVenue };
-    const emptyPhaseVenues = (): TournamentPhaseVenues => ({
-      pool: null,
-      swiss: null,
-      bracket: null,
-    });
-    const phaseVenuesByTournament = new Map<string, TournamentPhaseVenues>();
-    const { data: phaseVenueRows } = await this.supabase.service
+    const { data: phaseVenueRows, error: phaseVenueError } = await this.supabase.service
       .from('tournament_phase_venues')
-      .select('tournament_id, phase_kind, venues(id, name)')
+      .select(`tournament_id, ${PHASE_VENUE_COLUMNS}`)
       .in('tournament_id', tournamentIds);
-    for (const row of (phaseVenueRows ?? []) as unknown as Array<{
-      tournament_id: string;
-      phase_kind: string;
-      venues: { id: string; name: string } | null;
-    }>) {
-      const cur = phaseVenuesByTournament.get(row.tournament_id) ?? emptyPhaseVenues();
-      const venue = row.venues
-        ? { id: String(row.venues.id), name: String(row.venues.name) }
-        : null;
-      if (row.phase_kind === 'pool') cur.pool = venue;
-      else if (row.phase_kind === 'swiss') cur.swiss = venue;
-      else if (row.phase_kind === 'bracket') cur.bracket = venue;
-      phaseVenuesByTournament.set(row.tournament_id, cur);
+    if (phaseVenueError)
+      throw databaseFailed('the read of tournament_phase_venues', phaseVenueError);
+    const venueRowsByTournament = new Map<string, PhaseVenueRow[]>();
+    for (const row of (phaseVenueRows ?? []) as unknown as Array<
+      PhaseVenueRow & { tournament_id: string }
+    >) {
+      const rows = venueRowsByTournament.get(row.tournament_id) ?? [];
+      rows.push(row);
+      venueRowsByTournament.set(row.tournament_id, rows);
     }
 
     return tournaments.map((t) => {
@@ -2229,7 +2218,7 @@ export class EventsService {
         refereeCount: refereeSets.get(id)?.size ?? 0,
         scheduledStart: scheduledStartByTournament.get(id) ?? null,
         scheduledEnd: plannedEndIso(placedBoutsByTournament.get(id) ?? []),
-        phaseVenues: phaseVenuesByTournament.get(id) ?? emptyPhaseVenues(),
+        phaseVenues: phaseVenuesOf(venueRowsByTournament.get(id) ?? []),
       };
     });
   }
