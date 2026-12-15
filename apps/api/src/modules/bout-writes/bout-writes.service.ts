@@ -10,7 +10,12 @@ import { MatchesService } from '../matches/matches.service';
 import { PhasesService } from '../phases/phases.service';
 import { DrawRoundService } from '../phases/pool-rounds/draw-round.service';
 import { PrepareRoundService } from '../phases/pool-rounds/prepare-round.service';
-import type { DrawRoundDto, PrepareRoundDto } from '../phases/pool-rounds/pool-rounds.dto';
+import { ReserveService } from '../phases/pool-rounds/reserve.service';
+import type {
+  DrawRoundDto,
+  PrepareRoundDto,
+  ReplaceSeatDto,
+} from '../phases/pool-rounds/pool-rounds.dto';
 import type { PoolRound } from '@myclash/types/tournament-format';
 import type { CreateMatchDto } from '../matches/dto/matches.dto';
 import type { AddPoolMemberDto, GeneratePoolsDto } from '../phases/dto/phases.dto';
@@ -63,6 +68,7 @@ export class BoutWritesService {
     private readonly teamStatus: TeamStatusService,
     private readonly rounds: PrepareRoundService,
     private readonly draws: DrawRoundService,
+    private readonly reserves: ReserveService,
   ) {}
 
   /**
@@ -111,6 +117,20 @@ export class BoutWritesService {
           await this.phases.addPoolMember(poolId, dto.registrationId!, userId);
     const outFollowFailed = await this.followOut(
       `A seat edit of Pool ${poolId}`,
+      () => this.poolScope(poolId),
+      userId,
+    );
+    return { ...written, outFollowFailed };
+  }
+
+  /**
+   * A reserve takes a seat of a pool round (S2 part 2, Task 13), then the out entrants' follow: an
+   * opponent who is out forfeits the new bout, so the reserve has the win (Review Focus 3).
+   */
+  async replaceSeat(poolId: string, entrantId: string, dto: ReplaceSeatDto, userId: string) {
+    const written = await this.reserves.replaceSeat(poolId, entrantId, dto.reserveId, userId);
+    const outFollowFailed = await this.followOut(
+      `A reserve into Pool ${poolId}`,
       () => this.poolScope(poolId),
       userId,
     );

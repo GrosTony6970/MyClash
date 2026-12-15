@@ -55,6 +55,9 @@ const REGISTRATIONS: TableSeed = {
 
 beforeEach(() => setUp(REGISTRATIONS));
 
+/** The pool rounds' cut and a reserve: no test here reads them. */
+const UNREAD = {} as never;
+
 /** The tables and the controller; `registrationsSeed` is the Registrations table. */
 function setUp(registrationsSeed: TableSeed) {
   db = mockSupabase({
@@ -102,8 +105,8 @@ function setUp(registrationsSeed: TableSeed) {
     phases as never,
     supabase as never,
     new OrganizationsService(supabase as never),
-    // No test here reads the pool rounds' cut.
-    {} as never,
+    UNREAD,
+    UNREAD,
   );
 }
 

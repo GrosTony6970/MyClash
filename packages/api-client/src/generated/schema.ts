@@ -3826,6 +3826,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/pools/{poolId}/members/{entrantId}/reserve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Who would take a Fighter's seat of a pool round (org member) */
+    get: operations['PhaseReadsController_reserveOf'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{tournamentId}/pools-with-matches': {
     parameters: {
       query?: never;
@@ -7251,6 +7268,23 @@ export interface paths {
     put?: never;
     /** Add or move a registration or a team into a pool (org admin+) */
     post: operations['BoutWritesController_addPoolMember'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/pools/{poolId}/members/{entrantId}/replace': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** A reserve takes a Fighter's seat of a pool round (org admin+) */
+    post: operations['BoutWritesController_replaceSeat'];
     delete?: never;
     options?: never;
     head?: never;
@@ -13278,6 +13312,10 @@ export interface components {
       registrationId?: string;
       /** Format: uuid */
       teamId?: string;
+    };
+    ReplaceSeatDto: {
+      /** Format: uuid */
+      reserveId: string;
     };
     CreateMatchDto: {
       /** Format: uuid */
@@ -19836,6 +19874,26 @@ export interface operations {
       };
     };
   };
+  PhaseReadsController_reserveOf: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        poolId: string;
+        entrantId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   PhaseReadsController_listPoolsWithMatches: {
     parameters: {
       query?: never;
@@ -24914,6 +24972,30 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['AddPoolMemberDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  BoutWritesController_replaceSeat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        poolId: string;
+        entrantId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplaceSeatDto'];
       };
     };
     responses: {

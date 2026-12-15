@@ -20,14 +20,18 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
-import { assertCanManagePhase } from '../../common/auth/event-authz';
+import { assertCanManagePhase, assertCanManagePool } from '../../common/auth/event-authz';
 import { assertCanManageTournament } from '../../common/auth/registration-authz';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-completed.decorator';
 import { CreateMatchDto } from '../matches/dto/matches.dto';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { AddPoolMemberDto, GeneratePoolsDto } from '../phases/dto/phases.dto';
-import { DrawRoundDto, PrepareRoundDto } from '../phases/pool-rounds/pool-rounds.dto';
+import {
+  DrawRoundDto,
+  PrepareRoundDto,
+  ReplaceSeatDto,
+} from '../phases/pool-rounds/pool-rounds.dto';
 import { poolRoundOfQuery } from '../phases/pool-phases';
 import { SupabaseService } from '../supabase/supabase.service';
 import { BoutWritesService } from './bout-writes.service';
@@ -170,6 +174,35 @@ export class BoutWritesController {
   ) {
     const userId = await resolveRequestUserId(req, this.supabase);
     return this.boutWrites.addPoolMember(poolId, dto, userId);
+  }
+
+  /**
+   * POST /api/v1/pools/:poolId/members/:entrantId/replace
+   *
+   * A reserve takes the seat of a Fighter who left pool round 2 or 3 (S2 part 2): her bouts become
+   * the reserve's, on their pistes, times and referees, in one write. Refused by name while a bout
+   * of hers started, or holds a forfeit or a card recorded by hand. Admin of the Event's club.
+   */
+  @BlockOnCompletedEvent()
+  @Post('pools/:poolId/members/:entrantId/replace')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "A reserve takes a Fighter's seat of a pool round (org admin+)" })
+  @ApiParam({ name: 'poolId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'entrantId', type: 'string', format: 'uuid' })
+  async replaceSeat(
+    @Param('poolId', ParseUUIDPipe) poolId: string,
+    @Param('entrantId', ParseUUIDPipe) entrantId: string,
+    @Body() dto: ReplaceSeatDto,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await resolveRequestUserId(req, this.supabase);
+    await assertCanManagePool(
+      { supabase: this.supabase, orgs: this.orgs },
+      poolId,
+      userId,
+      'admin',
+    );
+    return this.boutWrites.replaceSeat(poolId, entrantId, dto, userId);
   }
 
   /**

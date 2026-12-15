@@ -42,3 +42,7 @@ export const drawRoundSchema = z
     message: 'A number of Pools or a Pool size, not both',
   });
 export class DrawRoundDto extends createZodDto(drawRoundSchema) {}
+
+/** A reserve takes a seat of a pool round (S2 part 2, Task 13): the reserve the page offered. */
+export const replaceSeatSchema = z.object({ reserveId: z.uuid() }).strict();
+export class ReplaceSeatDto extends createZodDto(replaceSeatSchema) {}

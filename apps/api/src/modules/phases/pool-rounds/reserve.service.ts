@@ -1,0 +1,175 @@
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { PoolRound } from '@myclash/types/tournament-format';
+import { insertAuditLog } from '../../../common/audit-log';
+import { databaseFailed } from '../../../common/database-failed';
+// Value imports ON PURPOSE: `import type` erases the DI metadata Nest needs.
+import { PoolRoundsService } from '../../pool-standings/pool-rounds.service';
+import { SupabaseService } from '../../supabase/supabase.service';
+import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset';
+import { outSinceByEntrantOf } from '../out-entrants';
+
+/** Why "Replace" waits, as `pool_seat_replace_refusal` says it (0316). */
+type Held = 'started' | 'forfeit_recorded';
+
+export interface ReserveAnswer {
+  /** The next Fighter of the ranking after the round before, still in, with no seat in the round. */
+  reserve: { entrantId: string; name: string; place: number } | null;
+  why: 'ok' | Held | 'nobody_left';
+}
+
+/** The seat's Pool: its phase, round and Tournament. */
+interface SeatPool {
+  poolId: string;
+  phaseId: string;
+  round: PoolRound;
+  tournamentId: string;
+}
+
+/** `replace_pool_seat`'s refusals, as the API answers them (409). */
+const REFUSALS: Record<string, { code: string; message: string }> = {
+  gone: { code: 'seat_gone', message: 'This Fighter has no seat in the round any more.' },
+  taken: {
+    code: 'reserve_taken',
+    message: 'The reserve is out of the Tournament, or already has a seat in the round.',
+  },
+  started: {
+    code: 'seat_started',
+    message: 'A bout of this Fighter has started: her seat can no longer go to a reserve.',
+  },
+  forfeit_recorded: {
+    code: 'seat_forfeit_recorded',
+    message:
+      'A forfeit or a card was recorded by hand on a bout of this Fighter: take it back first.',
+  },
+};
+
+/**
+ * A reserve takes the seat of a Fighter who left a pool round (S2 part 2, Task 13; spec "A
+ * reserve", plan calls 8, 9 and 11): the next Fighter of the ranking after the round before who is
+ * still in and has no seat in the round. One write in the database (`replace_pool_seat`, 0316)
+ * gives her bouts new ones with the reserve's name, on their piste, time and referees. Rounds 2
+ * and 3 only. Its writer's one caller is `BoutWritesService`, which then follows those who are out:
+ * an opponent who is out forfeits the new bout, so the reserve has the win.
+ *
+ * The races named: two Replaces of one seat meet the round's lock, and the second reads `gone`. A
+ * pad's Start being saved on one of her bouts is waited for, and then refuses. The reserve read
+ * and the write are apart: a reserve taken meanwhile is the write's `taken`.
+ */
+@Injectable()
+export class ReserveService {
+  private readonly logger = new Logger(ReserveService.name);
+
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly rounds: PoolRoundsService,
+  ) {}
+
+  /** Who would take the seat, or why "Replace" waits. */
+  async reserveOf(poolId: string, entrantId: string): Promise<ReserveAnswer> {
+    const db = this.supabase.service;
+    const seat = await seatPoolOf(db, poolId);
+    const [held, reserve] = await Promise.all([
+      refusalOf(db, seat.phaseId, entrantId),
+      this.nextReserve(seat),
+    ]);
+    if (held) return { reserve, why: held };
+    return reserve ? { reserve, why: 'ok' } : { reserve: null, why: 'nobody_left' };
+  }
+
+  /** The seat goes to `reserveId`, under the round's lock; a refusal is a 409 by name. */
+  async replaceSeat(poolId: string, entrantId: string, reserveId: string, userId?: string) {
+    const db = this.supabase.service;
+    const seat = await seatPoolOf(db, poolId);
+    const rules = await matchRulesetForTournament(db, seat.tournamentId);
+    const { data, error } = await db.rpc('replace_pool_seat', {
+      p_phase: seat.phaseId,
+      p_out: entrantId,
+      p_in: reserveId,
+      p_match_rules: rules.match_rules_id,
+    });
+    if (error) throw databaseFailed('the call of replace_pool_seat', error);
+    if (data !== 'done') {
+      const refusal = REFUSALS[String(data)];
+      if (!refusal) throw new Error(`replace_pool_seat answered ${String(data)}`);
+      throw new ConflictException(refusal);
+    }
+    await restampAfterInsert(db, { tournamentId: seat.tournamentId }, this.logger);
+    await this.audit(seat, entrantId, reserveId, userId);
+    return { poolId, round: seat.round, entrantId, reserveId };
+  }
+
+  private async nextReserve(seat: SeatPool): Promise<ReserveAnswer['reserve']> {
+    const db = this.supabase.service;
+    const [after, out, seated] = await Promise.all([
+      this.rounds.rankingAfter(seat.tournamentId, (seat.round - 1) as PoolRound),
+      outSinceByEntrantOf(db, seat.tournamentId, 'individual'),
+      seatedIn(db, seat.phaseId),
+    ]);
+    const next = after.rows.find((row) => !out.has(row.entrantId) && !seated.has(row.entrantId));
+    return next ? { entrantId: next.entrantId, name: next.displayName, place: next.rank } : null;
+  }
+
+  private async audit(seat: SeatPool, entrantId: string, reserveId: string, userId?: string) {
+    const { error } = await insertAuditLog(this.supabase.service, {
+      actorUserId: userId ?? null,
+      action: 'pool.seat_replaced',
+      entityType: 'pool',
+      entityId: seat.poolId,
+      payload: { phaseId: seat.phaseId, round: seat.round, out: entrantId, in: reserveId },
+    });
+    if (error)
+      this.logger.warn(`No audit row for the reserve of Pool ${seat.poolId}: ${error.message}`);
+  }
+}
+
+/** The Pool's phase, round and Tournament; a Pool of round 1 has no reserve (409). */
+async function seatPoolOf(db: SupabaseClient, poolId: string): Promise<SeatPool> {
+  const { data, error } = await db
+    .from('pools')
+    .select('id, phase_id, phases!inner(round, tournament_id)')
+    .eq('id', poolId)
+    .maybeSingle();
+  if (error) throw databaseFailed('the read of pools', error);
+  if (!data) throw new NotFoundException(`Pool ${poolId} not found`);
+  const row = data as unknown as {
+    phase_id: string;
+    phases: { round: number | null; tournament_id: string };
+  };
+  const round = (row.phases.round ?? 1) as PoolRound;
+  if (round === 1) {
+    throw new ConflictException({
+      code: 'reserve_round_one',
+      message: 'A reserve takes a seat of pool round 2 or 3: round 1 has no ranking before it.',
+    });
+  }
+  return { poolId, phaseId: row.phase_id, round, tournamentId: row.phases.tournament_id };
+}
+
+/** Why the seat may not go to a reserve now, or null (`pool_seat_replace_refusal`, 0316). */
+async function refusalOf(db: SupabaseClient, phaseId: string, entrantId: string) {
+  const { data, error } = await db.rpc('pool_seat_replace_refusal', {
+    p_phase: phaseId,
+    p_out: entrantId,
+  });
+  if (error) throw databaseFailed('the call of pool_seat_replace_refusal', error);
+  if (data === null) return null;
+  if (data !== 'started' && data !== 'forfeit_recorded') {
+    throw new Error(`pool_seat_replace_refusal answered ${String(data)}`);
+  }
+  return data as Held;
+}
+
+/** The Registrations seated in one pool round. */
+async function seatedIn(db: SupabaseClient, phaseId: string): Promise<Set<string>> {
+  const { data, error } = await db
+    .from('pool_members')
+    .select('registration_id, pools!inner(phase_id)')
+    .eq('pools.phase_id', phaseId);
+  if (error) throw databaseFailed('the read of pool_members', error);
+  return new Set(
+    ((data ?? []) as Array<{ registration_id: string | null }>)
+      .map((row) => row.registration_id)
+      .filter((id): id is string => id !== null),
+  );
+}

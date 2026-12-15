@@ -1,11 +1,12 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
-import { assertTournamentMember } from '../../common/auth/event-authz';
+import { assertCanManagePool, assertTournamentMember } from '../../common/auth/event-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
 import { PhasesService } from './phases.service';
 import { bracketEntrantsOf } from './entrant-reads';
 import { poolRoundStates, type RankingAfterRead } from './pool-rounds/round-states';
+import { ReserveService } from './pool-rounds/reserve.service';
 import { poolRoundOfQuery } from './pool-phases';
 // Value import ON PURPOSE: `import type` erases the DI metadata Nest needs.
 import { PoolRoundsService } from '../pool-standings/pool-rounds.service';
@@ -30,6 +31,7 @@ export class PhaseReadsController {
     private readonly supabase: SupabaseService,
     private readonly organizations: OrganizationsService,
     private readonly rounds: PoolRoundsService,
+    private readonly reserves: ReserveService,
   ) {}
 
   /** Refuses anyone but a member of the Tournament's own club. */
@@ -67,6 +69,29 @@ export class PhaseReadsController {
     await this.assertMember(req, tournamentId);
     const rankingAfter: RankingAfterRead = (id, round) => this.rounds.rankingAfter(id, round);
     return poolRoundStates(this.supabase.service, rankingAfter, tournamentId);
+  }
+
+  /**
+   * GET /api/v1/pools/:poolId/members/:entrantId/reserve: who would take a Fighter's seat of pool
+   * round 2 or 3, or why "Replace" waits (S2 part 2). Org member.
+   */
+  @Get('pools/:poolId/members/:entrantId/reserve')
+  @ApiOperation({ summary: "Who would take a Fighter's seat of a pool round (org member)" })
+  @ApiParam({ name: 'poolId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'entrantId', type: 'string', format: 'uuid' })
+  async reserveOf(
+    @Param('poolId', ParseUUIDPipe) poolId: string,
+    @Param('entrantId', ParseUUIDPipe) entrantId: string,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await requireRequestUserId(req, this.supabase);
+    await assertCanManagePool(
+      { supabase: this.supabase, orgs: this.organizations },
+      poolId,
+      userId,
+      'read_only',
+    );
+    return this.reserves.reserveOf(poolId, entrantId);
   }
 
   /** GET /api/v1/tournaments/:tournamentId/pools-with-matches */

@@ -96,6 +96,10 @@
  *   - drawing a pool round (0315, `lib/pool-round-draw-names-probe.mjs`): the first draw names its
  *     bouts in place, a fought bout is replaced on its piste, time and referee, a draw that fails
  *     leaves nothing, and two draws at once: the second reads `already_drawn`;
+ *   - a reserve takes a seat of a pool round (0316, `lib/pool-seat-reserve-probe.mjs`): her bouts
+ *     replaced on their piste, time and referee, a started bout or one with a forfeit or a card by
+ *     hand refuses and writes nothing, a Start being saved is waited for, and two reserves at once:
+ *     the second reads `gone`, and one reserve into two seats at once: the second reads `taken`;
  *   - the club delete commits, queues the photo's keys, and leaves none of the seeded rows.
  * Each check counts itself; the probe fails when any fails, and when fewer ran than it declares.
  */
@@ -136,6 +140,7 @@ import { photoAccountCases } from './lib/photo-account-probe.mjs';
 import { poolRoundDrawNamesCases } from './lib/pool-round-draw-names-probe.mjs';
 import { poolRoundDrawCases } from './lib/pool-round-draw-probe.mjs';
 import { poolRoundsCases } from './lib/pool-rounds-probe.mjs';
+import { poolSeatReserveCases } from './lib/pool-seat-reserve-probe.mjs';
 import { teamKindRaces } from './lib/team-kind-race.mjs';
 import { teamRosterHistoryCases } from './lib/team-roster-history-probe.mjs';
 import { teamRosterCases } from './lib/team-roster-probe.mjs';
@@ -162,7 +167,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 418;
+const EXPECTED_CHECKS = 437;
 
 let checks = 0;
 const failures = [];
@@ -247,6 +252,7 @@ try {
     await poolRoundsCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolRoundDrawCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolRoundDrawNamesCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await poolSeatReserveCases({ databaseUrl, watch: sql, check, event: EVENT });
   } finally {
     await seedDeleted();
     await tombstonesAfterClubDelete(sql, check);

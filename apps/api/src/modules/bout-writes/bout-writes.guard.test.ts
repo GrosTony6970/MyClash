@@ -21,6 +21,7 @@ const WRITERS = [
   'createMatch',
   'prepareRound',
   'drawRound',
+  'replaceSeat',
 ];
 const CALL = new RegExp(`([\\w$.]*)\\.(${WRITERS.join('|')})\\(`, 'g');
 const RECEIVERS = new Set(['boutWrites', 'this.boutWrites']);

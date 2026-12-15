@@ -194,7 +194,9 @@ describe('the archived-Event lock, API-wide', () => {
     // 214: a pool round's "Prepare" `POST …/pool-rounds/:round/prepare` (S2 part 2, 0315), placed
     // by its Tournament and refused on a completed Event, as Generate Pools.
     // 215: a pool round's "Draw" `POST …/pool-rounds/:round/draw` (0315), placed alike.
-    expect(placed).toHaveLength(215);
+    // 216: a reserve's "Replace" `POST pools/:poolId/members/:entrantId/replace` (0316), placed by
+    // its Pool and refused on a completed Event.
+    expect(placed).toHaveLength(216);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });
