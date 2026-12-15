@@ -14,11 +14,18 @@ export interface Fighter {
   /** Skill rating: higher = better. null = unrated (placed last). */
   skillRating: number | null;
   seed: number | null;
+  /**
+   * Where the draw of a pool round started her (S2 part 2): her snake row when balanced, her Pool
+   * when by strength. A slot `row` away from it costs the search (`localSearch`).
+   */
+  homeRow?: number;
 }
 
 export interface PoolAssignment {
   poolIndex: number; // 0-indexed
   entrantId: string;
+  /** The row of this slot in a pool round's draw (`Fighter.homeRow`); none in Generate Pools. */
+  row?: number;
 }
 
 /**

@@ -8,12 +8,24 @@
  *
  * Pure function — no DB, no I/O. Uses a seeded PRNG for determinism.
  */
+import { pairKey } from './pair-key';
 import type { Fighter, PoolAssignment } from './snake-seeding';
 
 export interface PoolAssignmentSettings {
   enforceSchoolSeparation: boolean;
   schoolSeparationStrictness: 'soft' | 'strict';
   enforceSkillBalance: boolean;
+}
+
+/**
+ * The costs of a pool round's draw (S2 part 2), beside the club and skill ones. A pair that met
+ * in an earlier round costs as a pair of one club (100), so a neighbour swap (60, below) is worth
+ * parting it and a swap two rows away (240) is not. A Fighter in a slot whose `row` is not her
+ * `homeRow` costs 30 × the difference squared. Without them the search is Generate Pools' own.
+ */
+export interface RoundCosts {
+  /** Each pair that met, as `pairKey(a, b)`. */
+  metPairs?: ReadonlySet<string>;
 }
 
 export interface CostReport {
@@ -37,6 +49,7 @@ export function computeCost(
   fighters: Fighter[],
   poolCount: number,
   settings: PoolAssignmentSettings,
+  costs: RoundCosts = {},
 ): number {
   const fighterMap = new Map(fighters.map((f) => [f.entrantId, f]));
   const pools: Fighter[][] = Array.from({ length: poolCount }, () => []);
@@ -79,6 +92,30 @@ export function computeCost(
     cost += variance;
   }
 
+  return cost + roundCost(assignments, pools, fighterMap, costs);
+}
+
+/** The pairs that met, and the slots away from their home rows (`RoundCosts`). */
+function roundCost(
+  assignments: readonly PoolAssignment[],
+  pools: readonly Fighter[][],
+  fighterMap: ReadonlyMap<string, Fighter>,
+  { metPairs }: RoundCosts,
+): number {
+  let cost = 0;
+  if (metPairs && metPairs.size > 0) {
+    for (const pool of pools) {
+      for (let i = 0; i < pool.length; i++) {
+        for (let j = i + 1; j < pool.length; j++) {
+          if (metPairs.has(pairKey(pool[i]!.entrantId, pool[j]!.entrantId))) cost += 100;
+        }
+      }
+    }
+  }
+  for (const slot of assignments) {
+    const home = fighterMap.get(slot.entrantId)?.homeRow;
+    if (slot.row !== undefined && home !== undefined) cost += 30 * (slot.row - home) ** 2;
+  }
   return cost;
 }
 
@@ -112,6 +149,7 @@ export function mulberry32(seed: number) {
  * @param settings     Constraint settings
  * @param iterations   Number of swap attempts (default: max(50, fighters.length * 2))
  * @param seed         PRNG seed for determinism (default: 42)
+ * @param costs        A pool round's costs (`RoundCosts`); none for Generate Pools
  */
 export function localSearch(
   assignments: PoolAssignment[],
@@ -120,12 +158,13 @@ export function localSearch(
   settings: PoolAssignmentSettings,
   iterations?: number,
   seed = 42,
+  costs: RoundCosts = {},
 ): PoolAssignment[] {
   const K = iterations ?? Math.max(50, fighters.length * 2);
   const rng = mulberry32(seed);
 
   let current = [...assignments];
-  let currentCost = computeCost(current, fighters, poolCount, settings);
+  let currentCost = computeCost(current, fighters, poolCount, settings, costs);
 
   for (let i = 0; i < K; i++) {
     // Pick two random fighters from different pools
@@ -141,14 +180,14 @@ export function localSearch(
 
     if (current[idxA]?.poolIndex === current[idxB]?.poolIndex) continue;
 
-    // Try swap
+    // Try swap: each Fighter takes the other's slot, its Pool and its row.
     const candidate = [...current];
-    const a = { ...candidate[idxA]! };
-    const b = { ...candidate[idxB]! };
-    candidate[idxA] = { ...a, poolIndex: b.poolIndex };
-    candidate[idxB] = { ...b, poolIndex: a.poolIndex };
+    const a = candidate[idxA]!;
+    const b = candidate[idxB]!;
+    candidate[idxA] = { ...b, entrantId: a.entrantId };
+    candidate[idxB] = { ...a, entrantId: b.entrantId };
 
-    const candidateCost = computeCost(candidate, fighters, poolCount, settings);
+    const candidateCost = computeCost(candidate, fighters, poolCount, settings, costs);
 
     if (candidateCost < currentCost) {
       current = candidate;

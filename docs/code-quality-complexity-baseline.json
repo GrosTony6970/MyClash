@@ -801,7 +801,7 @@
     "packages/rules/src/results/fighter-career.ts:182",
     "packages/rules/src/results/league-club-standings.ts:61",
     "packages/rules/src/results/league-scoring.ts:74",
-    "packages/rules/src/scheduling/local-search.ts:164",
+    "packages/rules/src/scheduling/local-search.ts:203",
     "packages/rules/src/scheduling/single-elim.ts:145",
     "packages/rules/src/tf_v1/score.ts:43",
     "packages/rulesets/src/formula/ruleset.ts:127",

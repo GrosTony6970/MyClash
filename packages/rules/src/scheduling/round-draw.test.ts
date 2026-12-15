@@ -1,0 +1,144 @@
+/**
+ * The Pools of a new pool round (`round-draw.ts`; S2 part 2, Task 9). Fighters `f1`… are named in
+ * ranking order: `f1` is the best of the round before.
+ */
+import { describe, expect, it } from 'vitest';
+import { pairKey } from './pair-key';
+import { drawRound, roundPoolSizes, type RoundDrawInput } from './round-draw';
+
+const field = (count: number, clubOf: (i: number) => string | null = () => null) =>
+  Array.from({ length: count }, (_, i) => ({ entrantId: `f${i + 1}`, clubId: clubOf(i) }));
+
+const input = (
+  over: Partial<RoundDrawInput> & Pick<RoundDrawInput, 'entrants'>,
+): RoundDrawInput => ({
+  sizes: roundPoolSizes(over.entrants.length, 2),
+  how: 'balanced',
+  met: null,
+  keepClubsApart: false,
+  seed: 7,
+  ...over,
+});
+
+const ranks = (pool: readonly string[]) => pool.map((id) => Number(id.slice(1)));
+
+describe('roundPoolSizes', () => {
+  it('14 in 4: 4, 4, 3, 3', () => {
+    expect(roundPoolSizes(14, 4)).toEqual([4, 4, 3, 3]);
+  });
+
+  it('every count from 4 to 60 in every number of Pools: one apart at most, the short ones last', () => {
+    for (let count = 4; count <= 60; count++) {
+      for (let pools = 1; pools <= Math.floor(count / 2); pools++) {
+        const sizes = roundPoolSizes(count, pools);
+        const name = `${count} in ${pools}`;
+        expect(
+          sizes.reduce((a, b) => a + b, 0),
+          name,
+        ).toBe(count);
+        expect(Math.max(...sizes) - Math.min(...sizes), name).toBeLessThanOrEqual(1);
+        expect(
+          [...sizes].sort((a, b) => b - a),
+          name,
+        ).toEqual(sizes);
+      }
+    }
+  });
+});
+
+describe('drawRound', () => {
+  it('seats each Fighter once, and loses none', () => {
+    const entrants = field(23, (i) => `club-${i % 5}`);
+    const { pools } = drawRound(
+      input({ entrants, sizes: roundPoolSizes(23, 4), keepClubsApart: true }),
+    );
+    expect(pools.map((pool) => pool.length)).toEqual([6, 6, 6, 5]);
+    expect(pools.flat().sort()).toEqual(entrants.map((e) => e.entrantId).sort());
+  });
+
+  it('balanced, 8 in 2: each row snakes over the Pools', () => {
+    const { pools } = drawRound(input({ entrants: field(8), sizes: [4, 4] }));
+    expect(pools.map(ranks)).toEqual([
+      [1, 4, 5, 8],
+      [2, 3, 6, 7],
+    ]);
+  });
+
+  it('balanced, 14 in 4: the last, short row goes to the first Pools', () => {
+    const { pools } = drawRound(input({ entrants: field(14), sizes: roundPoolSizes(14, 4) }));
+    expect(pools.map(ranks)).toEqual([
+      [1, 8, 9, 13],
+      [2, 7, 10, 14],
+      [3, 6, 11],
+      [4, 5, 12],
+    ]);
+  });
+
+  it('balanced, 24 in 4: the four best in four Pools', () => {
+    const { pools } = drawRound(input({ entrants: field(24), sizes: roundPoolSizes(24, 4) }));
+    expect(pools.map((pool) => ranks(pool)[0])).toEqual([1, 2, 3, 4]);
+  });
+
+  it('by strength, 14 in 3: Pool 3 holds the short four, ranks 11 to 14', () => {
+    const { pools } = drawRound(
+      input({ entrants: field(14), sizes: roundPoolSizes(14, 3), how: 'by-strength' }),
+    );
+    expect(pools.map(ranks)).toEqual([
+      [1, 2, 3, 4, 5],
+      [6, 7, 8, 9, 10],
+      [11, 12, 13, 14],
+    ]);
+  });
+
+  it('by strength, clubs apart: a Fighter moves one Pool at most', () => {
+    // Pairs of one club fill each Pool: only swaps with a neighbouring Pool part them cheaply.
+    const entrants = field(12, (i) => `club-${Math.floor(i / 2)}`);
+    const { pools } = drawRound(
+      input({ entrants, sizes: [4, 4, 4], how: 'by-strength', keepClubsApart: true }),
+    );
+    pools.forEach((pool, p) => {
+      for (const rank of ranks(pool))
+        expect(Math.abs(Math.floor((rank - 1) / 4) - p)).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it('a pair that met is parted when a neighbour can swap, and never counted then', () => {
+    // Balanced, 8 in 2: f1 and f4 start in Pool 1; f4 and f3 share a row and can swap for free.
+    const met = new Set([pairKey('f1', 'f4')]);
+    const draw = drawRound(input({ entrants: field(8), sizes: [4, 4], met }));
+    expect(draw.pools.some((pool) => pool.includes('f1') && pool.includes('f4'))).toBe(false);
+    expect(draw.repeatedBouts).toBe(0);
+  });
+
+  it('pairs that met are kept, and counted, when no swap can part them: never a refusal', () => {
+    // By strength, three Pools of two, and all six have met each other: every swap moves a
+    // Fighter from her row and parts nobody.
+    const six = field(6).map((e) => e.entrantId);
+    const met = new Set(six.flatMap((a) => six.filter((b) => a < b).map((b) => pairKey(a, b))));
+    const draw = drawRound(
+      input({ entrants: field(6), sizes: [2, 2, 2], how: 'by-strength', met }),
+    );
+    expect(draw.pools.map(ranks)).toEqual([
+      [1, 2],
+      [3, 4],
+      [5, 6],
+    ]);
+    expect(draw.repeatedBouts).toBe(3);
+  });
+
+  it('a pair that met is parted by a neighbour swap, by strength too', () => {
+    // f3 and f4 met; f4 and f5 are neighbours (one Pool apart): swapping them (60) parts the pair.
+    const met = new Set([pairKey('f3', 'f4')]);
+    const draw = drawRound(
+      input({ entrants: field(6), sizes: [2, 2, 2], how: 'by-strength', met }),
+    );
+    expect(draw.repeatedBouts).toBe(0);
+    expect(draw.pools[0]).toEqual(['f1', 'f2']);
+  });
+
+  it('the same seed draws the same Pools', () => {
+    const entrants = field(30, (i) => `club-${i % 4}`);
+    const ask = input({ entrants, sizes: roundPoolSizes(30, 5), keepClubsApart: true, seed: 11 });
+    expect(drawRound(ask)).toEqual(drawRound(ask));
+  });
+});
