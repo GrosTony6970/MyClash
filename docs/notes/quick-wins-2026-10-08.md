@@ -4345,7 +4345,9 @@ until the branch merges.
 
 Asked in session df257516, for the operator's request "a dashboard of the server, like the one of
 my other server". Rulings 1014 to 1021 belong to the ops dashboard track; the rulings and their
-stories are in its spec: `docs/superpowers/specs/2026-12-15-ops-dashboard-design.md`.
+stories are in its spec: `docs/superpowers/specs/2026-12-15-ops-dashboard-design.md`. Rulings 1022
+and 1023 (the same day, slice 2: the CVE task's network, and the npm audit of the commit production
+runs) are in that spec too.
 
 ### Fixed since they were named
 
