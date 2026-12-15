@@ -52,7 +52,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
+import { entryJsFiles } from './lib/client-reference-manifest.mjs';
 import { walkAllFiles } from './lib/repo-scan.mjs';
+
+export { entryJsFiles };
 
 export const budgets = [
   {
@@ -70,22 +73,26 @@ export const budgets = [
   // (718 bytes over) when every public page gained the MCP consent and connected-apps sentences,
   // since each page carries the whole public dictionary. 365 KiB guards against real growth (a
   // library on every page), not against a few sentences.
+  // Raised on 2026-12-16 (operator, ruling 1029): Next.js 16.4.6 → 16.5.2 (GHSA-7v27-pfr2-q832,
+  // ruling 1027) measured 373,876 against 365 KiB (116 bytes over), Next's own code. 370 KiB.
   {
     name: 'web-public every page load',
     type: 'page-load',
     root: join('apps', 'web-public'),
     app: 'web-public',
-    budgetBytes: 365 * 1024,
+    budgetBytes: 370 * 1024,
   },
   // The pad's raised on 2026-10-17 (operator, "Pad budget"): 327,694 measured
   // against 320 KiB when the end decision gained its editions, the headroom
   // spent by the offline bout. 330 KiB gives room for the rest of that slice.
+  // Raised on 2026-12-16 (operator, ruling 1029): Next.js 16.5.2 measured 338,231 against
+  // 330 KiB (311 bytes over), Next's own code. 335 KiB.
   {
     name: 'web-staff every page load',
     type: 'page-load',
     root: join('apps', 'web-staff'),
     app: 'web-staff',
-    budgetBytes: 330 * 1024,
+    budgetBytes: 335 * 1024,
   },
   // Raised on 2026-10-20 (operator, ruling 55 "Admin budget"): 471,031 measured against 460 KiB
   // (9 bytes free), and every admin page carries the whole admin dictionary, so the three
@@ -186,27 +193,6 @@ export function checkStaticBudget(budget, { requireBuild = false } = {}) {
     };
   }
   return { logs };
-}
-
-/**
- * The client chunks a route's client-reference manifest lists under one root
- * module's `entryJSFiles`: `layout` (the ROOT LAYOUT) or `global-error` (the
- * global error page). Every page of the app loads both on top of the shell.
- *
- * Takes the manifest's SOURCE TEXT, not parsed JSON: Next emits this file as a
- * JS assignment whose payload is sometimes an escaped string literal and
- * sometimes not, and the chunk paths read the same either way. Exported so the
- * shape is asserted in a test rather than discovered the next time Next renames
- * a field — the same reason `rootMainJsFiles` is.
- */
-export function entryJsFiles(source, app, entry) {
-  const start = source.indexOf('entryJSFiles');
-  if (start === -1) return [];
-  const at = source.indexOf(`/apps/${app}/app/${entry}`, start);
-  if (at === -1) return [];
-  const segment = source.slice(at, source.indexOf(']', at) + 1);
-  const chunks = [...segment.matchAll(/static\/chunks\/([\w.-]+\.js)/g)].map((match) => match[1]);
-  return [...new Set(chunks)];
 }
 
 function clientReferenceManifests(dir) {

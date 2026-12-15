@@ -100,6 +100,37 @@ test('an escaped manifest payload reads the same', () => {
   assert.deepEqual(entryJsFiles(escaped, 'web-staff', 'layout'), ['runtime.js', 'layout.js']);
 });
 
+// Next 16.5.2's compact manifest, its shape as a real build wrote it (shortened): prefixes, one
+// list of files, entries as `r(start, count, …)` slices of it, or `l[i]`, a shared list.
+const COMPACT = (app) =>
+  [
+    '(() => {',
+    'const p0 = "/_next/static/chunks/", p1 = "server/chunks/ssr/";',
+    'const s = [p0+"runtime.js",p0+"layout.js",p1+"ssr.js",p0+"error.js",p0+"page.js"];',
+    'const r = (...a) => { const parts = []; return parts; };',
+    'const l = [r(0,2),[],[{"path":s[1],"inlined":false}]];',
+    `const m = {"entryCSSFiles":{"[project]/apps/${app}/app/layout":l[2]},"entryJSFiles":{` +
+      `"[project]/apps/${app}/app/layout":l[0],` +
+      `"[project]/apps/${app}/app/global-error":r(0,2,3,1),` +
+      `"[project]/apps/${app}/app/page":r(0,2,4,1)}};`,
+    '})();',
+  ].join('\n');
+
+test("Next 16.5's compact manifest reads the same, slices and shared lists", () => {
+  assert.deepEqual(entryJsFiles(COMPACT('web-staff'), 'web-staff', 'layout'), [
+    'runtime.js',
+    'layout.js',
+  ]);
+  assert.deepEqual(entryJsFiles(COMPACT('web-staff'), 'web-staff', 'global-error'), [
+    'runtime.js',
+    'layout.js',
+    'error.js',
+  ]);
+  // An expression the reader does not know gives no file: the budget then fails loudly.
+  const unknown = COMPACT('web-staff').replace('app/layout":l[0]', 'app/layout":x(0)');
+  assert.deepEqual(entryJsFiles(unknown, 'web-staff', 'layout'), []);
+});
+
 test('a layout entry that cannot be found fails instead of weighing the shell alone', () => {
   // The failure this budget exists to prevent: silently measuring half the
   // payload and passing, which is what the shell-only budget did for the

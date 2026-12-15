@@ -4350,6 +4350,11 @@ and 1023 (the same day, slice 2: the CVE task's network, and the npm audit of th
 runs), 1024 (slice 2b: an advisory ruled out by the repo at production's commit) and 1025 (slice
 2c: the script queries OSV itself) are in that spec too, and so is 1026 (slice 3: the runner's
 `docker inspect` runs with one fixed template that names the restart count and the start time).
+Ruling 1027, asked the same night in that session: Next.js 16.5.2, released hours before, clears
+GHSA-7v27-pfr2-q832 (high) and is exempt from the one-day release gate (ruling 773) until it is a
+day old; its reason sits beside the exemption in `pnpm-workspace.yaml`. Ruling 1029, the next
+morning: 16.5.2's own code took two page-load budgets just over (public 116 bytes, pad 311 bytes);
+they are now 370 KiB and 335 KiB (`scripts/check-bundle-budgets.mjs`).
 
 ### Fixed since they were named
 
