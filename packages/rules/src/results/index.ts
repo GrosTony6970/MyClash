@@ -27,6 +27,8 @@ export type { AcrossRow, PoolPlaceOf, RoundTable } from './pool-rounds-ranking';
 // Who goes on after a round, and the bracket's "By Pool place" last seats (decision 49).
 export { PickDoesNotFit, whoGoesOn } from './who-goes-on';
 export type { GoOn, GoOnInput, GoOnOrderRow, PoolPlaceRow, RoundTie } from './who-goes-on';
+export { stepField } from './step-field';
+export type { StepField, StepInput, StepPart } from './step-field';
 
 export { buildSwissRankingChain, headToHeadWithin, opponentTiebreaks } from './swiss-tiebreaks';
 export type { OpponentTiebreaks, SwissOutcome, SwissResultRecord } from './swiss-tiebreaks';

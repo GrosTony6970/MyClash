@@ -121,7 +121,16 @@ describe('overall: the best of all the Pools together', () => {
       ties: [],
       lastRank: null,
       poolPlaces: null,
+      provisional: ['f1', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8'],
     });
+  });
+
+  // S2 part 3: who would go on before the pick, for the bracket, which never waits.
+  it('provisional: the tie settled by the order, while the pick waits', () => {
+    const tied = orderOf(['f1', 'f2', 'f3', 'f4=', 'f5', 'f6', 'f7', 'f8']);
+    const goOn = whoGoesOn(input({ order: tied, cut: overall(3) }));
+    expect(goOn.entrantIds).toEqual([]);
+    expect(goOn.provisional).toEqual(['f1', 'f2', 'f3']);
   });
 
   it('an out Fighter at the cut gives her place to the next one', () => {

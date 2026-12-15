@@ -53,6 +53,11 @@ export interface GoOn {
   ties: RoundTie[];
   /** The last rank that goes on in `order`; null when everyone does. */
   lastRank: number | null;
+  /**
+   * Who would go on before any pick, in ranking order: a tie settled by the order, which ends with
+   * the alphabet (S2 part 3: the bracket never waits, `stepField`'s `wait: false`).
+   */
+  provisional: string[];
   /** By Pool place: whole places, and the place shared between Pools. Null for 'overall'. */
   poolPlaces: { whole: number; shared: number | null } | null;
 }
@@ -80,7 +85,7 @@ export function whoGoesOn(input: GoOnInput): GoOn {
   if (goOn === null || goOn >= stillIn.length) {
     fitPick(input.pick, []);
     const entrantIds = stillIn.map((row) => row.entrantId);
-    return { entrantIds, ties: [], lastRank: null, poolPlaces: null };
+    return { entrantIds, ties: [], lastRank: null, poolPlaces: null, provisional: entrantIds };
   }
   const level = levelInOrder(input.order, at);
   const choice =
@@ -89,7 +94,11 @@ export function whoGoesOn(input: GoOnInput): GoOn {
       : poolPlaceChoice(input, goOn, level, byPosition);
   const ties = mergeOverlapping(choice.ties, choice.provisional, byPosition);
   const lastRank = Math.max(...choice.provisional.map((id) => input.order[at.get(id)!]!.rank));
-  const base = { lastRank, poolPlaces: choice.poolPlaces };
+  const base = {
+    lastRank,
+    poolPlaces: choice.poolPlaces,
+    provisional: byPosition(choice.provisional),
+  };
   if (ties.length === 0) {
     fitPick(input.pick, []);
     return { ...base, entrantIds: byPosition(choice.provisional), ties: [] };
