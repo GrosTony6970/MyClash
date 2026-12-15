@@ -21,6 +21,10 @@ export { byCodepoint } from './by-codepoint';
 export { applyRanking } from './standings';
 export type { DecidingTiebreak, StandingsRow } from './standings';
 
+// One order over the pool rounds, by the Tournament's ranking card (S2 part 2).
+export { rankAcrossRounds, sharedRanks } from './pool-rounds-ranking';
+export type { AcrossRow, RoundTable } from './pool-rounds-ranking';
+
 export { buildSwissRankingChain, headToHeadWithin, opponentTiebreaks } from './swiss-tiebreaks';
 export type { OpponentTiebreaks, SwissOutcome, SwissResultRecord } from './swiss-tiebreaks';
 

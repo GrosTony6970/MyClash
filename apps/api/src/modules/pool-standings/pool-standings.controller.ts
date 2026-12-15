@@ -14,6 +14,7 @@ import { canReadTournament, publicReader } from '../../common/auth/competition-v
 import { Public } from '../../common/auth/public.decorator';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { PoolRoundsService } from './pool-rounds.service';
 import { PoolStandingsService } from './pool-standings.service';
 
 @ApiTags('pool-standings')
@@ -31,6 +32,7 @@ export class PoolStandingsController {
     private readonly service: PoolStandingsService,
     private readonly supabase: SupabaseService,
     private readonly orgs: OrganizationsService,
+    private readonly rounds: PoolRoundsService,
   ) {}
 
   /**
@@ -56,9 +58,10 @@ export class PoolStandingsController {
     if (!(await canReadTournament(deps, tournamentId, publicReader(req)))) {
       throw new NotFoundException(`Tournament ${tournamentId} not found`);
     }
-    // No round: by Pool, every round; overall, the round a reader is shown.
+    // No round: by Pool, every round; overall, the round a reader is shown. Overall, a later round
+    // is the ranking that decides who goes on, among its Fighters (call 4).
     return modeRaw === 'by-pool'
       ? this.service.getPoolStandings(tournamentId, 'by-pool', round ?? 'every')
-      : this.service.getPoolStandings(tournamentId, 'overall', round ?? 'shown');
+      : this.rounds.overallTable(tournamentId, round ?? 'shown');
   }
 }

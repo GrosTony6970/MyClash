@@ -4,6 +4,7 @@
  */
 import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
+import { PoolRoundsService } from './pool-rounds.service';
 import { PoolStandingsService } from './pool-standings.service';
 
 const registry = createRulesetRegistry();
@@ -38,12 +39,23 @@ const win = (id: string, phase: string, poolId: string, red: string, blue: strin
   end_reason: null,
 });
 
-/** Round 2 drawn at `round2DrawnAt`, prepared (null), or not made at all (`'none'`). */
-export function standings(round2DrawnAt: string | null | 'none') {
+/**
+ * The tables. Round 2 drawn at `round2DrawnAt`, prepared (null), or not made at all (`'none'`);
+ * `open` adds a bout of round 2 not fought yet.
+ */
+function seeded(round2DrawnAt: string | null | 'none', format: unknown = null, open = false) {
   const two = round2DrawnAt !== 'none';
-  const supabase = mockSupabase({
+  return mockSupabase({
     tournaments: {
-      rows: [{ id: 't-1', ruleset_code: 'TF_v1', ruleset_version: '1.0.0', ruleset_config: {} }],
+      rows: [
+        {
+          id: 't-1',
+          ruleset_code: 'TF_v1',
+          ruleset_version: '1.0.0',
+          ruleset_config: {},
+          format_json: format,
+        },
+      ],
     },
     phases: {
       rows: [
@@ -65,10 +77,25 @@ export function standings(round2DrawnAt: string | null | 'none') {
         win('m1', 'r1', 'pool-1', 'anna', 'ben'),
         win('m2', 'r1', 'pool-2', 'chloe', 'dan'),
         ...(two ? [win('m3', 'r2', 'pool-3', 'chloe', 'anna')] : []),
+        ...(open ? [{ ...win('m4', 'r2', 'pool-3', 'anna', 'chloe'), status: 'scheduled' }] : []),
       ],
     },
     exchanges: { rows: [] },
     match_forfeits: { rows: [] },
   });
-  return new PoolStandingsService(supabase as never, resolver as never);
+}
+
+/** The standings over the tables of `seeded`. */
+export function standings(round2DrawnAt: string | null | 'none') {
+  return new PoolStandingsService(seeded(round2DrawnAt) as never, resolver as never);
+}
+
+/** The ranking over the rounds, with the Tournament's stored `format`. */
+export function roundsWorld(round2DrawnAt: string | null | 'none', format: unknown, open = false) {
+  const supabase = seeded(round2DrawnAt, format, open);
+  const service = new PoolStandingsService(supabase as never, resolver as never);
+  return {
+    supabase,
+    rounds: new PoolRoundsService(supabase as never, service, resolver as never),
+  };
 }

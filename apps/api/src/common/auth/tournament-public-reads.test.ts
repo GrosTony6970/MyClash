@@ -146,7 +146,17 @@ function build(tournaments: Parameters<typeof mockSupabase>[0][string]) {
   const supabase = { service: { from: db.service.from, rpc: statsRpc } };
   const orgs = new OrganizationsService(supabase as never);
   const services = standingsServices(supabase);
-  pool = new PoolStandingsController(services.pool as never, supabase as never, orgs);
+  // Overall reads go through the ranking over the rounds (0313); here, round 1's own table.
+  const rounds = {
+    overallTable: (id: string, round: 1 | 'shown') =>
+      services.pool.getPoolStandings(id, 'overall', round),
+  };
+  pool = new PoolStandingsController(
+    services.pool as never,
+    supabase as never,
+    orgs,
+    rounds as never,
+  );
   swiss = new SwissStandingsController(
     services.swiss as never,
     new SwissPublicRoundsService(supabase as never),

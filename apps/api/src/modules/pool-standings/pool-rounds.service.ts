@@ -1,0 +1,137 @@
+import { Injectable } from '@nestjs/common';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { rankAcrossRounds, type AcrossRow, type RoundTable } from '@myclash/rules/results';
+import type { RankingRule } from '@myclash/rules';
+import type { PoolStandingsRow } from '@myclash/types/pool-standings';
+import {
+  tournamentFormatOf,
+  type PoolRound,
+  type TournamentFormat,
+} from '@myclash/types/tournament-format';
+import { databaseFailed } from '../../common/database-failed';
+import { normalizeRulesetVersion } from '../events/ruleset-defaults';
+// Value import ON PURPOSE: `import type` erases the DI metadata Nest needs.
+import { RulesetResolver } from '../matches/ruleset-resolver.service';
+import {
+  isDrawn,
+  phaseOfRound,
+  poolPhasesOf,
+  shownRound,
+  type PoolPhase,
+} from '../phases/pool-phases';
+import { SupabaseService } from '../supabase/supabase.service';
+import { PoolStandingsService, type PoolStandingsResponse } from './pool-standings.service';
+
+/** What a round left: the order after it, and whether it is over. */
+export interface RankingAfter {
+  format: TournamentFormat;
+  phases: PoolPhase[];
+  /** Every Fighter of the drawn rounds up to this one, best first, by the Tournament's card. */
+  rows: Array<AcrossRow<PoolStandingsRow>>;
+  /** Every bout of the round is completed or voided, and it has one. */
+  roundOver: boolean;
+}
+
+/** The bout statuses that end a bout: the round is over when every one of its bouts has one. */
+const ENDED = '(completed,voided)';
+
+/**
+ * The ranking over the pool rounds (S2 part 2; `rankAcrossRounds`, `@myclash/rules/results`): one
+ * order of the Fighters after a round, by the Tournament's ranking card. Who goes on, the bracket's
+ * seeds, the final places and the League points read it. Only drawn rounds count.
+ */
+@Injectable()
+export class PoolRoundsService {
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly standings: PoolStandingsService,
+    private readonly rulesets: RulesetResolver,
+  ) {}
+
+  async rankingAfter(tournamentId: string, round: PoolRound): Promise<RankingAfter> {
+    const db = this.supabase.service;
+    const [format, phases] = await Promise.all([
+      formatOf(db, tournamentId),
+      poolPhasesOf(db, tournamentId),
+    ]);
+    const { tables, chain } = await this.tablesUpTo(tournamentId, phases, round);
+    const rows = rankAcrossRounds(tables, format.ranking, chain);
+    return { format, phases, rows, roundOver: await roundOver(db, phaseOfRound(phases, round)) };
+  }
+
+  /**
+   * The overall table of one round (the Standings tab's "Overall", call 4). Round 1 is its own
+   * table; a later round is the ranking that decides who goes on, among that round's Fighters:
+   * their averages when the card says "all rounds".
+   */
+  async overallTable(
+    tournamentId: string,
+    round: PoolRound | 'shown',
+  ): Promise<PoolStandingsResponse> {
+    const db = this.supabase.service;
+    const phases = await poolPhasesOf(db, tournamentId);
+    const asked = round === 'shown' ? shownRound(phases) : round;
+    const table = await this.standings.getPoolStandings(tournamentId, 'overall', asked);
+    if (asked === 1 || !('rows' in table)) return table;
+    const format = await formatOf(db, tournamentId);
+    const { tables, chain } = await this.tablesUpTo(tournamentId, phases, asked);
+    const inRound = new Set(table.rows.map((row) => row.entrantId));
+    const only = tables.map((t) => ({
+      ...t,
+      rows: t.rows.filter((r) => inRound.has(r.entrantId)),
+    }));
+    const ranked = rankAcrossRounds(only, format.ranking, chain);
+    return { ...table, rows: ranked };
+  }
+
+  /** Each drawn round's overall table up to `round`, and the ruleset's chain. */
+  private async tablesUpTo(
+    tournamentId: string,
+    phases: readonly PoolPhase[],
+    round: PoolRound,
+  ): Promise<{ tables: Array<RoundTable<PoolStandingsRow>>; chain: RankingRule[] }> {
+    const drawn = phases.filter((phase) => isDrawn(phase) && phase.round <= round);
+    const answers = await Promise.all(
+      drawn.map((phase) => this.standings.getPoolStandings(tournamentId, 'overall', phase.round)),
+    );
+    const tables = drawn.map((phase, i) => {
+      const answer = answers[i]!;
+      return { round: phase.round, rows: 'rows' in answer ? answer.rows : [] };
+    });
+    const first = answers[0];
+    if (!first) return { tables, chain: [] };
+    // The standings resolved the same pair already, and refuse one that resolves to nothing.
+    const ruleset = await this.rulesets.resolve(
+      first.rulesetCode,
+      normalizeRulesetVersion(first.rulesetVersion),
+    );
+    if (!ruleset) throw new Error(`Ruleset ${first.rulesetCode} v${first.rulesetVersion} is gone`);
+    return { tables, chain: ruleset.rankingChain };
+  }
+}
+
+async function formatOf(db: SupabaseClient, tournamentId: string): Promise<TournamentFormat> {
+  const { data, error } = await db
+    .from('tournaments')
+    .select('format_json')
+    .eq('id', tournamentId)
+    .maybeSingle();
+  if (error) throw databaseFailed('the read of tournaments', error);
+  return tournamentFormatOf((data as { format_json?: unknown } | null)?.format_json ?? null);
+}
+
+/** Every bout of the round is completed or voided, and it has one. Counted, so never cut at 1000. */
+async function roundOver(db: SupabaseClient, phase: PoolPhase | undefined): Promise<boolean> {
+  if (!phase || !isDrawn(phase)) return false;
+  const count = (open: boolean) => {
+    const query = db
+      .from('matches')
+      .select('id', { count: 'exact', head: true })
+      .eq('phase_id', phase.id);
+    return open ? query.not('status', 'in', ENDED) : query;
+  };
+  const [all, open] = await Promise.all([count(false), count(true)]);
+  if (all.error) throw databaseFailed('the read of matches', all.error);
+  if (open.error) throw databaseFailed('the read of matches', open.error);
+  return (all.count ?? 0) > 0 && (open.count ?? 0) === 0;
+}

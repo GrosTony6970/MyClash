@@ -1,0 +1,158 @@
+/**
+ * One ranking over the pool rounds (S2 part 2; spec "Ranking", decisions 12, 25, 38, 40): who goes
+ * on, the seeds, the final places and the League points read this ONE order, made from each round's
+ * overall table and the ranking card. It orders standings; it stores no score (hard rule 1).
+ *
+ * - `last-round`: the last round by its table, then those cut before, by their round's table.
+ *   Level on the chain: her rank in the round before, then the one before that.
+ * - `stage-first`: the same groups, each by the average of each column over her rounds. Level: her
+ *   rank in her last round, then the rounds before. `score-first`: the averages, all together.
+ * Then the alphabet, never in silence: `levelWithAbove` says so.
+ *
+ * Rounds fought alike give the number of one round back; any other average is rounded to 4
+ * decimals, so float noise never parts two Fighters. "Her rank in a round" is SHARED by those level
+ * on the whole chain (`decidingTiebreak` null): `applyRanking` parted them by their names.
+ */
+import type { RankingCard } from '../pool-rounds';
+import type { RankingRule } from '../ranking';
+import { byCodepoint } from './by-codepoint';
+import type { DecidingTiebreak, StandingsRow } from './standings';
+
+/** One round's overall table, as `applyRanking` ranked it; its rows may carry more fields. */
+export interface RoundTable<R extends StandingsRow = StandingsRow> {
+  round: number;
+  rows: readonly R[];
+}
+
+/** A row of the order over the rounds: her last round's row, with its stats over the card. */
+export type AcrossRow<R extends StandingsRow = StandingsRow> = R & {
+  /** The last round she is in. */
+  lastRound: number;
+  /** Level with the row above on everything that counts: only the alphabet parts them. */
+  levelWithAbove: boolean;
+};
+
+/** Each entrant's rank in `rows`, shared by those level on the whole chain. */
+export function sharedRanks(rows: readonly StandingsRow[]): Map<string, number> {
+  const ranks = new Map<string, number>();
+  rows.forEach((row, i) => {
+    const level = i > 0 && row.decidingTiebreak === null;
+    ranks.set(row.entrantId, level ? ranks.get(rows[i - 1]!.entrantId)! : i + 1);
+  });
+  return ranks;
+}
+
+interface Entry {
+  /** Her row of her last round: her name, club, status and side. */
+  row: StandingsRow;
+  lastRound: number;
+  /** Her shared rank in each round she fought. */
+  ranks: Map<number, number>;
+  stats: Record<string, number | string>;
+}
+
+/** The average of one column over her rounds; a word, or a column she lacks, is the last one's. */
+function meanOf(values: ReadonlyArray<number | string>): number | string {
+  const last = values.at(-1)!;
+  if (values.some((value) => typeof value !== 'number')) return last;
+  const numbers = values as readonly number[];
+  if (numbers.every((value) => value === numbers[0])) return numbers[0]!;
+  const sum = numbers.reduce((total, value) => total + value, 0);
+  return Math.round((sum / numbers.length) * 1e4) / 1e4;
+}
+
+function entriesOf(tables: readonly RoundTable[], card: RankingCard): Entry[] {
+  const byEntrant = new Map<string, Entry & { fought: StandingsRow[] }>();
+  for (const table of [...tables].sort((a, b) => a.round - b.round)) {
+    const ranks = sharedRanks(table.rows);
+    for (const row of table.rows) {
+      const entry = byEntrant.get(row.entrantId) ?? {
+        ...{ row, lastRound: table.round, ranks: new Map<number, number>(), stats: {} },
+        fought: [] as StandingsRow[],
+      };
+      Object.assign(entry, { row, lastRound: table.round });
+      entry.ranks.set(table.round, ranks.get(row.entrantId)!);
+      entry.fought.push(row);
+      byEntrant.set(row.entrantId, entry);
+    }
+  }
+  return [...byEntrant.values()].map(({ fought, ...entry }) => {
+    if (card === 'last-round') return { ...entry, stats: entry.row.stats };
+    const keys = new Set(fought.flatMap((row) => Object.keys(row.stats)));
+    const stats = Object.fromEntries(
+      [...keys].map((key) => [
+        key,
+        meanOf(fought.filter((row) => key in row.stats).map((row) => row.stats[key]!)),
+      ]),
+    );
+    return { ...entry, stats };
+  });
+}
+
+type Step = (a: Entry, b: Entry) => number;
+
+const byStage: Step = (a, b) => b.lastRound - a.lastRound;
+
+const byChain =
+  (chain: readonly RankingRule[]): Step =>
+  (a, b) => {
+    for (const rule of chain) {
+      const av = Number(a.stats[rule.key] ?? 0);
+      const bv = Number(b.stats[rule.key] ?? 0);
+      if (av !== bv) return rule.direction === 'desc' ? bv - av : av - bv;
+    }
+    return 0;
+  };
+
+/** Her shared ranks, from the round `from` names down to round 1, where both fought. */
+const byRanks =
+  (from: (entry: Entry) => number): Step =>
+  (a, b) => {
+    for (let round = Math.max(from(a), from(b)); round >= 1; round -= 1) {
+      const [ra, rb] = [a.ranks.get(round), b.ranks.get(round)];
+      if (ra !== undefined && rb !== undefined && ra !== rb) return ra - rb;
+    }
+    return 0;
+  };
+
+function stepsOf(card: RankingCard, chain: readonly RankingRule[]): Step[] {
+  if (card === 'last-round') return [byStage, byChain(chain), byRanks((e) => e.lastRound - 1)];
+  const level = byRanks((e) => e.lastRound);
+  return card === 'stage-first' ? [byStage, byChain(chain), level] : [byChain(chain), level];
+}
+
+function decidingBetween(
+  above: Entry,
+  me: Entry,
+  chain: readonly RankingRule[],
+): DecidingTiebreak | null {
+  for (const rule of chain) {
+    const [theirs, mine] = [Number(above.stats[rule.key] ?? 0), Number(me.stats[rule.key] ?? 0)];
+    if (mine !== theirs) return { key: rule.key, direction: rule.direction, mine, theirs };
+  }
+  return null;
+}
+
+/** The Fighters of `tables`, best first, by the Tournament's card. */
+export function rankAcrossRounds<R extends StandingsRow>(
+  tables: ReadonlyArray<RoundTable<R>>,
+  card: RankingCard,
+  chain: readonly RankingRule[],
+): Array<AcrossRow<R>> {
+  const steps = stepsOf(card, chain);
+  const counts = (a: Entry, b: Entry) => steps.reduce((found, step) => found || step(a, b), 0);
+  const sorted = entriesOf(tables, card).sort(
+    (a, b) =>
+      counts(a, b) ||
+      byCodepoint(a.row.displayName, b.row.displayName) ||
+      byCodepoint(a.row.entrantId, b.row.entrantId),
+  );
+  return sorted.map((entry, i) => ({
+    ...(entry.row as R),
+    stats: entry.stats,
+    rank: i + 1,
+    decidingTiebreak: i === 0 ? null : decidingBetween(sorted[i - 1]!, entry, chain),
+    lastRound: entry.lastRound,
+    levelWithAbove: i > 0 && counts(sorted[i - 1]!, entry) === 0,
+  }));
+}

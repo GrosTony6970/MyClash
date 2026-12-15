@@ -3,6 +3,7 @@ import { SupabaseModule } from '../supabase/supabase.module';
 import { RulesetResolverModule } from '../matches/ruleset-resolver.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { PoolStandingsController } from './pool-standings.controller';
+import { PoolRoundsService } from './pool-rounds.service';
 import { PoolStandingsService } from './pool-standings.service';
 
 @Module({
@@ -14,7 +15,7 @@ import { PoolStandingsService } from './pool-standings.service';
   // members (competition-visibility.ts). It imports no module that reaches back here.
   imports: [SupabaseModule, RulesetResolverModule, OrganizationsModule],
   controllers: [PoolStandingsController],
-  providers: [PoolStandingsService],
-  exports: [PoolStandingsService],
+  providers: [PoolStandingsService, PoolRoundsService],
+  exports: [PoolStandingsService, PoolRoundsService],
 })
 export class PoolStandingsModule {}
