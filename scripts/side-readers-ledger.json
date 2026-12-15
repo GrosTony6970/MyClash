@@ -966,6 +966,11 @@
       "hits": 15,
       "why": "S2 part 2, the closing review: 0316's refusal of a reserve (her bouts found by their two Registrations) gains `round_over`, and 0315's draw and renumbering are redefined with one lock per Tournament, their bodies unchanged; pool rounds are for individual Tournaments only (0313), so a round's bout names no team"
     },
+    "packages/db/migrations/0319_write_pool_round_own_ids.sql": {
+      "verdict": "individual-only",
+      "hits": 13,
+      "why": "0318's `write_pool_round` again (a drawn bout's two Registrations written, a named bout read to replace it), plus a refusal of a Pool or bout of another round; pool rounds are for individual Tournaments only (0313), so a round's bout names no team"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,

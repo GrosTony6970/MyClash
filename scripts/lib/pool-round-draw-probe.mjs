@@ -219,11 +219,50 @@ async function renumbered({ watch, check, event }) {
   }
 }
 
+/**
+ * A write that names a Pool or a bout of another round (0319): refused 22023, nothing written. The
+ * API builds its writes from the round's own Pools, so this is a caller's bug, never a race. Two
+ * checks.
+ */
+async function foreignIds({ watch, check, event }) {
+  const cases = [
+    ['a Pool of round 1', (plan, r1) => plan.pools[0] && Object.assign(plan.pools[0], r1.pool)],
+    ['a bout of round 1', (plan, r1) => Object.assign(plan.pools[0].bouts[0], r1.bout)],
+  ];
+  for (const [what, swap] of cases) {
+    const refused = await rolledBack(watch, async (tx) => {
+      const t = await tournament(tx, event, `foreign-${what.split(' ')[1]}`);
+      const r2 = (await prepare(tx, t, 2, pools(5, 1))).phaseId;
+      const [r1Pool] = await tx`SELECT id FROM pools WHERE phase_id = ${t.phase} LIMIT 1`;
+      const [r1Bout] =
+        await tx`INSERT INTO matches (phase_id, pool_id, match_number_label, status, match_rules_id)
+                                VALUES (${t.phase}, ${r1Pool.id}, 'L1-P1-M1', 'scheduled', ${t.copy}) RETURNING id`;
+      const plan = await growPlan(tx, r2, 1);
+      swap(plan, { pool: { poolId: r1Pool.id }, bout: { boutId: r1Bout.id } });
+      const error = await tx
+        .savepoint((sp) => write(sp, r2, t.copy, plan))
+        .then(
+          () => null,
+          (e) => e,
+        );
+      const [{ n }] =
+        await tx`SELECT count(*)::int AS n FROM matches WHERE pool_id = ${r1Pool.id} OR phase_id = ${r2}`;
+      return { code: error?.code ?? null, n };
+    });
+    check(
+      `a write naming ${what} is refused 22023, and writes nothing`,
+      refused.value?.code === '22023' && refused.value.n === 2,
+      JSON.stringify(refused.value ?? refused.error?.message),
+    );
+  }
+}
+
 async function rolledBackCases(conns) {
   await failedPrepare(conns);
   await grownRound(conns);
   await staleWrite(conns);
   await renumbered(conns);
+  await foreignIds(conns);
 }
 
 const CALLS = {
