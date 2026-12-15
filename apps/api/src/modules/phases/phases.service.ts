@@ -1591,15 +1591,18 @@ export class PhasesService {
         id: pool['id'],
         name: pool['name'],
         round: roundOfPhase.get(pool['phase_id'] as string) ?? 1,
-        members: ((pool['pool_members'] ?? []) as Array<Record<string, unknown>>).map((member) => ({
-          ...poolSeatOf(
-            member['registrations'] as PoolSeatRegistration | null,
-            member['teams'] as TeamEmbed | null,
-            weightedRatings,
-            teamRatings,
-          ),
-          seed: member['seed'] ?? 0,
-        })),
+        // By seed: an embed has no order, and a draw of round 2 writes its seats in another.
+        members: ((pool['pool_members'] ?? []) as Array<Record<string, unknown>>)
+          .map((member) => ({
+            ...poolSeatOf(
+              member['registrations'] as PoolSeatRegistration | null,
+              member['teams'] as TeamEmbed | null,
+              weightedRatings,
+              teamRatings,
+            ),
+            seed: (member['seed'] as number | null) ?? 0,
+          }))
+          .sort((a, b) => a.seed - b.seed),
       })),
     };
   }

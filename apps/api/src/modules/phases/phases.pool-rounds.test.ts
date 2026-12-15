@@ -88,6 +88,29 @@ describe('the Pool lists, over two rounds', () => {
       EIGHT_POOLS.map((p, n) => [p.name, n < 4 ? 1 : 2]),
     );
   });
+
+  it("lists a Pool's seats by seed, whatever order the draw wrote them in", async () => {
+    const drawn = {
+      ...pool('pool-1'),
+      phase_id: 'phase-2',
+      pool_members: [3, 1, 4, 2].map((seed) => ({
+        registration_id: `reg-${seed}`,
+        team_id: null,
+        seed,
+        registrations: { id: `reg-${seed}`, persons: { given_name: `F${seed}`, family_name: 'R' } },
+        teams: null,
+      })),
+    };
+    const { service } = makeService({
+      phases: TWO_ROUNDS,
+      pools: { rows: [drawn] },
+      registrations: { rows: [] },
+    });
+
+    const answer = await service.listTournamentPools(T);
+
+    expect(answer.pools[0]!.members.map((m) => m.seed)).toEqual([1, 2, 3, 4]);
+  });
 });
 
 describe("a Pool's bouts made again", () => {
