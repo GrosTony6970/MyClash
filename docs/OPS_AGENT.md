@@ -91,6 +91,25 @@ call, and whether the outside watcher answers.
    commits production is behind `main`, and a map of the stack. Its address is in the task's
    prompt, never in the repo.
 
+## The CVE watch (Mondays)
+
+A second, small cloud task, "MyClash CVE watch", fills the dashboard's CVE page every Monday at
+06:30 Paris time (rulings 1017, 1022, 1023). It holds **no key to the server**: its environment has
+no variable, and its network reaches only the default list and named advisory sites (OSV, the NVD
+API, cve.org, the vendors' security pages, the Debian tracker). It reads the snapshot the daily run
+published, then:
+
+- looks up each component production runs (Traefik, Postgres, Redis, the Supabase services, Node.js,
+  the host's OS, kernel and Docker) on those sites, and writes what it found with a source link for
+  every row and every component it checked (`cve-watch.mjs build` refuses anything else);
+- audits the npm packages production ships, from the lockfile of the commit production runs (not
+  `main`'s), and marks each advisory that `main` no longer lists as "already fixed on main";
+- decides each row: **to handle** when it is critical or high, its component faces the Internet (as
+  the stack map says), and it is not shown unaffected; **set aside** otherwise, with the reason.
+
+It sends no email and no push. When production's versions change after a Monday, the page says
+"versions changed since this analysis" until the next Monday run.
+
 ## What it can do
 
 | It can                                                                                                                                      | Held by                                                                                 |
@@ -177,8 +196,8 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Not built yet
 
-- The dashboard's later pages: CVE (weekly), history charts, the backup list, CI and platform
-  figures, work waiting for you, web traffic, the host's load and logins (rulings 1017, 1019).
+- The dashboard's later pages: history charts, the backup list, CI and platform figures, work
+  waiting for you, web traffic, the host's load and logins (ruling 1019).
 - Housekeeping reads, and "resolve a query error" from the door.
 - Turning a production error into a fix commit. When it comes, a security fix is never pushed by an
   unattended run: it is emailed to you, and you decide.
@@ -194,6 +213,7 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 | Stop it repairing for a while      | Switch the platform to read-only: every repair is refused, the reads go on.                                |
 | Cut its access                     | Revoke the key on the console's **Ops agent key** screen. For good: also empty `OPS_AGENT_KEY` and deploy. |
 | Stop the runs                      | Disable the cloud task "MyClash ops" on claude.ai.                                                         |
+| Check the CVEs now                 | Run the cloud task "MyClash CVE watch" by hand on claude.ai; disable it to stop the Monday runs.           |
 
 ## Where it lives
 
@@ -204,6 +224,7 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 | The report email                         | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                  |
 | The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`                              |
 | The dashboard's page and its stack map   | `.claude/skills/myclash-ops/dashboard/index.html`, `dashboard/topology.json`     |
+| The Monday CVE watch                     | `.claude/skills/myclash-cve-watch/SKILL.md`, `cve-watch.mjs`                     |
 | The agent door (API)                     | `apps/api/src/modules/ops-agent/`                                                |
 | The alert wake-up and the watcher's ping | `apps/api/src/workers/ops-agent-wake.ts`, `apps/api/src/workers/watcher-ping.ts` |
 | The ops runner                           | `infra/ops-runner/`                                                              |

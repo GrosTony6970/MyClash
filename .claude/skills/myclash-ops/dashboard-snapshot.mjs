@@ -43,7 +43,7 @@ const MEASURED = new Set(['healthy', 'warning', 'critical']);
 const LOG_LINES = 5;
 const LOG_LINE_MAX = 200;
 const ANSI = /\u001b\[[0-9;]*m/gu;
-const MAIN = 'refs/remotes/origin/main';
+export const MAIN = 'refs/remotes/origin/main';
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : null);
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -405,16 +405,24 @@ export function buildSnapshot(files, options) {
 }
 
 /**
+ * Fetches `main` into the clone, with its whole history: the cloud clone is shallow and its
+ * `origin/main` can be stale, so the refspec is written out. True when the fetch worked. The CVE
+ * watch's npm audit fetches through this too (one owner). Writes only under `.git/`.
+ */
+export function fetchMain(git) {
+  const shallow = git(['rev-parse', '--is-shallow-repository']);
+  if (shallow.status !== 0) return false;
+  const unshallow = shallow.stdout.trim() === 'true' ? ['--unshallow'] : [];
+  return git(['fetch', '--quiet', ...unshallow, 'origin', `+refs/heads/main:${MAIN}`]).status === 0;
+}
+
+/**
  * Commits between what the API runs and `main`, or `unknown`. `git(args)` answers
  * `{ status, stdout }` in the run's clone.
  */
 export function commitsBehind(running, git) {
   if (typeof running !== 'string' || !COMMIT.test(running)) return 'unknown';
-  const shallow = git(['rev-parse', '--is-shallow-repository']);
-  if (shallow.status !== 0) return 'unknown';
-  const unshallow = shallow.stdout.trim() === 'true' ? ['--unshallow'] : [];
-  const fetch = git(['fetch', '--quiet', ...unshallow, 'origin', `+refs/heads/main:${MAIN}`]);
-  if (fetch.status !== 0) return 'unknown';
+  if (!fetchMain(git)) return 'unknown';
   if (git(['merge-base', '--is-ancestor', running, MAIN]).status !== 0) return 'unknown';
   const count = git(['rev-list', '--count', `${running}..${MAIN}`]);
   const n = Number(count.stdout.trim());
@@ -455,10 +463,14 @@ export function readRunFiles(dir) {
   return files;
 }
 
-/** git in the run's clone (the working folder). A fetch may take 2 minutes; a cut call failed. */
-function cloneGit(args) {
+/**
+ * git in the run's clone (the working folder). A fetch may take 2 minutes; a cut call failed. The
+ * CVE watch's `git show` of a lockfile (about half a megabyte) runs through this too (one owner).
+ */
+export function cloneGit(args) {
   const run = spawnSync('git', args, {
     encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
     timeout: args[0] === 'fetch' ? 120_000 : 30_000,
   });
   return { status: run.status ?? 1, stdout: run.stdout ?? '' };

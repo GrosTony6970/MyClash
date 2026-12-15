@@ -67,6 +67,7 @@
     <a href="#certificates">Certificates</a>
     <a href="#host">Host</a>
     <a href="#logs">Logs</a>
+    <a href="#cve">CVE</a>
     <a href="#run">Run</a>
   </nav>
 
@@ -178,6 +179,44 @@
     <h2>Error lines in the logs</h2>
     <p class="mc-muted">Per service: how many error lines the last 200 held, and up to 5 distinct recent ones, already scrubbed by the door. The database's and Meta's logs are never read.</p>
     <div data-draw="logs" data-source="logs"></div>
+  </section>
+
+  <section id="cve" class="mc-page" hidden>
+    <h2>Known vulnerabilities</h2>
+    <p class="mc-lead" id="mc-cve-lead"><b data-draw="cve-handle" data-source="cveSummary" data-field="toHandle" data-row="0" class="dash-skeleton">—</b> to handle, <span data-draw="cve-aside" data-source="cveSummary" data-field="setAside" data-row="0">—</span> set aside.</p>
+    <p class="mc-muted">Analysed <span data-draw="cve-at" data-source="cveSummary" data-field="builtAt" data-row="0">—</span> (Paris) by <span data-draw="cve-model" data-source="cveSummary" data-field="model" data-row="0">—</span>, for production's commit <span data-draw="cve-commit" data-source="cveSummary" data-field="commit" data-row="0">—</span>. The MyClash CVE watch runs every Monday and holds no key to the server. A row is to handle when it is critical or high, its component faces the Internet, and it is not shown unaffected.</p>
+    <div class="mc-band" id="mc-cve-band">
+      <span data-draw="cve-band" data-source="cveSummary" data-field="state" data-row="0"></span>
+      <p data-when="none" hidden>No analysis yet: the first Monday run fills this page.</p>
+      <p data-when="same" hidden>Production still runs the versions this analysis looked at.</p>
+      <p data-when="changed" hidden><b>Versions changed since this analysis.</b> The next Monday run looks at them again.</p>
+      <p data-when="unknown" hidden>Today's snapshot did not read the versions or the host, so whether they changed since this analysis is unknown.</p>
+      <p class="mc-muted" data-draw="cve-changes" data-source="cveSummary" data-field="changes" data-row="0"></p>
+    </div>
+    <h2 style="margin-top: var(--cds-gap-lg)">To handle</h2>
+    <div class="mc-scroll">
+      <table id="mc-cve-handle" data-source="cveHandle" data-row-key="key">
+        <thead><tr><th data-field="component">Component</th><th data-field="version">Version</th><th data-field="id">Advisory</th><th data-field="severity">Severity</th><th data-field="detail">What and where</th><th data-field="link">Source</th></tr></thead>
+        <tbody data-draw="cve-handle-rows"></tbody>
+      </table>
+    </div>
+    <h2 style="margin-top: var(--cds-gap-lg)">Set aside</h2>
+    <div class="mc-scroll">
+      <table id="mc-cve-aside" data-source="cveAside" data-row-key="key">
+        <thead><tr><th data-field="component">Component</th><th data-field="version">Version</th><th data-field="id">Advisory</th><th data-field="severity">Severity</th><th data-field="why">Why set aside</th><th data-field="detail">What and where</th><th data-field="link">Source</th></tr></thead>
+        <tbody data-draw="cve-aside-rows"></tbody>
+      </table>
+    </div>
+    <h2 style="margin-top: var(--cds-gap-lg)">Checked</h2>
+    <p class="mc-muted">npm packages: <span data-draw="cve-npm" data-source="cveSummary" data-field="npm" data-row="0">—</span>. Each component below was looked up on advisory sites; "faces the Internet" comes from the map.</p>
+    <div class="mc-scroll">
+      <table id="mc-cve-components" data-source="cveComponents" data-row-key="component">
+        <thead><tr><th data-field="component">Component</th><th data-field="version">Version</th><th data-field="exposed">Faces the Internet</th><th data-field="findings">Advisories found</th><th data-field="link">Pages read</th></tr></thead>
+        <tbody data-draw="cve-component-rows"></tbody>
+      </table>
+    </div>
+    <h2 style="margin-top: var(--cds-gap-lg)">Not looked up</h2>
+    <ul class="mc-list" data-draw="cve-skipped" data-source="cveSkipped"></ul>
   </section>
 
   <section id="run" class="mc-page" hidden>
@@ -405,12 +444,83 @@
   lineCalc('roundLines', 'Round trace', (s) => s?.run?.round?.lines);
   lineCalc('actLines', 'Repairs trace', (s) => s?.run?.actions);
 
+  // The CVE page (slice 2): the Monday analysis, and what changed on production since.
+
+  const COMMIT = /^[0-9a-f]{40}$/;
+  const analysis = (cve) => { const c = obj(cve); return c && c.schema === 1 ? c : null; };
+
+  dash.calc('cveSummary', {
+    inputs: ['cve', 'snapshot'],
+    title: 'CVE analysis',
+    description: 'When the Monday analysis ran, its counts, and the versions production runs now that differ from the ones it looked at.',
+    fn: (cve, snapshot) => {
+      const c = analysis(cve);
+      if (!c) return [{ state: 'none', toHandle: null, setAside: null, builtAt: null, model: null, commit: null, npm: 'no analysis yet', changes: '' }];
+      const s = obj(snapshot);
+      const now = new Map((ok(s?.versions) ? s.versions.rows : []).map((r) => [r.label, r.version]));
+      if (ok(s?.host)) { now.set(s.host.os, s.host.osVersion); now.set('Linux kernel', s.host.kernel); now.set('Docker', s.host.docker); }
+      const changes = (c.components ?? []).filter((k) => now.has(k.component) && now.get(k.component) !== k.version).map((k) => `${k.component} ${k.version} → ${now.get(k.component)}`);
+      const running = s?.deploy?.runningCommit;
+      if (c.commit && COMMIT.test(running ?? '') && running !== c.commit) changes.push(`production's commit ${c.commit.slice(0, 12)} → ${running.slice(0, 12)}`);
+      return [{
+        // "Same" needs today's versions and host to compare with; without them it is unknown.
+        state: changes.length ? 'changed' : ok(s?.versions) && ok(s?.host) ? 'same' : 'unknown',
+        toHandle: c.toHandle,
+        setAside: c.setAside,
+        builtAt: c.builtAt,
+        model: c.model,
+        commit: c.commit ? c.commit.slice(0, 12) : 'unknown',
+        npm: c.npm?.read === 'ok'
+          ? `${c.npm.advisories} advisories in the packages production ships${c.npm.dropped ? `, and ${c.npm.dropped} with no advisory id, not listed` : ''}`
+          : `not read (${c.npm?.reason ?? 'unknown'})`,
+        changes: changes.join(' · '),
+      }];
+    },
+  });
+
+  /** One analysis row for a table: its words, and its source as a link. */
+  const cveRow = (r) => {
+    const fix = r.kind === 'npm'
+      ? (r.fixedOnMain === true ? 'already fixed on main: a deploy fixes it' : r.fixedOnMain === false ? 'still on main' : 'main not read')
+      : (r.fixedIn ? `fixed in ${r.fixedIn}` : null);
+    return {
+      key: `${r.component} ${r.id}`,
+      component: r.kind === 'npm' ? `${r.component} (npm)` : r.component,
+      version: r.version,
+      id: r.id,
+      severity: r.severity,
+      why: r.reason,
+      detail: [r.summary, r.kind === 'npm' && r.path ? `through ${r.path}` : null, r.exposed ? null : 'does not face the Internet', fix].filter(Boolean).join(' · '),
+      link: r.link,
+    };
+  };
+  const cveRows = (id, decision, title) => dash.calc(id, {
+    inputs: ['cve'], title,
+    description: 'Rows of the Monday analysis, as its check decided them.',
+    fn: (cve) => (analysis(cve)?.rows ?? []).filter((r) => r.decision === decision).map(cveRow),
+  });
+  cveRows('cveHandle', 'to handle', 'CVE rows to handle');
+  cveRows('cveAside', 'set aside', 'CVE rows set aside');
+
+  dash.calc('cveComponents', {
+    inputs: ['cve'],
+    title: 'Components checked',
+    description: 'Each component the Monday run looked up, whether it faces the Internet, and the pages it read.',
+    fn: (cve) => (analysis(cve)?.components ?? []).map((k) => ({ component: k.component, version: k.version, exposed: k.exposed ? 'yes' : 'no', findings: k.findings, sources: k.sources ?? [] })),
+  });
+  dash.calc('cveSkipped', {
+    inputs: ['cve'],
+    title: 'Components not looked up',
+    description: 'What the Monday run did not look up on the web, and why.',
+    fn: (cve) => (analysis(cve)?.skipped ?? []).map((k) => ({ text: `${k.component} ${k.version}: ${k.reason}` })),
+  });
+
   // Drawings
 
   const DASH = '—';
   const FAILED = 'This part could not be loaded.';
-  const field = (name, key, format = (v) => String(v)) => dash.draw(name, (el) => {
-    const d = dash.data('overview');
+  const field = (name, key, format = (v) => String(v), id = 'overview') => dash.draw(name, (el) => {
+    const d = dash.data(id);
     if (d.status === 'loading') return;
     el.classList.remove('dash-skeleton');
     const row = d.status === 'ok' ? d.data[0] : null;
@@ -429,6 +539,21 @@
   field('min-days', 'certMinDays');
   field('behind', 'behindMain');
   field('overall', 'overall');
+  const asText = (v) => String(v);
+  field('cve-handle', 'toHandle', asText, 'cveSummary');
+  field('cve-aside', 'setAside', asText, 'cveSummary');
+  field('cve-at', 'builtAt', when, 'cveSummary');
+  field('cve-model', 'model', asText, 'cveSummary');
+  field('cve-commit', 'commit', asText, 'cveSummary');
+  field('cve-npm', 'npm', asText, 'cveSummary');
+  field('cve-changes', 'changes', asText, 'cveSummary');
+
+  dash.draw('cve-band', (el) => {
+    const d = dash.data('cveSummary');
+    const state = d.status === 'ok' ? (d.data[0]?.state ?? null) : null;
+    for (const p of el.parentElement.querySelectorAll('[data-when]')) p.hidden = p.dataset.when !== state;
+    el.parentElement.className = `mc-band ${state === 'changed' ? 'mc-warn' : ''}`;
+  });
 
   // The operator's outside link: its address is in the store's links.js, never in the repo.
   dash.draw('uptime-link', (el) => {
@@ -461,24 +586,38 @@
   list('done', 'done', 'Nothing');
   list('round-lines', 'roundLines', 'No trace');
   list('act-lines', 'actLines', 'No repair');
+  list('cve-skipped', 'cveSkipped', 'Nothing');
+
+  /** A link only to an https:// address; anything else stays text (the data is untrusted). */
+  const linkTo = (href, text) => {
+    if (typeof href !== 'string' || !href.startsWith('https://')) return document.createTextNode(text == null ? DASH : String(text));
+    const a = document.createElement('a');
+    a.href = href;
+    a.rel = 'noopener noreferrer';
+    a.target = '_blank';
+    a.textContent = String(text);
+    return a;
+  };
 
   /**
    * A table body: one row per data row, keyed by the table's data-row-key, each cell's text from
-   * `cells`, coloured by `toneOf`. A failed load says so in the table's own place.
+   * `cells`, coloured by `toneOf`. A failed load says so in the table's own place, and so does an
+   * empty table that names its `empty` words.
    */
-  const table = (name, id, cells, toneOf = () => ({})) => dash.draw(name, (el) => {
+  const table = (name, id, cells, toneOf = () => ({}), empty = null) => dash.draw(name, (el) => {
     const d = dash.data(id);
     const tableEl = el.closest('table');
-    if (d.status === 'error') {
+    const say = (words) => {
       const tr = document.createElement('tr');
       const td = document.createElement('td');
       td.colSpan = tableEl?.rows[0]?.cells.length ?? 1;
-      td.textContent = FAILED;
+      td.textContent = words;
       tr.append(td);
       el.replaceChildren(tr);
-      return;
-    }
+    };
+    if (d.status === 'error') { say(FAILED); return; }
     if (d.status !== 'ok') { el.replaceChildren(); return; }
+    if (!d.data.length && empty) { say(empty); return; }
     const keyCol = tableEl?.dataset.rowKey;
     el.replaceChildren(...d.data.map((row) => {
       const tr = document.createElement('tr');
@@ -486,7 +625,8 @@
       const tones = toneOf(row);
       for (const [key, value] of cells(row)) {
         const td = document.createElement('td');
-        td.textContent = value == null ? DASH : String(value);
+        if (value && typeof value === 'object' && 'href' in value) td.append(linkTo(value.href, value.text));
+        else td.textContent = value == null ? DASH : String(value);
         if (tones[key]) td.className = tones[key];
         tr.append(td);
       }
@@ -503,6 +643,11 @@
   table('cert-rows', 'certificates', (r) => [['host', r.host], ['health', r.health], ['daysUntilExpiry', r.daysUntilExpiry], ['reachable', r.reachable ? 'yes' : 'no']], (r) => ({ daysUntilExpiry: below(r.daysUntilExpiry, r.minDays) ? 'mc-bad' : '', reachable: r.reachable ? '' : 'mc-bad' }));
   table('host-rows', 'host', (r) => [['what', r.what], ['value', r.value]]);
   table('run-rows', 'run', (r) => [['what', r.what], ['value', r.value]]);
+  const severityTone = (r) => ({ severity: r.severity === 'critical' || r.severity === 'high' ? 'mc-bad' : '' });
+  const cveCells = (r) => [['component', r.component], ['version', r.version], ['id', r.id], ['severity', r.severity], ['detail', r.detail], ['link', { href: r.link, text: 'advisory' }]];
+  table('cve-handle-rows', 'cveHandle', cveCells, severityTone, 'None');
+  table('cve-aside-rows', 'cveAside', (r) => { const cells = cveCells(r); cells.splice(4, 0, ['why', r.why]); return cells; }, undefined, 'None');
+  table('cve-component-rows', 'cveComponents', (r) => [['component', r.component], ['version', r.version], ['exposed', r.exposed], ['findings', r.findings], ['link', { href: r.sources[0], text: `${r.sources.length} page${r.sources.length === 1 ? '' : 's'}` }]]);
   table('map-rows', 'mapBoxes', (r) => [['label', r.label], ['state', r.state], ['health', r.health], ['repair', r.repair], ['version', r.version], ['errorLines', r.errorLines], ['certDays', r.certDays], ['restartable', r.restartable]], (r) => ({ state: toneClass(r.tone) }));
 
   dash.draw('logs', (el) => {
@@ -615,7 +760,7 @@
 
   // Pages on the hash; printing shows them all, so each one's drawings run first.
 
-  const PAGES = ['overview', 'map', 'health', 'containers', 'backups', 'certificates', 'host', 'logs', 'run'];
+  const PAGES = ['overview', 'map', 'health', 'containers', 'backups', 'certificates', 'host', 'logs', 'cve', 'run'];
   function show() {
     const want = location.hash.slice(1);
     const page = PAGES.includes(want) ? want : 'overview';

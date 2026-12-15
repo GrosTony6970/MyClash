@@ -422,7 +422,8 @@ The watched session writes `datasets/cve` once, with an empty `cve.json` that th
 
 ### Verification (slice 2)
 
-- `node --import tsx --test scripts/ops-skill-cve.test.mjs`:
+- `node --import tsx --test scripts/ops-skill-cve.test.mjs` (and `-npm`, `-run`; all under
+  `pnpm test:scripts`):
   - the component table names every key of `system-versions.service.ts` (red when one is added);
   - exposure: Traefik, Auth and PostgREST exposed; the database, Redis and Meta not;
   - `prepare` with fake `git` and `pnpm`: an unknown commit, a failed fetch, a failed `git show`,
