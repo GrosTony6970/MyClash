@@ -27,6 +27,8 @@ import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-comp
 import { CreateMatchDto } from '../matches/dto/matches.dto';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { AddPoolMemberDto, GeneratePoolsDto } from '../phases/dto/phases.dto';
+import { PrepareRoundDto } from '../phases/pool-rounds/pool-rounds.dto';
+import { poolRoundOfQuery } from '../phases/pool-phases';
 import { SupabaseService } from '../supabase/supabase.service';
 import { BoutWritesService } from './bout-writes.service';
 
@@ -88,6 +90,36 @@ export class BoutWritesController {
       'admin',
     );
     return this.boutWrites.generatePools(tournamentId, dto, force === 'true', userId);
+  }
+
+  /**
+   * POST /api/v1/tournaments/:tournamentId/pool-rounds/:round/prepare
+   *
+   * Prepares pool round 2 or 3 before the round before it ends (S2 part 2): its Pools and bouts
+   * with nobody in them. Again on a prepared round, another number of Pools keeps the pistes, times
+   * and referees of the Pools that stay. Admin of the Event's club, as Generate Pools.
+   */
+  @BlockOnCompletedEvent()
+  @Post('tournaments/:tournamentId/pool-rounds/:round/prepare')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Prepare a pool round's Pools and bouts with no name in them" })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  @ApiParam({ name: 'round', enum: ['1', '2', '3'] })
+  async prepareRound(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Param('round') roundRaw: string,
+    @Body() dto: PrepareRoundDto,
+    @Req() req: FastifyRequest,
+  ) {
+    const round = poolRoundOfQuery(roundRaw)!;
+    const userId = await resolveRequestUserId(req, this.supabase);
+    await assertCanManageTournament(
+      { supabase: this.supabase, orgs: this.orgs },
+      tournamentId,
+      userId,
+      'admin',
+    );
+    return this.boutWrites.prepareRound(tournamentId, round, dto);
   }
 
   /**

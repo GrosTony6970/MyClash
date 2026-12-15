@@ -243,7 +243,14 @@ export function boutWritesWorld(kind: Kind, opts: WorldOptions = {}) {
     readsOfWriter = db.from.mock.calls.length;
     return answer;
   });
-  const boutWrites = new BoutWritesService(db as never, phases, {} as never, fighters, teams);
+  const boutWrites = new BoutWritesService(
+    db as never,
+    phases,
+    {} as never,
+    fighters,
+    teams,
+    {} as never,
+  );
   const dto = kind === 'team' ? ({ poolCount: 1, teamSpread: 'seed' } as const) : { poolCount: 1 };
   return {
     db,

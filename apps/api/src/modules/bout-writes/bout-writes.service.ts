@@ -8,6 +8,9 @@ import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import { FighterStatusService } from '../matches/fighter-status.service';
 import { MatchesService } from '../matches/matches.service';
 import { PhasesService } from '../phases/phases.service';
+import { PrepareRoundService } from '../phases/pool-rounds/prepare-round.service';
+import type { PrepareRoundDto } from '../phases/pool-rounds/pool-rounds.dto';
+import type { PoolRound } from '@myclash/types/tournament-format';
 import type { CreateMatchDto } from '../matches/dto/matches.dto';
 import type { AddPoolMemberDto, GeneratePoolsDto } from '../phases/dto/phases.dto';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -57,7 +60,16 @@ export class BoutWritesService {
     private readonly matches: MatchesService,
     private readonly fighterStatus: FighterStatusService,
     private readonly teamStatus: TeamStatusService,
+    private readonly rounds: PrepareRoundService,
   ) {}
+
+  /**
+   * A pool round prepared (S2 part 2): its Pools and bouts with nobody in them, so no out entrant
+   * is followed: no bout has a side to forfeit.
+   */
+  async prepareRound(tournamentId: string, round: PoolRound, dto: PrepareRoundDto) {
+    return this.rounds.prepareRound(tournamentId, round, dto);
+  }
 
   /** "Generate Pools", by hand or by the assistant, then the out entrants' follow. */
   async generatePools(tournamentId: string, dto: GeneratePoolsDto, force: boolean, userId: string) {

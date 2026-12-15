@@ -21,11 +21,11 @@ const PHASES = [
   { id: 'bracket', tournament_id: 't1', type: 'single_elim', round: 1, drawn_at: null },
   { id: 'elsewhere', tournament_id: 't9', type: 'pool', round: 1, drawn_at: null },
 ];
-const pool = (id: string, phase: string) => ({ id, phase_id: phase });
+const pool = (n: number, phase: string) => ({ id: `p${n}`, phase_id: phase, sort_order: n - 1 });
 const POOLS = [
-  ...['p1', 'p2', 'p3', 'p4'].map((id) => pool(id, 'r1')),
-  ...['p5', 'p6', 'p7', 'p8'].map((id) => pool(id, 'r2')),
-  pool('other', 'elsewhere'),
+  ...[1, 2, 3, 4].map((n) => pool(n, 'r1')),
+  ...[5, 6, 7, 8].map((n) => pool(n, 'r2')),
+  { ...pool(30, 'elsewhere'), id: 'other' },
 ];
 
 const db = (seed: Parameters<typeof mockSupabase>[0]) => mockSupabase(seed);
@@ -86,7 +86,7 @@ describe('which round is drawn, and which a reader is shown', () => {
 });
 
 describe('poolsBefore', () => {
-  it("counts the Pools of the rounds before: round 2 starts after round 1's four", async () => {
+  it("round 2 starts after round 1's four Pools", async () => {
     const supabase = db({ phases: { rows: PHASES }, pools: { rows: POOLS } });
 
     expect(await poolsBefore(client(supabase), 't1', 1)).toBe(0);
@@ -97,6 +97,13 @@ describe('poolsBefore', () => {
   it('counts none when there is no round before', async () => {
     const supabase = db({ phases: { rows: [] }, pools: { rows: POOLS } });
     expect(await poolsBefore(client(supabase), 't1', 2)).toBe(0);
+  });
+
+  it('goes on after the highest number before, never into a gap a deleted Pool left', async () => {
+    // Pool 2 of round 1 was deleted: Pools 1, 3 and 4 remain, so round 2 still starts at Pool 5.
+    const gap = POOLS.filter((row) => row.id !== 'p2');
+    const supabase = db({ phases: { rows: PHASES }, pools: { rows: gap } });
+    expect(await poolsBefore(client(supabase), 't1', 2)).toBe(4);
   });
 });
 

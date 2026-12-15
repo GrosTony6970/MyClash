@@ -64,3 +64,38 @@ export function phaseOrderOf(phase: { type: string; round?: number | null }): nu
   if (phase.type === 'pool') return phase.round ?? 1;
   return phase.type === 'swiss' ? 4 : 5;
 }
+
+/** A tie at the cut after a pool round (`whoGoesOn`): `places` of `entrantIds` go on. */
+export interface PoolRoundTie {
+  /** The Pool the tie is in; null for a tie between Pools, or over the whole ranking. */
+  poolId: string | null;
+  places: number;
+  entrantIds: string[];
+}
+
+/**
+ * Whether a drawn round still holds who goes on now (S2 part 2): its Fighters are compared as sets
+ * of names, never by time, so a round 1 reopened and ended the same says nothing.
+ */
+export type PoolRoundAgreement =
+  { agrees: true } | { agrees: false; shouldBeIn: string[]; shouldNotBeIn: string[] };
+
+/** One pool round of the format, as `GET /tournaments/:id/pool-rounds` answers it. */
+export interface PoolRoundState {
+  round: PoolRound;
+  /** Missing: no Pool yet. Prepared: its Pools and bouts have nobody in them. Drawn: named. */
+  state: 'missing' | 'prepared' | 'drawn';
+  /** Its Fighters once drawn; before, the number it is planned for. */
+  fighters: number;
+  pools: number;
+  /** Bouts of the round before still to be finished; null for round 1. */
+  boutsLeftBefore: number | null;
+  /** The ties at the cut that wait for a pick before the draw. */
+  ties: PoolRoundTie[];
+  /** Null until the round is drawn. */
+  agrees: PoolRoundAgreement | null;
+  /** Bouts between Fighters who already met; null until the round is drawn. */
+  repeatedBouts: number | null;
+  /** The codes of its bouts with no time. */
+  boutsWithoutTime: string[];
+}

@@ -15,6 +15,7 @@ import { SwissCoreModule } from '../swiss/swiss-core.module';
 import { NotificationSchedulingModule } from '../notifications/notification-scheduling.module';
 import { MatchPlacementModule } from '../matches/match-placement.module';
 import { TournamentCompletionModule } from '../tournament-completion/tournament-completion.module';
+import { PrepareRoundService } from './pool-rounds/prepare-round.service';
 
 @Module({
   // SwissCoreModule, never SwissModule: MatchCompletionService has to invoke
@@ -46,7 +47,7 @@ import { TournamentCompletionModule } from '../tournament-completion/tournament-
     ConflictCheckController,
     BracketSlotsController,
   ],
-  providers: [PhasesService, BracketAdvanceService, MatchCompletionService],
-  exports: [PhasesService, BracketAdvanceService, MatchCompletionService],
+  providers: [PhasesService, BracketAdvanceService, MatchCompletionService, PrepareRoundService],
+  exports: [PhasesService, BracketAdvanceService, MatchCompletionService, PrepareRoundService],
 })
 export class PhasesModule {}

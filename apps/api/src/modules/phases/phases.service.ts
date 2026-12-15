@@ -267,7 +267,12 @@ import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
 import type { PoolRound } from '@myclash/types/tournament-format';
-import { phaseOfRound, poolPhasesOf, poolsBefore } from './pool-phases';
+import { phaseOfRound, poolPhasesOf, poolsBefore, type PoolPhase } from './pool-phases';
+import {
+  assertNoLaterRound,
+  assertNoLaterRoundDrawn,
+  thenRenumber,
+} from './pool-rounds/round-locks';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { databaseReason, logReason } from '../../common/log-reason';
@@ -323,11 +328,31 @@ export class PhasesService {
    * Idempotent: returns 409 if a pool phase already exists, unless force=true.
    */
   async generatePools(tournamentId: string, dto: GeneratePoolsDto, force = false, userId?: string) {
+    // Round 1 is made again only while no later round is drawn (spec, call 9); a prepared one then
+    // takes the numbers after the new round 1.
+    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
+    assertNoLaterRoundDrawn(phases, 1);
+    return thenRenumber(this.renumberDeps(), tournamentId, phases, () =>
+      this.generateRoundOne(tournamentId, dto, force, phaseOfRound(phases, 1), userId),
+    );
+  }
+
+  /** The database and logger `thenRenumber` reports through. */
+  private renumberDeps() {
+    return { db: this.supabase.service, logger: this.logger };
+  }
+
+  /** Generate Pools makes round 1 (0313): the later rounds are prepared and drawn. */
+  private async generateRoundOne(
+    tournamentId: string,
+    dto: GeneratePoolsDto,
+    force: boolean,
+    existing: PoolPhase | undefined,
+    userId?: string,
+  ) {
     this.logger.log(
       `generatePools: tournament=${tournamentId} dto=${JSON.stringify(dto)} force=${force}`,
     );
-    // Generate Pools makes round 1 (0313): the later rounds are prepared and drawn.
-    const existing = phaseOfRound(await poolPhasesOf(this.supabase.service, tournamentId), 1);
     if (existing && !force) {
       throw new ConflictException(
         'A pool phase already exists for this tournament. Use ?force=true to regenerate.',
@@ -3286,7 +3311,15 @@ export class PhasesService {
   async deletePool(poolId: string, userId: string): Promise<void> {
     const ctx = await this.assertPoolEditAuth(poolId, userId);
     await this.assertPoolEditable(poolId);
+    const phases = await poolPhasesOf(this.supabase.service, ctx.tournamentId);
+    assertNoLaterRoundDrawn(phases, phases.find((phase) => phase.id === ctx.phaseId)?.round ?? 1);
+    await thenRenumber(this.renumberDeps(), ctx.tournamentId, phases, () =>
+      this.deletePoolRows(poolId, ctx.phaseId),
+    );
+  }
 
+  /** A Pool's bouts, seats and row, then its phase when it was the last Pool. */
+  private async deletePoolRows(poolId: string, phaseId: string): Promise<void> {
     // Cascade by hand — FK cascade is not enabled everywhere in the schema.
     const matchesRes = await this.supabase.service.from('matches').delete().eq('pool_id', poolId);
     if (matchesRes.error) throw databaseFailed('the write of matches', matchesRes.error);
@@ -3306,14 +3339,14 @@ export class PhasesService {
     const { data: siblings, error: siblingsErr } = await this.supabase.service
       .from('pools')
       .select('id')
-      .eq('phase_id', ctx.phaseId);
+      .eq('phase_id', phaseId);
     // A fault is not "none left": the phase delete cascades to every other Pool and its bouts.
     if (siblingsErr) {
       reportDatabaseFault('the read of pools', siblingsErr, 'phases/pool-delete');
       return;
     }
     if (!siblings || siblings.length === 0) {
-      const phaseRes = await this.supabase.service.from('phases').delete().eq('id', ctx.phaseId);
+      const phaseRes = await this.supabase.service.from('phases').delete().eq('id', phaseId);
       if (phaseRes.error) {
         reportDatabaseFault('the write of phases', phaseRes.error, 'phases/pool-delete');
       }
@@ -3325,10 +3358,12 @@ export class PhasesService {
    * row, every match in those pools, and the phase row. No-op when there is
    * no pool phase yet.
    */
-  async deleteAllPools(tournamentId: string, userId: string): Promise<void> {
-    // The last pool round: deleting it never leaves a later round behind (0313).
-    const phase = (await poolPhasesOf(this.supabase.service, tournamentId)).at(-1);
+  async deleteAllPools(tournamentId: string, userId: string, round?: PoolRound): Promise<void> {
+    // One pool round, the last by default; never one a later round stands on (0315).
+    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
+    const phase = round === undefined ? phases.at(-1) : phaseOfRound(phases, round);
     if (!phase) return;
+    assertNoLaterRound(phases, phase.round);
     if (this.orgs) {
       const { data: tournament, error: tournamentErr } = await this.supabase.service
         .from('tournaments')
@@ -3397,7 +3432,9 @@ export class PhasesService {
     }
 
     let phaseId: string;
-    const existing = phaseOfRound(await poolPhasesOf(this.supabase.service, tournamentId), round);
+    const phases = await poolPhasesOf(this.supabase.service, tournamentId);
+    assertNoLaterRoundDrawn(phases, round);
+    const existing = phaseOfRound(phases, round);
     if (existing) {
       phaseId = existing.id;
     } else {
@@ -3435,12 +3472,21 @@ export class PhasesService {
         first - 1,
       ) + 1;
 
+    return thenRenumber(this.renumberDeps(), tournamentId, phases, () =>
+      this.insertEmptyPool(phaseId, nextSortOrder),
+    );
+  }
+
+  private async insertEmptyPool(
+    phaseId: string,
+    sortOrder: number,
+  ): Promise<{ id: string; name: string; sortOrder: number }> {
     const { data: pool, error: poolError } = await this.supabase.service
       .from('pools')
       .insert({
         phase_id: phaseId,
-        name: `Pool ${nextSortOrder + 1}`,
-        sort_order: nextSortOrder,
+        name: `Pool ${sortOrder + 1}`,
+        sort_order: sortOrder,
       })
       .select('id, name, sort_order')
       .single();

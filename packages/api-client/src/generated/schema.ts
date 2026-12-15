@@ -3700,7 +3700,7 @@ export interface paths {
     get: operations['PhaseReadsController_listPools'];
     put?: never;
     post?: never;
-    /** Delete every pool in this tournament (org admin+) */
+    /** Delete every pool of one pool round, the last by default (org admin+) */
     delete: operations['PhasesController_deleteAllPools'];
     options?: never;
     head?: never;
@@ -3804,6 +3804,23 @@ export interface paths {
     post?: never;
     /** Delete a bracket phase (admin+) — cascades slots, matches, and assignments */
     delete: operations['PhasesController_deleteBracket'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/pool-rounds': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Each pool round of the format: missing, prepared or drawn, its Fighters, Pools and bouts with no time (org member) */
+    get: operations['PhaseReadsController_listPoolRounds'];
+    put?: never;
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -7183,6 +7200,23 @@ export interface paths {
     put?: never;
     /** Generate pool phase with Berger round-robin matches */
     post: operations['BoutWritesController_generatePools'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/pool-rounds/{round}/prepare': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Prepare a pool round's Pools and bouts with no name in them */
+    post: operations['BoutWritesController_prepareRound'];
     delete?: never;
     options?: never;
     head?: never;
@@ -13204,6 +13238,10 @@ export interface components {
       /** Format: uuid */
       liceId?: string;
       discardScoredResults?: number;
+    };
+    PrepareRoundDto: {
+      poolCount?: number;
+      targetSize?: number;
     };
     AddPoolMemberDto: {
       /** Format: uuid */
@@ -19545,7 +19583,9 @@ export interface operations {
   };
   PhasesController_deleteAllPools: {
     parameters: {
-      query?: never;
+      query?: {
+        round?: '1' | '2' | '3';
+      };
       header?: never;
       path: {
         tournamentId: string;
@@ -19740,6 +19780,25 @@ export interface operations {
       };
       /** @description Fought bouts would go: the body carries the count */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  PhaseReadsController_listPoolRounds: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
         headers: {
           [name: string]: unknown;
         };
@@ -24756,6 +24815,30 @@ export interface operations {
       };
       /** @description Pool phase already exists (use ?force=true) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  BoutWritesController_prepareRound: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        round: '1' | '2' | '3';
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PrepareRoundDto'];
+      };
+    };
+    responses: {
+      200: {
         headers: {
           [name: string]: unknown;
         };

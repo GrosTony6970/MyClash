@@ -124,14 +124,18 @@ export class PhasesController {
   @BlockOnCompletedEvent()
   @Delete('tournaments/:tournamentId/pools')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Delete every pool in this tournament (org admin+)' })
+  @ApiOperation({
+    summary: 'Delete every pool of one pool round, the last by default (org admin+)',
+  })
   @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  @ApiQuery({ name: 'round', enum: ['1', '2', '3'], required: false })
   async deleteAllPools(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Query('round') roundRaw: string | undefined,
     @Req() req: FastifyRequest,
   ) {
     const userId = await resolveRequestUserId(req, this.supabase);
-    await this.phases.deleteAllPools(tournamentId, userId);
+    await this.phases.deleteAllPools(tournamentId, userId, poolRoundOfQuery(roundRaw));
   }
 
   /** POST /api/v1/tournaments/:tournamentId/pools/empty */

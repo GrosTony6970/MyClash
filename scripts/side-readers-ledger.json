@@ -331,6 +331,11 @@
       "hits": 3,
       "why": "S2 part 2 (spec, call 11): the bracket's limit with several pool rounds counts the seats of the last round's Pools by Registration; a team Tournament has one pool round (0313's `tournaments_team_one_pool_round`) and counts its teams through `readTeamsForDraw` before this read"
     },
+    "apps/api/src/modules/phases/pool-rounds/round-states.ts": {
+      "verdict": "individual-only",
+      "hits": 2,
+      "why": "S2 part 2: a drawn pool round's Fighters are counted from its Pools' seats by Registration; pool rounds are for individual Tournaments only (0313's `tournaments_team_one_pool_round`), so no team sits in a round's Pool"
+    },
     "apps/api/src/modules/phases/match-completion.service.ts": {
       "verdict": "side-key",
       "hits": 0,

@@ -255,6 +255,7 @@ describe('a seat edit whose Pool is gone after the write', () => {
       {} as never,
       follow as never,
       follow as never,
+      {} as never,
     );
     const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
@@ -309,6 +310,7 @@ function handMadeWorld(out: string[]) {
     matches as never,
     fighters,
     teams,
+    {} as never,
   );
   return { db, matches, follow, settle, bout, boutWrites };
 }

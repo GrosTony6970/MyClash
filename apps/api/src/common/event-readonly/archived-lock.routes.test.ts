@@ -191,7 +191,9 @@ describe('the archived-Event lock, API-wide', () => {
     // placed by its Tournament.
     // 213: a team's "Take out" `PATCH …/teams/:teamId/out` (slice 8, D3), placed by its
     // Tournament: an archived Event refuses it, a completed one is the service's (super admin).
-    expect(placed).toHaveLength(213);
+    // 214: a pool round's "Prepare" `POST …/pool-rounds/:round/prepare` (S2 part 2, 0315), placed
+    // by its Tournament and refused on a completed Event, as Generate Pools.
+    expect(placed).toHaveLength(214);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

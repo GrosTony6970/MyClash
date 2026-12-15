@@ -55,9 +55,14 @@ describe('deletePool — a failed call never deletes the Pool phase', () => {
 
   it('a failed delete of the empty phase is reported', async () => {
     quietFailedCalls();
+    // The round's phases are read first (0315: the lock of a later round drawn), then the delete.
+    const ROUND_1: ChainResult = {
+      data: [{ id: 'phase-1', round: 1, drawn_at: null }],
+      error: null,
+    };
     const { service } = makeService({
       pools: [POOL_1, NO_ROWS, NO_ROWS],
-      phases: [NO_ANSWER, NO_ROWS],
+      phases: [ROUND_1, NO_ANSWER, NO_ROWS],
     });
 
     await service.deletePool('pool-1', 'user-1');

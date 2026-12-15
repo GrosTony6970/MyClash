@@ -74,8 +74,9 @@ export const phaseOfRound = (
 ): PoolPhase | undefined => phases.find((phase) => phase.round === round);
 
 /**
- * How many Pools stand before `round`'s first one: its numbers go on from there (decision 30). Round
- * 2 after Pools 1 to 4 starts at Pool 5.
+ * The Pool number `round`'s first one goes on from (decision 30): the highest of the rounds before.
+ * Round 2 after Pools 1 to 4 starts at Pool 5; a Pool deleted from round 1 leaves its gap, never a
+ * number used twice. The one rule `renumber_prepared_rounds` (0315) numbers by too.
  */
 export async function poolsBefore(
   db: SupabaseClient,
@@ -85,15 +86,18 @@ export async function poolsBefore(
   if (round === 1) return 0;
   const earlier = (await poolPhasesOf(db, tournamentId)).filter((phase) => phase.round < round);
   if (earlier.length === 0) return 0;
-  const { count, error } = await db
+  const { data, error } = await db
     .from('pools')
-    .select('id', { count: 'exact', head: true })
+    .select('sort_order')
     .in(
       'phase_id',
       earlier.map((phase) => phase.id),
-    );
+    )
+    .order('sort_order', { ascending: false })
+    .limit(1);
   if (error) throw databaseFailed('the read of pools', error);
-  return count ?? 0;
+  const [last] = (data ?? []) as Array<{ sort_order: number | null }>;
+  return last ? (last.sort_order ?? 0) + 1 : 0;
 }
 
 /** The Tournament's stored format (0313): none stored is one round. A failed read throws. */

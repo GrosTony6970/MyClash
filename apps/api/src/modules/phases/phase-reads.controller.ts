@@ -5,6 +5,7 @@ import { assertTournamentMember } from '../../common/auth/event-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
 import { PhasesService } from './phases.service';
 import { bracketEntrantsOf } from './entrant-reads';
+import { poolRoundStates } from './pool-rounds/round-states';
 import { SupabaseService } from '../supabase/supabase.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 
@@ -46,6 +47,21 @@ export class PhaseReadsController {
   ) {
     await this.assertMember(req, tournamentId);
     return this.phases.listTournamentPools(tournamentId);
+  }
+
+  /** GET /api/v1/tournaments/:tournamentId/pool-rounds: each pool round of the format (0315). */
+  @Get('tournaments/:tournamentId/pool-rounds')
+  @ApiOperation({
+    summary:
+      'Each pool round of the format: missing, prepared or drawn, its Fighters, Pools and bouts with no time (org member)',
+  })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  async listPoolRounds(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Req() req: FastifyRequest,
+  ) {
+    await this.assertMember(req, tournamentId);
+    return poolRoundStates(this.supabase.service, tournamentId);
   }
 
   /** GET /api/v1/tournaments/:tournamentId/pools-with-matches */

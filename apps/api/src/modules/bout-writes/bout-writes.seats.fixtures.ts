@@ -206,7 +206,14 @@ export function seatWorld(setup: SeatWorld) {
       return answer as never;
     });
   }
-  const boutWrites = new BoutWritesService(db as never, phases, {} as never, fighters, teams);
+  const boutWrites = new BoutWritesService(
+    db as never,
+    phases,
+    {} as never,
+    fighters,
+    teams,
+    {} as never,
+  );
   return {
     db,
     orgs,
