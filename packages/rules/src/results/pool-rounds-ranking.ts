@@ -9,11 +9,14 @@
  *   rank in her last round, then the rounds before. `score-first`: the averages, all together.
  * Then the alphabet, never in silence: `levelWithAbove` says so.
  *
+ * With levels (S2 part 3, decisions 27, 57) the stage is the round reached, then the level: Upper
+ * above Lower above none, whatever the card; with them, "score first" is "stage first".
+ *
  * Rounds fought alike give the number of one round back; any other average is rounded to 4
  * decimals, so float noise never parts two Fighters. "Her rank in a round" is SHARED by those level
  * on the whole chain (`decidingTiebreak` null): `applyRanking` parted them by their names.
  */
-import type { RankingCard } from '../pool-rounds';
+import type { PoolTier, RankingCard } from '../pool-rounds';
 import type { RankingRule } from '../ranking';
 import { byCodepoint } from './by-codepoint';
 import type { DecidingTiebreak, StandingsRow } from './standings';
@@ -27,6 +30,8 @@ export interface RoundTable<R extends StandingsRow = StandingsRow> {
    * average (the operator, 2026-12-15): drawn and not fought, it would halve every Fighter's figures.
    */
   started: boolean;
+  /** A round with levels: each Fighter's tier (S2 part 3). */
+  tierOf?: ReadonlyMap<string, PoolTier>;
 }
 
 /** A row of the order over the rounds: her last round's row, with its stats over the card. */
@@ -35,6 +40,8 @@ export type AcrossRow<R extends StandingsRow = StandingsRow> = R & {
   lastRound: number;
   /** Level with the row above on everything that counts: only the alphabet parts them. */
   levelWithAbove: boolean;
+  /** Her last round's tier; absent when that round has no levels. */
+  tier?: PoolTier;
 };
 
 /** Each entrant's rank in `rows`, shared by those level on the whole chain. */
@@ -51,6 +58,8 @@ interface Entry {
   /** Her row of her last round: her name, club, status and side. */
   row: StandingsRow;
   lastRound: number;
+  /** Her last round's tier, or null: that round has no levels, or they are not counted. */
+  tier: PoolTier | null;
   /** Her shared rank in each round she fought. */
   ranks: Map<number, number>;
   stats: Record<string, number | string>;
@@ -66,16 +75,17 @@ function meanOf(values: ReadonlyArray<number | string>): number | string {
   return Math.round((sum / numbers.length) * 1e4) / 1e4;
 }
 
-function entriesOf(tables: readonly RoundTable[], card: RankingCard): Entry[] {
+function entriesOf(tables: readonly RoundTable[], card: RankingCard, tiers: boolean): Entry[] {
   const byEntrant = new Map<string, Entry & { fought: StandingsRow[] }>();
   for (const table of [...tables].sort((a, b) => a.round - b.round)) {
     const ranks = sharedRanks(table.rows);
     for (const row of table.rows) {
       const entry = byEntrant.get(row.entrantId) ?? {
-        ...{ row, lastRound: table.round, ranks: new Map<number, number>(), stats: {} },
+        ...{ row, lastRound: table.round, tier: null, ranks: new Map<number, number>(), stats: {} },
         fought: [] as StandingsRow[],
       };
-      Object.assign(entry, { row, lastRound: table.round });
+      const tier = tiers ? (table.tierOf?.get(row.entrantId) ?? null) : null;
+      Object.assign(entry, { row, lastRound: table.round, tier });
       entry.ranks.set(table.round, ranks.get(row.entrantId)!);
       if (table.started) entry.fought.push(row);
       byEntrant.set(row.entrantId, entry);
@@ -98,7 +108,11 @@ function entriesOf(tables: readonly RoundTable[], card: RankingCard): Entry[] {
 
 type Step = (a: Entry, b: Entry) => number;
 
-const byStage: Step = (a, b) => b.lastRound - a.lastRound;
+const TIER_HEIGHT = { upper: 2, lower: 1 } as const;
+const heightOf = (entry: Entry) => (entry.tier === null ? 0 : TIER_HEIGHT[entry.tier]);
+
+/** Going further first: the round reached, then, in a round with levels, Upper above Lower. */
+const byStage: Step = (a, b) => b.lastRound - a.lastRound || heightOf(b) - heightOf(a);
 
 const byChain =
   (chain: readonly RankingRule[]): Step =>
@@ -160,6 +174,7 @@ export function rankWithinPools<P extends { poolId: string; rows: readonly Stand
   const asEntry = (row: R): Entry => ({
     row,
     lastRound: 0,
+    tier: null,
     stats: row.stats,
     ranks: new Map(
       [...ranks].flatMap(([round, of]) => {
@@ -189,10 +204,13 @@ export function rankAcrossRounds<R extends StandingsRow>(
   tables: ReadonlyArray<RoundTable<R>>,
   card: RankingCard,
   chain: readonly RankingRule[],
+  options: { tiers?: boolean } = {},
 ): Array<AcrossRow<R>> {
-  const steps = stepsOf(card, chain);
+  const tiers = options.tiers !== false && tables.some((table) => table.tierOf !== undefined);
+  // With levels, "score first" is "stage first" (decision 57): Upper above Lower above home.
+  const steps = stepsOf(tiers && card === 'score-first' ? 'stage-first' : card, chain);
   const counts = (a: Entry, b: Entry) => steps.reduce((found, step) => found || step(a, b), 0);
-  const sorted = entriesOf(tables, card).sort(
+  const sorted = entriesOf(tables, card, tiers).sort(
     (a, b) =>
       counts(a, b) ||
       byCodepoint(a.row.displayName, b.row.displayName) ||
@@ -205,5 +223,6 @@ export function rankAcrossRounds<R extends StandingsRow>(
     decidingTiebreak: i === 0 ? null : decidingBetween(sorted[i - 1]!, entry, chain),
     lastRound: entry.lastRound,
     levelWithAbove: i > 0 && counts(sorted[i - 1]!, entry) === 0,
+    ...(entry.tier === null ? {} : { tier: entry.tier }),
   }));
 }
