@@ -17,8 +17,8 @@ const ORDER: Array<[string, number]> = [
 const FORMAT: TournamentFormat = {
   poolRounds: 3,
   cuts: [
-    { goOn: 3, by: 'overall' },
-    { goOn: 2, by: 'overall' },
+    { goOn: 3, by: 'overall', tiers: null },
+    { goOn: 2, by: 'overall', tiers: null },
   ],
   ranking: 'score-first',
 };

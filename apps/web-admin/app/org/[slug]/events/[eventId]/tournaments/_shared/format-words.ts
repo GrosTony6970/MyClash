@@ -15,7 +15,7 @@ import type {
 export const ROUND_CHOICES: readonly PoolRound[] = [1, 2, 3];
 export const RANKING_CARDS: readonly RankingCard[] = ['last-round', 'stage-first', 'score-first'];
 
-const OPEN_CUT: RoundCut = { goOn: null, by: 'overall' };
+const OPEN_CUT: RoundCut = { goOn: null, by: 'overall', tiers: null };
 
 /** The format with `rounds` pool rounds: the cuts it keeps, a new one open to everyone. */
 export function withRounds(format: TournamentFormat, rounds: PoolRound): TournamentFormat {

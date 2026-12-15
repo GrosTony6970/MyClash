@@ -21,7 +21,7 @@ export function roundCut(
   return whoGoesOn({
     order: after.rows,
     byPool: after.byPool,
-    cut: format.cuts[before - 1] ?? { goOn: null, by: 'overall' },
+    cut: format.cuts[before - 1] ?? { goOn: null, by: 'overall', tiers: null },
     out: new Set([...out, ...notInIt]),
     ...(pick === undefined ? {} : { pick }),
   });

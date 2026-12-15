@@ -34,7 +34,7 @@ afterEach(() => opened.page.unmount());
 const ROUNDS = `${TOURNAMENT}/pool-rounds`;
 const TWO = {
   poolRounds: 2,
-  cuts: [{ goOn: 24, by: 'by-pool-place' }],
+  cuts: [{ goOn: 24, by: 'by-pool-place', tiers: null }],
   ranking: 'stage-first',
 };
 const text = () => document.body.textContent ?? '';

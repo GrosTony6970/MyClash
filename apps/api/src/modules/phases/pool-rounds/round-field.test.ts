@@ -8,7 +8,7 @@ import { plannedFighters, roundSizes } from './round-field';
 
 const format = (...goOn: Array<number | null>): TournamentFormat => ({
   poolRounds: (goOn.length + 1) as 2 | 3,
-  cuts: goOn.map((n) => ({ goOn: n, by: 'overall' as const })),
+  cuts: goOn.map((n) => ({ goOn: n, by: 'overall' as const, tiers: null })),
   ranking: 'last-round',
 });
 

@@ -18,8 +18,18 @@ describe('tournamentFormatOf', () => {
     expect(ONE_ROUND).toEqual({ poolRounds: 1, cuts: [], ranking: 'last-round' });
   });
 
-  it('reads a stored format of two rounds as it is', () => {
-    expect(tournamentFormatOf(TWO_ROUNDS)).toEqual(TWO_ROUNDS);
+  // Part 2 stored cuts without levels (S2 part 3): such a cut reads `tiers: null`.
+  it('reads a part 2 cut without tiers as tiers null', () => {
+    expect(tournamentFormatOf(TWO_ROUNDS)).toEqual({
+      ...TWO_ROUNDS,
+      cuts: [{ goOn: 24, by: 'overall', tiers: null }],
+    });
+  });
+
+  it('reads stored tiers as they are', () => {
+    const tiers = { lower: 16, back: { way: 'seats', seats: 2 } };
+    const stored = { ...TWO_ROUNDS, cuts: [{ goOn: 16, by: 'overall', tiers }] };
+    expect(tournamentFormatOf(stored)).toEqual(stored);
   });
 
   it.each([
@@ -31,6 +41,29 @@ describe('tournamentFormatOf', () => {
     ['an unknown way to choose', { ...TWO_ROUNDS, cuts: [{ goOn: 24, by: 'random' }] }],
     ['a number that is no number', { ...TWO_ROUNDS, cuts: [{ goOn: '24', by: 'overall' }] }],
     ['a string', '{"poolRounds":2}'],
+    [
+      'seats 0',
+      {
+        ...TWO_ROUNDS,
+        cuts: [
+          { goOn: 16, by: 'overall', tiers: { lower: null, back: { way: 'seats', seats: 0 } } },
+        ],
+      },
+    ],
+    [
+      'a way back it does not know',
+      {
+        ...TWO_ROUNDS,
+        cuts: [{ goOn: 16, by: 'overall', tiers: { lower: null, back: { way: 'swap' } } }],
+      },
+    ],
+    [
+      'a Lower number that is no number',
+      {
+        ...TWO_ROUNDS,
+        cuts: [{ goOn: 16, by: 'overall', tiers: { lower: '8', back: { way: 'places' } } }],
+      },
+    ],
   ])('throws on a value that is no format: %s', (_, stored) => {
     expect(() => tournamentFormatOf(stored)).toThrow(/format/);
   });

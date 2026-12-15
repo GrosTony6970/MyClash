@@ -21,8 +21,30 @@ export type GoOnBy = 'overall' | 'by-pool-place';
  */
 export type RankingCard = 'last-round' | 'stage-first' | 'score-first';
 
-/** What happens after a round: how many go on (null: everyone), chosen how. */
+/**
+ * A Pool's level after a round with levels (S2 part 3, decisions 10, 26, 27, 29): the screens say
+ * "Upper" and "Lower". The code says tier: "level" already means "tied with the row above" here.
+ */
+export type PoolTier = 'upper' | 'lower';
+
+/**
+ * What the Lower Pools are for (decisions 10, 26): their places only; a number of seats of the
+ * next step (round 3, or the bracket's last seeds); or one common table of both levels.
+ */
+export type WayBack = { way: 'places' } | { way: 'common' } | { way: 'seats'; seats: number };
+
+/** The levels after a round: the Lower level's number (null: everyone else still in), and its way back. */
+export interface RoundTiers {
+  lower: number | null;
+  back: WayBack;
+}
+
+/**
+ * What happens after a round: how many go on (null: everyone), chosen how. With `tiers`, `goOn` is
+ * the Upper level's number and the others still in fight in the Lower Pools.
+ */
 export interface RoundCut {
   goOn: number | null;
   by: GoOnBy;
+  tiers: RoundTiers | null;
 }

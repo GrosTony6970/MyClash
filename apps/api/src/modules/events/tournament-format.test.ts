@@ -69,6 +69,73 @@ describe('the schema', () => {
   });
 });
 
+// S2 part 3: after a round, 16 go Upper, 16 go Lower, and the Lower Pools have a way back.
+describe('the schema of the levels', () => {
+  const tiers = (back: unknown, lower: number | null = 16) => ({ lower, back });
+  const cut = (goOn: number | null, t: unknown = null, by = 'overall') => ({ goOn, by, tiers: t });
+  const three = (first: unknown, second: unknown) => ({ ...THREE, cuts: [first, second] });
+  const pathOf = (format: unknown) => {
+    const parsed = tournamentFormatSchema.safeParse(format);
+    return parsed.success ? null : parsed.error.issues.map((issue) => issue.path.join('.'));
+  };
+
+  it('takes each way back, and reads a cut without tiers as tiers null', () => {
+    for (const back of [{ way: 'places' }, { way: 'common' }, { way: 'seats', seats: 2 }]) {
+      expect(pathOf({ ...TWO, cuts: [cut(16, tiers(back))] })).toBeNull();
+    }
+    expect(tournamentFormatSchema.parse(TWO).cuts[0]).toEqual({
+      goOn: 24,
+      by: 'overall',
+      tiers: null,
+    });
+  });
+
+  it.each([
+    [
+      'levels with everyone going on',
+      { ...TWO, cuts: [cut(null, tiers({ way: 'places' }))] },
+      'cuts.0.goOn',
+    ],
+    [
+      'a Lower level of one',
+      { ...TWO, cuts: [cut(16, tiers({ way: 'places' }, 1))] },
+      'cuts.0.tiers.lower',
+    ],
+    [
+      'seats 0',
+      { ...TWO, cuts: [cut(16, tiers({ way: 'seats', seats: 0 }))] },
+      'cuts.0.tiers.back.seats',
+    ],
+    [
+      'round 3 above the Upper level, with places only',
+      three(cut(16, tiers({ way: 'places' })), cut(17)),
+      'cuts.1.goOn',
+    ],
+    [
+      'round 3 above Upper and Lower, with one common table',
+      three(cut(16, tiers({ way: 'common' }, 8)), cut(25)),
+      'cuts.1.goOn',
+    ],
+    [
+      'as many seats as round 3 has',
+      three(cut(16, tiers({ way: 'seats', seats: 8 })), cut(8)),
+      'cuts.0.tiers.back.seats',
+    ],
+    [
+      'seats with everyone going on after them',
+      three(cut(16, tiers({ way: 'seats', seats: 2 })), cut(null)),
+      'cuts.0.tiers.back.seats',
+    ],
+  ])('refuses %s', (_, format, path) => {
+    expect(pathOf(format)).toEqual([path]);
+  });
+
+  it('takes round 3 up to Upper and Lower with seats, and any number with Lower empty', () => {
+    expect(pathOf(three(cut(16, tiers({ way: 'seats', seats: 2 }, 8)), cut(24)))).toBeNull();
+    expect(pathOf(three(cut(16, tiers({ way: 'common' }, null)), cut(30)))).toBeNull();
+  });
+});
+
 describe('the save', () => {
   it('stores two rounds on a Tournament that had none, and reads its pool rounds to judge', async () => {
     const h = harness({ ...ON_TF_1_0_0, entrant_kind: 'individual' });
@@ -112,6 +179,61 @@ describe('the save', () => {
     expect(status).toBe(409);
     expect(body).toMatchObject({ code: 'format_round_drawn', round: 1 });
     expect(writesTo(h.db, 'tournaments')).toEqual([]);
+  });
+
+  // S2 part 3: the levels are part of the cut, so they save, and they close with it.
+  const WITH_TIERS = {
+    ...TWO,
+    cuts: [{ goOn: 24, by: 'overall', tiers: { lower: 16, back: { way: 'places' } } }],
+  };
+
+  it('saves a change of the levels alone', async () => {
+    const h = harness(STORED, {}, { phases: { rows: [ROUND_1, round2(null)] } });
+
+    await h.svc.updateTournament('t1', { format: WITH_TIERS } as never, 'u1');
+
+    expect(writesTo(h.db, 'tournaments')[0]?.row).toMatchObject({ format_json: WITH_TIERS });
+  });
+
+  it('refuses a change of the levels once round 2 is drawn, and writes nothing', async () => {
+    const h = harness(STORED, {}, { phases: { rows: [ROUND_1, round2('2026-12-15T13:00:00Z')] } });
+
+    const { status, body } = await refusal(
+      h.svc.updateTournament('t1', { format: WITH_TIERS } as never, 'u1'),
+    );
+
+    expect(status).toBe(409);
+    expect(body).toMatchObject({ code: 'format_round_drawn', round: 1 });
+    expect(writesTo(h.db, 'tournaments')).toEqual([]);
+  });
+
+  // Stored: seats 2 for the Lower level. Each save changes one part of the way back only.
+  it.each([
+    ['the way back', { way: 'places' }],
+    ['the number of seats', { way: 'seats', seats: 3 }],
+  ])('refuses a change of %s alone once round 2 is drawn', async (_, back) => {
+    const withSeats = (b: unknown) => ({
+      ...TWO,
+      cuts: [{ goOn: 24, by: 'overall', tiers: { lower: 16, back: b } }],
+    });
+    const stored = { ...STORED, format_json: withSeats({ way: 'seats', seats: 2 }) };
+    const h = harness(stored, {}, { phases: { rows: [ROUND_1, round2('2026-12-15T13:00:00Z')] } });
+
+    const { status, body } = await refusal(
+      h.svc.updateTournament('t1', { format: withSeats(back) } as never, 'u1'),
+    );
+
+    expect(status).toBe(409);
+    expect(body).toMatchObject({ code: 'format_round_drawn', round: 1 });
+  });
+
+  it('the same format with tiers null is no change', async () => {
+    const h = harness(STORED, {}, { phases: { rows: [ROUND_1, round2('2026-12-15T13:00:00Z')] } });
+    const same = { ...TWO, cuts: [{ goOn: 24, by: 'overall', tiers: null }] };
+
+    await h.svc.updateTournament('t1', { format: same } as never, 'u1');
+
+    expect(writesTo(h.db, 'tournaments')[0]?.row ?? {}).not.toHaveProperty('format_json');
   });
 
   it('changes the card once round 2 is drawn, while none of its bouts started', async () => {

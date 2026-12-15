@@ -197,4 +197,12 @@ export type {
  * The words of the pool rounds, handed on by `@myclash/types/tournament-format`. Type-only, as the
  * ranking words above.
  */
-export type { GoOnBy, PoolRound, RankingCard, RoundCut } from './pool-rounds';
+export type {
+  GoOnBy,
+  PoolRound,
+  PoolTier,
+  RankingCard,
+  RoundCut,
+  RoundTiers,
+  WayBack,
+} from './pool-rounds';

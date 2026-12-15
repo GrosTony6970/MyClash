@@ -98,6 +98,7 @@ export function formatOf(settings: SimSettings): TournamentFormat {
   const cuts = PLAN.slice(1, settings.rounds).map((step) => ({
     goOn: step.fighters,
     by: settings.by,
+    tiers: null,
   }));
   return { poolRounds: settings.rounds, cuts, ranking: settings.card };
 }

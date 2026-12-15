@@ -128,7 +128,7 @@ describe('TournamentPlacementService', () => {
 
   const TWO_ROUNDS: TournamentFormat = {
     poolRounds: 2,
-    cuts: [{ goOn: 2, by: 'overall' }],
+    cuts: [{ goOn: 2, by: 'overall', tiers: null }],
     ranking: 'last-round',
   };
 

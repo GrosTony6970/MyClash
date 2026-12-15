@@ -12907,6 +12907,24 @@ export interface components {
           goOn: number | null;
           /** @enum {string} */
           by: 'overall' | 'by-pool-place';
+          /** @default null */
+          tiers: {
+            lower: number | null;
+            back:
+              | {
+                  /** @enum {string} */
+                  way: 'places';
+                }
+              | {
+                  /** @enum {string} */
+                  way: 'common';
+                }
+              | {
+                  /** @enum {string} */
+                  way: 'seats';
+                  seats: number;
+                };
+          } | null;
         }[];
         /** @enum {string} */
         ranking: 'last-round' | 'stage-first' | 'score-first';

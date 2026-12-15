@@ -141,7 +141,13 @@ describe('the Format step', () => {
     expect(saves()).toEqual([
       [
         'PATCH',
-        { format: { poolRounds: 2, cuts: [{ goOn: 24, by: 'overall' }], ranking: 'last-round' } },
+        {
+          format: {
+            poolRounds: 2,
+            cuts: [{ goOn: 24, by: 'overall', tiers: null }],
+            ranking: 'last-round',
+          },
+        },
       ],
       [
         'PUT',

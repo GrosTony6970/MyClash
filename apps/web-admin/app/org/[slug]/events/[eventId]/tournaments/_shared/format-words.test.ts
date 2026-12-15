@@ -4,7 +4,7 @@ import { closedParts, goOnOf, sameFormat, withCut, withRounds } from './format-w
 
 const TWO: TournamentFormat = {
   poolRounds: 2,
-  cuts: [{ goOn: 24, by: 'by-pool-place' }],
+  cuts: [{ goOn: 24, by: 'by-pool-place', tiers: null }],
   ranking: 'stage-first',
 };
 
@@ -31,8 +31,8 @@ describe('the format form', () => {
     expect(withRounds(TWO, 3)).toEqual({
       poolRounds: 3,
       cuts: [
-        { goOn: 24, by: 'by-pool-place' },
-        { goOn: null, by: 'overall' },
+        { goOn: 24, by: 'by-pool-place', tiers: null },
+        { goOn: null, by: 'overall', tiers: null },
       ],
       ranking: 'stage-first',
     });
@@ -41,8 +41,8 @@ describe('the format form', () => {
 
   it('changes one cut, by its round', () => {
     expect(withCut(withRounds(TWO, 3), 2, { goOn: 8 }).cuts).toEqual([
-      { goOn: 24, by: 'by-pool-place' },
-      { goOn: 8, by: 'overall' },
+      { goOn: 24, by: 'by-pool-place', tiers: null },
+      { goOn: 8, by: 'overall', tiers: null },
     ]);
   });
 

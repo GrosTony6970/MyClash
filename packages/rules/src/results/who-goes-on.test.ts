@@ -20,8 +20,8 @@ const orderOf = (names: readonly string[]) =>
 const poolsOf = (...pools: ReadonlyArray<readonly string[]>) =>
   pools.map((names, i) => ({ poolId: `P${i + 1}`, rows: rowsOf(names) }));
 
-const overall = (goOn: number | null): RoundCut => ({ goOn, by: 'overall' });
-const byPlace = (goOn: number | null): RoundCut => ({ goOn, by: 'by-pool-place' });
+const overall = (goOn: number | null): RoundCut => ({ goOn, by: 'overall', tiers: null });
+const byPlace = (goOn: number | null): RoundCut => ({ goOn, by: 'by-pool-place', tiers: null });
 
 const input = (over: Partial<GoOnInput> & Pick<GoOnInput, 'order' | 'cut'>): GoOnInput => ({
   byPool: [],

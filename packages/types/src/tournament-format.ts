@@ -10,7 +10,15 @@
  */
 import type { PoolRound, RankingCard, RoundCut } from '@myclash/rules/pad';
 
-export type { GoOnBy, PoolRound, RankingCard, RoundCut } from '@myclash/rules/pad';
+export type {
+  GoOnBy,
+  PoolRound,
+  PoolTier,
+  RankingCard,
+  RoundCut,
+  RoundTiers,
+  WayBack,
+} from '@myclash/rules/pad';
 
 export interface TournamentFormat {
   poolRounds: PoolRound;
@@ -30,15 +38,33 @@ const ROUNDS: readonly unknown[] = [1, 2, 3];
 const CARDS: readonly unknown[] = ['last-round', 'stage-first', 'score-first'];
 const WAYS: readonly unknown[] = ['overall', 'by-pool-place'];
 
+const BACKS: readonly unknown[] = ['places', 'common', 'seats'];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+/** Levels as stored (S2 part 3): a Lower number or null, and a way back it knows. */
+const isTiers = (tiers: unknown): boolean => {
+  if (!isRecord(tiers) || !isRecord(tiers['back'])) return false;
+  const { lower, back } = tiers as { lower: unknown; back: Record<string, unknown> };
+  const seats = back['seats'];
+  const fitsWay =
+    BACKS.includes(back['way']) &&
+    (back['way'] !== 'seats' || (Number.isInteger(seats) && (seats as number) >= 1));
+  return (lower === null || Number.isInteger(lower)) && fitsWay;
+};
+
 const isCut = (cut: unknown): cut is RoundCut => {
-  if (typeof cut !== 'object' || cut === null) return false;
-  const { goOn, by } = cut as Record<string, unknown>;
-  return (goOn === null || Number.isInteger(goOn)) && WAYS.includes(by);
+  if (!isRecord(cut)) return false;
+  const { goOn, by, tiers } = cut;
+  const fitsTiers = tiers === undefined || tiers === null || isTiers(tiers);
+  return (goOn === null || Number.isInteger(goOn)) && WAYS.includes(by) && fitsTiers;
 };
 
 /**
  * The stored value as a format. Null is `ONE_ROUND`. A value that is no format THROWS: the database
- * checks only its number of rounds, and a reader that guessed would rank by a card nobody chose.
+ * checks only its number of rounds, and a reader that guessed would rank by a card nobody chose. A
+ * cut stored before the levels (S2 part 2) reads `tiers: null`.
  */
 export function tournamentFormatOf(stored: unknown): TournamentFormat {
   if (stored === null || stored === undefined) return ONE_ROUND;
@@ -52,7 +78,8 @@ export function tournamentFormatOf(stored: unknown): TournamentFormat {
     value.cuts.every(isCut);
   if (!fits)
     throw new Error(`The stored Tournament format is no format: ${JSON.stringify(stored)}`);
-  return stored as TournamentFormat;
+  const format = stored as TournamentFormat;
+  return { ...format, cuts: format.cuts.map((cut) => ({ ...cut, tiers: cut.tiers ?? null })) };
 }
 
 /**

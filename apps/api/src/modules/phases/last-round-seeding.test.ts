@@ -7,7 +7,7 @@ import type { RankingAfter } from '../pool-standings/pool-rounds.service';
 import { lastRoundGate, lastRoundPools, lastRoundSeeds } from './last-round-seeding';
 import { oneRoundAfter } from './ranking-after.fixtures';
 
-const TWO = { poolRounds: 2 as const, cuts: [{ goOn: 4, by: 'overall' as const }] };
+const TWO = { poolRounds: 2 as const, cuts: [{ goOn: 4, by: 'overall' as const, tiers: null }] };
 const R1 = { id: 'r1', round: 1 as const, drawnAt: null, config: {} };
 const R2 = { id: 'r2', round: 2 as const, drawnAt: '2026-12-15T13:00:00Z', config: {} };
 

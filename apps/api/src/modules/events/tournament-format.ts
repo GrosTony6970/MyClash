@@ -1,7 +1,11 @@
 import { ConflictException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { tournamentFormatOf, type TournamentFormat } from '@myclash/types/tournament-format';
+import {
+  tournamentFormatOf,
+  type RoundTiers,
+  type TournamentFormat,
+} from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 import { poolPhasesOf } from '../phases/pool-phases';
 
@@ -21,12 +25,68 @@ import { poolPhasesOf } from '../phases/pool-phases';
  * still refuses a format below a round that exists. A round drawn between this read and the write
  * takes the new cut: the Pools page then says that the round no longer agrees with the results.
  */
+const wayBackSchema = z.discriminatedUnion('way', [
+  z.object({ way: z.literal('places') }).strict(),
+  z.object({ way: z.literal('common') }).strict(),
+  z.object({ way: z.literal('seats'), seats: z.number().int().min(1).max(500) }).strict(),
+]);
+
+/** The levels after a round (S2 part 3): the Lower level's number (null: everyone else), its way back. */
+const roundTiersSchema = z
+  .object({ lower: z.number().int().min(2).max(500).nullable(), back: wayBackSchema })
+  .strict();
+
 const roundCutSchema = z
   .object({
     goOn: z.number().int().min(2).max(500).nullable(),
     by: z.enum(['overall', 'by-pool-place']),
+    tiers: roundTiersSchema.nullable().default(null),
   })
   .strict();
+
+type Cut = z.infer<typeof roundCutSchema>;
+
+/**
+ * The most Fighters round 3 can hold: those who fought round 2. Without levels, the cut after
+ * round 1; with them, the Upper level alone (places only), else Upper and Lower; null: no bound.
+ */
+function roundTwoFighters(first: Cut): number | null {
+  if (first.goOn === null) return null;
+  if (first.tiers === null || first.tiers.back.way === 'places') return first.goOn;
+  return first.tiers.lower === null ? null : first.goOn + first.tiers.lower;
+}
+
+type Issue = { path: Array<string | number>; message: string };
+
+/** The rules of the levels a schema cannot say alone (S2 part 3; plan calls 4, 5). */
+function tierIssues(cuts: readonly Cut[]): Issue[] {
+  const issues: Issue[] = [];
+  cuts.forEach((cut, at) => {
+    if (cut.tiers && cut.goOn === null) {
+      issues.push({
+        path: ['cuts', at, 'goOn'],
+        message: 'Levels need a number for the Upper level.',
+      });
+    }
+    const back = cut.tiers?.back;
+    const next = cuts[at + 1];
+    if (back?.way === 'seats' && next && (next.goOn === null || back.seats >= next.goOn)) {
+      issues.push({
+        path: ['cuts', at, 'tiers', 'back', 'seats'],
+        message: 'The Lower seats must leave the Upper level a seat of the next round.',
+      });
+    }
+  });
+  const [first, second] = cuts;
+  const bound = first ? roundTwoFighters(first) : null;
+  if (bound !== null && second?.goOn != null && second.goOn > bound) {
+    issues.push({
+      path: ['cuts', 1, 'goOn'],
+      message: 'More Fighters cannot go on to round 3 than fought round 2.',
+    });
+  }
+  return issues;
+}
 
 export const tournamentFormatSchema = z
   .object({
@@ -43,18 +103,7 @@ export const tournamentFormatSchema = z
         message: `A Tournament of ${format.poolRounds} pool rounds has ${format.poolRounds - 1} cuts.`,
       });
     }
-    const [afterFirst, afterSecond] = format.cuts;
-    if (
-      afterFirst?.goOn != null &&
-      afterSecond?.goOn != null &&
-      afterSecond.goOn > afterFirst.goOn
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['cuts', 1, 'goOn'],
-        message: 'More Fighters cannot go on to round 3 than fought round 2.',
-      });
-    }
+    for (const issue of tierIssues(format.cuts)) ctx.addIssue({ code: 'custom', ...issue });
   });
 
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -78,8 +127,15 @@ async function anyBoutStarted(db: SupabaseClient, phaseId: string): Promise<bool
   return (data ?? []).length > 0;
 }
 
+/** The levels compared field by field: a stored part 2 cut reads `tiers: null`, as a save sends it. */
+const sameTiers = (a: RoundTiers | null | undefined, b: RoundTiers | null | undefined) => {
+  if (!a || !b) return (a ?? null) === (b ?? null);
+  const seatsOf = (t: RoundTiers) => (t.back.way === 'seats' ? t.back.seats : null);
+  return a.lower === b.lower && a.back.way === b.back.way && seatsOf(a) === seatsOf(b);
+};
+
 const sameCut = (a: TournamentFormat['cuts'][number] | undefined, b: typeof a) =>
-  a?.goOn === b?.goOn && a?.by === b?.by;
+  a?.goOn === b?.goOn && a?.by === b?.by && sameTiers(a?.tiers, b?.tiers);
 
 /**
  * The `format_json` column of a save that sends `sent`; none when it sends none or the same format.
