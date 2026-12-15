@@ -784,6 +784,7 @@ export const publicApp = {
     protestsFaced: 'Protests faced',
     matchesRefereedCount: '{count} matches',
     tierPool: 'Pool',
+    tierPoolRound: 'Pool round {round}',
     tierPlayin: 'Play-ins',
     tierR64: 'Round of 64',
     tierR32: 'Round of 32',

@@ -164,6 +164,10 @@ type Row = Record<string, unknown>;
  */
 const isPublicEntry = (row: Row): boolean => isPublicTournamentEmbed(row['tournaments']);
 
+/** A Pool bout's pool round; a Pool phase with no round (an archive made before 0313) is round 1. */
+const poolRoundOfPhase = (phase: Row | null | undefined): number | null =>
+  phase?.['type'] === 'pool' ? ((phase['round'] as number | null) ?? 1) : null;
+
 /** Completed matches shown inline on the profile "recent results" strip; the
  *  full history is behind the "show all matches" modal. */
 const RECENT_COMPLETED_LIMIT = 5;
@@ -1947,7 +1951,7 @@ export class FightersService {
         const page = this.supabase.service
           .from('referee_assignments')
           .select(
-            'id, match_id, person_id, role, matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))',
+            'id, match_id, person_id, role, matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, round, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))',
           )
           .eq('person_id', personId)
           .eq('scope_type', 'match')
@@ -1967,7 +1971,7 @@ export class FightersService {
         this.supabase.service
           .from('referee_assignments')
           .select(
-            'id, match_id, person_id, role, matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))',
+            'id, match_id, person_id, role, matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, round, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))',
           )
           .in('match_id', ids)
           .eq('scope_type', 'match'),
@@ -2007,6 +2011,7 @@ export class FightersService {
         const bracketSizeRaw = cfg ? (cfg['bracketSize'] ?? cfg['mainBracketSize']) : null;
         const poolSort = pool?.['sort_order'];
         const bracketRound = bracketSlot?.['round'];
+        const poolRound = poolRoundOfPhase(phase);
         const assignment: RefereeAssignmentInput = {
           matchId: String(row['match_id']),
           userId: String(row['person_id']),
@@ -2023,6 +2028,7 @@ export class FightersService {
           scheduledAt: (match?.['scheduled_at'] as string | null) ?? null,
           phaseType: (phase?.['type'] as string | null) ?? null,
           poolNumber: typeof poolSort === 'number' ? poolSort + 1 : null,
+          poolRound,
           bracketRound: typeof bracketRound === 'number' ? bracketRound : null,
           bracketSize: typeof bracketSizeRaw === 'number' ? bracketSizeRaw : null,
         };

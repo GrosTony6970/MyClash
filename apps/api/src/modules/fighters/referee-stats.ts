@@ -1,4 +1,4 @@
-import { foldClock, type ClockMove, type ClockMoveType } from '@myclash/rules';
+import { resolveDurationMs } from './referee-duration';
 import { DEFAULT_SIDE_COLORS, type SideColors } from '../events/side-colors';
 
 export type RefereeRole = 'arbitre_declarant' | 'arbitre_assesseur' | 'arbitre_table';
@@ -22,6 +22,8 @@ export interface RefereeAssignmentInput {
   // bracketSize is the phase's bracket size (for the round-tier label).
   phaseType?: string | null;
   poolNumber?: number | null;
+  /** The pool round of a Pool bout (1 to 3); null for any other bout. */
+  poolRound?: number | null;
   bracketRound?: number | null;
   bracketSize?: number | null;
 }
@@ -121,6 +123,8 @@ export interface RefereeHistoryEntry extends DuelBoard<number | null> {
   skillColor: string | null;
   phaseType: string | null;
   poolNumber: number | null;
+  /** The pool round of a Pool bout (1 to 3), so the history tree groups them by round. */
+  poolRound: number | null;
   bracketRound: number | null;
   bracketSize: number | null;
   /** Cards issued in this match, counted only when the ref was declarant
@@ -251,6 +255,7 @@ export function buildRefereeStats(input: RefereeStatsInput): RefereeStats {
               skillColor: skill?.skillColor ?? null,
               phaseType: assignment.phaseType ?? null,
               poolNumber: assignment.poolNumber ?? null,
+              poolRound: assignment.poolRound ?? null,
               bracketRound: assignment.bracketRound ?? null,
               bracketSize: assignment.bracketSize ?? null,
               cards: cardsByMatch.get(assignment.matchId) ?? { yellow: 0, red: 0, black: 0 },
@@ -363,37 +368,4 @@ function isRefereeRole(value: unknown): value is RefereeRole {
 
 function isRefereeCard(value: unknown): value is RefereeCard {
   return typeof value === 'string' && (CARD_KEYS as string[]).includes(value);
-}
-
-function resolveDurationMs(input: RefereeMatchDurationInput): number {
-  if (typeof input.durationActiveMs === 'number') return Math.max(0, input.durationActiveMs);
-  return replayDuration(input.events ?? []);
-}
-
-/** The rows `foldClock` folds; a bout's other rows (`round_advance`, …) move no clock. */
-const CLOCK_MOVES: ReadonlySet<string> = new Set<ClockMoveType>([
-  'start',
-  'halt',
-  'resume',
-  'end',
-  'reopen',
-  'reset_clock',
-  'adjust_time',
-  'reset_match',
-  'level_resolution',
-]);
-
-/**
- * The clock's time from its rows, by the clock's own fold and in the clock's own order: by time,
- * then by sequence (`ClockService.getClockState`). A second fold here sorted by time alone, and a
- * press placed at the time of the row before it (a press sent late) could sort a Resume before
- * its Halt: the time that ran after it was lost.
- */
-function replayDuration(events: RefereeMatchEventInput[]): number {
-  const ordered = [...events].sort(
-    (a, b) =>
-      Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || (a.sequence ?? 0) - (b.sequence ?? 0),
-  );
-  const moves = ordered.filter((event) => CLOCK_MOVES.has(event.type)) as ClockMove[];
-  return foldClock(moves).activeMs;
 }

@@ -20,7 +20,7 @@ import { FightersService } from './fighters.service';
 
 /** Her own duties: the first read of her page. */
 const OWN_DUTIES =
-  'id, match_id, person_id, role, matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))';
+  'id, match_id, person_id, role, matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, round, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))';
 
 const SPRING = { id: 'e-spring', name: 'Spring Open', event_kind: 'standard', status: 'published' };
 const ids = (count: number) =>

@@ -93,7 +93,7 @@ describe("a referee's stats count only public bouts (ruling 163)", () => {
   });
 
   // The double ignores the projection: without `sequence`, two clock rows of one moment fold
-  // in no order (`referee-stats.ts`, `replayDuration`).
+  // in no order (`referee-duration.ts`, `replayDuration`).
   it("reads each bout's clock rows with their sequence", async () => {
     await stats();
     expect(selectsFor(db.from, 'matches')).toEqual(

@@ -24,6 +24,8 @@ export interface RefereeHistoryEntry {
   skillColor: string | null;
   phaseType: string | null;
   poolNumber: number | null;
+  /** The pool round of a Pool bout (1 to 3); null for any other bout. */
+  poolRound?: number | null;
   bracketRound: number | null;
   bracketSize: number | null;
   cards: { yellow: number; red: number; black: number };
@@ -52,15 +54,45 @@ export interface RefereeHistoryEntry {
 /** A refereed match's type/tier, used both to group the history tree and to
  *  detect finals / pool-vs-bracket in the stat panel. Pool matches sort first,
  *  then play-ins, then bracket rounds in chronological order (earlier round =
- *  more fighters remaining). */
+ *  more fighters remaining). A Pool bout of pool round 2 or 3 has its own tier
+ *  (`pool-2`, `pool-3`); `buildRefereeTree` calls round 1 `pool-1` beside them. */
 export function roundTier(entry: RefereeHistoryEntry): { key: string; order: number } {
-  if (entry.poolNumber != null || entry.phaseType === 'pool') return { key: 'pool', order: 0 };
+  if (entry.poolNumber != null || entry.phaseType === 'pool') {
+    const round = entry.poolRound ?? 1;
+    return round > 1
+      ? { key: `pool-${round}`, order: (round - 1) / 10 }
+      : { key: 'pool', order: 0 };
+  }
   if (entry.bracketRound === 0) return { key: 'playin', order: 1 };
   if (entry.bracketRound != null) {
     const code = bracketRoundLabel(entry.bracketRound, entry.bracketSize) || 'other';
     return { key: code, order: 10 + entry.bracketRound };
   }
   return { key: 'other', order: 999 };
+}
+
+const POOL_ROUND_TIER = /^pool-(\d)$/;
+
+/** A Pool tier: one pool round's (`pool-1` to `pool-3`), or a Tournament's only one (`pool`). */
+export function isPoolTier(key: string): boolean {
+  return key === 'pool' || POOL_ROUND_TIER.test(key);
+}
+
+/** The pool round a tier key names, for its label; null for `pool` and every other tier. */
+export function poolRoundOfTier(key: string): number | null {
+  const found = POOL_ROUND_TIER.exec(key);
+  return found ? Number(found[1]) : null;
+}
+
+/** Beside a tier of round 2 or 3, the Tournament's round 1 tier is called `pool-1`. */
+function withRoundOne(tiers: Map<string, TierGroup>): Map<string, TierGroup> {
+  const one = tiers.get('pool');
+  if (!one || ![...tiers.keys()].some((key) => poolRoundOfTier(key) !== null)) return tiers;
+  return new Map(
+    [...tiers].map(([key, tier]) =>
+      key === 'pool' ? ['pool-1', { ...one, key: 'pool-1' }] : [key, tier],
+    ),
+  );
 }
 
 /** Stable per-event / per-tournament key (falls back to the name when an id is
@@ -242,7 +274,9 @@ export function buildRefereeTree(history: RefereeHistoryEntry[], unknown: string
   return [...events.values()].sort(latestFirst).map((event) => ({
     ...event,
     tournaments: new Map(
-      [...event.tournaments.entries()].sort(([, a], [, b]) => latestFirst(a, b)),
+      [...event.tournaments.entries()]
+        .sort(([, a], [, b]) => latestFirst(a, b))
+        .map(([id, tournament]) => [id, { ...tournament, tiers: withRoundOne(tournament.tiers) }]),
     ),
   }));
 }

@@ -8,6 +8,8 @@ import { knownBoardOf } from '@myclash/types/screen-board';
 import {
   buildRefereeTree,
   eventKey,
+  isPoolTier,
+  poolRoundOfTier,
   protestsFaced,
   roundTier,
   scopeHistory,
@@ -57,6 +59,8 @@ function formatHoursMinutes(ms: number, t: TFn) {
 /** Localized label for a tier key. Named bracket tiers resolve to i18n; any
  *  uncommon raw bracket code (e.g. R128, B2) shows as-is. */
 function tierLabel(key: string, t: TFn): string {
+  const round = poolRoundOfTier(key);
+  if (round !== null) return t('publicApp.fighterProfile.tierPoolRound', { round });
   switch (key) {
     case 'pool':
       return t('publicApp.fighterProfile.tierPool');
@@ -142,7 +146,7 @@ export function RefereeProfileClient({ apiUrl }: { apiUrl: string }) {
       skills.set(skillId, skill);
 
       const tier = roundTier(entry);
-      if (tier.key === 'pool') poolMatches.add(entry.matchId);
+      if (isPoolTier(tier.key)) poolMatches.add(entry.matchId);
       else bracketMatches.add(entry.matchId);
       if (tier.key === 'F') finalMatches.add(entry.matchId);
 

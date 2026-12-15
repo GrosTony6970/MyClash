@@ -780,6 +780,7 @@ export const publicApp = {
     protestsFaced: 'Réclamations reçues',
     matchesRefereedCount: '{count} matchs',
     tierPool: 'Poule',
+    tierPoolRound: 'Tour de poules {round}',
     tierPlayin: 'Barrages',
     tierR64: 'Trente-deuxièmes de finale',
     tierR32: 'Seizièmes de finale',

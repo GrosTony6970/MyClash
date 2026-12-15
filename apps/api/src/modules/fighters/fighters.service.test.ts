@@ -683,6 +683,33 @@ describe('FightersService', () => {
       expect(stats.totalMatches).toBe(1);
       expect(stats.eventsWorked).toBe(1);
     });
+
+    // The history tree groups the Pool bouts of a Tournament by pool round (S2 part 2's T19 gap).
+    it('carries the pool round of a Pool bout, and none for a bracket bout', () => {
+      const pool = (matchId: string, round: number | null) => {
+        const row = assignmentRow({ matchId, eventId: 'e-real', kind: 'standard' });
+        return { ...row, matches: { ...row.matches, phases: { ...row.matches.phases, round } } };
+      };
+      const bracket = assignmentRow({ matchId: 'm-bracket', eventId: 'e-real', kind: 'standard' });
+      bracket.matches.phases.type = 'single_elim';
+      const rows = [pool('m-r2', 2), pool('m-old', null), bracket];
+
+      const mapped = (service as unknown as Mapper).mapRefereeAssignments(rows);
+      expect(mapped.map((a) => [a.matchId, a.poolRound])).toEqual([
+        ['m-r2', 2],
+        // A Pool phase with no round (an archive made before 0313) is round 1.
+        ['m-old', 1],
+        ['m-bracket', null],
+      ]);
+      const stats = buildRefereeStats({
+        userId: 'gp-1',
+        assignments: mapped,
+        durations: [],
+        penalties: [],
+        includePrivateDetails: true,
+      });
+      expect(stats.history?.map((entry) => entry.poolRound)).toEqual([2, 1, null]);
+    });
   });
 });
 
@@ -1440,7 +1467,7 @@ describe("a referee's protests faced", () => {
     ]);
     // The planned time and the bout's code, read for that order (the double ignores the select).
     const embed =
-      'matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))';
+      'matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, round, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))';
     // Her own duties, then her duties of these bouts: each page 1 and the empty page 2.
     expect(selectsFor(db.from, 'referee_assignments')).toEqual(
       Array(4).fill(`id, match_id, person_id, role, ${embed}`),

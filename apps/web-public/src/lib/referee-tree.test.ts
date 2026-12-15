@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildRefereeTree,
+  isPoolTier,
+  poolRoundOfTier,
   protestsFaced,
   scopeHistory,
   type RefereeHistoryEntry,
@@ -113,5 +115,45 @@ describe('protests faced, per Event scope', () => {
   it('sums one Event when the panel is scoped to it', () => {
     expect(protestsFaced(scopeHistory(history, 'ev-old'))).toBe(3);
     expect(protestsFaced(scopeHistory(history, 'ev-new'))).toBe(4);
+  });
+});
+
+// A Tournament of two or three pool rounds (S2 part 2): its Pool bouts are grouped by round.
+describe('pool round tiers', () => {
+  const tiersOf = (history: RefereeHistoryEntry[]) =>
+    [...buildRefereeTree(history, '?')[0]!.tournaments.values()][0]!.tiers;
+
+  it('one tier per pool round, in round order, before the bracket', () => {
+    const tiers = tiersOf([
+      bout({ phaseType: 'single_elim', poolNumber: null, bracketRound: 1, bracketSize: 8 }),
+      bout({ poolRound: 2 }),
+      bout({ poolRound: 1 }),
+      bout({ poolRound: 3 }),
+      bout({ poolRound: 2 }),
+    ]);
+    const ordered = [...tiers.values()].sort((a, b) => a.order - b.order);
+    expect(ordered.map((tier) => [tier.key, tier.matchIds.size])).toEqual([
+      ['pool-1', 1],
+      ['pool-2', 2],
+      ['pool-3', 1],
+      ['QF', 1],
+    ]);
+  });
+
+  it('a Tournament of one pool round keeps its one Pool tier', () => {
+    expect([...tiersOf([bout({ poolRound: 1 }), bout({ poolRound: null })]).keys()]).toEqual([
+      'pool',
+    ]);
+  });
+
+  it('every round tier counts as a Pool bout', () => {
+    expect(['pool', 'pool-1', 'pool-3'].every(isPoolTier)).toBe(true);
+    expect(['QF', 'playin', 'F', 'other'].some(isPoolTier)).toBe(false);
+  });
+
+  it('the round of a tier key, for its label', () => {
+    expect(poolRoundOfTier('pool-2')).toBe(2);
+    expect(poolRoundOfTier('pool')).toBeNull();
+    expect(poolRoundOfTier('QF')).toBeNull();
   });
 });
