@@ -36,6 +36,7 @@ export type {
   SecondChanceTarget,
   SwissTiebreakKey,
 } from './ranking';
+export type { GoOnBy, PoolRound, RankingCard, RoundCut } from './pool-rounds';
 
 export {
   applyScoringDirection,

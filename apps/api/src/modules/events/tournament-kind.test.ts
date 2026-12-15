@@ -94,11 +94,12 @@ describe('kindInForce', () => {
 });
 
 describe('kindColumnsOfSave', () => {
-  it('clears the waitlist cap on a switch to team', () => {
+  it('clears the waitlist cap and the format (one pool round) on a switch to team', () => {
     expect(kindColumnsOfSave('individual', { entrantKind: 'team', teamDefaultSize: 3 })).toEqual({
       entrant_kind: 'team',
       team_default_size: 3,
       max_waitlist: null,
+      format_json: null,
     });
   });
 

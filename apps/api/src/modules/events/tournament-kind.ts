@@ -18,8 +18,9 @@ import { databaseFailed } from '../../common/database-failed';
  * - An individual Tournament has no seat (0307): a `seatWeapons` holding a label is refused (a list
  *   of nulls only is accepted). The list itself is written by `seat-weapons.ts`, which reads the
  *   weapon list.
- * - A switch to team clears `max_waitlist`; a switch to individual clears `team_default_size`,
- *   turns `blind_line_up` off, and empties `team_rules` and `seat_weapons`.
+ * - A team Tournament has one pool round (0313): a `format` of more rounds is refused.
+ * - A switch to team clears `max_waitlist` and `format_json`; a switch to individual clears
+ *   `team_default_size`, turns `blind_line_up` off, and empties `team_rules` and `seat_weapons`.
  *
  * Whether the kind may change at all is the database's (`entrant_kind_is_settled`, and
  * `entrant_kind_set_before_phases` since ruling 1101): the save is refused 409 once the Tournament
@@ -64,6 +65,8 @@ export interface KindFields {
   seatWeapons?: readonly (string | null)[];
   maxWaitlist?: number | null;
   forfeitRules?: unknown;
+  /** The Tournament's format (`tournament-format.ts`): its number of pool rounds is judged. */
+  format?: { poolRounds: number };
 }
 
 const refused = (field: string, message: string) =>
@@ -77,6 +80,9 @@ export function assertFitsKind(kind: EntrantKind, body: KindFields): void {
     }
     if (body.forfeitRules !== undefined) {
       throw refused('forfeitRules', 'The forfeit rules do not act on a team Tournament.');
+    }
+    if (body.format !== undefined && body.format.poolRounds !== 1) {
+      throw refused('format', 'A team Tournament has one pool round.');
     }
   } else if (body.teamDefaultSize != null) {
     throw refused('teamDefaultSize', 'An individual Tournament has no team size.');
@@ -115,7 +121,8 @@ export function kindColumnsOfSave(stored: unknown, body: KindFields): Record<str
   if (body.blindLineUp !== undefined) columns['blind_line_up'] = body.blindLineUp;
   if (body.teamRules !== undefined) columns['team_rules'] = body.teamRules;
   if (body.entrantKind === undefined || body.entrantKind === stored) return columns;
-  if (body.entrantKind === 'team') columns['max_waitlist'] = null;
+  if (body.entrantKind === 'team')
+    Object.assign(columns, { max_waitlist: null, format_json: null });
   // `[]` the array, never the string '[]': jsonb would store a string, which 0304's check refuses.
   // `seat_weapons` (text[]) takes the array too, as `seat-weapons.ts` writes it.
   else

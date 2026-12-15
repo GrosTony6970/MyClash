@@ -192,3 +192,9 @@ export type {
   LeagueRankingDimensions,
   SecondChanceTarget,
 } from './ranking';
+
+/**
+ * The words of the pool rounds, handed on by `@myclash/types/tournament-format`. Type-only, as the
+ * ranking words above.
+ */
+export type { GoOnBy, PoolRound, RankingCard, RoundCut } from './pool-rounds';

@@ -10,6 +10,7 @@ import { canonicalZone } from '@myclash/time';
 import { EVENT_KINDS, isCalendarDay, PHOTO_MODES } from '@myclash/types';
 import { SEAT_WEAPONS_MAX } from '@myclash/types/seat-weapons';
 import { teamRulesSchema } from '../../teams/composition/team-rules.schema';
+import { tournamentFormatSchema } from '../tournament-format';
 import { settingsAuditSchema } from './rules-audit.schema';
 
 /**
@@ -468,6 +469,11 @@ const updateTournamentSchema = z
     maxWaitlist: z.number().min(0).nullish(),
     /** A change of kind: refused 409 once the Tournament holds an entrant (`tournament-kind.ts`). */
     entrantKind: entrantKindSchema.optional(),
+    /**
+     * The pool rounds, who goes on after each, and the ranking card, whole (`tournament-format.ts`).
+     * Refused on a team Tournament unless it has one round (`tournament-kind.ts`).
+     */
+    format: tournamentFormatSchema.optional(),
     teamDefaultSize: teamDefaultSizeSchema,
     /**
      * A team Tournament's blind line-up; `true` is refused on an individual one, and a switch to

@@ -8,7 +8,10 @@ import { ConflictException } from '@nestjs/common';
  * of kind once the Tournament holds any entrant (`entrant_kind_is_settled`) or has a phase
  * (`entrant_kind_set_before_phases`, ruling 1101). It refuses a double elimination or Swiss phase on
  * a team Tournament (`phase_fits_entrant_kind`, ruling 1108), which a phase door checks first but
- * reads several reads before its insert. A League takes
+ * reads several reads before its insert. The same trigger and `format_fits_phases` keep a
+ * Tournament's pool rounds inside its format (0313): no Pool phase above the format's rounds
+ * (`pool_round_above_format`), no format below a round that exists (`format_below_rounds`), and no
+ * Swiss phase beside several rounds (`swiss_with_pool_rounds`). A League takes
  * individual Tournaments only (rulings 729, 981): the database refuses a live League link to a team
  * Tournament (`league_link_individual_only`), and a switch to team while a live link exists
  * (`league_link_blocks_team`). Each raises `check_violation` (23514) with the trigger's name first
@@ -41,6 +44,22 @@ const REFUSALS = [
     prefix: 'phase_fits_entrant_kind:',
     reason: 'team_tournament_not_supported',
     message: 'A team Tournament takes no double elimination and no Swiss phase yet.',
+  },
+  {
+    prefix: 'pool_round_above_format:',
+    reason: 'pool_round_above_format',
+    message:
+      "This pool round is beyond the Tournament's format: add the round to the format first.",
+  },
+  {
+    prefix: 'format_below_rounds:',
+    reason: 'format_below_rounds',
+    message: 'Delete the later pool rounds first: the format cannot have fewer rounds than exist.',
+  },
+  {
+    prefix: 'swiss_with_pool_rounds:',
+    reason: 'swiss_with_pool_rounds',
+    message: 'A Tournament with a Swiss phase has one pool round.',
   },
   {
     prefix: 'league_link_individual_only:',

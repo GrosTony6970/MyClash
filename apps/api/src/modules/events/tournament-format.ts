@@ -1,0 +1,135 @@
+import { ConflictException } from '@nestjs/common';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { z } from 'zod';
+import { tournamentFormatOf, type TournamentFormat } from '@myclash/types/tournament-format';
+import { databaseFailed } from '../../common/database-failed';
+
+/**
+ * A Tournament's format in a save (`PATCH /tournaments/:id`, `format`): its pool rounds, who goes on
+ * after each, and the ranking card (S2 part 2; `tournaments.format_json`, migration 0313).
+ *
+ * The schema refuses 400: a list of cuts whose length is not one less than the rounds, a number that
+ * goes on outside 2 to 500, and a cut after round 2 above the cut after round 1 (more would go on to
+ * round 3 than fought round 2). The save refuses 409 (`formatColumnOfSave`): a change of the cut of a
+ * round whose next round is drawn (`format_round_drawn`), and a change of the card once a bout of
+ * round 2 started (`ranking_card_settled`): spec, calls 8 and 19. The database refuses the rest:
+ * a format below a round that exists, several rounds beside a Swiss phase, several rounds on a team
+ * Tournament (0313, `entrantKindRefusal`).
+ *
+ * THE RACE, named: two organisers save the format at once; the last write wins, and the database
+ * still refuses a format below a round that exists. A round drawn between this read and the write
+ * takes the new cut: the Pools page then says that the round no longer agrees with the results.
+ */
+const roundCutSchema = z
+  .object({
+    goOn: z.number().int().min(2).max(500).nullable(),
+    by: z.enum(['overall', 'by-pool-place']),
+  })
+  .strict();
+
+export const tournamentFormatSchema = z
+  .object({
+    poolRounds: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    cuts: z.array(roundCutSchema),
+    ranking: z.enum(['last-round', 'stage-first', 'score-first']),
+  })
+  .strict()
+  .superRefine((format, ctx) => {
+    if (format.cuts.length !== format.poolRounds - 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['cuts'],
+        message: `A Tournament of ${format.poolRounds} pool rounds has ${format.poolRounds - 1} cuts.`,
+      });
+    }
+    const [afterFirst, afterSecond] = format.cuts;
+    if (
+      afterFirst?.goOn != null &&
+      afterSecond?.goOn != null &&
+      afterSecond.goOn > afterFirst.goOn
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['cuts', 1, 'goOn'],
+        message: 'More Fighters cannot go on to round 3 than fought round 2.',
+      });
+    }
+  });
+
+type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type AssertTrue<T extends true> = T;
+/** The schema and `@myclash/types/tournament-format` describe one shape: a drift stops the compile. */
+export type TournamentFormatSchemaIsTheContract = AssertTrue<
+  Exact<z.infer<typeof tournamentFormatSchema>, TournamentFormat>
+>;
+
+/** The started statuses of a bout: what makes the ranking card settled. */
+const STARTED = ['running', 'paused', 'completed'];
+
+interface RoundRow {
+  id: string;
+  round: number;
+  drawn_at: string | null;
+}
+
+async function poolRoundsOf(db: SupabaseClient, tournamentId: string): Promise<RoundRow[]> {
+  const { data, error } = await db
+    .from('phases')
+    .select('id, round, drawn_at')
+    .eq('tournament_id', tournamentId)
+    .eq('type', 'pool');
+  if (error) throw databaseFailed('the read of phases', error);
+  return (data ?? []) as RoundRow[];
+}
+
+async function anyBoutStarted(db: SupabaseClient, phaseId: string): Promise<boolean> {
+  const { data, error } = await db
+    .from('matches')
+    .select('id')
+    .eq('phase_id', phaseId)
+    .in('status', STARTED)
+    .limit(1);
+  if (error) throw databaseFailed('the read of matches', error);
+  return (data ?? []).length > 0;
+}
+
+const sameCut = (a: TournamentFormat['cuts'][number] | undefined, b: typeof a) =>
+  a?.goOn === b?.goOn && a?.by === b?.by;
+
+/**
+ * The `format_json` column of a save that sends `sent`; none when it sends none or the same format.
+ * Throws 409 when it changes the cut of a round whose next round is drawn, or the card once a bout
+ * of round 2 started.
+ */
+export async function formatColumnOfSave(
+  db: SupabaseClient,
+  tournamentId: string,
+  stored: unknown,
+  sent: TournamentFormat | undefined,
+): Promise<Record<string, unknown>> {
+  if (sent === undefined) return {};
+  const before = tournamentFormatOf(stored);
+  const cutsChanged = [0, 1].filter((at) => !sameCut(before.cuts[at], sent.cuts[at]));
+  const cardChanged = before.ranking !== sent.ranking;
+  if (cutsChanged.length === 0 && !cardChanged && before.poolRounds === sent.poolRounds) return {};
+  const rounds = await poolRoundsOf(db, tournamentId);
+  for (const at of cutsChanged) {
+    // `cuts[at]` decides who plays round `at + 2`.
+    const next = rounds.find((phase) => phase.round === at + 2);
+    if (next?.drawn_at) {
+      throw new ConflictException({
+        code: 'format_round_drawn',
+        round: at + 1,
+        message: `Round ${at + 2} is drawn already, so who goes on after round ${at + 1} cannot change.`,
+      });
+    }
+  }
+  const second = rounds.find((phase) => phase.round === 2);
+  if (cardChanged && second && (await anyBoutStarted(db, second.id))) {
+    throw new ConflictException({
+      code: 'ranking_card_settled',
+      message: 'A bout of round 2 has started, so the ranking card cannot change.',
+    });
+  }
+  return { format_json: sent };
+}

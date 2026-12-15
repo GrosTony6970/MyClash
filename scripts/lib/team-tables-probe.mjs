@@ -153,10 +153,9 @@ const CASES = [
 // A Registration of the seed's individual Tournament (forfeit-draw-probe.mjs's Fighter who forfeits).
 const REGISTRATION = 'cccccccc-0000-4000-8000-00000000000a';
 
-/** A phase, a copy of the rules, a Pool and a second team of the team Tournament, beside the seed's. */
+/** The seed's Pool phase of the team Tournament (one per round, 0313), a copy, a Pool, a 2nd team. */
 async function teamStage(sp) {
-  const [{ id: phase }] = await sp`INSERT INTO phases (tournament_id, type)
-                                   VALUES (${TEAM_TOURNAMENT}, 'pool') RETURNING id`;
+  const phase = '99999999-0000-4000-8000-00000000007a';
   const [{ id: copy }] =
     await sp`INSERT INTO match_rules (tournament_id, ruleset_code, ruleset_version, ruleset_config,
                                       scoring_config_json, digest)

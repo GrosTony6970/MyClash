@@ -12780,6 +12780,16 @@ export interface components {
       maxWaitlist?: number | null;
       /** @enum {string} */
       entrantKind?: 'individual' | 'team';
+      format?: {
+        poolRounds: 1 | 2 | 3;
+        cuts: {
+          goOn: number | null;
+          /** @enum {string} */
+          by: 'overall' | 'by-pool-place';
+        }[];
+        /** @enum {string} */
+        ranking: 'last-round' | 'stage-first' | 'score-first';
+      };
       teamDefaultSize?: number | null;
       blindLineUp?: boolean;
       teamRules?: (

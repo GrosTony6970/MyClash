@@ -52,9 +52,16 @@ const KIND_REFUSALS: RefusalKeys = {
     league_link_blocks_team: 'organizer.tournaments.kind.leagueBlocksTeam',
     kind_locked_by_phase: 'organizer.tournaments.kind.lockedByPhase',
     entrant_kind_settled: 'organizer.tournaments.kind.settled',
+    // A Tournament's pool rounds kept inside its format (0313).
+    pool_round_above_format: 'organizer.tournaments.poolRounds.refusal.roundAboveFormat',
+    format_below_rounds: 'organizer.tournaments.poolRounds.refusal.belowRounds',
+    swiss_with_pool_rounds: 'organizer.tournaments.poolRounds.refusal.swissWithRounds',
   },
   code: {
     entrant_kind_field: 'organizer.tournaments.kind.fieldRefused',
+    // A change of the format a drawn round or a started bout of round 2 settled (`tournament-format.ts`).
+    format_round_drawn: 'organizer.tournaments.poolRounds.refusal.roundDrawn',
+    ranking_card_settled: 'organizer.tournaments.poolRounds.refusal.cardSettled',
     // The default team size against the size rule, said from the Tournament tab's side (slice 7a, Call 39).
     team_default_size_outside_rule: DEFAULT_SIZE_BASICS,
   },

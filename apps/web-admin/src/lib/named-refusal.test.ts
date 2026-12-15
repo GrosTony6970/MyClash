@@ -62,6 +62,30 @@ describe('the kind of a Tournament with a phase (ruling 1101)', () => {
   });
 });
 
+describe("the refusals of a Tournament's pool rounds (0313)", () => {
+  const coded = (code: string): ApiFailure => ({
+    kind: 'http',
+    status: 409,
+    detail: 'An English sentence from the API.',
+    code,
+    details: { round: 1 },
+    validationErrors: null,
+  });
+
+  it.each([
+    [conflict('pool_round_above_format'), "This pool round is beyond the tournament's format."],
+    [conflict('format_below_rounds'), 'Delete the later pool rounds first'],
+    [conflict('swiss_with_pool_rounds'), 'A tournament with a Swiss phase has one pool round.'],
+    [coded('format_round_drawn'), 'The next round is drawn already'],
+    [coded('ranking_card_settled'), 'A bout of round 2 has started'],
+  ])('names each in English and in French', (failure, english) => {
+    expect(kindRefusal(failure, en)).toContain(english);
+    const french = kindRefusal(failure, fr);
+    expect(french).not.toBeNull();
+    expect(french).not.toBe(kindRefusal(failure, en));
+  });
+});
+
 describe('refusalKey reads the top-level code at any status', () => {
   const keys = { conflict: { a_reason: 'k.reason' }, code: { a_code: 'k.code' } };
   const coded = (status: number, code: string | null, details = null): ApiFailure => ({

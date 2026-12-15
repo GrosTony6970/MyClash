@@ -944,6 +944,18 @@ export const organizer = {
       lockedByPhase:
         "Supprimez d'abord les poules et le tableau : un tournoi garde son type dès qu'il a des poules ou un tableau.",
     },
+    poolRounds: {
+      refusal: {
+        roundAboveFormat:
+          "Ce tour de poules dépasse la formule du tournoi. Ajoutez d'abord ce tour à la formule.",
+        belowRounds:
+          "Supprimez d'abord les tours de poules suivants : la formule ne peut pas avoir moins de tours que le tournoi.",
+        swissWithRounds: 'Un tournoi avec une phase suisse a un seul tour de poules.',
+        roundDrawn:
+          'Le tour suivant est déjà tiré : qui continue après ce tour ne peut plus changer.',
+        cardSettled: 'Un assaut du tour 2 a commencé : le classement ne peut plus changer.',
+      },
+    },
     wizard: {
       eyebrow: 'Nouveau tournoi',
       title: 'Créer un tournoi',

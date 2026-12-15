@@ -166,6 +166,10 @@
       "types": "./dist/storage-refused.d.ts",
       "default": "./dist/storage-refused.js"
     },
+    "./tournament-format": {
+      "types": "./dist/tournament-format.d.ts",
+      "default": "./dist/tournament-format.js"
+    },
     "./tournament-query-refusals": {
       "types": "./dist/tournament-query-refusals.d.ts",
       "default": "./dist/tournament-query-refusals.js"

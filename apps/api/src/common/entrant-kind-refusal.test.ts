@@ -102,6 +102,30 @@ describe('entrantKindRefusal', () => {
     });
   });
 
+  // 0313's three refusals, as its `raise exception` writes them.
+  it.each([
+    [
+      'pool_round_above_format: Tournament 0b8f… has 1 pool round(s), so it takes no Pool phase of round 2',
+      'pool_round_above_format',
+    ],
+    [
+      'format_below_rounds: Tournament 0b8f… has a Pool phase of round 2, so its format keeps 2 pool rounds at least',
+      'format_below_rounds',
+    ],
+    [
+      'swiss_with_pool_rounds: Tournament 0b8f… has 2 pool rounds, and a Swiss phase follows one round only',
+      'swiss_with_pool_rounds',
+    ],
+    [
+      'swiss_with_pool_rounds: Tournament 0b8f… has a Swiss phase, so it keeps one pool round',
+      'swiss_with_pool_rounds',
+    ],
+  ])('names a pool round the format does not take: %s', (message, reason) => {
+    const refusal = entrantKindRefusal({ code: '23514', message });
+    expect(refusal?.getStatus()).toBe(409);
+    expect(refusal?.getResponse()).toMatchObject({ reason });
+  });
+
   it('leaves another check violation to its caller', () => {
     expect(
       entrantKindRefusal({ code: '23514', message: 'new row violates check "teams_size_range"' }),

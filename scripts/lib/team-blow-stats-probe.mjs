@@ -14,6 +14,7 @@
 import { BOUT, isolated, TOURNAMENT } from './match-rules-probe-kit.mjs';
 
 const TEAM_TOURNAMENT = '77777777-0000-4000-8000-00000000007a';
+const TEAM_POOL_PHASE = '99999999-0000-4000-8000-00000000007a';
 const TEAM = '7ea00000-0000-4000-8000-00000000000a';
 // The seed's Registration of the individual Tournament: Probe Fighter (rls-probe-seed.sql).
 const REGISTRATION = 'cccccccc-0000-4000-8000-00000000000a';
@@ -40,8 +41,8 @@ export async function teamBlowStatsFailures(tx) {
   const failures = [];
 
   await isolated(tx, async (sp) => {
-    const [{ id: phase }] = await sp`INSERT INTO phases (tournament_id, type)
-                                     VALUES (${TEAM_TOURNAMENT}, 'pool') RETURNING id`;
+    // The seed's Pool phase of the team Tournament: it has one per pool round (0313).
+    const phase = TEAM_POOL_PHASE;
     const [{ id: copy }] =
       await sp`INSERT INTO match_rules (tournament_id, ruleset_code, ruleset_version, ruleset_config,
                                         scoring_config_json, digest)

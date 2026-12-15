@@ -935,6 +935,18 @@ export const organizer = {
       lockedByPhase:
         'Delete the Pools and the bracket first: a tournament keeps its kind once it has Pools or a bracket.',
     },
+    poolRounds: {
+      refusal: {
+        roundAboveFormat:
+          "This pool round is beyond the tournament's format. Add the round to the format first.",
+        belowRounds:
+          'Delete the later pool rounds first: the format cannot have fewer rounds than the tournament has.',
+        swissWithRounds: 'A tournament with a Swiss phase has one pool round.',
+        roundDrawn:
+          'The next round is drawn already, so who goes on after this round cannot change.',
+        cardSettled: 'A bout of round 2 has started, so the ranking cannot change.',
+      },
+    },
     wizard: {
       eyebrow: 'New tournament',
       title: 'Create a tournament',
