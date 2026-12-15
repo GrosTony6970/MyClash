@@ -23,6 +23,13 @@ const input = (
 
 const ranks = (pool: readonly string[]) => pool.map((id) => Number(id.slice(1)));
 
+/**
+ * The seeds of the 40-Fighter draw test. Of seeds 1 to 40, the random search alone stops short of a
+ * cheaper swap at 2 and 23 (23 is the simulation's find); 1 and 3 never did. Each seed checks about
+ * 650 swaps: all 40 took 10 s on CI, over the 5 s a test may take.
+ */
+const SEEDS = [1, 2, 3, 23];
+
 describe('roundPoolSizes', () => {
   it('14 in 4: 4, 4, 3, 3', () => {
     expect(roundPoolSizes(14, 4)).toEqual([4, 4, 3, 3]);
@@ -139,7 +146,7 @@ describe('drawRound', () => {
 
   it('40 Fighters of 8 clubs in 6 Pools: the draw ends where no swap lowers its cost', () => {
     const entrants = field(40, (i) => `club-${i % 8}`);
-    for (let seed = 1; seed <= 40; seed++) {
+    const stopsShort = (seed: number) => {
       const search = searchRound(
         input({ entrants, sizes: roundPoolSizes(40, 6), keepClubsApart: true, seed }),
       );
@@ -147,17 +154,17 @@ describe('drawRound', () => {
         computeCost(slots, search.fighters, search.poolCount, search.settings, search.costs);
       const now = cost(search.slots);
       const { slots } = search;
-      const cheaper = slots.flatMap((a, i) =>
-        slots.slice(i + 1).flatMap((b, k) => {
-          if (a.poolIndex === b.poolIndex) return [];
+      return slots.some((a, i) =>
+        slots.slice(i + 1).some((b, k) => {
+          if (a.poolIndex === b.poolIndex) return false;
           const swapped = [...slots];
           swapped[i] = { ...b, entrantId: a.entrantId };
           swapped[i + 1 + k] = { ...a, entrantId: b.entrantId };
-          return cost(swapped) < now ? [`${a.entrantId} <-> ${b.entrantId}`] : [];
+          return cost(swapped) < now;
         }),
       );
-      expect(cheaper, `seed ${seed}`).toEqual([]);
-    }
+    };
+    expect(SEEDS.filter(stopsShort)).toEqual([]);
   });
 
   it('the same seed draws the same Pools', () => {
