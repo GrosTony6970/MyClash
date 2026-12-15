@@ -5,6 +5,7 @@ import {
   mockSupabase as sharedMockSupabase,
   selectsFor,
 } from '../../common/testing/supabase-chain';
+import { computeFinalRanking, type FinalRankingEntry } from '@myclash/types';
 import type { BracketSideWire, BracketSlotWire } from '@myclash/types/bracket-side';
 import { EventStatsService } from './event-stats.service';
 
@@ -54,12 +55,24 @@ const overview = (o: Partial<Record<string, unknown>> = {}) => ({
   ...o,
 });
 
+/** The one owner of the final places: its podium is the statistics' (Task 4). */
+function placementOf(rankingByTournament: Record<string, FinalRankingEntry[]> = {}) {
+  return {
+    getFinalRanking: vi.fn(async (id: string) => {
+      const entries = rankingByTournament[id] ?? [];
+      return { decided: entries.length > 0, source: 'bracket', entries };
+    }),
+  };
+}
+
 function makeService(opts: {
   supabase?: unknown;
   orgs?: ReturnType<typeof makeOrgs>;
   overviewByTournament?: Record<string, ReturnType<typeof overview>>;
   standingsHeaderByTournament?: Record<string, Record<string, unknown>>;
   bracketSlotsByTournament?: Record<string, BracketSlotWire[]>;
+  /** The final ranking the placement service answers, by Tournament id. */
+  rankingByTournament?: Record<string, FinalRankingEntry[]>;
   uniqueCounts?: { uniqueFighters: number; uniqueReferees: number };
   targetRowsByTournament?: Record<string, unknown[]>;
 }) {
@@ -89,14 +102,16 @@ function makeService(opts: {
       rows: [],
     })),
   };
+  const placement = placementOf(opts.rankingByTournament);
   const service = new EventStatsService(
     (opts.supabase ?? mockSupabase) as never,
     orgs as never,
     events as never,
     stats as never,
     poolStandings as never,
+    placement as never,
   );
-  return { service, orgs, events, stats, poolStandings };
+  return { service, orgs, events, stats, poolStandings, placement };
 }
 
 describe('EventStatsService', () => {
@@ -249,7 +264,11 @@ describe('EventStatsService', () => {
       },
       referee_assignments: { data: [], error: null },
     });
-    const { service } = makeService({ bracketSlotsByTournament: { t1s: [final] } });
+    // The final ranking of that bracket, as the placement service makes it.
+    const { service } = makeService({
+      bracketSlotsByTournament: { t1s: [final] },
+      rankingByTournament: { t1: computeFinalRanking([final], [], null) },
+    });
 
     const res = await service.getEventStatistics('e1', 'user-1');
 

@@ -2987,13 +2987,13 @@ export const organizer = {
     breadcrumbEvent: 'Event',
     title: 'Final ranking',
     subtitle:
-      'Bracket placement — fighters eliminated in the same round are separated by their pool score.',
+      'Bracket placement — fighters eliminated in the same round are separated by the Pool standings.',
     subtitleTeam:
-      'Bracket placement — teams eliminated in the same round are separated by their pool score.',
+      'Bracket placement — teams eliminated in the same round are separated by the Pool standings.',
     printPdf: 'Print / PDF',
     loading: 'Loading…',
-    noBracket: 'No bracket for this tournament yet.',
-    emptyRanking: 'The final ranking appears once bracket matches are played.',
+    emptyRanking:
+      'The final ranking appears once the tournament is decided: its bracket played, or with no bracket, its last pool round over.',
     colRank: 'Rank',
     colFighter: 'Fighter',
     colTeam: 'Team',

@@ -4,11 +4,20 @@ import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accentClassFor } from '@myclash/ui';
+import { computeFinalRanking } from '@myclash/types';
 import type { BracketSideWire } from '@myclash/types/bracket-side';
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { BracketLive } from './BracketLive';
 import { FinalRankingTab } from './FinalRankingTab';
 import { derivePodium, type BracketSlot } from './tournament-data';
+
+/** The final places of a bracket, as `GET final-ranking` answers them. */
+const placesOf = (slots: BracketSlot[]) => ({
+  decided: true,
+  source: 'bracket',
+  entries: computeFinalRanking(slots, [], null),
+  livePhaseId: null,
+});
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 // The live refetch needs a websocket; the bracket is drawn from one read.
@@ -97,12 +106,13 @@ describe('the final ranking tab of a team Tournament', () => {
   async function draw(slots: BracketSlot[]) {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ rows: [] }) })),
+      // The API's final places of that bracket (`GET final-ranking`).
+      vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(placesOf(slots)) })),
     );
     await act(async () => {
       root.render(
         <I18nProvider locale="en">
-          <FinalRankingTab isTournamentCompleted tournamentId="t-1" bracketSlots={slots} />
+          <FinalRankingTab tournamentId="t-1" bracketSlots={slots} />
         </I18nProvider>,
       );
     });

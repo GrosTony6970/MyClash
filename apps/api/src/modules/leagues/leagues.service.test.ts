@@ -1939,6 +1939,31 @@ describe('LeaguesService placement-driven contributions', () => {
     },
   };
 
+  // A standings read that fails is not "no Pools" (Task 4): before, the placement read it as an
+  // empty field, and the recompute replaced the Tournament's League rows with none.
+  it('fails the recompute when the final places cannot be read, and keeps the rows', async () => {
+    const placement = {
+      getTournamentPlacements: vi.fn().mockRejectedValue(new Error('the read of matches: timeout')),
+    };
+    const reads = { service: { from: vi.fn() } };
+    const service = new LeaguesService(
+      reads as never,
+      {} as never,
+      { toTournamentContributions: vi.fn() } as never,
+      placement as never,
+    );
+
+    const recomputed = (
+      service as unknown as {
+        recomputeLink: (l: string, t: unknown, g: string | null, c: unknown) => Promise<void>;
+      }
+    ).recomputeLink('L1', STANDARD_TOURNAMENT, null, config);
+
+    await expect(recomputed).rejects.toThrow('the read of matches: timeout');
+    // No write of league rows: nothing was deleted or replaced.
+    expect(reads.service.from).not.toHaveBeenCalled();
+  });
+
   it('contributes nothing while the tournament is undecided (scoring engine untouched)', async () => {
     const placement = {
       getTournamentPlacements: vi

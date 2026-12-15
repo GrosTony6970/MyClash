@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTranslator, getMessages } from '@myclash/i18n';
 import { MedalPodium } from '@myclash/ui';
+import { computeFinalRanking } from '@myclash/types';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { FinalRankingTab } from './FinalRankingTab';
@@ -143,13 +144,14 @@ describe('a team`s name leads to its page', () => {
 
   it('in the final ranking', async () => {
     await draw(
-      <FinalRankingTab
-        isTournamentCompleted
-        tournamentId="t1"
-        bracketSlots={[TEAM_FINAL]}
-        teamHrefs={HREFS}
-      />,
-      { rows: [] },
+      <FinalRankingTab tournamentId="t1" bracketSlots={[TEAM_FINAL]} teamHrefs={HREFS} />,
+      // The API's final places of that bracket (`GET final-ranking`).
+      {
+        decided: true,
+        source: 'bracket',
+        entries: computeFinalRanking([TEAM_FINAL], [], null),
+        livePhaseId: null,
+      },
     );
 
     expect(linksOf(container.querySelector('tbody')!)).toEqual([

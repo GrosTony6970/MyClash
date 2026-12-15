@@ -272,17 +272,8 @@ export default function PersonalTournamentPage() {
               visible: finalRankingTabVisible,
               panel: (
                 <FinalRankingTab
-                  isTournamentCompleted={
-                    Boolean(podium?.gold && podium?.silver) || Boolean(data.swissFinalized)
-                  }
                   tournamentId={tournament.id}
                   bracketSlots={bracketSlots}
-                  phaseType={data.phaseType}
-                  wbRounds={data.wbRounds}
-                  lbRounds={data.lbRounds}
-                  secondChanceTarget={data.secondChanceTarget}
-                  bronzeMatch={data.bronzeMatch}
-                  repechageEntryRound={data.repechageEntryRound}
                   highlightSideId={highlightSideId}
                 />
               ),

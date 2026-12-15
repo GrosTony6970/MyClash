@@ -63,8 +63,10 @@ function hub() {
   };
   const people = new PeopleContextService(
     supabase as never,
-    { getPoolStandings: vi.fn().mockResolvedValue({ rows: [] }) } as never,
-    { getTournamentBracket: vi.fn().mockResolvedValue({ slots: [] }) } as never,
+    { overallTable: vi.fn().mockResolvedValue({ rows: [] }) } as never,
+    {
+      getTournamentPlacements: vi.fn().mockResolvedValue({ ordered: [], decided: false }),
+    } as never,
     follows as never,
   );
   const auth = { getAuthUser: vi.fn().mockResolvedValue({ id: VIEWER }) };

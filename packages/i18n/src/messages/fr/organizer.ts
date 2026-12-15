@@ -2960,13 +2960,13 @@ export const organizer = {
     breadcrumbEvent: 'Événement',
     title: 'Classement final',
     subtitle:
-      'Placement au tableau — les combattants éliminés au même tour sont départagés par leur score de poule.',
+      'Placement au tableau — les combattants éliminés au même tour sont départagés par le classement des poules.',
     subtitleTeam:
-      'Placement au tableau — les équipes éliminées au même tour sont départagées par leur score de poule.',
+      'Placement au tableau — les équipes éliminées au même tour sont départagées par le classement des poules.',
     printPdf: 'Imprimer / PDF',
     loading: 'Chargement…',
-    noBracket: 'Aucun tableau pour ce tournoi pour le moment.',
-    emptyRanking: 'Le classement final apparaît une fois les matchs du tableau joués.',
+    emptyRanking:
+      'Le classement final apparaît une fois le tournoi décidé : son tableau joué, ou sans tableau, son dernier tour de poules terminé.',
     colRank: 'Rang',
     colFighter: 'Combattant',
     colTeam: 'Équipe',

@@ -11,7 +11,7 @@
  */
 
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { computeFinalRanking, rankingBracketShape } from '@myclash/types';
+import type { FinalRankingAnswer } from '@myclash/types';
 import { SupabaseService } from '../supabase/supabase.service';
 import { CLOCK_SKEW_REPORT_MS } from '../events/clock-reconciliation';
 import {
@@ -27,6 +27,8 @@ import { StatsService } from '../stats/stats.service';
 import { aggregateTargetValues, type TargetValueRow } from '../stats/target-value-stats';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
+// Value import ON PURPOSE: `import type` erases the DI metadata Nest needs.
+import { TournamentPlacementService } from '../tournament-placement/tournament-placement.service';
 import {
   buildRefereeStats,
   declarantMatchIdsOf,
@@ -75,18 +77,17 @@ function roundPct(part: number, whole: number): number {
 }
 
 /**
- * Top three from a public-standings payload's bracket.
- *
- * The bracket SHAPE has to be passed through: a double-elim podium reads the
- * last PLAYED grand final (an enabled-but-unplayed reset would otherwise read
- * as an undecided bracket and blank the podium), and its 3rd place is the
- * losers-bracket final's loser rather than a bronze-match winner.
+ * Top three of the final ranking (`TournamentPlacementService`, the one owner of the final places).
+ * Before, the podium was made here from the bracket alone, with no Pool standings: two semi-final
+ * losers with no bronze bout were parted by their names, and a Tournament with no bracket had none.
  */
-function topThreeFrom(standings: PublicStandings | null): TournamentStatSummary['podium'] {
+function topThreeFrom(
+  standings: PublicStandings | null,
+  ranking: FinalRankingAnswer,
+): TournamentStatSummary['podium'] {
   // A Tournament not published yet sends no bracket and no shape: no podium.
   if (!standings || !('phaseType' in standings)) return [];
-  // The slots as the public read declares them (`BracketSlotWire`): a team's podium names the team.
-  return computeFinalRanking(standings.bracketSlots, [], null, rankingBracketShape(standings))
+  return ranking.entries
     .slice(0, 3)
     .map((e) => ({ place: e.place, fighterName: e.fighterName, club: e.clubAbbrev ?? null }));
 }
@@ -99,6 +100,7 @@ export class EventStatsService {
     private readonly events: EventsService,
     private readonly stats: StatsService,
     private readonly poolStandings: PoolStandingsService,
+    private readonly placement: TournamentPlacementService,
   ) {}
 
   // ── Public API ────────────────────────────────────────────────────────────
@@ -250,7 +252,7 @@ export class EventStatsService {
     tournament: TournamentRow,
     userId: string,
   ): Promise<TournamentStatSummary> {
-    const [overview, standings] = await Promise.all([
+    const [overview, standings, ranking] = await Promise.all([
       this.stats.getTournamentOverview(tournament.id),
       // Reuse the tested public assembly for header counts + bracket → podium.
       // The REAL caller, not a stand-in: that assembly hides an unannounced
@@ -259,10 +261,11 @@ export class EventStatsService {
       event.slug
         ? this.events.getPublicTournamentStandings(event.slug, tournament.slug, asMember(userId))
         : Promise.resolve(null),
+      this.placement.getFinalRanking(tournament.id),
     ]);
 
     const header = (standings?.tournament as Record<string, unknown> | undefined) ?? {};
-    const podium = topThreeFrom(standings);
+    const podium = topThreeFrom(standings, ranking);
 
     // Header participant/completed counts are the canonical "registered" figures
     // (match the public tournament card); overview.matchCount is the non-voided

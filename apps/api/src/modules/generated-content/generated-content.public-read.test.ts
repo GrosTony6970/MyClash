@@ -113,7 +113,7 @@ function build(overrides: Record<string, TableSeed> = {}) {
   const supabase = { service: db.service };
   const orgs = new OrganizationsService(supabase as never);
   const types = [
-    new TournamentRecapType(supabase as never, {} as never, orgs),
+    new TournamentRecapType(supabase as never, {} as never, orgs, {} as never),
     new OrganizerContentType(supabase as never, orgs),
     new FighterInsightType(supabase as never, {} as never),
   ];

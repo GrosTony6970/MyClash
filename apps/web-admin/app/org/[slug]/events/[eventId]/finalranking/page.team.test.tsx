@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@myclash/ui';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
+import { computeFinalRanking } from '@myclash/types';
 import type { BracketSideWire, TournamentBracketSlotWire } from '@myclash/types/bracket-side';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import FinalRankingPage from './page';
@@ -97,7 +98,13 @@ function serve(kind: 'team' | 'individual') {
         bronzeSlotId: null,
         slots: [FINAL],
       },
-      '/api/v1/tournaments/t1/pool-standings?mode=overall': { rows: [] },
+      // The API's final places of that bracket, as `GET final-ranking` makes them.
+      '/api/v1/tournaments/t1/final-ranking': {
+        decided: true,
+        source: 'bracket',
+        entries: computeFinalRanking([FINAL], [], null),
+        livePhaseId: 'ph1',
+      },
     };
     if (!(path in answers)) throw new Error(`unexpected request ${path}`);
     return { ok: true, data: answers[path] } as never;
@@ -168,16 +175,16 @@ describe('Final ranking of a team Tournament', () => {
     expect(headers()).not.toContain('Team');
   });
 
-  it('says teams, not fighters, are separated by their pool score', async () => {
+  it('says teams, not fighters, are separated by the Pool standings', async () => {
     await openPage('team');
     expect(container.textContent).toContain(
-      'Bracket placement — teams eliminated in the same round are separated by their pool score.',
+      'Bracket placement — teams eliminated in the same round are separated by the Pool standings.',
     );
     expect(container.textContent).not.toContain('fighters eliminated');
 
     await openPage('team', 'fr');
     expect(container.textContent).toContain(
-      'Placement au tableau — les équipes éliminées au même tour sont départagées par leur score de poule.',
+      'Placement au tableau — les équipes éliminées au même tour sont départagées par le classement des poules.',
     );
   });
 
@@ -207,10 +214,57 @@ describe('Final ranking of a team Tournament', () => {
     expect(lines[0]).toBe('Rank,Fighter,Club,Result,Pool score');
   });
 
+  // Decision 41: no bracket, the last pool round over; before, the page said "no bracket yet".
+  it('shows the places of a Tournament with no bracket, once its last pool round is over', async () => {
+    const pool = (entrantId: string, name: string, place: number) => ({
+      place,
+      entrantId,
+      kind: 'individual',
+      fighterName: name,
+      clubAbbrev: null,
+      colour: null,
+      poolScore: 3 - place,
+      resultKind: 'pool',
+    });
+    vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string) => {
+      const answers: Record<string, unknown> = {
+        '/api/v1/events/ev1/tournaments': [{ id: 't1', name: 'Longsword', entrant_kind: null }],
+        '/api/v1/tournaments/t1/bracket': null,
+        '/api/v1/tournaments/t1/final-ranking': {
+          decided: true,
+          source: 'pools',
+          entries: [pool('r1', 'Ada', 1), pool('r2', 'Grace', 2)],
+          livePhaseId: 'pool-phase-2',
+        },
+      };
+      if (!(path in answers)) throw new Error(`unexpected request ${path}`);
+      return { ok: true, data: answers[path] } as never;
+    });
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <ToastProvider>
+            <FinalRankingPage />
+          </ToastProvider>
+        </I18nProvider>,
+      );
+    });
+    for (let i = 0; i < 5; i++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+
+    const rows = [...container.querySelectorAll('tbody tr')].map((tr) => tr.textContent);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('Ada');
+    expect(rows[1]).toContain('Grace');
+  });
+
   it('keeps the fighters subtitle on an individual Tournament', async () => {
     await openPage('individual');
     expect(container.textContent).toContain(
-      'Bracket placement — fighters eliminated in the same round are separated by their pool score.',
+      'Bracket placement — fighters eliminated in the same round are separated by the Pool standings.',
     );
   });
 });

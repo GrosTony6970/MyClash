@@ -16,9 +16,17 @@ import { MeAIController } from './me-ai.controller';
 import { FighterInsightType } from './types/fighter-insight.type';
 import { OrganizerContentType } from './types/organizer-content.type';
 import { TournamentRecapType } from './types/tournament-recap.type';
+import { TournamentPlacementModule } from '../tournament-placement/tournament-placement.module';
 
 @Module({
-  imports: [SupabaseModule, AIUsageModule, AIProvidersModule, EventsModule, OrganizationsModule],
+  imports: [
+    SupabaseModule,
+    AIUsageModule,
+    AIProvidersModule,
+    EventsModule,
+    OrganizationsModule,
+    TournamentPlacementModule,
+  ],
   controllers: [GeneratedContentController, PublicGeneratedContentController, MeAIController],
   providers: [
     GeneratedContentService,

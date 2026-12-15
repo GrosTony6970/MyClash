@@ -9,12 +9,12 @@
  *   1. Champion  = winner of the Final
  *   2. Runner-up = loser of the Final
  *   3rd / 4th    = winner / loser of the Bronze (3rd-place) match, when one
- *                  exists; otherwise the two Semi-final losers, ranked by pool
- *                  score (so the rule "separate same-phase fighters by pool
- *                  score" still applies when there's no playoff).
+ *                  exists; otherwise the two Semi-final losers, ranked by the
+ *                  Pool standings (so the rule "separate same-phase fighters by
+ *                  the Pool standings" still applies when there's no playoff).
  *   then         = the losers of each earlier round, grouped by the round they
  *                  were eliminated in (deepest first), and WITHIN a round
- *                  ordered by pool score (descending), name as a stable
+ *                  ordered by the Pool standings (decision 40), name as a stable
  *                  fallback.
  *
  * DOUBLE ELIMINATION order lives in `final-ranking-double-elim.ts` — it varies
@@ -46,6 +46,7 @@ import { extractBronzeMatch } from './bracket-bronze';
 import { orderDoubleElim } from './final-ranking-double-elim';
 
 export type {
+  FinalRankingAnswer,
   FinalRankingBracketSection,
   FinalRankingEntry,
   FinalRankingResultKind,
@@ -89,7 +90,7 @@ function orderSingleElim(slots: RankingSlot[], bronzeSlotId: string | null, r: R
   // Everyone else in the bracket: grouped by the round they lost in (the Final
   // is already handled). With a bronze match the Semi-final losers are already
   // placed (3rd/4th) and skipped here; without one they fall into the
-  // maxRound-1 group and get separated by pool score.
+  // maxRound-1 group and get separated by the Pool standings.
   const byRound = losersByRound(
     mainSlots.filter((s) => s.round !== maxRound),
     r,
@@ -160,10 +161,10 @@ export function computeFinalRanking(
   if (!decided) return [];
 
   // Tail: everyone who competed in the pools but never reached the bracket,
-  // ranked by pool score. Kept strictly below all bracket entrants.
+  // ranked by the Pool standings. Kept strictly below all bracket entrants.
   const nonBracket = poolEntries
     .filter((e) => !bracketSideIds.has(e.entrantId) && !r.has(e.entrantId))
-    .sort(r.byPoolScore);
+    .sort(r.byPoolOrder);
   for (const e of nonBracket) r.push(e, 'pool');
 
   return r.entries;

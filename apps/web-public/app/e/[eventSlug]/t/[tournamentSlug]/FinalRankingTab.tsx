@@ -3,57 +3,29 @@
 /**
  * Final Ranking — the public mirror of the admin Final ranking page. Renders
  * the same tokenized table (Rank / Fighter / Result / Pool score, medals on the
- * top 3, club pills) using the SHARED `computeFinalRanking` from `@myclash/ui`,
- * so the public order matches the admin exactly — including the "Pools" tail of
- * fighters who competed but never reached the bracket.
- *
- * Pool scores come from the overall pool-standings endpoint (fetched client-
- * side, same as StandingsView); the ranking itself is derived from the bracket
- * slots already passed in by the page SSR.
+ * top 3, club pills) from the final places the API makes
+ * (`GET /tournaments/:id/final-ranking`): the same list as the admin page, the
+ * League and the careers, and with no bracket, the last pool round's places
+ * (decision 41). The bracket slots the page SSR passes name the rounds only.
  *
  * Visibility on the parent TournamentTabs is always TRUE so visitors know the
- * section exists; the content gates on the bracket actually being decided.
+ * section exists; the content waits until the Tournament is decided.
  */
 
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import { useEffect, useState } from 'react';
 
-import {
-  computeFinalRanking,
-  isOwnSide,
-  rankingBracketShape,
-  roundGroupName,
-  TeamChip,
-  type FinalRankingEntry,
-  type PoolEntry,
-} from '@myclash/ui';
+import { isOwnSide, roundGroupName, TeamChip, type FinalRankingEntry } from '@myclash/ui';
+import type { FinalRankingAnswer } from '@myclash/types';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { SelfRowFocus } from './SelfRowFocus';
 import { sideName, type TeamHrefs } from '../../_components/team-link';
-import type { PoolStandingsRow, SwissStandingsWireRow } from '@myclash/types/pool-standings';
 import type { BracketSlot } from './page';
-import type { TournamentPhaseType } from './tournament-data';
 
 interface Props {
-  /**
-   * True when the bracket has a decided champion + runner-up. Drives whether
-   * the ranking renders, or a "not ready yet" placeholder.
-   */
-  isTournamentCompleted: boolean;
   tournamentId: string;
+  /** The bracket's slots: their rounds name the round of a loss. */
   bracketSlots: BracketSlot[];
-  /** Phase format. Double-elim is ranked by losers-bracket exit, not by the
-   *  round of a fighter's first loss; `'swiss'` has no bracket at all and is
-   *  ordered by the Swiss standings. Absent → single-elim. */
-  phaseType?: TournamentPhaseType;
-  wbRounds?: number | null;
-  lbRounds?: number | null;
-  /** Bronze mode reads gold/silver off the winners-bracket final instead of a
-   *  grand final, and a repechage cutoff makes pre-cutoff winners-bracket
-   *  losses final — both change the order, so both must reach the ranking. */
-  secondChanceTarget?: 'gold' | 'bronze' | null;
-  bronzeMatch?: boolean | null;
-  repechageEntryRound?: number | null;
   /** Personal space: mark the viewer's own row with a "YOU" chip. */
   highlightSideId?: string | null;
   /** Each team's page by its side key: its name is a link (A7). None in the personal space. */
@@ -69,69 +41,39 @@ function YouChip({ label }: { label: string }) {
   );
 }
 
-export function FinalRankingTab({
-  isTournamentCompleted,
-  tournamentId,
-  bracketSlots,
-  phaseType,
-  wbRounds,
-  lbRounds,
-  secondChanceTarget,
-  bronzeMatch,
-  repechageEntryRound,
-  highlightSideId,
-  teamHrefs,
-}: Props) {
+export function FinalRankingTab({ tournamentId, bracketSlots, highlightSideId, teamHrefs }: Props) {
   const { t } = useI18n();
 
-  const [poolEntries, setPoolEntries] = useState<PoolEntry[]>([]);
+  // Undefined while the first read runs; null when it failed.
+  const [answer, setAnswer] = useState<FinalRankingAnswer | null | undefined>(undefined);
 
-  // The entries the ranking is built from. Resolve client-side:
-  // getPublicApiUrl() returns the browser-reachable public URL (a server-passed prop
-  // would be the docker-internal host, unreachable from the browser).
-  //
-  // A Swiss phase reads its OWN standings, not the pool ones. They arrive
-  // already ranked by the phase's tiebreak chain and `computeFinalRanking`
-  // takes them in that order — asking pool-standings for a Swiss-only
-  // tournament returns nothing at all, and the tab would say "computing"
-  // forever.
+  // Resolved client-side: getPublicApiUrl() returns the browser-reachable public URL (a
+  // server-passed prop would be the docker-internal host, unreachable from the browser).
   useEffect(() => {
     const controller = new AbortController();
     const apiUrl = getPublicApiUrl();
-    const endpoint =
-      phaseType === 'swiss'
-        ? `${apiUrl}/api/v1/tournaments/${tournamentId}/swiss-standings`
-        : `${apiUrl}/api/v1/tournaments/${tournamentId}/pool-standings?mode=overall`;
-    void fetch(endpoint, { cache: 'no-store', signal: controller.signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        const rows =
-          (data as { rows?: Array<PoolStandingsRow | SwissStandingsWireRow> } | null)?.rows ?? [];
-        setPoolEntries(
-          rows.map((row) => {
-            const raw = row.stats?.['score'];
-            const n = typeof raw === 'number' ? raw : Number(raw);
-            // A Swiss row has no kind: Swiss has no team path, every row is a Fighter.
-            const pool = 'kind' in row ? row : null;
-            return {
-              entrantId: row.entrantId,
-              kind: pool?.kind ?? 'individual',
-              fighterName: row.displayName,
-              clubAbbrev: row.club?.abbreviation ?? row.club?.name ?? null,
-              colour: pool?.colour ?? null,
-              poolScore: Number.isFinite(n) ? n : null,
-            };
-          }),
-        );
-      })
+    void fetch(`${apiUrl}/api/v1/tournaments/${tournamentId}/final-ranking`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? (r.json() as Promise<FinalRankingAnswer>) : null))
+      .then(setAnswer)
       .catch(() => {
-        // Swallow — a bracket ranking still renders from slot data, just
-        // without pool scores / the non-bracket tail.
+        if (!controller.signal.aborted) setAnswer(null);
       });
     return () => controller.abort();
-  }, [tournamentId, phaseType]);
+  }, [tournamentId]);
 
-  if (!isTournamentCompleted) {
+  if (answer === undefined) {
+    return (
+      <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
+        {t('publicApp.tournament.finalRankingComputing')}
+      </div>
+    );
+  }
+
+  const ranking = answer?.entries ?? [];
+  if (!answer?.decided || ranking.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
         {t('publicApp.tournament.finalRankingPending')}
@@ -139,29 +81,7 @@ export function FinalRankingTab({
     );
   }
 
-  // The slots as the public bracket read sends them: the side ids come from the wire.
   const maxRound = bracketSlots.reduce((m, s) => Math.max(m, s.round), 0);
-  const ranking = computeFinalRanking(
-    bracketSlots,
-    poolEntries,
-    null,
-    rankingBracketShape({
-      phaseType,
-      wbRounds,
-      lbRounds,
-      secondChanceTarget,
-      bronzeMatch,
-      repechageEntryRound,
-    }),
-  );
-
-  if (ranking.length === 0) {
-    return (
-      <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
-        {t('publicApp.tournament.finalRankingComputing')}
-      </div>
-    );
-  }
 
   // A team Tournament ranks teams only: its column says so, and a team has no club pill.
   const ranksTeams = ranking.some((entry) => entry.kind === 'team');

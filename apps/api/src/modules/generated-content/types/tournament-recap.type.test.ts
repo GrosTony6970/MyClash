@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { computeFinalRanking } from '@myclash/types';
 import type { BracketSideWire, BracketSlotWire } from '@myclash/types/bracket-side';
 import { mockSupabase } from '../../../common/testing/supabase-chain';
 import { TournamentRecapType } from './tournament-recap.type';
@@ -27,7 +28,12 @@ describe('TournamentRecapType.buildContext', () => {
         bracketSlots: [],
       })),
     };
-    const recap = new TournamentRecapType(supabase as never, events as never, {} as never);
+    const recap = new TournamentRecapType(
+      supabase as never,
+      events as never,
+      {} as never,
+      {} as never,
+    );
 
     const context = await recap.buildContext('t-1', 'en', 'u-admin');
 
@@ -102,7 +108,20 @@ describe('TournamentRecapType.buildContext', () => {
         phaseType: 'single_elim',
       })),
     };
-    const recap = new TournamentRecapType(supabase as never, events as never, {} as never);
+    // The one owner of the final places ranks the bracket: its podium is the recap's (Task 4).
+    const placement = {
+      getFinalRanking: vi.fn(async () => ({
+        decided: true,
+        source: 'bracket',
+        entries: computeFinalRanking([final], [], null),
+      })),
+    };
+    const recap = new TournamentRecapType(
+      supabase as never,
+      events as never,
+      {} as never,
+      placement as never,
+    );
 
     const context = await recap.buildContext('t-1', 'en', 'u-admin');
 

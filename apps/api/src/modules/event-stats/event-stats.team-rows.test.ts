@@ -55,6 +55,7 @@ function serviceWith(rows: PoolStandingsRow[]) {
     {} as never,
     stats as never,
     poolStandings as never,
+    {} as never,
   );
 }
 

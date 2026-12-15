@@ -118,7 +118,7 @@ function placeBronzePodium(slots: RankingSlot[], layout: DoubleElimLayout, r: Ra
   }
 
   // No bronze match: the two fighters still unbeaten in the repechage are 3rd
-  // and 4th, separated by pool score then name — the same rule single elim
+  // and 4th, separated by the Pool standings then name — the same rule single elim
   // uses with its bronze match off. Their LOSERS fall into the normal grouping
   // below and land 5th/6th.
   const survivors: Side[] = [];
@@ -126,7 +126,7 @@ function placeBronzePodium(slots: RankingSlot[], layout: DoubleElimLayout, r: Ra
     const wl = winnerLoser(slot);
     if (wl) survivors.push(wl.winner);
   }
-  for (const side of survivors.sort(r.byPoolScore)) {
+  for (const side of survivors.sort(r.byPoolOrder)) {
     r.push(side, r.entries.length === 2 ? 'third' : 'fourth');
   }
 }
@@ -179,7 +179,7 @@ export function orderDoubleElim(
     slots.filter((s) => s.round === 0),
     r,
   );
-  for (const side of (playIn.get(0) ?? []).sort(r.byPoolScore)) {
+  for (const side of (playIn.get(0) ?? []).sort(r.byPoolOrder)) {
     r.push(side, 'round', { eliminationRound: 0, bracketSection: 'PLAYIN' });
   }
   return true;

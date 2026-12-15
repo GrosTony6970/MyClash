@@ -1,9 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { computeFinalRanking, rankingBracketShape } from '@myclash/types';
 import { canReadTournament, type PublicReader } from '../../../common/auth/competition-visibility';
 import { EventsService } from '../../events/events.service';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { SupabaseService } from '../../supabase/supabase.service';
+// Value import ON PURPOSE: `import type` erases the DI metadata Nest needs.
+import { TournamentPlacementService } from '../../tournament-placement/tournament-placement.service';
 import type { ContentTypeDef, GenScope } from '../content-type.interface';
 import { databaseFailed } from '../../../common/database-failed';
 
@@ -29,6 +30,7 @@ export class TournamentRecapType implements ContentTypeDef {
     private readonly supabase: SupabaseService,
     private readonly events: EventsService,
     private readonly orgs: OrganizationsService,
+    private readonly placement: TournamentPlacementService,
   ) {}
 
   private async loadTournament(tournamentId: string): Promise<TournamentRow> {
@@ -78,14 +80,11 @@ export class TournamentRecapType implements ContentTypeDef {
       staff: null,
     });
     const header = standings.tournament as Record<string, unknown>;
-    // The WHOLE shape, not just phaseType: narrowing it dropped wbRounds/lbRounds,
-    // which left a double-elim recap ranked as if its losers bracket were part of
-    // the winners tree. A Tournament not published yet sends no bracket and no
-    // shape: no podium.
+    // The podium is the final ranking's (the one owner of the final places), with the Pool
+    // standings: from the bracket alone, two semi-final losers with no bronze bout were parted by
+    // their names. A Tournament not published yet sends no bracket and no shape: no podium.
     const ranking =
-      'phaseType' in standings
-        ? computeFinalRanking(standings.bracketSlots, [], null, rankingBracketShape(standings))
-        : [];
+      'phaseType' in standings ? (await this.placement.getFinalRanking(t.id)).entries : [];
     const podium = ranking
       .slice(0, 4)
       .map((e) => ({ place: e.place, fighter: e.fighterName, club: e.clubAbbrev ?? null }));

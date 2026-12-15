@@ -71,7 +71,12 @@ export function mk(
   };
 }
 
-export function poolEntry(reg: string, score: number): PoolEntry {
+/**
+ * An entrant of the Pools. Her place in the Pool standings (`poolRank`, ascending) follows her score
+ * unless the test names it: these stories rank their Pools by score. A test of the tie-breaks
+ * behind the score (decision 40) passes its own place.
+ */
+export function poolEntry(reg: string, score: number, poolRank: number | null = -score): PoolEntry {
   return {
     entrantId: reg,
     kind: 'individual',
@@ -79,6 +84,7 @@ export function poolEntry(reg: string, score: number): PoolEntry {
     clubAbbrev: null,
     colour: null,
     poolScore: score,
+    poolRank,
   };
 }
 

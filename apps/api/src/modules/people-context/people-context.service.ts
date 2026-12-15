@@ -1,14 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { roundCodeFromMatchRow } from '../matches/round-code.helper';
-import { computeFinalRanking, rankingBracketShape, type PoolEntry } from '@myclash/types';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import { PUBLIC_TOURNAMENT_STATUSES } from '../../common/auth/competition-visibility';
 import { isPublicEvent } from '../../common/auth/event-read-gate';
 import { applyReachable } from '../fighters/directory-predicate';
 import { isFieldPublic } from '../fighters/public-visibility';
 import { SupabaseService } from '../supabase/supabase.service';
-import { PoolStandingsService } from '../pool-standings/pool-standings.service';
-import { PhasesService } from '../phases/phases.service';
+import { PoolRoundsService } from '../pool-standings/pool-rounds.service';
+import { TournamentPlacementService } from '../tournament-placement/tournament-placement.service';
 import { FollowsService } from '../follows/follows.service';
 
 /** A live or upcoming commitment on a People-hub fighter card — a bout they're
@@ -115,9 +114,9 @@ function rowsOf(
  * Enriches a set of global persons with their live tournament context —
  * current/next tournament, pool, license, live + next match, live refereeing,
  * and pool-standing + final rank — plus the viewer's follow state. Reuses the
- * registrations/pools/matches shapes from PublicScheduleService, rank from
- * PoolStandingsService, and the shared computeFinalRanking (bracket + standings)
- * from FightersService.computeOnePlacement, batched so the cost is bounded by
+ * registrations/pools/matches shapes from PublicScheduleService, the live rank from
+ * the overall table a reader is shown (PoolRoundsService), and the final place from
+ * the one owner of the final places (TournamentPlacementService), batched so the cost is bounded by
  * the number of distinct tournaments, not the number of people. Powers both the
  * Search tab (on-demand) and the Following tab.
  */
@@ -127,8 +126,8 @@ export class PeopleContextService {
 
   constructor(
     private readonly supabase: SupabaseService,
-    private readonly poolStandings: PoolStandingsService,
-    private readonly phases: PhasesService,
+    private readonly rounds: PoolRoundsService,
+    private readonly placement: TournamentPlacementService,
     private readonly follows: FollowsService,
   ) {}
 
@@ -587,10 +586,10 @@ export class PeopleContextService {
   }
 
   /**
-   * registration_id → live pool rank + final placement, one standings + bracket
-   * pass per tournament. Final rank reuses the shared computeFinalRanking (bracket
-   * slots + overall pool score), mirroring FightersService.computeOnePlacement; it
-   * stays null until the bracket Final is decided.
+   * registration_id → live pool rank + final placement, one standings read and one
+   * placement read per tournament. The final place is the placement service's (the
+   * same list as both final ranking pages, the League and the careers); it
+   * stays null until the Tournament is decided.
    */
   private async fetchRankings(
     tournamentIds: string[],
@@ -603,7 +602,8 @@ export class PeopleContextService {
       tournamentIds.map(async (tId) => {
         let rows: PoolStandingsRow[];
         try {
-          const standings = await this.poolStandings.getPoolStandings(tId, 'overall', 'shown');
+          // The overall table a reader is shown: the Standings tab's (call 4).
+          const standings = await this.rounds.overallTable(tId, 'shown');
           rows = 'rows' in standings ? standings.rows : [];
         } catch (err) {
           // No pool phase / unregistered ruleset / etc. — rank stays null.
@@ -616,42 +616,14 @@ export class PeopleContextService {
         }
         for (const row of rows) map.set(row.entrantId, { poolRank: row.rank, finalRank: null });
 
-        // Final placement (best-effort). computeFinalRanking returns [] until the
-        // Final is decided, so finalRank stays null during the pool/bracket phases.
+        // Final placement (best-effort), from the one owner of the final places: nothing until the
+        // Tournament is decided, so finalRank stays null during the Pools and the bracket.
         try {
-          const poolEntries: PoolEntry[] = rows.map((row) => {
-            const rawScore = row.stats?.['score'];
-            const score = typeof rawScore === 'number' ? rawScore : Number(rawScore);
-            return {
-              entrantId: row.entrantId,
-              kind: row.kind,
-              fighterName: row.displayName,
-              clubAbbrev: row.club?.abbreviation ?? row.club?.name ?? null,
-              colour: row.colour,
-              poolScore: Number.isFinite(score) ? score : null,
-            };
-          });
-          const bracket = await this.phases.getTournamentBracket(tId);
-          if (bracket?.slots?.length) {
-            // The slots as the bracket read sends them. No explicit bronzeSlotId,
-            // to match the public FinalRankingTab. The bracket shape IS passed so
-            // double-elim tournaments are ranked by their losers-bracket exit
-            // rather than their first loss.
-            const ranking = computeFinalRanking(
-              bracket.slots,
-              poolEntries,
-              null,
-              rankingBracketShape(bracket),
-            );
-            for (const entry of ranking) {
-              const existing = map.get(entry.entrantId) ?? { poolRank: null, finalRank: null };
-              existing.finalRank = {
-                place: entry.place,
-                resultKind: entry.resultKind,
-                totalRanked: ranking.length,
-              };
-              map.set(entry.entrantId, existing);
-            }
+          const { ordered } = await this.placement.getTournamentPlacements(tId);
+          for (const { entrantId, ...finalRank } of ordered) {
+            const existing = map.get(entrantId) ?? { poolRank: null, finalRank: null };
+            existing.finalRank = finalRank;
+            map.set(entrantId, existing);
           }
         } catch (err) {
           this.logger.debug(

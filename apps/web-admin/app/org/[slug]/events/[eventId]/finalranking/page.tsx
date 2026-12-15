@@ -5,8 +5,8 @@
  *
  * The admin mirror of the public final-ranking tab: the bracket placement
  * (Champion → Runner-up → 3rd/4th → earlier rounds), with fighters eliminated
- * in the same round separated by their pool score. Data: GET /tournaments/:id/
- * bracket + GET /tournaments/:id/pool-standings?mode=overall (pool scores).
+ * in the same round separated by the Pool standings. Data: GET /tournaments/:id/
+ * final-ranking (the API's places) + GET /tournaments/:id/bracket (round names).
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -20,8 +20,6 @@ import {
   TeamChip,
   TournamentColorDot,
   useToast,
-  computeFinalRanking,
-  rankingBracketShape,
   roundGroupName,
   type FinalRankingEntry,
   CsvExportMenu,
@@ -75,24 +73,14 @@ export default function FinalRankingPage() {
     return () => controller.abort();
   }, [eventId]);
 
-  const { bracket, poolEntries, loading } = useFinalRankingData(selectedTournament);
+  const { bracket, ranking: answer, loading } = useFinalRankingData(selectedTournament);
 
   const maxRound = useMemo(
     () => (bracket?.slots ?? []).reduce((m, s) => Math.max(m, s.round), 0),
     [bracket],
   );
-  const ranking = useMemo<FinalRankingEntry[]>(
-    () =>
-      bracket
-        ? computeFinalRanking(
-            bracket.slots,
-            poolEntries,
-            bracket.bronzeSlotId,
-            rankingBracketShape(bracket),
-          )
-        : [],
-    [bracket, poolEntries],
-  );
+  // The API's final places: this page no longer calculates them (Task 4, decision 40).
+  const ranking = useMemo<FinalRankingEntry[]>(() => answer?.entries ?? [], [answer]);
 
   const selected = tournaments.find((tour) => tour.id === selectedTournament) ?? null;
   const tournamentName = selected?.name ?? t('organizer.finalRanking.tournamentFallback');
@@ -217,10 +205,6 @@ export default function FinalRankingPage() {
 
       {loading ? (
         <p className="text-sm text-muted">{t('organizer.finalRanking.loading')}</p>
-      ) : !bracket ? (
-        <div className="rounded-xl border-2 border-dashed border-border py-16 text-center">
-          <p className="text-sm text-muted">{t('organizer.finalRanking.noBracket')}</p>
-        </div>
       ) : ranking.length === 0 ? (
         <div className="rounded-xl border-2 border-dashed border-border py-16 text-center">
           <p className="text-sm text-muted">{t('organizer.finalRanking.emptyRanking')}</p>

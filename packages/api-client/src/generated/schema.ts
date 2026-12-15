@@ -3603,6 +3603,23 @@ export interface paths {
     patch: operations['LeagueMembershipRequestsController_review'];
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/final-ranking': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The final places of a tournament, once it is decided */
+    get: operations['TournamentPlacementController_get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/pools/{poolId}': {
     parameters: {
       query?: never;
@@ -19375,6 +19392,25 @@ export interface operations {
         'application/json': components['schemas']['ReviewLeagueMembershipRequestBodyDto'];
       };
     };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TournamentPlacementController_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       200: {
         headers: {

@@ -243,6 +243,8 @@ const EXPECTED_PUBLIC = [
   'GET /tournaments/:id/match-config',
   'GET /tournaments/:tournamentId/phase-venues',
   'GET /tournaments/:tournamentId/pool-standings',
+  // The final places: what the public final ranking page shows, the same list as the standings'.
+  'GET /tournaments/:tournamentId/final-ranking',
   // Swiss rounds and standings: the same results already printed on the wall
   // and announced over the PA, read by a spectator with no account.
   'GET /tournaments/:tournamentId/swiss',

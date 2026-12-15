@@ -5,6 +5,7 @@ import { AuthModule } from '../auth/auth.module';
 import { EventsModule } from '../events/events.module';
 import { StatsModule } from '../stats/stats.module';
 import { PoolStandingsModule } from '../pool-standings/pool-standings.module';
+import { TournamentPlacementModule } from '../tournament-placement/tournament-placement.module';
 import { EventStatsController } from './event-stats.controller';
 import { EventStatsService } from './event-stats.service';
 import { EventFeedbackService } from './event-feedback.service';
@@ -17,6 +18,7 @@ import { EventFeedbackService } from './event-feedback.service';
     EventsModule,
     StatsModule,
     PoolStandingsModule,
+    TournamentPlacementModule,
   ],
   controllers: [EventStatsController],
   providers: [EventStatsService, EventFeedbackService],

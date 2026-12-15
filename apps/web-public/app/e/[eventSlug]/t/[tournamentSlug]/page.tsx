@@ -171,7 +171,6 @@ export default async function TournamentPage({ params }: Props) {
     lbRounds,
     secondChanceTarget,
     bronzeMatch,
-    repechageEntryRound,
     swissPhaseId,
     swissRoundCount,
     swissRoundsCompleted,
@@ -455,23 +454,10 @@ export default async function TournamentPage({ params }: Props) {
             visible: finalRankingTabVisible,
             panel: (
               <FinalRankingTab
-                // Gate on the bracket actually being resolved (a champion +
-                // runner-up decided in the completed final), NOT on the
-                // tournament's lifecycle status — a fully-played tournament is
-                // usually still `published`, never flipped to `completed`, so
-                // the old status gate left this empty while the admin (which
-                // computes from completed matches) showed it.
-                // Swiss has no final to read a champion from, so its own
-                // "settled" signal stands in for the bracket's.
-                isTournamentCompleted={Boolean(podium?.gold && podium?.silver) || swissPodiumReady}
+                // The API says when the Tournament is decided (`GET final-ranking`): the bracket's
+                // final, the Swiss phase settled, or with no bracket its last pool round over.
                 tournamentId={tournament.id}
                 bracketSlots={bracketSlots}
-                phaseType={phaseType}
-                wbRounds={wbRounds}
-                lbRounds={lbRounds}
-                secondChanceTarget={secondChanceTarget}
-                bronzeMatch={bronzeMatch}
-                repechageEntryRound={repechageEntryRound}
                 teamHrefs={teamHrefs}
               />
             ),

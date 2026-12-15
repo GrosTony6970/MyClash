@@ -134,8 +134,10 @@ async function enrichWith(tables: Record<string, TableSeed>, viewer: string | nu
   const supabase = mockSupabase(tables);
   const svc = new PeopleContextService(
     supabase as never,
-    { getPoolStandings: vi.fn().mockResolvedValue({ rows: [] }) } as never,
-    { getTournamentBracket: vi.fn().mockResolvedValue({ slots: [] }) } as never,
+    { overallTable: vi.fn().mockResolvedValue({ rows: [] }) } as never,
+    {
+      getTournamentPlacements: vi.fn().mockResolvedValue({ ordered: [], decided: false }),
+    } as never,
     { filterFollowedGlobalPersons: vi.fn().mockResolvedValue(new Set()) } as never,
   );
   const [card] = await svc.enrich([GP_ID], viewer);

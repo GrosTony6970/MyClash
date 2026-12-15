@@ -45,7 +45,14 @@ export interface PoolEntry {
   clubAbbrev: string | null;
   /** A team's colour name (`TOURNAMENT_COLORS`), or none. A Fighter has no colour. */
   colour: string | null;
+  /** The score column, for the page's column only: the order reads `poolRank`. */
   poolScore: number | null;
+  /**
+   * Her place in the Pool standings, tie-breaks included (decision 40): the ranking over the pool
+   * rounds. Null when she has none (no Pools). It orders those who never reached the bracket and
+   * those who lost in one bracket round.
+   */
+  poolRank: number | null;
 }
 
 /**
@@ -85,7 +92,7 @@ export interface RankingBracketShape {
   secondChanceTarget?: SecondChanceTarget | null;
   /**
    * Bronze mode only. When false the repechage stops one round early and the
-   * two survivors are separated by pool score instead of playing.
+   * two survivors are separated by the Pool standings instead of playing.
    */
   bronzeMatch?: boolean | null;
   /**
@@ -118,6 +125,23 @@ export interface FinalRankingEntry {
   /** Only set for double-elim, so surfaces can label "Losers R3" rather than
    *  printing a meaningless absolute round number. */
   bracketSection?: FinalRankingBracketSection;
+}
+
+/**
+ * `GET /tournaments/:id/final-ranking`: the final places, made by the API alone so the admin and
+ * the public page, the League and the careers read one list. `decided: false` (and no entry) while
+ * the bracket's final, the Swiss phase or the format's last pool round is still to be fought.
+ */
+export interface FinalRankingAnswer {
+  decided: boolean;
+  /** What decided the places: the bracket, the Swiss phase, or the last pool round. */
+  source: 'bracket' | 'swiss' | 'pools' | null;
+  entries: FinalRankingEntry[];
+  /**
+   * The phase whose bouts change the places now, for a page to follow live: the bracket's, else the
+   * Swiss phase's, else the last pool round's; null with none.
+   */
+  livePhaseId: string | null;
 }
 
 /** One ranked side: what a ranking entry says of the Fighter or the team. */
@@ -155,17 +179,23 @@ export class Ranking {
   readonly entries: FinalRankingEntry[] = [];
   private readonly placed = new Set<string>();
   private readonly poolScoreByEntrant = new Map<string, number>();
+  private readonly poolRankByEntrant = new Map<string, number>();
 
   constructor(poolEntries: PoolEntry[]) {
     for (const e of poolEntries) {
       if (e.poolScore !== null && Number.isFinite(e.poolScore)) {
         this.poolScoreByEntrant.set(e.entrantId, e.poolScore);
       }
+      if (e.poolRank !== null) this.poolRankByEntrant.set(e.entrantId, e.poolRank);
     }
   }
 
   poolScoreOf(entrantId: string): number | null {
     return this.poolScoreByEntrant.get(entrantId) ?? null;
+  }
+
+  poolRankOf(entrantId: string): number | null {
+    return this.poolRankByEntrant.get(entrantId) ?? null;
   }
 
   has(entrantId: string): boolean {
@@ -193,11 +223,15 @@ export class Ranking {
     this.placed.add(side.entrantId);
   }
 
-  /** Deepest-first within a round: pool score descending, name as tiebreak. */
-  byPoolScore = (a: Side, b: Side): number => {
-    const na = this.poolScoreOf(a.entrantId) ?? Number.NEGATIVE_INFINITY;
-    const nb = this.poolScoreOf(b.entrantId) ?? Number.NEGATIVE_INFINITY;
-    if (nb !== na) return nb - na;
+  /**
+   * Within a round: the Pool standings' order (`poolRank`, tie-breaks included, decision 40), an
+   * entrant with none last, then the name. Before, the Pool score alone, then the name: two
+   * Fighters level on score were parted by the alphabet, not by the ruleset's next tie-break.
+   */
+  byPoolOrder = (a: Side, b: Side): number => {
+    const ra = this.poolRankOf(a.entrantId) ?? Number.POSITIVE_INFINITY;
+    const rb = this.poolRankOf(b.entrantId) ?? Number.POSITIVE_INFINITY;
+    if (ra !== rb) return ra - rb;
     return a.fighterName.localeCompare(b.fighterName);
   };
 
@@ -210,7 +244,7 @@ export class Ranking {
     extra: Pick<FinalRankingEntry, 'eliminationRound' | 'bracketSection'>,
     podiumKinds = false,
   ): void {
-    for (const side of [...losers].sort(this.byPoolScore)) {
+    for (const side of [...losers].sort(this.byPoolOrder)) {
       const nextPlace = this.entries.length + 1;
       const kind: FinalRankingResultKind =
         podiumKinds && nextPlace === 3

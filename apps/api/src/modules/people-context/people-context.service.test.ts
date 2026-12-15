@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { computeFinalRanking, type PoolEntry } from '@myclash/types';
 import { PeopleContextService } from './people-context.service';
 
 type MockResult = { data: unknown; error: unknown };
@@ -47,6 +48,56 @@ function selectOf(supabase: ReturnType<typeof makeSupabase>['supabase'], table: 
 /** A PhasesService double whose bracket has no slots (final rank stays null). */
 function noBracket() {
   return { getTournamentBracket: vi.fn().mockResolvedValue({ slots: [] }) };
+}
+
+type StandingsDouble = { getPoolStandings: (...args: unknown[]) => Promise<unknown> };
+type BracketDouble = ReturnType<typeof noBracket>;
+
+/**
+ * The service over the tests' doubles. The live rank is the overall table a reader is shown (the
+ * rounds service); the final place is the placement service's, made here as it makes it: the
+ * bracket's final ranking over the standings, nothing until it is decided.
+ */
+function serviceOf(
+  supabase: unknown,
+  poolStandings: StandingsDouble,
+  bracket: BracketDouble,
+  follows: unknown,
+) {
+  const rounds = {
+    overallTable: (id: string) => poolStandings.getPoolStandings(id, 'overall', 'shown'),
+  };
+  const placement = {
+    getTournamentPlacements: async (id: string) => {
+      const table = (await poolStandings.getPoolStandings(id, 'overall', 'shown')) as {
+        rows?: Array<{ entrantId: string; displayName: string; rank: number }>;
+      };
+      const entries: PoolEntry[] = (table.rows ?? []).map((row) => ({
+        entrantId: row.entrantId,
+        kind: 'individual',
+        fighterName: row.displayName,
+        clubAbbrev: null,
+        colour: null,
+        poolScore: null,
+        poolRank: row.rank,
+      }));
+      const { slots } = await bracket.getTournamentBracket(id);
+      const ranking = slots.length > 0 ? computeFinalRanking(slots, entries, null) : [];
+      const ordered = ranking.map((e) => ({
+        entrantId: e.entrantId,
+        place: e.place,
+        resultKind: e.resultKind,
+        totalRanked: ranking.length,
+      }));
+      return { decided: ranking.length > 0, ordered, byEntrantId: new Map() };
+    },
+  };
+  return new PeopleContextService(
+    supabase as never,
+    rounds as never,
+    placement as never,
+    follows as never,
+  );
 }
 
 describe('PeopleContextService.enrich', () => {
@@ -163,12 +214,7 @@ describe('PeopleContextService.enrich', () => {
       }),
     };
 
-    const svc = new PeopleContextService(
-      supabase as never,
-      poolStandings as never,
-      noBracket() as never,
-      follows as never,
-    );
+    const svc = serviceOf(supabase, poolStandings, noBracket(), follows);
     const [ctx] = await svc.enrich(['gp-1'], 'user-1');
 
     expect(ctx).toMatchObject({
@@ -372,12 +418,7 @@ describe('PeopleContextService.enrich', () => {
       }),
     };
 
-    const svc = new PeopleContextService(
-      supabase as never,
-      poolStandings as never,
-      phases as never,
-      follows as never,
-    );
+    const svc = serviceOf(supabase, poolStandings, phases, follows);
     const [ctx] = await svc.enrich(['gp-3'], 'user-1');
     expect(selectOf(supabase, 'matches')).toBe(
       'id, match_number_label, status, scheduled_at, red_registration_id, blue_registration_id, ' +
@@ -485,12 +526,7 @@ describe('PeopleContextService.enrich', () => {
     const follows = { filterFollowedGlobalPersons: vi.fn().mockResolvedValue(new Set(['gp-4'])) };
     const poolStandings = { getPoolStandings: vi.fn() };
 
-    const svc = new PeopleContextService(
-      supabase as never,
-      poolStandings as never,
-      noBracket() as never,
-      follows as never,
-    );
+    const svc = serviceOf(supabase, poolStandings, noBracket(), follows);
     const [ctx] = await svc.enrich(['gp-4'], 'user-1');
     expect(selectOf(supabase, 'referee_assignments')).toBe(
       'person_id, role, matches ( id, status, scheduled_at, match_number_label, lices ( name ), ' +
@@ -547,12 +583,7 @@ describe('PeopleContextService.enrich', () => {
     const follows = { filterFollowedGlobalPersons: vi.fn().mockResolvedValue(new Set()) };
     const poolStandings = { getPoolStandings: vi.fn() };
 
-    const svc = new PeopleContextService(
-      supabase as never,
-      poolStandings as never,
-      noBracket() as never,
-      follows as never,
-    );
+    const svc = serviceOf(supabase, poolStandings, noBracket(), follows);
     const [ctx] = await svc.enrich(['gp-2'], 'user-1');
 
     expect(ctx).toMatchObject({
@@ -643,12 +674,7 @@ describe('PeopleContextService.enrich', () => {
       }),
     };
 
-    const svc = new PeopleContextService(
-      supabase as never,
-      poolStandings as never,
-      noBracket() as never,
-      follows as never,
-    );
+    const svc = serviceOf(supabase, poolStandings, noBracket(), follows);
     const [ctx] = await svc.enrich(['gp-5'], 'user-1');
 
     expect(ctx).toMatchObject({

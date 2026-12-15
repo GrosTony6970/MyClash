@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@myclash/ui';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
+import { computeFinalRanking } from '@myclash/types';
 import type { BracketSideWire, TournamentBracketSlotWire } from '@myclash/types/bracket-side';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import FinalRankingPage from './page';
@@ -101,7 +102,6 @@ const BRACKET = {
   bronzeSlotId: null,
   slots: [FINAL],
 };
-const STANDINGS = { rows: [] };
 const DOWN = { ok: false, kind: 'network' } as const;
 
 type Answer = { ok: true; data: unknown } | typeof DOWN | Promise<never>;
@@ -109,7 +109,14 @@ type Answer = { ok: true; data: unknown } | typeof DOWN | Promise<never>;
 /** What each Tournament's two reads answer now; a test changes it mid-way. */
 let answers: Record<string, Answer> = {};
 
-const TOURNAMENT_READ = /^\/api\/v1\/tournaments\/(t\d)\/(bracket|pool-standings\?mode=overall)$/;
+/** The API's final places of a bracket, as `GET final-ranking` makes them. */
+const placesOf = (bracket: unknown) => {
+  const slots = (bracket as { slots?: TournamentBracketSlotWire[] } | null)?.slots ?? [];
+  const entries = computeFinalRanking(slots, [], null);
+  return { decided: entries.length > 0, source: 'bracket', entries, livePhaseId: 'ph1' };
+};
+
+const TOURNAMENT_READ = /^\/api\/v1\/tournaments\/(t\d)\/(bracket|final-ranking)$/;
 
 function serve() {
   vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string) => {
@@ -126,7 +133,7 @@ function serve() {
     const answer = answers[tournamentId];
     if (answer === undefined) throw new Error(`unexpected request ${path}`);
     if (answer instanceof Promise || !answer.ok) return answer as never;
-    return { ok: true, data: read === 'bracket' ? answer.data : STANDINGS };
+    return { ok: true, data: read === 'bracket' ? answer.data : placesOf(answer.data) };
   });
 }
 
