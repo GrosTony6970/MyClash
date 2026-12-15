@@ -90,13 +90,18 @@ function makeService(seed: Record<string, TableSeed>) {
   );
   // Who may edit a Pool, and until when, is `phases.service.test.ts`'s.
   const doors = service as unknown as {
-    assertPoolEditAuth: () => Promise<{ tournamentId: string; phaseId: string }>;
+    assertPoolEditAuth: () => Promise<{
+      tournamentId: string;
+      phaseId: string;
+      roundDrawn: boolean;
+    }>;
     assertPoolEditable: () => Promise<void>;
   };
   // The Pool's context, as `getPoolContext` gives it: its phase names the ruleset.
   vi.spyOn(doors, 'assertPoolEditAuth').mockResolvedValue({
     tournamentId: 't-1',
     phaseId: 'phase-1',
+    roundDrawn: true,
   });
   vi.spyOn(doors, 'assertPoolEditable').mockResolvedValue(undefined);
   return { service, supabase, matchAlerts, boutWritesWhenAsked };

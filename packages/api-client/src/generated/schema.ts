@@ -19876,7 +19876,9 @@ export interface operations {
   };
   PhaseReadsController_listUnassignedFighters: {
     parameters: {
-      query?: never;
+      query?: {
+        round?: '1' | '2' | '3';
+      };
       header?: never;
       path: {
         tournamentId: string;

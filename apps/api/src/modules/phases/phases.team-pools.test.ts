@@ -179,7 +179,7 @@ describe('generatePools — a team Tournament', () => {
 
 /** `getPoolContext`'s read: the double ignores a projection, so the kind's column is asserted. */
 const POOL_CONTEXT =
-  'id, name, phase_id, sort_order, phases!inner(id, tournament_id, tournaments!inner(event_id, weapon, entrant_kind, events!inner(organization_id)))';
+  'id, name, phase_id, sort_order, phases!inner(id, tournament_id, round, drawn_at, tournaments!inner(event_id, weapon, entrant_kind, events!inner(organization_id)))';
 
 const pool = (id: string, kind: 'team' | 'individual') => ({
   id,

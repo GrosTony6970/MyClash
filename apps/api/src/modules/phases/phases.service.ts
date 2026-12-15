@@ -2522,7 +2522,7 @@ export class PhasesService {
     const { data, error } = await this.supabase.service
       .from('pools')
       .select(
-        'id, name, phase_id, sort_order, phases!inner(id, tournament_id, tournaments!inner(event_id, weapon, entrant_kind, events!inner(organization_id)))',
+        'id, name, phase_id, sort_order, phases!inner(id, tournament_id, round, drawn_at, tournaments!inner(event_id, weapon, entrant_kind, events!inner(organization_id)))',
       )
       .eq('id', poolId)
       .maybeSingle();
@@ -2544,6 +2544,8 @@ export class PhasesService {
       organizationId: event['organization_id'] as string,
       /** Its seats hold teams or Registrations (0282). */
       entrantKind: storedKind(tournament['entrant_kind']),
+      /** A pool round prepared and not drawn takes no seat by hand (0313: round 1 is drawn). */
+      roundDrawn: ((phase['round'] as number | null) ?? 1) === 1 || phase['drawn_at'] != null,
     };
   }
 
@@ -2920,12 +2922,13 @@ export class PhasesService {
    * bouts of before her: a second call makes both Pools again.
    */
   private async seatEntrant(
-    dst: { tournamentId: string; phaseId: string },
+    dst: { tournamentId: string; phaseId: string; roundDrawn: boolean },
     poolId: string,
     column: 'registration_id' | 'team_id',
     entrantId: string,
   ): Promise<boolean> {
-    // Find any existing membership for this entrant in pools of the same tournament.
+    refuseUndrawnRound(dst.roundDrawn);
+    // Her other seats of the same pool round: a seat in round 2 never takes her out of round 1.
     const { data: existing, error: existingErr } = await this.supabase.service
       .from('pool_members')
       .select('id, pool_id, pools!inner(phase_id, phases!inner(tournament_id))')
@@ -2934,8 +2937,7 @@ export class PhasesService {
     if (existingErr) throw databaseFailed('the read of pool_members', existingErr);
     const stale = ((existing ?? []) as Array<Record<string, unknown>>).filter((row) => {
       const pool = row['pools'] as Record<string, unknown>;
-      const phase = pool['phases'] as Record<string, unknown>;
-      return (phase['tournament_id'] as string) === dst.tournamentId;
+      return (pool['phase_id'] as string) === dst.phaseId;
     });
 
     const { data: dstMembers, error: dstErr } = await this.supabase.service
@@ -3034,6 +3036,7 @@ export class PhasesService {
    */
   async removePoolMember(poolId: string, entrantId: string, userId: string) {
     const pool = await this.assertPoolEditAuth(poolId, userId);
+    refuseUndrawnRound(pool.roundDrawn);
     await this.assertPoolEditable(poolId);
     const { member } = poolEntrantColumns(pool.entrantKind);
     const leftPoolIds = await this.unstartedPools(
@@ -3215,7 +3218,7 @@ export class PhasesService {
     }
   }
 
-  async listUnassignedFighters(tournamentId: string) {
+  async listUnassignedFighters(tournamentId: string, round: PoolRound = 1) {
     // 1. Fetch the tournament's ACTIVE registrations. Same status filter as
     //    generatePools: waitlist / withdrawn / disqualified rows must never
     //    surface in the unassigned panel — they'd look like fighters waiting
@@ -3231,34 +3234,53 @@ export class PhasesService {
       .in('status', ['registered', 'checked_in']);
     if (regErr) throw databaseFailed('the read of registrations', regErr);
 
-    // 2. Fetch all pool_members for this tournament's pools
-    const { data: pooled, error: poolErr } = await this.supabase.service
-      .from('pool_members')
-      .select('registration_id, pools!inner(phase_id, phases!inner(tournament_id))')
-      .eq('pools.phases.tournament_id', tournamentId);
-    if (poolErr) throw databaseFailed('the read of pool_members', poolErr);
-    const assignedIds = new Set(
-      ((pooled ?? []) as Array<Record<string, unknown>>).map(
-        (row) => row['registration_id'] as string,
-      ),
-    );
+    // 2. The seats of THIS pool round (0313): round 2's list holds everyone still in who is not in
+    //    round 2, those who sit in round 1 too.
+    const assignedIds = await this.seatedIn(tournamentId, round);
 
     const weightedRatings = await this.weightedRatingsForTournament(tournamentId, true);
+    // A later round says who was drawn into it and is not seated now ("did not go on" else).
+    const drawn = round > 1 ? await this.drawnInto(tournamentId, round) : new Set<string>();
 
     return ((regs ?? []) as unknown as PoolSeatRegistration[])
       .filter((reg) => !assignedIds.has(reg.id))
-      .map((reg) => poolSeatOf(reg, null, weightedRatings, new Map()));
+      .map((reg) => ({
+        ...poolSeatOf(reg, null, weightedRatings, new Map()),
+        ...(round > 1 ? { wentOn: drawn.has(reg.id) } : {}),
+      }));
+  }
+
+  /** The Registrations seated in one pool round's Pools. */
+  private async seatedIn(tournamentId: string, round: PoolRound): Promise<Set<string>> {
+    const { data, error } = await this.supabase.service
+      .from('pool_members')
+      .select('registration_id, pools!inner(phase_id, phases!inner(tournament_id, round))')
+      .eq('pools.phases.tournament_id', tournamentId)
+      .eq('pools.phases.round', round);
+    if (error) throw databaseFailed('the read of pool_members', error);
+    return new Set(
+      ((data ?? []) as Array<Record<string, unknown>>).map(
+        (row) => row['registration_id'] as string,
+      ),
+    );
+  }
+
+  /** Those a later pool round's draw took in (its `config_json.draw.field`). */
+  private async drawnInto(tournamentId: string, round: PoolRound): Promise<Set<string>> {
+    const phase = phaseOfRound(await poolPhasesOf(this.supabase.service, tournamentId), round);
+    return new Set(((phase?.config['draw'] as { field?: string[] }) ?? {}).field ?? []);
   }
 
   /**
    * The entrants of a Tournament not yet in a Pool: its teams when it is a team Tournament, else
    * its active Registrations (`listUnassignedFighters`).
    */
-  async listUnassignedEntrants(tournamentId: string) {
+  async listUnassignedEntrants(tournamentId: string, round: PoolRound = 1) {
     const kind = await this.readEntrantKind(tournamentId);
+    // A team Tournament has one pool round (0313).
     return kind === 'team'
       ? this.listUnassignedTeams(tournamentId)
-      : this.listUnassignedFighters(tournamentId);
+      : this.listUnassignedFighters(tournamentId, round);
   }
 
   /** The Tournament's kind of entrant (`storedKind`: throws when it was not read). */
@@ -3839,4 +3861,17 @@ export class PhasesService {
       winner_team_id: row['winner_team_id'] as string | null,
     }));
   }
+}
+
+/**
+ * A prepared round's seats come with its draw: a seat by hand, or a Remove, would make its bouts
+ * again without their pistes and times (S2 part 2). The writer's own refusal, so the assistant and
+ * the page read the same.
+ */
+function refuseUndrawnRound(roundDrawn: boolean): void {
+  if (roundDrawn) return;
+  throw new ConflictException({
+    code: 'round_not_drawn',
+    message: 'This pool round is prepared and not drawn yet: its seats come with the draw.',
+  });
 }

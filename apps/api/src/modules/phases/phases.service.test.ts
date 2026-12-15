@@ -3301,10 +3301,14 @@ describe('PhasesService', () => {
     function stubPoolAuth(svc: PhasesService) {
       vi.spyOn(
         svc as unknown as {
-          assertPoolEditAuth: () => Promise<{ tournamentId: string; phaseId: string }>;
+          assertPoolEditAuth: () => Promise<{
+            tournamentId: string;
+            phaseId: string;
+            roundDrawn: boolean;
+          }>;
         },
         'assertPoolEditAuth',
-      ).mockResolvedValue({ tournamentId: 'tournament-1', phaseId: 'phase-1' });
+      ).mockResolvedValue({ tournamentId: 'tournament-1', phaseId: 'phase-1', roundDrawn: true });
       vi.spyOn(
         svc as unknown as { assertPoolEditable: () => Promise<void> },
         'assertPoolEditable',

@@ -1,11 +1,12 @@
-import { Controller, Get, Param, ParseUUIDPipe, Req } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Param, ParseUUIDPipe, Query, Req } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { assertTournamentMember } from '../../common/auth/event-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
 import { PhasesService } from './phases.service';
 import { bracketEntrantsOf } from './entrant-reads';
 import { poolRoundStates, type RankingAfterRead } from './pool-rounds/round-states';
+import { poolRoundOfQuery } from './pool-phases';
 // Value import ON PURPOSE: `import type` erases the DI metadata Nest needs.
 import { PoolRoundsService } from '../pool-standings/pool-rounds.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -108,12 +109,14 @@ export class PhaseReadsController {
     summary: 'List tournament registrations, or teams, not yet assigned to any pool (org member)',
   })
   @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  @ApiQuery({ name: 'round', enum: ['1', '2', '3'], required: false })
   async listUnassignedFighters(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
     @Req() req: FastifyRequest,
+    @Query('round') roundRaw?: string,
   ) {
     await this.assertMember(req, tournamentId);
-    return this.phases.listUnassignedEntrants(tournamentId);
+    return this.phases.listUnassignedEntrants(tournamentId, poolRoundOfQuery(roundRaw) ?? 1);
   }
 
   @Get('tournaments/:tournamentId/bracket')
