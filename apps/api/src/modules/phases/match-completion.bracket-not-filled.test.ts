@@ -165,7 +165,6 @@ describe('the auto-populate after the last Pool bout fails (ruling 1176)', () =>
       'name, event_id, events!inner(organization_id, organizations!inner(slug))',
     ]);
     expect(selectsFor(supabase.from, 'organization_members')).toEqual(['user_id']);
-    expect(selectsFor(supabase.from, 'matches')).toEqual(['phases!inner(type, tournament_id)']);
     expect(supabase.rpc).toHaveBeenCalledWith('account_emails', {
       p_user_ids: ['u-owner', 'u-admin'],
     });

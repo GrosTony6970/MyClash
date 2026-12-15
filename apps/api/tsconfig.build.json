@@ -140,6 +140,9 @@
     // The bye follow's guard words, bout read and query order, shared by its two unit test files
     // without the fill's world. Imported by tests and nothing else.
     "src/modules/phases/bye-follow.fixtures.ts",
+    // The ranking after round 1 of a one-round Tournament, the rounds service's double for the
+    // bracket's fill and read (S2 part 2). It imports vitest.
+    "src/modules/phases/ranking-after.fixtures.ts",
     // A bout under its Tournament's forfeit rules, shared by the rules and draw tests (C5).
     // Imported by tests and nothing else.
     "src/modules/matches/match-forfeits.rules.fixtures.ts",

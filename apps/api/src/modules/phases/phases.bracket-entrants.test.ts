@@ -3,11 +3,17 @@
  * Registration, past PostgREST's cut of 1000, and a refused read is a fault: it never counts as
  * "no entrants". The bracket page reads the same count through `bracketEntrantsOf` (Call 10).
  */
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
-import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  mockSupabase,
+  selectsFor,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { refuseBracketAboveEntrants } from './bracket-shape';
 import { bracketEntrantsOf, countBracketEntrants } from './entrant-reads';
 
 beforeEach(quietFailedCalls);
@@ -21,7 +27,10 @@ describe('countBracketEntrants, individual Tournament', () => {
       tournament_id: 't-1',
       status: i === 0 ? 'withdrawn' : 'registered',
     }));
-    const supabase = mockSupabase({ registrations: { rows, maxRows: 1000 } });
+    const supabase = mockSupabase({
+      registrations: { rows, maxRows: 1000 },
+      tournaments: { rows: [{ id: 't-1', format_json: null }] },
+    });
 
     expect(await countBracketEntrants(clientOf(supabase), 't-1', 'individual')).toBe(1001);
     expect(filtersFor(supabase.from, 'registrations', 'in')[0]).toEqual([
@@ -33,6 +42,7 @@ describe('countBracketEntrants, individual Tournament', () => {
   it('a refused read is a fault, not zero entrants', async () => {
     const supabase = mockSupabase({
       registrations: { data: null, error: { message: 'boom', code: '57014' } as never },
+      tournaments: { rows: [{ id: 't-1', format_json: null }] },
     });
 
     const error = await countBracketEntrants(clientOf(supabase), 't-1', 'individual').catch(
@@ -41,6 +51,71 @@ describe('countBracketEntrants, individual Tournament', () => {
 
     expect(error).toBeInstanceOf(OwnWordsError);
     expect((error as Error).message).toBe('a paged read of the entrants: query_canceled (57014)');
+  });
+});
+
+describe('countBracketEntrants with several pool rounds (spec, call 11)', () => {
+  // 40 Fighters; 24 go on after round 1 of 2.
+  const FORTY = Array.from({ length: 40 }, (_, i) => ({
+    id: `r-${String(i).padStart(2, '0')}`,
+    tournament_id: 't-1',
+    status: 'registered',
+  }));
+  const FORMAT = {
+    poolRounds: 2,
+    cuts: [{ goOn: 24, by: 'overall' }],
+    ranking: 'last-round',
+  };
+  const phase = (id: string, round: number, drawn_at: string | null) => ({
+    id,
+    tournament_id: 't-1',
+    type: 'pool',
+    round,
+    drawn_at,
+    config_json: {},
+  });
+  const world = (phases: SupabaseRow[]) =>
+    mockSupabase({
+      registrations: { rows: FORTY },
+      tournaments: { rows: [{ id: 't-1', entrant_kind: 'individual', format_json: FORMAT }] },
+      phases: { rows: phases },
+    });
+
+  it('round 2 not made: the 24 who go on, so a bracket qualifying 32 is refused', async () => {
+    const supabase = world([phase('p1', 1, null)]);
+    const entrants = await countBracketEntrants(clientOf(supabase), 't-1', 'individual');
+    expect(entrants).toBe(24);
+    const ask = { qualifyCount: 32, bracketSize: 32 };
+    expect(() => refuseBracketAboveEntrants(ask, entrants, 'fighters')).toThrow(
+      BadRequestException,
+    );
+    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['format_json']);
+  });
+
+  it('round 2 drawn: its Fighters still in, one of them withdrawn since', async () => {
+    const seated = FORTY.slice(0, 24).map((row) => ({ registration_id: row.id }));
+    const supabase = mockSupabase({
+      registrations: {
+        rows: FORTY.map((row, i) => (i === 0 ? { ...row, status: 'withdrawn' } : row)),
+      },
+      tournaments: { rows: [{ id: 't-1', entrant_kind: 'individual', format_json: FORMAT }] },
+      phases: { rows: [phase('p1', 1, null), phase('p2', 2, '2026-12-15T13:00:00Z')] },
+      pools: { rows: [{ id: 'pool-5', phase_id: 'p2', pool_members: seated }] },
+    });
+    expect(await countBracketEntrants(clientOf(supabase), 't-1', 'individual')).toBe(23);
+    expect(selectsFor(supabase.from, 'pools')).toEqual(['pool_members(registration_id)']);
+    expect(filtersFor(supabase.from, 'pools', 'eq')).toEqual([['phase_id', 'p2']]);
+  });
+
+  it('everyone goes on: those still in', async () => {
+    const supabase = mockSupabase({
+      registrations: { rows: FORTY },
+      tournaments: {
+        rows: [{ id: 't-1', format_json: { ...FORMAT, cuts: [{ goOn: null, by: 'overall' }] } }],
+      },
+      phases: { rows: [phase('p1', 1, null)] },
+    });
+    expect(await countBracketEntrants(clientOf(supabase), 't-1', 'individual')).toBe(40);
   });
 });
 
@@ -65,8 +140,12 @@ describe('bracketEntrantsOf, the bracket page’s count (Call 10)', () => {
     });
 
     expect(await bracketEntrantsOf(clientOf(supabase), 't-1')).toBe(6);
-    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['entrant_kind']);
-    expect(filtersFor(supabase.from, 'tournaments', 'eq')).toEqual([['id', 't-1']]);
+    // The kind, then the format: one pool round, so every active Registration.
+    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['entrant_kind', 'format_json']);
+    expect(filtersFor(supabase.from, 'tournaments', 'eq')).toEqual([
+      ['id', 't-1'],
+      ['id', 't-1'],
+    ]);
     // Two pages: the six rows, then the empty page that ends the paged read.
     expect(selectsFor(supabase.from, 'registrations')).toEqual(['id', 'id']);
     expect(filtersFor(supabase.from, 'registrations', 'eq')).toEqual([

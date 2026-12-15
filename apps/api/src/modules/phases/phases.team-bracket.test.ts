@@ -13,6 +13,7 @@ import {
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PhasesService } from './phases.service';
+import { oneRoundAfter, poolRoundsOf } from './ranking-after.fixtures';
 import { withStampedRules } from './match-rules.fixtures';
 
 /**
@@ -134,20 +135,9 @@ const POPULATE_PHASE_SELECT =
 
 describe('populateBracket — a team Tournament', () => {
   it('places the teams of the Pool standings in the team columns of slots and bouts', async () => {
-    const standings = {
-      getPoolStandings: vi.fn((_id: string, mode: 'by-pool' | 'overall') =>
-        Promise.resolve(
-          mode === 'overall'
-            ? {
-                rows: ['team-a', 'team-b', 'team-c', 'team-d'].map((entrantId, i) => ({
-                  rank: i + 1,
-                  entrantId,
-                })),
-              }
-            : { pools: [{ poolId: 'p1', poolName: 'Pool 1', status: 'completed', rows: [] }] },
-        ),
-      ),
-    };
+    const standings = poolRoundsOf(
+      oneRoundAfter(['team-a', 'team-b', 'team-c', 'team-d'], [{ poolId: 'p1', ids: [] }]),
+    );
     const { service, supabase } = makeService(
       {
         phases: { rows: [POOL_PHASE, BRACKET] },

@@ -7,6 +7,7 @@ import {
 } from '../../common/testing/supabase-chain';
 import { withStampedRules } from './match-rules.fixtures';
 import { PhasesService } from './phases.service';
+import { oneRoundAfter, poolRoundsOf } from './ranking-after.fixtures';
 
 /**
  * Longsword, an individual Tournament: Pools all fought, then a bracket seeded by Pool rank
@@ -261,20 +262,14 @@ const swissOf = (field: readonly string[]) => ({
   ),
 });
 
-/** The standings service: each Pool's rows, and the overall rows, ranked in turn. */
-export function standingsOf(field: readonly string[], setup: Setup) {
-  const ranked = (ids: readonly string[]) => ids.map((id, i) => ({ rank: i + 1, entrantId: id }));
-  const pools = (setup.pools ?? [field]).map((rows, i) => ({
+/** The ranking after the last pool round: each Pool's rows, and the overall rows, in turn. */
+export function poolRoundsFor(field: readonly string[], setup: Setup) {
+  const pools = (setup.pools ?? [field]).map((ids, i) => ({
     poolId: `pool-${i + 1}`,
-    poolName: `Pool ${i + 1}`,
-    status: setup.poolsOpen ? 'running' : 'completed',
-    rows: ranked(rows),
+    ids,
+    status: setup.poolsOpen ? ('in_progress' as const) : ('completed' as const),
   }));
-  return {
-    getPoolStandings: vi.fn((_id: string, mode: 'by-pool' | 'overall') =>
-      Promise.resolve(mode === 'overall' ? { rows: ranked(field) } : { pools }),
-    ),
-  };
+  return poolRoundsOf(oneRoundAfter(field, pools));
 }
 
 /**
@@ -326,7 +321,7 @@ export function seedingWorld(setup: Setup) {
       referee_assignments: { rows: [] },
     }),
   );
-  const poolStandings = standingsOf(field, setup);
+  const poolRounds = poolRoundsFor(field, setup);
   const orgs = { assertOrgRole: vi.fn(() => Promise.resolve()) };
   // The ratings and the Swiss standings only where the strategy reads them: the bracket read
   // paints ratings when it can, and the D5 stories pin its reads.
@@ -336,8 +331,8 @@ export function seedingWorld(setup: Setup) {
     setup.strategy === 'by-rating' ? (hemaRatingsOf(field) as never) : undefined,
     orgs as never,
     { advanceByeSlots: vi.fn(() => Promise.resolve(false)) } as never,
-    poolStandings as never,
+    poolRounds as never,
     setup.strategy === 'by-swiss-rank' ? (swissOf(field) as never) : undefined,
   );
-  return { db, service, poolStandings };
+  return { db, service, poolRounds };
 }

@@ -326,6 +326,11 @@
       "hits": 4,
       "why": "the slot override body names each side by `registrationAId` / `teamAId` (b likewise), at most one per side (call 4)"
     },
+    "apps/api/src/modules/phases/entrant-reads.ts": {
+      "verdict": "individual-only",
+      "hits": 3,
+      "why": "S2 part 2 (spec, call 11): the bracket's limit with several pool rounds counts the seats of the last round's Pools by Registration; a team Tournament has one pool round (0313's `tournaments_team_one_pool_round`) and counts its teams through `readTeamsForDraw` before this read"
+    },
     "apps/api/src/modules/phases/match-completion.service.ts": {
       "verdict": "side-key",
       "hits": 0,

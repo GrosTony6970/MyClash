@@ -141,12 +141,14 @@ export type PoolPlaceOf<R extends StandingsRow = StandingsRow> = R & { levelWith
  * round's own stats, two level Fighters parted by their shared rank of the round before, then the
  * one before that (`earlier`: those rounds' overall tables). Level there too: the alphabet orders
  * them, and `levelWithAbove` says so. `applyRanking` alone parted them by their names already.
+ * Each Pool keeps its other fields.
  */
-export function rankWithinPools<R extends StandingsRow>(
-  byPool: ReadonlyArray<{ poolId: string; rows: readonly R[] }>,
+export function rankWithinPools<P extends { poolId: string; rows: readonly StandingsRow[] }>(
+  byPool: readonly P[],
   earlier: readonly RoundTable[],
   chain: readonly RankingRule[],
-): Array<{ poolId: string; rows: Array<PoolPlaceOf<R>> }> {
+): Array<Omit<P, 'rows'> & { rows: Array<PoolPlaceOf<P['rows'][number]>> }> {
+  type R = P['rows'][number];
   const ranks = new Map(earlier.map((table) => [table.round, sharedRanks(table.rows)]));
   const asEntry = (row: R): Entry => ({
     row,
@@ -166,7 +168,7 @@ export function rankWithinPools<R extends StandingsRow>(
     // A stable sort: those level on every step keep the table's order, the alphabet.
     const sorted = pool.rows.map(asEntry).sort(counts);
     return {
-      poolId: pool.poolId,
+      ...pool,
       rows: sorted.map((entry, i) => ({
         ...(entry.row as R),
         levelWithAbove: i > 0 && counts(sorted[i - 1]!, entry) === 0,

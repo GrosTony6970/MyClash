@@ -9,16 +9,13 @@ import {
 } from '@myclash/rules/results';
 import type { RankingRule } from '@myclash/rules';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
-import {
-  tournamentFormatOf,
-  type PoolRound,
-  type TournamentFormat,
-} from '@myclash/types/tournament-format';
+import type { PoolRound, TournamentFormat } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 import { normalizeRulesetVersion } from '../events/ruleset-defaults';
 // Value import ON PURPOSE: `import type` erases the DI metadata Nest needs.
 import { RulesetResolver } from '../matches/ruleset-resolver.service';
 import {
+  formatOfTournament,
   isDrawn,
   phaseOfRound,
   poolPhasesOf,
@@ -28,17 +25,22 @@ import {
 import { SupabaseService } from '../supabase/supabase.service';
 import { PoolStandingsService, type PoolStandingsResponse } from './pool-standings.service';
 
+/** A Pool of the by-pool standings: its name, round and status, and its rows. */
+type StandingsPool = Extract<PoolStandingsResponse, { pools: unknown }>['pools'][number];
+
 /** What a round left: the order after it, and whether it is over. */
 export interface RankingAfter {
   format: TournamentFormat;
   phases: PoolPhase[];
+  /** The round asked for: `'last'` is the format's last. */
+  round: PoolRound;
   /** Every Fighter of the drawn rounds up to this one, best first, by the Tournament's card. */
   rows: Array<AcrossRow<PoolStandingsRow>>;
   /**
    * Each Pool of this round, best first (`rankWithinPools`): the order "By Pool place" reads, for
    * who goes on, the cut line and the bracket. Empty while the round is not drawn.
    */
-  byPool: Array<{ poolId: string; rows: Array<PoolPlaceOf<PoolStandingsRow>> }>;
+  byPool: Array<Omit<StandingsPool, 'rows'> & { rows: Array<PoolPlaceOf<PoolStandingsRow>> }>;
   /** Every bout of the round is completed or voided, and it has one. */
   roundOver: boolean;
 }
@@ -59,12 +61,14 @@ export class PoolRoundsService {
     private readonly rulesets: RulesetResolver,
   ) {}
 
-  async rankingAfter(tournamentId: string, round: PoolRound): Promise<RankingAfter> {
+  /** The order after `round`; `'last'`: after the format's last round, what a bracket seeds from. */
+  async rankingAfter(tournamentId: string, asked: PoolRound | 'last'): Promise<RankingAfter> {
     const db = this.supabase.service;
     const [format, phases] = await Promise.all([
-      formatOf(db, tournamentId),
+      formatOfTournament(db, tournamentId),
       poolPhasesOf(db, tournamentId),
     ]);
+    const round = asked === 'last' ? format.poolRounds : asked;
     const { tables, chain } = await this.tablesUpTo(tournamentId, phases, round);
     const rows = rankAcrossRounds(tables, format.ranking, chain);
     const phase = phaseOfRound(phases, round);
@@ -73,7 +77,7 @@ export class PoolRoundsService {
       phase && isDrawn(phase) ? this.poolsOf(tournamentId, round, earlier, chain) : [],
       roundOver(db, phase),
     ]);
-    return { format, phases, rows, byPool, roundOver: over };
+    return { format, phases, round, rows, byPool, roundOver: over };
   }
 
   /** Each Pool of a drawn round, best first, level Fighters parted by the rounds before. */
@@ -102,7 +106,7 @@ export class PoolRoundsService {
     const asked = round === 'shown' ? shownRound(phases) : round;
     const table = await this.standings.getPoolStandings(tournamentId, 'overall', asked);
     if (asked === 1 || !('rows' in table)) return table;
-    const format = await formatOf(db, tournamentId);
+    const format = await formatOfTournament(db, tournamentId);
     const { tables, chain } = await this.tablesUpTo(tournamentId, phases, asked);
     const inRound = new Set(table.rows.map((row) => row.entrantId));
     const only = tables.map((t) => ({
@@ -137,16 +141,6 @@ export class PoolRoundsService {
     if (!ruleset) throw new Error(`Ruleset ${first.rulesetCode} v${first.rulesetVersion} is gone`);
     return { tables, chain: ruleset.rankingChain };
   }
-}
-
-async function formatOf(db: SupabaseClient, tournamentId: string): Promise<TournamentFormat> {
-  const { data, error } = await db
-    .from('tournaments')
-    .select('format_json')
-    .eq('id', tournamentId)
-    .maybeSingle();
-  if (error) throw databaseFailed('the read of tournaments', error);
-  return tournamentFormatOf((data as { format_json?: unknown } | null)?.format_json ?? null);
 }
 
 /** Every bout of the round is completed or voided, and it has one. Counted, so never cut at 1000. */

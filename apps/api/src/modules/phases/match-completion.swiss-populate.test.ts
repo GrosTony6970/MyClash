@@ -5,6 +5,7 @@ import { captureApiException } from '../../common/observability/sentry';
 import { MatchCompletionService } from './match-completion.service';
 import { withStampedRules } from './match-rules.fixtures';
 import { PhasesService } from './phases.service';
+import { oneRoundAfter, poolRoundsOf } from './ranking-after.fixtures';
 
 vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 
@@ -40,7 +41,7 @@ const FINAL: SupabaseRow = {
   source_b_ref: 'seed 2',
 };
 const ROWS = ['reg-ada', 'reg-ben'].map((entrantId, i) => ({ rank: i + 1, entrantId }));
-const POOLS_DONE = [{ poolId: 'pool-1', status: 'completed', rows: [] }];
+const POOLS_DONE = [{ poolId: 'pool-1', ids: [] }];
 
 interface Story {
   strategy?: string;
@@ -72,7 +73,7 @@ function world({
     undefined,
     { assertOrgRole: vi.fn(() => Promise.resolve()) } as never,
     undefined,
-    { getPoolStandings: vi.fn(async () => ({ pools: POOLS_DONE })) } as never,
+    poolRoundsOf(oneRoundAfter([], POOLS_DONE)) as never,
     { getSwissStandings: vi.fn(async () => ({ ...standings })) } as never,
   );
   return { supabase, phases, ...completionOver(supabase, phases, standings) };

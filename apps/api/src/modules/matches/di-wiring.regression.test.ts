@@ -91,8 +91,8 @@ describe('NestJS DI wiring — injected services must be value-imported', () => 
     valueImports('../swiss/swiss-advance.service.ts', 'SwissRoundStateService');
   });
 
-  it('phases.service value-imports PoolStandingsService + BracketAdvanceService', () => {
-    valueImports('../phases/phases.service.ts', 'PoolStandingsService');
+  it('phases.service value-imports PoolRoundsService + BracketAdvanceService', () => {
+    valueImports('../phases/phases.service.ts', 'PoolRoundsService');
     valueImports('../phases/phases.service.ts', 'BracketAdvanceService');
   });
 

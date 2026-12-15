@@ -7,6 +7,7 @@ import {
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { PhasesService } from './phases.service';
+import { oneRoundAfter, poolRoundsOf } from './ranking-after.fixtures';
 
 /**
  * The bracket read (`getTournamentBracket`, the organiser's page and the pad) names each side of a
@@ -96,28 +97,17 @@ function makeService(seed: Record<string, TableSeed>, kind: 'team' | 'individual
     ...seed,
   });
   // The four teams finished their Pool in seed order: the slots hold what the standings say.
-  const ranked = [LYON, BREST, PARIS, NANTES].map((team, index) => ({
-    rank: index + 1,
-    entrantId: team.id,
-  }));
-  const poolStandings = {
-    getPoolStandings: vi.fn((_id: string, mode: 'by-pool' | 'overall') =>
-      Promise.resolve(
-        mode === 'overall'
-          ? { rows: ranked }
-          : { pools: [{ poolId: 'p1', poolName: 'Pool A', status: 'completed', rows: ranked }] },
-      ),
-    ),
-  };
+  const ranked = [LYON, BREST, PARIS, NANTES].map((team) => team.id);
+  const poolRounds = poolRoundsOf(oneRoundAfter(ranked, [{ poolId: 'p1', ids: ranked }]));
   const service = new PhasesService(
     supabase as never,
     { placeMatches: vi.fn() } as never,
     undefined,
     { assertOrgRole: vi.fn() } as never,
     undefined,
-    poolStandings as never,
+    poolRounds as never,
   );
-  return { service, supabase, poolStandings };
+  return { service, supabase, poolRounds };
 }
 
 describe('getTournamentBracket — a team bracket', () => {
@@ -205,14 +195,15 @@ describe('getTournamentBracket — a team bracket', () => {
   // Ruling 1162: the warning logged the error's own text (`String(err)`), which can name a person.
   it('a failed seeding diff loses only the banner, and is logged by its kind', async () => {
     const warned = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { service, poolStandings } = makeService({ bracket_slots: { rows: TEAM_SLOTS } }, 'team');
-    poolStandings.getPoolStandings.mockImplementation((_id, mode) =>
-      mode === 'overall'
-        ? Promise.reject(new Error('standings for lea@example.com failed'))
-        : Promise.resolve({
-            pools: [{ poolId: 'p1', poolName: 'A', status: 'completed', rows: [] }],
-          }),
-    );
+    const { service, poolRounds } = makeService({ bracket_slots: { rows: TEAM_SLOTS } }, 'team');
+    // The gate reads the Pools; the diff's own read of the ranking fails, naming a person.
+    const after = oneRoundAfter([], [{ poolId: 'p1', ids: [] }]);
+    Object.defineProperty(after, 'rows', {
+      get: () => {
+        throw new Error('standings for lea@example.com failed');
+      },
+    });
+    poolRounds.rankingAfter.mockResolvedValue(after);
 
     const result = await service.getTournamentBracket(T);
 

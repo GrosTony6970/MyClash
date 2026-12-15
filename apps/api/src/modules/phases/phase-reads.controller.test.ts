@@ -189,8 +189,10 @@ describe('getBracketEntrants (ruling 1373)', () => {
 
   it('answers the entrants still in to a member: six active Registrations', async () => {
     await expect(entrants(T_PUBLISHED, 'u-member-a')).resolves.toEqual({ entrantsIn: 6 });
-    expect(selectsFor(db.from, 'tournaments')).toEqual(['event_id', 'entrant_kind']);
+    // The Event, the kind, then the format (one pool round: every active Registration).
+    expect(selectsFor(db.from, 'tournaments')).toEqual(['event_id', 'entrant_kind', 'format_json']);
     expect(filtersFor(db.from, 'tournaments', 'eq')).toEqual([
+      ['id', T_PUBLISHED],
       ['id', T_PUBLISHED],
       ['id', T_PUBLISHED],
     ]);

@@ -196,12 +196,6 @@ export interface SeedingDrift {
   blockingMatchIds: string[];
 }
 
-/** Per-pool standings as `getPoolStandings('by-pool')` returns them. */
-type PerPoolStandings = Extract<
-  Awaited<ReturnType<PoolStandingsService['getPoolStandings']>>,
-  { pools: unknown }
->['pools'];
-
 /** A Round-1 rank order, where it came from, and the draw seed of a random one. */
 type EntrantRanking = {
   rankings: RankedEntrant[];
@@ -264,10 +258,11 @@ const swissIsOver = (standings: SwissStandingsResponse): boolean =>
   (standings.roundCount > 0 && standings.roundsCompleted >= standings.roundCount);
 
 // Value import (not `import type`): NestJS DI dependency. Type-only erases the
-// runtime metadata, so poolStandings resolved to `undefined` — which made
+// runtime metadata, so the service resolved to `undefined` — which made
 // computePoolGate vacuously "complete" and populateBracket fall back to
 // registration-seed instead of seeding from pool standings.
-import { PoolStandingsService } from '../pool-standings/pool-standings.service';
+import { PoolRoundsService, type RankingAfter } from '../pool-standings/pool-rounds.service';
+import { lastRoundGate, lastRoundPools, lastRoundSeeds } from './last-round-seeding';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
@@ -293,8 +288,9 @@ export class PhasesService {
     private readonly orgs?: OrganizationsService,
     @Optional()
     private readonly bracketAdvance?: BracketAdvanceService,
+    // The ranking after the format's last pool round: what a bracket seeds from (S2 part 2).
     @Optional()
-    private readonly poolStandings?: PoolStandingsService,
+    private readonly poolRounds?: PoolRoundsService,
     // From the Swiss LEAF module, which PhasesModule already imports for
     // auto-advance. Value-imported so `by-swiss-rank` does not silently
     // resolve to undefined.
@@ -1197,7 +1193,7 @@ export class PhasesService {
     //    auto-hook depends on that gate firing exactly once). A reseed's pick wins.
     const strategy =
       options.strategy ?? (config['seedingStrategy'] as SeedingStrategy | undefined) ?? 'snake';
-    const { perPool } = await this.loadPoolSeedingContext(tournamentId);
+    const { lastRound } = await this.loadPoolSeedingContext(tournamentId);
     // The sides as stored, read before this populate writes them (ruling 1351).
     const storedSides = slots.map((s) => {
       const sides = sidesOfSlot(s.stored);
@@ -1211,7 +1207,7 @@ export class PhasesService {
       randomSeed: options.strategy
         ? undefined
         : (config['seedingRandomSeed'] as number | undefined),
-      perPool,
+      lastRound,
       kind,
       phaseType: phaseRow['type'] as string,
       seatCount: seatCountOf(slots),
@@ -1362,11 +1358,11 @@ export class PhasesService {
   }
 
   /**
-   * The per-pool standings the seeding branch reads, or null when the pool
-   * branch does not apply at all.
+   * The ranking after the format's last pool round (`rankingAfter(t, 'last')`), which the
+   * seeding branch reads, or null when the pool branch does not apply at all.
    *
-   * Null covers both "no pool phase" and "the standings service is not wired",
-   * which is exactly what `populateBracket`'s `poolPhase && this.poolStandings`
+   * Null covers both "no pool phase" and "the rounds service is not wired",
+   * which is exactly what `populateBracket`'s `poolPhase && this.poolRounds`
    * meant when this was inline. Extracted so the bracket READ can hand the
    * rows it already fetched to `resolveSeedingRankings` instead of recomputing
    * standings a second time on a hot page.
@@ -1376,20 +1372,16 @@ export class PhasesService {
    */
   private async loadPoolSeedingContext(
     tournamentId: string,
-  ): Promise<{ hasPoolPhase: boolean; perPool: PerPoolStandings | null }> {
+  ): Promise<{ hasPoolPhase: boolean; lastRound: RankingAfter | null }> {
     // A fault throws, never "no pool phase": that would seed the bracket from the Registrations.
     const phases = await poolPhasesOf(this.supabase.service, tournamentId);
-    if (phases.length === 0) return { hasPoolPhase: false, perPool: null };
-    if (!this.poolStandings) return { hasPoolPhase: true, perPool: null };
-    // Need per-pool data to (a) check completion + (b) feed the snake builder
-    // for by-pool-place mode. Fetched by-pool regardless of mode for a single
-    // source of truth.
-    const byPoolResponse = await this.poolStandings.getPoolStandings(
-      tournamentId,
-      'by-pool',
-      'shown',
-    );
-    return { hasPoolPhase: true, perPool: 'pools' in byPoolResponse ? byPoolResponse.pools : [] };
+    if (phases.length === 0) return { hasPoolPhase: false, lastRound: null };
+    if (!this.poolRounds) return { hasPoolPhase: true, lastRound: null };
+    // One read for the gate, the overall seeds and the Pools of "By Pool place".
+    return {
+      hasPoolPhase: true,
+      lastRound: await this.poolRounds.rankingAfter(tournamentId, 'last'),
+    };
   }
 
   /**
@@ -1417,7 +1409,7 @@ export class PhasesService {
       /** Where each seed meets the draw, from the R0+R1 slots: the placement by Pool place's. */
       layout: SeedLayout;
       randomSeed?: number;
-      perPool: PerPoolStandings | null;
+      lastRound: RankingAfter | null;
       /** The Tournament's kind: a team Tournament ranks its teams (call 3). */
       kind: EntrantKind;
       /** The bracket's type: a double-elimination bracket moves nobody (ruling 1354). */
@@ -1433,9 +1425,9 @@ export class PhasesService {
       madeAt: string;
     },
   ): Promise<SeedingResolution> {
-    const { strategy, perPool } = input;
+    const { strategy, lastRound } = input;
 
-    if (!perPool) {
+    if (!lastRound) {
       // No pool phase → rank straight from registrations. `by-pool-rank` is
       // the one strategy that cannot degrade here: an operator who explicitly
       // asked to seed from pool rank must not silently get registration order
@@ -1455,19 +1447,21 @@ export class PhasesService {
       return this.rankedByRegistrations(tournamentId, input);
     }
 
-    // Empty perPool means "pool phase exists but no pools created yet" (or the
+    // No Pool in the last round means "pool phase exists but no pools created yet" (or the
     // standings query produced nothing). `.every()` returns true vacuously for
     // an empty array, which silently bypassed the gate before this guard —
     // operator would see a 200 with slotsSeeded:0 and a misleading "populated
-    // from pool standings" toast.
-    if (perPool.length === 0) {
+    // from pool standings" toast. The format's last round missing or not drawn is
+    // "not finished", as open Pools are.
+    const gate = lastRoundGate(lastRound);
+    if (gate === 'no_pool_data') {
       return {
         ok: false,
         reason: 'no_pool_data',
         refusal: 'No pool data available — generate pools and play matches first.',
       };
     }
-    if (!perPool.every((p) => p.status === 'completed')) {
+    if (gate === 'not_finished') {
       return { ok: false, reason: 'pools_not_finished', refusal: 'Pools have not finished yet' };
     }
 
@@ -1481,36 +1475,26 @@ export class PhasesService {
 
     // After the gates: "not yet" reads nothing more (Call 90).
     const movable = await this.movableOut(tournamentId, input);
-    const overallResponse = await this.poolStandings!.getPoolStandings(
-      tournamentId,
-      'overall',
-      'shown',
-    );
-    const rows = 'rows' in overallResponse ? overallResponse.rows : [];
+    // The last round's Fighters only: one cut before it never takes a seat (spec, call 2).
+    const seeds = lastRoundSeeds(lastRound);
     if (input.seedingMode === 'by-pool-place') {
       // Every place of every Pool counts (rulings 1387, 1393); a place with too few seats gives
       // them to its best overall (decision 49).
-      const pools = perPool.map((p) => ({
-        poolId: p.poolId,
-        rows: p.rows.map((r) => ({ rank: r.rank, entrantId: r.entrantId })),
-      }));
-      const overallRank = new Map(rows.map((r) => [r.entrantId, r.rank]));
+      const overallRank = new Map(seeds.map((r) => [r.entrantId, r.rank]));
       return {
         ok: true,
         source: 'pool-standings',
         warnings: [],
-        ...seatByPoolPlace(pools, movable, input.seatCount, input.layout, { overallRank }),
+        ...seatByPoolPlace(lastRoundPools(lastRound), movable, input.seatCount, input.layout, {
+          overallRank,
+        }),
       };
     }
     return {
       ok: true,
       source: 'pool-standings',
       warnings: [],
-      rankings: seatRankingInTiers(
-        rows.map((r) => ({ rank: r.rank, entrantId: r.entrantId })),
-        movable,
-        input.seatCount,
-      ),
+      rankings: seatRankingInTiers(seeds, movable, input.seatCount),
     };
   }
 
@@ -2270,7 +2254,7 @@ export class PhasesService {
       randomSeed: config.seedingRandomSeed,
       rawSlots,
       matchBySlot,
-      perPool: poolGate.perPool,
+      lastRound: poolGate.lastRound,
     }).catch((error: unknown) => {
       this.logger.warn(
         `Seeding-drift check failed for tournament ${tournamentId}: ${logReason(error)}`,
@@ -2357,7 +2341,7 @@ export class PhasesService {
       >;
       matchBySlot: Map<string, { id: string; status: string }>;
       /** Already fetched by `computePoolGate` — never re-read here. */
-      perPool: PerPoolStandings | null;
+      lastRound: RankingAfter | null;
     },
   ): Promise<SeedingDrift> {
     const notApplicable: SeedingDrift = {
@@ -2375,7 +2359,7 @@ export class PhasesService {
     // whose first round is entirely fed by advancement.
     if (!seedSlots.some((slot) => slot.seedA != null || slot.seedB != null)) return notApplicable;
 
-    const kind = seedingSourceKind(input.strategy, input.perPool !== null);
+    const kind = seedingSourceKind(input.strategy, input.lastRound !== null);
     if (kind === 'static') return notApplicable;
     const source = kind === 'swiss' ? 'swiss-standings' : 'pool-standings';
 
@@ -2402,7 +2386,7 @@ export class PhasesService {
       // The fill's layout, from the same slots: the drift reproduces its placement (Call 11).
       layout: seedLayoutOfRows(roundsOneAndZero),
       randomSeed: input.randomSeed,
-      perPool: input.perPool,
+      lastRound: input.lastRound,
       kind: storedKind(input.entrantKind),
       phaseType: input.phaseType,
       seatCount: seatCountOf(seedSlots),
@@ -2462,11 +2446,11 @@ export class PhasesService {
    * - `poolsCompleted` — when a pool phase exists, are ALL pools in
    *   `status === 'completed'`? Mirrors the gate populateBracket
    *   enforces server-side; the FE disables the button when this is
-   *   false. Empty perPool reads as not-completed (no pools = nothing
+   *   false. No Pool reads as not-completed (no pools = nothing
    *   to be completed). When no pool phase exists at all, returns
    *   `true` (no gate to enforce).
    *
-   * Defensive: when `poolStandings` is not wired, return
+   * Defensive: when `poolRounds` is not wired, return
    * `{ hasPoolPhase, poolsCompleted: true }` — the populate endpoint
    * re-checks the gate, so the FE just doesn't block the click.
    */
@@ -2475,21 +2459,21 @@ export class PhasesService {
     /** Null when the standings could not be read: not known, never "finished". */
     poolsCompleted: boolean | null;
     /** Handed to the drift diff so it never recomputes standings. */
-    perPool: PerPoolStandings | null;
+    lastRound: RankingAfter | null;
   }> {
     try {
-      const { hasPoolPhase, perPool } = await this.loadPoolSeedingContext(tournamentId);
-      if (!hasPoolPhase) return { hasPoolPhase: false, poolsCompleted: true, perPool: null };
-      if (!perPool) return { hasPoolPhase: true, poolsCompleted: true, perPool: null };
-      if (perPool.length === 0) return { hasPoolPhase: true, poolsCompleted: false, perPool };
+      const { hasPoolPhase, lastRound } = await this.loadPoolSeedingContext(tournamentId);
+      if (!hasPoolPhase) return { hasPoolPhase: false, poolsCompleted: true, lastRound: null };
+      if (!lastRound) return { hasPoolPhase: true, poolsCompleted: true, lastRound: null };
+      // The format's last round: missing, not drawn or not over is "not completed".
       return {
         hasPoolPhase: true,
-        poolsCompleted: perPool.every((p) => p.status === 'completed'),
-        perPool,
+        poolsCompleted: lastRoundGate(lastRound) === 'ready',
+        lastRound,
       };
     } catch (error) {
       this.logger.warn(`The Pools gate of tournament ${tournamentId}: ${logReason(error)}`);
-      return { hasPoolPhase: true, poolsCompleted: null, perPool: null };
+      return { hasPoolPhase: true, poolsCompleted: null, lastRound: null };
     }
   }
 

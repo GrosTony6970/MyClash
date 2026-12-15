@@ -16,6 +16,7 @@ import { restampAfterInsert } from './match-ruleset';
 import type * as MatchRuleset from './match-ruleset';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
+import { oneRoundAfter, poolRoundsOf, type AfterPool } from './ranking-after.fixtures';
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
 
@@ -154,9 +155,13 @@ describe('PhasesService.generateBracket — authorization', () => {
     await service.generateBracket('t-1', { phaseType: 'single_elim' } as never).catch(() => {});
 
     expect(mockOrgs.assertOrgRole).not.toHaveBeenCalled();
-    expect(queriedTables(supabase.from)).toEqual(['tournaments', 'phases', 'registrations']);
+    // The count of the entrants reads the format beside the Registrations (several rounds).
+    expect([...queriedTables(supabase.from)].sort()).toEqual(
+      ['phases', 'registrations', 'tournaments', 'tournaments'].sort(),
+    );
     expect(selectsFor(supabase.from, 'tournaments')).toEqual([
       'id, entrant_kind, events!inner(organization_id)',
+      'format_json',
     ]);
   });
 });
@@ -3180,16 +3185,6 @@ describe('PhasesService', () => {
       tournaments: { ...TF, events: { organization_id: 'org-elsewhere' } },
     };
 
-    function makePoolStandingsMock(byPool: unknown, overall?: unknown) {
-      return {
-        getPoolStandings: vi
-          .fn()
-          .mockImplementation((_id: string, mode: 'by-pool' | 'overall') =>
-            Promise.resolve(mode === 'overall' && overall !== undefined ? overall : byPool),
-          ),
-      };
-    }
-
     /**
      * The bracket, its (optional) pool phase, and no R1 slots — empty on
      * purpose, so the blocking-matches lookup is skipped by the
@@ -3197,7 +3192,7 @@ describe('PhasesService', () => {
      */
     function populateService(
       phases: SupabaseRow[],
-      poolStandings?: ReturnType<typeof makePoolStandingsMock>,
+      poolRounds?: ReturnType<typeof poolRoundsOf>,
       registrations: SupabaseRow[] = [],
     ) {
       const supabase = mockSupabase(
@@ -3215,7 +3210,7 @@ describe('PhasesService', () => {
         undefined,
         mockOrgs as never,
         undefined,
-        poolStandings as never,
+        poolRounds as never,
       );
       return { svc, supabase };
     }
@@ -3223,7 +3218,7 @@ describe('PhasesService', () => {
     it('refuses with ConflictException when pool phase exists but no pool data', async () => {
       const { svc } = populateService(
         [POOL_PHASE, BRACKET_PHASE],
-        makePoolStandingsMock({ pools: [] }),
+        poolRoundsOf(oneRoundAfter([], [])),
       );
 
       await expect(
@@ -3232,7 +3227,7 @@ describe('PhasesService', () => {
     });
 
     it('returns source="registration-seed" for straight-to-bracket tournaments', async () => {
-      // No pool phase in the table, and poolStandings not wired — the
+      // No pool phase in the table, and the rounds service not wired — the
       // registration-seed fallback still fires.
       const { svc } = populateService([BRACKET_PHASE], undefined, [
         { id: 'r1', seed: 1, bib_number: null },
@@ -3246,31 +3241,16 @@ describe('PhasesService', () => {
     });
 
     it('returns source="pool-standings" on the all-pools-complete happy path', async () => {
-      const poolStandings = makePoolStandingsMock(
-        {
-          pools: [
-            {
-              poolId: 'p1',
-              poolName: 'Pool 1',
-              status: 'completed',
-              rows: [{ rank: 1, entrantId: 'r1' }],
-            },
-            {
-              poolId: 'p2',
-              poolName: 'Pool 2',
-              status: 'completed',
-              rows: [{ rank: 1, entrantId: 'r2' }],
-            },
+      const poolRounds = poolRoundsOf(
+        oneRoundAfter(
+          ['r1', 'r2'],
+          [
+            { poolId: 'p1', ids: ['r1'] },
+            { poolId: 'p2', ids: ['r2'] },
           ],
-        },
-        {
-          rows: [
-            { rank: 1, entrantId: 'r1' },
-            { rank: 2, entrantId: 'r2' },
-          ],
-        },
+        ),
       );
-      const { svc } = populateService([POOL_PHASE, BRACKET_PHASE], poolStandings);
+      const { svc } = populateService([POOL_PHASE, BRACKET_PHASE], poolRounds);
 
       const result = await svc.populateBracket('tournament-1', {}, 'system', {
         seats: 'keep-seated',
@@ -3450,26 +3430,14 @@ describe('PhasesService.getTournamentBracket — seeding drift', () => {
       registration_b_id: 'r2',
     },
   ];
-  const COMPLETED_POOLS = [
-    {
-      poolId: 'p1',
-      poolName: 'Pool 1',
-      status: 'completed',
-      rows: [{ rank: 1, entrantId: 'r1' }],
-    },
-  ];
-  const OVERALL_ROWS = [
-    { rank: 1, entrantId: 'r1' },
-    { rank: 2, entrantId: 'r2' },
-    { rank: 3, entrantId: 'r3' },
-    { rank: 4, entrantId: 'r4' },
-  ];
+  const COMPLETED_POOLS: AfterPool[] = [{ poolId: 'p1', ids: ['r1'] }];
+  const OVERALL_ROWS = ['r1', 'r2', 'r3', 'r4'];
 
   function buildService(input: {
     strategy?: string;
     poolPhaseExists?: boolean;
-    perPool?: unknown[];
-    overallRows?: Array<{ rank: number; entrantId: string }>;
+    perPool?: AfterPool[];
+    overallRows?: string[];
     slots: SupabaseRow[];
     matches?: SupabaseRow[];
     swiss?: {
@@ -3513,17 +3481,9 @@ describe('PhasesService.getTournamentBracket — seeding drift', () => {
       }),
     );
 
-    const poolStandings = {
-      getPoolStandings: vi
-        .fn()
-        .mockImplementation((_id: string, mode: 'by-pool' | 'overall') =>
-          Promise.resolve(
-            mode === 'overall'
-              ? { rows: input.overallRows ?? OVERALL_ROWS }
-              : { pools: input.perPool ?? COMPLETED_POOLS },
-          ),
-        ),
-    };
+    const poolRounds = poolRoundsOf(
+      oneRoundAfter(input.overallRows ?? OVERALL_ROWS, input.perPool ?? COMPLETED_POOLS),
+    );
     const swissStandings = input.swiss
       ? { getSwissStandings: vi.fn().mockResolvedValue(input.swiss) }
       : undefined;
@@ -3533,7 +3493,7 @@ describe('PhasesService.getTournamentBracket — seeding drift', () => {
       undefined,
       mockOrgs as never,
       undefined,
-      poolStandings as never,
+      poolRounds as never,
       swissStandings as never,
     );
   }
@@ -3582,7 +3542,7 @@ describe('PhasesService.getTournamentBracket — seeding drift', () => {
     // organiser to Regenerate for a bracket that needs nothing done to it.
     const service = buildService({
       slots: [FOUR_SEEDED_SLOTS[0]!, { ...FOUR_SEEDED_SLOTS[1]!, registration_a_id: 'r9' }],
-      perPool: [{ poolId: 'p1', poolName: 'Pool 1', status: 'running', rows: [] }],
+      perPool: [{ poolId: 'p1', ids: [], status: 'in_progress' }],
     });
 
     const result = await service.getTournamentBracket('tournament-1');
@@ -3641,7 +3601,7 @@ describe('PhasesService.getTournamentBracket — seeding drift', () => {
           registration_b_id: 'r7',
         },
       ],
-      overallRows: [{ rank: 1, entrantId: 'r1' }],
+      overallRows: ['r1'],
     });
 
     const result = await service.getTournamentBracket('tournament-1');

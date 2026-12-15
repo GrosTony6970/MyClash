@@ -22,6 +22,7 @@ import { FrozenResultsGuard, type ExchangeEditRequestRow } from '../matches/froz
 import { clearDependentPairing, dependentClosure, type DependentBout } from './bracket-dependents';
 import { restampAfterInsert } from './match-ruleset';
 import { revertMatchToUnplayed } from './revert-match';
+import { tournamentFormatOf } from '@myclash/types/tournament-format';
 import {
   assertForfeitsVoidableHere,
   readActiveForfeits,
@@ -539,7 +540,8 @@ export class MatchCompletionService {
   /**
    * After a POOL match completes, try to auto-populate the bracket. Gated by
    * populateBracket itself: a silent no-op if the pools aren't all complete or
-   * any round-1 match has already started.
+   * any round-1 match has already started. A bout of a pool round that is not
+   * the format's last asks nothing: the bracket waits for the last round (S2 part 2).
    *
    * A failure is caught here, always: a scoring pad waits on this completion (hard rule 3).
    * It is reported, and the Event's organisers are told (ruling 1176): nothing retries a
@@ -551,7 +553,7 @@ export class MatchCompletionService {
     try {
       const { data, error } = await this.supabase.service
         .from('matches')
-        .select('phases!inner(type, tournament_id)')
+        .select('phases!inner(type, tournament_id, round, tournaments(format_json))')
         .eq('id', matchId)
         .maybeSingle();
       // Ruling 1162: a fault is not "not a Pool bout". It names no Tournament, so nobody is told.
@@ -567,6 +569,7 @@ export class MatchCompletionService {
       // actually finished (`swiss_not_finished`, as the Pool gates), so calling
       // it on every Swiss completion is safe.
       if (type !== 'pool' && type !== 'swiss') return false;
+      if (type === 'pool' && !inLastPoolRound(phase)) return false;
       tournamentId = (phase as { tournament_id?: string } | null)?.tournament_id;
       if (!tournamentId) return false;
       // An out entrant (a Fighter or a team) holding a seeded slot keeps it on this re-fill (1351).
@@ -620,3 +623,11 @@ export class MatchCompletionService {
 }
 
 const describe = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+/** A Pool phase is in the format's last pool round: one round, or the round the format ends with. */
+function inLastPoolRound(phase: unknown): boolean {
+  const row = phase as { round?: number | null; tournaments?: unknown } | null;
+  const embed = row?.tournaments;
+  const tournament = (Array.isArray(embed) ? embed[0] : embed) as { format_json?: unknown } | null;
+  return (row?.round ?? 1) === tournamentFormatOf(tournament?.format_json ?? null).poolRounds;
+}

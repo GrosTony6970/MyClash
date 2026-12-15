@@ -294,12 +294,12 @@ describe('the bracket read sends the stored fill choice (Call 3)', () => {
   });
 });
 
-// A standings read that fails is not "the Pools are finished": the gate is not known (0313, Task 2).
+// A ranking read that fails is not "the Pools are finished": the gate is not known (0313, Task 2).
 describe('the bracket read when the Pool standings cannot be read', () => {
   it('says the Pools gate is not known, never finished', async () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     const w = world();
-    w.poolStandings.getPoolStandings.mockRejectedValue(new Error('the read of matches: timeout'));
+    w.poolRounds.rankingAfter.mockRejectedValue(new Error('the read of matches: timeout'));
     expect(await readHead(w)).toMatchObject({ hasPoolPhase: true, poolsCompleted: null });
   });
 });

@@ -1,6 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { PoolRound } from '@myclash/types/tournament-format';
+import {
+  tournamentFormatOf,
+  type PoolRound,
+  type TournamentFormat,
+} from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 
 /**
@@ -90,4 +94,18 @@ export async function poolsBefore(
     );
   if (error) throw databaseFailed('the read of pools', error);
   return count ?? 0;
+}
+
+/** The Tournament's stored format (0313): none stored is one round. A failed read throws. */
+export async function formatOfTournament(
+  db: SupabaseClient,
+  tournamentId: string,
+): Promise<TournamentFormat> {
+  const { data, error } = await db
+    .from('tournaments')
+    .select('format_json')
+    .eq('id', tournamentId)
+    .maybeSingle();
+  if (error) throw databaseFailed('the read of tournaments', error);
+  return tournamentFormatOf((data as { format_json?: unknown } | null)?.format_json ?? null);
 }

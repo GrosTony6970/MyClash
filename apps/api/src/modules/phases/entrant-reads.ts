@@ -6,6 +6,8 @@ import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import type { DrawTeam } from './team-pool-draw';
 import { databaseFailed } from '../../common/database-failed';
+import type { TournamentFormat } from '@myclash/types/tournament-format';
+import { formatOfTournament, isDrawn, phaseOfRound, poolPhasesOf } from './pool-phases';
 
 /**
  * The reads Pools and brackets draw a Tournament's entrants from (call 7 of slice 1c-2b, ruling
@@ -110,6 +112,11 @@ export async function countActiveRegistrations(
   db: SupabaseClient,
   tournamentId: string,
 ): Promise<number> {
+  return (await activeRegistrationIds(db, tournamentId)).length;
+}
+
+/** The ids of the active Registrations, every page. */
+async function activeRegistrationIds(db: SupabaseClient, tournamentId: string): Promise<string[]> {
   const { rows } = await orRefused(
     readEveryRowById<Row>((after) => {
       const query = db
@@ -121,13 +128,14 @@ export async function countActiveRegistrations(
       return (after === undefined ? query : query.gt('id', after)).limit(READ_PAGE);
     }),
   );
-  return rows.length;
+  return rows.map((row) => row['id'] as string);
 }
 
 /**
  * The entrants still in that a bracket takes: the teams of a team Tournament that are in (ruling
- * 1338), else the active Registrations. Generate sizes an Auto bracket with it and refuses above it
- * (ruling 1373); Claude's bracket draft asks it too.
+ * 1338), else the active Registrations; with several pool rounds, those of the last round
+ * (`entrantsAfterRounds`). Generate sizes an Auto bracket with it and refuses above it (ruling
+ * 1373); Claude's bracket draft and the bracket page ask it too.
  */
 export async function countBracketEntrants(
   db: SupabaseClient,
@@ -135,7 +143,43 @@ export async function countBracketEntrants(
   kind: EntrantKind,
 ): Promise<number> {
   if (kind === 'team') return (await readTeamsForDraw(db, tournamentId)).length;
-  return countActiveRegistrations(db, tournamentId);
+  const [stillIn, format] = await Promise.all([
+    activeRegistrationIds(db, tournamentId),
+    formatOfTournament(db, tournamentId),
+  ]);
+  if (format.poolRounds === 1) return stillIn.length;
+  return entrantsAfterRounds(db, tournamentId, format, stillIn);
+}
+
+/**
+ * The bracket is not larger than the last pool round (spec, call 11): once that round is drawn,
+ * its Fighters still in; before, the smallest number that goes on after a round, at most those
+ * still in. Today's limit, everyone still in, would allow 40 seats when 24 go on.
+ */
+async function entrantsAfterRounds(
+  db: SupabaseClient,
+  tournamentId: string,
+  format: TournamentFormat,
+  stillIn: readonly string[],
+): Promise<number> {
+  const last = phaseOfRound(await poolPhasesOf(db, tournamentId), format.poolRounds);
+  if (last && isDrawn(last)) {
+    // One round's Pools: a few dozen rows, each with its seats.
+    const { data, error } = await db
+      .from('pools')
+      .select('pool_members(registration_id)')
+      .eq('phase_id', last.id);
+    if (error) throw databaseFailed('the read of pools', error);
+    const pools = (data ?? []) as Array<{
+      pool_members: Array<{ registration_id: string | null }>;
+    }>;
+    const seated = new Set(
+      pools.flatMap((pool) => pool.pool_members.map((m) => m.registration_id)),
+    );
+    return stillIn.filter((id) => seated.has(id)).length;
+  }
+  const cuts = format.cuts.flatMap((cut) => (cut.goOn === null ? [] : [cut.goOn]));
+  return Math.min(stillIn.length, ...cuts);
 }
 
 /**

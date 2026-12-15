@@ -119,7 +119,7 @@ describe('a place with too few seats gives them to its best overall (decision 49
     expect(seated).toContain('karl');
     expect(seated).toContain('chloe');
     expect(seated).not.toContain('gus');
-    expect(world.poolStandings.getPoolStandings).toHaveBeenCalledWith(T, 'overall', 'shown');
+    expect(world.poolRounds.rankingAfter).toHaveBeenCalledWith(T, 'last');
   });
 });
 

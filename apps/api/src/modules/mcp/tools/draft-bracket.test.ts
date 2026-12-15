@@ -111,7 +111,8 @@ describe('draft_bracket saves one draft', () => {
     await result;
     expect(queriedTables(h.supabase.from)).toEqual([
       ...BASE_READS,
-      'registrations', // its page and the empty one
+      'registrations', // its first page, the format beside it, then the empty page
+      'tournaments',
       'registrations',
     ]);
     expect(selectsFor(h.supabase.from, 'registrations')).toEqual(['id', 'id']);

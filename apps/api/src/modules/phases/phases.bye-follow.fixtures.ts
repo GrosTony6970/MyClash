@@ -9,7 +9,7 @@ import {
   entrantTables,
   FIELD,
   phasesOf,
-  standingsOf,
+  poolRoundsFor,
   T,
   tournamentOf,
   type Setup,
@@ -114,7 +114,7 @@ export function byeWorld(setup: ByeSetup) {
     undefined,
     { assertOrgRole: vi.fn(() => Promise.resolve()) } as never,
     new BracketAdvanceService(db as never),
-    standingsOf(field, setup) as never,
+    poolRoundsFor(field, setup) as never,
     undefined,
   );
   return { db, service };
