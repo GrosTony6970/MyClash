@@ -173,23 +173,25 @@ export interface PoolPlaceSeating {
  * up, and the order made again, its first `seatCount` rows seated (ruling 1394: the Pools keep
  * their balance). Then their seeds, place by place, Pool-mates apart in round 1 where an order
  * inside the places can do it (`placePoolQualifiers`, ruling 1392). Nothing movable (a
- * double-elimination bracket, ruling 1354): B replaces nobody and C is A.
+ * double-elimination bracket, ruling 1354): B replaces nobody and C is A. A place with too few
+ * seats gives them to its best by `overallRank` (decision 49), in A and in C.
  */
 export function seatByPoolPlace(
   pools: PoolRanking[],
   tiers: OutTiers,
   seatCount: number,
   layout: SeedLayout,
-  budget?: number,
+  options: { overallRank?: ReadonlyMap<string, number>; budget?: number } = {},
 ): PoolPlaceSeating {
-  const order = buildCrossPoolSnakeRanking(pools);
+  const { overallRank, budget } = options;
+  const order = buildCrossPoolSnakeRanking(pools, overallRank);
   const kept = new Set(seatRankingInTiers(order, tiers, seatCount).map((row) => row.entrantId));
   const replaced = new Set(order.map((row) => row.entrantId).filter((id) => !kept.has(id)));
   const poolsC = pools.map((pool) => ({
     poolId: pool.poolId,
     rows: closedUp(pool.rows, (row) => replaced.has(row.entrantId)),
   }));
-  const seated = buildCrossPoolSnakeRanking(poolsC).slice(0, seatCount);
+  const seated = buildCrossPoolSnakeRanking(poolsC, overallRank).slice(0, seatCount);
   const ids = new Set(seated.map((row) => row.entrantId));
   const { seeds, exhaustive } = placePoolQualifiers(poolsC, ids, layout, budget);
   return { rankings: seeds, placementExhaustive: exhaustive };

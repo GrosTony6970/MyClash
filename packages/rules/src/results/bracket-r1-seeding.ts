@@ -138,20 +138,28 @@ export function seedingSourceKind(
  * rank tie or gap loses no row. A Pool with no place n is skipped, leaving the
  * ranking dense.
  *
+ * With `overallRank` (the ranking over the rounds, best first), the rows of
+ * one place are in that order instead: a place with too few seats gives them
+ * to its best, not to the first Pools (decision 49). Whole places hold the
+ * same entrants either way.
+ *
  * It says nothing about who meets whom: with an even number of Pools, seeding
  * this list as it is pairs Pool-mates in round 1. `placePoolQualifiers` gives
  * the seats their seeds.
  */
-export function buildCrossPoolSnakeRanking(pools: PoolRanking[]): RankedEntrant[] {
+export function buildCrossPoolSnakeRanking(
+  pools: PoolRanking[],
+  overallRank?: ReadonlyMap<string, number>,
+): RankedEntrant[] {
   const placed = pools.map(byPlace);
   const places = Math.max(0, ...placed.map((rows) => rows.length));
+  const rankOf = (id: string) => overallRank?.get(id) ?? Number.MAX_SAFE_INTEGER;
   const out: RankedEntrant[] = [];
   for (let n = 1; n <= places; n++) {
     const order = n % 2 === 1 ? placed : [...placed].reverse();
-    for (const rows of order) {
-      const row = rows[n - 1];
-      if (row) out.push({ rank: out.length + 1, entrantId: row.entrantId });
-    }
+    const place = order.flatMap((rows) => (rows[n - 1] ? [rows[n - 1]!] : []));
+    if (overallRank) place.sort((a, b) => rankOf(a.entrantId) - rankOf(b.entrantId));
+    for (const row of place) out.push({ rank: out.length + 1, entrantId: row.entrantId });
   }
   return out;
 }

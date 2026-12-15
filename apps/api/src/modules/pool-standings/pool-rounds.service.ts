@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { rankAcrossRounds, type AcrossRow, type RoundTable } from '@myclash/rules/results';
+import {
+  rankAcrossRounds,
+  rankWithinPools,
+  type AcrossRow,
+  type PoolPlaceOf,
+  type RoundTable,
+} from '@myclash/rules/results';
 import type { RankingRule } from '@myclash/rules';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import {
@@ -28,6 +34,11 @@ export interface RankingAfter {
   phases: PoolPhase[];
   /** Every Fighter of the drawn rounds up to this one, best first, by the Tournament's card. */
   rows: Array<AcrossRow<PoolStandingsRow>>;
+  /**
+   * Each Pool of this round, best first (`rankWithinPools`): the order "By Pool place" reads, for
+   * who goes on, the cut line and the bracket. Empty while the round is not drawn.
+   */
+  byPool: Array<{ poolId: string; rows: Array<PoolPlaceOf<PoolStandingsRow>> }>;
   /** Every bout of the round is completed or voided, and it has one. */
   roundOver: boolean;
 }
@@ -56,7 +67,25 @@ export class PoolRoundsService {
     ]);
     const { tables, chain } = await this.tablesUpTo(tournamentId, phases, round);
     const rows = rankAcrossRounds(tables, format.ranking, chain);
-    return { format, phases, rows, roundOver: await roundOver(db, phaseOfRound(phases, round)) };
+    const phase = phaseOfRound(phases, round);
+    const earlier = tables.filter((table) => table.round < round);
+    const [byPool, over] = await Promise.all([
+      phase && isDrawn(phase) ? this.poolsOf(tournamentId, round, earlier, chain) : [],
+      roundOver(db, phase),
+    ]);
+    return { format, phases, rows, byPool, roundOver: over };
+  }
+
+  /** Each Pool of a drawn round, best first, level Fighters parted by the rounds before. */
+  private async poolsOf(
+    tournamentId: string,
+    round: PoolRound,
+    earlier: ReadonlyArray<RoundTable<PoolStandingsRow>>,
+    chain: readonly RankingRule[],
+  ): Promise<RankingAfter['byPool']> {
+    const answer = await this.standings.getPoolStandings(tournamentId, 'by-pool', round);
+    const pools = 'pools' in answer ? answer.pools : [];
+    return rankWithinPools(pools, earlier, chain);
   }
 
   /**

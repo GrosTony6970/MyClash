@@ -103,6 +103,26 @@ describe('the next in line takes an empty place (ruling 1387)', () => {
   });
 });
 
+describe('a place with too few seats gives them to its best overall (decision 49)', () => {
+  it('three Pools of four, a bracket of 8: Karl and Chloé, the best thirds, Gus cut', async () => {
+    // The thirds rank Karl (7th), Chloé (8th), Gus (9th) overall. By Pool order, Chloé and Gus.
+    const field = [
+      ...['anna', 'eve', 'ivan', 'ben', 'fanny', 'jade'],
+      ...['karl', 'chloe', 'gus', 'dan', 'hana', 'lena'],
+    ];
+    const world = seedingWorld({ ...STORY.nextInLine, field });
+    await buttonByPlace(world);
+    const seated = slotWrites(world.db).flatMap(([, row]) => {
+      const sides = row as { registration_a_id: string | null; registration_b_id: string | null };
+      return [sides.registration_a_id, sides.registration_b_id];
+    });
+    expect(seated).toContain('karl');
+    expect(seated).toContain('chloe');
+    expect(seated).not.toContain('gus');
+    expect(world.poolStandings.getPoolStandings).toHaveBeenCalledWith(T, 'overall', 'shown');
+  });
+});
+
 describe('a replaced out entrant: the order is made again without her (ruling 1394)', () => {
   it('W1, a play-in: Ben takes Pool 1’s first place, Fanny seated, Lena cut', async () => {
     const world = seedingWorld(STORY.w1);

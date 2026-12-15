@@ -185,9 +185,60 @@ describe('seatByPoolPlace: the placement’s search, and its trace', () => {
   });
 
   it('out of budget: the best found, and the trace the fill’s audit line carries', () => {
-    const seating = seatByPoolPlace(pools, NONE_MOVABLE, 6, layout, 1);
+    const seating = seatByPoolPlace(pools, NONE_MOVABLE, 6, layout, { budget: 1 });
     expect(ids(seating)).toEqual(['c1', 'b1', 'a1', 'c2', 'b2', 'c3']);
     expect(seating.placementExhaustive).toBe(false);
+  });
+});
+
+describe('seatByPoolPlace: the last seats go to the best of that place (decision 49)', () => {
+  // Four Pools of four in 14 seats: three of each, then two of the four fourths. The ranking puts
+  // b4 and a4 first; by Pool order (every even place reversed) d4 and c4 would take them.
+  const pools = ['a', 'b', 'c', 'd'].map((p) => ({
+    poolId: p,
+    rows: [1, 2, 3, 4].map((place) => ({ rank: place, entrantId: `${p}${place}` })),
+  }));
+  const ranking = [
+    ...[1, 2, 3].flatMap((place) => ['a', 'b', 'c', 'd'].map((p) => `${p}${place}`)),
+    ...['b4', 'a4', 'd4', 'c4'],
+  ];
+  const overallRank = new Map(ranking.map((id, i) => [id, i + 1]));
+  const layout = seedLayoutOf(
+    singleElimBracket(14).slots.map((s) => ({
+      round: s.round,
+      position: s.position,
+      sourceARef: s.homeSource,
+      sourceBRef: s.awaySource,
+    })),
+  );
+  const fourths = (seating: { rankings: { entrantId: string }[] }) =>
+    seating.rankings
+      .map((row) => row.entrantId)
+      .filter((id) => id.endsWith('4'))
+      .sort();
+
+  it('14 seats from 4 Pools: the two best fourths', () => {
+    const seating = seatByPoolPlace(pools, NONE_MOVABLE, 14, layout, { overallRank });
+    expect(seating.rankings).toHaveLength(14);
+    expect(fourths(seating)).toEqual(['a4', 'b4']);
+  });
+
+  it('with no ranking, the place keeps the Pools’ order, as the Swiss draw reads it', () => {
+    expect(fourths(seatByPoolPlace(pools, NONE_MOVABLE, 14, layout))).toEqual(['c4', 'd4']);
+  });
+
+  it('12 seats from 4 Pools: whole places, the same seats either way', () => {
+    const layout12 = seedLayoutOf(
+      singleElimBracket(12).slots.map((s) => ({
+        round: s.round,
+        position: s.position,
+        sourceARef: s.homeSource,
+        sourceBRef: s.awaySource,
+      })),
+    );
+    expect(seatByPoolPlace(pools, NONE_MOVABLE, 12, layout12, { overallRank })).toEqual(
+      seatByPoolPlace(pools, NONE_MOVABLE, 12, layout12),
+    );
   });
 });
 

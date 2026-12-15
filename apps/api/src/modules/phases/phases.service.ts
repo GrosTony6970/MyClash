@@ -1480,21 +1480,6 @@ export class PhasesService {
     }
 
     // After the gates: "not yet" reads nothing more (Call 90).
-    if (input.seedingMode === 'by-pool-place') {
-      // Every place of every Pool counts (rulings 1387, 1393).
-      const movable = await this.movableOut(tournamentId, input);
-      const pools = perPool.map((p) => ({
-        poolId: p.poolId,
-        rows: p.rows.map((r) => ({ rank: r.rank, entrantId: r.entrantId })),
-      }));
-      return {
-        ok: true,
-        source: 'pool-standings',
-        warnings: [],
-        ...seatByPoolPlace(pools, movable, input.seatCount, input.layout),
-      };
-    }
-
     const movable = await this.movableOut(tournamentId, input);
     const overallResponse = await this.poolStandings!.getPoolStandings(
       tournamentId,
@@ -1502,6 +1487,21 @@ export class PhasesService {
       'shown',
     );
     const rows = 'rows' in overallResponse ? overallResponse.rows : [];
+    if (input.seedingMode === 'by-pool-place') {
+      // Every place of every Pool counts (rulings 1387, 1393); a place with too few seats gives
+      // them to its best overall (decision 49).
+      const pools = perPool.map((p) => ({
+        poolId: p.poolId,
+        rows: p.rows.map((r) => ({ rank: r.rank, entrantId: r.entrantId })),
+      }));
+      const overallRank = new Map(rows.map((r) => [r.entrantId, r.rank]));
+      return {
+        ok: true,
+        source: 'pool-standings',
+        warnings: [],
+        ...seatByPoolPlace(pools, movable, input.seatCount, input.layout, { overallRank }),
+      };
+    }
     return {
       ok: true,
       source: 'pool-standings',

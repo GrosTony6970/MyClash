@@ -6,7 +6,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { RankingRule } from '../ranking';
-import { rankAcrossRounds, sharedRanks, type RoundTable } from './pool-rounds-ranking';
+import {
+  rankAcrossRounds,
+  rankWithinPools,
+  sharedRanks,
+  type RoundTable,
+} from './pool-rounds-ranking';
 import { applyRanking, type StandingsRow } from './standings';
 
 const WINS_FIRST: RankingRule[] = [
@@ -165,6 +170,36 @@ describe('one table in', () => {
       );
     },
   );
+});
+
+describe('rankWithinPools: a Pool of round 2, level Fighters parted by round 1', () => {
+  // Zoe was 1st of round 1, Amy 2nd; Cleo and Dan shared 3rd. In round 2 they share Pool 5, and
+  // Amy and Zoe are level on the chain, as are Cleo and Dan.
+  const first = table(1, [
+    ['Zoe', 3, 9],
+    ['Amy', 2, 9],
+    ['Cleo', 1, 9],
+    ['Dan', 1, 9],
+  ]);
+  const pool5 = table(2, [
+    ['Amy', 2, 5],
+    ['Zoe', 2, 5],
+    ['Cleo', 1, 5],
+    ['Dan', 1, 5],
+  ]).rows;
+
+  it('her rank of round 1 parts two level Fighters, not the alphabet', () => {
+    const [pool] = rankWithinPools([{ poolId: 'pool-5', rows: pool5 }], [first], WINS_FIRST);
+    expect(pool!.poolId).toBe('pool-5');
+    expect(names(pool!.rows)).toEqual(['Zoe', 'Amy', 'Cleo', 'Dan']);
+    expect(pool!.rows.map((r) => r.levelWithAbove)).toEqual([false, false, false, true]);
+  });
+
+  it('round 1 alone: the table as it is, level rows said level', () => {
+    const [pool] = rankWithinPools([{ poolId: 'pool-1', rows: first.rows }], [], WINS_FIRST);
+    expect(names(pool!.rows)).toEqual(['Zoe', 'Amy', 'Cleo', 'Dan']);
+    expect(pool!.rows.map((r) => r.levelWithAbove)).toEqual([false, false, false, true]);
+  });
 });
 
 describe('sharedRanks', () => {

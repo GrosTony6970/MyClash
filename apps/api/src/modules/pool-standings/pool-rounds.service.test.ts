@@ -41,6 +41,25 @@ describe('rankingAfter', () => {
     expect(after.rows.find((row) => row.entrantId === 'anna')!.stats['W']).toBe(0.5);
   });
 
+  it("each Pool of the round, best first: what 'By Pool place' reads", async () => {
+    const { rounds } = roundsWorld(DRAWN, format('last-round'));
+    const after = await rounds.rankingAfter('t-1', 2);
+    expect(after.byPool.map((pool) => [pool.poolId, names(pool.rows)])).toEqual([
+      ['pool-3', ['chloe', 'anna']],
+    ]);
+    const first = await rounds.rankingAfter('t-1', 1);
+    expect(first.byPool.map((pool) => [pool.poolId, names(pool.rows)])).toEqual([
+      ['pool-1', ['anna', 'ben']],
+      ['pool-2', ['chloe', 'dan']],
+    ]);
+    expect(first.byPool[0]!.rows.map((row) => row.levelWithAbove)).toEqual([false, false]);
+  });
+
+  it('a round not drawn has no Pool to read', async () => {
+    const { rounds } = roundsWorld(null, format('last-round'));
+    expect((await rounds.rankingAfter('t-1', 2)).byPool).toEqual([]);
+  });
+
   it('after round 1: round 1 alone, over', async () => {
     const { rounds } = roundsWorld(DRAWN, format('last-round'));
     const after = await rounds.rankingAfter('t-1', 1);

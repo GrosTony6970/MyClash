@@ -133,6 +133,48 @@ function decidingBetween(
   return null;
 }
 
+/** A Pool's row, in the order `rankWithinPools` gives. */
+export type PoolPlaceOf<R extends StandingsRow = StandingsRow> = R & { levelWithAbove: boolean };
+
+/**
+ * Each Pool's table of a round, as "By Pool place" reads it (spec "Who goes on"): the chain on the
+ * round's own stats, two level Fighters parted by their shared rank of the round before, then the
+ * one before that (`earlier`: those rounds' overall tables). Level there too: the alphabet orders
+ * them, and `levelWithAbove` says so. `applyRanking` alone parted them by their names already.
+ */
+export function rankWithinPools<R extends StandingsRow>(
+  byPool: ReadonlyArray<{ poolId: string; rows: readonly R[] }>,
+  earlier: readonly RoundTable[],
+  chain: readonly RankingRule[],
+): Array<{ poolId: string; rows: Array<PoolPlaceOf<R>> }> {
+  const ranks = new Map(earlier.map((table) => [table.round, sharedRanks(table.rows)]));
+  const asEntry = (row: R): Entry => ({
+    row,
+    lastRound: 0,
+    stats: row.stats,
+    ranks: new Map(
+      [...ranks].flatMap(([round, of]) => {
+        const rank = of.get(row.entrantId);
+        return rank === undefined ? [] : [[round, rank] as const];
+      }),
+    ),
+  });
+  const lastEarlier = Math.max(0, ...earlier.map((table) => table.round));
+  const steps = [byChain(chain), byRanks(() => lastEarlier)];
+  const counts = (a: Entry, b: Entry) => steps.reduce((found, step) => found || step(a, b), 0);
+  return byPool.map((pool) => {
+    // A stable sort: those level on every step keep the table's order, the alphabet.
+    const sorted = pool.rows.map(asEntry).sort(counts);
+    return {
+      poolId: pool.poolId,
+      rows: sorted.map((entry, i) => ({
+        ...(entry.row as R),
+        levelWithAbove: i > 0 && counts(sorted[i - 1]!, entry) === 0,
+      })),
+    };
+  });
+}
+
 /** The Fighters of `tables`, best first, by the Tournament's card. */
 export function rankAcrossRounds<R extends StandingsRow>(
   tables: ReadonlyArray<RoundTable<R>>,
