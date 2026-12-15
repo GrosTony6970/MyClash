@@ -150,6 +150,8 @@ function build(tournaments: Parameters<typeof mockSupabase>[0][string]) {
   const rounds = {
     overallTable: (id: string, round: 1 | 'shown') =>
       services.pool.getPoolStandings(id, 'overall', round),
+    // One pool round: no cut line (`cut-line.ts`).
+    cutOf: async () => null,
   };
   pool = new PoolStandingsController(
     services.pool as never,

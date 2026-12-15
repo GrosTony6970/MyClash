@@ -1253,6 +1253,7 @@ export default function PoolsPage() {
           tournamentId={selectedTournament}
           poolPhaseId={poolPhaseId}
           teams={seatKind === 'team'}
+          {...(poolRounds > 1 ? { round } : {})}
         />
       )}
 

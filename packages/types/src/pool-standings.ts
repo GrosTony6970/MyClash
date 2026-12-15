@@ -33,6 +33,21 @@ export interface PoolStandingsRow extends StandingsWireRow {
 }
 
 /**
+ * The line under who goes on, in the standings of a pool round that has a cut after it (S2 part 2,
+ * Task 17; spec "The cut line"). Overall: under the row of `lastRank`. By Pool place: in each Pool
+ * under place `whole`, and place `shared` marked "some of these go on". `final`: the round is
+ * over. The answer's `cut` is null with one round, for the last round, and when everyone goes on;
+ * a table of every round by Pool gets the line of the round a reader is shown.
+ */
+export interface StandingsCut {
+  /** The round the line is for: a table of every round by Pool draws it in that round's Pools. */
+  round: number;
+  lastRank: number | null;
+  poolPlaces: { whole: number; shared: number | null } | null;
+  final: boolean;
+}
+
+/**
  * One entrant of a Pool, a Fighter or a team (0282, ADR-022), as every seat the API sends names
  * it. The API declares these as its producers' return types, so a field renamed there is a compile
  * error in the screens that read it.

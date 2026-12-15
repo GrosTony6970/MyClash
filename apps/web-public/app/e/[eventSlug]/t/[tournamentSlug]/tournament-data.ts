@@ -11,7 +11,7 @@
 
 import type { PodiumData } from '@myclash/ui';
 import type { BracketSlotWire } from '@myclash/types/bracket-side';
-import type { PoolStandingsRow } from '@myclash/types/pool-standings';
+import type { PoolStandingsRow, StandingsCut } from '@myclash/types/pool-standings';
 import { extractBronzeMatch, resolveMatchWinner, type RulesChangeNotice } from '@myclash/types';
 import type { PoolMember, PoolReferee } from './PoolsCompositionView';
 
@@ -322,7 +322,9 @@ export function colorTokenToHex(token: string | null | undefined): string {
 // ── Pool standings (live) ────────────────────────────────────────────────────
 
 export interface ApiPoolStandings {
-  pools?: Array<{ poolId: string; poolName: string; rows: PoolStandingsRow[] }>;
+  pools?: Array<{ poolId: string; poolName: string; round?: number; rows: PoolStandingsRow[] }>;
+  /** The line under who goes on (S2 part 2), of the round a reader sees; none with one round. */
+  cut?: StandingsCut | null;
 }
 
 function statNum(stats: Record<string, number | string>, key: string): number {

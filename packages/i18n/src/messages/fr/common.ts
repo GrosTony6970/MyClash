@@ -5,6 +5,11 @@ import type { common as enCommon } from '../en/common.js';
 // which is the guarantee the single-file `satisfies Messages` used to give.
 export const common = {
   toBeDecided: 'À définir',
+  standingsCut: {
+    goOn: 'Au-dessus de la ligne : passent au tour {round}',
+    notFinal: 'provisoire',
+    someGoOn: 'certains passent',
+  },
   apiFailure: {
     network: 'Serveur injoignable. Vérifiez votre connexion puis réessayez.',
     unauthenticated:

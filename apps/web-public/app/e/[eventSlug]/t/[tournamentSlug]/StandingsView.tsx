@@ -25,6 +25,8 @@ import {
   accentInkClassFor,
   isOwnSide,
   standingsColumnLabel,
+  cutMarks,
+  lineIndex,
 } from '@myclash/ui';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -32,7 +34,8 @@ import { StandingsTable } from './StandingsTable';
 import { InBracketMark } from '../../_components/InBracketMark';
 import { SelfRowFocus } from './SelfRowFocus';
 import type { TeamHrefs } from '../../_components/team-link';
-import type { PoolStandingsRow } from '@myclash/types/pool-standings';
+import type { PoolStandingsRow, StandingsCut } from '@myclash/types/pool-standings';
+import { CutLineRow } from './CutLineRow';
 import type { Pool } from './page';
 import { TeamOutBadge } from '../../_components/TeamOutBadge';
 
@@ -64,6 +67,8 @@ interface OverallResponse {
   ruleset?: { label: string; scoreFormula: string | null; contentFingerprint?: string | null };
   columns: OverallColumn[];
   rows: PoolStandingsRow[];
+  /** The line under who goes on (S2 part 2); none with one round. */
+  cut?: StandingsCut | null;
 }
 
 interface Props {
@@ -307,6 +312,15 @@ function OverallTable({
     ...data.columns.filter((c) => c.key === 'score'),
     ...data.columns.filter((c) => c.key !== 'score'),
   ];
+  const marks = cutMarks(data.cut, { scope: 'overall' }, true);
+  const lineAt = marks ? lineIndex(data.rows, marks) : null;
+  const line = marks && (
+    <CutLineRow
+      span={2 + orderedColumns.length}
+      final={marks.final}
+      next={(data.cut?.round ?? 1) + 1}
+    />
+  );
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
       <table className="w-full text-sm">
@@ -333,6 +347,7 @@ function OverallTable({
           </tr>
         </thead>
         <tbody>
+          {lineAt === -1 && line}
           {data.rows.map((row, idx) => {
             const isYou = isOwnSide(row.entrantId, highlightSideId);
             const isExpanded = expanded.has(row.entrantId);
@@ -436,6 +451,7 @@ function OverallTable({
                     </td>
                   </tr>
                 )}
+                {lineAt === idx && line}
               </Fragment>
             );
           })}

@@ -9,11 +9,12 @@
  * AC: Pool standings update live (within 1s of exchange entry).
  */
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
-import { TournamentColorDot, isOwnSide } from '@myclash/ui';
+import { TournamentColorDot, cutMarks, isOwnSide, lineIndex, type CutMarks } from '@myclash/ui';
+import { CutLineRow } from './CutLineRow';
 import { toStandingRow, type ApiPoolStandings } from './tournament-data';
 import { sideName, type TeamHrefs } from '../../_components/team-link';
 import type { StandingRow } from './page';
@@ -60,6 +61,8 @@ export function StandingsTable({
   const { t } = useI18n();
   const [standings, setStandings] = useState<StandingRow[]>(initialStandings);
   const [updating, setUpdating] = useState(false);
+  // The line under who goes on, from the last read (S2 part 2), with the Pool's places it reads.
+  const [line, setLine] = useState<{ marks: CutMarks; ranks: number[]; next: number } | null>(null);
 
   /**
    * Re-fetch this pool's standings.
@@ -74,7 +77,7 @@ export function StandingsTable({
    * previous divergent standings query silently returned all-zero standings.
    * A second implementation of the ruleset scoring chain is that trap again.
    */
-  async function fetchRows(): Promise<StandingRow[] | null> {
+  async function fetchRows(): Promise<{ rows: StandingRow[]; line: typeof line } | null> {
     try {
       // Resolve client-side — the public (browser-reachable) URL.
       const apiUrl = getPublicApiUrl();
@@ -85,7 +88,11 @@ export function StandingsTable({
       if (!res.ok) return null;
       const data = (await res.json()) as ApiPoolStandings;
       const pool = data.pools?.find((p) => p.poolId === poolId);
-      return pool ? pool.rows.map(toStandingRow) : null;
+      if (!pool) return null;
+      const marks = cutMarks(data.cut, { scope: 'pool', round: pool.round ?? 1 }, true);
+      const ranks = pool.rows.map((row) => row.rank);
+      const next = (data.cut?.round ?? 1) + 1;
+      return { rows: pool.rows.map(toStandingRow), line: marks && { marks, ranks, next } };
     } catch {
       return null; // Keep showing last known standings
     }
@@ -94,8 +101,11 @@ export function StandingsTable({
   async function refresh() {
     setUpdating(true);
     try {
-      const rows = await fetchRows();
-      if (rows) setStandings(rows);
+      const read = await fetchRows();
+      if (read) {
+        setStandings(read.rows);
+        setLine(read.line);
+      }
     } finally {
       setUpdating(false);
     }
@@ -126,8 +136,11 @@ export function StandingsTable({
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const rows = await fetchRows();
-      if (!cancelled && rows) setStandings(rows);
+      const read = await fetchRows();
+      if (!cancelled && read) {
+        setStandings(read.rows);
+        setLine(read.line);
+      }
     })();
     return () => {
       cancelled = true;
@@ -136,6 +149,15 @@ export function StandingsTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poolId, tournamentId]);
 
+  // Read with the rows it was drawn for: a line that no longer fits the table is not drawn.
+  const lineAt =
+    line && line.ranks.length === standings.length
+      ? lineIndex(
+          line.ranks.map((rank) => ({ rank })),
+          line.marks,
+        )
+      : null;
+  const cutRow = line && <CutLineRow span={6} final={line.marks.final} next={line.next} />;
   return (
     <div
       className="rounded-xl border border-border bg-surface p-4 shadow-sm"
@@ -180,42 +202,50 @@ export function StandingsTable({
             </tr>
           </thead>
           <tbody>
+            {lineAt === -1 && cutRow}
             {standings.map((row, idx) => {
               const isYou = isOwnSide(row.entrantId, highlightSideId);
               return (
-                <tr
-                  key={row.entrantId}
-                  className={[
-                    'border-b border-border last:border-0',
-                    isYou ? 'bg-accent/5' : '',
-                    idx === 0 ? 'text-foreground' : 'text-foreground-secondary',
-                  ].join(' ')}
-                >
-                  <td className="py-2 pr-3">
-                    <p
-                      className={[
-                        'flex items-center gap-1 font-medium leading-tight',
-                        isYou ? 'font-bold text-accent' : 'text-foreground',
-                      ].join(' ')}
-                    >
-                      {/* A team's colour chip by its name (call 6); a Fighter has none. */}
-                      <TournamentColorDot color={row.colour} size="em" />
-                      {sideName(row.fighterName, teamHrefs?.[row.entrantId])}
-                      {/* An out team keeps its row, marked (ruling 1348); a Fighter's is as it was. */}
-                      <TeamOutBadge outStatus={row.outStatus} t={t} inFlexGap />
-                      {seated.has(row.entrantId) && <InBracketMark t={t} />}
-                      {isYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
-                    </p>
-                    {row.clubName && <p className="text-xs text-muted">{row.clubName}</p>}
-                  </td>
-                  <td className="px-2 py-2 text-center font-bold">{row.wins}</td>
-                  <td className="px-2 py-2 text-center">{row.pointsFor}</td>
-                  <td className="px-2 py-2 text-center">{row.pointsAgainst}</td>
-                  <td className="px-2 py-2 text-center">{row.doubles}</td>
-                  <td className="bg-accent/5 py-2 px-2 text-right font-mono font-bold text-foreground">
-                    {row.score.toFixed(2)}
-                  </td>
-                </tr>
+                <Fragment key={row.entrantId}>
+                  <tr
+                    className={[
+                      'border-b border-border last:border-0',
+                      isYou ? 'bg-accent/5' : '',
+                      idx === 0 ? 'text-foreground' : 'text-foreground-secondary',
+                    ].join(' ')}
+                  >
+                    <td className="py-2 pr-3">
+                      <p
+                        className={[
+                          'flex items-center gap-1 font-medium leading-tight',
+                          isYou ? 'font-bold text-accent' : 'text-foreground',
+                        ].join(' ')}
+                      >
+                        {/* A team's colour chip by its name (call 6); a Fighter has none. */}
+                        <TournamentColorDot color={row.colour} size="em" />
+                        {sideName(row.fighterName, teamHrefs?.[row.entrantId])}
+                        {/* An out team keeps its row, marked (ruling 1348); a Fighter's is as it was. */}
+                        <TeamOutBadge outStatus={row.outStatus} t={t} inFlexGap />
+                        {seated.has(row.entrantId) && <InBracketMark t={t} />}
+                        {isYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
+                      </p>
+                      {row.clubName && <p className="text-xs text-muted">{row.clubName}</p>}
+                      {line &&
+                        line.marks.shared !== null &&
+                        line.ranks[idx] === line.marks.shared && (
+                          <p className="text-xs text-accent">{t('common.standingsCut.someGoOn')}</p>
+                        )}
+                    </td>
+                    <td className="px-2 py-2 text-center font-bold">{row.wins}</td>
+                    <td className="px-2 py-2 text-center">{row.pointsFor}</td>
+                    <td className="px-2 py-2 text-center">{row.pointsAgainst}</td>
+                    <td className="px-2 py-2 text-center">{row.doubles}</td>
+                    <td className="bg-accent/5 py-2 px-2 text-right font-mono font-bold text-foreground">
+                      {row.score.toFixed(2)}
+                    </td>
+                  </tr>
+                  {lineAt === idx && cutRow}
+                </Fragment>
               );
             })}
           </tbody>

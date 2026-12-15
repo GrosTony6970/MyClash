@@ -3,12 +3,14 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import {
   CsvExportMenu,
+  cutMarks,
+  lineIndex,
   StatusBadge,
   standingsColumnLabel,
   statusLabel,
   TournamentColorDot,
 } from '@myclash/ui';
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { StandingsHeaderCell } from '@/components/standings/StandingsHeaderCell';
 import { useStandingsView } from '@/components/standings/useStandingsView';
@@ -17,7 +19,7 @@ import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { downloadCsv } from '@/lib/csv-file';
 import { csvFile, type CsvFormat } from '@myclash/types';
-import type { PoolStandingsRow } from '@myclash/types/pool-standings';
+import type { PoolStandingsRow, StandingsCut } from '@myclash/types/pool-standings';
 import { teamOutStatusOf } from '@myclash/types/team-out';
 import { TeamOutBadge } from '../../teams/_components/TeamOutBadge';
 
@@ -72,6 +74,8 @@ interface OverallResponse {
   rulesetVersion: string;
   columns: StandingsColumn[];
   rows: PoolStandingsRow[];
+  /** The line under who goes on (S2 part 2); none with one round. */
+  cut?: StandingsCut | null;
 }
 
 interface ByPoolResponse {
@@ -81,9 +85,12 @@ interface ByPoolResponse {
   pools: Array<{
     poolId: string;
     poolName: string;
+    /** Its pool round (0313); none reads as round 1. */
+    round?: number;
     status: 'in_progress' | 'completed';
     rows: PoolStandingsRow[];
   }>;
+  cut?: StandingsCut | null;
 }
 
 type Mode = 'overall' | 'by-pool';
@@ -93,6 +100,8 @@ interface StandingsTabProps {
   poolPhaseId: string;
   /** Whether the Tournament's entrants are teams (`entrant_kind`): its tables and files say Team. */
   teams: boolean;
+  /** The pool round shown, with several rounds (S2 part 2); none: the one round there is. */
+  round?: number;
 }
 
 function readHashMode(): Mode {
@@ -102,7 +111,7 @@ function readHashMode(): Mode {
   return 'overall';
 }
 
-export function StandingsTab({ tournamentId, poolPhaseId, teams }: StandingsTabProps) {
+export function StandingsTab({ tournamentId, poolPhaseId, teams, round }: StandingsTabProps) {
   const { t, locale } = useI18n();
 
   const [mode, setMode] = useState<Mode>('overall');
@@ -137,7 +146,9 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams }: StandingsTabP
     // banner owns a refusal the operator has to act on.
     void apiRequest<OverallResponse | ByPoolResponse>(
       apiUrl,
-      `/api/v1/tournaments/${tournamentId}/pool-standings?mode=${mode}`,
+      round === undefined
+        ? `/api/v1/tournaments/${tournamentId}/pool-standings?mode=${mode}`
+        : `/api/v1/tournaments/${tournamentId}/pool-standings?mode=${mode}&round=${round}`,
     )
       .then((r) => {
         const data = r.ok ? r.data : null;
@@ -145,7 +156,7 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams }: StandingsTabP
         else setByPool(data as ByPoolResponse);
       })
       .finally(() => setRevalidating(false));
-  }, [tournamentId, mode, refreshKey]);
+  }, [tournamentId, mode, round, refreshKey]);
 
   // Who the bracket seats. No bracket (`null`), nobody seated yet and a refused read all mark
   // nobody: no mark, never a wrong one. A fill between this read and the standings read shows
@@ -208,7 +219,10 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams }: StandingsTabP
       ...columns.map((c) => formatStat(c, row.stats[c.key], '')),
       statusLabel('poolState', row.status, t),
     ]);
-    downloadCsv(filename, csvFile([header, ...lines], format));
+    // A file of a later round says its round in its name.
+    const named =
+      round === undefined ? filename : filename.replace(/\.csv$/, `-round-${round}.csv`);
+    downloadCsv(named, csvFile([header, ...lines], format));
   }
 
   return (
@@ -293,6 +307,8 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams }: StandingsTabP
             seated={seated}
             showFilter
             teams={teams}
+            cut={overall.cut}
+            scope={{ scope: 'overall' }}
           />
         ))}
 
@@ -339,6 +355,8 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams }: StandingsTabP
                       rows={pool.rows}
                       seated={seated}
                       teams={teams}
+                      cut={byPool.cut}
+                      scope={{ scope: 'pool', round: pool.round ?? 1 }}
                     />
                   </div>
                 )}
@@ -356,10 +374,15 @@ function StandingsTable({
   seated,
   showFilter,
   teams,
+  cut,
+  scope,
 }: {
   columns: StandingsColumn[];
   rows: PoolStandingsRow[];
   teams: boolean;
+  /** The line under who goes on (S2 part 2), drawn while the table is in its own order. */
+  cut?: StandingsCut | null;
+  scope: { scope: 'overall' } | { scope: 'pool'; round: number };
   /** The entrants the bracket seats: their rows are marked, in any order the table is in. */
   seated: ReadonlySet<string>;
   /** Show the fuzzy fighter-name filter above the table (overall view only). */
@@ -378,6 +401,11 @@ function StandingsTable({
   const sortAscLabel = t('admin.common.sortAscLabel');
   const sortDescLabel = t('admin.common.sortDescLabel');
   const lastDataIndex = orderedColumns.length - 1;
+  const marks = cutMarks(cut, scope, sortKey === null && query.trim() === '');
+  const lineAt = marks ? lineIndex(view, marks) : null;
+  const line = marks && (
+    <CutRow span={orderedColumns.length + 3} final={marks.final} next={(cut?.round ?? 1) + 1} />
+  );
   return (
     <div className="space-y-3">
       {showFilter && (
@@ -470,74 +498,98 @@ function StandingsTable({
           </tr>
         </thead>
         <tbody>
-          {view.map((row) => (
-            <tr
-              key={row.entrantId}
-              className="border-b border-border last:border-0 hover:bg-background"
-            >
-              <td className="px-4 py-2 text-center font-mono tabular-nums text-foreground-secondary">
-                {row.rank}
-              </td>
-              <td className="px-4 py-2">
-                {/* A team's row is named by the team (`sideLabel`) and carries its colour;
-                      a Fighter has none. */}
-                {row.colour && (
-                  <span className="mr-1.5 inline-flex align-middle">
-                    <TournamentColorDot color={row.colour} />
-                  </span>
-                )}
-                <span className="font-medium text-foreground">{row.displayName}</span>
-                {/* An out team keeps its row, marked (ruling 1348). A Fighter's row is as it
-                      was: its out status is always null, so no badge and no space. */}
-                {teamOutStatusOf(row.outStatus) && (
-                  <>
-                    {' '}
-                    <TeamOutBadge outStatus={row.outStatus} />
-                  </>
-                )}
-                {/* In the bracket (rulings 1390, 1400): words, not a colour alone. */}
-                {seated.has(row.entrantId) && (
-                  <>
-                    {' '}
-                    <StatusBadge semantic="ready" size="sm">
-                      {t('organizer.pools.standings.inBracket')}
-                    </StatusBadge>
-                  </>
-                )}
-                {row.club && (
-                  <span className="ml-2 rounded bg-border px-1.5 py-0.5 text-xs text-foreground-secondary">
-                    {row.club.abbreviation ?? row.club.name}
-                  </span>
-                )}
-              </td>
-              {orderedColumns.map((c) => (
-                <td
-                  key={c.key}
-                  className={
-                    c.key === 'score'
-                      ? 'bg-accent/5 px-4 py-2 text-center font-mono text-base font-bold tabular-nums text-foreground'
-                      : 'px-4 py-2 text-center font-mono tabular-nums text-foreground-secondary'
-                  }
-                >
-                  {formatStat(c, row.stats[c.key], '—')}
+          {lineAt === -1 && line}
+          {view.map((row, index) => (
+            <Fragment key={row.entrantId}>
+              <tr className="border-b border-border last:border-0 hover:bg-background">
+                <td className="px-4 py-2 text-center font-mono tabular-nums text-foreground-secondary">
+                  {row.rank}
                 </td>
-              ))}
-              <td className="px-4 py-2">
-                <span
-                  className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                    row.status === 'completed'
-                      ? 'bg-success/10 text-success'
-                      : 'bg-border text-foreground-secondary'
-                  }`}
-                >
-                  {statusLabel('poolState', row.status, t)}
-                </span>
-              </td>
-            </tr>
+                <td className="px-4 py-2">
+                  {/* A team's row is named by the team (`sideLabel`) and carries its colour;
+                      a Fighter has none. */}
+                  {row.colour && (
+                    <span className="mr-1.5 inline-flex align-middle">
+                      <TournamentColorDot color={row.colour} />
+                    </span>
+                  )}
+                  <span className="font-medium text-foreground">{row.displayName}</span>
+                  {/* An out team keeps its row, marked (ruling 1348). A Fighter's row is as it
+                      was: its out status is always null, so no badge and no space. */}
+                  {teamOutStatusOf(row.outStatus) && (
+                    <>
+                      {' '}
+                      <TeamOutBadge outStatus={row.outStatus} />
+                    </>
+                  )}
+                  {/* In the bracket (rulings 1390, 1400): words, not a colour alone. */}
+                  {seated.has(row.entrantId) && (
+                    <>
+                      {' '}
+                      <StatusBadge semantic="ready" size="sm">
+                        {t('organizer.pools.standings.inBracket')}
+                      </StatusBadge>
+                    </>
+                  )}
+                  {row.club && (
+                    <span className="ml-2 rounded bg-border px-1.5 py-0.5 text-xs text-foreground-secondary">
+                      {row.club.abbreviation ?? row.club.name}
+                    </span>
+                  )}
+                </td>
+                {orderedColumns.map((c) => (
+                  <td
+                    key={c.key}
+                    className={
+                      c.key === 'score'
+                        ? 'bg-accent/5 px-4 py-2 text-center font-mono text-base font-bold tabular-nums text-foreground'
+                        : 'px-4 py-2 text-center font-mono tabular-nums text-foreground-secondary'
+                    }
+                  >
+                    {formatStat(c, row.stats[c.key], '—')}
+                  </td>
+                ))}
+                <td className="px-4 py-2">
+                  <span
+                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                      row.status === 'completed'
+                        ? 'bg-success/10 text-success'
+                        : 'bg-border text-foreground-secondary'
+                    }`}
+                  >
+                    {statusLabel('poolState', row.status, t)}
+                  </span>
+                  {marks?.shared === row.rank && (
+                    <span className="ml-2 text-xs text-accent">
+                      {t('common.standingsCut.someGoOn')}
+                    </span>
+                  )}
+                </td>
+              </tr>
+              {lineAt === index && line}
+            </Fragment>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** The line under who goes on, with "not final" until the round is over. */
+function CutRow({ span, final, next }: { span: number; final: boolean; next: number }) {
+  const { t } = useI18n();
+  return (
+    <tr>
+      <td
+        colSpan={span}
+        className="border-t-2 border-accent px-4 py-1 text-xs font-semibold text-accent"
+      >
+        {t('common.standingsCut.goOn', { round: next })}
+        {!final && (
+          <span className="font-normal text-muted"> · {t('common.standingsCut.notFinal')}</span>
+        )}
+      </td>
+    </tr>
   );
 }
 

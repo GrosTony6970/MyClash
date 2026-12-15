@@ -60,8 +60,11 @@ export class PoolStandingsController {
     }
     // No round: by Pool, every round; overall, the round a reader is shown. Overall, a later round
     // is the ranking that decides who goes on, among its Fighters (call 4).
-    return modeRaw === 'by-pool'
+    const table = await (modeRaw === 'by-pool'
       ? this.service.getPoolStandings(tournamentId, 'by-pool', round ?? 'every')
-      : this.rounds.overallTable(tournamentId, round ?? 'shown');
+      : this.rounds.overallTable(tournamentId, round ?? 'shown'));
+    // The line under who goes on (S2 part 2), of the round asked, else of the round a reader sees.
+    const cut = await this.rounds.cutOf(tournamentId, round ?? 'shown');
+    return { ...table, cut };
   }
 }

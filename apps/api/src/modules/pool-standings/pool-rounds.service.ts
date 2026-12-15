@@ -8,7 +8,7 @@ import {
   type RoundTable,
 } from '@myclash/rules/results';
 import type { RankingRule } from '@myclash/rules';
-import type { PoolStandingsRow } from '@myclash/types/pool-standings';
+import type { PoolStandingsRow, StandingsCut } from '@myclash/types/pool-standings';
 import type { PoolRound, TournamentFormat } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 import { normalizeRulesetVersion } from '../events/ruleset-defaults';
@@ -23,6 +23,7 @@ import {
   type PoolPhase,
 } from '../phases/pool-phases';
 import { SupabaseService } from '../supabase/supabase.service';
+import { cutLine } from './cut-line';
 import { PoolStandingsService, type PoolStandingsResponse } from './pool-standings.service';
 
 /** A Pool of the by-pool standings: its name, round and status, and its rows. */
@@ -115,6 +116,14 @@ export class PoolRoundsService {
     }));
     const ranked = rankAcrossRounds(only, format.ranking, chain);
     return { ...table, rows: ranked };
+  }
+
+  /** The line under who goes on, in a round's standings (`cut-line.ts`); 'shown': a reader's. */
+  async cutOf(tournamentId: string, round: PoolRound | 'shown'): Promise<StandingsCut | null> {
+    const db = this.supabase.service;
+    const asked = round === 'shown' ? shownRound(await poolPhasesOf(db, tournamentId)) : round;
+    const rankingAfter = (id: string, r: PoolRound) => this.rankingAfter(id, r);
+    return cutLine({ db, rankingAfter }, tournamentId, asked);
   }
 
   /** Each drawn round's overall table up to `round`, and the ruleset's chain. */
