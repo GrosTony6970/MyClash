@@ -4341,6 +4341,12 @@ until the branch merges.
 | 1201   | Rulings 1101 to 1199 are used up (the team track, 2026-11-30).                                         | **Rulings 1201 to 1299 belong to the team Tournaments track too.** Every other track numbers below 1100, or above 1299, and skips both blocks. There is no ruling 1200.                |
 | 1301   | Rulings 1201 to 1299 are used up too (the team track, 2026-12-04); slice 4's plan needs rulings.       | **Rulings 1301 to 1399 belong to the team Tournaments track too.** Every other track numbers below 1100, or above 1399, and skips the three blocks. There is no ruling 1300.           |
 
+### Rulings — operator, 2026-12-15: the ops dashboard
+
+Asked in session df257516, for the operator's request "a dashboard of the server, like the one of
+my other server". Rulings 1014 to 1021 belong to the ops dashboard track; the rulings and their
+stories are in its spec: `docs/superpowers/specs/2026-12-15-ops-dashboard-design.md`.
+
 ### Fixed since they were named
 
 44 bullets, among them the four "NOT fixed" bugs (`c7cedc92`, `538b0e96`, `6b30e5bc`,
