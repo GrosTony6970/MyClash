@@ -75,6 +75,7 @@
     // have caught. It imports no vitest, so only the "imported by tests and
     // nothing else" rule sees it.
     "src/modules/phases/double-elim-simulation.harness.ts",
+    "src/modules/phases/pool-rounds/pool-rounds-simulation.harness.ts",
     // The organizer AI assistant's shared test doubles, split out when its
     // service test reached the 400-line cap. It imports vitest.
     "src/modules/organizer-ai-assistant/organizer-ai-assistant.harness.ts",

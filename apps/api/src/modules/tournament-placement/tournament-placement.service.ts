@@ -168,8 +168,11 @@ export class TournamentPlacementService {
   }
 }
 
-/** The Pools' entrants, best first: the ranking over the rounds, its rank their Pool place. */
-function poolEntriesOf(after: RankingAfter): PoolEntry[] {
+/**
+ * The Pools' entrants, best first: the ranking over the rounds, its rank their Pool place. Exported
+ * for the pool rounds' simulation, which ranks a whole Tournament through it.
+ */
+export function poolEntriesOf(after: RankingAfter): PoolEntry[] {
   return after.rows.map((row) => {
     const rawScore = row.stats?.['score'];
     const score = typeof rawScore === 'number' ? rawScore : Number(rawScore);

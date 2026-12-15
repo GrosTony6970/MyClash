@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`66` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`67` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -142,6 +142,7 @@ the pass/fail record.
 | `64` | pool writers out         | `E2E_CLEANUP`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                     |
 | `65` | bracket seating          | `E2E_BRACKET_FILL`, `E2E_CLEANUP`, `E2E_PUBLIC_URL`                                                                                                                                                                      |
 | `66` | referee names arrive     | `E2E_CLEANUP`, `E2E_NAME_ARRIVALS`, `E2E_WORKER_CONTAINER`                                                                                                                                                               |
+| `67` | pool rounds              | `E2E_CLEANUP`, `E2E_POOL_ROUNDS`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`                                                                                                                                                      |
 
 </div>
 
@@ -1809,6 +1810,23 @@ who is replaced when his own name enters a bout. Each test makes a `test` Event 
   came, so every wait is a poll. `pnpm dev` runs no worker.
 - **Test 7 stops a container** (`E2E_WORKER_CONTAINER`, its name). Set it on an isolated stack only;
   without it the test skips.
+
+`E2E_POOL_ROUNDS=1 pnpm test:e2e:prod tests/e2e/67-pool-rounds.spec.ts` fights a Tournament of two
+pool rounds (S2 part 2) from its settings to its final ranking: twelve Fighters, eight go on, two
+Pools each round, then a bracket of four. It makes a `club` Event of its own, publishes it for the
+public final ranking, and puts it back to `test` after (deleted with `E2E_CLEANUP=1`).
+
+| step | what it proves                                                                                                                             |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1-2  | two rounds set on the Format tab; round 2 prepared on the Pools page, its two Pools placed on two pistes at the same start, with a referee |
+| 3    | the last bout of round 1 fills no bracket                                                                                                  |
+| 4    | the draw keeps every bout's piste and time, and the referee                                                                                |
+| 5    | a round 1 result corrected: the Pools page says round 2 no longer agrees, and nobody moves                                                 |
+| 6    | "Replace": the reserve takes the seat and the bouts, on the same pistes and times                                                          |
+| 7    | a bout of round 2 scored on the pad with no network reaches the server                                                                     |
+| 8    | round 2's last bout fills the bracket; the API, the admin and the public final rankings give one list                                      |
+
+- **It needs the staff app and the public site** (`E2E_STAFF_URL`, `E2E_PUBLIC_URL`).
 - The referees are invented people with no account, so only the organisation's admins get a message.
 
 ## The organiser guide's screenshots (by hand)
@@ -1904,6 +1922,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 64  | A Pool writer and an entrant who is out | `64-pool-writers-out.spec.ts`       | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 65  | Seating, and the "In the bracket" mark  | `65-bracket-seating.spec.ts`        | opt-in (`E2E_BRACKET_FILL=1`); see above              |
 | 66  | A referee whose name enters a bout      | `66-referee-names-arrive.spec.ts`   | opt-in (`E2E_NAME_ARRIVALS=1`); see above             |
+| 67  | Two pool rounds, settings to ranking    | `67-pool-rounds.spec.ts`            | opt-in (`E2E_POOL_ROUNDS=1`); see above               |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key
