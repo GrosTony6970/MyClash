@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PickDoesNotFit } from '@myclash/rules/results';
 import type {
+  PoolLine,
   PoolRound,
   PoolRoundAgreement,
   PoolRoundState,
@@ -32,12 +33,14 @@ const ENDED = '(completed,voided)';
 const STARTED: readonly string[] = ['running', 'paused', 'completed'];
 
 interface PoolRow {
+  name: string;
   sort_order: number | null;
   pool_members: Array<{ registration_id: string | null }> | null;
   matches: Array<{
     match_number_label: string | null;
     scheduled_at: string | null;
     status: string | null;
+    lices: { name?: string | null } | null;
   }> | null;
 }
 
@@ -90,6 +93,7 @@ export async function poolRoundStates(
         started: pools.some((pool) =>
           (pool.matches ?? []).some((bout) => STARTED.includes(bout.status ?? '')),
         ),
+        poolLines: pools.map(poolLineOf),
       };
     }),
   );
@@ -156,7 +160,7 @@ async function poolsOf(db: SupabaseClient, phaseId: string): Promise<PoolRow[]> 
   const { data, error } = await db
     .from('pools')
     .select(
-      'sort_order, pool_members(registration_id), matches(match_number_label, scheduled_at, status)',
+      'name, sort_order, pool_members(registration_id), matches(match_number_label, scheduled_at, status, lices(name))',
     )
     .eq('phase_id', phaseId)
     .order('sort_order', { ascending: true });
@@ -174,6 +178,25 @@ async function boutsLeft(db: SupabaseClient, before: PoolPhase | undefined): Pro
     .not('status', 'in', ENDED);
   if (error) throw databaseFailed('the read of matches', error);
   return count ?? 0;
+}
+
+/**
+ * A Pool as the page lists it. Before the draw its seats are the round-robin its bouts were made
+ * for: n seats make n(n-1)/2 bouts. Its first bout is the earliest placed one.
+ */
+function poolLineOf(pool: PoolRow): PoolLine {
+  const bouts = pool.matches ?? [];
+  const members = (pool.pool_members ?? []).length;
+  const seats = members > 0 ? members : Math.round((1 + Math.sqrt(1 + 8 * bouts.length)) / 2);
+  const first = bouts
+    .filter((bout) => bout.scheduled_at !== null)
+    .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))[0];
+  return {
+    name: pool.name,
+    seats: bouts.length === 0 && members === 0 ? 0 : seats,
+    piste: first?.lices?.name ?? null,
+    startsAt: first?.scheduled_at ?? null,
+  };
 }
 
 /** The codes of the round's bouts with no time, as every screen names a bout. */

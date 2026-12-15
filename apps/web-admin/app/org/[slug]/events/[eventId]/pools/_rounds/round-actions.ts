@@ -1,0 +1,92 @@
+import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
+import type { PoolRound } from '@myclash/types/tournament-format';
+import { getPublicApiUrl } from '@/lib/api-url';
+
+const apiUrl = getPublicApiUrl();
+
+/** How round 2's Pools are made, as the Pools page asks (`DrawRoundDto`). */
+export interface DrawChoices {
+  how: 'balanced' | 'by-strength';
+  keepMetApart: boolean;
+  keepClubsApart: boolean;
+}
+
+/** A number of Pools or a Pool size, typed; both empty: Pools of about eight. */
+export interface RoundSize {
+  poolCount: string;
+  targetSize: string;
+}
+
+/** The size a prepare or a first draw sends: the number of Pools first, else the size. */
+export function sizeBody(size: RoundSize): { poolCount?: number; targetSize?: number } {
+  const count = Number(size.poolCount);
+  if (size.poolCount.trim() !== '' && Number.isInteger(count) && count >= 1) {
+    return { poolCount: count };
+  }
+  const target = Number(size.targetSize);
+  if (size.targetSize.trim() !== '' && Number.isInteger(target) && target >= 2) {
+    return { targetSize: target };
+  }
+  return {};
+}
+
+const roundPath = (tournamentId: string, round: PoolRound, step: 'prepare' | 'draw') =>
+  `/api/v1/tournaments/${tournamentId}/pool-rounds/${round}/${step}`;
+
+export const prepareRound = (tournamentId: string, round: PoolRound, size: RoundSize) =>
+  apiRequest(apiUrl, roundPath(tournamentId, round, 'prepare'), {
+    method: 'POST',
+    body: sizeBody(size),
+  });
+
+/**
+ * The draw. `again`: the round's `drawnAt` as the page read it, a string sent back as it came
+ * (a Date would drop its microseconds, and the round would read as drawn meanwhile), and the count
+ * of fought bouts it discards, which its owner confirmed.
+ */
+export const drawRound = (
+  tournamentId: string,
+  round: PoolRound,
+  body: DrawChoices & {
+    tiePick?: string[];
+    poolCount?: number;
+    targetSize?: number;
+    again?: { drawnAt: string; discardScoredResults?: number };
+  },
+) => apiRequest(apiUrl, roundPath(tournamentId, round, 'draw'), { method: 'POST', body });
+
+export const deleteRound = (tournamentId: string, round: PoolRound) =>
+  apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}/pools?round=${round}`, {
+    method: 'DELETE',
+  });
+
+/** The refusals of a round's writes and of a reserve, by the code the API names. */
+const REFUSALS: Readonly<Record<string, string>> = {
+  round_not_over: 'organizer.pools.rounds.refusal.round_not_over',
+  tie_at_cut: 'organizer.pools.rounds.refusal.tie_at_cut',
+  tie_pick_stale: 'organizer.pools.rounds.refusal.tie_pick_stale',
+  round_already_drawn: 'organizer.pools.rounds.refusal.round_already_drawn',
+  round_not_drawn: 'organizer.pools.rounds.refusal.round_not_drawn',
+  round_changed_meanwhile: 'organizer.pools.rounds.refusal.round_changed_meanwhile',
+  round_already_prepared: 'organizer.pools.rounds.refusal.round_already_prepared',
+  round_not_in_format: 'organizer.pools.rounds.refusal.round_not_in_format',
+  round_before_missing: 'organizer.pools.rounds.refusal.round_before_missing',
+  later_round_drawn: 'organizer.pools.rounds.refusal.later_round_drawn',
+  seat_gone: 'organizer.pools.rounds.refusal.seat_gone',
+  reserve_taken: 'organizer.pools.rounds.refusal.reserve_taken',
+  seat_started: 'organizer.pools.rounds.refusal.seat_started',
+  seat_forfeit_recorded: 'organizer.pools.rounds.refusal.seat_forfeit_recorded',
+};
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/** The code of a refusal; undefined for another failure. */
+export const codeOf = (r: ApiFailure): string | undefined =>
+  r.kind === 'http' ? (r.code ?? undefined) : undefined;
+
+/** A refusal said in the reader's words: a named one by its code, else the API's own sentence. */
+export function refusalSentence(r: ApiFailure, t: Translate, fallback: string): string | null {
+  const code = codeOf(r);
+  if (code && Object.hasOwn(REFUSALS, code)) return t(REFUSALS[code]!);
+  return failureMessage(r, t, fallback);
+}

@@ -3294,6 +3294,75 @@ export const organizer = {
     refereesFilterNoMatch: "Aucun combat n'a d'arbitre correspondant à « {query} ».",
   },
   pools: {
+    rounds: {
+      switchAria: 'Tours de poules',
+      roundTab: 'Tour {round}',
+      missing: "Le tour {round} n'est pas encore préparé.",
+      prepared: 'Le tour {round} est préparé : ses noms viennent avec le tirage.',
+      drawn: 'Le tour {round} est tiré.',
+      waitingOne: 'En attente du tour {before} : 1 assaut restant.',
+      waitingMany: 'En attente du tour {before} : {count} assauts restants.',
+      plan: 'Combattants qui passent : {fighters} · Poules : {pools}',
+      poolCount: 'Nombre de poules',
+      poolSize: 'ou une taille de poule',
+      sizeHelp: "Vide : des poules d'environ huit.",
+      prepare: 'Préparer le tour {round}',
+      prepareAgain: 'Préparer à nouveau le tour {round}',
+      deleteRound: 'Supprimer le tour {round}',
+      deleteRoundTitle: 'Supprimer le tour {round} ?',
+      deleteRoundBody:
+        'Ses poules et leurs assauts disparaissent, avec leurs pistes, horaires et arbitres.',
+      how: 'Nouvelles poules',
+      balanced: 'Équilibrées',
+      byStrength: 'Par niveau',
+      keepMetApart: 'Séparer les combattants qui se sont déjà affrontés',
+      keepClubsApart: 'Séparer les clubs',
+      draw: 'Tirer le tour {round}',
+      drawAgain: 'Tirer à nouveau le tour {round}',
+      drawnToast: 'Le tour {round} est tiré.',
+      notOver: "Le tour {before} n'est pas terminé : le tirage attend son dernier assaut.",
+      tieWaits:
+        "Des combattants sont à égalité pour les dernières places : choisissez d'abord qui passe.",
+      tieLegend: 'À égalité pour les dernières places : choisissez-en {places}',
+      tieLegendPool: '{pool}, à égalité pour les dernières places : choisissez-en {places}',
+      disagrees:
+        'Le tour {round} ne correspond plus aux résultats du tour {before}. Tirez-le à nouveau pour suivre les résultats.',
+      shouldBeIn: 'Devraient passer : {names}',
+      shouldNotBeIn: 'Ne devraient pas passer : {names}',
+      repeated: 'Assauts entre combattants qui se sont déjà affrontés : {count}.',
+      noTime: 'Assauts sans horaire : {codes}.',
+      drawnMeanwhile: 'Le tour {round} a été tiré entre-temps. La page le montre maintenant.',
+      didNotGoOn: "n'est pas passé",
+      replace: 'Remplacer',
+      replaceTitle: 'Remplacer {name} ?',
+      replaceBody:
+        '{reserve} (place {place}) prend la place et les assauts de {name}, sur les mêmes pistes, aux mêmes heures, avec les mêmes arbitres.',
+      replaceStarted: 'Un assaut de {name} a commencé : la place ne peut plus changer.',
+      replaceForfeit:
+        "Un forfait ou un carton a été saisi à la main sur un assaut de {name}. Annulez-le d'abord, puis retirez ce combattant sur la page Combattants.",
+      replaceNobody: 'Il ne reste personne pour prendre la place.',
+      replaced: '{reserve} prend la place.',
+      refusal: {
+        round_not_over:
+          "Le tour précédent n'est pas terminé : le tirage attend son dernier assaut.",
+        tie_at_cut:
+          "Des combattants sont à égalité pour les dernières places : choisissez d'abord qui passe.",
+        tie_pick_stale:
+          "Les noms choisis ne correspondent plus à l'égalité : choisissez à nouveau.",
+        round_already_drawn: 'Ce tour est déjà tiré : rechargez-le.',
+        round_not_drawn: "Ce tour n'est pas encore tiré.",
+        round_changed_meanwhile: 'Le tour a changé pendant le tirage : réessayez.',
+        round_already_prepared: 'Ce tour a été préparé entre-temps.',
+        round_not_in_format: 'Ce tour ne fait pas partie de la formule du tournoi.',
+        round_before_missing: "Le tour précédent n'a pas encore de poules : créez-les d'abord.",
+        later_round_drawn: 'Un tour suivant est tiré : ce tour ne peut plus changer.',
+        seat_gone: "Ce combattant n'a plus de place dans ce tour.",
+        reserve_taken: 'Le remplaçant est sorti du tournoi, ou a déjà une place dans ce tour.',
+        seat_started: 'Un assaut de ce combattant a commencé : la place ne peut plus changer.',
+        seat_forfeit_recorded:
+          "Un forfait ou un carton a été saisi à la main sur un assaut de ce combattant : annulez-le d'abord.",
+      },
+    },
     tabs: {
       configure: 'Configuration',
       matches: 'Matchs',
@@ -3319,6 +3388,8 @@ export const organizer = {
         'Un assaut de ces poules a déjà été disputé. Son résultat et ses échanges disparaissent avec lui.',
       regenerateFoughtMany:
         '{count} assauts de ces poules ont déjà été disputés. Leurs résultats et leurs échanges disparaissent avec eux.',
+      regenerateFoughtCards:
+        "Leurs cartons et forfaits disparaissent avec eux : un combattant sorti par l'un d'eux seulement revient.",
       cancel: 'Annuler',
       save: 'Enregistrer',
       delete: 'Supprimer',

@@ -23,6 +23,7 @@ const state = (
   repeatedBouts: null,
   boutsWithoutTime: [],
   started,
+  poolLines: [],
 });
 
 describe('the format form', () => {

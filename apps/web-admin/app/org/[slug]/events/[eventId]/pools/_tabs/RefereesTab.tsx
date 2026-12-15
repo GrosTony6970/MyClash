@@ -39,14 +39,17 @@ import {
   type AssignmentBoardPool,
   type AssignmentBoardRoleSlot,
 } from '../../referees/_components/useAssignmentBoard';
+import { poolsOfRound } from './round-pools';
 
 interface Props {
   eventId: string;
   tournamentId: string;
+  /** The pool round shown (S2 part 2): the tab staffs its Pools only. */
+  round?: number;
   isReadOnly: boolean;
 }
 
-export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
+export function RefereesTab({ eventId, tournamentId, round = 1, isReadOnly }: Props) {
   const { locale, t } = useI18n();
   const {
     board,
@@ -81,9 +84,8 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
   }, [eventId]);
 
   const tournamentPools = useMemo(
-    () =>
-      allBoardPools.filter((p) => p.tournamentId === tournamentId && (p.kind ?? 'pool') === 'pool'),
-    [allBoardPools, tournamentId],
+    () => poolsOfRound(allBoardPools, tournamentId, round),
+    [allBoardPools, tournamentId, round],
   );
 
   const timelinePools = useMemo<TimelinePool[]>(

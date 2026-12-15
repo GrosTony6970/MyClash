@@ -1,6 +1,8 @@
 import type { MessageTree } from '../../message-tree.js';
 
 export const common = {
+  // A seat or a name not known yet: a Pool prepared before its draw (S2 part 2).
+  toBeDecided: 'To be decided',
   // The structured failures `apiRequest` returns, mapped to a sentence by
   // failureMessage() in each app's src/lib/api-failure.ts. Here rather than in
   // one app's namespace because `common` is the one namespace every surface

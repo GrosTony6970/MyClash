@@ -103,4 +103,14 @@ export interface PoolRoundState {
    * call 8): the format screen shows it closed.
    */
   started: boolean;
+  /** Its Pools in order, as the Pools page lists a round that is prepared (spec, "Pools page"). */
+  poolLines: PoolLine[];
+}
+
+/** One Pool of a round: its seats (planned, before the draw), the piste and start of its first bout. */
+export interface PoolLine {
+  name: string;
+  seats: number;
+  piste: string | null;
+  startsAt: string | null;
 }

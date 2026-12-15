@@ -18,6 +18,33 @@ const THREE = {
 };
 const seat = (id: string) => ({ registration_id: id });
 
+/** Round 1's Pool 1, its one bout on Piste 1, and round 2's prepared Pool 2. */
+const POOLS = [
+  {
+    id: 'pool-1',
+    name: 'Pool 1',
+    phase_id: 'r1',
+    sort_order: 0,
+    pool_members: ['a', 'b', 'c', 'd'].map(seat),
+    matches: [
+      {
+        match_number_label: 'L1-P1-M1',
+        scheduled_at: '2026-12-19T09:00:00Z',
+        status: 'completed',
+        lices: { name: 'Piste 1' },
+      },
+    ],
+  },
+  {
+    id: 'pool-2',
+    name: 'Pool 2',
+    phase_id: 'r2',
+    sort_order: 1,
+    pool_members: [],
+    matches: [{ match_number_label: 'L1-P2-M1', scheduled_at: null, status: 'scheduled' }],
+  },
+];
+
 function db() {
   return mockSupabase({
     tournaments: { rows: [{ id: T, format_json: THREE, weapon: 'longsword' }] },
@@ -34,30 +61,7 @@ function db() {
         status: 'registered',
       })),
     },
-    pools: {
-      rows: [
-        {
-          id: 'pool-1',
-          phase_id: 'r1',
-          sort_order: 0,
-          pool_members: ['a', 'b', 'c', 'd'].map(seat),
-          matches: [
-            {
-              match_number_label: 'L1-P1-M1',
-              scheduled_at: '2026-12-19T09:00:00Z',
-              status: 'completed',
-            },
-          ],
-        },
-        {
-          id: 'pool-2',
-          phase_id: 'r2',
-          sort_order: 1,
-          pool_members: [],
-          matches: [{ match_number_label: 'L1-P2-M1', scheduled_at: null, status: 'scheduled' }],
-        },
-      ],
-    },
+    pools: { rows: POOLS },
     matches: {
       rows: [
         { id: 'm1', phase_id: 'r1', status: 'completed' },
@@ -91,9 +95,15 @@ describe('poolRoundStates', () => {
       T,
     );
     expect(states.map((s) => s.started)).toEqual([true, false, false]);
+    // A drawn Pool counts its seats; a prepared one the round-robin its bouts were made for.
+    expect(states.map((s) => s.poolLines)).toEqual([
+      [{ name: 'Pool 1', seats: 4, piste: 'Piste 1', startsAt: '2026-12-19T09:00:00Z' }],
+      [{ name: 'Pool 2', seats: 2, piste: null, startsAt: null }],
+      [],
+    ]);
     // The double ignores projections: a status left out of the read would read as not started.
     expect(selectsFor(supabase.from, 'pools')).toContain(
-      'sort_order, pool_members(registration_id), matches(match_number_label, scheduled_at, status)',
+      'name, sort_order, pool_members(registration_id), matches(match_number_label, scheduled_at, status, lices(name))',
     );
   });
 });

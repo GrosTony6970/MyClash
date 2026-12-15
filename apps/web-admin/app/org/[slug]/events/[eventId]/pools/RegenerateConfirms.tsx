@@ -47,6 +47,8 @@ export function RegenerateConfirms({
             ? t('organizer.pools.page.regenerateFoughtOne')
             : t('organizer.pools.page.regenerateFoughtMany', { count: foughtAtStake ?? 0 })}
         </p>
+        {/* A Pool made again, or a pool round drawn again, deletes the bouts whole (S2 part 2). */}
+        <p className="mt-2 text-sm text-muted">{t('organizer.pools.page.regenerateFoughtCards')}</p>
       </Confirm>
     </>
   );

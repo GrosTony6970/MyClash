@@ -74,6 +74,8 @@ export interface AssignmentBoardPool {
   scheduledEnd: string | null;
   /** Which kind of unit this is. Default 'pool' for any caller that predates it. */
   kind?: 'pool' | 'swiss' | 'bracket' | 'finals';
+  /** A Pool's pool round (0313); none reads as round 1. */
+  poolRound?: number;
   /** Every bout the unit covers. A Swiss (round × piste) unit wraps several. */
   matchIds?: string[];
   /** Swiss units only: which round, and its id (for the per-round bulk clear). */

@@ -99,6 +99,8 @@ interface RoleConfig {
 interface PoolWithMatches {
   poolId: string;
   poolName: string;
+  /** Its pool round (0313); none reads as round 1. */
+  round?: number;
   matches: MatchRow[];
 }
 
@@ -125,6 +127,8 @@ interface Referee {
 interface MatchesTabProps {
   tournamentId: string;
   poolPhaseId: string;
+  /** The pool round shown (S2 part 2): the tab lists its Pools only. */
+  round?: number;
   slug: string;
   eventId: string;
   /** An archived Event: the server refuses every piste and referee save of this tab. */
@@ -134,6 +138,7 @@ interface MatchesTabProps {
 export function MatchesTab({
   tournamentId,
   poolPhaseId,
+  round = 1,
   slug,
   eventId,
   isReadOnly,
@@ -185,7 +190,7 @@ export function MatchesTab({
         `/api/v1/tournaments/${tournamentId}/pool-match-role-config`,
       ),
     ]).then(([poolsRes, tournamentRes, licesRes, refereesRes, roleConfigRes]) => {
-      setPools(poolsRes.ok ? poolsRes.data : []);
+      setPools(poolsRes.ok ? poolsRes.data.filter((pool) => (pool.round ?? 1) === round) : []);
       setSideColors(parseSideColors(tournamentRes.ok ? tournamentRes.data : null));
       setLices(licesRes.ok ? licesRes.data : []);
       const refs = refereesRes.ok ? refereesRes.data : [];
@@ -206,7 +211,7 @@ export function MatchesTab({
       setQualifiedRefereesByRole(qualByRole);
       setLoading(false);
     });
-  }, [tournamentId, eventId, poolPhaseId, refreshKey]);
+  }, [tournamentId, eventId, poolPhaseId, round, refreshKey]);
 
   // Surgical sync: pull (id, status, the scores, the round wins, the winner) only and
   // merge in place. Used by both the manual entry-point and the 30s

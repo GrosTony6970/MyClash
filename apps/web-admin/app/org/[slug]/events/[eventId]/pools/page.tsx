@@ -29,6 +29,15 @@ import { StandingsTab } from './_tabs/StandingsTab';
 import { RefereesTab } from './_tabs/RefereesTab';
 import { parseHashTab } from './parse-hash-tab';
 import { RegenerateConfirms } from './RegenerateConfirms';
+import { namesOf } from './_rounds/round-names';
+import { PreparedPools } from './_rounds/PreparedPools';
+import { ReserveButton } from './_rounds/ReserveButton';
+import { RoundBeforeWatch } from './_rounds/RoundBeforeWatch';
+import { RoundNotices } from './_rounds/RoundNotices';
+import { RoundPanel } from './_rounds/RoundPanel';
+import { RoundSwitch } from './_rounds/RoundSwitch';
+import { usePoolRounds } from './_rounds/usePoolRounds';
+import { tournamentFormatOf } from '@myclash/types/tournament-format';
 import { TeamSpreadChoice } from './TeamSpreadChoice';
 import { recordConflictCheck, type ConflictChecks } from './conflict-checks';
 import { RefereeVerdictBanner } from '@/components/RefereeVerdictBanner';
@@ -69,6 +78,9 @@ interface PoolsResponse {
   rounds: Array<{ round: number; phaseId: string; drawnAt: string | null }>;
   pools: Array<Pool & { round: number }>;
 }
+
+/** A seat with none in the round shown; a later round says who did not go on (S2 part 2). */
+type UnassignedSeat = PoolSeat & { wentOn?: boolean };
 
 const UNASSIGNED_DROP_ID = '__unassigned__';
 
@@ -118,7 +130,7 @@ export default function PoolsPage() {
   const { slug, eventId } = params;
   const apiUrl = getPublicApiUrl();
   const { t } = useI18n();
-  const { isReadOnly } = useEventStatus(eventId);
+  const { isReadOnly, event } = useEventStatus(eventId);
 
   const [tournaments, setTournaments] = useState<
     Array<{
@@ -127,6 +139,7 @@ export default function PoolsPage() {
       color?: string | null;
       entrant_kind?: string | null;
       team_rules?: unknown;
+      format_json?: unknown;
     }>
   >([]);
   const [selectedTournament, setSelectedTournament] = useTournamentChoice(
@@ -143,8 +156,17 @@ export default function PoolsPage() {
   const words = seatWords(seatKind);
   // The notice's source: the team list of the chosen team Tournament (none read otherwise).
   const teamList = useTeamList(seatKind === 'team' ? selectedTournament : null);
+  // Its pool rounds (S2 part 2): a Tournament of one round reads and shows what it did before.
+  const poolRounds =
+    seatKind === 'team' ? 1 : tournamentFormatOf(selectedTournamentObj?.format_json).poolRounds;
+  const rounds = usePoolRounds(selectedTournament, poolRounds);
+  const round = rounds.round;
+  const laterRound = round > 1;
+  const laterRoundUndrawn = laterRound && rounds.state?.state !== 'drawn';
   const [pools, setPools] = useState<Pool[] | null>(null);
   const [poolPhaseId, setPoolPhaseId] = useState<string | null>(null);
+  // Every round's phases and Pools, as the Pools read gave them: the names a tie or a notice says.
+  const [poolsRead, setPoolsRead] = useState<PoolsResponse | null>(null);
   // Kept per Tournament, so a check that answers after a switch stays with its own.
   const [conflictChecks, setConflictChecks] = useState<ConflictChecks<ConflictResult>>({});
   const conflictCheckSeq = useRef(0);
@@ -203,7 +225,7 @@ export default function PoolsPage() {
   } | null>(null);
 
   // Unassigned bucket + member editing state
-  const [unassigned, setUnassigned] = useState<PoolSeat[]>([]);
+  const [unassigned, setUnassigned] = useState<UnassignedSeat[]>([]);
   const [editBusy, setEditBusy] = useState(false);
   const [lockBanner, setLockBanner] = useState<string | null>(null);
   const [renamingPoolId, setRenamingPoolId] = useState<string | null>(null);
@@ -233,17 +255,22 @@ export default function PoolsPage() {
       apiRequest<Pool[] | PoolsResponse>(apiUrl, `/api/v1/tournaments/${tournamentId}/pools`, {
         signal,
       }),
-      apiRequest<PoolSeat[]>(apiUrl, `/api/v1/tournaments/${tournamentId}/unassigned-fighters`, {
-        signal,
-      }),
+      apiRequest<UnassignedSeat[]>(
+        apiUrl,
+        round > 1
+          ? `/api/v1/tournaments/${tournamentId}/unassigned-fighters?round=${round}`
+          : `/api/v1/tournaments/${tournamentId}/unassigned-fighters`,
+        { signal },
+      ),
     ]);
 
     if (poolsRes.ok) {
       const data = poolsRes.data;
-      // Round 1 only, until the page shows the pool rounds one by one.
-      const nextPools = Array.isArray(data) ? data : data.pools.filter((p) => p.round === 1);
+      // The round shown (S2 part 2); every round's Pools are kept for the names they hold.
+      const nextPools = Array.isArray(data) ? data : data.pools.filter((p) => p.round === round);
       if (!Array.isArray(data)) {
-        setPoolPhaseId(data.rounds.find((r) => r.round === 1)?.phaseId ?? null);
+        setPoolPhaseId(data.rounds.find((r) => r.round === round)?.phaseId ?? null);
+        setPoolsRead(data);
       }
       setPools(nextPools);
       setExistingPhase(nextPools.length > 0);
@@ -287,7 +314,7 @@ export default function PoolsPage() {
     void checkConflicts();
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedTournament, apiUrl]);
+  }, [selectedTournament, apiUrl, round]);
 
   // ── Generate pools ──────────────────────────────────────────────────────────
 
@@ -395,9 +422,14 @@ export default function PoolsPage() {
     setLifecycleBusy(true);
     setError(null);
     try {
-      const r = await apiRequest(apiUrl, `/api/v1/tournaments/${selectedTournament}/pools`, {
-        method: 'DELETE',
-      });
+      // With several rounds, the round shown: with none named, the API deletes the last round.
+      const r = await apiRequest(
+        apiUrl,
+        poolRounds > 1
+          ? `/api/v1/tournaments/${selectedTournament}/pools?round=${round}`
+          : `/api/v1/tournaments/${selectedTournament}/pools`,
+        { method: 'DELETE' },
+      );
       if (!r.ok) {
         const message = failureMessage(r, t, t('admin.common.couldNotClearPoolLayout'));
         if (message) throw new Error(message);
@@ -460,6 +492,16 @@ export default function PoolsPage() {
     return `/org/${slug}/events/${eventId}/notifications?${query.toString()}`;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- t is a stable EN-bound import from @myclash/i18n, not a reactive dependency
   }, [poolPhaseId, selectedTournament, slug, eventId]);
+
+  const names = useMemo(() => namesOf(poolsRead, unassigned, t), [poolsRead, unassigned, t]);
+  const phaseBefore = poolsRead?.rounds.find((r) => r.round === round - 1)?.phaseId ?? null;
+
+  /** A round prepared, drawn, deleted, or a seat given to a reserve: everything it touched. */
+  function roundChanged() {
+    void loadPools(selectedTournament);
+    rounds.reload();
+    void checkConflicts();
+  }
 
   // ── Drag-drop pool member edit ──────────────────────────────────────────────
 
@@ -687,6 +729,11 @@ export default function PoolsPage() {
         </div>
       )}
 
+      <RoundSwitch rounds={poolRounds} round={round} onChoose={rounds.choose} />
+      {laterRound && phaseBefore && (
+        <RoundBeforeWatch phaseId={phaseBefore} onChange={rounds.reload} />
+      )}
+
       {/* Rule 8 cannot check a team's unnamed Fighters (ADR-016, 2026-11-13). Said once for the
           page, so the tabs that assign referees (Referees, per Pool; Matches, per bout) and the
           one that shows the referee verdicts all carry it. A note: it blocks nothing.
@@ -781,7 +828,13 @@ export default function PoolsPage() {
             {/* Pool cards with drag-drop — one pool per row, full width of
                 the left column. Stacks vertically so each pool's fighter
                 list reads horizontally with room for the club label. */}
-            {pools && pools.length > 0 && (
+            {laterRound && rounds.state && (
+              <RoundNotices state={rounds.state} nameOf={names.nameOf} />
+            )}
+            {laterRoundUndrawn && rounds.state && (
+              <PreparedPools lines={rounds.state.poolLines} timezone={event?.timezone} />
+            )}
+            {!laterRoundUndrawn && pools && pools.length > 0 && (
               <div className="flex flex-col gap-4">
                 {pools.map((pool) => (
                   <div
@@ -894,6 +947,15 @@ export default function PoolsPage() {
                           >
                             ×
                           </button>
+                          {laterRound && (
+                            <ReserveButton
+                              poolId={pool.id}
+                              entrantId={m.sideId}
+                              name={nameOrUnknown(m.name, 'fighter', t)}
+                              disabled={isReadOnly || editBusy}
+                              onChanged={roundChanged}
+                            />
+                          )}
                         </div>
                       ))}
                       {pool.members.length === 0 && (
@@ -914,190 +976,207 @@ export default function PoolsPage() {
 
           {/* ── Right sidebar: config form + constraints + lifecycle ─────────── */}
           <aside className="sticky top-6 self-start space-y-4 rounded-lg border border-border bg-surface p-4">
-            {/* Basic config: sizing mode + count/size stepper */}
-            <div>
-              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
-                {t('organizer.pools.page.configTitle')}
-              </h2>
+            {laterRound ? (
+              rounds.state && (
+                <RoundPanel
+                  tournamentId={selectedTournament}
+                  state={rounds.state}
+                  drawnAt={poolsRead?.rounds.find((r) => r.round === round)?.drawnAt ?? null}
+                  readOnly={isReadOnly}
+                  names={names}
+                  onChanged={roundChanged}
+                />
+              )
+            ) : (
+              <>
+                {/* Basic config: sizing mode + count/size stepper */}
+                <div>
+                  <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
+                    {t('organizer.pools.page.configTitle')}
+                  </h2>
 
-              {/* Mode toggle */}
-              <div className="mb-3">
-                <p className="text-xs font-medium text-foreground-secondary mb-2">
-                  {t('organizer.pools.page.sizingLabel')}
-                </p>
-                <div className="flex flex-col gap-1.5">
-                  <button
-                    onClick={() => setMode('targetSize')}
-                    title={t('organizer.pools.page.modeTargetSizeTitle')}
-                    className={[
-                      'px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors text-left',
-                      mode === 'targetSize'
-                        ? 'bg-accent text-accent-foreground border-accent'
-                        : 'bg-surface text-foreground-secondary border-border',
-                    ].join(' ')}
-                  >
-                    {t('organizer.pools.page.modeTargetSize')}
-                  </button>
-                  <button
-                    onClick={() => setMode('poolCount')}
-                    title={t('organizer.pools.page.modePoolCountTitle')}
-                    className={[
-                      'px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors text-left',
-                      mode === 'poolCount'
-                        ? 'bg-accent text-accent-foreground border-accent'
-                        : 'bg-surface text-foreground-secondary border-border',
-                    ].join(' ')}
-                  >
-                    {t('organizer.pools.page.modePoolCount')}
-                  </button>
+                  {/* Mode toggle */}
+                  <div className="mb-3">
+                    <p className="text-xs font-medium text-foreground-secondary mb-2">
+                      {t('organizer.pools.page.sizingLabel')}
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      <button
+                        onClick={() => setMode('targetSize')}
+                        title={t('organizer.pools.page.modeTargetSizeTitle')}
+                        className={[
+                          'px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors text-left',
+                          mode === 'targetSize'
+                            ? 'bg-accent text-accent-foreground border-accent'
+                            : 'bg-surface text-foreground-secondary border-border',
+                        ].join(' ')}
+                      >
+                        {t('organizer.pools.page.modeTargetSize')}
+                      </button>
+                      <button
+                        onClick={() => setMode('poolCount')}
+                        title={t('organizer.pools.page.modePoolCountTitle')}
+                        className={[
+                          'px-3 py-1.5 rounded-lg text-sm font-medium border transition-colors text-left',
+                          mode === 'poolCount'
+                            ? 'bg-accent text-accent-foreground border-accent'
+                            : 'bg-surface text-foreground-secondary border-border',
+                        ].join(' ')}
+                      >
+                        {t('organizer.pools.page.modePoolCount')}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Value stepper */}
+                  <div>
+                    <p className="text-xs font-medium text-foreground-secondary mb-2">
+                      {mode === 'targetSize'
+                        ? t(words.perPool)
+                        : t('organizer.pools.page.numberOfPools')}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() =>
+                          mode === 'targetSize'
+                            ? setTargetSize((v) => Math.max(2, v - 1))
+                            : setPoolCount((v) => Math.max(1, v - 1))
+                        }
+                        className="w-8 h-8 rounded-lg border border-border text-foreground-secondary hover:bg-background font-bold"
+                      >
+                        −
+                      </button>
+                      <span className="text-lg font-bold w-8 text-center">
+                        {mode === 'targetSize' ? targetSize : poolCount}
+                      </span>
+                      <button
+                        onClick={() =>
+                          mode === 'targetSize'
+                            ? setTargetSize((v) => Math.min(20, v + 1))
+                            : setPoolCount((v) => v + 1)
+                        }
+                        className="w-8 h-8 rounded-lg border border-border text-foreground-secondary hover:bg-background font-bold"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Preview line */}
+                  {selectedTournament && !existingPhase && (
+                    <p className="mt-3 text-xs text-muted">
+                      {(() => {
+                        const fighters = unassigned.length;
+                        const count =
+                          mode === 'poolCount'
+                            ? Math.max(1, poolCount)
+                            : Math.max(1, Math.ceil((fighters || 1) / Math.max(1, targetSize)));
+                        if (fighters === 0) {
+                          return t(count > 1 ? words.previewEmptyMany : words.previewEmptyOne, {
+                            count,
+                          });
+                        }
+                        const avg = Math.round(fighters / count);
+                        return t(count > 1 ? words.previewMany : words.previewOne, {
+                          count,
+                          avg,
+                          total: fighters,
+                        });
+                      })()}
+                    </p>
+                  )}
                 </div>
-              </div>
 
-              {/* Value stepper */}
-              <div>
-                <p className="text-xs font-medium text-foreground-secondary mb-2">
-                  {mode === 'targetSize'
-                    ? t(words.perPool)
-                    : t('organizer.pools.page.numberOfPools')}
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() =>
-                      mode === 'targetSize'
-                        ? setTargetSize((v) => Math.max(2, v - 1))
-                        : setPoolCount((v) => Math.max(1, v - 1))
-                    }
-                    className="w-8 h-8 rounded-lg border border-border text-foreground-secondary hover:bg-background font-bold"
-                  >
-                    −
-                  </button>
-                  <span className="text-lg font-bold w-8 text-center">
-                    {mode === 'targetSize' ? targetSize : poolCount}
-                  </span>
-                  <button
-                    onClick={() =>
-                      mode === 'targetSize'
-                        ? setTargetSize((v) => Math.min(20, v + 1))
-                        : setPoolCount((v) => v + 1)
-                    }
-                    className="w-8 h-8 rounded-lg border border-border text-foreground-secondary hover:bg-background font-bold"
-                  >
-                    +
-                  </button>
+                {/* Constraints section: pool generation constraints */}
+                <div className="space-y-3 border-t border-border pt-4">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
+                    {t('organizer.pools.configure.constraints')}
+                  </h3>
+
+                  {/* A team has no club: its Pools are spread by seed, by rating or drawn. */}
+                  {seatKind === 'team' ? (
+                    <TeamSpreadChoice value={teamSpread} onChange={setTeamSpread} />
+                  ) : (
+                    <>
+                      <label className="flex items-center justify-between gap-2 text-sm">
+                        <span className="flex items-center">
+                          {t('organizer.pools.configure.schoolSeparation')}
+                          <HelpTooltip
+                            text={t('organizer.pools.configure.help.schoolSeparation')}
+                          />
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={schoolSep}
+                          onChange={(e) => setSchoolSep(e.target.checked)}
+                        />
+                      </label>
+
+                      <label className="flex items-center justify-between gap-2 text-sm">
+                        <span className="flex items-center">
+                          {t('organizer.pools.configure.skillBalance')}
+                          <HelpTooltip text={t('organizer.pools.configure.help.skillBalance')} />
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={skillBalance}
+                          onChange={(e) => setSkillBalance(e.target.checked)}
+                        />
+                      </label>
+                    </>
+                  )}
                 </div>
-              </div>
 
-              {/* Preview line */}
-              {selectedTournament && !existingPhase && (
-                <p className="mt-3 text-xs text-muted">
-                  {(() => {
-                    const fighters = unassigned.length;
-                    const count =
-                      mode === 'poolCount'
-                        ? Math.max(1, poolCount)
-                        : Math.max(1, Math.ceil((fighters || 1) / Math.max(1, targetSize)));
-                    if (fighters === 0) {
-                      return t(count > 1 ? words.previewEmptyMany : words.previewEmptyOne, {
-                        count,
-                      });
-                    }
-                    const avg = Math.round(fighters / count);
-                    return t(count > 1 ? words.previewMany : words.previewOne, {
-                      count,
-                      avg,
-                      total: fighters,
-                    });
-                  })()}
-                </p>
-              )}
-            </div>
-
-            {/* Constraints section: pool generation constraints */}
-            <div className="space-y-3 border-t border-border pt-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
-                {t('organizer.pools.configure.constraints')}
-              </h3>
-
-              {/* A team has no club: its Pools are spread by seed, by rating or drawn. */}
-              {seatKind === 'team' ? (
-                <TeamSpreadChoice value={teamSpread} onChange={setTeamSpread} />
-              ) : (
-                <>
-                  <label className="flex items-center justify-between gap-2 text-sm">
-                    <span className="flex items-center">
-                      {t('organizer.pools.configure.schoolSeparation')}
-                      <HelpTooltip text={t('organizer.pools.configure.help.schoolSeparation')} />
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={schoolSep}
-                      onChange={(e) => setSchoolSep(e.target.checked)}
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between gap-2 text-sm">
-                    <span className="flex items-center">
-                      {t('organizer.pools.configure.skillBalance')}
-                      <HelpTooltip text={t('organizer.pools.configure.help.skillBalance')} />
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={skillBalance}
-                      onChange={(e) => setSkillBalance(e.target.checked)}
-                    />
-                  </label>
-                </>
-              )}
-            </div>
-
-            {/* Lifecycle actions */}
-            <div className="space-y-2 border-t border-border pt-4">
-              <button
-                onClick={() => void generate(false)}
-                disabled={generating || !selectedTournament || isReadOnly}
-                title={isReadOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
-                className="w-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-foreground font-semibold py-2 px-5 rounded-lg text-sm transition-colors"
-              >
-                {generating
-                  ? t('organizer.pools.page.generating')
-                  : existingPhase
-                    ? t('organizer.pools.page.regenerate')
-                    : unassigned.length === 0
-                      ? t('organizer.pools.page.generateEmpty')
-                      : t('organizer.pools.page.generateButton')}
-              </button>
-              <button
-                type="button"
-                onClick={() => void addEmptyPool()}
-                disabled={lifecycleBusy || !selectedTournament || isReadOnly}
-                className="w-full rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground-secondary hover:bg-background disabled:opacity-50 transition-colors"
-              >
-                {t('organizer.pools.page.addEmptyPool')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setPendingDeleteAll(true)}
-                disabled={lifecycleBusy || !existingPhase || !selectedTournament || isReadOnly}
-                className="w-full rounded-lg border border-danger/30 bg-danger/10 px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/20 disabled:opacity-50 transition-colors"
-              >
-                {t('organizer.pools.page.deleteAllButton')}
-              </button>
-              {existingPhase && (
-                <Link
-                  href={`/org/${slug}/events/${eventId}/referees#assignments`}
-                  className="block w-full rounded-lg border border-border bg-surface px-4 py-2 text-center text-sm font-semibold text-foreground-secondary hover:bg-background transition-colors"
-                >
-                  {t('organizer.pools.page.assignReferees')}
-                </Link>
-              )}
-            </div>
+                {/* Lifecycle actions */}
+                <div className="space-y-2 border-t border-border pt-4">
+                  <button
+                    onClick={() => void generate(false)}
+                    disabled={generating || !selectedTournament || isReadOnly}
+                    title={isReadOnly ? t('organizer.deletionRequest.archivedReadOnly') : undefined}
+                    className="w-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-foreground font-semibold py-2 px-5 rounded-lg text-sm transition-colors"
+                  >
+                    {generating
+                      ? t('organizer.pools.page.generating')
+                      : existingPhase
+                        ? t('organizer.pools.page.regenerate')
+                        : unassigned.length === 0
+                          ? t('organizer.pools.page.generateEmpty')
+                          : t('organizer.pools.page.generateButton')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void addEmptyPool()}
+                    disabled={lifecycleBusy || !selectedTournament || isReadOnly}
+                    className="w-full rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground-secondary hover:bg-background disabled:opacity-50 transition-colors"
+                  >
+                    {t('organizer.pools.page.addEmptyPool')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDeleteAll(true)}
+                    disabled={lifecycleBusy || !existingPhase || !selectedTournament || isReadOnly}
+                    className="w-full rounded-lg border border-danger/30 bg-danger/10 px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/20 disabled:opacity-50 transition-colors"
+                  >
+                    {t('organizer.pools.page.deleteAllButton')}
+                  </button>
+                  {existingPhase && (
+                    <Link
+                      href={`/org/${slug}/events/${eventId}/referees#assignments`}
+                      className="block w-full rounded-lg border border-border bg-surface px-4 py-2 text-center text-sm font-semibold text-foreground-secondary hover:bg-background transition-colors"
+                    >
+                      {t('organizer.pools.page.assignReferees')}
+                    </Link>
+                  )}
+                </div>
+              </>
+            )}
 
             {/* Unassigned fighters bucket — moved into the right rail so
                 it stays reachable as you scroll through pools (the rail
                 is sticky). Chips stack one per row to fit the 280 px
                 column; the list caps at 40vh and scrolls so the
                 lifecycle actions above remain visible. */}
-            {pools && pools.length > 0 && (
+            {!laterRoundUndrawn && pools && pools.length > 0 && (
               <div
                 className={[
                   'rounded-xl border-2 p-3 transition-colors',
@@ -1134,6 +1213,11 @@ export default function PoolsPage() {
                           {u.clubLabel && (
                             <span className="text-muted text-xs ml-1.5">{u.clubLabel}</span>
                           )}
+                          {u.wentOn === false && (
+                            <span className="ml-1.5 text-xs text-warning">
+                              {t('organizer.pools.rounds.didNotGoOn')}
+                            </span>
+                          )}
                         </div>
                         {u.hemaWeightedRating !== null && (
                           <span
@@ -1157,6 +1241,7 @@ export default function PoolsPage() {
         <MatchesTab
           tournamentId={selectedTournament}
           poolPhaseId={poolPhaseId}
+          round={round}
           slug={slug}
           eventId={eventId}
           isReadOnly={isReadOnly}
@@ -1172,7 +1257,12 @@ export default function PoolsPage() {
       )}
 
       {activeTab === 'referees' && selectedTournament && (
-        <RefereesTab eventId={eventId} tournamentId={selectedTournament} isReadOnly={isReadOnly} />
+        <RefereesTab
+          eventId={eventId}
+          tournamentId={selectedTournament}
+          round={round}
+          isReadOnly={isReadOnly}
+        />
       )}
 
       <ConfirmDialog
