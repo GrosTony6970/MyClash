@@ -186,6 +186,8 @@ const RUN_FILES = new Set([
   'act.txt',
   // A deploy run's payload, written after its round for `deploy-check.mjs` (slice 6).
   'payload.txt',
+  // The dashboard's snapshot, written after the report by `dashboard-snapshot.mjs`.
+  'snapshot.json',
 ]);
 const RUN_FILE_PATTERN = /^(log-[a-z][a-z-]*|act-[a-z0-9-]+)\.json$/u;
 

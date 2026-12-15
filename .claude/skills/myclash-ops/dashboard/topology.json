@@ -1,0 +1,370 @@
+{
+  "about": "The stack map of the ops dashboard (ruling 1021). Boxes on a grid (x columns, y rows), links with a label. A service box is a compose service of infra/docker-compose.prod.yml; an outside box is a party beyond the stack's containers. scripts/ops-skill-dashboard.test.mjs holds this file to the compose file.",
+  "boxes": [
+    {
+      "id": "internet",
+      "kind": "outside",
+      "label": "Internet",
+      "x": 0,
+      "y": 2
+    },
+    {
+      "id": "claude-cloud",
+      "kind": "outside",
+      "label": "Claude ops task",
+      "x": 0,
+      "y": 5
+    },
+    {
+      "id": "healthchecks",
+      "kind": "outside",
+      "label": "healthchecks.io",
+      "x": 0,
+      "y": 7
+    },
+    {
+      "id": "traefik",
+      "kind": "service",
+      "label": "Traefik",
+      "x": 1,
+      "y": 2,
+      "hosts": ["traefik"],
+      "versionKey": "traefik"
+    },
+    {
+      "id": "web-public",
+      "kind": "service",
+      "label": "Public site",
+      "x": 2,
+      "y": 0,
+      "hosts": ["app"],
+      "versionKey": "web-public"
+    },
+    {
+      "id": "web-admin",
+      "kind": "service",
+      "label": "Admin app",
+      "x": 2,
+      "y": 1,
+      "hosts": ["admin"],
+      "versionKey": "web-admin"
+    },
+    {
+      "id": "web-staff",
+      "kind": "service",
+      "label": "Staff app",
+      "x": 2,
+      "y": 2,
+      "hosts": ["staff"],
+      "versionKey": "web-staff"
+    },
+    {
+      "id": "web-marketing",
+      "kind": "service",
+      "label": "Marketing site",
+      "x": 2,
+      "y": 3,
+      "hosts": ["@", "www"],
+      "versionKey": "web-marketing"
+    },
+    {
+      "id": "supabase-studio",
+      "kind": "service",
+      "label": "Studio",
+      "x": 2,
+      "y": 5,
+      "hosts": ["studio"],
+      "versionKey": "supabaseStudio"
+    },
+    {
+      "id": "api",
+      "kind": "service",
+      "label": "API",
+      "x": 3,
+      "y": 1,
+      "hosts": ["api"],
+      "versionKey": "api"
+    },
+    {
+      "id": "worker",
+      "kind": "service",
+      "label": "Worker",
+      "x": 3,
+      "y": 0,
+      "versionKey": "worker"
+    },
+    {
+      "id": "supabase-auth",
+      "kind": "service",
+      "label": "Auth",
+      "x": 3,
+      "y": 2,
+      "versionKey": "supabaseAuth"
+    },
+    {
+      "id": "supabase-realtime",
+      "kind": "service",
+      "label": "Realtime",
+      "x": 3,
+      "y": 3,
+      "versionKey": "supabaseRealtime"
+    },
+    {
+      "id": "supabase-storage",
+      "kind": "service",
+      "label": "Storage",
+      "x": 3,
+      "y": 4,
+      "versionKey": "supabaseStorage"
+    },
+    {
+      "id": "supabase-rest",
+      "kind": "service",
+      "label": "REST",
+      "x": 3,
+      "y": 5,
+      "versionKey": "postgrest"
+    },
+    {
+      "id": "supabase-meta",
+      "kind": "service",
+      "label": "Meta",
+      "x": 3,
+      "y": 6,
+      "versionKey": "supabaseMeta"
+    },
+    {
+      "id": "ops-runner",
+      "kind": "service",
+      "label": "Ops runner",
+      "x": 3,
+      "y": 7
+    },
+    {
+      "id": "redis",
+      "kind": "service",
+      "label": "Redis",
+      "x": 4,
+      "y": 0,
+      "versionKey": "redis"
+    },
+    {
+      "id": "db",
+      "kind": "service",
+      "label": "Database",
+      "x": 4,
+      "y": 3,
+      "versionKey": "postgres"
+    },
+    {
+      "id": "docker",
+      "kind": "outside",
+      "label": "Docker engine",
+      "x": 4,
+      "y": 7
+    },
+    {
+      "id": "resend",
+      "kind": "outside",
+      "label": "Resend (email)",
+      "x": 5,
+      "y": 0
+    },
+    {
+      "id": "photo-bucket",
+      "kind": "outside",
+      "label": "Photo bucket",
+      "x": 5,
+      "y": 2
+    },
+    {
+      "id": "backup-bucket",
+      "kind": "outside",
+      "label": "Backup bucket",
+      "x": 5,
+      "y": 7
+    }
+  ],
+  "links": [
+    {
+      "from": "internet",
+      "to": "traefik",
+      "label": "HTTPS 443"
+    },
+    {
+      "from": "traefik",
+      "to": "web-public",
+      "label": "routes"
+    },
+    {
+      "from": "traefik",
+      "to": "web-admin",
+      "label": "routes"
+    },
+    {
+      "from": "traefik",
+      "to": "web-staff",
+      "label": "routes"
+    },
+    {
+      "from": "traefik",
+      "to": "web-marketing",
+      "label": "routes"
+    },
+    {
+      "from": "traefik",
+      "to": "supabase-studio",
+      "label": "routes"
+    },
+    {
+      "from": "traefik",
+      "to": "api",
+      "label": "routes /api/v1"
+    },
+    {
+      "from": "traefik",
+      "to": "supabase-auth",
+      "label": "routes /auth/v1"
+    },
+    {
+      "from": "traefik",
+      "to": "supabase-realtime",
+      "label": "routes /realtime/v1"
+    },
+    {
+      "from": "traefik",
+      "to": "supabase-storage",
+      "label": "routes /storage/v1"
+    },
+    {
+      "from": "traefik",
+      "to": "supabase-rest",
+      "label": "routes /rest/v1"
+    },
+    {
+      "from": "traefik",
+      "to": "docker",
+      "label": "Docker socket, read"
+    },
+    {
+      "from": "web-public",
+      "to": "api",
+      "label": "API calls"
+    },
+    {
+      "from": "web-admin",
+      "to": "api",
+      "label": "API calls"
+    },
+    {
+      "from": "web-staff",
+      "to": "api",
+      "label": "API calls"
+    },
+    {
+      "from": "api",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "api",
+      "to": "redis",
+      "label": "jobs, cache"
+    },
+    {
+      "from": "api",
+      "to": "ops-runner",
+      "label": "actions, logs"
+    },
+    {
+      "from": "api",
+      "to": "photo-bucket",
+      "label": "photos"
+    },
+    {
+      "from": "api",
+      "to": "resend",
+      "label": "email"
+    },
+    {
+      "from": "worker",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "worker",
+      "to": "redis",
+      "label": "jobs"
+    },
+    {
+      "from": "worker",
+      "to": "resend",
+      "label": "email"
+    },
+    {
+      "from": "worker",
+      "to": "healthchecks",
+      "label": "ping every 5 min"
+    },
+    {
+      "from": "worker",
+      "to": "claude-cloud",
+      "label": "wake-up on alert"
+    },
+    {
+      "from": "claude-cloud",
+      "to": "traefik",
+      "label": "agent door, HTTPS"
+    },
+    {
+      "from": "claude-cloud",
+      "to": "resend",
+      "label": "report email"
+    },
+    {
+      "from": "supabase-auth",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "supabase-realtime",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "supabase-storage",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "supabase-storage",
+      "to": "supabase-rest",
+      "label": "REST"
+    },
+    {
+      "from": "supabase-rest",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "supabase-meta",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "supabase-studio",
+      "to": "supabase-meta",
+      "label": "schema"
+    },
+    {
+      "from": "ops-runner",
+      "to": "docker",
+      "label": "Docker socket"
+    },
+    {
+      "from": "ops-runner",
+      "to": "backup-bucket",
+      "label": "backups"
+    }
+  ]
+}

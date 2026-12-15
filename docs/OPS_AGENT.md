@@ -57,7 +57,8 @@ key.
 
 | Run type | What starts it                                                                                                                              | What it does                                                                                                     |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `daily`  | The task's own timer, every day at 06:05 Paris time.                                                                                        | The round, the repairs, the report.                                                                              |
+| `daily`  | The task's own timer, every day at 06:05 Paris time.                                                                                        | The round, the repairs, the report, the dashboard.                                                               |
+| `deploy` | `deploy.sh` or `redeploy.sh`, at its end.                                                                                                   | The round, a check that the API runs the commit the deploy announced, the report, the dashboard. No repair.      |
 | `alert`  | The worker, when its 5-minute health check finds a NEW set of critical readings. The same set never wakes it twice.                         | Exactly what `daily` does. The readings that woke it are quoted in the report, as data.                          |
 | `silent` | healthchecks.io, when the worker's 5-minute pings stop past a 10-minute grace (the worker, Redis or the host died, or a deploy is running). | It first waits up to 9 minutes for the platform and the worker's ping to come back, then does what `daily` does. |
 
@@ -83,6 +84,12 @@ call, and whether the outside watcher answers.
 5. **The push.** Only when there is a problem, or when the email could not be sent. The push says
    only "an incident needs you, read your email" or "the ops report could not be sent, open the
    run": no figure, no name, no log line.
+6. **The dashboard.** After the email and the push, the run builds a snapshot of what it read
+   (`dashboard-snapshot.mjs`, field by field: no Event name, no host name) and uploads it to your
+   dashboard "MyClash server" in Claude. One attempt: a failure is one line at the end of the run,
+   never a problem or a push. The dashboard shows the verdict, every figure of the round, how many
+   commits production is behind `main`, and a map of the stack. Its address is in the task's
+   prompt, never in the repo.
 
 ## What it can do
 
@@ -170,8 +177,8 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Not built yet
 
-- The **deploy** wake-up and the check after each deploy (a `deploy` run type is read as a daily
-  round today).
+- The dashboard's later pages: CVE (weekly), history charts, the backup list, CI and platform
+  figures, work waiting for you, web traffic, the host's load and logins (rulings 1017, 1019).
 - Housekeeping reads, and "resolve a query error" from the door.
 - Turning a production error into a fix commit. When it comes, a security fix is never pushed by an
   unattended run: it is emailed to you, and you decide.
@@ -181,6 +188,8 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 | To                                 | Do                                                                                                         |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | See what it did                    | Read the email, or the Log page: its rows carry **Claude (ops agent)**.                                    |
+| See the server at a glance         | Open the dashboard "MyClash server" in Claude. A morning without a new snapshot shows as stale.            |
+| Change the dashboard's page        | Ask a watched session: it writes `dashboard/index.html` to the dashboard. The run never writes the page.   |
 | See whether its wake-ups are wired | The System page, **Ops agent** tile.                                                                       |
 | Stop it repairing for a while      | Switch the platform to read-only: every repair is refused, the reads go on.                                |
 | Cut its access                     | Revoke the key on the console's **Ops agent key** screen. For good: also empty `OPS_AGENT_KEY` and deploy. |
@@ -193,6 +202,8 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 | The agent's instructions                 | `.claude/skills/myclash-ops/SKILL.md`                                            |
 | The round and the repairs (cloud side)   | `.claude/skills/myclash-ops/door.mjs`                                            |
 | The report email                         | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                  |
+| The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`                              |
+| The dashboard's page and its stack map   | `.claude/skills/myclash-ops/dashboard/index.html`, `dashboard/topology.json`     |
 | The agent door (API)                     | `apps/api/src/modules/ops-agent/`                                                |
 | The alert wake-up and the watcher's ping | `apps/api/src/workers/ops-agent-wake.ts`, `apps/api/src/workers/watcher-ping.ts` |
 | The ops runner                           | `infra/ops-runner/`                                                              |

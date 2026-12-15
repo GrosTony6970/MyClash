@@ -122,6 +122,8 @@ describe('the round', () => {
       'act.txt',
       // Slice 6: a deploy run writes its payload here after the round; a stale one must go.
       'payload.txt',
+      // The dashboard's snapshot: a stale one must never be uploaded as this run's.
+      'snapshot.json',
     ];
     // A round given the wrong folder (`round .` in the clone) must not delete the repo's files.
     const theirs = ['report.txt', 'package.json', 'tsconfig.json'];

@@ -1,0 +1,488 @@
+/**
+ * The ops dashboard's snapshot (ops dashboard spec, slice 1), after the email and the push:
+ *
+ *   node .claude/skills/myclash-ops/dashboard-snapshot.mjs <dir> <type> "<subject>"
+ *
+ * It reads what the round, the repairs and the report left in `<dir>` and writes
+ * `<dir>/snapshot.json`, which the run then uploads to the dashboard (SKILL.md §9). It prints one
+ * line, `snapshot <n> bytes`, and never an answer.
+ *
+ * Built field by field, as `maskBackups` is (`apps/api/src/modules/ops-agent/mask.ts`): only the
+ * fields named here pass, so a field the door adds later never reaches the page, and neither an
+ * Event's name nor the host's name does. A read that failed left no file (`clearRun` emptied the
+ * folder first): its part is `{ read: 'failed' }`, never a figure. The report's sections come from
+ * `splitSections`, the one owner of their names, so the page says what the email says.
+ *
+ * Commits behind `main` are counted in the run's own clone. The cloud clone is shallow and its
+ * `origin/main` can be stale (a probe, 2026-12-15: 25 read for a true 55), so main is fetched
+ * first; anything it cannot tell is `unknown`, never 0. The fetch writes only under `.git/`.
+ *
+ * Plain Node on purpose: the cloud run is a fresh clone with no `node_modules` and no build.
+ * Exit codes: 0 written, 2 usage error, 1 a crash (a folder that does not exist).
+ */
+import { spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { RESTARTABLE_SERVICES } from '../../../infra/ops-runner/container-actions.mjs';
+import { logServices } from './door.mjs';
+import { splitSections } from './report-html.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SERVICES_FILE = path.join(
+  HERE,
+  '../../../apps/api/src/modules/ops-agent/agent-log-services.ts',
+);
+const TOPOLOGY_FILE = path.join(HERE, 'dashboard/topology.json');
+
+const COMMIT = /^[0-9a-f]{40}$/u;
+const WORD = /^[A-Za-z0-9_.-]{1,40}$/u;
+const HOST = /^[a-z0-9.-]{1,100}$/u;
+/** A metric with figures; any other status (`unavailable`, `not_configured`) keeps its status alone. */
+const MEASURED = new Set(['healthy', 'warning', 'critical']);
+const LOG_LINES = 5;
+const LOG_LINE_MAX = 200;
+const MAIN = 'refs/remotes/origin/main';
+
+const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : null);
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const bool = (v) => (typeof v === 'boolean' ? v : null);
+const word = (v) => (typeof v === 'string' && WORD.test(v) ? v : null);
+const time = (v) => text(v, 40);
+const commit = (v) => (typeof v === 'string' && COMMIT.test(v) ? v : 'unknown');
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const list = (v) => (Array.isArray(v) ? v : []);
+const FAILED = Object.freeze({ read: 'failed' });
+
+/** Each line of a trace, cut, and its `end <how>` apart. */
+function traceLines(raw, max) {
+  return String(raw ?? '')
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, max)
+    .map((line) => line.slice(0, LOG_LINE_MAX));
+}
+
+function runPart(files, { type, subject, builtAt }) {
+  const round = files['round.txt'];
+  const lines = traceLines(round, 80);
+  const end = lines.findLast((line) => /^end \S+$/u.test(line));
+  const report = files['report.txt'];
+  const sections = new Map(
+    typeof report === 'string' ? splitSections(report).map((s) => [s.name, s.rows]) : [],
+  );
+  const rows = (name) => (sections.get(name) ?? []).map((row) => row.slice(0, 500));
+  return {
+    type,
+    subject: text(subject, 200) ?? '',
+    builtAt,
+    round: {
+      end: round === undefined ? 'missing' : (end?.slice(4) ?? 'none'),
+      lines: lines.filter((line) => line !== end),
+    },
+    actions: traceLines(files['act.txt'], 40),
+    report: typeof report === 'string' ? 'ok' : 'missing',
+    verdict: rows('Verdict'),
+    problems: rows('Problems (wait for you)'),
+    notes: rows('Notes'),
+    doneByClaude: rows('Done by Claude'),
+  };
+}
+
+function deployPart(versions, behindMain) {
+  if (!isObject(versions) || !isObject(versions.deploy)) return { ...FAILED, behindMain };
+  const { deploy } = versions;
+  const running = commit(versions.runningCommit);
+  const deployed = commit(deploy.deployedCommit);
+  return {
+    read: 'ok',
+    kind: word(deploy.kind),
+    deployedAt: time(deploy.deployedAt),
+    deployedCommit: deployed,
+    previousCommit: commit(deploy.previousCommit),
+    runningCommit: running,
+    commitsAgree: running === 'unknown' || deployed === 'unknown' ? null : running === deployed,
+    behindMain,
+  };
+}
+
+/** One metric: its status alone when it has no figures, else its status and the named figures. */
+function metric(m, figures) {
+  if (!isObject(m)) return FAILED;
+  if (!MEASURED.has(m.status)) return { status: word(m.status) };
+  return { status: m.status, ...figures(m) };
+}
+
+const database = (m) =>
+  metric(m, (d) => ({
+    connectionsInUse: num(d.connections?.inUse),
+    connectionsMax: num(d.connections?.max),
+    headroom: num(d.connections?.headroom),
+    active: num(d.connections?.byState?.active),
+    idle: num(d.connections?.byState?.idle),
+    idleInTransaction: num(d.connections?.byState?.idleInTransaction),
+    sizeBytes: num(d.databaseSizeBytes),
+    longestQuerySeconds: num(d.longestQuerySeconds),
+    cacheHitRatio: num(d.cacheHitRatio),
+    uptimeSeconds: num(d.uptimeSeconds),
+  }));
+
+const queues = (m) =>
+  metric(m, (q) => ({
+    totalWaiting: num(q.totalWaiting),
+    totalFailed: num(q.totalFailed),
+    rows: list(q.queues).map((row) => ({
+      name: word(row?.name),
+      active: num(row?.active),
+      waiting: num(row?.waiting),
+      delayed: num(row?.delayed),
+      failed: num(row?.failed),
+      consumers: num(row?.consumers),
+    })),
+  }));
+
+function workerPing(reading) {
+  if (!isObject(reading)) return FAILED;
+  if (reading.read !== 'ok') return { read: word(reading.read) };
+  const state = isObject(reading.state) ? reading.state : {};
+  return {
+    read: 'ok',
+    config: word(state.config),
+    checkedAt: time(state.checkedAt),
+    lastOkAt: time(state.lastOkAt),
+    failing: bool(state.failing),
+  };
+}
+
+function healthPart(h) {
+  if (!isObject(h)) return FAILED;
+  return {
+    read: 'ok',
+    checkedAt: time(h.checkedAt),
+    overall: word(h.overall),
+    database: database(h.database),
+    redis: metric(h.redis, (r) => ({
+      usedMemoryBytes: num(r.usedMemoryBytes),
+      maxMemoryBytes: num(r.maxMemoryBytes),
+      keys: num(r.keys),
+      connectedClients: num(r.connectedClients),
+    })),
+    queues: queues(h.queues),
+    disk: metric(h.disk, (d) => ({
+      sizeBytes: num(d.sizeBytes),
+      usedBytes: num(d.usedBytes),
+      availBytes: num(d.availBytes),
+      usePercent: num(d.usePercent),
+    })),
+    photoStorage: metric(h.photoStorage, (p) => ({ latencyMs: num(p.latencyMs) })),
+    containers: metric(h.containers, (c) => ({ running: num(c.running), total: num(c.total) })),
+    workerPing: workerPing(h.agentWatcher),
+  };
+}
+
+function containersPart(c) {
+  if (!isObject(c) || !Array.isArray(c.containers)) return FAILED;
+  return {
+    read: 'ok',
+    rows: c.containers.map((row) => ({
+      service: word(row?.service),
+      state: word(row?.state),
+      health: word(row?.health),
+      exitCode: num(row?.exitCode),
+      status: text(row?.status, 80),
+    })),
+  };
+}
+
+/** Every component but the `deploy` group's: its backup file is a server path. */
+function versionsPart(v) {
+  if (!isObject(v) || !Array.isArray(v.groups)) return FAILED;
+  const rows = v.groups
+    .filter((group) => group?.key !== 'deploy')
+    .flatMap((group) =>
+      list(group.components).map((component) => ({
+        group: word(group.key),
+        key: word(component?.key),
+        label: text(component?.label, 60),
+        version: text(component?.version, 80),
+        status: word(component?.status),
+      })),
+    );
+  return { read: 'ok', rows };
+}
+
+function backupsPart(b) {
+  if (!isObject(b)) return FAILED;
+  const last = isObject(b.lastBackup) ? b.lastBackup : null;
+  const running = isObject(b.runningOperation) ? b.runningOperation : null;
+  return {
+    read: 'ok',
+    cloudConfigured: bool(b.cloudConfigured),
+    last: last && {
+      timestamp: time(last.timestamp),
+      status: word(last.status),
+      finishedAt: time(last.finishedAt),
+      localAvailable: bool(last.localAvailable),
+      cloudAvailable: bool(last.cloudAvailable),
+    },
+    running: running && {
+      kind: word(running.kind),
+      status: word(running.status),
+      startedAt: time(running.startedAt),
+    },
+  };
+}
+
+function certificatesPart(t) {
+  if (!isObject(t) || !Array.isArray(t.certificates)) return FAILED;
+  return {
+    read: 'ok',
+    minDays: num(t.minDays),
+    rows: t.certificates.map((row) => ({
+      host: typeof row?.host === 'string' && HOST.test(row.host) ? row.host : null,
+      reachable: bool(row?.reachable),
+      caType: word(row?.caType),
+      health: word(row?.health),
+      daysUntilExpiry: num(row?.daysUntilExpiry),
+      validTo: time(row?.validTo),
+    })),
+  };
+}
+
+/** The host's facts, without its name. */
+function hostPart(h) {
+  if (!isObject(h)) return FAILED;
+  return {
+    read: 'ok',
+    source: word(h.source),
+    os: text(h.os, 80),
+    osVersion: text(h.osVersion, 40),
+    kernel: text(h.kernelVersion, 80),
+    architecture: word(h.architecture),
+    docker: text(h.dockerVersion, 40),
+    cpuCount: num(h.cpuCount),
+    memoryTotalBytes: num(h.memoryTotalBytes),
+    diskTotalBytes: num(h.diskTotalBytes),
+    diskUsedBytes: num(h.diskUsedBytes),
+    diskAvailBytes: num(h.diskAvailBytes),
+  };
+}
+
+/** Per service: the count of error lines and the 5 latest distinct ones, cut, as text. */
+function logsPart(files, services) {
+  return services.map((service) => {
+    const log = files[`log-${service}.json`];
+    if (!isObject(log) || !Array.isArray(log.lines)) return { service, read: 'failed' };
+    const lines = [];
+    for (const line of [...log.lines].reverse()) {
+      const cut = String(line).slice(0, LOG_LINE_MAX);
+      if (!lines.includes(cut)) lines.push(cut);
+      if (lines.length === LOG_LINES) break;
+    }
+    return {
+      service,
+      read: 'ok',
+      errorLines: log.lines.length,
+      truncated: log.truncated === true,
+      lines,
+    };
+  });
+}
+
+function inventoryPart(versions, host) {
+  const rows = (versions.rows ?? [])
+    .filter((row) => row.version && row.version !== 'unknown' && row.label)
+    .map((row) => ({ component: row.label, version: row.version }));
+  const add = (component, version) => version && rows.push({ component, version });
+  if (host.read === 'ok') {
+    add(host.os, host.osVersion);
+    add('Linux kernel', host.kernel);
+    add('Docker', host.docker);
+  }
+  return rows;
+}
+
+/** A certificate row serves a box when its first label is one of the box's (`@`: the bare domain). */
+function servesBox(host, labels) {
+  const parts = String(host ?? '').split('.');
+  return labels.some((label) => (label === '@' ? parts.length === 2 : parts[0] === label));
+}
+
+/**
+ * This run's container repairs, by service, from `act.txt`: `200 act restart worker`, then its
+ * `after …` line. The containers were read before the repairs, so the map shows both (the page and
+ * the email then agree). Healed as SKILL.md §7 says: `after running healthy` or `after running none`.
+ */
+export function repairsByService(actText) {
+  const repairs = new Map();
+  let current = null;
+  for (const line of traceLines(actText, 40)) {
+    const act = /^\d{3} act (restart|start) ([a-z][a-z-]{0,40})$/u.exec(line);
+    if (act) {
+      current = { action: act[1], after: null, healed: false };
+      repairs.set(act[2], current);
+    } else if (current && line.startsWith('after ')) {
+      current.after = line.slice(6);
+      current.healed = /^running (healthy|none)$/u.test(current.after);
+      current = null;
+    }
+  }
+  return repairs;
+}
+
+function serviceBox(box, parts) {
+  const { containers, versions, certificates, logs, restartable, repairs } = parts;
+  const row = containers.rows?.find((r) => r.service === box.id);
+  const log = logs.find((l) => l.service === box.id && l.read === 'ok');
+  const hosts = list(box.hosts);
+  return {
+    hosts,
+    state: containers.read === 'ok' ? (row?.state ?? 'missing') : 'unknown',
+    health: row?.health ?? null,
+    exitCode: row?.exitCode ?? null,
+    version: versions.rows?.find((v) => v.key === box.versionKey)?.version ?? null,
+    errorLines: log?.errorLines ?? null,
+    certificates: (certificates.rows ?? [])
+      .filter((c) => hosts.length && servesBox(c.host, hosts))
+      .map((c) => ({ host: c.host, daysUntilExpiry: c.daysUntilExpiry })),
+    restartable: restartable.has(box.id),
+    repair: repairs.get(box.id) ?? null,
+  };
+}
+
+function mapPart(topology, parts) {
+  return {
+    boxes: topology.boxes.map((box) => {
+      const base = { id: box.id, kind: box.kind, label: box.label, x: box.x, y: box.y };
+      return box.kind === 'service' ? { ...base, ...serviceBox(box, parts) } : base;
+    }),
+    links: topology.links.map(({ from, to, label }) => ({ from, to, label })),
+  };
+}
+
+function eventLivePart(e) {
+  if (!isObject(e) || typeof e.live !== 'boolean') return { state: 'unknown', events: null };
+  return {
+    state: e.live ? 'live' : 'notLive',
+    events: Array.isArray(e.events) ? e.events.length : null,
+  };
+}
+
+/**
+ * The snapshot, from the run's files (`{ 'versions.json': parsed, 'round.txt': text, … }`, a
+ * missing or unreadable file absent) and `{ type, subject, builtAt, behindMain, logServices,
+ * restartable, topology }`.
+ */
+export function buildSnapshot(files, options) {
+  const versions = versionsPart(files['versions.json']);
+  const host = hostPart(files['host.json']);
+  const parts = {
+    containers: containersPart(files['containers.json']),
+    versions,
+    certificates: certificatesPart(files['tls.json']),
+    logs: logsPart(files, options.logServices),
+    restartable: options.restartable,
+    repairs: repairsByService(files['act.txt']),
+  };
+  return {
+    schema: 1,
+    run: runPart(files, options),
+    eventLive: eventLivePart(files['events-live.json']),
+    deploy: deployPart(files['versions.json'], options.behindMain),
+    health: healthPart(files['runtime-health.json']),
+    containers: parts.containers,
+    versions,
+    inventory: inventoryPart(versions, host),
+    backups: backupsPart(files['backups.json']),
+    certificates: parts.certificates,
+    host,
+    logs: parts.logs,
+    map: mapPart(options.topology, parts),
+  };
+}
+
+/**
+ * Commits between what the API runs and `main`, or `unknown`. `git(args)` answers
+ * `{ status, stdout }` in the run's clone.
+ */
+export function commitsBehind(running, git) {
+  if (typeof running !== 'string' || !COMMIT.test(running)) return 'unknown';
+  const shallow = git(['rev-parse', '--is-shallow-repository']);
+  if (shallow.status !== 0) return 'unknown';
+  const unshallow = shallow.stdout.trim() === 'true' ? ['--unshallow'] : [];
+  const fetch = git(['fetch', '--quiet', ...unshallow, 'origin', `+refs/heads/main:${MAIN}`]);
+  if (fetch.status !== 0) return 'unknown';
+  if (git(['merge-base', '--is-ancestor', running, MAIN]).status !== 0) return 'unknown';
+  const count = git(['rev-list', '--count', `${running}..${MAIN}`]);
+  const n = Number(count.stdout.trim());
+  return count.status === 0 && /^\d+$/u.test(count.stdout.trim()) && Number.isInteger(n)
+    ? n
+    : 'unknown';
+}
+
+const JSON_FILES = [
+  'versions',
+  'runtime-health',
+  'containers',
+  'events-live',
+  'backups',
+  'tls',
+  'host',
+];
+const TEXT_FILES = ['round.txt', 'act.txt', 'report.txt'];
+
+/** The run's files: each answer parsed, each trace as text; a missing or unreadable one absent. */
+export function readRunFiles(dir) {
+  const files = {};
+  const names = readdirSync(dir).filter((name) => /^log-[a-z][a-z-]*\.json$/u.test(name));
+  for (const name of [...JSON_FILES.map((n) => `${n}.json`), ...names]) {
+    try {
+      files[name] = JSON.parse(readFileSync(path.join(dir, name), 'utf8'));
+    } catch {
+      // A read that failed left no file, or a file cut on the way: the part says `failed`.
+    }
+  }
+  for (const name of TEXT_FILES) {
+    try {
+      files[name] = readFileSync(path.join(dir, name), 'utf8');
+    } catch {
+      // No trace: the part says `missing`.
+    }
+  }
+  return files;
+}
+
+/** git in the run's clone (the working folder). A fetch may take 2 minutes; a cut call failed. */
+function cloneGit(args) {
+  const run = spawnSync('git', args, {
+    encoding: 'utf8',
+    timeout: args[0] === 'fetch' ? 120_000 : 30_000,
+  });
+  return { status: run.status ?? 1, stdout: run.stdout ?? '' };
+}
+
+function main([dir, type, subject = '']) {
+  if (!dir || !/^[a-z]{1,20}$/u.test(type ?? '')) {
+    console.error('usage: node dashboard-snapshot.mjs <dir> <type> "<subject>"');
+    return 2;
+  }
+  const files = readRunFiles(dir);
+  const snapshot = buildSnapshot(files, {
+    type,
+    subject,
+    builtAt: new Date().toISOString(),
+    behindMain: commitsBehind(files['versions.json']?.runningCommit, cloneGit),
+    logServices: logServices(readFileSync(SERVICES_FILE, 'utf8')),
+    restartable: RESTARTABLE_SERVICES,
+    topology: JSON.parse(readFileSync(TOPOLOGY_FILE, 'utf8')),
+  });
+  const body = JSON.stringify(snapshot);
+  writeFileSync(path.join(dir, 'snapshot.json'), body);
+  console.log(`snapshot ${Buffer.byteLength(body)} bytes`);
+  return 0;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  process.exitCode = main(process.argv.slice(2));
+}

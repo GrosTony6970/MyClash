@@ -1,0 +1,634 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<!--
+  The ops dashboard's page (ops dashboard spec, slice 1). Kept in the repo, written to the
+  dashboard's store as files/index.html by a watched session only; the morning run never writes
+  it. Every figure comes from a calc over the `snapshot` dataset, which the run uploads each
+  morning. Server text (problems, notes, log lines) is set with textContent only. `links.js` is
+  the store's own file, never the repo's: it holds the operator's outside links.
+-->
+<style>
+  .mc { display: grid; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .mc h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .mc h2 { font-size: var(--cds-font-size-heading); margin: 0 0 var(--cds-gap-sm); }
+  .mc-lead { margin: 0; font-size: var(--cds-font-size-body); }
+  .mc-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .mc-nav { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); }
+  .mc-nav a { padding: var(--cds-pad-xs) var(--cds-pad-sm); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); color: var(--color-fg); text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+  .mc-nav a[aria-current="page"] { background: var(--color-panel); font-weight: var(--cds-font-weight-medium); }
+  .mc-nav a:focus-visible, .mc-box:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+  .mc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--cds-gap-md); }
+  .mc-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+  .mc-tile b { display: block; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; }
+  .mc-band { padding: var(--cds-pad-md) var(--cds-pad-lg); border-radius: var(--cds-radius); border: 1px solid var(--color-border-line); }
+  .mc-band p { margin: 0; }
+  .mc-list { margin: 0; padding-left: 1.2em; }
+  .mc-list li { margin: 0.2em 0; overflow-wrap: anywhere; }
+  .mc-scroll { overflow-x: auto; }
+  .mc table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  .mc th, .mc td { text-align: left; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+  .mc th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .mc-ok { color: var(--color-ok); }
+  .mc-warn { color: var(--color-warn); }
+  .mc-bad { color: var(--color-bad); font-weight: var(--cds-font-weight-medium); }
+  .mc-log { font-family: ui-monospace, monospace; font-size: var(--cds-font-size-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .mc-map { position: relative; min-height: 420px; }
+  .mc-map svg { display: block; width: 100%; height: auto; }
+  .mc-box { cursor: pointer; }
+  .mc-box rect { fill: var(--color-panel); stroke-width: 2; }
+  .mc-box text { fill: var(--color-fg); font-size: 12px; pointer-events: none; }
+  .mc-box .mc-sub { fill: var(--color-fg-muted); font-size: 11px; }
+  .mc-link { stroke: var(--cds-chart-grid); stroke-width: 1.5; }
+  .mc-link-label { fill: var(--cds-text-secondary); font-size: 11px; }
+  .mc-dim { opacity: 0.2; }
+  .mc-panel { margin-top: var(--cds-gap-md); }
+  .mc-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--cds-gap-xs) var(--cds-gap-md); margin: 0; }
+  .mc-panel dt { color: var(--color-fg-muted); }
+  .mc-panel dd { margin: 0; overflow-wrap: anywhere; }
+  .mc-switch { display: inline-flex; align-items: center; gap: var(--cds-gap-xs); min-height: 44px; }
+  .mc-switch input { width: 20px; height: 20px; }
+  @media (max-width: 600px) { .mc table { font-size: var(--cds-font-size-caption); } }
+  @media print { .mc section[hidden] { display: block !important; break-before: page; } .mc-nav { display: none; } }
+</style>
+
+<div class="mc">
+  <header id="mc-top">
+    <h1 id="mc-title">MyClash server</h1>
+    <p class="mc-lead" id="mc-verdict">The last run: <b data-draw="verdict" data-source="overview" data-field="verdict" data-row="0" class="dash-skeleton">—</b></p>
+    <p class="mc-muted">Read at <span data-draw="built-at" data-source="overview" data-field="builtAt" data-row="0">—</span> (Paris) by the MyClash ops run, after its email. <span data-draw="uptime-link" id="mc-uptime"></span></p>
+  </header>
+
+  <nav class="mc-nav" id="mc-nav" aria-label="Dashboard pages">
+    <a href="#overview">Overview</a>
+    <a href="#map">Map</a>
+    <a href="#health">Health</a>
+    <a href="#containers">Containers</a>
+    <a href="#backups">Backups</a>
+    <a href="#certificates">Certificates</a>
+    <a href="#host">Host</a>
+    <a href="#logs">Logs</a>
+    <a href="#run">Run</a>
+  </nav>
+
+  <section id="overview" class="mc-page">
+    <div class="mc-band" id="mc-event">
+      <span data-draw="event-band" data-source="overview" data-field="eventLive" data-row="0"></span>
+      <p data-when="live" hidden><b>An Event is live.</b> The run repairs only a dead container or a full disk; anything else waits for you.</p>
+      <p data-when="unknown" hidden><b>Whether an Event is live is unknown</b>, so the run counted it as live and held repairs back.</p>
+      <p data-when="notLive" hidden>No Event is live: the run may make every repair on its list.</p>
+    </div>
+    <div class="mc-tiles" id="mc-tiles" style="margin-top: var(--cds-gap-md)">
+      <div class="mc-card mc-tile" id="tile-problems" data-embeddable>Problems waiting for you <b data-draw="problems-count" data-source="overview" data-field="problems" data-row="0" class="dash-skeleton">—</b></div>
+      <div class="mc-card mc-tile" id="tile-containers" data-embeddable>Containers running <b><span data-draw="running" data-source="overview" data-field="containersRunning" data-row="0">—</span> of <span data-draw="total" data-source="overview" data-field="containersTotal" data-row="0">—</span></b></div>
+      <div class="mc-card mc-tile" id="tile-disk" data-embeddable>Disk used <b><span data-draw="disk" data-source="overview" data-field="diskUsePercent" data-row="0">—</span>%</b></div>
+      <div class="mc-card mc-tile" id="tile-backup" data-embeddable>Last backup <b data-draw="backup-status" data-source="overview" data-field="backupStatus" data-row="0">—</b><span class="mc-muted" data-draw="backup-at" data-source="overview" data-field="backupAt" data-row="0">—</span></div>
+      <div class="mc-card mc-tile" id="tile-certs" data-embeddable>Fewest days left on a certificate <b data-draw="cert-days" data-source="overview" data-field="certDaysMin" data-row="0">—</b></div>
+      <div class="mc-card mc-tile" id="tile-behind" data-embeddable>Commits production is behind main <b data-draw="behind" data-source="overview" data-field="behindMain" data-row="0">—</b></div>
+    </div>
+    <div class="mc-tiles" style="margin-top: var(--cds-gap-md)">
+      <div class="mc-card" id="mc-problems"><h2>Problems (wait for you)</h2><ul class="mc-list" data-draw="problems" data-source="problems"></ul></div>
+      <div class="mc-card" id="mc-notes"><h2>Notes</h2><ul class="mc-list" data-draw="notes" data-source="notes"></ul></div>
+      <div class="mc-card" id="mc-done"><h2>Done by Claude</h2><ul class="mc-list" data-draw="done" data-source="done"></ul></div>
+    </div>
+  </section>
+
+  <section id="map" class="mc-page" hidden>
+    <h2>Map of the stack</h2>
+    <p class="mc-muted">Each box is a container of the VPS, or a party outside it (dashed). Its colour is its state when the run read it, before its repairs: running and healthy, starting or unhealthy, crashed, stopped on purpose, or unknown. A container the run repaired and healed shows as healthy, with the repair in its details. Click or focus a box for its details; its links light up. Addresses, ports and load come in a later version.</p>
+    <label class="mc-switch"><input type="checkbox" id="mc-problems-only"> Problems only</label>
+    <div class="mc-map" id="mc-map-figure" data-draw="map" data-source="mapBoxes snapshot" data-embeddable></div>
+    <div class="mc-scroll" style="margin-top: var(--cds-gap-md)">
+      <table id="mc-map-table" data-source="mapBoxes" data-row-key="id">
+        <caption class="mc-muted" style="text-align: left">The map's boxes as a table</caption>
+        <thead><tr><th data-field="label">Box</th><th data-field="state">State</th><th data-field="health">Health</th><th data-field="repair">Claude's repair</th><th data-field="version">Version</th><th data-field="errorLines">Error lines</th><th data-field="certDays">Certificate days left</th><th data-field="restartable">The agent may restart it</th></tr></thead>
+        <tbody data-draw="map-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="health" class="mc-page" hidden>
+    <h2>Health</h2>
+    <p class="mc-muted">Overall: <b data-draw="overall" data-source="overview" data-field="overall" data-row="0">—</b>. Checked by the API when the run read it.</p>
+    <div class="mc-scroll">
+      <table id="mc-health-table" data-source="health" data-row-key="part">
+        <thead><tr><th data-field="part">Part</th><th data-field="status">Status</th><th data-field="detail">Figures</th></tr></thead>
+        <tbody data-draw="health-rows"></tbody>
+      </table>
+    </div>
+    <h2 style="margin-top: var(--cds-gap-lg)">Queues</h2>
+    <div class="mc-scroll">
+      <table id="mc-queues-table" data-source="queues" data-row-key="name">
+        <thead><tr><th data-field="name">Queue</th><th data-field="active">Active</th><th data-field="waiting">Waiting</th><th data-field="delayed">Delayed</th><th data-field="failed">Failed</th><th data-field="consumers">Consumers</th></tr></thead>
+        <tbody data-draw="queue-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="containers" class="mc-page" hidden>
+    <h2>Containers</h2>
+    <p class="mc-muted">As the run read them, before its repairs; the last column says what a repair did.</p>
+    <div class="mc-scroll">
+      <table id="mc-containers-table" data-source="containers" data-row-key="service">
+        <thead><tr><th data-field="service">Service</th><th data-field="state">State</th><th data-field="health">Health</th><th data-field="exitCode">Exit code</th><th data-field="status">Docker says</th><th data-field="version">Version</th><th data-field="repair">Claude's repair</th></tr></thead>
+        <tbody data-draw="container-rows"></tbody>
+      </table>
+    </div>
+    <h2 style="margin-top: var(--cds-gap-lg)">Versions</h2>
+    <div class="mc-scroll">
+      <table id="mc-versions-table" data-source="versions" data-row-key="key">
+        <thead><tr><th data-field="group">Group</th><th data-field="label">Component</th><th data-field="version">Version</th></tr></thead>
+        <tbody data-draw="version-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="backups" class="mc-page" hidden>
+    <h2>Backups</h2>
+    <div class="mc-scroll">
+      <table id="mc-backups-table" data-source="backups" data-row-key="what">
+        <thead><tr><th data-field="what">What</th><th data-field="value">This morning</th></tr></thead>
+        <tbody data-draw="backup-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="certificates" class="mc-page" hidden>
+    <h2>Certificates</h2>
+    <p class="mc-muted">Production keeps its Let's Encrypt test certificates on purpose ("staging"): only the days left count, against the minimum of <b data-draw="min-days" data-source="overview" data-field="certMinDays" data-row="0">—</b> days.</p>
+    <div class="mc-scroll">
+      <table id="mc-certs-table" data-source="certificates" data-row-key="host">
+        <thead><tr><th data-field="host">Host</th><th data-field="health">Kind</th><th data-field="daysUntilExpiry">Days left</th><th data-field="reachable">Reachable</th></tr></thead>
+        <tbody data-draw="cert-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="host" class="mc-page" hidden>
+    <h2>Host and storage</h2>
+    <div class="mc-scroll">
+      <table id="mc-host-table" data-source="host" data-row-key="what">
+        <thead><tr><th data-field="what">What</th><th data-field="value">Value</th></tr></thead>
+        <tbody data-draw="host-rows"></tbody>
+      </table>
+    </div>
+    <p class="mc-muted">CPU load, memory in use, pending updates, fail2ban and SSH logins need a new read of the host: a later version.</p>
+  </section>
+
+  <section id="logs" class="mc-page" hidden>
+    <h2>Error lines in the logs</h2>
+    <p class="mc-muted">Per service: how many error lines the last 200 held, and up to 5 distinct recent ones, already scrubbed by the door. The database's and Meta's logs are never read.</p>
+    <div data-draw="logs" data-source="logs"></div>
+  </section>
+
+  <section id="run" class="mc-page" hidden>
+    <h2>The run</h2>
+    <div class="mc-scroll">
+      <table id="mc-run-table" data-source="run" data-row-key="what">
+        <thead><tr><th data-field="what">What</th><th data-field="value">Value</th></tr></thead>
+        <tbody data-draw="run-rows"></tbody>
+      </table>
+    </div>
+    <h2 style="margin-top: var(--cds-gap-lg)">The round, read by read</h2>
+    <ul class="mc-list mc-log" data-draw="round-lines" data-source="roundLines"></ul>
+    <h2 style="margin-top: var(--cds-gap-lg)">Repairs, line by line</h2>
+    <ul class="mc-list mc-log" data-draw="act-lines" data-source="actLines"></ul>
+  </section>
+</div>
+
+<script src="links.js"></script>
+<script>
+{
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+  const ok = (part) => obj(part) && part.read === 'ok';
+  const PARIS = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const when = (iso) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) ? PARIS.format(t) : 'unknown'; };
+  const gb = (bytes) => (typeof bytes === 'number' ? Math.round(bytes / 1e8) / 10 : null);
+  const NOTHING = /^(none|nothing|no problems?)\.?$/i;
+  const real = (rows) => (Array.isArray(rows) ? rows.filter((r) => !NOTHING.test(String(r).trim())) : []);
+
+  /** Running and healthy, waking up or sick, crashed, stopped on purpose, or unknown. */
+  function tone(state, health, exitCode) {
+    if (state === 'running') return health === 'unhealthy' ? 'bad' : health === 'starting' ? 'warn' : 'ok';
+    if (state === 'exited' && (exitCode === 0 || exitCode === 143)) return 'stopped';
+    if (state === 'unknown' || state == null) return 'unknown';
+    return 'bad';
+  }
+  const WORD_TONE = { healthy: 'ok', success: 'ok', ok: 'ok', running: 'ok', warning: 'warn', starting: 'warn', critical: 'bad', unavailable: 'bad', unhealthy: 'bad', failed: 'bad', exited: 'bad', missing: 'bad', error: 'bad', failing: 'bad' };
+  const toneClass = (w) => ({ ok: 'mc-ok', warn: 'mc-warn', bad: 'mc-bad' })[WORD_TONE[w] ?? w] ?? '';
+  /** This run's repair of a container, read after the containers were. */
+  const repairText = (repair) => (repair ? `${repair.action}, then ${repair.after ?? 'no answer'}: ${repair.healed ? 'healed' : 'not healed'}` : null);
+
+  dash.calc('overview', {
+    inputs: ['snapshot'],
+    title: 'Overview figures',
+    description: 'The headline figures of the last run, from its snapshot.',
+    fn: (snapshot) => {
+      const s = obj(snapshot);
+      if (!s) return [];
+      const rows = ok(s.containers) ? s.containers.rows : [];
+      const disk = ok(s.health) ? s.health.disk : null;
+      const certs = ok(s.certificates) ? s.certificates.rows.map((c) => c.daysUntilExpiry).filter((d) => typeof d === 'number') : [];
+      const last = ok(s.backups) ? s.backups.last : null;
+      return [{
+        verdict: (s.run?.verdict ?? []).join(' ') || s.run?.subject || 'no report',
+        roundEnd: s.run?.round?.end ?? 'missing',
+        problems: real(s.run?.problems).length,
+        containersRunning: ok(s.containers) ? rows.filter((r) => r.state === 'running').length : null,
+        containersTotal: ok(s.containers) ? rows.length : null,
+        diskUsePercent: typeof disk?.usePercent === 'number' ? disk.usePercent : null,
+        backupStatus: last ? last.status : ok(s.backups) ? 'none' : 'unread',
+        backupAt: last?.timestamp ?? null,
+        certDaysMin: certs.length ? Math.min(...certs) : null,
+        certMinDays: ok(s.certificates) ? s.certificates.minDays : null,
+        behindMain: s.deploy?.behindMain ?? 'unknown',
+        eventLive: s.eventLive?.state ?? 'unknown',
+        overall: ok(s.health) ? s.health.overall : 'unread',
+        builtAt: s.run?.builtAt ?? null,
+      }];
+    },
+  });
+
+  const listCalc = (id, key, title) => dash.calc(id, {
+    inputs: ['snapshot'],
+    title,
+    description: 'Rows of the report section, as the email wrote them.',
+    fn: (snapshot) => (obj(snapshot)?.run?.[key] ?? []).map((text) => ({ text })),
+  });
+  listCalc('problems', 'problems', 'Problems (wait for you)');
+  listCalc('notes', 'notes', 'Notes');
+  listCalc('done', 'doneByClaude', 'Done by Claude');
+
+  dash.calc('health', {
+    inputs: ['snapshot'],
+    title: 'Health parts',
+    description: 'Each part the API checks, its status and main figures.',
+    fn: (snapshot) => {
+      const h = obj(snapshot)?.health;
+      if (!ok(h)) return [];
+      const d = h.database, r = h.redis, q = h.queues, k = h.disk, p = h.photoStorage, c = h.containers, w = h.workerPing;
+      const figures = {
+        Database: d.connectionsInUse != null ? `${d.connectionsInUse} of ${d.connectionsMax} connections (${d.active} active, ${d.idle} idle, ${d.idleInTransaction} idle in a transaction) · cache hit ${(d.cacheHitRatio * 100).toFixed(1)}% · longest query ${d.longestQuerySeconds} s · size ${gb(d.sizeBytes)} GB · up ${Math.round(d.uptimeSeconds / 86400)} days` : '',
+        Redis: r.usedMemoryBytes != null ? `${Math.round(r.usedMemoryBytes / 1e6)} MB of ${r.maxMemoryBytes ? Math.round(r.maxMemoryBytes / 1e6) + ' MB' : 'no limit'} · ${r.keys} keys · ${r.connectedClients} clients` : '',
+        Queues: q.totalWaiting != null ? `${q.totalWaiting} waiting · ${q.totalFailed} failed` : '',
+        Disk: k.usePercent != null ? `${k.usePercent}% used · ${gb(k.availBytes)} GB free of ${gb(k.sizeBytes)} GB` : '',
+        'Photo storage': p.latencyMs != null ? `answered in ${p.latencyMs} ms` : '',
+        Containers: c.running != null ? `${c.running} of ${c.total} running, before the repairs` : '',
+      };
+      const rows = Object.entries({ Database: d, Redis: r, Queues: q, Disk: k, 'Photo storage': p, Containers: c })
+        .map(([part, m]) => ({ part, status: m?.status ?? m?.read ?? 'unread', detail: figures[part] }));
+      rows.push({
+        part: 'healthchecks.io',
+        status: w?.read !== 'ok' ? (w?.read ?? 'unread') : w.failing ? 'failing' : w.config === 'configured' ? 'healthy' : (w.config ?? 'unknown'),
+        detail: w?.read === 'ok' ? `the worker pings every 5 minutes; last ping it answered ${when(w.lastOkAt)}, last try ${when(w.checkedAt)}` : 'the worker\'s ping state could not be read',
+      });
+      return rows;
+    },
+  });
+
+  dash.calc('queues', {
+    inputs: ['snapshot'],
+    title: 'Queues',
+    description: 'Each job queue: active, waiting, delayed, failed jobs and its consumers.',
+    fn: (snapshot) => { const q = obj(snapshot)?.health?.queues; return Array.isArray(q?.rows) ? q.rows : []; },
+  });
+
+  dash.calc('mapBoxes', {
+    inputs: ['snapshot'],
+    title: 'The map',
+    description: 'Each box of the stack map with its state when the run read it, and its repair; outside parties have none.',
+    fn: (snapshot) => {
+      const s = obj(snapshot);
+      const ping = s?.health?.workerPing;
+      return (s?.map?.boxes ?? []).map((b) => {
+        const days = (b.certificates ?? []).map((c) => c.daysUntilExpiry).filter((d) => typeof d === 'number');
+        const pinged = b.id === 'healthchecks' && ping?.read === 'ok';
+        const service = b.kind === 'service';
+        return {
+          id: b.id, label: b.label, kind: b.kind, x: b.x, y: b.y,
+          state: service ? b.state : pinged ? (ping.failing ? 'failing' : 'answering') : null,
+          health: b.health ?? null, exitCode: b.exitCode ?? null, version: b.version ?? null,
+          repair: repairText(b.repair), healed: b.repair?.healed === true,
+          errorLines: b.errorLines ?? null, certDays: days.length ? Math.min(...days) : null,
+          hosts: (b.hosts ?? []).map((h) => (h === '@' ? 'the bare domain' : `${h}.`)).join(', '),
+          restartable: service ? (b.restartable ? 'yes' : 'no') : null,
+          tone: service ? (b.repair?.healed ? 'ok' : tone(b.state, b.health, b.exitCode)) : pinged ? (ping.failing ? 'bad' : 'ok') : 'outside',
+        };
+      });
+    },
+  });
+
+  dash.calc('containers', {
+    inputs: ['snapshot'],
+    title: 'Containers',
+    description: 'Every container of the stack as the run read it, its version and this run\'s repair of it.',
+    fn: (snapshot) => {
+      const s = obj(snapshot);
+      if (!ok(s?.containers)) return [];
+      const boxes = new Map((s.map?.boxes ?? []).map((b) => [b.id, b]));
+      return s.containers.rows.map((r) => ({ ...r, version: boxes.get(r.service)?.version ?? null, repair: repairText(boxes.get(r.service)?.repair) }));
+    },
+  });
+
+  dash.calc('versions', {
+    inputs: ['snapshot'],
+    title: 'Versions',
+    description: 'Each component the versions read names.',
+    fn: (snapshot) => { const v = obj(snapshot)?.versions; return ok(v) ? v.rows : []; },
+  });
+
+  const pairs = (id, title, description, read) => dash.calc(id, {
+    inputs: ['snapshot'], title, description,
+    fn: (snapshot) => { const s = obj(snapshot); return s ? read(s).map(([what, value]) => ({ what, value: value ?? 'unknown' })) : []; },
+  });
+
+  pairs('backups', 'Backups', 'The last backup and any running backup operation.', (s) => {
+    const b = s.backups;
+    if (!ok(b)) return [['Read', 'failed']];
+    const l = b.last, r = b.running;
+    return [
+      ['Last backup', l ? `${l.status}, ${when(l.timestamp)}` : 'none'],
+      ['Finished', l?.finishedAt ? when(l.finishedAt) : 'not finished'],
+      ['Copy on the VPS', l ? (l.localAvailable ? 'yes' : 'no') : null],
+      ['Copy in the cloud bucket', l ? (l.cloudAvailable ? 'yes' : 'no') : null],
+      ['Cloud bucket configured', b.cloudConfigured ? 'yes' : 'no'],
+      ['Running now', r ? `${r.kind}, ${r.status}, since ${when(r.startedAt)}` : 'nothing'],
+    ];
+  });
+
+  dash.calc('certificates', {
+    inputs: ['snapshot'],
+    title: 'Certificates',
+    description: 'Each public host the API probes: its certificate, its days left and the minimum the run judges them by.',
+    fn: (snapshot) => { const c = obj(snapshot)?.certificates; return ok(c) ? c.rows.map((r) => ({ ...r, minDays: c.minDays })) : []; },
+  });
+
+  pairs('host', 'Host and storage', 'The VPS facts the ops runner reads over the Docker socket; never its name.', (s) => {
+    const h = s.host;
+    if (!ok(h)) return [['Read', 'failed']];
+    return [
+      ['System', `${h.os ?? 'unknown'} (${h.architecture ?? '?'})`],
+      ['Kernel', h.kernel],
+      ['Docker', h.docker],
+      ['CPUs', h.cpuCount],
+      ['Memory', h.memoryTotalBytes != null ? `${gb(h.memoryTotalBytes)} GB` : null],
+      ['Disk', h.diskTotalBytes != null ? `${gb(h.diskUsedBytes)} GB used, ${gb(h.diskAvailBytes)} GB free, of ${gb(h.diskTotalBytes)} GB` : null],
+      ['Read from', h.source],
+    ];
+  });
+
+  dash.calc('logs', {
+    inputs: ['snapshot'],
+    title: 'Error lines per service',
+    description: 'How many of the last 200 lines of each log were errors, and up to 5 recent distinct ones.',
+    fn: (snapshot) => (obj(snapshot)?.logs ?? []).map((l) => ({ service: l.service, read: l.read, errorLines: l.errorLines ?? null, lines: l.lines ?? [] })),
+  });
+
+  pairs('run', 'The run', 'The run that read the server, and the deploy it found.', (s) => {
+    const d = s.deploy ?? {};
+    return [
+      ['Run type', s.run?.type],
+      ['Email subject', s.run?.subject],
+      ['Read at', when(s.run?.builtAt)],
+      ['How the round ended', s.run?.round?.end],
+      ['Last deploy', d.read === 'ok' ? `${d.kind}, ${when(d.deployedAt)}` : 'unread'],
+      ['Deployed commit', d.deployedCommit?.slice(0, 12)],
+      ['Commit the API runs', d.runningCommit?.slice(0, 12)],
+      ['The two agree', d.commitsAgree == null ? 'unknown' : d.commitsAgree ? 'yes' : 'no'],
+      ['Commits behind main', d.behindMain],
+    ];
+  });
+
+  const lineCalc = (id, title, read) => dash.calc(id, {
+    inputs: ['snapshot'], title, description: 'The trace lines the run wrote.',
+    fn: (snapshot) => (read(obj(snapshot)) ?? []).map((text) => ({ text })),
+  });
+  lineCalc('roundLines', 'Round trace', (s) => s?.run?.round?.lines);
+  lineCalc('actLines', 'Repairs trace', (s) => s?.run?.actions);
+
+  // Drawings
+
+  const DASH = '—';
+  const FAILED = 'This part could not be loaded.';
+  const field = (name, key, format = (v) => String(v)) => dash.draw(name, (el) => {
+    const d = dash.data('overview');
+    if (d.status === 'loading') return;
+    el.classList.remove('dash-skeleton');
+    const row = d.status === 'ok' ? d.data[0] : null;
+    el.textContent = row && row[key] != null ? format(row[key]) : DASH;
+  });
+
+  field('verdict', 'verdict');
+  field('built-at', 'builtAt', when);
+  field('problems-count', 'problems');
+  field('running', 'containersRunning');
+  field('total', 'containersTotal');
+  field('disk', 'diskUsePercent');
+  field('backup-status', 'backupStatus');
+  field('backup-at', 'backupAt', (v) => ` ${when(v)}`);
+  field('cert-days', 'certDaysMin');
+  field('min-days', 'certMinDays');
+  field('behind', 'behindMain');
+  field('overall', 'overall');
+
+  // The operator's outside link: its address is in the store's links.js, never in the repo.
+  dash.draw('uptime-link', (el) => {
+    const url = window.mcLinks?.uptime;
+    if (typeof url !== 'string' || !url.startsWith('https://')) { el.replaceChildren(); return; }
+    const a = document.createElement('a');
+    a.href = url;
+    a.rel = 'noopener';
+    a.target = '_blank';
+    a.textContent = 'Uptime on UptimeRobot (opens outside Claude)';
+    el.replaceChildren(a);
+  });
+
+  dash.draw('event-band', (el) => {
+    const d = dash.data('overview');
+    const state = d.status === 'ok' ? (d.data[0]?.eventLive ?? null) : null;
+    for (const p of el.parentElement.querySelectorAll('[data-when]')) p.hidden = p.dataset.when !== state;
+    el.parentElement.className = `mc-band ${state && state !== 'notLive' ? 'mc-warn' : ''}`;
+  });
+
+  const list = (name, id, empty) => dash.draw(name, (el) => {
+    const d = dash.data(id);
+    const item = (text) => { const li = document.createElement('li'); li.textContent = String(text); return li; };
+    if (d.status === 'error') { el.replaceChildren(item(FAILED)); return; }
+    if (d.status !== 'ok') { el.replaceChildren(); return; }
+    el.replaceChildren(...(d.data.length ? d.data.map((r) => item(r.text)) : [item(empty)]));
+  });
+  list('problems', 'problems', 'None');
+  list('notes', 'notes', 'None');
+  list('done', 'done', 'Nothing');
+  list('round-lines', 'roundLines', 'No trace');
+  list('act-lines', 'actLines', 'No repair');
+
+  /**
+   * A table body: one row per data row, keyed by the table's data-row-key, each cell's text from
+   * `cells`, coloured by `toneOf`. A failed load says so in the table's own place.
+   */
+  const table = (name, id, cells, toneOf = () => ({})) => dash.draw(name, (el) => {
+    const d = dash.data(id);
+    const tableEl = el.closest('table');
+    if (d.status === 'error') {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = tableEl?.rows[0]?.cells.length ?? 1;
+      td.textContent = FAILED;
+      tr.append(td);
+      el.replaceChildren(tr);
+      return;
+    }
+    if (d.status !== 'ok') { el.replaceChildren(); return; }
+    const keyCol = tableEl?.dataset.rowKey;
+    el.replaceChildren(...d.data.map((row) => {
+      const tr = document.createElement('tr');
+      if (keyCol && row[keyCol] != null) tr.dataset.key = String(row[keyCol]);
+      const tones = toneOf(row);
+      for (const [key, value] of cells(row)) {
+        const td = document.createElement('td');
+        td.textContent = value == null ? DASH : String(value);
+        if (tones[key]) td.className = tones[key];
+        tr.append(td);
+      }
+      return tr;
+    }));
+  });
+
+  const below = (days, min) => typeof days === 'number' && typeof min === 'number' && days < min;
+  table('health-rows', 'health', (r) => [['part', r.part], ['status', r.status], ['detail', r.detail]], (r) => ({ status: toneClass(r.status) }));
+  table('queue-rows', 'queues', (r) => [['name', r.name], ['active', r.active], ['waiting', r.waiting], ['delayed', r.delayed], ['failed', r.failed], ['consumers', r.consumers]], (r) => ({ failed: r.failed > 0 ? 'mc-warn' : '' }));
+  table('container-rows', 'containers', (r) => [['service', r.service], ['state', r.state], ['health', r.health], ['exitCode', r.exitCode], ['status', r.status], ['version', r.version], ['repair', r.repair]], (r) => ({ state: toneClass(tone(r.state, r.health, r.exitCode)), health: toneClass(r.health) }));
+  table('version-rows', 'versions', (r) => [['group', r.group], ['label', r.label], ['version', r.version]]);
+  table('backup-rows', 'backups', (r) => [['what', r.what], ['value', r.value]], (r) => ({ value: /^failed/.test(r.value) ? 'mc-bad' : '' }));
+  table('cert-rows', 'certificates', (r) => [['host', r.host], ['health', r.health], ['daysUntilExpiry', r.daysUntilExpiry], ['reachable', r.reachable ? 'yes' : 'no']], (r) => ({ daysUntilExpiry: below(r.daysUntilExpiry, r.minDays) ? 'mc-bad' : '', reachable: r.reachable ? '' : 'mc-bad' }));
+  table('host-rows', 'host', (r) => [['what', r.what], ['value', r.value]]);
+  table('run-rows', 'run', (r) => [['what', r.what], ['value', r.value]]);
+  table('map-rows', 'mapBoxes', (r) => [['label', r.label], ['state', r.state], ['health', r.health], ['repair', r.repair], ['version', r.version], ['errorLines', r.errorLines], ['certDays', r.certDays], ['restartable', r.restartable]], (r) => ({ state: toneClass(r.tone) }));
+
+  dash.draw('logs', (el) => {
+    const d = dash.data('logs');
+    if (d.status === 'error') { const p = document.createElement('p'); p.textContent = FAILED; el.replaceChildren(p); return; }
+    if (d.status !== 'ok') { el.replaceChildren(); return; }
+    el.replaceChildren(...d.data.map((l) => {
+      const card = document.createElement('div');
+      card.className = 'mc-card';
+      card.style.marginBottom = 'var(--cds-gap-md)';
+      const h = document.createElement('h2');
+      h.textContent = `${l.service}: ${l.read === 'ok' ? `${l.errorLines} error line${l.errorLines === 1 ? '' : 's'}` : 'log not read'}`;
+      const ul = document.createElement('ul');
+      ul.className = 'mc-list mc-log';
+      ul.replaceChildren(...l.lines.map((line) => { const li = document.createElement('li'); li.textContent = line; return li; }));
+      card.append(h, ul);
+      return card;
+    }));
+  });
+
+  // The map
+
+  const TONE_STROKE = { ok: 'var(--color-ok)', warn: 'var(--color-warn)', bad: 'var(--color-bad)', stopped: 'var(--color-fg-muted)', unknown: 'var(--color-fg-muted)', outside: 'var(--color-border-line)' };
+  const TONE_WORD = { ok: 'running and healthy', warn: 'starting', bad: 'needs you', stopped: 'stopped on purpose', unknown: 'unknown', outside: 'outside the VPS' };
+  let problemsOnly = false;
+  let selected = null;
+
+  dash.draw('map', (el) => {
+    const d = dash.data('mapBoxes');
+    const links = obj(dash.data('snapshot').data)?.map?.links ?? [];
+    if (d.status === 'error') { el.replaceChildren(document.createTextNode(FAILED)); return; }
+    if (d.status !== 'ok' || !d.data.length) { el.replaceChildren(document.createTextNode(DASH)); return; }
+    const boxes = d.data;
+    const byId = new Map(boxes.map((b) => [b.id, b]));
+    const cols = Math.max(...boxes.map((b) => b.x)) + 1;
+    const rows = Math.max(...boxes.map((b) => b.y)) + 1;
+    const width = Math.max(el.clientWidth, 560);
+    const cellW = width / cols, cellH = 64, boxW = Math.min(cellW - 16, 150), boxH = 42;
+    const height = rows * cellH + 8;
+    const cx = (b) => b.x * cellW + cellW / 2, cy = (b) => b.y * cellH + cellH / 2;
+    const quiet = (b) => problemsOnly && (b.tone === 'ok' || b.tone === 'outside');
+
+    const svg = d3.create('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('role', 'group')
+      .attr('aria-label', 'Map of the MyClash stack: each container and outside party, coloured by its state. The same boxes are in the table below.');
+    const linkG = svg.append('g');
+    const drawn = links.filter((l) => byId.has(l.from) && byId.has(l.to)).map((l) => ({ ...l, a: byId.get(l.from), b: byId.get(l.to) }));
+    const lines = linkG.selectAll('line').data(drawn).join('line').attr('class', 'mc-link')
+      .attr('x1', (l) => cx(l.a)).attr('y1', (l) => cy(l.a)).attr('x2', (l) => cx(l.b)).attr('y2', (l) => cy(l.b));
+    const labels = linkG.selectAll('text').data(drawn).join('text').attr('class', 'mc-link-label')
+      .attr('x', (l) => (cx(l.a) + cx(l.b)) / 2).attr('y', (l) => (cy(l.a) + cy(l.b)) / 2 - 3)
+      .attr('text-anchor', 'middle').attr('display', 'none').text((l) => l.label);
+
+    const g = svg.append('g').selectAll('g').data(boxes).join('g').attr('class', 'mc-box')
+      .attr('transform', (b) => `translate(${cx(b) - boxW / 2},${cy(b) - boxH / 2})`)
+      .attr('tabindex', 0).attr('role', 'button')
+      .attr('aria-label', (b) => `${b.label}: ${b.healed ? 'repaired by Claude, healed' : (b.state ?? TONE_WORD[b.tone])}`);
+    g.append('rect').attr('width', boxW).attr('height', boxH).attr('rx', 6)
+      .style('stroke', (b) => TONE_STROKE[b.tone] ?? TONE_STROKE.unknown)
+      .style('stroke-dasharray', (b) => (b.kind === 'outside' || b.tone === 'stopped' ? '5 4' : null));
+    g.append('text').attr('x', 8).attr('y', 17).text((b) => b.label);
+    g.append('text').attr('class', 'mc-sub').attr('x', 8).attr('y', 33)
+      .text((b) => (b.kind === 'service' ? [b.healed ? 'repaired' : b.state, b.version].filter(Boolean).join(' · ') : b.state ?? 'outside'));
+
+    const light = (b) => {
+      const near = new Set([b.id]);
+      for (const l of drawn) if (l.from === b.id || l.to === b.id) { near.add(l.from); near.add(l.to); }
+      g.classed('mc-dim', (x) => !near.has(x.id));
+      lines.classed('mc-dim', (l) => l.from !== b.id && l.to !== b.id);
+      labels.attr('display', (l) => (l.from === b.id || l.to === b.id ? null : 'none'));
+    };
+    const rest = () => {
+      g.classed('mc-dim', (b) => quiet(b));
+      lines.classed('mc-dim', (l) => quiet(l.a) && quiet(l.b));
+      labels.attr('display', 'none');
+      if (selected && byId.has(selected)) light(byId.get(selected));
+    };
+    const panel = document.createElement('div');
+    panel.className = 'mc-card mc-panel';
+    const fill = (b) => {
+      const h = document.createElement('h2');
+      h.textContent = b.label;
+      const dl = document.createElement('dl');
+      const facts = b.kind === 'service'
+        ? [['State when read', b.state], ['Health', b.health ?? 'no healthcheck'], ['Exit code', b.exitCode], ['Claude\'s repair', b.repair ?? 'none'], ['Version', b.version], ['Error lines', b.errorLines], ['Host names', b.hosts || 'none'], ['Certificate days left', b.certDays ?? 'none'], ['The agent may restart it', b.restartable], ['Colour', TONE_WORD[b.tone]]]
+        : [['Kind', 'outside the VPS'], ['State', b.state ?? 'not read']];
+      for (const [k, v] of facts) {
+        const dt = document.createElement('dt'); dt.textContent = k;
+        const dd = document.createElement('dd'); dd.textContent = v == null ? DASH : String(v);
+        dl.append(dt, dd);
+      }
+      const linkLines = drawn.filter((l) => l.from === b.id || l.to === b.id).map((l) => `${l.a.label} → ${l.b.label}: ${l.label}`);
+      const ul = document.createElement('ul'); ul.className = 'mc-list mc-muted';
+      ul.replaceChildren(...linkLines.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
+      panel.replaceChildren(h, dl, ul);
+    };
+    const pick = (b) => { selected = b.id; fill(b); rest(); };
+    g.on('click', (e, b) => pick(b)).on('focus', (e, b) => pick(b))
+      .on('keydown', (e, b) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(b); } })
+      .on('mouseenter', (e, b) => light(b)).on('mouseleave', rest);
+
+    el.replaceChildren(svg.node(), panel);
+    if (selected && byId.has(selected)) fill(byId.get(selected));
+    else { const p = document.createElement('p'); p.className = 'mc-muted'; p.textContent = 'Pick a box for its details.'; panel.replaceChildren(p); }
+    rest();
+  });
+
+  for (const box of document.querySelectorAll('#mc-problems-only')) {
+    box.addEventListener('change', () => { problemsOnly = box.checked; dash.draw('map'); });
+  }
+
+  // Pages on the hash; printing shows them all, so each one's drawings run first.
+
+  const PAGES = ['overview', 'map', 'health', 'containers', 'backups', 'certificates', 'host', 'logs', 'run'];
+  function show() {
+    const want = location.hash.slice(1);
+    const page = PAGES.includes(want) ? want : 'overview';
+    for (const s of document.querySelectorAll('.mc-page')) s.hidden = s.id !== page;
+    for (const a of document.querySelectorAll('.mc-nav a')) {
+      if (a.getAttribute('href') === `#${page}`) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    }
+    if (PAGES.includes(want)) dash.setLink(page);
+  }
+  window.addEventListener('hashchange', show);
+  window.addEventListener('beforeprint', () => { for (const s of document.querySelectorAll('.mc-page')) s.hidden = false; });
+  window.addEventListener('afterprint', show);
+  show();
+}
+</script>
