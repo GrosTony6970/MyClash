@@ -1315,6 +1315,19 @@ What is **not** derivable from the DDL, and so belongs here:
     carries the team's status with its name (`LiveSeatOfTeam.teamOut`), and `publicRolesOf` skips
     it. The gear check and the next bout read the same seats and keep an out team's members. A
     failed seat read fails the answer, never "no member".
+- **A Tournament has one, two or three pool rounds** (S2 part 2, ADR-023; migrations 0313 to 0316).
+  `tournaments.format_json` holds the rounds, the cut after each (`goOn`, null = everyone; `by`:
+  `overall` or `by-pool-place`) and the ranking card (`last-round`, `stage-first`, `score-first`);
+  null is one round (`ONE_ROUND`, `@myclash/types/tournament-format`), and a stored value that is no
+  format throws when read (`tournamentFormatOf`). It is never part of the ruleset config. A pool round
+  is its own Pool phase: `phases.round` (1 to 3), one Pool phase per Tournament and round
+  (`phases_one_pool_phase_per_round`), and `phases.drawn_at`, set when a later round gets its names
+  (round 1 is drawn by being made). The database refuses a round above the format, a format below the
+  rounds that exist, several rounds beside a Swiss phase, and several rounds on a team Tournament.
+  `tournament_phase_venues.round` and `event_programme_blocks.competition_round` give each round its
+  venue and its time block (0314). The Pool phases are read by one function, `poolPhasesOf`
+  (`phases/pool-phases.ts`), which a test holds (`pool-phase-reads.test.ts`); the format by
+  `formatOfTournament`. Pools go on counting: round 2 starts at Pool 5 after Pools 1 to 4.
 - **Migration numbering is max+1**, and applied migrations are never edited — the runner
   checksums them and throws when one changes. `0001_init.sql` and `0085` still contain colour
   values the product has since abandoned; that is history, not live config.
@@ -2343,6 +2356,37 @@ not read it (§5.2, "Team rules").
 column, not a key of the match format: no ruleset, no rules lock and no rating
 rule reads it (§5.2, "Seat weapons"). Each duel is scored by the Tournament's
 one ruleset, and the rating rules read the Tournament's one weapon (ruling 1317).
+
+### 7.5 One ranking over the pool rounds
+
+A Tournament of two or three pool rounds (§5.2, ADR-023) has one order of its Fighters after
+each round, made by one pure owner, `rankAcrossRounds` (`packages/rules/src/results/
+pool-rounds-ranking.ts`). It reads each drawn round's overall table, as `applyRanking` ranked it,
+and the Tournament's ranking card. It stores nothing and sits above the ruleset: scores still come
+from the exchanges (hard rule 1), and TF_v1 does not change (hard rule 2).
+
+| Card          | The order                                                                                    |
+| ------------- | -------------------------------------------------------------------------------------------- |
+| `last-round`  | The last round by its table; below, those cut after the round before, by that round's table. |
+| `stage-first` | The same groups; inside each, by the average of each Fighter's rounds.                       |
+| `score-first` | By the average of each Fighter's rounds, everybody together.                                 |
+
+The average is taken column by column over the rounds a Fighter fought, then the ruleset's own
+ranking chain reads it; rounds fought alike give the numbers of one round back, and any other
+average is rounded to 4 decimals. Two Fighters level on the chain are parted by their shared rank
+in the round before, then the one before that; level there too, by the alphabet, and
+`levelWithAbove` says so (a tie at the cut is never decided by it: §11quater.1). "By Pool place"
+reads each Pool of the round that ended in the same way (`rankWithinPools`).
+
+Every reader takes this order from `PoolRoundsService.rankingAfter`: who goes on (`roundCut`), the
+bracket's seats (`lastRoundSeeds`, `lastRoundPools`; §11sexies), the final places
+(`TournamentPlacementService`, so both final ranking pages, the League, the careers, the
+statistics and the recap), the cut line of the standings (`cutLine`) and the Standings tab's overall
+table of a later round. A Tournament with one round ranks by its overall table, as before. The
+final places of the Fighters below the bracket, and of those who lost in one bracket round, follow
+this order (decision 40), never the Pool score then the name. With no bracket, the Tournament is
+decided once its last round is drawn and over (decision 41): after round 1 of 2 nobody is crowned
+and no League point is given.
 
 ---
 
@@ -4632,12 +4676,42 @@ it finds, or makes one. The question "does this Tournament have its Pools (or it
 one owner, `existingPhase` (`phases/existing-phase.ts`), which Claude's `draft_pools` and
 `draft_bracket` ask too (§28.5d). It fails CLOSED: a read error throws (a 5xx), and nothing is
 written. Read as "none", a database blip would let Generate Pools write a second Pool phase beside
-the first. `phases` has no unique index on (Tournament, type), so from then on every one-row read
-of the Pool phase would fail on two rows and read as "none" again, and nothing in the app could
-repair the Tournament. A race stays open: two Generate Pools at the same moment (two drafts
-applied at once) can both read "none" and both insert, because nothing ties the read to the
-insert. A partial unique index on `phases(tournament_id)` per type would close it; that is the
-operator's decision.
+the first. Two Generate Pools at the same moment (two drafts applied at once) can both read "none";
+the second insert is then refused by `phases_one_pool_phase_per_round` (0313), one Pool phase per
+Tournament and round.
+
+**Pool rounds 2 and 3** (S2 part 2, ADR-023). Generate Pools makes round 1. A later round is
+**prepared**, then **drawn** (`POST tournaments/:id/pool-rounds/:round/prepare` and `…/draw`,
+`phases/pool-rounds/`):
+
+- **Prepare** (`prepare_pool_round`, 0315) makes the round's Pools and their bouts with nobody in
+  them, sized for the Fighters who will go on: the cut, or everyone of the round before. The bouts
+  carry the pistes, the times and the referees before anybody knows who fights. A seat edit is refused
+  on a round not drawn (`round_not_drawn`). Pools of a prepared round are numbered again after every
+  write of the rounds before (`renumber_prepared_rounds`), and not once a later round is drawn
+  (`later_round_drawn`).
+- **Who goes on** (`roundCut`, over `whoGoesOn` in `@myclash/rules/results`) reads the ranking after
+  the round before (§7.5). Overall: the best of all its Pools. By Pool place: every winner, then
+  every second, and so on; a place with too few seats gives them to its best by the ranking
+  (decision 49, the bracket's rule too). A Fighter withdrawn or disqualified keeps her rank and does
+  not go on. A tie at the last place that goes on waits for the organiser's pick (`tiePick`; 409
+  `tie_at_cut`, `tie_pick_stale`): the alphabet never decides.
+- **Draw** (`write_pool_round`, 0315) locks the round, refuses a round drawn already or whose round
+  before has a bout left (`round_not_over`), and writes every seat and every name into the prepared
+  bouts in one transaction, or nothing. Pools, pistes, times and referees stay. With nothing
+  prepared it prepares first; a field that changed since adds or removes seats and bouts, the last
+  Pools first. The new Pools are made **balanced** (the ranking snaked over the Pools) or **by
+  strength** (filled from the top), then Fighters are swapped to part clubs and pairs that already
+  met (`drawRound`, `packages/rules/src/scheduling/round-draw.ts`: `localSearch` with a cost for a
+  pair that met and for a Fighter away from her home row, then every swap that still lowers the
+  cost). It never refuses; the Pools page names the repeated bouts left. A new draw over fought
+  bouts asks the owner's counted confirmation, as Generate Pools does. At the draw each Fighter
+  with an account is told her Pool, piste and time, or her place (`pool-round-notice.ts`).
+- **After the draw** the Pools page compares the round with the ranking at each read
+  (`roundAgreement`): a round 1 result corrected meanwhile shows "no longer agrees", and nobody
+  moves until a new draw. Until a Fighter's first bout of the round starts, **Replace** on her seat
+  gives it to the next Fighter of the ranking still in (`replace_pool_seat`, 0316, under the phase's
+  lock): same bouts, pistes, times and referees.
 
 See `berger.ts` for the round construction and the pool match labels.
 
@@ -4897,6 +4971,16 @@ Bye slots (`source_b_type = 'bye'`) get their side `a` from `populateBracket`, w
 ### 11sexies.7 A bracket that could not fill itself
 
 The last Pool or Swiss bout of a Tournament fills its bracket (`MatchCompletionService`). When that fails, the bout's own save stands, and nothing retries the fill. So a fault is reported, and the admins and owners of the Event's club get a notice, `bracket_not_filled` (`phases/bracket-not-filled-notice.ts`, ruling 1176): it names the Tournament and opens the bracket page, where "Auto-populate bracket" finishes it. The notice passes the main switch (`PASSES_MAIN_SWITCH`, ruling 1177). The save does not wait for it (hard rule 3).
+
+### 11sexies.8 The bracket after several pool rounds
+
+(S2 part 2, ADR-023.) The fill and the bracket page read
+one answer, the ranking after the format's last round (`rankingAfter(t, 'last')`, §7.5): only that
+round's Fighters take a seat, whatever the card, so a Fighter cut before never does
+(`lastRoundSeeds`; "By Pool place" reads that round's Pools, `lastRoundPools`). The last round
+missing, not drawn or not over is "Pools have not finished yet" (`lastRoundGate`). A Pool bout of an
+earlier round asks no fill. The bracket is never larger than the last round: before it is drawn,
+`countBracketEntrants` counts the smallest number that goes on, at most those still in.
 
 ---
 
@@ -7369,6 +7453,7 @@ the Unscheduled list — not a second tab. The Schedule tab used to split into a
 ### 24.2 Database
 
 `event_programme_blocks` — stores blocks per event per day, ordered by `day_index` + `sort_order`. Columns: `block_type` (`admin|competition|workshop|break`), `label`, `competition_id`, `competition_phase`, `workshop_id`, `lice_count`, `start_time`, `end_time`, `generated_at`. A bar carries no bout length, gap or rest: they live on the planner sheet below (migration 0196).
+`competition_round` (migration 0314, ADR-023): the pool round a Pools bar places, 1 for every other bar. Each pool round has its own bar, so round 2 runs in the afternoon after round 1's morning; every reader that finds a bar by its Tournament reads the round too (the programme, the schedule board and its save, the end of a Pool's block that hard rule 8 reads, and a Fighter's own schedule).
 
 `event_programme_configs` — the planner sheet, one row per Event (migration 0195, ADR-018). Columns: `event_id` (primary key), `config_json`, `updated_at`. `config_json` holds the day's bounds, the midday break, the four bout lengths (pool, swiss, elimination, finals), the gap, the rest, the admin block durations, and `tournaments`: an array of rows, each naming a Tournament and any of the four lengths it sets for itself. `programmeConfigSchema` in `apps/api/src/modules/programme/dto/programme.dto.ts` validates it and owns the defaults, so a missing row reads as the defaults. The archive remaps the Tournament id inside each row. RLS mirrors `event_programme_blocks`.
 

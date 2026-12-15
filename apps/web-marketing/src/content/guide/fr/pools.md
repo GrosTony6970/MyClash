@@ -32,6 +32,40 @@ La page ouvre ensuite l'onglet **Matchs** : tous les combats de toutes les poule
 - **+ Ajouter une poule vide** ajoute une poule que vous remplissez à la main.
 - **Régénérer** refait le tirage.
 
+## Deux ou trois tours de poules
+
+Vous avez 40 combattants. Ils font des poules le samedi matin ; les 24 meilleurs refont des poules
+l'après-midi ; le tableau a lieu le dimanche. Chacune de ces étapes est un **tour de poules**.
+
+1. Dans les réglages du tournoi, ouvrez l'onglet **Format**. Sous **Tours de poules**, choisissez
+   2 ou 3. Pour chaque tour sauf le dernier, indiquez les **Combattants qui passent** (vide : tout
+   le monde) et comment ils sont **Choisis** : **Rang général** (les meilleurs de toutes les
+   poules ensemble) ou **Par place en poule** (tous les premiers, puis tous les deuxièmes, etc.).
+   Choisissez le **Classement** : le dernier tour seulement, ou tous les tours (la moyenne des
+   tours d'un combattant). Cliquez sur **Enregistrer**.
+2. Générez le tour 1 comme ci-dessus. La page des poules affiche alors **Tour 1** et **Tour 2**
+   au-dessus de ses onglets.
+3. Ouvrez **Tour 2**. Indiquez un **Nombre de poules** (ou une taille de poule) et cliquez sur
+   **Préparer le tour 2**. Ses poules et ses combats existent, sans personne dedans (« À
+   définir »). Placez-les au planning et donnez-leur des arbitres, comme toute poule. Vous pouvez
+   le faire dès le vendredi.
+4. Quand le tour 1 est fini, choisissez comment se font les **Nouvelles poules** (**Équilibrées**
+   ou **Par niveau**), laissez cochées les deux cases qui séparent les combattants qui se sont déjà
+   affrontés et les clubs, et cliquez sur **Tirer le tour 2**. Les noms entrent dans les combats
+   préparés : pistes, horaires et arbitres restent. Chaque combattant qui a un compte reçoit sa
+   poule, sa piste et son horaire, ou sa place.
+
+![Le tour 2 préparé, en attente de son tirage](../../../assets/guide/04b-pool-rounds.png)
+
+- **Une égalité à la dernière place qualifiée :** la page nomme les combattants à égalité, et
+  **Tirer le tour 2** attend que vous choisissiez qui passe. L'ordre alphabétique ne décide jamais.
+- **Un résultat du tour 1 corrigé après le tirage :** personne ne bouge. La page indique que le
+  tour 2 ne correspond plus aux résultats ; tirez-le à nouveau pour les suivre.
+- **Un combattant part avant son premier combat du tour :** **Remplacer** sur sa place la donne au
+  combattant suivant du classement, avec ses combats, ses pistes et ses horaires.
+- Les poules continuent leur numérotation : après les poules 1 à 4, le tour 2 commence à la
+  poule 5. Le tableau se remplit à partir du dernier tour, une fois celui-ci fini.
+
 ## Montrer les poules aux combattants
 
 Il n'y a pas d'interrupteur à part pour les poules. Les combattants les voient dès que le

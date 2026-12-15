@@ -4,6 +4,7 @@ import { runContext } from '../e2e/_context';
 import type { Api } from '../e2e/_api';
 import type { Person } from '../e2e/_bracket';
 import { shootAround } from './_around';
+import { shootPoolRounds } from './_pool-rounds';
 
 /**
  * The guide's "More than a tournament" screenshots
@@ -35,6 +36,7 @@ export async function shootBeyond(
   await shootClean(page, `${o.out}/24-leagues.png`);
   // Part 5 ("Before and after"), from here: the spec file is at its 400-line budget.
   await shootAround(page, api, o.eventId, o.out);
+  await shootPoolRounds(page, api, { ...o, shoot: (path) => shootClean(page, path) });
 }
 
 /** One instructor, two sessions on day 2, four bookings for three places, then published. */
