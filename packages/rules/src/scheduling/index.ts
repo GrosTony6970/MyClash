@@ -15,8 +15,8 @@ export type { Fighter, PoolAssignment } from './snake-seeding';
 export { localSearch, computeCost, buildCostReport, mulberry32 } from './local-search';
 export type { PoolAssignmentSettings, CostReport, RoundCosts } from './local-search';
 // The Pools of a new pool round (S2 part 2).
-export { drawRound, roundPoolSizes } from './round-draw';
-export type { RoundDraw, RoundDrawInput } from './round-draw';
+export { drawRound, roundPoolSizes, searchRound } from './round-draw';
+export type { RoundDraw, RoundDrawInput, RoundSearch } from './round-draw';
 export { pairKey } from './pair-key';
 
 export { bergerSchedule, totalMatches, totalRounds } from './berger';

@@ -6,7 +6,12 @@
  * (`localSearch` with the round's costs): never a refusal, and the repeated bouts left are
  * counted. Pure and seeded: the same input draws the same Pools.
  */
-import { localSearch, type PoolAssignmentSettings } from './local-search';
+import {
+  computeCost,
+  localSearch,
+  type PoolAssignmentSettings,
+  type RoundCosts,
+} from './local-search';
 import { pairKey } from './pair-key';
 import type { Fighter, PoolAssignment } from './snake-seeding';
 
@@ -58,7 +63,65 @@ interface PoolAssignmentSlot {
   row: number;
 }
 
+/** Where the search left each Fighter (her Pool and row), and the cost it weighed them by. */
+export interface RoundSearch {
+  slots: PoolAssignment[];
+  fighters: Fighter[];
+  poolCount: number;
+  settings: PoolAssignmentSettings;
+  costs: RoundCosts;
+}
+
 export function drawRound(input: RoundDrawInput): RoundDraw {
+  const { slots: drawn, costs } = searchRound(input);
+  const rank = new Map(input.entrants.map((entrant, i) => [entrant.entrantId, i]));
+  const pools = input.sizes.map((_, pool) =>
+    drawn
+      .filter((slot) => slot.poolIndex === pool)
+      .map((slot) => slot.entrantId)
+      .sort((a, b) => rank.get(a)! - rank.get(b)!),
+  );
+  const met = costs.metPairs;
+  return { pools, repeatedBouts: met ? pools.reduce((n, pool) => n + metIn(pool, met), 0) : 0 };
+}
+
+/**
+ * The draw's search: `localSearch` from the start slots, then `settle`. Exported so a test can read
+ * the rows a draw weighs, which its Pools do not show.
+ */
+export function searchRound(input: RoundDrawInput): RoundSearch {
+  const searched = randomSearch(input);
+  return { ...searched, slots: settle(searched) };
+}
+
+/**
+ * Every swap of two Fighters of two Pools that still lowers the cost, taken until none does. The
+ * random search tries pairs by chance: with 40 Fighters its tries can end before a cheaper swap,
+ * a pair that met kept together when parting them costs less than it saves. Each swap taken lowers
+ * the cost, so this ends. It uses no chance: the same input still draws the same Pools.
+ */
+function settle(search: RoundSearch): PoolAssignment[] {
+  const cost = (slots: PoolAssignment[]) =>
+    computeCost(slots, search.fighters, search.poolCount, search.settings, search.costs);
+  let slots = search.slots;
+  let now = cost(slots);
+  for (let lowered = true; lowered;) {
+    lowered = false;
+    for (let i = 0; i < slots.length; i++) {
+      for (let j = i + 1; j < slots.length; j++) {
+        if (slots[i]!.poolIndex === slots[j]!.poolIndex) continue;
+        const swapped = [...slots];
+        swapped[i] = { ...slots[j]!, entrantId: slots[i]!.entrantId };
+        swapped[j] = { ...slots[i]!, entrantId: slots[j]!.entrantId };
+        const then = cost(swapped);
+        if (then < now) [slots, now, lowered] = [swapped, then, true];
+      }
+    }
+  }
+  return slots;
+}
+
+function randomSearch(input: RoundDrawInput): RoundSearch {
   const { entrants, sizes } = input;
   const slots = startSlots(sizes, input.how);
   const fighters: Fighter[] = entrants.map((entrant, i) => ({
@@ -79,18 +142,10 @@ export function drawRound(input: RoundDrawInput): RoundDraw {
     enforceSkillBalance: false,
   };
   const iterations = Math.max(2000, 40 * entrants.length);
-  const met = input.met ?? undefined;
-  const drawn = localSearch(start, fighters, sizes.length, settings, iterations, input.seed, {
-    metPairs: met,
-  });
-  const rank = new Map(entrants.map((entrant, i) => [entrant.entrantId, i]));
-  const pools = sizes.map((_, pool) =>
-    drawn
-      .filter((slot) => slot.poolIndex === pool)
-      .map((slot) => slot.entrantId)
-      .sort((a, b) => rank.get(a)! - rank.get(b)!),
-  );
-  return { pools, repeatedBouts: met ? pools.reduce((n, pool) => n + metIn(pool, met), 0) : 0 };
+  const costs: RoundCosts = { metPairs: input.met ?? undefined };
+  const poolCount = sizes.length;
+  const drawn = localSearch(start, fighters, poolCount, settings, iterations, input.seed, costs);
+  return { slots: drawn, fighters, poolCount, settings, costs };
 }
 
 /** The pairs of one Pool that met before. */

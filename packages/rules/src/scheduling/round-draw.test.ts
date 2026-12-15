@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { pairKey } from './pair-key';
-import { drawRound, roundPoolSizes, type RoundDrawInput } from './round-draw';
+import { computeCost } from './local-search';
+import { drawRound, roundPoolSizes, searchRound, type RoundDrawInput } from './round-draw';
 
 const field = (count: number, clubOf: (i: number) => string | null = () => null) =>
   Array.from({ length: count }, (_, i) => ({ entrantId: `f${i + 1}`, clubId: clubOf(i) }));
@@ -134,6 +135,29 @@ describe('drawRound', () => {
     );
     expect(draw.repeatedBouts).toBe(0);
     expect(draw.pools[0]).toEqual(['f1', 'f2']);
+  });
+
+  it('40 Fighters of 8 clubs in 6 Pools: the draw ends where no swap lowers its cost', () => {
+    const entrants = field(40, (i) => `club-${i % 8}`);
+    for (let seed = 1; seed <= 40; seed++) {
+      const search = searchRound(
+        input({ entrants, sizes: roundPoolSizes(40, 6), keepClubsApart: true, seed }),
+      );
+      const cost = (slots: typeof search.slots) =>
+        computeCost(slots, search.fighters, search.poolCount, search.settings, search.costs);
+      const now = cost(search.slots);
+      const { slots } = search;
+      const cheaper = slots.flatMap((a, i) =>
+        slots.slice(i + 1).flatMap((b, k) => {
+          if (a.poolIndex === b.poolIndex) return [];
+          const swapped = [...slots];
+          swapped[i] = { ...b, entrantId: a.entrantId };
+          swapped[i + 1 + k] = { ...a, entrantId: b.entrantId };
+          return cost(swapped) < now ? [`${a.entrantId} <-> ${b.entrantId}`] : [];
+        }),
+      );
+      expect(cheaper, `seed ${seed}`).toEqual([]);
+    }
   });
 
   it('the same seed draws the same Pools', () => {
