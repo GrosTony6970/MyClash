@@ -3,6 +3,7 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import {
   CsvExportMenu,
+  CutLineRow,
   cutMarks,
   lineIndex,
   StatusBadge,
@@ -404,7 +405,11 @@ function StandingsTable({
   const marks = cutMarks(cut, scope, sortKey === null && query.trim() === '');
   const lineAt = marks ? lineIndex(view, marks) : null;
   const line = marks && (
-    <CutRow span={orderedColumns.length + 3} final={marks.final} next={(cut?.round ?? 1) + 1} />
+    <CutLineRow
+      span={orderedColumns.length + 3}
+      label={t('common.standingsCut.goOn', { round: (cut?.round ?? 1) + 1 })}
+      note={marks.final ? null : t('common.standingsCut.notFinal')}
+    />
   );
   return (
     <div className="space-y-3">
@@ -572,24 +577,6 @@ function StandingsTable({
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** The line under who goes on, with "not final" until the round is over. */
-function CutRow({ span, final, next }: { span: number; final: boolean; next: number }) {
-  const { t } = useI18n();
-  return (
-    <tr>
-      <td
-        colSpan={span}
-        className="border-t-2 border-accent px-4 py-1 text-xs font-semibold text-accent"
-      >
-        {t('common.standingsCut.goOn', { round: next })}
-        {!final && (
-          <span className="font-normal text-muted"> · {t('common.standingsCut.notFinal')}</span>
-        )}
-      </td>
-    </tr>
   );
 }
 

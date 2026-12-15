@@ -26,6 +26,7 @@ import {
   isOwnSide,
   standingsColumnLabel,
   cutMarks,
+  CutLineRow,
   lineIndex,
 } from '@myclash/ui';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
@@ -35,7 +36,6 @@ import { InBracketMark } from '../../_components/InBracketMark';
 import { SelfRowFocus } from './SelfRowFocus';
 import type { TeamHrefs } from '../../_components/team-link';
 import type { PoolStandingsRow, StandingsCut } from '@myclash/types/pool-standings';
-import { CutLineRow } from './CutLineRow';
 import type { Pool } from './page';
 import { TeamOutBadge } from '../../_components/TeamOutBadge';
 
@@ -316,9 +316,10 @@ function OverallTable({
   const lineAt = marks ? lineIndex(data.rows, marks) : null;
   const line = marks && (
     <CutLineRow
+      dense
       span={2 + orderedColumns.length}
-      final={marks.final}
-      next={(data.cut?.round ?? 1) + 1}
+      label={t('common.standingsCut.goOn', { round: (data.cut?.round ?? 1) + 1 })}
+      note={marks.final ? null : t('common.standingsCut.notFinal')}
     />
   );
   return (

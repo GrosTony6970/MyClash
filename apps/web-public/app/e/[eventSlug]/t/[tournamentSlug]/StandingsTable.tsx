@@ -13,8 +13,14 @@ import { Fragment, useEffect, useState } from 'react';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
-import { TournamentColorDot, cutMarks, isOwnSide, lineIndex, type CutMarks } from '@myclash/ui';
-import { CutLineRow } from './CutLineRow';
+import {
+  CutLineRow,
+  TournamentColorDot,
+  cutMarks,
+  isOwnSide,
+  lineIndex,
+  type CutMarks,
+} from '@myclash/ui';
 import { toStandingRow, type ApiPoolStandings } from './tournament-data';
 import { sideName, type TeamHrefs } from '../../_components/team-link';
 import type { StandingRow } from './page';
@@ -157,7 +163,14 @@ export function StandingsTable({
           line.marks,
         )
       : null;
-  const cutRow = line && <CutLineRow span={6} final={line.marks.final} next={line.next} />;
+  const cutRow = line && (
+    <CutLineRow
+      dense
+      span={6}
+      label={t('common.standingsCut.goOn', { round: line.next })}
+      note={line.marks.final ? null : t('common.standingsCut.notFinal')}
+    />
+  );
   return (
     <div
       className="rounded-xl border border-border bg-surface p-4 shadow-sm"
