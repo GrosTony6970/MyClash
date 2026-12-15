@@ -4348,7 +4348,8 @@ my other server". Rulings 1014 to 1021 belong to the ops dashboard track; the ru
 stories are in its spec: `docs/superpowers/specs/2026-12-15-ops-dashboard-design.md`. Rulings 1022
 and 1023 (the same day, slice 2: the CVE task's network, and the npm audit of the commit production
 runs), 1024 (slice 2b: an advisory ruled out by the repo at production's commit) and 1025 (slice
-2c: the script queries OSV itself) are in that spec too.
+2c: the script queries OSV itself) are in that spec too, and so is 1026 (slice 3: the runner's
+`docker inspect` runs with one fixed template that names the restart count and the start time).
 
 ### Fixed since they were named
 

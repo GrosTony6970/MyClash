@@ -95,13 +95,13 @@
 
   <section id="map" class="mc-page" hidden>
     <h2>Map of the stack</h2>
-    <p class="mc-muted">Each box is a container of the VPS, or a party outside it (dashed). Its colour is its state when the run read it, before its repairs: running and healthy, starting or unhealthy, crashed, stopped on purpose, or unknown. A container the run repaired and healed shows as healthy, with the repair in its details. Click or focus a box for its details; its links light up. Addresses, ports and load come in a later version.</p>
+    <p class="mc-muted">Each box is a container of the VPS, or a party outside it (dashed). Its colour is its state when the run read it, before its repairs: running and healthy, starting or unhealthy, crashed, stopped on purpose, or unknown. A container the run repaired and healed shows as healthy, with the repair in its details. Click or focus a box for its details: they add its address on the Docker network, its published ports, its CPU and memory, and how many times Docker restarted it since it was created. Its links light up.</p>
     <label class="mc-switch"><input type="checkbox" id="mc-problems-only"> Problems only</label>
     <div class="mc-map" id="mc-map-figure" data-draw="map" data-source="mapBoxes snapshot" data-embeddable></div>
     <div class="mc-scroll" style="margin-top: var(--cds-gap-md)">
       <table id="mc-map-table" data-source="mapBoxes" data-row-key="id">
         <caption class="mc-muted" style="text-align: left">The map's boxes as a table</caption>
-        <thead><tr><th data-field="label">Box</th><th data-field="state">State</th><th data-field="health">Health</th><th data-field="repair">Claude's repair</th><th data-field="version">Version</th><th data-field="errorLines">Error lines</th><th data-field="certDays">Certificate days left</th><th data-field="restartable">The agent may restart it</th></tr></thead>
+        <thead><tr><th data-field="label">Box</th><th data-field="state">State</th><th data-field="health">Health</th><th data-field="repair">Claude's repair</th><th data-field="version">Version</th><th data-field="errorLines">Error lines</th><th data-field="certDays">Certificate days left</th><th data-field="restartable">The agent may restart it</th><th data-field="address">Address</th><th data-field="ports">Ports</th><th data-field="cpu">CPU</th><th data-field="memory">Memory</th><th data-field="restarts">Restarts</th></tr></thead>
         <tbody data-draw="map-rows"></tbody>
       </table>
     </div>
@@ -127,10 +127,10 @@
 
   <section id="containers" class="mc-page" hidden>
     <h2>Containers</h2>
-    <p class="mc-muted">As the run read them, before its repairs; the last column says what a repair did.</p>
+    <p class="mc-muted">As the run read them, before its repairs; "Claude's repair" says what a repair did. Restarts counts the restarts Docker made since the container was created (a deploy creates it again). CPU is a share of one core, so it can pass 100%.</p>
     <div class="mc-scroll">
       <table id="mc-containers-table" data-source="containers" data-row-key="service">
-        <thead><tr><th data-field="service">Service</th><th data-field="state">State</th><th data-field="health">Health</th><th data-field="exitCode">Exit code</th><th data-field="status">Docker says</th><th data-field="version">Version</th><th data-field="repair">Claude's repair</th></tr></thead>
+        <thead><tr><th data-field="service">Service</th><th data-field="state">State</th><th data-field="health">Health</th><th data-field="exitCode">Exit code</th><th data-field="status">Docker says</th><th data-field="version">Version</th><th data-field="repair">Claude's repair</th><th data-field="address">Address</th><th data-field="ports">Ports</th><th data-field="cpu">CPU</th><th data-field="memory">Memory</th><th data-field="restarts">Restarts</th></tr></thead>
         <tbody data-draw="container-rows"></tbody>
       </table>
     </div>
@@ -170,6 +170,14 @@
       <table id="mc-host-table" data-source="host" data-row-key="what">
         <thead><tr><th data-field="what">What</th><th data-field="value">Value</th></tr></thead>
         <tbody data-draw="host-rows"></tbody>
+      </table>
+    </div>
+    <h2 style="margin-top: var(--cds-gap-lg)">Docker's disk</h2>
+    <p class="mc-muted">What Docker holds, by kind. "Could be freed" is what Docker counts as unused.</p>
+    <div class="mc-scroll">
+      <table id="mc-docker-disk-table" data-source="dockerDisk" data-row-key="type">
+        <thead><tr><th data-field="type">Kind</th><th data-field="total">Count</th><th data-field="active">In use</th><th data-field="size">Size</th><th data-field="reclaimable">Could be freed</th></tr></thead>
+        <tbody data-draw="docker-disk-rows"></tbody>
       </table>
     </div>
     <p class="mc-muted">CPU load, memory in use, pending updates, fail2ban and SSH logins need a new read of the host: a later version.</p>
@@ -256,6 +264,27 @@
   const toneClass = (w) => ({ ok: 'mc-ok', warn: 'mc-warn', bad: 'mc-bad' })[WORD_TONE[w] ?? w] ?? '';
   /** This run's repair of a container, read after the containers were. */
   const repairText = (repair) => (repair ? `${repair.action}, then ${repair.after ?? 'no answer'}: ${repair.healed ? 'healed' : 'not healed'}` : null);
+  const NOT_READ = 'not read';
+  const mb = (bytes) => (typeof bytes === 'number' ? `${Math.round(bytes / 1e6)} MB` : '?');
+  const sizeText = (bytes) => (typeof bytes === 'number' ? (bytes >= 1e9 ? `${gb(bytes)} GB` : `${Math.round(bytes / 1e6)} MB`) : null);
+  /**
+   * A container's detail as words (slice 3): its addresses, published ports, CPU, memory, restarts
+   * and start. A part whose Docker read failed says "not read"; a stopped container has no CPU.
+   */
+  function detailWords(snapshot, service) {
+    const cd = obj(snapshot)?.containerDetail;
+    const d = (obj(snapshot)?.map?.boxes ?? []).find((b) => b.id === service)?.detail;
+    const read = (part) => ok(cd) && cd.reads?.[part] === 'ok' && d;
+    return {
+      address: read('networks') ? (d.addresses.map((a) => `${a.address} (${a.network})`).join(', ') || 'none') : NOT_READ,
+      ports: d ? (d.ports.map((p) => `${p.published}→${p.target}/${p.protocol}${p.loopback ? ' (this machine only)' : ''}`).join(', ') || 'none published') : NOT_READ,
+      cpu: read('stats') ? (typeof d.cpuPercent === 'number' ? `${d.cpuPercent.toFixed(1)}%` : null) : NOT_READ,
+      memory: read('stats') ? (typeof d.memUsedBytes === 'number' ? `${mb(d.memUsedBytes)} of ${mb(d.memLimitBytes)}` : null) : NOT_READ,
+      restarts: read('restarts') && typeof d.restarts === 'number' ? d.restarts : NOT_READ,
+      // Docker's zero time is "never started"; no time at all is a container the read missed.
+      started: read('restarts') && d.startedAt ? (d.startedAt.startsWith('0001-') ? 'never' : when(d.startedAt)) : NOT_READ,
+    };
+  }
 
   dash.calc('overview', {
     inputs: ['snapshot'],
@@ -351,6 +380,7 @@
           hosts: (b.hosts ?? []).map((h) => (h === '@' ? 'the bare domain' : `${h}.`)).join(', '),
           restartable: service ? (b.restartable ? 'yes' : 'no') : null,
           tone: service ? (b.repair?.healed ? 'ok' : tone(b.state, b.health, b.exitCode)) : pinged ? (ping.failing ? 'bad' : 'ok') : 'outside',
+          ...(service ? detailWords(s, b.id) : {}),
         };
       });
     },
@@ -364,7 +394,18 @@
       const s = obj(snapshot);
       if (!ok(s?.containers)) return [];
       const boxes = new Map((s.map?.boxes ?? []).map((b) => [b.id, b]));
-      return s.containers.rows.map((r) => ({ ...r, version: boxes.get(r.service)?.version ?? null, repair: repairText(boxes.get(r.service)?.repair) }));
+      return s.containers.rows.map((r) => ({ ...r, version: boxes.get(r.service)?.version ?? null, repair: repairText(boxes.get(r.service)?.repair), ...detailWords(s, r.service) }));
+    },
+  });
+
+  dash.calc('dockerDisk', {
+    inputs: ['snapshot'],
+    title: "Docker's disk",
+    description: 'What Docker holds on the disk, by kind: images, containers, volumes and build cache, and how much of it could be freed.',
+    fn: (snapshot) => {
+      const cd = obj(snapshot)?.containerDetail;
+      if (!ok(cd) || !Array.isArray(cd.dockerDisk)) return [];
+      return cd.dockerDisk.map((r) => ({ type: r.type, total: r.total, active: r.active, size: sizeText(r.sizeBytes), reclaimable: sizeText(r.reclaimableBytes) }));
     },
   });
 
@@ -641,7 +682,9 @@
   const below = (days, min) => typeof days === 'number' && typeof min === 'number' && days < min;
   table('health-rows', 'health', (r) => [['part', r.part], ['status', r.status], ['detail', r.detail]], (r) => ({ status: toneClass(r.status) }));
   table('queue-rows', 'queues', (r) => [['name', r.name], ['active', r.active], ['waiting', r.waiting], ['delayed', r.delayed], ['failed', r.failed], ['consumers', r.consumers]], (r) => ({ failed: r.failed > 0 ? 'mc-warn' : '' }));
-  table('container-rows', 'containers', (r) => [['service', r.service], ['state', r.state], ['health', r.health], ['exitCode', r.exitCode], ['status', r.status], ['version', r.version], ['repair', r.repair]], (r) => ({ state: toneClass(tone(r.state, r.health, r.exitCode)), health: toneClass(r.health) }));
+  const restartTone = (r) => (typeof r.restarts === 'number' && r.restarts > 0 ? 'mc-warn' : '');
+  table('container-rows', 'containers', (r) => [['service', r.service], ['state', r.state], ['health', r.health], ['exitCode', r.exitCode], ['status', r.status], ['version', r.version], ['repair', r.repair], ['address', r.address], ['ports', r.ports], ['cpu', r.cpu], ['memory', r.memory], ['restarts', r.restarts]], (r) => ({ state: toneClass(tone(r.state, r.health, r.exitCode)), health: toneClass(r.health), restarts: restartTone(r) }));
+  table('docker-disk-rows', 'dockerDisk', (r) => [['type', r.type], ['total', r.total], ['active', r.active], ['size', r.size], ['reclaimable', r.reclaimable]], undefined, NOT_READ);
   table('version-rows', 'versions', (r) => [['group', r.group], ['label', r.label], ['version', r.version]]);
   table('backup-rows', 'backups', (r) => [['what', r.what], ['value', r.value]], (r) => ({ value: /^failed/.test(r.value) ? 'mc-bad' : '' }));
   table('cert-rows', 'certificates', (r) => [['host', r.host], ['health', r.health], ['daysUntilExpiry', r.daysUntilExpiry], ['reachable', r.reachable ? 'yes' : 'no']], (r) => ({ daysUntilExpiry: below(r.daysUntilExpiry, r.minDays) ? 'mc-bad' : '', reachable: r.reachable ? '' : 'mc-bad' }));
@@ -652,7 +695,7 @@
   table('cve-handle-rows', 'cveHandle', cveCells, severityTone, 'None');
   table('cve-aside-rows', 'cveAside', (r) => { const cells = cveCells(r); cells.splice(4, 0, ['why', r.why]); return cells; }, undefined, 'None');
   table('cve-component-rows', 'cveComponents', (r) => [['component', r.component], ['version', r.version], ['exposed', r.exposed], ['findings', r.findings], ['link', { href: r.sources[0], text: `${r.sources.length} page${r.sources.length === 1 ? '' : 's'}` }]]);
-  table('map-rows', 'mapBoxes', (r) => [['label', r.label], ['state', r.state], ['health', r.health], ['repair', r.repair], ['version', r.version], ['errorLines', r.errorLines], ['certDays', r.certDays], ['restartable', r.restartable]], (r) => ({ state: toneClass(r.tone) }));
+  table('map-rows', 'mapBoxes', (r) => [['label', r.label], ['state', r.state], ['health', r.health], ['repair', r.repair], ['version', r.version], ['errorLines', r.errorLines], ['certDays', r.certDays], ['restartable', r.restartable], ['address', r.address], ['ports', r.ports], ['cpu', r.cpu], ['memory', r.memory], ['restarts', r.restarts]], (r) => ({ state: toneClass(r.tone), restarts: restartTone(r) }));
 
   dash.draw('logs', (el) => {
     const d = dash.data('logs');
@@ -735,7 +778,7 @@
       h.textContent = b.label;
       const dl = document.createElement('dl');
       const facts = b.kind === 'service'
-        ? [['State when read', b.state], ['Health', b.health ?? 'no healthcheck'], ['Exit code', b.exitCode], ['Claude\'s repair', b.repair ?? 'none'], ['Version', b.version], ['Error lines', b.errorLines], ['Host names', b.hosts || 'none'], ['Certificate days left', b.certDays ?? 'none'], ['The agent may restart it', b.restartable], ['Colour', TONE_WORD[b.tone]]]
+        ? [['State when read', b.state], ['Health', b.health ?? 'no healthcheck'], ['Exit code', b.exitCode], ['Claude\'s repair', b.repair ?? 'none'], ['Version', b.version], ['Error lines', b.errorLines], ['Host names', b.hosts || 'none'], ['Certificate days left', b.certDays ?? 'none'], ['The agent may restart it', b.restartable], ['Addresses', b.address], ['Published ports', b.ports], ['CPU (a share of one core)', b.cpu], ['Memory', b.memory], ['Restarts by Docker since it was created', b.restarts], ['Started', b.started], ['Colour', TONE_WORD[b.tone]]]
         : [['Kind', 'outside the VPS'], ['State', b.state ?? 'not read']];
       for (const [k, v] of facts) {
         const dt = document.createElement('dt'); dt.textContent = k;

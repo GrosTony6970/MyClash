@@ -5,6 +5,7 @@ import {
   maskActionResult,
   maskBackupStarted,
   maskBackups,
+  maskContainerDetail,
   maskVersions,
   withoutErrorText,
 } from './mask';
@@ -212,6 +213,112 @@ describe('maskBackups', () => {
     const masked = maskBackups({ ...backups(), lastBackup: null, runningOperation: null });
     expect(masked.lastBackup).toBeNull();
     expect(masked.runningOperation).toBeNull();
+  });
+});
+
+// Ops dashboard slice 3: the runner's container detail, as it answers, extra fields and all.
+function detail(): Record<string, unknown> {
+  return {
+    generatedAt: '2026-12-15T21:00:00.000Z',
+    reads: { stats: 'ok', networks: 'ok', restarts: 'failed', disk: 'ok', extra: 'marker-r' },
+    containers: [
+      {
+        name: 'myclash-traefik',
+        service: 'traefik',
+        networks: [{ network: 'myclash', address: '172.18.0.2', mac: 'marker-mac' }],
+        ports: [{ published: 443, target: 443, protocol: 'tcp', loopback: false, url: 'marker-u' }],
+        cpuPercent: 1.25,
+        memUsedBytes: 67_108_864,
+        memLimitBytes: 536_870_912,
+        restarts: 2,
+        startedAt: '2026-12-10T07:00:01.123Z',
+        env: ['SECRET=marker-env'],
+      },
+    ],
+    dockerDisk: [
+      {
+        type: 'Images',
+        total: 32,
+        active: 17,
+        sizeBytes: 11e9,
+        reclaimableBytes: 4e9,
+        x: 'marker-d',
+      },
+    ],
+    extra: 'marker-extra',
+  };
+}
+
+describe('maskContainerDetail', () => {
+  it('keeps the named fields of each container and of Docker disk, and nothing else', () => {
+    const masked = maskContainerDetail(detail());
+    expect(JSON.stringify(masked)).not.toContain('marker');
+    expect(masked).toEqual({
+      generatedAt: '2026-12-15T21:00:00.000Z',
+      reads: { stats: 'ok', networks: 'ok', restarts: 'failed', disk: 'ok' },
+      containers: [
+        {
+          name: 'myclash-traefik',
+          service: 'traefik',
+          networks: [{ network: 'myclash', address: '172.18.0.2' }],
+          ports: [{ published: 443, target: 443, protocol: 'tcp', loopback: false }],
+          cpuPercent: 1.25,
+          memUsedBytes: 67_108_864,
+          memLimitBytes: 536_870_912,
+          restarts: 2,
+          startedAt: '2026-12-10T07:00:01.123Z',
+        },
+      ],
+      dockerDisk: [
+        { type: 'Images', total: 32, active: 17, sizeBytes: 11e9, reclaimableBytes: 4e9 },
+      ],
+    });
+  });
+
+  it('reads a wrong type or shape as null, and drops an address or port it cannot vouch for', () => {
+    const masked = maskContainerDetail({
+      generatedAt: 7,
+      reads: { stats: 'maybe' },
+      containers: [
+        {
+          name: '--privileged',
+          service: 'api',
+          networks: [
+            { network: 'myclash', address: '203.0.113.7 me@example.com' },
+            { network: 'myclash', address: '999.1.1.1' },
+          ],
+          ports: [{ published: 70_000, target: 80, protocol: 'tcp', loopback: false }],
+          cpuPercent: '1%',
+          memUsedBytes: -1,
+          memLimitBytes: Number.NaN,
+          restarts: 1.5,
+          startedAt: 'yesterday',
+        },
+      ],
+      dockerDisk: 'lots',
+    });
+    expect(masked).toEqual({
+      generatedAt: null,
+      reads: { stats: 'failed', networks: 'failed', restarts: 'failed', disk: 'failed' },
+      containers: [
+        {
+          name: null,
+          service: 'api',
+          networks: [],
+          ports: [],
+          cpuPercent: null,
+          memUsedBytes: null,
+          memLimitBytes: null,
+          restarts: null,
+          startedAt: null,
+        },
+      ],
+      dockerDisk: null,
+    });
+  });
+
+  it('answers an empty list when the runner sent none', () => {
+    expect(maskContainerDetail({}).containers).toEqual([]);
   });
 });
 

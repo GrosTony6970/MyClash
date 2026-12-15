@@ -133,6 +133,115 @@ export function maskBackups(dto: BackupStatusDto): AgentBackupStatusDto {
   };
 }
 
+/** Each of the container detail's four Docker reads: answered, or failed (its figures `null`). */
+export type ContainerDetailRead = 'ok' | 'failed';
+
+export interface AgentContainerDetailDto {
+  generatedAt: string | null;
+  reads: Record<'stats' | 'networks' | 'restarts' | 'disk', ContainerDetailRead>;
+  containers: {
+    name: string | null;
+    service: string | null;
+    networks: { network: string; address: string }[];
+    ports: { published: number; target: number; protocol: 'tcp' | 'udp'; loopback: boolean }[];
+    cpuPercent: number | null;
+    memUsedBytes: number | null;
+    memLimitBytes: number | null;
+    /** Restarts Docker made under the restart policy since the container was created. */
+    restarts: number | null;
+    startedAt: string | null;
+  }[];
+  dockerDisk:
+    | {
+        type: string | null;
+        total: number | null;
+        active: number | null;
+        sizeBytes: number | null;
+        reclaimableBytes: number | null;
+      }[]
+    | null;
+}
+
+const DOCKER_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/u;
+const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/u;
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
+const DISK_TYPE = /^[A-Za-z ]{1,30}$/u;
+
+const asList = (value: unknown): Record<string, unknown>[] =>
+  Array.isArray(value)
+    ? value.filter((v): v is Record<string, unknown> => v !== null && typeof v === 'object')
+    : [];
+const matching = (value: unknown, pattern: RegExp): string | null =>
+  typeof value === 'string' && pattern.test(value) ? value : null;
+const amount = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+const whole = (value: unknown): number | null =>
+  Number.isInteger(value) && (value as number) >= 0 ? (value as number) : null;
+const portNumber = (value: unknown): number | null =>
+  Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 65535
+    ? (value as number)
+    : null;
+
+function containerDetailRow(
+  row: Record<string, unknown>,
+): AgentContainerDetailDto['containers'][number] {
+  const networks = asList(row['networks']).flatMap((n) => {
+    const network = matching(n['network'], DOCKER_NAME);
+    const address = matching(n['address'], IPV4);
+    return network && address ? [{ network, address }] : [];
+  });
+  type Port = AgentContainerDetailDto['containers'][number]['ports'][number];
+  const ports = asList(row['ports']).flatMap((p): Port[] => {
+    const published = portNumber(p['published']);
+    const target = portNumber(p['target']);
+    const raw = p['protocol'];
+    const protocol = raw === 'tcp' || raw === 'udp' ? raw : null;
+    return published && target && protocol
+      ? [{ published, target, protocol, loopback: p['loopback'] === true }]
+      : [];
+  });
+  return {
+    name: matching(row['name'], DOCKER_NAME),
+    service: matching(row['service'], DOCKER_NAME),
+    networks,
+    ports,
+    cpuPercent: amount(row['cpuPercent']),
+    memUsedBytes: amount(row['memUsedBytes']),
+    memLimitBytes: amount(row['memLimitBytes']),
+    restarts: whole(row['restarts']),
+    startedAt: matching(row['startedAt'], ISO_TIME),
+  };
+}
+
+/**
+ * The ops runner's container detail (ops dashboard slice 3), built field by field: its JSON
+ * arrives untyped (`AdminSystemActionsService.getContainerDetail`), so whatever the runner adds
+ * later never passes, and a value of the wrong shape reads `null` or is dropped.
+ */
+export function maskContainerDetail(answer: Record<string, unknown>): AgentContainerDetailDto {
+  const reads = (answer['reads'] ?? {}) as Record<string, unknown>;
+  const read = (key: string): ContainerDetailRead => (reads[key] === 'ok' ? 'ok' : 'failed');
+  return {
+    generatedAt: matching(answer['generatedAt'], ISO_TIME),
+    reads: {
+      stats: read('stats'),
+      networks: read('networks'),
+      restarts: read('restarts'),
+      disk: read('disk'),
+    },
+    containers: asList(answer['containers']).map(containerDetailRow),
+    dockerDisk: Array.isArray(answer['dockerDisk'])
+      ? asList(answer['dockerDisk']).map((d) => ({
+          type: matching(d['type'], DISK_TYPE),
+          total: whole(d['total']),
+          active: whole(d['active']),
+          sizeBytes: amount(d['sizeBytes']),
+          reclaimableBytes: amount(d['reclaimableBytes']),
+        }))
+      : null,
+  };
+}
+
 /** An action's answer on the door (slice 4): built by name, so no shell output or error text passes. */
 export function maskActionResult(
   result: { ok?: unknown; exitCode?: unknown; timedOut?: unknown; scheduled?: unknown },

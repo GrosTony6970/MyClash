@@ -5343,6 +5343,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/ops-agent/container-detail': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Each container's network addresses, published ports, CPU, memory, restarts and start time, and Docker's disk */
+    get: operations['OpsAgentController_containerDetail'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/ops-agent/events/live': {
     parameters: {
       query?: never;
@@ -21944,6 +21961,23 @@ export interface operations {
     };
   };
   OpsAgentController_containers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OpsAgentController_containerDetail: {
     parameters: {
       query?: never;
       header?: never;

@@ -112,6 +112,9 @@ const PRUNE_WAIT_MS = 295_000;
 // 5s, so a longer budget here would only turn a fast, clear failure into a slow
 // one on a panel the operator is watching load.
 const HOST_INFO_TIMEOUT_MS = 8_000;
+// The container detail: the runner's `compose ps`, then four Docker reads at once, each bounded
+// (infra/ops-runner/container-detail.mjs, 25 s in all). Wait past both; infra:review pins the order.
+const CONTAINER_DETAIL_WAIT_MS = 35_000;
 
 /**
  * Container lifecycle, certificate renewal and the host reads, through the API's one road to the
@@ -251,6 +254,16 @@ export class AdminSystemActionsService {
       ? (answer['containers'] as Record<string, unknown>[])
       : [];
     return { generatedAt: String(answer['generatedAt'] ?? ''), containers: rows.map(containerRow) };
+  }
+
+  /**
+   * Each container's addresses, published ports, CPU, memory, restarts and start time, and
+   * Docker's disk split, via the ops runner's `GET /container-detail`
+   * (`infra/ops-runner/container-detail.mjs`, ruling 1026). The answer is the runner's JSON as it
+   * came: its one reader, the ops agent's door, copies it field by field (`maskContainerDetail`).
+   */
+  getContainerDetail(): Promise<Record<string, unknown>> {
+    return this.ops.get<Record<string, unknown>>('/container-detail', CONTAINER_DETAIL_WAIT_MS);
   }
 
   /**

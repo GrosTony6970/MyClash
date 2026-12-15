@@ -196,6 +196,50 @@ function containersPart(c) {
   };
 }
 
+const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/u;
+const DETAIL_READS = ['stats', 'networks', 'restarts', 'disk'];
+
+/** One container's detail, without its container name (the service names it). */
+function containerDetailRow(row) {
+  return {
+    addresses: list(row?.networks).map((n) => ({
+      network: word(n?.network),
+      address: typeof n?.address === 'string' && IPV4.test(n.address) ? n.address : null,
+    })),
+    ports: list(row?.ports).map((p) => ({
+      published: num(p?.published),
+      target: num(p?.target),
+      protocol: word(p?.protocol),
+      loopback: bool(p?.loopback),
+    })),
+    cpuPercent: num(row?.cpuPercent),
+    memUsedBytes: num(row?.memUsedBytes),
+    memLimitBytes: num(row?.memLimitBytes),
+    restarts: num(row?.restarts),
+    startedAt: time(row?.startedAt),
+  };
+}
+
+/** The door's container detail (slice 3): each container's addresses, ports, load, restarts. */
+function containerDetailPart(d) {
+  if (!isObject(d) || !Array.isArray(d.containers)) return FAILED;
+  const reads = isObject(d.reads) ? d.reads : {};
+  return {
+    read: 'ok',
+    reads: Object.fromEntries(DETAIL_READS.map((k) => [k, reads[k] === 'ok' ? 'ok' : 'failed'])),
+    rows: d.containers.map((row) => ({ service: word(row?.service), ...containerDetailRow(row) })),
+    dockerDisk: Array.isArray(d.dockerDisk)
+      ? d.dockerDisk.map((r) => ({
+          type: text(r?.type, 30),
+          total: num(r?.total),
+          active: num(r?.active),
+          sizeBytes: num(r?.sizeBytes),
+          reclaimableBytes: num(r?.reclaimableBytes),
+        }))
+      : null,
+  };
+}
+
 /** Every component but the `deploy` group's: its backup file is a server path. */
 function versionsPart(v) {
   if (!isObject(v) || !Array.isArray(v.groups)) return FAILED;
@@ -333,9 +377,12 @@ export function repairsByService(actText) {
   return repairs;
 }
 
+const withoutService = ({ service: _service, ...rest }) => rest;
+
 function serviceBox(box, parts) {
-  const { containers, versions, certificates, logs, restartable, repairs } = parts;
+  const { containers, versions, certificates, logs, restartable, repairs, containerDetail } = parts;
   const row = containers.rows?.find((r) => r.service === box.id);
+  const detailRow = containerDetail.rows?.find((r) => r.service === box.id);
   const log = logs.find((l) => l.service === box.id && l.read === 'ok');
   const hosts = list(box.hosts);
   return {
@@ -350,6 +397,8 @@ function serviceBox(box, parts) {
       .map((c) => ({ host: c.host, daysUntilExpiry: c.daysUntilExpiry })),
     restartable: restartable.has(box.id),
     repair: repairs.get(box.id) ?? null,
+    // Addresses, ports, CPU, memory, restarts (slice 3); null when that read failed or has no row.
+    detail: detailRow ? withoutService(detailRow) : null,
   };
 }
 
@@ -386,6 +435,7 @@ export function buildSnapshot(files, options) {
     logs: logsPart(files, options.logServices),
     restartable: options.restartable,
     repairs: repairsByService(files['act.txt']),
+    containerDetail: containerDetailPart(files['container-detail.json']),
   };
   return {
     schema: 1,
@@ -394,6 +444,7 @@ export function buildSnapshot(files, options) {
     deploy: deployPart(files['versions.json'], options.behindMain),
     health: healthPart(files['runtime-health.json']),
     containers: parts.containers,
+    containerDetail: parts.containerDetail,
     versions,
     inventory: inventoryPart(versions, host),
     backups: backupsPart(files['backups.json']),
@@ -439,6 +490,7 @@ const JSON_FILES = [
   'backups',
   'tls',
   'host',
+  'container-detail',
 ];
 const TEXT_FILES = ['round.txt', 'act.txt', 'report.txt'];
 

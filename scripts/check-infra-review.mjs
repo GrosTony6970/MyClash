@@ -500,6 +500,7 @@ const adminBackupsServicePath = path.join(
 );
 const opsRunnerServerPath = path.join(rootDir, 'infra', 'ops-runner', 'server.mjs');
 const containerActionsPath = path.join(rootDir, 'infra', 'ops-runner', 'container-actions.mjs');
+const containerDetailPath = path.join(rootDir, 'infra', 'ops-runner', 'container-detail.mjs');
 const opsRunnerBackupCorePath = path.join(rootDir, 'infra', 'ops-runner', 'backup-core.mjs');
 const opsRunnerScheduledBackupPath = path.join(
   rootDir,
@@ -705,6 +706,7 @@ const opsRunnerClientText = await pinned.readPinnedFile(
   path.join(rootDir, 'apps', 'api', 'src', 'modules', 'admin', 'ops-runner-client.ts'),
 );
 const containerActionsText = await pinned.readPinnedFile(containerActionsPath);
+const containerDetailText = await pinned.readPinnedFile(containerDetailPath);
 const opsRunnerBackupCoreText = await pinned.readPinnedFile(opsRunnerBackupCorePath);
 const opsRunnerScheduledBackupText = await pinned.readPinnedFile(opsRunnerScheduledBackupPath);
 const platformRoleGuardText = await pinned.readPinnedFile(platformRoleGuardPath);
@@ -1261,6 +1263,30 @@ if (![containerActionsText, systemActionsServiceText].some(isMissingPinnedFile))
       "The disk prune's bounds must each be shorter than the next: the prune's runner budget " +
         "must end before the API stops waiting, and the API's wait before undici's 300 s: " +
         `${bounds.map(([n, v]) => `${n} ${v} s`).join(' < ')}.`,
+    );
+  }
+}
+// The container detail (ops dashboard slice 3): `compose ps`, then four reads at once, each
+// bounded. The API waits past both bounds: a wait that ends first answers the door
+// "unavailable" while the runner still reads. Unreadable is a finding.
+if (![containerDetailText, systemActionsServiceText].some(isMissingPinnedFile)) {
+  assertionsRun += 1;
+  const ms = (text, name) =>
+    Number(
+      new RegExp(`^(?:export )?const ${name} = ([\\d_]+);$`, 'mu')
+        .exec(text)?.[1]
+        .replaceAll('_', ''),
+    );
+  const runnerMs =
+    ms(containerDetailText, 'CONTAINER_DETAIL_PS_TIMEOUT_MS') +
+    ms(containerDetailText, 'CONTAINER_DETAIL_STEP_TIMEOUT_MS');
+  const waitMs = ms(systemActionsServiceText, 'CONTAINER_DETAIL_WAIT_MS');
+  if (!(Number.isFinite(runnerMs) && Number.isFinite(waitMs) && runnerMs < waitMs)) {
+    errors.push(
+      'The container detail read must end before the API stops waiting: ' +
+        `CONTAINER_DETAIL_PS_TIMEOUT_MS + CONTAINER_DETAIL_STEP_TIMEOUT_MS ${runnerMs} ms ` +
+        '(infra/ops-runner/container-detail.mjs) < CONTAINER_DETAIL_WAIT_MS ' +
+        `${waitMs} ms (apps/api/src/modules/admin/system-actions.service.ts).`,
     );
   }
 }
@@ -2986,6 +3012,9 @@ for (const expected of [
   "url.pathname === '/host'",
   'parseDockerInfo',
   'HOST_INFO_TIMEOUT_MS',
+  // The container detail (ops dashboard slice 3): the door's read reaches this route only.
+  "url.pathname === '/container-detail'",
+  'readContainerDetail(spawnCaptureWithTimeout, COMPOSE_FLAGS)',
   // The cloud listing is bounded and tried twice, and the healthcheck's route lists no bucket
   // (incident 2026-12-07: a slow bucket marked the runner unhealthy).
   'spawnCaptureWithRetry',

@@ -241,6 +241,7 @@ describe('buildSnapshot, a healthy round', () => {
       certificates: [{ host: 'api.myclash.fr', daysUntilExpiry: 48 }],
       restartable: false,
       repair: null,
+      detail: null,
     });
     assert.deepEqual([db.version, db.errorLines, db.certificates], ['15.8', null, []]);
     assert.deepEqual(

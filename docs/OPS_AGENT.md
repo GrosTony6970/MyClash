@@ -88,7 +88,8 @@ call, and whether the outside watcher answers.
    (`dashboard-snapshot.mjs`, field by field: no Event name, no host name) and uploads it to your
    dashboard "MyClash server" in Claude. One attempt: a failure is one line at the end of the run,
    never a problem or a push. The dashboard shows the verdict, every figure of the round, how many
-   commits production is behind `main`, and a map of the stack. Its address is in the task's
+   commits production is behind `main`, and a map of the stack (each container's address, ports,
+   CPU, memory and restarts in its details). Its address is in the task's
    prompt, never in the repo.
 
 ## The CVE watch (Mondays)
@@ -119,16 +120,17 @@ It sends no email and no push. When production's versions change after a Monday,
 
 ## What it can do
 
-| It can                                                                                                                                      | Held by                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Read the versions (not who deployed), runtime health, containers, backups (no log lines, no error texts), certificates and the host's disk. | The agent key opens only the `/ops-agent/*` routes.                                     |
-| Read whether an Event is live (status, a bout running or paused, or today between its dates; never a test Event).                           | Its own route; an unreadable answer counts as live.                                     |
-| Read the error lines of 14 services, scrubbed: no email, IP addresses cut in half, no pass code, no phone, no secret in a link.             | The door's scrub, and the log list (`db` and `supabase-meta` are not on it).            |
-| **Start** a crashed container (exit code other than 0 and 143), or **restart** an unhealthy one, among the 12 restartable services.         | A fixed list of 12 services on the door; anything else is refused.                      |
-| **Start a backup** when the last one failed or is older than 8 days.                                                                        | The backup route.                                                                       |
-| **Renew the certificates** when one is under its minimum days.                                                                              | The renewal route (Traefik restarts a moment after the answer).                         |
-| **Free disk space** (Docker's build cache and dangling images) when the disk reads warning or critical, once per run.                       | The prune route. It never removes volumes or images a container uses.                   |
-| Email the report to you, and push to your phone.                                                                                            | `send-report.mjs`; the Resend key is added by the cloud's proxy, never seen by the run. |
+| It can                                                                                                                                      | Held by                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Read the versions (not who deployed), runtime health, containers, backups (no log lines, no error texts), certificates and the host's disk. | The agent key opens only the `/ops-agent/*` routes.                                                         |
+| Read each container's network addresses, published ports, CPU, memory, restarts and start time, and Docker's disk use, for the dashboard.   | The runner's `docker inspect` prints three named fields only (ruling 1026); the door copies field by field. |
+| Read whether an Event is live (status, a bout running or paused, or today between its dates; never a test Event).                           | Its own route; an unreadable answer counts as live.                                                         |
+| Read the error lines of 14 services, scrubbed: no email, IP addresses cut in half, no pass code, no phone, no secret in a link.             | The door's scrub, and the log list (`db` and `supabase-meta` are not on it).                                |
+| **Start** a crashed container (exit code other than 0 and 143), or **restart** an unhealthy one, among the 12 restartable services.         | A fixed list of 12 services on the door; anything else is refused.                                          |
+| **Start a backup** when the last one failed or is older than 8 days.                                                                        | The backup route.                                                                                           |
+| **Renew the certificates** when one is under its minimum days.                                                                              | The renewal route (Traefik restarts a moment after the answer).                                             |
+| **Free disk space** (Docker's build cache and dangling images) when the disk reads warning or critical, once per run.                       | The prune route. It never removes volumes or images a container uses.                                       |
+| Email the report to you, and push to your phone.                                                                                            | `send-report.mjs`; the Resend key is added by the cloud's proxy, never seen by the run.                     |
 
 Every repair writes the same audit row as your click in the console, with **Claude (ops agent)** as
 the person. You read them on the Log page; a failed one shows a red **Failed** result.

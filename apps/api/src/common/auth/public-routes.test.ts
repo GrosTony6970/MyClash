@@ -212,6 +212,7 @@ const EXPECTED_PUBLIC = [
   // agent has no login, and closed by AgentKeyGuard, which asks for the agent key. The test
   // "closes every agent-door route with the key guard" below holds that no door route lacks it.
   'GET /ops-agent/backups',
+  'GET /ops-agent/container-detail',
   'GET /ops-agent/containers',
   'GET /ops-agent/events/live',
   'GET /ops-agent/host',
@@ -391,7 +392,7 @@ describe('@Public() route surface', () => {
   it('closes every agent-door route with the key guard', () => {
     // Every verb (M3): the actions are POSTs.
     const door = rows.filter((r) => r.isPublic && r.route.includes(' /ops-agent/'));
-    expect(door.length).toBe(12);
+    expect(door.length).toBe(13);
     expect(door.filter((r) => !r.guards.includes('AgentKeyGuard')).map((r) => r.route)).toEqual([]);
   });
 

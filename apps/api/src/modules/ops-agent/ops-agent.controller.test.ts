@@ -32,16 +32,22 @@ function build() {
   const { eventsLive, systemActions } = actionDoubles(backups);
   // The real service over a stub runner: the scrub is the service's, so a double would prove
   // nothing about what the agent reads.
-  const runner = { body: {} as unknown };
+  const runner = { body: {} as unknown, urls: [] as string[] };
   const runnerOptions = {
     opsRunnerUrl: 'http://ops-runner:4075',
     opsRunnerSecret: 's',
-    fetchImpl: (async () => new Response(JSON.stringify(runner.body))) as unknown as typeof fetch,
+    fetchImpl: (async (url: unknown) => {
+      runner.urls.push(String(url));
+      return new Response(JSON.stringify(runner.body));
+    }) as unknown as typeof fetch,
   };
   const agentLogs = new AgentLogsService(runnerOptions);
   // The containers read is the system actions' own (ruling 900): the real one, over the same runner.
   const realActions = new AdminSystemActionsService({} as never, runnerOptions);
-  Object.assign(systemActions, { getContainers: () => realActions.getContainers() });
+  Object.assign(systemActions, {
+    getContainers: () => realActions.getContainers(),
+    getContainerDetail: () => realActions.getContainerDetail(),
+  });
   // Ruling 904: a silent run reads when the worker last pinged the outside watcher.
   const traces = { readWatcher: vi.fn().mockResolvedValue({ read: 'not_checked' }) };
   const controller = new OpsAgentController(
@@ -175,6 +181,50 @@ describe('OpsAgentController', () => {
     const { controller, eventsLive } = build();
     expect(await controller.eventsLive()).toEqual({ generatedAt: 'g', live: false, events: [] });
     expect(eventsLive.read).toHaveBeenCalledTimes(1);
+  });
+
+  it("copies the runner's container detail field by field: an environment never passes", async () => {
+    const { controller, runner } = build();
+    runner.body = {
+      generatedAt: '2026-12-15T21:00:00.000Z',
+      reads: { stats: 'ok', networks: 'ok', restarts: 'ok', disk: 'failed' },
+      containers: [
+        {
+          name: 'myclash-api',
+          service: 'api',
+          networks: [{ network: 'myclash', address: '172.18.0.5' }],
+          ports: [],
+          cpuPercent: 0.5,
+          memUsedBytes: 100,
+          memLimitBytes: 200,
+          restarts: 1,
+          startedAt: '2026-12-15T02:00:00Z',
+          Config: { Env: ['OPS_RUNNER_SECRET=marker-secret'] },
+        },
+      ],
+      dockerDisk: null,
+    };
+    // The runner's route, waited on past its own 25 s (infra:review holds the order).
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const detail = await controller.containerDetail();
+    expect(runner.urls).toEqual(['http://ops-runner:4075/container-detail']);
+    expect(timeout).toHaveBeenCalledWith(35_000);
+    timeout.mockRestore();
+    expect(JSON.stringify(detail)).not.toContain('marker');
+    expect(detail.containers).toEqual([
+      {
+        name: 'myclash-api',
+        service: 'api',
+        networks: [{ network: 'myclash', address: '172.18.0.5' }],
+        ports: [],
+        cpuPercent: 0.5,
+        memUsedBytes: 100,
+        memLimitBytes: 200,
+        restarts: 1,
+        startedAt: '2026-12-15T02:00:00Z',
+      },
+    ]);
+    expect(detail.reads.disk).toBe('failed');
   });
 
   it("passes no person's address, phone or full IP in the container reads", async () => {

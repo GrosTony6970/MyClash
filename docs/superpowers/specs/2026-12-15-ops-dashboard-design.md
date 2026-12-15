@@ -577,3 +577,138 @@ word (`database_specific.severity`); Go's own `GO-…` records carry none and re
   an `osv.json` without a component refused; the table's keys are looked-up components.
 - Each seen red with its guard removed, same collected count. Live: one run; Traefik's and Docker's
   OSV rows present.
+
+## Slice 3 — container detail (design)
+
+### Why (slice 3)
+
+The map (ruling 1021) shows each container's state, health and version, but not where it sits on
+the Docker network, which ports it publishes, how much CPU and memory it uses, or whether Docker
+restarted it in the night. The door reads none of these. The ops runner already holds the Docker
+socket, so one runner read and one door read fill them.
+
+### Ruling (slice 3)
+
+| Ruling | Story                                                                                                                                                                                                                                                          | Ruling                                                                                                                                                                                                                                      |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1026   | The worker crashes 4 times in the night, Docker restarts it each time, and by morning it looks fine. Only `docker inspect` knows that count and the exact start time, and the plan said never to run `docker inspect` (it prints every secret of a container). | **The runner runs `docker inspect` with one fixed `--format` template that names only the restart count, the start time and the name.** A test pins the template. Every other Docker read of this slice is a list command, never `inspect`. |
+
+The repo already runs `docker inspect` with a fixed template elsewhere (`restore-script-run.test.mjs`
+pins one; `ops-jobs-wait-lib.test.mjs` another). SKILL.md §8's "never `docker inspect`" stays: it
+is the rule of a watched SSH session, where a person types the command.
+
+### Design (slice 3)
+
+**The runner** — new `infra/ops-runner/container-detail.mjs`, route `GET /container-detail` in
+`server.mjs`. Pure parsers, and `readContainerDetail(run, composeFlags)`:
+
+1. `docker compose <flags> ps --all --format json` (10 s, as `readContainers`): the stack's
+   containers. Per row, by name: `Name`, `Service`, `Networks` (a comma list), and `Publishers`
+   (only rows with a `PublishedPort` above 0: published, target, protocol, and `loopback` when its
+   `URL` is `127.0.0.1` or `::1`, so a port open to this machine only never reads as public; the
+   IPv4 and IPv6 rows of one port are one). A failure throws a fixed text, as `readContainers`
+   does: no list, no read.
+2. Then, at once (15 s each, so the whole read ends within 25 s; the API waits 35 s,
+   `CONTAINER_DETAIL_WAIT_MS`; `infra:review` holds the runner's two bounds below the API's wait, as
+   it does for the cloud listing):
+   - `docker stats --no-stream --format '{{json .}}'`: per container name, CPU percent (of one
+     core: it can pass 100), memory used and limit in bytes (`120.5MiB / 512MiB`). A row whose
+     name is not one of step 1's (a container outside the stack) is dropped.
+   - `docker network inspect --format <NETWORK_TEMPLATE> <networks…>`, the names from step 1's
+     `Networks` (each held to `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`, so none reads as an option). The
+     template prints the network's name and its `.Containers` entries (name, endpoint, MAC, IPv4
+     and IPv6 addresses: no secret); the projection keeps the name and the IPv4 address, without
+     its `/16`.
+   - `docker inspect --type container --format <INSPECT_TEMPLATE> <names…>` (ruling 1026), the
+     names from step 1 (each held to the same pattern), as arguments, never through a shell. The
+     template is exactly
+     `{"name":{{json .Name}},"restarts":{{json .RestartCount}},"startedAt":{{json .State.StartedAt}}}`.
+     `RestartCount` counts the restarts Docker made under the restart policy since the container
+     was created: a deploy creates it again (count 0). The start time is cut to milliseconds;
+     Docker's zero time `0001-01-01T00:00:00Z` passes as it is and the page says "never"; a time of
+     another shape is `null`, which the page says is "not read".
+   - `docker system df --format '{{json .}}'`: per type (images, containers, local volumes, build
+     cache): count, active, size and reclaimable bytes.
+     Each of the four that fails (exit code, timeout, output that does not parse) marks its own part
+     `failed` and leaves its figures `null`; the others still answer. Its stderr never passes. Both
+     `inspect` reads exit 1 when one name is gone (a deploy removed a container between the two
+     steps) and still print the others: exit 1 with lines is read, and the gone one has no row.
+     One read at a time, as for a log read: a read while one runs is refused, 409
+     `container_detail_busy` (up to five `docker` processes in a runner of 512m).
+3. The answer, built field by field:
+   `{ generatedAt, reads: { stats, networks, restarts, disk }, containers: [{ name, service,
+networks: [{ network, address }], ports: [{ published, target, protocol, loopback }], cpuPercent,
+memUsedBytes, memLimitBytes, restarts, startedAt }], dockerDisk: [{ type, total, active,
+sizeBytes, reclaimableBytes }] | null }`.
+
+**The API** — `AdminSystemActionsService.getContainerDetail()` asks the runner (35 s) and returns
+its JSON as it came; the door copies it field by field in `maskContainerDetail` (`mask.ts`), as
+`maskBackups` does with the runner's backup state: whatever the runner adds later does not pass, a
+wrong type reads `null`, an address must be IPv4 dotted-quad, a port a whole number from 1 to
+65535, a name or service word `^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$` (the runner's pattern).
+
+**The door** — `@Get('container-detail')` on `OpsAgentController` (the class carries `@AgentDoor()`
+and the read throttle). Walls: `public-routes.test.ts` (the door's route list),
+`route-authz.test.ts` (the door's method list) and `ops-agent.controller.test.ts` (the real
+service over a stub runner). The route takes no parameter, so `ops-agent.http.test.ts` gains nothing. `door.mjs`: `container-detail` joins `HEALTH_READS` after `host`
+(so `DOOR_ROUTES`, `RUN_FILES` and the round follow; `ops-skill-act.test.mjs` holds the routes equal
+to the controller; `ops-skill.test.mjs` pins the round's read list). SKILL.md §3 names the read;
+§4: a non-2xx on it is a **note**. The door's routes are in the generated client
+(`packages/api-client/src/generated/schema.ts`, committed; `openapi.json` itself is git-ignored):
+the slice runs `pnpm openapi:emit` and `pnpm openapi:client`, or `quality:openapi-drift` goes red.
+
+**The snapshot** — `dashboard-snapshot.mjs` reads `container-detail.json` (in `JSON_FILES`) and adds
+`containerDetail`: `{ read, reads, rows: [{ service, addresses, ports, cpuPercent, memUsedBytes,
+memLimitBytes, restarts, startedAt }], dockerDisk }`, field by field; a missing file is
+`{ read: 'failed' }`. Each service box of the map gains `detail`: its row without the service
+(`addresses`, `ports`, `cpuPercent`, `memUsedBytes`, `memLimitBytes`, `restarts`, `startedAt`), or
+`null` when the read failed or has no row for it. The container name stays out (the service names
+the box).
+
+**The page** — the map's panel gains Addresses, Published ports, CPU, Memory, Restarts by Docker and
+Started; the map's table and the Containers table gain Address, Ports, CPU, Memory and Restarts;
+Host and storage gains "Docker's disk" (type, count, active, size, reclaimable). An unread figure
+shows "not read".
+
+**Docs** — `ARCHITECTURE.md` §17's door bullets gain the read and ruling 1026; `docs/OPS_AGENT.md`'s
+table of what the agent reads; the register line in `docs/notes/quick-wins-2026-10-08.md` gains 1026.
+
+The review before commit (2026-12-15) found no blocker and no major. It found that no test saw the
+API's runner route or its 35 s wait (a wrong route would 404 every round, all tests green), that
+"never started" and "not read" printed alike, that a container gone mid-deploy blanked every
+restart count, and that the read had no one-at-a-time guard: all fixed, each with a test.
+
+### My calls (slice 3)
+
+1. **The read's name is `container-detail`**, one word: a `HEALTH_READS` name is also its file's
+   name, so `containers/detail` would write a file in a sub-folder.
+2. **The field-by-field copy is the door's** (`mask.ts`), as for the backup state. The console does
+   not show these figures in this slice.
+3. **The networks come from the containers' own list** (compose's `Networks`), not a hand-kept list
+   that would rot.
+4. **No public address.** The runner cannot read the host's public address without an outside call;
+   the map already shows the public host names, which DNS resolves.
+5. **The email gains nothing.** A container Docker restarted in the night shows on the map; a note
+   in the email for it is one rule more in §4, if the operator wants it.
+
+### Verification (slice 3)
+
+- `infra/ops-runner/container-detail.test.mjs`: the template is pinned word for word; every call
+  the fake records that runs `docker inspect` carries `--format` and the template; a scan of
+  `infra/ops-runner/*.mjs` (tests aside) finds `'inspect'` in `container-detail.mjs` only; each parser (memory
+  units, percent, ports deduplicated, an address without its prefix, the start time of a container
+  never started); a container outside the stack is dropped; a field Docker adds does not pass; each
+  of the four parts failing alone leaves the rest; a failed `compose ps` throws its fixed text; a
+  name off the pattern never reaches an argument list; a loopback port reads `loopback: true`.
+- `infra:review`: red when `CONTAINER_DETAIL_PS_TIMEOUT_MS + CONTAINER_DETAIL_STEP_TIMEOUT_MS` is not
+  below `CONTAINER_DETAIL_WAIT_MS` (`system-actions.service.ts`).
+- `mask.test.ts`: `maskContainerDetail` passes only named fields (an `env` field the runner adds
+  does not pass), and reads a wrong type as `null`.
+- The door's walls and `ops-skill-act.test.mjs` as above.
+- `scripts/ops-skill-dashboard-detail.test.mjs` (new: `ops-skill-dashboard.test.mjs` holds 380 of
+  the complexity gate's 400 lines per file): the part field by field; a box gains the figures; a missing
+  `container-detail.json` gives `{ read: 'failed' }` and `null` figures, never a figure; the page's
+  fields test reads the new names.
+- Each test seen red with its guard removed, with the same number of tests collected.
+- Live, after the operator's deploy: one `daily` run of "MyClash ops" (the operator gets its email);
+  `container-detail.json` read `200`; the page shows each box's address, CPU and memory.

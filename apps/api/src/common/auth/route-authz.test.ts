@@ -59,6 +59,7 @@ describe('route authorization, API-wide', () => {
       [
         'backups',
         'containerAction',
+        'containerDetail',
         'containers',
         'eventsLive',
         'host',

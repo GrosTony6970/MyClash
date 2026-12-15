@@ -37,16 +37,19 @@ import {
   maskActionResult,
   maskBackupStarted,
   maskBackups,
+  maskContainerDetail,
   maskVersions,
   withoutErrorText,
   type AgentBackupStatusDto,
+  type AgentContainerDetailDto,
   type AgentVersionsDto,
 } from './mask';
 
 /**
- * The ops agent's door: eight reads and four actions (the ops agent's design, section 2). Only the agent key opens
+ * The ops agent's door: nine reads and four actions (the ops agent's design, section 2). Only the agent key opens
  * it (`AgentDoor`). Five read the platform's health; their error texts are withheld
- * (`withoutErrorText`, ruling 870). Two read the containers: their state, and the last lines of
+ * (`withoutErrorText`, ruling 870). Three read the containers: their state; their detail (network
+ * addresses, ports, CPU, memory, restarts, copied field by field, ruling 1026); and the last lines of
  * one container's log, every line scrubbed (`scrubForAgent`: no address or phone, an IP address
  * cut in half, ruling 868), and never the log of `db` or `supabase-meta` (ruling 869). Alert
  * settings are not here: they list the email addresses of the people who receive alerts. One read
@@ -119,6 +122,15 @@ export class OpsAgentController {
   @ApiOperation({ summary: 'The state of every container of the stack, stopped ones included' })
   containers(): Promise<ContainersResult> {
     return this.systemActions.getContainers();
+  }
+
+  @Get('container-detail')
+  @ApiOperation({
+    summary:
+      "Each container's network addresses, published ports, CPU, memory, restarts and start time, and Docker's disk",
+  })
+  async containerDetail(): Promise<AgentContainerDetailDto> {
+    return maskContainerDetail(await this.systemActions.getContainerDetail());
   }
 
   @Get('events/live')

@@ -21,6 +21,7 @@ import {
   writeBackupSchedule,
 } from './backup-core.mjs';
 import { createContainerActions, createDeployRunning } from './container-actions.mjs';
+import { readContainerDetail } from './container-detail.mjs';
 import { readContainerLog, readContainers } from './container-logs.mjs';
 import { parseDfOutput } from './disk.mjs';
 import { parseDockerInfo } from './host-info.mjs';
@@ -249,6 +250,11 @@ const server = createServer(async (req, res) => {
     // refusal of a service off the log list is that module's.
     if (req.method === 'GET' && url.pathname === '/containers') {
       sendJson(res, 200, await readContainers(spawnCaptureWithTimeout, COMPOSE_FLAGS));
+      return;
+    }
+    // Addresses, ports, CPU, memory, restarts and Docker's disk (container-detail.mjs, ruling 1026).
+    if (req.method === 'GET' && url.pathname === '/container-detail') {
+      sendJson(res, 200, await readContainerDetail(spawnCaptureWithTimeout, COMPOSE_FLAGS));
       return;
     }
     const logMatch = /^\/logs\/([^/]*)$/u.exec(url.pathname);
