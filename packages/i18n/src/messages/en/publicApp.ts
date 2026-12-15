@@ -1204,6 +1204,8 @@ export const publicApp = {
     backToEventHome: 'Back to event home',
     recapTitle: 'Recap',
     poolMatchesSearch: 'Search matches (fighter, round, club…)',
+    // A Tournament of several pool rounds lists its Pools under each round (S2 part 2).
+    roundTitle: 'Round {round}',
     poolMatchesNoResults: 'No matches found.',
     participants: {
       search: 'Search participants (name, club…)',

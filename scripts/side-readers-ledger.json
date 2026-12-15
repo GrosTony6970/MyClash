@@ -233,7 +233,7 @@
     },
     "apps/api/src/modules/me/me-events.service.ts": {
       "verdict": "side-key",
-      "hits": 8,
+      "hits": 6,
       "why": "\"my events\": an entry is a Registration or a live seat on a team (`readMySeats` in `my-team-seats.ts`, the team's Pool by `team_id`), each flagging its Tournament (`addTournaments`; `registrationId` only for a Registration, `team` for a seat); her bout counts select both kinds of side, find her bouts by her Registrations and her live teams in one paged read (`ownBoutsFilter`) and count each by side key (`sidesOf`, `ownSidesOf`), a finished team bout by `boutsFoughtBy` (`my-team-seats.ts`) instead; a Registration's Pool is read by `registration_id`"
     },
     "apps/api/src/modules/notifications/event-handlers/pool-round-notice.ts": {
@@ -283,7 +283,7 @@
     },
     "apps/api/src/modules/people-context/people-context.service.ts": {
       "verdict": "individual-only",
-      "hits": 15,
+      "hits": 13,
       "why": "Follow cards and alerts stay individual (ruling 1114): the card reads the person's own Registrations and duties, never her team's Matches."
     },
     "apps/api/src/modules/persons/own-bout-side.ts": {

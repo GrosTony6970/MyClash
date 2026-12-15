@@ -23,6 +23,8 @@ interface PoolLike {
   name: string;
   /** Each seat's side key (`sideKey`): a Fighter's Registration, or a team. */
   members: { sideId: string }[];
+  /** Its pool round (S2 part 2); none reads as round 1. */
+  round?: number;
 }
 
 export interface SelfPoolHighlightInput {
@@ -47,9 +49,15 @@ export interface SelfPoolHighlight {
 export function buildSelfPoolHighlight(input: SelfPoolHighlightInput): SelfPoolHighlight {
   const { refereeOf, tournamentName, pools, highlightSideId } = input;
 
-  // Fighting pool — the (first) pool whose members include the viewer's side.
+  // Fighting pool — her Pool of the last pool round she sits in (a Fighter of round 2 sits in
+  // round 1 too).
   const fighterPoolId = highlightSideId
-    ? (pools.find((p) => p.members.some((m) => m.sideId === highlightSideId))?.id ?? null)
+    ? (pools
+        .filter((p) => p.members.some((m) => m.sideId === highlightSideId))
+        .reduce<PoolLike | null>(
+          (last, p) => (!last || (p.round ?? 1) > (last.round ?? 1) ? p : last),
+          null,
+        )?.id ?? null)
     : null;
 
   // Refereed pools — scope `refereeOf` to this tournament, resolve each to a

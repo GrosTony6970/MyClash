@@ -261,7 +261,15 @@ export function derivePodium(
  * `entrantKind`, never guessed from the seats: a Pool that seats nobody has none to look at.
  */
 export function poolEntrantCount(pools: Pool[]): number {
-  return pools.reduce((n, pool) => n + (pool.members?.length ?? pool.standings.length), 0);
+  // Each entrant once: a Fighter of round 2 sits in round 1 too (S2 part 2), and the sum over the
+  // Pools said 64 for 40. A Pool read with no seats counts its standings rows, as before.
+  const seated = new Set<string>();
+  let unseated = 0;
+  for (const pool of pools) {
+    if (!pool.members) unseated += pool.standings.length;
+    else for (const member of pool.members) seated.add(member.sideId);
+  }
+  return seated.size + unseated;
 }
 
 /**

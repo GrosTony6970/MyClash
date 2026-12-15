@@ -14,7 +14,7 @@
  * a refetch of the whole projection. Same pattern as StandingsView.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, Fragment } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   TournamentColorDot,
@@ -34,6 +34,7 @@ import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { boutPageHref } from '@/lib/bout-page';
 import { useI18n } from '@myclash/next-i18n/client';
+import { roundTitleAt } from './pool-sections';
 import { naturalCompare } from './pool-matches-sort';
 import { matchesQuery } from './pool-matches-filter';
 
@@ -81,6 +82,8 @@ function YouChip({ label }: { label: string }) {
 interface PoolWithMatches {
   poolId: string;
   poolName: string;
+  /** Its pool round (0313); none reads as round 1. */
+  round?: number;
   matches: PoolMatch[];
 }
 
@@ -283,217 +286,223 @@ export function PoolMatchesView({
         </p>
       )}
 
-      {displayPools.map((pool) => (
-        <article
-          key={pool.poolId}
-          id={`pool-${pool.poolId}`}
-          className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm transition-shadow"
-        >
-          <header className="flex items-baseline justify-between gap-3 border-b border-border px-4 py-3">
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h3 className={`font-display text-lg font-semibold sm:text-xl ${titleClass}`}>
-                {pool.poolName}
-              </h3>
-              {(() => {
-                const start = poolScheduledStart(pool);
-                return start ? (
-                  <span className="text-xs font-medium text-muted">
-                    {formatInZone(
-                      start,
-                      timezone,
-                      {
-                        weekday: 'short',
-                        day: 'numeric',
-                        month: 'short',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      },
-                      localeToBcp47(locale),
-                    )}
-                  </span>
-                ) : null;
-              })()}
-            </div>
-            <span className="shrink-0 text-xs uppercase tracking-wider text-muted">
-              {t('publicApp.tournament.poolMatchesCount', { count: pool.matches.length })}
-            </span>
-          </header>
-          {pool.matches.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm italic text-muted">
-              {t('publicApp.tournament.poolMatchesNoMatchesYet')}
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b border-border bg-background text-left text-xs uppercase tracking-wider text-muted">
-                  <tr>
-                    <th className="w-32 px-4 py-2">
-                      {t('publicApp.tournament.poolMatches.colRound')}
-                    </th>
-                    <th className="px-4 py-2">
-                      {teams
-                        ? t('publicApp.tournament.poolMatches.colTeam1')
-                        : t('publicApp.tournament.poolMatches.colFighter1')}
-                    </th>
-                    <th className="w-12 px-2 py-2 text-center">
-                      {t('publicApp.tournament.poolMatches.colPts')}
-                    </th>
-                    <th className="w-12 px-2 py-2 text-center">
-                      {t('publicApp.tournament.poolMatches.colPts')}
-                    </th>
-                    <th className="px-4 py-2">
-                      {teams
-                        ? t('publicApp.tournament.poolMatches.colTeam2')
-                        : t('publicApp.tournament.poolMatches.colFighter2')}
-                    </th>
-                    <th className="w-24 px-4 py-2">
-                      {t('publicApp.tournament.poolMatches.colStatus')}
-                    </th>
-                    <th className="w-32 px-4 py-2">
-                      {t('publicApp.tournament.poolMatches.colLice')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pool.matches.map((m) => {
-                    // Carry where "back" leads so the match page can return the
-                    // spectator to this exact pool-matches tab.
-                    const returnTo = `/e/${eventSlug}/t/${tournamentSlug}#poolmatches`;
-                    const openMatch = () =>
-                      router.push(boutPageHref(eventSlug, m.matchId, returnTo));
-                    // By side key: a team bout's sides have no Registration.
-                    const winner = resolveMatchWinner({
-                      status: m.status,
-                      winnerSideId: m.winnerSideId,
-                      redSideId: m.redSideId,
-                      blueSideId: m.blueSideId,
-                    });
-                    const redIsYou = isOwnSide(m.redSideId, highlightSideId);
-                    const blueIsYou = isOwnSide(m.blueSideId, highlightSideId);
-                    const youRow = redIsYou || blueIsYou;
-                    // A list, not a live surface: a duel bout prints its duels won (call 37).
-                    const board = knownBoardOf(m);
-                    return (
-                      <tr
-                        key={m.matchId}
-                        role="link"
-                        tabIndex={0}
-                        onClick={openMatch}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            openMatch();
-                          }
-                        }}
-                        className={[
-                          'cursor-pointer border-b border-border last:border-0 focus:outline-none',
-                          // Tint the viewer's own row so the highlight is as
-                          // obvious as the standings/bracket tabs.
-                          youRow
-                            ? 'bg-accent/5 hover:bg-accent/10 focus:bg-accent/10'
-                            : 'hover:bg-background focus:bg-background',
-                        ].join(' ')}
-                      >
-                        <td className="px-4 py-2 font-mono text-xs text-foreground-secondary">
-                          {m.roundCode}
-                        </td>
-                        <td className="px-4 py-2">
-                          <span className="flex min-w-0 items-center gap-2">
-                            <span
-                              className="h-6 w-1 shrink-0 rounded"
-                              style={{ backgroundColor: sideStyle(sideConfig, 'red').border }}
-                              aria-hidden="true"
-                            />
-                            <TournamentColorDot color={m.redColour} size="em" />
-                            <span
-                              className={
-                                redIsYou
-                                  ? 'font-bold text-accent'
-                                  : winner === 'red'
-                                    ? 'font-bold text-foreground'
-                                    : 'font-medium text-foreground'
-                              }
-                            >
-                              {m.redFighterName ?? '—'}
-                            </span>
-                            {redIsYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
-                            {m.redClubAbbrev && (
-                              <span className="max-w-[10rem] truncate rounded bg-border px-1.5 py-0.5 text-xs text-foreground-secondary">
-                                {m.redClubAbbrev}
-                              </span>
-                            )}
-                          </span>
-                        </td>
-                        <td
-                          className={`px-2 py-2 text-center font-mono ${
-                            winner === 'red' ? 'font-bold text-foreground' : ''
-                          }`}
-                        >
-                          {board?.red ?? '—'}
-                        </td>
-                        <td
-                          className={`px-2 py-2 text-center font-mono ${
-                            winner === 'blue' ? 'font-bold text-foreground' : ''
-                          }`}
-                        >
-                          {board?.blue ?? '—'}
-                        </td>
-                        <td className="px-4 py-2">
-                          <span className="flex min-w-0 items-center gap-2">
-                            <span
-                              className="h-6 w-1 shrink-0 rounded"
-                              style={{ backgroundColor: sideStyle(sideConfig, 'blue').border }}
-                              aria-hidden="true"
-                            />
-                            <TournamentColorDot color={m.blueColour} size="em" />
-                            <span
-                              className={
-                                blueIsYou
-                                  ? 'font-bold text-accent'
-                                  : winner === 'blue'
-                                    ? 'font-bold text-foreground'
-                                    : 'font-medium text-foreground'
-                              }
-                            >
-                              {m.blueFighterName ?? '—'}
-                            </span>
-                            {blueIsYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
-                            {m.blueClubAbbrev && (
-                              <span className="max-w-[10rem] truncate rounded bg-border px-1.5 py-0.5 text-xs text-foreground-secondary">
-                                {m.blueClubAbbrev}
-                              </span>
-                            )}
-                          </span>
-                        </td>
-                        <td className="px-4 py-2">
-                          <StatusPill status={m.status} />
-                        </td>
-                        <td className="px-4 py-2">
-                          {m.liceName ? (
-                            <span className="inline-flex items-center gap-1.5">
-                              {m.liceColorHex && (
-                                <span
-                                  aria-hidden="true"
-                                  className="h-2 w-2 rounded-full"
-                                  style={{ backgroundColor: m.liceColorHex }}
-                                />
-                              )}
-                              <span className="text-xs text-foreground-secondary">
-                                {m.liceName}
-                              </span>
-                            </span>
-                          ) : (
-                            <span className="text-xs italic text-muted">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+      {displayPools.map((pool, index) => (
+        <Fragment key={pool.poolId}>
+          {roundTitleAt(displayPools, index) !== null && (
+            <h2 className="font-display text-xl font-semibold text-foreground">
+              {t('publicApp.tournament.roundTitle', { round: roundTitleAt(displayPools, index)! })}
+            </h2>
           )}
-        </article>
+          <article
+            id={`pool-${pool.poolId}`}
+            className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm transition-shadow"
+          >
+            <header className="flex items-baseline justify-between gap-3 border-b border-border px-4 py-3">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <h3 className={`font-display text-lg font-semibold sm:text-xl ${titleClass}`}>
+                  {pool.poolName}
+                </h3>
+                {(() => {
+                  const start = poolScheduledStart(pool);
+                  return start ? (
+                    <span className="text-xs font-medium text-muted">
+                      {formatInZone(
+                        start,
+                        timezone,
+                        {
+                          weekday: 'short',
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        },
+                        localeToBcp47(locale),
+                      )}
+                    </span>
+                  ) : null;
+                })()}
+              </div>
+              <span className="shrink-0 text-xs uppercase tracking-wider text-muted">
+                {t('publicApp.tournament.poolMatchesCount', { count: pool.matches.length })}
+              </span>
+            </header>
+            {pool.matches.length === 0 ? (
+              <p className="px-4 py-6 text-center text-sm italic text-muted">
+                {t('publicApp.tournament.poolMatchesNoMatchesYet')}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-border bg-background text-left text-xs uppercase tracking-wider text-muted">
+                    <tr>
+                      <th className="w-32 px-4 py-2">
+                        {t('publicApp.tournament.poolMatches.colRound')}
+                      </th>
+                      <th className="px-4 py-2">
+                        {teams
+                          ? t('publicApp.tournament.poolMatches.colTeam1')
+                          : t('publicApp.tournament.poolMatches.colFighter1')}
+                      </th>
+                      <th className="w-12 px-2 py-2 text-center">
+                        {t('publicApp.tournament.poolMatches.colPts')}
+                      </th>
+                      <th className="w-12 px-2 py-2 text-center">
+                        {t('publicApp.tournament.poolMatches.colPts')}
+                      </th>
+                      <th className="px-4 py-2">
+                        {teams
+                          ? t('publicApp.tournament.poolMatches.colTeam2')
+                          : t('publicApp.tournament.poolMatches.colFighter2')}
+                      </th>
+                      <th className="w-24 px-4 py-2">
+                        {t('publicApp.tournament.poolMatches.colStatus')}
+                      </th>
+                      <th className="w-32 px-4 py-2">
+                        {t('publicApp.tournament.poolMatches.colLice')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pool.matches.map((m) => {
+                      // Carry where "back" leads so the match page can return the
+                      // spectator to this exact pool-matches tab.
+                      const returnTo = `/e/${eventSlug}/t/${tournamentSlug}#poolmatches`;
+                      const openMatch = () =>
+                        router.push(boutPageHref(eventSlug, m.matchId, returnTo));
+                      // By side key: a team bout's sides have no Registration.
+                      const winner = resolveMatchWinner({
+                        status: m.status,
+                        winnerSideId: m.winnerSideId,
+                        redSideId: m.redSideId,
+                        blueSideId: m.blueSideId,
+                      });
+                      const redIsYou = isOwnSide(m.redSideId, highlightSideId);
+                      const blueIsYou = isOwnSide(m.blueSideId, highlightSideId);
+                      const youRow = redIsYou || blueIsYou;
+                      // A list, not a live surface: a duel bout prints its duels won (call 37).
+                      const board = knownBoardOf(m);
+                      return (
+                        <tr
+                          key={m.matchId}
+                          role="link"
+                          tabIndex={0}
+                          onClick={openMatch}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              openMatch();
+                            }
+                          }}
+                          className={[
+                            'cursor-pointer border-b border-border last:border-0 focus:outline-none',
+                            // Tint the viewer's own row so the highlight is as
+                            // obvious as the standings/bracket tabs.
+                            youRow
+                              ? 'bg-accent/5 hover:bg-accent/10 focus:bg-accent/10'
+                              : 'hover:bg-background focus:bg-background',
+                          ].join(' ')}
+                        >
+                          <td className="px-4 py-2 font-mono text-xs text-foreground-secondary">
+                            {m.roundCode}
+                          </td>
+                          <td className="px-4 py-2">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span
+                                className="h-6 w-1 shrink-0 rounded"
+                                style={{ backgroundColor: sideStyle(sideConfig, 'red').border }}
+                                aria-hidden="true"
+                              />
+                              <TournamentColorDot color={m.redColour} size="em" />
+                              <span
+                                className={
+                                  redIsYou
+                                    ? 'font-bold text-accent'
+                                    : winner === 'red'
+                                      ? 'font-bold text-foreground'
+                                      : 'font-medium text-foreground'
+                                }
+                              >
+                                {m.redFighterName ?? t('common.toBeDecided')}
+                              </span>
+                              {redIsYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
+                              {m.redClubAbbrev && (
+                                <span className="max-w-[10rem] truncate rounded bg-border px-1.5 py-0.5 text-xs text-foreground-secondary">
+                                  {m.redClubAbbrev}
+                                </span>
+                              )}
+                            </span>
+                          </td>
+                          <td
+                            className={`px-2 py-2 text-center font-mono ${
+                              winner === 'red' ? 'font-bold text-foreground' : ''
+                            }`}
+                          >
+                            {board?.red ?? '—'}
+                          </td>
+                          <td
+                            className={`px-2 py-2 text-center font-mono ${
+                              winner === 'blue' ? 'font-bold text-foreground' : ''
+                            }`}
+                          >
+                            {board?.blue ?? '—'}
+                          </td>
+                          <td className="px-4 py-2">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span
+                                className="h-6 w-1 shrink-0 rounded"
+                                style={{ backgroundColor: sideStyle(sideConfig, 'blue').border }}
+                                aria-hidden="true"
+                              />
+                              <TournamentColorDot color={m.blueColour} size="em" />
+                              <span
+                                className={
+                                  blueIsYou
+                                    ? 'font-bold text-accent'
+                                    : winner === 'blue'
+                                      ? 'font-bold text-foreground'
+                                      : 'font-medium text-foreground'
+                                }
+                              >
+                                {m.blueFighterName ?? t('common.toBeDecided')}
+                              </span>
+                              {blueIsYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
+                              {m.blueClubAbbrev && (
+                                <span className="max-w-[10rem] truncate rounded bg-border px-1.5 py-0.5 text-xs text-foreground-secondary">
+                                  {m.blueClubAbbrev}
+                                </span>
+                              )}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2">
+                            <StatusPill status={m.status} />
+                          </td>
+                          <td className="px-4 py-2">
+                            {m.liceName ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                {m.liceColorHex && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="h-2 w-2 rounded-full"
+                                    style={{ backgroundColor: m.liceColorHex }}
+                                  />
+                                )}
+                                <span className="text-xs text-foreground-secondary">
+                                  {m.liceName}
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="text-xs italic text-muted">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </article>
+        </Fragment>
       ))}
     </div>
   );

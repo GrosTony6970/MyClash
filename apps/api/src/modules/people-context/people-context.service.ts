@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { roundCodeFromMatchRow } from '../matches/round-code.helper';
+import { LAST_ROUND_POOL_SELECT, lastRoundPoolNames } from '../phases/last-round-pool';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import { PUBLIC_TOURNAMENT_STATUSES } from '../../common/auth/competition-visibility';
 import { isPublicEvent } from '../../common/auth/event-read-gate';
@@ -572,17 +573,12 @@ export class PeopleContextService {
     const rows = rowsOf(
       await this.supabase.service
         .from('pool_members')
-        .select('registration_id, pools ( name )')
+        .select(LAST_ROUND_POOL_SELECT)
         .in('registration_id', regIds),
       'pool members',
     );
-    for (const m of rows) {
-      map.set(
-        m['registration_id'] as string,
-        (one(m['pools'])?.['name'] as string | undefined) ?? null,
-      );
-    }
-    return map;
+    // The Pool of the last pool round she sits in (S2 part 2).
+    return lastRoundPoolNames(rows);
   }
 
   /**

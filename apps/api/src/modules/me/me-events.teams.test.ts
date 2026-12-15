@@ -135,7 +135,7 @@ describe("/me/events flags a member's team Tournament, her team's Pool and her t
       'id, person_id, team_id, tournament_id, position, created_at, retired_at, teams(name)',
     );
     expect(selectsFor(db.from, 'pool_members')).toEqual([
-      'registration_id, pools ( name )',
+      'registration_id, pools ( name, phases ( round ) )',
       'team_id, pools ( name )',
     ]);
     expect(filtersFor(db.from, 'pool_members', 'in')).toEqual([

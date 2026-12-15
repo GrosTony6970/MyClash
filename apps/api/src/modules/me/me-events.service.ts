@@ -19,6 +19,7 @@
  */
 
 import { Injectable, Logger } from '@nestjs/common';
+import { LAST_ROUND_POOL_SELECT, lastRoundPoolNames } from '../phases/last-round-pool';
 import {
   asEventKind,
   asPhotoMode,
@@ -1059,20 +1060,16 @@ export class MeEventsService {
       poolName: null as string | null,
     }));
 
-    // Resolve each registration's pool (if any) via pool_members → pools.
+    // Resolve each registration's pool (if any) via pool_members → pools: the Pool of the last
+    // pool round she sits in (S2 part 2).
     const regIds = regs.map((r) => r.id);
     if (regIds.length > 0) {
       const { data: members, error: membersError } = await this.supabase.service
         .from('pool_members')
-        .select('registration_id, pools ( name )')
+        .select(LAST_ROUND_POOL_SELECT)
         .in('registration_id', regIds);
       if (membersError) throw new Error(`My events: Pools not read: ${membersError.message}`);
-      const memberRows = Array.isArray(members) ? (members as Row[]) : [];
-      const poolByReg = new Map<string, string | null>();
-      for (const m of memberRows) {
-        const pool = one(m['pools']);
-        poolByReg.set(String(m['registration_id']), (pool?.['name'] as string | undefined) ?? null);
-      }
+      const poolByReg = lastRoundPoolNames(Array.isArray(members) ? (members as Row[]) : []);
       for (const r of regs) r.poolName = poolByReg.get(r.id) ?? null;
     }
     return regs;

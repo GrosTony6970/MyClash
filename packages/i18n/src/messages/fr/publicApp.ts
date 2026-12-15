@@ -1202,6 +1202,7 @@ export const publicApp = {
     backToEventHome: "Retour à l'accueil de l'événement",
     recapTitle: 'Récap',
     poolMatchesSearch: 'Rechercher un match (combattant, manche, club…)',
+    roundTitle: 'Tour {round}',
     poolMatchesNoResults: 'Aucun match trouvé.',
     participants: {
       search: 'Rechercher un participant (nom, club…)',

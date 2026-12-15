@@ -61,6 +61,8 @@ export interface PoolReferee {
 interface Pool {
   id: string;
   name: string;
+  /** Its pool round (S2 part 2): a later round with no seat yet is prepared, its names to come. */
+  round?: number;
   members: PoolMember[];
   referees: PoolReferee[];
   /** Piste (lice) + start time, derived from the pool's matches. */
@@ -220,7 +222,9 @@ export function PoolsCompositionView({
                   <div className="px-4 py-3 pl-5">
                     {pool.members.length === 0 ? (
                       <p className="text-sm italic text-muted">
-                        {t('publicApp.tournament.pools.noMembers')}
+                        {(pool.round ?? 1) > 1
+                          ? t('common.toBeDecided')
+                          : t('publicApp.tournament.pools.noMembers')}
                       </p>
                     ) : (
                       <ul className="flex flex-col divide-y divide-border">

@@ -29,6 +29,7 @@ import { PoolMatchesView } from './PoolMatchesView';
 import { BracketLive } from './BracketLive';
 import { TournamentTabs, type TabKey } from './TournamentTabs';
 import { PoolsCompositionView } from './PoolsCompositionView';
+import { poolsByRound } from './pool-sections';
 import { ParticipantsTab, type ParticipantsTabEntry } from './ParticipantsTab';
 import { TeamsPanel } from './TeamsPanel';
 import { fetchTournamentTeams } from './tournament-teams';
@@ -347,21 +348,33 @@ export default async function TournamentPage({ params }: Props) {
             label: t('publicApp.tournament.tabs.poolList'),
             visible: poolsTabVisible,
             panel: (
-              <PoolsCompositionView
-                pools={pools.map((p) => ({
-                  id: p.id,
-                  name: p.name,
-                  members: p.members ?? [],
-                  referees: p.referees ?? [],
-                  liceName: p.liceName ?? null,
-                  liceColorHex: p.liceColorHex ?? null,
-                  startAt: p.startAt ?? null,
-                }))}
-                accentColor={accentColor}
-                colorToken={tournamentColor}
-                teams={teams}
-                locale={locale}
-              />
+              <div className="flex flex-col gap-8">
+                {poolsByRound(pools).map((group, _, rounds) => (
+                  <section key={group.round} className="flex flex-col gap-4">
+                    {rounds.length > 1 && (
+                      <h2 className="font-display text-xl font-semibold text-foreground">
+                        {t('publicApp.tournament.roundTitle', { round: group.round })}
+                      </h2>
+                    )}
+                    <PoolsCompositionView
+                      pools={group.pools.map((p) => ({
+                        id: p.id,
+                        name: p.name,
+                        round: p.round,
+                        members: p.members ?? [],
+                        referees: p.referees ?? [],
+                        liceName: p.liceName ?? null,
+                        liceColorHex: p.liceColorHex ?? null,
+                        startAt: p.startAt ?? null,
+                      }))}
+                      accentColor={accentColor}
+                      colorToken={tournamentColor}
+                      teams={teams}
+                      locale={locale}
+                    />
+                  </section>
+                ))}
+              </div>
             ),
           },
           {
