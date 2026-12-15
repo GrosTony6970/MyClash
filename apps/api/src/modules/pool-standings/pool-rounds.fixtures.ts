@@ -43,7 +43,22 @@ const win = (id: string, phase: string, poolId: string, red: string, blue: strin
  * The tables. Round 2 drawn at `round2DrawnAt`, prepared (null), or not made at all (`'none'`);
  * `open` adds a bout of round 2 not fought yet.
  */
-function seeded(round2DrawnAt: string | null | 'none', format: unknown = null, open = false) {
+/** Round 2's bout, Chloe v Anna: won by Chloe, or not fought yet (the round not started). */
+const round2Bout = (fought: boolean) =>
+  fought
+    ? win('m3', 'r2', 'pool-3', 'chloe', 'anna')
+    : {
+        ...win('m3', 'r2', 'pool-3', 'chloe', 'anna'),
+        status: 'scheduled',
+        winner_registration_id: null,
+      };
+
+function seeded(
+  round2DrawnAt: string | null | 'none',
+  format: unknown = null,
+  open = false,
+  fought2 = true,
+) {
   const two = round2DrawnAt !== 'none';
   return mockSupabase({
     tournaments: {
@@ -76,7 +91,7 @@ function seeded(round2DrawnAt: string | null | 'none', format: unknown = null, o
       rows: [
         win('m1', 'r1', 'pool-1', 'anna', 'ben'),
         win('m2', 'r1', 'pool-2', 'chloe', 'dan'),
-        ...(two ? [win('m3', 'r2', 'pool-3', 'chloe', 'anna')] : []),
+        ...(two ? [round2Bout(fought2)] : []),
         ...(open ? [{ ...win('m4', 'r2', 'pool-3', 'anna', 'chloe'), status: 'scheduled' }] : []),
       ],
     },
@@ -91,8 +106,13 @@ export function standings(round2DrawnAt: string | null | 'none') {
 }
 
 /** The ranking over the rounds, with the Tournament's stored `format`. */
-export function roundsWorld(round2DrawnAt: string | null | 'none', format: unknown, open = false) {
-  const supabase = seeded(round2DrawnAt, format, open);
+export function roundsWorld(
+  round2DrawnAt: string | null | 'none',
+  format: unknown,
+  open = false,
+  fought2 = true,
+) {
+  const supabase = seeded(round2DrawnAt, format, open, fought2);
   const service = new PoolStandingsService(supabase as never, resolver as never);
   return {
     supabase,

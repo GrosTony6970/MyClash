@@ -22,6 +22,11 @@ import type { DecidingTiebreak, StandingsRow } from './standings';
 export interface RoundTable<R extends StandingsRow = StandingsRow> {
   round: number;
   rows: readonly R[];
+  /**
+   * A bout of the round is running, paused or completed. Until then the round counts in no
+   * average (the operator, 2026-12-15): drawn and not fought, it would halve every Fighter's figures.
+   */
+  started: boolean;
 }
 
 /** A row of the order over the rounds: her last round's row, with its stats over the card. */
@@ -72,12 +77,14 @@ function entriesOf(tables: readonly RoundTable[], card: RankingCard): Entry[] {
       };
       Object.assign(entry, { row, lastRound: table.round });
       entry.ranks.set(table.round, ranks.get(row.entrantId)!);
-      entry.fought.push(row);
+      if (table.started) entry.fought.push(row);
       byEntrant.set(row.entrantId, entry);
     }
   }
-  return [...byEntrant.values()].map(({ fought, ...entry }) => {
+  return [...byEntrant.values()].map(({ fought: started, ...entry }) => {
     if (card === 'last-round') return { ...entry, stats: entry.row.stats };
+    // No round of hers started yet (round 1 drawn, nothing fought): her own row, all zeros.
+    const fought = started.length > 0 ? started : [entry.row];
     const keys = new Set(fought.flatMap((row) => Object.keys(row.stats)));
     const stats = Object.fromEntries(
       [...keys].map((key) => [

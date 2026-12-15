@@ -133,12 +133,20 @@ export class PoolRoundsService {
     round: PoolRound,
   ): Promise<{ tables: Array<RoundTable<PoolStandingsRow>>; chain: RankingRule[] }> {
     const drawn = phases.filter((phase) => isDrawn(phase) && phase.round <= round);
-    const answers = await Promise.all(
-      drawn.map((phase) => this.standings.getPoolStandings(tournamentId, 'overall', phase.round)),
-    );
+    const db = this.supabase.service;
+    const [answers, started] = await Promise.all([
+      Promise.all(
+        drawn.map((phase) => this.standings.getPoolStandings(tournamentId, 'overall', phase.round)),
+      ),
+      Promise.all(drawn.map((phase) => roundStarted(db, phase.id))),
+    ]);
     const tables = drawn.map((phase, i) => {
       const answer = answers[i]!;
-      return { round: phase.round, rows: 'rows' in answer ? answer.rows : [] };
+      return {
+        round: phase.round,
+        rows: 'rows' in answer ? answer.rows : [],
+        started: started[i]!,
+      };
     });
     const first = answers[0];
     if (!first) return { tables, chain: [] };
@@ -150,6 +158,20 @@ export class PoolRoundsService {
     if (!ruleset) throw new Error(`Ruleset ${first.rulesetCode} v${first.rulesetVersion} is gone`);
     return { tables, chain: ruleset.rankingChain };
   }
+}
+
+/**
+ * A bout of the round is running, paused or completed: until then the round counts in no average
+ * of the "all rounds" cards (`RoundTable.started`; the operator, 2026-12-15). Counted, never read.
+ */
+async function roundStarted(db: SupabaseClient, phaseId: string): Promise<boolean> {
+  const { count, error } = await db
+    .from('matches')
+    .select('id', { count: 'exact', head: true })
+    .eq('phase_id', phaseId)
+    .in('status', ['running', 'paused', 'completed']);
+  if (error) throw databaseFailed('the read of matches', error);
+  return (count ?? 0) > 0;
 }
 
 /** Every bout of the round is completed or voided, and it has one. Counted, so never cut at 1000. */

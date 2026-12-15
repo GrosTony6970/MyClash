@@ -2373,7 +2373,9 @@ from the exchanges (hard rule 1), and TF_v1 does not change (hard rule 2).
 
 The average is taken column by column over the rounds a Fighter fought, then the ruleset's own
 ranking chain reads it; rounds fought alike give the numbers of one round back, and any other
-average is rounded to 4 decimals. Two Fighters level on the chain are parted by their shared rank
+average is rounded to 4 decimals. A round counts in no average until it has started, a bout of
+it running, paused or completed (`RoundTable.started`; the operator, 2026-12-15): drawn and not
+fought, its zeros would halve every Fighter's figures on the standings. Two Fighters level on the chain are parted by their shared rank
 in the round before, then the one before that; level there too, by the alphabet, and
 `levelWithAbove` says so (a tie at the cut is never decided by it: §11quater.1). "By Pool place"
 reads each Pool of the round that ended in the same way (`rankWithinPools`).

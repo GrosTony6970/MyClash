@@ -41,7 +41,9 @@ change (hard rule 2).
 | All rounds, score first | By the average of each Fighter's rounds, everybody together.                                 |
 
 **The average, not the sum.** A Fighter's rounds are averaged column by column, and the ruleset's own
-ranking chain reads the averages. Two rounds fought alike give the numbers of one round back. Adding
+ranking chain reads the averages. Two rounds fought alike give the numbers of one round back. A round counts in no
+average until a bout of it has started (the operator, 2026-12-15): drawn and not fought, its zeros
+would halve every Fighter's figures on the standings. Adding
 the bouts instead was rejected: in TF v1 the cost of double hits grows faster than their number, so a
 Fighter who went on and fought exactly as well would fall by about 20 % (the example given to the
 operator). One way to count serves both "all rounds" cards.

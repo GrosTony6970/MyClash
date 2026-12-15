@@ -4,7 +4,7 @@
  * round 2, Pool 3, Chloé beat Anna. Every bout ended 5-2.
  */
 import { describe, expect, it } from 'vitest';
-import { selectsFor } from '../../common/testing/supabase-chain';
+import { filtersFor, selectsFor } from '../../common/testing/supabase-chain';
 import { roundsWorld } from './pool-rounds.fixtures';
 
 const DRAWN = '2026-12-15T13:00:00Z';
@@ -39,6 +39,16 @@ describe('rankingAfter', () => {
     const { rounds } = roundsWorld(DRAWN, format('stage-first'));
     const after = await rounds.rankingAfter('t-1', 2);
     expect(after.rows.find((row) => row.entrantId === 'anna')!.stats['W']).toBe(0.5);
+  });
+
+  it('all rounds, round 2 drawn and not started: it counts in no average, Anna one win of one', async () => {
+    const { rounds, supabase } = roundsWorld(DRAWN, format('stage-first'), false, false);
+    const after = await rounds.rankingAfter('t-1', 2);
+    expect(after.rows.find((row) => row.entrantId === 'anna')!.stats['W']).toBe(1);
+    expect(filtersFor(supabase.from, 'matches', 'in')).toContainEqual([
+      'status',
+      ['running', 'paused', 'completed'],
+    ]);
   });
 
   it("each Pool of the round, best first: what 'By Pool place' reads", async () => {

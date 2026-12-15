@@ -168,6 +168,7 @@ function playRound(
   });
   const table = {
     round,
+    started: true,
     rows: applyRanking(
       byPool.flatMap((pool) => pool.rows),
       CHAIN,
@@ -206,7 +207,7 @@ export function simulateTournament(settings: SimSettings): SimTournament {
     config: {},
   }));
   const rounds: SimRound[] = [];
-  const tables: Array<{ round: number; rows: PoolStandingsRow[] }> = [];
+  const tables: Array<RoundTable<PoolStandingsRow>> = [];
   let wentOn = FIGHTERS.map((f) => f.entrantId);
   let ties: GoOn['ties'] = [];
   for (let r = 1; r <= settings.rounds; r++) {

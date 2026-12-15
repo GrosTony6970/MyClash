@@ -35,6 +35,7 @@ const table = (
   chain: RankingRule[] = WINS_FIRST,
 ): RoundTable => ({
   round,
+  started: true,
   rows: applyRanking(
     rows.map(([name, W, score]) => row(name, { W, score })),
     chain,
@@ -144,6 +145,7 @@ describe('rounds fought alike keep the score of one (Done when 10)', () => {
   const stats = { score: 10 / 3, hitsGiven: 7, hitsReceived: 4, doubles: 1, W: 2 };
   const alike = (round: number, chain: RankingRule[]): RoundTable => ({
     round,
+    started: true,
     rows: applyRanking([row('Ada', stats), row('Ben', { ...stats, score: 1 })], chain),
   });
 
@@ -157,6 +159,33 @@ describe('rounds fought alike keep the score of one (Done when 10)', () => {
       const [ada] = rankAcrossRounds(tables, card, chain);
       expect(ada!.stats).toEqual(stats);
     }
+  });
+});
+
+describe('a round drawn and not started yet (the operator, 2026-12-15)', () => {
+  // Round 2 drawn, nobody fought: its table is all zeros. Averaged in, it would halve every figure.
+  const notStarted = (round: number, names: string[]): RoundTable => ({
+    round,
+    started: false,
+    rows: applyRanking(
+      names.map((name) => row(name, { W: 0, score: 0 })),
+      WINS_FIRST,
+    ),
+  });
+
+  it.each(['stage-first', 'score-first'] as const)(
+    '%s: counts in no average, so round 1 gives the numbers',
+    (card) => {
+      const rows = rankAcrossRounds([ROUND_1, notStarted(2, ['Ada', 'Ben'])], card, WINS_FIRST);
+      const ada = rows.find((r) => r.displayName === 'Ada')!;
+      expect(ada.stats).toEqual(ROUND_1.rows.find((r) => r.displayName === 'Ada')!.stats);
+      expect(ada.lastRound).toBe(2);
+    },
+  );
+
+  it('with no round started at all, a Fighter reads her own row', () => {
+    const [ada] = rankAcrossRounds([notStarted(1, ['Ada'])], 'score-first', WINS_FIRST);
+    expect(ada!.stats).toEqual({ W: 0, score: 0 });
   });
 });
 
