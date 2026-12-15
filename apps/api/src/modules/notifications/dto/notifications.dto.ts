@@ -31,7 +31,7 @@ const updateNotificationPreferencesSchema = z
     resultsPublished: z.boolean().optional(),
     /** New event published by an organiser you follow. */
     organizerUpdates: z.boolean().optional(),
-    /** Next Swiss round paired — your opponent and piste. */
+    /** Next round drawn: a Swiss round's opponent and piste, a pool round's Pool, piste and time. */
     swissRoundPublished: z.boolean().optional(),
     fightbook: z.boolean().optional(),
     enabled: z.boolean().optional(),

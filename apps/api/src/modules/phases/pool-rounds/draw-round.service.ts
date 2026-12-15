@@ -10,6 +10,12 @@ import { FrozenResultsGuard } from '../../matches/frozen-results.guard';
 import { OrganizationsService } from '../../organizations/organizations.service';
 import { PoolRoundsService } from '../../pool-standings/pool-rounds.service';
 import { SupabaseService } from '../../supabase/supabase.service';
+import { NotificationSchedulerService } from '../../../workers/notification-scheduler.worker';
+import {
+  seatWordsOf,
+  tellRoundDrawnLater,
+  type SeatWords,
+} from '../../notifications/event-handlers/pool-round-notice';
 import { assertOwnerDiscards, SCORED_BOUTS_WOULD_BE_DISCARDED } from '../discard-fought-bouts';
 import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset';
 import { outSinceByEntrantOf } from '../out-entrants';
@@ -60,6 +66,7 @@ export class DrawRoundService {
     private readonly prepare: PrepareRoundService,
     @Optional() private readonly orgs?: OrganizationsService,
     @Optional() private readonly frozen?: FrozenResultsGuard,
+    @Optional() private readonly scheduler?: NotificationSchedulerService,
   ) {}
 
   async drawRound(tournamentId: string, round: PoolRound, dto: DrawRoundDto, userId?: string) {
@@ -84,6 +91,8 @@ export class DrawRoundService {
       clubId: clubs.get(entrantId) ?? null,
     }));
     const ask = { dto, entrants, met, seen, discard, first: before + 1 };
+    // Who sat where before a new draw: only those it moves are told again.
+    const seated = phase && dto.again ? await seatWordsOf(db, phase.id) : null;
     const { phaseId, record, deleted } = await this.write(
       tournamentId,
       round,
@@ -93,6 +102,7 @@ export class DrawRoundService {
     await this.frozen?.recordDeletedWithBouts(deleted, userId);
     await restampAfterInsert(db, { tournamentId }, this.logger);
     await this.audit(phaseId, round, record, Boolean(dto.again), userId);
+    this.tell(phaseId, seated);
     return { phaseId, round, fighters: field.length, repeatedBouts: record.repeatedBouts };
   }
 
@@ -200,6 +210,17 @@ export class DrawRoundService {
       phaseId: phase.id,
       scoredMatches: count ?? 0,
     });
+  }
+
+  /** Each Fighter's message at the draw, not waited for (`pool-round-notice.ts`). */
+  private tell(phaseId: string, before: ReadonlyMap<string, SeatWords> | null): void {
+    if (!this.scheduler) return;
+    const deps = {
+      db: this.supabase.service,
+      scheduler: this.scheduler,
+      rankingAfter: (id: string, round: PoolRound) => this.rounds.rankingAfter(id, round),
+    };
+    tellRoundDrawnLater(deps, phaseId, before);
   }
 
   private async audit(

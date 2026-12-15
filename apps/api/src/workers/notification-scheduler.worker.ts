@@ -66,6 +66,9 @@ export type ImmediateNotificationKind =
   // previous one completes, so the pairing IS the news — a reminder scheduled
   // against its start time would arrive after fighters had already been called.
   | 'swiss_round_published'
+  // Immediate for the same reason: the draw of a pool round says each Fighter's Pool, piste and
+  // time, or her place (S2 part 2, `pool-round-notice.ts`). Under the Swiss round's preference.
+  | 'pool_round_drawn'
   // To the Event's organisers, at once: the bracket did not fill itself after the last Pool or
   // Swiss bout (ruling 1176, `phases/bracket-not-filled-notice.ts`). Passes the main switch (1177).
   | 'bracket_not_filled'
@@ -345,10 +348,24 @@ export class NotificationSchedulerService {
    * addBulk collapses each chunk into one round trip, and the getJob probe is
    * dropped: BullMQ already ignores a duplicate explicit jobId, and callers of
    * this path own a stronger guard anyway (see events.first_published_at).
+   *
+   * `replace` sends again on purpose: the job held under each id (a completed one is kept a day)
+   * is removed first, so it does not swallow the new one (a pool round drawn again).
    */
-  async sendImmediateBulk(inputs: ScheduledNotificationJob[]): Promise<void> {
+  async sendImmediateBulk(
+    inputs: ScheduledNotificationJob[],
+    { replace = false } = {},
+  ): Promise<void> {
     const CHUNK = 500;
     for (let i = 0; i < inputs.length; i += CHUNK) {
+      if (replace) {
+        await Promise.all(
+          inputs.slice(i, i + CHUNK).map(async (input) => {
+            const id = buildNotificationJobId(input.kind, input.entityId, input.userId);
+            await (await this.queue.getJob(id))?.remove();
+          }),
+        );
+      }
       const chunk = inputs.slice(i, i + CHUNK).map((input) => ({
         name: NOTIFICATION_SEND_JOB,
         data: input,

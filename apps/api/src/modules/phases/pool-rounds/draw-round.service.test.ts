@@ -9,6 +9,17 @@ import type { RankingAfter } from '../../pool-standings/pool-rounds.service';
 import { oneRoundAfter } from '../ranking-after.fixtures';
 import { DrawRoundService } from './draw-round.service';
 import type { RoundWrites } from './plan-round-writes';
+import {
+  seatWordsOf,
+  tellRoundDrawnLater,
+} from '../../notifications/event-handlers/pool-round-notice';
+
+// The message at the draw is `pool-round-notice.test.ts`'s: here, what the draw hands it.
+const SEATED = new Map([['ann', { pool: 'Pool 2', piste: null, at: null }]]);
+vi.mock('../../notifications/event-handlers/pool-round-notice', () => ({
+  seatWordsOf: vi.fn(async () => SEATED),
+  tellRoundDrawnLater: vi.fn(),
+}));
 
 const T = 't-1';
 const FIELD = ['ann', 'ben', 'cleo', 'dan'];
@@ -119,6 +130,7 @@ function world(w: World = {}) {
     prepare as never,
     { assertOrgRole: vi.fn(async () => undefined) } as never,
     frozen as never,
+    { sendImmediateBulk: vi.fn() } as never,
   );
   return { service, writes, prepare, frozen, supabase };
 }
@@ -229,5 +241,26 @@ describe('the draw of round 2', () => {
       [{ id: 'req-1', requested_by_user_id: 'u-9' }],
       'u-1',
     );
+  });
+
+  it('each Fighter is told once the round is drawn: anew after a new draw, nothing after a refusal', async () => {
+    const told = vi.mocked(tellRoundDrawnLater);
+    told.mockClear();
+    await world().service.drawRound(T, 2, ASK, 'u-1');
+    expect(told.mock.calls.map(([, phase, before]) => [phase, before])).toEqual([['r2', null]]);
+    expect(seatWordsOf).not.toHaveBeenCalled();
+
+    told.mockClear();
+    const drawn = { round2: { drawn_at: DRAWN_AT } };
+    await world(drawn).service.drawRound(T, 2, { ...ASK, again: { drawnAt: DRAWN_AT } }, 'u-1');
+    // Who sat where before the new draw: only those it moves are told again.
+    expect(vi.mocked(seatWordsOf).mock.calls.map(([, phase]) => phase)).toEqual(['r2']);
+    expect(told.mock.calls.map(([, phase, before]) => [phase, before])).toEqual([['r2', SEATED]]);
+
+    told.mockClear();
+    await world({ answers: ['already_drawn'] })
+      .service.drawRound(T, 2, ASK)
+      .catch(() => undefined);
+    expect(told).not.toHaveBeenCalled();
   });
 });

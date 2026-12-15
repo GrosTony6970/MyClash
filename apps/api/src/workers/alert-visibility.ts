@@ -126,6 +126,8 @@ const CHECKS: Record<NotificationKind, Check | null> = {
   results_published: null,
   // Checked when queued, on the same bar (swiss-round-context.ts, ruling 198).
   swiss_round_published: null,
+  // Checked when queued, on the same bar (`pool-round-notice.ts`).
+  pool_round_drawn: null,
   // To the organisers of their own Event, draft and test Events included: nothing to check.
   bracket_not_filled: null,
   referee_replaced: null,

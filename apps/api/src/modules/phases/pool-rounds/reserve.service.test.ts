@@ -14,6 +14,17 @@ import {
 } from '../../../common/testing/supabase-chain';
 import { oneRoundAfter } from '../ranking-after.fixtures';
 import { ReserveService } from './reserve.service';
+import {
+  seatWordsOf,
+  tellRoundDrawnLater,
+} from '../../notifications/event-handlers/pool-round-notice';
+
+// The message itself is `pool-round-notice.test.ts`'s: here, what the reserve hands it.
+const SEATED = new Map([['ann', { pool: 'Pool 5', piste: 'Piste 1', at: null }]]);
+vi.mock('../../notifications/event-handlers/pool-round-notice', () => ({
+  seatWordsOf: vi.fn(async () => SEATED),
+  tellRoundDrawnLater: vi.fn(),
+}));
 
 const T = 't-1';
 const RANKED = ['ann', 'ben', 'cleo', 'dan'];
@@ -70,7 +81,11 @@ function world(w: World = {}) {
   );
   const after = oneRoundAfter(RANKED, [{ poolId: 'pool-1', ids: RANKED }]);
   const rankingAfter = vi.fn(async () => after);
-  const service = new ReserveService(supabase as never, { rankingAfter } as never);
+  const service = new ReserveService(
+    supabase as never,
+    { rankingAfter } as never,
+    { sendImmediateBulk: vi.fn() } as never,
+  );
   return { service, supabase, rpcs, rankingAfter };
 }
 
@@ -169,6 +184,21 @@ describe("Cleo takes Ann's seat", () => {
       code,
     });
     expect(writesTo(supabase, 'audit_log')).toEqual([]);
+  });
+
+  it('the reserve is told her Pool, as at the draw (call 9); a refusal tells nobody', async () => {
+    const told = vi.mocked(tellRoundDrawnLater);
+    told.mockClear();
+    await world().service.replaceSeat('pool-5', 'ann', 'cleo', 'u-1');
+    // The seats before the write: those who kept theirs are not told again.
+    expect(vi.mocked(seatWordsOf).mock.calls.map(([, phase]) => phase)).toEqual(['r2']);
+    expect(told.mock.calls.map(([, phase, before]) => [phase, before])).toEqual([['r2', SEATED]]);
+
+    told.mockClear();
+    await world({ answer: 'started' })
+      .service.replaceSeat('pool-5', 'ann', 'cleo', 'u-1')
+      .catch(() => undefined);
+    expect(told).not.toHaveBeenCalled();
   });
 
   it('an answer it does not know is a fault, never a success', async () => {

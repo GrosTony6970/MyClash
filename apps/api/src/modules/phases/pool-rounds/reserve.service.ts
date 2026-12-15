@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PoolRound } from '@myclash/types/tournament-format';
 import { insertAuditLog } from '../../../common/audit-log';
@@ -6,6 +6,11 @@ import { databaseFailed } from '../../../common/database-failed';
 // Value imports ON PURPOSE: `import type` erases the DI metadata Nest needs.
 import { PoolRoundsService } from '../../pool-standings/pool-rounds.service';
 import { SupabaseService } from '../../supabase/supabase.service';
+import { NotificationSchedulerService } from '../../../workers/notification-scheduler.worker';
+import {
+  seatWordsOf,
+  tellRoundDrawnLater,
+} from '../../notifications/event-handlers/pool-round-notice';
 import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset';
 import { outSinceByEntrantOf } from '../out-entrants';
 
@@ -63,6 +68,7 @@ export class ReserveService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly rounds: PoolRoundsService,
+    @Optional() private readonly scheduler?: NotificationSchedulerService,
   ) {}
 
   /** Who would take the seat, or why "Replace" waits. */
@@ -82,6 +88,8 @@ export class ReserveService {
     const db = this.supabase.service;
     const seat = await seatPoolOf(db, poolId);
     const rules = await matchRulesetForTournament(db, seat.tournamentId);
+    // The seats before: the reserve, who went in, is told her Pool (call 9); the others kept theirs.
+    const before = await seatWordsOf(db, seat.phaseId);
     const { data, error } = await db.rpc('replace_pool_seat', {
       p_phase: seat.phaseId,
       p_out: entrantId,
@@ -96,6 +104,14 @@ export class ReserveService {
     }
     await restampAfterInsert(db, { tournamentId: seat.tournamentId }, this.logger);
     await this.audit(seat, entrantId, reserveId, userId);
+    if (this.scheduler) {
+      const deps = {
+        db,
+        scheduler: this.scheduler,
+        rankingAfter: (id: string, round: PoolRound) => this.rounds.rankingAfter(id, round),
+      };
+      tellRoundDrawnLater(deps, seat.phaseId, before);
+    }
     return { poolId, round: seat.round, entrantId, reserveId };
   }
 

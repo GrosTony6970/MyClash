@@ -65,6 +65,15 @@ export const notices = {
     faceOn: 'Ronde {round} : vous affrontez {opponent} sur {piste}.',
     nextOpponent: 'votre prochain adversaire',
   },
+  poolRound: {
+    title: '{tournament} — tour de poules {round}',
+    subject: '{tournament} : le tour de poules {round} est tiré',
+    goOn: 'Vous passez au tour de poules {round} : {pool}.',
+    goOnOn: 'Vous passez au tour de poules {round} : {pool}, {piste}.',
+    goOnWhen: 'Vous passez au tour de poules {round} : {pool}, {when}.',
+    goOnOnWhen: 'Vous passez au tour de poules {round} : {pool}, {piste}, {when}.',
+    over: 'Le tour de poules {before} est terminé : vous êtes {place} sur {count}.',
+  },
   newEvent: {
     subject: '{organiser} a publié {event}',
     anOrganiser: 'Un organisateur',

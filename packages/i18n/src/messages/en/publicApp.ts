@@ -913,12 +913,12 @@ export const publicApp = {
       organizerUpdates: 'New events from organisers you follow',
       organizerUpdatesDescription:
         'Get notified when an organiser you follow publishes a new event.',
-      swissRoundPublished: 'Swiss round paired',
+      swissRoundPublished: 'Next round drawn',
       fightbook: 'FightBook',
       fightbookDescription:
         'New spar requests, a yes to your request, cancelled spars, and spars marked as done.',
       swissRoundPublishedDescription:
-        'Get notified the moment the next Swiss round is drawn, with your opponent and piste.',
+        'Get notified the moment the next round is drawn: a Swiss round, with your opponent and piste, or a pool round, with your pool, piste and time.',
       decrease: 'Decrease lead time',
       increase: 'Increase lead time',
       signInRequired: 'Sign in to manage your notification preferences.',

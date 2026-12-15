@@ -104,6 +104,8 @@ const skipped = (kind: NotificationKind) => `Skipped ${kind} for ${THING}: switc
 const SWITCHED: Array<[string, NotificationKind, NotificationPreferenceToggle]> = [
   ['the results notice', 'results_published', 'results_published'],
   ['the Swiss round message', 'swiss_round_published', 'swiss_round_published'],
+  // One switch for the next round, Swiss or Pools (S2 part 2, call 5).
+  ['the message at the draw of a pool round', 'pool_round_drawn', 'swiss_round_published'],
   ['the new Event of an organiser she follows', 'organizer_published_event', 'organizer_updates'],
   ["the referee's lock message", 'assignment_changed', 'schedule_changes'],
   ['a refused exchange correction', 'exchange_edit_rejected', 'schedule_changes'],

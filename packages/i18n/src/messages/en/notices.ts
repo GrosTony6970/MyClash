@@ -71,6 +71,15 @@ export const notices = {
     faceOn: 'Round {round}: you face {opponent} on {piste}.',
     nextOpponent: 'your next opponent',
   },
+  poolRound: {
+    title: '{tournament} — pool round {round}',
+    subject: '{tournament}: pool round {round} is drawn',
+    goOn: 'You go on to pool round {round}: {pool}.',
+    goOnOn: 'You go on to pool round {round}: {pool}, {piste}.',
+    goOnWhen: 'You go on to pool round {round}: {pool}, {when}.',
+    goOnOnWhen: 'You go on to pool round {round}: {pool}, {piste}, {when}.',
+    over: 'Pool round {before} is over: you are {place} of {count}.',
+  },
   newEvent: {
     subject: '{organiser} published {event}',
     anOrganiser: 'An organiser',
