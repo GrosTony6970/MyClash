@@ -497,7 +497,7 @@
   const cveRows = (id, decision, title) => dash.calc(id, {
     inputs: ['cve'], title,
     description: 'Rows of the Monday analysis, as its check decided them.',
-    fn: (cve) => (analysis(cve)?.rows ?? []).filter((r) => r.decision === decision).map(cveRow),
+    fn: (cve) => (analysis(cve)?.entries ?? []).filter((r) => r.decision === decision).map(cveRow),
   });
   cveRows('cveHandle', 'to handle', 'CVE rows to handle');
   cveRows('cveAside', 'set aside', 'CVE rows set aside');

@@ -167,7 +167,7 @@ describe('buildCve, the check', () => {
   it('accepts a CVE id and a GitHub id', () => {
     const out = make([finding(), finding({ id: 'GHSA-37g9-w4hg-h9qr', component: 'Redis' })]);
     assert.deepEqual(out.faults, undefined);
-    assert.equal(out.cve.rows.length, 3);
+    assert.equal(out.cve.entries.length, 3);
   });
 
   for (const [what, bad, fault] of [
@@ -211,14 +211,14 @@ describe('buildCve, the check', () => {
 
   it('keeps one row per component and id, and cuts the summary', () => {
     const out = make([finding({ summary: 's'.repeat(300) }), finding()]);
-    const traefik = out.cve.rows.filter((r) => r.component === 'Traefik');
+    const traefik = out.cve.entries.filter((r) => r.component === 'Traefik');
     assert.equal(traefik.length, 1);
     assert.equal(traefik[0].summary.length, 200);
   });
 });
 
 describe('buildCve, the decisions', () => {
-  const decide = (extra) => make([finding(extra)]).cve.rows.find((r) => r.kind === 'component');
+  const decide = (extra) => make([finding(extra)]).cve.entries.find((r) => r.kind === 'component');
 
   for (const [what, extra, decision, reason] of [
     ['critical on an exposed component', {}, 'to handle', null],
@@ -239,7 +239,7 @@ describe('buildCve, the decisions', () => {
   }
 
   it('an npm row is decided the same way, and keeps its path and fixed-on-main mark', () => {
-    const npm = make([]).cve.rows.find((r) => r.kind === 'npm');
+    const npm = make([]).cve.entries.find((r) => r.kind === 'npm');
     assert.deepEqual(
       [npm.component, npm.decision, npm.fixedOnMain, npm.path],
       ['ws', 'to handle', true, 'apps__api>@mistralai/mistralai>ws'],
