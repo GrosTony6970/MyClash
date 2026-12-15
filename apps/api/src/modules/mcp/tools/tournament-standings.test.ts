@@ -92,6 +92,7 @@ const poolStandings = {
     {
       poolId: id(4),
       poolName: 'Pool 1',
+      round: 1,
       status: 'in_progress',
       rows: [
         {
@@ -139,6 +140,18 @@ function depsFor(opts: {
 }
 
 describe('tournament_standings', () => {
+  it('a pool round asked: its tables, and the answer says the round (S2 part 2)', async () => {
+    const d = depsFor({ event: eventRow });
+    d.getPoolStandings.mockResolvedValue({
+      ...poolStandings,
+      pools: poolStandings.pools.map((pool) => ({ ...pool, round: 2 })),
+    });
+    const result = await tournamentStandings('fal-2026', 'longsword', caller, d.deps, 2);
+
+    expect(d.getPoolStandings).toHaveBeenCalledWith(id(2), 'by-pool', 2);
+    expect(result).toMatchObject({ poolRound: 2 });
+  });
+
   it('maps the pool tables and the bracket rounds, with no id at any depth', async () => {
     const d = depsFor({ event: eventRow });
     const result = await tournamentStandings('fal-2026', 'longsword', caller, d.deps);
@@ -152,6 +165,7 @@ describe('tournament_standings', () => {
     expect(d.getPoolStandings).toHaveBeenCalledWith(id(2), 'by-pool', 'shown');
     expect(result).toEqual({
       tournament: { name: 'Longsword', status: 'running' },
+      poolRound: 1,
       swiss: null,
       pools: [
         {

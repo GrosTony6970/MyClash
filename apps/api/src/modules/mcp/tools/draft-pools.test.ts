@@ -27,6 +27,19 @@ function run(over: Partial<DraftPoolsArgs> = {}) {
 beforeEach(() => resetWorld());
 
 describe('draft_pools saves one draft', () => {
+  it("of pool round 1, and says the later rounds are the organiser's to draw (S2 part 2)", async () => {
+    world.formatJson = { poolRounds: 2, cuts: [{ goOn: 8, by: 'overall' }], ranking: 'last-round' };
+    const answer = await run().result;
+    expect(answer).toMatchObject({
+      status: 'ready',
+      note: expect.stringContaining('This draft makes pool round 1.'),
+    });
+  });
+
+  it('one pool round: no note', async () => {
+    expect(await run().result).not.toHaveProperty('note');
+  });
+
   it('of one generate_pools action, from Claude, and answers it by name with its link', async () => {
     const { h, result } = run({ schoolSeparation: true, skillBalance: false });
     const answer = await result;

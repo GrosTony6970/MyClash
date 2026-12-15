@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { createTranslator, messages } from '@myclash/i18n';
 import { bracketToken, extractBronzeMatch, roundTokenLabel } from '@myclash/types';
 import type { BracketSlotWire } from '@myclash/types/bracket-side';
+import type { PoolRound } from '@myclash/types/tournament-format';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import type { McpRefusal } from './mcp-answer';
 import { mcpBoardOf, type McpDuels } from './duel-board';
@@ -10,6 +11,8 @@ import { noEventRefusal, noTournamentRefusal, readableEventBySlug } from './read
 
 export interface TournamentStandingsAnswer {
   tournament: { name: string; status: string };
+  /** The pool round the tables are of (S2 part 2); null when no Pool is shown. */
+  poolRound: number | null;
   pools: {
     name: string;
     status: string;
@@ -142,6 +145,7 @@ export async function tournamentStandings(
   tournamentSlug: string,
   caller: McpCaller,
   deps: McpToolDeps,
+  round?: PoolRound,
 ): Promise<TournamentStandingsAnswer | McpRefusal> {
   const event = await readableEventBySlug(eventSlug, caller, deps);
   if (!event) return noEventRefusal(eventSlug);
@@ -167,11 +171,12 @@ export async function tournamentStandings(
       ? ((await deps.poolStandings.getPoolStandings(
           standings.tournament.id,
           'by-pool',
-          'shown',
+          round ?? 'shown',
         )) as PoolTables)
       : null;
   return {
     tournament: { name: standings.tournament.name, status: standings.tournament.status },
+    poolRound: tables?.pools[0]?.round ?? null,
     pools: tables ? poolTableRows(tables) : [],
     swiss: standings.swissPhaseId
       ? {

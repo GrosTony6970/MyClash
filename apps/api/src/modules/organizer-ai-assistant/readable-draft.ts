@@ -178,13 +178,18 @@ async function readPools(db: SupabaseClient, eventId: string, ids: string[]) {
 /** A phase reaches its Event through its Tournament, compared per row. */
 async function readPhases(db: SupabaseClient, eventId: string, ids: string[]) {
   const rows = await readByIds(ids, 'the read of phases', (chunk) =>
-    db.from('phases').select('id, type, tournaments(name, event_id)').in('id', chunk),
+    db.from('phases').select('id, type, round, tournaments(name, event_id)').in('id', chunk),
   );
   const named = new Map<string, ReadablePhase>();
   for (const row of rows) {
     const tournament = ownTournament(row['tournaments'], eventId);
     if (tournament === null) continue;
-    named.set(row['id'] as string, { type: row['type'] as string, tournament });
+    // Every phase has a round; only a later pool round has one above 1 (0313, S2 part 2).
+    named.set(row['id'] as string, {
+      type: row['type'] as string,
+      tournament,
+      round: row['round'] as number,
+    });
   }
   return named;
 }

@@ -43,6 +43,8 @@ export interface DraftAnswer {
    * could not check them. Absent for a Tournament with no team rule (Call 44). It blocks nothing.
    */
   teamsBreakingRules?: string[] | null;
+  /** What the draft leaves to the organiser: a Pools draft of a format of several pool rounds. */
+  note?: string;
 }
 
 /** What the Pools and bracket tools add to a team Tournament's answer (Call 25). */

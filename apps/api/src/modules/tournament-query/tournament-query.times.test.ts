@@ -64,11 +64,17 @@ describe('the panel prints times on the Event clock', () => {
       phase_type: 'pool',
       pool_name: 'Pool A',
       status,
+      red_registration_id: `r-${id}`,
       duration_active_ms: status === 'completed' ? 60 * 60 * 1000 : null,
     });
-    // One done bout of an hour, one to go: the pool ends at 13:00Z.
+    // One done bout of an hour, one to go: the pool ends at 13:00Z. A bout of a pool round
+    // prepared and not drawn (nobody in it, S2 part 2) is no bout to go.
+    const prepared = { ...done('c', 'scheduled'), red_registration_id: null };
     fromMock.mockImplementation(() =>
-      awaitableChain({ data: [done('a', 'completed'), done('b', 'scheduled')], error: null }),
+      awaitableChain({
+        data: [done('a', 'completed'), done('b', 'scheduled'), prepared],
+        error: null,
+      }),
     );
     const t = queryWords('fr');
     const result = await service.execute(

@@ -66,8 +66,8 @@ export function seeded(overrides: Record<string, TableSeed> = {}) {
     },
     phases: {
       rows: [
-        { id: PHASE, type: 'pool', tournaments: own },
-        { id: FOREIGN_PHASE, type: 'pool', tournaments: elsewhere },
+        { id: PHASE, type: 'pool', round: 2, tournaments: own },
+        { id: FOREIGN_PHASE, type: 'pool', round: 1, tournaments: elsewhere },
       ],
     },
     event_referees: {

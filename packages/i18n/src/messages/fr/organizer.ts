@@ -1816,6 +1816,7 @@ export const organizer = {
       qualify: 'les {count} premiers qualifiés',
       bracketSize: 'tableau de {size}',
       seededFrom: 'classement issu de la phase {phase} de {tournament}',
+      seededFromRound: 'classement issu de la phase {phase} de {tournament}, tour {round}',
       replacesBracket: 'remplace son tableau actuel',
       phaseTypes: {
         pool: 'poules',

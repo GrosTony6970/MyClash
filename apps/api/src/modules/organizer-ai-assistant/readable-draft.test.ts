@@ -64,7 +64,7 @@ describe('readableDraftActions', () => {
           tournament: { name: 'Longsword Open' },
           phaseType: 'single_elim',
           qualifyCount: 16,
-          poolPhase: { type: 'pool', tournament: 'Longsword Open' },
+          poolPhase: { type: 'pool', tournament: 'Longsword Open', round: 2 },
         },
       ],
       [
@@ -130,7 +130,7 @@ describe('readableDraftActions', () => {
     expect(filters('lices', 'in')).toEqual([['id', [LICE]]]);
     expect(select('pools')).toEqual(['id, sort_order, phases(tournaments(name, event_id))']);
     expect(filters('pools', 'in')).toEqual([['id', [POOL]]]);
-    expect(select('phases')).toEqual(['id, type, tournaments(name, event_id)']);
+    expect(select('phases')).toEqual(['id, type, round, tournaments(name, event_id)']);
     expect(filters('phases', 'in')).toEqual([['id', [PHASE]]]);
     expect(select('event_referees')).toEqual([
       'person_id, global_persons(given_name, family_name, display_name)',

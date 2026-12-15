@@ -128,10 +128,11 @@ function phaseTypeWord(type: string, t: Translator): string {
 
 function seededFrom(value: ReadablePhase | ReadableMissing, t: Translator): string {
   if (isMissing(value)) return t('organizer.aiAssistant.readable.missing.phase');
-  return t('organizer.aiAssistant.readable.seededFrom', {
-    phase: phaseTypeWord(value.type, t),
-    tournament: value.tournament,
-  });
+  const words = { phase: phaseTypeWord(value.type, t), tournament: value.tournament };
+  // A later pool round says which (S2 part 2); round 1 reads as before.
+  return value.round > 1
+    ? t('organizer.aiAssistant.readable.seededFromRound', { ...words, round: value.round })
+    : t('organizer.aiAssistant.readable.seededFrom', words);
 }
 
 function teamSpreadLine(spread: 'seed' | 'random' | 'rating' | undefined, t: Translator): string[] {

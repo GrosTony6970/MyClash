@@ -32,6 +32,8 @@ export interface ReadablePool {
 export interface ReadablePhase {
   type: string;
   tournament: string;
+  /** The phase's pool round (S2 part 2): 1 on every phase but a later pool round (0313). */
+  round: number;
 }
 
 /**

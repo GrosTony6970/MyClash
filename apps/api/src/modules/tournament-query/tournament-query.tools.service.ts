@@ -58,6 +58,22 @@ type FighterRow = {
   bib_number?: number | null;
 };
 
+/**
+ * A Pool bout with a side named: a pool round prepared and not drawn holds bouts with nobody in them
+ * (S2 part 2), which no completion count or lag reads as bouts still to fight.
+ */
+function isNamedPoolBout(match: MatchRow): boolean {
+  return (
+    match.phase_type === 'pool' &&
+    Boolean(
+      match.red_registration_id ||
+      match.red_team_id ||
+      match.blue_registration_id ||
+      match.blue_team_id,
+    )
+  );
+}
+
 type MatchRow = {
   tournament_id: string;
   event_id: string;
@@ -719,7 +735,7 @@ export class TournamentQueryToolsService {
     t: QueryWords,
   ) {
     const matches = (await this.matches(tournament.tournamentId)).filter(
-      (match) => match.phase_type === 'pool' && optionalEquals(match.pool_name, args['pool']),
+      (match) => isNamedPoolBout(match) && optionalEquals(match.pool_name, args['pool']),
     );
     if (matches.length === 0) {
       return empty(t, 'queryAnswers.empty.activePools', 'estimate_pool_completion', args);
@@ -812,9 +828,7 @@ export class TournamentQueryToolsService {
     }
     const threshold =
       typeof args['threshold_minutes'] === 'number' ? args['threshold_minutes'] : 10;
-    const matches = (await this.matches(tournament.tournamentId)).filter(
-      (match) => match.phase_type === 'pool',
-    );
+    const matches = (await this.matches(tournament.tournamentId)).filter(isNamedPoolBout);
     const refs = await this.referees(tournament);
     const col = columnWords(t);
     const rows = poolLags(matches, refs, t)

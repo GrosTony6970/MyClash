@@ -81,7 +81,8 @@ describe('the organiser chat’s read tools', () => {
       { tournamentId: OTHER },
     );
 
-    expect(result).toEqual({ phases: [{ id: 'p-1', phaseType: 'pool' }] });
+    // A Pool phase names its pool round (S2 part 2); one with none reads as round 1.
+    expect(result).toEqual({ phases: [{ id: 'p-1', phaseType: 'pool', round: 1 }] });
     expect(buildMigrationSchema().columns.get('phases')).toContain('type');
   });
 });

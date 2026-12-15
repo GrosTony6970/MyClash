@@ -14,7 +14,7 @@ import { generateBracketSchema, generatePoolsSchema } from '../../phases/dto/pha
 import { buildBracketShape, refuseBracketAboveEntrants } from '../../phases/bracket-shape';
 import { countBracketEntrants } from '../../phases/entrant-reads';
 import { existingPhase } from '../../phases/existing-phase';
-import { poolPhasesOf } from '../../phases/pool-phases';
+import { poolPhasesOf, formatOfTournament } from '../../phases/pool-phases';
 import { assertTeamBracketType } from '../../phases/team-bracket-ranking';
 import { teamDrawOf, type TeamSpread } from '../../phases/team-pool-draw';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
@@ -164,7 +164,14 @@ export async function draftPools(
     ...(args.skillBalance === undefined ? {} : { enforceSkillBalance: args.skillBalance }),
     ...(args.teamSpread === undefined ? {} : { teamSpread: args.teamSpread }),
   };
-  return saveDraft(gate, [action], caller, deps);
+  const saved = await saveDraft(gate, [action], caller, deps);
+  // Generate Pools makes round 1 (S2 part 2): the later rounds are the organiser's to draw.
+  const format = await formatOfTournament(deps.supabase.service, found.tournamentId);
+  if (isRefusal(saved) || format.poolRounds === 1) return saved;
+  return {
+    ...saved,
+    note: 'This draft makes pool round 1. The format has later pool rounds: the organiser prepares and draws them on the Pools page; no tool does.',
+  };
 }
 
 export interface DraftBracketArgs {
@@ -321,7 +328,9 @@ export function registerDraftTools(server: McpServer, caller: McpCaller, deps: M
         '`schoolSeparation` keeps clubs apart, `skillBalance` spreads the ratings. A team ' +
         'Tournament instead needs `teamSpread`: seed, rating (the average rating of its named ' +
         'seat-holders) or random, and takes neither of those two. ' +
-        'Refuses a Tournament that already has Pools.' +
+        'Refuses a Tournament that already has Pools. It makes pool round 1: a Tournament of ' +
+        'two or three pool rounds prepares and draws the later ones on its Pools page, and no ' +
+        'tool does; the answer says so in `note`.' +
         TEAM_RULES_NEXT +
         DRAFT_NEXT,
       inputSchema: poolsInput,

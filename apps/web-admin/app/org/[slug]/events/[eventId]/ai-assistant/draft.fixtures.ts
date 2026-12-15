@@ -62,7 +62,7 @@ export const EACH_KIND: Array<[string, ReadableDraftAction, string]> = [
       tournament: { name: 'Longsword Open' },
       phaseType: 'single_elim',
       qualifyCount: 16,
-      poolPhase: { type: 'pool', tournament: 'Longsword Open' },
+      poolPhase: { type: 'pool', tournament: 'Longsword Open', round: 1 },
     },
     'Make the bracket of Longsword Open — single elimination, top 16 qualify, seeded from the Pools of Longsword Open',
   ],

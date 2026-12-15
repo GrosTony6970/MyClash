@@ -78,6 +78,8 @@ export class OrganizerChatToolsService {
       phases: rows.map((r) => ({
         id: r['id'],
         phaseType: r['type'] ?? null,
+        // Its pool round (S2 part 2): a Tournament of several rounds has a Pool phase each.
+        ...(r['type'] === 'pool' ? { round: r['round'] ?? 1 } : {}),
       })),
     };
   }

@@ -33,6 +33,8 @@ export const world = {
   timezone: 'Europe/Paris',
   /** Longsword Open's `entrant_kind`; the other Event's Tournament is individual. */
   entrantKind: 'individual' as unknown,
+  /** Longsword Open's format (0313): null, one pool round. */
+  formatJson: null as unknown,
   phases: [] as SupabaseRow[],
   decoys: [] as SupabaseRow[],
   matches: [] as SupabaseRow[],
@@ -153,6 +155,7 @@ export function resetWorld(): void {
     eventStatus: 'published',
     timezone: 'Europe/Paris',
     entrantKind: 'individual',
+    formatJson: null,
     phases: [],
     decoys: DECOY_PHASES,
     matches: [...BOUTS],
@@ -168,6 +171,14 @@ export function resetWorld(): void {
 }
 
 export const forbidden = () => new ForbiddenException('Requires admin role or higher');
+
+/** The Tournaments, the one under test carrying `world`'s entrant kind and format. */
+const tournamentRows = () =>
+  TOURNAMENTS.map((t) =>
+    t['id'] === TOURNAMENT
+      ? { ...t, entrant_kind: world.entrantKind, format_json: world.formatJson }
+      : t,
+  );
 
 /** The double over `world`, and the deps a draft tool takes. */
 export function harness(domain: string | null = 'myclash.fr') {
@@ -192,11 +203,7 @@ export function harness(domain: string | null = 'myclash.fr') {
         }),
       ],
     },
-    tournaments: {
-      rows: TOURNAMENTS.map((t) =>
-        t['id'] === TOURNAMENT ? { ...t, entrant_kind: world.entrantKind } : t,
-      ),
-    },
+    tournaments: { rows: tournamentRows() },
     phases: { rows: [...world.decoys, ...world.phases] },
     matches: { rows: world.matches },
     lices: { rows: world.lices },

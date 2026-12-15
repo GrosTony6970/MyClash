@@ -559,8 +559,8 @@
     },
     "apps/api/src/modules/tournament-query/tournament-query.tools.service.ts": {
       "verdict": "side-key",
-      "hits": 6,
-      "why": "the assistant's Tournament queries (1c-2b, ruling 1110): the bout row type declares both kinds of side; a Fighter's or a team's bouts are found and counted by side key through `tournament-query.stats.ts` (`onSide`, `computeStats`); the bracket table names a bout's winner by side key (`winnerName`). Names come from view 0284, which names a team side by its team"
+      "hits": 8,
+      "why": "the assistant's Tournament queries (1c-2b, ruling 1110): the bout row type declares both kinds of side; a Fighter's or a team's bouts are found and counted by side key through `tournament-query.stats.ts` (`onSide`, `computeStats`); the bracket table names a bout's winner by side key (`winnerName`). Names come from view 0284, which names a team side by its team. `isNamedPoolBout` (S2 part 2) asks only whether either side holds a Fighter or a team, so a pool round prepared and not drawn counts no bout"
     },
     "apps/api/src/workers/alert-still-wanted.ts": {
       "verdict": "individual-only",

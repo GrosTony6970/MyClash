@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import type { PoolRound } from '@myclash/types/tournament-format';
 import type { EventAuthzDeps } from '../../common/auth/event-authz';
 import type { EventsService } from '../events/events.service';
 import type { FightersService } from '../fighters/fighters.service';
@@ -260,12 +261,20 @@ function registerEventTools(server: McpServer, caller: McpCaller, deps: McpToolD
         'event_info). A Swiss Tournament lists no round standings: only `swiss`, that it runs ' +
         'Swiss and how many rounds are done. A bout fought as a series of duels carries ' +
         '`duels`: its `score` is the duels won, or, while it runs, the points of the duel on the ' +
-        'piste (`duels.running` names it). Refuses a Tournament the person cannot see.',
-      inputSchema: { event: slug, tournament: slug },
+        'piste (`duels.running` names it). A Tournament of two or three pool rounds shows one ' +
+        'round: `round` (1 to 3), else the round being fought or the last drawn; `poolRound` ' +
+        'says which. Refuses a Tournament the person cannot see.',
+      inputSchema: {
+        event: slug,
+        tournament: slug,
+        round: z.number().int().min(1).max(3).optional(),
+      },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    ({ event, tournament }) =>
-      answer('tournament_standings', () => tournamentStandings(event, tournament, caller, deps)),
+    ({ event, tournament, round }) =>
+      answer('tournament_standings', () =>
+        tournamentStandings(event, tournament, caller, deps, round as PoolRound | undefined),
+      ),
   );
   registerEventScheduleTool(server, caller, deps);
 }

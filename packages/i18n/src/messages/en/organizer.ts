@@ -1808,6 +1808,7 @@ export const organizer = {
       qualify: 'top {count} qualify',
       bracketSize: 'bracket of {size}',
       seededFrom: 'seeded from the {phase} of {tournament}',
+      seededFromRound: 'seeded from the {phase} of {tournament}, round {round}',
       replacesBracket: 'replaces the bracket it has',
       phaseTypes: {
         pool: 'Pools',
