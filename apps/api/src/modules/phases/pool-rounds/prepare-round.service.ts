@@ -4,16 +4,11 @@ import type { PoolRound } from '@myclash/types/tournament-format';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { countActiveRegistrations } from '../entrant-reads';
 import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset';
-import {
-  formatOfTournament,
-  isDrawn,
-  phaseOfRound,
-  poolPhasesOf,
-  poolsBefore,
-} from '../pool-phases';
+import { isDrawn, phaseOfRound, poolPhasesOf, poolsBefore } from '../pool-phases';
 import { planRoundWrites } from './plan-round-writes';
 import type { PrepareRoundDto } from './pool-rounds.dto';
 import { preparePoolRound, roundPoolsOf, writePoolRound } from './pool-round-writes';
+import { roundContext } from './round-context';
 import { plannedFighters, roundSizes } from './round-field';
 
 /** A plan that met a change meanwhile is made again, this many times at most. */
@@ -39,23 +34,10 @@ export class PrepareRoundService {
     dto: PrepareRoundDto,
   ): Promise<{ phaseId: string; pools: number; fighters: number }> {
     const db = this.supabase.service;
-    const [format, phases, stillIn] = await Promise.all([
-      formatOfTournament(db, tournamentId),
-      poolPhasesOf(db, tournamentId),
+    const [{ format }, stillIn] = await Promise.all([
+      roundContext(db, tournamentId, round),
       countActiveRegistrations(db, tournamentId),
     ]);
-    if (round < 2 || round > format.poolRounds) {
-      throw new ConflictException({
-        code: 'round_not_in_format',
-        message: `The Tournament has ${format.poolRounds} pool round(s): round ${round} is not one of them.`,
-      });
-    }
-    if (!phaseOfRound(phases, (round - 1) as PoolRound)) {
-      throw new ConflictException({
-        code: 'round_before_missing',
-        message: `Pool round ${round - 1} has no Pools yet: make it first.`,
-      });
-    }
     const fighters = plannedFighters(format, stillIn, round);
     const sizes = roundSizes(fighters, dto);
     const first = (await poolsBefore(db, tournamentId, round)) + 1;

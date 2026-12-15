@@ -7223,6 +7223,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/pool-rounds/{round}/draw': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Draw a pool round: who goes on, into its prepared Pools */
+    post: operations['BoutWritesController_drawRound'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/pools/{poolId}/members': {
     parameters: {
       query?: never;
@@ -13242,6 +13259,19 @@ export interface components {
     PrepareRoundDto: {
       poolCount?: number;
       targetSize?: number;
+    };
+    DrawRoundDto: {
+      /** @enum {string} */
+      how: 'balanced' | 'by-strength';
+      keepMetApart: boolean;
+      keepClubsApart: boolean;
+      tiePick?: string[];
+      poolCount?: number;
+      targetSize?: number;
+      again?: {
+        drawnAt: string;
+        discardScoredResults?: number;
+      };
     };
     AddPoolMemberDto: {
       /** Format: uuid */
@@ -24835,6 +24865,30 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['PrepareRoundDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  BoutWritesController_drawRound: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        round: '1' | '2' | '3';
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DrawRoundDto'];
       };
     };
     responses: {

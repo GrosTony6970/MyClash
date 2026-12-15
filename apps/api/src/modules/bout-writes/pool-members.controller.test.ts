@@ -36,6 +36,7 @@ const controller = new BoutWritesController(
     follow as never,
     follow as never,
     {} as never,
+    {} as never,
   ),
   supabase as never,
   {} as never,

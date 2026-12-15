@@ -8,8 +8,9 @@ import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import { FighterStatusService } from '../matches/fighter-status.service';
 import { MatchesService } from '../matches/matches.service';
 import { PhasesService } from '../phases/phases.service';
+import { DrawRoundService } from '../phases/pool-rounds/draw-round.service';
 import { PrepareRoundService } from '../phases/pool-rounds/prepare-round.service';
-import type { PrepareRoundDto } from '../phases/pool-rounds/pool-rounds.dto';
+import type { DrawRoundDto, PrepareRoundDto } from '../phases/pool-rounds/pool-rounds.dto';
 import type { PoolRound } from '@myclash/types/tournament-format';
 import type { CreateMatchDto } from '../matches/dto/matches.dto';
 import type { AddPoolMemberDto, GeneratePoolsDto } from '../phases/dto/phases.dto';
@@ -61,7 +62,23 @@ export class BoutWritesService {
     private readonly fighterStatus: FighterStatusService,
     private readonly teamStatus: TeamStatusService,
     private readonly rounds: PrepareRoundService,
+    private readonly draws: DrawRoundService,
   ) {}
+
+  /**
+   * A pool round drawn, or drawn again (S2 part 2), then the out entrants' follow (ruling 1375): a
+   * Fighter withdrawn while the draw ran has her new bouts forfeited by her status's follow. The
+   * referee check and the reminders come from the notes of 0311, within seconds.
+   */
+  async drawRound(tournamentId: string, round: PoolRound, dto: DrawRoundDto, userId: string) {
+    const written = await this.draws.drawRound(tournamentId, round, dto, userId);
+    const outFollowFailed = await this.followOut(
+      `Draw of pool round ${round} of Tournament ${tournamentId}`,
+      () => this.tournamentScope(tournamentId),
+      userId,
+    );
+    return { ...written, outFollowFailed };
+  }
 
   /**
    * A pool round prepared (S2 part 2): its Pools and bouts with nobody in them, so no out entrant

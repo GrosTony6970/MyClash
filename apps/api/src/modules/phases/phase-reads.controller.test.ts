@@ -102,6 +102,8 @@ function setUp(registrationsSeed: TableSeed) {
     phases as never,
     supabase as never,
     new OrganizationsService(supabase as never),
+    // No test here reads the pool rounds' cut.
+    {} as never,
   );
 }
 

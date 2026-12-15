@@ -10,7 +10,9 @@ import { bergerSchedule } from '@myclash/rules/scheduling';
  * total (`M07` beside `M1` sorts wrong where three SQL reads sort labels as text). Bouts too many
  * go; missing ones are added with no time. Pools too many go, the last ones first; a Pool that
  * would hold fewer than 2 goes (it has no bout, so it would never count as finished). New Pools
- * take the next numbers.
+ * take the next numbers. With the Fighters of a draw (`entrantIds`, the Pool's seat order), each
+ * Pool's seats are written and each bout takes the pair `bergerSchedule` gives it, home red,
+ * away blue (`poolBoutSides`'s order).
  */
 
 /** A Pool of the round as it stands, its bouts in label order. */
@@ -37,9 +39,14 @@ export interface RoundWrites {
     poolId: string | null;
     name: string;
     sortOrder: number;
+    /** The Pool's seats in order, written whole; null: not written (a preparation). */
+    members: string[] | null;
     removeBouts: string[];
-    /** The Pool's bouts after the write, in label order; a null id is a new bout. */
-    bouts: Array<{ boutId: string | null; label: string }>;
+    /**
+     * The Pool's bouts after the write, in label order; a null id is a new bout. With a draw, each
+     * names its two sides.
+     */
+    bouts: Array<{ boutId: string | null; label: string; red?: string; blue?: string }>;
   }>;
 }
 
@@ -59,9 +66,8 @@ export function planRoundWrites(
   const pools = wanted.map((pool, i) => {
     const number = firstNumber + i;
     const kept = sorted[i];
-    const labels = bergerSchedule(pool.size, { liceLabel: '1', poolLabel: String(number) }).map(
-      (bout) => bout.label,
-    );
+    const berger = bergerSchedule(pool.size, { liceLabel: '1', poolLabel: String(number) });
+    const seats = pool.entrantIds;
     // Labels of one Pool share their padding: text order is bout order.
     const bouts = [...(kept?.bouts ?? [])].sort((a, b) =>
       a.label < b.label ? -1 : a.label > b.label ? 1 : 0,
@@ -70,8 +76,13 @@ export function planRoundWrites(
       poolId: kept?.poolId ?? null,
       name: kept && !NUMBERED.test(kept.name) ? kept.name : `Pool ${number}`,
       sortOrder: number - 1,
-      removeBouts: bouts.slice(labels.length).map((bout) => bout.boutId),
-      bouts: labels.map((label, b) => ({ boutId: bouts[b]?.boutId ?? null, label })),
+      members: seats ? [...seats] : null,
+      removeBouts: bouts.slice(berger.length).map((bout) => bout.boutId),
+      bouts: berger.map((pair, b) => ({
+        boutId: bouts[b]?.boutId ?? null,
+        label: pair.label,
+        ...(seats ? { red: seats[pair.homeIndex]!, blue: seats[pair.awayIndex]! } : {}),
+      })),
     };
   });
   return {

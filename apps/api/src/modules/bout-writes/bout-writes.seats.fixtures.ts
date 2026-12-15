@@ -213,6 +213,7 @@ export function seatWorld(setup: SeatWorld) {
     fighters,
     teams,
     {} as never,
+    {} as never,
   );
   return {
     db,

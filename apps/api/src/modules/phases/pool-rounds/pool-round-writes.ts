@@ -36,7 +36,9 @@ export async function preparePoolRound(
 }
 
 /** `write_pool_round`'s answers (0315). */
-export type RoundWriteAnswer = 'done' | 'already_drawn' | 'stale';
+export type RoundWriteAnswer = 'done' | 'already_drawn' | 'not_over' | 'count_changed' | 'stale';
+
+const ANSWERS: readonly string[] = ['done', 'already_drawn', 'not_over', 'count_changed', 'stale'];
 
 /** Writes a round that exists, under its lock; with no draw, its Pools and bouts only. */
 export async function writePoolRound(
@@ -59,10 +61,10 @@ export async function writePoolRound(
     p_draw: args.draw,
   });
   if (error) throw databaseFailed('the call of write_pool_round', error);
-  if (data !== 'done' && data !== 'already_drawn' && data !== 'stale') {
+  if (typeof data !== 'string' || !ANSWERS.includes(data)) {
     throw new Error(`write_pool_round answered ${String(data)}`);
   }
-  return data;
+  return data as RoundWriteAnswer;
 }
 
 /** Numbers the Pools of every round not drawn after the rounds before it; how many moved. */

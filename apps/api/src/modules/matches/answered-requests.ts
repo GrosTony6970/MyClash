@@ -191,6 +191,18 @@ export async function closeResetRequests(
   }
 
   // The requests are closed by now: a lost audit line must not hide them from the telling.
+  await auditClosed(deps, closed, actorUserId, cause);
+  return closed;
+}
+
+/** The audit line of each request closed, the only trace once its row is gone. Never throws. */
+async function auditClosed(
+  deps: RequestClosureDeps,
+  closed: readonly ExchangeEditRequestRow[],
+  actorUserId: string | undefined,
+  cause: ResetCause,
+): Promise<void> {
+  const reason = correctionBoutReset();
   for (const request of closed) {
     const audit = await insertAuditLog(deps.supabase.service, {
       actorUserId: actorUserId ?? null,
@@ -203,8 +215,45 @@ export async function closeResetRequests(
       deps.logger.warn(`No audit row for request ${request.id}: ${audit.error.message}`);
     }
   }
-  return closed;
 }
+
+/**
+ * The requests still waiting on these bouts (S2 part 2, a new draw of a pool round): read BEFORE a
+ * write that deletes the bouts, which takes them with it (`ON DELETE CASCADE`, 0014). Nothing is
+ * closed: a write refused leaves them waiting. A failed read throws.
+ */
+export async function pendingRequestsOf(
+  deps: RequestClosureDeps,
+  matchIds: readonly string[],
+): Promise<ExchangeEditRequestRow[]> {
+  const rows: ExchangeEditRequestRow[] = [];
+  for (let i = 0; i < matchIds.length; i += IN_CHUNK) {
+    const { data, error } = await deps.supabase.service
+      .from('exchange_edit_requests')
+      .select('*')
+      .in('match_id', matchIds.slice(i, i + IN_CHUNK))
+      .eq('status', 'pending');
+    if (error) throw new Error(`The waiting correction requests were not read: ${error.message}`);
+    rows.push(...((data ?? []) as ExchangeEditRequestRow[]));
+  }
+  return rows;
+}
+
+/**
+ * The requests a done write deleted with their bouts: the audit line of each (`bout_deleted`), then
+ * who asked is told. Called only once the write answered `done`. Never throws.
+ */
+export async function recordDeletedRequests(
+  deps: RequestClosureDeps,
+  deleted: readonly ExchangeEditRequestRow[],
+  actorUserId: string | undefined,
+): Promise<void> {
+  await auditClosed(deps, deleted, actorUserId, 'bout_deleted');
+  await tellResetRequests(deps, deleted);
+}
+
+/** PostgREST puts `.in()` values in the URL: a round can hold several hundred bouts. */
+const IN_CHUNK = 200;
 
 /** Tell who asked for each request a reset closed. Never throws; one failed notice stops no other. */
 export async function tellResetRequests(

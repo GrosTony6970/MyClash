@@ -8,6 +8,8 @@ import { correctionWithNoReason } from '../notifications/notice-texts/notice-tex
 import {
   closeAnsweredRequests,
   closeResetRequests,
+  pendingRequestsOf,
+  recordDeletedRequests,
   tellApproved,
   tellRejected,
   tellResetRequests,
@@ -264,6 +266,19 @@ export class FrozenResultsGuard {
     cause: ResetCause = 'bout_reset',
   ): Promise<ExchangeEditRequestRow[]> {
     return closeResetRequests(this.closure, matchIds, actorUserId, cause);
+  }
+
+  /** The correction requests waiting on these bouts, read before a write deletes them. */
+  async pendingEditsOf(matchIds: readonly string[]): Promise<ExchangeEditRequestRow[]> {
+    return pendingRequestsOf(this.closure, matchIds);
+  }
+
+  /** The requests a done write deleted with their bouts: their audit lines, then who asked. */
+  async recordDeletedWithBouts(
+    deleted: readonly ExchangeEditRequestRow[],
+    actorUserId?: string,
+  ): Promise<void> {
+    await recordDeletedRequests(this.closure, deleted, actorUserId);
   }
 
   /** Tell who asked, once the reset has done its last step. Never throws. */

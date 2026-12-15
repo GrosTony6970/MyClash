@@ -63,7 +63,10 @@ function db() {
 
 describe('poolRoundStates', () => {
   it('round 1 drawn (its seated Fighters), round 2 prepared, round 3 missing', async () => {
-    const states = await poolRoundStates(db().service as never, T);
+    // Round 1 still has a bout to fight: no tie is read for round 2; round 3's round before is
+    // not over either (the ranking after it says so).
+    const notOver = async () => ({ roundOver: false }) as never;
+    const states = await poolRoundStates(db().service as never, notOver, T);
     expect(states.map((s) => [s.round, s.state, s.fighters, s.pools, s.boutsLeftBefore])).toEqual([
       [1, 'drawn', 4, 1, null],
       [2, 'prepared', 2, 1, 1],

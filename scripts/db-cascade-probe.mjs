@@ -93,6 +93,9 @@
  *   - preparing a pool round (0315, `lib/pool-round-draw-probe.mjs`): one write or none, its Pools
  *     numbered after the rounds before (a drawn round keeps its numbers), a stale plan writes
  *     nothing, the web roles run none of it, and two who prepare at once: the second is refused;
+ *   - drawing a pool round (0315, `lib/pool-round-draw-names-probe.mjs`): the first draw names its
+ *     bouts in place, a fought bout is replaced on its piste, time and referee, a draw that fails
+ *     leaves nothing, and two draws at once: the second reads `already_drawn`;
  *   - the club delete commits, queues the photo's keys, and leaves none of the seeded rows.
  * Each check counts itself; the probe fails when any fails, and when fewer ran than it declares.
  */
@@ -130,6 +133,7 @@ import {
   tombstonesAfterClubDelete,
 } from './lib/photo-tombstone-probe.mjs';
 import { photoAccountCases } from './lib/photo-account-probe.mjs';
+import { poolRoundDrawNamesCases } from './lib/pool-round-draw-names-probe.mjs';
 import { poolRoundDrawCases } from './lib/pool-round-draw-probe.mjs';
 import { poolRoundsCases } from './lib/pool-rounds-probe.mjs';
 import { teamKindRaces } from './lib/team-kind-race.mjs';
@@ -158,7 +162,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 409;
+const EXPECTED_CHECKS = 418;
 
 let checks = 0;
 const failures = [];
@@ -242,6 +246,7 @@ try {
     await refereeDutySwapCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolRoundsCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolRoundDrawCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await poolRoundDrawNamesCases({ databaseUrl, watch: sql, check, event: EVENT });
   } finally {
     await seedDeleted();
     await tombstonesAfterClubDelete(sql, check);

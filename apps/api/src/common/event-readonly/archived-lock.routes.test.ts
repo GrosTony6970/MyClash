@@ -193,7 +193,8 @@ describe('the archived-Event lock, API-wide', () => {
     // Tournament: an archived Event refuses it, a completed one is the service's (super admin).
     // 214: a pool round's "Prepare" `POST …/pool-rounds/:round/prepare` (S2 part 2, 0315), placed
     // by its Tournament and refused on a completed Event, as Generate Pools.
-    expect(placed).toHaveLength(214);
+    // 215: a pool round's "Draw" `POST …/pool-rounds/:round/draw` (0315), placed alike.
+    expect(placed).toHaveLength(215);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

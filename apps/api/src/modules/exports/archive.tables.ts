@@ -318,7 +318,12 @@ const TABLES = {
     // phases.service.ts stamps `config_json.bronzeSlotId`, which is a
     // bracket_slots.id inserted LATER. The id maps are all pre-seeded before
     // any row is rewritten precisely so this forward reference resolves.
-    json: [{ path: 'config_json.bronzeSlotId', map: 'bracketSlots' }],
+    json: [
+      { path: 'config_json.bronzeSlotId', map: 'bracketSlots' },
+      // A drawn pool round stores who was drawn and the names picked at a tie (0315).
+      { path: 'config_json.draw.field[]', map: 'registrations' },
+      { path: 'config_json.draw.tiePick[]', map: 'registrations' },
+    ],
   },
   pools: { key: 'pools', collect: { event: BY_PHASE, tournament: BY_PHASE }, idMap: 'pools' },
   pool_members: {

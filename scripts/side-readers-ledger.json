@@ -331,6 +331,11 @@
       "hits": 3,
       "why": "S2 part 2 (spec, call 11): the bracket's limit with several pool rounds counts the seats of the last round's Pools by Registration; a team Tournament has one pool round (0313's `tournaments_team_one_pool_round`) and counts its teams through `readTeamsForDraw` before this read"
     },
+    "apps/api/src/modules/phases/pool-rounds/draw-round-reads.ts": {
+      "verdict": "individual-only",
+      "hits": 4,
+      "why": "S2 part 2: the draw of a pool round keeps apart the pairs of Registrations that met in the earlier rounds; pool rounds are for individual Tournaments only (0313's `tournaments_team_one_pool_round`)"
+    },
     "apps/api/src/modules/phases/pool-rounds/round-states.ts": {
       "verdict": "individual-only",
       "hits": 2,
@@ -931,6 +936,11 @@
       "hits": 8,
       "why": "the trigger that notes a new name on a bout reads both kinds of each side, before and after: a side counts by its one id, a Registration or a team, and a note keeps which of the two it is"
     },
+    "packages/db/migrations/0315_prepare_and_draw_pool_rounds.sql": {
+      "verdict": "individual-only",
+      "hits": 13,
+      "why": "S2 part 2: the draw of a pool round writes each bout's two Registrations, and replaces a bout that had one with a new bout; pool rounds are for individual Tournaments only (0313's `tournaments_team_one_pool_round`), so a round's bout names no team"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,
@@ -1009,6 +1019,16 @@
       "verdict": "no-side-read",
       "hits": 4,
       "why": "stub rows the E2E server returns; reads no side"
+    },
+    "scripts/lib/pool-round-draw-names-probe.mjs": {
+      "verdict": "individual-only",
+      "hits": 3,
+      "why": "the probe of a pool round's draw (0315) reads the Registrations its bouts were given; pool rounds are for individual Tournaments only"
+    },
+    "scripts/lib/pool-round-draw-world.mjs": {
+      "verdict": "individual-only",
+      "hits": 2,
+      "why": "the probe's Tournament of pool rounds seats Registrations in a round 1 bout; pool rounds are for individual Tournaments only"
     },
     "scripts/lib/cascade-probe-tables.mjs": {
       "verdict": "no-side-read",

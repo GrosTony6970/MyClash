@@ -1,0 +1,233 @@
+/**
+ * Draw pool round 2 (`draw-round.service.ts`; S2 part 2, Task 11). Round 1 is over: Ann, Ben, Cleo
+ * and Dan, best first, in Pool 1. The format sends 2 on, into round 2's prepared Pool 2.
+ */
+import { ConflictException } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
+import { mockSupabase, type SupabaseRow } from '../../../common/testing/supabase-chain';
+import type { RankingAfter } from '../../pool-standings/pool-rounds.service';
+import { oneRoundAfter } from '../ranking-after.fixtures';
+import { DrawRoundService } from './draw-round.service';
+import type { RoundWrites } from './plan-round-writes';
+
+const T = 't-1';
+const FIELD = ['ann', 'ben', 'cleo', 'dan'];
+const format = (goOn: number) => ({
+  poolRounds: 2,
+  cuts: [{ goOn, by: 'overall' }],
+  ranking: 'last-round',
+});
+const DRAWN_AT = '2026-12-19T13:00:00Z';
+const ASK = { how: 'balanced' as const, keepMetApart: true, keepClubsApart: false };
+
+interface World {
+  goOn?: number;
+  roundOver?: boolean;
+  level?: boolean;
+  round2?: { drawn_at: string | null } | null;
+  answers?: string[];
+  out?: string[];
+}
+
+/** Round 1 (Pool 1, Ann v Ben fought) and round 2 as `w` asks, its Pool 2 one bout with nobody. */
+function tables(w: World): Record<string, { rows: SupabaseRow[] }> {
+  const round2 = w.round2 === undefined ? { drawn_at: null } : w.round2;
+  const out = w.out ?? [];
+  return {
+    tournaments: {
+      rows: [{ id: T, format_json: format(w.goOn ?? 2), events: { organization_id: 'org-1' } }],
+    },
+    phases: {
+      rows: [
+        { id: 'r1', tournament_id: T, type: 'pool', round: 1, drawn_at: null, config_json: {} },
+        ...(round2
+          ? [{ id: 'r2', tournament_id: T, type: 'pool', round: 2, config_json: {}, ...round2 }]
+          : []),
+      ],
+    },
+    registrations: {
+      rows: FIELD.map((id) => ({
+        id,
+        tournament_id: T,
+        status: out.includes(id) ? 'withdrawn' : 'registered',
+        out_since: out.includes(id) ? DRAWN_AT : null,
+        persons: { club_id: null },
+      })),
+    },
+    pools: {
+      rows: [
+        { id: 'pool-1', phase_id: 'r1', sort_order: 0, name: 'Pool 1', matches: [] },
+        {
+          id: 'pool-2',
+          phase_id: 'r2',
+          sort_order: 1,
+          name: 'Pool 2',
+          matches: [{ id: 'b1', match_number_label: 'L1-P2-M1' }],
+        },
+      ],
+    },
+    matches: {
+      rows: [
+        { id: 'm1', phase_id: 'r1', red_registration_id: 'ann', blue_registration_id: 'ben' },
+        { id: 'b1', phase_id: 'r2', status: 'scheduled' },
+      ],
+    },
+    audit_log: { rows: [] },
+  };
+}
+
+/** The ranking after round 1, Ben and Cleo level when `w.level`. */
+function rankingOf(w: World): RankingAfter {
+  const after = oneRoundAfter(FIELD, [{ poolId: 'pool-1', ids: FIELD }]);
+  return {
+    ...after,
+    roundOver: w.roundOver ?? true,
+    rows: after.rows.map((row) => ({
+      ...row,
+      levelWithAbove: Boolean(w.level) && row.entrantId === 'cleo',
+    })),
+  };
+}
+
+function world(w: World = {}) {
+  const writes: Array<{
+    writes: RoundWrites;
+    draw: Record<string, unknown> | null;
+    seen: unknown;
+  }> = [];
+  const answers = [...(w.answers ?? ['done'])];
+  const supabase = mockSupabase(tables(w), {
+    stamp_match_rules: () => ({ data: 'copy-1', error: null }),
+    write_pool_round: (args) => {
+      writes.push({
+        writes: args['p_writes'] as RoundWrites,
+        draw: args['p_draw'] as Record<string, unknown> | null,
+        seen: args['p_seen_drawn_at'],
+      });
+      return { data: answers.shift() ?? 'done', error: null };
+    },
+  });
+  const ranking = rankingOf(w);
+  const prepare = { prepareRound: vi.fn(async () => ({ phaseId: 'r2', pools: 1, fighters: 2 })) };
+  const frozen = {
+    pendingEditsOf: vi.fn(async () => [{ id: 'req-1', requested_by_user_id: 'u-9' }]),
+    recordDeletedWithBouts: vi.fn(async () => undefined),
+  };
+  const service = new DrawRoundService(
+    supabase as never,
+    { rankingAfter: vi.fn(async () => ranking) } as never,
+    prepare as never,
+    { assertOrgRole: vi.fn(async () => undefined) } as never,
+    frozen as never,
+  );
+  return { service, writes, prepare, frozen, supabase };
+}
+
+const codeOf = async (promise: Promise<unknown>) => {
+  const error = await promise.catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(ConflictException);
+  return (error as ConflictException).getResponse() as { code: string; ties?: unknown };
+};
+
+describe('the draw of round 2', () => {
+  it('writes the two who go on into Pool 2, in one write, and stores the draw', async () => {
+    const { service, writes } = world();
+    expect(await service.drawRound(T, 2, ASK, 'u-1')).toMatchObject({ fighters: 2, round: 2 });
+    expect(writes).toHaveLength(1);
+    const { writes: plan, draw, seen } = writes[0]!;
+    expect(plan.pools[0]!.members!.sort()).toEqual(['ann', 'ben']);
+    expect(plan.pools[0]!.bouts).toEqual([
+      expect.objectContaining({ boutId: 'b1', label: 'L1-P2-M1' }),
+    ]);
+    expect(draw).toMatchObject({ how: 'balanced', field: ['ann', 'ben'], tiePick: [] });
+    expect(seen).toBeNull();
+  });
+
+  it('Ann and Ben met in round 1: the draw counts the repeated bout, never refuses it', async () => {
+    const { service, writes } = world();
+    expect((await service.drawRound(T, 2, ASK, 'u-1')).repeatedBouts).toBe(1);
+    expect(writes[0]!.draw).toMatchObject({ repeatedBouts: 1 });
+  });
+
+  it('round 1 not over: 409 round_not_over, and nothing written', async () => {
+    const { service, writes } = world({ roundOver: false });
+    expect((await codeOf(service.drawRound(T, 2, ASK))).code).toBe('round_not_over');
+    expect(writes).toEqual([]);
+  });
+
+  it('a tie at the cut waits for the pick, naming its Fighters; the pick decides', async () => {
+    const waiting = await codeOf(world({ level: true }).service.drawRound(T, 2, ASK));
+    expect(waiting.code).toBe('tie_at_cut');
+    expect(waiting.ties).toEqual([
+      expect.objectContaining({ places: 1, entrantIds: ['ben', 'cleo'], names: ['ben', 'cleo'] }),
+    ]);
+    const { service, writes } = world({ level: true });
+    await service.drawRound(T, 2, { ...ASK, tiePick: ['cleo'] });
+    expect(writes[0]!.draw).toMatchObject({ field: ['ann', 'cleo'], tiePick: ['cleo'] });
+  });
+
+  it('a pick that no longer fits: 409 tie_pick_stale', async () => {
+    expect((await codeOf(world().service.drawRound(T, 2, { ...ASK, tiePick: ['dan'] }))).code).toBe(
+      'tie_pick_stale',
+    );
+  });
+
+  it('fewer still in than the places: everyone still in, no missing place named', async () => {
+    // 3 go on, Dan withdrew: Ann, Ben and Cleo, in one Pool of 3.
+    const { service, writes } = world({ goOn: 4, out: ['dan'] });
+    expect((await service.drawRound(T, 2, ASK)).fighters).toBe(3);
+    expect(writes[0]!.writes.pools[0]!.members!.sort()).toEqual(['ann', 'ben', 'cleo']);
+  });
+
+  it('nothing prepared: it prepares first, then draws', async () => {
+    const { service, prepare } = world({ round2: null });
+    await service.drawRound(T, 2, { ...ASK, poolCount: 1 }).catch(() => undefined);
+    expect(prepare.prepareRound).toHaveBeenCalledWith(
+      T,
+      2,
+      expect.objectContaining({ poolCount: 1 }),
+    );
+  });
+
+  it('a round drawn already: 409, and a new draw names the drawn_at it read', async () => {
+    const drawn = { round2: { drawn_at: DRAWN_AT } };
+    expect((await codeOf(world(drawn).service.drawRound(T, 2, ASK))).code).toBe(
+      'round_already_drawn',
+    );
+    expect(
+      (await codeOf(world().service.drawRound(T, 2, { ...ASK, again: { drawnAt: DRAWN_AT } })))
+        .code,
+    ).toBe('round_not_drawn');
+    const { service, writes } = world(drawn);
+    await service.drawRound(T, 2, { ...ASK, again: { drawnAt: DRAWN_AT } }, 'u-1');
+    expect(writes[0]!.seen).toBe(DRAWN_AT);
+  });
+
+  it('each answer of the write is its 409; a stale plan is made again, three times at most', async () => {
+    const code = async (answers: string[]) =>
+      (await codeOf(world({ answers }).service.drawRound(T, 2, ASK))).code;
+    expect(await code(['already_drawn'])).toBe('round_already_drawn');
+    expect(await code(['not_over'])).toBe('round_not_over');
+    expect(await code(['count_changed'])).toBe('scored_bouts_would_be_discarded');
+    expect(await code(['stale', 'stale', 'stale'])).toBe('round_changed_meanwhile');
+    const again = world({ answers: ['stale', 'done'] });
+    await again.service.drawRound(T, 2, ASK);
+    expect(again.writes).toHaveLength(2);
+  });
+
+  it('a new draw tells the authors of the requests its bouts took, only once it is done', async () => {
+    const drawn = { round2: { drawn_at: DRAWN_AT } };
+    const refused = world({ ...drawn, answers: ['count_changed'] });
+    await refused.service
+      .drawRound(T, 2, { ...ASK, again: { drawnAt: DRAWN_AT } })
+      .catch(() => undefined);
+    expect(refused.frozen.recordDeletedWithBouts).not.toHaveBeenCalled();
+    const done = world(drawn);
+    await done.service.drawRound(T, 2, { ...ASK, again: { drawnAt: DRAWN_AT } }, 'u-1');
+    expect(done.frozen.pendingEditsOf).toHaveBeenCalledWith(['b1']);
+    expect(done.frozen.recordDeletedWithBouts).toHaveBeenCalledWith(
+      [{ id: 'req-1', requested_by_user_id: 'u-9' }],
+      'u-1',
+    );
+  });
+});

@@ -5,7 +5,9 @@ import { assertTournamentMember } from '../../common/auth/event-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
 import { PhasesService } from './phases.service';
 import { bracketEntrantsOf } from './entrant-reads';
-import { poolRoundStates } from './pool-rounds/round-states';
+import { poolRoundStates, type RankingAfterRead } from './pool-rounds/round-states';
+// Value import ON PURPOSE: `import type` erases the DI metadata Nest needs.
+import { PoolRoundsService } from '../pool-standings/pool-rounds.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 
@@ -26,6 +28,7 @@ export class PhaseReadsController {
     private readonly phases: PhasesService,
     private readonly supabase: SupabaseService,
     private readonly organizations: OrganizationsService,
+    private readonly rounds: PoolRoundsService,
   ) {}
 
   /** Refuses anyone but a member of the Tournament's own club. */
@@ -61,7 +64,8 @@ export class PhaseReadsController {
     @Req() req: FastifyRequest,
   ) {
     await this.assertMember(req, tournamentId);
-    return poolRoundStates(this.supabase.service, tournamentId);
+    const rankingAfter: RankingAfterRead = (id, round) => this.rounds.rankingAfter(id, round);
+    return poolRoundStates(this.supabase.service, rankingAfter, tournamentId);
   }
 
   /** GET /api/v1/tournaments/:tournamentId/pools-with-matches */

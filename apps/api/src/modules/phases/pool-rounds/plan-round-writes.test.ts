@@ -74,6 +74,28 @@ describe('planRoundWrites', () => {
     expect(plan.pools[0]!.bouts[0]!.label).toBe('L1-P4-M1');
   });
 
+  it('a draw writes the seats, and each bout takes its Berger pair, home red, away blue', () => {
+    const plan = planRoundWrites(
+      [prepared(5, 3)],
+      [{ size: 3, entrantIds: ['ann', 'bob', 'cy'] }],
+      5,
+    );
+    const pool = plan.pools[0]!;
+    expect(pool.members).toEqual(['ann', 'bob', 'cy']);
+    const pairs = bergerSchedule(3, { liceLabel: '1', poolLabel: '5' });
+    const seats = ['ann', 'bob', 'cy'];
+    expect(pool.bouts).toEqual(
+      pairs.map((pair, i) => ({
+        boutId: `p5-b${i + 1}`,
+        label: pair.label,
+        red: seats[pair.homeIndex],
+        blue: seats[pair.awayIndex],
+      })),
+    );
+    // A preparation writes no seat.
+    expect(planRoundWrites([prepared(5, 3)], sizes(3), 5).pools[0]!.members).toBeNull();
+  });
+
   it('a Pool that would hold fewer than 2 goes', () => {
     const plan = planRoundWrites([prepared(5, 4), prepared(6, 4)], sizes(4, 1), 5);
     expect(plan.removePools).toEqual(['pool-6']);

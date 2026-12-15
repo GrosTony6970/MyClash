@@ -20,9 +20,19 @@ const WRITERS = [
   'removePoolMember',
   'createMatch',
   'prepareRound',
+  'drawRound',
 ];
 const CALL = new RegExp(`([\\w$.]*)\\.(${WRITERS.join('|')})\\(`, 'g');
 const RECEIVERS = new Set(['boutWrites', 'this.boutWrites']);
+/**
+ * A writer called inside another writer that `BoutWritesService` wraps, each with its reason. The
+ * draw of a pool round prepares the round first when nothing is prepared (bouts with no side): one
+ * draw, followed once by `BoutWritesService.drawRound`.
+ */
+const INSIDE: Readonly<Record<string, string>> = {
+  'modules/phases/pool-rounds/draw-round.service.ts this.prepare.prepareRound(':
+    'the draw prepares its round first, inside the draw BoutWritesService wraps',
+};
 
 /** The API's source files: tests and their doubles (fixtures, harnesses, `testing/`) left out. */
 function sources(dir: string, found: string[] = []): string[] {
@@ -54,6 +64,13 @@ function callsIn(file: string): Array<{ at: string; receiver: string; writer: st
 const calls = sources(SRC).flatMap(callsIn);
 
 describe('the five writers of Pool bouts have one caller (Call 17)', () => {
+  it('finds each call allowed inside another writer, so the list cannot rot', () => {
+    const found = new Set(
+      calls.map((call) => `${call.at.replace(/:\d+$/, '')} ${call.receiver}.${call.writer}(`),
+    );
+    expect(Object.keys(INSIDE).filter((key) => !found.has(key))).toEqual([]);
+  });
+
   it('finds each writer called in its owner, so an empty scan cannot pass', () => {
     const owned = calls.filter((call) => call.at.startsWith(`${OWNER}:`)).map((c) => c.writer);
     expect([...new Set(owned)].sort()).toEqual([...WRITERS].sort());
@@ -62,7 +79,8 @@ describe('the five writers of Pool bouts have one caller (Call 17)', () => {
   it('calls a writer nowhere else but through `boutWrites`', () => {
     const strays = calls
       .filter((call) => !call.at.startsWith(`${OWNER}:`) && !RECEIVERS.has(call.receiver))
-      .map((call) => `${call.at} ${call.receiver}.${call.writer}(`);
+      .map((call) => `${call.at} ${call.receiver}.${call.writer}(`)
+      .filter((call) => !(call.replace(/:\d+ /, ' ') in INSIDE));
     expect(
       strays,
       'these call a Pool bout writer around BoutWritesService, so no out entrant is followed ' +

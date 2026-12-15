@@ -1,0 +1,98 @@
+/**
+ * The tie a draw waits for, and whether a drawn round still agrees (`round-states.ts`; spec
+ * "Who goes on", call 5). Round 1 is over: Ann, Ben, Cleo and Dan, best first; 2 go on overall.
+ */
+import { describe, expect, it } from 'vitest';
+import { mockSupabase } from '../../../common/testing/supabase-chain';
+import type { RankingAfter } from '../../pool-standings/pool-rounds.service';
+import { oneRoundAfter } from '../ranking-after.fixtures';
+import { poolRoundStates } from './round-states';
+
+const T = 't-1';
+const TWO = { poolRounds: 2, cuts: [{ goOn: 2, by: 'overall' }], ranking: 'last-round' };
+const FIELD = ['ann', 'ben', 'cleo', 'dan'];
+
+/** The ranking after round 1, Ben and Cleo level when `level`. */
+function after(level = false, order = FIELD): RankingAfter {
+  const ranking = oneRoundAfter(order, [{ poolId: 'pool-1', ids: order }]);
+  return {
+    ...ranking,
+    rows: ranking.rows.map((row) => ({
+      ...row,
+      levelWithAbove: level && row.entrantId === 'cleo',
+    })),
+  };
+}
+
+const registered = FIELD.map((id) => ({ id, tournament_id: T, status: 'registered' }));
+
+function db(round2: { drawn_at: string | null; draw?: object }, registrations = registered) {
+  return mockSupabase({
+    tournaments: { rows: [{ id: T, format_json: TWO, weapon: 'longsword' }] },
+    phases: {
+      rows: [
+        { id: 'r1', tournament_id: T, type: 'pool', round: 1, drawn_at: null, config_json: {} },
+        {
+          id: 'r2',
+          tournament_id: T,
+          type: 'pool',
+          round: 2,
+          drawn_at: round2.drawn_at,
+          config_json: round2.draw ? { draw: round2.draw } : {},
+        },
+      ],
+    },
+    registrations: { rows: registrations },
+    pools: { rows: [] },
+    matches: { rows: [{ id: 'm1', phase_id: 'r1', status: 'completed' }] },
+  });
+}
+
+const stateOf = async (round2: { drawn_at: string | null; draw?: object }, ranking: RankingAfter) =>
+  (await poolRoundStates(db(round2).service as never, async () => ranking, T))[1]!;
+
+describe('a round not drawn', () => {
+  it('names the tie at the cut that waits for a pick', async () => {
+    const state = await stateOf({ drawn_at: null }, after(true));
+    expect(state.ties).toEqual([{ poolId: null, places: 1, entrantIds: ['ben', 'cleo'] }]);
+    expect(state.agrees).toBeNull();
+  });
+
+  it('no tie: nothing to pick', async () => {
+    expect((await stateOf({ drawn_at: null }, after())).ties).toEqual([]);
+  });
+});
+
+describe('a drawn round', () => {
+  const drawn = (field: string[], tiePick: string[] = []) => ({
+    drawn_at: '2026-12-19T13:00:00Z',
+    draw: { field, tiePick, repeatedBouts: 1 },
+  });
+
+  it('agrees while who goes on is who was drawn, and says its repeated bouts', async () => {
+    const state = await stateOf(drawn(['ann', 'ben']), after());
+    expect(state.agrees).toEqual({ agrees: true });
+    expect(state.repeatedBouts).toBe(1);
+  });
+
+  it('a corrected result put Cleo above Ben: no longer agrees, and says who', async () => {
+    const state = await stateOf(drawn(['ann', 'ben']), after(false, ['ann', 'cleo', 'ben', 'dan']));
+    expect(state.agrees).toEqual({ agrees: false, shouldBeIn: ['cleo'], shouldNotBeIn: ['ben'] });
+  });
+
+  it('a tie decided by the stored pick still agrees', async () => {
+    const state = await stateOf(drawn(['ann', 'cleo'], ['cleo']), after(true));
+    expect(state.agrees).toEqual({ agrees: true });
+  });
+
+  it('a drawn Fighter who withdrew since counts as in: no "no longer agrees" for it', async () => {
+    const benOut = registered.map((row) =>
+      row.id === 'ben'
+        ? { ...row, status: 'withdrawn', out_since: '2026-12-19T14:00:00Z' }
+        : { ...row, out_since: null },
+    );
+    const out = db(drawn(['ann', 'ben']), benOut);
+    const [, state] = await poolRoundStates(out.service as never, async () => after(), T);
+    expect(state!.agrees).toEqual({ agrees: true });
+  });
+});

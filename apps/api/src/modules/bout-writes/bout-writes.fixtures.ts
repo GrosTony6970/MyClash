@@ -250,6 +250,7 @@ export function boutWritesWorld(kind: Kind, opts: WorldOptions = {}) {
     fighters,
     teams,
     {} as never,
+    {} as never,
   );
   const dto = kind === 'team' ? ({ poolCount: 1, teamSpread: 'seed' } as const) : { poolCount: 1 };
   return {

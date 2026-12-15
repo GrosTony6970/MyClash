@@ -1,5 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { PoolRound, PoolRoundState } from '@myclash/types/tournament-format';
+import { PickDoesNotFit } from '@myclash/rules/results';
+import type {
+  PoolRound,
+  PoolRoundAgreement,
+  PoolRoundState,
+  PoolRoundTie,
+  TournamentFormat,
+} from '@myclash/types/tournament-format';
+import type { RankingAfter } from '../../pool-standings/pool-rounds.service';
 import { databaseFailed } from '../../../common/database-failed';
 import { roundCodeFromMatchRow } from '../../matches/round-code.helper';
 import { countActiveRegistrations } from '../entrant-reads';
@@ -10,7 +18,13 @@ import {
   poolPhasesOf,
   type PoolPhase,
 } from '../pool-phases';
+import { outSinceByEntrantOf } from '../out-entrants';
+import { roundAgreement } from './round-agreement';
+import { roundCut } from './round-cut';
 import { plannedFighters } from './round-field';
+
+/** The ranking after a round: `PoolRoundsService.rankingAfter`. */
+export type RankingAfterRead = (tournamentId: string, round: PoolRound) => Promise<RankingAfter>;
 
 /** The bout statuses that end a bout. */
 const ENDED = '(completed,voided)';
@@ -24,18 +38,25 @@ interface PoolRow {
 /**
  * Each pool round of the format as the Pools page shows it (S2 part 2, Task 10): missing, prepared
  * or drawn, its Fighters and Pools, the bouts left in the round before, and the codes of its bouts
- * with no time. The tie, the agreement and the repeated bouts come with the draw (Task 11).
+ * with no time. A round not drawn whose round before is over names the ties that wait for a pick;
+ * a drawn round says whether it still agrees with who goes on now, and its repeated bouts.
  */
 export async function poolRoundStates(
   db: SupabaseClient,
+  rankingAfter: RankingAfterRead,
   tournamentId: string,
 ): Promise<PoolRoundState[]> {
-  const [format, phases, stillIn, weapon] = await Promise.all([
+  const [format, phases, stillIn, weapon, out] = await Promise.all([
     formatOfTournament(db, tournamentId),
     poolPhasesOf(db, tournamentId),
     countActiveRegistrations(db, tournamentId),
     weaponOf(db, tournamentId),
+    outSinceByEntrantOf(db, tournamentId, 'individual'),
   ]);
+  const cutOf = (round: PoolRound, phase: PoolPhase | undefined, left: number | null) =>
+    round === 1 || left !== 0
+      ? Promise.resolve({ ties: [], agrees: null })
+      : cutState(rankingAfter, { tournamentId, format, round, phase, out: new Set(out.keys()) });
   const rounds = Array.from({ length: format.poolRounds }, (_, i) => (i + 1) as PoolRound);
   return Promise.all(
     rounds.map(async (round): Promise<PoolRoundState> => {
@@ -46,6 +67,8 @@ export async function poolRoundStates(
         round === 1 ? Promise.resolve(null) : boutsLeft(db, before),
       ]);
       const drawn = phase !== undefined && isDrawn(phase);
+      const { ties, agrees } = await cutOf(round, phase, boutsLeftBefore);
+      const record = drawRecordOf(phase);
       return {
         round,
         state: !phase ? 'missing' : drawn ? 'drawn' : 'prepared',
@@ -54,13 +77,59 @@ export async function poolRoundStates(
           : plannedFighters(format, stillIn, round),
         pools: pools.length,
         boutsLeftBefore,
-        ties: [],
-        agrees: null,
-        repeatedBouts: null,
+        ties,
+        agrees,
+        repeatedBouts: drawn && round > 1 ? record.repeatedBouts : null,
         boutsWithoutTime: withoutTime(pools, weapon),
       };
     }),
   );
+}
+
+/** The draw a round stores (`config_json.draw`, 0315): who was drawn, the pick, the pairs met. */
+function drawRecordOf(phase: PoolPhase | undefined) {
+  const draw = (phase?.config['draw'] ?? {}) as {
+    field?: string[];
+    tiePick?: string[];
+    repeatedBouts?: number;
+  };
+  return {
+    field: draw.field ?? [],
+    tiePick: draw.tiePick ?? [],
+    repeatedBouts: draw.repeatedBouts ?? 0,
+  };
+}
+
+/**
+ * The tie a draw waits for (a round not drawn), or whether a drawn round still agrees with who goes
+ * on now: read with its stored pick, its drawn Fighters who went out since counted as in.
+ */
+async function cutState(
+  rankingAfter: RankingAfterRead,
+  at: {
+    tournamentId: string;
+    format: TournamentFormat;
+    round: PoolRound;
+    phase: PoolPhase | undefined;
+    out: Set<string>;
+  },
+): Promise<{ ties: PoolRoundTie[]; agrees: PoolRoundAgreement | null }> {
+  const after = await rankingAfter(at.tournamentId, (at.round - 1) as PoolRound);
+  if (!after.roundOver) return { ties: [], agrees: null };
+  if (!at.phase || !isDrawn(at.phase)) {
+    const cut = roundCut(after, at.format, at.round, at.out);
+    return { ties: cut.ties, agrees: null };
+  }
+  const { field, tiePick } = drawRecordOf(at.phase);
+  const drawn = new Set(field);
+  const out = new Set([...at.out].filter((id) => !drawn.has(id)));
+  try {
+    const cut = roundCut(after, at.format, at.round, out, tiePick);
+    return { ties: [], agrees: roundAgreement(field, cut.ties.length > 0 ? null : cut.entrantIds) };
+  } catch (error) {
+    if (!(error instanceof PickDoesNotFit)) throw error;
+    return { ties: [], agrees: roundAgreement(field, null) };
+  }
 }
 
 async function weaponOf(db: SupabaseClient, tournamentId: string): Promise<string | null> {
