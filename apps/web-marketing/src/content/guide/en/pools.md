@@ -71,7 +71,8 @@ lower pools (empty: everyone else still in). Then pick what the lower pools are 
 
 - **Places only:** the next round, or the bracket, takes the upper level alone.
 - **Seats for the Lower Pools:** a **Number of seats** of the next round, or the bracket's last
-  seeds, go to the best of the lower pools.
+  seeds, go to the best of the lower pools. If a fighter withdraws before her first bracket bout,
+  her seat goes to the next fighter of her own level.
 - **One common table:** the next round, or the bracket, reads both levels as one table.
 
 On the Pools page, **Prepare round 2** then asks for the upper pools (**Number of Pools**) and the

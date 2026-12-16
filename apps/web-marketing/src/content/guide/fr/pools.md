@@ -77,7 +77,8 @@ poules de niveau inférieur :
 
 - **Places seulement :** le tour suivant, ou le tableau, prend le niveau supérieur seul.
 - **Places pour le niveau inférieur :** un **Nombre de places** du tour suivant, ou les dernières
-  têtes de série du tableau, vont aux meilleurs des poules de niveau inférieur.
+  têtes de série du tableau, vont aux meilleurs des poules de niveau inférieur. Si un combattant
+  se retire avant son premier combat du tableau, sa place va au suivant de son propre niveau.
 - **Un classement commun :** le tour suivant, ou le tableau, lit les deux niveaux comme un seul
   classement.
 

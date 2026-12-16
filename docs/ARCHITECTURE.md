@@ -5022,7 +5022,9 @@ earlier round asks no fill. The bracket is never larger than the last round: bef
 
 When the last round has levels (S2 part 3), the seats follow its way back through `stepField`:
 `places` seats the Upper level alone, `seats` gives the Lower Pools that many of the last seeds,
-`common` reads both levels as one table. "By Pool place" reads the Upper Pools only. Two settings
+`common` reads both levels as one table. With `seats`, each level keeps its seats: a Fighter out
+gives hers to the next Fighter of her own level, and to the other level only when hers has nobody
+left (ruling 61, `seatsByLevel`). "By Pool place" reads the Upper Pools only. Two settings
 are refused before the fill (`tiersSeatingRefusal`, reason `tiers_cannot_seed`): Lower seats that
 would fill the whole bracket (`lower_seats_fill_bracket`), and seats for the Lower Pools with "By
 Pool place" (`pool_place_with_lower_seats`).

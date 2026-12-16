@@ -4,9 +4,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { RankingAfter } from '../pool-standings/pool-rounds.service';
+import type { SeedLayout } from '@myclash/rules/results';
 import {
   lastRoundGate,
   lastRoundPools,
+  lastRoundSeating,
   lastRoundSeeds,
   tiersSeatingRefusal,
 } from './last-round-seeding';
@@ -148,6 +150,42 @@ describe('the bracket after a round with levels', () => {
     expect(lastRoundPools(tieredAfter({ way: 'common' })).map((pool) => pool.poolId)).toEqual([
       'pool-5',
       'pool-6',
+    ]);
+  });
+
+  /** The 4 seats, seeded overall, with `out` Fighters out since the bracket was made. */
+  const seated = (back: object, out: string[]) =>
+    ids(
+      lastRoundSeating(
+        tieredAfter(back),
+        { seatCount: 4, seedingMode: 'overall', layout: { slots: [] } as unknown as SeedLayout },
+        { madeWith: new Set(out), outBefore: new Set() },
+      ).rankings,
+    ).slice(0, 4);
+
+  it('ruling 61: Eve, a Lower seat, withdraws: the next Lower Fighter takes it, not Cleo', () => {
+    expect(seated({ way: 'seats', seats: 2 }, ['eve'])).toEqual(['ada', 'ben', 'fay', 'gus']);
+  });
+
+  it('ruling 61: Ben, an Upper seat, withdraws: the next Upper Fighter takes it, Lower stay last', () => {
+    expect(seated({ way: 'seats', seats: 2 }, ['ben'])).toEqual(['ada', 'cleo', 'eve', 'fay']);
+  });
+
+  it('ruling 61: no Lower Fighter left, the Lower seats go to the next Upper ones', () => {
+    expect(seated({ way: 'seats', seats: 2 }, LOWER)).toEqual(['ada', 'ben', 'cleo', 'dan']);
+  });
+
+  it('ruling 61: no Upper Fighter left, the Upper seats go to the best Lower ones', () => {
+    expect(seated({ way: 'seats', seats: 2 }, UPPER)).toEqual(['eve', 'fay', 'gus', 'hal']);
+  });
+
+  it('ruling 1364 still holds: an out Fighter keeps her seat when nobody can take it', () => {
+    const everyoneElse = ['cleo', 'dan', 'fay', 'gus', 'hal'];
+    expect(seated({ way: 'seats', seats: 2 }, ['eve', ...everyoneElse])).toEqual([
+      'ada',
+      'ben',
+      'eve',
+      'fay',
     ]);
   });
 

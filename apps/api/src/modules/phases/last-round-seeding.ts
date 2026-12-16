@@ -20,12 +20,17 @@ import { isDrawn, phaseOfRound } from './pool-phases';
  * seats as the next step): places only, the Upper Fighters alone; seats, the Upper Fighters then
  * the best Lower ones at the last seeds; one common table, its order. The fill never waits for a
  * tie (`wait: false`, as today), and a Fighter out is left to `seatRankingInTiers` (rulings 1364,
- * 1365): she is in the order, the tiers replace her.
+ * 1365): she is in the order, the tiers replace her. With seats, by a Fighter of her own level
+ * (ruling 61, `seatsByLevel`).
  */
 
 /** The way back of the levels the last round was drawn with; null without levels. */
 const backOf = (after: RankingAfter): WayBack | null =>
   after.format.cuts[after.round - 2]?.tiers?.back ?? null;
+
+/** Ids in order, ranked 1…n. */
+const ranked = (ids: readonly string[]): RankedEntrant[] =>
+  ids.map((entrantId, i) => ({ rank: i + 1, entrantId }));
 
 /** Whether the last round can seed: missing or not drawn is "not finished", as open Pools are. */
 export function lastRoundGate(after: RankingAfter): 'ready' | 'no_pool_data' | 'not_finished' {
@@ -39,8 +44,6 @@ export function lastRoundGate(after: RankingAfter): 'ready' | 'no_pool_data' | '
 export function lastRoundSeeds(after: RankingAfter, seatCount: number): RankedEntrant[] {
   const inRound = after.rows.filter((row) => row.lastRound === after.round);
   const back = backOf(after);
-  const ranked = (ids: readonly string[]) =>
-    ids.map((entrantId, i) => ({ rank: i + 1, entrantId }));
   if (back === null) return ranked(inRound.map((row) => row.entrantId));
   const field = stepField({
     order: after.rows,
@@ -59,6 +62,39 @@ export function lastRoundSeeds(after: RankingAfter, seatCount: number): RankedEn
       ? left(after.commonRows)
       : left(inRound).filter((row) => back.way === 'seats' || row.tier === 'upper');
   return ranked([...field.upper, ...tail.map((row) => row.entrantId)]);
+}
+
+/**
+ * The seats when the Lower Pools have bracket seats (ruling 61): each level keeps its own. A
+ * Fighter out gives her seat to the next Fighter of her level; a level with nobody left gives it
+ * to the other (call 4). The Upper seats are filled first, then the Lower ones, still the last
+ * seeds. Each part is one `seatRankingInTiers`, so a Fighter out keeps her seat when nobody still
+ * in can take it (ruling 1364), and the Lower part reads everyone the Upper part left.
+ */
+function seatsByLevel(
+  after: RankingAfter,
+  seeds: RankedEntrant[],
+  movable: OutTiers,
+  seatCount: number,
+): RankedEntrant[] {
+  const tierOf = new Map(after.rows.map((row) => [row.entrantId, row.tier]));
+  const of = (tier: 'upper' | 'lower', skip: ReadonlySet<string> = new Set()) =>
+    seeds.map((seed) => seed.entrantId).filter((id) => tierOf.get(id) === tier && !skip.has(id));
+  const upperSeats = seeds.slice(0, seatCount).filter((s) => tierOf.get(s.entrantId) === 'upper');
+  const upper = seatRankingInTiers(
+    ranked([...of('upper'), ...of('lower')]),
+    movable,
+    upperSeats.length,
+  )
+    .slice(0, upperSeats.length)
+    .map((row) => row.entrantId);
+  const taken = new Set(upper);
+  const lower = seatRankingInTiers(
+    ranked([...of('lower', taken), ...of('upper', taken)]),
+    movable,
+    seatCount - upper.length,
+  );
+  return ranked([...upper, ...lower.map((row) => row.entrantId)]);
 }
 
 /**
@@ -116,6 +152,9 @@ export function lastRoundSeating(
 ): { rankings: RankedEntrant[]; placementExhaustive?: boolean } {
   const seeds = lastRoundSeeds(after, ask.seatCount);
   if (ask.seedingMode !== 'by-pool-place') {
+    if (backOf(after)?.way === 'seats') {
+      return { rankings: seatsByLevel(after, seeds, movable, ask.seatCount) };
+    }
     return { rankings: seatRankingInTiers(seeds, movable, ask.seatCount) };
   }
   const overallRank = new Map(seeds.map((r) => [r.entrantId, r.rank]));
