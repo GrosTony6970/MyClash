@@ -5,102 +5,86 @@
   dashboard's store as files/index.html by a watched session only; the morning run never writes
   it. Every figure comes from a calc over the `snapshot` dataset, which the run uploads each
   morning. Server text (problems, notes, log lines) is set with textContent only. `links.js` is
-  the store's own file, never the repo's: it holds the operator's outside links.
+  the store's own file, never the repo's: it holds the operator's outside links. `mc.css` is the
+  page's look, kept beside it here and stored as files/mc.css.
 -->
-<style>
-  .mc { display: grid; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
-  .mc h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
-  .mc h2 { font-size: var(--cds-font-size-heading); margin: 0 0 var(--cds-gap-sm); }
-  .mc-lead { margin: 0; font-size: var(--cds-font-size-body); }
-  .mc-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-  .mc-nav { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); }
-  .mc-nav a { padding: var(--cds-pad-xs) var(--cds-pad-sm); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); color: var(--color-fg); text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
-  .mc-nav a[aria-current="page"] { background: var(--color-panel); font-weight: var(--cds-font-weight-medium); }
-  .mc-nav a:focus-visible, .mc-box:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
-  .mc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--cds-gap-md); }
-  .mc-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
-  .mc-tile b { display: block; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; }
-  .mc-band { padding: var(--cds-pad-md) var(--cds-pad-lg); border-radius: var(--cds-radius); border: 1px solid var(--color-border-line); }
-  .mc-band p { margin: 0; }
-  .mc-list { margin: 0; padding-left: 1.2em; }
-  .mc-list li { margin: 0.2em 0; overflow-wrap: anywhere; }
-  .mc-scroll { overflow-x: auto; }
-  .mc table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-  .mc th, .mc td { text-align: left; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
-  .mc th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-  .mc-ok { color: var(--color-ok); }
-  .mc-warn { color: var(--color-warn); }
-  .mc-bad { color: var(--color-bad); font-weight: var(--cds-font-weight-medium); }
-  .mc-log { font-family: ui-monospace, monospace; font-size: var(--cds-font-size-caption); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .mc-map { position: relative; min-height: 420px; }
-  .mc-map svg { display: block; width: 100%; height: auto; }
-  .mc-box { cursor: pointer; }
-  .mc-box rect { fill: var(--color-panel); stroke-width: 2; }
-  .mc-box text { fill: var(--color-fg); font-size: 12px; pointer-events: none; }
-  .mc-box .mc-sub { fill: var(--color-fg-muted); font-size: 11px; }
-  .mc-link { stroke: var(--cds-chart-grid); stroke-width: 1.5; }
-  .mc-link-label { fill: var(--cds-text-secondary); font-size: 11px; }
-  .mc-dim { opacity: 0.2; }
-  .mc-panel { margin-top: var(--cds-gap-md); }
-  .mc-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--cds-gap-xs) var(--cds-gap-md); margin: 0; }
-  .mc-panel dt { color: var(--color-fg-muted); }
-  .mc-panel dd { margin: 0; overflow-wrap: anywhere; }
-  .mc-switch { display: inline-flex; align-items: center; gap: var(--cds-gap-xs); min-height: 44px; }
-  .mc-switch input { width: 20px; height: 20px; }
-  @media (max-width: 600px) { .mc table { font-size: var(--cds-font-size-caption); } }
-  @media print { .mc section[hidden] { display: block !important; break-before: page; } .mc-nav { display: none; } }
-</style>
+<link rel="stylesheet" href="mc.css">
 
 <div class="mc">
+ <div class="mc-frame">
+  <aside class="mc-side">
+    <div class="mc-brand">
+      <b>MyClash server</b>
+      <span class="mc-mono">production · <span data-draw="running-commit" data-source="facts" data-field="commit" data-row="0">—</span></span>
+      <span class="mc-small">Read <span data-draw="built-at" data-source="overview" data-field="builtAt" data-row="0">—</span></span>
+    </div>
+    <nav class="mc-nav" id="mc-nav" aria-label="Dashboard pages">
+      <a href="#overview"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg><span>Overview</span><span class="mc-badge" data-draw="nav-problems" data-source="nav" data-field="problems" data-row="0"></span></a>
+      <p class="mc-group">Server</p>
+      <a href="#map"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg><span>Map</span></a>
+      <a href="#health"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span>Health</span><span class="mc-badge" data-draw="nav-unhealthy" data-source="nav" data-field="unhealthy" data-row="0"></span></a>
+      <a href="#containers"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/></svg><span>Containers</span><span class="mc-badge" data-draw="nav-running" data-source="nav" data-field="running" data-row="0"></span></a>
+      <a href="#host"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></svg><span>Host and storage</span></a>
+      <a href="#backups"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span>Backups</span></a>
+      <a href="#certificates"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg><span>Certificates</span><span class="mc-badge" data-draw="nav-cert" data-source="nav" data-field="certDays" data-row="0"></span></a>
+      <a href="#logs"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg><span>Logs</span><span class="mc-badge" data-draw="nav-logs" data-source="nav" data-field="logErrors" data-row="0"></span></a>
+      <p class="mc-group">Security</p>
+      <a href="#cve"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span>Vulnerabilities (CVE)</span><span class="mc-badge" data-draw="nav-cve" data-source="cveSummary" data-field="toHandle" data-row="0"></span></a>
+      <p class="mc-group">Tracking</p>
+      <a href="#run"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span>Run</span></a>
+    </nav>
+  </aside>
+
+  <div class="mc-main">
   <header id="mc-top">
+    <p class="mc-eyebrow">Operations report · MyClash</p>
     <h1 id="mc-title">MyClash server</h1>
-    <p class="mc-lead" id="mc-verdict">The last run: <b data-draw="verdict" data-source="overview" data-field="verdict" data-row="0" class="dash-skeleton">—</b></p>
-    <p class="mc-muted">Read at <span data-draw="built-at" data-source="overview" data-field="builtAt" data-row="0">—</span> (Paris) by the MyClash ops run, after its email. <span data-draw="uptime-link" id="mc-uptime"></span></p>
+    <p class="mc-facts" id="mc-facts">
+      <span><b data-draw="fact-system" data-source="facts" data-field="system" data-row="0">—</b> · <b data-draw="fact-cpus" data-source="facts" data-field="cpus" data-row="0">—</b> CPUs · <b data-draw="fact-memory" data-source="facts" data-field="memoryGb" data-row="0">—</b> GB of memory</span>
+      <span>PostgreSQL <b data-draw="fact-postgres" data-source="facts" data-field="postgres" data-row="0">—</b></span>
+      <span>Docker <b data-draw="fact-docker" data-source="facts" data-field="docker" data-row="0">—</b></span>
+      <span>Commit <b class="mc-mono" data-draw="running-commit" data-source="facts" data-field="commit" data-row="0">—</b></span>
+      <span>Read <b data-draw="built-at" data-source="overview" data-field="builtAt" data-row="0">—</b> (Paris)</span>
+      <span data-draw="uptime-link" id="mc-uptime"></span>
+    </p>
   </header>
 
-  <nav class="mc-nav" id="mc-nav" aria-label="Dashboard pages">
-    <a href="#overview">Overview</a>
-    <a href="#map">Map</a>
-    <a href="#health">Health</a>
-    <a href="#containers">Containers</a>
-    <a href="#backups">Backups</a>
-    <a href="#certificates">Certificates</a>
-    <a href="#host">Host</a>
-    <a href="#logs">Logs</a>
-    <a href="#cve">CVE</a>
-    <a href="#run">Run</a>
-  </nav>
-
   <section id="overview" class="mc-page">
+    <h2 class="mc-h">Overview</h2>
+    <p class="mc-lead">The server as the MyClash ops run read it, after its email. Problems waiting for you: <b data-draw="problems-count" data-source="overview" data-field="problems" data-row="0" class="dash-skeleton">—</b>. Click a cell to open its page.</p>
+    <p class="mc-lead" id="mc-verdict">The last run: <b data-draw="verdict" data-source="overview" data-field="verdict" data-row="0" class="dash-skeleton">—</b></p>
     <div class="mc-band" id="mc-event">
       <span data-draw="event-band" data-source="overview" data-field="eventLive" data-row="0"></span>
       <p data-when="live" hidden><b>An Event is live.</b> The run repairs only a dead container or a full disk; anything else waits for you.</p>
       <p data-when="unknown" hidden><b>Whether an Event is live is unknown</b>, so the run counted it as live and held repairs back.</p>
       <p data-when="notLive" hidden>No Event is live: the run may make every repair on its list.</p>
     </div>
-    <div class="mc-tiles" id="mc-tiles" style="margin-top: var(--cds-gap-md)">
-      <div class="mc-card mc-tile" id="tile-problems" data-embeddable>Problems waiting for you <b data-draw="problems-count" data-source="overview" data-field="problems" data-row="0" class="dash-skeleton">—</b></div>
-      <div class="mc-card mc-tile" id="tile-containers" data-embeddable>Containers running <b><span data-draw="running" data-source="overview" data-field="containersRunning" data-row="0">—</span> of <span data-draw="total" data-source="overview" data-field="containersTotal" data-row="0">—</span></b></div>
-      <div class="mc-card mc-tile" id="tile-disk" data-embeddable>Disk used <b><span data-draw="disk" data-source="overview" data-field="diskUsePercent" data-row="0">—</span>%</b></div>
-      <div class="mc-card mc-tile" id="tile-backup" data-embeddable>Last backup <b data-draw="backup-status" data-source="overview" data-field="backupStatus" data-row="0">—</b><span class="mc-muted" data-draw="backup-at" data-source="overview" data-field="backupAt" data-row="0">—</span></div>
-      <div class="mc-card mc-tile" id="tile-certs" data-embeddable>Fewest days left on a certificate <b data-draw="cert-days" data-source="overview" data-field="certDaysMin" data-row="0">—</b></div>
-      <div class="mc-card mc-tile" id="tile-behind" data-embeddable>Commits production is behind main <b data-draw="behind" data-source="overview" data-field="behindMain" data-row="0">—</b></div>
+    <div class="mc-strip" style="margin-top: var(--cds-gap-lg)">
+     <div class="mc-cells" id="mc-tiles">
+      <a class="mc-cell" href="#mc-points" id="tile-problems" data-embeddable><span class="mc-cell-label">Attention</span><span class="mc-big dash-skeleton" data-draw="problems-count" data-source="overview" data-field="problems" data-row="0">—</span><span class="mc-cell-text">Problems waiting for you</span><span class="mc-cell-detail">health: <span data-draw="overall" data-source="overview" data-field="overall" data-row="0">—</span></span></a>
+      <a class="mc-cell" href="#containers" id="tile-containers" data-embeddable><span class="mc-cell-label">Containers</span><span class="mc-big"><span data-draw="running" data-source="overview" data-field="containersRunning" data-row="0">—</span><span class="mc-unit"> / <span data-draw="total" data-source="overview" data-field="containersTotal" data-row="0">—</span></span></span><span class="mc-cell-text">Containers running</span><span class="mc-cell-detail">before the run's repairs</span></a>
+      <a class="mc-cell" href="#host" id="tile-disk" data-embeddable><span class="mc-cell-label">Storage</span><span class="mc-big"><span data-draw="disk" data-source="overview" data-field="diskUsePercent" data-row="0">—</span><span class="mc-unit"> %</span></span><span class="mc-cell-text">System disk used</span><span class="mc-cell-detail"><span data-draw="disk-free" data-source="overview" data-field="diskFreeGb" data-row="0">—</span> GB free of <span data-draw="disk-size" data-source="overview" data-field="diskSizeGb" data-row="0">—</span> GB</span></a>
+      <a class="mc-cell" href="#health" id="tile-db" data-embeddable><span class="mc-cell-label">PostgreSQL</span><span class="mc-big"><span data-draw="db-size" data-source="overview" data-field="dbSizeMb" data-row="0">—</span><span class="mc-unit"> MB</span></span><span class="mc-cell-text">Database size</span><span class="mc-cell-detail"><span data-draw="db-connections" data-source="overview" data-field="dbConnections" data-row="0">—</span> connections</span></a>
+      <a class="mc-cell" href="#backups" id="tile-backup" data-embeddable><span class="mc-cell-label">Backups</span><span class="mc-big" data-draw="backup-status" data-source="overview" data-field="backupStatus" data-row="0">—</span><span class="mc-cell-text">Last backup</span><span class="mc-cell-detail" data-draw="backup-at" data-source="overview" data-field="backupAt" data-row="0">—</span></a>
+      <a class="mc-cell" href="#certificates" id="tile-certs" data-embeddable><span class="mc-cell-label">Certificates</span><span class="mc-big"><span data-draw="cert-days" data-source="overview" data-field="certDaysMin" data-row="0">—</span><span class="mc-unit"> days</span></span><span class="mc-cell-text">Fewest days left on a certificate</span><span class="mc-cell-detail">minimum <span data-draw="min-days" data-source="overview" data-field="certMinDays" data-row="0">—</span> days</span></a>
+      <a class="mc-cell" href="#run" id="tile-behind" data-embeddable><span class="mc-cell-label">Deploy</span><span class="mc-big"><span data-draw="behind" data-source="overview" data-field="behindMain" data-row="0">—</span><span class="mc-unit"> commits</span></span><span class="mc-cell-text">Production is behind main</span><span class="mc-cell-detail">deployed <span data-draw="deployed-at" data-source="overview" data-field="deployedAt" data-row="0">—</span></span></a>
+      <a class="mc-cell" href="#cve" id="tile-cve" data-embeddable><span class="mc-cell-label">Security</span><span class="mc-big dash-skeleton" data-draw="cve-handle" data-source="cveSummary" data-field="toHandle" data-row="0">—</span><span class="mc-cell-text">Vulnerabilities to handle</span><span class="mc-cell-detail"><span data-draw="cve-aside" data-source="cveSummary" data-field="setAside" data-row="0">—</span> set aside</span></a>
+     </div>
     </div>
-    <div class="mc-tiles" style="margin-top: var(--cds-gap-md)">
-      <div class="mc-card" id="mc-problems"><h2>Problems (wait for you)</h2><ul class="mc-list" data-draw="problems" data-source="problems"></ul></div>
-      <div class="mc-card" id="mc-notes"><h2>Notes</h2><ul class="mc-list" data-draw="notes" data-source="notes"></ul></div>
-      <div class="mc-card" id="mc-done"><h2>Done by Claude</h2><ul class="mc-list" data-draw="done" data-source="done"></ul></div>
-    </div>
+    <h2 id="mc-points" style="margin-top: var(--cds-gap-xl)">Points of attention</h2>
+    <div class="mc-attn" id="mc-problems"><p class="mc-eyebrow">To handle · <span data-draw="problems-count" data-source="overview" data-field="problems" data-row="0">—</span></p><ul class="mc-points" data-draw="problems" data-source="problems"></ul></div>
+    <div class="mc-attn" id="mc-notes"><p class="mc-eyebrow">For information · <span data-draw="notes-count" data-source="overview" data-field="notes" data-row="0">—</span></p><ul class="mc-points" data-draw="notes" data-source="notes"></ul></div>
+    <div class="mc-attn" id="mc-done"><p class="mc-eyebrow">Done by Claude · <span data-draw="done-count" data-source="overview" data-field="done" data-row="0">—</span></p><ul class="mc-points" data-draw="done" data-source="done"></ul></div>
   </section>
 
   <section id="map" class="mc-page" hidden>
-    <h2>Map of the stack</h2>
-    <p class="mc-muted">Each box is a container of the VPS, or a party outside it (dashed). Its colour is its state when the run read it, before its repairs: running and healthy, starting or unhealthy, crashed, stopped on purpose, or unknown. A container the run repaired and healed shows as healthy, with the repair in its details. Click or focus a box for its details: they add its address on the Docker network, its published ports, its CPU and memory, and how many times Docker restarted it since it was created. Its links light up.</p>
+    <h2 class="mc-h">Map of the stack</h2>
+    <p class="mc-lead">Each box is a container of the VPS, or a party outside it (dashed). Its colour is its state when the run read it, before its repairs: running and healthy, starting or unhealthy, crashed, stopped on purpose, or unknown. A container the run repaired and healed shows as healthy, with the repair in its details. Click or focus a box for its details: they add its address on the Docker network, its published ports, its CPU and memory, and how many times Docker restarted it since it was created. Its links light up.</p>
     <label class="mc-switch"><input type="checkbox" id="mc-problems-only"> Problems only</label>
     <div class="mc-map" id="mc-map-figure" data-draw="map" data-source="mapBoxes snapshot" data-embeddable></div>
     <div class="mc-scroll" style="margin-top: var(--cds-gap-md)">
       <table id="mc-map-table" data-source="mapBoxes" data-row-key="id">
-        <caption class="mc-muted" style="text-align: left">The map's boxes as a table</caption>
+        <caption class="mc-muted">The map's boxes as a table</caption>
         <thead><tr><th data-field="label">Box</th><th data-field="state">State</th><th data-field="health">Health</th><th data-field="repair">Claude's repair</th><th data-field="version">Version</th><th data-field="errorLines">Error lines</th><th data-field="certDays">Certificate days left</th><th data-field="restartable">The agent may restart it</th><th data-field="address">Address</th><th data-field="ports">Ports</th><th data-field="cpu">CPU</th><th data-field="memory">Memory</th><th data-field="restarts">Restarts</th></tr></thead>
         <tbody data-draw="map-rows"></tbody>
       </table>
@@ -108,15 +92,15 @@
   </section>
 
   <section id="health" class="mc-page" hidden>
-    <h2>Health</h2>
-    <p class="mc-muted">Overall: <b data-draw="overall" data-source="overview" data-field="overall" data-row="0">—</b>. Checked by the API when the run read it.</p>
+    <h2 class="mc-h">Health</h2>
+    <p class="mc-lead">Overall: <b data-draw="overall" data-source="overview" data-field="overall" data-row="0">—</b>. Checked by the API when the run read it.</p>
     <div class="mc-scroll">
       <table id="mc-health-table" data-source="health" data-row-key="part">
         <thead><tr><th data-field="part">Part</th><th data-field="status">Status</th><th data-field="detail">Figures</th></tr></thead>
         <tbody data-draw="health-rows"></tbody>
       </table>
     </div>
-    <h2 style="margin-top: var(--cds-gap-lg)">Queues</h2>
+    <h3>Queues</h3>
     <div class="mc-scroll">
       <table id="mc-queues-table" data-source="queues" data-row-key="name">
         <thead><tr><th data-field="name">Queue</th><th data-field="active">Active</th><th data-field="waiting">Waiting</th><th data-field="delayed">Delayed</th><th data-field="failed">Failed</th><th data-field="consumers">Consumers</th></tr></thead>
@@ -126,15 +110,15 @@
   </section>
 
   <section id="containers" class="mc-page" hidden>
-    <h2>Containers</h2>
-    <p class="mc-muted">As the run read them, before its repairs; "Claude's repair" says what a repair did. Restarts counts the restarts Docker made since the container was created (a deploy creates it again). CPU is a share of one core, so it can pass 100%.</p>
+    <h2 class="mc-h">Containers</h2>
+    <p class="mc-lead">As the run read them, before its repairs; "Claude's repair" says what a repair did. Restarts counts the restarts Docker made since the container was created (a deploy creates it again). CPU is a share of one core, so it can pass 100%.</p>
     <div class="mc-scroll">
       <table id="mc-containers-table" data-source="containers" data-row-key="service">
         <thead><tr><th data-field="service">Service</th><th data-field="state">State</th><th data-field="health">Health</th><th data-field="exitCode">Exit code</th><th data-field="status">Docker says</th><th data-field="version">Version</th><th data-field="repair">Claude's repair</th><th data-field="address">Address</th><th data-field="ports">Ports</th><th data-field="cpu">CPU</th><th data-field="memory">Memory</th><th data-field="restarts">Restarts</th></tr></thead>
         <tbody data-draw="container-rows"></tbody>
       </table>
     </div>
-    <h2 style="margin-top: var(--cds-gap-lg)">Versions</h2>
+    <h3>Versions</h3>
     <div class="mc-scroll">
       <table id="mc-versions-table" data-source="versions" data-row-key="key">
         <thead><tr><th data-field="group">Group</th><th data-field="label">Component</th><th data-field="version">Version</th></tr></thead>
@@ -144,7 +128,8 @@
   </section>
 
   <section id="backups" class="mc-page" hidden>
-    <h2>Backups</h2>
+    <h2 class="mc-h">Backups</h2>
+    <p class="mc-lead">The last backup, where its copies are, and any backup running when the run read it.</p>
     <div class="mc-scroll">
       <table id="mc-backups-table" data-source="backups" data-row-key="what">
         <thead><tr><th data-field="what">What</th><th data-field="value">This morning</th></tr></thead>
@@ -154,8 +139,8 @@
   </section>
 
   <section id="certificates" class="mc-page" hidden>
-    <h2>Certificates</h2>
-    <p class="mc-muted">Production keeps its Let's Encrypt test certificates on purpose ("staging"): only the days left count, against the minimum of <b data-draw="min-days" data-source="overview" data-field="certMinDays" data-row="0">—</b> days.</p>
+    <h2 class="mc-h">Certificates</h2>
+    <p class="mc-lead">Production keeps its Let's Encrypt test certificates on purpose ("staging"): only the days left count, against the minimum of <b data-draw="min-days" data-source="overview" data-field="certMinDays" data-row="0">—</b> days.</p>
     <div class="mc-scroll">
       <table id="mc-certs-table" data-source="certificates" data-row-key="host">
         <thead><tr><th data-field="host">Host</th><th data-field="health">Kind</th><th data-field="daysUntilExpiry">Days left</th><th data-field="reachable">Reachable</th></tr></thead>
@@ -165,35 +150,41 @@
   </section>
 
   <section id="host" class="mc-page" hidden>
-    <h2>Host and storage</h2>
+    <h2 class="mc-h">Host and storage</h2>
+    <p class="mc-lead">The VPS as the ops runner reads it over the Docker socket, and what Docker holds on its disk.</p>
     <div class="mc-scroll">
       <table id="mc-host-table" data-source="host" data-row-key="what">
         <thead><tr><th data-field="what">What</th><th data-field="value">Value</th></tr></thead>
         <tbody data-draw="host-rows"></tbody>
       </table>
     </div>
-    <h2 style="margin-top: var(--cds-gap-lg)">Docker's disk</h2>
-    <p class="mc-muted">What Docker holds, by kind. "Could be freed" is what Docker counts as unused.</p>
+    <h3>Docker's disk</h3>
+    <p class="mc-lead">What Docker holds, by kind. "Could be freed" is what Docker counts as unused.</p>
     <div class="mc-scroll">
       <table id="mc-docker-disk-table" data-source="dockerDisk" data-row-key="type">
         <thead><tr><th data-field="type">Kind</th><th data-field="total">Count</th><th data-field="active">In use</th><th data-field="size">Size</th><th data-field="reclaimable">Could be freed</th></tr></thead>
         <tbody data-draw="docker-disk-rows"></tbody>
       </table>
     </div>
-    <p class="mc-muted">CPU load, memory in use, pending updates, fail2ban and SSH logins need a new read of the host: a later version.</p>
+    <p class="mc-lead" style="margin-top: var(--cds-gap-md)">CPU load, memory in use, pending updates, fail2ban and SSH logins need a new read of the host: a later version.</p>
   </section>
 
   <section id="logs" class="mc-page" hidden>
-    <h2>Error lines in the logs</h2>
-    <p class="mc-muted">Per service: how many error lines the last 200 held, and up to 5 distinct recent ones, already scrubbed by the door. The database's and Meta's logs are never read.</p>
+    <h2 class="mc-h">Error lines in the logs</h2>
+    <p class="mc-lead">Per service: how many error lines the last 200 held, and up to 5 distinct recent ones, already scrubbed by the door. The database's and Meta's logs are never read.</p>
     <div data-draw="logs" data-source="logs"></div>
   </section>
 
   <section id="cve" class="mc-page" hidden>
-    <h2>Known vulnerabilities</h2>
-    <p class="mc-lead" id="mc-cve-lead"><b data-draw="cve-handle" data-source="cveSummary" data-field="toHandle" data-row="0" class="dash-skeleton">—</b> to handle, <span data-draw="cve-aside" data-source="cveSummary" data-field="setAside" data-row="0">—</span> set aside.</p>
-    <p class="mc-muted">Analysed <span data-draw="cve-at" data-source="cveSummary" data-field="builtAt" data-row="0">—</span> (Paris) by <span data-draw="cve-model" data-source="cveSummary" data-field="model" data-row="0">—</span>, for production's commit <span data-draw="cve-commit" data-source="cveSummary" data-field="commit" data-row="0">—</span>. The MyClash CVE watch runs every Monday and holds no key to the server. A row is to handle when it is critical or high, its component faces the Internet, and it is not shown unaffected.</p>
-    <div class="mc-band" id="mc-cve-band">
+    <h2 class="mc-h">Vulnerabilities (CVE)</h2>
+    <p class="mc-lead">Analysed <b data-draw="cve-at" data-source="cveSummary" data-field="builtAt" data-row="0">—</b> (Paris) by <span data-draw="cve-model" data-source="cveSummary" data-field="model" data-row="0">—</span>, for production's commit <span class="mc-mono" data-draw="cve-commit" data-source="cveSummary" data-field="commit" data-row="0">—</span>. The MyClash CVE watch runs every Monday and holds no key to the server. A row is to handle when it is critical or high, its component faces the Internet, and it is not shown unaffected.</p>
+    <div class="mc-strip" id="mc-cve-lead">
+     <div class="mc-cells mc-two">
+      <div class="mc-cell"><span class="mc-cell-label">To handle</span><span class="mc-big dash-skeleton" data-draw="cve-handle" data-source="cveSummary" data-field="toHandle" data-row="0">—</span><span class="mc-cell-text">Critical or high, facing the Internet, not shown unaffected</span></div>
+      <div class="mc-cell"><span class="mc-cell-label">Set aside</span><span class="mc-big" data-draw="cve-aside" data-source="cveSummary" data-field="setAside" data-row="0">—</span><span class="mc-cell-text">Not facing the Internet, shown unaffected, or of lower severity</span></div>
+     </div>
+    </div>
+    <div class="mc-band" id="mc-cve-band" style="margin-top: var(--cds-gap-md)">
       <span data-draw="cve-band" data-source="cveSummary" data-field="state" data-row="0"></span>
       <p data-when="none" hidden>No analysis yet: the first Monday run fills this page.</p>
       <p data-when="same" hidden>Production still runs the versions this analysis looked at.</p>
@@ -201,45 +192,47 @@
       <p data-when="unknown" hidden>Today's snapshot did not read the versions or the host, so whether they changed since this analysis is unknown.</p>
       <p class="mc-muted" data-draw="cve-changes" data-source="cveSummary" data-field="changes" data-row="0"></p>
     </div>
-    <h2 style="margin-top: var(--cds-gap-lg)">To handle</h2>
+    <h3>To handle</h3>
     <div class="mc-scroll">
       <table id="mc-cve-handle" data-source="cveHandle" data-row-key="key">
         <thead><tr><th data-field="component">Component</th><th data-field="version">Version</th><th data-field="id">Advisory</th><th data-field="severity">Severity</th><th data-field="detail">What and where</th><th data-field="link">Source</th></tr></thead>
         <tbody data-draw="cve-handle-rows"></tbody>
       </table>
     </div>
-    <h2 style="margin-top: var(--cds-gap-lg)">Set aside</h2>
+    <h3>Set aside</h3>
     <div class="mc-scroll">
       <table id="mc-cve-aside" data-source="cveAside" data-row-key="key">
         <thead><tr><th data-field="component">Component</th><th data-field="version">Version</th><th data-field="id">Advisory</th><th data-field="severity">Severity</th><th data-field="why">Why set aside</th><th data-field="detail">What and where</th><th data-field="link">Source</th></tr></thead>
         <tbody data-draw="cve-aside-rows"></tbody>
       </table>
     </div>
-    <h2 style="margin-top: var(--cds-gap-lg)">Checked</h2>
-    <p class="mc-muted">npm packages: <span data-draw="cve-npm" data-source="cveSummary" data-field="npm" data-row="0">—</span>. OSV, asked by the script itself for the exact version: <span data-draw="cve-osv" data-source="cveSummary" data-field="osv" data-row="0">—</span>. Each component below was looked up on advisory sites; "faces the Internet" comes from the map.</p>
+    <h3>Checked</h3>
+    <p class="mc-lead">npm packages: <span data-draw="cve-npm" data-source="cveSummary" data-field="npm" data-row="0">—</span>. OSV, asked by the script itself for the exact version: <span data-draw="cve-osv" data-source="cveSummary" data-field="osv" data-row="0">—</span>. Each component below was looked up on advisory sites; "faces the Internet" comes from the map.</p>
     <div class="mc-scroll">
       <table id="mc-cve-components" data-source="cveComponents" data-row-key="component">
         <thead><tr><th data-field="component">Component</th><th data-field="version">Version</th><th data-field="exposed">Faces the Internet</th><th data-field="findings">Advisories found</th><th data-field="link">Pages read</th></tr></thead>
         <tbody data-draw="cve-component-rows"></tbody>
       </table>
     </div>
-    <h2 style="margin-top: var(--cds-gap-lg)">Not looked up</h2>
+    <h3>Not looked up</h3>
     <ul class="mc-list" data-draw="cve-skipped" data-source="cveSkipped"></ul>
   </section>
 
   <section id="run" class="mc-page" hidden>
-    <h2>The run</h2>
+    <h2 class="mc-h">The run</h2>
     <div class="mc-scroll">
       <table id="mc-run-table" data-source="run" data-row-key="what">
         <thead><tr><th data-field="what">What</th><th data-field="value">Value</th></tr></thead>
         <tbody data-draw="run-rows"></tbody>
       </table>
     </div>
-    <h2 style="margin-top: var(--cds-gap-lg)">The round, read by read</h2>
+    <h3>The round, read by read</h3>
     <ul class="mc-list mc-log" data-draw="round-lines" data-source="roundLines"></ul>
-    <h2 style="margin-top: var(--cds-gap-lg)">Repairs, line by line</h2>
+    <h3>Repairs, line by line</h3>
     <ul class="mc-list mc-log" data-draw="act-lines" data-source="actLines"></ul>
   </section>
+  </div>
+ </div>
 </div>
 
 <script src="links.js"></script>
@@ -250,6 +243,7 @@
   const PARIS = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const when = (iso) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) ? PARIS.format(t) : 'unknown'; };
   const gb = (bytes) => (typeof bytes === 'number' ? Math.round(bytes / 1e8) / 10 : null);
+  const COMMIT = /^[0-9a-f]{40}$/;
   const NOTHING = /^(none|nothing|no problems?)\.?$/i;
   const real = (rows) => (Array.isArray(rows) ? rows.filter((r) => !NOTHING.test(String(r).trim())) : []);
 
@@ -260,8 +254,9 @@
     if (state === 'unknown' || state == null) return 'unknown';
     return 'bad';
   }
-  const WORD_TONE = { healthy: 'ok', success: 'ok', ok: 'ok', running: 'ok', warning: 'warn', starting: 'warn', critical: 'bad', unavailable: 'bad', unhealthy: 'bad', failed: 'bad', exited: 'bad', missing: 'bad', error: 'bad', failing: 'bad' };
-  const toneClass = (w) => ({ ok: 'mc-ok', warn: 'mc-warn', bad: 'mc-bad' })[WORD_TONE[w] ?? w] ?? '';
+  const WORD_TONE = { healthy: 'ok', success: 'ok', ok: 'ok', running: 'ok', answering: 'ok', warning: 'warn', starting: 'warn', critical: 'bad', unavailable: 'bad', unhealthy: 'bad', failed: 'bad', exited: 'bad', missing: 'bad', error: 'bad', failing: 'bad', expiringSoon: 'warn', staging: 'info', unread: 'unknown', not_configured: 'unknown', none: 'unknown' };
+  /** The pill a word or a tone wears; a word with no tone wears none. */
+  const toneClass = (w) => ({ ok: 'mc-ok', warn: 'mc-warn', bad: 'mc-bad', crit: 'mc-crit', info: 'mc-info', neutral: 'mc-neutral', stopped: 'mc-neutral', unknown: 'mc-neutral' })[WORD_TONE[w] ?? w] ?? '';
   /** This run's repair of a container, read after the containers were. */
   const repairText = (repair) => (repair ? `${repair.action}, then ${repair.after ?? 'no answer'}: ${repair.healed ? 'healed' : 'not healed'}` : null);
   const NOT_READ = 'not read';
@@ -297,13 +292,21 @@
       const disk = ok(s.health) ? s.health.disk : null;
       const certs = ok(s.certificates) ? s.certificates.rows.map((c) => c.daysUntilExpiry).filter((d) => typeof d === 'number') : [];
       const last = ok(s.backups) ? s.backups.last : null;
+      const db = ok(s.health) ? s.health.database : null;
       return [{
         verdict: (s.run?.verdict ?? []).join(' ') || s.run?.subject || 'no report',
         roundEnd: s.run?.round?.end ?? 'missing',
         problems: real(s.run?.problems).length,
+        notes: real(s.run?.notes).length,
+        done: real(s.run?.doneByClaude).length,
         containersRunning: ok(s.containers) ? rows.filter((r) => r.state === 'running').length : null,
         containersTotal: ok(s.containers) ? rows.length : null,
         diskUsePercent: typeof disk?.usePercent === 'number' ? disk.usePercent : null,
+        diskFreeGb: gb(disk?.availBytes),
+        diskSizeGb: gb(disk?.sizeBytes),
+        dbSizeMb: typeof db?.sizeBytes === 'number' ? Math.round(db.sizeBytes / 1e5) / 10 : null,
+        dbConnections: typeof db?.connectionsInUse === 'number' && typeof db.connectionsMax === 'number' ? `${db.connectionsInUse} of ${db.connectionsMax}` : null,
+        deployedAt: s.deploy?.read === 'ok' ? s.deploy.deployedAt : null,
         backupStatus: last ? last.status : ok(s.backups) ? 'none' : 'unread',
         backupAt: last?.timestamp ?? null,
         certDaysMin: certs.length ? Math.min(...certs) : null,
@@ -316,11 +319,31 @@
     },
   });
 
+  dash.calc('facts', {
+    inputs: ['snapshot'],
+    title: 'Server facts',
+    description: "The header's facts: the system, its CPUs and memory, PostgreSQL's and Docker's versions, and the commit production runs. Never the host's name.",
+    fn: (snapshot) => {
+      const s = obj(snapshot);
+      if (!s) return [];
+      const h = ok(s.host) ? s.host : null;
+      const pg = (ok(s.versions) ? s.versions.rows : []).find((r) => r.key === 'postgres');
+      return [{
+        system: h?.os ?? null,
+        cpus: h?.cpuCount ?? null,
+        memoryGb: gb(h?.memoryTotalBytes),
+        postgres: pg?.version ?? null,
+        docker: h?.docker ?? null,
+        commit: COMMIT.test(s.deploy?.runningCommit ?? '') ? s.deploy.runningCommit.slice(0, 12) : null,
+      }];
+    },
+  });
+
   const listCalc = (id, key, title) => dash.calc(id, {
     inputs: ['snapshot'],
     title,
-    description: 'Rows of the report section, as the email wrote them.',
-    fn: (snapshot) => (obj(snapshot)?.run?.[key] ?? []).map((text) => ({ text })),
+    description: 'Rows of the report section, as the email wrote them; a lone "None." is no row.',
+    fn: (snapshot) => real(obj(snapshot)?.run?.[key]).map((text) => ({ text })),
   });
   listCalc('problems', 'problems', 'Problems (wait for you)');
   listCalc('notes', 'notes', 'Notes');
@@ -485,9 +508,33 @@
   lineCalc('roundLines', 'Round trace', (s) => s?.run?.round?.lines);
   lineCalc('actLines', 'Repairs trace', (s) => s?.run?.actions);
 
+  // The sidebar's counts, each from the calc that owns the figure. The CVE badge reads the Monday
+  // analysis on its own, so a failed analysis blanks only that badge.
+
+  const ACTION = new Set(['warn', 'bad']);
+  dash.calc('nav', {
+    inputs: ['overview', 'health', 'mapBoxes', 'logs'],
+    title: "The sidebar's counts",
+    description: 'Problems waiting, health parts that warn or fail, containers running, the fewest days left on a certificate, and services with error lines.',
+    fn: (overview, health, mapBoxes, logs) => {
+      const o = (overview ?? [])[0];
+      if (!o) return [];
+      return [{
+        problems: o.problems,
+        // An unread health read is no "all healthy": the badge says so.
+        unhealthy: o.overall === 'unread' ? 'unread' : (health ?? []).filter((p) => ACTION.has(WORD_TONE[p.status])).length,
+        running: o.containersRunning,
+        // The map's colour, which counts a stop on purpose as no problem and a healed repair as healed.
+        containersAct: (mapBoxes ?? []).some((b) => b.kind === 'service' && ACTION.has(b.tone)),
+        certDays: o.certDaysMin,
+        certLow: typeof o.certDaysMin === 'number' && typeof o.certMinDays === 'number' && o.certDaysMin < o.certMinDays,
+        logErrors: (logs ?? []).filter((l) => l.errorLines > 0).length,
+      }];
+    },
+  });
+
   // The CVE page (slice 2): the Monday analysis, and what changed on production since.
 
-  const COMMIT = /^[0-9a-f]{40}$/;
   const analysis = (cve) => { const c = obj(cve); return c && c.schema === 1 ? c : null; };
 
   dash.calc('cveSummary', {
@@ -578,12 +625,43 @@
   field('total', 'containersTotal');
   field('disk', 'diskUsePercent');
   field('backup-status', 'backupStatus');
-  field('backup-at', 'backupAt', (v) => ` ${when(v)}`);
+  field('backup-at', 'backupAt', when);
   field('cert-days', 'certDaysMin');
   field('min-days', 'certMinDays');
   field('behind', 'behindMain');
+  field('deployed-at', 'deployedAt', when);
   field('overall', 'overall');
+  field('notes-count', 'notes');
+  field('done-count', 'done');
+  field('disk-free', 'diskFreeGb');
+  field('disk-size', 'diskSizeGb');
+  field('db-size', 'dbSizeMb');
+  field('db-connections', 'dbConnections');
   const asText = (v) => String(v);
+  field('fact-system', 'system', asText, 'facts');
+  field('fact-cpus', 'cpus', asText, 'facts');
+  field('fact-memory', 'memoryGb', asText, 'facts');
+  field('fact-postgres', 'postgres', asText, 'facts');
+  field('fact-docker', 'docker', asText, 'facts');
+  field('running-commit', 'commit', asText, 'facts');
+
+  /**
+   * A sidebar badge: its count, orange when it asks for action. A count that is no news (none to
+   * handle) leaves the badge empty, and an empty badge is not shown.
+   */
+  const badge = (name, id, key, act, hideZero) => dash.draw(name, (el) => {
+    const d = dash.data(id);
+    const row = d.status === 'ok' ? d.data[0] : null;
+    const v = row?.[key];
+    el.textContent = v == null || (hideZero && v === 0) ? '' : String(v);
+    el.className = `mc-badge${row && act(row) ? ' mc-act' : ''}`;
+  });
+  badge('nav-problems', 'nav', 'problems', (r) => r.problems > 0, true);
+  badge('nav-unhealthy', 'nav', 'unhealthy', (r) => r.unhealthy !== 0, true);
+  badge('nav-running', 'nav', 'running', (r) => r.containersAct, false);
+  badge('nav-cert', 'nav', 'certDays', (r) => r.certLow, false);
+  badge('nav-logs', 'nav', 'logErrors', () => false, true);
+  badge('nav-cve', 'cveSummary', 'toHandle', (r) => r.toHandle > 0, true);
   field('cve-handle', 'toHandle', asText, 'cveSummary');
   field('cve-aside', 'setAside', asText, 'cveSummary');
   field('cve-at', 'builtAt', when, 'cveSummary');
@@ -619,16 +697,31 @@
     el.parentElement.className = `mc-band ${state && state !== 'notLive' ? 'mc-warn' : ''}`;
   });
 
-  const list = (name, id, empty) => dash.draw(name, (el) => {
+  /**
+   * A list: one item per row. With a `tag` ({ word, tone }), each item is a card that wears the
+   * tag before its text; the `empty` words and a failed load wear none.
+   */
+  const list = (name, id, empty, tag = null) => dash.draw(name, (el) => {
     const d = dash.data(id);
-    const item = (text) => { const li = document.createElement('li'); li.textContent = String(text); return li; };
+    const item = (text, tagged = false) => {
+      const li = document.createElement('li');
+      if (!tagged) { li.textContent = String(text); if (tag) li.className = 'mc-point-empty'; return li; }
+      const t = document.createElement('span');
+      t.className = `mc-tag ${toneClass(tag.tone)}`;
+      t.textContent = tag.word;
+      const words = document.createElement('span');
+      words.textContent = String(text);
+      li.append(t, words);
+      return li;
+    };
     if (d.status === 'error') { el.replaceChildren(item(FAILED)); return; }
     if (d.status !== 'ok') { el.replaceChildren(); return; }
-    el.replaceChildren(...(d.data.length ? d.data.map((r) => item(r.text)) : [item(empty)]));
+    el.replaceChildren(...(d.data.length ? d.data.map((r) => item(r.text, tag != null)) : [item(empty)]));
   });
-  list('problems', 'problems', 'None');
-  list('notes', 'notes', 'None');
-  list('done', 'done', 'Nothing');
+  list('problems', 'problems', 'Nothing waits for you.', { word: 'Problem', tone: 'warn' });
+  list('notes', 'notes', 'No note.', { word: 'Note', tone: 'info' });
+  // A row here may be a repair that did not heal, or one held back: its tag claims no outcome.
+  list('done', 'done', 'Claude did nothing.', { word: 'Claude', tone: 'neutral' });
   list('round-lines', 'roundLines', 'No trace');
   list('act-lines', 'actLines', 'No repair');
   list('cve-skipped', 'cveSkipped', 'Nothing');
@@ -646,8 +739,8 @@
 
   /**
    * A table body: one row per data row, keyed by the table's data-row-key, each cell's text from
-   * `cells`, coloured by `toneOf`. A failed load says so in the table's own place, and so does an
-   * empty table that names its `empty` words.
+   * `cells`; a cell for which `toneOf` names a pill class shows its text in that pill. A failed load says
+   * so in the table's own place, and so does an empty table that names its `empty` words.
    */
   const table = (name, id, cells, toneOf = () => ({}), empty = null) => dash.draw(name, (el) => {
     const d = dash.data(id);
@@ -671,8 +764,13 @@
       for (const [key, value] of cells(row)) {
         const td = document.createElement('td');
         if (value && typeof value === 'object' && 'href' in value) td.append(linkTo(value.href, value.text));
-        else td.textContent = value == null ? DASH : String(value);
-        if (tones[key]) td.className = tones[key];
+        else if (value == null) td.textContent = DASH;
+        else if (tones[key]) {
+          const pill = document.createElement('span');
+          pill.className = `mc-pill ${tones[key]}`;
+          pill.textContent = String(value);
+          td.append(pill);
+        } else td.textContent = String(value);
         tr.append(td);
       }
       return tr;
@@ -687,14 +785,15 @@
   table('docker-disk-rows', 'dockerDisk', (r) => [['type', r.type], ['total', r.total], ['active', r.active], ['size', r.size], ['reclaimable', r.reclaimable]], undefined, NOT_READ);
   table('version-rows', 'versions', (r) => [['group', r.group], ['label', r.label], ['version', r.version]]);
   table('backup-rows', 'backups', (r) => [['what', r.what], ['value', r.value]], (r) => ({ value: /^failed/.test(r.value) ? 'mc-bad' : '' }));
-  table('cert-rows', 'certificates', (r) => [['host', r.host], ['health', r.health], ['daysUntilExpiry', r.daysUntilExpiry], ['reachable', r.reachable ? 'yes' : 'no']], (r) => ({ daysUntilExpiry: below(r.daysUntilExpiry, r.minDays) ? 'mc-bad' : '', reachable: r.reachable ? '' : 'mc-bad' }));
+  table('cert-rows', 'certificates', (r) => [['host', r.host], ['health', r.health], ['daysUntilExpiry', r.daysUntilExpiry], ['reachable', r.reachable ? 'yes' : 'no']], (r) => ({ health: toneClass(r.health), daysUntilExpiry: below(r.daysUntilExpiry, r.minDays) ? 'mc-bad' : '', reachable: r.reachable ? 'mc-ok' : 'mc-bad' }));
   table('host-rows', 'host', (r) => [['what', r.what], ['value', r.value]]);
   table('run-rows', 'run', (r) => [['what', r.what], ['value', r.value]]);
-  const severityTone = (r) => ({ severity: r.severity === 'critical' || r.severity === 'high' ? 'mc-bad' : '' });
+  const SEVERITY_PILL = { critical: 'mc-crit', high: 'mc-bad', moderate: 'mc-warn', medium: 'mc-warn', low: 'mc-neutral' };
+  const severityTone = (r) => ({ severity: SEVERITY_PILL[String(r.severity).toLowerCase()] ?? 'mc-neutral' });
   const cveCells = (r) => [['component', r.component], ['version', r.version], ['id', r.id], ['severity', r.severity], ['detail', r.detail], ['link', { href: r.link, text: 'advisory' }]];
   table('cve-handle-rows', 'cveHandle', cveCells, severityTone, 'None');
-  table('cve-aside-rows', 'cveAside', (r) => { const cells = cveCells(r); cells.splice(4, 0, ['why', r.why]); return cells; }, undefined, 'None');
-  table('cve-component-rows', 'cveComponents', (r) => [['component', r.component], ['version', r.version], ['exposed', r.exposed], ['findings', r.findings], ['link', { href: r.sources[0], text: `${r.sources.length} page${r.sources.length === 1 ? '' : 's'}` }]]);
+  table('cve-aside-rows', 'cveAside', (r) => { const cells = cveCells(r); cells.splice(4, 0, ['why', r.why]); return cells; }, severityTone, 'None');
+  table('cve-component-rows', 'cveComponents', (r) => [['component', r.component], ['version', r.version], ['exposed', r.exposed], ['findings', r.findings], ['link', { href: r.sources[0], text: `${r.sources.length} page${r.sources.length === 1 ? '' : 's'}` }]], (r) => ({ exposed: r.exposed === 'yes' ? 'mc-info' : 'mc-neutral' }));
   table('map-rows', 'mapBoxes', (r) => [['label', r.label], ['state', r.state], ['health', r.health], ['repair', r.repair], ['version', r.version], ['errorLines', r.errorLines], ['certDays', r.certDays], ['restartable', r.restartable], ['address', r.address], ['ports', r.ports], ['cpu', r.cpu], ['memory', r.memory], ['restarts', r.restarts]], (r) => ({ state: toneClass(r.tone), restarts: restartTone(r) }));
 
   dash.draw('logs', (el) => {
@@ -705,8 +804,13 @@
       const card = document.createElement('div');
       card.className = 'mc-card';
       card.style.marginBottom = 'var(--cds-gap-md)';
-      const h = document.createElement('h2');
-      h.textContent = `${l.service}: ${l.read === 'ok' ? `${l.errorLines} error line${l.errorLines === 1 ? '' : 's'}` : 'log not read'}`;
+      const h = document.createElement('h3');
+      const name = document.createElement('span');
+      name.textContent = l.service;
+      const pill = document.createElement('span');
+      pill.className = `mc-pill ${l.read !== 'ok' ? 'mc-neutral' : l.errorLines > 0 ? 'mc-warn' : 'mc-ok'}`;
+      pill.textContent = l.read === 'ok' ? `${l.errorLines} error line${l.errorLines === 1 ? '' : 's'}` : 'log not read';
+      h.append(name, pill);
       const ul = document.createElement('ul');
       ul.className = 'mc-list mc-log';
       ul.replaceChildren(...l.lines.map((line) => { const li = document.createElement('li'); li.textContent = line; return li; }));
@@ -818,6 +922,10 @@
     }
     if (PAGES.includes(want)) dash.setLink(page);
   }
+  // "Info" pills take the type's first series colour, blue in its default look; a look or design
+  // system may set another hue, and no other token is guaranteed blue.
+  for (const root of document.querySelectorAll('.mc')) if (dash.colors?.[0]) root.style.setProperty('--mc-info', dash.colors[0]);
+
   window.addEventListener('hashchange', show);
   window.addEventListener('beforeprint', () => { for (const s of document.querySelectorAll('.mc-page')) s.hidden = false; });
   window.addEventListener('afterprint', show);

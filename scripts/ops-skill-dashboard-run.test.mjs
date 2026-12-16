@@ -168,6 +168,7 @@ describe('the skill', () => {
     'dashboard-snapshot.mjs',
     'dashboard/topology.json',
     'dashboard/index.html',
+    'dashboard/mc.css',
   ]) {
     it(`${file} is not ignored`, () => {
       const run = spawnSync('git', ['check-ignore', '--no-index', '-q', `${SKILL_DIR}/${file}`]);

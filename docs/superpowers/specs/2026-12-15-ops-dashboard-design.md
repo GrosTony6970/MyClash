@@ -712,3 +712,82 @@ restart count, and that the read had no one-at-a-time guard: all fixed, each wit
 - Each test seen red with its guard removed, with the same number of tests collected.
 - Live, after the operator's deploy: one `daily` run of "MyClash ops" (the operator gets its email);
   `container-detail.json` read `200`; the page shows each box's address, CPU and memory.
+
+## Page redesign (design)
+
+### Why (redesign)
+
+The operator asked, 2026-12-16, for the page to take the look of his other server's dashboard: "the
+same design (lateral menu, icons....), the color tag, readability". His two screenshots stay in
+the plans folder, never in the repo. The text stays English (ruling 1016). The page changes alone:
+no server code, no snapshot field, no dataset.
+
+### Design (redesign)
+
+- **The look moves to `dashboard/mc.css`**, stored as `files/mc.css` and loaded by
+  `<link rel="stylesheet" href="mc.css">`. The page's store writes stay small; the repo stays the
+  source of both files.
+- **A left sidebar**: the server's name, the commit production runs, the time of the read; entries
+  with a line icon (static SVG in the HTML) under small uppercase groups (Server, Security,
+  Tracking). Each snapshot badge is a drawing over a new calc `nav`, which takes its figures from
+  the calcs that own them (`overview`, `health`, `mapBoxes`, `logs`): problems waiting; health parts
+  whose status word warns or fails by the page's one table of tones (a part not configured is no
+  problem, and a failed health read shows "unread", never an empty badge); containers running,
+  orange when a box of the map wears a warning or failing colour (a stop on purpose and a healed
+  repair do not); the fewest days left on a certificate; services with error lines. The CVE badge
+  reads `cveSummary` on its own: the Monday analysis comes from another run, and its failure blanks
+  only that badge. A badge is orange when it asks for action, and empty (so not shown) when its
+  count is no news. Under 720 px of page width the sidebar becomes a strip that scrolls sideways (a
+  container query: the page's width, not the window's).
+- **A header**: an eyebrow, the title, and a line of facts from a new calc `facts` (the system, its
+  CPUs and memory, PostgreSQL's and Docker's versions, the running commit). Never the host's name.
+  The last run's verdict moves from the header to the Overview's head.
+- **Tiles as one strip of cells**, four to a row (two on a narrow page), each a link to its page:
+  attention, containers, disk, database size (new), last backup, certificates, deploy, CVE to handle
+  (new). Their ids stay, so embeds keep working; `tile-db` and `tile-cve` are new. An embedded cell
+  now shows as a link with no card of its own: the strip around it holds the border.
+- **Points of attention**: "To handle", "For information", "Done by Claude", each with its count;
+  each row a card with a tag: Problem (orange), Note (blue), Claude (grey). A row of "Done by
+  Claude" may be a repair that did not heal or one held back, so its tag claims no outcome. A row
+  that reads only "None." or "Nothing." is no row, so the lists and the counts agree.
+- **Pills**: `table()` shows a toned cell's text in a pill. Each status word the snapshot carries
+  has a tone (an unread part, a part not configured and a stopped container are grey), and every
+  severity: critical a solid red, high red, moderate orange, low grey. Blue ("info") is the type's
+  first series colour, set on the page's root as `--mc-info` outside a drawing, which the one-writer
+  rule allows (a `style` write). A look or a design system may give that colour another hue.
+- **Section heads**: each page opens with a large `h2` and a lead sentence (the Run page has its
+  table only); its sub-heads are `h3`.
+
+### My calls (redesign)
+
+1. **The sidebar lists Host before Backups**, as the brief's order; the sections keep their order.
+2. **The strip has eight cells, not seven**: the attention cell stays, so `#tile-problems` keeps
+   its embed.
+3. **Headings and figures are sans, bold**, as in the screenshots, not the type's serif default.
+4. **The CVE table's advisory column is monospace and does not wrap**, by its position in the two
+   CVE tables: a person who moves that column in the pencil loses the style, not the data.
+5. **The tag words and the empty-list sentences stay in the script**, as the old page's "None"
+   did: they are drawn inside drawings, so the page check accepts them, but the pencil cannot
+   edit them.
+6. **Print is unchanged**: the sidebar hides and every page prints; a wide table still scrolls
+   sideways on screen and is cut in the PDF, as before.
+
+### Verification (redesign)
+
+- `scripts/ops-skill-dashboard-page.test.mjs` (new): the page's script runs in jsdom over the
+  fixture snapshot, with a fake `dash` that serves datasets and calcs (a dataset that fails to load
+  gives `error` to it and to every calc above it) and draws the open page. Each page draws without
+  a throw; each marked drawing has its `dash.draw` and the reverse; each `data-source` names a
+  dataset or a calc; each section has one sidebar entry and the open one is marked; the header's
+  facts, never the host's name; each badge's count and colour, an empty badge at zero, "unread" on
+  a failed health read, no count for a part not configured, no action for a stop on purpose, and
+  every snapshot badge kept when the analysis fails; the strip's cells; the tagged cards, a grey tag
+  on a held-back repair, and no card for a lone "Nothing"; a status or a severity as a pill and a
+  figure as text; the info colour; the stylesheet link.
+- `ops-skill-dashboard.test.mjs`'s list of the fields the page reads gains the new ones.
+- The existing page tests (`ops-skill-dashboard*.test.mjs`, `ops-skill-cve-run.test.mjs`) stay
+  green, and `dashboard/mc.css` is in the not-ignored list.
+- Each new test seen red with its guard broken, with the same number of tests collected.
+- Rendered before the store write: a local harness page (a fake `dash`, the type's tokens set to a
+  dark and a light theme) at 1,500 and 460 px; then the store's `check` and `runs` after the
+  operator opens the dashboard.

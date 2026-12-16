@@ -217,7 +217,7 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | See what it did                    | Read the email, or the Log page: its rows carry **Claude (ops agent)**.                                    |
 | See the server at a glance         | Open the dashboard "MyClash server" in Claude. A morning without a new snapshot shows as stale.            |
-| Change the dashboard's page        | Ask a watched session: it writes `dashboard/index.html` to the dashboard. The run never writes the page.   |
+| Change the dashboard's page        | Ask a watched session: it writes `dashboard/index.html` and `mc.css` to the dashboard. The run never does. |
 | See whether its wake-ups are wired | The System page, **Ops agent** tile.                                                                       |
 | Stop it repairing for a while      | Switch the platform to read-only: every repair is refused, the reads go on.                                |
 | Cut its access                     | Revoke the key on the console's **Ops agent key** screen. For good: also empty `OPS_AGENT_KEY` and deploy. |
@@ -232,7 +232,7 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 | The round and the repairs (cloud side)   | `.claude/skills/myclash-ops/door.mjs`                                            |
 | The report email                         | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                  |
 | The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`                              |
-| The dashboard's page and its stack map   | `.claude/skills/myclash-ops/dashboard/index.html`, `dashboard/topology.json`     |
+| The dashboard's page, look and stack map | `.claude/skills/myclash-ops/dashboard/index.html`, `mc.css`, `topology.json`     |
 | The Monday CVE watch                     | `.claude/skills/myclash-cve-watch/SKILL.md`, `cve-watch.mjs`                     |
 | The agent door (API)                     | `apps/api/src/modules/ops-agent/`                                                |
 | The alert wake-up and the watcher's ping | `apps/api/src/workers/ops-agent-wake.ts`, `apps/api/src/workers/watcher-ping.ts` |
