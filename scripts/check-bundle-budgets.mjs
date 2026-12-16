@@ -108,12 +108,15 @@ export const budgets = [
   // when a gate goes red): the AI spending-limit refusal words (rulings 1172-1173, EN+FR) measured
   // 486,590 against 475 KiB (486,400), 190 bytes over. 500 KiB (512,000) keeps the guard against a
   // library on every page.
+  // Raised on 2026-12-16 (operator, wizard ruling 70): S3's format cards and their faults (EN+FR)
+  // measured 512,303 against 500 KiB, 303 bytes over. 525 KiB (537,600) keeps the guard against a
+  // library on every page; the root fix, a dictionary per page, is a slice of its own.
   {
     name: 'web-admin every page load',
     type: 'page-load',
     root: join('apps', 'web-admin'),
     app: 'web-admin',
-    budgetBytes: 500 * 1024,
+    budgetBytes: 525 * 1024,
   },
 ];
 
