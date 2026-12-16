@@ -454,6 +454,11 @@ There are deliberately no semantic aliases (`rounded-control` and friends). Two 
 
 The FoilMark is the only ornament. That is the budget.
 
+A diagram that explains a choice is information, not ornament: it is drawn from the choice itself (so
+it cannot disagree with it), in theme tokens through `currentColor`, and it names itself to a screen
+reader. `FormatDiagram` (web-admin), the drawing of a Tournament's format on its card, is the one so
+far; its specimen is at `/admin/design-system`.
+
 ## Components
 
 Build from `@myclash/ui`. What each component is _for_ — the class lists live in the code, and seven of them have a rendered specimen at `/admin/design-system`:
@@ -515,7 +520,8 @@ Every rule here is a **distinction**, not a taste. The Overview predicts most of
 - **Do** build depth from hairlines and a half-step of background.
 - **Don't** exceed `shadow-sm`. Paper doesn't float.
 - **Do** respect the radius jurisdiction: `md` controls, `lg` panels, `xl` cards, `full` pills.
-- **Don't** add ornament beyond the FoilMark.
+- **Don't** add ornament beyond the FoilMark. A diagram that explains a choice is information, not
+  ornament (`FormatDiagram`).
 
 ### Layout and motion
 

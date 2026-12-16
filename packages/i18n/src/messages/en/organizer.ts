@@ -969,6 +969,20 @@ export const organizer = {
           text: 'Build your own: a start and an ending.',
         },
       },
+      // A format by its parts: Custom's fields, and the name of a format no card has.
+      start: {
+        pools: 'Pools',
+        poolsRounds: '{rounds} pool rounds',
+        swiss: 'Swiss',
+        poolsSwiss: 'Pools, then Swiss',
+        none: 'No Pools',
+      },
+      ending: {
+        none: 'no bracket',
+        single: 'single elimination',
+        double: 'double elimination',
+      },
+      customName: '{start}, then {ending}',
     },
     poolRounds: {
       refusal: {

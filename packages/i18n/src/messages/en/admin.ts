@@ -2561,6 +2561,10 @@ export const admin = {
       inputTitle: 'FormField',
       choiceEyebrow: '09 — Choice',
       choiceTitle: 'ChoiceCards',
+      diagramEyebrow: '10 — Diagram',
+      diagramTitle: 'FormatDiagram',
+      diagramUsage:
+        'web-admin · a drawing that explains a choice, made from the choice itself: information, not ornament',
     },
     typography: {
       displayUsage: 'Fraunces · headings, ruleset & league names',

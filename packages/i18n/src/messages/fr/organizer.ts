@@ -977,6 +977,19 @@ export const organizer = {
           text: 'Composez le vôtre : un début et une fin.',
         },
       },
+      start: {
+        pools: 'Poules',
+        poolsRounds: '{rounds} tours de poules',
+        swiss: 'Système suisse',
+        poolsSwiss: 'Poules, puis système suisse',
+        none: 'Sans poules',
+      },
+      ending: {
+        none: 'sans tableau',
+        single: 'élimination simple',
+        double: 'élimination double',
+      },
+      customName: '{start}, puis {ending}',
     },
     poolRounds: {
       refusal: {

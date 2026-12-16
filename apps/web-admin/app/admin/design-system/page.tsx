@@ -15,6 +15,7 @@ import {
 import { useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { ChoiceCards } from '@/components/ChoiceCards';
+import { FormatDiagramDemo } from './format-diagram-demo';
 import { Section, Specimen, Swatch } from './parts';
 
 /**
@@ -336,6 +337,8 @@ export default function DesignSystemPage() {
         <p className="mb-4 text-xs text-muted">{t('admin.designSystem.choiceDemo.usage')}</p>
         <ChoiceCardsDemo />
       </Section>
+
+      <FormatDiagramDemo />
 
       {/* Footer mark */}
       <div className="mt-16 flex items-center justify-center">
