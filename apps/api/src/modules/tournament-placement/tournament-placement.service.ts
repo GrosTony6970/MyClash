@@ -9,8 +9,9 @@ import {
 } from '@myclash/types';
 // Value imports (NOT `import type`) — DI-injected, so the runtime needs the
 // class metadata preserved.
+import { FormatProgressService } from '../format-progress/format-progress.service';
 import { PhasesService } from '../phases/phases.service';
-import { isDrawn, phaseOfRound, poolPhasesOf, shownRound } from '../phases/pool-phases';
+import { poolPhasesOf, shownRound } from '../phases/pool-phases';
 import { PoolRoundsService, type RankingAfter } from '../pool-standings/pool-rounds.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { SwissStandingsService } from '../swiss/swiss-standings.service';
@@ -50,11 +51,16 @@ const undecided = (livePhaseId: string | null): FinalRankingAnswer => ({
  * Combines the ranking over the pool rounds (`PoolRoundsService`: the Pool standings, tie-breaks
  * included, decision 40) with the bracket (`PhasesService`) through the shared
  * `computeFinalRanking`, so every surface — both final ranking pages, a person's page, the fighter
- * career, the statistics, the recap and the League scoring — reads one list. A Tournament with no
- * bracket and no Swiss phase is decided by the format's last pool round, once it exists, is drawn
- * and is over (decision 41): after round 1 of 2 nobody is crowned. A Tournament that isn't decided
- * yet returns `decided:false`, never a guessed mid-play ranking. A failed read THROWS: read as "no
- * Pools", a League recompute deleted its points.
+ * career, the statistics, the recap and the League scoring — reads one list.
+ *
+ * Nobody is placed before the last part of the FORMAT is over (S4, ruling 78): the same check that
+ * ends the Tournament (`FormatProgressService`), so its places appear the moment it ends. Before
+ * S4 a "Pools, then bracket" Tournament showed its Pool places as final before its bracket was
+ * drawn. The last part picks the branch: the bracket (a bronze bout unfought keeps it undecided),
+ * the Swiss phase, or the last pool round (decision 41: after round 1 of 2 nobody is crowned). A
+ * damaged format places nobody and throws nothing: the statistics read every Tournament together.
+ * A Tournament that isn't decided yet returns `decided:false`, never a guessed mid-play ranking. A
+ * failed read THROWS: read as "no Pools", a League recompute deleted its points.
  */
 @Injectable()
 export class TournamentPlacementService {
@@ -62,6 +68,7 @@ export class TournamentPlacementService {
     private readonly supabase: SupabaseService,
     private readonly phases: PhasesService,
     private readonly rounds: PoolRoundsService,
+    private readonly progress: FormatProgressService,
     // From the Swiss LEAF module, never SwissModule — this service is reachable
     // from PhasesModule and the full module would close a cycle.
     @Optional() private readonly swissStandings?: SwissStandingsService,
@@ -69,52 +76,53 @@ export class TournamentPlacementService {
 
   /** The final places of one Tournament, as `GET /tournaments/:id/final-ranking` sends them. */
   async getFinalRanking(tournamentId: string): Promise<FinalRankingAnswer> {
+    // First: a damaged format answers here, before the pool ranking reads (and throws on) it.
+    const { over, lastPart, livePhaseId } = await this.progress.lastPartOver(tournamentId);
+    if (!lastPart || !over) return undecided(livePhaseId);
+    if (lastPart.kind === 'swiss') return this.swissRanking(tournamentId, livePhaseId);
+
     const after = await this.rounds.rankingAfter(
       tournamentId,
-      shownRound(await poolPhasesOf(this.supabase.service, tournamentId)),
+      lastPart.kind === 'pools'
+        ? lastPart.round
+        : shownRound(await poolPhasesOf(this.supabase.service, tournamentId)),
     );
     const poolEntries = poolEntriesOf(after);
+    if (lastPart.kind === 'bracket') return this.bracketRanking(tournamentId, poolEntries);
 
-    const bracket = await this.phases.getTournamentBracket(tournamentId);
-    if (bracket?.slots?.length) {
-      // The slots as the bracket read sends them (`TournamentBracketSlotWire`): their side keys
-      // rank a team bracket by team. No explicit bronzeSlotId, to match the bracket's own read.
-      // The bracket shape IS passed: without it a double-elim tournament is ranked as if a
-      // winners-bracket loss eliminated the fighter, and an unplayed grand-final reset makes the
-      // whole ranking come back empty.
-      const entries = computeFinalRanking(
-        bracket.slots,
-        poolEntries,
-        null,
-        rankingBracketShape(bracket),
-      );
-      // A bracket that is not decided has no placement: falling back to the Pools here would
-      // crown the mid-event pool leader. computeFinalRanking's [] is that "not decided".
-      const live = bracket.phaseId ?? null;
-      return entries.length > 0
-        ? { decided: true, source: 'bracket', entries, livePhaseId: live }
-        : undecided(live);
-    }
-
-    // A Swiss phase with no bracket after it decides: its standings ARE the result, once it is
-    // finished; before, nobody is placed, though the Pools are over. Checked before the Pools
-    // because a three-stage tournament has both, and the Swiss phase is the later one.
-    const swiss = await this.swissRanking(tournamentId);
-    if (swiss) return swiss;
-
-    // Pools only: the format's last round, drawn and over (decision 41). Drawn, it is the round
-    // shown, the one `after` ranked and judged over.
-    const live = after.phases.at(-1)?.id ?? null;
-    const last = phaseOfRound(after.phases, after.format.poolRounds);
-    if (!last || !isDrawn(last) || !after.roundOver || poolEntries.length === 0) {
-      return undecided(live);
-    }
     const entries = poolEntries.map((entry, i): FinalRankingEntry => ({
       ...entryOf(entry),
       place: i + 1,
       resultKind: 'pool',
     }));
-    return { decided: true, source: 'pools', entries, livePhaseId: live };
+    return entries.length > 0
+      ? { decided: true, source: 'pools', entries, livePhaseId }
+      : undecided(livePhaseId);
+  }
+
+  /** A bracket over: its places, the Pools placing those it did not reach. */
+  private async bracketRanking(
+    tournamentId: string,
+    poolEntries: PoolEntry[],
+  ): Promise<FinalRankingAnswer> {
+    const bracket = await this.phases.getTournamentBracket(tournamentId);
+    const live = bracket?.phaseId ?? null;
+    if (!bracket?.slots?.length) return undecided(live);
+    // The slots as the bracket read sends them (`TournamentBracketSlotWire`): their side keys
+    // rank a team bracket by team. No explicit bronzeSlotId, to match the bracket's own read.
+    // The bracket shape IS passed: without it a double-elim tournament is ranked as if a
+    // winners-bracket loss eliminated the fighter, and an unplayed grand-final reset makes the
+    // whole ranking come back empty.
+    const entries = computeFinalRanking(
+      bracket.slots,
+      poolEntries,
+      null,
+      rankingBracketShape(bracket),
+    );
+    // computeFinalRanking's [] is "not decided": never fall back to the Pools here.
+    return entries.length > 0
+      ? { decided: true, source: 'bracket', entries, livePhaseId: live }
+      : undecided(live);
   }
 
   /** The placements of one Tournament: its final ranking, by side key. */
@@ -134,20 +142,16 @@ export class TournamentPlacementService {
   }
 
   /**
-   * The final ranking of a Swiss phase; null when there is none. A Swiss phase not finished places
-   * nobody: its leader is not a champion, and the Pools before it decide nothing. "Finished" means
-   * every configured round is complete OR the organiser finalised early (decision 13): a phase cut
-   * short by the venue closing still produces a podium.
+   * The final ranking of a finished Swiss phase (finished: `FormatProgressService`, finalised early
+   * or every configured round complete, decision 13). Its standings ARE the result.
    */
-  private async swissRanking(tournamentId: string): Promise<FinalRankingAnswer | null> {
-    if (!this.swissStandings) return null;
+  private async swissRanking(
+    tournamentId: string,
+    livePhaseId: string | null,
+  ): Promise<FinalRankingAnswer> {
+    if (!this.swissStandings) return undecided(livePhaseId);
     const standings = await this.swissStandings.getSwissStandings(tournamentId);
-    if (!standings.phaseId) return null;
-
-    const complete =
-      Boolean(standings.finalized) ||
-      (standings.roundCount > 0 && standings.roundsCompleted >= standings.roundCount);
-    if (!complete || standings.rows.length === 0) return undecided(standings.phaseId);
+    if (!standings.phaseId) return undecided(livePhaseId);
 
     // Swiss has no team path: every row is a Fighter.
     const entries: PoolEntry[] = standings.rows.map((row) => ({

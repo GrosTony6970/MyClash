@@ -297,7 +297,20 @@ describe('getTournamentBracket — strict for what it decides with, best-effort 
           Promise.resolve({ format: DEFAULT_FORMAT, phases: [], rows: [], roundOver: false }),
         ),
       };
-      return new TournamentPlacementService(supabase as never, service, rounds as never);
+      // The bracket is the last part, and over: the final has its winner.
+      const progress = {
+        lastPartOver: vi.fn().mockResolvedValue({
+          over: true,
+          lastPart: { kind: 'bracket' },
+          livePhaseId: null,
+        }),
+      };
+      return new TournamentPlacementService(
+        supabase as never,
+        service,
+        rounds as never,
+        progress as never,
+      );
     };
 
     // The fixture ranks: Ada won the final.

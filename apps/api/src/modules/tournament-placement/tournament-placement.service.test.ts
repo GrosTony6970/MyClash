@@ -1,41 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { RankingSlot } from '@myclash/types';
-import type { BracketSideWire } from '@myclash/types/bracket-side';
-import { DEFAULT_FORMAT, type TournamentFormat } from '@myclash/types/tournament-format';
-import { mockSupabase } from '../../common/testing/supabase-chain';
-import { TournamentPlacementService } from './tournament-placement.service';
-
-/** A Fighter's side of a slot, keyed by its Registration; or a team's, keyed by the team. */
-const side = (id: string, kind: BracketSideWire['kind'] = 'individual'): BracketSideWire => ({
-  sideId: id,
-  kind,
-  registrationId: kind === 'individual' ? id : null,
-  teamId: kind === 'team' ? id : null,
-  name: id,
-  clubAbbrev: null,
-  colour: kind === 'team' ? 'green' : null,
-});
-
-/** A bout of the bracket, as the bracket read sends the fields the ranking reads. */
-const bout = (
-  id: string,
-  [round, position]: [number, number],
-  [red, blue]: [BracketSideWire, BracketSideWire],
-  [redScore, blueScore]: [number, number],
-  winner: string | null,
-): RankingSlot => ({
-  id,
-  round,
-  position,
-  status: winner ? 'completed' : 'running',
-  redSideId: red.sideId,
-  blueSideId: blue.sideId,
-  winnerSideId: winner,
-  red,
-  blue,
-  redScore,
-  blueScore,
-});
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
+import {
+  bout,
+  finalSlot,
+  makeService,
+  POOLS_ONLY,
+  REG as registrationId,
+  side,
+  SWISS_ONLY,
+  TWO_ROUNDS,
+} from './tournament-placement.fixtures';
+import type { TournamentPlacementService } from './tournament-placement.service';
 
 /**
  * The shared placement authority. These moved here from fighters.service.test
@@ -44,95 +19,6 @@ const bout = (
  * flat wins-count or pool score — the exact bug league scoring used to have.
  */
 describe('TournamentPlacementService', () => {
-  const registrationId = 'reg-1';
-
-  /** Bracket slot for a Final at round 2; `winner` null = not decided yet. */
-  const finalSlot = (winner: string | null) =>
-    bout(
-      'slot-final',
-      [2, 1],
-      [side(registrationId), side('reg-2')],
-      winner ? [5, 2] : [1, 1],
-      winner,
-    );
-
-  const standings = {
-    rows: [
-      { entrantId: registrationId, displayName: 'Me', rank: 1, club: null, stats: { score: 9 } },
-      { entrantId: 'reg-2', displayName: 'Them', rank: 2, club: null, stats: { score: 3 } },
-    ],
-  };
-
-  /**
-   * The service over a bracket read and the ranking over the pool rounds. `openMatches` is how many
-   * bouts of the round ranked are still to fight; `rounds` are the Pool phases (round 1, drawn, by
-   * default); `format` the stored format (one round by default).
-   */
-  function makeService(opts: {
-    slots: unknown[];
-    openMatches: number;
-    standingsRows?: { rows: unknown[] };
-    rounds?: Array<{ round: number; drawnAt: string | null }>;
-    format?: TournamentFormat;
-    rankingFails?: boolean;
-    /** A Swiss phase after the Pools, finished or not. */
-    swiss?: { finished: boolean };
-  }) {
-    const phases = (opts.rounds ?? [{ round: 1, drawnAt: null }]).map(({ round, drawnAt }) => ({
-      id: `r${round}`,
-      round,
-      drawnAt,
-      config: {},
-    }));
-    const supabase = mockSupabase({
-      phases: {
-        rows: phases.map((p) => ({
-          id: p.id,
-          tournament_id: 'tournament-1',
-          type: 'pool',
-          round: p.round,
-          drawn_at: p.drawnAt,
-        })),
-      },
-    });
-    const bracket = { getTournamentBracket: vi.fn().mockResolvedValue({ slots: opts.slots }) };
-    const rounds = {
-      rankingAfter: opts.rankingFails
-        ? vi.fn().mockRejectedValue(new Error('the read of matches: timeout'))
-        : vi.fn().mockResolvedValue({
-            format: opts.format ?? DEFAULT_FORMAT,
-            phases,
-            rows: (opts.standingsRows ?? standings).rows,
-            roundOver: opts.openMatches === 0,
-          }),
-    };
-    const swiss = opts.swiss && swissOf(opts.swiss.finished);
-    return new TournamentPlacementService(
-      supabase as never,
-      bracket as never,
-      rounds as never,
-      swiss as never,
-    );
-  }
-
-  /** A Swiss phase of three rounds after the Pools, finished or one round short. */
-  const swissOf = (finished: boolean) => ({
-    getSwissStandings: vi.fn().mockResolvedValue({
-      phaseId: 'swiss-1',
-      finalized: false,
-      roundCount: 3,
-      roundsCompleted: finished ? 3 : 2,
-      rows: [{ entrantId: 'reg-2', displayName: 'Them', rank: 1, club: null }],
-    }),
-  });
-
-  const TWO_ROUNDS: TournamentFormat = {
-    ...DEFAULT_FORMAT,
-    poolRounds: 2,
-    cuts: [{ goOn: 2, by: 'overall', tiers: null }],
-    ranking: 'last-round',
-  };
-
   const placementFor = async (
     service: TournamentPlacementService,
     regId = registrationId,
@@ -166,13 +52,21 @@ describe('TournamentPlacementService', () => {
     });
   });
 
-  it('awards the pool rank for a pool-only tournament with every match played', async () => {
-    const service = makeService({ slots: [], openMatches: 0 });
+  it('Pools, then a bracket not drawn yet: the Pools over place nobody (S4, the fixed bug)', async () => {
+    // Before S4 the Pool places were shown as final here, before the bracket was even drawn.
+    const service = makeService({ slots: [], openMatches: 0, format: DEFAULT_FORMAT });
+    const result = await service.getFinalRanking('tournament-1');
+    expect(result).toEqual({ decided: false, source: null, entries: [], livePhaseId: 'r1' });
+  });
+
+  it('awards the pool rank for a Pools-only tournament with every match played', async () => {
+    const service = makeService({ slots: [], openMatches: 0, format: POOLS_ONLY });
     await expect(placementFor(service)).resolves.toMatchObject({ place: 1, resultKind: 'pool' });
+    expect((await service.getFinalRanking('tournament-1')).source).toBe('pools');
   });
 
   it('awards nothing for a pool-only tournament still in play', async () => {
-    const service = makeService({ slots: [], openMatches: 3 });
+    const service = makeService({ slots: [], openMatches: 3, format: POOLS_ONLY });
     const result = await service.getTournamentPlacements('tournament-1');
     expect(result.decided).toBe(false);
     expect(result.byEntrantId.size).toBe(0);
@@ -308,7 +202,12 @@ describe('TournamentPlacementService', () => {
   });
 
   it('a Swiss phase still running after the Pools: nobody is placed, though the Pools are over', async () => {
-    const service = makeService({ slots: [], openMatches: 0, swiss: { finished: false } });
+    const service = makeService({
+      slots: [],
+      openMatches: 0,
+      format: SWISS_ONLY,
+      swiss: { finished: false },
+    });
     expect(await service.getFinalRanking('tournament-1')).toEqual({
       decided: false,
       source: null,
@@ -318,7 +217,12 @@ describe('TournamentPlacementService', () => {
   });
 
   it('a finished Swiss phase places its field, and is the phase to follow', async () => {
-    const service = makeService({ slots: [], openMatches: 0, swiss: { finished: true } });
+    const service = makeService({
+      slots: [],
+      openMatches: 0,
+      format: SWISS_ONLY,
+      swiss: { finished: true },
+    });
     const ranking = await service.getFinalRanking('tournament-1');
     expect(ranking).toMatchObject({ decided: true, source: 'swiss', livePhaseId: 'swiss-1' });
     expect(ranking.entries.map((e) => [e.entrantId, e.resultKind])).toEqual([
@@ -326,8 +230,56 @@ describe('TournamentPlacementService', () => {
     ]);
   });
 
+  it('Swiss, then a bracket not drawn: the Swiss phase finished places nobody', async () => {
+    const service = makeService({
+      slots: [],
+      openMatches: 0,
+      format: { ...SWISS_ONLY, ending: 'single_elim' },
+      swiss: { finished: true },
+      progress: { over: false, lastPart: { kind: 'bracket' }, livePhaseId: 'swiss-1' },
+    });
+    expect(await service.getFinalRanking('tournament-1')).toEqual({
+      decided: false,
+      source: null,
+      entries: [],
+      livePhaseId: 'swiss-1',
+    });
+  });
+
+  it('a bracket final decided, its bronze bout unfought: nobody placed until it ends', async () => {
+    // The shared check counts the bronze bout as a bout left: not over.
+    const service = makeService({
+      slots: [finalSlot(registrationId)],
+      openMatches: 1,
+      progress: { over: false, lastPart: { kind: 'bracket' } },
+    });
+    expect((await service.getFinalRanking('tournament-1')).decided).toBe(false);
+  });
+
+  it('a damaged format places nobody, throws nothing, and never reads the Pool ranking', async () => {
+    // The statistics read every Tournament's ranking together: one damaged format must not fail
+    // them, and the Pool ranking would throw on it (`formatOfTournament`).
+    const service = makeService({
+      slots: [],
+      openMatches: 0,
+      progress: { over: false, lastPart: null, livePhaseId: null },
+    });
+    expect(await service.getFinalRanking('tournament-1')).toEqual({
+      decided: false,
+      source: null,
+      entries: [],
+      livePhaseId: null,
+    });
+    expect(service.spies.rankingAfter).not.toHaveBeenCalled();
+  });
+
   it('a standings read that fails throws: it is never "no Pools" (a League would lose points)', async () => {
-    const service = makeService({ slots: [], openMatches: 0, rankingFails: true });
+    const service = makeService({
+      slots: [],
+      openMatches: 0,
+      format: POOLS_ONLY,
+      rankingFails: true,
+    });
     await expect(service.getTournamentPlacements('tournament-1')).rejects.toThrow(
       'the read of matches: timeout',
     );

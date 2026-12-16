@@ -87,6 +87,9 @@
     // The placement owner's seeded tables, split out when its service test reached
     // the 400-line cap. It imports vitest.
     "src/modules/matches/match-placement.fixtures.ts",
+    // The final ranking's doubles (S4), split out when its test reached the 400-line cap. It
+    // imports vitest.
+    "src/modules/tournament-placement/tournament-placement.fixtures.ts",
     "src/modules/matches/clock-late-press.fixtures.ts",
     "src/modules/matches/round-advance.fixtures.ts",
     "src/modules/matches/round-end.fixtures.ts",

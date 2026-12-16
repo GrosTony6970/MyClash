@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FormatProgressModule } from '../format-progress/format-progress.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { PhasesModule } from '../phases/phases.module';
 import { PoolStandingsModule } from '../pool-standings/pool-standings.module';
@@ -23,6 +24,8 @@ import { TournamentPlacementService } from './tournament-placement.service';
     PhasesModule,
     PoolStandingsModule,
     SwissCoreModule,
+    // The leaf that says when the format's last part is over (ruling 78), as for the auto-finish.
+    FormatProgressModule,
   ],
   controllers: [TournamentPlacementController],
   providers: [TournamentPlacementService],
