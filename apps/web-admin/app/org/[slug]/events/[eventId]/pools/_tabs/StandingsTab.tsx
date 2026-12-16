@@ -23,6 +23,7 @@ import { downloadCsv } from '@/lib/csv-file';
 import { csvFile, type CsvFormat } from '@myclash/types';
 import type { PoolStandingsRow, StandingsCut } from '@myclash/types/pool-standings';
 import type { PoolTier } from '@myclash/types/tournament-format';
+import { poolWithTier } from '@/lib/pool-round-label';
 import { teamOutStatusOf } from '@myclash/types/team-out';
 import { TeamOutBadge } from '../../teams/_components/TeamOutBadge';
 
@@ -328,7 +329,7 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams, round }: Standi
               <section key={pool.poolId} className="rounded-lg border border-border bg-surface">
                 <header className="flex items-center justify-between border-b border-border px-4 py-3">
                   <h3 className="font-display font-semibold text-lg sm:text-xl text-foreground">
-                    {pool.poolName}
+                    {poolWithTier(pool.poolName, pool.tier, t)}
                   </h3>
                   {pool.rows.length > 0 && (
                     <CsvExportMenu

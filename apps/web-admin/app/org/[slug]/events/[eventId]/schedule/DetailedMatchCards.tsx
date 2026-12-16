@@ -1,6 +1,7 @@
 'use client';
 
 import { useI18n } from '@myclash/next-i18n/client';
+import { poolWithRound } from '@/lib/pool-round-label';
 import { tintBgClassFor, tintBorderClassFor, tintTextClassFor } from '@myclash/ui';
 import { matchSlotSpan } from './block-geometry';
 import { openMatchScoring } from './open-match-scoring';
@@ -88,7 +89,7 @@ export function DetailedMatchCards({
               gridRow: `${rowFor(slot)} / span ${span}`, // rowFor already carries the reserved pool-header rows
               margin: '1px',
             }}
-            title={`${m.roundCode || m.matchNumberLabel} · ${t('organizer.schedulePage.grid.ctrlClickHint')}${m.tournamentName ? ` · ${m.tournamentName}` : ''}${m.poolName ? ` · ${m.poolName}` : ''}: ${t('organizer.schedulePage.grid.versus', { a: m.redFighterName ?? t('common.toBeDecided'), b: m.blueFighterName ?? t('common.toBeDecided') })}`}
+            title={`${m.roundCode || m.matchNumberLabel} · ${t('organizer.schedulePage.grid.ctrlClickHint')}${m.tournamentName ? ` · ${m.tournamentName}` : ''}${m.poolName ? ` · ${poolWithRound(m.poolName, m.poolRound, t, m.poolTier)}` : ''}: ${t('organizer.schedulePage.grid.versus', { a: m.redFighterName ?? t('common.toBeDecided'), b: m.blueFighterName ?? t('common.toBeDecided') })}`}
           >
             <span className="truncate">{m.roundCode || m.matchNumberLabel}</span>
           </div>

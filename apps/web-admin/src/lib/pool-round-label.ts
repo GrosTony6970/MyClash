@@ -17,6 +17,16 @@ export function poolWithRound(
 ): string {
   if (!round || round <= 1) return name;
   if (!tier) return t('organizer.pools.rounds.poolInRound', { pool: name, round });
-  const level = t(tier === 'upper' ? 'common.poolTier.upper' : 'common.poolTier.lower');
-  return t('organizer.pools.rounds.poolInRoundTier', { pool: name, round, tier: level });
+  return t('organizer.pools.rounds.poolInRoundTier', { pool: name, round, tier: levelOf(tier, t) });
 }
+
+/**
+ * A Pool's name on a screen that already shows its round (the Pools page's tabs, under the round
+ * switch): its level alone, "Pool 7 · Lower". A Pool with no level keeps its name.
+ */
+export function poolWithTier(name: string, tier: PoolTier | null | undefined, t: Translate) {
+  return tier ? t('common.poolTier.named', { pool: name, tier: levelOf(tier, t) }) : name;
+}
+
+const levelOf = (tier: PoolTier, t: Translate) =>
+  t(tier === 'upper' ? 'common.poolTier.upper' : 'common.poolTier.lower');

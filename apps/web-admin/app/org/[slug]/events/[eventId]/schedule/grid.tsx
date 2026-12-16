@@ -10,6 +10,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
+import { poolWithRound } from '@/lib/pool-round-label';
 import {
   ConfirmDialog,
   CsvExportMenu,
@@ -1503,7 +1504,11 @@ export function ScheduleGrid({
     return computeHeaderRuns(items).map((run) => {
       const first = metaById.get(run.matchIds[0]!)!;
       const round = parseBracketRound(first.roundCode);
-      const label = first.poolName ?? (round ? roundGroupName(round.token, t) : '');
+      const label = first.poolName
+        ? poolWithRound(first.poolName, first.poolRound, t, first.poolTier)
+        : round
+          ? roundGroupName(round.token, t)
+          : '';
       return {
         key: `${run.key}@${run.liceIndex}:${run.startSlot}`,
         label,

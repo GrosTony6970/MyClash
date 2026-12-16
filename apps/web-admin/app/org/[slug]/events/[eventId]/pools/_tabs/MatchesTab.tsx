@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { useI18n } from '@myclash/next-i18n/client';
+import type { PoolTier } from '@myclash/types/tournament-format';
+import { poolWithTier } from '@/lib/pool-round-label';
 import {
   nameOrUnknown,
   sideStyle,
@@ -101,6 +103,8 @@ interface PoolWithMatches {
   poolName: string;
   /** Its pool round (0313); none reads as round 1. */
   round?: number;
+  /** Its level in a round with levels (S2 part 3); null or absent otherwise. */
+  tier?: PoolTier | null;
   matches: MatchRow[];
 }
 
@@ -426,7 +430,7 @@ export function MatchesTab({
             <section key={pool.poolId} className="rounded-lg border border-border bg-surface">
               <header className="border-b border-border px-4 py-3">
                 <h3 className="font-display font-semibold text-lg sm:text-xl text-foreground">
-                  {pool.poolName}
+                  {poolWithTier(pool.poolName, pool.tier, t)}
                 </h3>
                 <p className="mt-0.5 text-xs text-muted">
                   {t(

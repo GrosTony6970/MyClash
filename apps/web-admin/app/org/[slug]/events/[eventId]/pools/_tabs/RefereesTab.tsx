@@ -40,6 +40,7 @@ import {
   type AssignmentBoardRoleSlot,
 } from '../../referees/_components/useAssignmentBoard';
 import { poolsOfRound } from './round-pools';
+import { poolWithRound } from '@/lib/pool-round-label';
 
 interface Props {
   eventId: string;
@@ -231,7 +232,7 @@ function ConcurrentPoolsPanel({
           return (
             <li key={pool.id} className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-foreground">
-                {pool.tournamentName} · {pool.name}
+                {pool.tournamentName} · {poolWithRound(pool.name, pool.poolRound, t, pool.poolTier)}
                 {pool.scheduledStart && (
                   <span className="ml-1 text-muted">
                     ({formatHHMM(pool.scheduledStart, locale)})
