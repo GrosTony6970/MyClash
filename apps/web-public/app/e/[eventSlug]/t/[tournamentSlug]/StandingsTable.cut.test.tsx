@@ -28,9 +28,8 @@ const standing = (rank: number, name: string): PoolStandingsRow => ({
 });
 const CUT: StandingsCut = {
   round: 1,
-  lastRank: 3,
-  poolPlaces: { whole: 1, shared: 2 },
   final: false,
+  lines: [{ into: 'next', from: 'all', lastRank: 3, poolPlaces: { whole: 1, shared: 2 } }],
 };
 
 let container: HTMLDivElement;
@@ -47,12 +46,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function draw(round: number) {
+async function draw(
+  round: number,
+  over: { cut?: StandingsCut; tier?: 'upper' | 'lower'; locale?: 'en' | 'fr' } = {},
+) {
+  const pool = {
+    poolId: 'p1',
+    poolName: 'Pool 1',
+    round,
+    rows: [standing(1, 'Ada'), standing(2, 'Ben')],
+  };
   const body = {
-    cut: CUT,
-    pools: [
-      { poolId: 'p1', poolName: 'Pool 1', round, rows: [standing(1, 'Ada'), standing(2, 'Ben')] },
-    ],
+    cut: over.cut ?? CUT,
+    pools: [{ ...pool, ...(over.tier ? { tier: over.tier } : {}) }],
   };
   vi.stubGlobal(
     'fetch',
@@ -60,7 +66,7 @@ async function draw(round: number) {
   );
   await act(async () => {
     root.render(
-      <I18nProvider locale="en">
+      <I18nProvider locale={over.locale ?? 'en'}>
         <StandingsTable
           poolId="p1"
           poolName="Pool 1"
@@ -95,5 +101,34 @@ describe("the cut line in a public Pool's standings", () => {
   it('a Pool of another round than the line: none', async () => {
     await draw(2);
     expect(bodyRows()).toEqual(['Ada', 'Ben']);
+  });
+
+  // S2 part 3: the Upper Pools send their winners to round 2's Upper Pools, the Lower Pools theirs.
+  const TIERS: StandingsCut = {
+    round: 1,
+    final: false,
+    lines: [
+      { into: 'next', from: 'upper', lastRank: 4, poolPlaces: { whole: 2, shared: null } },
+      { into: 'next', from: 'lower', lastRank: 10, poolPlaces: { whole: 1, shared: null } },
+    ],
+  };
+
+  it.each([
+    ['en', 'Above the line: go on to round 2'],
+    ['fr', 'Au-dessus de la ligne : passent au tour 2'],
+  ] as const)("a Lower Pool draws its level's line only (%s)", async (locale, words) => {
+    await draw(1, { cut: TIERS, tier: 'lower', locale });
+    const label = locale === 'en' ? 'not final' : 'provisoire';
+    expect(bodyRows()).toEqual(['Ada', `— ${words} · ${label} —`, 'Ben']);
+  });
+
+  it('the Lower Pools of the next round have their own words', async () => {
+    const cut: StandingsCut = {
+      round: 1,
+      final: true,
+      lines: [{ into: 'lower', from: 'all', lastRank: 1, poolPlaces: { whole: 1, shared: null } }],
+    };
+    await draw(1, { cut });
+    expect(bodyRows()).toEqual(['Ada', '— Above the line: the Lower Pools of round 2 —', 'Ben']);
   });
 });

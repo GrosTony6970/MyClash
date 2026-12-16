@@ -25,9 +25,10 @@ import {
   accentInkClassFor,
   isOwnSide,
   standingsColumnLabel,
+  cutLineLabelKey,
   cutMarks,
   CutLineRow,
-  lineIndex,
+  linesAt,
 } from '@myclash/ui';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -312,16 +313,18 @@ function OverallTable({
     ...data.columns.filter((c) => c.key === 'score'),
     ...data.columns.filter((c) => c.key !== 'score'),
   ];
-  const marks = cutMarks(data.cut, { scope: 'overall' }, true);
-  const lineAt = marks ? lineIndex(data.rows, marks) : null;
-  const line = marks && (
-    <CutLineRow
-      dense
-      span={2 + orderedColumns.length}
-      label={t('common.standingsCut.goOn', { round: (data.cut?.round ?? 1) + 1 })}
-      note={marks.final ? null : t('common.standingsCut.notFinal')}
-    />
-  );
+  const at = linesAt(data.rows, cutMarks(data.cut, { scope: 'overall' }, true));
+  // The lines under a row (-1: above the first), each with its words (S2 part 3: one per level).
+  const linesUnder = (index: number) =>
+    (at.get(index) ?? []).map((mark) => (
+      <CutLineRow
+        key={mark.into}
+        dense
+        span={2 + orderedColumns.length}
+        label={t(cutLineLabelKey(mark.into), { round: (data.cut?.round ?? 1) + 1 })}
+        note={mark.final ? null : t('common.standingsCut.notFinal')}
+      />
+    ));
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm">
       <table className="w-full text-sm">
@@ -348,7 +351,7 @@ function OverallTable({
           </tr>
         </thead>
         <tbody>
-          {lineAt === -1 && line}
+          {linesUnder(-1)}
           {data.rows.map((row, idx) => {
             const isYou = isOwnSide(row.entrantId, highlightSideId);
             const isExpanded = expanded.has(row.entrantId);
@@ -452,7 +455,7 @@ function OverallTable({
                     </td>
                   </tr>
                 )}
-                {lineAt === idx && line}
+                {linesUnder(idx)}
               </Fragment>
             );
           })}

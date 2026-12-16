@@ -17,6 +17,8 @@ export function roundCut(
   round: PoolRound,
   out: ReadonlySet<string>,
   picks?: ReadonlyArray<readonly string[]>,
+  /** False: a tie never waits, it takes the order (the cut lines). */
+  wait = true,
 ): StepField {
   const before = round - 1;
   const notInIt = after.rows.filter((row) => row.lastRound !== before).map((row) => row.entrantId);
@@ -33,6 +35,7 @@ export function roundCut(
     },
     out: new Set([...out, ...notInIt]),
     ...(picks === undefined ? {} : { picks }),
+    ...(wait ? {} : { wait: false }),
   });
 }
 

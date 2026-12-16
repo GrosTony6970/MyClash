@@ -12,6 +12,7 @@
  */
 import type { StandingsRow } from '@myclash/rules/results';
 import type { TeamOutStatus } from './team-out';
+import type { PoolTier } from './tournament-format';
 
 /** What every standings row carries, pool or Swiss. */
 export type StandingsWireRow = StandingsRow;
@@ -33,18 +34,30 @@ export interface PoolStandingsRow extends StandingsWireRow {
 }
 
 /**
- * The line under who goes on, in the standings of a pool round that has a cut after it (S2 part 2,
- * Task 17; spec "The cut line"). Overall: under the row of `lastRank`. By Pool place: in each Pool
- * under place `whole`, and place `shared` marked "some of these go on". `final`: the round is
- * over. The answer's `cut` is null with one round, for the last round, and when everyone goes on;
- * a table of every round by Pool gets the line of the round a reader is shown.
+ * The lines under who goes on, in the standings of a pool round that has a cut after it (S2 part 2,
+ * Task 17; part 3, Task 11; spec "The cut line"): one per part of who goes where that leaves
+ * someone out (`stepField`). Overall: under the row of `lastRank`, a rank of the table shown. By
+ * Pool place: in each Pool of the line's level under place `whole`, and place `shared` marked
+ * "some of these go on". `final`: the round is over. The answer's `cut` is null with one round,
+ * for the last round, and when everyone goes on; a table of every round by Pool gets the lines of
+ * the round a reader is shown.
  */
 export interface StandingsCut {
-  /** The round the line is for: a table of every round by Pool draws it in that round's Pools. */
+  /** The round the lines are for: a table of every round by Pool draws them in that round's Pools. */
   round: number;
-  lastRank: number | null;
-  poolPlaces: { whole: number; shared: number | null } | null;
   final: boolean;
+  lines: StandingsCutLine[];
+}
+
+export interface StandingsCutLine {
+  /** Where those above it go: the next round ('next', no levels in it), or one of its levels. */
+  into: PoolTier | 'next';
+  /** The Fighters the line splits: all of the round, or one level's. */
+  from: PoolTier | 'all';
+  /** Null: no single line in the table shown (its Fighters are not the top of one block). */
+  lastRank: number | null;
+  /** Only for a line that reads whole Pools by Pool place, nobody taken before it. */
+  poolPlaces: { whole: number; shared: number | null } | null;
 }
 
 /**

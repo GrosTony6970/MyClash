@@ -4,8 +4,9 @@ import { useI18n } from '@myclash/next-i18n/client';
 import {
   CsvExportMenu,
   CutLineRow,
+  cutLineLabelKey,
   cutMarks,
-  lineIndex,
+  linesAt,
   StatusBadge,
   standingsColumnLabel,
   statusLabel,
@@ -21,6 +22,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { downloadCsv } from '@/lib/csv-file';
 import { csvFile, type CsvFormat } from '@myclash/types';
 import type { PoolStandingsRow, StandingsCut } from '@myclash/types/pool-standings';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import { teamOutStatusOf } from '@myclash/types/team-out';
 import { TeamOutBadge } from '../../teams/_components/TeamOutBadge';
 
@@ -88,6 +90,8 @@ interface ByPoolResponse {
     poolName: string;
     /** Its pool round (0313); none reads as round 1. */
     round?: number;
+    /** Its level in a round with levels (0320); absent otherwise. */
+    tier?: PoolTier;
     status: 'in_progress' | 'completed';
     rows: PoolStandingsRow[];
   }>;
@@ -357,7 +361,7 @@ export function StandingsTab({ tournamentId, poolPhaseId, teams, round }: Standi
                       seated={seated}
                       teams={teams}
                       cut={byPool.cut}
-                      scope={{ scope: 'pool', round: pool.round ?? 1 }}
+                      scope={{ scope: 'pool', round: pool.round ?? 1, tier: pool.tier ?? null }}
                     />
                   </div>
                 )}
@@ -383,7 +387,7 @@ function StandingsTable({
   teams: boolean;
   /** The line under who goes on (S2 part 2), drawn while the table is in its own order. */
   cut?: StandingsCut | null;
-  scope: { scope: 'overall' } | { scope: 'pool'; round: number };
+  scope: { scope: 'overall' } | { scope: 'pool'; round: number; tier?: PoolTier | null };
   /** The entrants the bracket seats: their rows are marked, in any order the table is in. */
   seated: ReadonlySet<string>;
   /** Show the fuzzy fighter-name filter above the table (overall view only). */
@@ -403,14 +407,18 @@ function StandingsTable({
   const sortDescLabel = t('admin.common.sortDescLabel');
   const lastDataIndex = orderedColumns.length - 1;
   const marks = cutMarks(cut, scope, sortKey === null && query.trim() === '');
-  const lineAt = marks ? lineIndex(view, marks) : null;
-  const line = marks && (
-    <CutLineRow
-      span={orderedColumns.length + 3}
-      label={t('common.standingsCut.goOn', { round: (cut?.round ?? 1) + 1 })}
-      note={marks.final ? null : t('common.standingsCut.notFinal')}
-    />
-  );
+  const at = linesAt(view, marks);
+  const shared = new Set(marks.flatMap((mark) => (mark.shared === null ? [] : [mark.shared])));
+  // The lines under a row (-1: above the first), each with its words (S2 part 3: one per level).
+  const linesUnder = (index: number) =>
+    (at.get(index) ?? []).map((mark) => (
+      <CutLineRow
+        key={mark.into}
+        span={orderedColumns.length + 3}
+        label={t(cutLineLabelKey(mark.into), { round: (cut?.round ?? 1) + 1 })}
+        note={mark.final ? null : t('common.standingsCut.notFinal')}
+      />
+    ));
   return (
     <div className="space-y-3">
       {showFilter && (
@@ -503,7 +511,7 @@ function StandingsTable({
           </tr>
         </thead>
         <tbody>
-          {lineAt === -1 && line}
+          {linesUnder(-1)}
           {view.map((row, index) => (
             <Fragment key={row.entrantId}>
               <tr className="border-b border-border last:border-0 hover:bg-background">
@@ -564,14 +572,14 @@ function StandingsTable({
                   >
                     {statusLabel('poolState', row.status, t)}
                   </span>
-                  {marks?.shared === row.rank && (
+                  {shared.has(row.rank) && (
                     <span className="ml-2 text-xs text-accent">
                       {t('common.standingsCut.someGoOn')}
                     </span>
                   )}
                 </td>
               </tr>
-              {lineAt === index && line}
+              {linesUnder(index)}
             </Fragment>
           ))}
         </tbody>

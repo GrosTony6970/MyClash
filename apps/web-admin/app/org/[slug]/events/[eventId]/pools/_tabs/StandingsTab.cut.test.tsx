@@ -35,12 +35,15 @@ const row = (rank: number, displayName: string): PoolStandingsRow => ({
 });
 const COLUMNS = [{ key: 'W', label: 'Wins', type: 'int', sortDesc: true }];
 const META = { rulesetCode: 'TF_v1', rulesetVersion: '1.0.0', columns: COLUMNS };
-const OVERALL_CUT: StandingsCut = { round: 1, lastRank: 2, poolPlaces: null, final: false };
+const OVERALL_CUT: StandingsCut = {
+  round: 1,
+  final: false,
+  lines: [{ into: 'next', from: 'all', lastRank: 2, poolPlaces: null }],
+};
 const BY_PLACE: StandingsCut = {
   round: 1,
-  lastRank: 3,
-  poolPlaces: { whole: 1, shared: 2 },
   final: true,
+  lines: [{ into: 'next', from: 'all', lastRank: 3, poolPlaces: { whole: 1, shared: 2 } }],
 };
 
 let container: HTMLDivElement;
@@ -113,6 +116,26 @@ describe("the cut line in round 1's standings", () => {
       'Lea',
     ]);
     expect(paths).toContain('/api/v1/tournaments/t-1/pool-standings?mode=overall&round=1');
+  });
+
+  // S2 part 3: 1 goes Upper, the next 2 Lower.
+  it('a round with levels: one line under the Upper level, one under the Lower, each its words', async () => {
+    await open({
+      round: 1,
+      final: false,
+      lines: [
+        { into: 'upper', from: 'all', lastRank: 1, poolPlaces: null },
+        { into: 'lower', from: 'all', lastRank: 3, poolPlaces: null },
+      ],
+    });
+    expect(bodyRows()).toEqual([
+      'Marc',
+      '— Above the line: the Upper Pools of round 2 · not final —',
+      'Ana',
+      'Ivan',
+      '— Above the line: the Lower Pools of round 2 · not final —',
+      'Lea',
+    ]);
   });
 
   it('a table sorted by name draws no line', async () => {

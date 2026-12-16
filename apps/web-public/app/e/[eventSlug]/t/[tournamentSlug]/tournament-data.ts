@@ -330,7 +330,14 @@ export function colorTokenToHex(token: string | null | undefined): string {
 // ── Pool standings (live) ────────────────────────────────────────────────────
 
 export interface ApiPoolStandings {
-  pools?: Array<{ poolId: string; poolName: string; round?: number; rows: PoolStandingsRow[] }>;
+  pools?: Array<{
+    poolId: string;
+    poolName: string;
+    round?: number;
+    /** Its level in a round with levels (0320). */
+    tier?: 'upper' | 'lower';
+    rows: PoolStandingsRow[];
+  }>;
   /** The line under who goes on (S2 part 2), of the round a reader sees; none with one round. */
   cut?: StandingsCut | null;
 }

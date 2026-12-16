@@ -7,6 +7,8 @@ export const common = {
   toBeDecided: 'À définir',
   standingsCut: {
     goOn: 'Au-dessus de la ligne : passent au tour {round}',
+    toUpper: 'Au-dessus de la ligne : poules de niveau supérieur du tour {round}',
+    toLower: 'Au-dessus de la ligne : poules de niveau inférieur du tour {round}',
     notFinal: 'provisoire',
     someGoOn: 'certains passent',
   },

@@ -181,7 +181,7 @@ export { isKnownStatus, statusLabel, statusLabelKey } from './utils/status-label
 export { STANDINGS_COLUMN_KEYS, standingsColumnLabel } from './utils/standings-column-label';
 export { CutLineRow } from './components/CutLineRow';
 export type { CutLineRowProps } from './components/CutLineRow';
-export { cutMarks, lineIndex } from './utils/standings-cut';
+export { cutLineLabelKey, cutMarks, lineIndex, linesAt } from './utils/standings-cut';
 export type { CutMarks } from './utils/standings-cut';
 export type {
   EventStatus,

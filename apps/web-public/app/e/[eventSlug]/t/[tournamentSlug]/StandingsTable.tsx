@@ -16,9 +16,10 @@ import { useI18n } from '@myclash/next-i18n/client';
 import {
   CutLineRow,
   TournamentColorDot,
+  cutLineLabelKey,
   cutMarks,
   isOwnSide,
-  lineIndex,
+  linesAt,
   type CutMarks,
 } from '@myclash/ui';
 import { toStandingRow, type ApiPoolStandings } from './tournament-data';
@@ -67,8 +68,10 @@ export function StandingsTable({
   const { t } = useI18n();
   const [standings, setStandings] = useState<StandingRow[]>(initialStandings);
   const [updating, setUpdating] = useState(false);
-  // The line under who goes on, from the last read (S2 part 2), with the Pool's places it reads.
-  const [line, setLine] = useState<{ marks: CutMarks; ranks: number[]; next: number } | null>(null);
+  // The lines under who goes on, from the last read (S2 parts 2, 3), with the Pool's places.
+  const [line, setLine] = useState<{ marks: CutMarks[]; ranks: number[]; next: number } | null>(
+    null,
+  );
 
   /**
    * Re-fetch this pool's standings.
@@ -95,10 +98,12 @@ export function StandingsTable({
       const data = (await res.json()) as ApiPoolStandings;
       const pool = data.pools?.find((p) => p.poolId === poolId);
       if (!pool) return null;
-      const marks = cutMarks(data.cut, { scope: 'pool', round: pool.round ?? 1 }, true);
+      const table = { scope: 'pool' as const, round: pool.round ?? 1, tier: pool.tier ?? null };
+      const marks = cutMarks(data.cut, table, true);
       const ranks = pool.rows.map((row) => row.rank);
       const next = (data.cut?.round ?? 1) + 1;
-      return { rows: pool.rows.map(toStandingRow), line: marks && { marks, ranks, next } };
+      const line = marks.length > 0 ? { marks, ranks, next } : null;
+      return { rows: pool.rows.map(toStandingRow), line };
     } catch {
       return null; // Keep showing last known standings
     }
@@ -155,22 +160,27 @@ export function StandingsTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poolId, tournamentId]);
 
-  // Read with the rows it was drawn for: a line that no longer fits the table is not drawn.
-  const lineAt =
+  // Read with the rows they were drawn for: lines that no longer fit the table are not drawn.
+  const at =
     line && line.ranks.length === standings.length
-      ? lineIndex(
+      ? linesAt(
           line.ranks.map((rank) => ({ rank })),
           line.marks,
         )
-      : null;
-  const cutRow = line && (
-    <CutLineRow
-      dense
-      span={6}
-      label={t('common.standingsCut.goOn', { round: line.next })}
-      note={line.marks.final ? null : t('common.standingsCut.notFinal')}
-    />
+      : new Map<number, CutMarks[]>();
+  const shared = new Set(
+    line?.marks.flatMap((mark) => (mark.shared === null ? [] : [mark.shared])),
   );
+  const cutRows = (index: number) =>
+    (at.get(index) ?? []).map((mark) => (
+      <CutLineRow
+        key={mark.into}
+        dense
+        span={6}
+        label={t(cutLineLabelKey(mark.into), { round: line?.next ?? 2 })}
+        note={mark.final ? null : t('common.standingsCut.notFinal')}
+      />
+    ));
   return (
     <div
       className="rounded-xl border border-border bg-surface p-4 shadow-sm"
@@ -215,7 +225,7 @@ export function StandingsTable({
             </tr>
           </thead>
           <tbody>
-            {lineAt === -1 && cutRow}
+            {cutRows(-1)}
             {standings.map((row, idx) => {
               const isYou = isOwnSide(row.entrantId, highlightSideId);
               return (
@@ -243,11 +253,9 @@ export function StandingsTable({
                         {isYou && <YouChip label={t('publicApp.me.hub.youChip')} />}
                       </p>
                       {row.clubName && <p className="text-xs text-muted">{row.clubName}</p>}
-                      {line &&
-                        line.marks.shared !== null &&
-                        line.ranks[idx] === line.marks.shared && (
-                          <p className="text-xs text-accent">{t('common.standingsCut.someGoOn')}</p>
-                        )}
+                      {line && shared.has(line.ranks[idx] ?? -1) && (
+                        <p className="text-xs text-accent">{t('common.standingsCut.someGoOn')}</p>
+                      )}
                     </td>
                     <td className="px-2 py-2 text-center font-bold">{row.wins}</td>
                     <td className="px-2 py-2 text-center">{row.pointsFor}</td>
@@ -257,7 +265,7 @@ export function StandingsTable({
                       {row.score.toFixed(2)}
                     </td>
                   </tr>
-                  {lineAt === idx && cutRow}
+                  {cutRows(idx)}
                 </Fragment>
               );
             })}

@@ -67,7 +67,11 @@ const bodyRows = () =>
 
 describe('the cut line in the public overall standings', () => {
   it('under the second, final once the round is over', async () => {
-    await open({ round: 1, lastRank: 2, poolPlaces: null, final: true });
+    await open({
+      round: 1,
+      final: true,
+      lines: [{ into: 'next', from: 'all', lastRank: 2, poolPlaces: null }],
+    });
     expect(bodyRows()).toEqual([
       'Marc',
       'Ana',

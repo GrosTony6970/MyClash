@@ -6,6 +6,8 @@ export const common = {
   // The line under who goes on, in a pool round's standings (S2 part 2).
   standingsCut: {
     goOn: 'Above the line: go on to round {round}',
+    toUpper: 'Above the line: the Upper Pools of round {round}',
+    toLower: 'Above the line: the Lower Pools of round {round}',
     notFinal: 'not final',
     someGoOn: 'some of these go on',
   },
