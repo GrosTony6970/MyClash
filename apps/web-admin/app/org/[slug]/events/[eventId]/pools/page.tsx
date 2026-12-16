@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import {
@@ -50,7 +50,7 @@ import { apiRequest, failureMessage, type ApiFailure, type ApiResult } from '@my
 import { discardFailureMessage, foughtBoutsAtStake } from '@/lib/discard-refusal';
 import { kindRefusal } from '@/lib/named-refusal';
 import { phaseNotInFormat } from '@/lib/phase-not-in-format';
-import { tournamentsUsing } from '@/lib/tournaments-using';
+import { phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { withTournament } from '@/lib/tournament-choice';
@@ -149,10 +149,12 @@ export default function PoolsPage() {
       format_json?: unknown;
     }>
   >([]);
-  const [selectedTournament, setSelectedTournament] = useTournamentChoice(
-    eventId,
-    tournaments.map((tour) => tour.id),
-  );
+  // Ruling 67: the picker offers the Tournaments whose format has Pools; one a link names
+  // without it opens too, and the page says so instead of offering its buttons.
+  const linked = useSearchParams().get('tournamentId');
+  const choices = phaseChoices(tournaments, 'pools', linked);
+  const [selectedTournament, setSelectedTournament] = useTournamentChoice(eventId, choices.ids);
+  const outside = choices.outside(selectedTournament);
   // Derived: the row matching the active id, surfaced to the
   // breadcrumb + picker so the tournament name follows the operator
   // across every subtab without threading a new prop.
@@ -267,7 +269,7 @@ export default function PoolsPage() {
       `/api/v1/events/${eventId}/tournaments`,
       { signal: controller.signal },
     ).then((r) => {
-      if (r.ok) setTournaments(tournamentsUsing(r.data, 'pools'));
+      if (r.ok) setTournaments(r.data);
     });
     return () => controller.abort();
   }, [eventId, apiUrl]);
@@ -737,9 +739,9 @@ export default function PoolsPage() {
 
       {/* Tournament selector — visible on every subtab so the operator
           always knows which tournament their actions apply to. */}
-      {tournaments.length > 0 && (
+      {choices.usable.length > 0 && (
         <div className="mb-4 flex flex-wrap gap-2">
-          {tournaments.map((tour) => {
+          {choices.usable.map((tour) => {
             const active = selectedTournament === tour.id;
             return (
               <button
@@ -758,6 +760,12 @@ export default function PoolsPage() {
               </button>
             );
           })}
+        </div>
+      )}
+
+      {outside && (
+        <div className="mb-4">
+          <PhaseNotInFormat phase="pool" tournamentId={selectedTournament} />
         </div>
       )}
 
@@ -791,11 +799,11 @@ export default function PoolsPage() {
         </div>
       )}
       {/* The teams that break a team rule (Call 23), on the tab that generates: it blocks nothing. */}
-      {activeTab === 'configure' && seatKind === 'team' && (
+      {activeTab === 'configure' && !outside && seatKind === 'team' && (
         <TeamRulesNotice rules={selectedTournamentObj?.team_rules} list={teamList} />
       )}
 
-      {activeTab === 'configure' && (
+      {activeTab === 'configure' && !outside && (
         <div className="grid gap-6 lg:grid-cols-[1fr_280px]">
           {/* ── Left column: banners + pool grid ────────────────────────────── */}
           <div className="space-y-4">

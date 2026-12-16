@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import {
@@ -69,7 +69,7 @@ import { correctionFailureMessage } from '@/lib/correction-refusal';
 import { discardFailureMessage, foughtBoutsAtStake } from '@/lib/discard-refusal';
 import { kindRefusal } from '@/lib/named-refusal';
 import { phaseNotInFormat } from '@/lib/phase-not-in-format';
-import { tournamentsUsing } from '@/lib/tournaments-using';
+import { phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { fillGateRefusal } from '@/lib/fill-gate-refusal';
 import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './DiscardConfirms';
@@ -270,10 +270,12 @@ export default function BracketPage() {
 
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   // Nothing is read for a Tournament before the list says the Event holds it.
-  const [selectedTournament, setSelectedTournament] = useTournamentChoice(
-    eventId,
-    tournaments.map((tour) => tour.id),
-  );
+  // Ruling 67: the picker offers the Tournaments whose format has a bracket; one a link names
+  // without it opens too, and the page says so instead of offering its buttons.
+  const linked = useSearchParams().get('tournamentId');
+  const choices = phaseChoices(tournaments, 'bracket', linked);
+  const [selectedTournament, setSelectedTournament] = useTournamentChoice(eventId, choices.ids);
+  const outside = choices.outside(selectedTournament);
   // A team Tournament takes teams: single elimination, no rating seed (call 3 of slice 1c-1).
   // The choice is made from the list, so the kind is known once a Tournament is chosen.
   const selectedRow = tournaments.find((tour) => tour.id === selectedTournament) ?? null;
@@ -477,7 +479,7 @@ export default function BracketPage() {
     void apiRequest<Tournament[]>(apiUrl, `/api/v1/events/${eventId}/tournaments`, {
       signal: controller.signal,
     }).then((r) => {
-      if (r.ok) setTournaments(tournamentsUsing(r.data, 'bracket'));
+      if (r.ok) setTournaments(r.data);
     });
     return () => controller.abort();
   }, [eventId, apiUrl]);
@@ -1234,12 +1236,12 @@ export default function BracketPage() {
             Bracket/Referees tab strip above. `flex-wrap` lets many
             tournaments wrap to multiple rows; the color dot mirrors
             the schedule grid for at-a-glance recognition. */}
-        {tournaments.length > 1 && (
+        {choices.usable.length > 1 && (
           <nav
             aria-label={t('organizer.bracketPage.tournamentTabsLabel')}
             className="mb-4 flex flex-wrap gap-1 border-b border-border"
           >
-            {tournaments.map((tour) => {
+            {choices.usable.map((tour) => {
               const active = tour.id === selectedTournament;
               return (
                 <button
@@ -1270,8 +1272,14 @@ export default function BracketPage() {
           />
         )}
 
+        {outside && (
+          <div className="mb-4">
+            <PhaseNotInFormat phase={phaseType} tournamentId={selectedTournament} />
+          </div>
+        )}
+
         {/* Generate config */}
-        {!existingBracket && (
+        {!existingBracket && !outside && (
           <div className="bg-background border border-border rounded-xl p-5 mb-6">
             <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground-secondary mb-4">
               {t('organizer.bracketPage.configTitle')}
@@ -2129,7 +2137,7 @@ export default function BracketPage() {
           </div>
         )}
 
-        {!bracket && !generating && (
+        {!bracket && !generating && !outside && (
           <div className="text-center py-14 px-8 bg-surface border border-border rounded-xl shadow-sm">
             <div className="mx-auto mb-4 w-12 h-12 rounded-full bg-gold/10 flex items-center justify-center text-2xl">
               🏆

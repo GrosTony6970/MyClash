@@ -15,10 +15,12 @@ import BracketPage from './page';
  * not run is refused, in words, with the Format tab: the refusal is no "a bracket exists".
  */
 
+/** The page's address: a case that follows a link sets it. */
+const ADDRESS = vi.hoisted(() => ({ query: '' }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1' }),
   useRouter: () => ({ replace: () => {}, push: () => {} }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(ADDRESS.query),
 }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children?: ReactNode }) => (
@@ -98,6 +100,7 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.mocked(apiRequest).mockReset();
+  ADDRESS.query = '';
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -147,6 +150,22 @@ describe('the Bracket page offers the Tournaments with a bracket', () => {
     const names = [...document.body.querySelectorAll('button')].map((b) => b.textContent?.trim());
     expect(names).toContain('Rapier');
     expect(names).not.toContain('Sabre');
+  });
+});
+
+// Ruling 67: a link to a Tournament without a bracket opens it, says so, and offers no Generate.
+describe('the Bracket page, by a link to a Tournament without a bracket', () => {
+  it('says its format has none, with the Format tab, and offers no Generate', async () => {
+    ADDRESS.query = 'tournamentId=t3';
+    await openPage(LOST);
+    expect(page()).toContain(
+      "This tournament's format has no single elimination bracket. Add it to the format first.",
+    );
+    expect(formatLink()?.getAttribute('href')).toBe(
+      '/org/org/events/ev1/tournaments/t3/settings#format',
+    );
+    const names = [...document.body.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(names).not.toContain('Generate bracket');
   });
 });
 

@@ -16,14 +16,15 @@
 
 import { useI18n } from '@myclash/next-i18n/client';
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import { TournamentColorDot } from '@myclash/ui';
 import { parseHashTab } from '../pools/parse-hash-tab';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
-import { tournamentsUsing } from '@/lib/tournaments-using';
+import { phaseChoices } from '@/lib/tournaments-using';
+import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { useSwissAdmin } from './useSwissAdmin';
 import { ConfigureTab } from './_tabs/ConfigureTab';
@@ -60,10 +61,12 @@ export default function SwissPage() {
   const [tournaments, setTournaments] = useState<
     Array<{ id: string; name: string; color?: string | null }>
   >([]);
-  const [selectedTournament, setSelectedTournament] = useTournamentChoice(
-    eventId,
-    tournaments.map((tour) => tour.id),
-  );
+  // Ruling 67: the picker offers the Tournaments whose format has Swiss; one a link names
+  // without it opens too, and the page says so instead of offering its buttons.
+  const linked = useSearchParams().get('tournamentId');
+  const choices = phaseChoices(tournaments, 'swiss', linked);
+  const [selectedTournament, setSelectedTournament] = useTournamentChoice(eventId, choices.ids);
+  const outside = choices.outside(selectedTournament);
   const [activeTab, setActiveTab] = useState<TabKey>('configure');
 
   const swiss = useSwissAdmin(selectedTournament, t('organizer.swiss.errors.loadFailed'));
@@ -87,8 +90,7 @@ export default function SwissPage() {
       `/api/v1/events/${eventId}/tournaments`,
       { signal: controller.signal },
     ).then((r) => {
-      // Only the Tournaments whose format has Swiss (S3).
-      if (r.ok) setTournaments(tournamentsUsing(r.data, 'swiss'));
+      if (r.ok) setTournaments(r.data);
     });
     return () => controller.abort();
   }, [eventId, apiUrl]);
@@ -169,9 +171,9 @@ export default function SwissPage() {
         </div>
       </div>
 
-      {tournaments.length > 0 && (
+      {choices.usable.length > 0 && (
         <div className="mb-4 flex flex-wrap gap-2">
-          {tournaments.map((tour) => {
+          {choices.usable.map((tour) => {
             const active = selectedTournament === tour.id;
             return (
               <button
@@ -203,7 +205,9 @@ export default function SwissPage() {
         <p className="text-sm text-muted">{t('organizer.swiss.page.pickTournament')}</p>
       )}
 
-      {selectedTournament && activeTab === 'configure' && (
+      {outside && <PhaseNotInFormat phase="swiss" tournamentId={selectedTournament} />}
+
+      {selectedTournament && activeTab === 'configure' && !outside && (
         <ConfigureTab
           tournamentId={selectedTournament}
           swiss={swiss}

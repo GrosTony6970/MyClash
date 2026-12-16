@@ -13,10 +13,12 @@ import SwissPage from './page';
  * elimination and is not offered. The tabs are not under test.
  */
 
+/** The page's address: a case that follows a link sets it. */
+const ADDRESS = vi.hoisted(() => ({ query: '' }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1' }),
   useRouter: () => ({ replace: () => undefined, push: () => undefined }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(ADDRESS.query),
 }));
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children?: ReactNode }) => (
@@ -30,7 +32,14 @@ vi.mock('@/components/organizer-event-context', () => ({
 vi.mock('./useSwissAdmin', () => ({
   useSwissAdmin: () => ({ view: null, loading: false, error: null, reload: async () => {} }),
 }));
-vi.mock('./_tabs/ConfigureTab', () => ({ ConfigureTab: () => null }));
+/** Whether the Configure tab was drawn (its buttons are its own). */
+let configured = false;
+vi.mock('./_tabs/ConfigureTab', () => ({
+  ConfigureTab: () => {
+    configured = true;
+    return null;
+  },
+}));
 vi.mock('./_tabs/RoundsTab', () => ({ RoundsTab: () => null }));
 vi.mock('./_tabs/StandingsTab', () => ({ StandingsTab: () => null }));
 vi.mock('./_tabs/RefereesTab', () => ({ RefereesTab: () => null }));
@@ -45,6 +54,7 @@ let root: Root;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.mocked(apiRequest).mockReset();
+  ADDRESS.query = '';
   vi.mocked(apiRequest).mockImplementation(async (_base: string, path: string) => {
     if (path === '/api/v1/events/ev1/tournaments') {
       return {
@@ -57,6 +67,7 @@ beforeEach(() => {
     }
     throw new Error(`unexpected request ${path}`);
   });
+  configured = false;
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -65,6 +76,33 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+});
+
+// Ruling 67: a link to a Tournament without Swiss opens it and says so; Configure is not offered.
+describe('the Swiss page, by a link to a Tournament without Swiss', () => {
+  it('says its format has none, with the Format tab', async () => {
+    ADDRESS.query = 'tournamentId=t1';
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <SwissPage />
+        </I18nProvider>,
+      );
+    });
+    for (let i = 0; i < 5; i++) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    expect(container.textContent).toContain(
+      "This tournament's format has no Swiss phase. Add it to the format first.",
+    );
+    const link = [...container.querySelectorAll('a')].find((a) =>
+      a.getAttribute('href')?.endsWith('#format'),
+    );
+    expect(link?.getAttribute('href')).toBe('/org/org/events/ev1/tournaments/t1/settings#format');
+    expect(configured).toBe(false);
+  });
 });
 
 describe('the Swiss page offers the Tournaments with Swiss', () => {
