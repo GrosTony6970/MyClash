@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  analyseSource,
   baselineFrom,
   findFunctionHotspots,
+  gate,
+  hardToReadFindings,
   unreviewed,
   writeBaseline,
 } from './check-complexity.mjs';
@@ -225,4 +228,71 @@ test('a written ledger round-trips, and writes where it is told', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ── The report-only list of hard-to-read functions (wizard ruling 72) ───────
+
+/** A short function named `name` whose score is `n` (n flat `if`s). */
+function scoring(name, n) {
+  const ifs = Array.from({ length: n }, (_, i) => `if (a${i}) b();`).join(' ');
+  return `function ${name}() { ${ifs} }`;
+}
+
+test('a function scoring 16 is listed as hard to read; one scoring 15 is not', () => {
+  const { hardToRead } = analyseSource(`${scoring('dense', 16)}\n${scoring('fine', 15)}\n`, 'a.ts');
+  assert.deepEqual(
+    hardToRead.map((entry) => entry.display),
+    ['a.ts:1: score 16: dense'],
+  );
+});
+
+test('the repo-wide list shows the worst 20, as warnings, and counts the rest', () => {
+  const entries = Array.from({ length: 21 }, (_, i) => ({ score: 16 + i, display: `f${i}` }));
+  const findings = hardToReadFindings(entries, 20);
+  assert.equal(findings.length, 21);
+  assert.ok(findings.every((finding) => finding.level === 'warn'));
+  assert.equal(findings[0].message, 'hard to read — f20');
+  assert.equal(findings[20].message, '1 more above 15');
+});
+
+test('--files lists every hard-to-read function of the named files, and still exits 0', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'complexity-files-'));
+  try {
+    const file = join(dir, 'dense.ts');
+    const source = Array.from({ length: 21 }, (_, i) => scoring(`f${i}`, 16)).join('\n');
+    writeFileSync(file, `${source}\n`);
+
+    const result = await gate.run({ argv: ['--files', file] });
+    assert.equal(result.scanned, 1);
+    // Uncapped: all 21 functions by name, no "more above" count line.
+    assert.equal(result.findings.length, 21);
+    assert.ok(result.findings.every((finding) => /^hard to read — /.test(finding.message)));
+    assert.ok(result.findings.every((finding) => finding.level === 'warn'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--files still checks the line limits of the named files', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'complexity-files-'));
+  try {
+    const file = join(dir, 'long.ts');
+    writeFileSync(file, `function big() {\n${filler(60)}\n}\n`);
+
+    const result = await gate.run({ argv: ['--files', file] });
+    assert.equal(result.findings.length, 1);
+    assert.match(
+      String(result.findings[0]),
+      /^new unreviewed long function — .*long\.ts:1: 62 lines: big$/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('--write-baseline refuses --files: a ledger of a few files drops every other entry', async () => {
+  await assert.rejects(
+    async () => gate.run({ argv: ['--write-baseline', '--files', 'a.ts'] }),
+    /cannot take --files/,
+  );
 });

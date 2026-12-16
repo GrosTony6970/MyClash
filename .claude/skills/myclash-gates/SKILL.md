@@ -194,6 +194,11 @@ refactor when the function itself did not change. Refresh with `--write-baseline
 is green and you have audited the diff — and re-run the identity check **after** committing, since
 the pre-commit prettier pass shifts lines again.
 
+The same gate prints a **hard-to-read list** (`! hard to read — path:line: score N`, score above 15,
+worst 20 repo-wide). It is a warning only: it never fails and has no baseline. Measure a slice's own
+files with `node scripts/check-complexity.mjs --files <paths>` (every function, uncapped, plus the
+line limits of those files).
+
 **Root `tests/` gets no typecheck and no lint.** Type errors and unused imports in the E2E suite
 reach `main` unnoticed; read it carefully, because neither of those will catch them.
 

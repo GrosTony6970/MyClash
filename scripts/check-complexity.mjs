@@ -21,11 +21,19 @@
  * TypeScript is already a repo dependency and gives exact node spans, so the
  * detector now asks the parser. Costs ~1.3s more on a full scan; irrelevant in
  * CI, and it is the difference between a gate that works and one that lies.
+ *
+ * ── The hard-to-read list (wizard ruling 72) ────────────────────────────────
+ * The same walk scores each named function (scripts/lib/cognitive-complexity.mjs)
+ * and lists those above 15 as warnings: worst 20 repo-wide, every one with
+ * `--files a.ts b.ts` (which also checks the line limits of those files only).
+ * The list never fails the build and has no baseline: it is a signal, not a
+ * ledger.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import ts from 'typescript';
 
+import { cognitiveComplexity } from './lib/cognitive-complexity.mjs';
 import { defineGate } from './lib/gate.mjs';
 import { toRepoPath, walkRepoFiles } from './lib/repo-scan.mjs';
 
@@ -34,6 +42,10 @@ const baselinePath = join(root, 'docs', 'code-quality-complexity-baseline.json')
 
 const fileLineLimit = 400;
 const functionLineLimit = 50;
+/** Above this score a function is listed as hard to read; the list never fails. */
+const hardToReadAbove = 15;
+/** The repo-wide list shows this many, worst first; `--files` shows all. */
+const hardToReadCap = 20;
 const scannedExtensions = ['.ts', '.tsx', '.js', '.jsx', '.mjs'];
 
 function countLines(source) {
@@ -93,47 +105,84 @@ function isFunctionLike(node) {
  * Long functions in one source file.
  *
  * Exported for scripts/check-complexity.test.mjs — a gate with no test of its
- * own is how the brace-counting bug survived as long as it did.
+ * own is how the brace-counting bug survived as long as it did. The user-level
+ * complexity hook imports it too: keep its name and shape.
  */
 export function findFunctionHotspots(source, repoPath) {
+  return analyseSource(source, repoPath).hotspots;
+}
+
+/**
+ * Long functions AND hard-to-read ones (score above `hardToReadAbove`), from
+ * one parse of the file.
+ */
+export function analyseSource(source, repoPath) {
+  const sourceFile = parse(source, repoPath);
+  const found = { hotspots: [], hardToRead: [] };
+  const visit = (node) => {
+    const name = isFunctionLike(node) ? functionName(node) : null;
+    if (name) measure(node, name, sourceFile, repoPath, found);
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+
+  // Source order, so the report reads top-to-bottom per file.
+  found.hotspots.sort((a, b) => a.sortKey - b.sortKey);
+  return found;
+}
+
+function parse(source, repoPath) {
   const scriptKind = repoPath.endsWith('.tsx')
     ? ts.ScriptKind.TSX
     : repoPath.endsWith('.jsx')
       ? ts.ScriptKind.JSX
       : undefined;
-  const sourceFile = ts.createSourceFile(
+  return ts.createSourceFile(
     repoPath,
     source,
     ts.ScriptTarget.Latest,
     /* setParentNodes */ true,
     scriptKind,
   );
+}
 
-  const hotspots = [];
-  const visit = (node) => {
-    if (isFunctionLike(node)) {
-      const name = functionName(node);
-      if (name) {
-        const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
-        const end = sourceFile.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
-        const length = end - start + 1;
-        if (length > functionLineLimit) {
-          const owner = enclosingClass(node);
-          const label = owner ? `${owner}.${name}` : name;
-          hotspots.push({
-            id: `${repoPath}:${start}`,
-            sortKey: start,
-            display: `${repoPath}:${start}: ${length} lines: ${label}`,
-          });
-        }
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
+/** One named function: its length against the limit, its score against the list. */
+function measure(node, name, sourceFile, repoPath, found) {
+  const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+  const end = sourceFile.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
+  const length = end - start + 1;
+  const owner = enclosingClass(node);
+  const label = owner ? `${owner}.${name}` : name;
+  if (length > functionLineLimit) {
+    found.hotspots.push({
+      id: `${repoPath}:${start}`,
+      sortKey: start,
+      display: `${repoPath}:${start}: ${length} lines: ${label}`,
+    });
+  }
+  const score = cognitiveComplexity(node);
+  if (score > hardToReadAbove) {
+    found.hardToRead.push({ score, display: `${repoPath}:${start}: score ${score}: ${label}` });
+  }
+}
 
-  // Source order, so the report reads top-to-bottom per file.
-  return hotspots.sort((a, b) => a.sortKey - b.sortKey);
+/**
+ * The report-only list (wizard ruling 72): warnings, so the run still exits 0.
+ * Worst first; capped at `cap` lines plus one count line, or uncapped when
+ * `cap` is null (`--files`, where a slice measures its own functions).
+ */
+export function hardToReadFindings(entries, cap) {
+  const sorted = [...entries].sort((a, b) => b.score - a.score);
+  const shown = cap === null ? sorted : sorted.slice(0, cap);
+  const findings = shown.map((entry) => ({
+    level: 'warn',
+    message: `hard to read — ${entry.display}`,
+  }));
+  const hidden = sorted.length - shown.length;
+  if (hidden > 0) {
+    findings.push({ level: 'warn', message: `${hidden} more above ${hardToReadAbove}` });
+  }
+  return findings;
 }
 
 /**
@@ -145,11 +194,17 @@ export function findFunctionHotspots(source, repoPath) {
  * confuse, since a silent pass here lets every other budget through with it.
  */
 export function scanRepo() {
+  return scanFiles(walkRepoFiles(root, { extensions: scannedExtensions }));
+}
+
+/** The same scan over named files only (absolute paths). */
+export function scanFiles(files) {
   const fileHotspots = [];
   const functionHotspots = [];
+  const hardToRead = [];
   let scanned = 0;
 
-  for (const file of walkRepoFiles(root, { extensions: scannedExtensions })) {
+  for (const file of files) {
     scanned += 1;
     const repoPath = toRepoPath(file);
     const source = readFileSync(file, 'utf8');
@@ -157,10 +212,19 @@ export function scanRepo() {
     if (lines > fileLineLimit) {
       fileHotspots.push({ id: repoPath, display: `${repoPath}: ${lines} lines` });
     }
-    functionHotspots.push(...findFunctionHotspots(source, repoPath));
+    const found = analyseSource(source, repoPath);
+    functionHotspots.push(...found.hotspots);
+    hardToRead.push(...found.hardToRead);
   }
 
-  return { fileHotspots, functionHotspots, scanned };
+  return { fileHotspots, functionHotspots, hardToRead, scanned };
+}
+
+/** `--files a.ts b.ts`: the paths after the flag, resolved from the repo root. */
+function namedFiles(argv) {
+  const at = argv.indexOf('--files');
+  if (at === -1) return null;
+  return argv.slice(at + 1).map((path) => resolve(root, path));
 }
 
 /** The ledger a scan would write: ids only, sorted, both categories. */
@@ -193,7 +257,14 @@ export const gate = defineGate({
   name: 'Complexity budget',
   entry: import.meta.url,
   run: ({ argv }) => {
-    const { fileHotspots, functionHotspots, scanned } = scanRepo();
+    const files = namedFiles(argv);
+    if (files && argv.includes('--write-baseline')) {
+      // A ledger written from a few files would drop every other entry.
+      throw new Error('--write-baseline scans the whole repo; it cannot take --files');
+    }
+    const { fileHotspots, functionHotspots, hardToRead, scanned } = files
+      ? scanFiles(files)
+      : scanRepo();
 
     if (argv.includes('--write-baseline')) {
       const next = baselineFrom({ fileHotspots, functionHotspots });
@@ -214,6 +285,7 @@ export const gate = defineGate({
         ...unreviewed(functionHotspots, baseline.functions).map(
           (entry) => `new unreviewed long function — ${entry.display}`,
         ),
+        ...hardToReadFindings(hardToRead, files ? null : hardToReadCap),
       ],
       scanned,
       summary: `Complexity baseline covers ${fileHotspots.length} large files and ${functionHotspots.length} long functions across ${scanned} scanned file(s).`,
