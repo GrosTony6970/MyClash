@@ -189,6 +189,25 @@ describe('the bracket after a round with levels', () => {
     ]);
   });
 
+  /** The round after Pool 6 (Lower) still has a bout to fight, or Pool 5 (Upper). */
+  const openPool = (back: object, poolId: string) => {
+    const after = tieredAfter(back);
+    const byPool = after.byPool.map((pool) =>
+      pool.poolId === poolId ? { ...pool, status: 'in_progress' as const } : pool,
+    );
+    return lastRoundGate({ ...after, byPool });
+  };
+
+  it('ruling 62: places only, the Upper Pools done and a Lower one open: the bracket can fill', () => {
+    expect(openPool({ way: 'places' }, 'pool-6')).toBe('ready');
+    expect(openPool({ way: 'places' }, 'pool-5')).toBe('not_finished');
+  });
+
+  it('ruling 62: seats or one common table still wait for the Lower Pools', () => {
+    expect(openPool({ way: 'seats', seats: 2 }, 'pool-6')).toBe('not_finished');
+    expect(openPool({ way: 'common' }, 'pool-6')).toBe('not_finished');
+  });
+
   it('refuses seats that fill the bracket, and seats seeded by Pool place (400, by code)', () => {
     const codeOf = (
       back: object,

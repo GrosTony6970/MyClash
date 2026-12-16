@@ -69,7 +69,8 @@ a round's cut, tick **Levels: those who do not go on fight in Lower Pools**. **U
 Fighters** is how many go on to the upper pools; **Lower level: Fighters** how many fight in the
 lower pools (empty: everyone else still in). Then pick what the lower pools are for:
 
-- **Places only:** the next round, or the bracket, takes the upper level alone.
+- **Places only:** the next round, or the bracket, takes the upper level alone. The bracket fills
+  as soon as the upper pools are done, while the lower pools fight on.
 - **Seats for the Lower Pools:** a **Number of seats** of the next round, or the bracket's last
   seeds, go to the best of the lower pools. If a fighter withdraws before her first bracket bout,
   her seat goes to the next fighter of her own level.

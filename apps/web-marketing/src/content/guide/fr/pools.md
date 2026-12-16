@@ -75,7 +75,9 @@ poules de niveau supérieur ; **Niveau inférieur : combattants** combien tirent
 niveau inférieur (vide : tous les autres encore en lice). Choisissez ensuite à quoi servent les
 poules de niveau inférieur :
 
-- **Places seulement :** le tour suivant, ou le tableau, prend le niveau supérieur seul.
+- **Places seulement :** le tour suivant, ou le tableau, prend le niveau supérieur seul. Le tableau
+  se remplit dès que les poules de niveau supérieur sont terminées, pendant que celles de niveau
+  inférieur continuent.
 - **Places pour le niveau inférieur :** un **Nombre de places** du tour suivant, ou les dernières
   têtes de série du tableau, vont aux meilleurs des poules de niveau inférieur. Si un combattant
   se retire avant son premier combat du tableau, sa place va au suivant de son propre niveau.

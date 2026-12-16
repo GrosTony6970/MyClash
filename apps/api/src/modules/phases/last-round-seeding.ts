@@ -32,12 +32,24 @@ const backOf = (after: RankingAfter): WayBack | null =>
 const ranked = (ids: readonly string[]): RankedEntrant[] =>
   ids.map((entrantId, i) => ({ rank: i + 1, entrantId }));
 
-/** Whether the last round can seed: missing or not drawn is "not finished", as open Pools are. */
+/**
+ * Whether the last round can seed: missing or not drawn is "not finished", as open Pools are. With
+ * levels and places only, the bracket takes nobody from the Lower Pools, so it waits for the Upper
+ * Pools alone (ruling 62); seats and one common table wait for every Pool.
+ */
 export function lastRoundGate(after: RankingAfter): 'ready' | 'no_pool_data' | 'not_finished' {
   const phase = phaseOfRound(after.phases, after.round);
   if (!phase || !isDrawn(phase)) return 'not_finished';
   if (after.byPool.length === 0) return 'no_pool_data';
-  return after.byPool.every((pool) => pool.status === 'completed') ? 'ready' : 'not_finished';
+  return seedingPools(after).every((pool) => pool.status === 'completed')
+    ? 'ready'
+    : 'not_finished';
+}
+
+/** The last round's Pools the bracket seeds from: after places only, its Upper Pools alone. */
+function seedingPools(after: RankingAfter): RankingAfter['byPool'] {
+  const upperOnly = backOf(after)?.way === 'places';
+  return after.byPool.filter((pool) => !upperOnly || pool.tier === 'upper');
 }
 
 /** The last round's Fighters, best first, ranked 1…n among them: the overall seeds' order. */
@@ -102,13 +114,10 @@ function seatsByLevel(
  * a round with levels and places only, its Upper Pools alone.
  */
 export function lastRoundPools(after: RankingAfter): PoolRanking[] {
-  const upperOnly = backOf(after)?.way === 'places';
-  return after.byPool
-    .filter((pool) => !upperOnly || pool.tier === 'upper')
-    .map((pool) => ({
-      poolId: pool.poolId,
-      rows: pool.rows.map((row, i) => ({ rank: i + 1, entrantId: row.entrantId })),
-    }));
+  return seedingPools(after).map((pool) => ({
+    poolId: pool.poolId,
+    rows: pool.rows.map((row, i) => ({ rank: i + 1, entrantId: row.entrantId })),
+  }));
 }
 
 /**
