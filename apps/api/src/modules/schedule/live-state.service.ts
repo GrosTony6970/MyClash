@@ -26,6 +26,7 @@ import {
   type PublicReader,
 } from '../../common/auth/competition-visibility';
 import { isPublicEvent } from '../../common/auth/event-read-gate';
+import { hiddenTournamentIds } from '../../common/auth/competition-visibility';
 import { unknownZoneWarning } from '../../common/event-clock';
 import { boardClock, selectProgrammeBlocks } from './select-programme-block';
 import { BLOCK_ROW_SELECT, blockOfRow } from '../programme/block-row';
@@ -191,8 +192,12 @@ export class LiveStateService {
       .eq('day_index', clock.dayIndex)
       .order('sort_order', { ascending: true });
 
-    const blocksData =
-      this.orThrow(blocksRes as ReadResult<Record<string, unknown>[]>, 'programme blocks') ?? [];
+    const blocksData = await this.visibleRows(
+      this.orThrow(blocksRes as ReadResult<Record<string, unknown>[]>, 'programme blocks') ?? [],
+      { id: eventId, ...(eventRow as Record<string, unknown>) },
+      reader,
+      insider,
+    );
     const picked = selectProgrammeBlocks(
       blocksData.map((row) => blockOfRow(row, false)),
       clock.hhmm,
@@ -312,5 +317,25 @@ export class LiveStateService {
     const rowOf = (block: ProgrammeBlock | null) =>
       block ? read(rows.find((row) => row['id'] === block.id)!) : null;
     return { currentBlock: rowOf(picked.current), nextBlock: rowOf(picked.next) };
+  }
+
+  /**
+   * The blocks this reader may see: an outsider never sees a hidden (draft) Tournament's block,
+   * the rule the programme read applies (ruling 129). Its label and its `competitionName` would
+   * name the Tournament. An insider sees every block, as the bouts.
+   */
+  private async visibleRows(
+    rows: Record<string, unknown>[],
+    event: Record<string, unknown>,
+    reader: PublicReader,
+    insider: boolean,
+  ): Promise<Record<string, unknown>[]> {
+    if (insider || !rows.some((row) => row['competition_id'])) return rows;
+    const hidden = await hiddenTournamentIds(
+      { supabase: this.supabase, orgs: this.orgs },
+      event as unknown as Parameters<typeof hiddenTournamentIds>[1],
+      reader,
+    );
+    return rows.filter((row) => !hidden.has(row['competition_id'] as string));
   }
 }
