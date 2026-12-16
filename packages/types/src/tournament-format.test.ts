@@ -52,6 +52,14 @@ describe('the rules of the start and the ending', () => {
     expect(sized(13, 12)).toHaveLength(2);
     expect(sized(6.5, null)).toEqual([{ path: ['poolSize'], rule: 'pool_size' }]);
   });
+
+  // The review of S3: a size the screen hides (a card without that phase kept it) blocks nothing.
+  it('a size the format does not use is no rule', () => {
+    const bracketOnly = { ...DEFAULT_FORMAT, start: 'none' as const, poolSize: 1 };
+    expect(issuesOfFormat(bracketOnly)).toEqual([]);
+    const poolsOnly = { ...DEFAULT_FORMAT, ending: 'none' as const, bracketSize: 12 };
+    expect(issuesOfFormat(poolsOnly)).toEqual([]);
+  });
 });
 
 // The rules a save keeps, one owner for the API's refusal and the screen's words (S2 part 3).

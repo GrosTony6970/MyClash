@@ -21,6 +21,7 @@ export type {
 } from '@myclash/rules/pad';
 
 export * from './format-cards';
+import { formatUses } from './format-cards';
 
 /** The phases before the bracket (S3): Pools (1 to 3 rounds), Swiss, Pools then Swiss, or none. */
 export type FormatStart = 'pools' | 'swiss' | 'pools-swiss' | 'none';
@@ -176,10 +177,14 @@ export function formatIssues(format: TournamentFormat): FormatIssue[] {
   if (format.poolRounds > 1 && format.start !== 'pools') {
     issues.push({ path: ['poolRounds'], rule: 'rounds_need_pools' });
   }
-  if (!fitsSize(format.poolSize, POOL_SIZES)) {
+  // A size is a rule where the format uses it: one a card without that phase kept is hidden on the
+  // screen, so it cannot stand in the way of a save (the review of S3).
+  const uses = formatUses(format);
+  if (uses.pools && !fitsSize(format.poolSize, POOL_SIZES)) {
     issues.push({ path: ['poolSize'], rule: 'pool_size' });
   }
-  if (format.bracketSize !== null && !BRACKET_SIZE_CHOICES.includes(format.bracketSize)) {
+  const bracketSize = format.bracketSize;
+  if (uses.bracket && bracketSize !== null && !BRACKET_SIZE_CHOICES.includes(bracketSize)) {
     issues.push({ path: ['bracketSize'], rule: 'bracket_size' });
   }
   return [...issues, ...cutIssues(format.cuts)];
