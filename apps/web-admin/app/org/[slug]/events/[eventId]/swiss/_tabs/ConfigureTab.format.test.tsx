@@ -51,7 +51,11 @@ async function settle() {
   }
 }
 
-async function openTab(locale: 'en' | 'fr', details: Record<string, unknown>) {
+async function openTab(
+  locale: 'en' | 'fr',
+  details: Record<string, unknown>,
+  tournamentId = 't-1',
+) {
   vi.mocked(apiRequest).mockImplementation(async () => ({
     ok: false,
     kind: 'http',
@@ -74,7 +78,7 @@ async function openTab(locale: 'en' | 'fr', details: Record<string, unknown>) {
       <I18nProvider locale={locale}>
         <ToastProvider>
           <ConfigureTab
-            tournamentId="t-1"
+            tournamentId={tournamentId}
             swiss={swiss}
             isReadOnly={false}
             slug="org"
@@ -129,5 +133,15 @@ describe('the Swiss Configure tab: a format without Swiss', () => {
     expect(formatLink()?.getAttribute('href')).toBe(
       '/org/org/events/ev1/tournaments/t-1/settings#format',
     );
+  });
+
+  // The review of S3: the refusal is the Tournament's it was said of.
+  it('another Tournament chosen shows nothing of it', async () => {
+    await openTab('en', { reason: 'phase_not_in_format', phase: 'swiss' });
+    await tap(en.organizer.swiss.configure.generate);
+    expect(formatLink()).toBeDefined();
+
+    await openTab('en', { reason: 'phase_not_in_format', phase: 'swiss' }, 't-2');
+    expect(formatLink()).toBeUndefined();
   });
 });

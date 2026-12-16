@@ -65,8 +65,10 @@ export function ConfigureTab({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
-  // A Swiss phase the format does not run (S3): said with its Format tab, not in a toast.
-  const [notInFormat, setNotInFormat] = useState<PhaseKind | null>(null);
+  // A Swiss phase the format does not run (S3): said with its Format tab, not in a toast. Kept
+  // with its Tournament: another one chosen shows nothing of it.
+  const [refused, setRefused] = useState<{ tournamentId: string; phase: PhaseKind } | null>(null);
+  const notInFormat = refused?.tournamentId === tournamentId ? refused.phase : null;
   const [standings, setStandings] = useState<BandPreviewPlayer[]>([]);
 
   useEffect(() => {
@@ -106,13 +108,13 @@ export function ConfigureTab({
 
   async function run(label: string, fn: () => ReturnType<typeof swissMutate>) {
     setBusy(true);
-    setNotInFormat(null);
+    setRefused(null);
     try {
       const result = await fn();
       if (!result.ok) {
         const missing = phaseNotInFormat(result.failure, 'swiss');
         if (missing) {
-          setNotInFormat(missing);
+          setRefused({ tournamentId, phase: missing });
           return false;
         }
         // A coded Swiss refusal in the reader's language, else the API's own reason,

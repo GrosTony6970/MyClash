@@ -14,7 +14,9 @@ const apiUrl = getPublicApiUrl();
  * delete makes the door refuse (`scored_bouts_would_be_discarded`: no count is sent), said here, and
  * the format stays unsaved; a bracket made again by another organiser between the delete and the
  * save makes the save refuse (`format_drops_phase`, `named-refusal.ts`); a bout started but not
- * scored inside the confirm's seconds goes with the bracket (accepted, the plan's Task 8).
+ * scored inside the confirm's seconds goes with the bracket (accepted, the plan's Task 8). A save
+ * refused or lost after the delete leaves the bracket gone and the format as it was: the next Save
+ * sends the format alone (the form already knows the bracket is gone), and no bracket is lost twice.
  */
 export function useBracketSwap() {
   const { t } = useI18n();
