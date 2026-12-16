@@ -13328,15 +13328,23 @@ export interface components {
     PrepareRoundDto: {
       poolCount?: number;
       targetSize?: number;
+      lower?: {
+        poolCount?: number;
+        targetSize?: number;
+      };
     };
     DrawRoundDto: {
       /** @enum {string} */
       how: 'balanced' | 'by-strength';
       keepMetApart: boolean;
       keepClubsApart: boolean;
-      tiePick?: string[];
+      tiePicks?: string[][];
       poolCount?: number;
       targetSize?: number;
+      lower?: {
+        poolCount?: number;
+        targetSize?: number;
+      };
       again?: {
         drawnAt: string;
         discardScoredResults?: number;

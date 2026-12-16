@@ -72,6 +72,10 @@ export function RoundPanel({
   );
 }
 
+/** The picks of a draw: `pick` at the waiting tie's part, the parts before it with no tie. */
+const picksAt = (part: number, pick: string[]) =>
+  Array.from({ length: part + 1 }, (_, i) => (i === part ? pick : []));
+
 /** What a draw sends: the choices, the pick of a tie, a size when nothing is prepared, `again`. */
 function drawBody(
   state: PoolRoundState,
@@ -79,7 +83,7 @@ function drawBody(
 ) {
   return {
     ...form.choices,
-    ...(state.ties.length > 0 ? { tiePick: form.pick } : {}),
+    ...(state.ties.length > 0 ? { tiePicks: picksAt(state.ties[0]!.part, form.pick) } : {}),
     ...(state.state === 'missing' ? sizeBody(form.size) : {}),
     ...(state.state === 'drawn' && form.drawnAt ? { again: { drawnAt: form.drawnAt } } : {}),
   };

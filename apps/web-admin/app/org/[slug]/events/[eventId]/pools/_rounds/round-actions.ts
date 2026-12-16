@@ -48,7 +48,8 @@ export const drawRound = (
   tournamentId: string,
   round: PoolRound,
   body: DrawChoices & {
-    tiePick?: string[];
+    /** One pick per part read, the waiting tie's at its part (S2 part 3). */
+    tiePicks?: string[][];
     poolCount?: number;
     targetSize?: number;
     again?: { drawnAt: string; discardScoredResults?: number };
@@ -80,6 +81,10 @@ const REFUSALS: Readonly<Record<string, string>> = {
   seat_round_over: 'organizer.pools.rounds.refusal.seat_round_over',
   seat_started: 'organizer.pools.rounds.refusal.seat_started',
   seat_forfeit_recorded: 'organizer.pools.rounds.refusal.seat_forfeit_recorded',
+  round_has_no_tiers: 'organizer.pools.rounds.refusal.round_has_no_tiers',
+  round_tiers_not_prepared: 'organizer.pools.rounds.refusal.round_tiers_not_prepared',
+  // Add Pool (`phases.service.ts`, read by the page's Add Pool through `refusalSentence`).
+  round_has_tiers: 'organizer.pools.rounds.refusal.round_has_tiers',
 };
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;

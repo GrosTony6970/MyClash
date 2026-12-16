@@ -2,7 +2,7 @@
  * Prepare pool round 2 (`prepare-round.service.ts`; S2 part 2, Task 10). Marie's Tournament has 40
  * Fighters in round 1's Pools 1 to 4; 24 go on.
  */
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../../../common/testing/supabase-chain';
 import { PrepareRoundService } from './prepare-round.service';
@@ -126,6 +126,48 @@ describe('prepare pool round 2', () => {
     expect(await codeOf(never.service.prepareRound(T, 2, { poolCount: 1 }))).toBe(
       'round_changed_meanwhile',
     );
+  });
+
+  // S2 part 3: after round 1, 8 go Upper, 8 go Lower (40 still in, the rest go home).
+  const TIERED = {
+    poolRounds: 2,
+    cuts: [{ goOn: 8, by: 'overall', tiers: { lower: 8, back: { way: 'places' } } }],
+    ranking: 'last-round',
+  };
+
+  it('prepares 2 Upper and 2 Lower Pools, numbered on after round 1', async () => {
+    const { service, prepared } = world({ format: TIERED });
+    expect(await service.prepareRound(T, 2, { poolCount: 2, lower: { poolCount: 2 } })).toEqual({
+      phaseId: 'r2',
+      pools: 4,
+      fighters: 16,
+    });
+    const [args] = prepared as Array<{
+      p_pools: Array<{ name: string; sort_order: number; labels: string[]; tier: string }>;
+    }>;
+    expect(args!.p_pools.map((p) => [p.name, p.tier, p.labels.length])).toEqual([
+      ['Pool 5', 'upper', 6],
+      ['Pool 6', 'upper', 6],
+      ['Pool 7', 'lower', 6],
+      ['Pool 8', 'lower', 6],
+    ]);
+  });
+
+  it('an Upper level of one Pool (decision 29)', async () => {
+    const { service, prepared } = world({ format: TIERED });
+    await service.prepareRound(T, 2, { poolCount: 1, lower: { poolCount: 2 } });
+    const [args] = prepared as Array<{ p_pools: Array<{ tier: string }> }>;
+    expect(args!.p_pools.map((p) => p.tier)).toEqual(['upper', 'lower', 'lower']);
+  });
+
+  it('refuses Lower Pools for a round without levels (400 round_has_no_tiers)', async () => {
+    const error = await world()
+      .service.prepareRound(T, 2, { poolCount: 4, lower: { poolCount: 2 } })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toMatchObject({
+      code: 'round_has_no_tiers',
+    });
   });
 
   it('refuses a round with no round before it, a round the format lacks, and a drawn round', async () => {

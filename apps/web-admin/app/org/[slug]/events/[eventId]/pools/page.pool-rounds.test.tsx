@@ -246,7 +246,7 @@ describe('a Tournament of two pool rounds', () => {
       [
         'POST',
         '/api/v1/tournaments/t1/pool-rounds/2/draw',
-        { how: 'balanced', keepMetApart: true, keepClubsApart: true, tiePick: ['side-Ben'] },
+        { how: 'balanced', keepMetApart: true, keepClubsApart: true, tiePicks: [['side-Ben']] },
       ],
     ]);
   });

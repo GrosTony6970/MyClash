@@ -753,6 +753,33 @@ describe('PhasesService', () => {
       });
     });
 
+    // S2 part 3 (plan call 8): a round with levels takes its Pools from "Prepare", by level.
+    it('addEmptyPool refuses a round with levels (409 round_has_tiers), and writes nothing', async () => {
+      const tiered = {
+        poolRounds: 2,
+        cuts: [{ goOn: 8, by: 'overall', tiers: { lower: null, back: { way: 'places' } } }],
+        ranking: 'last-round',
+      };
+      const { service, supabase } = makeService({
+        tournaments: {
+          rows: [{ id: 'tournament-1', events: { organization_id: 'org-1' }, format_json: tiered }],
+        },
+        phases: {
+          rows: [
+            { id: 'r1', tournament_id: 'tournament-1', type: 'pool', round: 1, drawn_at: null },
+            { id: 'r2', tournament_id: 'tournament-1', type: 'pool', round: 2, drawn_at: null },
+          ],
+        },
+        pools: { rows: [] },
+      });
+
+      const error = await service.addEmptyPool('tournament-1', 'user-1', 2).catch((e) => e);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(error.getResponse()).toMatchObject({ code: 'round_has_tiers' });
+      expect(supabase.writes).toEqual([]);
+    });
+
     it('addEmptyPool adds to the pool phase the Tournament already has', async () => {
       const { service, supabase } = makeService({
         tournaments: { rows: [{ id: 'tournament-1', events: { organization_id: 'org-1' } }] },

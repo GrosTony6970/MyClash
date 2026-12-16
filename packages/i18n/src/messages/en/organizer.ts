@@ -3394,6 +3394,11 @@ export const organizer = {
         seat_started: 'A bout of this Fighter has started: the seat can no longer change.',
         seat_forfeit_recorded:
           'A forfeit or a card was recorded by hand on a bout of this Fighter: take it back first.',
+        round_has_no_tiers: 'This round has no levels: it has no Lower Pools to size.',
+        round_tiers_not_prepared:
+          'The levels of this round changed since it was prepared: prepare the round again, then draw.',
+        round_has_tiers:
+          'This round has levels: prepare it again with another number of Pools instead of adding one.',
       },
     },
     tabs: {

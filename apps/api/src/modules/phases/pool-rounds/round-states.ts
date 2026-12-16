@@ -99,16 +99,16 @@ export async function poolRoundStates(
   );
 }
 
-/** The draw a round stores (`config_json.draw`, 0315): who was drawn, the pick, the pairs met. */
+/** The draw a round stores (`config_json.draw`, 0315): who was drawn, the picks (one per part), the pairs met. */
 function drawRecordOf(phase: PoolPhase | undefined) {
   const draw = (phase?.config['draw'] ?? {}) as {
     field?: string[];
-    tiePick?: string[];
+    tiePicks?: string[][];
     repeatedBouts?: number;
   };
   return {
     field: draw.field ?? [],
-    tiePick: draw.tiePick ?? [],
+    tiePicks: draw.tiePicks ?? [],
     repeatedBouts: draw.repeatedBouts ?? 0,
   };
 }
@@ -133,12 +133,11 @@ async function cutState(
     const cut = roundCut(after, at.format, at.round, at.out);
     return { ties: waitingTies(cut), agrees: null };
   }
-  const { field, tiePick } = drawRecordOf(at.phase);
+  const { field, tiePicks } = drawRecordOf(at.phase);
   const drawn = new Set(field);
   const out = new Set([...at.out].filter((id) => !drawn.has(id)));
   try {
-    // A part 2 draw stored one pick: the pick of the first part (Task 7 stores one per part).
-    const cut = roundCut(after, at.format, at.round, out, [tiePick]);
+    const cut = roundCut(after, at.format, at.round, out, tiePicks);
     const now = cut.waiting === null ? [...cut.upper, ...cut.lower] : null;
     return { ties: [], agrees: roundAgreement(field, now) };
   } catch (error) {

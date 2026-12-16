@@ -320,9 +320,14 @@ const TABLES = {
     // any row is rewritten precisely so this forward reference resolves.
     json: [
       { path: 'config_json.bronzeSlotId', map: 'bracketSlots' },
-      // A drawn pool round stores who was drawn and the names picked at a tie (0315).
+      // A drawn pool round stores who was drawn and the names picked at a tie (0315); since S2
+      // part 3 one pick per part (`tiePicks`, an array of arrays: one `[]` per level of nesting)
+      // and who went into each level. `tiePick` stays for an archive made before.
       { path: 'config_json.draw.field[]', map: 'registrations' },
       { path: 'config_json.draw.tiePick[]', map: 'registrations' },
+      { path: 'config_json.draw.tiePicks[].[]', map: 'registrations' },
+      { path: 'config_json.draw.tiers.upper[]', map: 'registrations' },
+      { path: 'config_json.draw.tiers.lower[]', map: 'registrations' },
     ],
   },
   pools: { key: 'pools', collect: { event: BY_PHASE, tournament: BY_PHASE }, idMap: 'pools' },

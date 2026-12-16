@@ -364,7 +364,17 @@ describe('ArchiveService', () => {
         type: 'pool',
         // A bracket_slots.id inside a JSON column, pointing FORWARD in
         // INSERT_ORDER (bracket_slots is inserted after phases).
-        config_json: { bronzeSlotId: 'bs-1', bracketSize: 8 },
+        config_json: {
+          bronzeSlotId: 'bs-1',
+          bracketSize: 8,
+          // A drawn pool round's record (0315; S2 part 3): Registration ids, by part and level.
+          draw: {
+            field: ['r-1'],
+            tiePick: ['r-1'],
+            tiePicks: [['r-1'], []],
+            tiers: { upper: ['r-1'], lower: ['r-1'] },
+          },
+        },
       },
     ],
     bracket_slots: [{ id: 'bs-1', phase_id: 'ph-1', round: 1, position: 1 }],
@@ -703,6 +713,18 @@ describe('ArchiveService', () => {
       expect(inserted.phases?.[0]?.config_json).toMatchObject({
         bronzeSlotId: slotId,
         bracketSize: 8,
+      });
+    });
+
+    // A restore that left them would point a round's draw at Fighters of the archived Event.
+    it("remaps every Registration of a pool round's draw record, by part and by level", async () => {
+      const { inserted, registrationId } = await restoreScoped();
+      expect(registrationId).not.toBe('r-1');
+      expect((inserted.phases?.[0]?.config_json as { draw: unknown }).draw).toEqual({
+        field: [registrationId],
+        tiePick: [registrationId],
+        tiePicks: [[registrationId], []],
+        tiers: { upper: [registrationId], lower: [registrationId] },
       });
     });
 

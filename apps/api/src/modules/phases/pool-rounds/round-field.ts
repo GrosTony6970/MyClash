@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { roundPoolSizes } from '@myclash/rules/scheduling';
 import type { PoolRound, TournamentFormat } from '@myclash/types/tournament-format';
+import type { RoundTarget } from './plan-round-writes';
 
 /**
  * How many Fighters a pool round holds before it is drawn, Upper and Lower (S2 part 2, Task 10;
@@ -31,6 +32,47 @@ export function plannedTiers(
     now = { upper, lower };
   }
   return now;
+}
+
+/** A round has levels when the cut before it has them (S2 part 3). */
+export const roundHasTiers = (format: TournamentFormat, round: PoolRound): boolean =>
+  round > 1 && (format.cuts[round - 2]?.tiers ?? null) !== null;
+
+/** How a level's Pools are sized: a number of Pools, or a Pool size, at most one. */
+interface SizeAsk {
+  poolCount?: number;
+  targetSize?: number;
+}
+
+/**
+ * The Pools a round is prepared as, with nobody in them (S2 part 3, Task 7): without levels, the
+ * planned Fighters as part 2 sized them; with levels, the Upper Pools sized by `ask`, then the Lower
+ * Pools by `ask.lower`. A Lower level of fewer than 2 Fighters has no Pool (a Pool of one has no
+ * bout). Lower sizes on a round without levels: 400 `round_has_no_tiers`.
+ */
+export function plannedTargets(
+  format: TournamentFormat,
+  round: PoolRound,
+  planned: { upper: number; lower: number },
+  ask: SizeAsk & { lower?: SizeAsk },
+): RoundTarget[] {
+  const target = (tier: RoundTarget['tier']) => (size: number) => ({
+    size,
+    entrantIds: null,
+    tier,
+  });
+  if (!roundHasTiers(format, round)) {
+    if (ask.lower) {
+      throw new BadRequestException({
+        code: 'round_has_no_tiers',
+        message: `Pool round ${round} has no levels: it has no Lower Pools to size.`,
+      });
+    }
+    return roundSizes(planned.upper + planned.lower, ask).map(target(null));
+  }
+  const upper = roundSizes(planned.upper, ask).map(target('upper'));
+  const lower = planned.lower >= 2 ? roundSizes(planned.lower, ask.lower ?? {}) : [];
+  return [...upper, ...lower.map(target('lower'))];
 }
 
 /** Generate Pools' own default: Pools of about eight. */

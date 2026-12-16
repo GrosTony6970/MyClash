@@ -1,0 +1,113 @@
+import { randomInt } from 'node:crypto';
+import { ConflictException } from '@nestjs/common';
+import { drawRound, roundPoolSizes } from '@myclash/rules/scheduling';
+import type { PoolTier } from '@myclash/types/tournament-format';
+import {
+  planTierWrites,
+  type RoundPool,
+  type RoundTarget,
+  type RoundWrites,
+} from './plan-round-writes';
+import type { DrawRoundDto } from './pool-rounds.dto';
+
+/** What a draw stores with its round (`config_json.draw`), and the audit line repeats. */
+export interface DrawRecord {
+  how: DrawRoundDto['how'];
+  keepMetApart: boolean;
+  keepClubsApart: boolean;
+  seed: number;
+  field: string[];
+  /** One pick per part read (S2 part 3): the order of the parts is the format's. */
+  tiePicks: string[][];
+  repeatedBouts: number;
+  /**
+   * A round with levels: who was drawn into each, as chosen (a lone Lower Fighter, who fills no
+   * Pool, included). The Pools page compares who goes on now with this, never with the seats: a
+   * move-up changes seats, not the draw (Task 8).
+   */
+  tiers?: { upper: string[]; lower: string[] };
+}
+
+type Entrant = { entrantId: string; clubId: string | null };
+
+/** What a draw asks: its choices, who goes into each level, the pairs met, the first number. */
+export interface DrawAsk {
+  dto: DrawRoundDto;
+  /** The round has levels: Upper and Lower are drawn apart, each into its own Pools. */
+  tiered: boolean;
+  upper: Entrant[];
+  lower: Entrant[];
+  met: Set<string> | null;
+  first: number;
+}
+
+/**
+ * One draw into the round's Pools as they stand (S2 part 2, Task 11; part 3, Task 7): each level
+ * drawn on its own into its own prepared Pools (`drawRound`, balanced or by strength inside the
+ * level), planned by level (`planTierWrites`). No Pool of one: a field smaller than the Pools
+ * prepared fills fewer, the last go, and a level of 0 or 1 Fighter fills none. A round with levels
+ * whose Lower Fighters have no Lower Pool to go into, or a round without levels prepared with Lower
+ * Pools, is refused (409 `round_tiers_not_prepared`): prepare it again.
+ */
+export function drawInto(
+  now: readonly RoundPool[],
+  ask: DrawAsk,
+): { writes: RoundWrites; record: DrawRecord } {
+  assertPreparedForTiers(now, ask);
+  const seed = randomInt(2 ** 31);
+  const levels: Array<[PoolTier | null, Entrant[], RoundPool[]]> = ask.tiered
+    ? [
+        ['upper', ask.upper, now.filter((pool) => pool.tier !== 'lower')],
+        ['lower', ask.lower, now.filter((pool) => pool.tier === 'lower')],
+      ]
+    : [[null, ask.upper, [...now]]];
+  const drawn = levels.map(([tier, entrants, pools], k) =>
+    drawTier(tier, entrants, pools.length, { ...ask, seed: seed + k }),
+  );
+  const ids = (entrants: Entrant[]) => entrants.map((e) => e.entrantId);
+  const record: DrawRecord = {
+    how: ask.dto.how,
+    keepMetApart: ask.dto.keepMetApart,
+    keepClubsApart: ask.dto.keepClubsApart,
+    seed,
+    field: [...ids(ask.upper), ...ids(ask.lower)],
+    tiePicks: (ask.dto.tiePicks ?? []).map((pick) => [...pick]),
+    repeatedBouts: drawn.reduce((n, level) => n + level.repeatedBouts, 0),
+    ...(ask.tiered ? { tiers: { upper: ids(ask.upper), lower: ids(ask.lower) } } : {}),
+  };
+  const targets = drawn.flatMap((level) => level.targets);
+  return { writes: planTierWrites(now, targets, ask.first), record };
+}
+
+/** One level drawn into at most `prepared` Pools; a Pool of 0 or 1 is dropped by `planRoundWrites`. */
+function drawTier(
+  tier: PoolTier | null,
+  entrants: Entrant[],
+  prepared: number,
+  ask: DrawAsk & { seed: number },
+): { targets: RoundTarget[]; repeatedBouts: number } {
+  const pools = Math.max(1, Math.min(prepared, Math.floor(entrants.length / 2)));
+  const sizes = roundPoolSizes(entrants.length, pools);
+  const draw = drawRound({
+    entrants,
+    sizes,
+    how: ask.dto.how,
+    met: ask.met,
+    keepClubsApart: ask.dto.keepClubsApart,
+    seed: ask.seed,
+  });
+  const targets = sizes.map((size, i) => ({ size, entrantIds: draw.pools[i]!, tier }));
+  return { targets, repeatedBouts: draw.repeatedBouts };
+}
+
+function assertPreparedForTiers(now: readonly RoundPool[], ask: DrawAsk): void {
+  const hasLower = now.some((pool) => pool.tier === 'lower');
+  const lowerUnseated = ask.tiered && ask.lower.length >= 2 && !hasLower;
+  if (lowerUnseated || (!ask.tiered && hasLower)) {
+    throw new ConflictException({
+      code: 'round_tiers_not_prepared',
+      message:
+        'The levels of this round changed since it was prepared: prepare the round again, then draw.',
+    });
+  }
+}

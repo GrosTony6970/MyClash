@@ -1,7 +1,5 @@
-import { randomInt } from 'node:crypto';
 import { ConflictException, Injectable, Logger, Optional } from '@nestjs/common';
-import { PickDoesNotFit } from '@myclash/rules/results';
-import { drawRound, roundPoolSizes } from '@myclash/rules/scheduling';
+import { PickDoesNotFit, type StepField } from '@myclash/rules/results';
 import type { PoolRound, TournamentFormat } from '@myclash/types/tournament-format';
 import { insertAuditLog } from '../../../common/audit-log';
 import type { ExchangeEditRequestRow } from '../../matches/frozen-results.guard';
@@ -21,31 +19,21 @@ import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset'
 import { outSinceByEntrantOf } from '../out-entrants';
 import { isDrawn, phaseOfRound, poolPhasesOf, poolsBefore, type PoolPhase } from '../pool-phases';
 import { clubsOf, metPairsIn } from './draw-round-reads';
-import { planRoundWrites, type RoundPool, type RoundWrites } from './plan-round-writes';
+import { drawInto, type DrawAsk, type DrawRecord } from './draw-into';
 import type { DrawRoundDto } from './pool-rounds.dto';
 import { roundPoolsOf, writePoolRound, type RoundWriteAnswer } from './pool-round-writes';
 import { PrepareRoundService } from './prepare-round.service';
 import { roundCut, tieWords } from './round-cut';
+import { roundHasTiers } from './round-field';
 import { assertNoLaterRoundDrawn } from './round-locks';
 import { roundContext } from './round-context';
 
 /** A plan that met a change meanwhile is made again, this many times at most. */
 const TRIES = 3;
 
-/** What a draw stores with its round (`config_json.draw`), and the audit line repeats. */
-interface DrawRecord {
-  how: DrawRoundDto['how'];
-  keepMetApart: boolean;
-  keepClubsApart: boolean;
-  seed: number;
-  field: string[];
-  tiePick: string[];
-  repeatedBouts: number;
-}
-
 /**
  * Draw a pool round (S2 part 2, Task 11; spec "Preparing and drawing", calls 2, 4, 8): who goes on
- * after the round before (`roundCut`) into its prepared Pools (`drawRound`, then `planRoundWrites`),
+ * after the round before (`roundCut`) into its prepared Pools, each level into its own (`drawInto`),
  * in ONE write under the round's lock (`write_pool_round`, 0315). With nothing prepared it prepares
  * first. A bout that had names is never given others: a new bout takes its piste, time and referee
  * duties. Its one caller is `BoutWritesService`, which then follows those who are out.
@@ -77,7 +65,7 @@ export class DrawRoundService {
     if (dto.again) assertNoLaterRoundDrawn(phases, round);
     const discard = dto.again?.discardScoredResults ?? 0;
     if (discard > 0) await assertOwnerDiscards(this.orgs, organizationId, userId);
-    const field = await this.field(tournamentId, round, format, dto.tiePick);
+    const field = await this.field(tournamentId, round, format, dto.tiePicks);
     if (!phase) await this.prepare.prepareRound(tournamentId, round, dto);
     const earlier = phases.filter((p) => p.round < round).map((p) => p.id);
     const [met, clubs, rules, before] = await Promise.all([
@@ -86,11 +74,11 @@ export class DrawRoundService {
       matchRulesetForTournament(db, tournamentId),
       poolsBefore(db, tournamentId, round),
     ]);
-    const entrants = field.map((entrantId) => ({
-      entrantId,
-      clubId: clubs.get(entrantId) ?? null,
-    }));
-    const ask = { dto, entrants, met, seen, discard, first: before + 1 };
+    const entrants = (ids: string[]) =>
+      ids.map((entrantId) => ({ entrantId, clubId: clubs.get(entrantId) ?? null }));
+    const tiered = roundHasTiers(format, round);
+    const draw = { dto, tiered, upper: entrants(field.upper), lower: entrants(field.lower), met };
+    const ask = { ...draw, seen, discard, first: before + 1 };
     // Who sat where before a new draw: only those it moves are told again.
     const seated = phase && dto.again ? await seatWordsOf(db, phase.id) : null;
     const { phaseId, record, deleted } = await this.write(
@@ -103,16 +91,17 @@ export class DrawRoundService {
     await restampAfterInsert(db, { tournamentId }, this.logger);
     await this.audit(phaseId, round, record, Boolean(dto.again), userId);
     this.tell(phaseId, seated);
-    return { phaseId, round, fighters: field.length, repeatedBouts: record.repeatedBouts };
+    const fighters = field.upper.length + field.lower.length;
+    return { phaseId, round, fighters, repeatedBouts: record.repeatedBouts };
   }
 
-  /** Who goes on, or the 409 that says why the draw waits. */
+  /** Who goes into each level, or the 409 that says why the draw waits. */
   private async field(
     tournamentId: string,
     round: PoolRound,
     format: TournamentFormat,
-    tiePick: readonly string[] | undefined,
-  ): Promise<string[]> {
+    tiePicks: ReadonlyArray<readonly string[]> | undefined,
+  ): Promise<StepField> {
     const db = this.supabase.service;
     const [after, out] = await Promise.all([
       this.rounds.rankingAfter(tournamentId, (round - 1) as PoolRound),
@@ -126,7 +115,7 @@ export class DrawRoundService {
     }
     let cut;
     try {
-      cut = roundCut(after, format, round, new Set(out.keys()), tiePick && [tiePick]);
+      cut = roundCut(after, format, round, new Set(out.keys()), tiePicks);
     } catch (error) {
       if (!(error instanceof PickDoesNotFit)) throw error;
       throw new ConflictException({
@@ -141,21 +130,14 @@ export class DrawRoundService {
         ties: tieWords(after, cut),
       });
     }
-    return cut.upper;
+    return cut;
   }
 
   /** The draw and its one write, planned again on a change meanwhile. */
   private async write(
     tournamentId: string,
     round: PoolRound,
-    ask: {
-      dto: DrawRoundDto;
-      entrants: Array<{ entrantId: string; clubId: string | null }>;
-      met: Set<string> | null;
-      seen: string | null;
-      discard: number;
-      first: number;
-    },
+    ask: DrawAsk & { seen: string | null; discard: number },
     matchRulesId: string,
   ): Promise<{ phaseId: string; record: DrawRecord; deleted: ExchangeEditRequestRow[] }> {
     const db = this.supabase.service;
@@ -239,42 +221,6 @@ export class DrawRoundService {
     });
     if (error) this.logger.warn(`No audit row for the draw of phase ${phaseId}: ${error.message}`);
   }
-}
-
-/** One draw into the round's Pools as they stand: the plan of its write, and its record. */
-function drawInto(
-  now: RoundPool[],
-  ask: {
-    dto: DrawRoundDto;
-    entrants: Array<{ entrantId: string; clubId: string | null }>;
-    met: Set<string> | null;
-    first: number;
-  },
-): { writes: RoundWrites; record: DrawRecord } {
-  const { dto } = ask;
-  // No Pool of one: a field smaller than the Pools prepared fills fewer Pools, the last go.
-  const pools = Math.max(1, Math.min(now.length, Math.floor(ask.entrants.length / 2)));
-  const sizes = roundPoolSizes(ask.entrants.length, pools);
-  const seed = randomInt(2 ** 31);
-  const draw = drawRound({
-    entrants: ask.entrants,
-    sizes,
-    how: dto.how,
-    met: ask.met,
-    keepClubsApart: dto.keepClubsApart,
-    seed,
-  });
-  const targets = sizes.map((size, i) => ({ size, entrantIds: draw.pools[i]!, tier: null }));
-  const record: DrawRecord = {
-    how: dto.how,
-    keepMetApart: dto.keepMetApart,
-    keepClubsApart: dto.keepClubsApart,
-    seed,
-    field: ask.entrants.map((e) => e.entrantId),
-    tiePick: [...(dto.tiePick ?? [])],
-    repeatedBouts: draw.repeatedBouts,
-  };
-  return { writes: planRoundWrites(now, targets, ask.first), record };
 }
 
 /** The `drawn_at` the write expects: none for a first draw, the page's for a new one. */

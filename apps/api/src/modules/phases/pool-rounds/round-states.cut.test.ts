@@ -86,9 +86,9 @@ describe('a round not drawn', () => {
 });
 
 describe('a drawn round', () => {
-  const drawn = (field: string[], tiePick: string[] = []) => ({
+  const drawn = (field: string[], tiePicks: string[][] = []) => ({
     drawn_at: '2026-12-19T13:00:00Z',
-    draw: { field, tiePick, repeatedBouts: 1 },
+    draw: { field, tiePicks, repeatedBouts: 1 },
   });
 
   it('agrees while who goes on is who was drawn, and says its repeated bouts', async () => {
@@ -103,7 +103,7 @@ describe('a drawn round', () => {
   });
 
   it('a tie decided by the stored pick still agrees', async () => {
-    const state = await stateOf(drawn(['ann', 'cleo'], ['cleo']), after(true));
+    const state = await stateOf(drawn(['ann', 'cleo'], [['cleo']]), after(true));
     expect(state.agrees).toEqual({ agrees: true });
   });
 

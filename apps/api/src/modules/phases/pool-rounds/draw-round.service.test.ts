@@ -23,9 +23,9 @@ vi.mock('../../notifications/event-handlers/pool-round-notice', () => ({
 
 const T = 't-1';
 const FIELD = ['ann', 'ben', 'cleo', 'dan'];
-const format = (goOn: number) => ({
+const format = (goOn: number, tiers: { lower: number | null } | null = null) => ({
   poolRounds: 2,
-  cuts: [{ goOn, by: 'overall' }],
+  cuts: [{ goOn, by: 'overall', tiers: tiers && { ...tiers, back: { way: 'places' } } }],
   ranking: 'last-round',
 });
 const DRAWN_AT = '2026-12-19T13:00:00Z';
@@ -40,7 +40,23 @@ interface World {
   out?: string[];
   /** Round 2 prepared as two Pools, Pool 2 and Pool 3, each one bout with nobody. */
   twoPrepared?: boolean;
+  /** S2 part 3: the cut after round 1 has levels, its Lower number (null: everyone else). */
+  tiers?: { lower: number | null };
+  /** Round 2's prepared Pools instead of Pool 2 (and Pool 3). */
+  prepared?: SupabaseRow[];
+  /** Those level with the one above them in the ranking after round 1. */
+  levels?: string[];
 }
+
+/** A prepared Pool of round 2: one bout with nobody, its level. */
+const preparedPool = (n: number, tier: string | null) => ({
+  id: `pool-${n}`,
+  phase_id: 'r2',
+  sort_order: n - 1,
+  name: `Pool ${n}`,
+  tier,
+  matches: [{ id: `b${n}`, match_number_label: `L1-P${n}-M1` }],
+});
 
 const pool3 = (w: World) =>
   w.twoPrepared
@@ -55,14 +71,19 @@ const pool3 = (w: World) =>
       ]
     : [];
 
+/** The Tournament, its format as `w` asks. */
+const tournamentRow = (w: World) => ({
+  id: T,
+  format_json: format(w.goOn ?? 2, w.tiers ?? null),
+  events: { organization_id: 'org-1' },
+});
+
 /** Round 1 (Pool 1, Ann v Ben fought) and round 2 as `w` asks, its Pool 2 one bout with nobody. */
 function tables(w: World): Record<string, { rows: SupabaseRow[] }> {
   const round2 = w.round2 === undefined ? { drawn_at: null } : w.round2;
   const out = w.out ?? [];
   return {
-    tournaments: {
-      rows: [{ id: T, format_json: format(w.goOn ?? 2), events: { organization_id: 'org-1' } }],
-    },
+    tournaments: { rows: [tournamentRow(w)] },
     phases: {
       rows: [
         { id: 'r1', tournament_id: T, type: 'pool', round: 1, drawn_at: null, config_json: {} },
@@ -83,14 +104,16 @@ function tables(w: World): Record<string, { rows: SupabaseRow[] }> {
     pools: {
       rows: [
         { id: 'pool-1', phase_id: 'r1', sort_order: 0, name: 'Pool 1', matches: [] },
-        {
-          id: 'pool-2',
-          phase_id: 'r2',
-          sort_order: 1,
-          name: 'Pool 2',
-          matches: [{ id: 'b1', match_number_label: 'L1-P2-M1' }],
-        },
-        ...pool3(w),
+        ...(w.prepared ?? [
+          {
+            id: 'pool-2',
+            phase_id: 'r2',
+            sort_order: 1,
+            name: 'Pool 2',
+            matches: [{ id: 'b1', match_number_label: 'L1-P2-M1' }],
+          },
+          ...pool3(w),
+        ]),
       ],
     },
     matches: {
@@ -111,7 +134,8 @@ function rankingOf(w: World): RankingAfter {
     roundOver: w.roundOver ?? true,
     rows: after.rows.map((row) => ({
       ...row,
-      levelWithAbove: Boolean(w.level) && row.entrantId === 'cleo',
+      levelWithAbove:
+        (Boolean(w.level) && row.entrantId === 'cleo') || (w.levels ?? []).includes(row.entrantId),
     })),
   };
 }
@@ -167,7 +191,7 @@ describe('the draw of round 2', () => {
     expect(plan.pools[0]!.bouts).toEqual([
       expect.objectContaining({ boutId: 'b1', label: 'L1-P2-M1' }),
     ]);
-    expect(draw).toMatchObject({ how: 'balanced', field: ['ann', 'ben'], tiePick: [] });
+    expect(draw).toMatchObject({ how: 'balanced', field: ['ann', 'ben'], tiePicks: [] });
     expect(seen).toBeNull();
   });
 
@@ -199,14 +223,14 @@ describe('the draw of round 2', () => {
       expect.objectContaining({ places: 1, entrantIds: ['ben', 'cleo'], names: ['ben', 'cleo'] }),
     ]);
     const { service, writes } = world({ level: true });
-    await service.drawRound(T, 2, { ...ASK, tiePick: ['cleo'] });
-    expect(writes[0]!.draw).toMatchObject({ field: ['ann', 'cleo'], tiePick: ['cleo'] });
+    await service.drawRound(T, 2, { ...ASK, tiePicks: [['cleo']] });
+    expect(writes[0]!.draw).toMatchObject({ field: ['ann', 'cleo'], tiePicks: [['cleo']] });
   });
 
   it('a pick that no longer fits: 409 tie_pick_stale', async () => {
-    expect((await codeOf(world().service.drawRound(T, 2, { ...ASK, tiePick: ['dan'] }))).code).toBe(
-      'tie_pick_stale',
-    );
+    expect(
+      (await codeOf(world().service.drawRound(T, 2, { ...ASK, tiePicks: [['dan']] }))).code,
+    ).toBe('tie_pick_stale');
   });
 
   it('fewer still in than the places: everyone still in, no missing place named', async () => {
@@ -287,5 +311,75 @@ describe('the draw of round 2', () => {
       .service.drawRound(T, 2, ASK)
       .catch(() => undefined);
     expect(told).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * S2 part 3, Task 7: after round 1, 2 go Upper (Ann, Ben), the others Lower (Cleo, Dan). Round 2 is
+ * prepared as Pool 2 Upper and Pool 3 Lower.
+ */
+describe('a round with levels', () => {
+  const TIERED: World = {
+    tiers: { lower: null },
+    prepared: [preparedPool(2, 'upper'), preparedPool(3, 'lower')],
+  };
+
+  it('draws each level into its own Pools, and stores who went where', async () => {
+    const { service, writes } = world(TIERED);
+    await service.drawRound(T, 2, ASK, 'u-1');
+    const { writes: plan, draw } = writes[0]!;
+    expect(plan.pools.map((pool) => [pool.poolId, pool.tier, [...pool.members!].sort()])).toEqual([
+      ['pool-2', 'upper', ['ann', 'ben']],
+      ['pool-3', 'lower', ['cleo', 'dan']],
+    ]);
+    expect(draw).toMatchObject({ tiers: { upper: ['ann', 'ben'], lower: ['cleo', 'dan'] } });
+  });
+
+  it('a prepared round without Lower Pools: 409 round_tiers_not_prepared, nothing written', async () => {
+    const { service, writes } = world({ ...TIERED, prepared: [preparedPool(2, null)] });
+    expect((await codeOf(service.drawRound(T, 2, ASK))).code).toBe('round_tiers_not_prepared');
+    expect(writes).toEqual([]);
+  });
+
+  it('1 Lower Fighter left: no Pool of one; she is in the draw record', async () => {
+    const { service, writes } = world({ ...TIERED, out: ['dan'] });
+    await service.drawRound(T, 2, ASK, 'u-1');
+    expect(writes[0]!.writes.removePools).toEqual(['pool-3']);
+    expect(writes[0]!.draw).toMatchObject({ tiers: { upper: ['ann', 'ben'], lower: ['cleo'] } });
+  });
+
+  it('0 Lower Fighters: the Upper Pools only, the Lower Pool goes', async () => {
+    const { service, writes } = world({ ...TIERED, out: ['cleo', 'dan'] });
+    await service.drawRound(T, 2, ASK, 'u-1');
+    expect(writes[0]!.writes.pools.map((pool) => pool.poolId)).toEqual(['pool-2']);
+    expect(writes[0]!.writes.removePools).toEqual(['pool-3']);
+  });
+
+  it('the Upper tie, then the Lower tie, then the draw', async () => {
+    // Ben, Cleo and Dan level: Upper takes one of Ben and Cleo, Lower one of those left.
+    const w = { ...TIERED, tiers: { lower: 1 }, levels: ['cleo', 'dan'] };
+    const first = await codeOf(world(w).service.drawRound(T, 2, ASK));
+    expect(first).toMatchObject({ code: 'tie_at_cut' });
+    expect(first.ties).toMatchObject([
+      { into: 'upper', part: 0, places: 1, names: ['ben', 'cleo', 'dan'] },
+    ]);
+    const second = await codeOf(world(w).service.drawRound(T, 2, { ...ASK, tiePicks: [['cleo']] }));
+    expect(second.ties).toMatchObject([{ into: 'lower', part: 1, names: ['ben', 'dan'] }]);
+    const { service, writes } = world(w);
+    await service.drawRound(T, 2, { ...ASK, tiePicks: [['cleo'], ['dan']] });
+    expect(writes[0]!.draw).toMatchObject({
+      tiers: { upper: ['ann', 'cleo'], lower: ['dan'] },
+      tiePicks: [['cleo'], ['dan']],
+    });
+  });
+
+  it('Upper drawn into fewer Pools than prepared: the Lower Pool keeps its bout', async () => {
+    const prepared = [preparedPool(2, 'upper'), preparedPool(3, 'upper'), preparedPool(4, 'lower')];
+    const { service, writes } = world({ ...TIERED, prepared });
+    await service.drawRound(T, 2, ASK, 'u-1');
+    const plan = writes[0]!.writes;
+    expect(plan.removePools).toEqual(['pool-3']);
+    const lower = plan.pools.find((pool) => pool.tier === 'lower')!;
+    expect([lower.poolId, lower.name, lower.bouts[0]!.boutId]).toEqual(['pool-4', 'Pool 3', 'b4']);
   });
 });

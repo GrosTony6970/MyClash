@@ -3372,6 +3372,12 @@ export const organizer = {
         seat_started: 'Un assaut de ce combattant a commencé : la place ne peut plus changer.',
         seat_forfeit_recorded:
           "Un forfait ou un carton a été saisi à la main sur un assaut de ce combattant : annulez-le d'abord.",
+        round_has_no_tiers:
+          "Ce tour n'a pas de niveaux : il n'a pas de poules de niveau inférieur à dimensionner.",
+        round_tiers_not_prepared:
+          'Les niveaux de ce tour ont changé depuis sa préparation : préparez le tour à nouveau, puis tirez-le.',
+        round_has_tiers:
+          "Ce tour a des niveaux : préparez-le à nouveau avec un autre nombre de poules au lieu d'en ajouter une.",
       },
     },
     tabs: {

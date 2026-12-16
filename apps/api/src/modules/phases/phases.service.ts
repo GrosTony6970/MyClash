@@ -267,7 +267,14 @@ import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
 import type { PoolRound } from '@myclash/types/tournament-format';
-import { phaseOfRound, poolPhasesOf, poolsBefore, type PoolPhase } from './pool-phases';
+import {
+  formatOfTournament,
+  phaseOfRound,
+  poolPhasesOf,
+  poolsBefore,
+  type PoolPhase,
+} from './pool-phases';
+import { roundHasTiers } from './pool-rounds/round-field';
 import {
   assertNoLaterRound,
   assertNoLaterRoundDrawn,
@@ -3474,6 +3481,16 @@ export class PhasesService {
     const phases = await poolPhasesOf(this.supabase.service, tournamentId);
     assertNoLaterRoundDrawn(phases, round);
     assertRoundBeforeExists(phases, round);
+    // A round with levels takes its Pools from "Prepare", by level (S2 part 3, plan call 8).
+    if (
+      round > 1 &&
+      roundHasTiers(await formatOfTournament(this.supabase.service, tournamentId), round)
+    ) {
+      throw new ConflictException({
+        code: 'round_has_tiers',
+        message: `Pool round ${round} has levels: prepare it again with another number of Pools.`,
+      });
+    }
     const existing = phaseOfRound(phases, round);
     if (existing) {
       phaseId = existing.id;

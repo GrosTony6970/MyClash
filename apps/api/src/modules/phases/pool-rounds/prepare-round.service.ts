@@ -5,11 +5,11 @@ import { SupabaseService } from '../../supabase/supabase.service';
 import { countActiveRegistrations } from '../entrant-reads';
 import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset';
 import { isDrawn, phaseOfRound, poolPhasesOf, poolsBefore } from '../pool-phases';
-import { planRoundWrites } from './plan-round-writes';
+import { planTierWrites, type RoundTarget } from './plan-round-writes';
 import type { PrepareRoundDto } from './pool-rounds.dto';
 import { preparePoolRound, roundPoolsOf, writePoolRound } from './pool-round-writes';
 import { roundContext } from './round-context';
-import { plannedTiers, roundSizes } from './round-field';
+import { plannedTargets, plannedTiers } from './round-field';
 
 /** A plan that met a change meanwhile is made again, this many times at most. */
 const TRIES = 3;
@@ -39,20 +39,19 @@ export class PrepareRoundService {
       countActiveRegistrations(db, tournamentId),
     ]);
     const planned = plannedTiers(format, stillIn, round);
-    const fighters = planned.upper + planned.lower;
-    const sizes = roundSizes(fighters, dto);
+    const targets = plannedTargets(format, round, planned, dto);
     const first = (await poolsBefore(db, tournamentId, round)) + 1;
     const { match_rules_id: matchRulesId } = await matchRulesetForTournament(db, tournamentId);
-    const phaseId = await this.write(tournamentId, round, sizes, first, matchRulesId);
+    const phaseId = await this.write(tournamentId, round, targets, first, matchRulesId);
     await restampAfterInsert(db, { tournamentId }, this.logger);
-    return { phaseId, pools: sizes.length, fighters };
+    return { phaseId, pools: targets.length, fighters: planned.upper + planned.lower };
   }
 
   /** Makes the round, or changes the Pools of a round prepared already; its phase. */
   private async write(
     tournamentId: string,
     round: PoolRound,
-    sizes: readonly number[],
+    targets: readonly RoundTarget[],
     first: number,
     matchRulesId: string,
   ): Promise<string> {
@@ -60,10 +59,10 @@ export class PrepareRoundService {
     for (let tries = 0; tries < TRIES; tries++) {
       const phase = phaseOfRound(await poolPhasesOf(db, tournamentId), round);
       if (!phase) {
-        const pools = sizes.map((size, i) => ({
+        const pools = targets.map(({ size, tier }, i) => ({
           name: `Pool ${first + i}`,
           sort_order: first - 1 + i,
-          tier: null,
+          tier,
           labels: bergerSchedule(size, { liceLabel: '1', poolLabel: String(first + i) }).map(
             (bout) => bout.label,
           ),
@@ -71,8 +70,7 @@ export class PrepareRoundService {
         return (await preparePoolRound(db, { tournamentId, round, pools, matchRulesId })).phaseId;
       }
       if (isDrawn(phase)) throw roundAlreadyDrawn(round);
-      const targets = sizes.map((size) => ({ size, entrantIds: null, tier: null }));
-      const writes = planRoundWrites(await roundPoolsOf(db, phase.id), targets, first);
+      const writes = planTierWrites(await roundPoolsOf(db, phase.id), targets, first);
       const answer = await writePoolRound(db, {
         phaseId: phase.id,
         seenDrawnAt: null,
