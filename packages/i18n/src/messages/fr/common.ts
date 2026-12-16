@@ -12,6 +12,9 @@ export const common = {
     notFinal: 'provisoire',
     someGoOn: 'certains passent',
   },
+  programme: {
+    estimated: 'Estimé',
+  },
   poolTier: {
     upper: 'Niveau supérieur',
     lower: 'Niveau inférieur',

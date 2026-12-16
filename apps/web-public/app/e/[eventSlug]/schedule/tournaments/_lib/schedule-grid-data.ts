@@ -38,6 +38,9 @@ interface RawMatch {
   tournamentSlug: string | null;
   durationMinutes: number;
   status?: string;
+  /** The bout's Tournament and pool round: a bout-built block finds its programme part by them. */
+  tournamentId?: string | null;
+  poolRound?: number | null;
 }
 
 /** Raw /lices row (snake_case columns + venues embed — no camelCase interceptor). */
@@ -57,6 +60,12 @@ interface RawProgrammeBlock {
   startTime: string;
   endTime: string;
   colorHex: string | null;
+  competitionId?: string | null;
+  competitionPhase?: string | null;
+  competitionRound?: number;
+  competitionName?: string | null;
+  /** Its part is not drawn yet (S4, ruling 75). */
+  estimated?: boolean;
 }
 
 export interface GridDay {
@@ -83,6 +92,23 @@ export interface GridBlock {
   startIso: string;
   endIso: string;
   matchCount: number;
+  /** A prepared, undrawn pool round's bouts: its time is an estimate (ruling 75). */
+  estimated: boolean;
+}
+
+/**
+ * A competition block of a part with no bouts yet (S4, ruling 75): drawn from the programme block
+ * itself, across every column like a break, its Tournament's colour when the page knows it.
+ */
+export interface GridEstimate {
+  id: string;
+  dayIndex: number;
+  label: string;
+  tournamentColor: string | null;
+  startSlot: number;
+  span: number;
+  startTime: string;
+  endTime: string;
 }
 
 export interface GridBreak {
@@ -111,6 +137,7 @@ export interface TournamentScheduleData {
   lices: GridLice[];
   blocks: GridBlock[];
   breaks: GridBreak[];
+  estimates: GridEstimate[];
   /** Vertical extent (slot index) per day, indexed by dayIndex. */
   gridEndByDay: number[];
   /** Distinct tournaments present in the schedule — for the color legend. */
@@ -175,6 +202,10 @@ export async function loadTournamentSchedule(
     }
   }
 
+  // The pool rounds whose programme block is estimated, and each bout by its id (case a).
+  const estimatedRounds = estimatedPoolParts(programme ?? []);
+  const matchById = new Map((matches ?? []).map((m) => [m.id, m]));
+
   // Blocks: per day, filter matches to that day (event-tz bucket → same key the
   // axis geometry uses), collapse into pool/round runs, strip PII.
   const blocks: GridBlock[] = [];
@@ -213,6 +244,7 @@ export async function loadTournamentSchedule(
         startIso: b.startIso,
         endIso: b.endIso,
         matchCount: b.matchCount,
+        estimated: estimatedRounds.has(partOfRun(b.matches, matchById) ?? ''),
       });
     }
   }
@@ -238,6 +270,8 @@ export async function loadTournamentSchedule(
     });
   }
 
+  const estimates = estimateBars(programme ?? [], days.length, matches ?? [], tournamentByName);
+
   // Per-day vertical extent from that day's block + break ends and the latest
   // programme end time.
   const gridEndByDay = days.map((day) => {
@@ -250,7 +284,9 @@ export async function loadTournamentSchedule(
         : null;
     return computeGridEndSlot({
       blockEndSlots: dayBlocks.map((b) => isoToSlot(b.endIso, day.dayKey, tz)),
-      breakEndSlots: dayBreaks.map((b) => b.startSlot + b.span),
+      breakEndSlots: [...dayBreaks, ...estimates.filter((e) => e.dayIndex === day.index)].map(
+        (b) => b.startSlot + b.span,
+      ),
       dayEndHHMM,
     });
   });
@@ -266,8 +302,71 @@ export async function loadTournamentSchedule(
     lices,
     blocks,
     breaks,
+    estimates,
     gridEndByDay,
     tournaments: [...tournamentByName.values()],
     initialDayIndex,
   };
+}
+
+/** A pool round's key: its Tournament and its round. */
+const poolPart = (tournamentId: string, round: number) => `${tournamentId}:pool:${round}`;
+
+/** The pool rounds whose programme block is estimated (ruling 75). */
+function estimatedPoolParts(programme: RawProgrammeBlock[]): Set<string> {
+  return new Set(
+    programme
+      .filter((p) => p.estimated && p.competitionPhase === 'pool' && p.competitionId)
+      .map((p) => poolPart(p.competitionId!, p.competitionRound ?? 1)),
+  );
+}
+
+/** The pool round a bout-built block's bouts belong to; null for a bracket or Swiss run. */
+function partOfRun(
+  run: ReadonlyArray<{ id: string }>,
+  matchById: ReadonlyMap<string, RawMatch>,
+): string | null {
+  const first = run.map((m) => matchById.get(m.id)).find((m) => m?.tournamentId && m.poolRound);
+  return first ? poolPart(first.tournamentId!, first.poolRound!) : null;
+}
+
+/**
+ * The estimated competition blocks no bout-built block shows (case b): a part with no bouts yet.
+ * A prepared, undrawn round has placed bouts, so its bout-built block carries the mark instead, and
+ * the part is never drawn twice.
+ */
+function estimateBars(
+  programme: RawProgrammeBlock[],
+  dayCount: number,
+  matches: RawMatch[],
+  tournamentByName: ReadonlyMap<string, GridTournament>,
+): GridEstimate[] {
+  const placed = new Set(
+    matches
+      .filter((m) => m.liceId && m.scheduledAt && m.tournamentId && m.poolRound)
+      .map((m) => poolPart(m.tournamentId!, m.poolRound!)),
+  );
+  return programme
+    .filter((p) => p.blockType === 'competition' && p.estimated && p.competitionId)
+    .filter((p) => p.dayIndex >= 0 && p.dayIndex < dayCount)
+    .filter(
+      (p) =>
+        p.competitionPhase !== 'pool' ||
+        !placed.has(poolPart(p.competitionId!, p.competitionRound ?? 1)),
+    )
+    .map((p) => {
+      const startSlot = hhmmToSlot(p.startTime);
+      const endSlot = breakEndSlot(p.endTime, startSlot);
+      const name = p.competitionName ?? null;
+      return {
+        id: p.id,
+        dayIndex: p.dayIndex,
+        label: p.label,
+        tournamentColor: name ? (tournamentByName.get(name)?.color ?? null) : null,
+        startSlot,
+        span: endSlot - startSlot,
+        startTime: p.startTime,
+        endTime: p.endTime,
+      };
+    });
 }

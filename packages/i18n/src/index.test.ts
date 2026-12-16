@@ -44,6 +44,14 @@ assert.deepEqual(staffSurface.fr.pad, messages.fr.pad);
 assert.equal('pad' in publicSurface.en, false);
 assert.equal('pad' in publicSurface.fr, false);
 
+// --- the programme's "Estimated" mark (S4, ruling 75) ---
+// The organiser's programme and the public timetable both show it: it lives in `common`, and both
+// surfaces carry it.
+for (const surface of [publicSurface, adminSurface]) {
+  assert.equal(surface.en.common.programme.estimated, 'Estimated');
+  assert.equal(surface.fr.common.programme.estimated, 'Estimé');
+}
+
 // --- the hall TV's team lines (slice 4b, call 29) ---
 // The TV runs on the public site and in the organiser's popup, so both surfaces carry `tv`. The key
 // sweep resolves keys against the full dictionary only: a surface left without `tv` would print

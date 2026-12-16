@@ -11,6 +11,11 @@ export const common = {
     notFinal: 'not final',
     someGoOn: 'some of these go on',
   },
+  // A programme block whose part is not drawn yet: its time is an estimate (S4, ruling 75). Read by
+  // the organiser's programme and the public timetable alike.
+  programme: {
+    estimated: 'Estimated',
+  },
   // A Pool's level in a round with levels (S2 part 3), beside its name: "Pool 7 · Lower".
   poolTier: {
     upper: 'Upper',

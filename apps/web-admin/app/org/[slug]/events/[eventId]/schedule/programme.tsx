@@ -716,7 +716,7 @@ export function ProgrammePlanner({
 
 // ── BlockRow ──────────────────────────────────────────────────────────────────
 
-function BlockRow({
+export function BlockRow({
   block,
   warning,
   dragging,
@@ -794,6 +794,13 @@ function BlockRow({
 
         {/* Label */}
         <span className="flex-1 text-sm font-medium text-foreground truncate">{block.label}</span>
+
+        {/* Its part is not drawn yet: its time is an estimate (S4, ruling 75). */}
+        {block.estimated && (
+          <span className="text-xs bg-info/10 border border-info/30 text-info rounded-full px-2 py-0.5 flex-shrink-0">
+            {t('common.programme.estimated')}
+          </span>
+        )}
 
         {/* Lice badge */}
         {block.liceCount > 0 && (

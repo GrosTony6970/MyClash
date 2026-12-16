@@ -44,6 +44,7 @@ import {
 import { useI18n } from '@myclash/next-i18n/client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import type { TournamentScheduleData } from '../_lib/schedule-grid-data';
+import { EstimateBar, EstimatedChip } from './EstimatedParts';
 
 interface Props {
   data: TournamentScheduleData;
@@ -53,12 +54,13 @@ interface Props {
 
 export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
   const { t, locale } = useI18n();
-  const { tz, days, lices, blocks, breaks, gridEndByDay, tournaments, initialDayIndex } = data;
+  const { tz, days, lices, blocks, breaks, estimates, gridEndByDay, tournaments, initialDayIndex } =
+    data;
   // null until the viewer picks a tab themselves — their choice then wins forever.
   const [pickedDayIndex, setPickedDayIndex] = useState<number | null>(null);
   const { nowMs: clock, simulated } = useClientClock(getPublicApiUrl());
 
-  if (lices.length === 0 || (blocks.length === 0 && breaks.length === 0)) {
+  if (lices.length === 0 || blocks.length + breaks.length + estimates.length === 0) {
     return <p className="text-sm text-muted">{emptyLabel}</p>;
   }
 
@@ -77,6 +79,7 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
   const gridEndSlot = gridEndByDay[activeDay.index] ?? 144;
   const dayBlocks = blocks.filter((b) => b.dayIndex === activeDay.index);
   const dayBreaks = breaks.filter((b) => b.dayIndex === activeDay.index);
+  const dayEstimates = estimates.filter((e) => e.dayIndex === activeDay.index);
   const liceIndexById = new Map(lices.map((l, i) => [l.id, i]));
   const venueGroups = computeVenueGroups(lices);
   const hasAnyVenue = lices.some((l) => Boolean(l.venues));
@@ -281,6 +284,15 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
             );
           })}
 
+          {/* Parts not drawn yet, from their programme block: full width (ruling 75) */}
+          {dayEstimates.map((bar) => (
+            <EstimateBar
+              key={`est-${bar.id}`}
+              bar={bar}
+              gridRow={`${rowFor(bar.startSlot)} / ${rowFor(bar.startSlot + Math.max(1, bar.span))}`}
+            />
+          ))}
+
           {/* Pool / bracket blocks — span their lice column(s) */}
           {dayBlocks.map((block) => {
             const indices = block.liceIds
@@ -312,7 +324,10 @@ export function TournamentScheduleGrid({ data, eventSlug, emptyLabel }: Props) {
                     {block.tournamentName}
                   </span>
                 ) : null}
-                <span className="truncate text-sm font-bold leading-tight">{block.label}</span>
+                <span className="truncate text-sm font-bold leading-tight">
+                  {block.label}
+                  {block.estimated ? <EstimatedChip /> : null}
+                </span>
                 {showSubLine ? (
                   <span className="truncate text-xs font-medium">
                     {`${fightsLabel} · ${timeRange}`}
