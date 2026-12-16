@@ -4,6 +4,7 @@ import { MatchesModule } from '../matches/matches.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { PoolStandingsModule } from '../pool-standings/pool-standings.module';
 import { SupabaseModule } from '../supabase/supabase.module';
+import { TournamentCompletionModule } from '../tournament-completion/tournament-completion.module';
 import { SwissCoreModule } from './swiss-core.module';
 import { SwissStandingsController } from './swiss-standings.controller';
 import { SwissController } from './swiss.controller';
@@ -25,6 +26,7 @@ import { SwissService } from './swiss.service';
  */
 @Module({
   // MatchesModule gives the status settle (ruling 127); nothing it reaches imports this module.
+  // TournamentCompletionModule (a leaf): a finalise may end the Tournament, a resume restart it.
   imports: [
     SupabaseModule,
     SwissCoreModule,
@@ -32,6 +34,7 @@ import { SwissService } from './swiss.service';
     OrganizationsModule,
     MatchesModule,
     PoolStandingsModule,
+    TournamentCompletionModule,
   ],
   controllers: [SwissController, SwissStandingsController],
   providers: [

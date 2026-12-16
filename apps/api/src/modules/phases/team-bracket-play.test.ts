@@ -9,6 +9,7 @@ import {
   type SupabaseRow,
 } from '../../common/testing/supabase-chain';
 import { assertBothSides, sidesOf } from '../matches/bout-sides';
+import { FormatProgressService } from '../format-progress/format-progress.service';
 import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 import { BracketAdvanceService } from './bracket-advance.service';
 import { MatchCompletionService } from './match-completion.service';
@@ -124,7 +125,11 @@ function setup() {
     advance,
     undefined,
     undefined,
-    new TournamentCompletionService(supabase as never, { resultsPublished } as never),
+    new TournamentCompletionService(
+      supabase as never,
+      { resultsPublished } as never,
+      new FormatProgressService(supabase as never),
+    ),
   );
   const row = (table: string, id: string) => {
     flush();

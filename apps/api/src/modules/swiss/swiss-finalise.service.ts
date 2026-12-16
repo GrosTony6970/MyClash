@@ -3,6 +3,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 // Value imports, not `import type`: Nest DI metadata.
 import { FighterStatusService } from '../matches/fighter-status.service';
+import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 import { SwissPairingService } from './swiss-pairing.service';
 import { hasStartedDownstreamBracket, writeSwissConfig } from './swiss-phase-config';
 
@@ -16,6 +17,10 @@ import { hasStartedDownstreamBracket, writeSwissConfig } from './swiss-phase-con
  *
  * The one thing that makes it irreversible is a bracket already being fought
  * from these standings — that bracket's round 1 IS this ranking.
+ *
+ * A Swiss phase that is the last part of its format ends its Tournament when finalised, and a
+ * resume before its last round runs the Tournament again (S4, ruling 78). Either ask is logged on
+ * failure and never fails the finalise or the resume, as after a bout.
  */
 @Injectable()
 export class SwissFinaliseService {
@@ -25,6 +30,7 @@ export class SwissFinaliseService {
     private readonly supabase: SupabaseService,
     private readonly pairing: SwissPairingService,
     private readonly fighterStatus: FighterStatusService,
+    private readonly completion: TournamentCompletionService,
   ) {}
 
   async finalise(phaseId: string, actorUserId: string | null = null) {
@@ -47,6 +53,9 @@ export class SwissFinaliseService {
       payload: finalized,
     });
     this.logger.log(`swiss phase ${phaseId} finalised after round ${finalized.atRound}`);
+    await this.settleTournament(context.tournamentId, () =>
+      this.completion.settleAfterBout(context.tournamentId),
+    );
     return finalized;
   }
 
@@ -77,7 +86,23 @@ export class SwissFinaliseService {
       payload: { wasFinalizedAt: context.config.finalized },
     });
     this.logger.log(`swiss phase ${phaseId} resumed`);
+    await this.settleTournament(context.tournamentId, () =>
+      this.completion.reopenUnlessOver(context.tournamentId),
+    );
     await this.fighterStatus.followReopenedSwissPhase(phaseId, context.tournamentId, actor);
     return { finalized: null };
+  }
+
+  /** The Tournament's status follows the phase; a failure is logged, never thrown. */
+  private async settleTournament(tournamentId: string, ask: () => Promise<unknown>) {
+    try {
+      await ask();
+    } catch (err) {
+      this.logger.warn(
+        `Tournament completion after a Swiss finalise or resume of ${tournamentId} failed: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
   }
 }

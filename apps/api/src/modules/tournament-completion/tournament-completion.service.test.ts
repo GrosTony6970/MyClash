@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { TournamentCompletionService } from './tournament-completion.service';
 
 /**
- * Ruling 892: a Tournament completes by itself — (1) once its bracket has a champion, (2) when its
- * Event completes — and runs again when a bout of it reopens while its Event is live. Nothing
- * completed one before, so fighters never got "results published".
+ * Ruling 892, as S4 left it: a Tournament completes by itself — (1) once the last part of its
+ * format is over, (2) when its Event completes — and runs again when a bout of it reopens while
+ * its Event is live. "Over" and "bouts left" are `FormatProgressService`'s answers (ruling 78),
+ * doubled here; its own tests hold the bracket, Swiss and Pool rules.
  *
  * Every query is recorded (table, select string, each filter with its arguments) and answered by
  * the test, because a double that answers whatever was asked lets a dropped filter pass.
@@ -13,13 +14,22 @@ import { TournamentCompletionService } from './tournament-completion.service';
 interface Query {
   table: string;
   select?: string;
-  head?: boolean;
   update?: Record<string, unknown>;
   filters: Array<[string, ...unknown[]]>;
 }
-type Answer = { data?: unknown; count?: number | null; error?: null };
+type Answer = { data?: unknown; error?: null };
 
-function harness(answer: (q: Query) => Answer) {
+interface Progress {
+  /** The last part is over. */
+  over?: boolean;
+  /** Bouts left to fight, set-aside bouts left out. */
+  left?: number;
+}
+
+function harness(
+  answer: (q: Query) => Answer,
+  progressOf: Progress | ((id: string) => Progress) = {},
+) {
   const queries: Query[] = [];
   const from = vi.fn((table: string) => {
     const q: Query = { table, filters: [] };
@@ -29,67 +39,55 @@ function harness(answer: (q: Query) => Answer) {
       (name: string) =>
       (...args: unknown[]) => (q.filters.push([name, ...args]), chain);
     const chain: Record<string, unknown> = {
-      select: vi.fn((columns: string, options?: { head?: boolean }) => {
-        q.select = columns;
-        q.head = options?.head;
-        return chain;
-      }),
+      select: vi.fn((columns: string) => ((q.select = columns), chain)),
       update: vi.fn((row: Record<string, unknown>) => ((q.update = row), chain)),
       eq: filter('eq'),
       in: filter('in'),
-      not: filter('not'),
-      is: filter('is'),
       maybeSingle: vi.fn(async () => settle()),
       then: (resolve: (value: unknown) => unknown) => resolve(settle()),
     };
     return chain;
   });
+  const of = (id: string) => (typeof progressOf === 'function' ? progressOf(id) : progressOf);
+  const progress = {
+    lastPartOver: vi.fn(async (id: string) => ({
+      over: of(id).over ?? false,
+      lastPart: { kind: 'pools', round: 1 },
+      livePhaseId: null,
+    })),
+    boutsLeft: vi.fn(async (id: string) => of(id).left ?? 0),
+  };
   const resultsPublished = vi.fn().mockResolvedValue(undefined);
   const service = new TournamentCompletionService(
     { service: { from } } as never,
     { resultsPublished } as never,
+    progress as never,
   );
   const writes = () => queries.filter((q) => q.update);
-  return { service, queries, writes, resultsPublished };
+  return { service, queries, writes, resultsPublished, progress };
 }
 
-const has = (q: Query, ...filter: [string, ...unknown[]]) =>
-  q.filters.some((f) => JSON.stringify(f) === JSON.stringify(filter));
-
-/** The world of one Tournament: its status, phases, bouts left, winnerless bracket bouts. */
-function world(o: {
-  status: string;
-  phases?: Array<{ id: string; type: string; config_json?: unknown }>;
-  unfinished?: number;
-  winnerless?: number;
-  eventStatus?: string;
-  slots?: unknown[];
-  bouts?: unknown[];
-  moved?: boolean;
-}) {
+/** The world of one Tournament: its status, its Event's status, whether a status write lands. */
+function world(o: { status: string; eventStatus?: string; moved?: boolean }) {
   return (q: Query): Answer => {
     if (q.update) return { data: o.moved === false ? [] : [{ id: 't-1' }] };
     if (q.table === 'tournaments' && q.select?.includes('events!inner')) {
       return { data: { id: 't-1', events: { status: o.eventStatus ?? 'running' } } };
     }
     if (q.table === 'tournaments') return { data: { id: 't-1', status: o.status } };
-    if (q.table === 'phases') return { data: o.phases ?? [{ id: 'ph', type: 'single_elim' }] };
-    if (q.table === 'bracket_slots') return { data: o.slots ?? [] };
-    if (q.table === 'matches' && q.head && has(q, 'is', 'winner_registration_id', null)) {
-      return { count: o.winnerless ?? 0 };
-    }
-    if (q.table === 'matches' && q.head) return { count: o.unfinished ?? 0 };
-    if (q.table === 'matches') return { data: o.bouts ?? [] };
     throw new Error(`unexpected query on ${q.table}`);
   };
 }
 
-describe('settleAfterBout: rule 1, a bracket with a champion completes', () => {
+describe('settleAfterBout: rule 1, the last part of the format is over', () => {
   it('completes a running Tournament and publishes its results, from the status it read', async () => {
-    const { service, writes, resultsPublished } = harness(world({ status: 'running' }));
+    const { service, writes, resultsPublished, progress } = harness(world({ status: 'running' }), {
+      over: true,
+    });
 
     await expect(service.settleAfterBout('t-1')).resolves.toBe(true);
 
+    expect(progress.lastPartOver).toHaveBeenCalledWith('t-1');
     expect(writes()).toHaveLength(1);
     expect(writes()[0]!.update).toMatchObject({ status: 'completed' });
     expect(writes()[0]!.filters).toEqual([
@@ -99,84 +97,41 @@ describe('settleAfterBout: rule 1, a bracket with a champion completes', () => {
     expect(resultsPublished).toHaveBeenCalledWith('t-1');
   });
 
-  it('asks the right questions: bracket phases, bouts left, winnerless bracket bouts', async () => {
-    const { service, queries } = harness(world({ status: 'running' }));
-
+  it('a Pools-only Tournament ends at its last Pool bout: completed, one results notice', async () => {
+    // The shared check says the last pool round is over (format ending `none`).
+    const { service, writes, resultsPublished } = harness(world({ status: 'running' }), {
+      over: true,
+    });
     await service.settleAfterBout('t-1');
-
-    const phases = queries.find((q) => q.table === 'phases')!;
-    expect(phases.filters).toContainEqual(['in', 'type', ['single_elim', 'double_elim']]);
-    expect(phases.filters).toContainEqual(['eq', 'tournament_id', 't-1']);
-    const [left, winnerless] = queries.filter((q) => q.table === 'matches' && q.head);
-    // Scoped to THIS Tournament through the phase, and neither completed nor voided.
-    expect(left!.select).toBe('id, phases!inner(tournament_id)');
-    expect(left!.filters).toEqual([
-      ['eq', 'phases.tournament_id', 't-1'],
-      ['not', 'status', 'in', '("completed","voided")'],
-    ]);
-    expect(winnerless!.select).toBe('id, phases!inner(tournament_id, type)');
-    expect(winnerless!.filters).toEqual([
-      ['eq', 'phases.tournament_id', 't-1'],
-      ['in', 'phases.type', ['single_elim', 'double_elim']],
-      ['eq', 'status', 'completed'],
-      // A team bracket's winner is in `winner_team_id` (0282): a bout with either is decided.
-      ['is', 'winner_registration_id', null],
-      ['is', 'winner_team_id', null],
-    ]);
+    expect(writes().map((w) => w.update!['status'])).toEqual(['completed']);
+    expect(resultsPublished).toHaveBeenCalledTimes(1);
   });
 
-  it('waits while a bout is left (a bronze bout, a reset made)', async () => {
-    const { service, writes } = harness(world({ status: 'running', unfinished: 1 }));
-    await service.settleAfterBout('t-1');
-    expect(writes()).toHaveLength(0);
-  });
-
-  it('waits when a bracket bout ended with no winner: no champion yet', async () => {
-    const { service, writes } = harness(world({ status: 'running', winnerless: 1 }));
-    await service.settleAfterBout('t-1');
-    expect(writes()).toHaveLength(0);
-  });
-
-  it('leaves a Tournament with no bracket: its pools ending proves nothing', async () => {
-    const { service, writes } = harness(world({ status: 'running', phases: [] }));
+  it('waits while the last part is not over (a bracket follows the Pools, a bout is left)', async () => {
+    const { service, writes } = harness(world({ status: 'running' }), { over: false });
     await service.settleAfterBout('t-1');
     expect(writes()).toHaveLength(0);
   });
 
   it('leaves a draft: completing it would show it', async () => {
-    const { service, writes } = harness(world({ status: 'draft' }));
+    const { service, writes, progress } = harness(world({ status: 'draft' }), { over: true });
     await service.settleAfterBout('t-1');
     expect(writes()).toHaveLength(0);
-  });
-
-  it('waits on a grand final the losers’ side won while its reset is not made yet', async () => {
-    const config = { grandFinalReset: true, wbRounds: 2, lbRounds: 2 };
-    const slots = [
-      { id: 'gf', round: 5, registration_a_id: 'wb-champ' },
-      { id: 'reset', round: 6, registration_a_id: null },
-    ];
-    const lbWon = [{ bracket_slot_id: 'gf', winner_registration_id: 'lb-champ' }];
-    const phases = [{ id: 'de', type: 'double_elim', config_json: config }];
-
-    const owed = harness(world({ status: 'running', phases, slots, bouts: lbWon }));
-    await owed.service.settleAfterBout('t-1');
-    expect(owed.writes()).toHaveLength(0);
-
-    // The winners' side won it: no reset, the bracket is over.
-    const wbWon = [{ bracket_slot_id: 'gf', winner_registration_id: 'wb-champ' }];
-    const over = harness(world({ status: 'running', phases, slots, bouts: wbWon }));
-    await over.service.settleAfterBout('t-1');
-    expect(over.writes()).toHaveLength(1);
+    expect(progress.lastPartOver).not.toHaveBeenCalled();
   });
 
   it('sends nothing when the status moved meanwhile (the other last bout, an organiser)', async () => {
-    const { service, resultsPublished } = harness(world({ status: 'running', moved: false }));
+    const { service, resultsPublished } = harness(world({ status: 'running', moved: false }), {
+      over: true,
+    });
     await expect(service.settleAfterBout('t-1')).resolves.toBe(false);
     expect(resultsPublished).not.toHaveBeenCalled();
   });
 
   it('puts the status back when the notice fails, so the next ask announces again', async () => {
-    const { service, writes, resultsPublished } = harness(world({ status: 'running' }));
+    const { service, writes, resultsPublished } = harness(world({ status: 'running' }), {
+      over: true,
+    });
     resultsPublished.mockRejectedValueOnce(new Error('queue down'));
 
     await expect(service.settleAfterBout('t-1')).rejects.toThrow('queue down');
@@ -188,10 +143,41 @@ describe('settleAfterBout: rule 1, a bracket with a champion completes', () => {
   });
 
   it('runs a completed Tournament again when a correction gave it a bout to fight', async () => {
-    const { service, writes } = harness(world({ status: 'completed', unfinished: 1 }));
+    const { service, writes } = harness(world({ status: 'completed' }), { left: 1 });
     await expect(service.settleAfterBout('t-1')).resolves.toBe(true);
     expect(writes().map((w) => w.update!['status'])).toEqual(['running']);
     expect(writes()[0]!.filters).toContainEqual(['eq', 'status', 'completed']);
+  });
+
+  it('leaves it completed when the only bouts left are set aside (ruling 80)', async () => {
+    // `boutsLeft` leaves out a finalised Swiss phase's unfought round: a set-aside bout fought
+    // after the finalise changes nothing and restarts nothing.
+    const { service, writes, progress } = harness(world({ status: 'completed' }), { left: 0 });
+    await expect(service.settleAfterBout('t-1')).resolves.toBe(false);
+    expect(progress.boutsLeft).toHaveBeenCalledWith('t-1');
+    expect(writes()).toHaveLength(0);
+  });
+});
+
+describe('reopenUnlessOver: a Swiss phase resumed', () => {
+  it('runs a completed Tournament again when its last part is no longer over', async () => {
+    // Finalised at a round before the last, then resumed: not finished, though nothing is paired.
+    const { service, writes } = harness(world({ status: 'completed' }), { over: false });
+    await service.reopenUnlessOver('t-1');
+    expect(writes().map((w) => w.update!['status'])).toEqual(['running']);
+  });
+
+  it('leaves it completed when its last part is still over (finalised after the last round)', async () => {
+    const { service, writes } = harness(world({ status: 'completed' }), { over: true });
+    await service.reopenUnlessOver('t-1');
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('touches nothing that is not completed', async () => {
+    const { service, writes, progress } = harness(world({ status: 'running' }), { over: false });
+    await service.reopenUnlessOver('t-1');
+    expect(writes()).toHaveLength(0);
+    expect(progress.lastPartOver).not.toHaveBeenCalled();
   });
 });
 
@@ -255,22 +241,20 @@ describe('completeOpenTournaments: rule 2, the Event completes', () => {
 
 describe('reopenUnfinishedOfEvent: an Event put back from completed', () => {
   it('runs again each completed Tournament with a bout left, and only those', async () => {
-    const { service, writes } = harness((q) => {
+    const answer = (q: Query): Answer => {
       if (q.update) return { data: [{ id: 'x' }] };
       if (q.table === 'tournaments' && q.select?.includes('events!inner')) {
         return { data: { events: { status: 'running' } } };
       }
-      if (q.table === 'tournaments') {
-        return {
-          data: [
-            { id: 't-done', status: 'completed' },
-            { id: 't-cut', status: 'completed' },
-          ],
-        };
-      }
-      // t-done has every bout fought; t-cut was completed mid-pools.
-      return { count: has(q, 'eq', 'phases.tournament_id', 't-cut') ? 6 : 0 };
-    });
+      return {
+        data: [
+          { id: 't-done', status: 'completed' },
+          { id: 't-cut', status: 'completed' },
+        ],
+      };
+    };
+    // t-done has every bout fought (or only set-aside ones left); t-cut was completed mid-pools.
+    const { service, writes } = harness(answer, (id) => ({ left: id === 't-cut' ? 6 : 0 }));
 
     await service.reopenUnfinishedOfEvent('ev-1');
 

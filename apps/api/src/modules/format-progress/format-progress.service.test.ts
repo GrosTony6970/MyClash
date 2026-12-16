@@ -123,6 +123,27 @@ describe('lastPartOver: the bracket is the last part', () => {
     );
   });
 
+  it('asks the right questions: bouts left, then winnerless bracket bouts of this Tournament', async () => {
+    const { service, queries } = harness(world({ phases: [POOL_PHASE, BRACKET_PHASE] }));
+    await service.lastPartOver('t-1');
+    const [left, winnerless] = queries.filter((q) => q.table === 'matches' && q.head);
+    // Scoped to THIS Tournament through the phase, and neither completed nor voided.
+    expect(left!.select).toBe('id, phases!inner(tournament_id)');
+    expect(left!.filters).toEqual([
+      ['eq', 'phases.tournament_id', 't-1'],
+      ['not', 'status', 'in', '("completed","voided")'],
+    ]);
+    expect(winnerless!.select).toBe('id, phases!inner(tournament_id, type)');
+    expect(winnerless!.filters).toEqual([
+      ['eq', 'phases.tournament_id', 't-1'],
+      ['in', 'phases.type', ['single_elim', 'double_elim']],
+      ['eq', 'status', 'completed'],
+      // A team bracket's winner is in `winner_team_id` (0282): a bout with either is decided.
+      ['is', 'winner_registration_id', null],
+      ['is', 'winner_team_id', null],
+    ]);
+  });
+
   it('the default format with its Pools over and no bracket yet: not over, the Pools followed', async () => {
     const { service } = harness(world({ format: null, phases: [POOL_PHASE] }));
     expect(await service.lastPartOver('t-1')).toEqual({

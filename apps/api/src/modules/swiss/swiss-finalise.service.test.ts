@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   mockSupabase,
   writesTo,
@@ -21,10 +21,20 @@ const build = (over: Record<string, unknown> = {}) => {
     ...over,
   });
   const status = fighterStatusDouble();
+  const completion = {
+    settleAfterBout: vi.fn().mockResolvedValue(false),
+    reopenUnlessOver: vi.fn().mockResolvedValue(undefined),
+  };
   return {
     supabase,
     follow: status.followReopenedSwissPhase,
-    service: new SwissFinaliseService(as(supabase), new SwissPairingService(as(supabase)), status),
+    completion,
+    service: new SwissFinaliseService(
+      as(supabase),
+      new SwissPairingService(as(supabase)),
+      status,
+      completion as never,
+    ),
   };
 };
 
@@ -222,5 +232,55 @@ describe('SwissFinaliseService — the Fighters it did not follow while over, on
     });
     await expect(service.unfinalise('p1', 'u1')).rejects.toBeInstanceOf(ConflictException);
     expect(follow).not.toHaveBeenCalled();
+  });
+});
+
+describe('SwissFinaliseService — the Tournament follows the phase (S4, ruling 78)', () => {
+  it('a finalise asks the completion leaf, after the freeze is written', async () => {
+    const { supabase, service, completion } = build();
+    const phaseWritesSeen: number[] = [];
+    completion.settleAfterBout.mockImplementation(() => {
+      phaseWritesSeen.push(writesTo(supabase, 'phases').length);
+      return Promise.resolve(true);
+    });
+
+    await service.finalise('p1', null);
+
+    expect(completion.settleAfterBout).toHaveBeenCalledWith('t1');
+    expect(phaseWritesSeen).toEqual([1]);
+  });
+
+  it('a resume asks whether the Tournament runs again, after the freeze is cleared', async () => {
+    const { supabase, service, completion } = build({ phases: { rows: [frozen(2)] } });
+    const phaseWritesSeen: number[] = [];
+    completion.reopenUnlessOver.mockImplementation(() => {
+      phaseWritesSeen.push(writesTo(supabase, 'phases').length);
+      return Promise.resolve();
+    });
+
+    await service.unfinalise('p1', 'u1');
+
+    expect(completion.reopenUnlessOver).toHaveBeenCalledWith('t1');
+    expect(phaseWritesSeen).toEqual([1]);
+  });
+
+  it('a phase already frozen, or never frozen, asks nothing', async () => {
+    const frozenTwice = build({ phases: { rows: [frozen(2)] } });
+    await frozenTwice.service.finalise('p1', null);
+    expect(frozenTwice.completion.settleAfterBout).not.toHaveBeenCalled();
+
+    const neverFrozen = build();
+    await neverFrozen.service.unfinalise('p1', 'u1');
+    expect(neverFrozen.completion.reopenUnlessOver).not.toHaveBeenCalled();
+  });
+
+  it('a failed ask is logged and never fails the finalise or the resume', async () => {
+    const { service, completion } = build();
+    completion.settleAfterBout.mockRejectedValueOnce(new Error('db down'));
+    await expect(service.finalise('p1', null)).resolves.toMatchObject({ atRound: 1 });
+
+    const resumed = build({ phases: { rows: [frozen(2)] } });
+    resumed.completion.reopenUnlessOver.mockRejectedValueOnce(new Error('db down'));
+    await expect(resumed.service.unfinalise('p1', 'u1')).resolves.toEqual({ finalized: null });
   });
 });

@@ -2,11 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 // A value import: Nest needs the runtime class for DI metadata.
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
-import {
-  bracketHasChampion,
-  ELIMINATION_PHASES,
-  type BracketPhase,
-} from '../format-progress/bracket-over';
+import { FormatProgressService } from '../format-progress/format-progress.service';
 
 /** The statuses a Tournament completes from. A draft stays a draft: completing it would show it. */
 const OPEN_STATUSES = ['published', 'running'] as const;
@@ -16,22 +12,21 @@ const OVER_EVENT_STATUSES = ['completed', 'archived'];
 type Db = SupabaseService['service'];
 
 /**
- * A Tournament completes by itself (ruling 892). Nothing did before: the status help said it
- * "moves to completed when the final has been fought", fighters never got "results published",
- * and its Event never auto-archived (the archive waits for every Tournament to be completed).
- *
- * A Tournament does not record whether a bracket follows its pools, so the end of its pools
- * proves nothing. Two rules, then:
- *   1. a Tournament with a bracket completes once its bracket has a champion: no bout of it left
- *      to fight, every bracket bout fought with a winner (a final lost by both fighters waits for
- *      the Event's end), and no grand-final reset owed that is not made yet;
+ * A Tournament completes by itself (ruling 892), when the last part of its format is over (S4,
+ * ruling 78: `FormatProgressService` answers, for this service and the final ranking alike).
+ * Since S3 the format records what follows the Pools, so the end of the Pools can prove something.
+ * Two rules:
+ *   1. an open Tournament completes once the last part of its format is over: the bracket has a
+ *      champion, the Swiss phase is finished (or finalised early), or the last pool round has no
+ *      bout left. Asked after every bout end, a Swiss phase finalised, and a format save;
  *   2. every Tournament still open completes with its Event. Silently when the Event went
  *      straight from draft to completed: that is old news (ruling 190).
- * A pools-only or Swiss-only Tournament completes by rule 2, or by hand before.
  *
  * And back: while its Event is not over, a completed Tournament runs again when one of its bouts
- * is reopened, when a correction makes a bout to fight (a grand-final reset), or when its Event
- * goes back from completed. It completes again, and announces again, when its bracket ends.
+ * is reopened, when a correction or a bout put back makes a bout to fight, when its Swiss phase is
+ * resumed before its last round, or when its Event goes back from completed. It completes again,
+ * and announces again, when its last part is over again. The bouts of a Swiss phase finalised
+ * early, in the rounds after it, are set aside (ruling 80): they are never a bout left.
  *
  * The races: the last two bouts can end together, each asking rule 1; an organiser can save the
  * Tournament meanwhile. Every status write is a compare-and-set on the status read, so one writer
@@ -46,20 +41,32 @@ export class TournamentCompletionService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly notificationEvents: NotificationEventsService,
+    private readonly progress: FormatProgressService,
   ) {}
 
   /**
-   * Asked when a bout ends, or ends again with another result. Completes an open Tournament whose
-   * bracket has a champion (rule 1); runs again a completed one that has a bout to fight (a reset
-   * a correction made) while its Event is not over. True when this call moved its status.
+   * Asked when a bout ends, ends again with another result, or is put back; when a Swiss phase is
+   * finalised; when a format save changed the format. Completes an open Tournament whose last part
+   * is over (rule 1); runs again a completed one that has a bout to fight (a reset a correction
+   * made, a bout put back) while its Event is not over. True when this call moved its status.
    */
   async settleAfterBout(tournamentId: string): Promise<boolean> {
     const status = await this.statusOf(tournamentId);
     if (status === 'completed') {
-      return (await this.unfinishedBouts(tournamentId)) > 0 && (await this.reopen(tournamentId));
+      return (await this.progress.boutsLeft(tournamentId)) > 0 && (await this.reopen(tournamentId));
     }
-    if (!isOpen(status) || !(await this.bracketHasChampion(tournamentId))) return false;
+    if (!isOpen(status) || !(await this.progress.lastPartOver(tournamentId)).over) return false;
     return this.complete(tournamentId, status, true);
+  }
+
+  /**
+   * A Swiss phase was resumed: a completed Tournament runs again unless its last part is still
+   * over (a phase finalised after its last round stays finished; one finalised before it does not,
+   * though no bout is paired yet).
+   */
+  async reopenUnlessOver(tournamentId: string): Promise<void> {
+    if ((await this.statusOf(tournamentId)) !== 'completed') return;
+    if (!(await this.progress.lastPartOver(tournamentId)).over) await this.reopen(tournamentId);
   }
 
   /** A bout of this Tournament is about to be reopened: a completed one runs again. */
@@ -83,7 +90,7 @@ export class TournamentCompletionService {
   /** An Event went back from completed: each completed Tournament with a bout left runs again. */
   async reopenUnfinishedOfEvent(eventId: string): Promise<void> {
     for (const row of await this.tournamentsOf(eventId, ['completed'])) {
-      if ((await this.unfinishedBouts(row.id)) > 0) await this.reopen(row.id);
+      if ((await this.progress.boutsLeft(row.id)) > 0) await this.reopen(row.id);
     }
   }
 
@@ -110,31 +117,6 @@ export class TournamentCompletionService {
       .in('status', statuses);
     if (error) throw new Error(`tournament read failed: ${error.message}`);
     return (data ?? []) as Array<{ id: string; status: string }>;
-  }
-
-  /** Bouts of the Tournament, pools included, that are neither completed nor voided. */
-  private async unfinishedBouts(tournamentId: string): Promise<number> {
-    const { count, error } = await this.db()
-      .from('matches')
-      .select('id, phases!inner(tournament_id)', { count: 'exact', head: true })
-      .eq('phases.tournament_id', tournamentId)
-      .not('status', 'in', '("completed","voided")');
-    if (error) throw new Error(`bout count failed: ${error.message}`);
-    // No count is no answer: read as a bout left, so nothing completes on it.
-    return count ?? 1;
-  }
-
-  /** Rule 1 (`bracket-over.ts`). */
-  private async bracketHasChampion(tournamentId: string): Promise<boolean> {
-    const { data: phases, error } = await this.db()
-      .from('phases')
-      .select('id, type, config_json')
-      .eq('tournament_id', tournamentId)
-      .in('type', [...ELIMINATION_PHASES]);
-    if (error) throw new Error(`phase read failed: ${error.message}`);
-    return bracketHasChampion(this.db(), tournamentId, (phases ?? []) as BracketPhase[], () =>
-      this.unfinishedBouts(tournamentId),
-    );
   }
 
   // ── Writes ───────────────────────────────────────────────────────────────

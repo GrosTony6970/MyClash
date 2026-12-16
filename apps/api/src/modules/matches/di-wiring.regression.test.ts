@@ -86,6 +86,12 @@ describe('NestJS DI wiring — injected services must be value-imported', () => 
     );
   });
 
+  // S4 (ruling 78): a Swiss phase finalised may end its Tournament. A required parameter: `import type`
+  // fails the boot, not silently; the guard keeps it that way.
+  it('swiss-finalise.service value-imports the completion leaf', () => {
+    valueImports('../swiss/swiss-finalise.service.ts', 'TournamentCompletionService');
+  });
+
   it('swiss-advance.service value-imports its two collaborators', () => {
     valueImports('../swiss/swiss-advance.service.ts', 'SwissPairingService');
     valueImports('../swiss/swiss-advance.service.ts', 'SwissRoundStateService');
