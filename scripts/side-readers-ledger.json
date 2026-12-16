@@ -552,7 +552,7 @@
       "hits": 4,
       "why": "Swiss is a non-goal: team Tournaments run Pools and single elimination only"
     },
-    "apps/api/src/modules/tournament-completion/tournament-completion.service.ts": {
+    "apps/api/src/modules/format-progress/bracket-over.ts": {
       "verdict": "side-key",
       "hits": 7,
       "why": "a completed bracket bout is decided with either winner column (`bracketHasChampion`); `resetOwed` reads the grand final by Registration: double elimination refuses a team Tournament (call 2)"

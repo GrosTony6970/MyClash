@@ -31,6 +31,10 @@ const LIST_READERS: Readonly<Record<string, { lines: number; why: string }>> = {
     lines: 2,
     why: 'the dashboard and the Tournament list sort every phase of many Tournaments by type',
   },
+  'modules/format-progress/format-progress.service.ts': {
+    lines: 1,
+    why: "the format's last part is found among every phase of the Tournament, read once per bout end",
+  },
   'modules/matches/match-auto-lock.service.ts': {
     lines: 1,
     why: 'the timed scan reads every phase of the running Tournaments',
