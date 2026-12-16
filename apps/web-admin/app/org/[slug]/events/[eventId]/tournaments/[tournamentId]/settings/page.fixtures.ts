@@ -162,10 +162,8 @@ export const RECAP_TAKEN: Record<string, unknown> = {
 export const TABS: Array<[tab: string, closed: string[]]> = [
   ['tournament', ['Replace logo', 'Remove', 'Save changes']],
   ['match-rules', ['Save changes']],
-  [
-    'format',
-    ['Save changes', 'Move pool matches now', 'Move Swiss matches now', 'Move bracket matches now'],
-  ],
+  // No Swiss move: the Tournament is "Pools, then single elimination" (S3: hidden, as its pick).
+  ['format', ['Save changes', 'Move pool matches now', 'Move bracket matches now']],
   ['scoring-pad', ['Save changes']],
   ['ruleset-values', ['Customise this format', 'Save changes']],
   ['locks', ['Save changes']],

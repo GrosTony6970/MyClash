@@ -55,6 +55,16 @@ describe('the venues of a Tournament’s phases', () => {
     ]);
   });
 
+  // Named in the S3 build: a venue stored for a phase the format hides offered its "Move now".
+  it('"Move now" offers only the phases the format shows', async () => {
+    const swissToo = { ...STORED, swiss: { id: 'v-1' } };
+    opened = await openTab('format', { reads: { [PHASE_VENUES]: swissToo } });
+    const text = document.body.textContent ?? '';
+    expect(text).toContain('Move pool matches now');
+    expect(text).toContain('Move bracket matches now');
+    expect(text).not.toContain('Move Swiss matches now');
+  });
+
   it.each([
     ['the phases’ venues', PHASE_VENUES],
     ['the Event’s venues', VENUES],

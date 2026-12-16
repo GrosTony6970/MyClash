@@ -7,7 +7,7 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import { formatUses } from '@myclash/types/tournament-format';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { FormatFields } from '../_shared/FormatFields';
-import { PhaseVenuePicks } from '../_shared/PhaseVenuePicks';
+import { PhaseVenuePicks, shownVenueKinds } from '../_shared/PhaseVenuePicks';
 import { usePhaseVenues, type PhaseVenueKind, type PhaseVenues } from '../_shared/usePhaseVenues';
 import { useTournamentFormat } from '../_shared/useTournamentFormat';
 import { useDirtyReport } from '../_shared/useSavedSnapshot';
@@ -65,7 +65,12 @@ export function TournamentVenuesEditor({
           ? t('common.saving')
           : t('organizer.tournaments.settings.save')}
       </button>
-      <MoveNow tournamentId={tournamentId} saved={phases.saved} readOnly={readOnly} />
+      <MoveNow
+        tournamentId={tournamentId}
+        saved={phases.saved}
+        shown={shownVenueKinds(rounds, formatUses(format.format))}
+        readOnly={readOnly}
+      />
     </div>
   );
 }
@@ -99,14 +104,19 @@ function applyPath(tournamentId: string, kind: PhaseVenueKind): string {
     : `/api/v1/tournaments/${tournamentId}/phase-venues/${kind}/apply`;
 }
 
-/** Moves the matches a phase already has onto its SAVED venue: none for a phase with none. */
+/**
+ * Moves the matches a phase already has onto its SAVED venue: none for a phase with none, nor for
+ * one the format hides (`shown`, as the picks).
+ */
 function MoveNow({
   tournamentId,
   saved,
+  shown,
   readOnly,
 }: {
   tournamentId: string;
   saved: PhaseVenues;
+  shown: PhaseVenueKind[];
   readOnly: boolean;
 }) {
   const { t } = useI18n();
@@ -136,7 +146,7 @@ function MoveNow({
     ['swiss', t('organizer.tournaments.venuesEditor.moveSwiss')],
     ['bracket', t('organizer.tournaments.venuesEditor.moveBracket')],
   ];
-  const movable = LABELS.filter(([kind]) => saved[kind]);
+  const movable = LABELS.filter(([kind]) => saved[kind] && shown.includes(kind));
   if (movable.length === 0) return null;
   return (
     <div className="rounded-md border border-border bg-background p-4">

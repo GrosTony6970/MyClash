@@ -58,6 +58,10 @@ export function PhaseVenuePicks({
   );
 }
 
+/** The phases whose venue the tab shows: the picks, and the settings' "Move now" (one owner). */
+export const shownVenueKinds = (rounds: number, uses: FormatUses): PhaseVenueKind[] =>
+  picksOf(rounds, uses, (key) => key).map(([kind]) => kind);
+
 /** The picks shown, each with its label: the phases the format uses, one per pool round. */
 function picksOf(
   rounds: number,
