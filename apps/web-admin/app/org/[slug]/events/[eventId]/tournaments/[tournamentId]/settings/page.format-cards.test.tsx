@@ -294,3 +294,39 @@ describe('a bracket not started, and a format without it', () => {
     expect(sends()[0]).toEqual(['PATCH', TOURNAMENT]);
   });
 });
+
+// The review of S3 (finding 4): the refusal names the bracket another organiser made meanwhile.
+describe('a bracket made by another organiser after the tab was read', () => {
+  const POOLS_ONLY = { row: { phase_types: ['pool'] } };
+  const madeMeanwhile = (started: boolean) =>
+    answer('PATCH', {
+      status: 409,
+      code: null,
+      detail: 'This Tournament has a single_elim phase.',
+      details: { reason: 'format_drops_phase', phase: 'single_elim', phaseId: 'b-2', started },
+    });
+
+  it('not started: the next Save asks, deletes it, then saves', async () => {
+    opened = await openTab('format', POOLS_ONLY);
+    madeMeanwhile(false);
+    await pick('Pools only');
+    await tap('Save changes');
+    expect(said()).toContain('This tournament has a phase this format does not run.');
+    expect(dialog()).toBeNull();
+
+    await tap('Save changes');
+    expect(dialog()?.textContent).toContain('Delete the bracket and change to “Pools only”?');
+    vi.mocked(ApiClient.apiRequest).mockClear();
+    await tap('Delete the bracket', dialog()!);
+    expect(sends()[0]).toEqual(['DELETE', '/api/v1/phases/b-2']);
+  });
+
+  it('started: the cards that drop it close, with the reason', async () => {
+    opened = await openTab('format', POOLS_ONLY);
+    madeMeanwhile(true);
+    await pick('Pools only');
+    await tap('Save changes');
+    expect(isClosed(control('Pools only'))).toBe(true);
+    expect(text()).toContain('A bout of the bracket has started, so the bracket stays as it is.');
+  });
+});

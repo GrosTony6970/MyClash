@@ -19,6 +19,7 @@ import { kindRefusal } from '@/lib/named-refusal';
 import {
   bracketToDelete,
   closedParts,
+  phasesAfterRefusal,
   sameFormat,
   type ClosedParts,
   type PhasesNow,
@@ -137,6 +138,8 @@ function useFormatSave(tournamentId: string, read: ReturnType<typeof useFormatRe
       void refetchEvents();
       return true;
     }
+    // A phase made meanwhile: the cards and the next Save follow it without a reload.
+    read.setPhases((now) => phasesAfterRefusal(now, r));
     const message = refusalOf(r, t);
     if (message) toast.error(message);
     return false;

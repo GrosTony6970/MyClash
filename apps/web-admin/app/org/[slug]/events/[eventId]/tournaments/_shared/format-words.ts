@@ -7,6 +7,9 @@ import {
   type RoundCut,
   type TournamentFormat,
 } from '@myclash/types/tournament-format';
+import type { ApiFailure } from '@myclash/api-client';
+import { conflictReason } from '@/lib/named-refusal';
+import { isPhaseKind } from '@/lib/phase-not-in-format';
 
 /**
  * The format form's pure half (S2 part 2, Task 15): a change of the number of rounds, and the parts
@@ -89,6 +92,24 @@ export function closedWhy(
   if (dropped.includes('swiss')) return 'has_swiss';
   if (dropped.length > 0 && phases.bracket?.started) return 'bracket_started';
   return candidate.poolRounds < fewestRounds ? 'below_rounds' : null;
+}
+
+/**
+ * The phases after a save refused `format_drops_phase` (the review of S3, finding 4): the phase
+ * another organiser made since the tab read them, and for a bracket its id and whether a bout of it
+ * started. A started one then closes the cards that drop it; one not started is offered to delete
+ * at the next Save (ruling 66). Any other answer leaves the phases as they are.
+ */
+export function phasesAfterRefusal(phases: PhasesNow, r: ApiFailure): PhasesNow {
+  if (conflictReason(r) !== 'format_drops_phase' || r.kind !== 'http') return phases;
+  const { phase, phaseId, started } = r.details ?? {};
+  if (!isPhaseKind(phase)) return phases;
+  const types = phases.types.includes(phase) ? phases.types : [...phases.types, phase];
+  const bracket =
+    typeof phaseId === 'string' && typeof started === 'boolean'
+      ? { id: phaseId, type: phase, started }
+      : phases.bracket;
+  return { types, bracket };
 }
 
 /** The bracket a save of `format` deletes first (ruling 66): one not started that it drops. */

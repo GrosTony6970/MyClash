@@ -4,6 +4,10 @@ import { conflictReason } from './named-refusal';
 
 const PHASES: readonly PhaseKind[] = ['pool', 'swiss', 'single_elim', 'double_elim'];
 
+/** Whether a refusal's `phase` names a phase type the screens know. */
+export const isPhaseKind = (value: unknown): value is PhaseKind =>
+  PHASES.includes(value as PhaseKind);
+
 /**
  * The phase a `phase_not_in_format` refusal names (S3; spec "Refusal"), or null for any other
  * answer. It arrives in two shapes: a phase door's `{ reason, phase }` (`format-gate.ts`), and the
@@ -13,7 +17,7 @@ const PHASES: readonly PhaseKind[] = ['pool', 'swiss', 'single_elim', 'double_el
 export function phaseNotInFormat(failure: ApiFailure, own: PhaseKind): PhaseKind | null {
   if (conflictReason(failure) !== 'phase_not_in_format') return null;
   const phase = failure.kind === 'http' ? failure.details?.['phase'] : undefined;
-  return PHASES.includes(phase as PhaseKind) ? (phase as PhaseKind) : own;
+  return isPhaseKind(phase) ? phase : own;
 }
 
 /** Its sentence, per phase. Literal keys: the i18n sweep reads literals only. */
