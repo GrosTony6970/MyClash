@@ -90,4 +90,17 @@ describe('FormatDiagram', () => {
     );
     expect(drawn(card('pools-only')).svg.getAttribute('role')).toBe('img');
   });
+
+  // The review of S3 (nit): a Custom mix with no bracket was "Swiss, then no bracket".
+  it.each([
+    ['en', 'swiss', 'Swiss'],
+    ['en', 'pools-swiss', 'Pools, then Swiss'],
+    ['fr', 'pools-swiss', 'Poules, puis système suisse'],
+  ] as const)(
+    'a Custom mix with no bracket is named by its start (%s, %s)',
+    (locale, start, name) => {
+      const mix = { ...card('pools-only'), start };
+      expect(drawn(mix, locale).svg.getAttribute('aria-label')).toBe(name);
+    },
+  );
 });

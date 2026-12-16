@@ -60,7 +60,8 @@ export const ENDING_WORDS: Record<FormatEnding, string> = {
 
 /**
  * A format by its name: its card's title, or for a mix no card has, its start then its ending
- * ("3 pool rounds, then double elimination"). The drawing's label and every screen that names it.
+ * ("3 pool rounds, then double elimination"); with no bracket, its start alone ("Pools, then
+ * Swiss"). The drawing's label and every screen that names it.
  */
 export function formatName(format: TournamentFormat, t: Translator): string {
   const card = cardOf(format);
@@ -69,6 +70,7 @@ export function formatName(format: TournamentFormat, t: Translator): string {
     format.start === 'pools' && format.poolRounds > 1
       ? t('organizer.tournaments.formatCards.start.poolsRounds', { rounds: format.poolRounds })
       : t(START_WORDS[format.start]);
+  if (format.ending === 'none') return start;
   return t('organizer.tournaments.formatCards.customName', {
     start,
     ending: t(ENDING_WORDS[format.ending]),
