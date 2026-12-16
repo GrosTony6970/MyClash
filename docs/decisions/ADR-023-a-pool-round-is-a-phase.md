@@ -10,7 +10,7 @@ again in new Pools in the afternoon, and a bracket on Sunday. Until S2 part 2 My
 pool round: a Tournament had one Pool phase, and every screen, export and count read "the" Pool
 phase.
 
-The design (`docs/superpowers/specs/2026-12-13-pool-rounds-design.md`, approved 2026-12-13) gives a
+The design (`docs/superpowers/archive/specs/2026-12-13-pool-rounds-design.md`, approved 2026-12-13) gives a
 Tournament one, two or three pool rounds, a cut after each (a number, chosen "Overall" or "By Pool
 place"), and a ranking card. Three questions had to be settled: where a round lives in the data, how
 a Fighter's rounds make one ranking, and what may happen at the same time.
@@ -91,3 +91,24 @@ takes every swap that still lowers that cost; it never refuses, and it names the
 - Swiss and several pool rounds do not mix: a Tournament with a Swiss phase keeps one round.
 - Team Tournaments keep one round (decision 18).
 - Part 3 (levels) adds to the format and to the same owner; nothing here is undone by it.
+
+## Amendment — levels (S2 part 3, 2026-12-16)
+
+Marie wants the Fighters who do not go on to fight on too: Upper Pools for the best, Lower Pools
+for the next ones. **The levels live in the cut and on the Pool.** A cut's `tiers` (`lower`, and
+`back`: what the Lower Pools lead to at the step after: places only, a number of seats, or one
+common table) says the next round has Lower Pools; `pools.tier` (migration 0320) says which level a
+Pool is. A round with levels is still one Pool phase, so everything above holds.
+
+**The same owners.** `rankAcrossRounds` reads each round's levels: the stage is the round reached,
+then the level, and "score first" orders like "stage first" once a round has levels (decision 57).
+Who goes on is one function, `stepField`, that reads the step in parts (the Upper level, then the
+Lower), each with its own tie line; the draw, the cut lines, the agreement check and the bracket
+read it. A level of a later round is drawn apart from the other.
+
+**Races, added.** A seat left in the Upper level moves the best Lower Fighter up and gives her
+Lower seat to the best Fighter who went home, in one database function under the phase's lock
+(`move_up_pool_seat`, 0321): both seats change, or neither. A draw on ids that are not the round's
+own is refused (0319).
+
+**Not in this part** (the design's "Not in this slice"): more than two levels.

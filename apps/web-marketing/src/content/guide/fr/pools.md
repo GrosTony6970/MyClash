@@ -66,6 +66,35 @@ l'après-midi ; le tableau a lieu le dimanche. Chacune de ces étapes est un **t
 - Les poules continuent leur numérotation : après les poules 1 à 4, le tour 2 commence à la
   poule 5. Le tableau se remplit à partir du dernier tour, une fois celui-ci fini.
 
+### Niveaux : une seconde chance dans des poules de niveau inférieur
+
+Les combattants qui ne passent pas peuvent continuer à tirer, dans des poules à eux. Dans l'onglet
+**Format**, sous la coupe d'un tour, cochez **Niveaux : ceux qui ne passent pas tirent dans des
+poules de niveau inférieur**. **Niveau supérieur : combattants** indique combien passent dans les
+poules de niveau supérieur ; **Niveau inférieur : combattants** combien tirent dans les poules de
+niveau inférieur (vide : tous les autres encore en lice). Choisissez ensuite à quoi servent les
+poules de niveau inférieur :
+
+- **Places seulement :** le tour suivant, ou le tableau, prend le niveau supérieur seul.
+- **Places pour le niveau inférieur :** un **Nombre de places** du tour suivant, ou les dernières
+  têtes de série du tableau, vont aux meilleurs des poules de niveau inférieur.
+- **Un classement commun :** le tour suivant, ou le tableau, lit les deux niveaux comme un seul
+  classement.
+
+Sur la page des poules, **Préparer le tour 2** demande alors les poules de niveau supérieur
+(**Nombre de poules**) et celles de niveau inférieur (**Poules de niveau inférieur : nombre de
+poules**), et les range sous **Niveau supérieur** et **Niveau inférieur**. Chaque niveau est tiré à
+part. Une égalité attend votre choix ligne par ligne : d'abord **Pour les poules de niveau
+supérieur**, puis **Pour les poules de niveau inférieur**. Chaque écran indique « Niveau supérieur »
+ou « Niveau inférieur » à côté du nom d'une poule, et hors du tableau le niveau supérieur est
+classé au-dessus du niveau inférieur.
+
+Si un combattant quitte le niveau supérieur avant son premier combat, **Remplacer** fait monter le
+meilleur des poules de niveau inférieur, tant qu'aucun de ses combats de niveau inférieur n'a
+commencé, et donne sa place de niveau inférieur au meilleur des combattants rentrés chez eux.
+
+![Le tour 2 préparé avec deux niveaux](../../../assets/guide/04c-pool-levels.png)
+
 ## Montrer les poules aux combattants
 
 Il n'y a pas d'interrupteur à part pour les poules. Les combattants les voient dès que le

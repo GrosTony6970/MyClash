@@ -2,9 +2,12 @@
 
 Status: approved by the operator on 2026-12-13. **Part 2 (S2a) is built** (2026-12-15: the rounds,
 who goes on, preparing and drawing a round, the ranking, a venue and a time block per round, the
-bracket after the last round; ADR-023, migrations 0313 to 0318). **Part 3 (S2b), the levels, is not
-built**: this spec stays here until it is, then goes to `../archive/specs/`. Part 1, the referees and
-the timetable of bouts without names, is in `../archive/specs/2026-12-13-referees-without-names-design.md`, built on 2026-12-14.
+bracket after the last round; ADR-023, migrations 0313 to 0318). **Part 3 (S2b), the levels, is
+built** (2026-12-16: the levels in the format and on the Pool, who goes on by levels, preparing and
+drawing each level, moving a Lower Fighter up, the bracket by the way back, "Upper" and "Lower" on
+every screen; ADR-023 amended, migrations 0319 to 0321), from `ce25e5cbf` to the commit that
+archived this spec. Part 1, the referees and the timetable of bouts without names, is in
+`2026-12-13-referees-without-names-design.md`, built on 2026-12-14.
 
 ## In plain words
 

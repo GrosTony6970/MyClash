@@ -1328,6 +1328,15 @@ What is **not** derivable from the DDL, and so belongs here:
   venue and its time block (0314). The Pool phases are read by one function, `poolPhasesOf`
   (`phases/pool-phases.ts`), which a test holds (`pool-phase-reads.test.ts`); the format by
   `formatOfTournament`. Pools go on counting: round 2 starts at Pool 5 after Pools 1 to 4.
+- **A cut may have levels** (S2 part 3, ADR-023 amended; migrations 0319 to 0321). A cut's `tiers`
+  (null: none) gives the next round Lower Pools beside the Upper ones: `lower`, how many fight in
+  them (null = everyone else still in), and `back`, what the Lower Pools lead to at the step after
+  (`places`: nothing, the Upper level alone goes on; `seats`: a number of its seats; `common`: both
+  levels read as one table). The cut's `goOn` is then the Upper level's size. A Pool of such a round
+  holds its level in `pools.tier` (`upper` or `lower`, null in any other round, `pools_tier_known`);
+  `prepare_pool_round` and `write_pool_round` write it. Every read that names a Pool sends it
+  (`tier`, or `poolTier` beside `poolRound`), and every screen says "Upper" or "Lower" beside the
+  Pool's name through one label owner per app.
 - **Migration numbering is max+1**, and applied migrations are never edited — the runner
   checksums them and throws when one changes. `0001_init.sql` and `0085` still contain colour
   values the product has since abandoned; that is history, not live config.
@@ -2379,6 +2388,13 @@ fought, its zeros would halve every Fighter's figures on the standings. Two Figh
 in the round before, then the one before that; level there too, by the alphabet, and
 `levelWithAbove` says so (a tie at the cut is never decided by it: §11quater.1). "By Pool place"
 reads each Pool of the round that ended in the same way (`rankWithinPools`).
+
+**With levels** (S2 part 3), a round's table carries each Fighter's level (`RoundTable.tierOf`, read
+from `pools.tier` by `tiersOfRounds`). A Fighter's stage is then the round she reached, then her
+level in it: Upper above Lower above those who went home. "Score first" orders like "stage first"
+once any round has levels (decision 57), and each row says its level (`AcrossRow.tier`).
+`rankingAfter` also gives `commonRows`, the same Fighters with the levels ignored: what the way back
+"one common table" reads, and the overall table the Standings tab shows for it.
 
 Every reader takes this order from `PoolRoundsService.rankingAfter`: who goes on (`roundCut`), the
 bracket's seats (`lastRoundSeeds`, `lastRoundPools`; §11sexies), the final places
@@ -4696,8 +4712,18 @@ Tournament and round.
   the round before (§7.5). Overall: the best of all its Pools. By Pool place: every winner, then
   every second, and so on; a place with too few seats gives them to its best by the ranking
   (decision 49, the bracket's rule too). A Fighter withdrawn or disqualified keeps her rank and does
-  not go on. A tie at the last place that goes on waits for the organiser's pick (`tiePick`; 409
+  not go on. A tie at the last place that goes on waits for the organiser's pick (`tiePicks`; 409
   `tie_at_cut`, `tie_pick_stale`): the alphabet never decides.
+- **With levels** who goes on is one owner, `stepField` (`@myclash/rules/results`, through
+  `roundCut`): it reads the step in parts, each `whoGoesOn` over the whole order with every Fighter
+  outside the part's set out. The Upper level first (by the way back of the round before: the
+  Upper Fighters alone, both levels by their seats, or the common order), then the next round's
+  Lower level from those left. Each part has its own tie line: `tiePicks` holds one pick per part,
+  and the 409 names the waiting part's ties, so Marie picks line by line. The cut lines and the
+  bracket take the order and never wait (`wait: false`). Prepare and Draw size and draw each
+  level apart (`lower` sizes, `drawTier`); a round with levels refuses Add Pool (`round_has_tiers`)
+  and a draw on Pools prepared without levels (`round_tiers_not_prepared`). `write_pool_round`
+  refuses a Pool or bout id that is not the round's own (0319).
 - **Draw** (`write_pool_round`, 0315) locks the round, refuses a round drawn already or whose round
   before has a bout left (`round_not_over`), and writes every seat and every name into the prepared
   bouts in one transaction, or nothing. Pools, pistes, times and referees stay. With nothing
@@ -4716,7 +4742,10 @@ Tournament and round.
   not over, **Replace** on her seat gives it to the next Fighter of the ranking still in who fought
   the round before (`replace_pool_seat`, 0316 and 0318, under the phase's lock): same bouts,
   pistes, times and referees. A round over answers `seat_round_over`: its results may already have
-  filled a bracket or drawn the next round.
+  filled a bracket or drawn the next round. With levels, a seat left in the Upper level goes to
+  the best Lower Fighter if none of her Lower bouts has started, and her Lower seat to the best
+  Fighter who went home: two seats in one click (`move_up_pool_seat`, 0321, which rolls both back
+  if the second fails; audit `pool.seat_moved_up`; decision 59).
 - **One lock per Tournament.** `write_pool_round` and `renumber_prepared_rounds` take an advisory
   lock of the Tournament's pool rounds before any row (0318), so two round writes queue and never
   deadlock. A round stands on the round before: a Pool of round 3 is refused while round 2 has none,
@@ -4990,6 +5019,13 @@ round's Fighters take a seat, whatever the card, so a Fighter cut before never d
 missing, not drawn or not over is "Pools have not finished yet" (`lastRoundGate`). A Pool bout of an
 earlier round asks no fill. The bracket is never larger than the last round: before it is drawn,
 `countBracketEntrants` counts the smallest number that goes on, at most those still in.
+
+When the last round has levels (S2 part 3), the seats follow its way back through `stepField`:
+`places` seats the Upper level alone, `seats` gives the Lower Pools that many of the last seeds,
+`common` reads both levels as one table. "By Pool place" reads the Upper Pools only. Two settings
+are refused before the fill (`tiersSeatingRefusal`, reason `tiers_cannot_seed`): Lower seats that
+would fill the whole bracket (`lower_seats_fill_bracket`), and seats for the Lower Pools with "By
+Pool place" (`pool_place_with_lower_seats`).
 
 ---
 

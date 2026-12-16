@@ -62,6 +62,30 @@ pools in the afternoon; the bracket is on Sunday. Each of those is a **pool roun
 - The pools go on counting: after Pools 1 to 4, round 2 starts at Pool 5. The bracket is filled
   from the last round, once it is over.
 
+### Levels: a second chance in lower pools
+
+The fighters who do not go on can fight on too, in pools of their own. On the **Format** tab, under
+a round's cut, tick **Levels: those who do not go on fight in Lower Pools**. **Upper level:
+Fighters** is how many go on to the upper pools; **Lower level: Fighters** how many fight in the
+lower pools (empty: everyone else still in). Then pick what the lower pools are for:
+
+- **Places only:** the next round, or the bracket, takes the upper level alone.
+- **Seats for the Lower Pools:** a **Number of seats** of the next round, or the bracket's last
+  seeds, go to the best of the lower pools.
+- **One common table:** the next round, or the bracket, reads both levels as one table.
+
+On the Pools page, **Prepare round 2** then asks for the upper pools (**Number of Pools**) and the
+lower ones (**Lower Pools: number of Pools**), and lists them under **Upper level** and **Lower
+level**. Each level is drawn apart. A tie waits for your pick line by line: first **For the Upper
+Pools**, then **For the Lower Pools**. Every screen says "Upper" or "Lower" beside a pool's name,
+and outside the bracket the upper level ranks above the lower one.
+
+If a fighter leaves the upper level before her first bout, **Replace** moves the best of the lower
+pools up, as long as none of her lower bouts has started, and gives her lower seat to the best
+fighter who went home.
+
+![Round 2 prepared with two levels](../../../assets/guide/04c-pool-levels.png)
+
 ## Show the pools to the fighters
 
 There is no separate switch for the pools. Fighters see them as soon as the **tournament** is

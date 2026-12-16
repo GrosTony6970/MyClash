@@ -27,8 +27,6 @@ the git history.
 
 - [`specs/2026-11-18-ops-agent-design.md`](specs/2026-11-18-ops-agent-design.md)
   — the ops agent, approved by the operator on 2026-11-18.
-- [`specs/2026-12-13-pool-rounds-design.md`](specs/2026-12-13-pool-rounds-design.md)
-  — several Pool rounds, then levels: approved by the operator on 2026-12-13, no plan yet.
 
 ## Archived
 
@@ -38,7 +36,8 @@ only; each file carries a `Status` header recording what landed.
 
 - [`archive/specs/`](archive/specs/) — the design specs, among them
   [team Tournaments](archive/specs/2026-11-13-team-tournaments-design.md): slices 1a to 1c-2b are
-  built, and slices 2 to 8 keep their reasoning there
+  built, and slices 2 to 8 keep their reasoning there; and
+  [pool rounds](archive/specs/2026-12-13-pool-rounds-design.md), with their levels
 
 A spec that was never built is deleted too, not archived: the backup
 write-quiesce lock (`2026-05-19-consistent-backups-design.md`) went on
