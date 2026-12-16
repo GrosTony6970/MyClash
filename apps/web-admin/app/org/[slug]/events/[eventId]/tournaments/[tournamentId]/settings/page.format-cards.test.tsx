@@ -164,6 +164,9 @@ describe('the format cards', () => {
     expect(sends()).toEqual([]);
 
     await act(async () => type(control('Pool size'), '6'));
+    // The bracket sizes "Generate bracket" takes, and the page's own.
+    const choices = [...(control('Bracket size') as HTMLSelectElement).options].map((o) => o.value);
+    expect(choices).toEqual(['', '4', '8', '16', '32', '64', '128']);
     await act(async () => type(control('Bracket size'), '16'));
     await tap('Save changes');
     expect(opened.saved[0]).toEqual({

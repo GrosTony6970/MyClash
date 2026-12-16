@@ -25,6 +25,7 @@ import {
 } from '@myclash/ui';
 import { resolveMatchWinner } from '@myclash/types';
 import type { TournamentBracketSlotWire } from '@myclash/types/bracket-side';
+import { BRACKET_SIZE_CHOICES } from '@myclash/types/tournament-format';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { rulesetHelp } from '@/components/rulesets/rulesetHelp';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -215,7 +216,6 @@ interface RefereeSkill {
 }
 
 const MAX_BRACKET_SIZE = 128;
-const BRACKET_SIZE_OPTIONS = [4, 8, 16, 32, 64, 128];
 
 // ── R5: tab shell ─────────────────────────────────────────────────────────────
 // The bracket page was historically a flat layout. R5 adds a `Referees`
@@ -1322,7 +1322,7 @@ export default function BracketPage() {
                   className="border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 ring-accent"
                 >
                   <option value="">{t('organizer.bracketPage.autoOption')}</option>
-                  {BRACKET_SIZE_OPTIONS.map((n) => (
+                  {BRACKET_SIZE_CHOICES.map((n) => (
                     <option key={n} value={n}>
                       {n}
                     </option>

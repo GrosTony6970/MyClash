@@ -134,9 +134,13 @@ export type FormatRule =
   | 'pool_size'
   | 'bracket_size';
 
-/** The sizes a format may start the pages from (S3): a Pool of 3 to 12, a bracket of 2 to 256. */
+/** The Pool sizes a format may start "Generate pools" from (S3): 3 to 12. */
 export const POOL_SIZES = Object.freeze({ min: 3, max: 12 });
-export const BRACKET_SIZES = Object.freeze({ min: 2, max: 256 });
+/**
+ * The bracket sizes "Generate bracket" takes (a power of two, at most 128): the Bracket page offers
+ * them, and a format may start the page from one of them only (S3).
+ */
+export const BRACKET_SIZE_CHOICES: readonly number[] = Object.freeze([4, 8, 16, 32, 64, 128]);
 
 /** No size (the page's own), or a whole number within its bounds. */
 const fitsSize = (size: number | null, { min, max }: { min: number; max: number }) =>
@@ -175,7 +179,7 @@ export function formatIssues(format: TournamentFormat): FormatIssue[] {
   if (!fitsSize(format.poolSize, POOL_SIZES)) {
     issues.push({ path: ['poolSize'], rule: 'pool_size' });
   }
-  if (!fitsSize(format.bracketSize, BRACKET_SIZES)) {
+  if (format.bracketSize !== null && !BRACKET_SIZE_CHOICES.includes(format.bracketSize)) {
     issues.push({ path: ['bracketSize'], rule: 'bracket_size' });
   }
   return [...issues, ...cutIssues(format.cuts)];

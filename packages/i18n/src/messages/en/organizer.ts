@@ -1041,7 +1041,7 @@ export const organizer = {
         roundsNeedPools: 'Two or three pool rounds need a format that starts with Pools.',
         teamFormat: 'A team Tournament runs no Swiss, no double elimination and one pool round.',
         poolSize: 'A Pool size is 3 to 12.',
-        bracketSize: 'A bracket size is 2 to 256.',
+        bracketSize: 'A bracket size is 4, 8, 16, 32, 64 or 128.',
       },
       /** S2 part 3: the levels after a round. */
       tiers: {

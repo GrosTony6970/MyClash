@@ -57,7 +57,7 @@ const RULE_MESSAGES: Record<FormatRule, string> = {
   rounds_need_pools: 'Two or three pool rounds need a format that starts with Pools.',
   team_format: 'A team Tournament runs no Swiss, no double elimination and one pool round.',
   pool_size: 'A Pool size is 3 to 12.',
-  bracket_size: 'A bracket size is 2 to 256.',
+  bracket_size: 'A bracket size is 4, 8, 16, 32, 64 or 128.',
 };
 
 export const tournamentFormatSchema = z

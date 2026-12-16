@@ -38,17 +38,18 @@ describe('the rules of the start and the ending', () => {
     expect(issuesOfFormat(twoRounds)).toEqual([]);
   });
 
-  it('a Pool size is 3 to 12, a bracket size 2 to 256; none is the page’s own', () => {
+  it('a Pool size is 3 to 12, a bracket size one Generate bracket takes; none is the page’s own', () => {
     const sized = (poolSize: number | null, bracketSize: number | null) =>
       issuesOfFormat({ ...DEFAULT_FORMAT, poolSize, bracketSize });
-    expect(sized(3, 2)).toEqual([]);
-    expect(sized(12, 256)).toEqual([]);
+    expect(sized(3, 4)).toEqual([]);
+    expect(sized(12, 128)).toEqual([]);
     expect(sized(null, null)).toEqual([]);
-    expect(sized(2, 257)).toEqual([
+    expect(sized(2, 256)).toEqual([
       { path: ['poolSize'], rule: 'pool_size' },
       { path: ['bracketSize'], rule: 'bracket_size' },
     ]);
-    expect(sized(13, 1)).toHaveLength(2);
+    // 12 is within 2 and 128, but no bracket has 12 places.
+    expect(sized(13, 12)).toHaveLength(2);
     expect(sized(6.5, null)).toEqual([{ path: ['poolSize'], rule: 'pool_size' }]);
   });
 });
