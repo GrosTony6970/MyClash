@@ -233,6 +233,15 @@ The new check in `phase_fits_entrant_kind()` is **appended after** 0313's team c
 - Modify: `tournaments/_shared/FormatFields.tsx` (cards first, then `CustomFields` when Custom, then S2's fields when `formatUses(f).pools`, then `SizeFields`); split into `FormatCards.tsx`, `CustomFields.tsx`, `SizeFields.tsx` to keep each file under 399 lines
 - Modify: `tournaments/_shared/useTournamentFormat.ts` (`readFormat` also reads `phaseTypes` from the Tournament answer; `closed` gains `cardClosedWhy: Partial<Record<FormatCardId | 'custom-start' | 'custom-ending', string>>`; the team shows `TEAM_CARDS`, no Custom; `teamFormatIssue` and `formatIssues` said before the save)
 - Modify: `tournaments/_shared/format-words.ts` (`closedParts` reads `phaseTypes` and `bracket`)
+- Modify — the creation wizard (operator, 2026-12-16: "update the wizard for tournament creation"):
+  `tournaments/new/_wizard/Step2Format.tsx` shows the same `FormatFields` (cards first) and its
+  `PhaseVenuePicks` rows by `formatUses` of the picked card (Task 10's rule, here too); Next saves the
+  format, then the venues, then the step, as today; a team Tournament (kind picked on step 1) opens on
+  its three cards; "Resume setup" reopens step 2 on the saved card (`cardOf` of the stored format);
+  `rounds` passed to the venue rows is the format's (1 unless Pools). Tests:
+  `tournaments/new/page.steps.test.tsx` (a card picked and Next: the PATCH body carries its start and
+  ending, then the venues; a team on step 1 sees three cards; the venue rows of "Swiss, then single
+  elimination" are Swiss and Bracket only), `Step2Format` in EN and FR.
 - Create: `tournaments/_shared/useBracketSwap.ts` — ruling 66: a save whose ending drops a bracket that has not started asks first (the `Modal` primitive: "Delete the bracket and change to …?", EN/FR), then `DELETE /api/v1/phases/:bracketId` (no discard count: the door still refuses a SCORED bout, `assertForceRegenerationAllowed`, `phases.service.ts:2654-2676`), then the format save. A started bracket keeps the cards with another ending closed, with the reason. The races, named: a bout scored between the read and the delete → the delete's 409 is said and the format stays unsaved; a bracket made again by another organiser between the delete and the save → the save's `format_drops_phase` is said; a bout started but not scored in the dialog's seconds is deleted with the bracket (the window is the confirm; accepted).
 - i18n: `organizer.tournaments.format.card.<id>.title|text`, `organizer.tournaments.format.custom.*`, `organizer.tournaments.format.closed.*`, `organizer.tournaments.format.rule.formatEmpty|roundsNeedPools|teamFormat`, `organizer.tournaments.format.poolSize|bracketSize` — EN and FR
 - Test: `FormatFields.test.tsx`, `format-words.test.ts`, settings `page.format.test.tsx`, wizard `page.steps.test.tsx`
