@@ -161,6 +161,21 @@ describe('a round with levels', () => {
     ]);
   });
 
+  // Ruling 68: a Pool size is 3 to 12; one outside is said in her words, and nothing is sent.
+  it.each([
+    ['en', 'A Pool size is 3 to 12.'],
+    ['fr', "La taille d'une poule va de 3 à 12."],
+  ] as const)('a Lower Pool size of 20 is said, and not sent (%s)', async (locale, rule) => {
+    serve({ round2: round2({ state: 'missing', pools: 0, poolLines: [], tiers: TIERS }) });
+    await openPage('round=2', locale);
+    const lowerSize =
+      locale === 'en' ? 'or a Lower Pool size' : 'ou une taille de poule de niveau inférieur';
+    await setField(lowerSize, '20');
+    await press(button(locale === 'en' ? 'Prepare round 2' : 'Préparer le tour 2'));
+    expect(text()).toContain(rule);
+    expect(sent()).toEqual([]);
+  });
+
   it('prepared Pools are listed under their level', async () => {
     const line = (name: string, tier: 'upper' | 'lower') => ({
       name,

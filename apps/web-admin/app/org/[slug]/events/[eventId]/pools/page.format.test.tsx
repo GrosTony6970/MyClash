@@ -187,6 +187,19 @@ describe('the Pools page starts from the format', () => {
       body: expect.objectContaining({ targetSize: 8 }),
     });
   });
+
+  // Ruling 68: a Pool size is 3 to 12, as on the Format tab and at the API.
+  it('the size buttons stay within 3 to 12', async () => {
+    serve({ ok: false, kind: 'network' });
+    await openPage();
+    for (let i = 0; i < 5; i++) await tap('−');
+    await tap('Generate pools');
+    expect(sent[0]?.body).toMatchObject({ targetSize: 3 });
+
+    for (let i = 0; i < 12; i++) await tap('+');
+    await tap('Generate pools');
+    expect(sent[1]?.body).toMatchObject({ targetSize: 12 });
+  });
 });
 
 describe('the Pools page: a format without Pools', () => {

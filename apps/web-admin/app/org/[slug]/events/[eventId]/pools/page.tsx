@@ -39,7 +39,7 @@ import { RoundNotices } from './_rounds/RoundNotices';
 import { RoundPanel } from './_rounds/RoundPanel';
 import { RoundSwitch } from './_rounds/RoundSwitch';
 import { usePoolRounds } from './_rounds/usePoolRounds';
-import { tournamentFormatOf, type PhaseType } from '@myclash/types/tournament-format';
+import { POOL_SIZES, tournamentFormatOf, type PhaseType } from '@myclash/types/tournament-format';
 import { TeamSpreadChoice } from './TeamSpreadChoice';
 import { recordConflictCheck, type ConflictChecks } from './conflict-checks';
 import { RefereeVerdictBanner } from '@/components/RefereeVerdictBanner';
@@ -1084,7 +1084,7 @@ export default function PoolsPage() {
                       <button
                         onClick={() =>
                           mode === 'targetSize'
-                            ? setTargetSize((v) => Math.max(2, v - 1))
+                            ? setTargetSize((v) => Math.max(POOL_SIZES.min, v - 1))
                             : setPoolCount((v) => Math.max(1, v - 1))
                         }
                         className="w-8 h-8 rounded-lg border border-border text-foreground-secondary hover:bg-background font-bold"
@@ -1097,7 +1097,7 @@ export default function PoolsPage() {
                       <button
                         onClick={() =>
                           mode === 'targetSize'
-                            ? setTargetSize((v) => Math.min(20, v + 1))
+                            ? setTargetSize((v) => Math.min(POOL_SIZES.max, v + 1))
                             : setPoolCount((v) => v + 1)
                         }
                         className="w-8 h-8 rounded-lg border border-border text-foreground-secondary hover:bg-background font-bold"

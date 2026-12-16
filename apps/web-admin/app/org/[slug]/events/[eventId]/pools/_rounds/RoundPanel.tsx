@@ -3,9 +3,12 @@
 import { useId, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { ConfirmDialog } from '@myclash/ui';
-import type { PoolRoundState } from '@myclash/types/tournament-format';
+import { POOL_SIZES, type PoolRoundState } from '@myclash/types/tournament-format';
 import { RegenerateConfirms } from '../RegenerateConfirms';
 import { sizeBody, type DrawChoices, type RoundSize } from './round-actions';
+
+/** A Pool size is 3 to 12 (ruling 68). */
+const SIZE_BOUNDS = { min: POOL_SIZES.min, max: POOL_SIZES.max };
 import { TiePick, tiesPicked } from './TiePick';
 import { useRoundWrites } from './useRoundWrites';
 import { useTiePicks } from './useTiePicks';
@@ -288,7 +291,7 @@ function PoolSizes({
       <SizeField
         value={size.targetSize}
         label={t('organizer.pools.rounds.poolSize')}
-        min={2}
+        {...SIZE_BOUNDS}
         onType={upper('targetSize')}
       />
       {tiered && (
@@ -302,7 +305,7 @@ function PoolSizes({
           <SizeField
             value={size.lower.targetSize}
             label={t('organizer.pools.rounds.lowerPoolSize')}
-            min={2}
+            {...SIZE_BOUNDS}
             onType={lower('targetSize')}
           />
         </>
@@ -315,11 +318,13 @@ function SizeField({
   value,
   label,
   min,
+  max,
   onType,
 }: {
   value: string;
   label: string;
   min: number;
+  max?: number;
   onType: (typed: string) => void;
 }) {
   return (
@@ -328,6 +333,7 @@ function SizeField({
       <input
         type="number"
         min={min}
+        max={max}
         value={value}
         onChange={(e) => onType(e.target.value)}
         className="w-20 rounded-md border border-border px-2 py-1 text-sm"

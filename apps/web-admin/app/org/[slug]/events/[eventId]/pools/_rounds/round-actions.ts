@@ -1,5 +1,5 @@
 import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
-import type { PoolRound } from '@myclash/types/tournament-format';
+import { POOL_SIZES, type PoolRound } from '@myclash/types/tournament-format';
 import { getPublicApiUrl } from '@/lib/api-url';
 
 const apiUrl = getPublicApiUrl();
@@ -43,10 +43,23 @@ function poolsBody(size: PoolsSize): { poolCount?: number; targetSize?: number }
     return { poolCount: count };
   }
   const target = Number(size.targetSize);
-  if (size.targetSize.trim() !== '' && Number.isInteger(target) && target >= 2) {
+  if (size.targetSize.trim() !== '' && Number.isInteger(target) && target >= 1) {
     return { targetSize: target };
   }
   return {};
+}
+
+/**
+ * Whether a body sends a Pool size outside 3 to 12 (ruling 68, `POOL_SIZES`): the page says the
+ * rule in her words and sends nothing, where the API would refuse in English.
+ */
+export function sizeOutsideRule(body: {
+  targetSize?: number;
+  lower?: { targetSize?: number };
+}): boolean {
+  const outside = (size: number | undefined) =>
+    size !== undefined && (size < POOL_SIZES.min || size > POOL_SIZES.max);
+  return outside(body.targetSize) || outside(body.lower?.targetSize);
 }
 
 const roundPath = (tournamentId: string, round: PoolRound, step: 'prepare' | 'draw') =>

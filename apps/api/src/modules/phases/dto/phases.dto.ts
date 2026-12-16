@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { doubleElimPodiumFields, refineDoubleElimPodium } from './double-elim-podium';
 import { SEEDING_STRATEGIES } from './reseed-bracket.dto';
+import { POOL_SIZES } from '@myclash/types/tournament-format';
 
 export const generatePoolsSchema = z
   .object({
@@ -12,9 +13,9 @@ export const generatePoolsSchema = z
     poolCount: z.number().int().min(1).optional(),
     /**
      * Target fighters per pool (e.g. 8 → ceil(fighters/8) pools).
-     * Mutually exclusive with poolCount.
+     * Mutually exclusive with poolCount. 3 to 12, the Format tab's range (ruling 68).
      */
-    targetSize: z.number().int().min(2).max(20).optional(),
+    targetSize: z.number().int().min(POOL_SIZES.min).max(POOL_SIZES.max).optional(),
     /** Enforce school (club) separation across pools (default: true) */
     enforceSchoolSeparation: z.boolean().optional(),
     /** Enforce skill balance across pools (default: true) */

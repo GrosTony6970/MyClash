@@ -340,7 +340,7 @@ export function registerDraftTools(server: McpServer, caller: McpCaller, deps: M
     {
       description:
         "Draft a Tournament's Pools: the Event slug (`event`), the Tournament slug " +
-        '(`tournament`), and one of `poolCount` or `targetSize` (fighters per Pool, 2 to 20); ' +
+        '(`tournament`), and one of `poolCount` or `targetSize` (fighters per Pool, 3 to 12); ' +
         '`schoolSeparation` keeps clubs apart, `skillBalance` spreads the ratings. A team ' +
         'Tournament instead needs `teamSpread`: seed, rating (the average rating of its named ' +
         'seat-holders) or random, and takes neither of those two. ' +

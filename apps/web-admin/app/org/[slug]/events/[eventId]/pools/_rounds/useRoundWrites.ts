@@ -12,6 +12,8 @@ import {
   drawRound,
   prepareRound,
   refusalSentence,
+  sizeBody,
+  sizeOutsideRule,
   type RoundSize,
 } from './round-actions';
 
@@ -60,8 +62,16 @@ export function useRoundWrites(
   const { busy, run, say, write } = useBusyWrite(onChanged);
   const [asked, setAsked] = useState<{ body: DrawBody; fought: number } | null>(null);
 
+  /** A size outside the rule, said before anything is sent (ruling 68). */
+  const outsideRule = (body: Parameters<typeof sizeOutsideRule>[0]) => {
+    if (!sizeOutsideRule(body)) return false;
+    toast.error(t('organizer.tournaments.poolRounds.rule.poolSize'));
+    return true;
+  };
+
   async function draw(body: DrawBody) {
     setAsked(null);
+    if (outsideRule(body)) return;
     const r = await run(() => drawRound(tournamentId, round, body));
     if (r.ok) {
       toast.success(t('organizer.pools.rounds.drawnToast', { round }));
@@ -82,8 +92,10 @@ export function useRoundWrites(
   return {
     busy,
     foughtAtStake: asked?.fought ?? null,
-    prepare: (size: RoundSize, tiered: boolean) =>
-      write(() => prepareRound(tournamentId, round, size, tiered)),
+    prepare: async (size: RoundSize, tiered: boolean) => {
+      if (outsideRule(sizeBody(size, tiered))) return;
+      await write(() => prepareRound(tournamentId, round, size, tiered));
+    },
     remove: () => write(() => deleteRound(tournamentId, round)),
     draw,
     discard: () => {

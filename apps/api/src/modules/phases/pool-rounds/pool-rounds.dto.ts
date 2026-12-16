@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { POOL_SIZES } from '@myclash/types/tournament-format';
 
 const ONE_SIZE = {
   message: 'A number of Pools or a Pool size, not both',
@@ -11,7 +12,7 @@ const oneSize = (body: { poolCount?: number; targetSize?: number }) =>
 const lowerSizeSchema = z
   .object({
     poolCount: z.number().int().min(1).max(500).optional(),
-    targetSize: z.number().int().min(2).max(500).optional(),
+    targetSize: z.number().int().min(POOL_SIZES.min).max(POOL_SIZES.max).optional(),
   })
   .strict()
   .refine(oneSize, ONE_SIZE);
@@ -24,7 +25,7 @@ const lowerSizeSchema = z
 export const prepareRoundSchema = z
   .object({
     poolCount: z.number().int().min(1).max(500).optional(),
-    targetSize: z.number().int().min(2).max(500).optional(),
+    targetSize: z.number().int().min(POOL_SIZES.min).max(POOL_SIZES.max).optional(),
     lower: lowerSizeSchema.optional(),
   })
   .strict()
@@ -44,7 +45,7 @@ export const drawRoundSchema = z
     keepClubsApart: z.boolean(),
     tiePicks: z.array(z.array(z.uuid()).max(500)).max(4).optional(),
     poolCount: z.number().int().min(1).max(500).optional(),
-    targetSize: z.number().int().min(2).max(500).optional(),
+    targetSize: z.number().int().min(POOL_SIZES.min).max(POOL_SIZES.max).optional(),
     lower: lowerSizeSchema.optional(),
     again: z
       .object({
