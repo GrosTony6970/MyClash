@@ -2,6 +2,8 @@ import { ConflictException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import {
+  FORMAT_ENDINGS,
+  FORMAT_STARTS,
   formatIssues,
   phaseTypesOf,
   tournamentFormatOf,
@@ -61,11 +63,11 @@ const RULE_MESSAGES: Record<FormatRule, string> = {
 
 export const tournamentFormatSchema = z
   .object({
-    start: z.enum(['pools', 'swiss', 'pools-swiss', 'none']),
+    start: z.enum(FORMAT_STARTS),
     poolRounds: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     cuts: z.array(roundCutSchema),
     ranking: z.enum(['last-round', 'stage-first', 'score-first']),
-    ending: z.enum(['none', 'single_elim', 'double_elim']),
+    ending: z.enum(FORMAT_ENDINGS),
     // Their bounds are a rule of `formatIssues` (one owner), said by the screen before the save.
     poolSize: z.number().int().nullable(),
     bracketSize: z.number().int().nullable(),

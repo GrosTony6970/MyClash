@@ -24,10 +24,16 @@ export type {
 export * from './format-cards';
 import { formatUses } from './format-cards';
 
-/** The phases before the bracket (S3): Pools (1 to 3 rounds), Swiss, Pools then Swiss, or none. */
-export type FormatStart = 'pools' | 'swiss' | 'pools-swiss' | 'none';
-/** The bracket (S3): none, single or double elimination. */
-export type FormatEnding = 'none' | 'single_elim' | 'double_elim';
+/**
+ * The phases before the bracket (S3): Pools (1 to 3 rounds), Swiss, Pools then Swiss, or none. The
+ * one list: the reader below, the API's schema and Custom's options read it, in this order. The
+ * database's `tournaments_format_shape` (0322) is its SQL twin, pinned card by card by the probe.
+ */
+export const FORMAT_STARTS = Object.freeze(['pools', 'swiss', 'pools-swiss', 'none'] as const);
+export type FormatStart = (typeof FORMAT_STARTS)[number];
+/** The bracket (S3): none, single or double elimination. One list, as `FORMAT_STARTS`. */
+export const FORMAT_ENDINGS = Object.freeze(['none', 'single_elim', 'double_elim'] as const);
+export type FormatEnding = (typeof FORMAT_ENDINGS)[number];
 
 export interface TournamentFormat {
   start: FormatStart;
@@ -60,8 +66,6 @@ export const DEFAULT_FORMAT: TournamentFormat = Object.freeze({
 const ROUNDS: readonly unknown[] = [1, 2, 3];
 const CARDS: readonly unknown[] = ['last-round', 'stage-first', 'score-first'];
 const WAYS: readonly unknown[] = ['overall', 'by-pool-place'];
-const STARTS: readonly unknown[] = ['pools', 'swiss', 'pools-swiss', 'none'];
-const ENDINGS: readonly unknown[] = ['none', 'single_elim', 'double_elim'];
 
 /** Absent (a format stored before S3), or one of `known`. */
 const absentOr = (value: unknown, known: readonly unknown[]) =>
@@ -109,8 +113,8 @@ export function tournamentFormatOf(stored: unknown): TournamentFormat {
     Array.isArray(value.cuts) &&
     value.cuts.length === (value.poolRounds as number) - 1 &&
     value.cuts.every(isCut) &&
-    absentOr(value.start, STARTS) &&
-    absentOr(value.ending, ENDINGS) &&
+    absentOr(value.start, FORMAT_STARTS) &&
+    absentOr(value.ending, FORMAT_ENDINGS) &&
     sizeOrAbsent(value.poolSize) &&
     sizeOrAbsent(value.bracketSize);
   if (!fits)

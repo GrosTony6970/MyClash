@@ -3,8 +3,9 @@
 import { useId } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import {
+  FORMAT_ENDINGS,
+  FORMAT_STARTS,
   withRounds,
-  type FormatEnding,
   type FormatStart,
   type TournamentFormat,
 } from '@myclash/types/tournament-format';
@@ -12,9 +13,6 @@ import { ENDING_WORDS, START_WORDS } from '@/lib/format-card-words';
 import { Closed } from './FormatCards';
 import { CLOSED_KEYS, closedWhy, ROUND_CHOICES, type ClosedReason } from './format-words';
 import type { TournamentFormatState } from './useTournamentFormat';
-
-const STARTS: readonly FormatStart[] = ['pools', 'swiss', 'pools-swiss', 'none'];
-const ENDINGS: readonly FormatEnding[] = ['none', 'single_elim', 'double_elim'];
 
 /**
  * Custom's own fields (ruling 64: everything that runs today): the start, the pool rounds when it is
@@ -33,7 +31,7 @@ export function CustomFields({ state }: { state: TournamentFormatState }) {
     <div className="space-y-4 rounded-md border border-border p-4">
       <Choice
         legend={t('organizer.tournaments.formatCards.custom.start')}
-        options={STARTS.map((start) => ({
+        options={FORMAT_STARTS.map((start) => ({
           value: start,
           label: t(START_WORDS[start]),
           next: withStart(start),
@@ -45,7 +43,7 @@ export function CustomFields({ state }: { state: TournamentFormatState }) {
       {format.start === 'pools' && <RoundsLine state={state} />}
       <Choice
         legend={t('organizer.tournaments.formatCards.custom.ending')}
-        options={ENDINGS.map((ending) => ({
+        options={FORMAT_ENDINGS.map((ending) => ({
           value: ending,
           label: t(ENDING_WORDS[ending]),
           next: { ...format, ending },

@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_FORMAT,
+  FORMAT_ENDINGS,
+  FORMAT_STARTS,
   formatIssues as issuesOfFormat,
   phaseOrderOf,
   tournamentFormatOf,
@@ -143,6 +145,18 @@ describe('tournamentFormatOf', () => {
       bracketSize: 16,
     };
     expect(tournamentFormatOf(stored)).toEqual(stored);
+  });
+
+  // The review of S3 (finding 5): one list each, which the API's schema and Custom read too.
+  it('reads every start and every ending of the one lists, and the lists are whole', () => {
+    expect(FORMAT_STARTS).toEqual(['pools', 'swiss', 'pools-swiss', 'none']);
+    expect(FORMAT_ENDINGS).toEqual(['none', 'single_elim', 'double_elim']);
+    for (const start of FORMAT_STARTS) {
+      expect(tournamentFormatOf({ ...DEFAULT_FORMAT, start }).start).toBe(start);
+    }
+    for (const ending of FORMAT_ENDINGS) {
+      expect(tournamentFormatOf({ ...DEFAULT_FORMAT, ending }).ending).toBe(ending);
+    }
   });
 
   it.each([
