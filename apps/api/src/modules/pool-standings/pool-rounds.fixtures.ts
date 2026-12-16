@@ -71,6 +71,29 @@ const round2Bout = (fought: boolean) =>
         winner_registration_id: null,
       };
 
+/** Round 2 with levels: Pool 3 Upper, Pool 4 Lower; its seats as the read of levels sees them. */
+const LEVELS = {
+  pools: [
+    pool('pool-3', 'r2', 2, ['chloe', 'anna'], 'upper'),
+    pool('pool-4', 'r2', 3, ['dan', 'ben'], 'lower'),
+  ],
+  seats: [
+    tierSeat('anna', 'r2', 'upper'),
+    tierSeat('ben', 'r2', 'lower'),
+    tierSeat('chloe', 'r2', 'upper'),
+    tierSeat('dan', 'r2', 'lower'),
+  ],
+  bouts: [win('m5', 'r2', 'pool-4', 'dan', 'ben')],
+};
+
+const tournamentRow = (format: unknown) => ({
+  id: 't-1',
+  ruleset_code: 'TF_v1',
+  ruleset_version: '1.0.0',
+  ruleset_config: {},
+  format_json: format,
+});
+
 function seeded(
   round2DrawnAt: string | null | 'none',
   format: unknown = null,
@@ -79,24 +102,9 @@ function seeded(
   tiered = false,
 ) {
   const two = round2DrawnAt !== 'none';
-  const round2Pools = tiered
-    ? [
-        pool('pool-3', 'r2', 2, ['chloe', 'anna'], 'upper'),
-        pool('pool-4', 'r2', 3, ['dan', 'ben'], 'lower'),
-      ]
-    : [pool('pool-3', 'r2', 2, ['chloe', 'anna'])];
+  const round2Pools = tiered ? LEVELS.pools : [pool('pool-3', 'r2', 2, ['chloe', 'anna'])];
   return mockSupabase({
-    tournaments: {
-      rows: [
-        {
-          id: 't-1',
-          ruleset_code: 'TF_v1',
-          ruleset_version: '1.0.0',
-          ruleset_config: {},
-          format_json: format,
-        },
-      ],
-    },
+    tournaments: { rows: [tournamentRow(format)] },
     phases: {
       rows: [
         ...(two
@@ -112,23 +120,14 @@ function seeded(
         ...(two ? round2Pools : []),
       ],
     },
-    pool_members: {
-      rows: tiered
-        ? [
-            tierSeat('anna', 'r2', 'upper'),
-            tierSeat('ben', 'r2', 'lower'),
-            tierSeat('chloe', 'r2', 'upper'),
-            tierSeat('dan', 'r2', 'lower'),
-          ]
-        : [],
-    },
+    pool_members: { rows: tiered ? LEVELS.seats : [] },
     matches: {
       rows: [
         win('m1', 'r1', 'pool-1', 'anna', 'ben'),
         win('m2', 'r1', 'pool-2', 'chloe', 'dan'),
         ...(two ? [round2Bout(fought2)] : []),
         ...(open ? [{ ...win('m4', 'r2', 'pool-3', 'anna', 'chloe'), status: 'scheduled' }] : []),
-        ...(tiered ? [win('m5', 'r2', 'pool-4', 'dan', 'ben')] : []),
+        ...(tiered ? LEVELS.bouts : []),
       ],
     },
     exchanges: { rows: [] },

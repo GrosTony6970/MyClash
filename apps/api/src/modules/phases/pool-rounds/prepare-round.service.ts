@@ -9,7 +9,7 @@ import { planRoundWrites } from './plan-round-writes';
 import type { PrepareRoundDto } from './pool-rounds.dto';
 import { preparePoolRound, roundPoolsOf, writePoolRound } from './pool-round-writes';
 import { roundContext } from './round-context';
-import { plannedFighters, roundSizes } from './round-field';
+import { plannedTiers, roundSizes } from './round-field';
 
 /** A plan that met a change meanwhile is made again, this many times at most. */
 const TRIES = 3;
@@ -38,7 +38,8 @@ export class PrepareRoundService {
       roundContext(db, tournamentId, round),
       countActiveRegistrations(db, tournamentId),
     ]);
-    const fighters = plannedFighters(format, stillIn, round);
+    const planned = plannedTiers(format, stillIn, round);
+    const fighters = planned.upper + planned.lower;
     const sizes = roundSizes(fighters, dto);
     const first = (await poolsBefore(db, tournamentId, round)) + 1;
     const { match_rules_id: matchRulesId } = await matchRulesetForTournament(db, tournamentId);

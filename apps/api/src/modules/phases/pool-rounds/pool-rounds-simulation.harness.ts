@@ -16,7 +16,7 @@ import {
   applyRanking,
   rankAcrossRounds,
   rankWithinPools,
-  type GoOn,
+  type RoundTie,
   type RoundTable,
 } from '@myclash/rules/results';
 import {
@@ -61,7 +61,7 @@ export interface SimRound {
   /** Who the cut before it sent on (round 1: everyone). */
   wentOn: string[];
   /** Ties at the cut before it, each decided by the pick. */
-  ties: GoOn['ties'];
+  ties: RoundTie[];
   repeatedBouts: number;
   /** The ranking over the rounds once it ended. */
   after: RankingAfter;
@@ -178,13 +178,21 @@ function playRound(
   return { table, byPool: rankWithinPools(byPool, earlier, CHAIN) };
 }
 
-/** Who goes on to `round`: the cut, and the organiser's pick when a tie waits for one. */
+/**
+ * Who goes on to `round`: the cut, and the organiser's picks, line by line, each tie given its
+ * places from the top (S2 part 3: a later line's tie shows once the line before is picked).
+ */
 function cutBefore(after: RankingAfter, format: TournamentFormat, round: PoolRound) {
   const none = new Set<string>();
-  const first = roundCut(after, format, round, none);
-  if (first.ties.length === 0) return { goOn: first, ties: [] };
-  const pick = first.ties.flatMap((tie) => tie.entrantIds.slice(0, tie.places));
-  return { goOn: roundCut(after, format, round, none, pick), ties: first.ties };
+  const picks: string[][] = [];
+  const ties: RoundTie[] = [];
+  for (;;) {
+    const field = roundCut(after, format, round, none, picks);
+    if (field.waiting === null) return { goOn: field, ties };
+    ties.push(...field.waiting.ties);
+    while (picks.length < field.waiting.part) picks.push([]);
+    picks.push(field.waiting.ties.flatMap((tie) => tie.entrantIds.slice(0, tie.places)));
+  }
 }
 
 /** The pairs that met in the rounds so far. */
@@ -210,7 +218,7 @@ export function simulateTournament(settings: SimSettings): SimTournament {
   const rounds: SimRound[] = [];
   const tables: Array<RoundTable<PoolStandingsRow>> = [];
   let wentOn = FIGHTERS.map((f) => f.entrantId);
-  let ties: GoOn['ties'] = [];
+  let ties: RoundTie[] = [];
   for (let r = 1; r <= settings.rounds; r++) {
     const round = r as PoolRound;
     const draw: RoundDrawInput = {
@@ -238,7 +246,7 @@ export function simulateTournament(settings: SimSettings): SimTournament {
     rounds.push({ round, pools, draw, wentOn, ties, repeatedBouts, after });
     if (r < settings.rounds) {
       const cut = cutBefore(after, format, (r + 1) as PoolRound);
-      wentOn = cut.goOn.entrantIds;
+      wentOn = cut.goOn.upper;
       ties = cut.ties;
     }
   }

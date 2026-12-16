@@ -26,9 +26,13 @@ function after(level = false, order = FIELD): RankingAfter {
 
 const registered = FIELD.map((id) => ({ id, tournament_id: T, status: 'registered' }));
 
-function db(round2: { drawn_at: string | null; draw?: object }, registrations = registered) {
+function db(
+  round2: { drawn_at: string | null; draw?: object },
+  registrations = registered,
+  format: unknown = TWO,
+) {
   return mockSupabase({
-    tournaments: { rows: [{ id: T, format_json: TWO, weapon: 'longsword' }] },
+    tournaments: { rows: [{ id: T, format_json: format, weapon: 'longsword' }] },
     phases: {
       rows: [
         { id: 'r1', tournament_id: T, type: 'pool', round: 1, drawn_at: null, config_json: {} },
@@ -54,12 +58,30 @@ const stateOf = async (round2: { drawn_at: string | null; draw?: object }, ranki
 describe('a round not drawn', () => {
   it('names the tie at the cut that waits for a pick', async () => {
     const state = await stateOf({ drawn_at: null }, after(true));
-    expect(state.ties).toEqual([{ poolId: null, places: 1, entrantIds: ['ben', 'cleo'] }]);
+    expect(state.ties).toEqual([
+      { poolId: null, places: 1, entrantIds: ['ben', 'cleo'], into: 'upper', part: 0 },
+    ]);
     expect(state.agrees).toBeNull();
   });
 
   it('no tie: nothing to pick', async () => {
     expect((await stateOf({ drawn_at: null }, after())).ties).toEqual([]);
+  });
+
+  // S2 part 3: Ann alone goes Upper, then one Lower: Ben and Cleo level at the Lower line.
+  it('a tie at the Lower line names its line and its part', async () => {
+    const tiered = {
+      ...TWO,
+      cuts: [{ goOn: 1, by: 'overall', tiers: { lower: 1, back: { way: 'places' } } }],
+    };
+    const states = await poolRoundStates(
+      db({ drawn_at: null }, registered, tiered).service as never,
+      async () => after(true),
+      T,
+    );
+    expect(states[1]!.ties).toEqual([
+      { poolId: null, places: 1, entrantIds: ['ben', 'cleo'], into: 'lower', part: 1 },
+    ]);
   });
 });
 

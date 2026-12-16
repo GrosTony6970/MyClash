@@ -8,7 +8,7 @@
  * written in them. The Zod schema of a save is the API's (`events/tournament-format.ts`), pinned to
  * this interface: this subpath holds no Zod, so a screen can import it.
  */
-import type { PoolRound, RankingCard, RoundCut } from '@myclash/rules/pad';
+import type { PoolRound, PoolTier, RankingCard, RoundCut } from '@myclash/rules/pad';
 
 export type {
   GoOnBy,
@@ -98,6 +98,10 @@ export interface PoolRoundTie {
   poolId: string | null;
   places: number;
   entrantIds: string[];
+  /** Its line (S2 part 3): the level those who win the places go into (Upper, or all of the round). */
+  into: PoolTier;
+  /** The part of the read whose pick it is: the draw sends one pick per part (`tiePicks`). */
+  part: number;
 }
 
 /**
@@ -132,11 +136,15 @@ export interface PoolRoundState {
   started: boolean;
   /** Its Pools in order, as the Pools page lists a round that is prepared (spec, "Pools page"). */
   poolLines: PoolLine[];
+  /** A round with levels (S2 part 3): its Upper and Lower Fighters, planned or drawn; else null. */
+  tiers: { upper: number; lower: number } | null;
 }
 
 /** One Pool of a round: its seats (planned, before the draw), the piste and start of its first bout. */
 export interface PoolLine {
   name: string;
+  /** Its level (0320); null in a round without levels. */
+  tier: PoolTier | null;
   seats: number;
   piste: string | null;
   startsAt: string | null;

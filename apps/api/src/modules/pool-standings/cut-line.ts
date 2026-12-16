@@ -29,6 +29,9 @@ export async function cutLine(
     deps.rankingAfter(tournamentId, round),
     outSinceByEntrantOf(deps.db, tournamentId, 'individual'),
   ]);
-  const goOn = roundCut(after, format, (round + 1) as PoolRound, new Set(out.keys()));
+  // The first part's line (Task 11 draws one line per part).
+  const goOn = roundCut(after, format, (round + 1) as PoolRound, new Set(out.keys())).parts[0]
+    ?.goOn;
+  if (!goOn) return null;
   return { round, lastRank: goOn.lastRank, poolPlaces: goOn.poolPlaces, final: after.roundOver };
 }

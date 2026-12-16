@@ -24,6 +24,7 @@ const state = (
   boutsWithoutTime: [],
   started,
   poolLines: [],
+  tiers: null,
 });
 
 describe('the format form', () => {

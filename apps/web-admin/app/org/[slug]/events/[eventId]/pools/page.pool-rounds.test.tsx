@@ -68,7 +68,10 @@ const round2 = (over: Partial<PoolRoundState>): PoolRoundState => ({
   repeatedBouts: null,
   boutsWithoutTime: [],
   started: false,
-  poolLines: [{ name: 'Pool 2', seats: 2, piste: 'Piste 1', startsAt: '2026-12-19T12:30:00Z' }],
+  tiers: null,
+  poolLines: [
+    { name: 'Pool 2', tier: null, seats: 2, piste: 'Piste 1', startsAt: '2026-12-19T12:30:00Z' },
+  ],
   ...over,
 });
 const ROUND1 = { ...round2({}), round: 1, state: 'drawn' as const, boutsLeftBefore: null };
@@ -225,7 +228,13 @@ describe('a Tournament of two pool rounds', () => {
   });
 
   it('a tie at the cut: the draw waits for the pick, which goes with it', async () => {
-    const tie = { poolId: 'p1', places: 1, entrantIds: ['side-Ben', 'side-Cleo'] };
+    const tie = {
+      poolId: 'p1',
+      places: 1,
+      entrantIds: ['side-Ben', 'side-Cleo'],
+      into: 'upper' as const,
+      part: 0,
+    };
     serve({ round2: round2({ ties: [tie] }) });
     await openPage('round=2');
     expect(text()).toContain('Pool 1, level for the last places: pick 1');

@@ -1,11 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { PickDoesNotFit } from '@myclash/rules/results';
+import { PickDoesNotFit, type StepField } from '@myclash/rules/results';
 import type {
   PoolLine,
   PoolRound,
   PoolRoundAgreement,
   PoolRoundState,
   PoolRoundTie,
+  PoolTier,
   TournamentFormat,
 } from '@myclash/types/tournament-format';
 import type { RankingAfter } from '../../pool-standings/pool-rounds.service';
@@ -22,7 +23,7 @@ import {
 import { outSinceByEntrantOf } from '../out-entrants';
 import { roundAgreement } from './round-agreement';
 import { roundCut } from './round-cut';
-import { plannedFighters } from './round-field';
+import { plannedTiers } from './round-field';
 
 /** The ranking after a round: `PoolRoundsService.rankingAfter`. */
 export type RankingAfterRead = (tournamentId: string, round: PoolRound) => Promise<RankingAfter>;
@@ -35,6 +36,7 @@ const STARTED: readonly string[] = ['running', 'paused', 'completed'];
 interface PoolRow {
   name: string;
   sort_order: number | null;
+  tier: PoolTier | null;
   pool_members: Array<{ registration_id: string | null }> | null;
   matches: Array<{
     match_number_label: string | null;
@@ -81,9 +83,7 @@ export async function poolRoundStates(
       return {
         round,
         state: !phase ? 'missing' : drawn ? 'drawn' : 'prepared',
-        fighters: drawn
-          ? pools.reduce((n, pool) => n + (pool.pool_members ?? []).length, 0)
-          : plannedFighters(format, stillIn, round),
+        ...fightersOf(format, stillIn, round, drawn ? pools : null),
         pools: pools.length,
         boutsLeftBefore,
         ties,
@@ -131,18 +131,54 @@ async function cutState(
   if (!after.roundOver) return { ties: [], agrees: null };
   if (!at.phase || !isDrawn(at.phase)) {
     const cut = roundCut(after, at.format, at.round, at.out);
-    return { ties: cut.ties, agrees: null };
+    return { ties: waitingTies(cut), agrees: null };
   }
   const { field, tiePick } = drawRecordOf(at.phase);
   const drawn = new Set(field);
   const out = new Set([...at.out].filter((id) => !drawn.has(id)));
   try {
-    const cut = roundCut(after, at.format, at.round, out, tiePick);
-    return { ties: [], agrees: roundAgreement(field, cut.ties.length > 0 ? null : cut.entrantIds) };
+    // A part 2 draw stored one pick: the pick of the first part (Task 7 stores one per part).
+    const cut = roundCut(after, at.format, at.round, out, [tiePick]);
+    const now = cut.waiting === null ? [...cut.upper, ...cut.lower] : null;
+    return { ties: [], agrees: roundAgreement(field, now) };
   } catch (error) {
     if (!(error instanceof PickDoesNotFit)) throw error;
     return { ties: [], agrees: roundAgreement(field, null) };
   }
+}
+
+/** The ties that wait for a pick, with their line: the one waiting part's, or none. */
+function waitingTies(cut: StepField): PoolRoundTie[] {
+  const waiting = cut.waiting;
+  if (waiting === null) return [];
+  return waiting.ties.map((tie) => ({ ...tie, into: waiting.into, part: waiting.part }));
+}
+
+/**
+ * A round's Fighters, and in a round with levels (the cut before it has them, S2 part 3) its Upper
+ * and Lower ones: seated once drawn (`pools`), planned before.
+ */
+function fightersOf(
+  format: TournamentFormat,
+  stillIn: number,
+  round: PoolRound,
+  pools: readonly PoolRow[] | null,
+): Pick<PoolRoundState, 'fighters' | 'tiers'> {
+  const planned = plannedTiers(format, stillIn, round);
+  const fighters = pools
+    ? pools.reduce((n, pool) => n + (pool.pool_members ?? []).length, 0)
+    : planned.upper + planned.lower;
+  const tiers = pools ? seatsByTier(pools) : planned;
+  return { fighters, tiers: round > 1 && format.cuts[round - 2]?.tiers ? tiers : null };
+}
+
+/** A drawn round's Fighters by the level of their Pool. */
+function seatsByTier(pools: readonly PoolRow[]): { upper: number; lower: number } {
+  const count = (tier: PoolTier) =>
+    pools
+      .filter((pool) => pool.tier === tier)
+      .reduce((n, pool) => n + (pool.pool_members ?? []).length, 0);
+  return { upper: count('upper'), lower: count('lower') };
 }
 
 async function weaponOf(db: SupabaseClient, tournamentId: string): Promise<string | null> {
@@ -160,7 +196,7 @@ async function poolsOf(db: SupabaseClient, phaseId: string): Promise<PoolRow[]> 
   const { data, error } = await db
     .from('pools')
     .select(
-      'name, sort_order, pool_members(registration_id), matches(match_number_label, scheduled_at, status, lices(name))',
+      'name, sort_order, tier, pool_members(registration_id), matches(match_number_label, scheduled_at, status, lices(name))',
     )
     .eq('phase_id', phaseId)
     .order('sort_order', { ascending: true });
@@ -193,6 +229,7 @@ function poolLineOf(pool: PoolRow): PoolLine {
     .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))[0];
   return {
     name: pool.name,
+    tier: pool.tier ?? null,
     seats: bouts.length === 0 && members === 0 ? 0 : seats,
     piste: first?.lices?.name ?? null,
     startsAt: first?.scheduled_at ?? null,

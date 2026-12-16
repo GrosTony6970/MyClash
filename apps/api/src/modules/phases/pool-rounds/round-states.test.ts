@@ -45,9 +45,9 @@ const POOLS = [
   },
 ];
 
-function db() {
+function db(format: unknown = THREE, pools: unknown[] = POOLS) {
   return mockSupabase({
-    tournaments: { rows: [{ id: T, format_json: THREE, weapon: 'longsword' }] },
+    tournaments: { rows: [{ id: T, format_json: format, weapon: 'longsword' }] },
     phases: {
       rows: [
         { id: 'r1', tournament_id: T, type: 'pool', round: 1, drawn_at: null, config_json: {} },
@@ -61,7 +61,7 @@ function db() {
         status: 'registered',
       })),
     },
-    pools: { rows: POOLS },
+    pools: { rows: pools as never },
     matches: {
       rows: [
         { id: 'm1', phase_id: 'r1', status: 'completed' },
@@ -70,6 +70,43 @@ function db() {
     },
   });
 }
+
+// S2 part 3: the levels after round 1, 2 Upper and the 3 others Lower (Eve included).
+describe('poolRoundStates with levels', () => {
+  it('a round with levels says its Upper and Lower Fighters, planned; others say none', async () => {
+    const tiered = {
+      ...THREE,
+      cuts: [
+        { goOn: 2, by: 'overall', tiers: { lower: null, back: { way: 'places' } } },
+        THREE.cuts[1],
+      ],
+    };
+    const notOver = async () => ({ roundOver: false }) as never;
+    const states = await poolRoundStates(db(tiered).service as never, notOver, T);
+    expect(states.map((s) => [s.round, s.tiers, s.fighters])).toEqual([
+      [1, null, 4],
+      [2, { upper: 2, lower: 3 }, 5],
+      // Places only: round 3 comes from round 2's Upper level alone.
+      [3, null, 2],
+    ]);
+  });
+
+  it("a prepared Pool's line says its level", async () => {
+    const tiered = {
+      ...THREE,
+      cuts: [
+        { goOn: 2, by: 'overall', tiers: { lower: null, back: { way: 'places' } } },
+        THREE.cuts[1],
+      ],
+    };
+    const pools = [POOLS[0]!, { ...POOLS[1]!, tier: 'lower' }];
+    const notOver = async () => ({ roundOver: false }) as never;
+    const states = await poolRoundStates(db(tiered, pools).service as never, notOver, T);
+    expect(states[1]!.poolLines.map((line) => [line.name, line.tier])).toEqual([
+      ['Pool 2', 'lower'],
+    ]);
+  });
+});
 
 describe('poolRoundStates', () => {
   it('round 1 drawn (its seated Fighters), round 2 prepared, round 3 missing', async () => {
@@ -97,13 +134,21 @@ describe('poolRoundStates', () => {
     expect(states.map((s) => s.started)).toEqual([true, false, false]);
     // A drawn Pool counts its seats; a prepared one the round-robin its bouts were made for.
     expect(states.map((s) => s.poolLines)).toEqual([
-      [{ name: 'Pool 1', seats: 4, piste: 'Piste 1', startsAt: '2026-12-19T09:00:00Z' }],
-      [{ name: 'Pool 2', seats: 2, piste: null, startsAt: null }],
+      [
+        {
+          name: 'Pool 1',
+          tier: null,
+          seats: 4,
+          piste: 'Piste 1',
+          startsAt: '2026-12-19T09:00:00Z',
+        },
+      ],
+      [{ name: 'Pool 2', tier: null, seats: 2, piste: null, startsAt: null }],
       [],
     ]);
     // The double ignores projections: a status left out of the read would read as not started.
     expect(selectsFor(supabase.from, 'pools')).toContain(
-      'name, sort_order, pool_members(registration_id), matches(match_number_label, scheduled_at, status, lices(name))',
+      'name, sort_order, tier, pool_members(registration_id), matches(match_number_label, scheduled_at, status, lices(name))',
     );
   });
 });

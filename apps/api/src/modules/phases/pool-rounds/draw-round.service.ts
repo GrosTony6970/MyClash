@@ -126,7 +126,7 @@ export class DrawRoundService {
     }
     let cut;
     try {
-      cut = roundCut(after, format, round, new Set(out.keys()), tiePick);
+      cut = roundCut(after, format, round, new Set(out.keys()), tiePick && [tiePick]);
     } catch (error) {
       if (!(error instanceof PickDoesNotFit)) throw error;
       throw new ConflictException({
@@ -134,14 +134,14 @@ export class DrawRoundService {
         message: 'The names picked no longer fit the tie at the cut: read the round again.',
       });
     }
-    if (cut.ties.length > 0) {
+    if (cut.waiting !== null) {
       throw new ConflictException({
         code: 'tie_at_cut',
         message: 'Fighters are level at the last place that goes on: pick who goes on first.',
         ties: tieWords(after, cut),
       });
     }
-    return cut.entrantIds;
+    return cut.upper;
   }
 
   /** The draw and its one write, planned again on a change meanwhile. */
