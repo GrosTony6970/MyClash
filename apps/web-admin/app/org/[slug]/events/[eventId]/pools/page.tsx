@@ -32,6 +32,7 @@ import { RegenerateConfirms } from './RegenerateConfirms';
 import { refusalSentence } from './_rounds/round-actions';
 import { namesOf } from './_rounds/round-names';
 import { PreparedPools } from './_rounds/PreparedPools';
+import { PoolLevel } from './_rounds/PoolLevel';
 import { ReserveButton } from './_rounds/ReserveButton';
 import { RoundBeforeWatch } from './_rounds/RoundBeforeWatch';
 import { RoundNotices } from './_rounds/RoundNotices';
@@ -71,6 +72,8 @@ import type { PoolSeat } from '@myclash/types/pool-standings';
 interface Pool {
   id: string;
   name: string;
+  /** Its level in a round with levels (S2 part 3), null in any other. */
+  tier?: 'upper' | 'lower' | null;
   members: PoolMemberSeat[];
 }
 
@@ -889,6 +892,7 @@ export default function PoolsPage() {
                             {pool.name}
                           </button>
                         )}
+                        <PoolLevel tier={pool.tier} />
                         <span className="text-xs text-muted">
                           {t(pool.members.length === 1 ? words.countOne : words.countMany, {
                             count: pool.members.length,

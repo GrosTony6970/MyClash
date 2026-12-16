@@ -64,6 +64,8 @@ export interface World {
   /** The writes' answers, by "METHOD path". */
   writes?: Record<string, unknown[]>;
   reserve?: unknown;
+  /** Pool 2's level, in a round with levels (S2 part 3). */
+  p2Tier?: 'upper' | 'lower';
 }
 
 export function serve(w: World = {}) {
@@ -90,7 +92,13 @@ export function serve(w: World = {}) {
             round: 1,
             members: ['Ada', 'Ben', 'Cleo', 'Dan'].map((n) => seat(n)),
           },
-          { id: 'p2', name: 'Pool 2', round: 2, members: drawn ? [seat('Ada'), seat('Ben')] : [] },
+          {
+            id: 'p2',
+            name: 'Pool 2',
+            round: 2,
+            tier: w.p2Tier ?? null,
+            members: drawn ? [seat('Ada'), seat('Ben')] : [],
+          },
         ],
       },
       '/api/v1/tournaments/t1/unassigned-fighters': [],

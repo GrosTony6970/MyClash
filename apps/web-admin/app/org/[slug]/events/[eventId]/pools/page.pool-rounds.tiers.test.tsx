@@ -86,6 +86,17 @@ describe('a Tournament of two pool rounds, with levels (S2 part 3)', () => {
 describe('round 2 drawn, with levels', () => {
   const DRAWN = round2({ state: 'drawn', repeatedBouts: 1 });
 
+  // The closing look found the drawn Pool's card naming no level.
+  it.each([
+    ['en', 'Lower level'],
+    ['fr', 'Niveau inférieur'],
+  ] as const)("a drawn Pool's card names its level (%s)", async (locale, level) => {
+    serve({ round2: DRAWN, p2Tier: 'lower' });
+    await openPage('round=2', locale);
+    const card = button('Pool 2').parentElement!;
+    expect(card.textContent).toContain(level);
+  });
+
   // S2 part 3, decision 59: Ada's Upper seat; Cleo moves up from Pool 6, Eve takes her seat.
   it.each([
     ['en', 'Cleo moves up from Pool 6 into the seat and the bouts of Ada. Eve (place 7) takes'],
