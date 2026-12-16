@@ -73,6 +73,8 @@ export const notices = {
     goOnWhen: 'Vous passez au tour de poules {round} : {pool}, {when}.',
     goOnOnWhen: 'Vous passez au tour de poules {round} : {pool}, {piste}, {when}.',
     over: 'Le tour de poules {before} est terminé : vous êtes {place} sur {count}.',
+    poolUpper: '{pool} (niveau supérieur)',
+    poolLower: '{pool} (niveau inférieur)',
   },
   newEvent: {
     subject: '{organiser} a publié {event}',

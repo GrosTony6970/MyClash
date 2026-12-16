@@ -27,6 +27,15 @@ const LANGUAGES = [
 
 /** A value each language writes its own way: a date. */
 export type PerLanguage = Record<(typeof LANGUAGES)[number][0], string>;
+
+/** A value each language writes from its own text: "Pool 5 (Upper)". */
+export const inEachLanguage = (
+  key: NoticeKey,
+  values: Record<string, string | number>,
+): PerLanguage =>
+  Object.fromEntries(
+    LANGUAGES.map(([language, say]) => [language, say(key, values)]),
+  ) as PerLanguage;
 type Values = Record<string, string | number | Word | PerLanguage>;
 
 export interface NoticeText {

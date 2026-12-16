@@ -282,7 +282,7 @@ describe('the public Pool composition', () => {
     await membersOf('teams');
 
     expect(selectsFor(db.from, 'pools')).toEqual([
-      'id, name, phase_id, pool_members(registration_id, team_id, seed, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url))',
+      'id, name, tier, phase_id, pool_members(registration_id, team_id, seed, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url))',
     ]);
   });
 

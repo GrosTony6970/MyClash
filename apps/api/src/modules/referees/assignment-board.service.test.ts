@@ -181,6 +181,8 @@ interface BoardReadOptions {
   failing?: FailingRead;
   /** The pure referee's profile name, when a test needs another one. */
   pureRefereeName?: { given_name: string; family_name: string };
+  /** The Pool's level, in a round with levels (S2 part 3). */
+  poolTier?: 'upper' | 'lower';
 }
 
 /**
@@ -219,6 +221,7 @@ function queueBoardReads(assignments: unknown[] = [], options: BoardReadOptions 
             id: 'pool-1',
             phase_id: 'phase-1',
             name: 'Pool 1',
+            tier: options.poolTier ?? null,
             pool_members: [
               {
                 registration_id: 'reg-fighter-ref',
@@ -339,6 +342,18 @@ describe('AssignmentBoardService', () => {
       ]),
     );
     expect(board.missingSlots.length).toBeGreaterThanOrEqual(0);
+  });
+
+  // S2 part 3, Task 14: the card names the Pool's level; a Pool with none sends null.
+  it.each([
+    { tier: 'lower' as const, sent: 'lower' },
+    { tier: undefined, sent: null },
+  ])('a Pool of level $tier sends poolTier $sent', async ({ tier, sent }) => {
+    queueBoardReads([], { poolTier: tier });
+
+    const board = await service.getBoard('event-1');
+
+    expect(board.pools[0]!.poolTier).toBe(sent);
   });
 
   it('sends a blank name for a candidate nobody named, never their id (X2)', async () => {
@@ -578,7 +593,7 @@ describe('AssignmentBoardService', () => {
 
       // Each bout's status too: a voided bout leaves the Pool's span (call 19).
       expect(selectsFor(fromMock as never, 'pools')).toEqual([
-        'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status)',
+        'id, phase_id, name, tier, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status)',
       ]);
     });
 

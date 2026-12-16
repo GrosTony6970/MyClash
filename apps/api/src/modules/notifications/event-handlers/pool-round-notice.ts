@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { PoolRound } from '@myclash/types/tournament-format';
+import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import { isPublicTournamentEmbed } from '../../../common/auth/competition-visibility';
 import { databaseFailed } from '../../../common/database-failed';
 import type {
@@ -14,9 +14,13 @@ import { sessionWhen } from '../notice-texts/session-when';
 
 const logger = new Logger('PoolRoundNotice');
 
-/** Where a Fighter sits in a drawn round: her Pool, and the piste and start of her first bout. */
+/**
+ * Where a Fighter sits in a drawn round: her Pool and its level (S2 part 3; null in a round with
+ * no levels), and the piste and start of her first bout.
+ */
 export interface SeatWords {
   pool: string;
+  tier: PoolTier | null;
   piste: string | null;
   at: string | null;
 }
@@ -45,6 +49,7 @@ interface RoundRow {
 
 interface PoolRow {
   name: string;
+  tier: PoolTier | null;
   pool_members: Array<{ registration_id: string | null }> | null;
   matches: Array<{
     red_registration_id: string | null;
@@ -62,7 +67,7 @@ export async function seatWordsOf(
   const { data, error } = await db
     .from('pools')
     .select(
-      'name, pool_members(registration_id), matches(red_registration_id, blue_registration_id, scheduled_at, lices(name))',
+      'name, tier, pool_members(registration_id), matches(red_registration_id, blue_registration_id, scheduled_at, lices(name))',
     )
     .eq('phase_id', phaseId);
   if (error) throw databaseFailed('the read of pools', error);
@@ -75,6 +80,7 @@ export async function seatWordsOf(
         .sort((a, b) => (a.scheduled_at ?? '￿').localeCompare(b.scheduled_at ?? '￿'))[0];
       seats.set(id, {
         pool: pool.name,
+        tier: pool.tier ?? null,
         piste: first?.lices?.name ?? null,
         at: first?.scheduled_at ?? null,
       });
@@ -84,7 +90,7 @@ export async function seatWordsOf(
 }
 
 const sameSeat = (a: SeatWords | undefined, b: SeatWords): boolean =>
-  a !== undefined && a.pool === b.pool && a.piste === b.piste && a.at === b.at;
+  a !== undefined && a.pool === b.pool && a.tier === b.tier && a.piste === b.piste && a.at === b.at;
 
 /**
  * The message at the draw of pool round 2 or 3 (S2 part 2, Task 14; spec "The message at the

@@ -265,7 +265,7 @@ import { lastRoundGate, lastRoundSeating, tiersSeatingRefusal } from './last-rou
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
-import type { PoolRound } from '@myclash/types/tournament-format';
+import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import {
   formatOfTournament,
   phaseOfRound,
@@ -1573,7 +1573,7 @@ export class PhasesService {
       .select(
         // 0083 retired registrations.fighter_id; identity flows via
         // persons.global_person_id. A seat holds a Registration or a team (0282).
-        'id, name, sort_order, phase_id, pool_members(registration_id, team_id, seed, registrations(id, persons(given_name, family_name, clubs(name), hema_ratings_id, global_persons(hema_ratings_id))), teams(id, name, color, logo_url))',
+        'id, name, tier, sort_order, phase_id, pool_members(registration_id, team_id, seed, registrations(id, persons(given_name, family_name, clubs(name), hema_ratings_id, global_persons(hema_ratings_id))), teams(id, name, color, logo_url))',
       )
       .in('phase_id', [...roundOfPhase.keys()])
       .order('sort_order', { ascending: true });
@@ -1589,6 +1589,7 @@ export class PhasesService {
         id: pool['id'],
         name: pool['name'],
         round: roundOfPhase.get(pool['phase_id'] as string) ?? 1,
+        tier: (pool['tier'] as PoolTier | null) ?? null,
         // By seed: an embed has no order, and a draw of round 2 writes its seats in another.
         members: ((pool['pool_members'] ?? []) as Array<Record<string, unknown>>)
           .map((member) => ({
@@ -3554,6 +3555,8 @@ export class PhasesService {
       poolName: string;
       /** The pool round the Pool is in (0313). */
       round: PoolRound;
+      /** Its level in a round with levels (S2 part 3), null in any other. */
+      tier: PoolTier | null;
       /** Pool-scope referee defaults — the pool's crew, not a per-match override. */
       referees: Array<{ role: string; roleLabel: string; roleColor: string; name: string }>;
       /** Distinct pistes this pool's matches run on. A pool is NOT pinned to one. */
@@ -3588,7 +3591,7 @@ export class PhasesService {
     // 2. Get pools ordered by sort_order
     const { data: pools, error: poolsErr } = await this.supabase.service
       .from('pools')
-      .select('id, name, sort_order, phase_id')
+      .select('id, name, tier, sort_order, phase_id')
       .in('phase_id', phaseIds)
       .order('sort_order', { ascending: true });
     if (poolsErr) throw databaseFailed('the read of pools', poolsErr);
@@ -3766,7 +3769,13 @@ export class PhasesService {
     }
 
     return (
-      (pools ?? []) as Array<{ id: string; name: string; sort_order: number; phase_id: string }>
+      (pools ?? []) as Array<{
+        id: string;
+        name: string;
+        tier: PoolTier | null;
+        sort_order: number;
+        phase_id: string;
+      }>
     ).map((pool) => {
       const poolNumber = pool.sort_order + 1;
       const poolMatches = matchesByPool.get(pool.id) ?? [];
@@ -3774,6 +3783,7 @@ export class PhasesService {
         poolId: pool.id,
         poolName: pool.name,
         round: roundOfPhase.get(pool.phase_id) ?? 1,
+        tier: pool.tier ?? null,
         // Pool-scope defaults only. The per-match merge belongs on the rows:
         // projecting it here would put one match's override in a header that
         // does not describe every match under it.

@@ -19,7 +19,8 @@
  */
 
 import { Injectable, Logger } from '@nestjs/common';
-import { LAST_ROUND_POOL_SELECT, lastRoundPoolNames } from '../phases/last-round-pool';
+import { LAST_ROUND_POOL_SELECT, lastRoundSeats } from '../phases/last-round-pool';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import {
   asEventKind,
   asPhotoMode,
@@ -78,6 +79,8 @@ export interface MyEventTournament {
   registered: boolean;
   registrationId: string | null;
   poolName: string | null;
+  /** Her own Pool's level in a round with levels (S2 part 3); null otherwise, and for a team seat. */
+  poolTier: PoolTier | null;
   /**
    * Swiss progress for this fighter's tournament: how many rounds are done out
    * of how many are configured. Null when the tournament has no Swiss phase.
@@ -541,6 +544,7 @@ export class MeEventsService {
         registered: Boolean(reg ?? seat),
         registrationId: reg?.id ?? null,
         poolName: (reg ?? seat)?.poolName ?? null,
+        poolTier: reg?.poolTier ?? null,
         swissRoundsCompleted: swissByTournament.get(t.id)?.completed ?? null,
         swissRoundCount: swissByTournament.get(t.id)?.total ?? null,
         seed: reg?.seed ?? null,
@@ -1042,6 +1046,7 @@ export class MeEventsService {
       seed: number | null;
       bibNumber: number | null;
       poolName: string | null;
+      poolTier: PoolTier | null;
     }>
   > {
     if (personIds.length === 0) return [];
@@ -1058,6 +1063,7 @@ export class MeEventsService {
       seed: (r['seed'] as number | null) ?? null,
       bibNumber: (r['bib_number'] as number | null) ?? null,
       poolName: null as string | null,
+      poolTier: null as PoolTier | null,
     }));
 
     // Resolve each registration's pool (if any) via pool_members → pools: the Pool of the last
@@ -1069,8 +1075,11 @@ export class MeEventsService {
         .select(LAST_ROUND_POOL_SELECT)
         .in('registration_id', regIds);
       if (membersError) throw new Error(`My events: Pools not read: ${membersError.message}`);
-      const poolByReg = lastRoundPoolNames(Array.isArray(members) ? (members as Row[]) : []);
-      for (const r of regs) r.poolName = poolByReg.get(r.id) ?? null;
+      const poolByReg = lastRoundSeats(Array.isArray(members) ? (members as Row[]) : []);
+      for (const r of regs) {
+        r.poolName = poolByReg.get(r.id)?.name ?? null;
+        r.poolTier = poolByReg.get(r.id)?.tier ?? null;
+      }
     }
     return regs;
   }

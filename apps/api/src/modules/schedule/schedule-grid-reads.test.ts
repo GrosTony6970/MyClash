@@ -151,7 +151,7 @@ describe('the lookups by id', () => {
     });
     const pools = await readPools(db.service as never, ids);
     expect(pools.size).toBe(201);
-    expect(selectsFor(db.from, 'pools')).toEqual(Array(2).fill('id, name, sort_order'));
+    expect(selectsFor(db.from, 'pools')).toEqual(Array(2).fill('id, name, tier, sort_order'));
     expect(
       filtersFor(db.from, 'pools', 'in').map((a) => [a[0], (a[1] as string[]).length]),
     ).toEqual([

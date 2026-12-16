@@ -240,13 +240,13 @@ describe('ScheduleGridService', () => {
           blue_registration_id: null,
         },
       ],
-      pools: [{ id: 'pool-1', name: 'Pool A', sort_order: 0 }],
+      pools: [{ id: 'pool-1', name: 'Pool A', tier: 'upper', sort_order: 0 }],
     });
 
     const result = await service.listEventSchedule('event-1', anyCaller);
     expect(result).toHaveLength(1);
     expect(result[0]!.roundCode).toBe('LSW-P1-M1');
-    expect(result[0]!.poolName).toBe('Pool A');
+    expect([result[0]!.poolName, result[0]!.poolTier]).toEqual(['Pool A', 'upper']); // S2 part 3
   });
 
   // bracket_size lives on phases.config_json (jsonb), NOT on tournaments —

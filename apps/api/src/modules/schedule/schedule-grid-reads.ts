@@ -5,6 +5,7 @@ import { READ_PAGE, inListChunks } from '../../common/postgrest-in-list';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { readEveryRowInChunks } from '../../common/read-every-row-in-chunks';
 import { databaseFailed } from '../../common/database-failed';
+import type { PoolTier } from '@myclash/types/tournament-format';
 
 /**
  * The schedule board's reads (ruling 1138). PostgREST cuts a read at 1,000 rows and says nothing,
@@ -44,6 +45,7 @@ export interface MatchRow {
 export interface PoolRow {
   id: string;
   name: string;
+  tier: PoolTier | null;
   sort_order: number | null;
 }
 
@@ -170,13 +172,13 @@ async function readInPieces<T>(
   return rows;
 }
 
-/** Pool name and order feed the canonical roundCode and the per-pool tint. */
+/** Pool name and order feed the canonical roundCode and the per-pool tint; its level, the card. */
 export async function readPools(
   db: SupabaseClient,
   ids: readonly string[],
 ): Promise<Map<string, PoolRow>> {
   const rows = await readInPieces<PoolRow>(ids, 'the read of pools', (piece) =>
-    db.from('pools').select('id, name, sort_order').in('id', piece).limit(piece.length),
+    db.from('pools').select('id, name, tier, sort_order').in('id', piece).limit(piece.length),
   );
   return new Map(rows.map((p) => [p.id, p]));
 }

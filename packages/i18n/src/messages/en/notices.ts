@@ -79,6 +79,9 @@ export const notices = {
     goOnWhen: 'You go on to pool round {round}: {pool}, {when}.',
     goOnOnWhen: 'You go on to pool round {round}: {pool}, {piste}, {when}.',
     over: 'Pool round {before} is over: you are {place} of {count}.',
+    // A Pool of a round with levels (S2 part 3).
+    poolUpper: '{pool} (Upper)',
+    poolLower: '{pool} (Lower)',
   },
   newEvent: {
     subject: '{organiser} published {event}',

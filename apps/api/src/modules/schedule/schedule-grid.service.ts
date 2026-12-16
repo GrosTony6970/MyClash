@@ -269,6 +269,7 @@ export class ScheduleGridService {
         poolId: m.pool_id,
         poolName: pool?.name ?? null,
         poolRound: m.pool_id ? (phase?.round ?? 1) : null,
+        poolTier: pool?.tier ?? null,
         phaseId: m.phase_id,
         tournamentId: phase?.tournament_id ?? null,
         outcome: boardOutcome(m),

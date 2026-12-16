@@ -188,8 +188,11 @@ describe('PeopleContextService.enrich', () => {
       error: null,
     });
     // pool_members
+    // Pool A is round 2's Lower Pool (S2 part 3, Task 14).
     queue('pool_members', {
-      data: [{ registration_id: 'r-1', pools: { name: 'Pool A' } }],
+      data: [
+        { registration_id: 'r-1', pools: { name: 'Pool A', tier: 'lower', phases: { round: 2 } } },
+      ],
       error: null,
     });
 
@@ -226,6 +229,7 @@ describe('PeopleContextService.enrich', () => {
       event: { id: 'e-1', name: 'Spring Open', slug: 'spring-open' },
       tournament: { id: 't-1', name: 'Longsword Open', slug: 'longsword-open' },
       poolName: 'Pool A',
+      poolTier: 'lower',
       rank: 2,
       finalRank: null,
       currentMatch: null,

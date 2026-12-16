@@ -132,7 +132,7 @@ export const fighterMatch = (
   id: string,
   override: number | null,
   tournamentStatus = 'published',
-  pool: { id: string; name: string } | null = null,
+  pool: { id: string; name: string; tier?: 'upper' | 'lower' } | null = null,
 ) => ({
   id,
   match_number_label: id,
@@ -149,7 +149,7 @@ export const fighterMatch = (
   match_rules: { ruleset_config: {} },
   red_registration_id: 'reg-1',
   blue_registration_id: 'reg-2',
-  pools: pool ? { name: pool.name } : null,
+  pools: pool ? { name: pool.name, tier: pool.tier ?? null } : null,
   lice_id: `lice-${id}`,
   lices: null,
   phases: {

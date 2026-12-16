@@ -6,7 +6,7 @@
  * never from a name typed by hand.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
+import { selectsFor, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { makeService, pool, seat, T } from './phases.pool-faults.fixtures';
 
 afterEach(() => vi.restoreAllMocks());
@@ -99,6 +99,30 @@ describe('the Pool lists, over two rounds', () => {
     expect(answer.pools.map((p) => [p.name, p.round])).toEqual(
       EIGHT_POOLS.map((p, n) => [p.name, n < 4 ? 1 : 2]),
     );
+  });
+
+  // S2 part 3, Task 14: round 2's Pools 5 and 6 are Upper, 7 and 8 Lower.
+  it('both lists name each Pool its level, read from the Pool', async () => {
+    const levelled = EIGHT_POOLS.map((p, n) => ({
+      ...p,
+      tier: n < 4 ? null : n < 6 ? 'upper' : 'lower',
+    }));
+    const { service, supabase } = makeService({
+      phases: TWO_ROUNDS,
+      pools: { rows: levelled },
+      registrations: { rows: [] },
+      vw_tournament_query_matches: { rows: [] },
+    });
+
+    const matchesTab = await service.listPoolsWithMatches(T);
+    const answer = await service.listTournamentPools(T);
+
+    const tiers = levelled.map((p) => p.tier);
+    expect(matchesTab.map((p) => p.tier)).toEqual(tiers);
+    expect(answer.pools.map((p) => p.tier)).toEqual(tiers);
+    const selects = selectsFor(supabase.from, 'pools').filter((s) => s.includes('name'));
+    expect(selects).toHaveLength(2);
+    for (const select of selects) expect(select).toMatch(/^id, name, tier, /);
   });
 
   it("lists a Pool's seats by seed, whatever order the draw wrote them in", async () => {

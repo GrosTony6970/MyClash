@@ -1,3 +1,5 @@
+import type { PoolTier } from '@myclash/types/tournament-format';
+
 /** One row of `GET /events/:eventId/schedule`, as `ScheduleGridService` builds it. */
 export interface ScheduleGridMatch {
   id: string;
@@ -50,6 +52,8 @@ export interface ScheduleGridMatch {
    * (`poolBarKey`). Null for a Swiss or bracket bout.
    */
   poolRound: number | null;
+  /** That Pool's level in a round with levels (S2 part 3): the card says it. Null otherwise. */
+  poolTier: PoolTier | null;
   /** The bout's Phase: a Swiss or bracket phase is one block on the board's person check. */
   phaseId: string | null;
   /** The bout's Tournament: a Pool-phase programme bar is keyed by it. */

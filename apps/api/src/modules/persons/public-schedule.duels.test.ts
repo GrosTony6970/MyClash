@@ -149,7 +149,7 @@ describe("a person's schedule: each bout's board", () => {
         'red_registration_id, blue_registration_id, red_team_id, blue_team_id, ' +
         'red_team:teams!matches_red_team_id_fkey(id,name,color,logo_url),' +
         'blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url), ' +
-        'pools ( name, sort_order ), lices ( name ), bracket_slots ( round ), swiss_rounds ( round_number ), ' +
+        'pools ( name, tier, sort_order ), lices ( name ), bracket_slots ( round ), swiss_rounds ( round_number ), ' +
         'phases ( type, round, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )',
     ]);
   });

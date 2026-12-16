@@ -88,7 +88,14 @@ function withTeams(position: number | null = 2): Tables {
     ],
   };
   tables['pool_members'] = {
-    rows: [{ registration_id: null, team_id: 'team-lyon', pools: { name: 'Pool B' } }],
+    rows: [
+      { registration_id: null, team_id: 'team-lyon', pools: { name: 'Pool B' } },
+      {
+        registration_id: 'r-sabre',
+        team_id: null,
+        pools: { name: 'Pool 7', tier: 'lower', phases: { round: 2 } },
+      },
+    ],
   };
   return tables;
 }
@@ -108,6 +115,7 @@ const MELEE_ENTRY = {
   registered: true,
   registrationId: null,
   poolName: 'Pool B',
+  poolTier: null,
   swissRoundsCompleted: null,
   swissRoundCount: null,
   seed: null,
@@ -124,6 +132,11 @@ describe("/me/events flags a member's team Tournament, her team's Pool and her t
     expect(spring?.tournaments.find((t) => t.id === 't-team')).toEqual(MELEE_ENTRY);
     // Her own entry keeps no team.
     expect(spring?.tournaments.find((t) => t.id === 't-sabre')?.team).toBeNull();
+    // S2 part 3, Task 14: her own Pool, round 2's Lower Pool 7, says its level.
+    expect(spring?.tournaments.find((t) => t.id === 't-sabre')).toMatchObject({
+      poolName: 'Pool 7',
+      poolTier: 'lower',
+    });
     // Her Sabre bout, and her team's two.
     expect(spring?.counts.matches).toBe(3);
   });
@@ -135,7 +148,7 @@ describe("/me/events flags a member's team Tournament, her team's Pool and her t
       'id, person_id, team_id, tournament_id, position, created_at, retired_at, teams(name)',
     );
     expect(selectsFor(db.from, 'pool_members')).toEqual([
-      'registration_id, pools ( name, phases ( round ) )',
+      'registration_id, pools ( name, tier, phases ( round ) )',
       'team_id, pools ( name )',
     ]);
     expect(filtersFor(db.from, 'pool_members', 'in')).toEqual([

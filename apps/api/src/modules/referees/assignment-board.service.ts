@@ -85,6 +85,7 @@ import { finishBoardUnits, lengthInputsOf, type DraftBoardUnit } from './board-u
 import { flagUncheckedUnits, teamFightersOf, teamIdsOf } from './team-fighters';
 import { teamRostersOf } from '../teams/team-roster-read';
 import { databaseFailed } from '../../common/database-failed';
+import type { PoolTier } from '@myclash/types/tournament-format';
 
 /**
  * Empty engine result. Passed to `buildBoard()` whenever we want a
@@ -157,6 +158,8 @@ export interface AssignmentBoardPool {
    * (`poolBarKey`). Undefined for other kinds.
    */
   poolRound?: number;
+  /** That Pool's level in a round with levels (S2 part 3), null in any other. Undefined for other kinds. */
+  poolTier?: PoolTier | null;
   /** Swiss-only: `swiss_rounds.id`, so the frontend can target the round's clear path. */
   swissRoundId?: string;
   /**
@@ -498,6 +501,7 @@ interface PoolRow {
   id: string;
   phase_id: string;
   name: string;
+  tier?: PoolTier | null;
   sort_order?: number;
   pool_members?: PoolMemberRow[];
   matches?: MatchRow[];
@@ -1738,7 +1742,7 @@ export class AssignmentBoardService {
     const { data, error } = await this.supabase.service
       .from('pools')
       .select(
-        'id, phase_id, name, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status)',
+        'id, phase_id, name, tier, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status)',
       )
       .in('phase_id', phaseIds)
       .order('sort_order', { ascending: true });
@@ -1757,6 +1761,7 @@ export class AssignmentBoardService {
         tournamentId: tournament?.id ?? '',
         tournamentName: tournament?.name ?? '',
         poolRound: phase?.round ?? 1,
+        poolTier: pool.tier ?? null,
         liceId,
         members,
         matches: matches.map((match) => ({

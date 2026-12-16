@@ -412,7 +412,7 @@ describe("PublicScheduleService.getSchedule — a fighter's own Match lengths", 
         'red_registration_id, blue_registration_id, red_team_id, blue_team_id, ' +
         'red_team:teams!matches_red_team_id_fkey(id,name,color,logo_url),' +
         'blue_team:teams!matches_blue_team_id_fkey(id,name,color,logo_url), ' +
-        'pools ( name, sort_order ), lices ( name ), ' +
+        'pools ( name, tier, sort_order ), lices ( name ), ' +
         'bracket_slots ( round ), swiss_rounds ( round_number ), ' +
         'phases ( type, round, config_json, tournaments ( id, name, scoring_config_json, status, weapon ) )',
     );
@@ -494,6 +494,24 @@ describe("PublicScheduleService.getSchedule — a fighter's Pools", () => {
     ]);
     // a1, b1, a2, swiss — the unpublished bout was dropped before any of this.
     expect(schedule.matches.map((m) => m.poolId)).toEqual(['pool-a', 'pool-b', 'pool-a', null]);
+  });
+
+  // S2 part 3, Task 14: her bout in a Lower Pool says so; one in a Pool with no level sends null.
+  it("sends each Pool bout its Pool's level", async () => {
+    windowsAre({});
+    poolBouts.mockResolvedValue([]);
+    const { service } = buildService(rows([]), {
+      registrations: [{ id: 'reg-1', tournament_id: 't-1' }],
+      matches: [
+        fighterMatch('a1', null, 'published', { id: 'pool-7', name: 'Pool 7', tier: 'lower' }),
+        fighterMatch('b1', null, 'published', { id: 'pool-1', name: 'Pool 1' }),
+        fighterMatch('swiss', null),
+      ],
+    });
+
+    const schedule = await service.getSchedule('e-1', 'p-1', null);
+
+    expect(schedule.matches.map((m) => m.poolTier)).toEqual(['lower', null, null]);
   });
 
   it("ends a Pool at its programme bar's end, not at its last bout (operator, 2026-11-27)", async () => {

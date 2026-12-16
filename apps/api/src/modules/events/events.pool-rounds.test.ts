@@ -28,11 +28,17 @@ const phase = (id: string, round: number) => ({
   drawn_at: round === 1 ? null : '2026-12-15T13:00:00Z',
   config_json: {},
 });
-const pool = (id: string, phaseId: string, sort: number) => ({
+const pool = (
+  id: string,
+  phaseId: string,
+  sort: number,
+  tier: 'upper' | 'lower' | null = null,
+) => ({
   id,
   phase_id: phaseId,
   name: `Pool ${sort + 1}`,
   sort_order: sort,
+  tier,
   pool_members: [],
 });
 
@@ -88,7 +94,7 @@ beforeEach(() => {
     phases: { rows: [phase('round-2', 2), phase('round-1', 1)] },
     pools: {
       rows: [
-        pool('pool-3', 'round-2', 2),
+        pool('pool-3', 'round-2', 2, 'lower'),
         pool('pool-1', 'round-1', 0),
         pool('pool-2', 'round-1', 1),
       ],
@@ -137,6 +143,21 @@ describe('two pool rounds', () => {
       ['Pool 3', 2],
     ]);
     expect(selectsFor(db.from, 'pools')[0]).toContain('phase_id');
+  });
+
+  // S2 part 3, Task 14: Pool 3 is round 2's Lower Pool.
+  it('both public Pool lists name each Pool its level, read from the Pool', async () => {
+    const standings = await controller.getPublicTournamentStandings('open', 'longsword', ANON);
+    const bouts = await controller.getPublicTournamentPoolsWithMatches('open', 'longsword', ANON);
+    expect(standings.pools.map((p) => (p as { tier: string | null }).tier)).toEqual([
+      null,
+      null,
+      'lower',
+    ]);
+    expect(bouts.pools.map((p) => p.tier)).toEqual([null, null, 'lower']);
+    const selects = selectsFor(db.from, 'pools').filter((s) => s.includes('name'));
+    expect(selects).toHaveLength(2);
+    for (const select of selects) expect(select).toMatch(/^id, (phase_id, )?name, tier, /);
   });
 
   it("the public Pool bouts list holds every round's Pools, each with its round", async () => {

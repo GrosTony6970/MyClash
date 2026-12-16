@@ -6,7 +6,7 @@
  */
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { mockSupabase, type SupabaseRow } from '../../../common/testing/supabase-chain';
+import { mockSupabase, selectsFor, type SupabaseRow } from '../../../common/testing/supabase-chain';
 import { oneRoundAfter } from '../../phases/ranking-after.fixtures';
 import type { ScheduledNotificationJob } from '../../../workers/notification-scheduler.worker';
 import { tellRoundDrawn, type SeatWords } from './pool-round-notice';
@@ -34,15 +34,22 @@ const bout = (red: string, blue: string, at: string | null, piste: string | null
   scheduled_at: at,
   lices: piste ? { name: piste } : null,
 });
-const pool = (name: string, ids: string[], bouts: SupabaseRow[]) => ({
+const pool = (name: string, ids: string[], bouts: SupabaseRow[], tier: string | null) => ({
   phase_id: 'r2',
   name,
+  tier,
   pool_members: ids.map((id) => ({ registration_id: id })),
   matches: bouts,
 });
 
-/** The round's phase, its Pools, and the Registrations; `out` withdrawn. */
-function tables(eventStatus: string, eventKind: string, round: number, out: string[]) {
+/** The round's phase, its Pools, and the Registrations; `out` withdrawn; `tiered`: 5 Upper, 6 Lower. */
+function tables(
+  eventStatus: string,
+  eventKind: string,
+  round: number,
+  out: string[],
+  tiered: boolean,
+) {
   return {
     phases: {
       rows: [
@@ -66,8 +73,13 @@ function tables(eventStatus: string, eventKind: string, round: number, out: stri
     },
     pools: {
       rows: [
-        pool('Pool 5', ['ann', 'ben'], [bout('ann', 'ben', AT, 'Piste 1')]),
-        pool('Pool 6', ['cleo', 'dan'], [bout('cleo', 'dan', null, null)]),
+        pool(
+          'Pool 5',
+          ['ann', 'ben'],
+          [bout('ann', 'ben', AT, 'Piste 1')],
+          tiered ? 'upper' : null,
+        ),
+        pool('Pool 6', ['cleo', 'dan'], [bout('cleo', 'dan', null, null)], tiered ? 'lower' : null),
       ],
     },
     registrations: {
@@ -90,8 +102,14 @@ function rankingOf(round: number) {
   return { ...ranked, rows };
 }
 
-function world(eventStatus = 'published', eventKind = 'standard', round = 2, out = ['finn']) {
-  const supabase = mockSupabase(tables(eventStatus, eventKind, round, out));
+function world(
+  eventStatus = 'published',
+  eventKind = 'standard',
+  round = 2,
+  out = ['finn'],
+  tiered = false,
+) {
+  const supabase = mockSupabase(tables(eventStatus, eventKind, round, out, tiered));
   const scheduler = { sendImmediateBulk: vi.fn<SendBulk>(async () => undefined) };
   const after = rankingOf(round);
   const deps = {
@@ -99,7 +117,7 @@ function world(eventStatus = 'published', eventKind = 'standard', round = 2, out
     scheduler,
     rankingAfter: vi.fn<(id: string, round: number) => Promise<typeof after>>(async () => after),
   };
-  return { deps, scheduler };
+  return { deps, scheduler, supabase };
 }
 
 /** Each job sent, by its account: its body, and the page it opens. */
@@ -163,6 +181,40 @@ describe('the first draw of round 2', () => {
   });
 });
 
+// S2 part 3, Task 14: Pool 5 is round 2's Upper Pool, Pool 6 its Lower one.
+describe('the draw of a round with levels', () => {
+  it("names the level of each Fighter's Pool", async () => {
+    const { deps, scheduler, supabase } = world('published', 'standard', 2, ['finn'], true);
+
+    await tellRoundDrawn(deps, 'r2', null);
+
+    expect(told(scheduler)['u-ann']?.[0]).toBe(
+      'Vous passez au tour de poules 2 : Pool 5 (niveau supérieur), Piste 1, sam. 19 déc., 13:30. / ' +
+        'You go on to pool round 2: Pool 5 (Upper), Piste 1, Sat 19 Dec, 13:30.',
+    );
+    expect(told(scheduler)['u-cleo']?.[0]).toBe(
+      'Vous passez au tour de poules 2 : Pool 6 (niveau inférieur). / ' +
+        'You go on to pool round 2: Pool 6 (Lower).',
+    );
+    expect(selectsFor(supabase.from, 'pools')[0]).toMatch(/^name, tier, /);
+  });
+
+  // The round was prepared again with other sizes: "Pool 6" was an Upper Pool, it is a Lower one.
+  it('tells again one whose Pool kept its name and changed its level', async () => {
+    const { deps, scheduler } = world('published', 'standard', 2, ['finn'], true);
+    const before = new Map<string, SeatWords>([
+      ['ann', { pool: 'Pool 5', tier: 'upper', piste: 'Piste 1', at: AT }],
+      ['ben', { pool: 'Pool 5', tier: 'upper', piste: 'Piste 1', at: AT }],
+      ['cleo', { pool: 'Pool 6', tier: 'upper', piste: null, at: null }],
+      ['dan', { pool: 'Pool 6', tier: 'upper', piste: null, at: null }],
+    ]);
+
+    await tellRoundDrawn(deps, 'r2', before);
+
+    expect(Object.keys(told(scheduler))).toEqual(['u-cleo']);
+  });
+});
+
 describe('a Fighter who is out', () => {
   it('Ben withdrew while the draw ran: he sits in Pool 5, and is told nothing', async () => {
     const { deps, scheduler } = world('published', 'standard', 2, ['finn', 'ben']);
@@ -189,13 +241,13 @@ describe('a new draw of round 2', () => {
     const { deps, scheduler } = world();
     const before = new Map<string, SeatWords>([
       // Ann: the same Pool, piste and time.
-      ['ann', { pool: 'Pool 5', piste: 'Piste 1', at: AT }],
+      ['ann', { pool: 'Pool 5', tier: null, piste: 'Piste 1', at: AT }],
       // Ben: the same Pool and piste, half an hour earlier.
-      ['ben', { pool: 'Pool 5', piste: 'Piste 1', at: '2026-12-19T12:00:00Z' }],
+      ['ben', { pool: 'Pool 5', tier: null, piste: 'Piste 1', at: '2026-12-19T12:00:00Z' }],
       // Cleo was in Pool 5 before.
-      ['cleo', { pool: 'Pool 5', piste: 'Piste 1', at: AT }],
+      ['cleo', { pool: 'Pool 5', tier: null, piste: 'Piste 1', at: AT }],
       // Eve went on before; she does not now.
-      ['eve', { pool: 'Pool 6', piste: null, at: null }],
+      ['eve', { pool: 'Pool 6', tier: null, piste: null, at: null }],
     ]);
 
     await tellRoundDrawn(deps, 'r2', before);
@@ -211,10 +263,10 @@ describe('a new draw of round 2', () => {
   it('nobody moved: nothing is sent', async () => {
     const { deps, scheduler } = world();
     const before = new Map<string, SeatWords>([
-      ['ann', { pool: 'Pool 5', piste: 'Piste 1', at: AT }],
-      ['ben', { pool: 'Pool 5', piste: 'Piste 1', at: AT }],
-      ['cleo', { pool: 'Pool 6', piste: null, at: null }],
-      ['dan', { pool: 'Pool 6', piste: null, at: null }],
+      ['ann', { pool: 'Pool 5', tier: null, piste: 'Piste 1', at: AT }],
+      ['ben', { pool: 'Pool 5', tier: null, piste: 'Piste 1', at: AT }],
+      ['cleo', { pool: 'Pool 6', tier: null, piste: null, at: null }],
+      ['dan', { pool: 'Pool 6', tier: null, piste: null, at: null }],
     ]);
 
     await tellRoundDrawn(deps, 'r2', before);

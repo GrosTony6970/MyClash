@@ -140,6 +140,7 @@ import { assertTeamRulesFit } from '../teams/composition/rules-fit';
 import { compositionCountsOf } from '../teams/composition/composition-counts';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { formatColumnOfSave } from './tournament-format';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import { isDrawn, poolPhasesOf } from '../phases/pool-phases';
 import {
   appliedRow,
@@ -1818,12 +1819,13 @@ export class EventsService {
     //    pool number `P{sort_order + 1}` for the round code).
     const { data: poolsData } = await this.supabase.service
       .from('pools')
-      .select('id, name, sort_order, phase_id')
+      .select('id, name, tier, sort_order, phase_id')
       .in('phase_id', [...roundOfPhase.keys()])
       .order('sort_order', { ascending: true });
     const pools = (poolsData ?? []) as Array<{
       id: string;
       name: string;
+      tier: PoolTier | null;
       sort_order: number | null;
       phase_id: string;
     }>;
@@ -1888,6 +1890,8 @@ export class EventsService {
           poolId: pool.id,
           poolName: pool.name,
           round: roundOfPhase.get(pool.phase_id) ?? 1,
+          // Its level in a round with levels (S2 part 3), null in any other.
+          tier: pool.tier ?? null,
           matches: rows.map((m) => ({
             matchId: m.id,
             roundCode: buildRoundCode({
@@ -2797,7 +2801,7 @@ export class EventsService {
     const { data, error } = await this.supabase.service
       .from('pools')
       .select(
-        'id, name, phase_id, pool_members(registration_id, team_id, seed, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url))',
+        'id, name, tier, phase_id, pool_members(registration_id, team_id, seed, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url))',
       )
       .in('phase_id', [...roundOfPhase.keys()])
       .order('sort_order', { ascending: true });
@@ -2808,6 +2812,7 @@ export class EventsService {
     const poolRows = (data ?? []) as unknown as Array<{
       id: string;
       name: string;
+      tier: PoolTier | null;
       phase_id: string;
       pool_members: PublicPoolMemberRow[] | null;
     }>;
@@ -2849,6 +2854,7 @@ export class EventsService {
       id: pool.id,
       name: pool.name,
       round: roundOfPhase.get(pool.phase_id) ?? 1,
+      tier: pool.tier ?? null,
       liceName: scheduleByPool.get(pool.id)?.liceName ?? null,
       liceColorHex: scheduleByPool.get(pool.id)?.liceColorHex ?? null,
       startAt: scheduleByPool.get(pool.id)?.startAt ?? null,

@@ -47,6 +47,7 @@ import { fightSpans } from './fight-spans';
 import { resolveMatchLengths, type MatchLengthInput } from '../schedule/match-lengths';
 import { resolveNextBoutEnds, type BoutRef } from '../schedule/next-bout-end';
 import { plannedLengthOf } from '../schedule/planned-length';
+import type { PoolTier } from '@myclash/types/tournament-format';
 
 export interface ScheduleMatch {
   id: string;
@@ -97,6 +98,8 @@ export interface ScheduleMatch {
   /** The pool round of that Pool (0313), whose own Pools bar its span ends with
    *  (`poolBarKey`); null for a Swiss or bracket bout. A page sent no round reads round 1. */
   poolRound: number | null;
+  /** That Pool's level in a round with levels (S2 part 3), null otherwise. */
+  poolTier: PoolTier | null;
   poolName: string | null;
   tournamentName: string | null;
   /** Tournament (competition) id — pairs with `phase` to key the scheduled
@@ -376,7 +379,7 @@ export class PublicScheduleService {
         ${LIST_BOARD_ROUNDS}, ${LIST_BOARD_RULES},
         red_registration_id, blue_registration_id, red_team_id, blue_team_id,
         ${TEAM_SIDE_EMBEDS},
-        pools ( name, sort_order ),
+        pools ( name, tier, sort_order ),
         lices ( name ),
         bracket_slots ( round ),
         swiss_rounds ( round_number ),
@@ -394,7 +397,7 @@ export class PublicScheduleService {
       // A finished bout of her team that she did not fight is read, and is not hers (ruling 1182).
       if (!memberBoutKept(m, own)) return [];
       const side = ownBoutSide(m, own);
-      const pool = m['pools'] as { name: string } | null;
+      const pool = m['pools'] as { name: string; tier: PoolTier | null } | null;
       const lice = m['lices'] as { name: string } | null;
       const phase = m['phases'] as FighterBoutPhase;
       if (!PUBLIC_TOURNAMENT_STATUSES.has(phase?.tournaments?.status ?? '')) return [];
@@ -435,6 +438,7 @@ export class PublicScheduleService {
           isRed: side.isRed,
           poolId: (m['pool_id'] as string | null) ?? null,
           poolRound: m['pool_id'] ? (phase?.round ?? 1) : null,
+          poolTier: pool?.tier ?? null,
           poolName: pool?.name ?? null,
           tournamentName: phase?.tournaments?.name ?? null,
           tournamentId: phase?.tournaments?.id ?? null,

@@ -1,6 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { roundCodeFromMatchRow } from '../matches/round-code.helper';
-import { LAST_ROUND_POOL_SELECT, lastRoundPoolNames } from '../phases/last-round-pool';
+import {
+  LAST_ROUND_POOL_SELECT,
+  lastRoundSeats,
+  type LastRoundSeat,
+} from '../phases/last-round-pool';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import { PUBLIC_TOURNAMENT_STATUSES } from '../../common/auth/competition-visibility';
 import { isPublicEvent } from '../../common/auth/event-read-gate';
@@ -64,6 +69,8 @@ export interface PersonContext {
   event: { id: string; name: string; slug: string } | null;
   tournament: { id: string; name: string; slug: string; weapon: string | null } | null;
   poolName: string | null;
+  /** That Pool's level in a round with levels (S2 part 3), null otherwise. */
+  poolTier: PoolTier | null;
   /** Live pool-standing rank in the focus tournament (null if not ranked yet). */
   rank: number | null;
   /** Full-tournament placement — null until the bracket Final is decided. */
@@ -167,6 +174,7 @@ export class PeopleContextService {
         event: null,
         tournament: null,
         poolName: null,
+        poolTier: null,
         rank: null,
         finalRank: null,
         lastResult: null,
@@ -275,7 +283,8 @@ export class PeopleContextService {
               ? { id: trec.id, name: trec.name, slug: trec.slug, weapon: trec.weapon }
               : null;
             ctx.event = trec?.event ?? null;
-            ctx.poolName = poolByReg.get(focusReg) ?? null;
+            ctx.poolName = poolByReg.get(focusReg)?.name ?? null;
+            ctx.poolTier = poolByReg.get(focusReg)?.tier ?? null;
             const ranking = rankingByReg.get(focusReg);
             ctx.rank = ranking?.poolRank ?? null;
             ctx.finalRank = ranking?.finalRank ?? null;
@@ -567,8 +576,8 @@ export class PeopleContextService {
     return map;
   }
 
-  private async fetchPoolNames(regIds: string[]): Promise<Map<string, string | null>> {
-    const map = new Map<string, string | null>();
+  private async fetchPoolNames(regIds: string[]): Promise<Map<string, LastRoundSeat>> {
+    const map = new Map<string, LastRoundSeat>();
     if (regIds.length === 0) return map;
     const rows = rowsOf(
       await this.supabase.service
@@ -578,7 +587,7 @@ export class PeopleContextService {
       'pool members',
     );
     // The Pool of the last pool round she sits in (S2 part 2).
-    return lastRoundPoolNames(rows);
+    return lastRoundSeats(rows);
   }
 
   /**
