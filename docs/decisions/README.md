@@ -54,3 +54,4 @@ What did we look at and reject? Why?
 | [ADR-021](./ADR-021-schedule-board-shape.md)                  | Boards: one banner, rooms, day tabs, 12 fields, 2 routes    | Accepted                        |
 | [ADR-022](./ADR-022-team-is-a-second-kind-of-side.md)         | A Match side is a Registration or a Team; side key + gate   | Accepted                        |
 | [ADR-023](./ADR-023-a-pool-round-is-a-phase.md)               | A pool round is a phase; one owner ranks the rounds         | Accepted                        |
+| [ADR-024](./ADR-024-the-format-owns-the-phases.md)            | The format owns the phases: doors and triggers keep step    | Accepted                        |

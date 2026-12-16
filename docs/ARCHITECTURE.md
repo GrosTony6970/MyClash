@@ -1318,8 +1318,9 @@ What is **not** derivable from the DDL, and so belongs here:
 - **A Tournament has one, two or three pool rounds** (S2 part 2, ADR-023; migrations 0313 to 0316).
   `tournaments.format_json` holds the rounds, the cut after each (`goOn`, null = everyone; `by`:
   `overall` or `by-pool-place`) and the ranking card (`last-round`, `stage-first`, `score-first`);
-  null is one round (`ONE_ROUND`, `@myclash/types/tournament-format`), and a stored value that is no
-  format throws when read (`tournamentFormatOf`). It is never part of the ruleset config. A pool round
+  null is Pools, one round, then single elimination (`DEFAULT_FORMAT`,
+  `@myclash/types/tournament-format`), and a stored value that is no format throws when read
+  (`tournamentFormatOf`). It is never part of the ruleset config. A pool round
   is its own Pool phase: `phases.round` (1 to 3), one Pool phase per Tournament and round
   (`phases_one_pool_phase_per_round`), and `phases.drawn_at`, set when a later round gets its names
   (round 1 is drawn by being made). The database refuses a round above the format, a format below the
@@ -1337,6 +1338,28 @@ What is **not** derivable from the DDL, and so belongs here:
   `prepare_pool_round` and `write_pool_round` write it. Every read that names a Pool sends it
   (`tier`, or `poolTier` beside `poolRound`), and every screen says "Upper" or "Lower" beside the
   Pool's name through one label owner per app.
+- **The format owns the phases** (S3, ADR-024; migration 0322). `format_json` also holds `start`
+  (`pools`, `swiss`, `pools-swiss`, `none`), `ending` (`none`, `single_elim`, `double_elim`), and the
+  sizes the pages start from: `poolSize` (3 to 12) and `bracketSize` (one Generate bracket takes:
+  `BRACKET_SIZE_CHOICES`), null for the page's own. A format stored before S3 reads Pools then single
+  elimination, and an archive restore widens it to its phases (`archive-format.ts`). One module owns
+  what a format runs (`format-cards.ts`): `phaseTypesOf`, `formatUses` (what a screen shows),
+  `bracketTypeOf`, the team rule `teamFormatIssue`, and the six cards (`FORMAT_CARDS`; a card is a
+  name for a common start, rounds and ending, never stored: `cardOf`). `formatIssues` is the one
+  owner of a save's rules, said by the API's schema and, in the organiser's language, by the screen
+  before it saves. Every phase door (Generate pools, the first empty Pool, Generate bracket, Generate
+  Swiss) refuses a phase the format does not run, 409 `{ reason: 'phase_not_in_format', phase }`,
+  after the kind's own refusal and before any write (`phases/format-gate.ts`); a bracket sent no type
+  gets the format's. The database backs it in a race: `phase_fits_entrant_kind` refuses such a phase
+  (`format_phase_types`, the SQL twin of `phaseTypesOf`, pinned by a probe over every card) and
+  `format_fits_phases` refuses a format that drops a phase that exists (`format_drops_phase`, also
+  the API's own refusal, with the bracket's id and whether a bout of it started). The Format tab may
+  still drop a bracket no bout of which started: it asks, deletes it through its own door, then saves
+  (ruling 66). The club's Event list answers `phaseUses` (an OR over its Tournaments' formats, null
+  for none), and the menu, the per-phase grid, the venue rows and the phase pages' pickers hide a
+  phase no format uses. A link that names a Tournament without the page's phase still opens it: the
+  page says so, with its Format tab, and offers none of the phase's buttons (ruling 67,
+  `phaseChoices`).
 - **Migration numbering is max+1**, and applied migrations are never edited — the runner
   checksums them and throws when one changes. `0001_init.sql` and `0085` still contain colour
   values the product has since abandoned; that is history, not live config.
@@ -4920,6 +4943,11 @@ Single-elimination defaults to arbitrary-size play-ins for non-power-of-two fiel
 Generate Bracket refuses, before it writes, a bracket whose places would wait for nobody (ruling 1373; `refuseBracketAboveEntrants`, `apps/api/src/modules/phases/bracket-shape.ts`). It reads the entrants still in at every Generate (`countBracketEntrants`, `phases/entrant-reads.ts`: the teams still in, else the active Registrations) and refuses in this order. First, fewer than 2 to seat ("Need at least 2 …"; the count is the qualify count, else the entrants still in). Second, a qualify count above the entrants still in, of either type: 400 `bracket_above_entrants` with `entrantsIn` and `qualifyCount`. Third, in single elimination, an explicit `bracketSize` that is a power of two and above twice the fighter count: two byes would meet in the first round, and the bout after them would wait for ever. That is 400 `bracket_byes_meet` with `bracketSize`, `fighterCount` and `largestSize`, the largest power of two up to twice the fighter count. A size that is not a power of two keeps the builder's own refusal. Double elimination has no byes; its generator already refuses a size above the count. Claude's `draft_bracket` asks the same check (§28.5d). The bracket page reads the count while the Tournament has no bracket (`GET tournaments/:tournamentId/bracket-entrants`, `{ entrantsIn }`, behind the bracket read's member check). It shows "Fighters still in: n" ("Teams still in: n") under the qualify box and caps the box at that count, never below 2. A failed read shows no line and no cap: Generate then refuses with the server's count. The page says both refusals in the reader's language (`apps/web-admin/src/lib/bracket-size-refusal.ts`). The count is the one at the page's read, and the one at Generate's read wins (named).
 
 **The places a fill leaves empty** (ruling 1373's leftovers; rulings 1387, 1395, 1397). By Pool place, the fill takes every place of every Pool, so the Pools leave a place empty only when they hold fewer entrants than places (§5.2). By Pool place and by overall rank, an entrant in no Pool is never seated: a Registration still in but removed from her Pool counts in Generate's count and takes no place. A fill by rating or by draw ignores the Pools and ranks every entrant still in, in a Pool or not; with a Pool phase, "Standard" is the Pool rank, so a fill by seed happens only with no Pools. A Swiss phase with fewer rows than places leaves places empty too. So does a double-elimination bracket filled by rating, by draw or by seed once a Fighter is out: its list leaves her out, so a place empties when the Fighters still in are fewer than its places (ruling 1354; spec 65 step 3). A side the organiser clears by hand (the slot override) also holds nobody. The fill counts the places that hold nobody (`emptySeatCountOf` in `apps/api/src/modules/phases/out-entrants.ts`: the seed sides of rounds 0 and 1 that hold no entrant). When some do, its answer carries the warning `{ code: 'places-empty', count }`; its audit line always carries `emptySeats`. The bracket read returns `emptySeats`, counted over its own slots once a fill has stored its mode, else 0. The bracket page shows one warning line from the read ("First-round places that hold nobody: n.", `data-testid="places-empty"`), so the count of the automatic re-fill shows too. There is no notice, push or email (ruling 1395). Those bouts wait (ruling 960 refuses their Start).
+
+The type is the Tournament's format's (S3, ADR-024, §5.2): Generate bracket sent no type builds the
+format's ending (`bracketTypeOf`), and refuses a type the format does not run (409
+`phase_not_in_format`) before anything is written; the Bracket page shows the type in words and has
+no picker.
 
 | Type          | Description                                                                                                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

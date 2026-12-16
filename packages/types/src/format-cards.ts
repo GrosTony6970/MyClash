@@ -1,9 +1,10 @@
 /**
- * format-cards.ts — the format cards (S3; spec `2026-12-16-format-cards-design.md`): the six
- * common formats, which phase types a format runs, what each screen hides, and what a team may
- * run. The ONE owner of "what may this kind and this format run": the API's phase doors and the
- * screens ask it, and the database's `format_phase_types` (0322) is pinned to it by a probe over
- * every card (`format-cards.fixture.json`).
+ * format-cards.ts — the format cards (S3; spec
+ * `docs/superpowers/archive/specs/2026-12-16-format-cards-design.md`, ADR-024): the six common
+ * formats, which phase types a format runs, what each screen hides, and what a team may run. The
+ * ONE owner of "what may this kind and this format run": the API's phase doors and the screens ask
+ * it, and the database's `format_phase_types` (0322) is pinned to it by a probe over every card
+ * (`format-cards.fixture.json`).
  *
  * The picked card is never stored: `cardOf` compares the start, the pool rounds and the ending.
  * Re-exported by `tournament-format.ts`; it imports only types from there, so the runtime import

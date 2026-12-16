@@ -353,7 +353,7 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     await shot(page, '09-final-ranking', `${at}/finalranking`);
     await shootBeyond(page, api, { eventId, people: roster.map(personOf), out: OUT });
 
-    // ── Formats: a double elimination played through, and a Swiss round drawn ─
+    // ── Formats: a double elimination, a Swiss round, the format cards (last) ─
     const shoot = (name: string) => shot(page, name);
     await shootFormats(page, api, { eventId, at, fighters, token, shoot });
   } finally {

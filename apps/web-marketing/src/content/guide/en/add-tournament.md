@@ -23,7 +23,22 @@ On your event, open **Tournaments** and click **Create tournament**. The form ha
    - **Max participants** and **Max waitlist**, if you want a cap. A waitlist cap means nothing
      without a participant cap.
    - When you click **Next** here, the tournament is already saved as a draft.
-2. **Format**: the venue where the pools, the Swiss rounds and the bracket run.
+2. **Format**: what the tournament runs, picked on a card with a small drawing.
+   - **Pools, then single elimination** (the usual one), **Pools, then double elimination**,
+     **Pools only**, **Swiss, then single elimination**, **Bracket only**, or **Two pool rounds,
+     then single elimination**. **Custom** builds your own: a start (Pools, Swiss, Pools then
+     Swiss, or none) and a bracket (none, single or double elimination). A team tournament has
+     three cards: Pools then single elimination, Pools only, Bracket only.
+   - **Pool size** and **Bracket size**: what **Generate pools** and **Generate bracket** start
+     from. Leave them empty and the page chooses.
+   - Then the venue of each phase the format has.
+   - The pages follow the format: the menu shows only its phases, the bracket page builds its
+     bracket, and a phase it does not have is refused with a link back here. Once a phase exists,
+     the cards without it are closed, with the reason. A bracket no bout of which has started can
+     still change: saving asks first, and deletes it.
+
+   ![The format cards of the new tournament form](../../../assets/guide/04d-format-cards.png)
+
 3. **Match rules**
    - **Ruleset** comes first: how a bout is scored. It starts on **TF_v1**, and a pick applies at
      once, because each ruleset brings its own match rules.

@@ -24,7 +24,23 @@ trois étapes : **Tournoi**, **Format**, **Règles des matchs**.
    - **Participants max.** et **Liste d'attente max.**, si vous voulez une limite. Une limite de
      liste d'attente n'a de sens qu'avec une limite de participants.
    - Dès que vous cliquez sur **Suivant** ici, le tournoi est enregistré en brouillon.
-2. **Format** : le lieu où se déroulent les poules, les rondes suisses et le tableau.
+2. **Format** : ce que le tournoi déroule, choisi sur une carte avec un petit dessin.
+   - **Poules, puis élimination simple** (le plus courant), **Poules, puis élimination double**,
+     **Poules seules**, **Système suisse, puis élimination simple**, **Tableau seul**, ou **Deux
+     tours de poules, puis élimination simple**. **Personnalisé** compose le vôtre : un début
+     (poules, système suisse, poules puis système suisse, ou aucun) et un tableau (aucun,
+     élimination simple ou double). Un tournoi par équipes a trois cartes : poules puis
+     élimination simple, poules seules, tableau seul.
+   - **Taille des poules** et **Taille du tableau** : le point de départ de **Générer les poules**
+     et de **Générer le tableau**. Laissez-les vides et la page choisit.
+   - Puis le lieu de chaque phase du format.
+   - Les pages suivent le format : le menu ne montre que ses phases, la page Tableau construit
+     son tableau, et une phase qu'il n'a pas est refusée avec un lien vers ici. Dès qu'une phase
+     existe, les cartes sans elle sont fermées, avec la raison. Un tableau dont aucun combat n'a
+     commencé peut encore changer : l'enregistrement demande d'abord, puis le supprime.
+
+   ![Les cartes de format du formulaire de nouveau tournoi](../../../assets/guide/04d-format-cards.png)
+
 3. **Règles des matchs**
    - Le **Règlement** vient en premier : la façon de compter un combat. Il démarre sur **TF_v1**, et
      un choix s'applique tout de suite, car chaque règlement apporte ses propres règles des matchs.

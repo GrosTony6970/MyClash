@@ -19,7 +19,8 @@ a Fighter's rounds make one ranking, and what may happen at the same time.
 
 **A pool round is a phase.** `phases.round` (1 to 3) on a Pool phase, one Pool phase per Tournament and
 round (`phases_one_pool_phase_per_round`, migration 0313), and `tournaments.format_json` for the rounds,
-the cuts and the card. A Tournament with no format has one round, so every Tournament made by a script,
+the cuts and the card (S3 adds the start, the ending and the sizes: ADR-024, the format owns the
+phases). A Tournament with no format has one round, so every Tournament made by a script,
 the assistant or MCP stays as it was. The Pools go on counting: round 2 starts at Pool 5 after Pools 1
 to 4, and its bout codes follow.
 

@@ -1,7 +1,10 @@
 # S3 — the format cards (design)
 
-Status: DRAFT 2026-12-16, for the plan. Rulings 2, 3, 5, 16, 19 (2026-12-07), 63, 64 (2026-12-16) and
-the S3 outline of the wizard plan. Checked against `5118d511e`.
+Status: SHIPPED 2026-12-16 (S3, Tasks 1 to 12, from `35c887414`; ADR-024). What the code does now is in
+`docs/ARCHITECTURE.md` §5.2 ("The format owns the phases"); this spec explains why. Rulings 2, 3, 5,
+16, 19 (2026-12-07), 63 to 66 (2026-12-16) and the S3 outline of the wizard plan. Checked against
+`5118d511e`. Since: the bracket size is one Generate bracket takes (`BRACKET_SIZE_CHOICES`, 4 to 128),
+not any number from 2 to 256 as the table below says.
 
 ## The story
 
