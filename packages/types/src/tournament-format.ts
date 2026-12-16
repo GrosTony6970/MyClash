@@ -12,6 +12,7 @@ import type { PoolRound, PoolTier, RankingCard, RoundCut } from '@myclash/rules/
 
 export type {
   GoOnBy,
+  PhaseType,
   PoolRound,
   PoolTier,
   RankingCard,

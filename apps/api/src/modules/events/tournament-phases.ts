@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { PhaseKind } from '@myclash/types/tournament-format';
+import type { PhaseType } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 
 /**
@@ -12,9 +12,9 @@ import { databaseFailed } from '../../common/database-failed';
  */
 export interface TournamentPhases {
   /** The type of each phase that exists, once each. */
-  types: PhaseKind[];
+  types: PhaseType[];
   /** Its bracket (single or double elimination); null when it has none. */
-  bracket: { id: string; type: PhaseKind; started: boolean } | null;
+  bracket: { id: string; type: PhaseType; started: boolean } | null;
 }
 
 /** "Started" as `populateBracket` reads it: a bout neither scheduled nor voided. */
@@ -24,7 +24,7 @@ const NOT_STARTED = '(scheduled,voided)';
 export async function phasesOfRead(
   db: SupabaseClient,
   tournamentId: string,
-): Promise<{ phase_types: PhaseKind[]; bracket: TournamentPhases['bracket'] }> {
+): Promise<{ phase_types: PhaseType[]; bracket: TournamentPhases['bracket'] }> {
   const { types, bracket } = await tournamentPhasesOf(db, tournamentId);
   return { phase_types: types, bracket };
 }
@@ -38,7 +38,7 @@ export async function tournamentPhasesOf(
     .select('id, type')
     .eq('tournament_id', tournamentId);
   if (error) throw databaseFailed('the read of phases', error);
-  const rows = (data ?? []) as Array<{ id: string; type: PhaseKind }>;
+  const rows = (data ?? []) as Array<{ id: string; type: PhaseType }>;
   const types = [...new Set(rows.map((row) => row.type))];
   const bracketRow = rows.find((row) => row.type === 'single_elim' || row.type === 'double_elim');
   if (!bracketRow) return { types, bracket: null };

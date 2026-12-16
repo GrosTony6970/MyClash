@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import {
   phaseTypesOf,
-  type PhaseKind,
+  type PhaseType,
   type TournamentFormat,
 } from '@myclash/types/tournament-format';
 
@@ -15,7 +15,7 @@ import {
  */
 export function phaseNotInFormat(
   format: TournamentFormat,
-  type: PhaseKind,
+  type: PhaseType,
 ): ConflictException | null {
   if (phaseTypesOf(format).includes(type)) return null;
   return new ConflictException({

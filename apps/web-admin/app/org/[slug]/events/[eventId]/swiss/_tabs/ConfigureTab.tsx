@@ -19,7 +19,7 @@ import { getPublicApiUrl } from '@/lib/api-url';
 import { swissFailureMessage } from '@/lib/swiss-refusal';
 import { phaseNotInFormat } from '@/lib/phase-not-in-format';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
-import type { PhaseKind } from '@myclash/types/tournament-format';
+import type { PhaseType } from '@myclash/types/tournament-format';
 import {
   swissMutate,
   type SwissConfig,
@@ -67,7 +67,7 @@ export function ConfigureTab({
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   // A Swiss phase the format does not run (S3): said with its Format tab, not in a toast. Kept
   // with its Tournament: another one chosen shows nothing of it.
-  const [refused, setRefused] = useState<{ tournamentId: string; phase: PhaseKind } | null>(null);
+  const [refused, setRefused] = useState<{ tournamentId: string; phase: PhaseType } | null>(null);
   const notInFormat = refused?.tournamentId === tournamentId ? refused.phase : null;
   const [standings, setStandings] = useState<BandPreviewPlayer[]>([]);
 

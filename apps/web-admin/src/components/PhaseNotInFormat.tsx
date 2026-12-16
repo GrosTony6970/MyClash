@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useI18n } from '@myclash/next-i18n/client';
-import type { PhaseKind } from '@myclash/types/tournament-format';
+import type { PhaseType } from '@myclash/types/tournament-format';
 import { NOT_IN_FORMAT_KEYS } from '@/lib/phase-not-in-format';
 
 /**
@@ -15,7 +15,7 @@ export function PhaseNotInFormat({
   phase,
   tournamentId,
 }: {
-  phase: PhaseKind;
+  phase: PhaseType;
   tournamentId: string;
 }) {
   const { t } = useI18n();

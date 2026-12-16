@@ -29,7 +29,7 @@ import {
   BRACKET_SIZE_CHOICES,
   bracketTypeOf,
   tournamentFormatOf,
-  type PhaseKind,
+  type PhaseType,
 } from '@myclash/types/tournament-format';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { rulesetHelp } from '@/components/rulesets/rulesetHelp';
@@ -311,7 +311,7 @@ export default function BracketPage() {
   // What the generate dialog shows and sends: a hidden option is not sent.
   const seedingStrategy = offeredValue(pickedStrategy, strategies);
   // The phase the format does not run, said with its Format tab (S3); null: none refused.
-  const [notInFormat, setNotInFormat] = useState<PhaseKind | null>(null);
+  const [notInFormat, setNotInFormat] = useState<PhaseType | null>(null);
   // Double-elim podium model. `grandFinalReset` lives in here rather than as a
   // standalone flag because it is only meaningful in gold mode — the API
   // rejects the pairing, so the form has to hold them together.

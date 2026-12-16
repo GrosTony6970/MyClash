@@ -1,6 +1,6 @@
 import {
   phaseTypesOf,
-  type PhaseKind,
+  type PhaseType,
   type PoolRound,
   type PoolRoundState,
   type RankingCard,
@@ -9,7 +9,7 @@ import {
 } from '@myclash/types/tournament-format';
 import type { ApiFailure } from '@myclash/api-client';
 import { conflictReason } from '@/lib/named-refusal';
-import { isPhaseKind } from '@/lib/phase-not-in-format';
+import { isPhaseType } from '@/lib/phase-not-in-format';
 
 /**
  * The format form's pure half (S2 part 2, Task 15): a change of the number of rounds, and the parts
@@ -60,8 +60,8 @@ export function closedParts(states: readonly PoolRoundState[]): ClosedParts {
 
 /** The phases a Tournament has, as `GET /tournaments/:id` answers them (`phase_types`, `bracket`). */
 export interface PhasesNow {
-  types: PhaseKind[];
-  bracket: { id: string; type: PhaseKind; started: boolean } | null;
+  types: PhaseType[];
+  bracket: { id: string; type: PhaseType; started: boolean } | null;
 }
 
 /** Why a format cannot be picked now (S3; decision 19, ruling 66). */
@@ -103,7 +103,7 @@ export function closedWhy(
 export function phasesAfterRefusal(phases: PhasesNow, r: ApiFailure): PhasesNow {
   if (conflictReason(r) !== 'format_drops_phase' || r.kind !== 'http') return phases;
   const { phase, phaseId, started } = r.details ?? {};
-  if (!isPhaseKind(phase)) return phases;
+  if (!isPhaseType(phase)) return phases;
   const types = phases.types.includes(phase) ? phases.types : [...phases.types, phase];
   const bracket =
     typeof phaseId === 'string' && typeof started === 'boolean'

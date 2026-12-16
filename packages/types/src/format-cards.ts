@@ -17,6 +17,7 @@ import type {
   RoundCut,
   TournamentFormat,
 } from './tournament-format';
+import type { PhaseType } from '@myclash/rules/pad';
 
 export type FormatCardId =
   | 'pools-single'
@@ -75,12 +76,9 @@ export function withCard(format: TournamentFormat, id: FormatCardId): Tournament
   return { ...withRounds(format, card.poolRounds), start: card.start, ending: card.ending };
 }
 
-/** The phase types of `phases.type`, as a format names them. */
-export type PhaseKind = 'pool' | 'swiss' | 'single_elim' | 'double_elim';
-
 /** The phase types a format runs, in the order they come. */
-export function phaseTypesOf(format: TournamentFormat): PhaseKind[] {
-  const start: Record<FormatStart, PhaseKind[]> = {
+export function phaseTypesOf(format: TournamentFormat): PhaseType[] {
+  const start: Record<FormatStart, PhaseType[]> = {
     pools: ['pool'],
     swiss: ['swiss'],
     'pools-swiss': ['pool', 'swiss'],

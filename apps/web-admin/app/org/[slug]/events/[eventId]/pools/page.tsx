@@ -39,7 +39,7 @@ import { RoundNotices } from './_rounds/RoundNotices';
 import { RoundPanel } from './_rounds/RoundPanel';
 import { RoundSwitch } from './_rounds/RoundSwitch';
 import { usePoolRounds } from './_rounds/usePoolRounds';
-import { tournamentFormatOf, type PhaseKind } from '@myclash/types/tournament-format';
+import { tournamentFormatOf, type PhaseType } from '@myclash/types/tournament-format';
 import { TeamSpreadChoice } from './TeamSpreadChoice';
 import { recordConflictCheck, type ConflictChecks } from './conflict-checks';
 import { RefereeVerdictBanner } from '@/components/RefereeVerdictBanner';
@@ -195,7 +195,7 @@ export default function PoolsPage() {
   // The Pools the format does not run, said with its Format tab (S3), kept with its Tournament.
   const [refusedPhase, setRefusedPhase] = useState<{
     tournamentId: string;
-    phase: PhaseKind;
+    phase: PhaseType;
   } | null>(null);
   const notInFormat = refusedPhase?.tournamentId === selectedTournament ? refusedPhase.phase : null;
   /** A refusal of the format, said with its Format tab; whether it was one. */

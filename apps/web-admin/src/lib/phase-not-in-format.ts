@@ -1,12 +1,12 @@
 import type { ApiFailure } from '@myclash/api-client';
-import type { PhaseKind } from '@myclash/types/tournament-format';
+import type { PhaseType } from '@myclash/types/tournament-format';
 import { conflictReason } from './named-refusal';
 
-const PHASES: readonly PhaseKind[] = ['pool', 'swiss', 'single_elim', 'double_elim'];
+const PHASES: readonly PhaseType[] = ['pool', 'swiss', 'single_elim', 'double_elim'];
 
 /** Whether a refusal's `phase` names a phase type the screens know. */
-export const isPhaseKind = (value: unknown): value is PhaseKind =>
-  PHASES.includes(value as PhaseKind);
+export const isPhaseType = (value: unknown): value is PhaseType =>
+  PHASES.includes(value as PhaseType);
 
 /**
  * The phase a `phase_not_in_format` refusal names (S3; spec "Refusal"), or null for any other
@@ -14,14 +14,14 @@ export const isPhaseKind = (value: unknown): value is PhaseKind =>
  * database's race refusal `{ reason }` (0322, `entrant-kind-refusal.ts`), which names no phase: the
  * page then names its own (`own`), the phase it asked for.
  */
-export function phaseNotInFormat(failure: ApiFailure, own: PhaseKind): PhaseKind | null {
+export function phaseNotInFormat(failure: ApiFailure, own: PhaseType): PhaseType | null {
   if (conflictReason(failure) !== 'phase_not_in_format') return null;
   const phase = failure.kind === 'http' ? failure.details?.['phase'] : undefined;
-  return isPhaseKind(phase) ? phase : own;
+  return isPhaseType(phase) ? phase : own;
 }
 
 /** Its sentence, per phase. Literal keys: the i18n sweep reads literals only. */
-export const NOT_IN_FORMAT_KEYS: Record<PhaseKind, string> = {
+export const NOT_IN_FORMAT_KEYS: Record<PhaseType, string> = {
   pool: 'organizer.tournaments.formatCards.notInFormat.pool',
   swiss: 'organizer.tournaments.formatCards.notInFormat.swiss',
   single_elim: 'organizer.tournaments.formatCards.notInFormat.single',
