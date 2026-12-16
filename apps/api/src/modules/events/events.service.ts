@@ -127,6 +127,7 @@ import { applyForfeitPatch, type ForfeitChanges } from '@myclash/types/forfeit-r
 import { scoringKindOf } from '../ruleset-hash/scoring-structure';
 import { loadRulesetRepins } from './rules-change-notice';
 import { readWorkshopTotals } from './workshop-totals';
+import { entrantCountsOf, readRegistrationsOf, readTeamsOf } from './entrant-counts';
 import {
   assertFitsKind,
   countTournamentEntrants,
@@ -1046,41 +1047,17 @@ export class EventsService {
     const tournamentIds = tournaments.map((tournament) => tournament.id);
     const [registrations, persons, qualificationRows, refereeCounts, phases, workshops, teams] =
       await Promise.all([
-        this.getRegistrationsForTournaments(tournamentIds),
+        readRegistrationsOf(this.supabase.service, tournamentIds),
         this.getEventPersons(eventId),
         this.getRefereeQualificationPersons(eventId),
         this.countTournamentRefereeAssignments(eventId, tournamentIds),
         this.getPhasesForTournaments(tournamentIds),
         // A Workshops-only club's overview shows these in place of the fighter cards (slice 2.7).
         readWorkshopTotals(this.supabase.service, eventId),
-        this.getTeamsOfTeamTournaments(tournaments),
+        readTeamsOf(this.supabase.service, tournaments),
       ]);
     const globalByPersonId = new Map(persons.map((person) => [person.id, person.global_person_id]));
-    const teamsByTournament = new Map<string, number>();
-    for (const team of teams) {
-      teamsByTournament.set(
-        team.tournament_id,
-        (teamsByTournament.get(team.tournament_id) ?? 0) + 1,
-      );
-    }
-
-    const registrationsByTournament = new Map<string, number>();
-    const waitlistByTournament = new Map<string, number>();
-    for (const registration of registrations) {
-      const status = registration.status ?? '';
-      if (status === 'waitlist') {
-        waitlistByTournament.set(
-          registration.tournament_id,
-          (waitlistByTournament.get(registration.tournament_id) ?? 0) + 1,
-        );
-        continue;
-      }
-      if (['withdrawn', 'disqualified'].includes(status)) continue;
-      registrationsByTournament.set(
-        registration.tournament_id,
-        (registrationsByTournament.get(registration.tournament_id) ?? 0) + 1,
-      );
-    }
+    const counts = entrantCountsOf(tournaments, registrations, teams);
 
     // Null-aware sum: if every tournament is uncapped the total
     // stays null so the FE can drop the " / N" suffix.
@@ -1094,10 +1071,7 @@ export class EventsService {
       tournaments.filter((t) => t.entrant_kind !== 'team').map((t) => t.max_participants),
     );
     const totalMaxWaitlist = sumNullable(tournaments.map((t) => t.max_waitlist));
-    const totalWaitlistedFighters = Array.from(waitlistByTournament.values()).reduce(
-      (a, b) => a + b,
-      0,
-    );
+    const totalWaitlistedFighters = [...counts.values()].reduce((a, b) => a + b.waitlisted, 0);
 
     const representedClubIds = new Set(
       persons.map((person) => person.club_id).filter((clubId): clubId is string => Boolean(clubId)),
@@ -1201,12 +1175,8 @@ export class EventsService {
           entrantKind: tournament.entrant_kind,
           // Counted against `maxParticipants`: active Registrations, or a team Tournament's teams
           // still in (ruling 1347).
-          entrantCount:
-            (tournament.entrant_kind === 'team'
-              ? teamsByTournament
-              : registrationsByTournament
-            ).get(tournament.id) ?? 0,
-          waitlistedCount: waitlistByTournament.get(tournament.id) ?? 0,
+          entrantCount: counts.get(tournament.id)?.entrants ?? 0,
+          waitlistedCount: counts.get(tournament.id)?.waitlisted ?? 0,
           maxParticipants: tournament.max_participants ?? null,
           maxWaitlist: tournament.max_waitlist ?? null,
           assignedRefereeCount: refereeCounts.get(tournament.id) ?? 0,
@@ -1247,14 +1217,14 @@ export class EventsService {
     const tournaments = await this.getEventTournaments(eventId);
     const tournamentIds = tournaments.map((tournament) => tournament.id);
     const [registrations, phases, liceCount, persons, teams, teamRules] = await Promise.all([
-      this.getRegistrationsForTournaments(tournamentIds),
+      readRegistrationsOf(this.supabase.service, tournamentIds),
       this.getPhasesForTournaments(tournamentIds),
       this.countEventLices(eventId),
       // Gated on there being something to register FOR: with no tournaments
       // there are no active registrations, the roster-quality rules omit
       // themselves, and this would be a round trip for an answer nothing reads.
       tournamentIds.length === 0 ? [] : this.getRosterQualityRows(eventId),
-      this.getTeamsOfTeamTournaments(tournaments),
+      readTeamsOf(this.supabase.service, tournaments),
       compositionCountsOf(this.supabase.service, tournaments),
     ]);
 
@@ -1325,7 +1295,7 @@ export class EventsService {
   ): Promise<{ uniqueFighters: number; uniqueReferees: number }> {
     const tournamentIds = (await this.getEventTournaments(eventId)).map((t) => t.id);
     const [registrations, persons, qualifications] = await Promise.all([
-      this.getRegistrationsForTournaments(tournamentIds),
+      readRegistrationsOf(this.supabase.service, tournamentIds),
       this.getEventPersons(eventId),
       this.getRefereeQualificationPersons(eventId),
     ]);
@@ -2038,7 +2008,7 @@ export class EventsService {
       id: t['id'] as string,
       entrant_kind: t['entrant_kind'] as EntrantKind,
     }));
-    for (const row of await this.getTeamsOfTeamTournaments(listed)) {
+    for (const row of await readTeamsOf(this.supabase.service, listed)) {
       teamCounts.set(row.tournament_id, (teamCounts.get(row.tournament_id) ?? 0) + 1);
     }
 
@@ -2589,36 +2559,6 @@ export class EventsService {
       /** Read for the readiness row "Team rules" (`compositionCountsOf`); no reader sends it on. */
       team_rules: unknown;
     }>;
-  }
-
-  /**
-   * The teams still in of the team Tournaments among `tournaments`; no read when there is none. An
-   * out team counts nowhere: not in the Event's counts, not in its readiness (ruling 1347).
-   */
-  private async getTeamsOfTeamTournaments(
-    tournaments: Array<{ id: string; entrant_kind: EntrantKind }>,
-  ): Promise<Array<{ tournament_id: string }>> {
-    const ids = tournaments.filter((t) => t.entrant_kind === 'team').map((t) => t.id);
-    if (ids.length === 0) return [];
-    const { data, error } = await this.supabase.service
-      .from('teams')
-      .select('tournament_id')
-      .in('tournament_id', ids)
-      .is('out_status', null);
-    if (error) throw databaseFailed('the read of teams', error);
-    return (data ?? []) as Array<{ tournament_id: string }>;
-  }
-
-  private async getRegistrationsForTournaments(tournamentIds: string[]) {
-    if (tournamentIds.length === 0) {
-      return [] as Array<{ tournament_id: string; person_id: string; status: string }>;
-    }
-    const { data, error } = await this.supabase.service
-      .from('registrations')
-      .select('tournament_id, person_id, status')
-      .in('tournament_id', tournamentIds);
-    if (error) throw databaseFailed('the read of registrations', error);
-    return (data ?? []) as Array<{ tournament_id: string; person_id: string; status: string }>;
   }
 
   /** The email only for a reader `mayReadContactFields` lets have it: the Clubs page. */

@@ -152,6 +152,12 @@ export type FormatRule =
   | 'pool_size'
   | 'bracket_size';
 
+/**
+ * The Pool size "Generate pools" aims at when the format names none: the one default of Generate,
+ * the Pools page and the programme's estimate (S4).
+ */
+export const POOL_TARGET_DEFAULT = 8;
+
 /** The Pool sizes a format may start "Generate pools" from (S3): 3 to 12. */
 export const POOL_SIZES = Object.freeze({ min: 3, max: 12 });
 /**

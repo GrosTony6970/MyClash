@@ -184,7 +184,19 @@ async function entrantsAfterRounds(
     );
     return stillIn.filter((id) => seated.has(id)).length;
   }
-  const planned = plannedTiers(format, stillIn.length, format.poolRounds);
+  return plannedBracketEntrants(format, stillIn.length);
+}
+
+/**
+ * The field a bracket takes after the Pools, before the last pool round is drawn: those still in
+ * with one round; else those the cuts let go on (`plannedTiers`), the Upper level alone when the
+ * last round's levels go back by places. Pure: Generate's limit and the programme's estimate (S4)
+ * both size the bracket with it.
+ */
+export function plannedBracketEntrants(format: TournamentFormat, stillIn: number): number {
+  if (format.poolRounds === 1) return stillIn;
+  const upperOnly = format.cuts[format.poolRounds - 2]?.tiers?.back.way === 'places';
+  const planned = plannedTiers(format, stillIn, format.poolRounds);
   return upperOnly ? planned.upper : planned.upper + planned.lower;
 }
 

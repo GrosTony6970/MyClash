@@ -39,7 +39,7 @@ import { RoundNotices } from './_rounds/RoundNotices';
 import { RoundPanel } from './_rounds/RoundPanel';
 import { RoundSwitch } from './_rounds/RoundSwitch';
 import { usePoolRounds } from './_rounds/usePoolRounds';
-import { POOL_SIZES, type PhaseType } from '@myclash/types/tournament-format';
+import { POOL_SIZES, POOL_TARGET_DEFAULT, type PhaseType } from '@myclash/types/tournament-format';
 import { TeamSpreadChoice } from './TeamSpreadChoice';
 import { recordConflictCheck, type ConflictChecks } from './conflict-checks';
 import { RefereeVerdictBanner } from '@/components/RefereeVerdictBanner';
@@ -189,7 +189,9 @@ export default function PoolsPage() {
   // The size picked here, kept with its Tournament: another starts from its own format's (S3).
   const [sizePick, setSizePick] = useState<{ tournamentId: string; size: number } | null>(null);
   const targetSize =
-    sizePick?.tournamentId === selectedTournament ? sizePick.size : (format.poolSize ?? 8);
+    sizePick?.tournamentId === selectedTournament
+      ? sizePick.size
+      : (format.poolSize ?? POOL_TARGET_DEFAULT);
   const setTargetSize = (next: (size: number) => number) =>
     setSizePick({ tournamentId: selectedTournament, size: next(targetSize) });
   // The Pools the format does not run, said with its Format tab (S3), kept with its Tournament.

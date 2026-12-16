@@ -153,6 +153,14 @@ line naming the Tournament: the bout save never fails on it, and rule 2 (the Eve
 
 ### 5. The estimate (ruling 74)
 
+> **Corrected while planning (plan corrections 1-3, 7).** The estimate lives in the API
+> (`programme/format-estimate.ts`), not in `@myclash/rules`: `@myclash/types` imports rules, so a rules
+> function cannot take a `TournamentFormat`. The public timetable draws a block with no bouts from the
+> programme block itself (§6). The head count: before any part is drawn, `max(cap, entrants)` when a cap
+> is set (more registered than the cap counts them all), else `entrants`; once a part is drawn,
+> `entrants`. The bracket is never "capped by `bracketSize`": a size below the field is refused at
+> Generate, one above it adds byes, not bouts.
+
 **Who is counted:** the Tournament's cap (`max_participants`) when it has one, else its active
 Registrations (a team Tournament: its teams still in) — the count the Event overview already shows as
 `entrantCount` (`events.service.ts`, "Counted against `maxParticipants`", ruling 1347). Today that count

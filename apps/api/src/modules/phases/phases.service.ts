@@ -267,6 +267,7 @@ import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
 import {
   bracketTypeOf,
+  POOL_TARGET_DEFAULT,
   tournamentFormatOf,
   type PoolRound,
   type PoolTier,
@@ -424,7 +425,7 @@ export class PhasesService {
     } else if (fighterCount === 0) {
       poolCount = 1;
     } else {
-      const targetSize = dto.targetSize ?? 8;
+      const targetSize = dto.targetSize ?? POOL_TARGET_DEFAULT;
       poolCount = Math.max(1, Math.ceil(fighterCount / targetSize));
       // Round-robin requires ≥ 2 fighters per pool. With a small targetSize
       // and an odd fighterCount, the ceil rounds up and snakeSeed leaves the
