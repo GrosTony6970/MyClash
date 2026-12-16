@@ -131,7 +131,6 @@ export type FormatRule =
   | 'round_three_too_many'
   | 'format_empty'
   | 'rounds_need_pools'
-  | 'team_format'
   | 'pool_size'
   | 'bracket_size';
 

@@ -55,7 +55,6 @@ const RULE_MESSAGES: Record<FormatRule, string> = {
   round_three_too_many: 'More Fighters cannot go on to round 3 than fought round 2.',
   format_empty: 'A format runs something: a start, an ending, or both.',
   rounds_need_pools: 'Two or three pool rounds need a format that starts with Pools.',
-  team_format: 'A team Tournament runs no Swiss, no double elimination and one pool round.',
   pool_size: 'A Pool size is 3 to 12.',
   bracket_size: 'A bracket size is 4, 8, 16, 32, 64 or 128.',
 };

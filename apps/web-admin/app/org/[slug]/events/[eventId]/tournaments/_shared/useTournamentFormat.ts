@@ -39,7 +39,6 @@ const RULE_KEYS: Record<FormatRule, string> = {
   round_three_too_many: 'organizer.tournaments.poolRounds.rule.roundThreeTooMany',
   format_empty: 'organizer.tournaments.poolRounds.rule.formatEmpty',
   rounds_need_pools: 'organizer.tournaments.poolRounds.rule.roundsNeedPools',
-  team_format: 'organizer.tournaments.poolRounds.rule.teamFormat',
   pool_size: 'organizer.tournaments.poolRounds.rule.poolSize',
   bracket_size: 'organizer.tournaments.poolRounds.rule.bracketSize',
 };

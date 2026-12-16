@@ -136,15 +136,10 @@ describe('teamFormatIssue', () => {
   });
 
   it('a team runs no Swiss, no double elimination and one pool round', () => {
-    expect(teamFormatIssue(card('pools-double'))).toEqual({
-      path: ['ending'],
-      rule: 'team_format',
-    });
-    expect(teamFormatIssue(card('swiss-single'))).toEqual({ path: ['start'], rule: 'team_format' });
-    expect(teamFormatIssue(card('two-rounds-single'))).toEqual({
-      path: ['poolRounds'],
-      rule: 'team_format',
-    });
+    expect(teamFormatIssue(card('pools-double'))).toBe('ending');
+    expect(teamFormatIssue(card('swiss-single'))).toBe('start');
+    expect(teamFormatIssue({ ...DEFAULT_FORMAT, start: 'pools-swiss' })).toBe('start');
+    expect(teamFormatIssue(card('two-rounds-single'))).toBe('poolRounds');
   });
 });
 

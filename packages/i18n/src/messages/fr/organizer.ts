@@ -1054,8 +1054,6 @@ export const organizer = {
         formatEmpty: 'Un format doit avoir un début, une fin, ou les deux.',
         roundsNeedPools:
           'Deux ou trois tours de poules demandent un format qui commence par des poules.',
-        teamFormat:
-          "Un tournoi par équipes n'a ni système suisse, ni élimination double, et un seul tour de poules.",
         poolSize: "La taille d'une poule va de 3 à 12.",
         bracketSize: "La taille d'un tableau est 4, 8, 16, 32, 64 ou 128.",
       },

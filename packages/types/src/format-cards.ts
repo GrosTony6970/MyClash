@@ -11,7 +11,6 @@
  * goes one way.
  */
 import type {
-  FormatIssue,
   FormatStart,
   FormatEnding,
   PoolRound,
@@ -133,15 +132,16 @@ export function withFormatUses(
 }
 
 /**
- * Why a team Tournament cannot run this format, or null: a team runs no Swiss and no double
- * elimination (0290), and one pool round (decision 18). The ONE owner of the team rule: the API's
- * `assertFitsKind` asks it on create and on save, the screen before the save.
+ * The field of this format a team Tournament cannot run, or null: a team runs no Swiss and no
+ * double elimination (0290), and one pool round (decision 18). The ONE owner of the team rule: the
+ * API's `assertFitsKind` asks it on create and on save, and a switch to team clears a format it
+ * names. The screen never needs it: a team is offered `TEAM_CARDS` alone, and no Custom.
  */
-export function teamFormatIssue(format: TournamentFormat): FormatIssue | null {
-  if (format.start === 'swiss' || format.start === 'pools-swiss') {
-    return { path: ['start'], rule: 'team_format' };
-  }
-  if (format.ending === 'double_elim') return { path: ['ending'], rule: 'team_format' };
-  if (format.poolRounds !== 1) return { path: ['poolRounds'], rule: 'team_format' };
+export function teamFormatIssue(
+  format: TournamentFormat,
+): 'start' | 'ending' | 'poolRounds' | null {
+  if (format.start === 'swiss' || format.start === 'pools-swiss') return 'start';
+  if (format.ending === 'double_elim') return 'ending';
+  if (format.poolRounds !== 1) return 'poolRounds';
   return null;
 }

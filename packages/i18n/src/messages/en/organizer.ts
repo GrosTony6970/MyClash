@@ -1049,7 +1049,6 @@ export const organizer = {
         roundThreeTooMany: 'More Fighters cannot go on to round 3 than fought round 2.',
         formatEmpty: 'A format runs something: pick a start, an ending, or both.',
         roundsNeedPools: 'Two or three pool rounds need a format that starts with Pools.',
-        teamFormat: 'A team Tournament runs no Swiss, no double elimination and one pool round.',
         poolSize: 'A Pool size is 3 to 12.',
         bracketSize: 'A bracket size is 4, 8, 16, 32, 64 or 128.',
       },
