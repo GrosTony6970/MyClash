@@ -1,5 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  teamFormatIssue,
+  tournamentFormatOf,
+  type TournamentFormat,
+} from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 
 /**
@@ -65,8 +70,8 @@ export interface KindFields {
   seatWeapons?: readonly (string | null)[];
   maxWaitlist?: number | null;
   forfeitRules?: unknown;
-  /** The Tournament's format (`tournament-format.ts`): its number of pool rounds is judged. */
-  format?: { poolRounds: number };
+  /** The Tournament's format (`tournament-format.ts`): a team runs its three cards (S3). */
+  format?: TournamentFormat;
 }
 
 const refused = (field: string, message: string) =>
@@ -81,8 +86,13 @@ export function assertFitsKind(kind: EntrantKind, body: KindFields): void {
     if (body.forfeitRules !== undefined) {
       throw refused('forfeitRules', 'The forfeit rules do not act on a team Tournament.');
     }
-    if (body.format !== undefined && body.format.poolRounds !== 1) {
-      throw refused('format', 'A team Tournament has one pool round.');
+    // The ONE owner of the team rule (`teamFormatIssue`), on create and on save alike: a team
+    // format the database's CHECK would refuse as a 5xx is a 400 by its field here.
+    if (body.format !== undefined && teamFormatIssue(body.format)) {
+      throw refused(
+        'format',
+        'A team Tournament runs no Swiss, no double elimination and one pool round.',
+      );
     }
   } else if (body.teamDefaultSize != null) {
     throw refused('teamDefaultSize', 'An individual Tournament has no team size.');
@@ -112,17 +122,24 @@ export const kindInForce = (stored: unknown, body: KindFields): EntrantKind =>
 
 /**
  * The kind columns a save of a Tournament stored as `stored` writes: what the body sends, and the
- * clears of a change of kind.
+ * clears of a change of kind. A switch to team clears the format only when a team cannot run it
+ * (`teamFormatIssue`): "Pools only" and "Bracket only" stay.
  */
-export function kindColumnsOfSave(stored: unknown, body: KindFields): Record<string, unknown> {
+export function kindColumnsOfSave(
+  stored: unknown,
+  body: KindFields,
+  storedFormat: unknown,
+): Record<string, unknown> {
   const columns: Record<string, unknown> = {};
   if (body.entrantKind !== undefined) columns['entrant_kind'] = body.entrantKind;
   if (body.teamDefaultSize !== undefined) columns['team_default_size'] = body.teamDefaultSize;
   if (body.blindLineUp !== undefined) columns['blind_line_up'] = body.blindLineUp;
   if (body.teamRules !== undefined) columns['team_rules'] = body.teamRules;
   if (body.entrantKind === undefined || body.entrantKind === stored) return columns;
-  if (body.entrantKind === 'team')
-    Object.assign(columns, { max_waitlist: null, format_json: null });
+  if (body.entrantKind === 'team') {
+    columns['max_waitlist'] = null;
+    if (teamFormatIssue(tournamentFormatOf(storedFormat))) columns['format_json'] = null;
+  }
   // `[]` the array, never the string '[]': jsonb would store a string, which 0304's check refuses.
   // `seat_weapons` (text[]) takes the array too, as `seat-weapons.ts` writes it.
   else

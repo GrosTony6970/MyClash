@@ -401,6 +401,11 @@ export const createTournamentSchema = z
     penaltyRulesetId: z.uuid().optional(),
     /** The organiser's changes of the penalty ruleset's forfeit rules (ruling 65). */
     forfeitRules: ForfeitRulesPatchSchema.optional(),
+    /**
+     * The format, whole (S3, `tournament-format.ts`); none stores none, read as "Pools, then single
+     * elimination". A team runs its three cards (`tournament-kind.ts`).
+     */
+    format: tournamentFormatSchema.optional(),
     // Tournament identity color token (e.g. "red", "amber"). Rendered as a
     // small bubble next to the tournament name across the admin UI.
     color: z.string().max(32).optional(),
@@ -470,8 +475,8 @@ const updateTournamentSchema = z
     /** A change of kind: refused 409 once the Tournament holds an entrant (`tournament-kind.ts`). */
     entrantKind: entrantKindSchema.optional(),
     /**
-     * The pool rounds, who goes on after each, and the ranking card, whole (`tournament-format.ts`).
-     * Refused on a team Tournament unless it has one round (`tournament-kind.ts`).
+     * The format, whole (`tournament-format.ts`): its start, pool rounds, cuts, ranking card,
+     * ending and sizes. Refused on a team Tournament unless a team runs it (`tournament-kind.ts`).
      */
     format: tournamentFormatSchema.optional(),
     teamDefaultSize: teamDefaultSizeSchema,

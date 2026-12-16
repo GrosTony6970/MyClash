@@ -57,7 +57,8 @@ export function assertSeriesHeld(
 }
 
 /**
- * A change of kind writes the kind columns, never the format (`kindColumnsOfSave`), so the format
+ * A change of kind writes the kind columns, never the match format in `ruleset_config`
+ * (`kindColumnsOfSave`; the Tournament's own `format_json` is another thing), so the match format
  * the save leaves (`settings`, the `ruleset_config` it writes or the stored one) is judged against
  * the new kind: a team Tournament that stores duels is refused the switch to individual
  * (`duels_on_individual`) until the organiser removes them. A save that keeps the kind is not

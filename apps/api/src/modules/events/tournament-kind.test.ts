@@ -7,6 +7,7 @@
  */
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 import {
   assertFitsKind,
   countTournamentEntrants,
@@ -94,8 +95,12 @@ describe('kindInForce', () => {
 });
 
 describe('kindColumnsOfSave', () => {
-  it('clears the waitlist cap and the format (one pool round) on a switch to team', () => {
-    expect(kindColumnsOfSave('individual', { entrantKind: 'team', teamDefaultSize: 3 })).toEqual({
+  // S3: the format is cleared only when a team cannot run it (`teamFormatIssue`).
+  it('clears the waitlist cap on a switch to team, and a format a team cannot run', () => {
+    const double = { ...DEFAULT_FORMAT, ending: 'double_elim' as const };
+    expect(
+      kindColumnsOfSave('individual', { entrantKind: 'team', teamDefaultSize: 3 }, double),
+    ).toEqual({
       entrant_kind: 'team',
       team_default_size: 3,
       max_waitlist: null,
@@ -103,8 +108,18 @@ describe('kindColumnsOfSave', () => {
     });
   });
 
+  it('keeps a format a team runs on a switch to team (none, Pools only)', () => {
+    const poolsOnly = { ...DEFAULT_FORMAT, ending: 'none' as const };
+    for (const stored of [null, poolsOnly]) {
+      expect(kindColumnsOfSave('individual', { entrantKind: 'team' }, stored)).toEqual({
+        entrant_kind: 'team',
+        max_waitlist: null,
+      });
+    }
+  });
+
   it('clears the team size, the line-up, the rules and the weapons on a switch to individual', () => {
-    expect(kindColumnsOfSave('team', { entrantKind: 'individual' })).toEqual({
+    expect(kindColumnsOfSave('team', { entrantKind: 'individual' }, null)).toEqual({
       entrant_kind: 'individual',
       team_default_size: null,
       blind_line_up: false,
@@ -115,26 +130,36 @@ describe('kindColumnsOfSave', () => {
 
   it('writes the team rules when sent, and nothing of them when not', () => {
     const rules = [{ kind: 'reserves', max: 1 }];
-    expect(kindColumnsOfSave('team', { teamRules: rules })).toEqual({ team_rules: rules });
-    expect(kindColumnsOfSave('team', { teamDefaultSize: 3 })).not.toHaveProperty('team_rules');
+    expect(kindColumnsOfSave('team', { teamRules: rules }, null)).toEqual({ team_rules: rules });
+    expect(kindColumnsOfSave('team', { teamDefaultSize: 3 }, null)).not.toHaveProperty(
+      'team_rules',
+    );
   });
 
   it('writes the blind line-up when sent, and nothing of it when not', () => {
-    expect(kindColumnsOfSave('team', { blindLineUp: true })).toEqual({ blind_line_up: true });
-    expect(kindColumnsOfSave('team', { blindLineUp: false })).toEqual({ blind_line_up: false });
-    expect(kindColumnsOfSave('team', { teamDefaultSize: 3 })).not.toHaveProperty('blind_line_up');
+    expect(kindColumnsOfSave('team', { blindLineUp: true }, null)).toEqual({ blind_line_up: true });
+    expect(kindColumnsOfSave('team', { blindLineUp: false }, null)).toEqual({
+      blind_line_up: false,
+    });
+    expect(kindColumnsOfSave('team', { teamDefaultSize: 3 }, null)).not.toHaveProperty(
+      'blind_line_up',
+    );
   });
 
   it('clears nothing when the kind sent is the stored one', () => {
-    expect(kindColumnsOfSave('team', { entrantKind: 'team' })).toEqual({ entrant_kind: 'team' });
-    expect(kindColumnsOfSave('individual', { entrantKind: 'individual' })).toEqual({
+    expect(kindColumnsOfSave('team', { entrantKind: 'team' }, null)).toEqual({
+      entrant_kind: 'team',
+    });
+    expect(kindColumnsOfSave('individual', { entrantKind: 'individual' }, null)).toEqual({
       entrant_kind: 'individual',
     });
   });
 
   it('writes a team size alone, and nothing for a body without kind fields', () => {
-    expect(kindColumnsOfSave('team', { teamDefaultSize: 5 })).toEqual({ team_default_size: 5 });
-    expect(kindColumnsOfSave('team', { maxWaitlist: null })).toEqual({});
+    expect(kindColumnsOfSave('team', { teamDefaultSize: 5 }, null)).toEqual({
+      team_default_size: 5,
+    });
+    expect(kindColumnsOfSave('team', { maxWaitlist: null }, null)).toEqual({});
   });
 });
 

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import {
   formatIssues,
+  phaseTypesOf,
   tournamentFormatOf,
   type FormatRule,
   type RoundTiers,
@@ -10,6 +11,7 @@ import {
 } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 import { poolPhasesOf } from '../phases/pool-phases';
+import { tournamentPhasesOf } from './tournament-phases';
 
 /**
  * A Tournament's format in a save (`PATCH /tournaments/:id`, `format`): its pool rounds, who goes on
@@ -112,6 +114,30 @@ const sameCut = (a: TournamentFormat['cuts'][number] | undefined, b: typeof a) =
   a?.goOn === b?.goOn && a?.by === b?.by && sameTiers(a?.tiers, b?.tiers);
 
 /**
+ * Throws 409 `format_drops_phase` when `sent` no longer runs a phase the Tournament has (decision
+ * 19): its type, its id, and for a bracket whether a bout of it started, so the Format tab can offer
+ * to delete a bracket that has not (ruling 66). The save itself never deletes. The database refuses
+ * the same in a race (0322).
+ */
+async function assertKeepsPhases(
+  db: SupabaseClient,
+  tournamentId: string,
+  sent: TournamentFormat,
+): Promise<void> {
+  const runs = phaseTypesOf(sent);
+  const { types, bracket } = await tournamentPhasesOf(db, tournamentId);
+  const dropped = types.find((type) => !runs.includes(type));
+  if (!dropped) return;
+  const isBracket = bracket?.type === dropped;
+  throw new ConflictException({
+    reason: 'format_drops_phase',
+    phase: dropped,
+    ...(isBracket ? { phaseId: bracket.id, started: bracket.started } : {}),
+    message: `This Tournament has a ${dropped} phase, so its format keeps it: delete the phase first.`,
+  });
+}
+
+/**
  * The `format_json` column of a save that sends `sent`; none when it sends none or the same format.
  * Throws 409 when it changes the cut of a round whose next round is drawn, or the card once a bout
  * of round 2 started.
@@ -126,7 +152,16 @@ export async function formatColumnOfSave(
   const before = tournamentFormatOf(stored);
   const cutsChanged = [0, 1].filter((at) => !sameCut(before.cuts[at], sent.cuts[at]));
   const cardChanged = before.ranking !== sent.ranking;
-  if (cutsChanged.length === 0 && !cardChanged && before.poolRounds === sent.poolRounds) return {};
+  const partsChanged = before.start !== sent.start || before.ending !== sent.ending;
+  const unchanged =
+    cutsChanged.length === 0 &&
+    !cardChanged &&
+    !partsChanged &&
+    before.poolRounds === sent.poolRounds &&
+    before.poolSize === sent.poolSize &&
+    before.bracketSize === sent.bracketSize;
+  if (unchanged) return {};
+  if (partsChanged) await assertKeepsPhases(db, tournamentId, sent);
   const rounds = await poolPhasesOf(db, tournamentId);
   for (const at of cutsChanged) {
     // `cuts[at]` decides who plays round `at + 2`.

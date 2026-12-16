@@ -12725,6 +12725,40 @@ export interface components {
         /** @enum {string|null} */
         secondBlackCard?: 'match' | 'tournament' | 'none' | null;
       };
+      format?: {
+        /** @enum {string} */
+        start: 'pools' | 'swiss' | 'pools-swiss' | 'none';
+        poolRounds: 1 | 2 | 3;
+        cuts: {
+          goOn: number | null;
+          /** @enum {string} */
+          by: 'overall' | 'by-pool-place';
+          /** @default null */
+          tiers: {
+            lower: number | null;
+            back:
+              | {
+                  /** @enum {string} */
+                  way: 'places';
+                }
+              | {
+                  /** @enum {string} */
+                  way: 'common';
+                }
+              | {
+                  /** @enum {string} */
+                  way: 'seats';
+                  seats: number;
+                };
+          } | null;
+        }[];
+        /** @enum {string} */
+        ranking: 'last-round' | 'stage-first' | 'score-first';
+        /** @enum {string} */
+        ending: 'none' | 'single_elim' | 'double_elim';
+        poolSize: number | null;
+        bracketSize: number | null;
+      };
       color?: string;
       maxParticipants?: number | null;
       maxWaitlist?: number | null;

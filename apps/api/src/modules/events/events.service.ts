@@ -140,6 +140,7 @@ import { assertTeamRulesFit } from '../teams/composition/rules-fit';
 import { compositionCountsOf } from '../teams/composition/composition-counts';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { formatColumnOfSave } from './tournament-format';
+import { phasesOfRead } from './tournament-phases';
 import type { PoolTier } from '@myclash/types/tournament-format';
 import { isDrawn, poolPhasesOf } from '../phases/pool-phases';
 import {
@@ -3257,6 +3258,7 @@ export class EventsService {
         penalty_ruleset_version: penaltyRulesetVersion,
         // Before the stamp below, which reads it: the organiser's changes (ruling 65).
         forfeit_rules: dto.forfeitRules ? applyForfeitPatch(null, dto.forfeitRules) : null,
+        format_json: dto.format ?? null,
         color: dto.color ?? null,
         // Capacity caps from the wizard's first step. Null
         // (or omitted) = no cap, same semantics as the settings
@@ -3354,6 +3356,8 @@ export class EventsService {
       viewer_may_edit: roleAtLeast(role, 'admin'),
       // Above zero, the kind is fixed: the screens say so before a save is refused.
       entrant_count: await countTournamentEntrants(this.supabase.service, tournamentId),
+      // S3: which phases exist, and whether the bracket started (the Format tab closes by them).
+      ...(await phasesOfRead(this.supabase.service, tournamentId)),
     };
   }
 
@@ -3450,7 +3454,10 @@ export class EventsService {
     // for no limit, fills in for a hard ceiling.
     if (dto.maxParticipants !== undefined) updates['max_participants'] = dto.maxParticipants;
     if (dto.maxWaitlist !== undefined) updates['max_waitlist'] = dto.maxWaitlist;
-    Object.assign(updates, kindColumnsOfSave(currentJson['entrant_kind'], dto));
+    Object.assign(
+      updates,
+      kindColumnsOfSave(currentJson['entrant_kind'], dto, currentJson['format_json']),
+    );
     Object.assign(
       updates,
       await formatColumnOfSave(
