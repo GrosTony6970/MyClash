@@ -2065,6 +2065,10 @@ export const organizer = {
       'Seeding by Swiss rank needs a Swiss phase, and this tournament has none. Pick another strategy, or generate the Swiss phase first.',
     autoPopulatePoolRankNeedsPools:
       'Seeding by pool rank needs a pool phase, and this tournament has none. Pick another strategy, or generate pools first.',
+    autoPopulateLowerSeatsFillBracket:
+      'The bracket seats for the Lower Pools leave the Upper Pools none. Give the Lower Pools fewer seats in the format, or make the bracket larger.',
+    autoPopulatePoolPlaceWithLowerSeats:
+      'With bracket seats for the Lower Pools, the bracket seeds overall, the Lower seats last. Choose overall seeding.',
     autoPopulateSuccess: 'Bracket populated from pool standings',
     autoPopulateSuccessFromSeed: 'Bracket populated from registration seed (no pool data)',
     autoPopulateSuccessFromSeedTeam: 'Bracket populated in team seed order (no pool data)',

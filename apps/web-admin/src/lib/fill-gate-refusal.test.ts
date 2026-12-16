@@ -78,6 +78,24 @@ describe('fillGateRefusal', () => {
     );
   });
 
+  // S2 part 3, Task 10: a last round with levels and bracket seats for its Lower Pools.
+  it.each([
+    [
+      'lower_seats_fill_bracket',
+      'The bracket seats for the Lower Pools leave the Upper Pools none. Give the Lower Pools fewer seats in the format, or make the bracket larger.',
+      'Les places du tableau réservées aux poules de niveau inférieur ne laissent aucune place aux poules de niveau supérieur. Réduisez-les dans le format, ou agrandissez le tableau.',
+    ],
+    [
+      'pool_place_with_lower_seats',
+      'With bracket seats for the Lower Pools, the bracket seeds overall, the Lower seats last. Choose overall seeding.',
+      'Avec des places du tableau pour les poules de niveau inférieur, le tableau se remplit au classement général, ces places en dernier. Choisissez le classement général.',
+    ],
+  ])('a last round with levels: %s, said', (code, english, french) => {
+    const r = refused(400, null, code);
+    expect(fillGateRefusal(r, en)).toBe(english);
+    expect(fillGateRefusal(r, fr)).toBe(french);
+  });
+
   it('any other answer: null, so the caller says its own', () => {
     expect(fillGateRefusal(refused(400, null, 'BAD_REQUEST'), en)).toBeNull();
     expect(fillGateRefusal(refused(409, { blockingMatchIds: ['m1'] }), en)).toBeNull();

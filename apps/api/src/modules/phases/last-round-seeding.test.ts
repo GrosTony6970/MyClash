@@ -4,7 +4,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { RankingAfter } from '../pool-standings/pool-rounds.service';
-import { lastRoundGate, lastRoundPools, lastRoundSeeds } from './last-round-seeding';
+import {
+  lastRoundGate,
+  lastRoundPools,
+  lastRoundSeeds,
+  tiersSeatingRefusal,
+} from './last-round-seeding';
 import { oneRoundAfter } from './ranking-after.fixtures';
 
 const TWO = { poolRounds: 2 as const, cuts: [{ goOn: 4, by: 'overall' as const, tiers: null }] };
@@ -37,7 +42,7 @@ describe('lastRoundSeeds', () => {
       ['eve', 2],
       ['fay', 1],
     ]);
-    expect(lastRoundSeeds(after)).toEqual([
+    expect(lastRoundSeeds(after, 4)).toEqual([
       { rank: 1, entrantId: 'ada' },
       { rank: 2, entrantId: 'ben' },
       { rank: 3, entrantId: 'dan' },
@@ -46,7 +51,9 @@ describe('lastRoundSeeds', () => {
   });
 
   it('one round: the overall rows as they are', () => {
-    expect(lastRoundSeeds(oneRoundAfter(['a', 'b'], [{ poolId: 'p', ids: ['a', 'b'] }]))).toEqual([
+    expect(
+      lastRoundSeeds(oneRoundAfter(['a', 'b'], [{ poolId: 'p', ids: ['a', 'b'] }]), 2),
+    ).toEqual([
       { rank: 1, entrantId: 'a' },
       { rank: 2, entrantId: 'b' },
     ]);
@@ -65,6 +72,104 @@ describe('lastRoundPools', () => {
         ],
       },
     ]);
+  });
+});
+
+/**
+ * S2 part 3, Task 10: round 2 had levels. Ada, Ben, Cleo, Dan were Upper (Pool 5), Eve, Fay, Gus,
+ * Hal Lower (Pool 6). One table puts Eve first. Ivy, cut after round 1, ranks above all under score
+ * first. The bracket has 4 seats.
+ */
+describe('the bracket after a round with levels', () => {
+  const UPPER = ['ada', 'ben', 'cleo', 'dan'];
+  const LOWER = ['eve', 'fay', 'gus', 'hal'];
+  const tieredAfter = (back: object, level: string[] = []): RankingAfter => {
+    const ids = ['ivy', ...UPPER, ...LOWER];
+    const base = oneRoundAfter(ids, [
+      { poolId: 'pool-5', ids: UPPER },
+      { poolId: 'pool-6', ids: LOWER },
+    ]);
+    const tierOf = (id: string): 'upper' | 'lower' => (UPPER.includes(id) ? 'upper' : 'lower');
+    const rows = base.rows.map((row) => ({
+      ...row,
+      lastRound: row.entrantId === 'ivy' ? 1 : 2,
+      levelWithAbove: level.includes(row.entrantId),
+      ...(row.entrantId === 'ivy' ? {} : { tier: tierOf(row.entrantId) }),
+    }));
+    const common = ['ivy', 'eve', ...UPPER, 'fay', 'gus', 'hal'];
+    const commonRows = common.map((id, i) => ({
+      ...rows.find((r) => r.entrantId === id)!,
+      rank: i + 1,
+    }));
+    return {
+      ...base,
+      format: {
+        poolRounds: 2,
+        cuts: [{ goOn: 4, by: 'overall', tiers: { lower: null, back } }],
+        ranking: 'score-first',
+      } as RankingAfter['format'],
+      phases: [R1, R2],
+      round: 2,
+      rows,
+      commonRows,
+      byPool: base.byPool.map((pool) => ({
+        ...pool,
+        tier: pool.poolId === 'pool-5' ? ('upper' as const) : ('lower' as const),
+      })),
+    };
+  };
+  const ids = (seeds: Array<{ entrantId: string }>) => seeds.map((seed) => seed.entrantId);
+
+  it('places only: the Upper Fighters alone, never a Lower one, never Ivy', () => {
+    const seeds = lastRoundSeeds(tieredAfter({ way: 'places' }), 6);
+    expect(ids(seeds)).toEqual(UPPER);
+    expect(seeds.map((seed) => seed.rank)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('seats 2: the 2 best Upper, then the 2 best Lower at the last seeds, then the rest', () => {
+    const seeds = lastRoundSeeds(tieredAfter({ way: 'seats', seats: 2 }), 4);
+    expect(ids(seeds)).toEqual(['ada', 'ben', 'eve', 'fay', 'cleo', 'dan', 'gus', 'hal']);
+  });
+
+  it('one common table: its best 4, then the rest in its order', () => {
+    const seeds = lastRoundSeeds(tieredAfter({ way: 'common' }), 4);
+    expect(ids(seeds)).toEqual(['eve', 'ada', 'ben', 'cleo', 'dan', 'fay', 'gus', 'hal']);
+  });
+
+  it('a tie at a line never stops the fill: the seeds follow the order', () => {
+    const seeds = lastRoundSeeds(tieredAfter({ way: 'seats', seats: 2 }, ['cleo']), 4);
+    expect(ids(seeds).slice(0, 4)).toEqual(['ada', 'ben', 'eve', 'fay']);
+  });
+
+  it('by Pool place: places only reads the Upper Pools alone; one common table every Pool', () => {
+    expect(lastRoundPools(tieredAfter({ way: 'places' })).map((pool) => pool.poolId)).toEqual([
+      'pool-5',
+    ]);
+    expect(lastRoundPools(tieredAfter({ way: 'common' })).map((pool) => pool.poolId)).toEqual([
+      'pool-5',
+      'pool-6',
+    ]);
+  });
+
+  it('refuses seats that fill the bracket, and seats seeded by Pool place (400, by code)', () => {
+    const codeOf = (
+      back: object,
+      ask: { seatCount: number; seedingMode: 'overall' | 'by-pool-place' },
+    ) =>
+      (tiersSeatingRefusal(tieredAfter(back), ask)?.getResponse() as { code?: string } | undefined)
+        ?.code;
+    expect(codeOf({ way: 'seats', seats: 4 }, { seatCount: 4, seedingMode: 'overall' })).toBe(
+      'lower_seats_fill_bracket',
+    );
+    expect(codeOf({ way: 'seats', seats: 2 }, { seatCount: 4, seedingMode: 'by-pool-place' })).toBe(
+      'pool_place_with_lower_seats',
+    );
+    expect(
+      codeOf({ way: 'seats', seats: 2 }, { seatCount: 4, seedingMode: 'overall' }),
+    ).toBeUndefined();
+    expect(
+      codeOf({ way: 'places' }, { seatCount: 4, seedingMode: 'by-pool-place' }),
+    ).toBeUndefined();
   });
 });
 

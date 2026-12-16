@@ -1,5 +1,13 @@
-import type { PoolRanking, RankedEntrant } from '@myclash/rules/results';
+import { BadRequestException } from '@nestjs/common';
+import {
+  stepField,
+  type PoolRanking,
+  type RankedEntrant,
+  type SeedLayout,
+} from '@myclash/rules/results';
+import type { WayBack } from '@myclash/types/tournament-format';
 import type { RankingAfter } from '../pool-standings/pool-rounds.service';
+import { seatByPoolPlace, seatRankingInTiers, type OutTiers } from './out-entrants';
 import { isDrawn, phaseOfRound } from './pool-phases';
 
 /**
@@ -7,7 +15,17 @@ import { isDrawn, phaseOfRound } from './pool-phases';
  * ranking after the format's LAST pool round (`rankingAfter(t, 'last')`). One round: round 1, as
  * before. Several: the bracket waits for the last one, and only its Fighters take a seat, whatever
  * the ranking card; a Fighter cut before it may rank above one of them under "score first".
+ *
+ * A last round with levels (S2 part 3, Task 10) seeds by its way back (`stepField`, the bracket's
+ * seats as the next step): places only, the Upper Fighters alone; seats, the Upper Fighters then
+ * the best Lower ones at the last seeds; one common table, its order. The fill never waits for a
+ * tie (`wait: false`, as today), and a Fighter out is left to `seatRankingInTiers` (rulings 1364,
+ * 1365): she is in the order, the tiers replace her.
  */
+
+/** The way back of the levels the last round was drawn with; null without levels. */
+const backOf = (after: RankingAfter): WayBack | null =>
+  after.format.cuts[after.round - 2]?.tiers?.back ?? null;
 
 /** Whether the last round can seed: missing or not drawn is "not finished", as open Pools are. */
 export function lastRoundGate(after: RankingAfter): 'ready' | 'no_pool_data' | 'not_finished' {
@@ -18,16 +36,90 @@ export function lastRoundGate(after: RankingAfter): 'ready' | 'no_pool_data' | '
 }
 
 /** The last round's Fighters, best first, ranked 1…n among them: the overall seeds' order. */
-export function lastRoundSeeds(after: RankingAfter): RankedEntrant[] {
-  return after.rows
-    .filter((row) => row.lastRound === after.round)
-    .map((row, i) => ({ rank: i + 1, entrantId: row.entrantId }));
+export function lastRoundSeeds(after: RankingAfter, seatCount: number): RankedEntrant[] {
+  const inRound = after.rows.filter((row) => row.lastRound === after.round);
+  const back = backOf(after);
+  const ranked = (ids: readonly string[]) =>
+    ids.map((entrantId, i) => ({ rank: i + 1, entrantId }));
+  if (back === null) return ranked(inRound.map((row) => row.entrantId));
+  const field = stepField({
+    order: after.rows,
+    commonOrder: after.commonRows,
+    byPool: after.byPool,
+    back,
+    next: { goOn: seatCount, by: 'overall' },
+    out: new Set(after.rows.filter((row) => row.lastRound !== after.round).map((r) => r.entrantId)),
+    wait: false,
+  });
+  const taken = new Set(field.upper);
+  const left = (rows: ReadonlyArray<{ entrantId: string; lastRound: number; tier?: string }>) =>
+    rows.filter((row) => row.lastRound === after.round && !taken.has(row.entrantId));
+  const tail =
+    back.way === 'common'
+      ? left(after.commonRows)
+      : left(inRound).filter((row) => back.way === 'seats' || row.tier === 'upper');
+  return ranked([...field.upper, ...tail.map((row) => row.entrantId)]);
 }
 
-/** Each Pool of the last round, its places 1…n in the order "By Pool place" reads (`byPool`). */
+/**
+ * Each Pool of the last round, its places 1…n in the order "By Pool place" reads (`byPool`). After
+ * a round with levels and places only, its Upper Pools alone.
+ */
 export function lastRoundPools(after: RankingAfter): PoolRanking[] {
-  return after.byPool.map((pool) => ({
-    poolId: pool.poolId,
-    rows: pool.rows.map((row, i) => ({ rank: i + 1, entrantId: row.entrantId })),
-  }));
+  const upperOnly = backOf(after)?.way === 'places';
+  return after.byPool
+    .filter((pool) => !upperOnly || pool.tier === 'upper')
+    .map((pool) => ({
+      poolId: pool.poolId,
+      rows: pool.rows.map((row, i) => ({ rank: i + 1, entrantId: row.entrantId })),
+    }));
+}
+
+/**
+ * Why a bracket cannot seed from a last round with levels, or null (S2 part 3, plan call 9): seats
+ * for the Lower level that leave the Upper level none (`lower_seats_fill_bracket`), and seats
+ * seeded by Pool place, which would place two Pool sets in one bracket
+ * (`pool_place_with_lower_seats`: seed overall, the Lower seats last). 400s by code, as the fill's
+ * other seeding refusals, so the bracket page words them.
+ */
+export function tiersSeatingRefusal(
+  after: RankingAfter,
+  ask: { seatCount: number; seedingMode: 'overall' | 'by-pool-place' },
+): BadRequestException | null {
+  const back = backOf(after);
+  if (back?.way !== 'seats') return null;
+  if (back.seats >= ask.seatCount) {
+    return new BadRequestException({
+      code: 'lower_seats_fill_bracket',
+      message: `${back.seats} bracket seats for the Lower Pools leave the Upper Pools none of ${ask.seatCount}.`,
+    });
+  }
+  if (ask.seedingMode === 'by-pool-place') {
+    return new BadRequestException({
+      code: 'pool_place_with_lower_seats',
+      message:
+        'With bracket seats for the Lower Pools, the bracket seeds overall, not by Pool place.',
+    });
+  }
+  return null;
+}
+
+/**
+ * The bracket's seats from the last round: by Pool place, every place of every Pool counts
+ * (rulings 1387, 1393), a place with too few seats giving them to its best overall (decision 49);
+ * overall, the seeds in order. Who is out is seated by her tier (`movable`, ruling 1365).
+ */
+export function lastRoundSeating(
+  after: RankingAfter,
+  ask: { seatCount: number; seedingMode: 'overall' | 'by-pool-place'; layout: SeedLayout },
+  movable: OutTiers,
+): { rankings: RankedEntrant[]; placementExhaustive?: boolean } {
+  const seeds = lastRoundSeeds(after, ask.seatCount);
+  if (ask.seedingMode !== 'by-pool-place') {
+    return { rankings: seatRankingInTiers(seeds, movable, ask.seatCount) };
+  }
+  const overallRank = new Map(seeds.map((r) => [r.entrantId, r.rank]));
+  return seatByPoolPlace(lastRoundPools(after), movable, ask.seatCount, ask.layout, {
+    overallRank,
+  });
 }

@@ -21,6 +21,9 @@ const FILL_GATES: RefusalKeys = {
     swiss_phase_missing: 'organizer.bracket.autoPopulateSwissPhaseMissing',
     swiss_not_finished: 'organizer.bracket.autoPopulateSwissNotFinished',
     pool_rank_needs_pools: 'organizer.bracket.autoPopulatePoolRankNeedsPools',
+    // A last round with levels (S2 part 3): its Lower seats fill the bracket, or ask Pool places.
+    lower_seats_fill_bracket: 'organizer.bracket.autoPopulateLowerSeatsFillBracket',
+    pool_place_with_lower_seats: 'organizer.bracket.autoPopulatePoolPlaceWithLowerSeats',
   },
 };
 

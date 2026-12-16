@@ -103,8 +103,45 @@ describe('countBracketEntrants with several pool rounds (spec, call 11)', () => 
       pools: { rows: [{ id: 'pool-5', phase_id: 'p2', pool_members: seated }] },
     });
     expect(await countBracketEntrants(clientOf(supabase), 't-1', 'individual')).toBe(23);
-    expect(selectsFor(supabase.from, 'pools')).toEqual(['pool_members(registration_id)']);
+    expect(selectsFor(supabase.from, 'pools')).toEqual(['tier, pool_members(registration_id)']);
     expect(filtersFor(supabase.from, 'pools', 'eq')).toEqual([['phase_id', 'p2']]);
+  });
+
+  // S2 part 3, Task 10: after round 1, 16 go Upper, 16 Lower; the way back decides who may seed.
+  const tiered = (way: string, extra: object = {}) => ({
+    ...FORMAT,
+    cuts: [{ goOn: 16, by: 'overall', tiers: { lower: 16, back: { way, ...extra } } }],
+  });
+
+  it.each([
+    ['places only: the Upper 16', 'places', {}, 16],
+    ['seats: Upper and Lower, 32', 'seats', { seats: 2 }, 32],
+    ['one common table: Upper and Lower, 32', 'common', {}, 32],
+  ])('round 2 not made, %s', async (_, way, extra, count) => {
+    const supabase = mockSupabase({
+      registrations: { rows: FORTY },
+      tournaments: { rows: [{ id: 't-1', format_json: tiered(way, extra) }] },
+      phases: { rows: [phase('p1', 1, null)] },
+    });
+    expect(await countBracketEntrants(clientOf(supabase), 't-1', 'individual')).toBe(count);
+  });
+
+  it('round 2 drawn with places only: its Upper Fighters still in, never a Lower one', async () => {
+    const seats = (from: number, to: number) =>
+      FORTY.slice(from, to).map((row) => ({ registration_id: row.id }));
+    const supabase = mockSupabase({
+      registrations: { rows: FORTY },
+      tournaments: { rows: [{ id: 't-1', format_json: tiered('places') }] },
+      phases: { rows: [phase('p1', 1, null), phase('p2', 2, '2026-12-15T13:00:00Z')] },
+      pools: {
+        rows: [
+          { id: 'pool-5', phase_id: 'p2', tier: 'upper', pool_members: seats(0, 16) },
+          { id: 'pool-6', phase_id: 'p2', tier: 'lower', pool_members: seats(16, 32) },
+        ],
+      },
+    });
+    expect(await countBracketEntrants(clientOf(supabase), 't-1', 'individual')).toBe(16);
+    expect(selectsFor(supabase.from, 'pools')).toEqual(['tier, pool_members(registration_id)']);
   });
 
   it('everyone goes on: those still in', async () => {

@@ -267,7 +267,7 @@ function withoutBracket(after: RankingAfter, rounds: SimRound[]): SimTournament 
 /** A bracket of 8 from the last round, played out, then the final places of everyone. */
 function withBracket(after: RankingAfter, rounds: SimRound[], random: () => number): SimTournament {
   // The bracket's first round reads seeds 1 to 8 (`buildR1SeedingPlan`): the rest take no seat.
-  const seats = seatRankingInTiers(lastRoundSeeds(after), NONE_MOVABLE, 8).filter(
+  const seats = seatRankingInTiers(lastRoundSeeds(after, 8), NONE_MOVABLE, 8).filter(
     (row) => row.rank <= 8,
   );
   const bySeed = new Map(seats.map((row) => [row.rank, row.entrantId]));

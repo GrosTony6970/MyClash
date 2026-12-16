@@ -2075,6 +2075,10 @@ export const organizer = {
       "Le tirage par rang suisse demande une phase suisse, et ce tournoi n'en a pas. Choisissez une autre stratégie, ou générez d'abord la phase suisse.",
     autoPopulatePoolRankNeedsPools:
       "Le tirage par rang de poule demande une phase de poules, et ce tournoi n'en a pas. Choisissez une autre stratégie, ou générez d'abord les poules.",
+    autoPopulateLowerSeatsFillBracket:
+      'Les places du tableau réservées aux poules de niveau inférieur ne laissent aucune place aux poules de niveau supérieur. Réduisez-les dans le format, ou agrandissez le tableau.',
+    autoPopulatePoolPlaceWithLowerSeats:
+      'Avec des places du tableau pour les poules de niveau inférieur, le tableau se remplit au classement général, ces places en dernier. Choisissez le classement général.',
     autoPopulateSuccess: 'Tableau rempli à partir du classement des poules',
     autoPopulateSuccessFromSeed:
       "Tableau rempli dans l'ordre des têtes de série (aucune donnée de poule)",

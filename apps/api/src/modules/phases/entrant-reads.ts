@@ -8,6 +8,7 @@ import type { DrawTeam } from './team-pool-draw';
 import { databaseFailed } from '../../common/database-failed';
 import type { TournamentFormat } from '@myclash/types/tournament-format';
 import { formatOfTournament, isDrawn, phaseOfRound, poolPhasesOf } from './pool-phases';
+import { plannedTiers } from './pool-rounds/round-field';
 
 /**
  * The reads Pools and brackets draw a Tournament's entrants from (call 7 of slice 1c-2b, ruling
@@ -154,7 +155,8 @@ export async function countBracketEntrants(
 /**
  * The bracket is not larger than the last pool round (spec, call 11): once that round is drawn,
  * its Fighters still in; before, the smallest number that goes on after a round, at most those
- * still in. Today's limit, everyone still in, would allow 40 seats when 24 go on.
+ * still in. Today's limit, everyone still in, would allow 40 seats when 24 go on. A last round with
+ * levels and places only counts its Upper Fighters alone (S2 part 3): the Lower ones never seed.
  */
 async function entrantsAfterRounds(
   db: SupabaseClient,
@@ -163,23 +165,27 @@ async function entrantsAfterRounds(
   stillIn: readonly string[],
 ): Promise<number> {
   const last = phaseOfRound(await poolPhasesOf(db, tournamentId), format.poolRounds);
+  const upperOnly = format.cuts[format.poolRounds - 2]?.tiers?.back.way === 'places';
   if (last && isDrawn(last)) {
     // One round's Pools: a few dozen rows, each with its seats.
     const { data, error } = await db
       .from('pools')
-      .select('pool_members(registration_id)')
+      .select('tier, pool_members(registration_id)')
       .eq('phase_id', last.id);
     if (error) throw databaseFailed('the read of pools', error);
     const pools = (data ?? []) as Array<{
+      tier: string | null;
       pool_members: Array<{ registration_id: string | null }>;
     }>;
     const seated = new Set(
-      pools.flatMap((pool) => pool.pool_members.map((m) => m.registration_id)),
+      pools
+        .filter((pool) => !upperOnly || pool.tier === 'upper')
+        .flatMap((pool) => pool.pool_members.map((m) => m.registration_id)),
     );
     return stillIn.filter((id) => seated.has(id)).length;
   }
-  const cuts = format.cuts.flatMap((cut) => (cut.goOn === null ? [] : [cut.goOn]));
-  return Math.min(stillIn.length, ...cuts);
+  const planned = plannedTiers(format, stillIn.length, format.poolRounds);
+  return upperOnly ? planned.upper : planned.upper + planned.lower;
 }
 
 /**

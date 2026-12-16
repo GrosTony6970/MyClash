@@ -82,7 +82,6 @@ import {
   outSinceByEntrantOf,
   outTiersOf,
   seatCountOf,
-  seatByPoolPlace,
   seatedSidesOf,
   seedLayoutOfRows,
   seedSidesOf,
@@ -231,7 +230,7 @@ type SeedingResolution =
     }
   | {
       ok: false;
-      reason: 'no_pool_data' | 'pools_not_finished' | 'swiss_not_finished';
+      reason: 'no_pool_data' | 'pools_not_finished' | 'swiss_not_finished' | 'tiers_cannot_seed';
       refusal: string;
       /** What an organiser's click is answered, when it is not the 409 of the Pool gates. */
       click?: BadRequestException;
@@ -262,7 +261,7 @@ const swissIsOver = (standings: SwissStandingsResponse): boolean =>
 // computePoolGate vacuously "complete" and populateBracket fall back to
 // registration-seed instead of seeding from pool standings.
 import { PoolRoundsService, type RankingAfter } from '../pool-standings/pool-rounds.service';
-import { lastRoundGate, lastRoundPools, lastRoundSeeds } from './last-round-seeding';
+import { lastRoundGate, lastRoundSeating, tiersSeatingRefusal } from './last-round-seeding';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
@@ -1506,28 +1505,19 @@ export class PhasesService {
       return this.rankedByRegistrations(tournamentId, input);
     }
 
+    // A last round with levels that cannot seed this bracket (S2 part 3): its code, by the page.
+    const refused = tiersSeatingRefusal(lastRound, input);
+    if (refused) {
+      return { ok: false, reason: 'tiers_cannot_seed', refusal: refused.message, click: refused };
+    }
     // After the gates: "not yet" reads nothing more (Call 90).
     const movable = await this.movableOut(tournamentId, input);
     // The last round's Fighters only: one cut before it never takes a seat (spec, call 2).
-    const seeds = lastRoundSeeds(lastRound);
-    if (input.seedingMode === 'by-pool-place') {
-      // Every place of every Pool counts (rulings 1387, 1393); a place with too few seats gives
-      // them to its best overall (decision 49).
-      const overallRank = new Map(seeds.map((r) => [r.entrantId, r.rank]));
-      return {
-        ok: true,
-        source: 'pool-standings',
-        warnings: [],
-        ...seatByPoolPlace(lastRoundPools(lastRound), movable, input.seatCount, input.layout, {
-          overallRank,
-        }),
-      };
-    }
     return {
       ok: true,
       source: 'pool-standings',
       warnings: [],
-      rankings: seatRankingInTiers(seeds, movable, input.seatCount),
+      ...lastRoundSeating(lastRound, input, movable),
     };
   }
 
