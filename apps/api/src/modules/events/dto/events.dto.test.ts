@@ -227,3 +227,17 @@ describe('the wizard step', () => {
     }
   });
 });
+
+describe('a Tournament cap', () => {
+  // Suggest sizes its estimate from the cap: a fraction or a billion is refused at the door.
+  it('is a whole number from 1 to 1000, on create and on update', () => {
+    for (const dto of [CreateTournamentDto, UpdateTournamentDto]) {
+      const cap = (maxParticipants: number) =>
+        dto.schema.shape.maxParticipants.safeParse(maxParticipants).success;
+      expect(cap(1000)).toBe(true);
+      expect(cap(1001)).toBe(false);
+      expect(cap(12.5)).toBe(false);
+      expect(cap(0)).toBe(false);
+    }
+  });
+});

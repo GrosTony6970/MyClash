@@ -13,6 +13,7 @@ import {
 import { plannedBracketEntrants } from '../phases/entrant-reads';
 import { plannedTiers } from '../phases/pool-rounds/round-field';
 import { swissBoutCount } from './needed-minutes';
+import { MAX_TOURNAMENT_CAP } from '../events/dto/events.dto';
 
 /**
  * The bouts a format will make before any of it is drawn (S4, ruling 74), part by part: what
@@ -44,7 +45,8 @@ export function headCount(input: {
   anyDrawn: boolean;
 }): number {
   if (input.anyDrawn || input.cap === null) return input.entrants;
-  return Math.max(input.cap, input.entrants);
+  // A cap stored before the DTO bound it counts as the largest one allowed.
+  return Math.max(Math.min(input.cap, MAX_TOURNAMENT_CAP), input.entrants);
 }
 
 /** One level's Pools of `n` Fighters at `size` a Pool, as Generate makes them (`phases.service`). */

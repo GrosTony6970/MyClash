@@ -14,6 +14,12 @@ const format = (over: Partial<TournamentFormat>): TournamentFormat => ({
 });
 
 describe('headCount', () => {
+  // A cap typed as a billion built a billion-Fighter estimate: Suggest stalled the API for everyone.
+  it('counts no more than the largest cap a Tournament may have, whatever is stored', () => {
+    expect(headCount({ cap: 1_000_000_000, entrants: 31, anyDrawn: false })).toBe(1000);
+    expect(headCount({ cap: 1_000_000_000, entrants: 1200, anyDrawn: false })).toBe(1200);
+  });
+
   it('nothing drawn: the cap, when it is larger than those registered', () => {
     expect(headCount({ cap: 48, entrants: 31, anyDrawn: false })).toBe(48);
   });

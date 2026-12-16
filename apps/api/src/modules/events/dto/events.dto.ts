@@ -382,6 +382,12 @@ const tournamentLockConfigSchema = z
 const entrantKindSchema = z.enum(['individual', 'team']);
 const teamDefaultSizeSchema = z.number().int().min(1).max(10).nullish();
 
+/**
+ * The largest cap a Tournament may have. Suggest sizes its estimate from the cap (S4, ruling 74): a cap
+ * typed as a billion built a billion-Fighter estimate and stalled the API for every Event.
+ */
+export const MAX_TOURNAMENT_CAP = 1000;
+
 export const createTournamentSchema = z
   .object({
     name: z.string().min(2).max(200),
@@ -413,7 +419,7 @@ export const createTournamentSchema = z
      * Capacity caps — surfaced on the create wizard's first step. Null (or omitted) = no cap, matching the
      * settings page semantics on UpdateTournamentDto.
      */
-    maxParticipants: z.number().min(1).nullish(),
+    maxParticipants: z.number().int().min(1).max(MAX_TOURNAMENT_CAP).nullish(),
     maxWaitlist: z.number().min(0).nullish(),
     /** Individual Fighters or teams; individual when omitted (`tournament-kind.ts`). */
     entrantKind: entrantKindSchema.optional(),
@@ -469,7 +475,7 @@ const updateTournamentSchema = z
      * create endpoint returns 409 reason='tournament_full' once the count
      * meets this value.
      */
-    maxParticipants: z.number().min(1).nullish(),
+    maxParticipants: z.number().int().min(1).max(MAX_TOURNAMENT_CAP).nullish(),
     // Slice 4: max waitlist size. Null = no cap.
     maxWaitlist: z.number().min(0).nullish(),
     /** A change of kind: refused 409 once the Tournament holds an entrant (`tournament-kind.ts`). */
