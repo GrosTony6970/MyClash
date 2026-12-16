@@ -22,7 +22,7 @@ const resolver = {
 };
 
 const POOLS_SELECT =
-  'id, name, phase_id, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url, out_status))';
+  'id, name, tier, phase_id, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url, out_status))';
 
 const team = (id: string, name: string, outStatus: unknown): SupabaseRow => ({
   registration_id: null,

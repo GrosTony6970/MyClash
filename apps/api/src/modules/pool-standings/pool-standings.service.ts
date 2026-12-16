@@ -14,7 +14,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { RulesetResolver } from '../matches/ruleset-resolver.service';
 import { normalizeRulesetVersion } from '../events/ruleset-defaults';
 import { databaseFailed } from '../../common/database-failed';
-import type { PoolRound } from '@myclash/types/tournament-format';
+import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import { poolPhasesOf, shownRound } from '../phases/pool-phases';
 
 // Re-exported so existing consumers keep importing StandingsRow from here.
@@ -56,6 +56,8 @@ export type PoolStandingsResponse =
         poolName: string;
         /** The pool round the Pool is in (0313). */
         round: PoolRound;
+        /** Its level in a round with levels (0320); absent otherwise, so one round answers as before. */
+        tier?: PoolTier;
         status: 'in_progress' | 'completed';
         rows: PoolStandingsRow[];
       }>;
@@ -170,7 +172,7 @@ export class PoolStandingsService {
         // `global_persons`. Compose the visible name from given+family
         // in computeRows below.
         // A seat holds a Registration or a team (0282); a team's out status marks its row (1348).
-        'id, name, phase_id, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url, out_status))',
+        'id, name, tier, phase_id, pool_members(registration_id, team_id, registrations(id, persons(id, given_name, family_name, clubs(id, name, abbreviation))), teams(id, name, color, logo_url, out_status))',
       )
       .in('phase_id', phaseIds)
       .order('sort_order', { ascending: true });
@@ -255,7 +257,14 @@ export class PoolStandingsService {
         duels,
       ).map(withSide);
       const poolRound = roundOfPhase.get(pool.phase_id) ?? 1;
-      return { poolId: pool.id, poolName: pool.name, round: poolRound, status: poolStatus, rows };
+      return {
+        poolId: pool.id,
+        poolName: pool.name,
+        round: poolRound,
+        ...(pool.tier ? { tier: pool.tier } : {}),
+        status: poolStatus,
+        rows,
+      };
     });
 
     if (mode === 'by-pool') {

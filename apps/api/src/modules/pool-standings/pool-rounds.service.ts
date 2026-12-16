@@ -24,6 +24,7 @@ import {
 } from '../phases/pool-phases';
 import { SupabaseService } from '../supabase/supabase.service';
 import { cutLine } from './cut-line';
+import { tiersOfRounds } from './pool-tiers';
 import { PoolStandingsService, type PoolStandingsResponse } from './pool-standings.service';
 
 /** A Pool of the by-pool standings: its name, round and status, and its rows. */
@@ -37,6 +38,11 @@ export interface RankingAfter {
   round: PoolRound;
   /** Every Fighter of the drawn rounds up to this one, best first, by the Tournament's card. */
   rows: Array<AcrossRow<PoolStandingsRow>>;
+  /**
+   * The same Fighters as one table, the levels ignored (S2 part 3): what "one common table" reads.
+   * Equal to `rows` in a Tournament without levels.
+   */
+  commonRows: Array<AcrossRow<PoolStandingsRow>>;
   /**
    * Each Pool of this round, best first (`rankWithinPools`): the order "By Pool place" reads, for
    * who goes on, the cut line and the bracket. Empty while the round is not drawn.
@@ -70,15 +76,16 @@ export class PoolRoundsService {
       poolPhasesOf(db, tournamentId),
     ]);
     const round = asked === 'last' ? format.poolRounds : asked;
-    const { tables, chain } = await this.tablesUpTo(tournamentId, phases, round);
+    const { tables, chain } = await this.tablesUpTo(tournamentId, phases, round, format);
     const rows = rankAcrossRounds(tables, format.ranking, chain);
+    const commonRows = rankAcrossRounds(tables, format.ranking, chain, { tiers: false });
     const phase = phaseOfRound(phases, round);
     const earlier = tables.filter((table) => table.round < round);
     const [byPool, over] = await Promise.all([
       phase && isDrawn(phase) ? this.poolsOf(tournamentId, round, earlier, chain) : [],
       roundOver(db, phase),
     ]);
-    return { format, phases, round, rows, byPool, roundOver: over };
+    return { format, phases, round, rows, commonRows, byPool, roundOver: over };
   }
 
   /** Each Pool of a drawn round, best first, level Fighters parted by the rounds before. */
@@ -96,7 +103,8 @@ export class PoolRoundsService {
   /**
    * The overall table of one round (the Standings tab's "Overall", call 4). Round 1 is its own
    * table; a later round is the ranking that decides who goes on, among that round's Fighters:
-   * their averages when the card says "all rounds".
+   * their averages when the card says "all rounds". A round with levels shows Upper first, but in
+   * one table when its way back is "one common table" (S2 part 3, plan call 11).
    */
   async overallTable(
     tournamentId: string,
@@ -108,13 +116,14 @@ export class PoolRoundsService {
     const table = await this.standings.getPoolStandings(tournamentId, 'overall', asked);
     if (asked === 1 || !('rows' in table)) return table;
     const format = await formatOfTournament(db, tournamentId);
-    const { tables, chain } = await this.tablesUpTo(tournamentId, phases, asked);
+    const { tables, chain } = await this.tablesUpTo(tournamentId, phases, asked, format);
     const inRound = new Set(table.rows.map((row) => row.entrantId));
     const only = tables.map((t) => ({
       ...t,
       rows: t.rows.filter((r) => inRound.has(r.entrantId)),
     }));
-    const ranked = rankAcrossRounds(only, format.ranking, chain);
+    const common = format.cuts[asked - 2]?.tiers?.back.way === 'common';
+    const ranked = rankAcrossRounds(only, format.ranking, chain, { tiers: !common });
     return { ...table, rows: ranked };
   }
 
@@ -126,26 +135,39 @@ export class PoolRoundsService {
     return cutLine({ db, rankingAfter }, tournamentId, asked);
   }
 
-  /** Each drawn round's overall table up to `round`, and the ruleset's chain. */
+  /**
+   * Each drawn round's overall table up to `round`, with each round's levels when the format has
+   * any (`tierOf`), and the ruleset's chain. A format without levels reads no level.
+   */
   private async tablesUpTo(
     tournamentId: string,
     phases: readonly PoolPhase[],
     round: PoolRound,
+    format: TournamentFormat,
   ): Promise<{ tables: Array<RoundTable<PoolStandingsRow>>; chain: RankingRule[] }> {
     const drawn = phases.filter((phase) => isDrawn(phase) && phase.round <= round);
     const db = this.supabase.service;
-    const [answers, started] = await Promise.all([
+    const hasTiers = format.cuts.some((cut) => cut.tiers !== null);
+    const [answers, started, tiers] = await Promise.all([
       Promise.all(
         drawn.map((phase) => this.standings.getPoolStandings(tournamentId, 'overall', phase.round)),
       ),
       Promise.all(drawn.map((phase) => roundStarted(db, phase.id))),
+      hasTiers
+        ? tiersOfRounds(
+            db,
+            drawn.map((phase) => phase.id),
+          )
+        : new Map(),
     ]);
     const tables = drawn.map((phase, i) => {
       const answer = answers[i]!;
+      const tierOf = tiers.get(phase.id);
       return {
         round: phase.round,
         rows: 'rows' in answer ? answer.rows : [],
         started: started[i]!,
+        ...(tierOf ? { tierOf } : {}),
       };
     });
     const first = answers[0];

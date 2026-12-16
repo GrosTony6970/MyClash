@@ -42,11 +42,14 @@ export function oneRoundAfter(
     status: pool.status ?? ('completed' as const),
     rows: pool.ids.map((id, i) => row(id, i + 1)),
   }));
+  const rows = overall.map((id, i) => row(id, i + 1));
   return {
     format: ONE_ROUND,
     phases: [{ id: 'pool-phase', round: 1, drawnAt: null, config: {} }],
     round: 1,
-    rows: overall.map((id, i) => row(id, i + 1)),
+    rows,
+    // One round, no levels: one table is the ranking itself.
+    commonRows: rows,
     byPool,
     roundOver: byPool.length > 0 && byPool.every((pool) => pool.status === 'completed'),
   };

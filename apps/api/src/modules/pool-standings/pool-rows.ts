@@ -1,5 +1,6 @@
 import type { StandingsRow } from '@myclash/rules/results';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import { sideKey } from '@myclash/types/side-key';
 import { teamOutStatusOf } from '@myclash/types/team-out';
 import { sideLabel, type TeamEmbed } from '../matches/side-label';
@@ -21,6 +22,8 @@ export interface PoolWithMembers {
   name: string;
   /** Its phase: the pool round it is in (0313). */
   phase_id: string;
+  /** Its level in a round with levels (0320). */
+  tier?: PoolTier | null;
   pool_members: Array<{
     registration_id: string | null;
     team_id?: string | null;

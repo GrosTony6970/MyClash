@@ -387,6 +387,11 @@
       "hits": 7,
       "why": "reads the team twins of the seats, bouts, winners and forfeits; a forfeit counts against its side key (`sideKey`)"
     },
+    "apps/api/src/modules/pool-standings/pool-tiers.ts": {
+      "verdict": "individual-only",
+      "hits": 4,
+      "why": "S2 part 3: the level of each seat of a pool round with levels, by its Registration (`pool_members.registration_id`); pool rounds, so levels too, are for individual Tournaments only (0313), so a seat names no team"
+    },
     "apps/api/src/modules/pool-standings/ruleset-scores.ts": {
       "verdict": "side-key",
       "hits": 1,

@@ -225,7 +225,16 @@ export function simulateTournament(settings: SimSettings): SimTournament {
     const played = playRound(round, pools, [...tables], random);
     tables.push(played.table);
     const rows = rankAcrossRounds(tables, settings.card, CHAIN);
-    const after = { format, phases, round, rows, byPool: played.byPool, roundOver: true };
+    // No levels here (Task 16 adds them): one table is the ranking itself.
+    const after = {
+      format,
+      phases,
+      round,
+      rows,
+      commonRows: rows,
+      byPool: played.byPool,
+      roundOver: true,
+    };
     rounds.push({ round, pools, draw, wentOn, ties, repeatedBouts, after });
     if (r < settings.rounds) {
       const cut = cutBefore(after, format, (r + 1) as PoolRound);

@@ -123,3 +123,61 @@ describe('the overall table of a round (call 4)', () => {
     expect(rows[0]).not.toHaveProperty('lastRound');
   });
 });
+
+/**
+ * S2 part 3, Task 5: round 2 with levels, Pool 3 Upper (Chloé beat Anna), Pool 4 Lower (Dan beat
+ * Ben). By the table alone Dan, one win, would rank above Anna.
+ */
+describe('a round with levels', () => {
+  const withTiers = (way: 'places' | 'common') => ({
+    ...format('last-round'),
+    cuts: [{ goOn: 2, by: 'overall', tiers: { lower: null, back: { way } } }],
+  });
+  const tiered = (way: 'places' | 'common' = 'places') =>
+    roundsWorld(DRAWN, withTiers(way), false, true, true);
+
+  it('ranks Upper above Lower after the round', async () => {
+    const after = await tiered().rounds.rankingAfter('t-1', 2);
+    expect(names(after.rows)).toEqual(['chloe', 'anna', 'dan', 'ben']);
+    expect(after.rows.map((row) => row.tier)).toEqual(['upper', 'upper', 'lower', 'lower']);
+  });
+
+  it('commonRows is one table: the level ignored', async () => {
+    const after = await tiered().rounds.rankingAfter('t-1', 2);
+    expect(names(after.commonRows)).toEqual(['chloe', 'dan', 'anna', 'ben']);
+  });
+
+  it("byPool carries each Pool's level", async () => {
+    const after = await tiered().rounds.rankingAfter('t-1', 2);
+    expect(after.byPool.map((pool) => [pool.poolId, pool.tier])).toEqual([
+      ['pool-3', 'upper'],
+      ['pool-4', 'lower'],
+    ]);
+  });
+
+  it('the overall table shows Upper first, or one common table with "common" (call 11)', async () => {
+    const shown = async (way: 'places' | 'common') => {
+      const table = await tiered(way).rounds.overallTable('t-1', 2);
+      return 'rows' in table ? table.rows.map((row) => [row.entrantId, row.rank]) : [];
+    };
+    expect(await shown('places')).toEqual([
+      ['chloe', 1],
+      ['anna', 2],
+      ['dan', 3],
+      ['ben', 4],
+    ]);
+    expect(await shown('common')).toEqual([
+      ['chloe', 1],
+      ['dan', 2],
+      ['anna', 3],
+      ['ben', 4],
+    ]);
+  });
+
+  it('a format without levels reads no seat level', async () => {
+    const { rounds, supabase } = roundsWorld(DRAWN, format('last-round'));
+    const after = await rounds.rankingAfter('t-1', 2);
+    expect(selectsFor(supabase.from, 'pool_members')).toEqual([]);
+    expect(after.rows.some((row) => 'tier' in row)).toBe(false);
+  });
+});
