@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { bestOfOptions } from '@/lib/best-of-options';
+import type { FormatUses } from '@myclash/types/tournament-format';
 import type { WizardMatchFormat } from './match-format-form';
 import { NumberField, SelectField } from './rule-fields';
 
@@ -45,10 +46,22 @@ interface Rows {
   set: (next: Partial<WizardMatchFormat>) => void;
 }
 
+/** A row's columns: the phases the format uses. */
+type Shown = Rows & { phases: readonly Phase[] };
+
+/**
+ * The columns of a format (S3): Pools for a format with Pools or Swiss (a Swiss round is played
+ * by the Pools' rules), Bracket and Finals for one with a bracket. A hidden column's values stay
+ * in the form: a save sends them back as they were.
+ */
+const phasesOf = (uses: FormatUses): readonly Phase[] =>
+  PHASES.filter((p) => (p === 'pool' ? uses.pools || uses.swiss : uses.bracket));
+
 export function PhaseGrid({
   rounds,
   venues,
   loaded,
+  uses,
   ...rows
 }: Rows & {
   /** The best-of in force as read: a select keeps offering it (a 9 is no standard choice). */
@@ -57,15 +70,18 @@ export function PhaseGrid({
   rounds: boolean;
   /** Whether the Won venues row shows (venues mode). */
   venues: boolean;
+  /** The phases the Tournament's format uses (S3). */
+  uses: FormatUses;
 }) {
   const { t } = useI18n();
+  const shown = { ...rows, phases: phasesOf(uses) };
   return (
     <table className="w-full table-fixed text-sm">
       <caption className="sr-only">{t('organizer.tournaments.settings.phaseGrid.caption')}</caption>
       <thead>
         <tr>
           <td className="w-1/4" />
-          {PHASES.map((p) => (
+          {shown.phases.map((p) => (
             <th key={p} scope="col" className="pb-1 pr-3 text-left text-xs font-semibold">
               {t(COLUMN[p])}
             </th>
@@ -73,22 +89,24 @@ export function PhaseGrid({
         </tr>
       </thead>
       <tbody>
-        <TimeRow {...rows} />
-        {rounds && <RoundsRow {...rows} loaded={loaded} />}
-        {venues && <VenuesRow {...rows} />}
+        <TimeRow {...shown} />
+        {rounds && <RoundsRow {...shown} loaded={loaded} />}
+        {venues && <VenuesRow {...shown} />}
       </tbody>
     </table>
   );
 }
 
-/** A row: its name (and help) as the row header, then one cell per phase. */
+/** A row: its name (and help) as the row header, then one cell per phase shown. */
 function GridRow({
   label,
   hint,
+  phases,
   cell,
 }: {
   label: string;
   hint?: string;
+  phases: readonly Phase[];
   cell: (p: Phase) => ReactNode;
 }) {
   return (
@@ -97,7 +115,7 @@ function GridRow({
         <span className="block text-xs text-foreground-secondary">{label}</span>
         {hint && <span className="mt-1 block text-xs font-normal text-muted">{hint}</span>}
       </th>
-      {PHASES.map((p) => (
+      {phases.map((p) => (
         <td key={p} className="py-2 pr-3">
           {cell(p)}
         </td>
@@ -106,12 +124,13 @@ function GridRow({
   );
 }
 
-function TimeRow({ data, start, set }: Rows) {
+function TimeRow({ data, start, set, phases }: Shown) {
   const { t } = useI18n();
   return (
     <GridRow
       label={t('organizer.tournaments.settings.phaseGrid.time')}
       hint={t('organizer.tournaments.settings.phaseGrid.timeHelp')}
+      phases={phases}
       cell={(p) => (
         <NumberField
           hideLabel
@@ -132,13 +151,15 @@ function RoundsRow({
   data,
   start,
   set,
+  phases,
   loaded,
-}: Rows & { loaded: Partial<Record<Phase, number>> | undefined }) {
+}: Shown & { loaded: Partial<Record<Phase, number>> | undefined }) {
   const { t } = useI18n();
   return (
     <GridRow
       label={t('organizer.tournaments.settings.phaseGrid.rounds')}
       hint={t('organizer.tournaments.settings.bestOfHelp')}
+      phases={phases}
       cell={(p) => (
         <SelectField
           hideLabel
@@ -153,12 +174,13 @@ function RoundsRow({
   );
 }
 
-function VenuesRow({ data, start, set }: Rows) {
+function VenuesRow({ data, start, set, phases }: Shown) {
   const { t } = useI18n();
   return (
     <GridRow
       label={t('organizer.tournaments.settings.phaseGrid.venues')}
       hint={t('organizer.tournaments.settings.phaseGrid.venuesHelp')}
+      phases={phases}
       cell={(p) => (
         <NumberField
           hideLabel

@@ -23,6 +23,7 @@ import { parseHashTab } from '../pools/parse-hash-tab';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { tournamentsUsing } from '@/lib/tournaments-using';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { useSwissAdmin } from './useSwissAdmin';
 import { ConfigureTab } from './_tabs/ConfigureTab';
@@ -81,12 +82,13 @@ export default function SwissPage() {
     const controller = new AbortController();
     // Silent: the picker stays empty and every tab below reports its own
     // refusal against the tournament it was asked for.
-    void apiRequest<Array<{ id: string; name: string }>>(
+    void apiRequest<Array<{ id: string; name: string; format_json?: unknown }>>(
       apiUrl,
       `/api/v1/events/${eventId}/tournaments`,
       { signal: controller.signal },
     ).then((r) => {
-      if (r.ok) setTournaments(r.data);
+      // Only the Tournaments whose format has Swiss (S3).
+      if (r.ok) setTournaments(tournamentsUsing(r.data, 'swiss'));
     });
     return () => controller.abort();
   }, [eventId, apiUrl]);

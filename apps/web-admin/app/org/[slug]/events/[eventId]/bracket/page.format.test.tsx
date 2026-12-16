@@ -43,6 +43,8 @@ const TOURNAMENTS = [
     format_json: { ...withCard(DEFAULT_FORMAT, 'pools-double'), bracketSize: 16 },
   },
   { id: 't2', name: 'Rapier', format_json: withCard(DEFAULT_FORMAT, 'swiss-single') },
+  // Pools only: no bracket, so no place in this page's picker (S3, Task 10).
+  { id: 't3', name: 'Sabre', format_json: withCard(DEFAULT_FORMAT, 'pools-only') },
 ];
 const refusal = (details: Record<string, unknown>) => ({
   ok: false,
@@ -138,6 +140,15 @@ const options = () =>
 const formatLink = () =>
   [...container.querySelectorAll('a')].find((a) => a.getAttribute('href')?.endsWith('#format'));
 const LOST = { ok: false, kind: 'network' };
+
+describe('the Bracket page offers the Tournaments with a bracket', () => {
+  it('leaves out a Tournament whose format has none', async () => {
+    await openPage(LOST);
+    const names = [...document.body.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(names).toContain('Rapier');
+    expect(names).not.toContain('Sabre');
+  });
+});
 
 describe('the Bracket page starts from the format', () => {
   it('its type in words, no picker, the format’s size: sent as such', async () => {

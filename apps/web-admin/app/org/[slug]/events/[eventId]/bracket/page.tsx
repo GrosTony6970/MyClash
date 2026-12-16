@@ -69,6 +69,7 @@ import { correctionFailureMessage } from '@/lib/correction-refusal';
 import { discardFailureMessage, foughtBoutsAtStake } from '@/lib/discard-refusal';
 import { kindRefusal } from '@/lib/named-refusal';
 import { phaseNotInFormat } from '@/lib/phase-not-in-format';
+import { tournamentsUsing } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { fillGateRefusal } from '@/lib/fill-gate-refusal';
 import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './DiscardConfirms';
@@ -476,7 +477,7 @@ export default function BracketPage() {
     void apiRequest<Tournament[]>(apiUrl, `/api/v1/events/${eventId}/tournaments`, {
       signal: controller.signal,
     }).then((r) => {
-      if (r.ok) setTournaments(r.data);
+      if (r.ok) setTournaments(tournamentsUsing(r.data, 'bracket'));
     });
     return () => controller.abort();
   }, [eventId, apiUrl]);

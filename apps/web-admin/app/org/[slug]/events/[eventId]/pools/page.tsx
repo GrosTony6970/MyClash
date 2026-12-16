@@ -50,6 +50,7 @@ import { apiRequest, failureMessage, type ApiFailure, type ApiResult } from '@my
 import { discardFailureMessage, foughtBoutsAtStake } from '@/lib/discard-refusal';
 import { kindRefusal } from '@/lib/named-refusal';
 import { phaseNotInFormat } from '@/lib/phase-not-in-format';
+import { tournamentsUsing } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { withTournament } from '@/lib/tournament-choice';
@@ -261,12 +262,12 @@ export default function PoolsPage() {
     const controller = new AbortController();
     // Silent: the picker stays empty and every action below reports its own
     // refusal against the tournament it was asked for.
-    void apiRequest<Array<{ id: string; name: string }>>(
+    void apiRequest<Array<{ id: string; name: string; format_json?: unknown }>>(
       apiUrl,
       `/api/v1/events/${eventId}/tournaments`,
       { signal: controller.signal },
     ).then((r) => {
-      if (r.ok) setTournaments(r.data);
+      if (r.ok) setTournaments(tournamentsUsing(r.data, 'pools'));
     });
     return () => controller.abort();
   }, [eventId, apiUrl]);

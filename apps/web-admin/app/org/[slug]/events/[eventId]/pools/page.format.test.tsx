@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@myclash/ui';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
-import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
+import { DEFAULT_FORMAT, withCard } from '@myclash/types/tournament-format';
 import type { PoolSeat } from '@myclash/types/pool-standings';
 import { en } from '@myclash/i18n';
 import { I18nProvider } from '@/i18n/I18nProvider';
@@ -43,6 +43,8 @@ vi.mock('@myclash/api-client', async (importOriginal) => ({
 const TOURNAMENTS = [
   { id: 't1', name: 'Longsword', format_json: { ...DEFAULT_FORMAT, poolSize: 6 } },
   { id: 't2', name: 'Rapier', format_json: null },
+  // Swiss, then single elimination: no Pools, so no place in this page's picker (S3, Task 10).
+  { id: 't3', name: 'Sabre', format_json: withCard(DEFAULT_FORMAT, 'swiss-single') },
 ];
 /** Two Fighters waiting for a Pool: Generate is offered. */
 const WAITING: PoolSeat[] = ['Ada', 'Ben'].map((name, at) => ({
@@ -138,6 +140,16 @@ async function tap(label: string) {
 }
 const formatLink = () =>
   [...container.querySelectorAll('a')].find((a) => a.getAttribute('href')?.endsWith('#format'));
+
+describe('the Pools page offers the Tournaments with Pools', () => {
+  it('leaves out a Tournament whose format has none', async () => {
+    serve({ ok: false, kind: 'network' });
+    await openPage();
+    const names = [...container.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    expect(names).toContain('Rapier');
+    expect(names).not.toContain('Sabre');
+  });
+});
 
 describe('the Pools page starts from the format', () => {
   it('the size starts from the format’s pool size; another Tournament from its own', async () => {

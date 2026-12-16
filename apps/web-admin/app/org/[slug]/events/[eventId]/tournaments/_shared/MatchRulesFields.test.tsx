@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
 import { normalizeMatchFormatConfig } from '@myclash/rulesets';
+import { DEFAULT_FORMAT, withCard } from '@myclash/types/tournament-format';
 import { openEventPage, type OpenedPage } from '../../archived-page.fixtures';
 import {
   EFFECTIVE_RULES,
@@ -37,7 +38,7 @@ let page: OpenedPage;
 afterEach(() => page.unmount());
 
 /** The step, with the ruleset starting the Pools at 120 s while 90 s is in force. */
-async function openStep(scoringUnit: 'points' | 'venues' = 'points') {
+async function openStep(scoringUnit: 'points' | 'venues' = 'points', row: object = {}) {
   const effectiveRules = {
     ...EFFECTIVE_RULES,
     matchFormat: normalizeMatchFormatConfig({ scoringUnit, timeLimitsSeconds: { pool: 90 } }),
@@ -55,7 +56,7 @@ async function openStep(scoringUnit: 'points' | 'venues' = 'points') {
     />,
     {
       ...TOURNAMENT_READS,
-      '/api/v1/tournaments/t-1': { ...TOURNAMENT_ROW, effectiveRules },
+      '/api/v1/tournaments/t-1': { ...TOURNAMENT_ROW, ...row, effectiveRules },
     },
   );
 }
@@ -92,6 +93,16 @@ describe('the Match rules form', () => {
     expect(rows()).toEqual(['Match time', 'Rounds']);
     expect(placeOf('Pool match time')).toEqual(['Match time', 'Pools']);
     expect(placeOf('Finals best-of')).toEqual(['Rounds', 'Finals']);
+  });
+
+  // S3, Task 10: a column per phase the format uses; a Swiss round plays by the Pools' rules.
+  it.each([
+    ['bracket-only', ['Bracket', 'Finals']],
+    ['pools-only', ['Pools']],
+    ['swiss-single', ['Pools', 'Bracket', 'Finals']],
+  ] as const)('shows the columns of a "%s" format', async (card, shown) => {
+    await openStep('points', { format_json: withCard(DEFAULT_FORMAT, card) });
+    expect(columns()).toEqual(shown);
   });
 
   it('adds the won venues row in venues mode', async () => {
