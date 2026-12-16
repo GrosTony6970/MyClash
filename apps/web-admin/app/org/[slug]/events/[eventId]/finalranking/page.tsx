@@ -150,9 +150,13 @@ export default function FinalRankingPage() {
             {t('organizer.finalRanking.title')}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            {ranksTeams
-              ? t('organizer.finalRanking.subtitleTeam')
-              : t('organizer.finalRanking.subtitle')}
+            {answer?.source === 'pools'
+              ? t('organizer.finalRanking.subtitlePools')
+              : answer?.source === 'swiss'
+                ? t('organizer.finalRanking.subtitleSwiss')
+                : ranksTeams
+                  ? t('organizer.finalRanking.subtitleTeam')
+                  : t('organizer.finalRanking.subtitle')}
           </p>
         </div>
         <div className="flex flex-shrink-0 items-center gap-2">

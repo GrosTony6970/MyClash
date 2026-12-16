@@ -3126,6 +3126,9 @@ export const organizer = {
       'Placement au tableau — les combattants éliminés au même tour sont départagés par le classement des poules.',
     subtitleTeam:
       'Placement au tableau — les équipes éliminées au même tour sont départagées par le classement des poules.',
+    // The places of a Tournament with no bracket (S4): where they come from.
+    subtitlePools: 'Le classement après le dernier tour de poules.',
+    subtitleSwiss: 'Le classement du système suisse à la fin de la phase.',
     printPdf: 'Imprimer / PDF',
     loading: 'Chargement…',
     emptyRanking:

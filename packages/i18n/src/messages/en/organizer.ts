@@ -3160,6 +3160,9 @@ export const organizer = {
       'Bracket placement — fighters eliminated in the same round are separated by the Pool standings.',
     subtitleTeam:
       'Bracket placement — teams eliminated in the same round are separated by the Pool standings.',
+    // The places of a Tournament with no bracket (S4): where they come from.
+    subtitlePools: 'The ranking after the last pool round.',
+    subtitleSwiss: 'The Swiss standings when the phase ended.',
     printPdf: 'Print / PDF',
     loading: 'Loading…',
     emptyRanking:
