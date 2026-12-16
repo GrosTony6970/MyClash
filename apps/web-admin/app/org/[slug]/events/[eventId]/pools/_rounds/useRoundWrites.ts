@@ -19,7 +19,10 @@ import {
 
 type DrawBody = Parameters<typeof drawRound>[2];
 
-/** A write's busy flag, a refusal said in words, and a plain write that reads the page again. */
+/**
+ * A write's busy flag, a refusal said in words, a plain write that reads the page again, and a Pool
+ * size outside the rule said before anything is sent (ruling 68).
+ */
 function useBusyWrite(onChanged: () => void) {
   const { t } = useI18n();
   const toast = useToast();
@@ -39,16 +42,17 @@ function useBusyWrite(onChanged: () => void) {
     if (r.ok) return onChanged();
     say(r);
   };
-  return { busy, run, say, write };
+  const refuseSize = (body: Parameters<typeof sizeOutsideRule>[0]) => {
+    if (!sizeOutsideRule(body)) return false;
+    toast.error(t('organizer.tournaments.poolRounds.rule.poolSize'));
+    return true;
+  };
+  return { busy, run, say, write, refuseSize };
 }
 
 /**
  * A pool round's writes on the Pools page (S2 part 2, Task 16): prepare, draw (first or again),
- * delete. Each refusal is said in words. A new draw over fought bouts asks first, naming how
- * many (`foughtAtStake`): its yes sends that count (the owner's, as Generate Pools).
- *
- * The race named: another organiser drew the round meanwhile. The draw is refused
- * `round_already_drawn`, the page says so and reads the round again.
+ * delete. Each refusal is said in words.
  */
 export function useRoundWrites(
   tournamentId: string,
@@ -57,21 +61,41 @@ export function useRoundWrites(
   /** A draw answered with the next line's ties (S2 part 3): the page shows them. */
   onTies: (ties: PoolRoundTie[]) => void = () => {},
 ) {
+  const writes = useBusyWrite(onChanged);
+  const { busy, write, refuseSize } = writes;
+  const drawing = useRoundDraw(tournamentId, round, onChanged, onTies, writes);
+  return {
+    busy,
+    prepare: async (size: RoundSize, tiered: boolean) => {
+      if (refuseSize(sizeBody(size, tiered))) return;
+      await write(() => prepareRound(tournamentId, round, size, tiered));
+    },
+    remove: () => write(() => deleteRound(tournamentId, round)),
+    ...drawing,
+  };
+}
+
+/**
+ * The draw, first or again. A new draw over fought bouts asks first, naming how many
+ * (`foughtAtStake`): its yes sends that count (the owner's, as Generate Pools).
+ *
+ * The race named: another organiser drew the round meanwhile. The draw is refused
+ * `round_already_drawn`, the page says so and reads the round again.
+ */
+function useRoundDraw(
+  tournamentId: string,
+  round: PoolRound,
+  onChanged: () => void,
+  onTies: (ties: PoolRoundTie[]) => void,
+  { run, say, refuseSize }: ReturnType<typeof useBusyWrite>,
+) {
   const { t } = useI18n();
   const toast = useToast();
-  const { busy, run, say, write } = useBusyWrite(onChanged);
   const [asked, setAsked] = useState<{ body: DrawBody; fought: number } | null>(null);
-
-  /** A size outside the rule, said before anything is sent (ruling 68). */
-  const outsideRule = (body: Parameters<typeof sizeOutsideRule>[0]) => {
-    if (!sizeOutsideRule(body)) return false;
-    toast.error(t('organizer.tournaments.poolRounds.rule.poolSize'));
-    return true;
-  };
 
   async function draw(body: DrawBody) {
     setAsked(null);
-    if (outsideRule(body)) return;
+    if (refuseSize(body)) return;
     const r = await run(() => drawRound(tournamentId, round, body));
     if (r.ok) {
       toast.success(t('organizer.pools.rounds.drawnToast', { round }));
@@ -90,13 +114,7 @@ export function useRoundWrites(
   }
 
   return {
-    busy,
     foughtAtStake: asked?.fought ?? null,
-    prepare: async (size: RoundSize, tiered: boolean) => {
-      if (outsideRule(sizeBody(size, tiered))) return;
-      await write(() => prepareRound(tournamentId, round, size, tiered));
-    },
-    remove: () => write(() => deleteRound(tournamentId, round)),
     draw,
     discard: () => {
       if (!asked?.body.again) return;

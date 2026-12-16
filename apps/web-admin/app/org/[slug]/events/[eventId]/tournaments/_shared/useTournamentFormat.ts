@@ -99,8 +99,8 @@ export function useTournamentFormat(tournamentId: string) {
 function useFormatSave(tournamentId: string, read: ReturnType<typeof useFormatRead>) {
   const { t } = useI18n();
   const toast = useToast();
-  const { refetchEvents } = useOrganizerSelectedEvent();
   const bracketSwap = useBracketSwap();
+  const send = useFormatSend(tournamentId, read);
   const [saving, setSaving] = useState(false);
   const { format, saved, phases } = read;
 
@@ -129,7 +129,15 @@ function useFormatSave(tournamentId: string, read: ReturnType<typeof useFormatRe
     return true;
   }
 
-  async function send(sent: TournamentFormat): Promise<boolean> {
+  return { save, saving, swapDialog: bracketSwap.dialog };
+}
+
+/** The PATCH, and what its answer changes: the stored format, the Event's menu, the phases. */
+function useFormatSend(tournamentId: string, read: ReturnType<typeof useFormatRead>) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const { refetchEvents } = useOrganizerSelectedEvent();
+  return async function send(sent: TournamentFormat): Promise<boolean> {
     const r = await patchFormat(tournamentId, sent);
     if (r.ok) {
       read.setSaved(sent);
@@ -143,9 +151,7 @@ function useFormatSave(tournamentId: string, read: ReturnType<typeof useFormatRe
     const message = refusalOf(r, t);
     if (message) toast.error(message);
     return false;
-  }
-
-  return { save, saving, swapDialog: bracketSwap.dialog };
+  };
 }
 
 const patchFormat = (tournamentId: string, format: TournamentFormat) =>
