@@ -41,7 +41,7 @@ export function TournamentVenuesEditor({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { t } = useI18n();
-  const { phases, format, rounds, savable, save } = useFormatTab(tournamentId, eventId);
+  const { phases, format, savable, save, ...shows } = useFormatTab(tournamentId, eventId);
   useDirtyReport(phases.dirty || format.dirty, onDirtyChange);
 
   return (
@@ -53,25 +53,41 @@ export function TournamentVenuesEditor({
         <FormatFields format={format} />
       </fieldset>
       <p className="text-sm text-muted">{t('organizer.tournaments.venuesEditor.help')}</p>
-      <PhaseVenuePicks phases={phases} uses={formatUses(format.format)} rounds={rounds} />
-      <button
-        type="button"
-        onClick={() => void save()}
-        disabled={phases.saving || format.saving || !savable || readOnly}
-        title={readOnlyWhy}
-        className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
-      >
-        {phases.saving || format.saving
-          ? t('common.saving')
-          : t('organizer.tournaments.settings.save')}
-      </button>
+      <PhaseVenuePicks phases={phases} uses={shows.uses} rounds={shows.rounds} />
+      <SaveButton
+        saving={phases.saving || format.saving}
+        closed={!savable || readOnly}
+        why={readOnlyWhy}
+        onSave={save}
+      />
       <MoveNow
         tournamentId={tournamentId}
         saved={phases.saved}
-        shown={shownVenueKinds(rounds, formatUses(format.format))}
+        shown={shows.shown}
         readOnly={readOnly}
       />
     </div>
+  );
+}
+
+/** The tab's one Save; `why` says why it is closed, for a reader who may not save. */
+function SaveButton(props: {
+  saving: boolean;
+  closed: boolean;
+  why: string | undefined;
+  onSave: () => Promise<void>;
+}) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      onClick={() => void props.onSave()}
+      disabled={props.saving || props.closed}
+      title={props.why}
+      className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
+    >
+      {props.saving ? t('common.saving') : t('organizer.tournaments.settings.save')}
+    </button>
   );
 }
 
@@ -82,6 +98,7 @@ function useFormatTab(tournamentId: string, eventId: string) {
   const phases = usePhaseVenues(tournamentId, eventId);
   const format = useTournamentFormat(tournamentId);
   const rounds = format.team ? 1 : format.format.poolRounds;
+  const uses = formatUses(format.format);
   // Venues read whole, and at least one to pick: a save from a failed read would write "none"
   // over venues nobody saw.
   const venuesSavable = phases.status === 'ready' && phases.venues.length > 0;
@@ -91,7 +108,9 @@ function useFormatTab(tournamentId: string, eventId: string) {
     if (venuesSavable && !(await phases.save(rounds))) return;
     toast.success(t('organizer.tournaments.venuesEditor.saved'));
   }
-  return { phases, format, rounds, savable: venuesSavable || format.dirty, save };
+  // The phases the picks and "Move now" show: those the format uses.
+  const shown = shownVenueKinds(rounds, uses);
+  return { phases, format, rounds, uses, shown, savable: venuesSavable || format.dirty, save };
 }
 
 /** "Move now" of a phase: a pool round's bouts by its round, Swiss and the bracket whole. */
@@ -120,25 +139,7 @@ function MoveNow({
   readOnly: boolean;
 }) {
   const { t } = useI18n();
-  const toast = useToast();
-  const [moving, setMoving] = useState<PhaseVenueKind | null>(null);
-
-  async function moveNow(kind: PhaseVenueKind) {
-    setMoving(kind);
-    const r = await apiRequest<{ moved?: number }>(apiUrl, applyPath(tournamentId, kind), {
-      method: 'POST',
-    });
-    setMoving(null);
-    if (r.ok) {
-      toast.success(t('organizer.tournaments.venuesEditor.moved', { count: r.data.moved ?? 0 }));
-      return;
-    }
-    // Moving a phase to another venue is refused by what is already booked
-    // there. That is the sentence an organiser needs mid-event.
-    const message = failureMessage(r, t, t('organizer.tournaments.venuesEditor.moveError'));
-    if (message) toast.error(message);
-  }
-
+  const { moving, moveNow } = useMoveNow(tournamentId);
   const LABELS: Array<[PhaseVenueKind, string]> = [
     ['pool', t('organizer.tournaments.venuesEditor.movePools')],
     ['pool2', t('organizer.tournaments.venuesEditor.movePoolsRound', { round: 2 })],
@@ -168,4 +169,28 @@ function MoveNow({
       </div>
     </div>
   );
+}
+
+/** The move of one phase's matches, and its answer said in words. */
+function useMoveNow(tournamentId: string) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [moving, setMoving] = useState<PhaseVenueKind | null>(null);
+
+  async function moveNow(kind: PhaseVenueKind) {
+    setMoving(kind);
+    const r = await apiRequest<{ moved?: number }>(apiUrl, applyPath(tournamentId, kind), {
+      method: 'POST',
+    });
+    setMoving(null);
+    if (r.ok) {
+      toast.success(t('organizer.tournaments.venuesEditor.moved', { count: r.data.moved ?? 0 }));
+      return;
+    }
+    // Moving a phase to another venue is refused by what is already booked
+    // there. That is the sentence an organiser needs mid-event.
+    const message = failureMessage(r, t, t('organizer.tournaments.venuesEditor.moveError'));
+    if (message) toast.error(message);
+  }
+  return { moving, moveNow };
 }
