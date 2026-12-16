@@ -62,6 +62,19 @@ describe('phaseNotInFormat and bracketTypeOf', () => {
     });
   });
 
+  // The review of S3 (nit): MCP and the draft page show this sentence; it says the phase in words.
+  it('says the phase it lacks in words, never by its code', () => {
+    const said = (type: 'pool' | 'swiss' | 'single_elim' | 'double_elim') =>
+      (phaseNotInFormat(card('bracket-only'), type)?.getResponse() as { message: string }).message;
+    expect(said('double_elim')).toBe(
+      "This Tournament's format has no double elimination bracket: add it to the format first.",
+    );
+    expect(said('pool')).toBe(
+      "This Tournament's format has no Pools: add them to the format first.",
+    );
+    expect(said('swiss')).toContain('no Swiss phase: add it');
+  });
+
   it("builds the format's ending, single elimination when it has none", () => {
     expect(bracketTypeOf(card('pools-double'))).toBe('double_elim');
     expect(bracketTypeOf(card('pools-single'))).toBe('single_elim');

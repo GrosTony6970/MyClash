@@ -21,6 +21,14 @@ export function phaseNotInFormat(
   return new ConflictException({
     reason: 'phase_not_in_format',
     phase: type,
-    message: `This Tournament's format has no ${type} phase: add it to the format first.`,
+    message: `This Tournament's format has no ${MISSING[type]} to the format first.`,
   });
 }
+
+/** The phase a format lacks, in words: MCP and the draft page show the sentence as it is. */
+const MISSING: Record<PhaseType, string> = {
+  pool: 'Pools: add them',
+  swiss: 'Swiss phase: add it',
+  single_elim: 'single elimination bracket: add it',
+  double_elim: 'double elimination bracket: add it',
+};
