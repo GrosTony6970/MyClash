@@ -55,6 +55,14 @@ export function FormatFields({ format: state }: { format: TournamentFormatState 
   const custom = !state.team && (customPicked || cardOf(state.format) === 'custom');
   return (
     <div className="space-y-4">
+      {state.damaged && (
+        <p
+          role="alert"
+          className="rounded-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning"
+        >
+          {t('organizer.tournaments.formatCards.damaged')}
+        </p>
+      )}
       <FormatCards state={state} custom={custom} onCustom={setCustomPicked} />
       {custom && <CustomFields state={state} />}
       <RoundsFields state={state} />

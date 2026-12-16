@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import { formatUses, tournamentFormatOf } from '@myclash/types/tournament-format';
+import { formatOrDamaged, storedUses } from '@myclash/types/tournament-format';
 import {
   matchFormatForm,
   MAX_DOUBLE_HIT_OUTCOME_OPTIONS,
@@ -101,7 +101,7 @@ export function MatchRulesFields({
           set={part.set}
           rounds={!roundsHidden(data, isTeam(rules))}
           venues={venuesOn(rules)}
-          uses={formatUses(tournamentFormatOf(rules.row?.format_json))}
+          uses={storedUses(formatOrDamaged(rules.row?.format_json))}
         />
       </Section>
       <DoublesSection {...part} />

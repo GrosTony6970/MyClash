@@ -8,7 +8,9 @@ import {
   FORMAT_ENDINGS,
   FORMAT_STARTS,
   formatIssues as issuesOfFormat,
+  formatOrDamaged,
   phaseOrderOf,
+  storedUses,
   tournamentFormatOf,
   type PoolRound,
   type RoundCut,
@@ -195,8 +197,24 @@ describe('tournamentFormatOf', () => {
         cuts: [{ goOn: 16, by: 'overall', tiers: { lower: '8', back: { way: 'places' } } }],
       },
     ],
-  ])('throws on a value that is no format: %s', (_, stored) => {
+  ])('throws on a value that is no format, and a list reads it as damaged: %s', (_, stored) => {
     expect(() => tournamentFormatOf(stored)).toThrow(/format/);
+    // Ruling 69: the Event list and the pickers read each row; only this one says the fault.
+    expect(formatOrDamaged(stored)).toBe('damaged');
+    expect(storedUses(formatOrDamaged(stored))).toEqual({
+      pools: true,
+      swiss: true,
+      bracket: true,
+      doubleElim: true,
+    });
+  });
+
+  it('a list reads a format as the reader of one does', () => {
+    expect(formatOrDamaged(null)).toBe(DEFAULT_FORMAT);
+    expect(formatOrDamaged({ ...DEFAULT_FORMAT, start: 'swiss' })).toEqual({
+      ...DEFAULT_FORMAT,
+      start: 'swiss',
+    });
   });
 });
 

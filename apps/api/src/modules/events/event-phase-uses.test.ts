@@ -9,6 +9,7 @@
  * Simulated tables (`{ rows }`): filters, order and limit apply, so a read that stopped at
  * PostgREST's 1000 rows would never see the Rapier.
  */
+import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FORMAT, withCard } from '@myclash/types/tournament-format';
 import { EventsService } from './events.service';
@@ -32,7 +33,7 @@ const MANY = Array.from({ length: 1000 }, (_, at) =>
   tournament(`t-${String(at).padStart(4, '0')}`, 'open', null),
 );
 
-function seeded() {
+function seeded(extra: Array<ReturnType<typeof tournament>> = []) {
   const db = mockSupabase({
     events: {
       rows: [
@@ -46,6 +47,7 @@ function seeded() {
         ...MANY,
         tournament('t-1000', 'open', withCard(DEFAULT_FORMAT, 'swiss-single')),
         tournament('t-cup', 'cup', withCard(DEFAULT_FORMAT, 'pools-only')),
+        ...extra,
       ],
       // PostgREST's own cap (`PGRST_DB_MAX_ROWS`): a read with no page of its own stops here.
       maxRows: 1000,
@@ -84,5 +86,20 @@ describe('the phases each Event of the club uses', () => {
     expect([...new Set(selectsFor(db.from, 'tournaments'))]).toEqual([
       'id, event_id, entrant_kind, format_json',
     ]);
+  });
+
+  // Ruling 69: one damaged format fails its own row, never the club's list.
+  it('a damaged format counts as every phase, is logged by its Tournament, and the list loads', async () => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { service } = seeded([tournament('t-broken', 'cup', { poolRounds: 9 })]);
+
+    const events = (await service.listOrgEvents('org-1', 'u1')) as Array<Record<string, unknown>>;
+
+    expect(events.map((e) => [e['id'], e['phaseUses']])).toEqual([
+      ['open', { pools: true, swiss: true, bracket: true }],
+      ['cup', { pools: true, swiss: true, bracket: true }],
+      ['day', null],
+    ]);
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('Tournament t-broken'));
   });
 });

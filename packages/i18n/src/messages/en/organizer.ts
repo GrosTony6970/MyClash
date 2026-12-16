@@ -939,6 +939,9 @@ export const organizer = {
     },
     /** S3: the format cards, each a title and one plain sentence (`format-card-words.ts`). */
     formatCards: {
+      /** Ruling 69: the Format tab of a Tournament whose stored format is damaged. */
+      damaged:
+        "This tournament's stored format cannot be read. Pick a format below and save it to replace it.",
       card: {
         poolsSingle: {
           title: 'Pools, then single elimination',
@@ -1025,6 +1028,9 @@ export const organizer = {
         double:
           "This tournament's format has no double elimination bracket. Add it to the format first.",
         openFormat: 'Open the Format tab',
+        /** Ruling 69: a phase page, for a Tournament whose stored format is damaged. */
+        damaged:
+          'The stored format of “{name}” cannot be read, so this page offers nothing for it. Pick its format again on the Format tab.',
       },
     },
     poolRounds: {

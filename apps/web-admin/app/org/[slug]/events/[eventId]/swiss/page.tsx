@@ -205,7 +205,13 @@ export default function SwissPage() {
         <p className="text-sm text-muted">{t('organizer.swiss.page.pickTournament')}</p>
       )}
 
-      {outside && <PhaseNotInFormat phase="swiss" tournamentId={selectedTournament} />}
+      {outside && (
+        <PhaseNotInFormat
+          phase="swiss"
+          tournamentId={selectedTournament}
+          damaged={choices.damaged(selectedTournament)}
+        />
+      )}
 
       {selectedTournament && activeTab === 'configure' && !outside && (
         <ConfigureTab

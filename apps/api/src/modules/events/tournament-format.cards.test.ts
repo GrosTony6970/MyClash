@@ -79,6 +79,15 @@ describe('the save of a format with its start and ending', () => {
     expect(writesTo(h.db, 'tournaments')[0]?.row).toMatchObject({ format_json: POOLS_ONLY });
   });
 
+  // Ruling 69: the Format tab repairs a damaged format by saving a new one over it.
+  it('replaces a damaged stored format with the one sent, even the default', async () => {
+    const h = harness({ ...STORED, format_json: { poolRounds: 9 } }, {}, { phases: { rows: [] } });
+
+    await h.svc.updateTournament('t1', { format: DEFAULT_FORMAT } as never, 'u1');
+
+    expect(writesTo(h.db, 'tournaments')[0]?.row).toMatchObject({ format_json: DEFAULT_FORMAT });
+  });
+
   it.each([
     ['the pool size', { poolSize: 6 }],
     ['the bracket size', { bracketSize: 16 }],

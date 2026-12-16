@@ -120,6 +120,9 @@ export function bracketToDelete(format: TournamentFormat, phases: PhasesNow) {
     : null;
 }
 
-/** Two formats alike: the Save sends the format only when it changed. */
-export const sameFormat = (a: TournamentFormat, b: TournamentFormat): boolean =>
-  JSON.stringify(a) === JSON.stringify(b);
+/**
+ * Two formats alike: the Save sends the format only when it changed. A damaged stored one (null,
+ * ruling 69) is like none, so any format replaces it.
+ */
+export const sameFormat = (a: TournamentFormat, b: TournamentFormat | null): boolean =>
+  b !== null && JSON.stringify(a) === JSON.stringify(b);

@@ -113,15 +113,24 @@ export function formatUses(format: TournamentFormat): FormatUses {
   };
 }
 
+/**
+ * What a stored format uses (`formatOrDamaged`): a damaged one every phase (ruling 69), so the menu
+ * and the pickers still lead to its Tournament, whose pages say the fault.
+ */
+export const storedUses = (format: TournamentFormat | 'damaged'): FormatUses =>
+  format === 'damaged'
+    ? { pools: true, swiss: true, bracket: true, doubleElim: true }
+    : formatUses(format);
+
 /** The phases an Event's Tournaments use, together: its menu hides an entry none uses (S3). */
 export type EventPhaseUses = Pick<FormatUses, 'pools' | 'swiss' | 'bracket'>;
 
 /** The uses of an Event once one more Tournament's format counts: any one that uses it shows it. */
 export function withFormatUses(
   event: EventPhaseUses | undefined,
-  format: TournamentFormat,
+  format: TournamentFormat | 'damaged',
 ): EventPhaseUses {
-  const uses = formatUses(format);
+  const uses = storedUses(format);
   return {
     pools: Boolean(event?.pools) || uses.pools,
     swiss: Boolean(event?.swiss) || uses.swiss,

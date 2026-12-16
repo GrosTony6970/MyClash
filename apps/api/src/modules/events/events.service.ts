@@ -142,7 +142,7 @@ import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { formatColumnOfSave } from './tournament-format';
 import { phasesOfRead } from './tournament-phases';
 import {
-  tournamentFormatOf,
+  formatOrDamaged,
   withFormatUses,
   type EventPhaseUses,
   type PoolTier,
@@ -565,7 +565,13 @@ export class EventsService {
         if (t.id) tournamentToEvent.set(t.id, t.event_id);
         if (t.entrant_kind === 'team') eventsWithTeams.add(t.event_id);
         const uses = phaseUsesByEvent.get(t.event_id);
-        phaseUsesByEvent.set(t.event_id, withFormatUses(uses, tournamentFormatOf(t.format_json)));
+        // Ruling 69: a damaged format fails its own row, never the club's list; it counts as every
+        // phase, so the menu leads to its pages, which say the fault.
+        const format = formatOrDamaged(t.format_json);
+        if (format === 'damaged') {
+          this.logger.error(`Tournament ${t.id} stores a format that is no format (ruling 69)`);
+        }
+        phaseUsesByEvent.set(t.event_id, withFormatUses(uses, format));
       }
     }
 

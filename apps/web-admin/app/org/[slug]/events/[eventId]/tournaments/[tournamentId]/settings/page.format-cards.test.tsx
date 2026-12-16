@@ -295,6 +295,20 @@ describe('a bracket not started, and a format without it', () => {
   });
 });
 
+// Ruling 69: a stored format that cannot be read is said, and a new one saved replaces it.
+describe('a stored format that cannot be read', () => {
+  it('says so; the default card, saved, replaces it', async () => {
+    opened = await openTab('format', {
+      ...NO_PHASES,
+      row: { phase_types: [], format_json: { poolRounds: 9 } },
+    });
+    expect(said()).toContain("This tournament's stored format cannot be read.");
+    expect((control(SIX[0]!) as HTMLInputElement).checked).toBe(true);
+    await tap('Save changes');
+    expect(opened.saved[0]).toEqual({ format: DEFAULT_FORMAT });
+  });
+});
+
 // The review of S3 (finding 4): the refusal names the bracket another organiser made meanwhile.
 describe('a bracket made by another organiser after the tab was read', () => {
   const POOLS_ONLY = { row: { phase_types: ['pool'] } };

@@ -28,7 +28,6 @@ import type { TournamentBracketSlotWire } from '@myclash/types/bracket-side';
 import {
   BRACKET_SIZE_CHOICES,
   bracketTypeOf,
-  tournamentFormatOf,
   type PhaseType,
 } from '@myclash/types/tournament-format';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
@@ -69,7 +68,7 @@ import { correctionFailureMessage } from '@/lib/correction-refusal';
 import { discardFailureMessage, foughtBoutsAtStake } from '@/lib/discard-refusal';
 import { kindRefusal } from '@/lib/named-refusal';
 import { phaseNotInFormat } from '@/lib/phase-not-in-format';
-import { phaseChoices } from '@/lib/tournaments-using';
+import { pageFormat, phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { fillGateRefusal } from '@/lib/fill-gate-refusal';
 import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './DiscardConfirms';
@@ -282,7 +281,7 @@ export default function BracketPage() {
   const entrantKind = seatKindOf(selectedRow);
   const words = bracketWords(entrantKind);
   // Its format (S3): the bracket's type is the format's, and "Seed from Swiss" follows a Swiss start.
-  const format = tournamentFormatOf(selectedRow?.format_json);
+  const format = pageFormat(selectedRow?.format_json);
   const strategies = offeredStrategies(format);
   const phaseType = bracketTypeOf(format);
   // The teams of a team Tournament: the override picker lists them, and the crew editor says when
@@ -1274,7 +1273,11 @@ export default function BracketPage() {
 
         {outside && (
           <div className="mb-4">
-            <PhaseNotInFormat phase={phaseType} tournamentId={selectedTournament} />
+            <PhaseNotInFormat
+              phase={phaseType}
+              tournamentId={selectedTournament}
+              damaged={choices.damaged(selectedTournament)}
+            />
           </div>
         )}
 

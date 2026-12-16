@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FORMAT, withCard } from '@myclash/types/tournament-format';
-import { phaseChoices, tournamentsUsing } from './tournaments-using';
+import { pageFormat, phaseChoices, tournamentsUsing } from './tournaments-using';
 
 /** The pickers of the phase pages offer the Tournaments whose format uses the phase (S3). */
 const ROWS = [
@@ -40,5 +40,26 @@ describe('tournamentsUsing', () => {
 
   it('Bracket: every format with an ending', () => {
     expect(ids('bracket')).toEqual(['none', 'swiss', 'bracket-only']);
+  });
+});
+
+// Ruling 69: one damaged stored format fails its own Tournament, never the picker.
+describe('a Tournament whose stored format is damaged', () => {
+  const WITH_DAMAGED = [...ROWS, { id: 'broken', name: 'Sabre', format_json: { poolRounds: 9 } }];
+
+  it('stays in every picker, outside, its name given; the others read as before', () => {
+    for (const phase of ['pools', 'swiss', 'bracket'] as const) {
+      const choices = phaseChoices(WITH_DAMAGED, phase, null);
+      expect(choices.ids).toContain('broken');
+      expect(choices.outside('broken')).toBe(true);
+      expect(choices.damaged('broken')).toBe('Sabre');
+      expect(choices.damaged('none')).toBeNull();
+    }
+    expect(phaseChoices(WITH_DAMAGED, 'swiss', null).outside('swiss')).toBe(false);
+  });
+
+  it('its page reads the default format, only to fill what it shows', () => {
+    expect(pageFormat({ poolRounds: 9 })).toBe(DEFAULT_FORMAT);
+    expect(pageFormat(withCard(DEFAULT_FORMAT, 'pools-only')).ending).toBe('none');
   });
 });

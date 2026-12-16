@@ -39,7 +39,7 @@ import { RoundNotices } from './_rounds/RoundNotices';
 import { RoundPanel } from './_rounds/RoundPanel';
 import { RoundSwitch } from './_rounds/RoundSwitch';
 import { usePoolRounds } from './_rounds/usePoolRounds';
-import { POOL_SIZES, tournamentFormatOf, type PhaseType } from '@myclash/types/tournament-format';
+import { POOL_SIZES, type PhaseType } from '@myclash/types/tournament-format';
 import { TeamSpreadChoice } from './TeamSpreadChoice';
 import { recordConflictCheck, type ConflictChecks } from './conflict-checks';
 import { RefereeVerdictBanner } from '@/components/RefereeVerdictBanner';
@@ -50,7 +50,7 @@ import { apiRequest, failureMessage, type ApiFailure, type ApiResult } from '@my
 import { discardFailureMessage, foughtBoutsAtStake } from '@/lib/discard-refusal';
 import { kindRefusal } from '@/lib/named-refusal';
 import { phaseNotInFormat } from '@/lib/phase-not-in-format';
-import { phaseChoices } from '@/lib/tournaments-using';
+import { pageFormat, phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { withTournament } from '@/lib/tournament-choice';
@@ -166,7 +166,7 @@ export default function PoolsPage() {
   // The notice's source: the team list of the chosen team Tournament (none read otherwise).
   const teamList = useTeamList(seatKind === 'team' ? selectedTournament : null);
   // Its pool rounds (S2 part 2): a Tournament of one round reads and shows what it did before.
-  const format = tournamentFormatOf(selectedTournamentObj?.format_json);
+  const format = pageFormat(selectedTournamentObj?.format_json);
   const poolRounds = seatKind === 'team' ? 1 : format.poolRounds;
   const rounds = usePoolRounds(selectedTournament, poolRounds);
   const round = rounds.round;
@@ -765,7 +765,11 @@ export default function PoolsPage() {
 
       {outside && (
         <div className="mb-4">
-          <PhaseNotInFormat phase="pool" tournamentId={selectedTournament} />
+          <PhaseNotInFormat
+            phase="pool"
+            tournamentId={selectedTournament}
+            damaged={choices.damaged(selectedTournament)}
+          />
         </div>
       )}
 

@@ -7,7 +7,7 @@ import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client
 import {
   DEFAULT_FORMAT,
   formatIssues,
-  tournamentFormatOf,
+  formatOrDamaged,
   type FormatRule,
   type PoolRoundState,
   type TournamentFormat,
@@ -54,9 +54,12 @@ async function readFormat(tournamentId: string) {
     apiRequest<PoolRoundState[]>(apiUrl, `/api/v1/tournaments/${tournamentId}/pool-rounds`),
   ]);
   if (!tournament.ok || !rounds.ok) return null;
+  const stored = formatOrDamaged(tournament.data['format_json']);
   return {
     team: tournament.data['entrant_kind'] === 'team',
-    format: tournamentFormatOf(tournament.data['format_json']),
+    // Ruling 69: a damaged one starts from the default; nothing is stored until she saves.
+    format: stored === 'damaged' ? DEFAULT_FORMAT : stored,
+    saved: stored === 'damaged' ? null : stored,
     phases: {
       types: tournament.data['phase_types'],
       bracket: tournament.data['bracket'],
@@ -85,6 +88,8 @@ export function useTournamentFormat(tournamentId: string) {
     format: read.format,
     phases: read.phases,
     closed: read.closed,
+    /** The stored format cannot be read (ruling 69): the form says so, and a save replaces it. */
+    damaged: read.status === 'ready' && read.saved === null,
     dirty: read.status === 'ready' && !sameFormat(read.format, read.saved),
     saving,
     set: read.setFormat,
@@ -166,7 +171,8 @@ function useFormatRead(tournamentId: string) {
   const [status, setStatus] = useState<Status>('loading');
   const [team, setTeam] = useState(false);
   const [format, setFormat] = useState<TournamentFormat>(DEFAULT_FORMAT);
-  const [saved, setSaved] = useState<TournamentFormat>(DEFAULT_FORMAT);
+  // Null: the stored format is damaged (ruling 69); any format differs from it.
+  const [saved, setSaved] = useState<TournamentFormat | null>(DEFAULT_FORMAT);
   const [phases, setPhases] = useState<PhasesNow>(NO_PHASES);
   const [closed, setClosed] = useState<ClosedParts>(OPEN);
   const latest = useRef(0);
@@ -178,7 +184,7 @@ function useFormatRead(tournamentId: string) {
       if (!answer) return setStatus('failed');
       setTeam(answer.team);
       setFormat(answer.format);
-      setSaved(answer.format);
+      setSaved(answer.saved);
       setPhases(answer.phases);
       setClosed(answer.closed);
       setStatus('ready');

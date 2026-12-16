@@ -47,6 +47,8 @@ const TOURNAMENTS = [
   { id: 't2', name: 'Rapier', format_json: null },
   // Swiss, then single elimination: no Pools, so no place in this page's picker (S3, Task 10).
   { id: 't3', name: 'Sabre', format_json: withCard(DEFAULT_FORMAT, 'swiss-single') },
+  // A stored format that is no format (ruling 69): it fails its own page, not the others.
+  { id: 't4', name: 'Épée', format_json: { poolRounds: 9 } },
 ];
 /** Two Fighters waiting for a Pool: Generate is offered. */
 const WAITING: PoolSeat[] = ['Ada', 'Ben'].map((name, at) => ({
@@ -170,6 +172,28 @@ describe('the Pools page, by a link to a Tournament without Pools', () => {
     expect(names).not.toContain('Generate pools');
     expect(names).not.toContain('Sabre');
   });
+});
+
+// Ruling 69: one damaged stored format fails its own Tournament, never the page.
+describe('the Pools page, on a Tournament whose stored format is damaged', () => {
+  it.each([
+    ['en', 'The stored format of “Épée” cannot be read, so this page offers nothing for it.'],
+    ['fr', 'Le format enregistré de « Épée » est illisible'],
+  ] as const)(
+    'names it, links its Format tab, and offers no Generate (%s)',
+    async (locale, words) => {
+      ADDRESS.query = 'tournamentId=t4';
+      serve({ ok: false, kind: 'network' });
+      await openPage(locale);
+      expect(page()).toContain(words);
+      expect(formatLink()?.getAttribute('href')).toBe(
+        '/org/org/events/ev1/tournaments/t4/settings#format',
+      );
+      const names = [...container.querySelectorAll('button')].map((b) => b.textContent?.trim());
+      expect(names).toContain('Longsword');
+      expect(names).not.toContain(locale === 'en' ? 'Generate pools' : 'Générer les poules');
+    },
+  );
 });
 
 describe('the Pools page starts from the format', () => {

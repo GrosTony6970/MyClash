@@ -6,7 +6,7 @@ import {
   FORMAT_STARTS,
   formatIssues,
   phaseTypesOf,
-  tournamentFormatOf,
+  formatOrDamaged,
   type FormatRule,
   type RoundTiers,
   type TournamentFormat,
@@ -153,11 +153,14 @@ export async function formatColumnOfSave(
   sent: TournamentFormat | undefined,
 ): Promise<Record<string, unknown>> {
   if (sent === undefined) return {};
-  const before = tournamentFormatOf(stored);
-  const cutsChanged = [0, 1].filter((at) => !sameCut(before.cuts[at], sent.cuts[at]));
-  const cardChanged = before.ranking !== sent.ranking;
-  const partsChanged = before.start !== sent.start || before.ending !== sent.ending;
+  // A damaged stored format (ruling 69) is replaced whole: every part counts as changed.
+  const read = formatOrDamaged(stored);
+  const before = read === 'damaged' ? null : read;
+  const cutsChanged = [0, 1].filter((at) => !before || !sameCut(before.cuts[at], sent.cuts[at]));
+  const cardChanged = before?.ranking !== sent.ranking;
+  const partsChanged = before?.start !== sent.start || before?.ending !== sent.ending;
   const unchanged =
+    before !== null &&
     cutsChanged.length === 0 &&
     !cardChanged &&
     !partsChanged &&

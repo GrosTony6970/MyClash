@@ -947,6 +947,8 @@ export const organizer = {
         "Supprimez d'abord les poules et le tableau : un tournoi garde son type dès qu'il a des poules ou un tableau.",
     },
     formatCards: {
+      damaged:
+        'Le format enregistré de ce tournoi est illisible. Choisissez un format ci-dessous et enregistrez-le pour le remplacer.',
       card: {
         poolsSingle: {
           title: 'Poules, puis élimination simple',
@@ -1029,6 +1031,8 @@ export const organizer = {
         double:
           "Le format de ce tournoi n'a pas de tableau à élimination double. Ajoutez-le d'abord au format.",
         openFormat: "Ouvrir l'onglet Format",
+        damaged:
+          "Le format enregistré de « {name} » est illisible : cette page ne propose donc rien pour ce tournoi. Choisissez à nouveau son format dans l'onglet Format.",
       },
     },
     poolRounds: {

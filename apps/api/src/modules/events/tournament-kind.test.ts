@@ -108,6 +108,13 @@ describe('kindColumnsOfSave', () => {
     });
   });
 
+  // Ruling 69: a damaged format no longer fails the switch; it is cleared.
+  it('clears a damaged format on a switch to team', () => {
+    expect(
+      kindColumnsOfSave('individual', { entrantKind: 'team' }, { poolRounds: 9 }),
+    ).toMatchObject({ entrant_kind: 'team', format_json: null });
+  });
+
   it('keeps a format a team runs on a switch to team (none, Pools only)', () => {
     const poolsOnly = { ...DEFAULT_FORMAT, ending: 'none' as const };
     for (const stored of [null, poolsOnly]) {

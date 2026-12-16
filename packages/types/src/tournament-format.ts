@@ -101,9 +101,23 @@ const isCut = (cut: unknown): cut is RoundCut => {
  * The stored value as a format. Null is `DEFAULT_FORMAT`. A value that is no format THROWS: the
  * database checks only part of it, and a reader that guessed would rank by a card nobody chose. A
  * cut stored before the levels (S2 part 2) reads `tiers: null`; a format stored before the cards
- * (S3) reads the default's start, ending and sizes.
+ * (S3) reads the default's start, ending and sizes. A reader of many Tournaments reads
+ * `formatOrDamaged` instead, so one damaged row does not fail the rest.
  */
 export function tournamentFormatOf(stored: unknown): TournamentFormat {
+  const format = formatOrDamaged(stored);
+  if (format === 'damaged') {
+    throw new Error(`The stored Tournament format is no format: ${JSON.stringify(stored)}`);
+  }
+  return format;
+}
+
+/**
+ * The stored value as a format, or `'damaged'` when it is no format (ruling 69): the Event list and
+ * the phase pages' pickers read each Tournament with it, and only the damaged one says the fault.
+ * It counts as using every phase (`storedUses`), so the lists still offer it.
+ */
+export function formatOrDamaged(stored: unknown): TournamentFormat | 'damaged' {
   if (stored === null || stored === undefined) return DEFAULT_FORMAT;
   const value = stored as Partial<Record<keyof TournamentFormat, unknown>>;
   const fits =
@@ -117,8 +131,7 @@ export function tournamentFormatOf(stored: unknown): TournamentFormat {
     absentOr(value.ending, FORMAT_ENDINGS) &&
     sizeOrAbsent(value.poolSize) &&
     sizeOrAbsent(value.bracketSize);
-  if (!fits)
-    throw new Error(`The stored Tournament format is no format: ${JSON.stringify(stored)}`);
+  if (!fits) return 'damaged';
   const format = stored as Partial<TournamentFormat> & Pick<TournamentFormat, 'cuts'>;
   return {
     ...DEFAULT_FORMAT,

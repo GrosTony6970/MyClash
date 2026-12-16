@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   teamFormatIssue,
-  tournamentFormatOf,
+  formatOrDamaged,
   type TournamentFormat,
 } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
@@ -138,7 +138,9 @@ export function kindColumnsOfSave(
   if (body.entrantKind === undefined || body.entrantKind === stored) return columns;
   if (body.entrantKind === 'team') {
     columns['max_waitlist'] = null;
-    if (teamFormatIssue(tournamentFormatOf(storedFormat))) columns['format_json'] = null;
+    // A damaged format (ruling 69) is cleared too: a team cannot be shown to run it.
+    const format = formatOrDamaged(storedFormat);
+    if (format === 'damaged' || teamFormatIssue(format)) columns['format_json'] = null;
   }
   // `[]` the array, never the string '[]': jsonb would store a string, which 0304's check refuses.
   // `seat_weapons` (text[]) takes the array too, as `seat-weapons.ts` writes it.
