@@ -116,6 +116,17 @@ describe('the pool rounds of a Tournament', () => {
     });
   });
 
+  // The review of S2 part 3: the API refuses this in English; the screen says it first, in words.
+  it('levels with no Upper number: the rule is said, and nothing is sent', async () => {
+    opened = await openTab('format');
+    await pick('2');
+    await pick('Levels: those who do not go on fight in Lower Pools');
+    await save();
+
+    expect(said()).toContain('Levels need a number of Fighters for the Upper level.');
+    expect(sends()).toEqual([]);
+  });
+
   it('levels turned off again: the cut has none', async () => {
     const tiered = {
       ...TWO,

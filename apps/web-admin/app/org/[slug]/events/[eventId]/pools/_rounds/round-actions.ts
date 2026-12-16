@@ -109,6 +109,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
   round_has_no_tiers: 'organizer.pools.rounds.refusal.round_has_no_tiers',
   move_up_gone: 'organizer.pools.rounds.refusal.move_up_gone',
   move_up_taken: 'organizer.pools.rounds.refusal.move_up_taken',
+  move_up_out: 'organizer.pools.rounds.refusal.move_up_out',
   move_up_round_over: 'organizer.pools.rounds.refusal.move_up_round_over',
   move_up_started: 'organizer.pools.rounds.refusal.move_up_started',
   move_up_forfeit_recorded: 'organizer.pools.rounds.refusal.move_up_forfeit_recorded',

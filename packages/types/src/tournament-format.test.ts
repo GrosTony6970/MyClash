@@ -3,7 +3,51 @@
  * the order of its phases in a list or an export.
  */
 import { describe, expect, it } from 'vitest';
-import { ONE_ROUND, phaseOrderOf, tournamentFormatOf } from './tournament-format';
+import {
+  ONE_ROUND,
+  formatIssues,
+  phaseOrderOf,
+  tournamentFormatOf,
+  type RoundCut,
+} from './tournament-format';
+
+// The rules a save keeps, one owner for the API's refusal and the screen's words (S2 part 3).
+describe('the rules of the cuts', () => {
+  const cut = (goOn: number | null, tiers: RoundCut['tiers'] = null): RoundCut => ({
+    goOn,
+    by: 'overall',
+    tiers,
+  });
+  const seats = (n: number, lower: number | null = 8) => ({
+    lower,
+    back: { way: 'seats' as const, seats: n },
+  });
+
+  it('levels need a number for the Upper level', () => {
+    expect(formatIssues([cut(null, seats(2))])).toEqual([
+      { path: ['cuts', 0, 'goOn'], rule: 'tiers_need_upper' },
+    ]);
+  });
+
+  it('the Lower seats leave the Upper level a seat of the next round, or there is no next cut', () => {
+    expect(formatIssues([cut(16, seats(8)), cut(8)])).toEqual([
+      { path: ['cuts', 0, 'tiers', 'back', 'seats'], rule: 'lower_seats_fill_next' },
+    ]);
+    expect(formatIssues([cut(16, seats(7)), cut(8)])).toEqual([]);
+    expect(formatIssues([cut(16, seats(9))])).toEqual([]);
+  });
+
+  it('no more go on to round 3 than fought round 2: the Upper level, plus the Lower one unless places only', () => {
+    expect(formatIssues([cut(8), cut(9)])).toEqual([
+      { path: ['cuts', 1, 'goOn'], rule: 'round_three_too_many' },
+    ]);
+    expect(formatIssues([cut(8, seats(2, 8)), cut(16)])).toEqual([]);
+    expect(formatIssues([cut(8, seats(2, 8)), cut(17)])).toHaveLength(1);
+    const places = { lower: 8, back: { way: 'places' as const } };
+    expect(formatIssues([cut(8, places), cut(9)])).toHaveLength(1);
+    expect(formatIssues([cut(8, seats(2, null)), cut(400)])).toEqual([]);
+  });
+});
 
 const TWO_ROUNDS = {
   poolRounds: 2,

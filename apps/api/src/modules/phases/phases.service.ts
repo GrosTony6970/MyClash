@@ -1247,7 +1247,9 @@ export class PhasesService {
       madeAt: phaseRow['created_at'] as string,
     });
     if (!resolved.ok) {
-      if (options.silentIfGateNotMet) {
+      // A gate the next bouts open waits in silence; levels that can never seed are a setting no
+      // bout mends, so they throw: the fill after the last bout logs them and tells the organisers.
+      if (options.silentIfGateNotMet && resolved.reason !== 'tiers_cannot_seed') {
         return {
           phaseId,
           seedingMode,

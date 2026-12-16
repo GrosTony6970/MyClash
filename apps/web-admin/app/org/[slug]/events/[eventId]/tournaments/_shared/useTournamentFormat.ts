@@ -6,7 +6,9 @@ import { useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import {
   ONE_ROUND,
+  formatIssues,
   tournamentFormatOf,
+  type FormatRule,
   type PoolRoundState,
   type TournamentFormat,
 } from '@myclash/types/tournament-format';
@@ -19,6 +21,13 @@ const apiUrl = getPublicApiUrl();
 type Status = 'loading' | 'failed' | 'ready';
 
 const OPEN: ClosedParts = { fewestRounds: 1, cutClosed: [false, false], cardClosed: false };
+
+/** Each rule of the cuts (`formatIssues`), in the organiser's words. */
+const RULE_KEYS: Record<FormatRule, string> = {
+  tiers_need_upper: 'organizer.tournaments.poolRounds.rule.tiersNeedUpper',
+  lower_seats_fill_next: 'organizer.tournaments.poolRounds.rule.lowerSeatsFillNext',
+  round_three_too_many: 'organizer.tournaments.poolRounds.rule.roundThreeTooMany',
+};
 
 /** The stored format, the Tournament's kind, and what its rounds no longer let change. */
 async function readFormat(tournamentId: string) {
@@ -53,6 +62,12 @@ export function useTournamentFormat(tournamentId: string) {
   /** Sends the format when it changed; whether it is stored now. */
   async function save(): Promise<boolean> {
     if (sameFormat(format, saved)) return true;
+    // A rule of the cuts the API would refuse in English: said here first, in her language.
+    const issue = formatIssues(format.cuts)[0];
+    if (issue) {
+      toast.error(t(RULE_KEYS[issue.rule]));
+      return false;
+    }
     const sent = format;
     setSaving(true);
     const r = await apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {

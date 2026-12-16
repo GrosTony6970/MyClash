@@ -50,6 +50,8 @@ interface World {
   heldFor?: Record<string, string>;
   /** `move_up_pool_seat`'s answer. */
   moveUpAnswer?: string;
+  /** The ranking after the round before, made from the plain one (a round with levels). */
+  after?: (plain: ReturnType<typeof rankingWith>) => unknown;
 }
 
 /** The ranking after round 1, those of `cutEarlier` cut before it. */
@@ -118,7 +120,8 @@ function world(w: World = {}) {
     replace_pool_seat: answer('replace_pool_seat', w.answer ?? 'done'),
     move_up_pool_seat: answer('move_up_pool_seat', w.moveUpAnswer ?? 'done'),
   });
-  const after = rankingWith(w.cutEarlier ?? [], names);
+  const plain = rankingWith(w.cutEarlier ?? [], names);
+  const after = w.after ? w.after(plain) : plain;
   const rankingAfter = vi.fn(async () => after);
   const service = new ReserveService(
     supabase as never,
@@ -262,6 +265,43 @@ describe("Cleo takes Ann's seat", () => {
   });
 });
 
+describe("Ann's seat of round 3; round 2's Upper: Ann, Ben, Ugo; Lower: Lea, common above Ugo", () => {
+  const after3 = (way: 'common' | 'places') => (plain: ReturnType<typeof rankingWith>) => {
+    const tiers = { lower: 1, back: { way } };
+    const rows = plain.rows.map((row) => ({
+      ...row,
+      lastRound: 2,
+      tier: row.entrantId === 'lea' ? 'lower' : 'upper',
+    }));
+    const byId = new Map(rows.map((row) => [row.entrantId, row]));
+    const commonRows = ['ann', 'ben', 'lea', 'ugo'].map((id, i) => ({
+      ...byId.get(id)!,
+      rank: i + 1,
+    }));
+    const cuts = [
+      { goOn: 3, by: 'overall', tiers },
+      { goOn: 2, by: 'overall', tiers: null },
+    ];
+    return { ...plain, format: { poolRounds: 3, cuts, ranking: 'last-round' }, rows, commonRows };
+  };
+  const round3 = (way: 'common' | 'places', out: string[] = []) =>
+    world({ round: 3, ranked: ['ann', 'ben', 'ugo', 'lea'], out, after: after3(way) });
+
+  it.each([
+    ['common', 'lea'],
+    ['places', 'ugo'],
+  ] as const)('back by %s: the reserve is %s, as the draw reads the order', async (way, id) => {
+    expect((await round3(way).service.reserveOf('pool-5', 'ann')).reserve?.entrantId).toBe(id);
+  });
+
+  it('back by places: a Lower Fighter never takes a seat of round 3, so nobody is left', async () => {
+    expect(await round3('places', ['ugo']).service.reserveOf('pool-5', 'ann')).toMatchObject({
+      reserve: null,
+      why: 'nobody_left',
+    });
+  });
+});
+
 /**
  * S2 part 3, decision 59: round 2 has levels. Ann and Ben are Upper (Pool 5), Cleo and Dan Lower
  * (Pool 6), Eve went home. Ann leaves before her first bout.
@@ -345,6 +385,8 @@ describe('a seat of a round with levels', () => {
     ['up_round_over', 'move_up_round_over'],
     ['not_tiers', 'move_up_not_tiers'],
     ['started', 'seat_started'],
+    // The second step: Cleo, seatless after the first, can only be "taken" by leaving.
+    ['taken', 'move_up_out'],
   ])('the database answers %s: 409 %s, and no audit line', async (answer, code) => {
     const { service, supabase } = world({ ...LEVELS, moveUpAnswer: answer });
     expect(

@@ -960,6 +960,13 @@ export const organizer = {
       legend: 'Tours de poules',
       afterRound: 'Après le tour {round}',
       goOn: 'Combattants qui passent',
+      rule: {
+        tiersNeedUpper: 'Les niveaux demandent un nombre de combattants pour le niveau supérieur.',
+        lowerSeatsFillNext:
+          'Les places pour le niveau inférieur doivent laisser au niveau supérieur au moins une place du tour suivant.',
+        roundThreeTooMany:
+          "Il ne peut pas passer plus de combattants au tour 3 qu'il n'en a combattu au tour 2.",
+      },
       tiers: {
         switch: 'Niveaux : ceux qui ne passent pas tirent dans des poules de niveau inférieur',
         upper: 'Niveau supérieur : combattants',
@@ -3409,6 +3416,8 @@ export const organizer = {
         move_up_gone:
           "Le combattant du niveau inférieur n'a plus de place dans ce tour. Relisez le tour.",
         move_up_taken: 'Le remplaçant est sorti du tournoi, ou a déjà une place dans ce tour.',
+        move_up_out:
+          'Le combattant du niveau inférieur a quitté le tournoi : il ne peut plus monter.',
         move_up_round_over: 'Le tour est terminé : ses places ne changent plus.',
         move_up_started:
           'Un assaut du combattant du niveau inférieur a commencé : il ne peut plus monter.',

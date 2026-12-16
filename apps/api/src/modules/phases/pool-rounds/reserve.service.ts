@@ -4,7 +4,7 @@ import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import { insertAuditLog } from '../../../common/audit-log';
 import { databaseFailed } from '../../../common/database-failed';
 // Value imports ON PURPOSE: `import type` erases the DI metadata Nest needs.
-import { PoolRoundsService } from '../../pool-standings/pool-rounds.service';
+import { PoolRoundsService, type RankingAfter } from '../../pool-standings/pool-rounds.service';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { NotificationSchedulerService } from '../../../workers/notification-scheduler.worker';
 import {
@@ -43,6 +43,21 @@ interface SeatPool {
   tournamentId: string;
   /** Its level (0320); null in a round without levels. */
   tier: PoolTier | null;
+}
+
+/**
+ * The order a seat of `seat.round` is filled from, as `stepField` read it at the draw: after a
+ * round whose way back is "one common table", the common order; after "places only", the Upper
+ * Fighters alone for a seat that is not Lower (a Lower seat takes the Upper ones left, then the
+ * Lower). Any other round, the ranking itself.
+ */
+function reserveOrder(after: RankingAfter, seat: SeatPool): RankingAfter['rows'] {
+  const back = after.format.cuts[seat.round - 3]?.tiers?.back ?? null;
+  if (back?.way === 'common') return after.commonRows;
+  if (back?.way === 'places' && seat.tier !== 'lower') {
+    return after.rows.filter((row) => row.tier === 'upper');
+  }
+  return after.rows;
 }
 
 /** `replace_pool_seat`'s refusals, as the API answers them (409). */
@@ -90,7 +105,17 @@ const REFUSALS: Record<string, { code: string; message: string }> = {
     code: 'move_up_not_tiers',
     message: 'A move-up takes an Upper seat for a Lower Fighter: the levels no longer fit.',
   },
+  // A move-up's second step gives the Upper seat to the Lower Fighter, seatless after the first:
+  // its `taken` can only mean she left the Tournament meanwhile.
+  up_out: {
+    code: 'move_up_out',
+    message: 'The Lower Fighter left the Tournament: she can no longer move up.',
+  },
 };
+
+/** The refusal of `call`'s answer: a move-up's own `taken` is the Lower Fighter's. */
+const refusalOfAnswer = (call: string, answer: string) =>
+  REFUSALS[call === 'move_up_pool_seat' && answer === 'taken' ? 'up_out' : answer];
 
 /**
  * A reserve takes the seat of a Fighter who left a pool round (S2 part 2, Task 13; spec "A
@@ -148,7 +173,7 @@ export class ReserveService {
     });
     if (error) throw databaseFailed(`the call of ${call}`, error);
     if (data !== 'done') {
-      const refusal = REFUSALS[String(data)];
+      const refusal = refusalOfAnswer(call, String(data));
       if (!refusal) throw new Error(`${call} answered ${String(data)}`);
       throw new ConflictException(refusal);
     }
@@ -174,7 +199,7 @@ export class ReserveService {
     ]);
     // Only a Fighter of the round before, as `roundCut` reads it: under "score first" one cut
     // earlier may rank above them, and the draw would never have picked her.
-    const next = after.rows.find(
+    const next = reserveOrder(after, seat).find(
       (row) =>
         row.lastRound === seat.round - 1 && !out.has(row.entrantId) && !seats.has(row.entrantId),
     );

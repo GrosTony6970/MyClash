@@ -951,6 +951,13 @@ export const organizer = {
       legend: 'Pool rounds',
       afterRound: 'After round {round}',
       goOn: 'Fighters who go on',
+      // A rule of the cuts the save would break (`formatIssues`), said before it.
+      rule: {
+        tiersNeedUpper: 'Levels need a number of Fighters for the Upper level.',
+        lowerSeatsFillNext:
+          'The seats for the Lower Pools must leave the Upper level at least one seat of the next round.',
+        roundThreeTooMany: 'More Fighters cannot go on to round 3 than fought round 2.',
+      },
       /** S2 part 3: the levels after a round. */
       tiers: {
         switch: 'Levels: those who do not go on fight in Lower Pools',
@@ -3430,6 +3437,7 @@ export const organizer = {
         round_has_no_tiers: 'This round has no levels: it has no Lower Pools to size.',
         move_up_gone: 'The Lower Fighter has no seat in the round any more. Read the round again.',
         move_up_taken: 'The reserve is out of the Tournament, or already has a seat in the round.',
+        move_up_out: 'The Lower Fighter left the Tournament: she can no longer move up.',
         move_up_round_over: 'The round is over: its seats no longer change.',
         move_up_started: 'A bout of the Lower Fighter has started: she can no longer move up.',
         move_up_forfeit_recorded:

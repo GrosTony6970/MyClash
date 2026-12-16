@@ -6,7 +6,8 @@
  * bracket was made gives her seat first (ruling 1365). Each case where the base answered otherwise
  * says what it answered.
  */
-import { describe, expect, it } from 'vitest';
+import { BadRequestException } from '@nestjs/common';
+import { describe, expect, it, vi } from 'vitest';
 import {
   filtersFor,
   queriedTables,
@@ -278,6 +279,23 @@ describe('ruling 1354: a double-elimination bracket moves nobody', () => {
     expect(slotWrites(reseeded.db)).toEqual(BASE_8);
     // No out read: nothing could move.
     expect(selectsFor(reseeded.db.from, 'registrations')).toEqual([]);
+  });
+});
+
+// S2 part 3, the review: a setting of the levels no bout mends is no gate to wait for in silence.
+describe('the automatic re-fill, and levels that can never seed', () => {
+  it('throws the refusal, so the fill after the last bout logs it and tells the organisers', async () => {
+    const world = seedingWorld({ size: 8 });
+    const click = new BadRequestException({ code: 'lower_seats_fill_bracket' });
+    // The private resolver answers the refusal (`tiersSeatingRefusal`'s, tested on its own).
+    const resolver = world.service as unknown as { resolveSeedingRankings: () => unknown };
+    vi.spyOn(resolver, 'resolveSeedingRankings').mockResolvedValue({
+      ok: false,
+      reason: 'tiers_cannot_seed',
+      refusal: click.message,
+      click,
+    });
+    await expect(refill(world)).rejects.toBe(click);
   });
 });
 

@@ -82,6 +82,50 @@ export function tournamentFormatOf(stored: unknown): TournamentFormat {
   return { ...format, cuts: format.cuts.map((cut) => ({ ...cut, tiers: cut.tiers ?? null })) };
 }
 
+/** A rule of a format's cuts that a save keeps (S2 parts 2 and 3). */
+export type FormatRule = 'tiers_need_upper' | 'lower_seats_fill_next' | 'round_three_too_many';
+
+/** A broken rule, and the field of the save it names. */
+export interface FormatIssue {
+  path: Array<string | number>;
+  rule: FormatRule;
+}
+
+/**
+ * The most Fighters round 3 can hold: those who fought round 2. Without levels, the cut after
+ * round 1; with them, the Upper level alone (places only), else Upper and Lower; null: no bound.
+ */
+function roundTwoFighters(first: RoundCut): number | null {
+  if (first.goOn === null) return null;
+  if (first.tiers === null || first.tiers.back.way === 'places') return first.goOn;
+  return first.tiers.lower === null ? null : first.goOn + first.tiers.lower;
+}
+
+/**
+ * The rules of the cuts a schema cannot say alone. One owner: the API's schema refuses a save with
+ * its own sentence for each (`events/tournament-format.ts`), and the format screen names the rule
+ * in the organiser's language before it saves, since a refusal's sentence is English.
+ */
+export function formatIssues(cuts: readonly RoundCut[]): FormatIssue[] {
+  const issues: FormatIssue[] = [];
+  cuts.forEach((cut, at) => {
+    if (cut.tiers && cut.goOn === null) {
+      issues.push({ path: ['cuts', at, 'goOn'], rule: 'tiers_need_upper' });
+    }
+    const back = cut.tiers?.back;
+    const next = cuts[at + 1];
+    if (back?.way === 'seats' && next && (next.goOn === null || back.seats >= next.goOn)) {
+      issues.push({ path: ['cuts', at, 'tiers', 'back', 'seats'], rule: 'lower_seats_fill_next' });
+    }
+  });
+  const [first, second] = cuts;
+  const bound = first ? roundTwoFighters(first) : null;
+  if (bound !== null && second?.goOn != null && second.goOn > bound) {
+    issues.push({ path: ['cuts', 1, 'goOn'], rule: 'round_three_too_many' });
+  }
+  return issues;
+}
+
 /**
  * The order of a phase in a list or an export: rounds 1 to 3, Swiss 4, bracket 5. A Pool phase with
  * no round (an archive made before 0313) is round 1. The stored `sort_order` gives a Swiss phase and
