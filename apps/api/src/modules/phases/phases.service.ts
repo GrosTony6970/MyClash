@@ -20,6 +20,7 @@ import {
 } from '@myclash/rules/scheduling';
 import { SupabaseService } from '../supabase/supabase.service';
 import { overBlockMinutes } from '../programme/over-block';
+import { formatOrRefused } from './format-damaged';
 import { insertAuditLog } from '../../common/audit-log';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
@@ -269,7 +270,6 @@ import { existingPhase } from './existing-phase';
 import {
   bracketTypeOf,
   POOL_TARGET_DEFAULT,
-  tournamentFormatOf,
   type PoolRound,
   type PoolTier,
 } from '@myclash/types/tournament-format';
@@ -390,7 +390,7 @@ export class PhasesService {
     const teamDraw = teamDrawOf(kind, dto, () => randomInt(2 ** 31));
     // Then the format (S3): Pools must be in it, refused before the delete of a forced redraw.
     const notInFormat = phaseNotInFormat(
-      tournamentFormatOf((tournament as { format_json?: unknown } | null)?.format_json),
+      formatOrRefused((tournament as { format_json?: unknown } | null)?.format_json, tournamentId),
       'pool',
     );
     if (notInFormat) throw notInFormat;
@@ -875,8 +875,9 @@ export class PhasesService {
       organizationId = orgId;
     }
     const kind = storedKind((tournamentRow as { entrant_kind?: unknown } | null)?.entrant_kind);
-    const format = tournamentFormatOf(
+    const format = formatOrRefused(
       (tournamentRow as { format_json?: unknown } | null)?.format_json,
+      tournamentId,
     );
     const phaseType = bracket.phaseType ?? bracketTypeOf(format);
     // The kind first (a team still hears it), then the format (S3), before anything is written.

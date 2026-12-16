@@ -8,6 +8,7 @@ import {
 import { recommendedRoundCount } from '@myclash/rules/scheduling';
 import { SupabaseService } from '../supabase/supabase.service';
 import { overBlockMinutes } from '../programme/over-block';
+import { formatOrRefused } from '../phases/format-damaged';
 import { insertAuditLog } from '../../common/audit-log';
 import { entrantKindRefusal, teamTournamentNotSupported } from '../../common/entrant-kind-refusal';
 import { storedKind } from '../events/tournament-kind';
@@ -22,7 +23,6 @@ import { deleteRefusal, FIGHTER_OUT } from './swiss-refusals';
 import { SWISS_DEFAULTS, type GenerateSwissDto, type UpdateSwissConfigDto } from './dto/swiss.dto';
 import type { SwissSeeding } from './swiss-seeding.service';
 import { databaseFailed } from '../../common/database-failed';
-import { tournamentFormatOf } from '@myclash/types/tournament-format';
 import { phaseNotInFormat } from '../phases/format-gate';
 
 /**
@@ -359,7 +359,7 @@ export class SwissService {
     if (error) throw databaseFailed('the read of tournaments', error);
     const row = data as { entrant_kind?: unknown; format_json?: unknown } | null;
     if (storedKind(row?.entrant_kind) === 'team') throw teamTournamentNotSupported();
-    const notInFormat = phaseNotInFormat(tournamentFormatOf(row?.format_json), 'swiss');
+    const notInFormat = phaseNotInFormat(formatOrRefused(row?.format_json, tournamentId), 'swiss');
     if (notInFormat) throw notInFormat;
   }
 

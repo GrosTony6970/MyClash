@@ -68,6 +68,14 @@ describe('draft_pools saves one draft', () => {
     expect(((await run().result) as { note: string }).note).not.toContain('Upper');
   });
 
+  // Ruling 84: a damaged format only costs the note. The draft is saved before the format is read.
+  it('a damaged format: the draft answered, with no note and no error', async () => {
+    world.formatJson = { poolRounds: 7 };
+    const answer = await run().result;
+    expect(answer).not.toHaveProperty('note');
+    expect(answer).toHaveProperty('draft');
+  });
+
   it('one pool round: no note', async () => {
     expect(await run().result).not.toHaveProperty('note');
   });

@@ -15,6 +15,7 @@ import { buildBracketShape, refuseBracketAboveEntrants } from '../../phases/brac
 import { countBracketEntrants } from '../../phases/entrant-reads';
 import { existingPhase } from '../../phases/existing-phase';
 import { poolPhasesOf, formatOfTournament } from '../../phases/pool-phases';
+import { isFormatDamaged } from '../../phases/format-damaged';
 import type { TournamentFormat } from '@myclash/types/tournament-format';
 import { assertTeamBracketType } from '../../phases/team-bracket-ranking';
 import { teamDrawOf, type TeamSpread } from '../../phases/team-pool-draw';
@@ -171,8 +172,14 @@ export async function draftPools(
   };
   const saved = await saveDraft(gate, [action], caller, deps);
   // Generate Pools makes round 1 (S2 part 2): the later rounds are the organiser's to draw.
-  const format = await formatOfTournament(deps.supabase.service, found.tournamentId);
-  if (isRefusal(saved) || format.poolRounds === 1) return saved;
+  // A damaged format (ruling 84) only costs the note: the draft is saved already.
+  const format = await formatOfTournament(deps.supabase.service, found.tournamentId).catch(
+    (error: unknown) => {
+      if (isFormatDamaged(error)) return null;
+      throw error;
+    },
+  );
+  if (isRefusal(saved) || !format || format.poolRounds === 1) return saved;
   return {
     ...saved,
     note: `This draft makes pool round 1. The format has later pool rounds: the organiser prepares and draws them on the Pools page; no tool does.${levelsNote(format)}`,

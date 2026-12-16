@@ -1,13 +1,10 @@
 import { ConflictException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  tournamentFormatOf,
-  type PoolRound,
-  type TournamentFormat,
-} from '@myclash/types/tournament-format';
+import { type PoolRound, type TournamentFormat } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../../common/database-failed';
 import { poolPhasesOf, type PoolPhase } from '../pool-phases';
 import { assertRoundBeforeExists } from './round-locks';
+import { formatOrRefused } from '../format-damaged';
 
 /**
  * What preparing and drawing a pool round read first (S2 part 2): the format, the Pool phases and
@@ -32,7 +29,7 @@ export async function roundContext(
     format_json?: unknown;
     events?: { organization_id?: string } | null;
   } | null;
-  const format = tournamentFormatOf(row?.format_json ?? null);
+  const format = formatOrRefused(row?.format_json ?? null, tournamentId);
   if (round < 2 || round > format.poolRounds) {
     throw new ConflictException({
       code: 'round_not_in_format',

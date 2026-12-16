@@ -1,11 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  tournamentFormatOf,
-  type PoolRound,
-  type TournamentFormat,
-} from '@myclash/types/tournament-format';
+import { type PoolRound, type TournamentFormat } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
+import { formatOrRefused } from './format-damaged';
 
 /**
  * The Pool phases of a Tournament, one per pool round (S2 part 2, migration 0313). THE one read of
@@ -100,7 +97,10 @@ export async function poolsBefore(
   return last ? (last.sort_order ?? 0) + 1 : 0;
 }
 
-/** The Tournament's stored format (0313): none stored is one round. A failed read throws. */
+/**
+ * The Tournament's stored format (0313): none stored is one round. A failed read throws; a damaged
+ * format is refused 409 `format_damaged` (ruling 84).
+ */
 export async function formatOfTournament(
   db: SupabaseClient,
   tournamentId: string,
@@ -111,5 +111,9 @@ export async function formatOfTournament(
     .eq('id', tournamentId)
     .maybeSingle();
   if (error) throw databaseFailed('the read of tournaments', error);
-  return tournamentFormatOf((data as { format_json?: unknown } | null)?.format_json ?? null);
+  // A damaged format is a named 409 on its own pages, never a 5xx (ruling 84).
+  return formatOrRefused(
+    (data as { format_json?: unknown } | null)?.format_json ?? null,
+    tournamentId,
+  );
 }
