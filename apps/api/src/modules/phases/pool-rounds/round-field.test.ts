@@ -3,11 +3,12 @@
  */
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import type { TournamentFormat } from '@myclash/types/tournament-format';
+import { DEFAULT_FORMAT, type TournamentFormat } from '@myclash/types/tournament-format';
 import type { RoundTiers } from '@myclash/types/tournament-format';
 import { plannedTiers, roundSizes } from './round-field';
 
 const format = (...goOn: Array<number | null>): TournamentFormat => ({
+  ...DEFAULT_FORMAT,
   poolRounds: (goOn.length + 1) as 2 | 3,
   cuts: goOn.map((n) => ({ goOn: n, by: 'overall' as const, tiers: null })),
   ranking: 'last-round',
@@ -44,6 +45,7 @@ describe('plannedTiers, a format with levels', () => {
     tiers,
   });
   const withCuts = (...cuts: Array<ReturnType<typeof cut>>): TournamentFormat => ({
+    ...DEFAULT_FORMAT,
     poolRounds: (cuts.length + 1) as 2 | 3,
     cuts,
     ranking: 'last-round',

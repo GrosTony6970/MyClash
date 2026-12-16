@@ -30,6 +30,7 @@ import {
 } from '@myclash/rules/scheduling';
 import { computeFinalRanking, type FinalRankingEntry, type RankingSlot } from '@myclash/types';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
+import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 import type {
   GoOnBy,
   PoolRound,
@@ -101,7 +102,7 @@ export function formatOf(settings: SimSettings): TournamentFormat {
     by: settings.by,
     tiers: null,
   }));
-  return { poolRounds: settings.rounds, cuts, ranking: settings.card };
+  return { ...DEFAULT_FORMAT, poolRounds: settings.rounds, cuts, ranking: settings.card };
 }
 
 interface Tally {

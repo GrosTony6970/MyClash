@@ -4,12 +4,40 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  ONE_ROUND,
-  formatIssues,
+  DEFAULT_FORMAT,
+  formatIssues as issuesOfFormat,
   phaseOrderOf,
   tournamentFormatOf,
+  type PoolRound,
   type RoundCut,
 } from './tournament-format';
+
+/** The rules of a format of these cuts (one round more than cuts). */
+const formatIssues = (cuts: RoundCut[]) =>
+  issuesOfFormat({ ...DEFAULT_FORMAT, poolRounds: (cuts.length + 1) as PoolRound, cuts });
+
+const DEFAULT_CUT: RoundCut = { goOn: 8, by: 'overall', tiers: null };
+
+// S3: the rules of the start and the ending, beside the cuts' (one owner, the API and the screen).
+describe('the rules of the start and the ending', () => {
+  it('a format runs something: no start and no ending is empty', () => {
+    expect(issuesOfFormat({ ...DEFAULT_FORMAT, start: 'none', ending: 'none' })).toEqual([
+      { path: ['ending'], rule: 'format_empty' },
+    ]);
+    expect(issuesOfFormat({ ...DEFAULT_FORMAT, start: 'none' })).toEqual([]);
+    expect(issuesOfFormat({ ...DEFAULT_FORMAT, ending: 'none' })).toEqual([]);
+  });
+
+  it('two or three rounds need a start of Pools', () => {
+    const twoRounds = { ...DEFAULT_FORMAT, poolRounds: 2 as const, cuts: [DEFAULT_CUT] };
+    expect(issuesOfFormat({ ...twoRounds, start: 'swiss' })).toEqual([
+      { path: ['poolRounds'], rule: 'rounds_need_pools' },
+    ]);
+    expect(issuesOfFormat({ ...twoRounds, start: 'pools-swiss' })).toHaveLength(1);
+    expect(issuesOfFormat({ ...twoRounds, start: 'none' })).toHaveLength(1);
+    expect(issuesOfFormat(twoRounds)).toEqual([]);
+  });
+});
 
 // The rules a save keeps, one owner for the API's refusal and the screen's words (S2 part 3).
 describe('the rules of the cuts', () => {
@@ -55,24 +83,42 @@ const TWO_ROUNDS = {
   ranking: 'stage-first',
 };
 
+/** What S3 added, as a format stored before it reads them. */
+const OLDER = { start: 'pools', ending: 'single_elim', poolSize: null, bracketSize: null };
+
 describe('tournamentFormatOf', () => {
-  it('reads a Tournament with no stored format as one round', () => {
-    expect(tournamentFormatOf(null)).toEqual(ONE_ROUND);
-    expect(tournamentFormatOf(undefined)).toEqual(ONE_ROUND);
-    expect(ONE_ROUND).toEqual({ poolRounds: 1, cuts: [], ranking: 'last-round' });
+  it('reads a Tournament with no stored format as Pools, then single elimination', () => {
+    expect(tournamentFormatOf(null)).toEqual(DEFAULT_FORMAT);
+    expect(tournamentFormatOf(undefined)).toEqual(DEFAULT_FORMAT);
+    expect(DEFAULT_FORMAT).toEqual({ poolRounds: 1, cuts: [], ranking: 'last-round', ...OLDER });
   });
 
   // Part 2 stored cuts without levels (S2 part 3): such a cut reads `tiers: null`.
   it('reads a part 2 cut without tiers as tiers null', () => {
     expect(tournamentFormatOf(TWO_ROUNDS)).toEqual({
       ...TWO_ROUNDS,
+      ...OLDER,
       cuts: [{ goOn: 24, by: 'overall', tiers: null }],
     });
   });
 
   it('reads stored tiers as they are', () => {
     const tiers = { lower: 16, back: { way: 'seats', seats: 2 } };
-    const stored = { ...TWO_ROUNDS, cuts: [{ goOn: 16, by: 'overall', tiers }] };
+    const stored = { ...TWO_ROUNDS, ...OLDER, cuts: [{ goOn: 16, by: 'overall', tiers }] };
+    expect(tournamentFormatOf(stored)).toEqual(stored);
+  });
+
+  // S3: a format stored before the cards has no start, ending or sizes; it reads as the default's.
+  it('reads a stored start, ending and sizes as they are', () => {
+    const stored = {
+      poolRounds: 1,
+      cuts: [],
+      ranking: 'last-round',
+      start: 'swiss',
+      ending: 'double_elim',
+      poolSize: 6,
+      bracketSize: 16,
+    };
     expect(tournamentFormatOf(stored)).toEqual(stored);
   });
 
@@ -85,6 +131,10 @@ describe('tournamentFormatOf', () => {
     ['an unknown way to choose', { ...TWO_ROUNDS, cuts: [{ goOn: 24, by: 'random' }] }],
     ['a number that is no number', { ...TWO_ROUNDS, cuts: [{ goOn: '24', by: 'overall' }] }],
     ['a string', '{"poolRounds":2}'],
+    ['an unknown start', { ...TWO_ROUNDS, start: 'triple' }],
+    ['an unknown ending', { ...TWO_ROUNDS, ending: 'round_robin' }],
+    ['a size that is no number', { ...TWO_ROUNDS, poolSize: '6' }],
+    ['a size that is no whole number', { ...TWO_ROUNDS, bracketSize: 7.5 }],
     [
       'seats 0',
       {

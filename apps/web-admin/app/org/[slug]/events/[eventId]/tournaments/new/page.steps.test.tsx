@@ -1,5 +1,6 @@
 import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import { normalizeMatchFormatConfig } from '@myclash/rulesets';
@@ -143,6 +144,7 @@ describe('the Format step', () => {
         'PATCH',
         {
           format: {
+            ...DEFAULT_FORMAT,
             poolRounds: 2,
             cuts: [{ goOn: 24, by: 'overall', tiers: null }],
             ranking: 'last-round',

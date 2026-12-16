@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { PoolRoundState, TournamentFormat } from '@myclash/types/tournament-format';
-import { closedParts, goOnOf, sameFormat, withCut, withRounds } from './format-words';
+import {
+  DEFAULT_FORMAT,
+  withRounds,
+  type PoolRoundState,
+  type TournamentFormat,
+} from '@myclash/types/tournament-format';
+import { closedParts, goOnOf, sameFormat, withCut } from './format-words';
 
 const TWO: TournamentFormat = {
+  ...DEFAULT_FORMAT,
   poolRounds: 2,
   cuts: [{ goOn: 24, by: 'by-pool-place', tiers: null }],
   ranking: 'stage-first',
@@ -28,18 +34,6 @@ const state = (
 });
 
 describe('the format form', () => {
-  it('a third round keeps the cut after round 1 and opens the next to everyone', () => {
-    expect(withRounds(TWO, 3)).toEqual({
-      poolRounds: 3,
-      cuts: [
-        { goOn: 24, by: 'by-pool-place', tiers: null },
-        { goOn: null, by: 'overall', tiers: null },
-      ],
-      ranking: 'stage-first',
-    });
-    expect(withRounds(TWO, 1)).toEqual({ poolRounds: 1, cuts: [], ranking: 'stage-first' });
-  });
-
   it('changes one cut, by its round', () => {
     expect(withCut(withRounds(TWO, 3), 2, { goOn: 8 }).cuts).toEqual([
       { goOn: 24, by: 'by-pool-place', tiers: null },

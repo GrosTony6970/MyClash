@@ -5,7 +5,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import {
-  ONE_ROUND,
+  DEFAULT_FORMAT,
   formatIssues,
   tournamentFormatOf,
   type FormatRule,
@@ -27,6 +27,9 @@ const RULE_KEYS: Record<FormatRule, string> = {
   tiers_need_upper: 'organizer.tournaments.poolRounds.rule.tiersNeedUpper',
   lower_seats_fill_next: 'organizer.tournaments.poolRounds.rule.lowerSeatsFillNext',
   round_three_too_many: 'organizer.tournaments.poolRounds.rule.roundThreeTooMany',
+  format_empty: 'organizer.tournaments.poolRounds.rule.formatEmpty',
+  rounds_need_pools: 'organizer.tournaments.poolRounds.rule.roundsNeedPools',
+  team_format: 'organizer.tournaments.poolRounds.rule.teamFormat',
 };
 
 /** The stored format, the Tournament's kind, and what its rounds no longer let change. */
@@ -62,8 +65,8 @@ export function useTournamentFormat(tournamentId: string) {
   /** Sends the format when it changed; whether it is stored now. */
   async function save(): Promise<boolean> {
     if (sameFormat(format, saved)) return true;
-    // A rule of the cuts the API would refuse in English: said here first, in her language.
-    const issue = formatIssues(format.cuts)[0];
+    // A rule of the format the API would refuse in English: said here first, in her language.
+    const issue = formatIssues(format)[0];
     if (issue) {
       toast.error(t(RULE_KEYS[issue.rule]));
       return false;
@@ -102,8 +105,8 @@ export function useTournamentFormat(tournamentId: string) {
 function useFormatRead(tournamentId: string) {
   const [status, setStatus] = useState<Status>('loading');
   const [team, setTeam] = useState(false);
-  const [format, setFormat] = useState<TournamentFormat>(ONE_ROUND);
-  const [saved, setSaved] = useState<TournamentFormat>(ONE_ROUND);
+  const [format, setFormat] = useState<TournamentFormat>(DEFAULT_FORMAT);
+  const [saved, setSaved] = useState<TournamentFormat>(DEFAULT_FORMAT);
   const [closed, setClosed] = useState<ClosedParts>(OPEN);
   const latest = useRef(0);
 

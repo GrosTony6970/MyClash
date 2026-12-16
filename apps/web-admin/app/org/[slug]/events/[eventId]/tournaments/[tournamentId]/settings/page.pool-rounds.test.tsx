@@ -1,5 +1,6 @@
 import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 import * as ApiClient from '@myclash/api-client';
 import { type } from '../../../archived-page.fixtures';
 import { button, isClosed, POOL_ROUND_ONE } from './page.fixtures';
@@ -33,6 +34,7 @@ afterEach(() => opened.page.unmount());
 
 const ROUNDS = `${TOURNAMENT}/pool-rounds`;
 const TWO = {
+  ...DEFAULT_FORMAT,
   poolRounds: 2,
   cuts: [{ goOn: 24, by: 'by-pool-place', tiers: null }],
   ranking: 'stage-first',
@@ -109,6 +111,7 @@ describe('the pool rounds of a Tournament', () => {
 
     expect(opened.saved[0]).toEqual({
       format: {
+        ...DEFAULT_FORMAT,
         poolRounds: 2,
         cuts: [{ goOn: 16, by: 'overall', tiers: { lower: 16, back: { way: 'seats', seats: 2 } } }],
         ranking: 'last-round',

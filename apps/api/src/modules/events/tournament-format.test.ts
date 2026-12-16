@@ -7,6 +7,7 @@
  */
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_FORMAT, FORMAT_CARDS, withCard } from '@myclash/types/tournament-format';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import { selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { assertOrgRole, harness, ON_TF_1_0_0, refusal, type Row } from './rules-write.fixtures';
@@ -17,8 +18,11 @@ vi.mock('../phases/match-ruleset', async (original) => ({
   restampUnstartedMatches: vi.fn(() => Promise.resolve()),
 }));
 
-const TWO = { poolRounds: 2, cuts: [{ goOn: 24, by: 'overall' }], ranking: 'stage-first' };
+/** What S3 added to a save: the start, the ending and the two sizes. */
+const S3 = { start: 'pools', ending: 'single_elim', poolSize: null, bracketSize: null };
+const TWO = { ...S3, poolRounds: 2, cuts: [{ goOn: 24, by: 'overall' }], ranking: 'stage-first' };
 const THREE = {
+  ...S3,
   poolRounds: 3,
   cuts: [
     { goOn: 24, by: 'overall' },
@@ -45,12 +49,37 @@ beforeEach(() => {
 
 describe('the schema', () => {
   it.each([
-    ['one round', { poolRounds: 1, cuts: [], ranking: 'last-round' }],
+    ['one round', { ...S3, poolRounds: 1, cuts: [], ranking: 'last-round' }],
     ['two rounds', TWO],
     ['three rounds', THREE],
     ['everyone goes on', { ...TWO, cuts: [{ goOn: null, by: 'overall' }] }],
+    ['sizes', { ...TWO, poolSize: 6, bracketSize: 16 }],
   ])('takes %s', (_, format) => {
     expect(tournamentFormatSchema.safeParse(format).success).toBe(true);
+  });
+
+  it('takes each card', () => {
+    for (const { id } of FORMAT_CARDS) {
+      expect(tournamentFormatSchema.safeParse(withCard(DEFAULT_FORMAT, id)).success).toBe(true);
+    }
+  });
+
+  // S3: the rules of the start and the ending, said by their field (`formatIssues`).
+  it.each([
+    [
+      'no start and no ending',
+      { ...TWO, poolRounds: 1, cuts: [], start: 'none', ending: 'none' },
+      'ending',
+    ],
+    ['two rounds of Swiss', { ...TWO, start: 'swiss' }, 'poolRounds'],
+    ['a save with no start', { ...TWO, start: undefined }, 'start'],
+    ['a pool size of 2', { ...TWO, poolSize: 2 }, 'poolSize'],
+    ['a bracket of 257', { ...TWO, bracketSize: 257 }, 'bracketSize'],
+  ])('refuses %s, by its field', (_, format, path) => {
+    const parsed = tournamentFormatSchema.safeParse(format);
+    expect(
+      parsed.success ? null : parsed.error.issues.map((issue) => issue.path.join('.')),
+    ).toEqual([path]);
   });
 
   it.each([

@@ -966,6 +966,11 @@ export const organizer = {
           'Les places pour le niveau inférieur doivent laisser au niveau supérieur au moins une place du tour suivant.',
         roundThreeTooMany:
           "Il ne peut pas passer plus de combattants au tour 3 qu'il n'en a combattu au tour 2.",
+        formatEmpty: 'Un format doit avoir un début, une fin, ou les deux.',
+        roundsNeedPools:
+          'Deux ou trois tours de poules demandent un format qui commence par des poules.',
+        teamFormat:
+          "Un tournoi par équipes n'a ni système suisse, ni élimination double, et un seul tour de poules.",
       },
       tiers: {
         switch: 'Niveaux : ceux qui ne passent pas tirent dans des poules de niveau inférieur',

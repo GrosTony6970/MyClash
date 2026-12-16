@@ -4,7 +4,7 @@
  * `PhasesService` of the tests is given in the rounds service's place.
  */
 import { vi } from 'vitest';
-import { ONE_ROUND } from '@myclash/types/tournament-format';
+import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 import type { RankingAfter } from '../pool-standings/pool-rounds.service';
 
 /** One Pool of round 1: its id, its Fighters (or teams) best first, and whether it is done. */
@@ -44,7 +44,7 @@ export function oneRoundAfter(
   }));
   const rows = overall.map((id, i) => row(id, i + 1));
   return {
-    format: ONE_ROUND,
+    format: DEFAULT_FORMAT,
     phases: [{ id: 'pool-phase', round: 1, drawnAt: null, config: {} }],
     round: 1,
     rows,

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RankingSlot } from '@myclash/types';
 import type { BracketSideWire } from '@myclash/types/bracket-side';
-import { ONE_ROUND, type TournamentFormat } from '@myclash/types/tournament-format';
+import { DEFAULT_FORMAT, type TournamentFormat } from '@myclash/types/tournament-format';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import { TournamentPlacementService } from './tournament-placement.service';
 
@@ -100,7 +100,7 @@ describe('TournamentPlacementService', () => {
       rankingAfter: opts.rankingFails
         ? vi.fn().mockRejectedValue(new Error('the read of matches: timeout'))
         : vi.fn().mockResolvedValue({
-            format: opts.format ?? ONE_ROUND,
+            format: opts.format ?? DEFAULT_FORMAT,
             phases,
             rows: (opts.standingsRows ?? standings).rows,
             roundOver: opts.openMatches === 0,
@@ -127,6 +127,7 @@ describe('TournamentPlacementService', () => {
   });
 
   const TWO_ROUNDS: TournamentFormat = {
+    ...DEFAULT_FORMAT,
     poolRounds: 2,
     cuts: [{ goOn: 2, by: 'overall', tiers: null }],
     ranking: 'last-round',

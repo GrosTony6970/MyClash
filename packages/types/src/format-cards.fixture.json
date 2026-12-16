@@ -1,0 +1,80 @@
+[
+  {
+    "id": "pools-single",
+    "format": {
+      "start": "pools",
+      "poolRounds": 1,
+      "cuts": [],
+      "ranking": "last-round",
+      "ending": "single_elim",
+      "poolSize": null,
+      "bracketSize": null
+    },
+    "phaseTypes": ["pool", "single_elim"]
+  },
+  {
+    "id": "pools-double",
+    "format": {
+      "start": "pools",
+      "poolRounds": 1,
+      "cuts": [],
+      "ranking": "last-round",
+      "ending": "double_elim",
+      "poolSize": null,
+      "bracketSize": null
+    },
+    "phaseTypes": ["pool", "double_elim"]
+  },
+  {
+    "id": "pools-only",
+    "format": {
+      "start": "pools",
+      "poolRounds": 1,
+      "cuts": [],
+      "ranking": "last-round",
+      "ending": "none",
+      "poolSize": null,
+      "bracketSize": null
+    },
+    "phaseTypes": ["pool"]
+  },
+  {
+    "id": "swiss-single",
+    "format": {
+      "start": "swiss",
+      "poolRounds": 1,
+      "cuts": [],
+      "ranking": "last-round",
+      "ending": "single_elim",
+      "poolSize": null,
+      "bracketSize": null
+    },
+    "phaseTypes": ["swiss", "single_elim"]
+  },
+  {
+    "id": "bracket-only",
+    "format": {
+      "start": "none",
+      "poolRounds": 1,
+      "cuts": [],
+      "ranking": "last-round",
+      "ending": "single_elim",
+      "poolSize": null,
+      "bracketSize": null
+    },
+    "phaseTypes": ["single_elim"]
+  },
+  {
+    "id": "two-rounds-single",
+    "format": {
+      "start": "pools",
+      "poolRounds": 2,
+      "cuts": [{ "goOn": null, "by": "overall", "tiers": null }],
+      "ranking": "last-round",
+      "ending": "single_elim",
+      "poolSize": null,
+      "bracketSize": null
+    },
+    "phaseTypes": ["pool", "single_elim"]
+  }
+]

@@ -3,7 +3,7 @@
  * the rounds, above Ben and Dan who fought round 2. She never goes on (spec, call 2).
  */
 import { describe, expect, it } from 'vitest';
-import type { TournamentFormat } from '@myclash/types/tournament-format';
+import { DEFAULT_FORMAT, type TournamentFormat } from '@myclash/types/tournament-format';
 import type { RankingAfter } from '../../pool-standings/pool-rounds.service';
 import { oneRoundAfter } from '../ranking-after.fixtures';
 import { roundCut } from './round-cut';
@@ -15,6 +15,7 @@ const ORDER: Array<[string, number]> = [
   ['dan', 2],
 ];
 const FORMAT: TournamentFormat = {
+  ...DEFAULT_FORMAT,
   poolRounds: 3,
   cuts: [
     { goOn: 3, by: 'overall', tiers: null },

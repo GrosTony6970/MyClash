@@ -12902,6 +12902,8 @@ export interface components {
       /** @enum {string} */
       entrantKind?: 'individual' | 'team';
       format?: {
+        /** @enum {string} */
+        start: 'pools' | 'swiss' | 'pools-swiss' | 'none';
         poolRounds: 1 | 2 | 3;
         cuts: {
           goOn: number | null;
@@ -12928,6 +12930,10 @@ export interface components {
         }[];
         /** @enum {string} */
         ranking: 'last-round' | 'stage-first' | 'score-first';
+        /** @enum {string} */
+        ending: 'none' | 'single_elim' | 'double_elim';
+        poolSize: number | null;
+        bracketSize: number | null;
       };
       teamDefaultSize?: number | null;
       blindLineUp?: boolean;

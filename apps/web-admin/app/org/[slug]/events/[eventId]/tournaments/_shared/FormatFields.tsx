@@ -2,9 +2,14 @@
 
 import { useId } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import type { GoOnBy, RankingCard, RoundCut } from '@myclash/types/tournament-format';
+import {
+  withRounds,
+  type GoOnBy,
+  type RankingCard,
+  type RoundCut,
+} from '@myclash/types/tournament-format';
 import { ChoiceCards } from '@/components/ChoiceCards';
-import { goOnOf, RANKING_CARDS, ROUND_CHOICES, withCut, withRounds } from './format-words';
+import { goOnOf, RANKING_CARDS, ROUND_CHOICES, withCut } from './format-words';
 import { RulesFormState } from './RulesFormState';
 import { TiersFields } from './TiersFields';
 import type { TournamentFormatState } from './useTournamentFormat';

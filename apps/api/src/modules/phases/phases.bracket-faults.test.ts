@@ -12,7 +12,7 @@ import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 import { TournamentPlacementService } from '../tournament-placement/tournament-placement.service';
-import { ONE_ROUND } from '@myclash/types/tournament-format';
+import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 
 /**
  * Ruling 1162: a bracket's build, edit, delete and read dropped the error of nine calls. A
@@ -294,7 +294,7 @@ describe('getTournamentBracket — strict for what it decides with, best-effort 
       // No Pools: the ranking over the pool rounds is empty.
       const rounds = {
         rankingAfter: vi.fn(() =>
-          Promise.resolve({ format: ONE_ROUND, phases: [], rows: [], roundOver: false }),
+          Promise.resolve({ format: DEFAULT_FORMAT, phases: [], rows: [], roundOver: false }),
         ),
       };
       return new TournamentPlacementService(supabase as never, service, rounds as never);

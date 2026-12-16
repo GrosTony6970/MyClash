@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RankingAfter } from '../pool-standings/pool-rounds.service';
 import type { SeedLayout } from '@myclash/rules/results';
+import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 import {
   lastRoundGate,
   lastRoundPools,
@@ -26,7 +27,7 @@ function afterTwo(order: Array<[string, number]>, over: Partial<RankingAfter> = 
   );
   return {
     ...base,
-    format: { ...TWO, ranking: 'score-first' },
+    format: { ...DEFAULT_FORMAT, ...TWO, ranking: 'score-first' },
     phases: [R1, R2],
     round: 2,
     rows: base.rows.map((row, i) => ({ ...row, lastRound: order[i]![1] })),
@@ -106,6 +107,7 @@ describe('the bracket after a round with levels', () => {
     return {
       ...base,
       format: {
+        ...DEFAULT_FORMAT,
         poolRounds: 2,
         cuts: [{ goOn: 4, by: 'overall', tiers: { lower: null, back } }],
         ranking: 'score-first',

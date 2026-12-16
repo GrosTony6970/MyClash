@@ -1,0 +1,118 @@
+/**
+ * format-cards.ts — the format cards (S3; spec `2026-12-16-format-cards-design.md`): the six
+ * common formats, which phase types a format runs, what each screen hides, and what a team may
+ * run. The ONE owner of "what may this kind and this format run": the API's phase doors and the
+ * screens ask it, and the database's `format_phase_types` (0322) is pinned to it by a probe over
+ * every card (`format-cards.fixture.json`).
+ *
+ * The picked card is never stored: `cardOf` compares the start, the pool rounds and the ending.
+ * Re-exported by `tournament-format.ts`; it imports only types from there, so the runtime import
+ * goes one way.
+ */
+import type {
+  FormatIssue,
+  FormatStart,
+  FormatEnding,
+  PoolRound,
+  RoundCut,
+  TournamentFormat,
+} from './tournament-format';
+
+export type FormatCardId =
+  | 'pools-single'
+  | 'pools-double'
+  | 'pools-only'
+  | 'swiss-single'
+  | 'bracket-only'
+  | 'two-rounds-single';
+
+export interface FormatCard {
+  id: FormatCardId;
+  start: FormatStart;
+  poolRounds: PoolRound;
+  ending: FormatEnding;
+}
+
+/** The six cards, in the order the Format step shows them (spec, "The story"). */
+export const FORMAT_CARDS: readonly FormatCard[] = Object.freeze([
+  { id: 'pools-single', start: 'pools', poolRounds: 1, ending: 'single_elim' },
+  { id: 'pools-double', start: 'pools', poolRounds: 1, ending: 'double_elim' },
+  { id: 'pools-only', start: 'pools', poolRounds: 1, ending: 'none' },
+  { id: 'swiss-single', start: 'swiss', poolRounds: 1, ending: 'single_elim' },
+  { id: 'bracket-only', start: 'none', poolRounds: 1, ending: 'single_elim' },
+  { id: 'two-rounds-single', start: 'pools', poolRounds: 2, ending: 'single_elim' },
+]);
+
+export const FORMAT_CARD_IDS: readonly FormatCardId[] = FORMAT_CARDS.map((c) => c.id);
+
+/** The cards a team Tournament is offered: every mix a team can run, so no Custom. */
+export const TEAM_CARDS: readonly FormatCardId[] = ['pools-single', 'pools-only', 'bracket-only'];
+
+/** The card a format is, or Custom: by its start, pool rounds and ending, nothing else. */
+export function cardOf(format: TournamentFormat): FormatCardId | 'custom' {
+  const card = FORMAT_CARDS.find(
+    (c) =>
+      c.start === format.start && c.poolRounds === format.poolRounds && c.ending === format.ending,
+  );
+  return card?.id ?? 'custom';
+}
+
+const OPEN_CUT: RoundCut = { goOn: null, by: 'overall', tiers: null };
+
+/** The format with `rounds` pool rounds: the cuts it keeps, a new one open to everyone. */
+export function withRounds(format: TournamentFormat, rounds: PoolRound): TournamentFormat {
+  const cuts = Array.from({ length: rounds - 1 }, (_, at) => format.cuts[at] ?? OPEN_CUT);
+  return { ...format, poolRounds: rounds, cuts };
+}
+
+/** The format picked on a card: its start, rounds and ending; the ranking and sizes kept. */
+export function withCard(format: TournamentFormat, id: FormatCardId): TournamentFormat {
+  const card = FORMAT_CARDS.find((c) => c.id === id)!;
+  return { ...withRounds(format, card.poolRounds), start: card.start, ending: card.ending };
+}
+
+/** The phase types of `phases.type`, as a format names them. */
+export type PhaseKind = 'pool' | 'swiss' | 'single_elim' | 'double_elim';
+
+/** The phase types a format runs, in the order they come. */
+export function phaseTypesOf(format: TournamentFormat): PhaseKind[] {
+  const start: Record<FormatStart, PhaseKind[]> = {
+    pools: ['pool'],
+    swiss: ['swiss'],
+    'pools-swiss': ['pool', 'swiss'],
+    none: [],
+  };
+  return [...start[format.start], ...(format.ending === 'none' ? [] : [format.ending])];
+}
+
+/** Which phases a format uses: the one answer every screen that hides reads. */
+export interface FormatUses {
+  pools: boolean;
+  swiss: boolean;
+  bracket: boolean;
+  doubleElim: boolean;
+}
+
+export function formatUses(format: TournamentFormat): FormatUses {
+  const types = phaseTypesOf(format);
+  return {
+    pools: types.includes('pool'),
+    swiss: types.includes('swiss'),
+    bracket: format.ending !== 'none',
+    doubleElim: format.ending === 'double_elim',
+  };
+}
+
+/**
+ * Why a team Tournament cannot run this format, or null: a team runs no Swiss and no double
+ * elimination (0290), and one pool round (decision 18). The ONE owner of the team rule: the API's
+ * `assertFitsKind` asks it on create and on save, the screen before the save.
+ */
+export function teamFormatIssue(format: TournamentFormat): FormatIssue | null {
+  if (format.start === 'swiss' || format.start === 'pools-swiss') {
+    return { path: ['start'], rule: 'team_format' };
+  }
+  if (format.ending === 'double_elim') return { path: ['ending'], rule: 'team_format' };
+  if (format.poolRounds !== 1) return { path: ['poolRounds'], rule: 'team_format' };
+  return null;
+}

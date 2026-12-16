@@ -20,23 +20,53 @@ export type {
   WayBack,
 } from '@myclash/rules/pad';
 
+export * from './format-cards';
+
+/** The phases before the bracket (S3): Pools (1 to 3 rounds), Swiss, Pools then Swiss, or none. */
+export type FormatStart = 'pools' | 'swiss' | 'pools-swiss' | 'none';
+/** The bracket (S3): none, single or double elimination. */
+export type FormatEnding = 'none' | 'single_elim' | 'double_elim';
+
 export interface TournamentFormat {
+  start: FormatStart;
+  /** 1 unless `start` is `pools`. */
   poolRounds: PoolRound;
   /** One per round but the last: `cuts[0]` is after round 1. */
   cuts: RoundCut[];
   ranking: RankingCard;
+  ending: FormatEnding;
+  /** What "Generate pools" starts from; null: the page's own. */
+  poolSize: number | null;
+  /** What "Generate bracket" starts from; null: the page's own. */
+  bracketSize: number | null;
 }
 
-/** The format of a Tournament that stores none: one round, nobody cut. */
-export const ONE_ROUND: TournamentFormat = Object.freeze({
+/**
+ * The format of a Tournament that stores none (every Tournament made by a script, MCP or the
+ * assistant without one): Pools, one round, then single elimination.
+ */
+export const DEFAULT_FORMAT: TournamentFormat = Object.freeze({
+  start: 'pools',
   poolRounds: 1,
   cuts: [],
   ranking: 'last-round',
+  ending: 'single_elim',
+  poolSize: null,
+  bracketSize: null,
 }) as TournamentFormat;
 
 const ROUNDS: readonly unknown[] = [1, 2, 3];
 const CARDS: readonly unknown[] = ['last-round', 'stage-first', 'score-first'];
 const WAYS: readonly unknown[] = ['overall', 'by-pool-place'];
+const STARTS: readonly unknown[] = ['pools', 'swiss', 'pools-swiss', 'none'];
+const ENDINGS: readonly unknown[] = ['none', 'single_elim', 'double_elim'];
+
+/** Absent (a format stored before S3), or one of `known`. */
+const absentOr = (value: unknown, known: readonly unknown[]) =>
+  value === undefined || known.includes(value);
+/** Absent, null, or a whole number. */
+const sizeOrAbsent = (value: unknown) =>
+  value === undefined || value === null || Number.isInteger(value);
 
 const BACKS: readonly unknown[] = ['places', 'common', 'seats'];
 
@@ -62,12 +92,13 @@ const isCut = (cut: unknown): cut is RoundCut => {
 };
 
 /**
- * The stored value as a format. Null is `ONE_ROUND`. A value that is no format THROWS: the database
- * checks only its number of rounds, and a reader that guessed would rank by a card nobody chose. A
- * cut stored before the levels (S2 part 2) reads `tiers: null`.
+ * The stored value as a format. Null is `DEFAULT_FORMAT`. A value that is no format THROWS: the
+ * database checks only part of it, and a reader that guessed would rank by a card nobody chose. A
+ * cut stored before the levels (S2 part 2) reads `tiers: null`; a format stored before the cards
+ * (S3) reads the default's start, ending and sizes.
  */
 export function tournamentFormatOf(stored: unknown): TournamentFormat {
-  if (stored === null || stored === undefined) return ONE_ROUND;
+  if (stored === null || stored === undefined) return DEFAULT_FORMAT;
   const value = stored as Partial<Record<keyof TournamentFormat, unknown>>;
   const fits =
     typeof stored === 'object' &&
@@ -75,15 +106,31 @@ export function tournamentFormatOf(stored: unknown): TournamentFormat {
     CARDS.includes(value.ranking) &&
     Array.isArray(value.cuts) &&
     value.cuts.length === (value.poolRounds as number) - 1 &&
-    value.cuts.every(isCut);
+    value.cuts.every(isCut) &&
+    absentOr(value.start, STARTS) &&
+    absentOr(value.ending, ENDINGS) &&
+    sizeOrAbsent(value.poolSize) &&
+    sizeOrAbsent(value.bracketSize);
   if (!fits)
     throw new Error(`The stored Tournament format is no format: ${JSON.stringify(stored)}`);
-  const format = stored as TournamentFormat;
-  return { ...format, cuts: format.cuts.map((cut) => ({ ...cut, tiers: cut.tiers ?? null })) };
+  const format = stored as Partial<TournamentFormat> & Pick<TournamentFormat, 'cuts'>;
+  return {
+    ...DEFAULT_FORMAT,
+    ...format,
+    poolSize: format.poolSize ?? null,
+    bracketSize: format.bracketSize ?? null,
+    cuts: format.cuts.map((cut) => ({ ...cut, tiers: cut.tiers ?? null })),
+  };
 }
 
-/** A rule of a format's cuts that a save keeps (S2 parts 2 and 3). */
-export type FormatRule = 'tiers_need_upper' | 'lower_seats_fill_next' | 'round_three_too_many';
+/** A rule of a format that a save keeps (S2 parts 2 and 3; S3). */
+export type FormatRule =
+  | 'tiers_need_upper'
+  | 'lower_seats_fill_next'
+  | 'round_three_too_many'
+  | 'format_empty'
+  | 'rounds_need_pools'
+  | 'team_format';
 
 /** A broken rule, and the field of the save it names. */
 export interface FormatIssue {
@@ -102,11 +149,24 @@ function roundTwoFighters(first: RoundCut): number | null {
 }
 
 /**
- * The rules of the cuts a schema cannot say alone. One owner: the API's schema refuses a save with
+ * The rules of a format a schema cannot say alone. One owner: the API's schema refuses a save with
  * its own sentence for each (`events/tournament-format.ts`), and the format screen names the rule
- * in the organiser's language before it saves, since a refusal's sentence is English.
+ * in the organiser's language before it saves, since a refusal's sentence is English. The team
+ * rule is `teamFormatIssue`'s (`format-cards.ts`): a schema does not know the kind.
  */
-export function formatIssues(cuts: readonly RoundCut[]): FormatIssue[] {
+export function formatIssues(format: TournamentFormat): FormatIssue[] {
+  const issues: FormatIssue[] = [];
+  if (format.start === 'none' && format.ending === 'none') {
+    issues.push({ path: ['ending'], rule: 'format_empty' });
+  }
+  if (format.poolRounds > 1 && format.start !== 'pools') {
+    issues.push({ path: ['poolRounds'], rule: 'rounds_need_pools' });
+  }
+  return [...issues, ...cutIssues(format.cuts)];
+}
+
+/** The rules of the cuts (S2 parts 2 and 3). */
+function cutIssues(cuts: readonly RoundCut[]): FormatIssue[] {
   const issues: FormatIssue[] = [];
   cuts.forEach((cut, at) => {
     if (cut.tiers && cut.goOn === null) {

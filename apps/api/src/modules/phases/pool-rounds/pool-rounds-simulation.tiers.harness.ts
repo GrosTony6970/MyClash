@@ -16,6 +16,7 @@ import {
   type RoundDrawInput,
 } from '@myclash/rules/scheduling';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
+import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 import type {
   PoolRound,
   PoolTier,
@@ -68,7 +69,7 @@ export function tierFormatOf(settings: TierSettings): TournamentFormat {
     by: 'overall' as const,
     tiers: { lower: step.lower, back: settings.back },
   }));
-  return { poolRounds: settings.rounds, cuts, ranking: settings.card };
+  return { ...DEFAULT_FORMAT, poolRounds: settings.rounds, cuts, ranking: settings.card };
 }
 
 /** One level of a round drawn, as `drawTier` draws it: its own Fighters, its own sizes. */

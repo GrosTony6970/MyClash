@@ -51,13 +51,20 @@ const RULE_MESSAGES: Record<FormatRule, string> = {
   tiers_need_upper: 'Levels need a number for the Upper level.',
   lower_seats_fill_next: 'The Lower seats must leave the Upper level a seat of the next round.',
   round_three_too_many: 'More Fighters cannot go on to round 3 than fought round 2.',
+  format_empty: 'A format runs something: a start, an ending, or both.',
+  rounds_need_pools: 'Two or three pool rounds need a format that starts with Pools.',
+  team_format: 'A team Tournament runs no Swiss, no double elimination and one pool round.',
 };
 
 export const tournamentFormatSchema = z
   .object({
+    start: z.enum(['pools', 'swiss', 'pools-swiss', 'none']),
     poolRounds: z.union([z.literal(1), z.literal(2), z.literal(3)]),
     cuts: z.array(roundCutSchema),
     ranking: z.enum(['last-round', 'stage-first', 'score-first']),
+    ending: z.enum(['none', 'single_elim', 'double_elim']),
+    poolSize: z.number().int().min(3).max(12).nullable(),
+    bracketSize: z.number().int().min(2).max(256).nullable(),
   })
   .strict()
   .superRefine((format, ctx) => {
@@ -68,7 +75,7 @@ export const tournamentFormatSchema = z
         message: `A Tournament of ${format.poolRounds} pool rounds has ${format.poolRounds - 1} cuts.`,
       });
     }
-    for (const { path, rule } of formatIssues(format.cuts)) {
+    for (const { path, rule } of formatIssues(format)) {
       ctx.addIssue({ code: 'custom', path, message: RULE_MESSAGES[rule] });
     }
   });
