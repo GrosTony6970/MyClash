@@ -184,7 +184,12 @@ const codeOf = async (promise: Promise<unknown>) => {
 describe('the draw of round 2', () => {
   it('writes the two who go on into Pool 2, in one write, and stores the draw', async () => {
     const { service, writes } = world();
-    expect(await service.drawRound(T, 2, ASK, 'u-1')).toMatchObject({ fighters: 2, round: 2 });
+    // Ruling 76: the warning at the draw rides in the answer; no programme here, so none.
+    expect(await service.drawRound(T, 2, ASK, 'u-1')).toMatchObject({
+      fighters: 2,
+      round: 2,
+      overBlock: null,
+    });
     expect(writes).toHaveLength(1);
     const { writes: plan, draw, seen } = writes[0]!;
     expect(plan.pools[0]!.members!.sort()).toEqual(['ann', 'ben']);

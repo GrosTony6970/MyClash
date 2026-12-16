@@ -25,6 +25,7 @@ import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
+import { OverBlockNotice, type OverBlock } from '@/components/OverBlockNotice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { useSwissAdmin } from './useSwissAdmin';
 import { ConfigureTab } from './_tabs/ConfigureTab';
@@ -68,6 +69,10 @@ export default function SwissPage() {
   const [selectedTournament, setSelectedTournament] = useTournamentChoice(eventId, choices.ids);
   const outside = choices.outside(selectedTournament);
   const [activeTab, setActiveTab] = useState<TabKey>('configure');
+  /** The warning at the last Generate (ruling 76), kept with its Tournament. */
+  const [overBlock, setOverBlock] = useState<{ tournamentId: string; over: OverBlock } | null>(
+    null,
+  );
 
   const swiss = useSwissAdmin(selectedTournament, t('organizer.swiss.errors.loadFailed'));
 
@@ -213,6 +218,10 @@ export default function SwissPage() {
         />
       )}
 
+      {overBlock?.tournamentId === selectedTournament && (
+        <OverBlockNotice overBlock={overBlock.over} />
+      )}
+
       {selectedTournament && activeTab === 'configure' && !outside && (
         <ConfigureTab
           tournamentId={selectedTournament}
@@ -220,6 +229,7 @@ export default function SwissPage() {
           isReadOnly={isReadOnly}
           slug={slug}
           eventId={eventId}
+          onOverBlock={(over) => setOverBlock({ tournamentId: selectedTournament, over })}
         />
       )}
       {selectedTournament && activeTab === 'rounds' && hasPhase && (

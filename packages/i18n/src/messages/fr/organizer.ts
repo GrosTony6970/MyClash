@@ -2524,6 +2524,10 @@ export const organizer = {
     swiss: 'Suisse',
   },
   schedulePage: {
+    overBlock: {
+      line: 'Ces combats demandent {min} minutes de plus que leur bloc du programme.',
+      link: 'Ouvrir le programme',
+    },
     placement: {
       title: 'Où se trouve {lice} ?',
       help: "Le lieu et l'espace où se trouve la lice. Les spectateurs et les régisseurs le voient sur le choix des affichages.",

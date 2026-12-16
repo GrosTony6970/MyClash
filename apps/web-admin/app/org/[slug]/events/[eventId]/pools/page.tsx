@@ -36,6 +36,7 @@ import { PoolLevel } from './_rounds/PoolLevel';
 import { ReserveButton } from './_rounds/ReserveButton';
 import { RoundBeforeWatch } from './_rounds/RoundBeforeWatch';
 import { RoundNotices } from './_rounds/RoundNotices';
+import { OverBlockNotice, type OverBlock } from '@/components/OverBlockNotice';
 import { RoundPanel } from './_rounds/RoundPanel';
 import { RoundSwitch } from './_rounds/RoundSwitch';
 import { usePoolRounds } from './_rounds/usePoolRounds';
@@ -217,6 +218,10 @@ export default function PoolsPage() {
   // tab until the next one taken or a Tournament switch. A refused one leaves it: the bouts are as
   // said.
   const [outFollowFailed, setOutFollowFailed] = useState(false);
+  /** The warning at the last Generate (ruling 76), kept with its Tournament. */
+  const [overBlock, setOverBlock] = useState<{ tournamentId: string; over: OverBlock } | null>(
+    null,
+  );
   const [showForceConfirm, setShowForceConfirm] = useState(false);
   // How many fought bouts a forced regeneration would delete; null = not asked.
   const [foughtAtStake, setFoughtAtStake] = useState<number | null>(null);
@@ -391,7 +396,7 @@ export default function PoolsPage() {
 
       // One field of the answer is read, `outFollowFailed` (Call 27): the GET endpoint below is the
       // source of truth for the full Pool[] shape (members included).
-      const r = await apiRequest<{ outFollowFailed?: boolean }>(
+      const r = await apiRequest<{ outFollowFailed?: boolean; overBlock?: OverBlock }>(
         apiUrl,
         `/api/v1/tournaments/${selectedTournament}/generate-pools${force ? '?force=true' : ''}`,
         { method: 'POST', body },
@@ -407,6 +412,7 @@ export default function PoolsPage() {
 
       setExistingPhase(true);
       setOutFollowFailed(r.data.outFollowFailed === true);
+      setOverBlock({ tournamentId: selectedTournament, over: r.data.overBlock ?? null });
       await loadPools(selectedTournament);
 
       // Check conflicts
@@ -803,6 +809,9 @@ export default function PoolsPage() {
         >
           {t('admin.common.outFollowFailed')}
         </div>
+      )}
+      {overBlock?.tournamentId === selectedTournament && (
+        <OverBlockNotice overBlock={overBlock.over} />
       )}
       {/* The teams that break a team rule (Call 23), on the tab that generates: it blocks nothing. */}
       {activeTab === 'configure' && !outside && seatKind === 'team' && (

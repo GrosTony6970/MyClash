@@ -84,6 +84,8 @@ describe('SwissService.generateSwiss — the phase it writes', () => {
     const result = await service.generateSwiss('t1', dto());
 
     expect(result.entrants).toBe(4);
+    // Ruling 76: the warning at the draw rides in the answer; no programme here, so none.
+    expect(result).toHaveProperty('overBlock', null);
     expect(writesTo(supabase, 'swiss_entrants')[0]?.row).toHaveLength(4);
   });
 

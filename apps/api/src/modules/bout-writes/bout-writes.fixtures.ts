@@ -175,6 +175,8 @@ function boutTables(
     },
     pools: { rows: [], returning: { id: 'pool-new' } },
     pool_members: { rows: [] },
+    // No programme: the warning at the draw (ruling 76) finds no block and says nothing.
+    event_programme_blocks: { rows: [] },
     matches: {
       get rows() {
         return back.bouts();

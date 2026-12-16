@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { recommendedRoundCount } from '@myclash/rules/scheduling';
 import { SupabaseService } from '../supabase/supabase.service';
+import { overBlockMinutes } from '../programme/over-block';
 import { insertAuditLog } from '../../common/audit-log';
 import { entrantKindRefusal, teamTournamentNotSupported } from '../../common/entrant-kind-refusal';
 import { storedKind } from '../events/tournament-kind';
@@ -67,6 +68,28 @@ export class SwissService {
     const ranked = await this.seeding.resolveSeeding(tournamentId, registrations, dto);
     const config = this.buildConfig(dto, registrations.length, ranked);
 
+    const phaseId = await this.insertPhase(tournamentId, config);
+
+    await this.insertEntrants(phaseId, ranked.order);
+    const committed = await this.pairing.commitNextRound(phaseId);
+    await this.auditGeneration(tournamentId, phaseId, config, ranked.order.length, actorUserId);
+
+    return {
+      phaseId,
+      entrants: ranked.order.length,
+      roundCount: config.roundCount,
+      seedingStrategy: config.seedingStrategy,
+      ratingCoverage: ranked.coverage,
+      firstRound: committed,
+      overBlock: await this.overBlockOf(tournamentId, ranked.order.length, config.roundCount),
+    };
+  }
+
+  /** The Swiss phase's row; its id. */
+  private async insertPhase(
+    tournamentId: string,
+    config: ReturnType<SwissService['buildConfig']>,
+  ): Promise<string> {
     const { data: inserted, error } = await this.supabase.service
       .from('phases')
       .insert({
@@ -80,25 +103,21 @@ export class SwissService {
       })
       .select('id')
       .maybeSingle();
-    // A switch to team that committed after the kind check above: the database refuses a team
+    // A switch to team that committed after the kind check: the database refuses a team
     // Tournament's Swiss phase (0290), and the door names it as its own check does. It refuses a
     // Swiss phase beside several pool rounds too (0313, `swiss_with_pool_rounds`).
     if (error) throw entrantKindRefusal(error) ?? databaseFailed('the write of phases', error);
     if (!inserted) throw new BadRequestException('Swiss phase insert persisted nothing');
-    const phaseId = (inserted as { id: string }).id;
+    return (inserted as { id: string }).id;
+  }
 
-    await this.insertEntrants(phaseId, ranked.order);
-    const committed = await this.pairing.commitNextRound(phaseId);
-    await this.auditGeneration(tournamentId, phaseId, config, ranked.order.length, actorUserId);
-
-    return {
-      phaseId,
-      entrants: ranked.order.length,
-      roundCount: config.roundCount,
-      seedingStrategy: config.seedingStrategy,
-      ratingCoverage: ranked.coverage,
-      firstRound: committed,
-    };
+  /** Ruling 76: the whole phase's bouts against its programme block, or null. */
+  private overBlockOf(tournamentId: string, entrants: number, roundCount: number) {
+    return overBlockMinutes(this.supabase.service, tournamentId, {
+      kind: 'swiss',
+      entrants,
+      roundCount,
+    });
   }
 
   /**

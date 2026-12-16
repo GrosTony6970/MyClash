@@ -6,6 +6,7 @@ import { useToast } from '@myclash/ui';
 import type { ApiFailure } from '@myclash/api-client';
 import type { PoolRound, PoolRoundTie } from '@myclash/types/tournament-format';
 import { foughtBoutsAtStake } from '@/lib/discard-refusal';
+import type { OverBlock } from '@/components/OverBlockNotice';
 import {
   codeOf,
   deleteRound,
@@ -92,6 +93,8 @@ function useRoundDraw(
   const { t } = useI18n();
   const toast = useToast();
   const [asked, setAsked] = useState<{ body: DrawBody; fought: number } | null>(null);
+  /** The warning at the last draw (ruling 76): its bouts outgrow their programme block. */
+  const [overBlock, setOverBlock] = useState<OverBlock>(null);
 
   async function draw(body: DrawBody) {
     setAsked(null);
@@ -99,6 +102,7 @@ function useRoundDraw(
     const r = await run(() => drawRound(tournamentId, round, body));
     if (r.ok) {
       toast.success(t('organizer.pools.rounds.drawnToast', { round }));
+      setOverBlock((r.data as { overBlock?: OverBlock }).overBlock ?? null);
       return onChanged();
     }
     const fought = foughtBoutsAtStake(r);
@@ -115,6 +119,7 @@ function useRoundDraw(
 
   return {
     foughtAtStake: asked?.fought ?? null,
+    overBlock,
     draw,
     discard: () => {
       if (!asked?.body.again) return;

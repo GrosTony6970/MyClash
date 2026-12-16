@@ -70,6 +70,7 @@ import { kindRefusal } from '@/lib/named-refusal';
 import { phaseNotInFormat } from '@/lib/phase-not-in-format';
 import { pageFormat, phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
+import { OverBlockNotice, type OverBlock } from '@/components/OverBlockNotice';
 import { fillGateRefusal } from '@/lib/fill-gate-refusal';
 import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './DiscardConfirms';
 import { RefereeRefusalNotice } from '@/components/RefereeRefusalNotice';
@@ -311,6 +312,10 @@ export default function BracketPage() {
   const seedingStrategy = offeredValue(pickedStrategy, strategies);
   // The phase the format does not run, said with its Format tab (S3); null: none refused.
   const [notInFormat, setNotInFormat] = useState<PhaseType | null>(null);
+  /** The warning at the last Generate (ruling 76), kept with its Tournament. */
+  const [overBlock, setOverBlock] = useState<{ tournamentId: string; over: OverBlock } | null>(
+    null,
+  );
   // Double-elim podium model. `grandFinalReset` lives in here rather than as a
   // standalone flag because it is only meaningful in gold mode — the API
   // rejects the pairing, so the form has to hold them together.
@@ -793,6 +798,8 @@ export default function BracketPage() {
       if (!r.ok) return sayGenerateRefusal(r, force);
       const result = r.data;
       setBracket(result);
+      const over = (result as { overBlock?: OverBlock }).overBlock ?? null;
+      setOverBlock({ tournamentId: selectedTournament, over });
       setBracketPhaseId(result.phaseId);
       setExistingBracket(true);
       adoptSavedPodium(savedPodiumRef, setEditPodium, podiumFromBracket(result));
@@ -1269,6 +1276,10 @@ export default function BracketPage() {
             rules={tournaments.find((tour) => tour.id === selectedTournament)?.team_rules}
             list={teamList}
           />
+        )}
+
+        {overBlock?.tournamentId === selectedTournament && (
+          <OverBlockNotice overBlock={overBlock.over} />
         )}
 
         {outside && (

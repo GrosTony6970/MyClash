@@ -100,6 +100,7 @@ describe('Generate Pools: what follows, and what does not', () => {
       pools: [{ id: 'pool-new', name: 'Pool 1', matchCount: 3 }],
       totalMatches: 3,
       costReport: null,
+      overBlock: null,
       outFollowFailed: false,
     });
   });

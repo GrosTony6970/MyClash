@@ -2536,6 +2536,11 @@ export const organizer = {
     swiss: 'Swiss',
   },
   schedulePage: {
+    // The warning at a draw whose bouts outgrow their programme block (S4, ruling 76).
+    overBlock: {
+      line: 'These bouts need {min} more minutes than their programme block.',
+      link: 'Open the programme',
+    },
     // Where a piste physically stands. Grouping the public display picker
     // by hall only works if someone can set the hall.
     placement: {

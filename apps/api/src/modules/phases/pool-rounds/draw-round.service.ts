@@ -27,6 +27,7 @@ import { roundCut, tieWords } from './round-cut';
 import { roundHasTiers } from './round-field';
 import { assertNoLaterRoundDrawn } from './round-locks';
 import { roundContext } from './round-context';
+import { overBlockMinutes } from '../../programme/over-block';
 
 /** A plan that met a change meanwhile is made again, this many times at most. */
 const TRIES = 3;
@@ -92,7 +93,9 @@ export class DrawRoundService {
     await this.audit(phaseId, round, record, Boolean(dto.again), userId);
     this.tell(phaseId, seated);
     const fighters = field.upper.length + field.lower.length;
-    return { phaseId, round, fighters, repeatedBouts: record.repeatedBouts };
+    // Ruling 76: the minutes these bouts need beyond their programme block, or null.
+    const overBlock = await overBlockMinutes(db, tournamentId, { kind: 'pool', phaseId, round });
+    return { phaseId, round, fighters, repeatedBouts: record.repeatedBouts, overBlock };
   }
 
   /** Who goes into each level, or the 409 that says why the draw waits. */

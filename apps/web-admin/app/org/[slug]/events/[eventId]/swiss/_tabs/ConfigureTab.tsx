@@ -11,6 +11,7 @@
  */
 
 import { useI18n } from '@myclash/next-i18n/client';
+import type { OverBlock } from '@/components/OverBlockNotice';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ConfirmDialog, useToast } from '@myclash/ui';
@@ -51,12 +52,15 @@ export function ConfigureTab({
   isReadOnly,
   slug,
   eventId,
+  onOverBlock = () => {},
 }: {
   tournamentId: string;
   swiss: UseSwissAdmin;
   isReadOnly: boolean;
   slug: string;
   eventId: string;
+  /** The warning at a Generate (ruling 76): the page shows it above the tabs it switches. */
+  onOverBlock?: (overBlock: OverBlock) => void;
 }) {
   const { t } = useI18n();
 
@@ -106,7 +110,11 @@ export function ConfigureTab({
   const finalized = Boolean(view.config?.finalized);
   const locked = isReadOnly || finalized;
 
-  async function run(label: string, fn: () => ReturnType<typeof swissMutate>) {
+  async function run(
+    label: string,
+    fn: () => ReturnType<typeof swissMutate>,
+    onDone: (data: unknown) => void = () => {},
+  ) {
     setBusy(true);
     setRefused(null);
     try {
@@ -128,6 +136,7 @@ export function ConfigureTab({
         return false;
       }
       toast.success(label);
+      onDone(result.data);
       await reload();
       return true;
     } finally {
@@ -137,21 +146,24 @@ export function ConfigureTab({
 
   async function generate(force: boolean) {
     setConfirmRegenerate(false);
-    const ok = await run(t('organizer.swiss.configure.generated'), () =>
-      swissMutate(`/tournaments/${tournamentId}/generate-swiss${force ? '?force=true' : ''}`, {
-        method: 'POST',
-        body: {
-          roundCount: draft!.roundCount,
-          seedingStrategy: draft!.seedingStrategy,
-          sourcePhaseId: draft!.sourcePhaseId,
-          pairingMethod: draft!.pairingMethod,
-          grouping: draft!.grouping,
-          rankBy: draft!.rankBy,
-          points: draft!.points,
-          tiebreakChain: draft!.tiebreakChain,
-          minRatingCoveragePercent: draft!.minRatingCoveragePercent,
-        },
-      }),
+    const ok = await run(
+      t('organizer.swiss.configure.generated'),
+      () =>
+        swissMutate(`/tournaments/${tournamentId}/generate-swiss${force ? '?force=true' : ''}`, {
+          method: 'POST',
+          body: {
+            roundCount: draft!.roundCount,
+            seedingStrategy: draft!.seedingStrategy,
+            sourcePhaseId: draft!.sourcePhaseId,
+            pairingMethod: draft!.pairingMethod,
+            grouping: draft!.grouping,
+            rankBy: draft!.rankBy,
+            points: draft!.points,
+            tiebreakChain: draft!.tiebreakChain,
+            minRatingCoveragePercent: draft!.minRatingCoveragePercent,
+          },
+        }),
+      (data) => onOverBlock((data as { overBlock?: OverBlock } | null)?.overBlock ?? null),
     );
     if (ok) window.location.hash = '#rounds';
   }

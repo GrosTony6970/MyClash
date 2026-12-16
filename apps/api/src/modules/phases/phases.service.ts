@@ -19,6 +19,7 @@ import {
   type Fighter,
 } from '@myclash/rules/scheduling';
 import { SupabaseService } from '../supabase/supabase.service';
+import { overBlockMinutes } from '../programme/over-block';
 import { insertAuditLog } from '../../common/audit-log';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
@@ -629,6 +630,12 @@ export class PhasesService {
       pools: createdPools,
       totalMatches: createdPools.reduce((s, p) => s + p.matchCount, 0),
       costReport,
+      // Ruling 76: the minutes these bouts need beyond their programme block, or null.
+      overBlock: await overBlockMinutes(this.supabase.service, tournamentId, {
+        kind: 'pool',
+        phaseId,
+        round: 1,
+      }),
     };
   }
 
@@ -816,7 +823,14 @@ export class PhasesService {
     // endpoint (includes `slots`, `wbRounds`, etc.) — the bracket
     // page renders <BracketView slots={bracket.slots} /> immediately after a
     // successful POST, and a missing `slots` field crashes the render.
-    return this.getTournamentBracket(tournamentId);
+    const bracket = await this.getTournamentBracket(tournamentId);
+    if (!bracket?.phaseId) return bracket;
+    // Ruling 76: measured against the bracket and Finals blocks together.
+    const overBlock = await overBlockMinutes(this.supabase.service, tournamentId, {
+      kind: 'bracket',
+      phaseId: bracket.phaseId,
+    });
+    return { ...bracket, overBlock };
   }
 
   /**

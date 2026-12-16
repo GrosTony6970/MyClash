@@ -589,6 +589,8 @@ describe('PhasesService', () => {
       const result = await service.generatePools('tournament-1', { poolCount: 1 }, false);
       expect(result.poolCount).toBe(1);
       expect(result.totalMatches).toBe(0);
+      // Ruling 76: the warning at the draw rides in the answer; no programme here, so none.
+      expect(result).toHaveProperty('overBlock', null);
     });
 
     it('refuses an explicit poolCount larger than the field', async () => {
@@ -1054,6 +1056,8 @@ describe('PhasesService', () => {
       const restamped = insertsWhenRestamped(supabase);
 
       const result = await service.generateBracket('tournament-1', {}, false);
+      // Ruling 76: the warning at the draw rides in the answer; no programme here, so none.
+      expect(result).toHaveProperty('overBlock', null);
       // Once, after the last bout is written (R3).
       expect(restamped).toEqual([boutsInserted(supabase)]);
       expect(restampAfterInsert).toHaveBeenCalledWith(
