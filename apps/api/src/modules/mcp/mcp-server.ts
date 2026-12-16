@@ -263,7 +263,8 @@ function registerEventTools(server: McpServer, caller: McpCaller, deps: McpToolD
         '`duels`: its `score` is the duels won, or, while it runs, the points of the duel on the ' +
         'piste (`duels.running` names it). A Tournament of two or three pool rounds shows one ' +
         'round: `round` (1 to 3), else the round being fought or the last drawn; `poolRound` ' +
-        'says which. Refuses a Tournament the person cannot see.',
+        "says which. In a round with levels, each Pool's `tier` says Upper or Lower. Refuses a " +
+        'Tournament the person cannot see.',
       inputSchema: {
         event: slug,
         tournament: slug,

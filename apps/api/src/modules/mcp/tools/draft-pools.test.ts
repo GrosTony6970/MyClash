@@ -36,6 +36,38 @@ describe('draft_pools saves one draft', () => {
     });
   });
 
+  // S2 part 3, Task 15: round 2 has levels; round 3 has none.
+  it('names the later rounds that have Upper and Lower Pools', async () => {
+    const tiers = { lower: 8, back: { way: 'places' } };
+    world.formatJson = {
+      poolRounds: 3,
+      cuts: [
+        { goOn: 8, by: 'overall', tiers },
+        { goOn: 4, by: 'overall', tiers: null },
+      ],
+      ranking: 'last-round',
+    };
+    const answer = (await run().result) as { note: string };
+    expect(answer.note).toContain('Round 2 has Upper and Lower Pools.');
+    expect(answer.note).not.toContain('Round 3');
+    world.formatJson = {
+      poolRounds: 3,
+      ranking: 'last-round',
+      cuts: [
+        { goOn: 8, by: 'overall', tiers },
+        { goOn: 4, by: 'overall', tiers },
+      ],
+    };
+    expect(((await run().result) as { note: string }).note).toContain(
+      'Rounds 2 and 3 have Upper and Lower Pools.',
+    );
+  });
+
+  it('later rounds with no levels: the note names none', async () => {
+    world.formatJson = { poolRounds: 2, cuts: [{ goOn: 8, by: 'overall' }], ranking: 'last-round' };
+    expect(((await run().result) as { note: string }).note).not.toContain('Upper');
+  });
+
   it('one pool round: no note', async () => {
     expect(await run().result).not.toHaveProperty('note');
   });

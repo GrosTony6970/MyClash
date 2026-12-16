@@ -152,6 +152,18 @@ describe('tournament_standings', () => {
     expect(result).toMatchObject({ poolRound: 2 });
   });
 
+  // S2 part 3, Task 15: round 2's Pool 1 is its Lower Pool.
+  it("a round with levels: each table names its Pool's level", async () => {
+    const d = depsFor({ event: eventRow });
+    d.getPoolStandings.mockResolvedValue({
+      ...poolStandings,
+      pools: poolStandings.pools.map((pool) => ({ ...pool, round: 2, tier: 'lower' })),
+    });
+    const result = await tournamentStandings('fal-2026', 'longsword', caller, d.deps, 2);
+
+    expect(result).toMatchObject({ pools: [{ name: 'Pool 1', tier: 'lower' }] });
+  });
+
   it('maps the pool tables and the bracket rounds, with no id at any depth', async () => {
     const d = depsFor({ event: eventRow });
     const result = await tournamentStandings('fal-2026', 'longsword', caller, d.deps);

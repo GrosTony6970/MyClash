@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { createTranslator, messages } from '@myclash/i18n';
 import { bracketToken, extractBronzeMatch, roundTokenLabel } from '@myclash/types';
 import type { BracketSlotWire } from '@myclash/types/bracket-side';
-import type { PoolRound } from '@myclash/types/tournament-format';
+import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import type { McpRefusal } from './mcp-answer';
 import { mcpBoardOf, type McpDuels } from './duel-board';
@@ -15,6 +15,8 @@ export interface TournamentStandingsAnswer {
   poolRound: number | null;
   pools: {
     name: string;
+    /** The Pool's level in a round with levels (S2 part 3); absent in any other. */
+    tier?: PoolTier;
     status: string;
     rows: {
       rank: number;

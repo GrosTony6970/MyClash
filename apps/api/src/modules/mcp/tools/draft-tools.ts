@@ -15,6 +15,7 @@ import { buildBracketShape, refuseBracketAboveEntrants } from '../../phases/brac
 import { countBracketEntrants } from '../../phases/entrant-reads';
 import { existingPhase } from '../../phases/existing-phase';
 import { poolPhasesOf, formatOfTournament } from '../../phases/pool-phases';
+import type { TournamentFormat } from '@myclash/types/tournament-format';
 import { assertTeamBracketType } from '../../phases/team-bracket-ranking';
 import { teamDrawOf, type TeamSpread } from '../../phases/team-pool-draw';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
@@ -170,8 +171,16 @@ export async function draftPools(
   if (isRefusal(saved) || format.poolRounds === 1) return saved;
   return {
     ...saved,
-    note: 'This draft makes pool round 1. The format has later pool rounds: the organiser prepares and draws them on the Pools page; no tool does.',
+    note: `This draft makes pool round 1. The format has later pool rounds: the organiser prepares and draws them on the Pools page; no tool does.${levelsNote(format)}`,
   };
+}
+
+/** " Rounds 2 and 3 have Upper and Lower Pools.": the later rounds with levels (S2 part 3). */
+function levelsNote(format: TournamentFormat): string {
+  const rounds = format.cuts.flatMap((cut, index) => (cut.tiers ? [index + 2] : []));
+  if (rounds.length === 0) return '';
+  if (rounds.length === 1) return ` Round ${rounds[0]} has Upper and Lower Pools.`;
+  return ` Rounds ${rounds.join(' and ')} have Upper and Lower Pools.`;
 }
 
 export interface DraftBracketArgs {

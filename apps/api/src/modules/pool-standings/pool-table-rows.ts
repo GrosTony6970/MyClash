@@ -1,3 +1,4 @@
+import type { PoolTier } from '@myclash/types/tournament-format';
 import type { PoolStandingsResponse } from './pool-standings.service';
 
 /** The by-pool branch of the public standings read: one table per Pool. */
@@ -5,6 +6,8 @@ export type PoolTables = Extract<PoolStandingsResponse, { pools: unknown }>;
 
 export interface PoolTableRows {
   name: string;
+  /** Its level in a round with levels (S2 part 3); absent in any other, as the by-pool read. */
+  tier?: PoolTier;
   status: string;
   rows: {
     rank: number;
@@ -22,6 +25,7 @@ export interface PoolTableRows {
 export function poolTableRows(tables: PoolTables): PoolTableRows[] {
   return tables.pools.map((pool) => ({
     name: pool.poolName,
+    ...(pool.tier ? { tier: pool.tier } : {}),
     status: pool.status,
     rows: pool.rows.map((row) => ({
       rank: row.rank,
