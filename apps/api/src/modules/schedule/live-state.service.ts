@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
-import type { BlockType, ProgrammeBlock } from '@myclash/types';
+import type { ProgrammeBlock } from '@myclash/types';
 import { isLiveStatus } from '@myclash/types';
 import type { ListBoard } from '@myclash/types/screen-board';
 import { LIST_BOARD_ROUNDS, LIST_BOARD_RULES, listBoardOf } from '../matches/list-board';
@@ -28,8 +28,8 @@ import {
 import { isPublicEvent } from '../../common/auth/event-read-gate';
 import { unknownZoneWarning } from '../../common/event-clock';
 import { boardClock, selectProgrammeBlocks } from './select-programme-block';
-
-type ProgrammePhase = 'pool' | 'swiss' | 'bracket' | 'finals';
+import { BLOCK_ROW_SELECT, blockOfRow } from '../programme/block-row';
+import { blockReader } from '../programme/estimated-parts';
 
 /** A bout on the hall board; its board fields (`ListBoard`): a duel bout's pill (call 44). */
 export interface LiveMatch extends ListBoard {
@@ -186,15 +186,17 @@ export class LiveStateService {
 
     const blocksRes = await this.supabase.service
       .from('event_programme_blocks')
-      .select('*')
+      .select(BLOCK_ROW_SELECT)
       .eq('event_id', eventId)
       .eq('day_index', clock.dayIndex)
       .order('sort_order', { ascending: true });
 
     const blocksData =
       this.orThrow(blocksRes as ReadResult<Record<string, unknown>[]>, 'programme blocks') ?? [];
-    const blocks = blocksData.map((r) => this.mapBlock(r));
-    const { current: currentBlock, next: nextBlock } = selectProgrammeBlocks(blocks, clock.hhmm);
+    const picked = selectProgrammeBlocks(
+      blocksData.map((row) => blockOfRow(row, false)),
+      clock.hhmm,
+    );
 
     const matchRows = await this.readBouts(
       lices.map((l) => l.id),
@@ -226,8 +228,7 @@ export class LiveStateService {
     });
 
     return {
-      currentBlock,
-      nextBlock,
+      ...(await this.markedBlocks(eventId, blocksData, picked)),
       lices: liceStates,
       timezone: clock.zone,
     };
@@ -296,23 +297,20 @@ export class LiveStateService {
     };
   }
 
-  private mapBlock(r: Record<string, unknown>): ProgrammeBlock {
-    return {
-      id: r['id'] as string,
-      eventId: r['event_id'] as string,
-      dayIndex: r['day_index'] as number,
-      sortOrder: r['sort_order'] as number,
-      blockType: r['block_type'] as BlockType,
-      label: r['label'] as string,
-      competitionId: (r['competition_id'] as string | null) ?? null,
-      competitionPhase: (r['competition_phase'] as ProgrammePhase | null) ?? null,
-      competitionRound: (r['competition_round'] as number | null) ?? 1,
-      workshopId: (r['workshop_id'] as string | null) ?? null,
-      liceCount: r['lice_count'] as number,
-      startTime: r['start_time'] as string,
-      endTime: r['end_time'] as string,
-      colorHex: (r['color_hex'] as string | null) ?? null,
-      generatedAt: (r['generated_at'] as string | null) ?? null,
-    };
+  /**
+   * The current and next blocks with their "estimated" mark (S4), read through the one mapper, last:
+   * the live page may show a block whose part is not drawn yet. Read only when a block is answered:
+   * most polls between bars answer none.
+   */
+  private async markedBlocks(
+    eventId: string,
+    rows: Record<string, unknown>[],
+    picked: { current: ProgrammeBlock | null; next: ProgrammeBlock | null },
+  ): Promise<{ currentBlock: ProgrammeBlock | null; nextBlock: ProgrammeBlock | null }> {
+    if (!picked.current && !picked.next) return { currentBlock: null, nextBlock: null };
+    const read = await blockReader(this.supabase.service, eventId);
+    const rowOf = (block: ProgrammeBlock | null) =>
+      block ? read(rows.find((row) => row['id'] === block.id)!) : null;
+    return { currentBlock: rowOf(picked.current), nextBlock: rowOf(picked.next) };
   }
 }

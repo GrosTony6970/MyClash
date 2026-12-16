@@ -43,6 +43,8 @@ function boardAt(nowIso: string, timezone: unknown, bars = NEW_YORK_BARS, firstD
     },
     lices: { rows: [{ id: LICE_ID, event_id: EVENT_ID, name: 'Piste 1', sort_order: 0 }] },
     event_programme_blocks: { rows: bars },
+    // The drawn parts, for the "estimated" mark (S4): none here.
+    phases: { rows: [] },
     matches: { rows: [] },
   });
   const live = new LiveStateService(db as never, new OrganizationsService(db as never));

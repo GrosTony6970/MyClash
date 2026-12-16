@@ -9,6 +9,8 @@ export interface ProgrammeBlock {
   blockType: BlockType;
   label: string;
   competitionId: string | null;
+  /** The name of the Tournament `competitionId` names, read with the block (S4); null when none. */
+  competitionName: string | null;
   competitionPhase: ProgrammePhase | null;
   /**
    * The pool round a Pools bar places (0314): each round has its own bar. 1 for every bar that
@@ -22,6 +24,11 @@ export interface ProgrammeBlock {
   /** Optional "#rrggbb" override for the bar tint; null = per-kind default. */
   colorHex: string | null;
   generatedAt: string | null;
+  /**
+   * A competition block whose part (Tournament, phase, round; a Finals block reads the bracket) is
+   * not drawn yet: its time is an estimate (ruling 75). Derived at read, never stored.
+   */
+  estimated: boolean;
 }
 
 export interface BlockWarning {

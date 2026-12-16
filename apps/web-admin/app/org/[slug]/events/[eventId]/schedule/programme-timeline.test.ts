@@ -10,6 +10,7 @@ function block(p: Partial<ProgrammeBlock> & { id: string }): ProgrammeBlock {
     blockType: 'admin',
     label: '',
     competitionId: null,
+    competitionName: null,
     competitionPhase: null,
     competitionRound: 1,
     workshopId: null,
@@ -18,6 +19,7 @@ function block(p: Partial<ProgrammeBlock> & { id: string }): ProgrammeBlock {
     endTime: '09:30',
     colorHex: null,
     generatedAt: null,
+    estimated: false,
     ...p,
   };
 }

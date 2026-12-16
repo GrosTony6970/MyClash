@@ -47,6 +47,10 @@ const LIST_READERS: Readonly<Record<string, { lines: number; why: string }>> = {
     lines: 1,
     why: 'the programme places the bouts of every Pool phase of each Tournament',
   },
+  'modules/programme/estimated-parts.ts': {
+    lines: 1,
+    why: 'the "estimated" mark reads every phase of the Event once, each by its kind (S4)',
+  },
   'modules/programme/suggest-stats.ts': {
     lines: 1,
     why: 'Suggest sizes a block for every pool round of each Tournament, drawn or estimated (S4)',

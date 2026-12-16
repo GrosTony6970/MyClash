@@ -393,6 +393,7 @@ export function ProgrammePlanner({
       competitionRound: 1,
       label: '',
       competitionId: null,
+      competitionName: null,
       competitionPhase: null,
       workshopId: null,
       liceCount: 0,
@@ -400,6 +401,8 @@ export function ProgrammePlanner({
       endTime,
       colorHex: null,
       generatedAt: null,
+      // A bar of the organiser's own is never an estimate (S4).
+      estimated: false,
     };
     setBlocks((prev) => [...prev, newBlock]);
   }

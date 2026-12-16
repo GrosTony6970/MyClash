@@ -62,6 +62,8 @@ function seed(tables: Partial<Record<string, TableSeed>> = {}) {
       ],
     },
     event_programme_blocks: { rows: [bar('b-admin', null), bar('b-secret', T_SECRET)] },
+    // The drawn parts, for the "estimated" mark (S4): none here.
+    phases: { rows: [] },
     event_programme_configs: {
       rows: [
         {
@@ -109,7 +111,7 @@ describe('GET /programme/planner/* — the planner reads as the organiser (rulin
     const blocks = await controller(signedIn('tok-member')).blocks();
 
     expect(blocks.map((block) => block.id)).toEqual(['b-admin', 'b-secret']);
-    expect(selectsFor(db.from, 'event_programme_blocks')).toEqual(['*']);
+    expect(selectsFor(db.from, 'event_programme_blocks')).toEqual(['*, tournaments(name)']);
     expect(filtersFor(db.from, 'event_programme_blocks', 'eq')).toEqual([['event_id', 'e1']]);
   });
 

@@ -10,6 +10,7 @@ const ROUND_2: ProgrammeBlock = {
   blockType: 'competition',
   label: 'Longsword — Pools, round 2',
   competitionId: 't-1',
+  competitionName: 'Longsword',
   competitionPhase: 'pool',
   competitionRound: 2,
   workshopId: null,
@@ -18,6 +19,7 @@ const ROUND_2: ProgrammeBlock = {
   endTime: '16:00',
   colorHex: null,
   generatedAt: null,
+  estimated: false,
 };
 
 describe('savedBlockOf', () => {

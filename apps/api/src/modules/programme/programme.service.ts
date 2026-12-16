@@ -18,6 +18,8 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { readEntrantCounts } from '../events/entrant-counts';
 import { computeNeededMin, swissBoutCount } from './needed-minutes';
 import { suggestStatsOf, type SuggestTournament } from './suggest-stats';
+import { BLOCK_ROW_SELECT, blockOfRow, trimSeconds } from './block-row';
+import { blockReader } from './estimated-parts';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../matches/round-code.helper';
 // Value import, not `import type` — `import type` erases the DI metadata.
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -130,17 +132,6 @@ function clampedMinToTime(min: number): string {
 /** True when a minute-of-day has run off the end of the day and will be clamped. */
 function crossesDayEnd(min: number): boolean {
   return min > DAY_LAST_MIN;
-}
-
-/**
- * Normalise the `HH:MM:SS[.sss]` strings PostgREST returns for `TIME`
- * columns down to the `HH:MM` form the DTO regex (and the FE
- * `<input type="time">`) expects. Pass-through for already-trimmed
- * values; defensive against null / undefined inputs.
- */
-function trimSeconds(raw: string | null | undefined): string {
-  if (!raw) return '';
-  return /^\d{2}:\d{2}:/.test(raw) ? raw.slice(0, 5) : raw;
 }
 
 /** A bracket (non-pool) match hydrated with its resolved bracket coordinates. */
@@ -309,12 +300,13 @@ export class ProgrammeService {
   private async readBlocks(eventId: string): Promise<ProgrammeBlock[]> {
     const { data, error } = await this.supabase.service
       .from('event_programme_blocks')
-      .select('*')
+      .select(BLOCK_ROW_SELECT)
       .eq('event_id', eventId)
       .order('day_index', { ascending: true })
       .order('sort_order', { ascending: true });
     if (error) throw databaseFailed('the read of event_programme_blocks', error);
-    return (data ?? []).map((r) => this.mapBlock(r as Record<string, unknown>));
+    const read = await blockReader(this.supabase.service, eventId);
+    return (data ?? []).map((r) => read(r as Record<string, unknown>));
   }
 
   /**
@@ -500,7 +492,7 @@ export class ProgrammeService {
     const { data, error } = await this.supabase.service
       .from('event_programme_blocks')
       .upsert(inserts, { onConflict: 'id' })
-      .select('*');
+      .select(BLOCK_ROW_SELECT);
     if (error) throw databaseFailed('the write of event_programme_blocks', error);
 
     // Only now drop what the new programme replaced. Reached solely on a
@@ -514,7 +506,8 @@ export class ProgrammeService {
       .not('id', 'in', `(${keptIds.join(',')})`);
     if (pruneError) throw databaseFailed('the write of event_programme_blocks', pruneError);
 
-    return (data ?? []).map((r) => this.mapBlock(r as Record<string, unknown>));
+    const read = await blockReader(this.supabase.service, eventId);
+    return (data ?? []).map((r) => read(r as Record<string, unknown>));
   }
 
   // ── Reset everything ───────────────────────────────────────────────────────
@@ -646,8 +639,15 @@ export class ProgrammeService {
     const push = (
       partial: Omit<
         ProgrammeBlock,
-        'id' | 'eventId' | 'sortOrder' | 'generatedAt' | 'colorHex' | 'competitionRound'
-      > & { competitionRound?: number },
+        | 'id'
+        | 'eventId'
+        | 'sortOrder'
+        | 'generatedAt'
+        | 'colorHex'
+        | 'competitionRound'
+        | 'competitionName'
+        | 'estimated'
+      > & { competitionRound?: number; competitionName?: string; estimated?: boolean },
       neededMin = 0,
     ): void => {
       // A zero-minute break or admin bar means "none". The programme save
@@ -661,6 +661,9 @@ export class ProgrammeService {
         colorHex: null,
         generatedAt: null,
         competitionRound: 1,
+        competitionName: null,
+        // A competition block says whether its part is drawn (ruling 75); a bar never is estimated.
+        estimated: false,
         ...partial,
       };
       blocks.push(b);
@@ -736,7 +739,7 @@ export class ProgrammeService {
     advance(cfg.refereeMeetingDurationMinutes);
 
     // Pool sessions: one bar per pool round, round 2 after round 1 (S2 part 2).
-    for (const { t, round, perPoolCounts } of tournamentStats.flatMap((t) =>
+    for (const { t, round, perPoolCounts, drawn } of tournamentStats.flatMap((t) =>
       t.poolRounds.map((r) => ({ t, ...r })),
     )) {
       maybeInsertMidday();
@@ -760,8 +763,10 @@ export class ProgrammeService {
               ? `${t.name} — Pools`
               : `${t.name} — Pools, round ${round}`,
           competitionId: t.id,
+          competitionName: t.name,
           competitionPhase: 'pool',
           competitionRound: round,
+          estimated: !drawn,
           workshopId: null,
           liceCount: Math.max(1, licesUsed),
           startTime: clampedMinToTime(cursor),
@@ -810,7 +815,9 @@ export class ProgrammeService {
           blockType: 'competition',
           label: `${t.name} — ${labelSuffix}`,
           competitionId: t.id,
+          competitionName: t.name,
           competitionPhase: phase,
+          estimated: !t.bracketDrawn,
           workshopId: null,
           liceCount: parallelLice,
           startTime: clampedMinToTime(cursor),
@@ -840,7 +847,9 @@ export class ProgrammeService {
           blockType: 'competition',
           label: `${t.name} — Swiss`,
           competitionId: t.id,
+          competitionName: t.name,
           competitionPhase: 'swiss',
+          estimated: !t.swissDrawn,
           workshopId: null,
           // A Swiss round spreads ACROSS pistes (no pool affinity), so the
           // block claims every parallel lice rather than one per group.
@@ -904,7 +913,7 @@ export class ProgrammeService {
     const sheet = await readProgrammeSheet(this.supabase.service, eventId);
     const { data: blocksData, error: blocksErr } = await this.supabase.service
       .from('event_programme_blocks')
-      .select('*')
+      .select(BLOCK_ROW_SELECT)
       .eq('event_id', eventId)
       .order('day_index', { ascending: true })
       .order('sort_order', { ascending: true });
@@ -1009,7 +1018,8 @@ export class ProgrammeService {
     const realizedTimes = new Map<string, { start: string; end: string }>();
 
     for (const rawBlock of blocksData ?? []) {
-      const block = this.mapBlock(rawBlock as Record<string, unknown>);
+      // Placed, never answered (Generate answers counts): its "estimated" mark is not read here.
+      const block = blockOfRow(rawBlock as Record<string, unknown>, false);
       if (dayFilter && !dayFilter.has(block.dayIndex)) continue;
 
       const storedStartMin = timeToMin(block.startTime);
@@ -1309,18 +1319,24 @@ export class ProgrammeService {
     await this.assertWriter(eventId, userId);
     const { data: blockRow, error: blockErr } = await this.supabase.service
       .from('event_programme_blocks')
-      .select('*')
+      .select(BLOCK_ROW_SELECT)
       .eq('id', blockId)
       .eq('event_id', eventId)
       .single();
     if (blockErr || !blockRow) {
       throw new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
     }
-    const block = this.mapBlock(blockRow as Record<string, unknown>);
+    // The bar as stored decides the move; the answer is read with its mark, last.
+    const block = blockOfRow(blockRow as Record<string, unknown>, false);
 
     const deltaMin = timeToMin(dto.newStartTime) - timeToMin(block.startTime);
     if (deltaMin === 0) {
-      return { block, deltaMinutes: 0, shiftedMatches: 0 };
+      const read = await blockReader(this.supabase.service, eventId);
+      return {
+        block: read(blockRow as Record<string, unknown>),
+        deltaMinutes: 0,
+        shiftedMatches: 0,
+      };
     }
 
     const newEndTime = clampedMinToTime(timeToMin(block.endTime) + deltaMin);
@@ -1350,9 +1366,14 @@ export class ProgrammeService {
     );
 
     const movedRow = updatedRows.get(blockId);
+    const read = await blockReader(this.supabase.service, eventId);
     const updatedBlock: ProgrammeBlock = movedRow
-      ? this.mapBlock(movedRow)
-      : { ...block, startTime: dto.newStartTime, endTime: newEndTime };
+      ? read(movedRow)
+      : {
+          ...read(blockRow as Record<string, unknown>),
+          startTime: dto.newStartTime,
+          endTime: newEndTime,
+        };
 
     return { block: updatedBlock, deltaMinutes: deltaMin, shiftedMatches };
   }
@@ -1551,7 +1572,7 @@ export class ProgrammeService {
         .from('event_programme_blocks')
         .update({ start_time: clampedMinToTime(s.startMin), end_time: clampedMinToTime(s.endMin) })
         .eq('id', s.id)
-        .select('*')
+        .select(BLOCK_ROW_SELECT)
         .single();
       if (updatedRow) updatedRows.set(s.id, updatedRow as Record<string, unknown>);
     }
@@ -1576,14 +1597,15 @@ export class ProgrammeService {
     await this.assertWriter(eventId, userId);
     const { data: blockRow, error: blockErr } = await this.supabase.service
       .from('event_programme_blocks')
-      .select('*')
+      .select(BLOCK_ROW_SELECT)
       .eq('id', blockId)
       .eq('event_id', eventId)
       .single();
     if (blockErr || !blockRow) {
       throw new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
     }
-    const block = this.mapBlock(blockRow as Record<string, unknown>);
+    // The bar as stored decides the move; the answer is read with its mark, last.
+    const block = blockOfRow(blockRow as Record<string, unknown>, false);
 
     // Whichever edge wasn't dragged keeps its current value; the resulting
     // window must still be start < end.
@@ -1598,19 +1620,22 @@ export class ProgrammeService {
     const patch: Record<string, unknown> = {};
     if (dto.newStartTime) patch['start_time'] = dto.newStartTime;
     if (dto.newEndTime) patch['end_time'] = dto.newEndTime;
-    if (Object.keys(patch).length === 0) return { block };
+    if (Object.keys(patch).length === 0) {
+      return { block: (await blockReader(this.supabase.service, eventId))(blockRow) };
+    }
 
     const { data: updatedRow, error: updErr } = await this.supabase.service
       .from('event_programme_blocks')
       .update(patch)
       .eq('id', blockId)
       .eq('event_id', eventId)
-      .select('*')
+      .select(BLOCK_ROW_SELECT)
       .single();
     if (updErr) throw databaseFailed('the write of event_programme_blocks', updErr);
+    const read = await blockReader(this.supabase.service, eventId);
     const updatedBlock = updatedRow
-      ? this.mapBlock(updatedRow as Record<string, unknown>)
-      : { ...block, startTime: nextStart, endTime: nextEnd };
+      ? read(updatedRow as Record<string, unknown>)
+      : { ...read(blockRow as Record<string, unknown>), startTime: nextStart, endTime: nextEnd };
     return { block: updatedBlock };
   }
 
@@ -1850,10 +1875,11 @@ export class ProgrammeService {
         end_time: dto.endTime,
         color_hex: dto.colorHex ?? null,
       })
-      .select('*')
+      .select(BLOCK_ROW_SELECT)
       .single();
     if (error || !data) throw databaseFailed('the write of event_programme_blocks', error ?? {});
-    return { block: this.mapBlock(data as Record<string, unknown>) };
+    const read = await blockReader(this.supabase.service, eventId);
+    return { block: read(data as Record<string, unknown>) };
   }
 
   async updateBlockLabel(
@@ -1871,12 +1897,13 @@ export class ProgrammeService {
       .update(patch)
       .eq('id', blockId)
       .eq('event_id', eventId)
-      .select('*')
+      .select(BLOCK_ROW_SELECT)
       .single();
     if (error || !updatedRow) {
       throw new NotFoundException(`Block ${blockId} not found for event ${eventId}`);
     }
-    return { block: this.mapBlock(updatedRow as Record<string, unknown>) };
+    const read = await blockReader(this.supabase.service, eventId);
+    return { block: read(updatedRow as Record<string, unknown>) };
   }
 
   /**
@@ -2372,25 +2399,5 @@ export class ProgrammeService {
         );
       }
     }
-  }
-
-  private mapBlock(raw: Record<string, unknown>): ProgrammeBlock {
-    return {
-      id: raw['id'] as string,
-      eventId: raw['event_id'] as string,
-      dayIndex: raw['day_index'] as number,
-      sortOrder: raw['sort_order'] as number,
-      blockType: raw['block_type'] as ProgrammeBlock['blockType'],
-      label: raw['label'] as string,
-      competitionId: (raw['competition_id'] as string | null) ?? null,
-      competitionPhase: (raw['competition_phase'] as ProgrammeBlock['competitionPhase']) ?? null,
-      competitionRound: (raw['competition_round'] as number | null) ?? 1,
-      workshopId: (raw['workshop_id'] as string | null) ?? null,
-      liceCount: raw['lice_count'] as number,
-      startTime: trimSeconds(raw['start_time'] as string),
-      endTime: trimSeconds(raw['end_time'] as string),
-      colorHex: (raw['color_hex'] as string | null) ?? null,
-      generatedAt: (raw['generated_at'] as string | null) ?? null,
-    };
   }
 }

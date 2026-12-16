@@ -190,6 +190,8 @@ describe('Save keeps each bar its round', () => {
         returning: (row) => row,
       },
       tournaments: { rows: [{ id: sent.competitionId, event_id: EVENT }] },
+      // The drawn parts, for the "estimated" mark of the answer (S4): none.
+      phases: { rows: [] },
     });
     return {
       supabase,

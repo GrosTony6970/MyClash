@@ -1,0 +1,53 @@
+import type { BlockType, ProgrammeBlock, ProgrammePhase } from '@myclash/types';
+
+/**
+ * What every read of a block row selects: the row, and its Tournament's name (S4). Every read whose
+ * row becomes a `ProgrammeBlock` asks this string, so a block moved, resized, created, renamed,
+ * saved or generated comes back as whole as one listed: a field read by one select alone "blinks"
+ * off after a move.
+ */
+export const BLOCK_ROW_SELECT = '*, tournaments(name)';
+
+/**
+ * Normalise the `HH:MM:SS[.sss]` strings PostgREST returns for `TIME` columns down to the `HH:MM`
+ * form the DTO regex (and the `<input type="time">`) expects. Pass-through for already-trimmed
+ * values; defensive against null / undefined inputs.
+ */
+export function trimSeconds(raw: string | null | undefined): string {
+  if (!raw) return '';
+  return /^\d{2}:\d{2}:/.test(raw) ? raw.slice(0, 5) : raw;
+}
+
+/** The Tournament's name from the row's `tournaments(name)` embed; null when it has none. */
+function tournamentNameOf(raw: Record<string, unknown>): string | null {
+  const embed = raw['tournaments'];
+  const one = (Array.isArray(embed) ? embed[0] : embed) as { name?: string } | null | undefined;
+  return one?.name ?? null;
+}
+
+/**
+ * A block row as the API answers it: THE one mapper (S4; the programme and the live page each had
+ * a copy, one keeping the seconds). `estimated` is the caller's: whether the block's part is drawn
+ * (`estimated-parts.ts`), read once per call.
+ */
+export function blockOfRow(raw: Record<string, unknown>, estimated: boolean): ProgrammeBlock {
+  return {
+    id: raw['id'] as string,
+    eventId: raw['event_id'] as string,
+    dayIndex: raw['day_index'] as number,
+    sortOrder: raw['sort_order'] as number,
+    blockType: raw['block_type'] as BlockType,
+    label: raw['label'] as string,
+    competitionId: (raw['competition_id'] as string | null) ?? null,
+    competitionName: tournamentNameOf(raw),
+    competitionPhase: (raw['competition_phase'] as ProgrammePhase | null) ?? null,
+    competitionRound: (raw['competition_round'] as number | null) ?? 1,
+    workshopId: (raw['workshop_id'] as string | null) ?? null,
+    liceCount: raw['lice_count'] as number,
+    startTime: trimSeconds(raw['start_time'] as string),
+    endTime: trimSeconds(raw['end_time'] as string),
+    colorHex: (raw['color_hex'] as string | null) ?? null,
+    generatedAt: (raw['generated_at'] as string | null) ?? null,
+    estimated,
+  };
+}

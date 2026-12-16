@@ -287,6 +287,11 @@ describe('ProgrammeService', () => {
     // before consuming all its mocks would otherwise leak fixtures
     // into the next test in file order.
     fromMock.mockReset();
+    // Every answer of a block ends with one read of the Event's drawn parts (S4, its "estimated"
+    // mark): unqueued, it answers none drawn. Any other read a test did not queue still fails.
+    fromMock.mockImplementation((table: string) =>
+      table === 'phases' ? makeChain({ data: [], error: null }) : undefined,
+    );
     rpcMock.mockReset();
     rpcMock.mockImplementation(answerRowCount);
     service = new ProgrammeService(

@@ -63,6 +63,8 @@ function seed(tables: Partial<Record<string, TableSeed>> = {}) {
     events: { rows: [EVENT] },
     tournaments: { rows: [OPEN, SECRET] },
     event_programme_blocks: { rows: [REGISTRATION, OPEN_POOLS, SECRET_POOLS] },
+    // The drawn parts, for the "estimated" mark (S4): none here.
+    phases: { rows: [] },
     event_programme_configs: { rows: [SHEET] },
     organization_members: {
       rows: [
@@ -113,7 +115,7 @@ describe('the programme and its sheet leave a draft Tournament out for outsiders
       ['event_id', 'e1'],
       ['event_id', 'e1'],
     ]);
-    expect(selectsFor(db.from, 'event_programme_blocks')).toEqual(['*']);
+    expect(selectsFor(db.from, 'event_programme_blocks')).toEqual(['*, tournaments(name)']);
     expect(selectsFor(db.from, 'event_programme_configs')).toEqual(['config_json']);
     // A signed-out visitor costs no membership read.
     expect(queriedTables(db.from)).not.toContain('organization_members');

@@ -49,6 +49,8 @@ function seeded() {
       { data: { id: 'bar-new', event_id: EVENT, start_time: '09:00', end_time: '10:00' } },
     ],
     event_programme_configs: { data: { config_json: PROGRAMME_CONFIG_DEFAULTS }, error: null },
+    // The drawn parts, for the "estimated" mark of the answer (S4): none.
+    phases: { rows: [] },
   });
 }
 
@@ -161,6 +163,11 @@ describe('createBlock', () => {
     expect(insert?.op).toBe('insert');
     expect(insert?.row).toMatchObject({ event_id: EVENT, workshop_id: OWN_WORKSHOP });
     expect(filtersFor(supabase.from, 'workshops', 'in')).toEqual([['id', [OWN_WORKSHOP]]]);
+    // The bar is read back whole, its Tournament's name with it (S4): the planner shows it.
+    expect(selectsFor(supabase.from, 'event_programme_blocks')).toEqual([
+      'sort_order',
+      '*, tournaments(name)',
+    ]);
   });
 });
 
