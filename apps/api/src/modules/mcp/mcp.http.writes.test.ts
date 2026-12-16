@@ -92,6 +92,19 @@ describe('the MCP tools that write, over HTTP', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  // S3: a format card by its id; Custom is no card a tool may name.
+  it('refuses a draft_tournament format that is no card, Custom included, before the tool runs', async () => {
+    for (const format of ['custom', 'round-robin']) {
+      const res = await rpc('tools/call', {
+        name: 'draft_tournament',
+        arguments: { event: 'fal-2026', name: 'Sabre Open', slug: 'sabre-open', format },
+      });
+      const body = (await res.json()) as { result: { isError?: boolean } };
+      expect(body.result.isError).toBe(true);
+    }
+    expect(from).not.toHaveBeenCalled();
+  });
+
   it('refuses a draft_match_schedule of 51 placements, before the tool runs', async () => {
     const res = await rpc('tools/call', {
       name: 'draft_match_schedule',
@@ -134,6 +147,7 @@ describe('the MCP tools that write, over HTTP', () => {
     const tournament = schema('draft_tournament');
     expect(Object.keys(tournament.properties ?? {}).sort()).toEqual([
       'event',
+      'format',
       'name',
       'ruleset',
       'slug',

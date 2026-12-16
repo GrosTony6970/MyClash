@@ -4,6 +4,7 @@
  * EN and FR, and Claude reads the same names. No id at any depth: Marie sees "LSW-P2-M04 on
  * Piste 2", never `matchId`. Types only, so no app ships code for them.
  */
+import type { FormatCardId } from './format-cards';
 
 /**
  * An id the Event does not have: a Match deleted since the draft was made, another Event's
@@ -48,6 +49,8 @@ export type ReadableDraftAction =
       slug?: string;
       weapon?: string;
       rulesetCode?: string;
+      /** The format card it is created on (S3); absent: none, or one no one knows. */
+      format?: FormatCardId;
     }
   | {
       kind: 'generate_pools';

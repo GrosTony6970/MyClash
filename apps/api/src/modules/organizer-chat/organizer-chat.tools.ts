@@ -1,4 +1,5 @@
 import type { ToolDefinition } from '../ai-providers/adapters/provider-adapter.interface';
+import { FORMAT_CARD_IDS } from '@myclash/types/tournament-format';
 
 /**
  * The chatbot's tool surface. READ tools auto-run inside the agent loop to
@@ -88,8 +89,18 @@ export const ORGANIZER_CHAT_TOOLS: ToolDefinition[] = [
   {
     name: 'create_tournament',
     description:
-      'Propose creating a new tournament in this event. Requires organizer confirmation before it is created.',
-    parameters: obj({ name: S, slug: S, weapon: S, rulesetCode: S }, ['name', 'slug']),
+      'Propose creating a new tournament in this event, on a format card (default pools-single: ' +
+      'Pools, then single elimination). Requires organizer confirmation before it is created.',
+    parameters: obj(
+      {
+        name: S,
+        slug: S,
+        weapon: S,
+        rulesetCode: S,
+        format: { type: 'string', enum: [...FORMAT_CARD_IDS] },
+      },
+      ['name', 'slug'],
+    ),
   },
   {
     name: 'generate_pools',

@@ -11,6 +11,7 @@ import {
   TEAM_CARDS,
   cardOf,
   formatUses,
+  isFormatCardId,
   phaseTypesOf,
   teamFormatIssue,
   withCard,
@@ -61,6 +62,15 @@ describe('cardOf', () => {
 
   it('the cuts, the ranking and the sizes are details of any card', () => {
     expect(cardOf({ ...DEFAULT_FORMAT, ranking: 'stage-first', poolSize: 6 })).toBe('pools-single');
+  });
+});
+
+describe('isFormatCardId', () => {
+  it('knows the six cards, and nothing else, Custom included', () => {
+    for (const { id } of FORMAT_CARDS) expect(isFormatCardId(id)).toBe(true);
+    for (const other of ['custom', 'round-robin', undefined, 3]) {
+      expect(isFormatCardId(other)).toBe(false);
+    }
   });
 });
 

@@ -45,6 +45,10 @@ export const FORMAT_CARDS: readonly FormatCard[] = Object.freeze([
 
 export const FORMAT_CARD_IDS: readonly FormatCardId[] = FORMAT_CARDS.map((c) => c.id);
 
+/** Whether a value (from a draft, a tool) names one of the six cards; Custom is none of them. */
+export const isFormatCardId = (value: unknown): value is FormatCardId =>
+  (FORMAT_CARD_IDS as readonly unknown[]).includes(value);
+
 /** The cards a team Tournament is offered: every mix a team can run, so no Custom. */
 export const TEAM_CARDS: readonly FormatCardId[] = ['pools-single', 'pools-only', 'bracket-only'];
 

@@ -7,6 +7,7 @@ import type {
   ReadablePool,
 } from '@myclash/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isFormatCardId } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 import { eventZone } from '../../common/event-clock';
 import { inListChunks } from '../../common/postgrest-in-list';
@@ -300,6 +301,7 @@ const NAMERS: Record<string, (a: Action, n: Names) => ReadableDraftAction> = {
     slug: plainText(a['slug']),
     weapon: plainText(a['weapon']),
     rulesetCode: plainText(a['rulesetCode']),
+    ...(isFormatCardId(a['format']) ? { format: a['format'] } : {}),
   }),
   generate_pools: (a, n) => ({
     kind: 'generate_pools',

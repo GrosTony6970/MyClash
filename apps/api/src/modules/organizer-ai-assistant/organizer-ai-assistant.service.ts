@@ -32,6 +32,12 @@ import { poolsDraftFault, poolsDraftNumbers } from './pools-draft-request';
 import { readableDraftActions } from './readable-draft';
 import { databaseFailed } from '../../common/database-failed';
 import { storedReason } from '../../common/log-reason';
+import {
+  DEFAULT_FORMAT,
+  FORMAT_CARD_IDS,
+  isFormatCardId,
+  withCard,
+} from '@myclash/types/tournament-format';
 
 type DraftStatus = 'draft' | 'ready' | 'failed' | 'applied' | 'rejected';
 
@@ -636,6 +642,10 @@ export class OrganizerAIAssistantService {
           slug: String(action['slug']),
           weapon: typeof action['weapon'] === 'string' ? action['weapon'] : undefined,
           rulesetCode: typeof action['rulesetCode'] === 'string' ? action['rulesetCode'] : 'TF_v1',
+          // The card the draft names (S3); none: "Pools, then single elimination".
+          format: isFormatCardId(action['format'])
+            ? withCard(DEFAULT_FORMAT, action['format'])
+            : undefined,
         },
         actorUserId,
       );
@@ -807,7 +817,9 @@ export class OrganizerAIAssistantService {
   private static readonly ACTION_CONTRACT: Record<OrganizerAIDraftType, string> = {
     tournament_config:
       '{"kind":"create_tournament","name":<string>,"slug":<lowercase-hyphenated string>,' +
-      '"weapon":<string, optional>,"rulesetCode":<string, optional, default "TF_v1">}',
+      '"weapon":<string, optional>,"rulesetCode":<string, optional, default "TF_v1">,' +
+      `"format":<one of ${FORMAT_CARD_IDS.map((id) => `"${id}"`).join('|')}, optional, ` +
+      'default "pools-single">}',
     pool_plan:
       '{"kind":"generate_pools","tournamentId":<string>, plus at least one of ' +
       '"poolCount":<number> or "targetSize":<number>; optional ' +
@@ -818,6 +830,7 @@ export class OrganizerAIAssistantService {
       '{"kind":"generate_bracket","tournamentId":<string>; optional ' +
       '"phaseType":"single_elim"|"double_elim","qualifyCount":<number>,' +
       '"bracketSize":<number>,"poolPhaseId":<string>. ' +
+      "No phaseType: the Tournament format's ending, refused when the format has no bracket. " +
       'A team tournament takes "single_elim" only, never "double_elim"}',
     schedule_grid:
       '{"kind":"schedule_match","matchId":<string>,"liceId":<string>,' +
@@ -832,6 +845,9 @@ export class OrganizerAIAssistantService {
     if (kind === 'create_tournament') {
       if (!this.nonEmpty(action['name'])) errors.push('Tournament name is required');
       if (!this.nonEmpty(action['slug'])) errors.push('Tournament slug is required');
+      if (action['format'] !== undefined && !isFormatCardId(action['format'])) {
+        errors.push(`Tournament format must be one of ${FORMAT_CARD_IDS.join(', ')}`);
+      }
     } else if (kind === 'generate_pools') {
       if (!this.nonEmpty(action['tournamentId']))
         errors.push('Pool draft tournamentId is required');

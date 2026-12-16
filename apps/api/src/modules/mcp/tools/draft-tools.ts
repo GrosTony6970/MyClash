@@ -31,6 +31,7 @@ import {
 import { registerDraftMatchSchedule } from './draft-match-schedule';
 import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
 import { readableTournamentIn, tournamentIdBySlug } from './readable-event';
+import { FORMAT_CARD_IDS, type FormatCardId } from '@myclash/types/tournament-format';
 
 /** A Tournament's code-level ruleset when Claude names none: the one `create_tournament` uses. */
 const DEFAULT_RULESET = 'TF_v1';
@@ -41,6 +42,8 @@ export interface DraftTournamentArgs {
   slug: string;
   weapon?: string;
   ruleset?: string;
+  /** A format card by its id (S3); none: "Pools, then single elimination". Never Custom. */
+  format?: FormatCardId;
 }
 
 /** A ruleset the Event's organisation cannot use refuses, as Create Tournament would. */
@@ -88,6 +91,7 @@ export async function draftTournament(
     slug: args.slug,
     ...(weapon === undefined ? {} : { weapon }),
     rulesetCode,
+    ...(args.format === undefined ? {} : { format: args.format }),
   };
   return saveDraft(gate, [action], caller, deps);
 }
@@ -315,7 +319,9 @@ export function registerDraftTools(server: McpServer, caller: McpCaller, deps: M
       description:
         'Draft a new Tournament at an Event (`event`, its slug): its `name`, a `slug` (lowercase ' +
         'letters, digits and hyphens, new in the Event), a `weapon` by its MyClash catalogue name ' +
-        'and a `ruleset` by its code (default TF_v1).' +
+        'and a `ruleset` by its code (default TF_v1). Its `format` is one of the format cards: ' +
+        `${FORMAT_CARD_IDS.join(', ')} (default pools-single: Pools, then single elimination); ` +
+        "a format of its own is built on the Tournament's Format tab, by the organiser." +
         DRAFT_NEXT,
       inputSchema: {
         event: slug,
@@ -323,6 +329,7 @@ export function registerDraftTools(server: McpServer, caller: McpCaller, deps: M
         slug: createTournamentSchema.shape.slug,
         weapon: z.string().min(1).max(200).optional(),
         ruleset: rulesetCodeSchema.min(1).optional(),
+        format: z.enum(FORMAT_CARD_IDS as [FormatCardId, ...FormatCardId[]]).optional(),
       },
       annotations: DRAFT_ANNOTATIONS,
     },
@@ -357,7 +364,8 @@ function registerDraftBracket(server: McpServer, caller: McpCaller, deps: McpToo
     {
       description:
         "Draft a Tournament's bracket: the Event slug (`event`), the Tournament slug " +
-        '(`tournament`), `phaseType` single_elim (the default) or double_elim, `qualifyCount` ' +
+        '(`tournament`), `phaseType` single_elim or double_elim (default: the ending of the ' +
+        'Tournament format), `qualifyCount` ' +
         '(the top fighters who go through, 2 or more; default every registered fighter) and ' +
         '`bracketSize` (a power of 2, up to 128). A team Tournament takes single_elim only. ' +
         'Refuses a Tournament that already has a bracket. ' +

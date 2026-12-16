@@ -37,6 +37,19 @@ beforeEach(() => {
   );
 });
 
+describe('draft_tournament on a format card (S3)', () => {
+  it('saves the card it names in its action, and none when it names none', async () => {
+    await run({ format: 'swiss-single' }).result;
+    expect(createDraftFromAction.mock.calls[0]?.[2]).toEqual([
+      expect.objectContaining({ kind: 'create_tournament', format: 'swiss-single' }),
+    ]);
+
+    createDraftFromAction.mockClear();
+    await run().result;
+    expect(createDraftFromAction.mock.calls[0]?.[2]?.[0]).not.toHaveProperty('format');
+  });
+});
+
 describe('draft_tournament saves one draft', () => {
   it('of one create_tournament action, from Claude, and answers it by name with its link', async () => {
     const { h, result } = run({ weapon: 'longsword' });

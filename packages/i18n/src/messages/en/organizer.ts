@@ -937,6 +937,39 @@ export const organizer = {
       lockedByPhase:
         'Delete the Pools and the bracket first: a tournament keeps its kind once it has Pools or a bracket.',
     },
+    /** S3: the format cards, each a title and one plain sentence (`format-card-words.ts`). */
+    formatCards: {
+      card: {
+        poolsSingle: {
+          title: 'Pools, then single elimination',
+          text: 'Everyone fights in Pools; the best go on to a bracket with a bronze bout.',
+        },
+        poolsDouble: {
+          title: 'Pools, then double elimination',
+          text: 'Everyone fights in Pools; the best go on to a bracket where a first loss is not the end.',
+        },
+        poolsOnly: {
+          title: 'Pools only',
+          text: 'Everyone fights in Pools; the ranking after the Pools is the result.',
+        },
+        swissSingle: {
+          title: 'Swiss, then single elimination',
+          text: 'Rounds of Swiss pairings, each against a fighter on the same score; the best go on to a bracket.',
+        },
+        bracketOnly: {
+          title: 'Bracket only',
+          text: 'A single elimination bracket from the start, seeded by rating or at random.',
+        },
+        twoRoundsSingle: {
+          title: 'Two pool rounds, then single elimination',
+          text: 'Two rounds of Pools, then the best go on to a bracket.',
+        },
+        custom: {
+          title: 'Custom',
+          text: 'Build your own: a start and an ending.',
+        },
+      },
+    },
     poolRounds: {
       refusal: {
         roundAboveFormat:
@@ -1819,6 +1852,7 @@ export const organizer = {
       slug: 'web address {slug}',
       weapon: 'weapon: {weapon}',
       ruleset: 'ruleset {ruleset}',
+      format: 'format: {format}',
       poolsOne: 'Make 1 Pool in {tournament}',
       poolsCount: 'Make {count} Pools in {tournament}',
       poolsSize: 'Make Pools of {size} fighters in {tournament}',

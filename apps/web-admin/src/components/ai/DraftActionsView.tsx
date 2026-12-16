@@ -11,6 +11,7 @@ import type {
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { nameOrUnknown } from '@myclash/ui';
+import { FORMAT_CARD_WORDS } from '@/lib/format-card-words';
 
 /**
  * A draft's actions in words, one line each (ruling 993): the assistant page and the chat's
@@ -51,21 +52,36 @@ const START: Intl.DateTimeFormatOptions = {
   minute: '2-digit',
 };
 
+/** A Tournament to create: its name, then each of its settings the draft names (S3: its card). */
+function createParts(
+  action: Extract<ReadableDraftAction, { kind: 'create_tournament' }>,
+  t: Translator,
+): string[] {
+  return [
+    action.name
+      ? t('organizer.aiAssistant.readable.createTournament', { name: action.name })
+      : t('organizer.aiAssistant.readable.createTournamentNoName'),
+    ...(action.slug ? [t('organizer.aiAssistant.readable.slug', { slug: action.slug })] : []),
+    ...(action.weapon
+      ? [t('organizer.aiAssistant.readable.weapon', { weapon: action.weapon })]
+      : []),
+    ...(action.rulesetCode
+      ? [t('organizer.aiAssistant.readable.ruleset', { ruleset: action.rulesetCode })]
+      : []),
+    ...(action.format
+      ? [
+          t('organizer.aiAssistant.readable.format', {
+            format: t(FORMAT_CARD_WORDS[action.format].title),
+          }),
+        ]
+      : []),
+  ];
+}
+
 function actionParts(action: ReadableDraftAction, t: Translator, bcp47: string): string[] {
   switch (action.kind) {
     case 'create_tournament':
-      return [
-        action.name
-          ? t('organizer.aiAssistant.readable.createTournament', { name: action.name })
-          : t('organizer.aiAssistant.readable.createTournamentNoName'),
-        ...(action.slug ? [t('organizer.aiAssistant.readable.slug', { slug: action.slug })] : []),
-        ...(action.weapon
-          ? [t('organizer.aiAssistant.readable.weapon', { weapon: action.weapon })]
-          : []),
-        ...(action.rulesetCode
-          ? [t('organizer.aiAssistant.readable.ruleset', { ruleset: action.rulesetCode })]
-          : []),
-      ];
+      return createParts(action, t);
     case 'generate_pools':
       return [
         poolsSentence(action, t),

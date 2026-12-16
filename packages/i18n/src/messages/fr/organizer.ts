@@ -946,6 +946,38 @@ export const organizer = {
       lockedByPhase:
         "Supprimez d'abord les poules et le tableau : un tournoi garde son type dès qu'il a des poules ou un tableau.",
     },
+    formatCards: {
+      card: {
+        poolsSingle: {
+          title: 'Poules, puis élimination simple',
+          text: 'Tout le monde tire en poules ; les meilleurs passent dans un tableau avec un combat pour la troisième place.',
+        },
+        poolsDouble: {
+          title: 'Poules, puis élimination double',
+          text: "Tout le monde tire en poules ; les meilleurs passent dans un tableau où une première défaite n'élimine pas.",
+        },
+        poolsOnly: {
+          title: 'Poules seules',
+          text: 'Tout le monde tire en poules ; le classement des poules est le résultat.',
+        },
+        swissSingle: {
+          title: 'Système suisse, puis élimination simple',
+          text: 'Des rondes de système suisse, chacun contre un combattant au même score ; les meilleurs passent dans un tableau.',
+        },
+        bracketOnly: {
+          title: 'Tableau seul',
+          text: 'Un tableau à élimination simple dès le départ, têtes de série par classement ou au hasard.',
+        },
+        twoRoundsSingle: {
+          title: 'Deux tours de poules, puis élimination simple',
+          text: 'Deux tours de poules, puis les meilleurs passent dans un tableau.',
+        },
+        custom: {
+          title: 'Personnalisé',
+          text: 'Composez le vôtre : un début et une fin.',
+        },
+      },
+    },
     poolRounds: {
       refusal: {
         roundAboveFormat:
@@ -1829,6 +1861,7 @@ export const organizer = {
       slug: 'adresse web {slug}',
       weapon: 'arme : {weapon}',
       ruleset: 'règlement {ruleset}',
+      format: 'format : {format}',
       poolsOne: 'Faire 1 poule dans {tournament}',
       poolsCount: 'Faire {count} poules dans {tournament}',
       poolsSize: 'Faire des poules de {size} combattants dans {tournament}',
