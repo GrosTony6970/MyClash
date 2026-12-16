@@ -105,11 +105,13 @@ function drawRecordOf(phase: PoolPhase | undefined) {
     field?: string[];
     tiePicks?: string[][];
     repeatedBouts?: number;
+    tiers?: { upper: string[]; lower: string[] };
   };
   return {
     field: draw.field ?? [],
     tiePicks: draw.tiePicks ?? [],
     repeatedBouts: draw.repeatedBouts ?? 0,
+    tiers: draw.tiers ?? null,
   };
 }
 
@@ -133,16 +135,18 @@ async function cutState(
     const cut = roundCut(after, at.format, at.round, at.out);
     return { ties: waitingTies(cut), agrees: null };
   }
-  const { field, tiePicks } = drawRecordOf(at.phase);
+  const { field, tiePicks, tiers } = drawRecordOf(at.phase);
+  // Who the draw put where (never the seats: a move-up changes them, not the draw).
+  const placed = tiers ?? { upper: field, lower: [] };
   const drawn = new Set(field);
   const out = new Set([...at.out].filter((id) => !drawn.has(id)));
   try {
     const cut = roundCut(after, at.format, at.round, out, tiePicks);
-    const now = cut.waiting === null ? [...cut.upper, ...cut.lower] : null;
-    return { ties: [], agrees: roundAgreement(field, now) };
+    const now = cut.waiting === null ? { upper: cut.upper, lower: cut.lower } : null;
+    return { ties: [], agrees: roundAgreement(placed, now, tiers !== null) };
   } catch (error) {
     if (!(error instanceof PickDoesNotFit)) throw error;
-    return { ties: [], agrees: roundAgreement(field, null) };
+    return { ties: [], agrees: roundAgreement(placed, null, tiers !== null) };
   }
 }
 

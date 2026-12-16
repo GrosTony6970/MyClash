@@ -251,6 +251,39 @@ describe('a Tournament of two pool rounds', () => {
     ]);
   });
 
+  // S2 part 3, Task 8: a corrected result moved Cleo Upper and Ben Lower after the draw.
+  it.each([
+    [
+      'en',
+      'Should go on: Cleo (Upper), Ben (Lower)',
+      'Should not go on: Ben (Upper), Cleo (Lower)',
+    ],
+    [
+      'fr',
+      'Devraient passer : Cleo (niveau supérieur), Ben (niveau inférieur)',
+      'Ne devraient pas passer : Ben (niveau supérieur), Cleo (niveau inférieur)',
+    ],
+  ] as const)(
+    'a drawn round that no longer agrees names each level (%s)',
+    async (locale, inn, out) => {
+      const agrees = {
+        agrees: false as const,
+        shouldBeIn: [
+          { entrantId: 'side-Cleo', tier: 'upper' as const },
+          { entrantId: 'side-Ben', tier: 'lower' as const },
+        ],
+        shouldNotBeIn: [
+          { entrantId: 'side-Ben', tier: 'upper' as const },
+          { entrantId: 'side-Cleo', tier: 'lower' as const },
+        ],
+      };
+      serve({ round2: round2({ state: 'drawn', agrees }) });
+      await openPage('round=2', locale);
+      expect(text()).toContain(inn);
+      expect(text()).toContain(out);
+    },
+  );
+
   it('drawn by another meanwhile: says so, and reads the round again', async () => {
     const DRAW = 'POST /api/v1/tournaments/t1/pool-rounds/2/draw';
     serve({ writes: { [DRAW]: [failed('round_already_drawn')] } });

@@ -109,7 +109,13 @@ export interface PoolRoundTie {
  * of names, never by time, so a round 1 reopened and ended the same says nothing.
  */
 export type PoolRoundAgreement =
-  { agrees: true } | { agrees: false; shouldBeIn: string[]; shouldNotBeIn: string[] };
+  { agrees: true } | { agrees: false; shouldBeIn: PoolRoundSeat[]; shouldNotBeIn: PoolRoundSeat[] };
+
+/** A Fighter where a round puts her (S2 part 3): her level, or null in a round without levels. */
+export interface PoolRoundSeat {
+  entrantId: string;
+  tier: PoolTier | null;
+}
 
 /** One pool round of the format, as `GET /tournaments/:id/pool-rounds` answers it. */
 export interface PoolRoundState {

@@ -1,12 +1,13 @@
 'use client';
 
 import { useI18n } from '@myclash/next-i18n/client';
-import type { PoolRoundState } from '@myclash/types/tournament-format';
+import type { PoolRoundSeat, PoolRoundState } from '@myclash/types/tournament-format';
 
 /**
  * What a round says beside its Pools (S2 part 2, Task 16): a drawn round that no longer agrees with
- * the results of the round before (spec, call 5), its bouts between Fighters who already met, and
- * its bouts with no time. Notes: they block nothing.
+ * the results of the round before (spec, call 5), each Fighter with her level in a round with
+ * levels (S2 part 3), its bouts between Fighters who already met, and its bouts with no time.
+ * Notes: they block nothing.
  */
 export function RoundNotices({
   state,
@@ -16,7 +17,13 @@ export function RoundNotices({
   nameOf: (entrantId: string) => string;
 }) {
   const { t } = useI18n();
-  const names = (ids: readonly string[]) => ids.map(nameOf).join(', ');
+  const nameIn = ({ entrantId, tier }: PoolRoundSeat) => {
+    const name = nameOf(entrantId);
+    if (tier === 'upper') return t('organizer.pools.rounds.seatInTier.upper', { name });
+    if (tier === 'lower') return t('organizer.pools.rounds.seatInTier.lower', { name });
+    return name;
+  };
+  const names = (seats: readonly PoolRoundSeat[]) => seats.map(nameIn).join(', ');
   const agrees = state.agrees;
   return (
     <>

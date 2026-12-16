@@ -3333,6 +3333,7 @@ export const organizer = {
         'Le tour {round} ne correspond plus aux résultats du tour {before}. Tirez-le à nouveau pour suivre les résultats.',
       shouldBeIn: 'Devraient passer : {names}',
       shouldNotBeIn: 'Ne devraient pas passer : {names}',
+      seatInTier: { upper: '{name} (niveau supérieur)', lower: '{name} (niveau inférieur)' },
       repeated: 'Assauts entre combattants qui se sont déjà affrontés : {count}.',
       noTime: 'Assauts sans horaire : {codes}.',
       drawnMeanwhile: 'Le tour {round} a été tiré entre-temps. La page le montre maintenant.',

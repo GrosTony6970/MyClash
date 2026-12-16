@@ -3360,6 +3360,8 @@ export const organizer = {
         'Round {round} no longer agrees with the results of round {before}. Draw it again to follow the results.',
       shouldBeIn: 'Should go on: {names}',
       shouldNotBeIn: 'Should not go on: {names}',
+      /** A Fighter of the notice in a round with levels (S2 part 3). */
+      seatInTier: { upper: '{name} (Upper)', lower: '{name} (Lower)' },
       repeated: 'Bouts between Fighters who already met: {count}.',
       noTime: 'Bouts with no time: {codes}.',
       drawnMeanwhile: 'Round {round} was drawn meanwhile. The page shows it now.',

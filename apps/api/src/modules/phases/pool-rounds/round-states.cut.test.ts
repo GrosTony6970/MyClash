@@ -99,7 +99,56 @@ describe('a drawn round', () => {
 
   it('a corrected result put Cleo above Ben: no longer agrees, and says who', async () => {
     const state = await stateOf(drawn(['ann', 'ben']), after(false, ['ann', 'cleo', 'ben', 'dan']));
-    expect(state.agrees).toEqual({ agrees: false, shouldBeIn: ['cleo'], shouldNotBeIn: ['ben'] });
+    expect(state.agrees).toEqual({
+      agrees: false,
+      shouldBeIn: [{ entrantId: 'cleo', tier: null }],
+      shouldNotBeIn: [{ entrantId: 'ben', tier: null }],
+    });
+  });
+
+  // S2 part 3, Task 8: Ann goes Upper, everyone else of round 1 Lower.
+  describe('with levels', () => {
+    const tiered = {
+      ...TWO,
+      cuts: [{ goOn: 1, by: 'overall', tiers: { lower: null, back: { way: 'places' } } }],
+    };
+    const stateWith = async (draw: object, ranking: RankingAfter) =>
+      (
+        await poolRoundStates(
+          db({ drawn_at: '2026-12-19T13:00:00Z', draw }, registered, tiered).service as never,
+          async () => ranking,
+          T,
+        )
+      )[1]!;
+    const record = (upper: string[], lower: string[]) => ({
+      field: [...upper, ...lower],
+      tiePicks: [],
+      repeatedBouts: 0,
+      tiers: { upper, lower },
+    });
+
+    it('drawn with the levels of now: it agrees, whatever the seats say since (a move-up)', async () => {
+      const state = await stateWith(record(['ann'], ['ben', 'cleo', 'dan']), after());
+      expect(state.agrees).toEqual({ agrees: true });
+    });
+
+    it('a corrected result put Ben Upper: it disagrees, naming the levels', async () => {
+      const state = await stateWith(
+        record(['ann'], ['ben', 'cleo', 'dan']),
+        after(false, ['ben', 'ann', 'cleo', 'dan']),
+      );
+      expect(state.agrees).toEqual({
+        agrees: false,
+        shouldBeIn: [
+          { entrantId: 'ben', tier: 'upper' },
+          { entrantId: 'ann', tier: 'lower' },
+        ],
+        shouldNotBeIn: [
+          { entrantId: 'ann', tier: 'upper' },
+          { entrantId: 'ben', tier: 'lower' },
+        ],
+      });
+    });
   });
 
   it('a tie decided by the stored pick still agrees', async () => {
