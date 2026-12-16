@@ -24,6 +24,8 @@ export interface Team {
   name: string;
   /** The team page's address part (`/team/<slug>`). */
   slug: string;
+  /** Its number of slots (`TEAM_SIZE` unless the caller asked for another). */
+  size: number;
   seed: number | null;
   logo_url: string | null;
 }
