@@ -53,18 +53,22 @@ async function readFormat(tournamentId: string) {
     apiRequest<Record<string, unknown>>(apiUrl, `/api/v1/tournaments/${tournamentId}`),
     apiRequest<PoolRoundState[]>(apiUrl, `/api/v1/tournaments/${tournamentId}/pool-rounds`),
   ]);
-  if (!tournament.ok || !rounds.ok) return null;
+  if (!tournament.ok) return null;
   const stored = formatOrDamaged(tournament.data['format_json']);
+  // Ruling 69: the rounds of a damaged format cannot be read either (the API answers 500), and the
+  // repair needs none: nothing is closed, and a round in the way refuses the save in words.
+  const damaged = stored === 'damaged';
+  if (!damaged && !rounds.ok) return null;
   return {
     team: tournament.data['entrant_kind'] === 'team',
     // Ruling 69: a damaged one starts from the default; nothing is stored until she saves.
-    format: stored === 'damaged' ? DEFAULT_FORMAT : stored,
-    saved: stored === 'damaged' ? null : stored,
+    format: damaged ? DEFAULT_FORMAT : stored,
+    saved: damaged ? null : stored,
     phases: {
       types: tournament.data['phase_types'],
       bracket: tournament.data['bracket'],
     } as PhasesNow,
-    closed: closedParts(rounds.data),
+    closed: rounds.ok && !damaged ? closedParts(rounds.data) : OPEN,
   };
 }
 

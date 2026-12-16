@@ -2,7 +2,7 @@ import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 import * as ApiClient from '@myclash/api-client';
-import { EVENTS_READ, type } from '../../../archived-page.fixtures';
+import { EVENTS_READ, FAILED_READ, type } from '../../../archived-page.fixtures';
 import { isClosed, POOL_ROUND_ONE } from './page.fixtures';
 import { control, openTab, TOURNAMENT, type OpenedTab } from './page.rules.fixtures';
 
@@ -298,9 +298,10 @@ describe('a bracket not started, and a format without it', () => {
 // Ruling 69: a stored format that cannot be read is said, and a new one saved replaces it.
 describe('a stored format that cannot be read', () => {
   it('says so; the default card, saved, replaces it', async () => {
+    // The API cannot read its rounds either: their read fails (found on the stack).
     opened = await openTab('format', {
-      ...NO_PHASES,
       row: { phase_types: [], format_json: { poolRounds: 9 } },
+      reads: { [ROUNDS]: FAILED_READ },
     });
     expect(said()).toContain("This tournament's stored format cannot be read.");
     expect((control(SIX[0]!) as HTMLInputElement).checked).toBe(true);
