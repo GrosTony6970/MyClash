@@ -971,6 +971,11 @@
       "hits": 13,
       "why": "0318's `write_pool_round` again (a drawn bout's two Registrations written, a named bout read to replace it), plus a refusal of a Pool or bout of another round; pool rounds are for individual Tournaments only (0313), so a round's bout names no team"
     },
+    "packages/db/migrations/0320_pool_tiers.sql": {
+      "verdict": "individual-only",
+      "hits": 13,
+      "why": "S2 part 3: 0319's `write_pool_round` again (a drawn bout's two Registrations written, a named bout read to replace it) and 0315's `prepare_pool_round` (bouts with no side), each now writing a Pool's tier; pool rounds are for individual Tournaments only (0313), so a round's bout names no team"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,

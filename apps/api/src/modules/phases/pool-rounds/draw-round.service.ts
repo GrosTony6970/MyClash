@@ -264,7 +264,7 @@ function drawInto(
     keepClubsApart: dto.keepClubsApart,
     seed,
   });
-  const targets = sizes.map((size, i) => ({ size, entrantIds: draw.pools[i]! }));
+  const targets = sizes.map((size, i) => ({ size, entrantIds: draw.pools[i]!, tier: null }));
   const record: DrawRecord = {
     how: dto.how,
     keepMetApart: dto.keepMetApart,

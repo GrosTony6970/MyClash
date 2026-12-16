@@ -1,4 +1,5 @@
 import { bergerSchedule } from '@myclash/rules/scheduling';
+import type { PoolTier } from '@myclash/types/tournament-format';
 
 /**
  * The writes that make a pool round's Pools what they should be (S2 part 2, Task 10): the one
@@ -20,6 +21,8 @@ export interface RoundPool {
   poolId: string;
   name: string;
   sortOrder: number;
+  /** Its level (0320); null: a round without levels. */
+  tier: PoolTier | null;
   bouts: ReadonlyArray<{ boutId: string; label: string }>;
 }
 
@@ -27,6 +30,7 @@ export interface RoundPool {
 export interface RoundTarget {
   size: number;
   entrantIds: string[] | null;
+  tier: PoolTier | null;
 }
 
 export interface RoundWrites {
@@ -39,6 +43,7 @@ export interface RoundWrites {
     poolId: string | null;
     name: string;
     sortOrder: number;
+    tier: PoolTier | null;
     /** The Pool's seats in order, written whole; null: not written (a preparation). */
     members: string[] | null;
     removeBouts: string[];
@@ -76,6 +81,7 @@ export function planRoundWrites(
       poolId: kept?.poolId ?? null,
       name: kept && !NUMBERED.test(kept.name) ? kept.name : `Pool ${number}`,
       sortOrder: number - 1,
+      tier: pool.tier,
       members: seats ? [...seats] : null,
       removeBouts: bouts.slice(berger.length).map((bout) => bout.boutId),
       bouts: berger.map((pair, b) => ({
@@ -90,5 +96,39 @@ export function planRoundWrites(
     plannedBouts: sorted.flatMap((pool) => pool.bouts.map((bout) => bout.boutId)),
     removePools: sorted.slice(wanted.length).map((pool) => pool.poolId),
     pools,
+  };
+}
+
+/**
+ * The plan of a round with levels (S2 part 3, Task 4): each level against ITS OWN prepared Pools,
+ * Upper first, the Lower Pools numbered on after the Upper ones (decision 30), the two plans joined
+ * into one write. So an Upper level drawn into fewer Pools drops an Upper Pool and never turns one
+ * into a Lower Pool with its piste, time and referees. A Pool with no level, prepared before the
+ * levels were turned on, counts as Upper, so the plan still names every Pool of the round and the
+ * writer never answers `stale` for it. A round without levels is `planRoundWrites`.
+ */
+export function planTierWrites(
+  now: readonly RoundPool[],
+  target: readonly RoundTarget[],
+  firstNumber: number,
+): RoundWrites {
+  if (target.every((pool) => pool.tier === null)) return planRoundWrites(now, target, firstNumber);
+  const lowerOf = (tier: PoolTier | null) => tier === 'lower';
+  const upper = planRoundWrites(
+    now.filter((pool) => !lowerOf(pool.tier)),
+    target.filter((pool) => !lowerOf(pool.tier)),
+    firstNumber,
+  );
+  const lower = planRoundWrites(
+    now.filter((pool) => lowerOf(pool.tier)),
+    target.filter((pool) => lowerOf(pool.tier)),
+    firstNumber + upper.pools.length,
+  );
+  const sorted = [...now].sort((a, b) => a.sortOrder - b.sortOrder);
+  return {
+    plannedPools: sorted.map((pool) => pool.poolId),
+    plannedBouts: sorted.flatMap((pool) => pool.bouts.map((bout) => bout.boutId)),
+    removePools: [...upper.removePools, ...lower.removePools],
+    pools: [...upper.pools, ...lower.pools],
   };
 }

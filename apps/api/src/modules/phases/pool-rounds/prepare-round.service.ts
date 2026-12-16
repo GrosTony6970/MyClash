@@ -62,6 +62,7 @@ export class PrepareRoundService {
         const pools = sizes.map((size, i) => ({
           name: `Pool ${first + i}`,
           sort_order: first - 1 + i,
+          tier: null,
           labels: bergerSchedule(size, { liceLabel: '1', poolLabel: String(first + i) }).map(
             (bout) => bout.label,
           ),
@@ -69,7 +70,7 @@ export class PrepareRoundService {
         return (await preparePoolRound(db, { tournamentId, round, pools, matchRulesId })).phaseId;
       }
       if (isDrawn(phase)) throw roundAlreadyDrawn(round);
-      const targets = sizes.map((size) => ({ size, entrantIds: null }));
+      const targets = sizes.map((size) => ({ size, entrantIds: null, tier: null }));
       const writes = planRoundWrites(await roundPoolsOf(db, phase.id), targets, first);
       const answer = await writePoolRound(db, {
         phaseId: phase.id,

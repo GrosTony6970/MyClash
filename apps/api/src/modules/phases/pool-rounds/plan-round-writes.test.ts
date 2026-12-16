@@ -4,14 +4,21 @@
  */
 import { describe, expect, it } from 'vitest';
 import { bergerSchedule } from '@myclash/rules/scheduling';
-import { planRoundWrites, type RoundPool } from './plan-round-writes';
+import type { PoolTier } from '@myclash/types/tournament-format';
+import { planRoundWrites, planTierWrites, type RoundPool } from './plan-round-writes';
 
 /** A prepared Pool of `size` Fighters, numbered `number`, with its bouts. */
-function prepared(number: number, size: number, name = `Pool ${number}`): RoundPool {
+function prepared(
+  number: number,
+  size: number,
+  name = `Pool ${number}`,
+  tier: PoolTier | null = null,
+): RoundPool {
   return {
     poolId: `pool-${number}`,
     name,
     sortOrder: number - 1,
+    tier,
     bouts: bergerSchedule(size, { liceLabel: '1', poolLabel: String(number) }).map((bout, i) => ({
       boutId: `p${number}-b${i + 1}`,
       label: bout.label,
@@ -19,7 +26,7 @@ function prepared(number: number, size: number, name = `Pool ${number}`): RoundP
   };
 }
 
-const sizes = (...list: number[]) => list.map((size) => ({ size, entrantIds: null }));
+const sizes = (...list: number[]) => list.map((size) => ({ size, entrantIds: null, tier: null }));
 
 describe('planRoundWrites', () => {
   it('the same sizes: every Pool and bout kept, nothing written but what is there', () => {
@@ -77,7 +84,7 @@ describe('planRoundWrites', () => {
   it('a draw writes the seats, and each bout takes its Berger pair, home red, away blue', () => {
     const plan = planRoundWrites(
       [prepared(5, 3)],
-      [{ size: 3, entrantIds: ['ann', 'bob', 'cy'] }],
+      [{ size: 3, entrantIds: ['ann', 'bob', 'cy'], tier: null }],
       5,
     );
     const pool = plan.pools[0]!;
@@ -99,5 +106,64 @@ describe('planRoundWrites', () => {
   it('a Pool that would hold fewer than 2 goes', () => {
     const plan = planRoundWrites([prepared(5, 4), prepared(6, 4)], sizes(4, 1), 5);
     expect(plan.removePools).toEqual(['pool-6']);
+  });
+
+  // S2 part 3: a Pool stores its level (0320).
+  it("writes each Pool's tier", () => {
+    const targets = [
+      { size: 4, entrantIds: null, tier: 'upper' as const },
+      { size: 4, entrantIds: null, tier: 'lower' as const },
+    ];
+    expect(planRoundWrites([], targets, 5).pools.map((p) => p.tier)).toEqual(['upper', 'lower']);
+  });
+});
+
+/**
+ * Each level against its own prepared Pools (S2 part 3, Task 4; cold review pass 2): Marie
+ * prepared Pools 5 and 6 Upper, 7 and 8 Lower. Withdrawals leave the Upper level one Pool.
+ */
+describe('planTierWrites', () => {
+  const NOW = [
+    prepared(5, 4, 'Pool 5', 'upper'),
+    prepared(6, 4, 'Pool 6', 'upper'),
+    prepared(7, 4, 'Pool 7', 'lower'),
+    prepared(8, 4, 'Pool 8', 'lower'),
+  ];
+  const target = (size: number, tier: PoolTier) => ({ size, entrantIds: null, tier });
+
+  it('Upper into 1 Pool: Pool 6 goes, Pools 7 and 8 keep their bouts and become 6 and 7', () => {
+    const plan = planTierWrites(
+      NOW,
+      [target(5, 'upper'), target(4, 'lower'), target(4, 'lower')],
+      5,
+    );
+    expect(plan.removePools).toEqual(['pool-6']);
+    expect(plan.pools.map((p) => [p.poolId, p.name, p.tier])).toEqual([
+      ['pool-5', 'Pool 5', 'upper'],
+      ['pool-7', 'Pool 6', 'lower'],
+      ['pool-8', 'Pool 7', 'lower'],
+    ]);
+    // Pool 7, now 6, keeps its bouts (their pistes, times and referees), relabelled.
+    expect(plan.pools[1]!.bouts.map((b) => b.boutId)).toEqual(NOW[2]!.bouts.map((b) => b.boutId));
+    expect(plan.pools[1]!.bouts[0]!.label).toMatch(/^L1-P6-/);
+    // The plan names the whole round, so the writer's `stale` check holds.
+    expect(plan.plannedPools).toEqual(['pool-5', 'pool-6', 'pool-7', 'pool-8']);
+    expect(plan.plannedBouts).toHaveLength(24);
+  });
+
+  it('a Pool prepared before the levels counts as Upper (pass 3)', () => {
+    const now = [prepared(5, 4), prepared(6, 4)];
+    const plan = planTierWrites(now, [target(4, 'upper'), target(4, 'lower')], 5);
+    expect(plan.pools.map((p) => [p.poolId, p.tier])).toEqual([
+      ['pool-5', 'upper'],
+      [null, 'lower'],
+    ]);
+    expect(plan.removePools).toEqual(['pool-6']);
+    expect(plan.plannedPools).toEqual(['pool-5', 'pool-6']);
+  });
+
+  it('a round without levels plans as planRoundWrites', () => {
+    const now = [prepared(5, 6), prepared(6, 6)];
+    expect(planTierWrites(now, sizes(6, 5), 5)).toEqual(planRoundWrites(now, sizes(6, 5), 5));
   });
 });

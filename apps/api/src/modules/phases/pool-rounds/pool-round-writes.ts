@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { PoolRound } from '@myclash/types/tournament-format';
+import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import { databaseFailed, isUniqueViolation } from '../../../common/database-failed';
 import type { RoundPool, RoundWrites } from './plan-round-writes';
 
@@ -15,7 +15,7 @@ export async function preparePoolRound(
   args: {
     tournamentId: string;
     round: PoolRound;
-    pools: Array<{ name: string; sort_order: number; labels: string[] }>;
+    pools: Array<{ name: string; sort_order: number; labels: string[]; tier: PoolTier | null }>;
     matchRulesId: string;
   },
 ): Promise<{ phaseId: string; poolIds: string[] }> {
@@ -83,6 +83,7 @@ interface PoolRow {
   id: string;
   name: string;
   sort_order: number | null;
+  tier: PoolTier | null;
   matches: Array<{ id: string; match_number_label: string | null }> | null;
 }
 
@@ -90,7 +91,7 @@ interface PoolRow {
 export async function roundPoolsOf(db: SupabaseClient, phaseId: string): Promise<RoundPool[]> {
   const { data, error } = await db
     .from('pools')
-    .select('id, name, sort_order, matches(id, match_number_label)')
+    .select('id, name, sort_order, tier, matches(id, match_number_label)')
     .eq('phase_id', phaseId)
     .order('sort_order', { ascending: true });
   if (error) throw databaseFailed('the read of pools', error);
@@ -98,6 +99,7 @@ export async function roundPoolsOf(db: SupabaseClient, phaseId: string): Promise
     poolId: row.id,
     name: row.name,
     sortOrder: row.sort_order ?? 0,
+    tier: row.tier ?? null,
     bouts: (row.matches ?? []).map((bout) => ({
       boutId: bout.id,
       label: bout.match_number_label ?? '',
