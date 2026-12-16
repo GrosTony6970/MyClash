@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
+import { poolNameWithTier } from '@/lib/pool-tier-name';
 import type { PersonContext, PersonContextFinalRank, PersonContextMatch } from './personContext';
 
 function Field({ label, value }: { label: string; value: string }) {
@@ -160,7 +161,12 @@ export function PersonContextDetails({
             </span>
           )}
           <Field label={t('publicApp.me.people.ctxTournament')} value={ctx.tournament.name} />
-          {ctx.poolName && <Field label={t('publicApp.me.people.ctxPool')} value={ctx.poolName} />}
+          {ctx.poolName && (
+            <Field
+              label={t('publicApp.me.people.ctxPool')}
+              value={poolNameWithTier(ctx.poolName, ctx.poolTier, t)}
+            />
+          )}
           {ctx.rank !== null && (
             <Field label={t('publicApp.me.people.ctxRank')} value={`#${ctx.rank}`} />
           )}

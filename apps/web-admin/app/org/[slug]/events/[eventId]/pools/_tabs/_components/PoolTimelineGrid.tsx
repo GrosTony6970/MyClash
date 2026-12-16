@@ -27,6 +27,7 @@ import { blockTint, resolveBlockAccent } from '@myclash/types';
 import { CollapsibleSection } from '@myclash/ui';
 import { groupPoolsByTimeslot } from '../../../referees/_components/group-pools-by-timeslot';
 import { useI18n } from '@myclash/next-i18n/client';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import { poolWithRound } from '@/lib/pool-round-label';
 import { buildTimelineDays, type TimelineDayGroup, type TimelineRow } from './timeline-days';
 import { rememberCollapsed, rememberedCollapsed } from './timeline-collapse';
@@ -41,6 +42,8 @@ export interface TimelinePool {
   liceName: string | null;
   /** Its pool round (S2 part 2); none reads as round 1. */
   round?: number | null;
+  /** Its level in a round with levels (S2 part 3); null or absent otherwise. */
+  tier?: PoolTier | null;
   /** Filled slot count for the badge (`X/Y`). 0 when board not loaded yet. */
   filledSlotCount: number;
   totalSlotCount: number;
@@ -276,7 +279,9 @@ function PoolCard({
       ].join(' ')}
       title={`${pool.tournamentName} - ${pool.name}`}
     >
-      <p className="font-semibold text-foreground">{poolWithRound(pool.name, pool.round, t)}</p>
+      <p className="font-semibold text-foreground">
+        {poolWithRound(pool.name, pool.round, t, pool.tier)}
+      </p>
       <p className="text-[10px] text-muted">{pool.tournamentName}</p>
       <div className="mt-1 flex items-center justify-between gap-2 text-[10px]">
         {pool.liceName && <span className="text-muted">{pool.liceName}</span>}

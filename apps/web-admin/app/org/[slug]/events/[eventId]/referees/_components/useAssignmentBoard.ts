@@ -21,6 +21,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import type { AssignmentBoardMember } from '@myclash/types/pool-standings';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import { getPublicApiUrl } from '@/lib/api-url';
 import type { PickerReason } from '@/lib/referee-reasons';
 import { postAssignment, type AssignAnswer } from './assign-referee';
@@ -76,6 +77,8 @@ export interface AssignmentBoardPool {
   kind?: 'pool' | 'swiss' | 'bracket' | 'finals';
   /** A Pool's pool round (0313); none reads as round 1. */
   poolRound?: number;
+  /** A Pool's level in a round with levels (S2 part 3); null or absent otherwise. */
+  poolTier?: PoolTier | null;
   /** Every bout the unit covers. A Swiss (round × piste) unit wraps several. */
   matchIds?: string[];
   /** Swiss units only: which round, and its id (for the per-round bulk clear). */

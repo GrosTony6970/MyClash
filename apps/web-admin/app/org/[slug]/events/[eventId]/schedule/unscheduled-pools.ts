@@ -18,6 +18,7 @@ export function unscheduledPoolsOf(unscheduled: readonly ScheduleMatch[]): Unsch
         poolId: m.poolId,
         poolName: m.poolName,
         poolRound: m.poolRound ?? 1,
+        poolTier: m.poolTier ?? null,
         tournamentName: m.tournamentName,
         matchIds: [m.id],
       });

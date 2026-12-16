@@ -25,7 +25,7 @@ import { openPrintWindow } from '@/lib/print-window';
 import { ALL_TOURNAMENTS } from '@/lib/tournament-choice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { useI18n } from '@myclash/next-i18n/client';
-import type { RoundNamer } from './build-print-data';
+import type { PoolTitle, RoundNamer } from './build-print-data';
 import { packInput } from './pack-input';
 import { poolWithRound } from '@/lib/pool-round-label';
 import { printRoundName } from './print-round-name';
@@ -176,8 +176,8 @@ export default function PrintPackPage() {
   const labels = useMemo(() => sheetLabels(t), [t]);
 
   const roundName = useCallback<RoundNamer>((round, shape) => printRoundName(round, shape, t), [t]);
-  const poolTitle = useCallback(
-    (name: string, round: number) => poolWithRound(name, round, t),
+  const poolTitle = useCallback<PoolTitle>(
+    (name, round, tier) => poolWithRound(name, round, t, tier),
     [t],
   );
   // The pool rounds the packs hold: a choice only when there are several.

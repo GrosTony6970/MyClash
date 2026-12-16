@@ -21,6 +21,8 @@ import {
   statusLabel,
 } from '@myclash/ui';
 import { createTranslator, type Locale } from '@myclash/i18n/runtime';
+import type { PoolTier } from '@myclash/types/tournament-format';
+import { poolNameWithTier } from '@/lib/pool-tier-name';
 import { messages } from '@myclash/i18n/public';
 import { localeToBcp47 } from '@myclash/time';
 import type { SideSeat } from '@myclash/types/pool-standings';
@@ -63,6 +65,8 @@ interface Pool {
   name: string;
   /** Its pool round (S2 part 2): a later round with no seat yet is prepared, its names to come. */
   round?: number;
+  /** Its level in a round with levels (S2 part 3); null or absent otherwise. */
+  tier?: PoolTier | null;
   members: PoolMember[];
   referees: PoolReferee[];
   /** Piste (lice) + start time, derived from the pool's matches. */
@@ -198,7 +202,7 @@ export function PoolsCompositionView({
                   />
                   <header className="flex items-baseline justify-between gap-3 border-b border-border px-4 py-3 pl-5">
                     <h3 className={`font-display text-lg font-semibold sm:text-xl ${titleClass}`}>
-                      {pool.name}
+                      {poolNameWithTier(pool.name, pool.tier, t)}
                     </h3>
                     <span className="flex items-center gap-3">
                       {pool.liceName && (

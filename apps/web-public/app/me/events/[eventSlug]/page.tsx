@@ -26,6 +26,7 @@ import {
   teamSeatLabel,
 } from '@/components/me/overview-rows';
 import type { MyEvent, MyEventTournament } from '@/components/me/types';
+import { poolNameWithTier } from '@/lib/pool-tier-name';
 
 type TFn = ReturnType<typeof useI18n>['t'];
 
@@ -171,7 +172,7 @@ function OverviewContent({ myEvent }: { myEvent: MyEvent }) {
                   </div>
                   {tr.poolName && (
                     <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent">
-                      {tr.poolName}
+                      {poolNameWithTier(tr.poolName, tr.poolTier, t)}
                     </span>
                   )}
                   {tr.swissRoundCount !== null && tr.swissRoundCount > 0 && (

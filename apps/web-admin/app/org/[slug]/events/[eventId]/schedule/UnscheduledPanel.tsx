@@ -200,7 +200,7 @@ export function UnscheduledPanel({
                     <GroupChip
                       key={pool.poolId}
                       tone="pool"
-                      label={poolWithRound(pool.poolName, pool.poolRound, t)}
+                      label={poolWithRound(pool.poolName, pool.poolRound, t, pool.poolTier)}
                       sublabel={t('organizer.schedulePage.grid.groupChipSub', {
                         tournament: pool.tournamentName ?? '',
                         count: pool.matchIds.length,
@@ -209,7 +209,7 @@ export function UnscheduledPanel({
                         count: pool.matchIds.length,
                       })}
                       selectAria={t('organizer.schedulePage.grid.selectAria', {
-                        label: poolWithRound(pool.poolName, pool.poolRound, t),
+                        label: poolWithRound(pool.poolName, pool.poolRound, t, pool.poolTier),
                       })}
                       ticked={tickedKeys.has(`pool:${pool.poolId}`)}
                       onToggleTicked={() => onToggleTicked(`pool:${pool.poolId}`)}

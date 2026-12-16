@@ -11,6 +11,7 @@
  * what `/events/:eventId/programme` returns.
  */
 
+import type { PoolTier } from '@myclash/types/tournament-format';
 import type { HeaderRunRest } from './compute-header-runs';
 
 export interface Lice {
@@ -100,6 +101,8 @@ export interface UnscheduledPool {
   poolName: string;
   /** Its pool round (S2 part 2); a bout of before the rounds reads as round 1. */
   poolRound: number;
+  /** Its level in a round with levels (S2 part 3), null in any other. */
+  poolTier: PoolTier | null;
   tournamentName: string | null;
   matchIds: string[];
 }
@@ -160,6 +163,8 @@ export interface ScheduleMatch {
    * Swiss or bracket bout; absent from an answer of before the rounds, which reads as round 1.
    */
   poolRound?: number | null;
+  /** That Pool's level in a round with levels (S2 part 3); null or absent otherwise. */
+  poolTier?: PoolTier | null;
   /** The bout's Phase: a Swiss or bracket phase is one block on the person check. */
   phaseId: string | null;
   /** The bout's Tournament: its Pool-phase bars (`PoolBarRow`) are keyed by it. */

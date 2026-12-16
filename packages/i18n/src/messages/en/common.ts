@@ -11,6 +11,12 @@ export const common = {
     notFinal: 'not final',
     someGoOn: 'some of these go on',
   },
+  // A Pool's level in a round with levels (S2 part 3), beside its name: "Pool 7 · Lower".
+  poolTier: {
+    upper: 'Upper',
+    lower: 'Lower',
+    named: '{pool} · {tier}',
+  },
   // The structured failures `apiRequest` returns, mapped to a sentence by
   // failureMessage() in each app's src/lib/api-failure.ts. Here rather than in
   // one app's namespace because `common` is the one namespace every surface

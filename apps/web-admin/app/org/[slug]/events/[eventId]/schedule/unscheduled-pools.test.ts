@@ -35,4 +35,13 @@ describe("the schedule's unscheduled Pools", () => {
       ['Sabre', 1, 'Pool 1'],
     ]);
   });
+
+  // S2 part 3, Task 14: the block names its Pool's level.
+  it("each block carries its Pool's level, none for a Pool with no level", () => {
+    const pools = unscheduledPoolsOf([{ ...bout(7, 2), poolTier: 'lower' }, bout(1)]);
+    expect(pools.map((p) => [p.poolName, p.poolTier])).toEqual([
+      ['Pool 1', null],
+      ['Pool 7', 'lower'],
+    ]);
+  });
 });

@@ -14,6 +14,7 @@
  */
 import type { BracketRefereeWire, TournamentBracketSlotWire } from '@myclash/types/bracket-side';
 import { sideKey } from '@myclash/types/side-key';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import type { PrintBracketRound, PrintLabels, PrintMatch, PrintPool } from './print-types';
 
 export interface ApiPoolMatch {
@@ -35,11 +36,16 @@ export interface ApiPoolMatch {
   referees: Array<{ refereeName: string }>;
 }
 
+/** A Pool's title on the sheets: its name, its round and its level (`poolWithRound`). */
+export type PoolTitle = (name: string, round: number, tier: PoolTier | null) => string;
+
 export interface ApiPoolWithMatches {
   poolId: string;
   poolName: string;
   /** Its pool round (0313); none reads as round 1. */
   round?: number;
+  /** Its level in a round with levels (S2 part 3); null or absent otherwise. */
+  tier?: PoolTier | null;
   matches: ApiPoolMatch[];
 }
 
@@ -93,17 +99,18 @@ function liceNameOf(
 
 /**
  * A Pool's bouts as the sheets print them. `poolTitle` names it with its round when there are
- * several (`poolWithRound`); a side not named yet, a prepared round's, says "to be decided".
+ * several, and its level in a round with levels (`poolWithRound`); a side not named yet, a
+ * prepared round's, says "to be decided".
  */
 export function poolsToPrint(
   pools: readonly ApiPoolWithMatches[],
   lices: ReadonlyMap<string, string>,
   words: Pick<PrintLabels, 'unknownReferee' | 'toBeDecided'>,
-  poolTitle: (name: string, round: number) => string,
+  poolTitle: PoolTitle,
 ): PrintPool[] {
   const { unknownReferee, toBeDecided } = words;
   return pools.map((pool) => ({
-    poolName: poolTitle(pool.poolName, pool.round ?? 1),
+    poolName: poolTitle(pool.poolName, pool.round ?? 1, pool.tier ?? null),
     fighters: rosterOf(pool),
     matches: pool.matches.map((match) => ({
       roundCode: match.roundCode,

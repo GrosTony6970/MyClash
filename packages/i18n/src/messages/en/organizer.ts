@@ -3350,6 +3350,7 @@ export const organizer = {
       switchAria: 'Pool rounds',
       roundTab: 'Round {round}',
       poolInRound: '{pool} · Round {round}',
+      poolInRoundTier: '{pool} · Round {round} · {tier}',
       missing: 'Round {round} is not prepared yet.',
       prepared: 'Round {round} is prepared: its names come with the draw.',
       drawn: 'Round {round} is drawn.',

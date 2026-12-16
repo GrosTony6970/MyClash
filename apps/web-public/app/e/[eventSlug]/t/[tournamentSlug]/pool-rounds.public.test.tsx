@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { PoolMatchesView } from './PoolMatchesView';
 import { PoolsCompositionView } from './PoolsCompositionView';
+import { StandingsView } from './StandingsView';
 import { poolsByRound, roundTitleAt } from './pool-sections';
 import { buildSelfPoolHighlight } from './self-pool-highlight';
 import { poolEntrantCount, type Pool } from './tournament-data';
@@ -89,6 +90,49 @@ describe('a prepared Pool on the public page', () => {
     expect(container.textContent).toContain('To be decided');
   });
 
+  // S2 part 3, Task 14: Pool 4 is round 2's Lower Pool; the Pool's name is stored data.
+  it('the Pool list names its level, in French too', async () => {
+    await act(async () => {
+      root.render(
+        <PoolsCompositionView
+          pools={[
+            { ...POOLS[3]!, tier: 'lower', liceName: null, liceColorHex: null, startAt: null },
+            { ...POOLS[0]!, liceName: null, liceColorHex: null, startAt: null },
+          ]}
+          accentColor="#000000"
+          teams={false}
+          locale="fr"
+        />,
+      );
+    });
+    const titles = [...container.querySelectorAll('h3')].map((h) => h.textContent);
+    // The section title, "not scheduled", then each Pool.
+    expect(titles.slice(1)).toEqual(['Pool 4 · Niveau inférieur', 'Pool 1']);
+  });
+
+  it('the standings by Pool name its level', async () => {
+    window.location.hash = '#standings-by-pool';
+    const body = { rulesetCode: 'tf_v1', rulesetVersion: '1.0.0', columns: [], rows: [] };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(body) })),
+    );
+    await act(async () => {
+      root.render(
+        <I18nProvider locale="en">
+          <StandingsView
+            tournamentId="t-1"
+            pools={[{ ...POOLS[3]!, tier: 'lower' }, POOLS[0]!]}
+            teams={false}
+          />
+        </I18nProvider>,
+      );
+    });
+    await act(async () => {});
+    const titles = [...container.querySelectorAll('[role="region"] h3')].map((h) => h.textContent);
+    expect(titles).toEqual(['Pool 4 · Lower', 'Pool 1']);
+  });
+
   it('the bouts list: a title per round, and its bout "to be decided"', async () => {
     const bout = (names: [string | null, string | null]) => ({
       matchId: `m-${names.join()}`,
@@ -107,7 +151,13 @@ describe('a prepared Pool on the public page', () => {
       sideColors: null,
       pools: [
         { poolId: 'p1', poolName: 'Pool 1', round: 1, matches: [bout(['Ann', 'Ben'])] },
-        { poolId: 'p4', poolName: 'Pool 4', round: 2, matches: [bout([null, null])] },
+        {
+          poolId: 'p4',
+          poolName: 'Pool 4',
+          round: 2,
+          tier: 'upper',
+          matches: [bout([null, null])],
+        },
       ],
     };
     vi.stubGlobal(
@@ -124,6 +174,9 @@ describe('a prepared Pool on the public page', () => {
     await act(async () => {});
     const titles = [...container.querySelectorAll('h2')].map((h) => h.textContent);
     expect(titles).toEqual(['Round 1', 'Round 2']);
+    // S2 part 3, Task 14: Pool 4 is round 2's Upper Pool.
+    const pools = [...container.querySelectorAll('h3')].map((h) => h.textContent);
+    expect(pools).toEqual(['Pool 1', 'Pool 4 · Upper']);
     // Both sides of the prepared bout.
     expect(container.textContent?.match(/To be decided/g)).toHaveLength(2);
   });

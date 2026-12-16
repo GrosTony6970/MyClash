@@ -1,5 +1,11 @@
 import { sideColorsFor } from '@myclash/ui';
-import { allMatchesOf, bracketToPrint, poolsToPrint, type RoundNamer } from './build-print-data';
+import {
+  allMatchesOf,
+  bracketToPrint,
+  poolsToPrint,
+  type PoolTitle,
+  type RoundNamer,
+} from './build-print-data';
 import type { PrintPackInput, PrintSectionKey } from './print-pack';
 import type { PrintLabels } from './print-types';
 import type { TournamentPack } from './usePrintPackData';
@@ -15,8 +21,8 @@ export interface PackContext {
   sections: readonly PrintSectionKey[];
   /** The pool round to print, or null for every round (S2 part 2). */
   round: number | null;
-  /** A Pool named with its round when there are several (`poolWithRound`). */
-  poolTitle: (name: string, round: number) => string;
+  /** A Pool named with its round when there are several, and its level (`poolWithRound`). */
+  poolTitle: PoolTitle;
 }
 
 /** What one Tournament's reads print as. Pure: the page reads, this draws. */

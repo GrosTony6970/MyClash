@@ -12,6 +12,7 @@
 import type { PodiumData } from '@myclash/ui';
 import type { BracketSlotWire } from '@myclash/types/bracket-side';
 import type { PoolStandingsRow, StandingsCut } from '@myclash/types/pool-standings';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import { extractBronzeMatch, resolveMatchWinner, type RulesChangeNotice } from '@myclash/types';
 import type { PoolMember, PoolReferee } from './PoolsCompositionView';
 
@@ -37,6 +38,8 @@ export interface Pool {
   name: string;
   /** The pool round the Pool is in (0313). */
   round: number;
+  /** Its level in a round with levels (S2 part 3); null or absent otherwise. */
+  tier?: PoolTier | null;
   members: PoolMember[];
   referees: PoolReferee[];
   standings: StandingRow[];

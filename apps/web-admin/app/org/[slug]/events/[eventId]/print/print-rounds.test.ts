@@ -60,4 +60,18 @@ describe('the print pack of two pool rounds', () => {
       'Pool 2 · Round 2',
     ]);
   });
+
+  // S2 part 3, Task 14: Pool 2 is round 2's Lower Pool.
+  it("hands the title its Pool's level", () => {
+    const tiered = { ...PACK, pools: [POOLS[0]!, { ...POOLS[1]!, tier: 'lower' as const }] };
+    const titled = {
+      ...context(null),
+      poolTitle: (name: string, r: number, tier?: string | null) =>
+        [name, `Round ${r}`, tier ?? 'none'].join(' · '),
+    };
+    expect(packInput(tiered, titled).pools.map((pool) => pool.poolName)).toEqual([
+      'Pool 1 · Round 1 · none',
+      'Pool 2 · Round 2 · lower',
+    ]);
+  });
 });

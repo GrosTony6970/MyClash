@@ -94,6 +94,49 @@ describe('the admin screens of two pool rounds', () => {
     expect(container.textContent).toContain('Poule 5 · Tour 2');
   });
 
+  // S2 part 3, Task 14: Pool 5 is round 2's Lower Pool.
+  it("the referee board's card and the timeline name its level too", async () => {
+    await draw(
+      <PoolSlotCard
+        pool={{ ...CARD, poolTier: 'lower' }}
+        liceName={null}
+        isReadOnly={false}
+        busy={false}
+        skillNameById={new Map()}
+        skillColorById={new Map()}
+        onAssignClick={() => undefined}
+        onUnassign={() => undefined}
+      />,
+    );
+    expect(container.textContent).toContain('Longsword – Pool 5 · Round 2 · Lower');
+
+    const pool = {
+      id: 'pool-5',
+      name: 'Poule 5',
+      round: 2,
+      tier: 'lower' as const,
+      tournamentId: 't-1',
+      tournamentName: 'Longsword',
+      scheduledStart: '2026-12-19T12:30:00.000Z',
+      scheduledEnd: null,
+      liceName: 'Piste 1',
+      filledSlotCount: 0,
+      totalSlotCount: 1,
+    };
+    await draw(
+      <PoolTimelineGrid
+        pools={[pool]}
+        breaks={[]}
+        title={TITLE}
+        emptyLabel={EMPTY}
+        timeZone="Europe/Paris"
+        eventId="event-1"
+      />,
+      'fr',
+    );
+    expect(container.textContent).toContain('Poule 5 · Tour 2 · Niveau inférieur');
+  });
+
   it('a bout of a prepared Pool: its sides are "to be decided"', async () => {
     const bout = {
       id: 'm-1',

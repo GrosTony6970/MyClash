@@ -23,6 +23,7 @@ import { ownBoardOf } from './own-board';
 import { refereeRoleLabel } from './referee-role';
 import { ScheduleUpdatedBadge } from './ScheduleUpdatedBadge';
 import { boutPageHref } from '@/lib/bout-page';
+import { poolNameWithTier } from '@/lib/pool-tier-name';
 import {
   aggregateReferee,
   fightGroup,
@@ -127,6 +128,10 @@ export function ScheduleView({
   const referees = aggregateReferee(schedule.refereeSlots);
   // The sessions taught, then the ones booked; one taught and booked shows once, as taught.
   const workshops = scheduleWorkshops(schedule);
+
+  // Her Pool, with its level in a round with levels (S2 part 3).
+  const poolOf = (m: ScheduleMatch): string | null =>
+    m.poolName ? poolNameWithTier(m.poolName, m.poolTier, t) : null;
 
   const refereePhaseLabel = (r: RefereeAggregate): string | null => {
     const kind = matchKindLabel(t, r.matchKind, r.roundOfCount, r.swissRound);
@@ -281,7 +286,7 @@ export function ScheduleView({
             ) ?? null)
           : null;
       return {
-        pool: item.data.poolName,
+        pool: poolOf(item.data),
         lice: item.data.liceName,
         start,
         end: fightHeaderEnd(item.data, blockEnd),
@@ -395,7 +400,7 @@ export function ScheduleView({
           place={m.liceName}
           title={`${t('publicApp.me.schedule.vs')} ${m.opponentName ?? t('publicApp.me.schedule.tbd')}`}
           // Her team last, for a bout she fights as a member of one: where every surface puts it.
-          meta={[m.poolName, m.teamName].filter(Boolean).join(' · ') || null}
+          meta={[poolOf(m), m.teamName].filter(Boolean).join(' · ') || null}
           status={statusFor(m)}
           conflict={conflictLabel}
           isNext={item.key === nextKey}

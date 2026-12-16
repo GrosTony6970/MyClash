@@ -10,6 +10,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PoolMatchList } from '../../app/lices/[liceId]/_components/PoolMatchList';
+import { PoolCardHeader } from '../../app/lices/[liceId]/_components/PoolsDisclosure';
 import {
   buildLicePoolSummaries,
   orderLicePoolSummaries,
@@ -47,6 +48,18 @@ describe("the pad's Pool list of two pool rounds", () => {
       buildLicePoolSummaries([pool(1, 1, true), pool(3, 2, true), pool(4, 2, false)], 'lice-1'),
     );
     expect(ordered.map((_, i) => roundTitleBefore(ordered, i))).toEqual([1, 2, 2]);
+  });
+
+  // S2 part 3, Task 14: Pool 4 is round 2's Lower Pool; Pool 3 has no level.
+  it("each Pool's header names its level", () => {
+    const [summary, plain] = buildLicePoolSummaries(
+      [{ ...pool(4, 2, true), tier: 'lower' as const }, pool(3, 2, true)],
+      'lice-1',
+    );
+    const header = (s: typeof summary) =>
+      renderToStaticMarkup(createElement(PoolCardHeader, { summary: s! }));
+    expect(header(summary)).toContain('>Pool 4 · Lower<');
+    expect(header(plain)).toContain('>Pool 3<');
   });
 
   it('one round: no title', () => {

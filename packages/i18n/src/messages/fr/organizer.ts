@@ -3321,6 +3321,7 @@ export const organizer = {
       switchAria: 'Tours de poules',
       roundTab: 'Tour {round}',
       poolInRound: '{pool} · Tour {round}',
+      poolInRoundTier: '{pool} · Tour {round} · {tier}',
       missing: "Le tour {round} n'est pas encore préparé.",
       prepared: 'Le tour {round} est préparé : ses noms viennent avec le tirage.',
       drawn: 'Le tour {round} est tiré.',

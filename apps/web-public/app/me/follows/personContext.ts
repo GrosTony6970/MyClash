@@ -2,6 +2,7 @@
  * Shared types + fetch helper for the People-hub live context
  * (`GET /api/v1/me/people/context` and `GET /api/v1/me/following`).
  */
+import type { PoolTier } from '@myclash/types/tournament-format';
 
 /** A live or upcoming commitment on a card — a bout the fighter is fighting, or
  *  (kind === 'referee') a match they're officiating. */
@@ -54,6 +55,8 @@ export interface PersonContext {
   event: { id: string; name: string; slug: string } | null;
   tournament: { id: string; name: string; slug: string; weapon: string | null } | null;
   poolName: string | null;
+  /** That Pool's level in a round with levels (S2 part 3); null or absent otherwise. */
+  poolTier?: PoolTier | null;
   /** Live pool-standing rank in the focus tournament. */
   rank: number | null;
   /** Full-tournament placement — null until the bracket Final is decided. */

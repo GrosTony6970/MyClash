@@ -12,6 +12,11 @@ export const common = {
     notFinal: 'provisoire',
     someGoOn: 'certains passent',
   },
+  poolTier: {
+    upper: 'Niveau supérieur',
+    lower: 'Niveau inférieur',
+    named: '{pool} · {tier}',
+  },
   apiFailure: {
     network: 'Serveur injoignable. Vérifiez votre connexion puis réessayez.',
     unauthenticated:

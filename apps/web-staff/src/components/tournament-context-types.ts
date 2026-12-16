@@ -8,6 +8,7 @@
  */
 import type { TournamentBracketSlotWire } from '@myclash/types/bracket-side';
 import type { PoolStandingsRow } from '@myclash/types/pool-standings';
+import type { PoolTier } from '@myclash/types/tournament-format';
 
 /** A referee on a pool's default crew (`scope_type='pool'`). */
 export interface PoolReferee {
@@ -25,6 +26,8 @@ export interface PoolWithMatches {
   poolName: string;
   /** The pool round the Pool is in (0313). Absent in a copy the pad saved before: round 1. */
   round?: number;
+  /** Its level in a round with levels (S2 part 3). Null, or absent in a copy saved before. */
+  tier?: PoolTier | null;
   /** Pool-scope defaults — the pool's crew, not any one match's override. */
   referees: PoolReferee[];
   /**

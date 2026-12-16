@@ -100,6 +100,7 @@ export function RefereesTab({ eventId, tournamentId, round = 1, isReadOnly }: Pr
           tournamentId: p.tournamentId,
           tournamentName: p.tournamentName,
           round: p.poolRound ?? 1,
+          tier: p.poolTier ?? null,
           scheduledStart: p.scheduledStart,
           scheduledEnd: p.scheduledEnd,
           liceName: p.liceId ? (liceNameById.get(p.liceId) ?? null) : null,

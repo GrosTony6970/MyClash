@@ -18,6 +18,7 @@ import { slotRoleName } from '@/lib/referee-role-name';
 import { nameOrUnknown } from '@myclash/ui';
 import type { RefereeReason, RefereeVerdict } from '@myclash/rulesets/scheduling/referee-checker';
 import type { AssignmentBoardMember } from '@myclash/types/pool-standings';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import { RefereeReasons } from '@/components/RefereeReasons';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { assignmentChipClasses } from './assignment-chip-classes';
@@ -44,6 +45,8 @@ export interface PoolCardPool<S extends PoolCardRoleSlot> {
   name: string;
   /** A Pool's pool round (0313); none reads as round 1. */
   poolRound?: number;
+  /** Its level in a round with levels (S2 part 3); null or absent otherwise. */
+  poolTier?: PoolTier | null;
   tournamentName: string;
   scheduledStart: string | null;
   scheduledEnd: string | null;
@@ -113,8 +116,8 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
         <div>
           <p className="font-semibold text-foreground">
             {pool.tournamentName
-              ? `${pool.tournamentName} – ${poolWithRound(pool.name, pool.poolRound, t)}`
-              : poolWithRound(pool.name, pool.poolRound, t)}
+              ? `${pool.tournamentName} – ${poolWithRound(pool.name, pool.poolRound, t, pool.poolTier)}`
+              : poolWithRound(pool.name, pool.poolRound, t, pool.poolTier)}
           </p>
           {pool.scheduledStart && (
             <p className="text-xs text-muted">

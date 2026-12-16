@@ -5,6 +5,16 @@
  * `self-pool-highlight.ts`: the API shapes can move without dragging this with
  * them, and it stays unit-testable under vitest's node environment.
  */
+import type { PoolTier } from '@myclash/types/tournament-format';
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
+
+/** A Pool's name on the pad, with its level in a round with levels (S2 part 3): "Pool 7 · Lower". */
+export function poolTitleOf(summary: Pick<LicePoolSummary, 'poolName' | 'tier'>, t: Translate) {
+  if (!summary.tier) return summary.poolName;
+  const level = t(summary.tier === 'upper' ? 'common.poolTier.upper' : 'common.poolTier.lower');
+  return t('common.poolTier.named', { pool: summary.poolName, tier: level });
+}
 
 /** One of a pool's default referees, carried through to the header. */
 export interface FocusReferee {
@@ -20,6 +30,8 @@ export interface FocusPool {
   poolName: string;
   /** Its pool round (0313); none reads as round 1. */
   round?: number;
+  /** Its level in a round with levels (S2 part 3); null or absent otherwise. */
+  tier?: PoolTier | null;
   referees?: readonly FocusReferee[];
   liceNames?: readonly string[];
   matches: ReadonlyArray<{ id: string; lice_id: string | null }>;
@@ -30,6 +42,8 @@ export interface LicePoolSummary {
   poolName: string;
   /** Its pool round (S2 part 2). */
   round: number;
+  /** Its level in a round with levels (S2 part 3), null in any other. */
+  tier: PoolTier | null;
   /** Ids of this pool's matches that run on this lice. */
   onThisLice: string[];
   /** Every match in the pool, wherever it runs. */
@@ -62,6 +76,7 @@ export function buildLicePoolSummaries(
       poolId: pool.poolId,
       poolName: pool.poolName,
       round: pool.round ?? 1,
+      tier: pool.tier ?? null,
       onThisLice,
       total: pool.matches.length,
       anyOnThisLice: onThisLice.length > 0,

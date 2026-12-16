@@ -34,6 +34,8 @@ import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { boutPageHref } from '@/lib/bout-page';
 import { useI18n } from '@myclash/next-i18n/client';
+import type { PoolTier } from '@myclash/types/tournament-format';
+import { poolNameWithTier } from '@/lib/pool-tier-name';
 import { roundTitleAt } from './pool-sections';
 import { naturalCompare } from './pool-matches-sort';
 import { matchesQuery } from './pool-matches-filter';
@@ -84,6 +86,8 @@ interface PoolWithMatches {
   poolName: string;
   /** Its pool round (0313); none reads as round 1. */
   round?: number;
+  /** Its level in a round with levels (S2 part 3); null or absent otherwise. */
+  tier?: PoolTier | null;
   matches: PoolMatch[];
 }
 
@@ -300,7 +304,7 @@ export function PoolMatchesView({
             <header className="flex items-baseline justify-between gap-3 border-b border-border px-4 py-3">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
                 <h3 className={`font-display text-lg font-semibold sm:text-xl ${titleClass}`}>
-                  {pool.poolName}
+                  {poolNameWithTier(pool.poolName, pool.tier, t)}
                 </h3>
                 {(() => {
                   const start = poolScheduledStart(pool);

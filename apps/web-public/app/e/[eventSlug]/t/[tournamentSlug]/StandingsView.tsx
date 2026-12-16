@@ -32,6 +32,7 @@ import {
 } from '@myclash/ui';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { poolNameWithTier } from '@/lib/pool-tier-name';
 import { StandingsTable } from './StandingsTable';
 import { InBracketMark } from '../../_components/InBracketMark';
 import { SelfRowFocus } from './SelfRowFocus';
@@ -233,7 +234,7 @@ export function StandingsView({
             <StandingsTable
               key={pool.id}
               poolId={pool.id}
-              poolName={pool.name}
+              poolName={poolNameWithTier(pool.name, pool.tier, t)}
               initialStandings={pool.standings}
               tournamentId={tournamentId}
               teams={teams}

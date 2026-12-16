@@ -2,6 +2,7 @@
 // shapes returned by the `me` module + the per-event my-schedule endpoint.
 
 import type { EventKind, PhotoMode } from '@myclash/types';
+import type { PoolTier } from '@myclash/types/tournament-format';
 
 export interface ScheduleMatch {
   id: string;
@@ -42,6 +43,9 @@ export interface ScheduleMatch {
   /** The pool round of that Pool (0313): its header ends with its own round's bar. Absent in a
    *  copy cached before the rounds, which reads as round 1 (`phaseEndKey`). */
   poolRound?: number | null;
+  /** That Pool's level in a round with levels (S2 part 3). Null or absent otherwise, and in a copy
+   *  cached before the levels. */
+  poolTier?: PoolTier | null;
   poolName: string | null;
   tournamentName: string | null;
   /** Tournament (competition) id — pairs with `phase` to key the scheduled
@@ -201,6 +205,8 @@ export interface MyEventTournament {
   registered: boolean;
   registrationId: string | null;
   poolName: string | null;
+  /** Her Pool's level in a round with levels (S2 part 3); null or absent otherwise. */
+  poolTier?: PoolTier | null;
   /**
    * Swiss progress for this fighter's tournament — rounds done out of rounds
    * configured. Both null when the tournament has no Swiss phase.

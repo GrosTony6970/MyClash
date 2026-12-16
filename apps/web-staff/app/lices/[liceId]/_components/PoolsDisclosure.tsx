@@ -8,6 +8,7 @@ import { useLazyFetch } from '../../../../src/hooks/useLazyFetch';
 import {
   buildLicePoolSummaries,
   orderLicePoolSummaries,
+  poolTitleOf,
   roundTitleBefore,
   type LicePoolSummary,
 } from '../../../../src/components/lice-pool-focus';
@@ -28,12 +29,12 @@ import { RefereeChipLine } from './RefereeChipLine';
  * Phrasing content only — this is rendered inside `CollapsibleSection`'s
  * `<button>`, whose content model admits nothing else.
  */
-function PoolCardHeader({ summary }: { summary: LicePoolSummary }) {
+export function PoolCardHeader({ summary }: { summary: LicePoolSummary }) {
   const { t } = useI18n();
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-1">
       <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="text-sm font-bold text-foreground">{summary.poolName}</span>
+        <span className="text-sm font-bold text-foreground">{poolTitleOf(summary, t)}</span>
         {summary.liceNames.length > 0 && (
           // Rendered RAW and unprefixed: the organiser's default naming already
           // produces "Lice 4", so a "Lice {name}" template reads "Lice Lice 4".
