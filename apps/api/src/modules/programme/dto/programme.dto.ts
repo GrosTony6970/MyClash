@@ -1,3 +1,4 @@
+import { BLOCK_NAME_KINDS, namesItself } from '@myclash/types/programme-names';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import type { SuggestConfig, TournamentLengths } from '@myclash/types';
@@ -97,13 +98,24 @@ export type ProgrammeConfigMatchesSuggestConfig = [
   AssertNever<Exclude<keyof TournamentLengths, TournamentLengthsField>>,
 ];
 
+/** A block with no typed name that cannot name itself (0323's `event_programme_blocks_named`). */
+export const NO_NAME =
+  'This bar needs a name: only a competition block, or a bar of a known kind, is named by itself';
+const named = {
+  check: (block: Parameters<typeof namesItself>[0] & { label: string | null }) =>
+    block.label !== null || namesItself(block),
+  refusal: { message: NO_NAME, path: ['label'] },
+};
+
 const programmeBlockSchema = z
   .object({
     id: z.string().min(1),
     dayIndex: z.number().int().min(0),
     sortOrder: z.number().int().min(0),
     blockType: z.enum(['admin', 'competition', 'workshop', 'break']),
-    label: z.string().min(1),
+    // A typed name, or none: named at display in the reader's language (S4, ruling 85).
+    label: z.string().trim().min(1).nullable(),
+    nameKind: z.enum(BLOCK_NAME_KINDS).nullish(),
     competitionId: z.uuid().nullish(),
     competitionPhase: z.enum(['pool', 'swiss', 'bracket', 'finals']).nullish(),
     // The pool round of a Pools bar (0314). Left out on a bar that exists, its stored round stays:
@@ -115,7 +127,8 @@ const programmeBlockSchema = z
     endTime: z.string().regex(HH_MM),
     colorHex: z.string().regex(HEX_COLOR).nullish(),
   })
-  .strict();
+  .strict()
+  .refine(named.check, named.refusal);
 export class ProgrammeBlockDto extends createZodDto(programmeBlockSchema) {}
 
 const saveProgrammeSchema = z
@@ -193,7 +206,8 @@ export class ScheduleGroupDto extends createZodDto(scheduleGroupSchema) {}
 /** Update a single programme block (admin / break / workshop bar): label + color. */
 const updateBlockLabelSchema = z
   .object({
-    label: z.string().min(1),
+    // Null takes a typed name away: the block is named at display again (ruling 85).
+    label: z.string().trim().min(1).nullable(),
     colorHex: z.string().regex(HEX_COLOR).nullish(),
   })
   .strict();
@@ -209,7 +223,9 @@ const createBlockSchema = z
   .object({
     dayIndex: z.number().int().min(0),
     blockType: z.enum(['admin', 'competition', 'workshop', 'break']),
-    label: z.string().min(1),
+    // Undo re-creates a deleted bar with no typed name: its kind names it (ruling 85).
+    label: z.string().trim().min(1).nullable(),
+    nameKind: z.enum(BLOCK_NAME_KINDS).nullish(),
     startTime: z.string().regex(HH_MM),
     endTime: z.string().regex(HH_MM),
     liceCount: z.number().int().min(0).optional(),
@@ -219,5 +235,6 @@ const createBlockSchema = z
     workshopId: z.uuid().nullish(),
     colorHex: z.string().regex(HEX_COLOR).nullish(),
   })
-  .strict();
+  .strict()
+  .refine(named.check, named.refusal);
 export class CreateBlockDto extends createZodDto(createBlockSchema) {}

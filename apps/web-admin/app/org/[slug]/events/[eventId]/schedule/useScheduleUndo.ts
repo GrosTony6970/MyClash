@@ -35,7 +35,9 @@ export interface MatchPosition {
 export interface DeletedBlock {
   dayIndex: number;
   blockType: ProgrammeBlockRow['blockType'];
-  label: string;
+  /** As stored: a typed name, or null with its kind (ruling 85), so the bar comes back as it was. */
+  label: string | null;
+  nameKind: ProgrammeBlockRow['nameKind'];
   startTime: string;
   endTime: string;
 }

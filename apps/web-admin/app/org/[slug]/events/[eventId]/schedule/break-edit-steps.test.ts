@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { breakEditSteps, type BarDraft, type BarState } from './break-edit-steps';
 
+// A Lunch bar Suggest made: stored with no name, shown in the reader's language (ruling 85).
 const current: BarState = {
   label: 'Lunch',
+  storedLabel: null,
   startTime: '12:00',
   endTime: '13:00',
   colorHex: null,
@@ -27,9 +29,20 @@ describe('breakEditSteps', () => {
     expect(breakEditSteps(current, draft({ colorHex: '' }))).toEqual([]);
   });
 
-  it('sends the label step when a colour is picked', () => {
+  it('a colour picked alone keeps the stored name, never the one shown', () => {
     expect(breakEditSteps(current, draft({ colorHex: '#ff0000' }))).toEqual([
+      { kind: 'label', label: null, colorHex: '#ff0000' },
+    ]);
+    const typed = { ...current, storedLabel: 'Lunch' };
+    expect(breakEditSteps(typed, draft({ colorHex: '#ff0000' }))).toEqual([
       { kind: 'label', label: 'Lunch', colorHex: '#ff0000' },
+    ]);
+  });
+
+  it('a name emptied takes the typed name away', () => {
+    const typed = { ...current, label: 'Repas', storedLabel: 'Repas' };
+    expect(breakEditSteps(typed, draft({ label: '  ' }))).toEqual([
+      { kind: 'label', label: null, colorHex: null },
     ]);
   });
 

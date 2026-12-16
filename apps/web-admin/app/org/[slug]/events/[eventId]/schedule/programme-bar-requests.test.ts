@@ -153,7 +153,7 @@ describe('programme bar requests', () => {
    */
   it('routes a popover save to three different endpoints, in order', () => {
     const steps = breakEditSteps(
-      { label: 'Lunch', startTime: '12:00', endTime: '13:00', colorHex: null },
+      { label: 'Lunch', storedLabel: null, startTime: '12:00', endTime: '13:00', colorHex: null },
       { label: 'Long lunch', startHHMM: '11:30', endHHMM: '13:15', colorHex: '' },
     );
 

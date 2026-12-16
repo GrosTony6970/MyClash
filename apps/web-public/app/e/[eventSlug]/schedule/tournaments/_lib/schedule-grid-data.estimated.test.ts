@@ -17,6 +17,7 @@ vi.mock('../../../_lib/event-or-not-found', () => ({
 vi.mock('@/lib/login-cookie', () => ({ requestLoginHeader: async () => ({}) }));
 
 const { loadTournamentSchedule } = await import('./schedule-grid-data');
+const { createTranslator, messages } = await import('@myclash/i18n');
 
 const bout = (id: string, poolId: string, round: number, at: string) => ({
   id,
@@ -69,7 +70,12 @@ describe('the public timetable, before the draw', () => {
       ],
     });
 
-    const data = await loadTournamentSchedule('open', 'http://api', (token) => token);
+    const data = await loadTournamentSchedule(
+      'open',
+      'http://api',
+      (token) => token,
+      (key) => key,
+    );
 
     expect(data.blocks.map((b) => [b.label, b.estimated])).toEqual([
       ['Pool p1', false],
@@ -89,7 +95,12 @@ describe('the public timetable, before the draw', () => {
       ],
     });
 
-    const data = await loadTournamentSchedule('open', 'http://api', (token) => token);
+    const data = await loadTournamentSchedule(
+      'open',
+      'http://api',
+      (token) => token,
+      (key) => key,
+    );
 
     expect(data.estimates).toEqual([
       expect.objectContaining({
@@ -99,5 +110,33 @@ describe('the public timetable, before the draw', () => {
         startTime: '14:00',
       }),
     ]);
+  });
+});
+
+describe("the public timetable names a block in the visitor's language (ruling 85)", () => {
+  it('a block with no typed name: its Tournament and part; a bar: its kind', async () => {
+    serve({
+      '/schedule': [],
+      '/lices': [{ id: 'l1', name: 'Piste 1', sort_order: 0, venues: null }],
+      '/programme': [
+        { ...block('bar-b', 'Bracket', 1, true, '14:00'), label: null },
+        {
+          id: 'bar-lunch',
+          dayIndex: 0,
+          blockType: 'break',
+          label: null,
+          nameKind: 'lunch',
+          startTime: '12:00',
+          endTime: '13:00',
+          colorHex: null,
+        },
+      ],
+    });
+    const fr = createTranslator(messages.fr);
+
+    const data = await loadTournamentSchedule('open', 'http://api', (token) => token, fr);
+
+    expect(data.estimates.map((e) => e.label)).toEqual(['Longsword — Tableau']);
+    expect(data.breaks.map((b) => b.label)).toEqual(['Pause déjeuner']);
   });
 });

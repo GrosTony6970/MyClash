@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '@myclash/api-client';
 import { formatInZone, localeToBcp47, minutesIntoDayInZone } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
+import { displayName, type StoredBlockName } from '@/lib/block-name';
 import { nameOrUnknown } from '@myclash/ui';
 import { getPublicApiUrl } from '@/lib/api-url';
 
@@ -24,8 +25,9 @@ interface LiveLiceState {
 }
 
 interface LiveState {
-  currentBlock: { label: string; startTime: string; endTime: string } | null;
-  nextBlock: { label: string; startTime: string } | null;
+  /** Named here, in the reader's language (S4, ruling 85): the API may send no label. */
+  currentBlock: (StoredBlockName & { startTime: string; endTime: string }) | null;
+  nextBlock: (StoredBlockName & { startTime: string }) | null;
   lices: LiveLiceState[];
   timezone: string;
 }
@@ -79,11 +81,13 @@ export function LiveNowBanner({ eventId }: { eventId: string }) {
     state.currentBlock !== null || state.lices.some((l) => l.runningMatch !== null);
   if (!hasActivity && !state.nextBlock) return null;
 
-  const blockLabel =
-    state.currentBlock?.label ??
-    (state.nextBlock
-      ? t('organizer.schedulePage.liveBanner.nextBlock', { label: state.nextBlock.label })
-      : null);
+  const blockLabel = state.currentBlock
+    ? displayName(state.currentBlock, t)
+    : state.nextBlock
+      ? t('organizer.schedulePage.liveBanner.nextBlock', {
+          label: displayName(state.nextBlock, t),
+        })
+      : null;
   const anyRunning = state.lices.some((l) => l.runningMatch !== null);
   const remaining = state.currentBlock
     ? minutesRemaining(state.currentBlock.endTime, new Date().toISOString(), state.timezone)

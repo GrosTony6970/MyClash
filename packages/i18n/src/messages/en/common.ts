@@ -15,6 +15,23 @@ export const common = {
   // the organiser's programme and the public timetable alike.
   programme: {
     estimated: 'Estimated',
+    // A block's name, given at display in the reader's language (S4, ruling 85).
+    blockNames: {
+      registration: 'Registration & gear check',
+      refereeMeeting: 'Referee meeting',
+      lunch: 'Lunch break',
+      break: 'Break',
+      pools: '{tournament} — Pools',
+      poolsRound: '{tournament} — Pools, round {round}',
+      swiss: '{tournament} — Swiss',
+      bracket: '{tournament} — Bracket',
+      finals: '{tournament} — Finals',
+      // The Tournament was deleted: the block keeps its phase.
+      poolsAlone: 'Pools',
+      swissAlone: 'Swiss',
+      bracketAlone: 'Bracket',
+      finalsAlone: 'Finals',
+    },
   },
   // A Pool's level in a round with levels (S2 part 3), beside its name: "Pool 7 · Lower".
   poolTier: {

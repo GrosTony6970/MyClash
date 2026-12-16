@@ -23,6 +23,7 @@ import {
   type BlockMatchInput,
 } from '@myclash/schedule-core';
 import { eventOrNotFound } from '../../../_lib/event-or-not-found';
+import { blockName, type BlockNameKind } from '@myclash/types/programme-names';
 
 /** Raw /schedule row (subset we consume — see api ScheduleGridMatch). */
 interface RawMatch {
@@ -55,13 +56,15 @@ interface RawLice {
 interface RawProgrammeBlock {
   id: string;
   dayIndex: number;
-  blockType: string;
-  label: string;
+  blockType: 'admin' | 'competition' | 'workshop' | 'break';
+  /** Typed, or null: named here, in the visitor's language (S4, ruling 85). */
+  label: string | null;
+  nameKind?: BlockNameKind | null;
   startTime: string;
   endTime: string;
   colorHex: string | null;
   competitionId?: string | null;
-  competitionPhase?: string | null;
+  competitionPhase?: 'pool' | 'swiss' | 'bracket' | 'finals' | null;
   competitionRound?: number;
   competitionName?: string | null;
   /** Its part is not drawn yet (S4, ruling 75). */
@@ -164,11 +167,15 @@ function breakEndSlot(hhmm: string, startSlot: number): number {
   return Math.max(startSlot + 1, Math.max(0, Math.ceil(endMin / SLOT_MINUTES)));
 }
 
-/** `roundName` names a round block in the visitor's language ("R16" → "Huitièmes de finale"). */
+/**
+ * `roundName` names a round block in the visitor's language ("R16" → "Huitièmes de finale");
+ * `t`, the visitor's translator, names a programme block (ruling 85).
+ */
 export async function loadTournamentSchedule(
   eventSlug: string,
   apiUrl: string,
   roundName: (token: string) => string,
+  t: (key: string, values?: Record<string, string | number>) => string,
 ): Promise<TournamentScheduleData> {
   const event = await eventOrNotFound(eventSlug);
   const tz = event.timezone || 'Europe/Paris';
@@ -260,7 +267,7 @@ export async function loadTournamentSchedule(
     breaks.push({
       id: p.id,
       dayIndex: p.dayIndex,
-      label: p.label,
+      label: blockName(p, p.competitionName ?? null, t),
       startSlot,
       span: endSlot - startSlot,
       startTime: p.startTime,
@@ -270,7 +277,7 @@ export async function loadTournamentSchedule(
     });
   }
 
-  const estimates = estimateBars(programme ?? [], days.length, matches ?? [], tournamentByName);
+  const estimates = estimateBars(programme ?? [], days.length, matches ?? [], tournamentByName, t);
 
   // Per-day vertical extent from that day's block + break ends and the latest
   // programme end time.
@@ -340,6 +347,7 @@ function estimateBars(
   dayCount: number,
   matches: RawMatch[],
   tournamentByName: ReadonlyMap<string, GridTournament>,
+  t: (key: string, values?: Record<string, string | number>) => string,
 ): GridEstimate[] {
   const placed = new Set(
     matches
@@ -361,7 +369,7 @@ function estimateBars(
       return {
         id: p.id,
         dayIndex: p.dayIndex,
-        label: p.label,
+        label: blockName(p, name, t),
         tournamentColor: name ? (tournamentByName.get(name)?.color ?? null) : null,
         startSlot,
         span: endSlot - startSlot,

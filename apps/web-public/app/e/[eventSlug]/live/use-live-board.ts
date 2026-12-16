@@ -1,5 +1,6 @@
 'use client';
 
+import type { NamedBlock } from '@myclash/types/programme-names';
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '@myclash/api-client';
 import type { Freshness } from '@myclash/ui';
@@ -28,8 +29,10 @@ export interface LiveLiceState {
 }
 
 export interface LiveState {
-  currentBlock: { label: string; startTime: string; endTime: string; blockType: string } | null;
-  nextBlock: { label: string; startTime: string } | null;
+  /** Named by the page, in the visitor's language (S4, ruling 85): the API may send no label. */
+  currentBlock:
+    (NamedBlock & { startTime: string; endTime: string; competitionName?: string | null }) | null;
+  nextBlock: (NamedBlock & { startTime: string; competitionName?: string | null }) | null;
   lices: LiveLiceState[];
   /** The Event's IANA zone: the clock a bout's time is told on. */
   timezone?: string | null;

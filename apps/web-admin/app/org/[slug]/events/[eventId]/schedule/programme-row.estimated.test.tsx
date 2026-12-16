@@ -31,6 +31,7 @@ const BLOCK: ProgrammeBlock = {
   label: 'Longsword — Pools, round 2',
   competitionId: 't-1',
   competitionName: 'Longsword',
+  nameKind: null,
   competitionPhase: 'pool',
   competitionRound: 2,
   workshopId: null,

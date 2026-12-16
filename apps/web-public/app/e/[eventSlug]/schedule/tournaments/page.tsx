@@ -33,7 +33,7 @@ export default async function TournamentSchedulePage({ params }: Props) {
   const tr = createTranslator(getMessages(locale));
   const [event, schedule] = await Promise.all([
     eventOrNotFound(eventSlug),
-    loadTournamentSchedule(eventSlug, apiUrl, (token) => roundGroupName(token, tr)),
+    loadTournamentSchedule(eventSlug, apiUrl, (token) => roundGroupName(token, tr), tr),
   ]);
 
   return (

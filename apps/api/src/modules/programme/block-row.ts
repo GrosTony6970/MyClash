@@ -1,4 +1,6 @@
+import { t as english } from '@myclash/i18n';
 import type { BlockType, ProgrammeBlock, ProgrammePhase } from '@myclash/types';
+import { blockName, type BlockNameKind } from '@myclash/types/programme-names';
 
 /**
  * What every read of a block row selects: the row, and its Tournament's name (S4). Every read whose
@@ -37,7 +39,8 @@ export function blockOfRow(raw: Record<string, unknown>, estimated: boolean): Pr
     dayIndex: raw['day_index'] as number,
     sortOrder: raw['sort_order'] as number,
     blockType: raw['block_type'] as BlockType,
-    label: raw['label'] as string,
+    label: (raw['label'] as string | null) ?? null,
+    nameKind: (raw['name_kind'] as BlockNameKind | null) ?? null,
     competitionId: (raw['competition_id'] as string | null) ?? null,
     competitionName: tournamentNameOf(raw),
     competitionPhase: (raw['competition_phase'] as ProgrammePhase | null) ?? null,
@@ -50,4 +53,18 @@ export function blockOfRow(raw: Record<string, unknown>, estimated: boolean): Pr
     generatedAt: (raw['generated_at'] as string | null) ?? null,
     estimated,
   };
+}
+
+/**
+ * A block's name in English, for the API's own messages (a refusal, a diagnostic): the name its
+ * reader's app would give it (ruling 85), said by the English translator. The screens name it in
+ * the reader's language themselves.
+ */
+export function englishName(
+  block: Pick<
+    ProgrammeBlock,
+    'blockType' | 'label' | 'nameKind' | 'competitionPhase' | 'competitionRound' | 'competitionName'
+  >,
+): string {
+  return blockName(block, block.competitionName, english);
 }

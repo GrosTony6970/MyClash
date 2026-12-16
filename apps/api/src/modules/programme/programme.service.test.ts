@@ -17,6 +17,7 @@ const wallAt = (y: number, m: number, d: number, hh: number, mm: number): string
 const mockOrgs = { assertOrgRole: vi.fn() };
 const CALLER = 'user-1';
 const READER = { userId: CALLER, staff: null };
+import { englishName } from './block-row';
 import { ProgrammeService, decidePoolAffinity } from './programme.service';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
@@ -850,9 +851,11 @@ describe('ProgrammeService', () => {
     const finals = suggestion.blocks.find((b) => b.competitionPhase === 'finals');
     // Two bouts a round on two pistes: one round each, at 8 and at 10 minutes.
     expect(timeToMinutes(bracket!.endTime) - timeToMinutes(bracket!.startTime)).toBe(8);
-    expect(bracket?.label).toBe('Longsword — Bracket');
+    expect(bracket?.label).toBeNull();
+    expect(englishName(bracket!)).toBe('Longsword — Bracket');
     expect(timeToMinutes(finals!.endTime) - timeToMinutes(finals!.startTime)).toBe(10);
-    expect(finals?.label).toBe('Longsword — Finals');
+    expect(finals?.label).toBeNull();
+    expect(englishName(finals!)).toBe('Longsword — Finals');
   });
 
   it('emits only a Finals block when the whole bracket is a single final match', async () => {

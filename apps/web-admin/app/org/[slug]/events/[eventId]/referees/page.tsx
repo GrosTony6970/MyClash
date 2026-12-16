@@ -35,6 +35,7 @@ import {
 import { BoardCandidatePicker } from './_components/BoardCandidatePicker';
 import { postAssignment, type AssignAnswer } from './_components/assign-referee';
 import { useI18n } from '@myclash/next-i18n/client';
+import { displayName, type StoredBlockName } from '@/lib/block-name';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { SkillCatalog } from './_components/SkillCatalog';
 import { StaffingTab } from './_components/StaffingTab';
@@ -552,7 +553,9 @@ function AssignmentsTab({
       id: string;
       dayIndex: number;
       blockType: string;
-      label: string;
+      /** Typed, or null: named at display (ruling 85), with its kind. */
+      label: string | null;
+      nameKind?: StoredBlockName['nameKind'];
       startTime: string;
       endTime: string;
     }>
@@ -661,14 +664,15 @@ function AssignmentsTab({
             startIso: start.startIso,
             startMs: new Date(start.startIso).getTime(),
             dayIso: start.day,
-            label: `${b.label} (${b.startTime}–${b.endTime})`,
+            // Named here, in the reader's language (S4, ruling 85): the API may send no label.
+            label: `${displayName(b as StoredBlockName, t)} (${b.startTime}–${b.endTime})`,
             kind: b.blockType,
           },
         ];
       })
       .filter((it) => (selectedDayIso ? it.dayIso === selectedDayIso : true))
       .sort((a, b) => a.startMs - b.startMs);
-  }, [programmeBlocks, eventStartDateIso, eventTz, selectedDayIso]);
+  }, [programmeBlocks, eventStartDateIso, eventTz, selectedDayIso, t]);
   const timelineBreaks = useMemo<TimelineBreak[]>(
     () => breakItems.map((b) => ({ startIso: b.startIso, label: b.label, kind: b.kind })),
     [breakItems],
@@ -848,7 +852,8 @@ function AssignmentsTab({
         id: string;
         dayIndex: number;
         blockType: string;
-        label: string;
+        label: string | null;
+        nameKind?: StoredBlockName['nameKind'];
         startTime: string;
         endTime: string;
       }>

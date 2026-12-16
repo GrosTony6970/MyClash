@@ -14,6 +14,21 @@ export const common = {
   },
   programme: {
     estimated: 'Estimé',
+    blockNames: {
+      registration: 'Accueil et contrôle du matériel',
+      refereeMeeting: 'Réunion des arbitres',
+      lunch: 'Pause déjeuner',
+      break: 'Pause',
+      pools: '{tournament} — Poules',
+      poolsRound: '{tournament} — Poules, tour {round}',
+      swiss: '{tournament} — Suisse',
+      bracket: '{tournament} — Tableau',
+      finals: '{tournament} — Finales',
+      poolsAlone: 'Poules',
+      swissAlone: 'Suisse',
+      bracketAlone: 'Tableau',
+      finalsAlone: 'Finales',
+    },
   },
   poolTier: {
     upper: 'Niveau supérieur',

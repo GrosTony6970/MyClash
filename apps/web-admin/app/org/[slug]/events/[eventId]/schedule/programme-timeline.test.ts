@@ -11,6 +11,7 @@ function block(p: Partial<ProgrammeBlock> & { id: string }): ProgrammeBlock {
     label: '',
     competitionId: null,
     competitionName: null,
+    nameKind: null,
     competitionPhase: null,
     competitionRound: 1,
     workshopId: null,

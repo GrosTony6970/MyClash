@@ -12,6 +12,7 @@ export function savedBlockOf(b: ProgrammeBlock) {
     sortOrder: b.sortOrder,
     blockType: b.blockType,
     label: b.label,
+    nameKind: b.nameKind,
     competitionId: b.competitionId,
     competitionPhase: b.competitionPhase,
     competitionRound: b.competitionRound,

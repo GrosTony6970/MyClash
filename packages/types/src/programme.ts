@@ -1,3 +1,5 @@
+import type { BlockNameKind } from './programme-names';
+
 export type BlockType = 'admin' | 'competition' | 'workshop' | 'break';
 export type ProgrammePhase = 'pool' | 'swiss' | 'bracket' | 'finals';
 
@@ -7,7 +9,13 @@ export interface ProgrammeBlock {
   dayIndex: number;
   sortOrder: number;
   blockType: BlockType;
-  label: string;
+  /**
+   * A name the organiser typed, shown as typed; null: named at display, in the reader's language,
+   * from `nameKind` or the competition part (`@myclash/types/programme-names`, S4, ruling 85).
+   */
+  label: string | null;
+  /** What an unnamed admin or break bar is (0323); null for every other block. */
+  nameKind: BlockNameKind | null;
   competitionId: string | null;
   /** The name of the Tournament `competitionId` names, read with the block (S4); null when none. */
   competitionName: string | null;

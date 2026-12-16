@@ -19,6 +19,7 @@ const BLOCK = {
   dayIndex: 0,
   blockType: 'break' as const,
   label: 'Lunch',
+  nameKind: null,
   startTime: '12:00',
   endTime: '13:00',
 };

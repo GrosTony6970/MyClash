@@ -8,8 +8,9 @@ import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { BackLink } from '@/components/BackLink';
 import { useI18n } from '@myclash/next-i18n/client';
+import { blockName } from '@myclash/types/programme-names';
 import { LiveMatchCard } from '../home/_components/LiveMatchCard';
-import { useLiveBoard, type LiveMatch } from './use-live-board';
+import { useLiveBoard, type LiveMatch, type LiveState } from './use-live-board';
 
 function formatTime(hhmm: string): string {
   return hhmm.slice(0, 5);
@@ -90,6 +91,9 @@ export default function LivePage() {
   const focusLiceId = searchParams.get('lice');
 
   const { state, loading, freshness } = useLiveBoard(eventSlug);
+  // A block named in the visitor's language (S4, ruling 85): the API may send no label.
+  const nameOf = (block: NonNullable<LiveState['nextBlock']>) =>
+    blockName(block, block.competitionName ?? null, t);
   // Always shown: on a phone, "no chip" and "a chip I did not notice" look the same.
   const howFresh = <FreshnessChip freshness={freshness} t={t} className="self-center" />;
 
@@ -150,7 +154,7 @@ export default function LivePage() {
 
         {state.currentBlock && (
           <p className="text-sm text-muted">
-            {state.currentBlock.label} · {formatTime(state.currentBlock.startTime)}–
+            {nameOf(state.currentBlock)} · {formatTime(state.currentBlock.startTime)}–
             {formatTime(state.currentBlock.endTime)}
           </p>
         )}
@@ -207,7 +211,7 @@ export default function LivePage() {
           {state.currentBlock ? (
             <>
               <h1 className="font-display font-bold text-2xl sm:text-3xl text-foreground">
-                {state.currentBlock.label}
+                {nameOf(state.currentBlock)}
               </h1>
               <p className="text-sm text-muted mt-0.5">
                 {formatTime(state.currentBlock.startTime)}–{formatTime(state.currentBlock.endTime)}
@@ -220,7 +224,7 @@ export default function LivePage() {
               </h1>
               <p className="text-sm text-muted mt-0.5">
                 {t('publicApp.live.nextBlock', {
-                  label: state.nextBlock.label,
+                  label: nameOf(state.nextBlock),
                   time: formatTime(state.nextBlock.startTime),
                 })}
               </p>

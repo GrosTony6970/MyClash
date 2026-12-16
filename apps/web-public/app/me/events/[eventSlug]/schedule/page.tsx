@@ -1,6 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
+import { blockName } from '@myclash/types/programme-names';
 import { useI18n } from '@myclash/next-i18n/client';
 import { addDays, zonedToUtcIso } from '@myclash/time';
 import type { ProgrammeBlock } from '@myclash/types';
@@ -58,6 +59,7 @@ function toContextRows(
   blocks: ProgrammeBlock[],
   startDate: string | null,
   tz: string,
+  t: (key: string, values?: Record<string, string | number>) => string,
 ): ProgrammeContextRow[] {
   if (!startDate) return [];
   const base = startDate.slice(0, 10);
@@ -70,7 +72,8 @@ function toContextRows(
       return [
         {
           id: block.id,
-          label: block.label,
+          // Named in the Fighter's language (S4, ruling 85): the API may send no label.
+          label: blockName(block, block.competitionName, t),
           start,
           end: zonedToUtcIso(day, block.endTime, tz),
           blockType: block.blockType,
@@ -124,7 +127,7 @@ function ScheduleTab({
     return <ReadFailed title={t('publicApp.mySchedule.loadFailedTitle')} onRetry={retry} />;
   }
   const tz = timezone ?? DEFAULT_TZ;
-  const programme = toContextRows(blocks, startDate, tz);
+  const programme = toContextRows(blocks, startDate, tz, t);
   const phaseEndByKey = phaseWindowsFrom(blocks, startDate, tz);
   return (
     <ScheduleView

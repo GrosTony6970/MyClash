@@ -200,7 +200,8 @@ export function useProgrammeBars(args: {
             block: {
               dayIndex: row.dayIndex,
               blockType: row.blockType,
-              label: row.label,
+              label: row.storedLabel ?? null,
+              nameKind: row.nameKind ?? null,
               startTime: row.startTime,
               endTime: row.endTime,
             },
@@ -284,6 +285,7 @@ export function useProgrammeBars(args: {
         const steps = breakEditSteps(
           {
             label: brk.label,
+            storedLabel: brk.storedLabel,
             startTime: brk.startTime,
             endTime: brk.endTime,
             colorHex: brk.colorHex ?? null,

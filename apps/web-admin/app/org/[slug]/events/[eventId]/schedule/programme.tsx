@@ -29,6 +29,8 @@ import type { ProgrammeSheet } from './useProgrammeSheet';
 import { ColorSwatchPicker } from '@/components/ColorSwatchPicker';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { SuggestNotes } from './SuggestNotes';
+import { displayName } from '@/lib/block-name';
+import { namesItself } from '@myclash/types/programme-names';
 
 // Workshops are managed on the dedicated workshop board, not the event
 // programme — no 'workshop' entry here (any legacy rows are filtered out).
@@ -394,6 +396,7 @@ export function ProgrammePlanner({
       label: '',
       competitionId: null,
       competitionName: null,
+      nameKind: null,
       competitionPhase: null,
       workshopId: null,
       liceCount: 0,
@@ -545,7 +548,9 @@ export function ProgrammePlanner({
               .map((w) => (
                 <div key={w.blockId} className="mt-1 text-warning" role="status">
                   {t('organizer.schedulePage.planner.poolRoundOverlaps', {
-                    bar: blocks.find((b) => b.id === w.blockId)?.label ?? '',
+                    bar:
+                      blocks.filter((b) => b.id === w.blockId).map((b) => displayName(b, t))[0] ??
+                      '',
                   })}
                 </div>
               ))}
@@ -793,7 +798,9 @@ export function BlockRow({
         </div>
 
         {/* Label */}
-        <span className="flex-1 text-sm font-medium text-foreground truncate">{block.label}</span>
+        <span className="flex-1 text-sm font-medium text-foreground truncate">
+          {displayName(block, t)}
+        </span>
 
         {/* Its part is not drawn yet: its time is an estimate (S4, ruling 75). */}
         {block.estimated && (
@@ -862,8 +869,15 @@ export function BlockRow({
             <span className="text-muted">{t('organizer.schedulePage.planner.labelLabel')}</span>
             <input
               type="text"
-              value={block.label}
-              onChange={(e) => onChange({ label: e.target.value })}
+              // A typed name, or none: the block is then named at display (ruling 85).
+              value={block.label ?? ''}
+              placeholder={displayName({ ...block, label: null }, t)}
+              // Emptied, a bar that cannot name itself keeps an empty name: Save refuses it.
+              onChange={(e) =>
+                onChange({
+                  label: e.target.value.trim() ? e.target.value : namesItself(block) ? null : '',
+                })
+              }
               className="border border-border rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-accent"
             />
           </label>

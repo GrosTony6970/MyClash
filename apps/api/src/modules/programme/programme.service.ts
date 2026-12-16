@@ -18,8 +18,9 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { readEntrantCounts } from '../events/entrant-counts';
 import { computeNeededMin, swissBoutCount } from './needed-minutes';
 import { suggestStatsOf, type SuggestTournament } from './suggest-stats';
-import { BLOCK_ROW_SELECT, blockOfRow, trimSeconds } from './block-row';
+import { BLOCK_ROW_SELECT, blockOfRow, englishName } from './block-row';
 import { blockReader } from './estimated-parts';
+import { assertNamesItself } from './unnamed-bar';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../matches/round-code.helper';
 // Value import, not `import type` — `import type` erases the DI metadata.
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -133,6 +134,25 @@ function clampedMinToTime(min: number): string {
 function crossesDayEnd(min: number): boolean {
   return min > DAY_LAST_MIN;
 }
+
+/** A block Suggest proposes: the fields it sets; the rest default in `push`. */
+type SuggestedBlock = Omit<
+  ProgrammeBlock,
+  | 'id'
+  | 'eventId'
+  | 'sortOrder'
+  | 'generatedAt'
+  | 'colorHex'
+  | 'competitionRound'
+  | 'competitionName'
+  | 'estimated'
+  | 'nameKind'
+> & {
+  competitionRound?: number;
+  competitionName?: string;
+  estimated?: boolean;
+  nameKind?: ProgrammeBlock['nameKind'];
+};
 
 /** A bracket (non-pool) match hydrated with its resolved bracket coordinates. */
 interface BracketMatchRow {
@@ -412,7 +432,8 @@ export class ProgrammeService {
       day_index: b.dayIndex,
       sort_order: sortOrder,
       block_type: b.blockType,
-      label: b.label,
+      label: b.label ?? null,
+      name_kind: b.nameKind ?? null,
       competition_id: b.competitionId ?? null,
       competition_phase: b.competitionPhase ?? null,
       // Left out, a bar keeps the round it has (a page opened before the rounds); a new one is 1.
@@ -636,20 +657,7 @@ export class ProgrammeService {
     let sortOrder = 0;
     let middayInserted = false;
 
-    const push = (
-      partial: Omit<
-        ProgrammeBlock,
-        | 'id'
-        | 'eventId'
-        | 'sortOrder'
-        | 'generatedAt'
-        | 'colorHex'
-        | 'competitionRound'
-        | 'competitionName'
-        | 'estimated'
-      > & { competitionRound?: number; competitionName?: string; estimated?: boolean },
-      neededMin = 0,
-    ): void => {
+    const push = (partial: SuggestedBlock, neededMin = 0): void => {
       // A zero-minute break or admin bar means "none". The programme save
       // refuses a bar that ends where it starts, and the sheet keeps the 0, so
       // proposing one would fail every Suggest until the 0 was changed.
@@ -662,6 +670,7 @@ export class ProgrammeService {
         generatedAt: null,
         competitionRound: 1,
         competitionName: null,
+        nameKind: null,
         // A competition block says whether its part is drawn (ruling 75); a bar never is estimated.
         estimated: false,
         ...partial,
@@ -697,7 +706,8 @@ export class ProgrammeService {
         push({
           dayIndex,
           blockType: 'break',
-          label: 'Lunch Break',
+          label: null,
+          nameKind: 'lunch',
           competitionId: null,
           competitionPhase: null,
           workshopId: null,
@@ -715,7 +725,8 @@ export class ProgrammeService {
     push({
       dayIndex: 0,
       blockType: 'admin',
-      label: 'Registration & Gear Check',
+      label: null,
+      nameKind: 'registration',
       competitionId: null,
       competitionPhase: null,
       workshopId: null,
@@ -728,7 +739,8 @@ export class ProgrammeService {
     push({
       dayIndex: 0,
       blockType: 'admin',
-      label: 'Referee Meeting',
+      label: null,
+      nameKind: 'referee_meeting',
       competitionId: null,
       competitionPhase: null,
       workshopId: null,
@@ -758,10 +770,7 @@ export class ProgrammeService {
           dayIndex,
           blockType: 'competition',
           // The bar's own name, as the planner stores it: "— Pools" for one round.
-          label:
-            t.poolRounds.length === 1 && round === 1
-              ? `${t.name} — Pools`
-              : `${t.name} — Pools, round ${round}`,
+          label: null,
           competitionId: t.id,
           competitionName: t.name,
           competitionPhase: 'pool',
@@ -779,7 +788,8 @@ export class ProgrammeService {
       push({
         dayIndex,
         blockType: 'break',
-        label: 'Break',
+        label: null,
+        nameKind: 'break',
         competitionId: null,
         competitionPhase: null,
         workshopId: null,
@@ -798,7 +808,6 @@ export class ProgrammeService {
       matchCount: number,
       durationMin: number,
       phase: 'bracket' | 'finals',
-      labelSuffix: string,
     ): void => {
       if (matchCount === 0) return;
       maybeInsertMidday();
@@ -813,7 +822,7 @@ export class ProgrammeService {
         {
           dayIndex,
           blockType: 'competition',
-          label: `${t.name} — ${labelSuffix}`,
+          label: null,
           competitionId: t.id,
           competitionName: t.name,
           competitionPhase: phase,
@@ -845,7 +854,7 @@ export class ProgrammeService {
         {
           dayIndex,
           blockType: 'competition',
-          label: `${t.name} — Swiss`,
+          label: null,
           competitionId: t.id,
           competitionName: t.name,
           competitionPhase: 'swiss',
@@ -863,7 +872,8 @@ export class ProgrammeService {
       push({
         dayIndex,
         blockType: 'break',
-        label: 'Break',
+        label: null,
+        nameKind: 'break',
         competitionId: null,
         competitionPhase: null,
         workshopId: null,
@@ -882,15 +892,8 @@ export class ProgrammeService {
         eliminationMatchCount,
         sheetLengthFor('elimination', cfg, t.id),
         'bracket',
-        'Bracket',
       );
-      pushBracketBlock(
-        t,
-        t.finalsMatchCount,
-        sheetLengthFor('finals', cfg, t.id),
-        'finals',
-        'Finals',
-      );
+      pushBracketBlock(t, t.finalsMatchCount, sheetLengthFor('finals', cfg, t.id), 'finals');
     }
 
     return { blocks, warnings, tournamentWarnings };
@@ -1070,13 +1073,13 @@ export class ProgrammeService {
           // know which block to fix.
           warnings.push({
             blockId: block.id,
-            message: `No matches to schedule for "${block.label}" — has the draw been run?`,
+            message: `No matches to schedule for "${englishName(block)}" — has the draw been run?`,
             suggestedEndTime: block.endTime,
             overflowMinutes: 0,
           });
           blockDiagnostics.push({
             blockId: block.id,
-            blockLabel: block.label,
+            blockLabel: englishName(block),
             blockType: block.blockType,
             fetchedMatches: 0,
             scheduledMatches: 0,
@@ -1092,7 +1095,7 @@ export class ProgrammeService {
           // — invalid block, but logged so the operator sees it.
           blockDiagnostics.push({
             blockId: block.id,
-            blockLabel: block.label,
+            blockLabel: englishName(block),
             blockType: block.blockType,
             fetchedMatches: matches.length,
             scheduledMatches: 0,
@@ -1222,7 +1225,7 @@ export class ProgrammeService {
             warnings.push({
               blockId: block.id,
               message:
-                `"${block.label}" runs past midnight. Its bar is pinned to 23:59 and its ` +
+                `"${englishName(block)}" runs past midnight. Its bar is pinned to 23:59 and its ` +
                 `fights are placed on the following day, so the two do not agree — ` +
                 `shorten the day or move this block.`,
               suggestedEndTime: clampedMinToTime(realizedEndMin),
@@ -1237,7 +1240,7 @@ export class ProgrammeService {
 
         blockDiagnostics.push({
           blockId: block.id,
-          blockLabel: block.label,
+          blockLabel: englishName(block),
           blockType: block.blockType,
           fetchedMatches: matches.length,
           // Use the persisted count so diagnostics reflect what
@@ -1270,7 +1273,7 @@ export class ProgrammeService {
           warnings.push({
             blockId: block.id,
             message:
-              `"${block.label}" was pushed past midnight by the blocks above it, ` +
+              `"${englishName(block)}" was pushed past midnight by the blocks above it, ` +
               `so its bar is pinned to 23:59 rather than where it belongs.`,
             suggestedEndTime: clampedMinToTime(effEndMin),
             overflowMinutes: effEndMin - DAY_LAST_MIN,
@@ -1355,7 +1358,7 @@ export class ProgrammeService {
       ({ dayBlocks, matches }) =>
         planBlockMove({
           movedBlockId: blockId,
-          movedBlockLabel: block.label,
+          movedBlockLabel: englishName(block),
           deltaMin,
           oldStartMin: timeToMin(block.startTime),
           blockDateIso,
@@ -1484,22 +1487,18 @@ export class ProgrammeService {
   private async readDayBars(eventId: string, dayIndex: number): Promise<MoveDayBlock[]> {
     const { data: dayBlockRows } = await this.supabase.service
       .from('event_programme_blocks')
-      .select('id, label, start_time, end_time')
+      .select(BLOCK_ROW_SELECT)
       .eq('event_id', eventId)
       .eq('day_index', dayIndex);
-    return (
-      (dayBlockRows ?? []) as Array<{
-        id: string;
-        label: string | null;
-        start_time: string;
-        end_time: string;
-      }>
-    ).map((b) => ({
-      id: b.id,
-      label: b.label ?? '',
-      startMin: timeToMin(trimSeconds(b.start_time)),
-      endMin: timeToMin(trimSeconds(b.end_time)),
-    }));
+    return ((dayBlockRows ?? []) as Record<string, unknown>[]).map((row) => {
+      const b = blockOfRow(row, false);
+      return {
+        id: b.id,
+        label: englishName(b),
+        startMin: timeToMin(b.startTime),
+        endMin: timeToMin(b.endTime),
+      };
+    });
   }
 
   /**
@@ -1613,7 +1612,7 @@ export class ProgrammeService {
     const nextEnd = dto.newEndTime ?? block.endTime;
     if (timeToMin(nextEnd) <= timeToMin(nextStart)) {
       throw new BadRequestException(
-        `Block "${block.label}" end (${nextEnd}) must be after start (${nextStart})`,
+        `Block "${englishName(block)}" end (${nextEnd}) must be after start (${nextStart})`,
       );
     }
 
@@ -1865,7 +1864,8 @@ export class ProgrammeService {
         day_index: dto.dayIndex,
         sort_order: highest + 1,
         block_type: dto.blockType,
-        label: dto.label,
+        label: dto.label ?? null,
+        name_kind: dto.nameKind ?? null,
         competition_id: dto.competitionId ?? null,
         competition_phase: dto.competitionPhase ?? null,
         competition_round: dto.competitionRound ?? 1,
@@ -1890,6 +1890,8 @@ export class ProgrammeService {
   ): Promise<{ block: ProgrammeBlock }> {
     await this.assertWriter(eventId, userId);
     // Label is required; color is optional — only patch what was sent.
+    // Null takes a typed name away: the block is named at display again (ruling 85).
+    if (dto.label === null) await assertNamesItself(this.supabase.service, eventId, blockId);
     const patch: Record<string, unknown> = { label: dto.label };
     if (dto.colorHex !== undefined) patch['color_hex'] = dto.colorHex;
     const { data: updatedRow, error } = await this.supabase.service
@@ -2376,28 +2378,41 @@ export class ProgrammeService {
   private validateBlocks(blocks: SaveProgrammeDto['blocks']): void {
     for (const block of blocks) {
       if (timeToMin(block.endTime) <= timeToMin(block.startTime)) {
-        throw new BadRequestException(`Block "${block.label}" must end after it starts`);
+        throw new BadRequestException(`Block "${sentName(block)}" must end after it starts`);
       }
       if ((block.competitionRound ?? 1) !== 1 && block.competitionPhase !== 'pool') {
-        throw new BadRequestException(`Only a Pools block has a pool round: "${block.label}"`);
+        throw new BadRequestException(`Only a Pools block has a pool round: "${sentName(block)}"`);
       }
 
       if (block.blockType !== 'competition') continue;
 
       if (!block.competitionId) {
-        throw new BadRequestException(`Competition block "${block.label}" requires a tournament`);
+        throw new BadRequestException(
+          `Competition block "${sentName(block)}" requires a tournament`,
+        );
       }
       if (!block.competitionPhase) {
-        throw new BadRequestException(`Competition block "${block.label}" requires a phase`);
+        throw new BadRequestException(`Competition block "${sentName(block)}" requires a phase`);
       }
       if (!['pool', 'swiss', 'bracket', 'finals'].includes(block.competitionPhase)) {
-        throw new BadRequestException(`Competition block "${block.label}" has an invalid phase`);
+        throw new BadRequestException(
+          `Competition block "${sentName(block)}" has an invalid phase`,
+        );
       }
       if (block.liceCount < 1) {
         throw new BadRequestException(
-          `Competition block "${block.label}" requires at least one lice`,
+          `Competition block "${sentName(block)}" requires at least one lice`,
         );
       }
     }
   }
+}
+
+/** A block a save sent, named in its refusals: its typed name, else what it is. */
+function sentName(block: {
+  label?: string | null;
+  blockType: string;
+  competitionPhase?: string | null;
+}) {
+  return block.label ?? `the ${block.competitionPhase ?? block.blockType} block`;
 }

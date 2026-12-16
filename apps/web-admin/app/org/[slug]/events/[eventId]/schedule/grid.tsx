@@ -1568,6 +1568,7 @@ export function ScheduleGrid({
           startSlot: b.startSlot,
           span: b.span,
           label: b.label,
+          storedLabel: b.storedLabel ?? null,
           startTime: b.startTime,
           endTime: b.endTime,
           kind: b.blockType,

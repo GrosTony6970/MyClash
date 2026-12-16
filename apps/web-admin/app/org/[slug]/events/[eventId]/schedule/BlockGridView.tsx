@@ -49,6 +49,8 @@ export interface BgvBreak {
   startSlot: number;
   span: number;
   label: string;
+  /** The name as stored (`namedRows`): an edit that leaves the name sends this one. */
+  storedLabel: string | null;
   startTime: string;
   endTime: string;
   /** 'break' | 'admin' | 'workshop' — drives the bar tint. */

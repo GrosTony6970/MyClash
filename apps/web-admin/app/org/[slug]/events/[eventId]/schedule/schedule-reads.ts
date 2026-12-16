@@ -51,13 +51,20 @@ export interface ScheduleBootstrap {
   matches: ScheduleMatch[];
   days: string[];
   timezone: string;
-  programmeBlocks: ProgrammeBlockRow[];
+  programmeBlocks: ProgrammeRow[];
   poolBars: PoolBarRow[];
 }
 
 /** A programme row as `/events/:id/programme` sends it: the bar, and what competition it is for. */
-type ProgrammeRow = ProgrammeBlockRow &
-  Partial<Pick<ProgrammeBlock, 'competitionId' | 'competitionPhase' | 'competitionRound'>>;
+export type ProgrammeRow = Omit<ProgrammeBlockRow, 'label'> & {
+  /** Typed, or null: the board names it where it stores it (`namedRows`). */
+  label: string | null;
+} & Partial<
+    Pick<
+      ProgrammeBlock,
+      'competitionId' | 'competitionPhase' | 'competitionRound' | 'competitionName' | 'nameKind'
+    >
+  >;
 
 /** A refused read: which endpoint said no, and what it said. */
 export interface ReadFailure {
@@ -71,7 +78,7 @@ export type ReloadResult =
   | {
       ok: true;
       matches: ScheduleMatch[];
-      programmeBlocks: ProgrammeBlockRow[];
+      programmeBlocks: ProgrammeRow[];
       poolBars: PoolBarRow[];
     }
   | ({ ok: false } & ReadFailure);
@@ -81,7 +88,7 @@ export type ReloadResult =
  * check, referee meeting, breaks. Competition and workshop blocks are skipped —
  * fights and workshops already come through the matches projection.
  */
-export function barBlocksOnly(blocks: ProgrammeBlockRow[]): ProgrammeBlockRow[] {
+export function barBlocksOnly(blocks: ProgrammeRow[]): ProgrammeRow[] {
   return blocks.filter((b) => b.blockType === 'admin' || b.blockType === 'break');
 }
 

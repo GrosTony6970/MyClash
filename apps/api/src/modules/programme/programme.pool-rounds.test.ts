@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
 import type * as MatchLengths from '../schedule/match-lengths';
+import { englishName } from './block-row';
 import { ProgrammeService } from './programme.service';
 
 // The length helper has reads of its own and its own test: every bout is ten minutes.
@@ -157,9 +158,10 @@ describe('Suggest, one Pools bar per pool round', () => {
       'user-1',
     );
     const pools = blocks.filter((b) => b.competitionPhase === 'pool');
-    expect(pools.map((b) => [b.label, b.competitionRound])).toEqual([
-      ['Longsword — Pools, round 1', 1],
-      ['Longsword — Pools, round 2', 2],
+    // Stored unnamed (ruling 85): each reader names it; round 1 says no round.
+    expect(pools.map((b) => [b.label, englishName(b), b.competitionRound])).toEqual([
+      [null, 'Longsword — Pools', 1],
+      [null, 'Longsword — Pools, round 2', 2],
     ]);
     expect(pools[1]!.startTime >= pools[0]!.endTime).toBe(true);
     expect(

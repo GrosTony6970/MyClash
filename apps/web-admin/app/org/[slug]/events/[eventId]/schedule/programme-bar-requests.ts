@@ -49,7 +49,9 @@ export interface ProgrammeTarget {
 export interface NewBarBody {
   dayIndex: number;
   blockType: ProgrammeBlockRow['blockType'];
-  label: string;
+  /** A typed name, or null with its kind: named at display (ruling 85). */
+  label: string | null;
+  nameKind?: ProgrammeBlockRow['nameKind'];
   startTime: string;
   endTime: string;
   colorHex?: string | null;

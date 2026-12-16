@@ -19,7 +19,10 @@
  */
 
 export interface BarState {
+  /** The name shown, in the reader's language. */
   label: string;
+  /** The name as stored: typed, or null (named at display, ruling 85). */
+  storedLabel: string | null;
   startTime: string;
   endTime: string;
   colorHex: string | null;
@@ -34,7 +37,7 @@ export interface BarDraft {
 }
 
 export type BreakEditStep =
-  | { kind: 'label'; label: string; colorHex: string | null }
+  | { kind: 'label'; label: string | null; colorHex: string | null }
   | { kind: 'move'; newStartTime: string }
   | { kind: 'resize'; newEndTime: string };
 
@@ -43,7 +46,11 @@ export function breakEditSteps(current: BarState, draft: BarDraft): BreakEditSte
   const draftColor = draft.colorHex || null;
 
   if (draft.label !== current.label || draftColor !== current.colorHex) {
-    steps.push({ kind: 'label', label: draft.label, colorHex: draftColor });
+    // A name not edited is sent as stored: the shown one is in this reader's language, and saved
+    // it would name the bar in that language for every reader (ruling 85). Emptied: no typed name.
+    const label =
+      draft.label === current.label ? current.storedLabel : draft.label.trim() ? draft.label : null;
+    steps.push({ kind: 'label', label, colorHex: draftColor });
   }
 
   const startChanged = draft.startHHMM !== current.startTime;

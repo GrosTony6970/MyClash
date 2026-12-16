@@ -247,7 +247,8 @@ Named during S3 or found in this design round; each its own commit.
 - Hard rule 3: no scoring pad change; the auto-finish runs on the server after a bout's result, as today.
 - Hard rule 6: every new sentence and chip in EN and FR; web-admin's every-page dictionary grows (ruling
   70's budget: check `pnpm perf:bundle`).
-- One migration, `0323` (the nullable block name, ruling 85). The mark is derived; the 409s are in the
+- One migration, `0323` (the nullable block name and its `name_kind`, ruling 85: an admin bar and a
+  break bar carry nothing else that tells them apart; see the plan's Task 15). The mark is derived; the 409s are in the
   API. `pnpm db:review` and the replay confirm it.
 - Archive registry, RLS: no new table (the archive writes a null name as it is).
 

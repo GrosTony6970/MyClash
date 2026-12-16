@@ -12368,7 +12368,9 @@ export interface components {
         sortOrder: number;
         /** @enum {string} */
         blockType: 'admin' | 'competition' | 'workshop' | 'break';
-        label: string;
+        label: string | null;
+        /** @enum {string|null} */
+        nameKind?: 'registration' | 'referee_meeting' | 'lunch' | 'break' | null;
         /** Format: uuid */
         competitionId?: string | null;
         /** @enum {string|null} */
@@ -12423,7 +12425,9 @@ export interface components {
       dayIndex: number;
       /** @enum {string} */
       blockType: 'admin' | 'competition' | 'workshop' | 'break';
-      label: string;
+      label: string | null;
+      /** @enum {string|null} */
+      nameKind?: 'registration' | 'referee_meeting' | 'lunch' | 'break' | null;
       startTime: string;
       endTime: string;
       liceCount?: number;
@@ -12456,7 +12460,7 @@ export interface components {
       mode: 'pool' | 'bracket-branch';
     };
     UpdateBlockLabelDto: {
-      label: string;
+      label: string | null;
       colorHex?: string | null;
     };
     UpdateAIFlagsDto: {

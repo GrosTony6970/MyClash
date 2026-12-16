@@ -50,6 +50,9 @@ assert.equal('pad' in publicSurface.fr, false);
 for (const surface of [publicSurface, adminSurface]) {
   assert.equal(surface.en.common.programme.estimated, 'Estimated');
   assert.equal(surface.fr.common.programme.estimated, 'Estimé');
+  // The names of a block, given at display (ruling 85): both apps name blocks.
+  assert.deepEqual(surface.en.common.programme.blockNames, messages.en.common.programme.blockNames);
+  assert.deepEqual(surface.fr.common.programme.blockNames, messages.fr.common.programme.blockNames);
 }
 
 // --- the hall TV's team lines (slice 4b, call 29) ---
