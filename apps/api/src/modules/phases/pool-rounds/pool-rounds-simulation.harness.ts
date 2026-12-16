@@ -33,6 +33,7 @@ import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import type {
   GoOnBy,
   PoolRound,
+  PoolTier,
   RankingCard,
   TournamentFormat,
 } from '@myclash/types/tournament-format';
@@ -149,12 +150,16 @@ function rowOf(entrantId: string, tally: Tally): PoolStandingsRow {
   };
 }
 
-/** One round played: its overall table, and its Pools as "By Pool place" reads them. */
-function playRound(
+/**
+ * One round played: its overall table, and its Pools as "By Pool place" reads them. `tiers`: each
+ * Pool's level in a round with levels (S2 part 3), as `pools.tier` holds it; none in any other.
+ */
+export function playRound(
   round: PoolRound,
   pools: string[][],
   earlier: ReadonlyArray<RoundTable<PoolStandingsRow>>,
   random: () => number,
+  tiers: ReadonlyArray<PoolTier> = [],
 ) {
   const byPool = pools.map((pool, i) => {
     const tally = playPool(pool, random);
@@ -163,10 +168,14 @@ function playRound(
       poolId: `r${round}p${i + 1}`,
       poolName: `Pool ${i + 1}`,
       round,
+      ...(tiers[i] ? { tier: tiers[i] } : {}),
       status: 'completed' as const,
       rows: applyRanking(rows, CHAIN) as PoolStandingsRow[],
     };
   });
+  const tierOf = new Map(
+    byPool.flatMap((pool) => pool.rows.map((row) => [row.entrantId, pool.tier])),
+  );
   const table = {
     round,
     started: true,
@@ -174,6 +183,7 @@ function playRound(
       byPool.flatMap((pool) => pool.rows),
       CHAIN,
     ) as PoolStandingsRow[],
+    ...(tiers.length > 0 ? { tierOf: tierOf as Map<string, PoolTier> } : {}),
   };
   return { table, byPool: rankWithinPools(byPool, earlier, CHAIN) };
 }
@@ -182,7 +192,7 @@ function playRound(
  * Who goes on to `round`: the cut, and the organiser's picks, line by line, each tie given its
  * places from the top (S2 part 3: a later line's tie shows once the line before is picked).
  */
-function cutBefore(after: RankingAfter, format: TournamentFormat, round: PoolRound) {
+export function cutBefore(after: RankingAfter, format: TournamentFormat, round: PoolRound) {
   const none = new Set<string>();
   const picks: string[][] = [];
   const ties: RoundTie[] = [];
@@ -196,7 +206,7 @@ function cutBefore(after: RankingAfter, format: TournamentFormat, round: PoolRou
 }
 
 /** The pairs that met in the rounds so far. */
-function metIn(rounds: readonly SimRound[]): Set<string> {
+export function metIn(rounds: readonly SimRound[]): Set<string> {
   const met = new Set<string>();
   for (const pool of rounds.flatMap((r) => r.pools)) {
     for (let i = 0; i < pool.length; i++) {
@@ -255,7 +265,7 @@ export function simulateTournament(settings: SimSettings): SimTournament {
 }
 
 /** No bracket: the last round's places are final, as `getFinalRanking` gives them. */
-function withoutBracket(after: RankingAfter, rounds: SimRound[]): SimTournament {
+export function withoutBracket(after: RankingAfter, rounds: SimRound[]): SimTournament {
   const final = poolEntriesOf(after).map(({ poolRank: _rank, ...side }, i) => ({
     ...side,
     place: i + 1,
@@ -265,7 +275,11 @@ function withoutBracket(after: RankingAfter, rounds: SimRound[]): SimTournament 
 }
 
 /** A bracket of 8 from the last round, played out, then the final places of everyone. */
-function withBracket(after: RankingAfter, rounds: SimRound[], random: () => number): SimTournament {
+export function withBracket(
+  after: RankingAfter,
+  rounds: SimRound[],
+  random: () => number,
+): SimTournament {
   // The bracket's first round reads seeds 1 to 8 (`buildR1SeedingPlan`): the rest take no seat.
   const seats = seatRankingInTiers(lastRoundSeeds(after, 8), NONE_MOVABLE, 8).filter(
     (row) => row.rank <= 8,

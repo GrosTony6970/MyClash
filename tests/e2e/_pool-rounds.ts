@@ -63,6 +63,8 @@ export interface RoundPool {
   poolId: string;
   poolName: string;
   round: number;
+  /** Its level in a round with levels (S2 part 3), null in any other. */
+  tier: 'upper' | 'lower' | null;
   matches: RoundBout[];
 }
 

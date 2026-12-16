@@ -361,6 +361,7 @@ export default async function TournamentPage({ params }: Props) {
                         id: p.id,
                         name: p.name,
                         round: p.round,
+                        tier: p.tier ?? null,
                         members: p.members ?? [],
                         referees: p.referees ?? [],
                         liceName: p.liceName ?? null,

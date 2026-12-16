@@ -10,6 +10,7 @@ import type { PublicTeam } from '@myclash/types/public-team';
 import TournamentPage from './page';
 import { FinalRankingTab } from './FinalRankingTab';
 import { ParticipantsTab } from './ParticipantsTab';
+import { PoolsCompositionView } from './PoolsCompositionView';
 import { StandingsView } from './StandingsView';
 import { TeamsPanel } from './TeamsPanel';
 import { TournamentTabs } from './TournamentTabs';
@@ -171,6 +172,29 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+// S2 part 3, Task 16: the page copies each Pool's fields by hand; spec 68 found its level dropped.
+describe('the Pool list of a round with levels', () => {
+  it('hands each Pool its level', async () => {
+    const standings = standingsOf('individual');
+    standings.data.pools = [
+      {
+        id: 'p7',
+        name: 'Pool 7',
+        round: 2,
+        tier: 'lower',
+        members: [],
+        referees: [],
+        standings: [],
+      },
+    ] as never;
+    serve(standings, { ok: true, data: [] });
+
+    const list = find(tabOf(await tabs(), 'pools').panel, PoolsCompositionView)!;
+
+    expect(list.props['pools']).toMatchObject([{ name: 'Pool 7', tier: 'lower' }]);
+  });
 });
 
 describe('a team Tournament`s Teams tab', () => {

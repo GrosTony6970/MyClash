@@ -139,7 +139,12 @@ async function setTwoRounds(page: Page, api: Api, cup: RoundsCup): Promise<void>
         (await api.json<{ format_json: unknown }>(await api.get(`tournaments/${cup.id}`)))
           .format_json,
     )
-    .toEqual({ poolRounds: 2, cuts: [{ goOn: 8, by: 'overall' }], ranking: 'last-round' });
+    .toEqual({
+      poolRounds: 2,
+      // No levels (S2 part 3): the cut says so.
+      cuts: [{ goOn: 8, by: 'overall', tiers: null }],
+      ranking: 'last-round',
+    });
 }
 
 /**

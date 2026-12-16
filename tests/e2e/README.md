@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`67` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`68` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -143,6 +143,7 @@ the pass/fail record.
 | `65` | bracket seating          | `E2E_BRACKET_FILL`, `E2E_CLEANUP`, `E2E_PUBLIC_URL`                                                                                                                                                                      |
 | `66` | referee names arrive     | `E2E_CLEANUP`, `E2E_NAME_ARRIVALS`, `E2E_WORKER_CONTAINER`                                                                                                                                                               |
 | `67` | pool rounds              | `E2E_CLEANUP`, `E2E_POOL_ROUNDS`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`                                                                                                                                                      |
+| `68` | pool levels              | `E2E_CLEANUP`, `E2E_POOL_TIERS`, `E2E_PUBLIC_URL`                                                                                                                                                                        |
 
 </div>
 
@@ -1829,6 +1830,21 @@ public final ranking, and puts it back to `test` after (deleted with `E2E_CLEANU
 - **It needs the staff app and the public site** (`E2E_STAFF_URL`, `E2E_PUBLIC_URL`).
 - The referees are invented people with no account, so only the organisation's admins get a message.
 
+`E2E_POOL_TIERS=1 pnpm test:e2e:prod tests/e2e/68-pool-tiers.spec.ts` fights a Tournament of two
+pool rounds with levels (S2 part 3) from its settings to its bracket: twelve Fighters, 6 in the
+Upper level and 6 in the Lower, two Pools each, then a bracket of four with 2 seats for the Lower
+Pools. It makes a `club` Event of its own, publishes it for the public Pool list, and puts it back
+to `test` after (deleted with `E2E_CLEANUP=1`).
+
+| step | what it proves                                                                             |
+| ---- | ------------------------------------------------------------------------------------------ |
+| 1    | levels set on the Format tab: 6 Upper, 6 Lower, 2 seats for the Lower Pools, overall       |
+| 2    | round 2 prepared on the Pools page: 2 Upper Pools and 2 Lower, listed under each level     |
+| 3    | the draw puts the 6 best in the Upper Pools; the public Pool list says "Upper" and "Lower" |
+| 4    | round 2's last bout fills the bracket: 2 seats from the Upper Pools, 2 from the Lower      |
+
+- **It needs the public site** (`E2E_PUBLIC_URL`).
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1923,6 +1939,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 65  | Seating, and the "In the bracket" mark  | `65-bracket-seating.spec.ts`        | opt-in (`E2E_BRACKET_FILL=1`); see above              |
 | 66  | A referee whose name enters a bout      | `66-referee-names-arrive.spec.ts`   | opt-in (`E2E_NAME_ARRIVALS=1`); see above             |
 | 67  | Two pool rounds, settings to ranking    | `67-pool-rounds.spec.ts`            | opt-in (`E2E_POOL_ROUNDS=1`); see above               |
+| 68  | Two pool rounds with levels, to bracket | `68-pool-tiers.spec.ts`             | opt-in (`E2E_POOL_TIERS=1`); see above                |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key
