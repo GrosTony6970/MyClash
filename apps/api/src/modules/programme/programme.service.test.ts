@@ -686,6 +686,7 @@ describe('ProgrammeService', () => {
     fromMock
       .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
       .mockReturnValueOnce(makeChain({ data: [{ id: 't1', name: 'Longsword' }], error: null }))
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // registrations (the head count, S4)
       .mockReturnValueOnce(
         makeChain({ data: [{ id: 'ph1', type: 'swiss', config_json: SWISS_CONFIG }], error: null }),
       )
@@ -718,6 +719,7 @@ describe('ProgrammeService', () => {
     fromMock
       .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
       .mockReturnValueOnce(makeChain({ data: [{ id: 't1', name: 'Longsword' }], error: null }))
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // registrations (the head count, S4)
       .mockReturnValueOnce(
         makeChain({ data: [{ id: 'ph1', type: 'swiss', config_json: SWISS_CONFIG }], error: null }),
       )
@@ -811,6 +813,7 @@ describe('ProgrammeService', () => {
     fromMock
       .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }, { id: 'l2' }], error: null })) // lices
       .mockReturnValueOnce(makeChain({ data: [{ id: 't1', name: 'Longsword' }], error: null })) // tournaments
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // registrations (the head count, S4)
       .mockReturnValueOnce(makeChain({ data: [{ id: 'p1', type: 'single_elim' }], error: null })) // stats phases
       .mockReturnValueOnce(makeChain({ data: [{ id: 'p1', type: 'single_elim' }], error: null })) // loadBracketMatches phases
       .mockReturnValueOnce(
@@ -851,6 +854,7 @@ describe('ProgrammeService', () => {
     fromMock
       .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
       .mockReturnValueOnce(makeChain({ data: [{ id: 't1', name: 'Rapier' }], error: null })) // tournaments
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // registrations (the head count, S4)
       .mockReturnValueOnce(makeChain({ data: [{ id: 'p1', type: 'single_elim' }], error: null })) // stats phases
       .mockReturnValueOnce(makeChain({ data: [{ id: 'p1', type: 'single_elim' }], error: null })) // loadBracketMatches phases
       .mockReturnValueOnce(makeChain({ data: [mkBracketMatch('m1', 'F', 's1')], error: null })) // bracket matches

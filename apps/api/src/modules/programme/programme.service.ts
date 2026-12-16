@@ -15,6 +15,9 @@ import type {
   SuggestConfig,
 } from '@myclash/types';
 import { SupabaseService } from '../supabase/supabase.service';
+import { readEntrantCounts } from '../events/entrant-counts';
+import { computeNeededMin, swissBoutCount } from './needed-minutes';
+import { suggestStatsOf, type SuggestTournament } from './suggest-stats';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../matches/round-code.helper';
 // Value import, not `import type` — `import type` erases the DI metadata.
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -52,7 +55,6 @@ import {
   type MatchKind,
 } from '../schedule/planned-length';
 import { poolBottleneckMinutes } from './pool-bottleneck';
-import { poolRoundCounts, type PoolRoundCount } from './pool-round-counts';
 import { poolBarsAfter, poolRoundOverlapWarnings } from './pool-round-overlaps';
 import {
   DAY_LAST_MIN,
@@ -183,16 +185,6 @@ function lengthInput(row: LengthRow): MatchLengthInput {
 function movedCount(answer: unknown, fn: string): number {
   if (typeof answer !== 'number') throw new Error(`${fn} answered no count of the bouts it moved`);
   return answer;
-}
-
-function computeNeededMin(
-  matchCount: number,
-  parallelLice: number,
-  durationMin: number,
-  gapSec: number,
-): number {
-  if (matchCount === 0 || parallelLice === 0) return 0;
-  return Math.ceil(matchCount / parallelLice) * (durationMin + gapSec / 60);
 }
 
 /**
@@ -611,75 +603,26 @@ export class ProgrammeService {
     // count, and the sheet carries none (ADR-021).
     const parallelLice = (licesData ?? []).length || 1;
 
-    // Load tournaments
-    const { data: tournamentsData } = await this.supabase.service
+    // Load tournaments: their cap, kind, status and format size the estimate of the parts not
+    // drawn yet (S4, ruling 74). A failed read is a fault, never an empty Suggest.
+    const { data: tournamentsData, error: tournamentsError } = await this.supabase.service
       .from('tournaments')
-      .select('id, name')
+      .select('id, name, status, max_participants, entrant_kind, format_json')
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true });
-    const tournaments = (tournamentsData ?? []) as Array<{ id: string; name: string }>;
+    if (tournamentsError) throw databaseFailed('the read of tournaments', tournamentsError);
+    const tournaments = (tournamentsData ?? []) as SuggestTournament[];
 
-    // Count matches per tournament per phase type
-    interface TournamentStats {
-      id: string;
-      name: string;
-      /** Each pool round that has bouts, with its bouts per Pool (one bar each). */
-      poolRounds: PoolRoundCount[];
-      /**
-       * Bouts the WHOLE Swiss phase will produce — `roundCount × ⌈entrants/2⌉`
-       * — not the bouts that happen to exist yet. Rounds are paired one at a
-       * time as the previous one completes, so sizing the block off existing
-       * matches would reserve room for round 1 alone and leave every later
-       * round with nowhere to land.
-       */
-      swissMatchCount: number;
-      bracketMatchCount: number;
-      /** Final-round bracket matches (gold + bronze) — carved into a Finals block. */
-      finalsMatchCount: number;
-    }
-    const tournamentStats: TournamentStats[] = [];
-
-    for (const t of tournaments) {
-      const { data: phasesData } = await this.supabase.service
-        .from('phases')
-        // config_json carries the Swiss roundCount the block estimate needs; round, the pool round.
-        .select('id, type, round, config_json')
-        .eq('tournament_id', t.id);
-      const phases = (phasesData ?? []) as Array<{
-        id: string;
-        type: string;
-        round: number | null;
-        config_json?: unknown;
-      }>;
-
-      const poolRounds = await poolRoundCounts(
-        this.supabase.service,
-        phases.filter((p) => p.type === 'pool'),
-      );
-
-      // Bracket matches, split into elimination (earlier rounds) and finals
-      // (the highest round — gold + bronze). Shares loadBracketMatches with
-      // fetchCompetitionMatches so the estimate and the grid agree on which
-      // matches are finals.
-      const { rows: bracketRows, finalRoundByPhase } = await this.loadBracketMatches(t.id);
-      const bracketMatchCount = bracketRows.length;
-      const finalsMatchCount = bracketRows.filter((r) =>
-        isFinalsMatch(r.bracket_round, finalRoundByPhase.get(r.phase_id) ?? null),
-      ).length;
-
-      const swissMatchCount = await this.estimateSwissMatchCount(
-        phases.filter((p) => p.type === 'swiss'),
-      );
-
-      tournamentStats.push({
-        id: t.id,
-        name: t.name,
-        poolRounds,
-        swissMatchCount,
-        bracketMatchCount,
-        finalsMatchCount,
-      });
-    }
+    // Each Tournament's parts: those with bouts as they are, the others estimated.
+    const { stats: tournamentStats, warnings: tournamentWarnings } = await suggestStatsOf(
+      {
+        db: this.supabase.service,
+        bracketCounts: (id) => this.bracketCounts(id),
+        swissCount: (phases) => this.estimateSwissMatchCount(phases),
+      },
+      tournaments,
+      await readEntrantCounts(this.supabase.service, tournaments),
+    );
 
     // Workshops are scheduled on the dedicated workshop board, not the event
     // programme — the generator no longer emits workshop blocks/sessions.
@@ -941,7 +884,7 @@ export class ProgrammeService {
       );
     }
 
-    return { blocks, warnings };
+    return { blocks, warnings, tournamentWarnings };
   }
 
   // ── Generate ───────────────────────────────────────────────────────────────
@@ -2135,6 +2078,19 @@ export class ProgrammeService {
   }
 
   /**
+   * A bracket's bouts, split into elimination (earlier rounds) and finals (the highest round — gold
+   * and bronze). Shares loadBracketMatches with fetchCompetitionMatches so the estimate and the
+   * grid agree on which matches are finals.
+   */
+  private async bracketCounts(tournamentId: string): Promise<{ bracket: number; finals: number }> {
+    const { rows, finalRoundByPhase } = await this.loadBracketMatches(tournamentId);
+    const finals = rows.filter((r) =>
+      isFinalsMatch(r.bracket_round, finalRoundByPhase.get(r.phase_id) ?? null),
+    ).length;
+    return { bracket: rows.length, finals };
+  }
+
+  /**
    * Bouts the whole Swiss phase will produce: `roundCount × ⌈activeEntrants/2⌉`,
    * summed over the tournament's Swiss phases.
    *
@@ -2169,9 +2125,7 @@ export class ProgrammeService {
       if (entrants < 2) continue;
       const roundCount = parseSwissConfig(phase.config_json)?.roundCount ?? 0;
       if (roundCount < 1) continue;
-      // An odd field gives one bye per round, so ⌊n/2⌋ bouts — but ⌈n/2⌉ is
-      // what the block must hold when the field is even.
-      total += roundCount * Math.floor(entrants / 2);
+      total += swissBoutCount(entrants, roundCount);
     }
     return total;
   }

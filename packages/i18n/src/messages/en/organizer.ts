@@ -2658,6 +2658,13 @@ export const organizer = {
       diagNoLices: ' · block requested 0 lices',
       poolRoundOverlaps:
         '{bar} starts before the pool round before it ends: its Fighters are not known yet.',
+      // What Suggest could not estimate, a line a Tournament (S4, ruling 74).
+      tournamentWarning: {
+        tooFewEntrants:
+          '{tournament}: fewer than two registered and no cap, so no time was reserved for it.',
+        formatDamaged:
+          '{tournament}: its format cannot be read, so its time was not estimated. Repair it on its Format tab.',
+      },
       dayTab: 'Day {n}',
       noBlocksForDay: 'No blocks for this day. Use Generate schedule or add blocks manually.',
       addBlock: '+ Add block',

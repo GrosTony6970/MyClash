@@ -2645,6 +2645,12 @@ export const organizer = {
       diagNoLices: ' · le bloc demande 0 lice',
       poolRoundOverlaps:
         '{bar} commence avant la fin du tour de poules précédent : ses combattants ne sont pas encore connus.',
+      tournamentWarning: {
+        tooFewEntrants:
+          "{tournament} : moins de deux inscrits et pas de limite, donc aucun temps n'est réservé pour ce tournoi.",
+        formatDamaged:
+          "{tournament} : son format est illisible, donc son temps n'est pas estimé. Réparez-le dans son onglet Format.",
+      },
       dayTab: 'Jour {n}',
       noBlocksForDay:
         'Aucun bloc pour ce jour. Utilisez « Générer le programme » ou ajoutez des blocs manuellement.',

@@ -36,9 +36,21 @@ export interface BlockWarning {
   overflowMinutes: number;
 }
 
+/**
+ * A note on one Tournament from Suggest (S4, ruling 74), a screen words it with the Tournament's
+ * name: its format is damaged, or it has fewer than two to count and nothing drawn. Either way it
+ * got no estimated block. A list of its own: a `BlockWarning` needs a block, and these have none.
+ */
+export interface TournamentWarning {
+  code: 'too_few_entrants' | 'format_damaged';
+  tournamentId: string;
+  tournamentName: string;
+}
+
 export interface ProgrammeSuggestion {
   blocks: ProgrammeBlock[];
   warnings: BlockWarning[];
+  tournamentWarnings: TournamentWarning[];
 }
 
 export interface BlockDiagnostic {

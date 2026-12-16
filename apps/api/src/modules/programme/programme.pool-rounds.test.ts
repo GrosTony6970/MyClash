@@ -135,6 +135,7 @@ describe('Suggest, one Pools bar per pool round', () => {
       ...tables([]),
       tournaments: { rows: [{ id: 't-1', event_id: EVENT, name: 'Longsword', sort_order: 0 }] },
       bracket_slots: { rows: [] },
+      registrations: { rows: [] },
     });
     const { blocks } = await service(supabase).suggest(
       EVENT,

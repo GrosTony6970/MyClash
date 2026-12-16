@@ -44,8 +44,12 @@ const LIST_READERS: Readonly<Record<string, { lines: number; why: string }>> = {
     why: "a Fighter's bouts of every Pool and Swiss phase, to forfeit them",
   },
   'modules/programme/programme.service.ts': {
-    lines: 2,
+    lines: 1,
     why: 'the programme places the bouts of every Pool phase of each Tournament',
+  },
+  'modules/programme/suggest-stats.ts': {
+    lines: 1,
+    why: 'Suggest sizes a block for every pool round of each Tournament, drawn or estimated (S4)',
   },
   'modules/referees/assignment-board.service.ts': {
     lines: 1,

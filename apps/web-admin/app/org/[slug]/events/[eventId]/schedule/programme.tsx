@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   BlockWarning,
+  TournamentWarning,
   GenerateResult,
   ProgrammeBlock,
   ProgrammeSuggestion,
@@ -27,6 +28,7 @@ import { ProgrammeSheetInputs } from './sheet-inputs';
 import type { ProgrammeSheet } from './useProgrammeSheet';
 import { ColorSwatchPicker } from '@/components/ColorSwatchPicker';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { SuggestNotes } from './SuggestNotes';
 
 // Workshops are managed on the dedicated workshop board, not the event
 // programme — no 'workshop' entry here (any legacy rows are filtered out).
@@ -100,6 +102,8 @@ export function ProgrammePlanner({
 
   const [blocks, setBlocks] = useState<ProgrammeBlock[]>([]);
   const [warnings, setWarnings] = useState<BlockWarning[]>([]);
+  /** What the last Suggest could not estimate, a line a Tournament (S4). */
+  const [tournamentWarnings, setTournamentWarnings] = useState<TournamentWarning[]>([]);
   /**
    * The one place this drawer turns a refused write into words.
    *
@@ -209,6 +213,7 @@ export function ProgrammePlanner({
       const saved = await persistProgramme(suggestion.blocks);
       setBlocks(saved);
       setWarnings(suggestion.warnings);
+      setTournamentWarnings(suggestion.tournamentWarnings);
       setActiveDay(0);
     } catch (err) {
       setError(refusalMessage(err, t('admin.common.suggestionFailed')));
@@ -296,6 +301,7 @@ export function ProgrammePlanner({
       });
       setBlocks([]);
       setWarnings([]);
+      setTournamentWarnings([]);
       setGenerateResult(null);
       onBlocksChanged?.();
     } catch (err) {
@@ -567,6 +573,8 @@ export function ProgrammePlanner({
             )}
           </div>
         )}
+
+        <SuggestNotes warnings={tournamentWarnings} />
 
         {/* Day tabs */}
         {numDays > 1 && (

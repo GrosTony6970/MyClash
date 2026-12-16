@@ -176,7 +176,7 @@ public.ts:1-8` has no `organizer`; `admin.ts` has no `publicApp`); a surface tes
       bracket. Service (mocked Supabase, select strings asserted): each row of spec §1's table in "not over"
       and "over"; a part not made yet → not over; default format with Pools over and no bracket → not over;
       Swiss finalised with a paired round unfought → over; a damaged `format_json` → `{over:false,
-  lastPart:null}` and a logger.warn naming the id; bracket over keeps today's three conditions
+lastPart:null}` and a logger.warn naming the id; bracket over keeps today's three conditions
       (bout left, bout with no winner, reset owed) — port the existing completion tests that cover them —
       with "bout left" also minus the set-aside ids (a bracket may follow a Swiss phase finished early,
       `phases.service.ts:255-257`): Swiss finished early with an unfought round, bracket has a champion →
