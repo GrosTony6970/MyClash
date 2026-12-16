@@ -9,6 +9,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { failCall } from '../../common/testing/failing-call';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 import { orderTeams } from './team-pool-draw';
@@ -204,6 +205,34 @@ const seat = (teamId: string, seedNo: number, poolId: string): SupabaseRow => ({
   team_id: teamId,
   seed: seedNo,
   pools: { phase_id: 'phase-1', phases: { tournament_id: TEAM_T } },
+});
+
+// S3 review, Review Focus 2: another organiser saves a format without Pools after this door's
+// gate read the Tournament. The database refuses the phase (0322); the door says it as the other
+// phase inserts do, a named 409 the Pools page words, never a fault.
+describe('generatePools — the format changed meanwhile', () => {
+  it("the database's refusal is a named 409, and no Pool is written", async () => {
+    const { service, supabase } = makeService(generateSeed('team'));
+    const refused = failCall(supabase.from, {
+      table: 'phases',
+      verb: 'insert',
+      answer: {
+        data: null,
+        error: { code: '23514', message: 'phase_not_in_format: pool phase of t-team' },
+      },
+    });
+
+    const error = await service
+      .generatePools(TEAM_T, { poolCount: 2, teamSpread: 'seed' })
+      .catch((e: unknown) => e);
+
+    expect(refused()).toBe(true);
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      reason: 'phase_not_in_format',
+    });
+    expect(writesTo(supabase, 'pools')).toEqual([]);
+  });
 });
 
 function membersService(kind: 'team' | 'individual', seed: Record<string, TableSeed>) {

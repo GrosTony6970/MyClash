@@ -544,7 +544,14 @@ export class PhasesService {
       .select('id')
       .single();
 
-    if (phaseError || !phase) throw databaseFailed('the write of phases', phaseError ?? {});
+    // The trigger's refusal (0322) in the race the gate above cannot see: another organiser's
+    // format without Pools saved after the gate read the Tournament. A named 409, as the other
+    // phase inserts say it, never a fault.
+    if (phaseError || !phase) {
+      throw (
+        entrantKindRefusal(phaseError) ?? databaseFailed('the write of phases', phaseError ?? {})
+      );
+    }
     const phaseId = (phase as { id: string }).id;
 
     const createdPools: Array<{ id: string; name: string; matchCount: number }> = [];
