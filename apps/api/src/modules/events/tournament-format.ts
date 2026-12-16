@@ -56,6 +56,8 @@ const RULE_MESSAGES: Record<FormatRule, string> = {
   format_empty: 'A format runs something: a start, an ending, or both.',
   rounds_need_pools: 'Two or three pool rounds need a format that starts with Pools.',
   team_format: 'A team Tournament runs no Swiss, no double elimination and one pool round.',
+  pool_size: 'A Pool size is 3 to 12.',
+  bracket_size: 'A bracket size is 2 to 256.',
 };
 
 export const tournamentFormatSchema = z
@@ -65,8 +67,9 @@ export const tournamentFormatSchema = z
     cuts: z.array(roundCutSchema),
     ranking: z.enum(['last-round', 'stage-first', 'score-first']),
     ending: z.enum(['none', 'single_elim', 'double_elim']),
-    poolSize: z.number().int().min(3).max(12).nullable(),
-    bracketSize: z.number().int().min(2).max(256).nullable(),
+    // Their bounds are a rule of `formatIssues` (one owner), said by the screen before the save.
+    poolSize: z.number().int().nullable(),
+    bracketSize: z.number().int().nullable(),
   })
   .strict()
   .superRefine((format, ctx) => {

@@ -30,6 +30,8 @@ const RULE_KEYS: Record<FormatRule, string> = {
   format_empty: 'organizer.tournaments.poolRounds.rule.formatEmpty',
   rounds_need_pools: 'organizer.tournaments.poolRounds.rule.roundsNeedPools',
   team_format: 'organizer.tournaments.poolRounds.rule.teamFormat',
+  pool_size: 'organizer.tournaments.poolRounds.rule.poolSize',
+  bracket_size: 'organizer.tournaments.poolRounds.rule.bracketSize',
 };
 
 /** The stored format, the Tournament's kind, and what its rounds no longer let change. */

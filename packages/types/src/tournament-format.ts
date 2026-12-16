@@ -130,7 +130,17 @@ export type FormatRule =
   | 'round_three_too_many'
   | 'format_empty'
   | 'rounds_need_pools'
-  | 'team_format';
+  | 'team_format'
+  | 'pool_size'
+  | 'bracket_size';
+
+/** The sizes a format may start the pages from (S3): a Pool of 3 to 12, a bracket of 2 to 256. */
+export const POOL_SIZES = Object.freeze({ min: 3, max: 12 });
+export const BRACKET_SIZES = Object.freeze({ min: 2, max: 256 });
+
+/** No size (the page's own), or a whole number within its bounds. */
+const fitsSize = (size: number | null, { min, max }: { min: number; max: number }) =>
+  size === null || (Number.isInteger(size) && size >= min && size <= max);
 
 /** A broken rule, and the field of the save it names. */
 export interface FormatIssue {
@@ -161,6 +171,12 @@ export function formatIssues(format: TournamentFormat): FormatIssue[] {
   }
   if (format.poolRounds > 1 && format.start !== 'pools') {
     issues.push({ path: ['poolRounds'], rule: 'rounds_need_pools' });
+  }
+  if (!fitsSize(format.poolSize, POOL_SIZES)) {
+    issues.push({ path: ['poolSize'], rule: 'pool_size' });
+  }
+  if (!fitsSize(format.bracketSize, BRACKET_SIZES)) {
+    issues.push({ path: ['bracketSize'], rule: 'bracket_size' });
   }
   return [...issues, ...cutIssues(format.cuts)];
 }

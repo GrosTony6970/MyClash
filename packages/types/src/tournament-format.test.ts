@@ -37,6 +37,20 @@ describe('the rules of the start and the ending', () => {
     expect(issuesOfFormat({ ...twoRounds, start: 'none' })).toHaveLength(1);
     expect(issuesOfFormat(twoRounds)).toEqual([]);
   });
+
+  it('a Pool size is 3 to 12, a bracket size 2 to 256; none is the page’s own', () => {
+    const sized = (poolSize: number | null, bracketSize: number | null) =>
+      issuesOfFormat({ ...DEFAULT_FORMAT, poolSize, bracketSize });
+    expect(sized(3, 2)).toEqual([]);
+    expect(sized(12, 256)).toEqual([]);
+    expect(sized(null, null)).toEqual([]);
+    expect(sized(2, 257)).toEqual([
+      { path: ['poolSize'], rule: 'pool_size' },
+      { path: ['bracketSize'], rule: 'bracket_size' },
+    ]);
+    expect(sized(13, 1)).toHaveLength(2);
+    expect(sized(6.5, null)).toEqual([{ path: ['poolSize'], rule: 'pool_size' }]);
+  });
 });
 
 // The rules a save keeps, one owner for the API's refusal and the screen's words (S2 part 3).

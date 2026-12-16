@@ -1016,6 +1016,8 @@ export const organizer = {
           'Deux ou trois tours de poules demandent un format qui commence par des poules.',
         teamFormat:
           "Un tournoi par équipes n'a ni système suisse, ni élimination double, et un seul tour de poules.",
+        poolSize: "La taille d'une poule va de 3 à 12.",
+        bracketSize: "La taille d'un tableau va de 2 à 256.",
       },
       tiers: {
         switch: 'Niveaux : ceux qui ne passent pas tirent dans des poules de niveau inférieur',
