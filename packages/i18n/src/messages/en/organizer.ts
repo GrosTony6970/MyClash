@@ -983,6 +983,39 @@ export const organizer = {
         double: 'double elimination',
       },
       customName: '{start}, then {ending}',
+      legend: 'Pick a format',
+      // Custom's own fields (ruling 64).
+      custom: {
+        start: 'Start',
+        ending: 'Bracket',
+      },
+      // Why a card or a part of Custom cannot be picked now (decision 19, ruling 66).
+      closed: {
+        hasPools:
+          'This tournament has Pools already: delete them first to pick a format without Pools.',
+        hasSwiss:
+          'This tournament has a Swiss phase already: delete it first to pick a format without Swiss.',
+        bracketStarted: 'A bout of the bracket has started, so the bracket stays as it is.',
+      },
+      size: {
+        pool: 'Pool size',
+        poolHelp: '“Generate pools” starts from this number. Empty: the page chooses.',
+        bracket: 'Bracket size',
+        bracketHelp: '“Generate bracket” starts from this number. Empty: the page chooses.',
+      },
+      // Ruling 66: a bracket no bout of which has started is deleted to change the ending.
+      swap: {
+        title: 'Delete the bracket and change to “{name}”?',
+        text: 'No bout of the bracket has started. The bracket is deleted now; generate the new one on the Bracket page.',
+        confirm: 'Delete the bracket',
+        scored:
+          'A bout of the bracket was scored in the meantime, so the bracket stays and the format is not changed.',
+        deleteError: 'Could not delete the bracket. The format is not changed.',
+      },
+      refusal: {
+        dropsPhase:
+          'This tournament has a phase this format does not run. Delete the phase first, or keep a format with it.',
+      },
     },
     poolRounds: {
       refusal: {

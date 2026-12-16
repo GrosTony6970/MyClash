@@ -1,16 +1,19 @@
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import {
-  withRounds,
+  cardOf,
   type GoOnBy,
   type RankingCard,
   type RoundCut,
 } from '@myclash/types/tournament-format';
 import { ChoiceCards } from '@/components/ChoiceCards';
-import { goOnOf, RANKING_CARDS, ROUND_CHOICES, withCut } from './format-words';
+import { CustomFields } from './CustomFields';
+import { Closed, FormatCards } from './FormatCards';
+import { goOnOf, RANKING_CARDS, withCut } from './format-words';
 import { RulesFormState } from './RulesFormState';
+import { SizeFields } from './SizeFields';
 import { TiersFields } from './TiersFields';
 import type { TournamentFormatState } from './useTournamentFormat';
 
@@ -30,13 +33,16 @@ const CARD: Record<RankingCard, { title: string; text: string }> = {
 };
 
 /**
- * The pool rounds of a Tournament, who goes on after each and the ranking card (S2 part 2, Task 15;
- * spec "Format"), for the settings Format tab and the wizard's Format step. One round shows the
- * rounds line alone; a team Tournament shows nothing (one round, 0313). A part the Tournament no
- * longer lets change stays shown, closed, with its reason. The surface owns the Save.
+ * A Tournament's format, for the settings Format tab and the wizard's Format step (S3): the cards
+ * first (`FormatCards`), then Custom's own fields when Custom is picked, then who goes on after each
+ * pool round and the ranking card (S2 part 2, Task 15) when the format has several, then the sizes
+ * the pages start from. A part the Tournament no longer lets change stays shown, closed, with its
+ * reason. The surface owns the Save.
  */
 export function FormatFields({ format: state }: { format: TournamentFormatState }) {
   const { t } = useI18n();
+  // Custom picked on a format a card also has: it stays Custom until a card is picked.
+  const [customPicked, setCustomPicked] = useState(false);
   if (state.status !== 'ready') {
     return (
       <RulesFormState
@@ -46,11 +52,24 @@ export function FormatFields({ format: state }: { format: TournamentFormatState 
       />
     );
   }
-  if (state.team) return null;
-  const { format, closed } = state;
+  const custom = !state.team && (customPicked || cardOf(state.format) === 'custom');
   return (
     <div className="space-y-4">
-      <RoundsLine state={state} />
+      <FormatCards state={state} custom={custom} onCustom={setCustomPicked} />
+      {custom && <CustomFields state={state} />}
+      <RoundsFields state={state} />
+      <SizeFields state={state} />
+      {state.swapDialog}
+    </div>
+  );
+}
+
+/** Who goes on after each pool round, and the ranking card: a format of several rounds only. */
+function RoundsFields({ state }: { state: TournamentFormatState }) {
+  const { t } = useI18n();
+  const { format, closed } = state;
+  return (
+    <>
       {format.cuts.map((cut, at) => (
         <CutGroup
           key={at}
@@ -78,40 +97,7 @@ export function FormatFields({ format: state }: { format: TournamentFormatState 
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-/** "Pool rounds (1) (2) (3)": a number below the rounds the Tournament has is closed. */
-function RoundsLine({ state }: { state: TournamentFormatState }) {
-  const { t } = useI18n();
-  const name = useId();
-  const { format, closed } = state;
-  return (
-    <fieldset>
-      <legend className="mb-2 text-sm font-semibold text-foreground">
-        {t('organizer.tournaments.poolRounds.legend')}
-      </legend>
-      <div className="flex gap-4">
-        {ROUND_CHOICES.map((rounds) => (
-          <label key={rounds} className="flex items-center gap-2 text-sm text-foreground">
-            <input
-              type="radio"
-              name={name}
-              value={rounds}
-              checked={format.poolRounds === rounds}
-              disabled={rounds < closed.fewestRounds}
-              onChange={() => state.set(withRounds(format, rounds))}
-              className="accent-accent"
-            />
-            {rounds}
-          </label>
-        ))}
-      </div>
-      {closed.fewestRounds > 1 && (
-        <Closed why={t('organizer.tournaments.poolRounds.refusal.belowRounds')} />
-      )}
-    </fieldset>
+    </>
   );
 }
 
@@ -198,8 +184,4 @@ function ChosenBy({ by, onChange }: { by: GoOnBy; onChange: (by: GoOnBy) => void
       ))}
     </div>
   );
-}
-
-function Closed({ why }: { why: string }) {
-  return <p className="text-xs font-medium text-warning">{why}</p>;
 }

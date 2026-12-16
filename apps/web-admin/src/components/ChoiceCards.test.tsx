@@ -76,4 +76,15 @@ describe('ChoiceCards', () => {
     await act(async () => radio('duels').click());
     expect(picks).toEqual([]);
   });
+
+  it('dims a closed card, but never its reason: the warning keeps its contrast', () => {
+    const reason = [...container.querySelectorAll('span')].find(
+      (span) => span.textContent === 'Set best-of to 1 first.',
+    )!;
+    const dimmed = (node: Element | null): boolean =>
+      node !== null && (node.classList.contains('opacity-60') || dimmed(node.parentElement));
+    expect(dimmed(reason)).toBe(false);
+    expect(dimmed(radio('duels'))).toBe(true);
+    expect(dimmed(radio('relay'))).toBe(false);
+  });
 });

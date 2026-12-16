@@ -44,7 +44,8 @@ describe('the venues of a Tournament’s phases', () => {
   it('shows the stored venues, and a Save sends the three picks', async () => {
     opened = await openTab('format', { reads: { [PHASE_VENUES]: STORED } });
     expect(control('Pools venue').value).toBe('v-1');
-    expect(control('Swiss rounds venue').value).toBe('');
+    // S3: Pools then single elimination has no Swiss: no pick, and its stored venue goes back as is.
+    expect(document.body.textContent).not.toContain('Swiss rounds venue');
     expect(control('Bracket venue').value).toBe('v-2');
 
     await act(async () => type(control('Pools venue'), 'v-2'));

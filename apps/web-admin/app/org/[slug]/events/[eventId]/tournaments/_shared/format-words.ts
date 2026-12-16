@@ -1,9 +1,11 @@
-import type {
-  PoolRound,
-  PoolRoundState,
-  RankingCard,
-  RoundCut,
-  TournamentFormat,
+import {
+  phaseTypesOf,
+  type PhaseKind,
+  type PoolRound,
+  type PoolRoundState,
+  type RankingCard,
+  type RoundCut,
+  type TournamentFormat,
 } from '@myclash/types/tournament-format';
 
 /**
@@ -51,6 +53,50 @@ export function closedParts(states: readonly PoolRoundState[]): ClosedParts {
     cutClosed: [drawn(2), drawn(3)],
     cardClosed: states.some((state) => state.round === 2 && state.started),
   };
+}
+
+/** The phases a Tournament has, as `GET /tournaments/:id` answers them (`phase_types`, `bracket`). */
+export interface PhasesNow {
+  types: PhaseKind[];
+  bracket: { id: string; type: PhaseKind; started: boolean } | null;
+}
+
+/** Why a format cannot be picked now (S3; decision 19, ruling 66). */
+export type ClosedReason = 'has_pools' | 'has_swiss' | 'bracket_started' | 'below_rounds';
+
+export const CLOSED_KEYS: Record<ClosedReason, string> = {
+  has_pools: 'organizer.tournaments.formatCards.closed.hasPools',
+  has_swiss: 'organizer.tournaments.formatCards.closed.hasSwiss',
+  bracket_started: 'organizer.tournaments.formatCards.closed.bracketStarted',
+  below_rounds: 'organizer.tournaments.poolRounds.refusal.belowRounds',
+};
+
+/**
+ * Why `candidate` cannot be picked now, or null. A phase that exists stays in the format (decision
+ * 19): Pools and Swiss close the formats without them. A bracket closes another ending once a bout
+ * of it started; before that it stays open, and the save deletes it after a confirm (ruling 66,
+ * `bracketToDelete`). A format has at least the pool rounds the Tournament has. The API refuses the
+ * same (`format_drops_phase`, `format_below_rounds`): the screen only says it first.
+ */
+export function closedWhy(
+  candidate: TournamentFormat,
+  phases: PhasesNow,
+  fewestRounds: PoolRound,
+): ClosedReason | null {
+  const runs = phaseTypesOf(candidate);
+  const dropped = phases.types.filter((type) => !runs.includes(type));
+  if (dropped.includes('pool')) return 'has_pools';
+  if (dropped.includes('swiss')) return 'has_swiss';
+  if (dropped.length > 0 && phases.bracket?.started) return 'bracket_started';
+  return candidate.poolRounds < fewestRounds ? 'below_rounds' : null;
+}
+
+/** The bracket a save of `format` deletes first (ruling 66): one not started that it drops. */
+export function bracketToDelete(format: TournamentFormat, phases: PhasesNow) {
+  const { bracket } = phases;
+  return bracket && !bracket.started && !phaseTypesOf(format).includes(bracket.type)
+    ? bracket
+    : null;
 }
 
 /** Two formats alike: the Save sends the format only when it changed. */

@@ -56,6 +56,9 @@ const KIND_REFUSALS: RefusalKeys = {
     pool_round_above_format: 'organizer.tournaments.poolRounds.refusal.roundAboveFormat',
     format_below_rounds: 'organizer.tournaments.poolRounds.refusal.belowRounds',
     swiss_with_pool_rounds: 'organizer.tournaments.poolRounds.refusal.swissWithRounds',
+    // A format that drops a phase the Tournament has (S3, decision 19): the Format tab closes those
+    // cards, so this is the race of another organiser's new phase.
+    format_drops_phase: 'organizer.tournaments.formatCards.refusal.dropsPhase',
   },
   code: {
     entrant_kind_field: 'organizer.tournaments.kind.fieldRefused',

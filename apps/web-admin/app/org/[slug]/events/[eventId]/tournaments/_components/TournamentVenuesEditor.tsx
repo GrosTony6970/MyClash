@@ -4,6 +4,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { useState } from 'react';
 import { useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
+import { formatUses } from '@myclash/types/tournament-format';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { FormatFields } from '../_shared/FormatFields';
 import { PhaseVenuePicks } from '../_shared/PhaseVenuePicks';
@@ -14,8 +15,8 @@ import { useDirtyReport } from '../_shared/useSavedSnapshot';
 const apiUrl = getPublicApiUrl();
 
 /**
- * The settings Format tab: the pool rounds and who goes on (`FormatFields`), then the venue of each
- * phase (`PhaseVenuePicks`), both shared with the wizard's Format step. One Save: the format, then
+ * The settings Format tab: the format's card and its parts (`FormatFields`), then the venue of each
+ * phase it uses (`PhaseVenuePicks`), both shared with the wizard's Format step. One Save: the format, then
  * the venues; a refused format stops it. Saving a venue stores INTENT: it steers future scheduling
  * but does not move existing matches. The explicit "Move now" buttons re-point a phase's already-scheduled matches on demand;
  * they are the settings' alone, a Tournament in the wizard has no match to move.
@@ -45,16 +46,14 @@ export function TournamentVenuesEditor({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
-          {t('organizer.tournaments.settings.tabs.format')}
-        </h2>
-        <p className="mt-1 text-sm text-muted">{t('organizer.tournaments.venuesEditor.help')}</p>
-      </div>
+      <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
+        {t('organizer.tournaments.settings.tabs.format')}
+      </h2>
       <fieldset disabled={readOnly} className="min-w-0">
         <FormatFields format={format} />
       </fieldset>
-      <PhaseVenuePicks phases={phases} rounds={rounds} />
+      <p className="text-sm text-muted">{t('organizer.tournaments.venuesEditor.help')}</p>
+      <PhaseVenuePicks phases={phases} uses={formatUses(format.format)} rounds={rounds} />
       <button
         type="button"
         onClick={() => void save()}

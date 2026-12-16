@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
+import { formatUses } from '@myclash/types/tournament-format';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { FormatFields } from '../../_shared/FormatFields';
 import { PhaseVenuePicks } from '../../_shared/PhaseVenuePicks';
@@ -15,8 +16,9 @@ import { StepNav, StepTitle, type StepProps } from './StepNav';
 const apiUrl = getPublicApiUrl();
 
 /**
- * Step 2, the settings Format tab's fields: the pool rounds and who goes on, then where each phase
- * runs. Next saves the format, then the venues, each when it changed, then records the step; it
+ * Step 2, the settings Format tab's fields: the format's card (S3; "Resume setup" opens on the
+ * stored one) and its parts, then where each phase the format uses runs. Next saves the format,
+ * then the venues, each when it changed, then records the step; it
  * stops at the first refusal, and what was saved before it stays. A step that cannot be recorded
  * keeps them saved: the next Next sends the step alone.
  */
@@ -51,10 +53,10 @@ export function Step2Format({
   return (
     <div className="space-y-4">
       <StepTitle>{t('organizer.tournaments.settings.tabs.format')}</StepTitle>
-      <p className="text-sm text-muted">{t('organizer.tournaments.venuesEditor.help')}</p>
       <fieldset disabled={busy} className="min-w-0 space-y-4">
         <FormatFields format={format} />
-        <PhaseVenuePicks phases={phases} rounds={rounds} />
+        <p className="text-sm text-muted">{t('organizer.tournaments.venuesEditor.help')}</p>
+        <PhaseVenuePicks phases={phases} uses={formatUses(format.format)} rounds={rounds} />
       </fieldset>
       <StepNav
         onBack={onBack}

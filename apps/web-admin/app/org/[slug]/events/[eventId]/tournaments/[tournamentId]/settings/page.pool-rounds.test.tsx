@@ -58,11 +58,14 @@ async function save() {
   await opened.page.settle();
 }
 
+/** S3: two rounds are a card; the rounds line is Custom's alone. */
+const TWO_ROUNDS = 'Two pool rounds, then single elimination';
+
 describe('the pool rounds of a Tournament', () => {
-  it('one round: the rounds line alone, no cut and no ranking', async () => {
+  it('one round: its card, no rounds line, no cut and no ranking', async () => {
     opened = await openTab('format');
-    expect(text()).toContain('Pool rounds');
-    expect((control('1') as HTMLInputElement).checked).toBe(true);
+    expect((control('Pools, then single elimination') as HTMLInputElement).checked).toBe(true);
+    expect(text()).not.toContain('Pool rounds');
     expect(text()).not.toContain('After round 1');
     expect(text()).not.toContain('Last round only');
   });
@@ -74,7 +77,7 @@ describe('the pool rounds of a Tournament', () => {
 
   it('two rounds: who goes on, how, and the ranking, sent first, then a venue per round', async () => {
     opened = await openTab('format');
-    await pick('2');
+    await pick(TWO_ROUNDS);
     await set('Fighters who go on', '24');
     await pick('By Pool place');
     await pick('All rounds, stage first');
@@ -100,7 +103,7 @@ describe('the pool rounds of a Tournament', () => {
   // S2 part 3, Task 12: after round 1, 16 go Upper, 16 Lower, with 2 seats of the bracket.
   it('levels: Upper and Lower, and what the Lower Pools are for, sent with the cut', async () => {
     opened = await openTab('format');
-    await pick('2');
+    await pick(TWO_ROUNDS);
     await pick('Levels: those who do not go on fight in Lower Pools');
     expect(text()).not.toContain('Fighters who go on');
     await set('Upper level: Fighters', '16');
@@ -122,7 +125,7 @@ describe('the pool rounds of a Tournament', () => {
   // The review of S2 part 3: the API refuses this in English; the screen says it first, in words.
   it('levels with no Upper number: the rule is said, and nothing is sent', async () => {
     opened = await openTab('format');
-    await pick('2');
+    await pick(TWO_ROUNDS);
     await pick('Levels: those who do not go on fight in Lower Pools');
     await save();
 
@@ -150,7 +153,7 @@ describe('the pool rounds of a Tournament', () => {
       row: { format_json: TWO },
       reads: { [ROUNDS]: [POOL_ROUND_ONE, drawn] },
     });
-    expect(isClosed(control('1'))).toBe(true);
+    expect(isClosed(control('Pools, then single elimination'))).toBe(true);
     expect(isClosed(control('Fighters who go on'))).toBe(true);
     expect(isClosed(control('Last round only'))).toBe(true);
     expect(text()).toContain('Delete the later pool rounds first');
@@ -174,7 +177,7 @@ describe('the pool rounds of a Tournament', () => {
           } as never)
         : served(base, path, init),
     );
-    await pick('2');
+    await pick(TWO_ROUNDS);
     await save();
 
     expect(said()).toContain(

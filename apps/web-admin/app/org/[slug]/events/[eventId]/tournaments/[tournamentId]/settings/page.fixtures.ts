@@ -71,6 +71,9 @@ export const TOURNAMENT_ROW = {
   effectiveRules: EFFECTIVE_RULES as EffectiveRules | null,
   // An admin's read: the settings are the reader's to change (ruling 101).
   viewer_may_edit: true as boolean,
+  // The phases it has (S3, `GET /tournaments/:id`): round 1 of Pools (`POOL_ROUND_ONE`), no bracket.
+  phase_types: ['pool'] as string[],
+  bracket: null as { id: string; type: string; started: boolean } | null,
 };
 
 /** `GET …/forfeit-rules` for the built-in's rules: no changes, so they are the rules in force. */

@@ -13,14 +13,23 @@ import {
   type TournamentFormat,
 } from '@myclash/types/tournament-format';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { formatName } from '@/lib/format-card-words';
 import { kindRefusal } from '@/lib/named-refusal';
-import { closedParts, sameFormat, type ClosedParts } from './format-words';
+import {
+  bracketToDelete,
+  closedParts,
+  sameFormat,
+  type ClosedParts,
+  type PhasesNow,
+} from './format-words';
+import { useBracketSwap } from './useBracketSwap';
 
 const apiUrl = getPublicApiUrl();
 
 type Status = 'loading' | 'failed' | 'ready';
 
 const OPEN: ClosedParts = { fewestRounds: 1, cutClosed: [false, false], cardClosed: false };
+const NO_PHASES: PhasesNow = { types: [], bracket: null };
 
 /** Each rule of the cuts (`formatIssues`), in the organiser's words. */
 const RULE_KEYS: Record<FormatRule, string> = {
@@ -34,7 +43,10 @@ const RULE_KEYS: Record<FormatRule, string> = {
   bracket_size: 'organizer.tournaments.poolRounds.rule.bracketSize',
 };
 
-/** The stored format, the Tournament's kind, and what its rounds no longer let change. */
+/**
+ * The stored format, the Tournament's kind, the phases it has (S3: they close the cards that would
+ * drop them) and what its rounds no longer let change.
+ */
 async function readFormat(tournamentId: string) {
   const [tournament, rounds] = await Promise.all([
     apiRequest<Record<string, unknown>>(apiUrl, `/api/v1/tournaments/${tournamentId}`),
@@ -44,25 +56,51 @@ async function readFormat(tournamentId: string) {
   return {
     team: tournament.data['entrant_kind'] === 'team',
     format: tournamentFormatOf(tournament.data['format_json']),
+    phases: {
+      types: tournament.data['phase_types'],
+      bracket: tournament.data['bracket'],
+    } as PhasesNow,
     closed: closedParts(rounds.data),
   };
 }
 
 /**
- * A Tournament's pool rounds, who goes on after each, and its ranking card (S2 part 2, Task 15):
- * the ONE read and the ONE save of the format, for the settings Format tab and the wizard's Format
- * step. A team Tournament has one pool round: it shows no format (`team`).
+ * A Tournament's format (S3: the card, or Custom's start and ending, the pool rounds and who goes on
+ * after each, the ranking card, the sizes): the ONE read and the ONE save, for the settings Format
+ * tab and the wizard's Format step. A team Tournament is offered its three cards.
  *
  * The races named: a read that answers after a newer one started (Retry) is dropped. Two organisers
- * save at once: the last save wins, and the server refuses a format below a round that exists, or
- * a change a drawn round or a started bout settled; the refusal is said in words.
+ * save at once: the last save wins, and the server refuses a format below a round that exists, a
+ * change a drawn round or a started bout settled, or one that drops a phase that exists; the refusal
+ * is said in words. The bracket a save drops is deleted first, after a confirm (`useBracketSwap`,
+ * which names its own races).
  */
 export function useTournamentFormat(tournamentId: string) {
+  const read = useFormatRead(tournamentId);
+  const { save, saving, swapDialog } = useFormatSave(tournamentId, read);
+  return {
+    status: read.status,
+    team: read.team,
+    format: read.format,
+    phases: read.phases,
+    closed: read.closed,
+    dirty: read.status === 'ready' && !sameFormat(read.format, read.saved),
+    saving,
+    set: read.setFormat,
+    save,
+    reload: read.reload,
+    /** The confirm of a bracket deleted by a save: the form renders it once. */
+    swapDialog,
+  };
+}
+
+/** The save half: the rules said first, the bracket it drops deleted after a confirm, then the PATCH. */
+function useFormatSave(tournamentId: string, read: ReturnType<typeof useFormatRead>) {
   const { t } = useI18n();
   const toast = useToast();
-  const { status, team, format, setFormat, saved, setSaved, closed, reload } =
-    useFormatRead(tournamentId);
+  const bracketSwap = useBracketSwap();
   const [saving, setSaving] = useState(false);
+  const { format, saved, phases } = read;
 
   /** Sends the format when it changed; whether it is stored now. */
   async function save(): Promise<boolean> {
@@ -75,13 +113,27 @@ export function useTournamentFormat(tournamentId: string) {
     }
     const sent = format;
     setSaving(true);
+    const stored = (await clearBracketFor(sent)) && (await send(sent));
+    setSaving(false);
+    return stored;
+  }
+
+  /** Ruling 66: the bracket `sent` drops, deleted after a confirm; whether nothing stands in the way. */
+  async function clearBracketFor(sent: TournamentFormat): Promise<boolean> {
+    const doomed = bracketToDelete(sent, phases);
+    if (!doomed) return true;
+    if (!(await bracketSwap.swap(doomed.id, formatName(sent, t)))) return false;
+    read.setPhases({ types: phases.types.filter((type) => type !== doomed.type), bracket: null });
+    return true;
+  }
+
+  async function send(sent: TournamentFormat): Promise<boolean> {
     const r = await apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {
       method: 'PATCH',
       body: { format: sent },
     });
-    setSaving(false);
     if (r.ok) {
-      setSaved(sent);
+      read.setSaved(sent);
       return true;
     }
     const message =
@@ -90,17 +142,7 @@ export function useTournamentFormat(tournamentId: string) {
     return false;
   }
 
-  return {
-    status,
-    team,
-    format,
-    closed,
-    dirty: status === 'ready' && !sameFormat(format, saved),
-    saving,
-    set: setFormat,
-    save,
-    reload,
-  };
+  return { save, saving, swapDialog: bracketSwap.dialog };
 }
 
 /** The read half. The race handled: a read that answers after a newer one started is dropped. */
@@ -109,6 +151,7 @@ function useFormatRead(tournamentId: string) {
   const [team, setTeam] = useState(false);
   const [format, setFormat] = useState<TournamentFormat>(DEFAULT_FORMAT);
   const [saved, setSaved] = useState<TournamentFormat>(DEFAULT_FORMAT);
+  const [phases, setPhases] = useState<PhasesNow>(NO_PHASES);
   const [closed, setClosed] = useState<ClosedParts>(OPEN);
   const latest = useRef(0);
 
@@ -120,6 +163,7 @@ function useFormatRead(tournamentId: string) {
       setTeam(answer.team);
       setFormat(answer.format);
       setSaved(answer.format);
+      setPhases(answer.phases);
       setClosed(answer.closed);
       setStatus('ready');
     });
@@ -129,7 +173,7 @@ function useFormatRead(tournamentId: string) {
     setStatus('loading');
     read();
   };
-  return { status, team, format, setFormat, saved, setSaved, closed, reload };
+  return { status, team, format, setFormat, saved, setSaved, phases, setPhases, closed, reload };
 }
 
 export type TournamentFormatState = ReturnType<typeof useTournamentFormat>;

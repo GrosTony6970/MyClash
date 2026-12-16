@@ -990,6 +990,36 @@ export const organizer = {
         double: 'élimination double',
       },
       customName: '{start}, puis {ending}',
+      legend: 'Choisissez un format',
+      custom: {
+        start: 'Début',
+        ending: 'Tableau',
+      },
+      closed: {
+        hasPools:
+          "Ce tournoi a déjà des poules : supprimez-les d'abord pour choisir un format sans poules.",
+        hasSwiss:
+          "Ce tournoi a déjà une phase de système suisse : supprimez-la d'abord pour choisir un format sans système suisse.",
+        bracketStarted: 'Un combat du tableau a commencé : le tableau reste tel quel.',
+      },
+      size: {
+        pool: 'Taille des poules',
+        poolHelp: '« Générer les poules » part de ce nombre. Vide : la page choisit.',
+        bracket: 'Taille du tableau',
+        bracketHelp: '« Générer le tableau » part de ce nombre. Vide : la page choisit.',
+      },
+      swap: {
+        title: 'Supprimer le tableau et passer à « {name} » ?',
+        text: "Aucun combat du tableau n'a commencé. Le tableau est supprimé maintenant ; générez le nouveau sur la page Tableau.",
+        confirm: 'Supprimer le tableau',
+        scored:
+          'Un combat du tableau a été noté entre-temps : le tableau reste et le format ne change pas.',
+        deleteError: 'Impossible de supprimer le tableau. Le format ne change pas.',
+      },
+      refusal: {
+        dropsPhase:
+          "Ce tournoi a une phase que ce format ne prévoit pas. Supprimez d'abord la phase, ou gardez un format qui la prévoit.",
+      },
     },
     poolRounds: {
       refusal: {

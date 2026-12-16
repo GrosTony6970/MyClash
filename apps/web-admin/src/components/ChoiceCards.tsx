@@ -69,15 +69,17 @@ function Card<V extends string>({
   onPick: () => void;
 }) {
   const id = useId();
+  // A closed card is dimmed, but never its reason: dimmed, the warning would lose its contrast.
+  const dim = disabled ? 'opacity-60' : '';
   return (
     <label
       className={[
         'flex flex-col gap-2 rounded-xl border bg-surface p-4 transition-colors',
         checked ? 'border-accent ring-1 ring-accent' : 'border-border',
-        disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-accent',
+        disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:border-accent',
       ].join(' ')}
     >
-      <span className="flex items-center gap-2">
+      <span className={`flex items-center gap-2 ${dim}`}>
         <input
           type="radio"
           name={name}
@@ -91,9 +93,9 @@ function Card<V extends string>({
         <span className="text-sm font-semibold text-foreground">{option.title}</span>
       </span>
       {/* The picture names itself to a screen reader (its own label), or hides itself. */}
-      {option.picture}
+      {option.picture && <span className={`block ${dim}`}>{option.picture}</span>}
       <span id={`${id}-text`} className="text-xs text-foreground-secondary">
-        {option.description}
+        <span className={dim}>{option.description}</span>
         {option.disabledWhy && (
           <span className="mt-1 block font-medium text-warning">{option.disabledWhy}</span>
         )}

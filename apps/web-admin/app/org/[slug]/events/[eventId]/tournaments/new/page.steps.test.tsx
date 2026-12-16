@@ -47,6 +47,8 @@ vi.mock('@myclash/api-client', async (importOriginal) => ({
 
 const TOURNAMENT = '/api/v1/tournaments/t-1';
 const PHASE_VENUES = `${TOURNAMENT}/phase-venues`;
+/** S3: two rounds are a card; the rounds line is Custom's alone. */
+const TWO_ROUNDS = 'Two pool rounds, then single elimination';
 const withCap = (pointCap: number, row: object = {}) => ({
   ...TOURNAMENT_ROW,
   ...row,
@@ -135,7 +137,7 @@ describe('the Format step', () => {
 
   it('Next saves the format, then the venues, then the step (S2 part 2)', async () => {
     await openStep(2);
-    await act(async () => (control('2') as HTMLInputElement).click());
+    await act(async () => (control(TWO_ROUNDS) as HTMLInputElement).click());
     await set('Fighters who go on', '24');
     await set('Pools venue, round 2', 'v-2');
     await tap('Next');
@@ -170,7 +172,7 @@ describe('the Format step', () => {
   it('a refused format stops Next: no venue, no step', async () => {
     const served = { [`PUT ${PHASE_VENUES}`]: {} };
     await openStep(2, {}, { [`PATCH ${TOURNAMENT}`]: LOST, ...served });
-    await act(async () => (control('2') as HTMLInputElement).click());
+    await act(async () => (control(TWO_ROUNDS) as HTMLInputElement).click());
     await tap('Next');
     expect(saves().map(([method]) => method)).toEqual(['PATCH']);
     expect(current()).toBe('2/3Format');
