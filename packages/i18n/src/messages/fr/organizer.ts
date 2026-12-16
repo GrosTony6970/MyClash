@@ -842,8 +842,8 @@ export const organizer = {
         warn: "{broken} équipe(s) enfreignent une règle d'équipe, {missing} équipe(s) ont des données manquantes.",
       },
       format: {
-        label: 'Format',
-        warn: "Ni poules ni tableau générés - ce tournoi n'a pas encore de format.",
+        label: 'Phases',
+        warn: "Aucune poule, ronde suisse ni tableau générés pour l'instant.",
       },
       pools: {
         label: 'Poules',

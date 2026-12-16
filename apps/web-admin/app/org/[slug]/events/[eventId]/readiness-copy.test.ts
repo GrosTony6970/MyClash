@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { en, fr } from '@myclash/i18n';
 import {
   isOutstanding,
   readinessFixHref,
@@ -166,5 +167,14 @@ describe('readiness i18n keys', () => {
     expect(readinessMessageKey(check({ key: 'pools', level: 'ok' }))).toBe(
       'organizer.readiness.check.pools.ok',
     );
+  });
+
+  // S3: every Tournament has a format now, so the row of "no phase generated yet" (key `format`)
+  // must not say it has none.
+  it('the row of no phase generated yet says what is missing, never "no format" (EN/FR)', () => {
+    for (const messages of [en, fr]) {
+      const { label, warn } = messages.organizer.readiness.check.format;
+      expect(`${label} ${warn}`).not.toMatch(/format/i);
+    }
   });
 });

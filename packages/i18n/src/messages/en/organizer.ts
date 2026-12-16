@@ -833,8 +833,8 @@ export const organizer = {
         warn: '{broken} team(s) break a team rule, {missing} team(s) miss data.',
       },
       format: {
-        label: 'Format',
-        warn: 'No pools or bracket generated yet — this tournament has no format.',
+        label: 'Phases',
+        warn: 'No Pools, Swiss round or bracket generated yet.',
       },
       pools: {
         label: 'Pools',

@@ -256,8 +256,9 @@ function tournamentChecks(tournament: ReadinessTournamentSnapshot): ReadinessChe
     ...check,
     tournamentId: tournament.id,
   });
-  // Swiss counts as a FORMAT. Without it a Swiss-only tournament reported
-  // "no format chosen" and short-circuited every downstream check below.
+  // The `format` row is "no phase generated yet" (its key is older than S3, where every
+  // Tournament has a format). Swiss counts as a phase: without it a Swiss-only tournament
+  // reported nothing generated and short-circuited every downstream check below.
   const hasFormat = tournament.hasPoolPhase || tournament.hasSwissPhase || tournament.hasElimPhase;
 
   const checks: ReadinessCheck[] = [
