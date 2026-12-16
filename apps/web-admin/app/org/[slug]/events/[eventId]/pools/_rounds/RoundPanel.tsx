@@ -8,8 +8,13 @@ import { RegenerateConfirms } from '../RegenerateConfirms';
 import { sizeBody, type DrawChoices, type RoundSize } from './round-actions';
 import { TiePick, tiesPicked } from './TiePick';
 import { useRoundWrites } from './useRoundWrites';
+import { useTiePicks } from './useTiePicks';
 
-const NO_SIZE: RoundSize = { poolCount: '', targetSize: '' };
+const NO_SIZE: RoundSize = {
+  poolCount: '',
+  targetSize: '',
+  lower: { poolCount: '', targetSize: '' },
+};
 const DEFAULT_CHOICES: DrawChoices = { how: 'balanced', keepMetApart: true, keepClubsApart: true };
 
 interface RoundPanelProps {
@@ -36,10 +41,11 @@ export function RoundPanel({
   onChanged,
 }: RoundPanelProps) {
   const { t } = useI18n();
-  const writes = useRoundWrites(tournamentId, state.round, onChanged);
+  const tie = useTiePicks(state);
+  const writes = useRoundWrites(tournamentId, state.round, onChanged, tie.next);
   const [size, setSize] = useState(NO_SIZE);
   const [choices, setChoices] = useState(DEFAULT_CHOICES);
-  const [pick, setPick] = useState<string[]>([]);
+  const tiered = state.tiers !== null;
   const closed = writes.busy || readOnly;
   return (
     <div className="space-y-4">
@@ -48,22 +54,25 @@ export function RoundPanel({
         <SizeFields
           size={size}
           onChange={setSize}
-          onPrepare={() => void writes.prepare(size)}
+          onPrepare={() => void writes.prepare(size, tiered)}
           again={state.state === 'prepared'}
           round={state.round}
+          tiered={tiered}
           closed={closed}
         />
       )}
       <ChoiceFields choices={choices} onChange={setChoices} />
-      {state.ties.length > 0 && (
-        <TiePick ties={state.ties} pick={pick} onPick={setPick} {...names} />
+      {tie.ties.length > 0 && (
+        <TiePick ties={tie.ties} pick={tie.pick} onPick={tie.setPick} tiered={tiered} {...names} />
       )}
       <DrawButton
         state={state}
         writes={writes}
-        why={drawWaits(state, pick, t)}
+        why={drawWaits(state, tie.ties, tie.pick, t)}
         closed={closed}
-        onDraw={() => void writes.draw(drawBody(state, { choices, pick, size, drawnAt }))}
+        onDraw={() =>
+          void writes.draw(drawBody(state, { choices, picks: tie.picks(), size, drawnAt }))
+        }
       />
       {state.state !== 'missing' && (
         <DeleteRound round={state.round} writes={writes} closed={closed} />
@@ -72,19 +81,20 @@ export function RoundPanel({
   );
 }
 
-/** The picks of a draw: `pick` at the waiting tie's part, the parts before it with no tie. */
-const picksAt = (part: number, pick: string[]) =>
-  Array.from({ length: part + 1 }, (_, i) => (i === part ? pick : []));
-
-/** What a draw sends: the choices, the pick of a tie, a size when nothing is prepared, `again`. */
+/** What a draw sends: the choices, the picks of the ties, sizes when nothing is prepared, `again`. */
 function drawBody(
   state: PoolRoundState,
-  form: { choices: DrawChoices; pick: string[]; size: RoundSize; drawnAt: string | null },
+  form: {
+    choices: DrawChoices;
+    picks: string[][] | undefined;
+    size: RoundSize;
+    drawnAt: string | null;
+  },
 ) {
   return {
     ...form.choices,
-    ...(state.ties.length > 0 ? { tiePicks: picksAt(state.ties[0]!.part, form.pick) } : {}),
-    ...(state.state === 'missing' ? sizeBody(form.size) : {}),
+    ...(form.picks ? { tiePicks: form.picks } : {}),
+    ...(state.state === 'missing' ? sizeBody(form.size, state.tiers !== null) : {}),
     ...(state.state === 'drawn' && form.drawnAt ? { again: { drawnAt: form.drawnAt } } : {}),
   };
 }
@@ -171,11 +181,16 @@ function DeleteRound({
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /** Why "Draw" waits: the round before is not over, or a tie has no pick yet; null: it can draw. */
-function drawWaits(state: PoolRoundState, pick: readonly string[], t: Translate): string | null {
+function drawWaits(
+  state: PoolRoundState,
+  ties: PoolRoundState['ties'],
+  pick: readonly string[],
+  t: Translate,
+): string | null {
   if ((state.boutsLeftBefore ?? 0) > 0) {
     return t('organizer.pools.rounds.notOver', { before: state.round - 1 });
   }
-  if (!tiesPicked(state.ties, pick)) return t('organizer.pools.rounds.tieWaits');
+  if (!tiesPicked(ties, pick)) return t('organizer.pools.rounds.tieWaits');
   return null;
 }
 
@@ -216,6 +231,7 @@ function SizeFields({
   onPrepare,
   again,
   round,
+  tiered,
   closed,
 }: {
   size: RoundSize;
@@ -223,25 +239,14 @@ function SizeFields({
   onPrepare: () => void;
   again: boolean;
   round: number;
+  /** A round with levels: the Lower Pools are sized too (S2 part 3). */
+  tiered: boolean;
   closed: boolean;
 }) {
   const { t } = useI18n();
-  const field = (key: keyof RoundSize, label: string) => (
-    <label className="flex items-center justify-between gap-2 text-sm text-foreground-secondary">
-      {label}
-      <input
-        type="number"
-        min={key === 'poolCount' ? 1 : 2}
-        value={size[key]}
-        onChange={(e) => onChange({ ...size, [key]: e.target.value })}
-        className="w-20 rounded-md border border-border px-2 py-1 text-sm"
-      />
-    </label>
-  );
   return (
     <div className="space-y-2 border-t border-border pt-4">
-      {field('poolCount', t('organizer.pools.rounds.poolCount'))}
-      {field('targetSize', t('organizer.pools.rounds.poolSize'))}
+      <PoolSizes size={size} onChange={onChange} tiered={tiered} />
       <p className="text-xs text-muted">{t('organizer.pools.rounds.sizeHelp')}</p>
       <button
         type="button"
@@ -254,6 +259,80 @@ function SizeFields({
         })}
       </button>
     </div>
+  );
+}
+
+/** The number of Pools and their size; with levels, the Lower Pools' too (S2 part 3). */
+function PoolSizes({
+  size,
+  onChange,
+  tiered,
+}: {
+  size: RoundSize;
+  onChange: (size: RoundSize) => void;
+  tiered: boolean;
+}) {
+  const { t } = useI18n();
+  const upper = (key: 'poolCount' | 'targetSize') => (typed: string) =>
+    onChange({ ...size, [key]: typed });
+  const lower = (key: 'poolCount' | 'targetSize') => (typed: string) =>
+    onChange({ ...size, lower: { ...size.lower, [key]: typed } });
+  return (
+    <>
+      <SizeField
+        value={size.poolCount}
+        label={t('organizer.pools.rounds.poolCount')}
+        min={1}
+        onType={upper('poolCount')}
+      />
+      <SizeField
+        value={size.targetSize}
+        label={t('organizer.pools.rounds.poolSize')}
+        min={2}
+        onType={upper('targetSize')}
+      />
+      {tiered && (
+        <>
+          <SizeField
+            value={size.lower.poolCount}
+            label={t('organizer.pools.rounds.lowerPoolCount')}
+            min={1}
+            onType={lower('poolCount')}
+          />
+          <SizeField
+            value={size.lower.targetSize}
+            label={t('organizer.pools.rounds.lowerPoolSize')}
+            min={2}
+            onType={lower('targetSize')}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+function SizeField({
+  value,
+  label,
+  min,
+  onType,
+}: {
+  value: string;
+  label: string;
+  min: number;
+  onType: (typed: string) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-2 text-sm text-foreground-secondary">
+      {label}
+      <input
+        type="number"
+        min={min}
+        value={value}
+        onChange={(e) => onType(e.target.value)}
+        className="w-20 rounded-md border border-border px-2 py-1 text-sm"
+      />
+    </label>
   );
 }
 

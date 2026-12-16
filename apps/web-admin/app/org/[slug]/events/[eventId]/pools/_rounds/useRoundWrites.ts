@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useToast } from '@myclash/ui';
 import type { ApiFailure } from '@myclash/api-client';
-import type { PoolRound } from '@myclash/types/tournament-format';
+import type { PoolRound, PoolRoundTie } from '@myclash/types/tournament-format';
 import { foughtBoutsAtStake } from '@/lib/discard-refusal';
 import {
   codeOf,
@@ -17,24 +17,27 @@ import {
 
 type DrawBody = Parameters<typeof drawRound>[2];
 
-/** A write's busy flag, and a refusal said in words. */
-function useBusyWrite() {
+/** A write's busy flag, a refusal said in words, and a plain write that reads the page again. */
+function useBusyWrite(onChanged: () => void) {
   const { t } = useI18n();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  return {
-    busy,
-    run: async <R>(write: () => Promise<R>): Promise<R> => {
-      setBusy(true);
-      const r = await write();
-      setBusy(false);
-      return r;
-    },
-    say: (r: ApiFailure) => {
-      const message = refusalSentence(r, t, t('admin.common.saveFailed'));
-      if (message) toast.error(message);
-    },
+  const run = async <R>(write: () => Promise<R>): Promise<R> => {
+    setBusy(true);
+    const r = await write();
+    setBusy(false);
+    return r;
   };
+  const say = (r: ApiFailure) => {
+    const message = refusalSentence(r, t, t('admin.common.saveFailed'));
+    if (message) toast.error(message);
+  };
+  const write = async (send: () => ReturnType<typeof prepareRound>) => {
+    const r = await run(send);
+    if (r.ok) return onChanged();
+    say(r);
+  };
+  return { busy, run, say, write };
 }
 
 /**
@@ -45,10 +48,16 @@ function useBusyWrite() {
  * The race named: another organiser drew the round meanwhile. The draw is refused
  * `round_already_drawn`, the page says so and reads the round again.
  */
-export function useRoundWrites(tournamentId: string, round: PoolRound, onChanged: () => void) {
+export function useRoundWrites(
+  tournamentId: string,
+  round: PoolRound,
+  onChanged: () => void,
+  /** A draw answered with the next line's ties (S2 part 3): the page shows them. */
+  onTies: (ties: PoolRoundTie[]) => void = () => {},
+) {
   const { t } = useI18n();
   const toast = useToast();
-  const { busy, run, say } = useBusyWrite();
+  const { busy, run, say, write } = useBusyWrite(onChanged);
   const [asked, setAsked] = useState<{ body: DrawBody; fought: number } | null>(null);
 
   async function draw(body: DrawBody) {
@@ -65,19 +74,16 @@ export function useRoundWrites(tournamentId: string, round: PoolRound, onChanged
       toast.error(t('organizer.pools.rounds.drawnMeanwhile', { round }));
       return onChanged();
     }
-    say(r);
-  }
-
-  async function write(send: () => ReturnType<typeof prepareRound>) {
-    const r = await run(send);
-    if (r.ok) return onChanged();
+    const ties = r.kind === 'http' ? r.details?.['ties'] : undefined;
+    if (codeOf(r) === 'tie_at_cut' && Array.isArray(ties)) onTies(ties as PoolRoundTie[]);
     say(r);
   }
 
   return {
     busy,
     foughtAtStake: asked?.fought ?? null,
-    prepare: (size: RoundSize) => write(() => prepareRound(tournamentId, round, size)),
+    prepare: (size: RoundSize, tiered: boolean) =>
+      write(() => prepareRound(tournamentId, round, size, tiered)),
     remove: () => write(() => deleteRound(tournamentId, round)),
     draw,
     discard: () => {

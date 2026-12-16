@@ -1,19 +1,13 @@
-import { act, type ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ToastProvider } from '@myclash/ui';
-import { apiRequest } from '@myclash/api-client';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
-import type { PoolRoundState } from '@myclash/types/tournament-format';
-import { I18nProvider } from '@/i18n/I18nProvider';
-import PoolsPage from './page';
 
 /**
  * The Pools page of a Tournament of two pool rounds (S2 part 2, Task 16; spec "Pools page"). Round 1
  * holds Ada, Ben, Cleo and Dan in Pool 1; two go on. Round 2 is Pool 2, on Piste 1 at 13:30 in
  * Paris. The round is in the address (`?round=2`), the tab in the hash.
  */
-const ADDRESS = vi.hoisted(() => ({ query: '', replaced: [] as string[] }));
+const ADDRESS = await vi.hoisted(async () => (await import('./page.pool-rounds.address')).ADDRESS);
 vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1' }),
   useRouter: () => ({
@@ -42,154 +36,20 @@ vi.mock('@myclash/api-client', async (importOriginal) => ({
   apiRequest: vi.fn(),
 }));
 
-const DRAWN_AT = '2026-12-19T12:00:00.123456+00:00';
-const TWO = { poolRounds: 2, cuts: [{ goOn: 2, by: 'overall' }], ranking: 'last-round' };
-const seat = (name: string, extra: object = {}) => ({
-  sideId: `side-${name}`,
-  kind: 'individual',
-  registrationId: `side-${name}`,
-  name,
-  personName: null,
-  clubLabel: null,
-  colour: null,
-  logoUrl: null,
-  hemaWeightedRating: null,
-  seed: 1,
-  ...extra,
-});
-const round2 = (over: Partial<PoolRoundState>): PoolRoundState => ({
-  round: 2,
-  state: 'prepared',
-  fighters: 2,
-  pools: 1,
-  boutsLeftBefore: 0,
-  ties: [],
-  agrees: null,
-  repeatedBouts: null,
-  boutsWithoutTime: [],
-  started: false,
-  tiers: null,
-  poolLines: [
-    { name: 'Pool 2', tier: null, seats: 2, piste: 'Piste 1', startsAt: '2026-12-19T12:30:00Z' },
-  ],
-  ...over,
-});
-const ROUND1 = { ...round2({}), round: 1, state: 'drawn' as const, boutsLeftBefore: null };
-const failed = (code: string, details: object | null = null) => ({
-  ok: false,
-  kind: 'http',
-  status: 409,
-  detail: 'An English sentence.',
-  code,
-  details,
-  validationErrors: null,
-});
-
-interface World {
-  rounds?: number;
-  round2?: PoolRoundState;
-  /** The writes' answers, by "METHOD path". */
-  writes?: Record<string, unknown[]>;
-  reserve?: unknown;
-}
-
-function serve(w: World = {}) {
-  const drawn = w.round2?.state === 'drawn';
-  const format = (w.rounds ?? 2) === 2 ? TWO : null;
-  vi.mocked(apiRequest).mockImplementation(async (_base, path, init) => {
-    if (init?.method && init.method !== 'GET') {
-      const key = `${init.method} ${path}`;
-      return (w.writes?.[key]?.shift() ?? { ok: true, data: {} }) as never;
-    }
-    const answers: Record<string, unknown> = {
-      '/api/v1/events/ev1/tournaments': [
-        { id: 't1', name: 'Longsword', entrant_kind: 'individual', format_json: format },
-      ],
-      '/api/v1/tournaments/t1/pools': {
-        rounds: [
-          { round: 1, phaseId: 'ph1', drawnAt: null },
-          { round: 2, phaseId: 'ph2', drawnAt: drawn ? DRAWN_AT : null },
-        ],
-        pools: [
-          {
-            id: 'p1',
-            name: 'Pool 1',
-            round: 1,
-            members: ['Ada', 'Ben', 'Cleo', 'Dan'].map((n) => seat(n)),
-          },
-          { id: 'p2', name: 'Pool 2', round: 2, members: drawn ? [seat('Ada'), seat('Ben')] : [] },
-        ],
-      },
-      '/api/v1/tournaments/t1/unassigned-fighters': [],
-      '/api/v1/tournaments/t1/unassigned-fighters?round=2': [
-        seat('Cleo', { wentOn: false }),
-        seat('Dan', { wentOn: false }),
-      ],
-      '/api/v1/tournaments/t1/pool-rounds': [ROUND1, w.round2 ?? round2({})],
-      '/api/v1/tournaments/t1/conflict-check': { conflicts: [] },
-      '/api/v1/pools/p2/members/side-Ada/reserve': w.reserve,
-    };
-    if (!(path in answers)) throw new Error(`unexpected request ${path}`);
-    return { ok: true, data: answers[path] } as never;
-  });
-}
-
-const calls = () => vi.mocked(apiRequest).mock.calls;
-const sent = () =>
-  calls()
-    .filter(([, , init]) => init?.method && init.method !== 'GET')
-    .map(([, path, init]) => [init!.method, path, init!.body]);
-const reads = (path: string) => calls().filter(([, p, init]) => p === path && !init?.method).length;
-const text = () => document.body.textContent ?? '';
-const said = () =>
-  [...document.body.querySelectorAll('[role="status"], [role="alert"]')]
-    .map((node) => node.textContent)
-    .join(' ');
-const button = (label: string) =>
-  [...document.body.querySelectorAll('button')].find((b) => b.textContent === label)!;
-
-async function settle() {
-  for (let i = 0; i < 6; i++) {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
-  }
-}
-async function press(element: Element) {
-  await act(async () => (element as HTMLElement).click());
-  await settle();
-}
-
-let container: HTMLDivElement;
-let root: Root;
-beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  vi.mocked(apiRequest).mockReset();
-  ADDRESS.query = '';
-  ADDRESS.replaced = [];
-  window.location.hash = '';
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
-});
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-});
-
-async function openPage(query = '', locale: 'en' | 'fr' = 'en') {
-  ADDRESS.query = query;
-  await act(async () => {
-    root.render(
-      <I18nProvider locale={locale}>
-        <ToastProvider>
-          <PoolsPage />
-        </ToastProvider>
-      </I18nProvider>,
-    );
-  });
-  await settle();
-}
+import {
+  DRAWN_AT,
+  round2,
+  failed,
+  serve,
+  sent,
+  reads,
+  text,
+  said,
+  button,
+  press,
+  container,
+  openPage,
+} from './page.pool-rounds.fixtures';
 
 describe('the Pools page of a Tournament of one pool round', () => {
   it('shows no switch and reads no pool round', async () => {
@@ -251,39 +111,6 @@ describe('a Tournament of two pool rounds', () => {
     ]);
   });
 
-  // S2 part 3, Task 8: a corrected result moved Cleo Upper and Ben Lower after the draw.
-  it.each([
-    [
-      'en',
-      'Should go on: Cleo (Upper), Ben (Lower)',
-      'Should not go on: Ben (Upper), Cleo (Lower)',
-    ],
-    [
-      'fr',
-      'Devraient passer : Cleo (niveau supérieur), Ben (niveau inférieur)',
-      'Ne devraient pas passer : Ben (niveau supérieur), Cleo (niveau inférieur)',
-    ],
-  ] as const)(
-    'a drawn round that no longer agrees names each level (%s)',
-    async (locale, inn, out) => {
-      const agrees = {
-        agrees: false as const,
-        shouldBeIn: [
-          { entrantId: 'side-Cleo', tier: 'upper' as const },
-          { entrantId: 'side-Ben', tier: 'lower' as const },
-        ],
-        shouldNotBeIn: [
-          { entrantId: 'side-Ben', tier: 'upper' as const },
-          { entrantId: 'side-Cleo', tier: 'lower' as const },
-        ],
-      };
-      serve({ round2: round2({ state: 'drawn', agrees }) });
-      await openPage('round=2', locale);
-      expect(text()).toContain(inn);
-      expect(text()).toContain(out);
-    },
-  );
-
   it('drawn by another meanwhile: says so, and reads the round again', async () => {
     const DRAW = 'POST /api/v1/tournaments/t1/pool-rounds/2/draw';
     serve({ writes: { [DRAW]: [failed('round_already_drawn')] } });
@@ -336,37 +163,6 @@ describe('round 2 drawn', () => {
     await press(confirm);
     expect(sent()).toEqual([
       ['POST', '/api/v1/pools/p2/members/side-Ada/replace', { reserveId: 'side-Cleo' }],
-    ]);
-  });
-
-  // S2 part 3, decision 59: Ada's Upper seat; Cleo moves up from Pool 6, Eve takes her seat.
-  it.each([
-    ['en', 'Cleo moves up from Pool 6 into the seat and the bouts of Ada. Eve (place 7) takes'],
-    ['fr', 'Cleo monte de Pool 6 et prend la place et les assauts de Ada. Eve (place 7) prend'],
-  ] as const)('"Replace" names a move-up, and sends who moves up (%s)', async (locale, words) => {
-    const reserve = {
-      reserve: { entrantId: 'side-Eve', name: 'Eve', place: 7 },
-      moveUp: { entrantId: 'side-Cleo', name: 'Cleo', poolName: 'Pool 6' },
-      why: 'ok',
-    };
-    serve({ round2: DRAWN, reserve });
-    await openPage('round=2', locale);
-    const ada = [...container.querySelectorAll('[draggable]')].find((c) =>
-      c.textContent?.includes('Ada'),
-    )!;
-    const label = locale === 'en' ? 'Replace' : 'Remplacer';
-    await press([...ada.querySelectorAll('button')].find((b) => b.textContent === label)!);
-    expect(text()).toContain(words);
-    const confirm = [...document.body.querySelectorAll('[role="dialog"] button')].find(
-      (b) => b.textContent === label,
-    )!;
-    await press(confirm);
-    expect(sent()).toEqual([
-      [
-        'POST',
-        '/api/v1/pools/p2/members/side-Ada/replace',
-        { reserveId: 'side-Eve', upId: 'side-Cleo' },
-      ],
     ]);
   });
 

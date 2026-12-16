@@ -12,13 +12,32 @@ export interface DrawChoices {
 }
 
 /** A number of Pools or a Pool size, typed; both empty: Pools of about eight. */
-export interface RoundSize {
+export interface PoolsSize {
   poolCount: string;
   targetSize: string;
 }
 
-/** The size a prepare or a first draw sends: the number of Pools first, else the size. */
-export function sizeBody(size: RoundSize): { poolCount?: number; targetSize?: number } {
+/** The Upper (or only) Pools' size, and the Lower Pools' in a round with levels (S2 part 3). */
+export interface RoundSize extends PoolsSize {
+  lower: PoolsSize;
+}
+
+/**
+ * The size a prepare or a first draw sends: the number of Pools first, else the size; in a round
+ * with levels the Lower Pools' too (`lower`).
+ */
+export function sizeBody(
+  size: RoundSize,
+  tiered = false,
+): {
+  poolCount?: number;
+  targetSize?: number;
+  lower?: { poolCount?: number; targetSize?: number };
+} {
+  return { ...poolsBody(size), ...(tiered ? { lower: poolsBody(size.lower) } : {}) };
+}
+
+function poolsBody(size: PoolsSize): { poolCount?: number; targetSize?: number } {
   const count = Number(size.poolCount);
   if (size.poolCount.trim() !== '' && Number.isInteger(count) && count >= 1) {
     return { poolCount: count };
@@ -33,10 +52,15 @@ export function sizeBody(size: RoundSize): { poolCount?: number; targetSize?: nu
 const roundPath = (tournamentId: string, round: PoolRound, step: 'prepare' | 'draw') =>
   `/api/v1/tournaments/${tournamentId}/pool-rounds/${round}/${step}`;
 
-export const prepareRound = (tournamentId: string, round: PoolRound, size: RoundSize) =>
+export const prepareRound = (
+  tournamentId: string,
+  round: PoolRound,
+  size: RoundSize,
+  tiered = false,
+) =>
   apiRequest(apiUrl, roundPath(tournamentId, round, 'prepare'), {
     method: 'POST',
-    body: sizeBody(size),
+    body: sizeBody(size, tiered),
   });
 
 /**
@@ -52,6 +76,7 @@ export const drawRound = (
     tiePicks?: string[][];
     poolCount?: number;
     targetSize?: number;
+    lower?: { poolCount?: number; targetSize?: number };
     again?: { drawnAt: string; discardScoredResults?: number };
   },
 ) => apiRequest(apiUrl, roundPath(tournamentId, round, 'draw'), { method: 'POST', body });

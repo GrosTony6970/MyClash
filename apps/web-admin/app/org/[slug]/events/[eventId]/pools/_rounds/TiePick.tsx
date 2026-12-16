@@ -18,15 +18,27 @@ export function TiePick({
   onPick,
   nameOf,
   poolNameOf,
+  tiered = false,
 }: {
   ties: readonly PoolRoundTie[];
   pick: readonly string[];
   onPick: (pick: string[]) => void;
   nameOf: (entrantId: string) => string;
   poolNameOf: (poolId: string) => string | null;
+  /** The next round has levels (S2 part 3): each tie says the level its places go into. */
+  tiered?: boolean;
 }) {
+  const { t } = useI18n();
+  const into = ties[0]?.into;
   return (
     <div className="space-y-3">
+      {tiered && into && (
+        <p className="text-sm font-semibold text-foreground">
+          {into === 'upper'
+            ? t('organizer.pools.rounds.tieIntoUpper')
+            : t('organizer.pools.rounds.tieIntoLower')}
+        </p>
+      )}
       {ties.map((tie) => (
         <TieGroup
           key={`${tie.poolId ?? 'all'}-${tie.entrantIds.join()}`}
