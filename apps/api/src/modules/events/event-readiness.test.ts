@@ -138,15 +138,15 @@ describe('computeEventReadiness — format and pools', () => {
       tournaments: [readyTournament({ hasPoolPhase: false, hasElimPhase: false })],
     });
     const { checks } = computeEventReadiness(snapshot);
-    expect(find(checks, 'format')?.level).toBe('warn');
+    expect(find(checks, 'phases_generated')?.level).toBe('warn');
     expect(find(checks, 'pools')).toBeUndefined();
     expect(find(checks, 'poolReferees')).toBeUndefined();
     expect(find(checks, 'schedule')).toBeUndefined();
     expect(find(checks, 'bracket')).toBeUndefined();
   });
 
-  it('does not emit `format` once any phase exists', () => {
-    expect(find(computeEventReadiness(readySnapshot()).checks, 'format')).toBeUndefined();
+  it('does not emit `phases_generated` once any phase exists', () => {
+    expect(find(computeEventReadiness(readySnapshot()).checks, 'phases_generated')).toBeUndefined();
   });
 
   it('counts Swiss as a format, so a Swiss-only tournament is not "no format"', () => {
@@ -165,7 +165,7 @@ describe('computeEventReadiness — format and pools', () => {
       ],
     });
     const { checks } = computeEventReadiness(snapshot);
-    expect(find(checks, 'format')).toBeUndefined();
+    expect(find(checks, 'phases_generated')).toBeUndefined();
     expect(find(checks, 'swissRounds')?.level).toBe('info');
     expect(find(checks, 'swissRounds')?.values).toEqual({ rounds: 1 });
   });

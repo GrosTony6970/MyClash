@@ -60,6 +60,7 @@ export function buildReadinessSnapshot(rows: ReadinessRows): ReadinessSnapshot {
         rulesetCode: tournament.ruleset_code,
         activeFighterCount: fighters.get(tournament.id) ?? 0,
         entrantKind: tournament.entrant_kind,
+        formatJson: tournament.format_json,
         teamCount: teams.get(tournament.id) ?? 0,
         hasPoolPhase: types.has('pool'),
         hasSwissPhase: types.has('swiss'),

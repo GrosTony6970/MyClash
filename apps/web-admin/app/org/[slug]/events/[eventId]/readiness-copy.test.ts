@@ -81,7 +81,6 @@ describe('readinessFixHref', () => {
     ['fighters', `${base}/persons`],
     ['teams', `${base}/teams`],
     ['teamRules', `${base}/teams`],
-    ['format', `${base}/pools`],
     ['pools', `${base}/pools`],
     ['poolReferees', `${base}/referees`],
     ['schedule', `${base}/schedule`],
@@ -89,6 +88,23 @@ describe('readinessFixHref', () => {
   ])('sends %s to %s', (key, expected) => {
     expect(readinessFixHref(check({ key, tournamentId: null }), 'my-club', 'event-1')).toBe(
       expected,
+    );
+  });
+
+  // Ruling 83: the row of no phase generated opens the page of the format's first part.
+  it.each([
+    ['pools', `${base}/pools?tournamentId=t-1`],
+    ['swiss', `${base}/swiss?tournamentId=t-1`],
+    ['bracket', `${base}/bracket?tournamentId=t-1`],
+  ] as const)('no phase generated, first part %s: opens %s', (firstPart, expected) => {
+    const row = check({ key: 'phases_generated', tournamentId: 't-1', firstPart });
+    expect(readinessFixHref(row, 'my-club', 'event-1')).toBe(expected);
+  });
+
+  it('no phase generated, a damaged format (no first part): opens its Format tab', () => {
+    const row = check({ key: 'phases_generated', tournamentId: 't-1' });
+    expect(readinessFixHref(row, 'my-club', 'event-1')).toBe(
+      `${base}/tournaments/t-1/settings#format`,
     );
   });
 
@@ -137,7 +153,7 @@ describe('readinessFixHref', () => {
       'fighters',
       'teams',
       'teamRules',
-      'format',
+      'phases_generated',
       'pools',
       'poolReferees',
       'schedule',
@@ -169,11 +185,11 @@ describe('readiness i18n keys', () => {
     );
   });
 
-  // S3: every Tournament has a format now, so the row of "no phase generated yet" (key `format`)
-  // must not say it has none.
+  // S3: every Tournament has a format now, so the row of "no phase generated yet"
+  // (`phases_generated`) must not say it has none.
   it('the row of no phase generated yet says what is missing, never "no format" (EN/FR)', () => {
     for (const messages of [en, fr]) {
-      const { label, warn } = messages.organizer.readiness.check.format;
+      const { label, warn } = messages.organizer.readiness.check.phases_generated;
       expect(`${label} ${warn}`).not.toMatch(/format/i);
     }
   });

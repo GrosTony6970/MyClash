@@ -43,7 +43,7 @@ beforeEach(() => {
 const T = 't-team';
 const SABRE = 't-sabre';
 const EVENT_TOURNAMENTS =
-  'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind, team_rules';
+  'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind, team_rules, format_json';
 const JUDGE_TOURNAMENT = 'id, weapon, team_rules, ruleset_config';
 const TEAM_ROSTER_SELECT =
   'id, tournament_id, name, slug, size, seed, color, logo_url, out_status, team_slots(id, position, person_id, is_captain, retired_at, persons(given_name, family_name, global_person_id, hema_ratings_id, global_persons(hema_ratings_id)))';
@@ -365,7 +365,7 @@ describe('teamRulesCheck', () => {
       'teamRules',
       'warn',
     ]);
-    expect(report.checks.find((check) => check.key === 'format')?.level).toBe('warn');
+    expect(report.checks.find((check) => check.key === 'phases_generated')?.level).toBe('warn');
   });
 });
 

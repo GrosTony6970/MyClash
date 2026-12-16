@@ -28,7 +28,7 @@ vi.mock('./workshop-totals', () => ({
 const assertOrgRole = vi.fn();
 
 const TOURNAMENT_SELECT =
-  'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind, team_rules';
+  'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind, team_rules, format_json';
 
 const tournament = (id: string, event_id: string, kind: string, max: number, sort: number) => ({
   id,

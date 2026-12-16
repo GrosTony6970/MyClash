@@ -19,6 +19,8 @@ export interface ReadinessCheck {
   level: ReadinessLevel;
   values?: Record<string, string | number>;
   tournamentId: string | null;
+  /** The row of no phase generated: the part its format starts with (ruling 83). */
+  firstPart?: 'pools' | 'swiss' | 'bracket';
 }
 
 export interface ReadinessReport {
@@ -99,8 +101,8 @@ export function isOutstanding(check: ReadinessCheck): boolean {
 
 /**
  * The event sub-page that resolves each check. `pistes` points at the schedule
- * board because that is where lices are created; `format` points at pools,
- * which is where a tournament's first phase gets generated.
+ * board because that is where lices are created. The row of no phase generated
+ * (`phases_generated`) is routed by its first part, below.
  */
 const FIX_ROUTE: Record<string, string> = {
   tournaments: 'tournaments',
@@ -110,7 +112,6 @@ const FIX_ROUTE: Record<string, string> = {
   teams: 'teams',
   // The teams that break a team rule or miss data are judged, and accepted, on the Teams page.
   teamRules: 'teams',
-  format: 'pools',
   pools: 'pools',
   poolReferees: 'referees',
   schedule: 'schedule',
@@ -139,8 +140,22 @@ export function readinessFixHref(
   if (check.key === 'ruleset') {
     return check.tournamentId ? `${base}/tournaments/${check.tournamentId}/settings` : null;
   }
+  if (check.key === 'phases_generated') return firstPartHref(check, base);
   const route = FIX_ROUTE[check.key];
   return route ? withTournament(`${base}/${route}`, check.tournamentId ?? '') : null;
+}
+
+/**
+ * The row of no phase generated (ruling 83): the page where the format's first phase is generated
+ * (Pools, Swiss or the bracket), for its Tournament. A damaged format names no first part: the
+ * Tournament's Format tab, where it is repaired.
+ */
+function firstPartHref(check: ReadinessCheck, base: string): string {
+  const tournamentId = check.tournamentId ?? '';
+  if (check.firstPart) return withTournament(`${base}/${check.firstPart}`, tournamentId);
+  return tournamentId
+    ? `${base}/tournaments/${tournamentId}/settings#format`
+    : `${base}/tournaments`;
 }
 
 /**

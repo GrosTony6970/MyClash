@@ -841,7 +841,7 @@ export const organizer = {
         ok: "Aucune équipe n'enfreint une règle d'équipe ni ne manque de données.",
         warn: "{broken} équipe(s) enfreignent une règle d'équipe, {missing} équipe(s) ont des données manquantes.",
       },
-      format: {
+      phases_generated: {
         label: 'Phases',
         warn: "Aucune poule, ronde suisse ni tableau générés pour l'instant.",
       },

@@ -832,7 +832,7 @@ export const organizer = {
         ok: 'No team breaks a team rule or misses data.',
         warn: '{broken} team(s) break a team rule, {missing} team(s) miss data.',
       },
-      format: {
+      phases_generated: {
         label: 'Phases',
         warn: 'No Pools, Swiss round or bracket generated yet.',
       },

@@ -34,6 +34,7 @@
  *   there is something for them to be about — the `pools` / `format` rows
  *   already say what is missing underneath.
  */
+import { firstPartOf, type FirstPart } from './event-readiness-first-part';
 import type { TeamRuleCounts } from '../teams/composition/composition-counts';
 import { teamRulesCheck } from './event-readiness-team-rules';
 
@@ -47,6 +48,12 @@ export interface ReadinessCheck {
   values?: Record<string, string | number>;
   /** `null` for event-level checks. */
   tournamentId: string | null;
+  /**
+   * The row of no phase generated (`phases_generated`): the part of the format that comes first,
+   * the page its Fix opens (ruling 83). Absent when the format is damaged: the Fix opens the
+   * Format tab.
+   */
+  firstPart?: FirstPart;
 }
 
 export interface ReadinessTournamentSnapshot {
@@ -58,6 +65,8 @@ export interface ReadinessTournamentSnapshot {
   activeFighterCount: number;
   /** `tournaments.entrant_kind`: a team Tournament's entrants are its teams. */
   entrantKind: 'individual' | 'team';
+  /** `tournaments.format_json` as stored; null or absent is the default format (Pools first). */
+  formatJson?: unknown;
   /** The Tournament's teams still in (none for an individual one); an out team is not one (1347). */
   teamCount: number;
   hasPoolPhase: boolean;
@@ -127,6 +136,8 @@ export interface ReadinessRows {
     name: string;
     ruleset_code: string | null;
     entrant_kind: 'individual' | 'team';
+    /** Absent or null: none stored, the default format. */
+    format_json?: unknown;
   }>;
   /** The teams still in of the event's team Tournaments: the read leaves an out team out (1347). */
   teams: Array<{ tournament_id: string }>;
@@ -256,9 +267,8 @@ function tournamentChecks(tournament: ReadinessTournamentSnapshot): ReadinessChe
     ...check,
     tournamentId: tournament.id,
   });
-  // The `format` row is "no phase generated yet" (its key is older than S3, where every
-  // Tournament has a format). Swiss counts as a phase: without it a Swiss-only tournament
-  // reported nothing generated and short-circuited every downstream check below.
+  // The `phases_generated` row: no phase generated yet. Swiss counts as a phase: without it a
+  // Swiss-only tournament reported nothing generated and short-circuited every downstream check.
   const hasFormat = tournament.hasPoolPhase || tournament.hasSwissPhase || tournament.hasElimPhase;
 
   const checks: ReadinessCheck[] = [
@@ -277,7 +287,9 @@ function tournamentChecks(tournament: ReadinessTournamentSnapshot): ReadinessChe
   ];
 
   if (!hasFormat) {
-    checks.push(at({ key: 'format', level: 'warn' }));
+    checks.push(
+      at({ key: 'phases_generated', level: 'warn', ...firstPartOf(tournament.formatJson) }),
+    );
     return checks;
   }
 

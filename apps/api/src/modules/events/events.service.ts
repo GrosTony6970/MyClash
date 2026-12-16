@@ -1249,6 +1249,7 @@ export class EventsService {
         name: tournament.name,
         ruleset_code: tournament.ruleset_code,
         entrant_kind: tournament.entrant_kind,
+        format_json: tournament.format_json,
       })),
       registrations,
       teams,
@@ -2541,7 +2542,7 @@ export class EventsService {
     const { data, error } = await this.supabase.service
       .from('tournaments')
       .select(
-        'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind, team_rules',
+        'id, slug, name, status, color, ruleset_code, max_participants, max_waitlist, entrant_kind, team_rules, format_json',
       )
       .eq('event_id', eventId)
       .order('sort_order', { ascending: true });
@@ -2558,6 +2559,8 @@ export class EventsService {
       entrant_kind: EntrantKind;
       /** Read for the readiness row "Team rules" (`compositionCountsOf`); no reader sends it on. */
       team_rules: unknown;
+      /** Read for the readiness row of no phase generated: its Fix opens the first part (83). */
+      format_json: unknown;
     }>;
   }
 

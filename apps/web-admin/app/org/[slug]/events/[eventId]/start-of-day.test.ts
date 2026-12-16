@@ -49,7 +49,7 @@ describe('stageOf', () => {
     ['rosterIdentity', 'roster'],
     ['rosterClub', 'roster'],
     ['rosterRatings', 'roster'],
-    ['format', 'draw'],
+    ['phases_generated', 'draw'],
     ['pools', 'draw'],
     ['swissRounds', 'draw'],
     ['bracket', 'draw'],
