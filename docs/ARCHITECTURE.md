@@ -1556,11 +1556,16 @@ fighter is out of the Tournament; the rounds they missed count nothing (`missed_
 > `tournaments.status` is looser still: it has **no `CHECK` constraint at all**, as noted in migration
 > `0138`. Its values (`draft`, `published`, `running`, `completed`) exist only in application code.
 > A published or running Tournament completes by hand, or by itself (ruling 892,
-> `TournamentCompletionService`): once its bracket has no bout left to fight (asked by
-> `MatchCompletionService` as each bout ends), and when its Event completes (the organiser's save,
-> or the status ticker, which also sweeps a completed Event's Tournaments left open). A Tournament
-> does not record whether a bracket follows its pools, so a pools-only or Swiss-only one completes
-> with its Event. Each completion publishes its results.
+> `TournamentCompletionService`): when the last part of its **format** is over (S4, ruling 78: the
+> bracket has a champion and no slot waits on the replay of a voided bout, the Swiss phase is finished or finalised early, or the last pool round has
+> no bout left), and when its Event completes (the organiser's save, or the status ticker, which
+> also sweeps a completed Event's Tournaments left open). One check answers "is the last part over?"
+> for the auto-finish and the final ranking alike (`apps/api/src/modules/format-progress/`), so a
+> Tournament ends and shows its places at the same moment; no place is final before. It is asked
+> after every bout end and void, a bout put back, a bout deleted with a Fighter, a Swiss phase
+> finalised or resumed, and a format save. The unfought round of a Swiss phase finalised early is
+> set aside (ruling 80): never a bout left. Each completion publishes its results. A completed
+> Tournament's format is locked (409 `tournament_completed`, ruling 77).
 
 **Event** — the organiser-facing publish flow. `archived` is reachable from any state (an event can be
 shelved before it ever runs).
@@ -7599,6 +7604,10 @@ and the batch's own rows — go out 200 ids at a time, and the alert refresh tak
 (`apps/api/src/common/postgrest-in-list.ts`). A signed-out caller gets 401, as on the single PATCH.
 
 **Suggest algorithm:** places admin blocks (Registration+GearCheck, Referee Meeting) at Day 1 start, then competition pool blocks (in tournament `sort_order`), breaks between each, midday break at configured window, bracket blocks, then workshops. Returns `BlockWarning[]` for blocks whose time window is shorter than needed.
+
+**Before the draw (S4, ruling 74).** A part of a format with bouts is sized from its bouts; a part without is sized from an estimate of the format (`programme/format-estimate.ts`): the head count is the cap when larger than those registered (else those registered) before anything is drawn, those registered after. A completed Tournament gets no estimate; a damaged format, or fewer than two to count, gets none and a `tournamentWarnings` note naming it. Every block read carries `estimated` (its part not drawn yet: a Pool round with no `drawn_at` past round 1, a Swiss phase or bracket not made; `programme/estimated-parts.ts`) and `competitionName`, through one mapper and one select (`programme/block-row.ts`). A draw answers `overBlock` when its bouts need more minutes than their part's blocks (ruling 76, `programme/over-block.ts`): nothing is refused or moved.
+
+**Block names (ruling 85, migration 0323).** Suggest stores no name: `label` is null and an admin or break bar carries its `name_kind`. Each reader names a block in its own language (`@myclash/types/programme-names`); a typed name is shown as typed. The API's own messages name it in English the same way (`englishName`). Only a block that names itself may have no typed name: a competition block, or a bar with a kind (`namesItself`). The API refuses the rest before the write, as the database does (`event_programme_blocks_named`).
 
 **Generate:** for each competition block, fetches matches ordered `match_number_label ASC` (Berger sequence) and calls `scheduleMatches()` constrained to the block's time window. It does **not** touch `workshop_sessions` — workshops moved to their own board, and `generate` returns a hard-coded `workshopSessionsCreated: 0`. The route's own OpenAPI summary still promises workshop sessions.
 

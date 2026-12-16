@@ -13,7 +13,8 @@ ses trois applications, qui voit quoi, et d'où vient un score.
 - **Événement** : le rassemblement, avec ses dates, son lieu et ses lices. Une soirée club est un
   événement ; un open de trois jours aussi.
 - **Tournoi** : une compétition à l'intérieur de l'événement : une arme, une catégorie, un
-  règlement. Un événement peut en contenir plusieurs.
+  règlement. Un événement peut en contenir plusieurs. Il se termine de lui-même quand la dernière
+  partie de son format est finie.
 - **Atelier** : un cours à l'intérieur de l'événement, avec ses séances et ses inscriptions.
 - **Phase** : une étape d'un tournoi avec un format : des poules, un tableau (élimination directe
   ou double élimination) ou des rondes suisses.

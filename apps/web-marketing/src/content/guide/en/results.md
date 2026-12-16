@@ -14,6 +14,10 @@ On your event, open **Final ranking**. Fighters are ranked by how far they went 
 those out in the same round are ranked by their pool score. **Export CSV** downloads it, and
 **Print / PDF** prints it.
 
+The places appear when the last part of the tournament's format is over: the bracket has its
+champion, the Swiss phase is finished, or the last pool round has no bout left. At that moment the
+tournament ends by itself and its fighters are told.
+
 ![The final ranking: the podium, then every fighter with their result and pool score](../../../assets/guide/09-final-ranking.png)
 
 ## Make it public

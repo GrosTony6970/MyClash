@@ -13,7 +13,7 @@ what, and where a score comes from.
 - **Event**: the gathering, with its dates, its venue and its pistes. A club night is an event; so
   is a three-day open.
 - **Tournament**: one competition inside the event: one weapon, one category, one ruleset. An
-  event can hold several.
+  event can hold several. It ends by itself when the last part of its format is over.
 - **Workshop**: a class inside the event, with its sessions and its sign-ups.
 - **Phase**: a stage of a tournament with one format: pools, a bracket (single or double
   elimination) or Swiss rounds.

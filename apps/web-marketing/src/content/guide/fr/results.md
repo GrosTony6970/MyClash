@@ -14,6 +14,10 @@ Sur votre événement, ouvrez **Classement final**. Les combattants sont classé
 atteint dans le tableau ; ceux éliminés au même tour sont départagés par leur score de poule.
 **Exporter CSV** le télécharge, et **Imprimer / PDF** l'imprime.
 
+Les places apparaissent quand la dernière partie du format du tournoi est finie : le tableau a son
+vainqueur, la phase suisse est terminée, ou le dernier tour de poules n'a plus de combat. À ce
+moment, le tournoi se termine de lui-même et ses combattants sont prévenus.
+
 ![Le classement final : le podium, puis chaque combattant avec son résultat et son score de poule](../../../assets/guide/09-final-ranking.png)
 
 ## Le rendre public

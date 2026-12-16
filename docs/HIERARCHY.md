@@ -45,6 +45,10 @@ elimination phase, but any combination is legal, and **Swiss is a first-class fo
 other three. A Tournament may have two or three pool phases, one per **pool round** (ADR-023), then
 no bracket, a single or a double elimination; it then has no Swiss phase.
 
+**A Tournament ends when the last part of its format is over** (S4, ruling 78): its bracket has a
+champion, or its Swiss phase is finished, or its last pool round has no bout left. Its final places
+appear at that moment, not before.
+
 **Bracket** is the slot tree of an elimination Phase — a useful word, not a tier. There is no
 `brackets` table; there is `bracket_slots`, hanging off `phase_id`.
 

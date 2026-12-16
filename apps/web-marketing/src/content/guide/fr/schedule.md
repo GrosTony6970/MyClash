@@ -22,7 +22,10 @@ Chaque jour de l'événement a son onglet en haut (Jour 1, Jour 2…).
 ## Placer les combats
 
 1. **Générer le programme** propose des blocs horaires pour chaque phase de tournoi, sur vos
-   lices.
+   lices. Vous pouvez le faire avant tout tirage : une phase pas encore tirée est dimensionnée
+   d'après votre limite d'inscrits (ou les inscrits, s'ils sont plus nombreux) et marquée
+   **Estimé**, ici et sur le planning public, jusqu'à son tirage. Quand un tirage fait plus de
+   combats que son bloc n'en tient, sa page dit de combien de minutes.
 2. **Générer la grille** place chaque combat de ces blocs sur une lice, à une heure. Il demande
    d'abord : les combats déjà placés sont remplacés.
 3. Ajustez à la main : faites glisser un groupe des combats non planifiés sur une case, ou

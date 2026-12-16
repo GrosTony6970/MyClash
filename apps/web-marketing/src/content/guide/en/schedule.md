@@ -19,7 +19,10 @@ Each day of the event has its own tab at the top (Day 1, Day 2…).
 
 ## Place the bouts
 
-1. **Generate schedule** proposes blocks of time for each tournament phase, on your pistes.
+1. **Generate schedule** proposes blocks of time for each tournament phase, on your pistes. You
+   can do it before any draw: a phase not drawn yet is sized from your cap (or the fighters
+   registered, if more) and marked **Estimated**, here and on the public timetable, until its draw.
+   When a draw makes more bouts than its block holds, its page says how many minutes more.
 2. **Generate Grid** places each bout of those blocks on a piste, at a time. It asks first:
    existing placed bouts are overwritten.
 3. Adjust by hand: drag a group from **Unscheduled** onto a cell, or move a bout on the grid.
