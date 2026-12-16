@@ -1016,6 +1016,16 @@ export const organizer = {
         dropsPhase:
           'This tournament has a phase this format does not run. Delete the phase first, or keep a format with it.',
       },
+      // A phase the format does not run, asked for on the Pools, Bracket or Swiss page (S3).
+      notInFormat: {
+        pool: "This tournament's format has no Pools. Add them to the format first.",
+        swiss: "This tournament's format has no Swiss phase. Add it to the format first.",
+        single:
+          "This tournament's format has no single elimination bracket. Add it to the format first.",
+        double:
+          "This tournament's format has no double elimination bracket. Add it to the format first.",
+        openFormat: 'Open the Format tab',
+      },
     },
     poolRounds: {
       refusal: {
@@ -2218,6 +2228,7 @@ export const organizer = {
     seedingStrategyByRating: 'By HEMA rating',
     seedingStrategyRandom: 'Random draw',
     seedingStrategyByPoolRank: 'By pool rank (requires finished pools)',
+    seedingStrategyBySwissRank: 'By Swiss rank (requires a finished Swiss phase)',
     podiumTitle: 'Podium',
     podiumGold: 'Gold',
     podiumSilver: 'Silver',
@@ -3423,9 +3434,9 @@ export const organizer = {
     summaryBronzeMatch: 'Bronze match',
     emptyTitle: 'No bracket created yet',
     emptyBody:
-      'Configure the bracket above (phase type, size, and seeding), then click Generate to lock in the matchups for the registered fighters.',
+      'Configure the bracket above (size and seeding), then click Generate to lock in the matchups for the registered fighters.',
     emptyBodyTeam:
-      "Configure the bracket above (phase type, size, and seeding), then click Generate to lock in the matchups for the tournament's teams.",
+      "Configure the bracket above (size and seeding), then click Generate to lock in the matchups for the tournament's teams.",
     refereesLoading: 'Loading referees...',
     refereesLoadFailed: 'Could not load bracket assignments.',
     refereesAssignFailed: 'Could not save referee assignment.',

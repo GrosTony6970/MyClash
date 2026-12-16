@@ -89,6 +89,14 @@ export function phaseTypesOf(format: TournamentFormat): PhaseKind[] {
   return [...start[format.start], ...(format.ending === 'none' ? [] : [format.ending])];
 }
 
+/**
+ * The bracket a format builds: its ending, single when it has none (a door then refuses the bracket
+ * as outside the format). One owner for the API's Generate bracket sent no type and the Bracket
+ * page, which shows it in place of a type picker.
+ */
+export const bracketTypeOf = (format: TournamentFormat): 'single_elim' | 'double_elim' =>
+  format.ending === 'double_elim' ? 'double_elim' : 'single_elim';
+
 /** Which phases a format uses: the one answer every screen that hides reads. */
 export interface FormatUses {
   pools: boolean;

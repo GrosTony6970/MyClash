@@ -25,7 +25,12 @@ import {
 } from '@myclash/ui';
 import { resolveMatchWinner } from '@myclash/types';
 import type { TournamentBracketSlotWire } from '@myclash/types/bracket-side';
-import { BRACKET_SIZE_CHOICES } from '@myclash/types/tournament-format';
+import {
+  BRACKET_SIZE_CHOICES,
+  bracketTypeOf,
+  tournamentFormatOf,
+  type PhaseKind,
+} from '@myclash/types/tournament-format';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { rulesetHelp } from '@/components/rulesets/rulesetHelp';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -36,13 +41,11 @@ import { parseSideColors } from '../pools/_tabs/parse-side-colors';
 import { seatKindOf } from '../pools/pool-seats';
 import {
   bracketWords,
-  offeredPhaseTypes,
   offeredStrategies,
   offeredValue,
   slotForfeitingSide,
   slotOverrideBody,
   strategyLabelKey,
-  type BracketPhaseType,
   type SeedingStrategy,
 } from './bracket-kind';
 import { isFault, type CutShortForfeit } from './cut-short-forfeit';
@@ -57,7 +60,7 @@ import {
   podiumPayload,
   type PodiumOptionsValue,
 } from './DoubleElimPodiumOptions';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { slotRoleName } from '@/lib/referee-role-name';
 import { withTournament } from '@/lib/tournament-choice';
@@ -65,6 +68,8 @@ import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { correctionFailureMessage } from '@/lib/correction-refusal';
 import { discardFailureMessage, foughtBoutsAtStake } from '@/lib/discard-refusal';
 import { kindRefusal } from '@/lib/named-refusal';
+import { phaseNotInFormat } from '@/lib/phase-not-in-format';
+import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { fillGateRefusal } from '@/lib/fill-gate-refusal';
 import { FoughtBoutsConfirm, RegenerateConfirm, type FoughtAsk } from './DiscardConfirms';
 import { RefereeRefusalNotice } from '@/components/RefereeRefusalNotice';
@@ -80,6 +85,8 @@ interface Tournament {
   color?: string | null;
   entrant_kind?: string | null;
   team_rules?: unknown;
+  /** Its format (S3): the bracket's type, its starting size, "Seed from Swiss". */
+  format_json?: unknown;
 }
 
 interface BracketResult {
@@ -268,12 +275,13 @@ export default function BracketPage() {
   );
   // A team Tournament takes teams: single elimination, no rating seed (call 3 of slice 1c-1).
   // The choice is made from the list, so the kind is known once a Tournament is chosen.
-  const entrantKind = seatKindOf(
-    tournaments.find((tour) => tour.id === selectedTournament) ?? null,
-  );
+  const selectedRow = tournaments.find((tour) => tour.id === selectedTournament) ?? null;
+  const entrantKind = seatKindOf(selectedRow);
   const words = bracketWords(entrantKind);
-  const strategies = offeredStrategies(entrantKind);
-  const phaseTypes = offeredPhaseTypes(entrantKind);
+  // Its format (S3): the bracket's type is the format's, and "Seed from Swiss" follows a Swiss start.
+  const format = tournamentFormatOf(selectedRow?.format_json);
+  const strategies = offeredStrategies(format);
+  const phaseType = bracketTypeOf(format);
   // The teams of a team Tournament: the override picker lists them, and the crew editor says when
   // MyClash cannot check a bout's teams. It follows the chosen Tournament (null: no read).
   const teamList = useTeamList(entrantKind === 'team' ? selectedTournament : null);
@@ -288,12 +296,19 @@ export default function BracketPage() {
   const [qualifyCount, setQualifyCount] = useState<number | ''>('');
   // The entrants still in, read while no bracket exists; null: not read, or the read failed.
   const [entrantsIn, setEntrantsIn] = useState<number | null>(null);
-  const [bracketSize, setBracketSize] = useState<number | ''>('');
-  const [pickedPhaseType, setPhaseType] = useState<BracketPhaseType>('single_elim');
+  // The size picked here, kept with its Tournament: another starts from its own format's (S3).
+  const [sizePick, setSizePick] = useState<{ tournamentId: string; size: number | '' } | null>(
+    null,
+  );
+  const bracketSize =
+    sizePick?.tournamentId === selectedTournament ? sizePick.size : (format.bracketSize ?? '');
+  const setBracketSize = (size: number | '') =>
+    setSizePick({ tournamentId: selectedTournament, size });
   const [pickedStrategy, setSeedingStrategy] = useState<SeedingStrategy>('snake');
   // What the generate dialog shows and sends: a hidden option is not sent.
-  const phaseType = offeredValue(pickedPhaseType, phaseTypes);
   const seedingStrategy = offeredValue(pickedStrategy, strategies);
+  // The phase the format does not run, said with its Format tab (S3); null: none refused.
+  const [notInFormat, setNotInFormat] = useState<PhaseKind | null>(null);
   // Double-elim podium model. `grandFinalReset` lives in here rather than as a
   // standalone flag because it is only meaningful in gold mode — the API
   // rejects the pairing, so the form has to hold them together.
@@ -512,6 +527,7 @@ export default function BracketPage() {
     setTournamentWeapon(null);
     setRedColor('red');
     setBlueColor('blue');
+    setNotInFormat(null);
   }, [selectedTournament]);
 
   // ── Load existing bracket ───────────────────────────────────────────────────
@@ -533,7 +549,6 @@ export default function BracketPage() {
         setBracket(data);
         setBracketPhaseId(data.phaseId);
         setExistingBracket(true);
-        if (data.phaseType === 'double_elim') setPhaseType('double_elim');
         const saved = podiumFromBracket(data);
         if (JSON.stringify(saved) !== savedPodiumRef.current) {
           adoptSavedPodium(savedPodiumRef, setEditPodium, saved);
@@ -731,6 +746,23 @@ export default function BracketPage() {
 
   // ── Generate bracket ────────────────────────────────────────────────────────
 
+  /** A refused generation: what the screen says or asks. */
+  function sayGenerateRefusal(r: ApiFailure, force: boolean) {
+    // A bracket the format does not run (S3) is no "it exists": said with its Format tab.
+    const missing = phaseNotInFormat(r, phaseType);
+    if (missing) return setNotInFormat(missing);
+    // NOT a message: a 409 means a bracket exists, and the screen offers to overwrite it. Only
+    // for a call that did not force: a forced one is past that question. A refusal of the
+    // Tournament's kind (a team Tournament takes no double elimination) is no such 409: said below.
+    if (!force && r.kind === 'http' && r.status === 409 && !kindRefusal(r, t)) {
+      return setShowForceConfirm(true);
+    }
+    // Fought bouts would go: the server's count is asked, not this page's (ruling 285).
+    const atStake = foughtBoutsAtStake(r);
+    if (atStake !== null) setFoughtAsk({ door: 'regenerate', count: atStake });
+    else setError(discardFailureMessage(r, t, t('admin.common.generationFailed')));
+  }
+
   // `discard`: the count the confirm on the SERVER's count named (rulings 285, 288).
   async function generate(force = false, discard = 0) {
     if (!selectedTournament) return;
@@ -738,6 +770,7 @@ export default function BracketPage() {
     setError(null);
     setShowForceConfirm(false);
     setFoughtAsk(null);
+    setNotInFormat(null);
 
     try {
       const body: Record<string, unknown> = { phaseType, seedingStrategy };
@@ -755,21 +788,7 @@ export default function BracketPage() {
         { method: 'POST', body },
       );
 
-      // NOT a message: a 409 means a bracket exists, and the screen offers to overwrite it. Only
-      // for a call that did not force: a forced one is past that question. A refusal of the
-      // Tournament's kind (a team Tournament takes no double elimination) is no such 409: said below.
-      if (!force && !r.ok && r.kind === 'http' && r.status === 409 && !kindRefusal(r, t)) {
-        setShowForceConfirm(true);
-        return;
-      }
-
-      if (!r.ok) {
-        // Fought bouts would go: the server's count is asked, not this page's (ruling 285).
-        const atStake = foughtBoutsAtStake(r);
-        if (atStake !== null) setFoughtAsk({ door: 'regenerate', count: atStake });
-        else setError(discardFailureMessage(r, t, t('admin.common.generationFailed')));
-        return;
-      }
+      if (!r.ok) return sayGenerateRefusal(r, force);
       const result = r.data;
       setBracket(result);
       setBracketPhaseId(result.phaseId);
@@ -1257,20 +1276,16 @@ export default function BracketPage() {
               {t('organizer.bracketPage.configTitle')}
             </h2>
             <div className="flex flex-wrap gap-6 items-end">
+              {/* The format's bracket (S3): changed on the Format tab, not here. */}
               <div>
-                <label className="block text-xs font-medium text-foreground-secondary mb-1">
+                <p className="mb-1 text-xs font-medium text-foreground-secondary">
                   {t('organizer.bracketPage.formatLabel')}
-                </label>
-                <select
-                  value={phaseType}
-                  onChange={(e) => setPhaseType(e.target.value as BracketPhaseType)}
-                  className="border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 ring-accent"
-                >
-                  <option value="single_elim">{t('organizer.bracketPage.formatSingle')}</option>
-                  {phaseTypes.includes('double_elim') && (
-                    <option value="double_elim">{t('organizer.bracketPage.formatDouble')}</option>
-                  )}
-                </select>
+                </p>
+                <p className="py-1.5 text-sm font-semibold text-foreground">
+                  {phaseType === 'double_elim'
+                    ? t('organizer.bracketPage.formatDouble')
+                    : t('organizer.bracketPage.formatSingle')}
+                </p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-foreground-secondary mb-1">
@@ -1557,6 +1572,12 @@ export default function BracketPage() {
             )}
             {configError && <p className="mt-2 text-sm text-danger">{configError}</p>}
             {reseedMessage && <p className="mt-2 text-sm text-success">{reseedMessage}</p>}
+          </div>
+        )}
+
+        {notInFormat && (
+          <div className="mb-4">
+            <PhaseNotInFormat phase={notInFormat} tournamentId={selectedTournament} />
           </div>
         )}
 

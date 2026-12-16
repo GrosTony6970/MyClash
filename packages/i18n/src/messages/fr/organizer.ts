@@ -1020,6 +1020,16 @@ export const organizer = {
         dropsPhase:
           "Ce tournoi a une phase que ce format ne prévoit pas. Supprimez d'abord la phase, ou gardez un format qui la prévoit.",
       },
+      notInFormat: {
+        pool: "Le format de ce tournoi n'a pas de poules. Ajoutez-les d'abord au format.",
+        swiss:
+          "Le format de ce tournoi n'a pas de phase de système suisse. Ajoutez-la d'abord au format.",
+        single:
+          "Le format de ce tournoi n'a pas de tableau à élimination simple. Ajoutez-le d'abord au format.",
+        double:
+          "Le format de ce tournoi n'a pas de tableau à élimination double. Ajoutez-le d'abord au format.",
+        openFormat: "Ouvrir l'onglet Format",
+      },
     },
     poolRounds: {
       refusal: {
@@ -2224,6 +2234,8 @@ export const organizer = {
     seedingStrategyByRating: 'Par classement HEMA',
     seedingStrategyRandom: 'Tirage aléatoire',
     seedingStrategyByPoolRank: 'Par rang de poule (poules terminées requises)',
+    seedingStrategyBySwissRank:
+      'Par classement du système suisse (phase de système suisse terminée requise)',
     podiumTitle: 'Podium',
     podiumGold: 'Or',
     podiumSilver: 'Argent',
@@ -3391,9 +3403,9 @@ export const organizer = {
     summaryBronzeMatch: 'Match pour le bronze',
     emptyTitle: 'Aucun tableau créé pour le moment',
     emptyBody:
-      'Configurez le tableau ci-dessus (format, taille, tirage), puis cliquez sur Générer pour figer les rencontres des combattants inscrits.',
+      'Configurez le tableau ci-dessus (taille, tirage), puis cliquez sur Générer pour figer les rencontres des combattants inscrits.',
     emptyBodyTeam:
-      'Configurez le tableau ci-dessus (format, taille, tirage), puis cliquez sur Générer pour figer les rencontres des équipes du tournoi.',
+      'Configurez le tableau ci-dessus (taille, tirage), puis cliquez sur Générer pour figer les rencontres des équipes du tournoi.',
     refereesLoading: 'Chargement des arbitres...',
     refereesLoadFailed: 'Impossible de charger les affectations.',
     refereesAssignFailed: "Impossible d'enregistrer l'affectation.",

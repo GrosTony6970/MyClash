@@ -39,7 +39,7 @@ import { RoundNotices } from './_rounds/RoundNotices';
 import { RoundPanel } from './_rounds/RoundPanel';
 import { RoundSwitch } from './_rounds/RoundSwitch';
 import { usePoolRounds } from './_rounds/usePoolRounds';
-import { tournamentFormatOf } from '@myclash/types/tournament-format';
+import { tournamentFormatOf, type PhaseKind } from '@myclash/types/tournament-format';
 import { TeamSpreadChoice } from './TeamSpreadChoice';
 import { recordConflictCheck, type ConflictChecks } from './conflict-checks';
 import { RefereeVerdictBanner } from '@/components/RefereeVerdictBanner';
@@ -49,6 +49,8 @@ import { useEventStatus } from '../_hooks/useEventStatus';
 import { apiRequest, failureMessage, type ApiFailure, type ApiResult } from '@myclash/api-client';
 import { discardFailureMessage, foughtBoutsAtStake } from '@/lib/discard-refusal';
 import { kindRefusal } from '@/lib/named-refusal';
+import { phaseNotInFormat } from '@/lib/phase-not-in-format';
+import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { withTournament } from '@/lib/tournament-choice';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
@@ -161,8 +163,8 @@ export default function PoolsPage() {
   // The notice's source: the team list of the chosen team Tournament (none read otherwise).
   const teamList = useTeamList(seatKind === 'team' ? selectedTournament : null);
   // Its pool rounds (S2 part 2): a Tournament of one round reads and shows what it did before.
-  const poolRounds =
-    seatKind === 'team' ? 1 : tournamentFormatOf(selectedTournamentObj?.format_json).poolRounds;
+  const format = tournamentFormatOf(selectedTournamentObj?.format_json);
+  const poolRounds = seatKind === 'team' ? 1 : format.poolRounds;
   const rounds = usePoolRounds(selectedTournament, poolRounds);
   const round = rounds.round;
   const laterRound = round > 1;
@@ -181,7 +183,24 @@ export default function PoolsPage() {
   // Config
   const [mode, setMode] = useState<'poolCount' | 'targetSize'>('targetSize');
   const [poolCount, setPoolCount] = useState(4);
-  const [targetSize, setTargetSize] = useState(8);
+  // The size picked here, kept with its Tournament: another starts from its own format's (S3).
+  const [sizePick, setSizePick] = useState<{ tournamentId: string; size: number } | null>(null);
+  const targetSize =
+    sizePick?.tournamentId === selectedTournament ? sizePick.size : (format.poolSize ?? 8);
+  const setTargetSize = (next: (size: number) => number) =>
+    setSizePick({ tournamentId: selectedTournament, size: next(targetSize) });
+  // The Pools the format does not run, said with its Format tab (S3), kept with its Tournament.
+  const [refusedPhase, setRefusedPhase] = useState<{
+    tournamentId: string;
+    phase: PhaseKind;
+  } | null>(null);
+  const notInFormat = refusedPhase?.tournamentId === selectedTournament ? refusedPhase.phase : null;
+  /** A refusal of the format, said with its Format tab; whether it was one. */
+  const saidNotInFormat = (failure: ApiFailure): boolean => {
+    const phase = phaseNotInFormat(failure, 'pool');
+    if (phase) setRefusedPhase({ tournamentId: selectedTournament, phase });
+    return phase !== null;
+  };
   const [schoolSep, setSchoolSep] = useState(true);
   const [skillBalance, setSkillBalance] = useState(true);
   const [teamSpread, setTeamSpread] = useState<TeamSpread>('seed');
@@ -341,12 +360,18 @@ export default function PoolsPage() {
     return true;
   }
 
-  async function generate(force = false, discard = 0) {
-    if (!selectedTournament) return;
+  /** A generation starts: what the last one said or asked goes. */
+  function startGenerating() {
     setGenerating(true);
     setError(null);
     setShowForceConfirm(false);
     setFoughtAtStake(null);
+    setRefusedPhase(null);
+  }
+
+  async function generate(force = false, discard = 0) {
+    if (!selectedTournament) return;
+    startGenerating();
 
     try {
       const body = generateBody(seatKind, {
@@ -368,7 +393,8 @@ export default function PoolsPage() {
       );
 
       if (!r.ok) {
-        if (asksToConfirm(r, force)) return;
+        // Before the overwrite question: a format without Pools is no "Pools exist" (S3).
+        if (saidNotInFormat(r) || asksToConfirm(r, force)) return;
         const message = discardFailureMessage(r, t, t('admin.common.poolGenerationFailed'));
         if (message) throw new Error(message);
         return;
@@ -464,6 +490,7 @@ export default function PoolsPage() {
         { method: 'POST' },
       );
       if (!r.ok) {
+        if (saidNotInFormat(r)) return;
         const message = refusalSentence(r, t, t('admin.common.couldNotAddEmptyPool'));
         if (message) throw new Error(message);
         return;
@@ -810,6 +837,10 @@ export default function PoolsPage() {
                   {t('organizer.pools.page.lockBannerHint')}
                 </span>
               </div>
+            )}
+
+            {notInFormat && (
+              <PhaseNotInFormat phase={notInFormat} tournamentId={selectedTournament} />
             )}
 
             {error && (

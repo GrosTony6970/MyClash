@@ -6,14 +6,19 @@
  */
 import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_FORMAT, withCard, type FormatCardId } from '@myclash/types/tournament-format';
+import {
+  DEFAULT_FORMAT,
+  bracketTypeOf,
+  withCard,
+  type FormatCardId,
+} from '@myclash/types/tournament-format';
 import { mockSupabase, queriedTables } from '../../common/testing/supabase-chain';
 import type { FighterStatusService } from '../matches/fighter-status.service';
 import type { SwissPairingService } from '../swiss/swiss-pairing.service';
 import type { SwissSeedingService } from '../swiss/swiss-seeding.service';
 import type { GenerateSwissDto } from '../swiss/dto/swiss.dto';
 import { SwissService } from '../swiss/swiss.service';
-import { bracketTypeOf, phaseNotInFormat } from './format-gate';
+import { phaseNotInFormat } from './format-gate';
 import { PhasesService } from './phases.service';
 
 const card = (id: FormatCardId) => withCard(DEFAULT_FORMAT, id);

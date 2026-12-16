@@ -266,11 +266,12 @@ import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
 import {
+  bracketTypeOf,
   tournamentFormatOf,
   type PoolRound,
   type PoolTier,
 } from '@myclash/types/tournament-format';
-import { bracketTypeOf, phaseNotInFormat } from './format-gate';
+import { phaseNotInFormat } from './format-gate';
 import {
   formatOfTournament,
   phaseOfRound,

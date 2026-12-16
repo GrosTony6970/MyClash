@@ -219,9 +219,11 @@ describe('Bracket page of a team Tournament', () => {
   it('offers no double elimination, and a seed by rating, when generating', async () => {
     await openPage({ bracket: null });
 
+    // The bracket's type is the format's, said in words (S3): a team's is single elimination.
     const options = selects().flat();
-    expect(options).toContain('single_elim');
+    expect(options).not.toContain('single_elim');
     expect(options).not.toContain('double_elim');
+    expect(page()).toContain('Single elimination');
     expect(options).toContain('snake');
     expect(options).toContain('by-rating');
     expect(options).not.toContain('by-swiss-rank');

@@ -17,6 +17,9 @@ import { ConfirmDialog, useToast } from '@myclash/ui';
 import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { swissFailureMessage } from '@/lib/swiss-refusal';
+import { phaseNotInFormat } from '@/lib/phase-not-in-format';
+import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
+import type { PhaseKind } from '@myclash/types/tournament-format';
 import {
   swissMutate,
   type SwissConfig,
@@ -62,6 +65,8 @@ export function ConfigureTab({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
+  // A Swiss phase the format does not run (S3): said with its Format tab, not in a toast.
+  const [notInFormat, setNotInFormat] = useState<PhaseKind | null>(null);
   const [standings, setStandings] = useState<BandPreviewPlayer[]>([]);
 
   useEffect(() => {
@@ -101,9 +106,15 @@ export function ConfigureTab({
 
   async function run(label: string, fn: () => ReturnType<typeof swissMutate>) {
     setBusy(true);
+    setNotInFormat(null);
     try {
       const result = await fn();
       if (!result.ok) {
+        const missing = phaseNotInFormat(result.failure, 'swiss');
+        if (missing) {
+          setNotInFormat(missing);
+          return false;
+        }
         // A coded Swiss refusal in the reader's language, else the API's own reason,
         // where this used to show `body.message` or the invented line "HTTP 409".
         const message = swissFailureMessage(
@@ -249,6 +260,7 @@ export function ConfigureTab({
       </div>
 
       <aside className="sticky top-6 space-y-4 self-start rounded-lg border border-border bg-surface p-4">
+        {notInFormat && <PhaseNotInFormat phase={notInFormat} tournamentId={tournamentId} />}
         <LifecyclePanel
           view={view}
           busy={busy}

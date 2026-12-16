@@ -1,42 +1,32 @@
 import type { TournamentBracketSlotWire } from '@myclash/types/bracket-side';
+import { formatUses, type TournamentFormat } from '@myclash/types/tournament-format';
 import { forfeitingSide, type ForfeitingSide } from '../matches/[matchId]/forfeiting-side';
 import type { SeatKind } from '../pools/pool-seats';
 
 /**
- * What the bracket page offers and says for the Tournament's kind of entrant (ADR-022). A team
- * Tournament runs single elimination only (call 2 of slice 1c-1), and has no Swiss phase to seed
- * from. A team is seeded by rating like a Fighter: its rating is the average of its rated named
- * seat-holders (ruling 1109). Its seeds set the order only (ruling 982). Pure, so the page stays a
- * shell.
+ * What the bracket page offers and says for the Tournament's kind of entrant (ADR-022) and its
+ * format (S3). The bracket's type is the format's (`bracketTypeOf`): the page picks none. A team
+ * is seeded by rating like a Fighter: its rating is the average of its rated named seat-holders
+ * (ruling 1109). Its seeds set the order only (ruling 982). Pure, so the page stays a shell.
  */
 
-export type SeedingStrategy = 'snake' | 'by-rating' | 'random' | 'by-pool-rank';
+export type SeedingStrategy = 'snake' | 'by-rating' | 'random' | 'by-pool-rank' | 'by-swiss-rank';
 export type BracketPhaseType = 'single_elim' | 'double_elim';
 
-const STRATEGIES: Record<SeatKind, readonly SeedingStrategy[]> = {
-  individual: ['snake', 'by-rating', 'random', 'by-pool-rank'],
-  team: ['snake', 'by-rating', 'random', 'by-pool-rank'],
-};
+const STRATEGIES: readonly SeedingStrategy[] = ['snake', 'by-rating', 'random', 'by-pool-rank'];
 
-const PHASE_TYPES: Record<SeatKind, readonly BracketPhaseType[]> = {
-  individual: ['single_elim', 'double_elim'],
-  team: ['single_elim'],
-};
-
-/** The seeding strategies the generate and reseed dialogs offer for the kind. */
-export function offeredStrategies(kind: SeatKind): readonly SeedingStrategy[] {
-  return STRATEGIES[kind];
-}
-
-/** The bracket formats the generate dialog offers for the kind. */
-export function offeredPhaseTypes(kind: SeatKind): readonly BracketPhaseType[] {
-  return PHASE_TYPES[kind];
+/**
+ * The seeding strategies the generate and reseed dialogs offer: "Seed from Swiss" too when the
+ * format starts with Swiss (a team runs no Swiss: its format never does).
+ */
+export function offeredStrategies(format: TournamentFormat): readonly SeedingStrategy[] {
+  return formatUses(format).swiss ? [...STRATEGIES, 'by-swiss-rank'] : STRATEGIES;
 }
 
 /**
  * The value a dialog shows and sends: the one picked while it is offered, else the first offered.
- * A hidden field is not sent: a format picked on another Tournament, or read from its bracket,
- * stays in the page's state when the organiser switches to a team Tournament.
+ * A hidden field is not sent: "Seed from Swiss" picked on another Tournament stays in the page's
+ * state when the organiser switches to one without Swiss.
  */
 export function offeredValue<T>(picked: T, offered: readonly T[]): T {
   return offered.includes(picked) ? picked : (offered[0] as T);
@@ -49,12 +39,14 @@ const STRATEGY_LABELS: Record<SeatKind, Record<SeedingStrategy, string>> = {
     'by-rating': 'organizer.phaseVisibility.seedingStrategyByRating',
     random: 'organizer.phaseVisibility.seedingStrategyRandom',
     'by-pool-rank': 'organizer.phaseVisibility.seedingStrategyByPoolRank',
+    'by-swiss-rank': 'organizer.phaseVisibility.seedingStrategyBySwissRank',
   },
   team: {
     snake: 'organizer.phaseVisibility.seedingStrategySnakeTeam',
     'by-rating': 'organizer.phaseVisibility.seedingStrategyByRating',
     random: 'organizer.phaseVisibility.seedingStrategyRandom',
     'by-pool-rank': 'organizer.phaseVisibility.seedingStrategyByPoolRank',
+    'by-swiss-rank': 'organizer.phaseVisibility.seedingStrategyBySwissRank',
   },
 };
 

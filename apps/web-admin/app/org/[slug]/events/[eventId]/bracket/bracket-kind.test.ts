@@ -1,24 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator, getMessages } from '@myclash/i18n';
+import { DEFAULT_FORMAT, withCard } from '@myclash/types/tournament-format';
 import {
   bracketWords,
-  offeredPhaseTypes,
   offeredStrategies,
   offeredValue,
   slotOverrideBody,
+  strategyLabelKey,
 } from './bracket-kind';
 
-describe('what the bracket dialogs send for the kind', () => {
+describe('what the bracket dialogs offer and send for the format', () => {
+  const swiss = withCard(DEFAULT_FORMAT, 'swiss-single');
+
+  it('offers "Seed from Swiss" when the format starts with Swiss, and only then (S3)', () => {
+    expect(offeredStrategies(swiss)).toContain('by-swiss-rank');
+    expect(offeredStrategies(DEFAULT_FORMAT)).not.toContain('by-swiss-rank');
+    expect(offeredStrategies({ ...swiss, start: 'pools-swiss' })).toContain('by-swiss-rank');
+    const en = createTranslator(getMessages('en'));
+    const fr = createTranslator(getMessages('fr'));
+    expect(en(strategyLabelKey('individual', 'by-swiss-rank'))).toBe(
+      'By Swiss rank (requires a finished Swiss phase)',
+    );
+    expect(fr(strategyLabelKey('individual', 'by-swiss-rank'))).toBe(
+      'Par classement du système suisse (phase de système suisse terminée requise)',
+    );
+  });
+
   it('sends a hidden pick as the first offered value', () => {
-    // A double elimination read from another Tournament's bracket stays in the page's state.
-    expect(offeredValue('double_elim', offeredPhaseTypes('team'))).toBe('single_elim');
+    // "Seed from Swiss" picked on another Tournament stays in the page's state.
+    expect(offeredValue('by-swiss-rank', offeredStrategies(DEFAULT_FORMAT))).toBe('snake');
   });
 
   it('keeps an offered pick', () => {
-    expect(offeredValue('double_elim', offeredPhaseTypes('individual'))).toBe('double_elim');
-    expect(offeredValue('random', offeredStrategies('team'))).toBe('random');
+    expect(offeredValue('by-swiss-rank', offeredStrategies(swiss))).toBe('by-swiss-rank');
     // A team is rated by its named seat-holders (ruling 1109).
-    expect(offeredValue('by-rating', offeredStrategies('team'))).toBe('by-rating');
+    expect(offeredValue('by-rating', offeredStrategies(DEFAULT_FORMAT))).toBe('by-rating');
   });
 });
 

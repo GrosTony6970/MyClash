@@ -24,7 +24,3 @@ export function phaseNotInFormat(
     message: `This Tournament's format has no ${type} phase: add it to the format first.`,
   });
 }
-
-/** The bracket a door builds when it is sent no type: the format's ending, single when it has none. */
-export const bracketTypeOf = (format: TournamentFormat): 'single_elim' | 'double_elim' =>
-  format.ending === 'double_elim' ? 'double_elim' : 'single_elim';
