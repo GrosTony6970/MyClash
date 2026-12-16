@@ -18,10 +18,35 @@
 
 import { errorOf, OPEN } from './match-rules-probe-kit.mjs';
 
+/**
+ * The format an individual Tournament needs for its phase of `type` (0322: a phase must be in its
+ * format), so the case tests the kind and nothing else: Pools then double elimination, Swiss then
+ * single; none (Pools then single elimination) otherwise. A team Tournament keeps none: a team
+ * cannot store a Swiss or double format, and the kind's refusal is the one each case reads.
+ */
+const FORMAT_FOR = {
+  double_elim: { start: 'pools', ending: 'double_elim' },
+  swiss: { start: 'swiss', ending: 'single_elim' },
+};
+const formatFor = (kind, type) =>
+  kind === 'individual' && FORMAT_FOR[type]
+    ? {
+        poolRounds: 1,
+        cuts: [],
+        ranking: 'last-round',
+        poolSize: null,
+        bracketSize: null,
+        ...FORMAT_FOR[type],
+      }
+    : null;
+
 /** A new Tournament of `kind` of the published Event, with no entrant, and a phase of `type`. */
 async function phased(sp, kind, type) {
-  const [{ id }] = await sp`INSERT INTO tournaments (event_id, slug, name, status, entrant_kind)
-                            VALUES (${OPEN}, 'phase-kind-probe', 'Phase kind', 'draft', ${kind})
+  const format = formatFor(kind, type);
+  const [{ id }] =
+    await sp`INSERT INTO tournaments (event_id, slug, name, status, entrant_kind, format_json)
+                            VALUES (${OPEN}, 'phase-kind-probe', 'Phase kind', 'draft', ${kind},
+                                    ${format === null ? null : sp.json(format)})
                             RETURNING id`;
   const [{ id: phase }] = await sp`INSERT INTO phases (tournament_id, type)
                                    VALUES (${id}, ${type}) RETURNING id`;
@@ -46,9 +71,11 @@ const FITS = 'phase_fits_entrant_kind';
 
 const CASES = [
   {
+    // A single elimination: a double one's format would be refused by the team CHECK (0322) before
+    // 0289's AFTER trigger could speak.
     what: 'the switch to team of a Tournament with a bracket phase and no entrant',
     refusedBy: 'entrant_kind_set_before_phases',
-    write: async (sp) => switchTo(sp, (await phased(sp, 'individual', 'double_elim')).id, 'team'),
+    write: async (sp) => switchTo(sp, (await phased(sp, 'individual', 'single_elim')).id, 'team'),
   },
   {
     what: 'the switch to individual of a team Tournament with a Pool phase and no entrant',

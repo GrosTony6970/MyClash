@@ -16,8 +16,20 @@ export const SWISS = '99999999-0000-4000-8000-0000000017a1';
 export const FIELD = [FIGHTER, OPPONENT, THIRD, FOURTH];
 export const LOCK_FIRST = String.raw`^\s*select\y[^;]*\yfrom\s+public\.phases\y[^;]*\yfor\s+no\s+key\s+update\s*;`;
 
-/** The Swiss phase (3 rounds unless `roundCount`) and its four entrants. */
+/** A format with Pools then Swiss (0322): the seed Tournament has a Pool phase, the case adds Swiss. */
+const POOLS_SWISS = {
+  start: 'pools-swiss',
+  poolRounds: 1,
+  cuts: [],
+  ranking: 'last-round',
+  ending: 'single_elim',
+  poolSize: null,
+  bracketSize: null,
+};
+
+/** The Swiss phase (3 rounds unless `roundCount`), its four entrants, and a format that has it. */
 export async function seedSwiss(sp, roundCount = 3) {
+  await sp`UPDATE tournaments SET format_json = ${sp.json(POOLS_SWISS)} WHERE id = ${TOURNAMENT}`;
   await sp`INSERT INTO phases (id, tournament_id, type, sort_order, config_json)
            VALUES (${SWISS}, ${TOURNAMENT}, 'swiss', 2, ${sp.json({ roundCount, finalized: null })})`;
   for (const [n, id] of [

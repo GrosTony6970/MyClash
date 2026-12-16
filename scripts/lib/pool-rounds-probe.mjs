@@ -10,8 +10,9 @@
  *   - the format put back to one round while round 2 exists is refused (`format_below_rounds`);
  *   - a Swiss phase beside two rounds is refused, and two rounds beside a Swiss phase
  *     (`swiss_with_pool_rounds`), by the phase trigger and by the format trigger;
- *   - a Swiss phase of round 2 is refused by `phases_round_known`;
- *   - a team Tournament of two rounds is refused (`tournaments_team_one_pool_round`); an individual
+ *   - a Swiss phase of round 2 is refused by `phases_round_known` (its Tournament's format has
+ *     Swiss, so 0322's phase trigger lets it through to the CHECK);
+ *   - a team Tournament of two rounds is refused (`tournaments_team_format`, 0322); an individual
  *     one of two rounds switched to team with its format cleared is taken, kept is refused.
  * Then two connections, on committed rows: a phase of round 2 written and not committed, the format
  * lowered by another, which waits and is refused; and the reverse. The race Tournaments go with the
@@ -23,6 +24,14 @@ import { rolledBack } from './lineup-write-kit.mjs';
 import { race } from './team-kind-race.mjs';
 
 const TWO = { poolRounds: 2, cuts: [{ goOn: 8, by: 'overall' }], ranking: 'stage-first' };
+/** Swiss, then single elimination (0322: a Swiss phase must be in its format). */
+const SWISS = {
+  start: 'swiss',
+  poolRounds: 1,
+  cuts: [],
+  ranking: 'last-round',
+  ending: 'single_elim',
+};
 
 /** A new Tournament of `event` of `kind` and `format` (null: none), with no entrant; its id. */
 async function tournament(q, event, slug, format = null, kind = 'individual') {
@@ -84,7 +93,7 @@ const CASES = [
     what: 'two rounds beside a Swiss phase',
     refusedBy: 'swiss_with_pool_rounds',
     write: async (q, event) => {
-      const id = await tournament(q, event, 'swiss-rounds');
+      const id = await tournament(q, event, 'swiss-rounds', SWISS);
       await phase(q, id, 'swiss');
       await setFormat(q, id, TWO);
     },
@@ -92,11 +101,11 @@ const CASES = [
   {
     what: 'a Swiss phase of round 2',
     refusedBy: 'phases_round_known',
-    write: async (q, event) => phase(q, await tournament(q, event, 'swiss-two'), 'swiss', 2),
+    write: async (q, event) => phase(q, await tournament(q, event, 'swiss-two', SWISS), 'swiss', 2),
   },
   {
     what: 'a team Tournament of two rounds',
-    refusedBy: 'tournaments_team_one_pool_round',
+    refusedBy: 'tournaments_team_format',
     write: (q, event) => tournament(q, event, 'team-two', TWO, 'team'),
   },
   {
@@ -109,7 +118,7 @@ const CASES = [
   },
   {
     what: 'a Tournament of two rounds switched to team, its format kept',
-    refusedBy: 'tournaments_team_one_pool_round',
+    refusedBy: 'tournaments_team_format',
     write: async (q, event) => {
       const id = await tournament(q, event, 'two-to-team-kept', TWO);
       await q`UPDATE tournaments SET entrant_kind = 'team' WHERE id = ${id}`;

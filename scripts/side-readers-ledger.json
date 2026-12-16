@@ -239,7 +239,7 @@
     "apps/api/src/modules/notifications/event-handlers/pool-round-notice.ts": {
       "verdict": "individual-only",
       "hits": 9,
-      "why": "S2 part 2: the message at the draw of a pool round finds each Fighter's first bout by its two Registrations, for its piste and time; pool rounds are for individual Tournaments only (0313's `tournaments_team_one_pool_round`)"
+      "why": "S2 part 2: the message at the draw of a pool round finds each Fighter's first bout by its two Registrations, for its piste and time; pool rounds are for individual Tournaments only (`tournaments_team_format`, 0322)"
     },
     "apps/api/src/modules/notifications/event-handlers/swiss-round-context.ts": {
       "verdict": "individual-only",
@@ -334,22 +334,22 @@
     "apps/api/src/modules/phases/entrant-reads.ts": {
       "verdict": "individual-only",
       "hits": 3,
-      "why": "S2 part 2 (spec, call 11): the bracket's limit with several pool rounds counts the seats of the last round's Pools by Registration; a team Tournament has one pool round (0313's `tournaments_team_one_pool_round`) and counts its teams through `readTeamsForDraw` before this read"
+      "why": "S2 part 2 (spec, call 11): the bracket's limit with several pool rounds counts the seats of the last round's Pools by Registration; a team Tournament has one pool round (`tournaments_team_format`, 0322) and counts its teams through `readTeamsForDraw` before this read"
     },
     "apps/api/src/modules/phases/pool-rounds/draw-round-reads.ts": {
       "verdict": "individual-only",
       "hits": 4,
-      "why": "S2 part 2: the draw of a pool round keeps apart the pairs of Registrations that met in the earlier rounds; pool rounds are for individual Tournaments only (0313's `tournaments_team_one_pool_round`)"
+      "why": "S2 part 2: the draw of a pool round keeps apart the pairs of Registrations that met in the earlier rounds; pool rounds are for individual Tournaments only (`tournaments_team_format`, 0322)"
     },
     "apps/api/src/modules/phases/pool-rounds/reserve.service.ts": {
       "verdict": "individual-only",
       "hits": 4,
-      "why": "S2 parts 2 and 3: the reserve of a pool round reads the Registrations seated in it (with their Pool's level), and names a Registration in a Fighter's place, or a Lower Fighter moving up; pool rounds are for individual Tournaments only (0313's `tournaments_team_one_pool_round`)"
+      "why": "S2 parts 2 and 3: the reserve of a pool round reads the Registrations seated in it (with their Pool's level), and names a Registration in a Fighter's place, or a Lower Fighter moving up; pool rounds are for individual Tournaments only (`tournaments_team_format`, 0322)"
     },
     "apps/api/src/modules/phases/pool-rounds/round-states.ts": {
       "verdict": "individual-only",
       "hits": 2,
-      "why": "S2 part 2: a drawn pool round's Fighters are counted from its Pools' seats by Registration; pool rounds are for individual Tournaments only (0313's `tournaments_team_one_pool_round`), so no team sits in a round's Pool"
+      "why": "S2 part 2: a drawn pool round's Fighters are counted from its Pools' seats by Registration; pool rounds are for individual Tournaments only (`tournaments_team_format`, 0322), so no team sits in a round's Pool"
     },
     "apps/api/src/modules/phases/match-completion.service.ts": {
       "verdict": "side-key",
@@ -954,7 +954,7 @@
     "packages/db/migrations/0315_prepare_and_draw_pool_rounds.sql": {
       "verdict": "individual-only",
       "hits": 13,
-      "why": "S2 part 2: the draw of a pool round writes each bout's two Registrations, and replaces a bout that had one with a new bout; pool rounds are for individual Tournaments only (0313's `tournaments_team_one_pool_round`), so a round's bout names no team"
+      "why": "S2 part 2: the draw of a pool round writes each bout's two Registrations, and replaces a bout that had one with a new bout; pool rounds are for individual Tournaments only (`tournaments_team_format`, 0322), so a round's bout names no team"
     },
     "packages/db/migrations/0316_replace_pool_seat.sql": {
       "verdict": "individual-only",

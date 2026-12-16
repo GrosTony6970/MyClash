@@ -62,6 +62,17 @@ const REFUSALS = [
     message: 'A Tournament with a Swiss phase has one pool round.',
   },
   {
+    // 0322: the race the API's own gate cannot see (the format changed while a phase was made).
+    prefix: 'phase_not_in_format:',
+    reason: 'phase_not_in_format',
+    message: "This Tournament's format has no such phase: add it to the format first.",
+  },
+  {
+    prefix: 'format_drops_phase:',
+    reason: 'format_drops_phase',
+    message: 'Delete that phase first: the format keeps every phase the Tournament has.',
+  },
+  {
     prefix: 'league_link_individual_only:',
     reason: 'team_tournament_league',
     message: 'A League takes individual Tournaments only: League points belong to persons.',

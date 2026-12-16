@@ -126,6 +126,22 @@ describe('entrantKindRefusal', () => {
     expect(refusal?.getResponse()).toMatchObject({ reason });
   });
 
+  // 0322's two refusals, as its `raise exception` writes them: the race the API's own gate misses.
+  it.each([
+    [
+      'phase_not_in_format: the format of Tournament 0b8f… runs no swiss phase',
+      'phase_not_in_format',
+    ],
+    [
+      'format_drops_phase: Tournament 0b8f… has a single_elim phase, so its format keeps it',
+      'format_drops_phase',
+    ],
+  ])('names a phase outside the format: %s', (message, reason) => {
+    const refusal = entrantKindRefusal({ code: '23514', message });
+    expect(refusal?.getStatus()).toBe(409);
+    expect(refusal?.getResponse()).toMatchObject({ reason });
+  });
+
   it('leaves another check violation to its caller', () => {
     expect(
       entrantKindRefusal({ code: '23514', message: 'new row violates check "teams_size_range"' }),

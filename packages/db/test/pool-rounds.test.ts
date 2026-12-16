@@ -18,10 +18,14 @@ describe('the stored format', () => {
     );
   });
 
-  it('gives a team Tournament one pool round', () => {
+  // The team rule grew into `tournaments_team_format` (0322, `format-phases.test.ts`).
+  it('gave a team Tournament one pool round, a CHECK 0322 replaced', () => {
     expect(text).toContain(
       'add constraint tournaments_team_one_pool_round check (' +
         "entrant_kind <> 'team' or coalesce(format_json ->> 'poolrounds', '1') = '1')",
+    );
+    expect(text).toContain(
+      'alter table public.tournaments drop constraint if exists tournaments_team_one_pool_round;',
     );
   });
 });
@@ -52,12 +56,13 @@ describe('phase_fits_entrant_kind', () => {
 
   it("reads the Tournament's kind and format in one read, FOR SHARE", () => {
     expect(body).toContain(
-      "select t.entrant_kind, coalesce((t.format_json ->> 'poolrounds')::integer, 1) into v_kind, v_rounds " +
-        'from public.tournaments t where t.id = new.tournament_id for share;',
+      "select t.entrant_kind, t.format_json, coalesce((t.format_json ->> 'poolrounds')::integer, 1) " +
+        'into v_kind, v_format, v_rounds from public.tournaments t where t.id = new.tournament_id for share;',
     );
   });
 
-  it('refuses, each by its name, a team bracket it takes no part in, a round above the format, a Swiss phase beside rounds', () => {
+  // 0322 adds a phase outside the format, AFTER the team check: a team still hears the kind first.
+  it('refuses, each by its name and in this order, a team bracket, a round above the format, a Swiss phase beside rounds, a phase outside the format', () => {
     const steps = [
       "if v_kind = 'team' and new.type in ('double_elim', 'swiss') then",
       "raise exception 'phase_fits_entrant_kind:",
@@ -65,6 +70,8 @@ describe('phase_fits_entrant_kind', () => {
       "raise exception 'pool_round_above_format:",
       "if new.type = 'swiss' and v_rounds > 1 then",
       "raise exception 'swiss_with_pool_rounds:",
+      'if new.type <> all(public.format_phase_types(v_format)) then',
+      "raise exception 'phase_not_in_format:",
     ];
     const at = steps.map((step) => body.indexOf(step));
     for (const [index, step] of steps.entries()) expect(at[index], step).toBeGreaterThan(-1);
