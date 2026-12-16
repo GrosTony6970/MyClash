@@ -300,7 +300,9 @@ write "dashboard: no address in the prompt" as the last line of your last messag
    node .claude/skills/myclash-ops/dashboard-snapshot.mjs /tmp/myclash-ops <type> "<subject>"
    ```
 
-   It prints `snapshot <n> bytes, built <time>` and writes `/tmp/myclash-ops/snapshot.json`.
+   It prints `snapshot <n> bytes, built <time>` and writes `/tmp/myclash-ops/snapshot.json`. It
+   also asks each public name for its first page from outside the VPS, by itself: no step of
+   yours, and a name that fails is a figure on the page, never a problem.
 
 2. Load the `ArtifactData` tool with `ToolSearch` (query `ArtifactData`).
 3. Upload the file with the `Artifact` tool: `action: "publish"`, `asset: true`,

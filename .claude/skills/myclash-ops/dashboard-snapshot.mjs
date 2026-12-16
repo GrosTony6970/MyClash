@@ -17,6 +17,9 @@
  * `origin/main` can be stale (a probe, 2026-12-15: 25 read for a true 55), so main is fetched
  * first; anything it cannot tell is `unknown`, never 0. The fetch writes only under `.git/`.
  *
+ * It also calls each public name from outside the VPS (`outside-view.mjs`, slice 3b), so it starts
+ * itself again through the cloud's proxy first; `MYCLASH_OUTSIDE_VIEW=off` skips those calls.
+ *
  * Plain Node on purpose: the cloud run is a fresh clone with no `node_modules` and no build.
  * Exit codes: 0 written, 2 usage error, 1 a crash (a folder that does not exist).
  */
@@ -26,6 +29,14 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { RESTARTABLE_SERVICES } from '../../../infra/ops-runner/container-actions.mjs';
 import { logServices } from './door.mjs';
+import { relaunchThroughProxy } from './env-proxy.mjs';
+import {
+  DOMAIN,
+  guardedOutsideView,
+  letLateNetworkErrorsPass,
+  liveDeps,
+  publicNames,
+} from './outside-view.mjs';
 import { splitSections } from './report-html.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -412,6 +423,35 @@ function mapPart(topology, parts) {
   };
 }
 
+const IPV6 = /^[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}$/iu;
+const PROXY_STATUSES = new Set([403, 502]);
+
+/**
+ * The outside view (slice 3b, ruling 1030), name by name, from `outside-view.mjs`: `off` when the
+ * run was told not to call, `failed` with no result.
+ */
+function outsidePart(o) {
+  if (o === 'off') return { read: 'off' };
+  if (!isObject(o) || !Array.isArray(o.names)) return FAILED;
+  return {
+    read: 'ok',
+    checkedAt: time(o.checkedAt),
+    names: o.names.map((n) => ({
+      name: typeof n?.name === 'string' && HOST.test(n.name) ? n.name : null,
+      box: word(n?.box),
+      addresses: list(n?.addresses)
+        .filter((a) => typeof a === 'string' && (IPV4.test(a) || IPV6.test(a)))
+        .slice(0, 4),
+      dns: word(n?.dns),
+      status: Number.isInteger(n?.status) ? n.status : null,
+      ms: num(n?.ms),
+      staging: bool(n?.staging),
+      error: word(n?.error),
+      proxyStatus: PROXY_STATUSES.has(n?.proxyStatus) ? n.proxyStatus : null,
+    })),
+  };
+}
+
 function eventLivePart(e) {
   if (!isObject(e) || typeof e.live !== 'boolean') return { state: 'unknown', events: null };
   return {
@@ -423,7 +463,7 @@ function eventLivePart(e) {
 /**
  * The snapshot, from the run's files (`{ 'versions.json': parsed, 'round.txt': text, … }`, a
  * missing or unreadable file absent) and `{ type, subject, builtAt, behindMain, logServices,
- * restartable, topology }`.
+ * restartable, topology, outside }` (`outside`: the outside view's result, or `off`).
  */
 export function buildSnapshot(files, options) {
   const versions = versionsPart(files['versions.json']);
@@ -452,6 +492,7 @@ export function buildSnapshot(files, options) {
     host,
     logs: parts.logs,
     map: mapPart(options.topology, parts),
+    outside: outsidePart(options.outside),
   };
 }
 
@@ -537,13 +578,24 @@ export function spawnResult(run) {
   return { status: run.status ?? -1, stdout: run.stdout ?? '' };
 }
 
-function main([dir, type, subject = '']) {
+async function main([dir, type, subject = '']) {
   if (!dir || !/^[a-z]{1,20}$/u.test(type ?? '')) {
     console.error('usage: node dashboard-snapshot.mjs <dir> <type> "<subject>"');
     return 2;
   }
   const files = readRunFiles(dir);
   const builtAt = new Date().toISOString().replace(/\.\d+Z$/u, 'Z');
+  const topology = JSON.parse(readFileSync(TOPOLOGY_FILE, 'utf8'));
+  // A test runs this file for real: it sets `off`, and nothing calls production.
+  // A failed or slow view is `failed` in its own part; the snapshot is still written, and a socket
+  // the proxy resets after its request failed does not kill the run.
+  if (process.env.MYCLASH_OUTSIDE_VIEW !== 'off') letLateNetworkErrorsPass();
+  const outside =
+    process.env.MYCLASH_OUTSIDE_VIEW === 'off'
+      ? 'off'
+      : await guardedOutsideView(publicNames(topology, DOMAIN), () =>
+          liveDeps(readFileSync(path.join(HERE, 'staging-root.pem'), 'utf8')),
+        );
   const snapshot = buildSnapshot(files, {
     type,
     subject,
@@ -551,7 +603,8 @@ function main([dir, type, subject = '']) {
     behindMain: commitsBehind(files['versions.json']?.runningCommit, cloneGit),
     logServices: logServices(readFileSync(SERVICES_FILE, 'utf8')),
     restartable: RESTARTABLE_SERVICES,
-    topology: JSON.parse(readFileSync(TOPOLOGY_FILE, 'utf8')),
+    topology,
+    outside,
   });
   const body = JSON.stringify(snapshot);
   writeFileSync(path.join(dir, 'snapshot.json'), body);
@@ -561,5 +614,6 @@ function main([dir, type, subject = '']) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  process.exitCode = main(process.argv.slice(2));
+  // Through the cloud's proxy, as `door.mjs`: without it every name answers the cloud's own gateway.
+  process.exitCode = relaunchThroughProxy() ?? (await main(process.argv.slice(2)));
 }

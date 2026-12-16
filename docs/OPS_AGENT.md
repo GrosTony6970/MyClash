@@ -85,12 +85,16 @@ call, and whether the outside watcher answers.
    only "an incident needs you, read your email" or "the ops report could not be sent, open the
    run": no figure, no name, no log line.
 6. **The dashboard.** After the email and the push, the run builds a snapshot of what it read
-   (`dashboard-snapshot.mjs`, field by field: no Event name, no host name) and uploads it to your
+   (`dashboard-snapshot.mjs`, field by field: no Event name, no name of the VPS) and uploads it to your
    dashboard "MyClash server" in Claude. One attempt: a failure is one line at the end of the run,
    never a problem or a push. The dashboard shows the verdict, every figure of the round, how many
    commits production is behind `main`, and a map of the stack (each container's address, ports,
-   CPU, memory and restarts in its details). Its address is in the task's
-   prompt, never in the repo.
+   CPU, memory and restarts in its details; the database's size, the jobs waiting, the last backup
+   and Docker's disk on their boxes). The builder also looks up each public name and asks it for
+   its first page from outside the VPS, as a visitor does (`outside-view.mjs`, ruling 1030): a
+   broken DNS record or a dead site shows on the map and the Certificates page. Only the names the
+   cloud environment's network allows can be checked. Its address is in the task's prompt, never
+   in the repo.
 
 ## The CVE watch (Mondays)
 
@@ -231,7 +235,7 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 | The agent's instructions                 | `.claude/skills/myclash-ops/SKILL.md`                                            |
 | The round and the repairs (cloud side)   | `.claude/skills/myclash-ops/door.mjs`                                            |
 | The report email                         | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                  |
-| The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`                              |
+| The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`, `outside-view.mjs`          |
 | The dashboard's page, look and stack map | `.claude/skills/myclash-ops/dashboard/index.html`, `mc.css`, `topology.json`     |
 | The Monday CVE watch                     | `.claude/skills/myclash-cve-watch/SKILL.md`, `cve-watch.mjs`                     |
 | The agent door (API)                     | `apps/api/src/modules/ops-agent/`                                                |

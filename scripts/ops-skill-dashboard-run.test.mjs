@@ -94,10 +94,12 @@ describe('the script', () => {
     writeFileSync(path.join(dir, 'host.json'), '{cut on the way');
     assert.equal(readRunFiles(dir)['host.json'], undefined);
     assert.equal(readRunFiles(dir)['round.txt'], ROUND['round.txt']);
-    // Run from a folder outside any git clone: the count is unknown, and nothing is fetched.
+    // Run from a folder outside any git clone: the count is unknown, and nothing is fetched. The
+    // outside view is off: a test never calls production.
     const run = spawnSync(process.execPath, [SCRIPT, dir, 'daily', 'MyClash ops · daily'], {
       cwd: dir,
       encoding: 'utf8',
+      env: { ...process.env, MYCLASH_OUTSIDE_VIEW: 'off', HTTPS_PROXY: '', https_proxy: '' },
     });
     assert.equal(run.status, 0, run.stderr);
     const written = readFileSync(path.join(dir, 'snapshot.json'), 'utf8');
@@ -109,6 +111,7 @@ describe('the script', () => {
       `snapshot ${Buffer.byteLength(written)} bytes, built ${snap.run.builtAt}\n`,
     );
     assert.equal(snap.deploy.behindMain, 'unknown');
+    assert.deepEqual(snap.outside, { read: 'off' });
     assert.deepEqual(snap.host, { read: 'failed' });
     assert.equal(snap.run.subject, 'MyClash ops · daily');
     // The real map and the real log services: every compose service is a box.
@@ -166,6 +169,7 @@ describe('the skill', () => {
 
   for (const file of [
     'dashboard-snapshot.mjs',
+    'outside-view.mjs',
     'dashboard/topology.json',
     'dashboard/index.html',
     'dashboard/mc.css',

@@ -791,3 +791,166 @@ no server code, no snapshot field, no dataset.
 - Rendered before the store write: a local harness page (a fake `dash`, the type's tokens set to a
   dark and a light theme) at 1,500 and 460 px; then the store's `check` and `runs` after the
   operator opens the dashboard.
+- **Live, 2026-12-16**: the operator opened the dashboard and looked at Overview, Health,
+  Containers, CVE and Logs, wide and narrow: all fine. The store's `check` holds no failure.
+
+## Slice 3b — the map says more (design)
+
+### Why (slice 3b)
+
+The operator opened the redesigned map on 2026-12-16 and asked what more it could say, naming DNS.
+Two gaps. First, nothing checks the public names from the outside: the certificate check
+(`AdminTlsStatusService`) dials Traefik inside the Docker network with each name as SNI, so a
+deleted DNS record leaves every certificate "reachable" and the page green. Second, seven boxes
+outside the VPS say "not read" although the run already reads their figures (the backup bucket,
+the photo bucket, Docker), and the database, Redis and worker boxes show their container but not
+the health read's figures.
+
+### Ruling (slice 3b)
+
+| Ruling | Story                                                                                                                                                                                                                                                                                                                                    | Ruling                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1030   | A DNS record is deleted by mistake at the registrar. The certificate check still reaches Traefik inside Docker, so the dashboard stays green while no visitor reaches the site. On the same map, the Database box shows its container but not its size, and the Backup bucket box says "not read" although the run read the last backup. | **The map gains three things, before slice 4: (A) an outside view: the daily cloud run looks up each public name and calls it over HTTPS from outside the VPS; (B) the boxes outside the VPS show what the run already reads; (C) the database, Redis, worker and photo bucket boxes show the health read's figures.** Adding Studio to the certificate check was offered and not chosen. |
+
+### What the probes found (2026-12-16, the ops task's own environment)
+
+- The environment's network is an allow-list (`example.com` refused). Its DNS resolves only the
+  names the list allows: `www`, `app`, `admin`, `staff`, `api`, `studio` and `traefik` resolve to
+  the server's address; the bare `myclash.fr` and a name with no record both read `ENOTFOUND`. The
+  bare name resolves from anywhere else: the list does not name it.
+- Through the proxy (`NODE_USE_ENV_PROXY=1`), `https.request` with Mozilla's roots and
+  `rejectUnauthorized: false` gives the real status, the time, and `socket.authorized` with its
+  `authorizationError` (`UNABLE_TO_GET_ISSUER_CERT_LOCALLY`, the issuer "(STAGING) …"). Without
+  the flag every name answers the cloud's own gateway (503, its own certificate): the check must
+  run through the proxy.
+- A refused name fails with `ERR_PROXY_TUNNEL`: the proxy's 403 for a name the list does not allow,
+  its 502 for an allowed name that does not resolve or answer.
+- A dropped tunnel can raise `ECONNRESET` on the socket after the request's own error: unhandled,
+  it killed the probe. Each socket gets its own error handler.
+- Answers today: `www` 301 (to the bare name), `app` 200, `admin` 403 (the geo filter
+  `MW_GEO_ADMIN`: the cloud is abroad), `staff` 200; Studio sits behind its address allow-list.
+
+### Design (slice 3b)
+
+One commit, one concern (the map says more): the page's facts (B and C) go live as soon as the
+store has the page; the outside view (A, the run's scripts and the page) at the next daily run.
+
+**B and C — the page.** The `mapBoxes` calc gains `facts`: a list of `[label, value]` pairs, from
+one table of box ids in the page (`BOX_FACTS`), each reading the snapshot it already has:
+
+| Box             | Facts                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| Database        | the health read's status, size, connections in use of the maximum, longest query, cache hit % |
+| Redis           | its status, memory used of the limit, keys, clients                                           |
+| Worker          | the queues' status, jobs waiting, jobs failed                                                 |
+| Photo bucket    | its status, the check's latency                                                               |
+| Backup bucket   | the last backup (status and time), a copy in the bucket, the bucket configured                |
+| Docker engine   | Docker's version; images, volumes and build cache from slice 3's disk read                    |
+| Claude ops task | this run's type, time and how its round ended                                                 |
+| Internet        | the outside view (A)                                                                          |
+| Resend          | none: nothing reads it yet (slice 6)                                                          |
+
+A part whose read failed says "not read"; a figure the snapshot lacks is the dash. The panel lists
+a box's facts after its own; the map's table gains a "What the run read" column (the facts as one
+line). Colour: the photo bucket takes its status's tone and the backup bucket its last backup's,
+both by `WORD_TONE`, the table the Health and Backups pages use; the Internet box takes the outside
+view's (below); every other outside box keeps its outside colour; a container box keeps its
+container's colour (the Health page owns the figures' statuses).
+
+**A — the outside view.** A new `.claude/skills/myclash-ops/outside-view.mjs`:
+
+- `publicNames(topology, domain)`: each `hosts` entry of `topology.json` (one owner of the names; `@`
+  is the bare domain) with its box id; the domain is `DOOR_HOST`'s without its first label.
+- `checkName(name, deps)`: `dns.lookup(name, { all: true })` (addresses or the error's code), then
+  one `GET /` over HTTPS with the check ON: Mozilla's roots plus the one Let's Encrypt staging root
+  beside `door.mjs` (the trust the door's calls use), `rejectUnauthorized: true`, no redirect
+  followed, no key, no cookie, the user agent `myclash-ops-outside-view`, 10 seconds. It keeps the
+  status, the time in ms and `staging` (the issuer's name holds "STAGING"), or on a failure the
+  error's code (a certificate neither root vouches for fails here, with its TLS code) and, for
+  `ERR_PROXY_TUNNEL`, the proxy's status (403 or 502). The request and its socket each have an
+  error handler.
+- `outsideView(names, deps)`: every name at once; it never throws.
+
+`dashboard-snapshot.mjs`'s `main` starts itself again through the proxy (`relaunchThroughProxy`,
+as `door.mjs` does), runs `outsideView` beside the commit count, and hands the result to
+`buildSnapshot` as `options.outside`. The part `outside` is built field by field: `read: 'ok'`,
+`checkedAt`, and per name `name`, `box`, `addresses` (IPv4 or IPv6 only, four at most), `dns`
+(`ok` or a code word), `status` (an integer), `ms`, `staging`, `error` (a code word),
+`proxyStatus` (403 or 502, else null). Anything else does not pass. No result is
+`{ read: 'failed' }`. With `MYCLASH_OUTSIDE_VIEW=off` in its environment the builder calls no name
+and the part is `{ read: 'off' }` ("not checked" on the page): `ops-skill-dashboard-run.test.mjs`
+runs the real builder, and a test must never call production.
+
+The page: a "Seen from outside" table on the Certificates page (name, address, answer, time,
+trusted by browsers), and the Internet box's facts and colour (one calc, `outside`):
+
+- **bad**: a name the cloud may reach does not resolve, does not answer, or answers 500 or more;
+- **warn**: the names point at more than one address;
+- **info**: a name the cloud's network does not allow (the proxy's 403): "the cloud may not
+  reach it", never a fault of the site;
+- **ok** otherwise. A staging certificate reads "no, staging (on purpose)" in the trusted column,
+  as the Certificates page says, and is no fault; a certificate neither root vouches for is a
+  failed call (its TLS code), so bad.
+
+Each site box gains "Seen from outside: 200 in 1.3 s". SKILL.md §9 says the builder also calls
+the names; `docs/OPS_AGENT.md` names the part; the register's ops paragraph
+(`docs/notes/quick-wins-2026-10-08.md`) names ruling 1030.
+
+### My calls (slice 3b)
+
+1. **The outside view runs in the snapshot builder, not the round.** The round is the door's road;
+   this call is not a door read, and the email does not use it (one rule more in §4 if the
+   operator wants it).
+2. **A status below 500 is an answer.** `admin`'s 403 is its own geo filter, Studio's its address
+   list, Traefik's dashboard its login: the page shows the number.
+3. **The page keeps the facts' words (B, C)**, not the builder: the figures are already in the
+   snapshot, so the change goes live with the store write, with no run.
+4. **The addresses are the cloud resolver's.** Only names the allow-list names resolve there; the
+   proxy's 403 tells "not allowed" from a real failure. The operator adds the bare name to the
+   environment's list for it to be checked.
+5. **No AAAA check of its own**: `dns.lookup` returns both families when a name has them.
+6. **No badge and no email line for the outside view in v1**: it colours the Internet box and fills
+   its table. A sidebar badge or a §4 note for a name that fails is the operator's next choice.
+7. **The snapshot now holds the server's public addresses**, as the cloud resolves them. Slice 3's
+   call 4 ("no public address") said the runner could not read one; DNS publishes it, and the
+   dashboard is the operator's own page. The repo's fixtures carry documentation addresses only.
+
+### After the review (slice 3b)
+
+The whole-slice review found three MAJORs, fixed before the commit: an outside view that threw or
+hung cost the whole snapshot (now a 45-second deadline and a catch give `{ read: 'failed' }`, and a
+socket the proxy resets late can no longer kill the run, while any other stray error still does);
+the Internet box's "Certificates" said "trusted" with no certificate seen or one failing (now
+"failing:" and the names, "none seen", "staging (on purpose)" or "trusted"); one IPv4 and one IPv6
+address of one server read as names split across servers (now compared by family). Also fixed: a
+box with nothing reached by the cloud has no word (not "partly checked"); a health part that failed
+inside a good read says "not read"; Redis at 0 reads "no limit", as on the Health page; an issuer
+the call could not read is unknown, never "yes"; "Problems only" keeps an outside box quiet unless
+its colour asks for action; the info stroke falls back to the text colour. The map's panel and the
+"Problems only" switch are drawn by d3, which the tests do not load: they were checked in the local
+render.
+
+### Verification (slice 3b)
+
+- A new `scripts/ops-skill-dashboard-facts.test.mjs` (the two page test files sit near the
+  400-line cap; the page harness `open()` moves to `scripts/lib/ops-dashboard-page-harness.mjs`,
+  one copy for both): each box's facts from the fixture snapshot; "not read" on a failed part; the
+  photo and backup buckets' colours by `WORD_TONE`; a container box keeps its container's colour;
+  the map table's new column; the outside table and the Internet box's colour in each of its four
+  cases, and "not checked" when the part is `off`; a staging certificate reads "on purpose". The
+  map's panel is drawn inside the d3 drawing, which the tests do not run: it is checked in the
+  local render (Playwright, the fixture made production-like).
+- Fixtures carry documentation addresses (`203.0.113.x`), never production's.
+- `ops-skill-dashboard-run.test.mjs`: the real builder with `MYCLASH_OUTSIDE_VIEW=off` writes
+  `outside: { read: 'off' }` and calls nothing.
+- A new `scripts/ops-skill-outside-view.test.mjs`: the names from `topology.json` (the bare
+  domain, a box with two names); a fake lookup and request: a 200, a 403 tunnel, a 502 tunnel, a
+  timeout, a lookup failure, a socket error raised after the request's error (no crash, one
+  result), a certificate error; the request's options (Mozilla's roots and the staging root,
+  `rejectUnauthorized: true`, no `authorization`, the user agent, `GET /`); the part field by field (a field the check adds does
+  not pass, an address that is not one is dropped, a missing result is `{ read: 'failed' }`).
+- `ops-skill-dashboard.test.mjs`'s list of the fields the page reads gains the new ones.
+- Each test seen red with its guard broken, same number of tests collected.
+- Live: B and C on the page as soon as the store has them (the operator opens the map); A after
+  the next daily run (06:05 Paris) or one run by hand: the run log shows no crash (the socket error
+  handler on the proxied path is proved only there) and the snapshot's `outside` holds eight names.

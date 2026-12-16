@@ -79,13 +79,13 @@
 
   <section id="map" class="mc-page" hidden>
     <h2 class="mc-h">Map of the stack</h2>
-    <p class="mc-lead">Each box is a container of the VPS, or a party outside it (dashed). Its colour is its state when the run read it, before its repairs: running and healthy, starting or unhealthy, crashed, stopped on purpose, or unknown. A container the run repaired and healed shows as healthy, with the repair in its details. Click or focus a box for its details: they add its address on the Docker network, its published ports, its CPU and memory, and how many times Docker restarted it since it was created. Its links light up.</p>
+    <p class="mc-lead">Each box is a container of the VPS, or a party outside it (dashed). Its colour is its state when the run read it, before its repairs: running and healthy, starting or unhealthy, crashed, stopped on purpose, or unknown. A container the run repaired and healed shows as healthy, with the repair in its details. Click or focus a box for its details: they add its address on the Docker network, its published ports, its CPU and memory, and how many times Docker restarted it since it was created, and what else the run read about it: the database's size, the jobs waiting, the last backup, Docker's disk. Its links light up. A box outside the VPS takes a colour only when the run reads a state for it: healthchecks.io, the two buckets, and the Internet, which is blue when the cloud's network may not reach one of the names.</p>
     <label class="mc-switch"><input type="checkbox" id="mc-problems-only"> Problems only</label>
     <div class="mc-map" id="mc-map-figure" data-draw="map" data-source="mapBoxes snapshot" data-embeddable></div>
     <div class="mc-scroll" style="margin-top: var(--cds-gap-md)">
       <table id="mc-map-table" data-source="mapBoxes" data-row-key="id">
         <caption class="mc-muted">The map's boxes as a table</caption>
-        <thead><tr><th data-field="label">Box</th><th data-field="state">State</th><th data-field="health">Health</th><th data-field="repair">Claude's repair</th><th data-field="version">Version</th><th data-field="errorLines">Error lines</th><th data-field="certDays">Certificate days left</th><th data-field="restartable">The agent may restart it</th><th data-field="address">Address</th><th data-field="ports">Ports</th><th data-field="cpu">CPU</th><th data-field="memory">Memory</th><th data-field="restarts">Restarts</th></tr></thead>
+        <thead><tr><th data-field="label">Box</th><th data-field="state">State</th><th data-field="health">Health</th><th data-field="repair">Claude's repair</th><th data-field="version">Version</th><th data-field="errorLines">Error lines</th><th data-field="certDays">Certificate days left</th><th data-field="restartable">The agent may restart it</th><th data-field="address">Address</th><th data-field="ports">Ports</th><th data-field="cpu">CPU</th><th data-field="memory">Memory</th><th data-field="restarts">Restarts</th><th data-field="facts">What the run read</th></tr></thead>
         <tbody data-draw="map-rows"></tbody>
       </table>
     </div>
@@ -145,6 +145,14 @@
       <table id="mc-certs-table" data-source="certificates" data-row-key="host">
         <thead><tr><th data-field="host">Host</th><th data-field="health">Kind</th><th data-field="daysUntilExpiry">Days left</th><th data-field="reachable">Reachable</th></tr></thead>
         <tbody data-draw="cert-rows"></tbody>
+      </table>
+    </div>
+    <h3>Seen from outside</h3>
+    <p class="mc-muted">The check above reaches Traefik inside the VPS. Here the cloud run looks each name up and asks it for its first page from outside, as a visitor does, so a broken DNS record or a dead site shows. A name the cloud's own network does not let the run reach says so: that is no fault of the site.</p>
+    <div class="mc-scroll">
+      <table id="mc-outside-table" data-source="outside" data-row-key="name">
+        <thead><tr><th data-field="name">Name</th><th data-field="address">Address</th><th data-field="answer">Answer</th><th data-field="time">Time</th><th data-field="trusted">Browsers trust it</th></tr></thead>
+        <tbody data-draw="outside-rows"></tbody>
       </table>
     </div>
   </section>
@@ -254,7 +262,7 @@
     if (state === 'unknown' || state == null) return 'unknown';
     return 'bad';
   }
-  const WORD_TONE = { healthy: 'ok', success: 'ok', ok: 'ok', running: 'ok', answering: 'ok', warning: 'warn', starting: 'warn', critical: 'bad', unavailable: 'bad', unhealthy: 'bad', failed: 'bad', exited: 'bad', missing: 'bad', error: 'bad', failing: 'bad', expiringSoon: 'warn', staging: 'info', unread: 'unknown', not_configured: 'unknown', none: 'unknown' };
+  const WORD_TONE = { healthy: 'ok', success: 'ok', ok: 'ok', running: 'ok', answering: 'ok', warning: 'warn', starting: 'warn', critical: 'bad', unavailable: 'bad', unhealthy: 'bad', failed: 'bad', exited: 'bad', missing: 'bad', error: 'bad', failing: 'bad', expiringSoon: 'warn', staging: 'info', 'partly checked': 'info', unread: 'unknown', not_configured: 'unknown', none: 'unknown' };
   /** The pill a word or a tone wears; a word with no tone wears none. */
   const toneClass = (w) => ({ ok: 'mc-ok', warn: 'mc-warn', bad: 'mc-bad', crit: 'mc-crit', info: 'mc-info', neutral: 'mc-neutral', stopped: 'mc-neutral', unknown: 'mc-neutral' })[WORD_TONE[w] ?? w] ?? '';
   /** This run's repair of a container, read after the containers were. */
@@ -279,6 +287,118 @@
       // Docker's zero time is "never started"; no time at all is a container the read missed.
       started: read('restarts') && d.startedAt ? (d.startedAt.startsWith('0001-') ? 'never' : when(d.startedAt)) : NOT_READ,
     };
+  }
+
+  /**
+   * One public name seen from outside (slice 3b), as words, with its verdict: `info` for a name the
+   * cloud's network does not let the run reach (the proxy's 403), never a fault of the site; `bad`
+   * for no answer or one of 500 or more; `ok` for any other answer (a 403 of the site's own rule).
+   */
+  function outsideRow(n) {
+    const answered = typeof n.status === 'number';
+    const verdict = n.proxyStatus === 403 ? 'info' : !answered || n.status >= 500 ? 'bad' : 'ok';
+    const time = answered && typeof n.ms === 'number' ? `${(n.ms / 1000).toFixed(1)} s` : null;
+    return {
+      name: n.name, box: n.box, verdict, time, addresses: n.addresses,
+      address: n.addresses.length ? n.addresses.join(', ') : `none (${n.dns ?? 'unknown'})`,
+      answer: answered ? String(n.status) : n.proxyStatus === 403 ? 'the cloud may not reach it' : n.proxyStatus === 502 ? 'no answer' : `failed (${n.error ?? 'unknown'})`,
+      // An issuer the call could not read is unknown: no word, never "yes".
+      staging: answered ? n.staging : null,
+      trusted: answered && typeof n.staging === 'boolean' ? (n.staging ? 'no, staging (on purpose)' : 'yes') : null,
+      certFailed: CERT_ERROR.test(n.error ?? ''),
+    };
+  }
+  /** A TLS code: the call reached a server whose certificate neither root vouches for. */
+  const CERT_ERROR = /CERT|^ERR_TLS|^ERR_SSL|SELF_SIGNED|^UNABLE_TO_/;
+  const outsideRows = (s) => (ok(s?.outside) ? s.outside.names.map(outsideRow) : []);
+  /** The addresses the answering names point at, each once. */
+  const outsideAddresses = (rows) => [...new Set(rows.filter((r) => r.verdict === 'ok').flatMap((r) => r.addresses))];
+  /** Names split across servers: two addresses of one family (an IPv4 and an IPv6 of one server are no split). */
+  const splitAddresses = (rows) => { const all = outsideAddresses(rows); return [all.filter((a) => a.includes(':')), all.filter((a) => !a.includes(':'))].some((family) => family.length > 1); };
+  /**
+   * The Internet box's word: a failing name first, then names split across servers, then a name the
+   * cloud may not reach. With no name answering and none failing (the cloud reached none), no word.
+   */
+  function internetState(s) {
+    if (!ok(s?.outside)) return null;
+    const rows = outsideRows(s);
+    if (rows.some((r) => r.verdict === 'bad')) return 'failing';
+    if (splitAddresses(rows)) return 'warning';
+    if (!rows.some((r) => r.verdict === 'ok')) return null;
+    if (rows.some((r) => r.verdict === 'info')) return 'partly checked';
+    return 'answering';
+  }
+  /** What the certificates the outside saw say: a failing one first; none seen when no name answered. */
+  function certificatesSeen(rows) {
+    const failed = rows.filter((r) => r.certFailed).map((r) => r.name);
+    if (failed.length) return `failing: ${failed.join(', ')}`;
+    const seen = rows.filter((r) => typeof r.staging === 'boolean');
+    if (!seen.length) return 'none seen';
+    return seen.some((r) => r.staging) ? 'staging (on purpose)' : 'trusted';
+  }
+  /** What the outside saw of a site box's names. */
+  const seenFromOutside = (s, id) => outsideRows(s).filter((r) => r.box === id).map((r) => [`Seen from outside: ${r.name}`, r.time ? `${r.answer} in ${r.time}` : r.answer]);
+
+  /** A figure as text, or the dash's null when the snapshot lacks it. */
+  const fig = (v, unit = '') => (typeof v === 'number' ? `${v}${unit}` : null);
+  /** The health read's part, or null when the read, or that part of it, failed: its box then says "not read". */
+  const healthPart = (s, key) => { const m = ok(s.health) ? s.health[key] : null; return m && m.read !== 'failed' ? m : null; };
+  /**
+   * What the run already read about a box (slice 3b, ruling 1030), as [label, value] pairs, by box
+   * id. A part whose read failed says "not read"; a box nobody reads has none.
+   */
+  const BOX_FACTS = {
+    db: (s) => {
+      const d = healthPart(s, 'database');
+      if (!d) return [['Health check', NOT_READ]];
+      return [['Health check', d.status], ['Size', sizeText(d.sizeBytes)], ['Connections', typeof d.connectionsInUse === 'number' && typeof d.connectionsMax === 'number' ? `${d.connectionsInUse} of ${d.connectionsMax}` : null], ['Longest query', fig(d.longestQuerySeconds, ' s')], ['Cache hits', typeof d.cacheHitRatio === 'number' ? `${Math.round(d.cacheHitRatio * 100)} %` : null]];
+    },
+    redis: (s) => {
+      const r = healthPart(s, 'redis');
+      if (!r) return [['Health check', NOT_READ]];
+      return [['Health check', r.status], ['Redis memory', typeof r.usedMemoryBytes === 'number' ? `${sizeText(r.usedMemoryBytes)} of ${r.maxMemoryBytes ? sizeText(r.maxMemoryBytes) : 'no limit'}` : null], ['Keys', r.keys], ['Clients', r.connectedClients]];
+    },
+    worker: (s) => {
+      const q = healthPart(s, 'queues');
+      if (!q) return [['Queues', NOT_READ]];
+      return [['Queues', q.status], ['Jobs waiting', q.totalWaiting], ['Jobs failed', q.totalFailed]];
+    },
+    'photo-bucket': (s) => {
+      const p = healthPart(s, 'photoStorage');
+      if (!p) return [['Health check', NOT_READ]];
+      return [['Health check', p.status], ['Answer time', fig(p.latencyMs, ' ms')]];
+    },
+    'backup-bucket': (s) => {
+      const b = s.backups;
+      if (!ok(b)) return [['Backups', NOT_READ]];
+      const l = b.last;
+      return [['Bucket configured', b.cloudConfigured == null ? 'unknown' : b.cloudConfigured ? 'yes' : 'no'], ['Last backup', l ? `${l.status}, ${when(l.timestamp)}` : 'none'], ['Copy in the bucket', l ? (l.cloudAvailable ? 'yes' : 'no') : null]];
+    },
+    docker: (s) => {
+      const cd = s.containerDetail;
+      const disk = ok(cd) && cd.reads?.disk === 'ok' && Array.isArray(cd.dockerDisk) ? cd.dockerDisk : null;
+      return [['Version', ok(s.host) ? s.host.docker : NOT_READ], ...(disk ? disk.map((r) => [r.type, `${sizeText(r.sizeBytes)}, ${sizeText(r.reclaimableBytes)} could be freed`]) : [["Docker's disk", NOT_READ]])];
+    },
+    'claude-cloud': (s) => [['This run', `${s.run?.type ?? 'unknown'}, ${when(s.run?.builtAt)}`], ['How its round ended', s.run?.round?.end ?? 'missing']],
+    internet: (s) => {
+      if (s.outside?.read === 'off') return [['Seen from outside', 'not checked']];
+      if (!ok(s.outside)) return [['Seen from outside', NOT_READ]];
+      const rows = outsideRows(s);
+      const unreached = rows.filter((r) => r.verdict === 'info').map((r) => r.name);
+      return [['Names answering', `${rows.filter((r) => r.verdict === 'ok').length} of ${rows.length}`], ['Addresses', outsideAddresses(rows).join(', ') || 'none'], ['Certificates', certificatesSeen(rows)], ...(unreached.length ? [['The cloud may not reach', unreached.join(', ')]] : [])];
+    },
+  };
+  /**
+   * An outside box's state word, or null: the healthchecks.io ping, the photo bucket's status, the
+   * backup bucket's last backup when the bucket is used. Its colour is that word's, by the one table
+   * of tones; a box with no word keeps its outside colour.
+   */
+  function outsideState(s, id) {
+    if (id === 'healthchecks') { const ping = s?.health?.workerPing; return ping?.read === 'ok' ? (ping.failing ? 'failing' : 'answering') : null; }
+    if (id === 'photo-bucket') return (s ? healthPart(s, 'photoStorage')?.status : null) ?? null;
+    if (id === 'backup-bucket') { const b = s?.backups; return ok(b) && b.cloudConfigured && b.last ? b.last.status : null; }
+    if (id === 'internet') return internetState(s);
+    return null;
   }
 
   dash.calc('overview', {
@@ -386,24 +506,24 @@
   dash.calc('mapBoxes', {
     inputs: ['snapshot'],
     title: 'The map',
-    description: 'Each box of the stack map with its state when the run read it, and its repair; outside parties have none.',
+    description: 'Each box of the stack map with its state when the run read it, its repair, and what else the run read about it; an outside party has a state only when the run reads one.',
     fn: (snapshot) => {
       const s = obj(snapshot);
-      const ping = s?.health?.workerPing;
       return (s?.map?.boxes ?? []).map((b) => {
         const days = (b.certificates ?? []).map((c) => c.daysUntilExpiry).filter((d) => typeof d === 'number');
-        const pinged = b.id === 'healthchecks' && ping?.read === 'ok';
         const service = b.kind === 'service';
+        const outside = service ? null : outsideState(s, b.id);
         return {
           id: b.id, label: b.label, kind: b.kind, x: b.x, y: b.y,
-          state: service ? b.state : pinged ? (ping.failing ? 'failing' : 'answering') : null,
+          state: service ? b.state : outside,
           health: b.health ?? null, exitCode: b.exitCode ?? null, version: b.version ?? null,
           repair: repairText(b.repair), healed: b.repair?.healed === true,
           errorLines: b.errorLines ?? null, certDays: days.length ? Math.min(...days) : null,
           hosts: (b.hosts ?? []).map((h) => (h === '@' ? 'the bare domain' : `${h}.`)).join(', '),
           restartable: service ? (b.restartable ? 'yes' : 'no') : null,
-          tone: service ? (b.repair?.healed ? 'ok' : tone(b.state, b.health, b.exitCode)) : pinged ? (ping.failing ? 'bad' : 'ok') : 'outside',
+          tone: service ? (b.repair?.healed ? 'ok' : tone(b.state, b.health, b.exitCode)) : outside ? (WORD_TONE[outside] ?? 'unknown') : 'outside',
           ...(service ? detailWords(s, b.id) : {}),
+          facts: s ? [...(BOX_FACTS[b.id]?.(s) ?? []), ...seenFromOutside(s, b.id)] : [],
         };
       });
     },
@@ -463,6 +583,13 @@
     title: 'Certificates',
     description: 'Each public host the API probes: its certificate, its days left and the minimum the run judges them by.',
     fn: (snapshot) => { const c = obj(snapshot)?.certificates; return ok(c) ? c.rows.map((r) => ({ ...r, minDays: c.minDays })) : []; },
+  });
+
+  dash.calc('outside', {
+    inputs: ['snapshot'],
+    title: 'Seen from outside',
+    description: 'Each public name as the cloud run saw it from outside the VPS: the addresses DNS gave, the answer to a plain request, its time, and whether a browser trusts the certificate.',
+    fn: (snapshot) => outsideRows(obj(snapshot)).map(({ name, address, answer, time, trusted, verdict }) => ({ name, address, answer, time, trusted, verdict })),
   });
 
   pairs('host', 'Host and storage', 'The VPS facts the ops runner reads over the Docker socket; never its name.', (s) => {
@@ -786,6 +913,7 @@
   table('version-rows', 'versions', (r) => [['group', r.group], ['label', r.label], ['version', r.version]]);
   table('backup-rows', 'backups', (r) => [['what', r.what], ['value', r.value]], (r) => ({ value: /^failed/.test(r.value) ? 'mc-bad' : '' }));
   table('cert-rows', 'certificates', (r) => [['host', r.host], ['health', r.health], ['daysUntilExpiry', r.daysUntilExpiry], ['reachable', r.reachable ? 'yes' : 'no']], (r) => ({ health: toneClass(r.health), daysUntilExpiry: below(r.daysUntilExpiry, r.minDays) ? 'mc-bad' : '', reachable: r.reachable ? 'mc-ok' : 'mc-bad' }));
+  table('outside-rows', 'outside', (r) => [['name', r.name], ['address', r.address], ['answer', r.answer], ['time', r.time], ['trusted', r.trusted]], (r) => ({ answer: toneClass(r.verdict), trusted: r.trusted ? (r.trusted === 'yes' ? 'mc-ok' : 'mc-info') : '' }), 'No outside check in this run.');
   table('host-rows', 'host', (r) => [['what', r.what], ['value', r.value]]);
   table('run-rows', 'run', (r) => [['what', r.what], ['value', r.value]]);
   const SEVERITY_PILL = { critical: 'mc-crit', high: 'mc-bad', moderate: 'mc-warn', medium: 'mc-warn', low: 'mc-neutral' };
@@ -794,7 +922,7 @@
   table('cve-handle-rows', 'cveHandle', cveCells, severityTone, 'None');
   table('cve-aside-rows', 'cveAside', (r) => { const cells = cveCells(r); cells.splice(4, 0, ['why', r.why]); return cells; }, severityTone, 'None');
   table('cve-component-rows', 'cveComponents', (r) => [['component', r.component], ['version', r.version], ['exposed', r.exposed], ['findings', r.findings], ['link', { href: r.sources[0], text: `${r.sources.length} page${r.sources.length === 1 ? '' : 's'}` }]], (r) => ({ exposed: r.exposed === 'yes' ? 'mc-info' : 'mc-neutral' }));
-  table('map-rows', 'mapBoxes', (r) => [['label', r.label], ['state', r.state], ['health', r.health], ['repair', r.repair], ['version', r.version], ['errorLines', r.errorLines], ['certDays', r.certDays], ['restartable', r.restartable], ['address', r.address], ['ports', r.ports], ['cpu', r.cpu], ['memory', r.memory], ['restarts', r.restarts]], (r) => ({ state: toneClass(r.tone), restarts: restartTone(r) }));
+  table('map-rows', 'mapBoxes', (r) => [['label', r.label], ['state', r.state], ['health', r.health], ['repair', r.repair], ['version', r.version], ['errorLines', r.errorLines], ['certDays', r.certDays], ['restartable', r.restartable], ['address', r.address], ['ports', r.ports], ['cpu', r.cpu], ['memory', r.memory], ['restarts', r.restarts], ['facts', r.facts.map(([k, v]) => `${k}: ${v ?? DASH}`).join(' · ') || null]], (r) => ({ state: toneClass(r.tone), restarts: restartTone(r) }));
 
   dash.draw('logs', (el) => {
     const d = dash.data('logs');
@@ -821,7 +949,7 @@
 
   // The map
 
-  const TONE_STROKE = { ok: 'var(--color-ok)', warn: 'var(--color-warn)', bad: 'var(--color-bad)', stopped: 'var(--color-fg-muted)', unknown: 'var(--color-fg-muted)', outside: 'var(--color-border-line)' };
+  const TONE_STROKE = { ok: 'var(--color-ok)', warn: 'var(--color-warn)', bad: 'var(--color-bad)', info: 'var(--mc-info, var(--color-fg))', stopped: 'var(--color-fg-muted)', unknown: 'var(--color-fg-muted)', outside: 'var(--color-border-line)' };
   const TONE_WORD = { ok: 'running and healthy', warn: 'starting', bad: 'needs you', stopped: 'stopped on purpose', unknown: 'unknown', outside: 'outside the VPS' };
   let problemsOnly = false;
   let selected = null;
@@ -839,7 +967,8 @@
     const cellW = width / cols, cellH = 64, boxW = Math.min(cellW - 16, 150), boxH = 42;
     const height = rows * cellH + 8;
     const cx = (b) => b.x * cellW + cellW / 2, cy = (b) => b.y * cellH + cellH / 2;
-    const quiet = (b) => problemsOnly && (b.tone === 'ok' || b.tone === 'outside');
+    // An outside party is a problem only when its colour asks for action (a failing name, a failed backup).
+    const quiet = (b) => problemsOnly && (b.tone === 'ok' || (b.kind === 'outside' && !ACTION.has(b.tone)));
 
     const svg = d3.create('svg').attr('viewBox', `0 0 ${width} ${height}`).attr('role', 'group')
       .attr('aria-label', 'Map of the MyClash stack: each container and outside party, coloured by its state. The same boxes are in the table below.');
@@ -882,8 +1011,8 @@
       h.textContent = b.label;
       const dl = document.createElement('dl');
       const facts = b.kind === 'service'
-        ? [['State when read', b.state], ['Health', b.health ?? 'no healthcheck'], ['Exit code', b.exitCode], ['Claude\'s repair', b.repair ?? 'none'], ['Version', b.version], ['Error lines', b.errorLines], ['Host names', b.hosts || 'none'], ['Certificate days left', b.certDays ?? 'none'], ['The agent may restart it', b.restartable], ['Addresses', b.address], ['Published ports', b.ports], ['CPU (a share of one core)', b.cpu], ['Memory', b.memory], ['Restarts by Docker since it was created', b.restarts], ['Started', b.started], ['Colour', TONE_WORD[b.tone]]]
-        : [['Kind', 'outside the VPS'], ['State', b.state ?? 'not read']];
+        ? [['State when read', b.state], ['Health', b.health ?? 'no healthcheck'], ['Exit code', b.exitCode], ['Claude\'s repair', b.repair ?? 'none'], ['Version', b.version], ['Error lines', b.errorLines], ['Host names', b.hosts || 'none'], ['Certificate days left', b.certDays ?? 'none'], ['The agent may restart it', b.restartable], ['Addresses', b.address], ['Published ports', b.ports], ['CPU (a share of one core)', b.cpu], ['Memory', b.memory], ['Restarts by Docker since it was created', b.restarts], ['Started', b.started], ['Colour', TONE_WORD[b.tone]], ...b.facts]
+        : [['Kind', 'outside the VPS'], ...(b.state || !b.facts.length ? [['State', b.state ?? 'not read']] : []), ...b.facts];
       for (const [k, v] of facts) {
         const dt = document.createElement('dt'); dt.textContent = k;
         const dd = document.createElement('dd'); dd.textContent = v == null ? DASH : String(v);

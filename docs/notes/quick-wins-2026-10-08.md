@@ -4354,7 +4354,9 @@ Ruling 1027, asked the same night in that session: Next.js 16.5.2, released hour
 GHSA-7v27-pfr2-q832 (high) and is exempt from the one-day release gate (ruling 773) until it is a
 day old; its reason sits beside the exemption in `pnpm-workspace.yaml`. Ruling 1029, the next
 morning: 16.5.2's own code took two page-load budgets just over (public 116 bytes, pad 311 bytes);
-they are now 370 KiB and 335 KiB (`scripts/check-bundle-budgets.mjs`).
+they are now 370 KiB and 335 KiB (`scripts/check-bundle-budgets.mjs`). Ruling 1030, 2026-12-16
+(slice 3b, in the spec): the map gains an outside view of the public names from the cloud run,
+and its boxes show what the run already reads.
 
 ### Fixed since they were named
 
