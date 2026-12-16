@@ -1563,6 +1563,8 @@ describe('EventsService', () => {
     fromMock
       .mockReturnValueOnce(eventsChain)
       .mockReturnValueOnce(tournamentsChain)
+      // The Tournaments are read page by page, until an empty one (S3: every row counts).
+      .mockReturnValueOnce(makeAwaitableChain({ data: [], error: null }))
       .mockReturnValueOnce(registrationsChain);
     assertOrgRole.mockResolvedValue(undefined);
 
@@ -1604,13 +1606,18 @@ describe('EventsService', () => {
     });
     // 3) tournaments query — event-1 has 2 tournaments, event-2 has 0.
     const tournamentsChain = makeAwaitableChain({
-      data: [{ event_id: 'event-1' }, { event_id: 'event-1' }],
+      data: [
+        { id: 't-1', event_id: 'event-1' },
+        { id: 't-2', event_id: 'event-1' },
+      ],
       error: null,
     });
     fromMock
       .mockReturnValueOnce(eventsChain)
       .mockReturnValueOnce(globalPersonsChain)
-      .mockReturnValueOnce(tournamentsChain);
+      .mockReturnValueOnce(tournamentsChain)
+      // The Tournaments are read page by page, until an empty one (S3: every row counts).
+      .mockReturnValueOnce(makeAwaitableChain({ data: [], error: null }));
     assertOrgRole.mockResolvedValue(undefined);
 
     const result = (await service.listOrgEvents('org-1', 'user-1')) as Array<{

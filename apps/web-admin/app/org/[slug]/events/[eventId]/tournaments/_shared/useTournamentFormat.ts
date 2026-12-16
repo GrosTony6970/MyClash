@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useI18n } from '@myclash/next-i18n/client';
+import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import { useToast } from '@myclash/ui';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import {
   DEFAULT_FORMAT,
   formatIssues,
@@ -13,6 +13,7 @@ import {
   type TournamentFormat,
 } from '@myclash/types/tournament-format';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
 import { formatName } from '@/lib/format-card-words';
 import { kindRefusal } from '@/lib/named-refusal';
 import {
@@ -98,6 +99,7 @@ export function useTournamentFormat(tournamentId: string) {
 function useFormatSave(tournamentId: string, read: ReturnType<typeof useFormatRead>) {
   const { t } = useI18n();
   const toast = useToast();
+  const { refetchEvents } = useOrganizerSelectedEvent();
   const bracketSwap = useBracketSwap();
   const [saving, setSaving] = useState(false);
   const { format, saved, phases } = read;
@@ -128,22 +130,28 @@ function useFormatSave(tournamentId: string, read: ReturnType<typeof useFormatRe
   }
 
   async function send(sent: TournamentFormat): Promise<boolean> {
-    const r = await apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {
-      method: 'PATCH',
-      body: { format: sent },
-    });
+    const r = await patchFormat(tournamentId, sent);
     if (r.ok) {
       read.setSaved(sent);
+      // The menu's Pools, Swiss and Bracket follow the Event's formats: read the list again. The
+      // context keeps the newest answer, so an older read landing late cannot undo it.
+      void refetchEvents();
       return true;
     }
-    const message =
-      kindRefusal(r, t) ?? failureMessage(r, t, t('organizer.tournaments.poolRounds.saveError'));
+    const message = refusalOf(r, t);
     if (message) toast.error(message);
     return false;
   }
 
   return { save, saving, swapDialog: bracketSwap.dialog };
 }
+
+const patchFormat = (tournamentId: string, format: TournamentFormat) =>
+  apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, { method: 'PATCH', body: { format } });
+
+/** A refused save in the organiser's words: a named refusal of the format or the kind, else the usual. */
+const refusalOf = (r: ApiFailure, t: Translator) =>
+  kindRefusal(r, t) ?? failureMessage(r, t, t('organizer.tournaments.poolRounds.saveError'));
 
 /** The read half. The race handled: a read that answers after a newer one started is dropped. */
 function useFormatRead(tournamentId: string) {

@@ -2,6 +2,7 @@ import { messages } from '@myclash/i18n';
 import { NAV_ICON_NAMES } from '@myclash/ui';
 import { describe, expect, it } from 'vitest';
 import {
+  applyFormatUses,
   applyMemberRole,
   applyMenuProfile,
   applyTeamTournaments,
@@ -199,6 +200,32 @@ describe('applyTeamTournaments', () => {
     const teams = items.find((i) => i.href === 'teams')!;
     expect(teams.minRole).toBe(items.find((i) => i.href === 'persons')!.minRole);
     expect(teams.inWorkshops).toBe(false);
+  });
+});
+
+// S3, Task 10: the menu follows the phases the Event's Tournaments' formats use.
+describe('applyFormatUses', () => {
+  const hrefs = (groups: ReturnType<typeof applyFormatUses>) =>
+    groups.flatMap((g) => g.items.map((i) => i.href));
+  const all = hrefs(EVENT_NAV_GROUPS);
+
+  it('an Event of one "Pools only" Tournament hides Swiss and Bracket, and only them', () => {
+    const shown = hrefs(
+      applyFormatUses(EVENT_NAV_GROUPS, { pools: true, swiss: false, bracket: false }),
+    );
+    expect(all.filter((href) => !shown.includes(href))).toEqual(['swiss', 'bracket']);
+  });
+
+  it('"Swiss, then single elimination" hides Pools alone', () => {
+    const shown = hrefs(
+      applyFormatUses(EVENT_NAV_GROUPS, { pools: false, swiss: true, bracket: true }),
+    );
+    expect(all.filter((href) => !shown.includes(href))).toEqual(['pools']);
+  });
+
+  it('no Tournament yet, or a list not read: every entry shows', () => {
+    expect(applyFormatUses(EVENT_NAV_GROUPS, null)).toBe(EVENT_NAV_GROUPS);
+    expect(applyFormatUses(EVENT_NAV_GROUPS, undefined)).toBe(EVENT_NAV_GROUPS);
   });
 });
 

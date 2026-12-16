@@ -10,6 +10,7 @@ import { useOrganizerSelectedEvent } from './organizer-event-context';
 import { memberRoleIn, resolveAuthDecision } from './organizer-auth-decision';
 import { pickActiveHref } from './pick-active-href';
 import {
+  applyFormatUses,
   applyMemberRole,
   applyMenuProfile,
   applyTeamTournaments,
@@ -190,11 +191,13 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
   const eventGroups = useEventNavGroups();
   // Teams shows for an Event with a team Tournament, once the club's Event list says so.
   const hasTeams = currentEvent?.hasTeamTournament ?? false;
+  // Pools, Swiss and Bracket show when a Tournament of the Event uses them (S3).
+  const phaseUses = currentEvent?.phaseUses;
   const navSections = useMemo(() => {
     // The organisation's profile decides which entries the menu shows (Workshops only hides the
     // tournament pages). The pages themselves stay reachable by link.
     const profiled = applyMenuProfile(EVENT_NAV_GROUPS, ORG_NAV_ITEMS, menuProfile);
-    const teamed = applyTeamTournaments(profiled.groups, hasTeams);
+    const teamed = applyFormatUses(applyTeamTournaments(profiled.groups, hasTeams), phaseUses);
     const shown = applyMemberRole(teamed, profiled.orgItems, memberRole);
     const overviewOpens =
       memberRole === null || roleAtLeast(memberRole, EVENT_NAV_OVERVIEW.minRole);
@@ -234,7 +237,7 @@ export function OrganizerAdminShell({ children }: { children: ReactNode }) {
           ]
         : []),
     ];
-  }, [eventBase, selectedEventId, orgBase, menuProfile, memberRole, hasTeams, t]);
+  }, [eventBase, selectedEventId, orgBase, menuProfile, memberRole, hasTeams, phaseUses, t]);
 
   const workspaces = resolveWorkspaceOptions(me, { kind: 'org', slug });
 

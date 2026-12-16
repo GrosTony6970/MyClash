@@ -1,5 +1,6 @@
 import { roleAtLeast, type OrgMenuProfile, type OrgRole } from '@myclash/types';
 import type { NavIconName } from '@myclash/ui';
+import type { EventPhaseUses } from '@myclash/types/tournament-format';
 
 /**
  * The event-scoped section of the organiser sidebar (the organisation section is ./org-nav-items),
@@ -37,6 +38,11 @@ export interface EventNavItem {
    * every entry but Teams: the other pages serve every Event.
    */
   readonly teamsOnly?: true;
+  /**
+   * The phase the page runs (S3): shown only when a Tournament of the Event uses it
+   * ({@link applyFormatUses}). Absent on every entry but Pools, Swiss and Bracket.
+   */
+  readonly phase?: keyof EventPhaseUses;
 }
 
 export interface EventNavGroup {
@@ -132,6 +138,7 @@ export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
         icon: 'pools',
         inWorkshops: false,
         minRole: 'read_only',
+        phase: 'pools',
       },
       // Between Pools and Bracket because that is where the phase runs:
       // pools -> Swiss -> bracket is a valid three-stage tournament.
@@ -141,6 +148,7 @@ export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
         icon: 'swiss',
         inWorkshops: false,
         minRole: 'read_only',
+        phase: 'swiss',
       },
       {
         href: 'bracket',
@@ -148,6 +156,7 @@ export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
         icon: 'bracket',
         inWorkshops: false,
         minRole: 'read_only',
+        phase: 'bracket',
       },
       {
         href: 'finalranking',
@@ -349,6 +358,20 @@ export function applyTeamTournaments(
 ): readonly EventNavGroup[] {
   if (hasTeamTournament) return groups;
   return groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.teamsOnly) }));
+}
+
+/**
+ * The sidebar of an Event by the phases its Tournaments' formats use (`phaseUses` on the club's
+ * Event list, S3): an entry whose phase no Tournament uses goes. Null or unknown (no Tournament
+ * yet, or the list not read) hides nothing. Only the menu changes: the page still opens from a
+ * link, and says a phase is not in the format when asked for one.
+ */
+export function applyFormatUses(
+  groups: readonly EventNavGroup[],
+  uses: EventPhaseUses | null | undefined,
+): readonly EventNavGroup[] {
+  if (!uses) return groups;
+  return groups.map((g) => ({ ...g, items: g.items.filter((i) => !i.phase || uses[i.phase]) }));
 }
 
 /**

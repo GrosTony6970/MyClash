@@ -36,6 +36,7 @@ import {
 import { useI18n } from '@myclash/next-i18n/client';
 import { fetchRenewingLogin } from '@myclash/api-client';
 import { asOrgMenuProfile, type OrgMenuProfile } from '@myclash/types';
+import type { EventPhaseUses } from '@myclash/types/tournament-format';
 import { getPublicApiUrl } from '../lib/api-url';
 
 const apiUrl = getPublicApiUrl();
@@ -54,6 +55,11 @@ export interface OrgEventSummary {
    * snake_case siblings (`events.service.ts`, the org Event list).
    */
   hasTeamTournament: boolean;
+  /**
+   * The phases its Tournaments' formats use (S3): the menu hides an entry none uses. Null: no
+   * Tournament yet, nothing to hide by.
+   */
+  phaseUses: EventPhaseUses | null;
 }
 
 interface OrganizerEventContextValue {

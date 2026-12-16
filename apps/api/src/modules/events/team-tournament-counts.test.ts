@@ -244,6 +244,9 @@ describe("the club's list of Events says which hold a team Tournament", () => {
       ['e1', false],
       ['e2', true],
     ]);
-    expect(selectsFor(db.from, 'tournaments')).toEqual(['id, event_id, entrant_kind']);
+    // Read page by page (S3): the same select on each page.
+    expect([...new Set(selectsFor(db.from, 'tournaments'))]).toEqual([
+      'id, event_id, entrant_kind, format_json',
+    ]);
   });
 });

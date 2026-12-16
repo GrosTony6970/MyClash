@@ -115,6 +115,22 @@ export function formatUses(format: TournamentFormat): FormatUses {
   };
 }
 
+/** The phases an Event's Tournaments use, together: its menu hides an entry none uses (S3). */
+export type EventPhaseUses = Pick<FormatUses, 'pools' | 'swiss' | 'bracket'>;
+
+/** The uses of an Event once one more Tournament's format counts: any one that uses it shows it. */
+export function withFormatUses(
+  event: EventPhaseUses | undefined,
+  format: TournamentFormat,
+): EventPhaseUses {
+  const uses = formatUses(format);
+  return {
+    pools: Boolean(event?.pools) || uses.pools,
+    swiss: Boolean(event?.swiss) || uses.swiss,
+    bracket: Boolean(event?.bracket) || uses.bracket,
+  };
+}
+
 /**
  * Why a team Tournament cannot run this format, or null: a team runs no Swiss and no double
  * elimination (0290), and one pool round (decision 18). The ONE owner of the team rule: the API's

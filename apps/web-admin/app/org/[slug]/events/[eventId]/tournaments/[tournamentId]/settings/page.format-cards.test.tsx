@@ -2,7 +2,7 @@ import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 import * as ApiClient from '@myclash/api-client';
-import { type } from '../../../archived-page.fixtures';
+import { EVENTS_READ, type } from '../../../archived-page.fixtures';
 import { isClosed, POOL_ROUND_ONE } from './page.fixtures';
 import { control, openTab, TOURNAMENT, type OpenedTab } from './page.rules.fixtures';
 
@@ -172,6 +172,22 @@ describe('the format cards', () => {
     expect(opened.saved[0]).toEqual({
       format: { ...DEFAULT_FORMAT, poolSize: 6, bracketSize: 16 },
     });
+  });
+
+  // S3, Task 10: the menu's Pools, Swiss and Bracket follow the new card without a reload.
+  it('a stored format reads the Event list again; a refused one does not', async () => {
+    const listReads = () =>
+      vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith(EVENTS_READ)).length;
+    opened = await openTab('format', NO_PHASES);
+    await pick('Pools only');
+    const before = listReads();
+    await tap('Save changes');
+    expect(listReads()).toBe(before + 1);
+
+    answer('PATCH', { status: 409, code: 'format_round_drawn', detail: 'x', details: null });
+    await pick('Swiss, then single elimination');
+    await tap('Save changes');
+    expect(listReads()).toBe(before + 1);
   });
 
   it('Pools only has no bracket size', async () => {

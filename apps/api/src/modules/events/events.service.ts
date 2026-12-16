@@ -141,7 +141,12 @@ import { compositionCountsOf } from '../teams/composition/composition-counts';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { formatColumnOfSave } from './tournament-format';
 import { phasesOfRead } from './tournament-phases';
-import type { PoolTier } from '@myclash/types/tournament-format';
+import {
+  tournamentFormatOf,
+  withFormatUses,
+  type EventPhaseUses,
+  type PoolTier,
+} from '@myclash/types/tournament-format';
 import { isDrawn, poolPhasesOf } from '../phases/pool-phases';
 import {
   appliedRow,
@@ -538,22 +543,29 @@ export class EventsService {
     const eventIds = rows.map((row) => row['id'] as string);
     const tournamentCountByEvent = new Map<string, number>();
     const tournamentToEvent = new Map<string, string>();
-    // Events with a team Tournament: the organiser's menu offers "Teams" for those alone.
+    // Events with a team Tournament: the organiser's menu offers "Teams" for those alone. The
+    // phases their Tournaments' formats use (S3): the menu hides an entry none uses. Every row: the
+    // menu acts on it, and PostgREST cuts a read at 1000 rows without a word.
     const eventsWithTeams = new Set<string>();
+    const phaseUsesByEvent = new Map<string, EventPhaseUses>();
     if (eventIds.length > 0) {
-      const { data: tournRows, error: tournErr } = await this.supabase.service
-        .from('tournaments')
-        .select('id, event_id, entrant_kind')
-        .in('event_id', eventIds);
-      if (tournErr) throw databaseFailed('the read of tournaments', tournErr);
-      for (const t of (tournRows ?? []) as Array<{
+      const tournRows = await readEveryRowOfListOrFault<{
         id: string;
         event_id: string;
         entrant_kind: string;
-      }>) {
+        format_json: unknown;
+      }>('the read of tournaments', eventIds, (piece) =>
+        this.supabase.service
+          .from('tournaments')
+          .select('id, event_id, entrant_kind, format_json')
+          .in('event_id', piece),
+      );
+      for (const t of tournRows) {
         tournamentCountByEvent.set(t.event_id, (tournamentCountByEvent.get(t.event_id) ?? 0) + 1);
         if (t.id) tournamentToEvent.set(t.id, t.event_id);
         if (t.entrant_kind === 'team') eventsWithTeams.add(t.event_id);
+        const uses = phaseUsesByEvent.get(t.event_id);
+        phaseUsesByEvent.set(t.event_id, withFormatUses(uses, tournamentFormatOf(t.format_json)));
       }
     }
 
@@ -627,6 +639,8 @@ export class EventsService {
         participant_count: distinctPeopleByEvent.get(evId)?.size ?? 0,
         has_recorded_results: eventsWithResults.has(evId),
         hasTeamTournament: eventsWithTeams.has(evId),
+        // Null: no Tournament yet, so nothing to hide by (spec, "My calls" 6).
+        phaseUses: phaseUsesByEvent.get(evId) ?? null,
       };
     });
   }
