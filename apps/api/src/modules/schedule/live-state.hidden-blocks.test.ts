@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANONYMOUS_USER_ID } from '../../common/auth/request-user';
 import type { PublicReader } from '../../common/auth/competition-visibility';
 import { mockSupabase } from '../../common/testing/supabase-chain';
@@ -14,13 +14,23 @@ import { LiveStateService } from './live-state.service';
 const EVENT_ID = '11111111-1111-4111-8111-111111111111';
 const T_DRAFT = '22222222-2222-4222-8222-222222222222';
 
+// Noon on the Event's first day, in any zone within ten hours of UTC. A first day read from the
+// real clock was the UTC date: run just after midnight in Paris, the block fell on the next day and
+// the board showed nothing, so the member's case failed and the stranger's passed for nothing.
+const FIRST_DAY = '2026-06-01';
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${FIRST_DAY}T12:00:00Z`));
+});
+afterEach(() => vi.useRealTimers());
+
 function board() {
   const db = mockSupabase({
     events: {
       rows: [
         {
           id: EVENT_ID,
-          start_date: new Date().toISOString(),
+          start_date: FIRST_DAY,
           timezone: null,
           status: 'published',
           organization_id: 'org-1',
@@ -29,7 +39,7 @@ function board() {
     },
     tournaments: { rows: [{ id: T_DRAFT, event_id: EVENT_ID, status: 'draft' }] },
     lices: { rows: [{ id: 'l1', event_id: EVENT_ID, name: 'Piste 1', sort_order: 0 }] },
-    // All day long: it is the current block whatever the hour the test runs.
+    // All day long: the current block at noon.
     event_programme_blocks: {
       rows: [
         {
