@@ -39,6 +39,7 @@ function setup(bout: Record<string, unknown> = COMPLETED) {
   const completion = {
     onMatchUncompleted: vi.fn().mockResolvedValue(undefined),
     onMatchCompleted: vi.fn().mockResolvedValue(undefined),
+    onMatchVoided: vi.fn().mockResolvedValue(undefined),
   };
   const scoring = { clockAction: vi.fn().mockResolvedValue({ status: 'halted' }) };
   const service = new MatchesService(
@@ -148,6 +149,22 @@ describe('MatchesService.voidMatch', () => {
       [BOUT, { actor, discardDependents: true, reason: 'match status set to voided' }],
     ]);
     expect(writesWhenAsked).toEqual([0]);
+  });
+
+  // S4: a void can end a Tournament's last part as a result does (the last Pool bout of a
+  // Pools-only Tournament), so the completion owner is told, after the write.
+  it('tells the completion owner the bout was voided, after the write, and nothing else', async () => {
+    const { db, completion, service } = setup(SCHEDULED);
+    const writesWhenAsked: number[] = [];
+    completion.onMatchVoided.mockImplementation(
+      async () => void writesWhenAsked.push(db.writes.length),
+    );
+
+    await service.voidMatch(BOUT);
+
+    expect(completion.onMatchVoided.mock.calls).toEqual([[BOUT]]);
+    expect(writesWhenAsked).toEqual([1]);
+    expect(completion.onMatchCompleted).not.toHaveBeenCalled();
   });
 });
 

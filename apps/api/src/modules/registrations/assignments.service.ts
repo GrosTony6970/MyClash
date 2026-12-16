@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
@@ -15,6 +16,8 @@ import type {
 import { matchSummaries } from '../matches/match-summaries';
 import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 import { SupabaseService } from '../supabase/supabase.service';
+// A value import: Nest needs the runtime class for DI metadata (di-wiring guard).
+import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 import { isRefereeBoardLocked, refereeBoardLocked } from '../referees/referee-lock';
 import { deletePersonSlots, personDeleteRefusal, reportTeamPart } from '../teams/person-team-seats';
 import { databaseFailed } from '../../common/database-failed';
@@ -102,6 +105,8 @@ export class AssignmentsService {
   constructor(
     private readonly supabase: SupabaseService,
     private readonly matchAlerts: MatchAlertRefresherService,
+    // A bout deleted can leave a Tournament's last part over (S4): the last unfought Pool bout.
+    @Optional() private readonly tournamentCompletion?: TournamentCompletionService,
   ) {}
 
   /**
@@ -459,6 +464,9 @@ export class AssignmentsService {
    * locked duty on a Pool starts at the Pool's earliest placed bout, and that bout can be one
    * of these: its "your duty starts soon" would ring at the old minute (operator ruling 221).
    * The Pools come back from the delete itself: afterwards the bouts cannot be read.
+   *
+   * So do their Tournaments, each then asked whether its last part is over (S4): deleting the last
+   * unfought Pool bout of a Pools-only Tournament ends it, as fighting it would have.
    */
   private async deleteUnplayedBouts(matchIds: readonly string[]): Promise<void> {
     if (matchIds.length === 0) return;
@@ -466,10 +474,29 @@ export class AssignmentsService {
       .from('matches')
       .delete()
       .in('id', matchIds)
-      .select('pool_id');
+      .select('pool_id, phases(tournament_id)');
     if (error) throw databaseFailed('the write of matches', error);
-    const bouts = (data ?? []) as Array<{ pool_id: string | null }>;
+    const bouts = (data ?? []) as Array<{
+      pool_id: string | null;
+      phases: Embed<{ tournament_id: string }>;
+    }>;
     await this.matchAlerts.refreshPools(bouts.map((bout) => bout.pool_id));
+    const tournaments = bouts.map((bout) => firstEmbed(bout.phases)?.tournament_id);
+    await this.settleTournaments(new Set(tournaments.filter((id): id is string => !!id)));
+  }
+
+  /** Each Tournament asked once; a failure is logged, never fails the delete already done. */
+  private async settleTournaments(tournamentIds: ReadonlySet<string>): Promise<void> {
+    for (const tournamentId of tournamentIds) {
+      try {
+        await this.tournamentCompletion?.settleAfterBout(tournamentId);
+      } catch (err) {
+        const why = err instanceof Error ? err.message : String(err);
+        roundLogger.warn(
+          `Tournament completion after a bout delete of ${tournamentId} failed: ${why}`,
+        );
+      }
+    }
   }
 
   /**

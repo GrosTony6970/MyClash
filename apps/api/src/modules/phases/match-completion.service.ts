@@ -119,8 +119,8 @@ export class MatchCompletionService {
   }
 
   /**
-   * Ruling 892: a Tournament whose bracket has a champion completes by itself, and a completed one
-   * that a correction gave a bout to fight (a grand-final reset) runs again.
+   * Ruling 892, S4: a Tournament whose format has its last part over completes by itself, and a
+   * completed one that a correction or a put-back gave a bout to fight runs again.
    */
   private async maybeCompleteTournament(matchId: string): Promise<boolean> {
     if (!this.tournamentCompletion) return false;
@@ -514,10 +514,25 @@ export class MatchCompletionService {
   /**
    * A bout a take-back or a Fighter's return put back (`FighterStatusService`): its Swiss round's
    * status follows its bouts as they now are. Not an un-completion: the bout is put back by its
-   * own door, with no dependents to revert (a Pool or Swiss bout feeds no slot). A no-op off Swiss.
+   * own door, with no dependents to revert (a Pool or Swiss bout feeds no slot).
+   *
+   * Then the Tournament settles (S4): a completed one with a bout to fight again runs again. Through
+   * `settleAfterBout`, never `reopenForBoutUndone`: a take-back that RESTORED a completed result
+   * comes here too, and leaves no bout to fight, so the Tournament stays completed; and a bout of a
+   * Swiss round set aside after a finalise (ruling 80) restarts nothing.
    */
   async onBoutPutBack(matchId: string): Promise<void> {
     await this.swissAdvance?.onBoutPutBack(matchId);
+    await this.maybeCompleteTournament(matchId);
+  }
+
+  /**
+   * A bout voided (S4): a void can end the last part of a format as a result does (the last Pool
+   * bout of a Pools-only Tournament). Only the Tournament is asked: a voided bout advances nobody.
+   * Never throws: the void is already written.
+   */
+  async onMatchVoided(matchId: string): Promise<void> {
+    await this.maybeCompleteTournament(matchId);
   }
 
   /**

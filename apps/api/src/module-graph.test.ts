@@ -243,7 +243,13 @@ describe('NestJS module graph', () => {
   // Tournaments with no error. The leaf itself must stay one: it imports only two leaves.
   it('every door that completes a Tournament imports the completion leaf, which stays a leaf', () => {
     const graph = buildGraph();
-    for (const door of ['PhasesModule', 'EventsModule', 'WorkersModule', 'SwissModule']) {
+    for (const door of [
+      'PhasesModule',
+      'EventsModule',
+      'WorkersModule',
+      'SwissModule',
+      'RegistrationsModule',
+    ]) {
       expect(graph.get(door) ?? [], door).toContain('TournamentCompletionModule');
     }
     expect(graph.get('TournamentCompletionModule')).toEqual([

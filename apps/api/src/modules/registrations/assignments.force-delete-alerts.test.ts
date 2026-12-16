@@ -22,10 +22,10 @@ import { AssignmentsService } from './assignments.service';
 const REG_EVENT = { id: 't-1', name: 'LS', event_id: 'event-1' };
 const BOUTS = {
   rows: [
-    { id: 'm-1', pool_id: 'pool-a' },
-    { id: 'm-2', pool_id: 'pool-a' },
-    { id: 'm-3', pool_id: null },
-    { id: 'm-9', pool_id: 'pool-z' },
+    { id: 'm-1', pool_id: 'pool-a', phases: { tournament_id: 't-1' } },
+    { id: 'm-2', pool_id: 'pool-a', phases: { tournament_id: 't-1' } },
+    { id: 'm-3', pool_id: null, phases: { tournament_id: 't-2' } },
+    { id: 'm-9', pool_id: 'pool-z', phases: { tournament_id: 't-9' } },
   ],
 };
 
@@ -53,14 +53,19 @@ function makeService(boutsThatGo: string[], matches: TableSeed = BOUTS) {
       return Promise.resolve();
     }),
   };
-  const service = new AssignmentsService(supabase as never, matchAlerts as never);
+  const completion = { settleAfterBout: vi.fn().mockResolvedValue(false) };
+  const service = new AssignmentsService(
+    supabase as never,
+    matchAlerts as never,
+    completion as never,
+  );
   vi.spyOn(service, 'getEventAssignments').mockResolvedValue({
     hasBlockingMatch: false,
     blockingMatches: [],
     matchesAsFighter: boutsThatGo.map((matchId) => ({ matchId })),
     refereeAssignments: [],
   } as never);
-  return { service, supabase, matchAlerts, boutWritesWhenAsked };
+  return { service, supabase, matchAlerts, boutWritesWhenAsked, completion };
 }
 
 type Door = (service: AssignmentsService) => Promise<void>;
@@ -83,7 +88,7 @@ describe("force-deleting a Fighter: the referees' alerts of their Pools follow (
     expect(matchAlerts.refreshPools.mock.calls).toEqual([[['pool-a', 'pool-a', null]]]);
     expect(boutWritesWhenAsked).toEqual([['delete']]);
     // PostgREST hands back nothing from a delete unless asked: the projection is the contract.
-    expect(selectsFor(supabase.from, 'matches')).toEqual(['pool_id']);
+    expect(selectsFor(supabase.from, 'matches')).toEqual(['pool_id, phases(tournament_id)']);
     expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([['id', ['m-1', 'm-2', 'm-3']]]);
   });
 
@@ -98,7 +103,7 @@ describe("force-deleting a Fighter: the referees' alerts of their Pools follow (
 
   it.each(DOORS)('%s: a refused delete of the bouts asks nothing', async (_l, door) => {
     quietFailedCalls();
-    const { service, matchAlerts } = makeService(['m-1'], {
+    const { service, matchAlerts, completion } = makeService(['m-1'], {
       data: null,
       error: { code: '23503', message: 'boom' },
     });
@@ -106,5 +111,32 @@ describe("force-deleting a Fighter: the referees' alerts of their Pools follow (
     await expect(door(service)).rejects.toBeInstanceOf(BadRequestException);
 
     expect(matchAlerts.refreshPools).not.toHaveBeenCalled();
+    expect(completion.settleAfterBout).not.toHaveBeenCalled();
+  });
+});
+
+describe('force-deleting a Fighter: each Tournament of the deleted bouts settles (S4)', () => {
+  // The last unfought Pool bout of a Pools-only Tournament deleted: the Tournament ends, as if
+  // the bout had been fought. Each Tournament once, the one whose bout stays not at all.
+  it.each(DOORS)('%s: asks each Tournament touched once, after the delete', async (_l, door) => {
+    const { service, supabase, completion } = makeService(['m-1', 'm-2', 'm-3']);
+    const boutWrites: string[][] = [];
+    completion.settleAfterBout.mockImplementation(() => {
+      boutWrites.push(writesTo(supabase, 'matches').map((write) => write.op));
+      return Promise.resolve(true);
+    });
+
+    await door(service);
+
+    expect(completion.settleAfterBout.mock.calls).toEqual([['t-1'], ['t-2']]);
+    expect(boutWrites).toEqual([['delete'], ['delete']]);
+  });
+
+  it.each(DOORS)('%s: a failed ask is logged and never fails the delete', async (_l, door) => {
+    quietFailedCalls();
+    const { service, completion } = makeService(['m-1']);
+    completion.settleAfterBout.mockRejectedValue(new Error('db down'));
+
+    await expect(door(service)).resolves.toBeUndefined();
   });
 });

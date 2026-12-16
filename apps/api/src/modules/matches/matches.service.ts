@@ -345,6 +345,9 @@ export class MatchesService {
 
     if (status === 'completed') {
       await this.matchCompletion?.onMatchCompleted(matchId);
+    } else {
+      // A void can end a Tournament's last part as a result does (S4): the last Pool bout.
+      await this.matchCompletion?.onMatchVoided(matchId);
     }
 
     return data;

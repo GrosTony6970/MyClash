@@ -107,6 +107,28 @@ describe('settleAfterBout: rule 1, the last part of the format is over', () => {
     expect(resultsPublished).toHaveBeenCalledTimes(1);
   });
 
+  it('a withdrawal that closes two Pools asks twice: the Tournament ends once, one notice', async () => {
+    // `completeUnits` hands one bout per Pool on; each reaches settleAfterBout. The status is read
+    // again on each ask, so the second finds it completed, with no bout left: it writes nothing.
+    let status = 'running';
+    const answer = (q: Query): Answer => {
+      if (q.update) {
+        const from = q.filters.find((f) => f[1] === 'status')?.[2];
+        if (from !== status) return { data: [] };
+        status = q.update['status'] as string;
+        return { data: [{ id: 't-1' }] };
+      }
+      return { data: { id: 't-1', status } };
+    };
+    const { service, writes, resultsPublished } = harness(answer, { over: true, left: 0 });
+
+    await service.settleAfterBout('t-1');
+    await service.settleAfterBout('t-1');
+
+    expect(writes().map((w) => w.update!['status'])).toEqual(['completed']);
+    expect(resultsPublished).toHaveBeenCalledTimes(1);
+  });
+
   it('waits while the last part is not over (a bracket follows the Pools, a bout is left)', async () => {
     const { service, writes } = harness(world({ status: 'running' }), { over: false });
     await service.settleAfterBout('t-1');

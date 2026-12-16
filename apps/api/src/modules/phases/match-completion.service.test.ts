@@ -848,6 +848,81 @@ describe('MatchCompletionService.onBoutPutBack', () => {
     expect(frozen.assertResultMutationAllowed).not.toHaveBeenCalled();
     expect(supabase.writes).toEqual([]);
   });
+
+  // S4: a bout put back (a forfeit taken back, a Fighter brought back) restarts an ended
+  // Tournament, as a reopened bout does. Through settleAfterBout, which reopens only with a bout
+  // left: a take-back that restored a completed result leaves none, and stays completed.
+  it("asks this bout's Tournament to settle, after the Swiss round followed, never to reopen", async () => {
+    const order: string[] = [];
+    const swissAdvance = { onBoutPutBack: vi.fn(async () => void order.push('swiss')) };
+    const completion = {
+      settleAfterBout: vi.fn(async () => (order.push('settle'), true)),
+      reopenForBoutUndone: vi.fn(),
+    };
+    await new MatchCompletionService(
+      supabaseFor(POOL) as never,
+      openEvent() as never,
+      undefined,
+      undefined,
+      swissAdvance as never,
+      completion as never,
+    ).onBoutPutBack('m1');
+
+    expect(completion.settleAfterBout).toHaveBeenCalledWith('t1');
+    expect(completion.reopenForBoutUndone).not.toHaveBeenCalled();
+    expect(order).toEqual(['swiss', 'settle']);
+  });
+
+  it('never throws when the settle fails', async () => {
+    const completion = { settleAfterBout: vi.fn().mockRejectedValue(new Error('down')) };
+    await expect(
+      new MatchCompletionService(
+        supabaseFor(POOL) as never,
+        openEvent() as never,
+        undefined,
+        undefined,
+        undefined,
+        completion as never,
+      ).onBoutPutBack('m1'),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe('MatchCompletionService.onMatchVoided (S4)', () => {
+  it("asks this bout's Tournament to settle, and advances nothing", async () => {
+    // The last unfought Pool bout of a Pools-only Tournament voided: the Tournament ends.
+    const bracketAdvance = { onMatchCompleted: vi.fn() };
+    const swissAdvance = { onMatchCompleted: vi.fn() };
+    const completion = { settleAfterBout: vi.fn().mockResolvedValue(true) };
+    const supabase = supabaseFor(POOL);
+    await new MatchCompletionService(
+      supabase as never,
+      openEvent() as never,
+      bracketAdvance as never,
+      undefined,
+      swissAdvance as never,
+      completion as never,
+    ).onMatchVoided('m1');
+
+    expect(completion.settleAfterBout).toHaveBeenCalledWith('t1');
+    expect(bracketAdvance.onMatchCompleted).not.toHaveBeenCalled();
+    expect(swissAdvance.onMatchCompleted).not.toHaveBeenCalled();
+    expect(supabase.writes).toEqual([]);
+  });
+
+  it('never throws when the settle fails: the void is already written', async () => {
+    const completion = { settleAfterBout: vi.fn().mockRejectedValue(new Error('down')) };
+    await expect(
+      new MatchCompletionService(
+        supabaseFor(POOL) as never,
+        openEvent() as never,
+        undefined,
+        undefined,
+        undefined,
+        completion as never,
+      ).onMatchVoided('m1'),
+    ).resolves.toBeUndefined();
+  });
 });
 
 describe('MatchCompletionService.previewUncompletion', () => {
