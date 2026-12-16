@@ -110,7 +110,7 @@ describe('generatePools — a team Tournament', () => {
       ['tournament_id', TEAM_T],
     ]);
     expect(selectsFor(supabase.from, 'tournaments')).toContain(
-      'weapon, event_id, entrant_kind, events(organization_id)',
+      'weapon, event_id, entrant_kind, format_json, events(organization_id)',
     );
     expect(queriedTables(supabase.from)).not.toContain('registrations');
   });

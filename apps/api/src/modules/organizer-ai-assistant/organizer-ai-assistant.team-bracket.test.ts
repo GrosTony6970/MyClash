@@ -101,7 +101,7 @@ describe('the assistant generates a team bracket', () => {
     expect((phase?.row as SupabaseRow)['config_json']).toMatchObject({ fighterCount: 3 });
     expect(selectsFor(supabase.from, 'tournaments')).toEqual([
       'id',
-      'id, entrant_kind, events!inner(organization_id)',
+      'id, entrant_kind, format_json, events!inner(organization_id)',
     ]);
   });
 

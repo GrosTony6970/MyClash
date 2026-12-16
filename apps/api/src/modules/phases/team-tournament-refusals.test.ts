@@ -13,6 +13,7 @@ import type { GenerateSwissDto } from '../swiss/dto/swiss.dto';
 import { SwissService } from '../swiss/swiss.service';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
+import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 
 /**
  * Team Longsword runs its Pools and a single elimination bracket. Double elimination and Swiss have
@@ -23,9 +24,16 @@ import { withStampedRules } from './match-rules.fixtures';
  * 1109). Open Longsword, an individual Tournament, goes on as before.
  */
 
+/**
+ * Open Longsword's format runs Pools, Swiss and a double elimination (S3: a phase must be in its
+ * format), so each case reaches the kind's refusal, or the phase insert. A team's is none.
+ */
+const OPEN_FORMAT = { ...DEFAULT_FORMAT, start: 'pools-swiss', ending: 'double_elim' } as const;
+
 const tournament = (kind: 'team' | 'individual') => ({
   id: 't-1',
   entrant_kind: kind,
+  format_json: kind === 'individual' ? OPEN_FORMAT : null,
   events: { organization_id: 'org-1' },
 });
 
@@ -50,7 +58,7 @@ describe('generateBracket — a team Tournament', () => {
   };
 
   const DOUBLE = { phaseType: 'double_elim' } as const;
-  const TOURNAMENT_READ = 'id, entrant_kind, events!inner(organization_id)';
+  const TOURNAMENT_READ = 'id, entrant_kind, format_json, events!inner(organization_id)';
 
   it('refuses double elimination with a 409 after the admin check, before any phase is read', async () => {
     const { service, supabase, orgs } = makeService('team');
@@ -133,7 +141,7 @@ describe('generateBracket — one team', () => {
     );
     // The kind came from the one Tournament read: the count does not read it again.
     expect(selectsFor(supabase.from, 'tournaments')).toEqual([
-      'id, entrant_kind, events!inner(organization_id)',
+      'id, entrant_kind, format_json, events!inner(organization_id)',
     ]);
   });
 });
@@ -204,7 +212,7 @@ describe('generateSwiss — a team Tournament', () => {
       reason: 'team_tournament_not_supported',
     });
     expect(queriedTables(supabase.from)).toEqual(['tournaments']);
-    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['entrant_kind']);
+    expect(selectsFor(supabase.from, 'tournaments')).toEqual(['entrant_kind, format_json']);
     expect(supabase.writes).toEqual([]);
   });
 });

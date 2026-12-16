@@ -21,6 +21,8 @@ import { deleteRefusal, FIGHTER_OUT } from './swiss-refusals';
 import { SWISS_DEFAULTS, type GenerateSwissDto, type UpdateSwissConfigDto } from './dto/swiss.dto';
 import type { SwissSeeding } from './swiss-seeding.service';
 import { databaseFailed } from '../../common/database-failed';
+import { tournamentFormatOf } from '@myclash/types/tournament-format';
+import { phaseNotInFormat } from '../phases/format-gate';
 
 /**
  * Swiss phase lifecycle: create it, configure it, freeze it, unfreeze it.
@@ -54,7 +56,7 @@ export class SwissService {
     force = false,
     actorUserId: string | null = null,
   ) {
-    await this.assertIndividualTournament(tournamentId);
+    await this.assertSwissMayRun(tournamentId);
     await this.clearExistingPhase(tournamentId, force);
 
     const registrations = await this.seeding.loadRegistrations(tournamentId);
@@ -325,18 +327,21 @@ export class SwissService {
   }
 
   /**
-   * Swiss has no team path (ADR-022): a team Tournament is refused (409), first, before
-   * `clearExistingPhase` can delete anything.
+   * Swiss has no team path (ADR-022): a team Tournament is refused (409), first; then a format
+   * with no Swiss (S3, 409 `phase_not_in_format`). Both before `clearExistingPhase` can delete
+   * anything.
    */
-  private async assertIndividualTournament(tournamentId: string): Promise<void> {
+  private async assertSwissMayRun(tournamentId: string): Promise<void> {
     const { data, error } = await this.supabase.service
       .from('tournaments')
-      .select('entrant_kind')
+      .select('entrant_kind, format_json')
       .eq('id', tournamentId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of tournaments', error);
-    const kind = (data as { entrant_kind?: unknown } | null)?.entrant_kind;
-    if (storedKind(kind) === 'team') throw teamTournamentNotSupported();
+    const row = data as { entrant_kind?: unknown; format_json?: unknown } | null;
+    if (storedKind(row?.entrant_kind) === 'team') throw teamTournamentNotSupported();
+    const notInFormat = phaseNotInFormat(tournamentFormatOf(row?.format_json), 'swiss');
+    if (notInFormat) throw notInFormat;
   }
 
   /**

@@ -8,6 +8,10 @@ import { SwissSeedingService } from './swiss-seeding.service';
 import type { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import type { GenerateSwissDto } from './dto/swiss.dto';
 import { SwissService } from './swiss.service';
+import { DEFAULT_FORMAT, withCard } from '@myclash/types/tournament-format';
+
+/** Swiss, then single elimination: the format a Swiss phase needs (S3). */
+const SWISS_SINGLE = withCard(DEFAULT_FORMAT, 'swiss-single');
 
 /**
  * Generating a Swiss phase.
@@ -37,7 +41,11 @@ const build = (over: Record<string, unknown> = {}) => {
         registration('rGone', { status: 'withdrawn' }),
       ],
     },
-    tournaments: { rows: [{ id: 't1', weapon: 'longsword', entrant_kind: 'individual' }] },
+    tournaments: {
+      rows: [
+        { id: 't1', weapon: 'longsword', entrant_kind: 'individual', format_json: SWISS_SINGLE },
+      ],
+    },
     swiss_entrants: { rows: [] as SupabaseRow[] },
     audit_log: { rows: [] as SupabaseRow[] },
     ...over,

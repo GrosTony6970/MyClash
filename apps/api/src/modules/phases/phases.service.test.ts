@@ -17,6 +17,7 @@ import type * as MatchRuleset from './match-ruleset';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 import { oneRoundAfter, poolRoundsOf, type AfterPool } from './ranking-after.fixtures';
+import { DEFAULT_FORMAT, withCard } from '@myclash/types/tournament-format';
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
 
@@ -28,6 +29,8 @@ vi.mock('./match-ruleset', async (importOriginal) => ({
 
 /** The ruleset pair a Tournament's row always holds: its bouts are stamped with it. */
 const TF = { ruleset_code: 'TF_v1', ruleset_version: '1.1.0', entrant_kind: 'individual' };
+/** Pools, then double elimination: the format a double elimination needs (S3). */
+const POOLS_DOUBLE = withCard(DEFAULT_FORMAT, 'pools-double');
 
 /** How many bouts the door has inserted so far. */
 const boutsInserted = (supabase: ReturnType<typeof mockSupabase>): number =>
@@ -160,7 +163,7 @@ describe('PhasesService.generateBracket — authorization', () => {
       ['phases', 'registrations', 'tournaments', 'tournaments'].sort(),
     );
     expect(selectsFor(supabase.from, 'tournaments')).toEqual([
-      'id, entrant_kind, events!inner(organization_id)',
+      'id, entrant_kind, format_json, events!inner(organization_id)',
       'format_json',
     ]);
   });
@@ -1229,7 +1232,9 @@ describe('PhasesService', () => {
         ),
         registrations: { rows: qualifiers(8) },
         bracket_slots: { rows: [] },
-        tournaments: { rows: [{ id: 'tournament-1', event_id: null, ...TF }] },
+        tournaments: {
+          rows: [{ id: 'tournament-1', event_id: null, ...TF, format_json: POOLS_DOUBLE }],
+        },
       });
 
       const result = await service.generateBracket(
@@ -1256,7 +1261,9 @@ describe('PhasesService', () => {
     it('generates a play-in round and leaves the conditional reset match uncreated', async () => {
       const dto = { phaseType: 'double_elim', grandFinalReset: true } as const;
       const registrations = { rows: qualifiers(12) };
-      const tournaments = { rows: [{ id: 'tournament-1', event_id: null, ...TF }] };
+      const tournaments = {
+        rows: [{ id: 'tournament-1', event_id: null, ...TF, format_json: POOLS_DOUBLE }],
+      };
 
       /**
        * Run it once with no slots seeded, purely to record what the generator

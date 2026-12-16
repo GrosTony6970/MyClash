@@ -265,7 +265,12 @@ import { lastRoundGate, lastRoundSeating, tiersSeatingRefusal } from './last-rou
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
 import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
-import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
+import {
+  tournamentFormatOf,
+  type PoolRound,
+  type PoolTier,
+} from '@myclash/types/tournament-format';
+import { bracketTypeOf, phaseNotInFormat } from './format-gate';
 import {
   formatOfTournament,
   phaseOfRound,
@@ -372,7 +377,7 @@ export class PhasesService {
     // anyway, so this is a move rather than an extra round-trip.
     const { data: tournament, error: tournamentError } = await this.supabase.service
       .from('tournaments')
-      .select('weapon, event_id, entrant_kind, events(organization_id)')
+      .select('weapon, event_id, entrant_kind, format_json, events(organization_id)')
       .eq('id', tournamentId)
       .maybeSingle();
     if (tournamentError) throw databaseFailed('the read of tournaments', tournamentError);
@@ -380,6 +385,12 @@ export class PhasesService {
     // A team Tournament's Pools are drawn by seed, by rating or at random (rulings 971, 1109);
     // refused fields first.
     const teamDraw = teamDrawOf(kind, dto, () => randomInt(2 ** 31));
+    // Then the format (S3): Pools must be in it, refused before the delete of a forced redraw.
+    const notInFormat = phaseNotInFormat(
+      tournamentFormatOf((tournament as { format_json?: unknown } | null)?.format_json),
+      'pool',
+    );
+    if (notInFormat) throw notInFormat;
     const tournamentWeapon = (tournament as { weapon?: string | null } | null)?.weapon ?? null;
     const eventId = (tournament as { event_id?: string | null } | null)?.event_id ?? null;
     const organizationId =
@@ -630,15 +641,16 @@ export class PhasesService {
     force = false,
     actorUserId = 'system',
   ) {
-    const phaseType = dto.phaseType ?? 'single_elim';
-    const isDoubleElim = phaseType === 'double_elim';
     // Stamped onto config_json only. generateBracket builds the STRUCTURE;
     // populateBracket resolves the rank order from this value later.
     const seedingStrategy = dto.seedingStrategy ?? 'snake';
-    const { kind, organizationId } = await this.admitBracketGeneration(tournamentId, actorUserId, {
-      phaseType,
-      seedingStrategy,
-    });
+    // The type: the one sent, else the format's ending (S3). Refused before anything below.
+    const { kind, organizationId, phaseType } = await this.admitBracketGeneration(
+      tournamentId,
+      actorUserId,
+      { phaseType: dto.phaseType, seedingStrategy },
+    );
+    const isDoubleElim = phaseType === 'double_elim';
 
     const existing = await existingPhase(this.supabase.service, tournamentId, [
       'single_elim',
@@ -666,7 +678,7 @@ export class PhasesService {
     // See populateBracket() below.
 
     // Generate bracket structure
-    const shape = buildBracketShape(qualifyCount, dto);
+    const shape = buildBracketShape(qualifyCount, { ...dto, phaseType });
 
     let configJson: Record<string, unknown>;
     let slotInserts: Array<Record<string, unknown>>;
@@ -813,11 +825,18 @@ export class PhasesService {
   private async admitBracketGeneration(
     tournamentId: string,
     actorUserId: string,
-    bracket: { phaseType: string; seedingStrategy: SeedingStrategy },
-  ): Promise<{ kind: EntrantKind; organizationId: string | null }> {
+    bracket: {
+      phaseType: 'single_elim' | 'double_elim' | undefined;
+      seedingStrategy: SeedingStrategy;
+    },
+  ): Promise<{
+    kind: EntrantKind;
+    organizationId: string | null;
+    phaseType: 'single_elim' | 'double_elim';
+  }> {
     const { data: tournamentRow, error } = await this.supabase.service
       .from('tournaments')
-      .select('id, entrant_kind, events!inner(organization_id)')
+      .select('id, entrant_kind, format_json, events!inner(organization_id)')
       .eq('id', tournamentId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of tournaments', error);
@@ -833,8 +852,15 @@ export class PhasesService {
       organizationId = orgId;
     }
     const kind = storedKind((tournamentRow as { entrant_kind?: unknown } | null)?.entrant_kind);
-    if (kind === 'team') assertTeamBracket(bracket.phaseType, bracket.seedingStrategy);
-    return { kind, organizationId };
+    const format = tournamentFormatOf(
+      (tournamentRow as { format_json?: unknown } | null)?.format_json,
+    );
+    const phaseType = bracket.phaseType ?? bracketTypeOf(format);
+    // The kind first (a team still hears it), then the format (S3), before anything is written.
+    if (kind === 'team') assertTeamBracket(phaseType, bracket.seedingStrategy);
+    const notInFormat = phaseNotInFormat(format, phaseType);
+    if (notInFormat) throw notInFormat;
+    return { kind, organizationId, phaseType };
   }
 
   private async createInitialBracketMatches(
@@ -3488,6 +3514,13 @@ export class PhasesService {
     if (existing) {
       phaseId = existing.id;
     } else {
+      // A new Pool phase must be in the format (S3). Round 2 or 3 always is: two or three rounds
+      // need a start of Pools (0322's CHECK), so this refuses a round 1 of a format without Pools.
+      const notInFormat = phaseNotInFormat(
+        await formatOfTournament(this.supabase.service, tournamentId),
+        'pool',
+      );
+      if (notInFormat) throw notInFormat;
       const { data: phase, error: phaseError } = await this.supabase.service
         .from('phases')
         .insert({

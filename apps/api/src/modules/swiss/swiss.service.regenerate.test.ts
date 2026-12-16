@@ -14,6 +14,10 @@ import type { SwissPairingService } from './swiss-pairing.service';
 import type { SwissSeedingService } from './swiss-seeding.service';
 import type { GenerateSwissDto } from './dto/swiss.dto';
 import { SwissService } from './swiss.service';
+import { DEFAULT_FORMAT, withCard } from '@myclash/types/tournament-format';
+
+/** Swiss, then single elimination: the format a Swiss phase needs (S3). */
+const SWISS_SINGLE = withCard(DEFAULT_FORMAT, 'swiss-single');
 
 /**
  * The force-regenerate guard.
@@ -54,7 +58,7 @@ const withExistingPhase = (matches: unknown[]) =>
     },
     matches: { data: matches, error: null },
     // An individual Tournament: Swiss refuses a team one first (team-tournament-refusals.test.ts).
-    tournaments: { rows: [{ id: 't1', entrant_kind: 'individual' }] },
+    tournaments: { rows: [{ id: 't1', entrant_kind: 'individual', format_json: SWISS_SINGLE }] },
   });
 
 describe('SwissService.generateSwiss — regenerating over an existing phase', () => {
@@ -91,7 +95,7 @@ describe('SwissService.generateSwiss — regenerating over an existing phase', (
       // it would report this phase as under way and refuse a regeneration that
       // nothing in this phase blocks.
       matches: { rows: [...matches, { id: 'm-other', phase_id: 'other-1', status: 'completed' }] },
-      tournaments: { rows: [{ id: 't1', entrant_kind: 'individual' }] },
+      tournaments: { rows: [{ id: 't1', entrant_kind: 'individual', format_json: SWISS_SINGLE }] },
     });
 
   it('still refuses when a voided bout sits beside a fought one', async () => {
@@ -130,7 +134,7 @@ describe('SwissService.generateSwiss — regenerating over an existing phase', (
     const supabase = mockSupabase({
       phases: { rows: [{ id: 'swiss-1', tournament_id: 't1', type: 'swiss' }] },
       matches: { rows: [] },
-      tournaments: { rows: [{ id: 't1', entrant_kind: 'individual' }] },
+      tournaments: { rows: [{ id: 't1', entrant_kind: 'individual', format_json: SWISS_SINGLE }] },
       [table]: answers,
     });
     const service = new SwissService(as(supabase), ...unusedCollaborators());
