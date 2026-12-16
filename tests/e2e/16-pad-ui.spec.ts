@@ -1,7 +1,13 @@
 import { test, expect, type Locator } from '@playwright/test';
 import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
-import { createBracketTournament, ensureRoster, openForScoring, personName } from './_bracket';
+import {
+  createBracketTournament,
+  FORMAT,
+  ensureRoster,
+  openForScoring,
+  personName,
+} from './_bracket';
 
 /**
  * The scoring pad's OTHER buttons, clicked in a real browser
@@ -437,6 +443,7 @@ async function aPoolMatch(api: Api, eventId: string, token: string): Promise<Pad
     name: `Pad UI Cup ${token}`,
     slug: `pad-ui-${token}`,
     fighters,
+    format: FORMAT.poolsSingle,
   });
   await api.ok(
     await api.post(`tournaments/${tournament.id}/generate-pools`, { data: { poolCount: 1 } }),

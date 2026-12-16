@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { apiFor } from './_api';
 import * as blind from './_blind';
-import { generateBracket, readBracket } from './_bracket';
+import { FORMAT, generateBracket, readBracket } from './_bracket';
 import {
   aCupOfSix,
   aPoolCup,
@@ -174,7 +174,7 @@ test.describe(title, () => {
   test('an emptied seed empties its bout: its Start waits for a Fighter', async ({ request }) => {
     test.setTimeout(180_000);
     const api = apiFor(request);
-    const cup = await aCupOfSix(api, runContext().eventId, token(), 4);
+    const cup = await aCupOfSix(api, runContext().eventId, token(), 4, FORMAT.bracketDouble);
     await generateBracket(api, cup.id, { phaseType: 'double_elim', seedingStrategy: 'by-rating' });
     await populate(api, cup.id);
     const seedFour = holderOfSeed(await readBracket(api, cup.id), 4);

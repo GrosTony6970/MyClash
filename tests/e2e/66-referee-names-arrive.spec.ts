@@ -4,6 +4,7 @@ import { apiFor, type Api } from './_api';
 import { boutByHand, poolsOf } from './_bout-writes';
 import {
   createBracketTournament,
+  FORMAT,
   generateBracket,
   nextExchangeSequence,
   POINT_CAP,
@@ -292,6 +293,7 @@ test.describe('a referee whose name enters a bout', () => {
       name: `Swiss ${token}`,
       slug: `swiss-${token}`,
       fighters: cast.roster.slice(0, 4),
+      format: FORMAT.swissSingle,
     });
     await api.ok(
       await api.post(`tournaments/${cup.id}/generate-swiss`, {

@@ -144,6 +144,50 @@ export async function ensureClub(api: Api, name: string): Promise<string> {
 
 // ── Tournament ───────────────────────────────────────────────────────────────
 
+/**
+ * A Tournament's format as the API takes it (S3): every field, the schema is strict
+ * (`tournamentFormatSchema`). A phase the format does not run is refused, so every Tournament a
+ * test makes says its format. The cards are `FORMAT_CARDS` in `@myclash/types`, which the browser
+ * tests cannot import (the root has no workspace dependency): the mixes they use are below.
+ */
+export interface E2EFormat {
+  start: 'pools' | 'swiss' | 'pools-swiss' | 'none';
+  poolRounds: 1 | 2 | 3;
+  cuts: Array<{ goOn: number | null; by: 'overall' | 'by-pool-place'; tiers: unknown }>;
+  ranking: 'last-round' | 'stage-first' | 'score-first';
+  ending: 'none' | 'single_elim' | 'double_elim';
+  poolSize: number | null;
+  bracketSize: number | null;
+}
+
+const formatOf = (start: E2EFormat['start'], ending: E2EFormat['ending']): E2EFormat => ({
+  start,
+  poolRounds: 1,
+  cuts: [],
+  ranking: 'last-round',
+  ending,
+  poolSize: null,
+  bracketSize: null,
+});
+
+export const FORMAT = {
+  /** Pools, then single elimination: the default, what a Tournament with none reads as. */
+  poolsSingle: formatOf('pools', 'single_elim'),
+  poolsDouble: formatOf('pools', 'double_elim'),
+  poolsOnly: formatOf('pools', 'none'),
+  swissSingle: formatOf('swiss', 'single_elim'),
+  /** Custom: Pools, then Swiss, then single elimination (a three-stage Tournament). */
+  poolsSwissSingle: formatOf('pools-swiss', 'single_elim'),
+  bracketOnly: formatOf('none', 'single_elim'),
+  /** Custom: a double elimination bracket from the start. */
+  bracketDouble: formatOf('none', 'double_elim'),
+} as const;
+
+/** Pools, then single elimination, in two pool rounds: `rounds` names the cut and the ranking. */
+export const withPoolRounds = (
+  rounds: Pick<E2EFormat, 'cuts' | 'ranking'> & { poolRounds: 2 | 3 },
+): E2EFormat => ({ ...FORMAT.poolsSingle, ...rounds });
+
 export interface BracketTournament {
   id: string;
   /** registrationId → the person behind it, for name assertions. */
@@ -161,7 +205,7 @@ export interface BracketTournament {
 export async function createBracketTournament(
   api: Api,
   eventId: string,
-  opts: { name: string; slug: string; fighters: Person[] },
+  opts: { name: string; slug: string; fighters: Person[]; format: E2EFormat },
 ): Promise<BracketTournament> {
   const tournament = await api.json<{ id: string }>(
     await api.post(`events/${eventId}/tournaments`, {
@@ -170,6 +214,7 @@ export async function createBracketTournament(
         slug: opts.slug,
         weapon: 'longsword',
         color: 'red',
+        format: opts.format,
       },
     }),
   );

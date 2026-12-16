@@ -1,6 +1,13 @@
 import { expect } from '@playwright/test';
 import { sleep, type Api } from './_api';
-import { createBracketTournament, scoreMatch, POINT_CAP, type Person } from './_bracket';
+import {
+  createBracketTournament,
+  FORMAT,
+  scoreMatch,
+  POINT_CAP,
+  type E2EFormat,
+  type Person,
+} from './_bracket';
 
 /**
  * Build and play a POOL phase over the real API.
@@ -64,12 +71,13 @@ export interface StandingsRow {
 export async function createPoolTournament(
   api: Api,
   eventId: string,
-  opts: { name: string; slug: string; fighters: Person[]; poolCount: number },
+  opts: { name: string; slug: string; fighters: Person[]; poolCount: number; format?: E2EFormat },
 ): Promise<PoolTournament> {
   const tournament = await createBracketTournament(api, eventId, {
     name: opts.name,
     slug: opts.slug,
     fighters: opts.fighters,
+    format: opts.format ?? FORMAT.poolsSingle,
   });
 
   await api.ok(

@@ -4,6 +4,7 @@ import { runContext } from './_context';
 import {
   apiFor,
   createBracketTournament,
+  FORMAT,
   ensureRoster,
   openForScoring,
   type Api,
@@ -135,6 +136,7 @@ test.describe('live control room', () => {
       name: `Live Board ${token}`,
       slug: `live-board-${token}`,
       fighters,
+      format: FORMAT.poolsSingle,
     });
     await api.ok(
       await api.post(`tournaments/${tournament.id}/generate-pools`, { data: { poolCount: 2 } }),

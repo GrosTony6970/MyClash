@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
-import { createBracketTournament, ensureRoster } from './_bracket';
+import { createBracketTournament, FORMAT, ensureRoster } from './_bracket';
 
 /**
  * What the schedule generator actually PROMISES (run with `E2E_SCHEDULE=1`).
@@ -112,6 +112,7 @@ test.describe('schedule', () => {
       name: `Schedule Cup ${token}`,
       slug: `sched-${token}`,
       fighters,
+      format: FORMAT.poolsSingle,
     });
     await api.ok(
       await api.post(`tournaments/${tournament.id}/generate-pools`, {

@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { runContext } from '../e2e/_context';
 import type { Api } from '../e2e/_api';
-import type { Person } from '../e2e/_bracket';
+import { withPoolRounds, type Person } from '../e2e/_bracket';
 import { createPoolTournament, playPoolPhase } from '../e2e/_pool';
 
 /**
@@ -23,11 +23,12 @@ export async function shootPoolRounds(
   await api.ok(
     await api.patch(`tournaments/${cup.id}`, {
       data: {
-        format: {
+        // The whole format (S3): a save sends every field.
+        format: withPoolRounds({
           poolRounds: 2,
-          cuts: [{ goOn: 8, by: 'overall' }],
+          cuts: [{ goOn: 8, by: 'overall', tiers: null }],
           ranking: 'last-round',
-        },
+        }),
       },
     }),
   );
@@ -64,11 +65,11 @@ async function shootPoolLevels(
     poolCount: 2,
   });
   const tiers = { lower: 6, back: { way: 'seats', seats: 2 } };
-  const format = {
+  const format = withPoolRounds({
     poolRounds: 2,
     cuts: [{ goOn: 6, by: 'overall', tiers }],
     ranking: 'last-round',
-  };
+  });
   await api.ok(await api.patch(`tournaments/${cup.id}`, { data: { format } }));
   await api.ok(
     await api.post(`tournaments/${cup.id}/pool-rounds/2/prepare`, {

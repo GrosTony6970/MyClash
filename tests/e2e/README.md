@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`68` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`69` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -144,6 +144,7 @@ the pass/fail record.
 | `66` | referee names arrive     | `E2E_CLEANUP`, `E2E_NAME_ARRIVALS`, `E2E_WORKER_CONTAINER`                                                                                                                                                               |
 | `67` | pool rounds              | `E2E_CLEANUP`, `E2E_POOL_ROUNDS`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`                                                                                                                                                      |
 | `68` | pool levels              | `E2E_CLEANUP`, `E2E_POOL_TIERS`, `E2E_PUBLIC_URL`                                                                                                                                                                        |
+| `69` | format cards             | `E2E_CLEANUP`, `E2E_FORMAT_CARDS`                                                                                                                                                                                        |
 
 </div>
 
@@ -1845,6 +1846,12 @@ to `test` after (deleted with `E2E_CLEANUP=1`).
 
 - **It needs the public site** (`E2E_PUBLIC_URL`).
 
+`E2E_FORMAT_CARDS=1 pnpm test:e2e:prod tests/e2e/69-format-cards.spec.ts` makes one Tournament per
+format card (S3) in the creation wizard, on a `club` Event of its own put back to `test` after
+(deleted with `E2E_CLEANUP=1`). For each card: the stored format is the card's, the phases it runs
+are generated (a bracket sent no type gets the format's own), one phase it does not run is refused
+409 `phase_not_in_format`, and that phase's page does not offer the Tournament.
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1940,6 +1947,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 66  | A referee whose name enters a bout      | `66-referee-names-arrive.spec.ts`   | opt-in (`E2E_NAME_ARRIVALS=1`); see above             |
 | 67  | Two pool rounds, settings to ranking    | `67-pool-rounds.spec.ts`            | opt-in (`E2E_POOL_ROUNDS=1`); see above               |
 | 68  | Two pool rounds with levels, to bracket | `68-pool-tiers.spec.ts`             | opt-in (`E2E_POOL_TIERS=1`); see above                |
+| 69  | Each format card, wizard to phases      | `69-format-cards.spec.ts`           | opt-in (`E2E_FORMAT_CARDS=1`); see above              |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key

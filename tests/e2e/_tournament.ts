@@ -3,6 +3,7 @@ import type { Api } from './_api';
 import {
   championOf,
   createBracketTournament,
+  FORMAT,
   ensurePersons,
   playDoubleElim,
   type Bracket,
@@ -72,6 +73,7 @@ export async function playTournamentToChampion(
     name: opts.name,
     slug: opts.slug,
     fighters,
+    format: FORMAT.bracketDouble,
   });
 
   await api.ok(

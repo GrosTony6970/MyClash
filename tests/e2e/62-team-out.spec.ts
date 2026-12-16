@@ -1,7 +1,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { apiFor, type Api } from './_api';
 import * as blind from './_blind';
-import { generateBracket, nextExchangeSequence, readBracket } from './_bracket';
+import { FORMAT, generateBracket, nextExchangeSequence, readBracket } from './_bracket';
 import { runContext } from './_context';
 import * as lineUp from './_line-up';
 import * as fighters from './_out-fighters';
@@ -333,7 +333,7 @@ test.describe('a team out of its Tournament', () => {
     const api = apiFor(request);
     const event = await blind.anOwnEvent(api, 'out-double');
     const six = await fighters.sixFighters(api, event.id);
-    const cup = await fighters.poolsFought(api, event.id, six, 'double');
+    const cup = await fighters.poolsFought(api, event.id, six, 'double', FORMAT.poolsDouble);
     await fighters.withdraw(api, cup.reg('Anna'));
     await generateBracket(api, cup.id, { ...OF_FOUR, phaseType: 'double_elim' });
     expect(await fighters.populate(api, cup)).toEqual({ Anna: 1, Ben: 2, Chloé: 3, Dan: 4 });

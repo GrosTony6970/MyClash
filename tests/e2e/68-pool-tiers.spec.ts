@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { apiFor, type Api } from './_api';
-import { generateBracket, readBracket } from './_bracket';
+import { generateBracket, readBracket, withPoolRounds } from './_bracket';
 import { seatedCount, seats } from './_bracket-fill';
 import { hideOwnEvents } from './_blind';
 import { runContext } from './_context';
@@ -31,11 +31,12 @@ const publicBase = (process.env.E2E_PUBLIC_URL ?? '').replace(/\/$/, '');
 
 const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase());
 
-const LEVELS = {
+// The whole format (S3): a save sends every field.
+const LEVELS = withPoolRounds({
   poolRounds: 2,
   cuts: [{ goOn: 6, by: 'overall', tiers: { lower: 6, back: { way: 'seats', seats: 2 } } }],
   ranking: 'last-round',
-};
+});
 
 test.describe(title, () => {
   test.skip(!POOL_TIERS, 'Fights a whole Tournament with levels; opt in with E2E_POOL_TIERS=1.');
@@ -101,7 +102,8 @@ test.describe(title, () => {
 async function setLevels(page: Page, api: Api, cup: RoundsCup): Promise<void> {
   const { orgSlug } = runContext();
   await page.goto(`/org/${orgSlug}/events/${cup.eventId}/tournaments/${cup.id}/settings#format`);
-  await page.getByRole('group', { name: 'Pool rounds' }).getByRole('radio', { name: '2' }).check();
+  // S3: two rounds are a card; the rounds line is Custom's alone.
+  await page.getByRole('radio', { name: /^Two pool rounds, then single elimination/ }).check();
   await page.getByRole('checkbox', { name: /Levels: those who do not go on/ }).check();
   await page.getByRole('spinbutton', { name: 'Upper level: Fighters' }).fill('6');
   await page.getByRole('spinbutton', { name: /Lower level: Fighters/ }).fill('6');

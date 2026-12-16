@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { apiFor, type Api } from './_api';
-import { generateBracket, readBracket } from './_bracket';
+import { generateBracket, readBracket, withPoolRounds } from './_bracket';
 import { seatedCount } from './_bracket-fill';
 import { hideOwnEvents } from './_blind';
 import { runContext } from './_context';
@@ -125,11 +125,11 @@ test.describe(title, () => {
   });
 });
 
-/** 1. The Format tab: two pool rounds, 8 go on, chosen overall. */
+/** 1. The Format tab: the card of two pool rounds (S3), 8 go on, chosen overall. */
 async function setTwoRounds(page: Page, api: Api, cup: RoundsCup): Promise<void> {
   const { orgSlug } = runContext();
   await page.goto(`/org/${orgSlug}/events/${cup.eventId}/tournaments/${cup.id}/settings#format`);
-  await page.getByRole('group', { name: 'Pool rounds' }).getByRole('radio', { name: '2' }).check();
+  await page.getByRole('radio', { name: /^Two pool rounds, then single elimination/ }).check();
   await page.getByRole('spinbutton', { name: /Fighters who go on/ }).fill('8');
   await page.getByRole('radio', { name: /Overall/ }).check();
   await page.getByRole('button', { name: 'Save changes' }).click();
@@ -139,12 +139,14 @@ async function setTwoRounds(page: Page, api: Api, cup: RoundsCup): Promise<void>
         (await api.json<{ format_json: unknown }>(await api.get(`tournaments/${cup.id}`)))
           .format_json,
     )
-    .toEqual({
-      poolRounds: 2,
-      // No levels (S2 part 3): the cut says so.
-      cuts: [{ goOn: 8, by: 'overall', tiers: null }],
-      ranking: 'last-round',
-    });
+    .toEqual(
+      withPoolRounds({
+        poolRounds: 2,
+        // No levels (S2 part 3): the cut says so.
+        cuts: [{ goOn: 8, by: 'overall', tiers: null }],
+        ranking: 'last-round',
+      }),
+    );
 }
 
 /**

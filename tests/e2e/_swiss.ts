@@ -1,6 +1,7 @@
 import { sleep, type Api } from './_api';
 import {
   createBracketTournament,
+  FORMAT,
   ensurePersons,
   POINT_CAP,
   scoreMatch,
@@ -350,6 +351,7 @@ export async function buildSwissTournament(
     name: `Swiss ${opts.key}`,
     slug: `swiss-${opts.key}-${Date.now().toString(36)}`,
     fighters: roster.slice(0, opts.count),
+    format: FORMAT.swissSingle,
   });
 
   const generated = await api.json<GeneratedSwiss>(

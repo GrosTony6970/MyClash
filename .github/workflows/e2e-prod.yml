@@ -113,6 +113,7 @@ jobs:
           E2E_BRACKET_FILL: '1' # 63 + 65
           E2E_POOL_ROUNDS: '1' # 67
           E2E_POOL_TIERS: '1' # 68
+          E2E_FORMAT_CARDS: '1' # 69 — ~20 s
           # 46 and 47 sign in as two personal accounts with claimed fighter
           # profiles. Absent these, both SKIP and name what is missing.
           E2E_FIGHTER_A_EMAIL: ${{ secrets.E2E_FIGHTER_A_EMAIL }}

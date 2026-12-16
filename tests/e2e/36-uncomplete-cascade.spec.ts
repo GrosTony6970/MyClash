@@ -3,6 +3,7 @@ import { runContext } from './_context';
 import {
   apiFor,
   createBracketTournament,
+  FORMAT,
   ensureRoster,
   nextExchangeSequence,
   readBracket,
@@ -72,6 +73,7 @@ async function buildBracket(api: Api, eventId: string, token: string) {
     name: `Uncomplete ${token}`,
     slug: `uncomplete-${token}`,
     fighters,
+    format: FORMAT.poolsSingle,
   });
   await api.ok(
     await api.post(`tournaments/${tournament.id}/generate-bracket`, {

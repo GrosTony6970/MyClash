@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { test, expect, type APIResponse, type Page } from '@playwright/test';
 import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
-import { createBracketTournament, ensureRoster, openForScoring, scoreMatch } from './_bracket';
+import {
+  createBracketTournament,
+  FORMAT,
+  ensureRoster,
+  openForScoring,
+  scoreMatch,
+} from './_bracket';
 
 /**
  * The referee's REAL login — a PIN on a shared tablet (run with `E2E_STAFF=1`).
@@ -219,6 +225,7 @@ test.describe('staff pad', () => {
       name: `Staff Pad Cup ${token}`,
       slug: `staff-pad-${token}`,
       fighters,
+      format: FORMAT.poolsSingle,
     });
     await api.ok(
       await api.post(`tournaments/${tournament.id}/generate-pools`, { data: { poolCount: 3 } }),
@@ -623,6 +630,7 @@ async function aLockingTournament(
     name: `Staff Lock Cup ${token}`,
     slug: `staff-lock-${token}`,
     fighters,
+    format: FORMAT.poolsSingle,
   });
   // Delay 0 so the very next scan locks it; pools only, so nothing else here
   // is affected.
@@ -683,6 +691,7 @@ async function anotherEventWithAMatch(
     name: `Staff Other Cup ${token}`,
     slug: `staff-other-${token}`,
     fighters,
+    format: FORMAT.poolsSingle,
   });
   await api.ok(
     await api.post(`tournaments/${tournament.id}/generate-pools`, { data: { poolCount: 1 } }),

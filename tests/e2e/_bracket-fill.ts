@@ -2,6 +2,7 @@ import { expect, type APIResponse } from '@playwright/test';
 import type { Api } from './_api';
 import {
   createBracketTournament,
+  FORMAT,
   ensureRoster,
   generateBracket,
   POINT_CAP,
@@ -9,6 +10,7 @@ import {
   scoreMatch,
   type Bracket,
   type BracketTournament,
+  type E2EFormat,
 } from './_bracket';
 import {
   createPoolTournament,
@@ -100,18 +102,23 @@ export async function aPoolCup(
   return cup;
 }
 
-/** Six (or `count`) of the same Fighters in a Tournament with no Pool, seeded in order. */
+/**
+ * Six (or `count`) of the same Fighters in a Tournament with no Pool, seeded in order. Its
+ * format runs a single elimination unless `format` says otherwise (S3).
+ */
 export async function aCupOfSix(
   api: Api,
   eventId: string,
   token: string,
   count = 6,
+  format: E2EFormat = FORMAT.poolsSingle,
 ): Promise<BracketTournament> {
   const fighters = await ensureRoster(api, eventId, FIGHTERS.slice(0, count));
   return createBracketTournament(api, eventId, {
     name: `Bracket size ${token}`,
     slug: `bracket-size-${token}`,
     fighters,
+    format,
   });
 }
 

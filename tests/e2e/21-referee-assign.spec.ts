@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
-import { createBracketTournament, ensureRoster, type Person } from './_bracket';
+import { createBracketTournament, FORMAT, ensureRoster, type Person } from './_bracket';
 
 /**
  * The rules the referee board is supposed to enforce (run with
@@ -103,6 +103,7 @@ test.describe('referee assignment', () => {
       name: `Referee Cup ${token}`,
       slug: `ref-${token}`,
       fighters,
+      format: FORMAT.poolsSingle,
     });
     await api.ok(
       await api.post(`tournaments/${tournament.id}/generate-pools`, { data: { poolCount: 1 } }),

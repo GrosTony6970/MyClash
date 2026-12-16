@@ -1,6 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { runContext } from './_context';
-import { apiFor, createBracketTournament, ensurePersons, POINT_CAP, scoreMatch } from './_bracket';
+import {
+  apiFor,
+  createBracketTournament,
+  FORMAT,
+  ensurePersons,
+  POINT_CAP,
+  scoreMatch,
+} from './_bracket';
 import {
   buildSwissTournament,
   readSwiss,
@@ -54,6 +61,7 @@ test.describe(SWISS ? 'Swiss seeding' : 'Swiss seeding (set E2E_SWISS=1 to run)'
       name: `Swiss pool-rank ${token}`,
       slug: `swiss-poolrank-${token}`,
       fighters,
+      format: FORMAT.poolsSwissSingle,
     });
 
     // ── No pool phase at all ────────────────────────────────────────────────
@@ -123,6 +131,7 @@ test.describe(SWISS ? 'Swiss seeding' : 'Swiss seeding (set E2E_SWISS=1 to run)'
       name: `Swiss by-rating ${token}`,
       slug: `swiss-byrating-${token}`,
       fighters,
+      format: FORMAT.swissSingle,
     });
 
     // The shared roster carries no HEMA ids, so coverage is 0% — which makes

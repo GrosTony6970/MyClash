@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import type { Api } from './_api';
 import {
   createBracketTournament,
+  FORMAT,
   ensureRoster,
   nextExchangeSequence,
   POINT_CAP,
@@ -90,6 +91,7 @@ export async function aRoundsCup(api: Api, token: string): Promise<RoundsCup> {
     name: `Rounds ${token}`,
     slug,
     fighters: roster,
+    format: FORMAT.poolsSingle,
   });
   const seedOf = new Map<string, number>();
   const nameOf = new Map<string, string>();

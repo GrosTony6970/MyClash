@@ -2,18 +2,12 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { test, expect, type Page } from '@playwright/test';
 import { runContext } from '../e2e/_context';
 import { apiFor, type Api } from '../e2e/_api';
-import {
-  createBracketTournament,
-  openForScoring,
-  readBracket,
-  scoreMatch,
-  type Person,
-} from '../e2e/_bracket';
-import { playTournamentToChampion } from '../e2e/_tournament';
+import { openForScoring, readBracket, scoreMatch, type Person } from '../e2e/_bracket';
 import { createPoolTournament, playPoolPhase, readPoolMatches } from '../e2e/_pool';
 import { shootPadStates } from './_pad-states';
 import { shootEventDay } from './_event-day';
 import { shootBeyond } from './_beyond';
+import { shootFormats } from './_formats';
 
 /**
  * The organiser guide's screenshots (its specs: docs/superpowers/archive/specs/*guide*).
@@ -360,33 +354,8 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     await shootBeyond(page, api, { eventId, people: roster.map(personOf), out: OUT });
 
     // ── Formats: a double elimination played through, and a Swiss round drawn ─
-    await playTournamentToChampion(api, eventId, {
-      name: 'Double Elimination Cup',
-      slug: `de-cup-${token}`,
-      fighters: fighters.slice(0, 8),
-    });
-    await page.goto(`${at}/bracket`, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'Double Elimination Cup' }).first().click();
-    await shot(page, '12-double-elim');
-
-    const swiss = await createBracketTournament(api, eventId, {
-      name: 'Swiss Cup',
-      slug: `swiss-cup-${token}`,
-      fighters: fighters.slice(0, 8),
-    });
-    await api.ok(
-      await api.post(`tournaments/${swiss.id}/generate-swiss`, {
-        data: { roundCount: 3, seedingStrategy: 'random' },
-      }),
-    );
-    await page.goto(`${at}/swiss`, { waitUntil: 'domcontentloaded' });
-    // A click before hydration does nothing, so click until the breadcrumb names
-    // the Swiss tournament too (its name then shows twice: chip + breadcrumb).
-    await expect(async () => {
-      await page.getByRole('button', { name: 'Swiss Cup' }).first().click();
-      await expect(page.getByText('Swiss Cup', { exact: true })).toHaveCount(2, { timeout: 2_000 });
-    }).toPass({ timeout: 30_000 });
-    await shot(page, '12-swiss');
+    const shoot = (name: string) => shot(page, name);
+    await shootFormats(page, api, { eventId, at, fighters, token, shoot });
   } finally {
     // A test Event may be hard-deleted with results in it (`allowsDirectHardDelete`).
     // Logged, not asserted, here: an assertion in `finally` would replace the

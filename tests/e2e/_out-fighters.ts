@@ -2,10 +2,12 @@ import { expect, type Page } from '@playwright/test';
 import type { Api } from './_api';
 import {
   createBracketTournament,
+  FORMAT,
   ensureRoster,
   readBracket,
   seedMap,
   type Bracket,
+  type E2EFormat,
   type Person,
 } from './_bracket';
 import { bracketPage } from './_bracket-seating';
@@ -84,13 +86,21 @@ async function settlePools(api: Api, tournament: PoolTournament): Promise<void> 
 }
 
 /** An individual Tournament of `people` in one Pool, every Pool bout settled by API. */
-export async function poolsFought(api: Api, eventId: string, people: Person[], key: string) {
+/** `format`: Pools, then single elimination unless a spec asks another bracket of it (S3). */
+export async function poolsFought(
+  api: Api,
+  eventId: string,
+  people: Person[],
+  key: string,
+  format: E2EFormat = FORMAT.poolsSingle,
+) {
   const token = `${key}-${Date.now().toString(36)}`;
   const tournament = await createPoolTournament(api, eventId, {
     name: `Out ${token}`,
     slug: `out-${token}`,
     fighters: people,
     poolCount: 1,
+    format,
   });
   await settlePools(api, tournament);
   const regOf = new Map(
@@ -109,6 +119,7 @@ export async function noPools(api: Api, eventId: string, people: Person[], key: 
     name: `Out ${token}`,
     slug: `out-${token}`,
     fighters: people,
+    format: FORMAT.poolsSingle,
   });
   return cupOf(tournament.id, tournament.personByRegistrationId);
 }

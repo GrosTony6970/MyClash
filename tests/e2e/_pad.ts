@@ -2,7 +2,13 @@ import { expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { runContext } from './_context';
 import type { Api } from './_api';
-import { createBracketTournament, ensurePersons, openForScoring, type Person } from './_bracket';
+import {
+  createBracketTournament,
+  FORMAT,
+  ensurePersons,
+  openForScoring,
+  type Person,
+} from './_bracket';
 
 /**
  * One bout to score against, and the reads of it: what the API-driven specs of
@@ -65,6 +71,7 @@ export async function aMatch(
     name: `Pad ${key}`,
     slug: `pad-${token}`,
     fighters: roster.slice(0, 2),
+    format: FORMAT.bracketDouble,
   });
 
   // pointCap must go through a PATCH: createTournament only started honouring

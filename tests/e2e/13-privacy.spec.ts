@@ -1,7 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
-import { createBracketTournament, ensurePersons, readBracket, scoreMatch } from './_bracket';
+import {
+  createBracketTournament,
+  FORMAT,
+  ensurePersons,
+  readBracket,
+  scoreMatch,
+} from './_bracket';
 import { parseCsvRows, readStoredZip } from './_bundle';
 
 /**
@@ -237,6 +243,7 @@ test.describe('privacy', () => {
       name: 'Privacy — deletion eligibility',
       slug: `e2e-privacy-t-${Date.now().toString(36)}`,
       fighters,
+      format: FORMAT.bracketDouble,
     });
 
     // A draft tournament with nothing played is not eligible: it is still a plan,

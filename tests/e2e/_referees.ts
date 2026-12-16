@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { sleep, type Api } from './_api';
 import {
   createBracketTournament,
+  FORMAT,
   ensureRoster,
   generateBracket,
   readBracket,
@@ -228,6 +229,7 @@ export async function aFilledCup(
     name: `Cup ${key}`,
     slug: `cup-${key}`,
     fighters,
+    format: FORMAT.poolsSingle,
   });
   await generateBracket(api, cup.id, { phaseType: 'single_elim', qualifyCount: size });
   await api.ok(await api.post(`tournaments/${cup.id}/populate-bracket`, { data: {} }));

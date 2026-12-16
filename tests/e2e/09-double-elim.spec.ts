@@ -3,6 +3,7 @@ import { runContext } from './_context';
 import {
   apiFor,
   createBracketTournament,
+  FORMAT,
   ensurePersons,
   grandFinalRound,
   personName,
@@ -436,6 +437,7 @@ async function build(api: Api, scenario: Scenario): Promise<Built> {
     name: `DE ${scenario.key}`,
     slug: `de-${scenario.key}-${token}`,
     fighters: roster.slice(0, scenario.fighters),
+    format: FORMAT.bracketDouble,
   });
 
   await api.ok(
