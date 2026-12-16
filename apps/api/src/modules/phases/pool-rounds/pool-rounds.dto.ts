@@ -58,6 +58,11 @@ export const drawRoundSchema = z
   .refine(oneSize, ONE_SIZE);
 export class DrawRoundDto extends createZodDto(drawRoundSchema) {}
 
-/** A reserve takes a seat of a pool round (S2 part 2, Task 13): the reserve the page offered. */
-export const replaceSeatSchema = z.object({ reserveId: z.uuid() }).strict();
+/**
+ * A reserve takes a seat of a pool round (S2 part 2, Task 13): the reserve the page offered; with
+ * `upId`, a move-up (S2 part 3, decision 59): that Lower Fighter takes the seat, the reserve hers.
+ */
+export const replaceSeatSchema = z
+  .object({ reserveId: z.uuid(), upId: z.uuid().optional() })
+  .strict();
 export class ReplaceSeatDto extends createZodDto(replaceSeatSchema) {}

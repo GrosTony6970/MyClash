@@ -13359,6 +13359,8 @@ export interface components {
     ReplaceSeatDto: {
       /** Format: uuid */
       reserveId: string;
+      /** Format: uuid */
+      upId?: string;
     };
     CreateMatchDto: {
       /** Format: uuid */

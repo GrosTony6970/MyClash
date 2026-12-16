@@ -3348,6 +3348,10 @@ export const organizer = {
       replaceNobody: 'Il ne reste personne pour prendre la place.',
       replaceRoundOver: 'Le tour est terminé : ses places ne passent plus à un remplaçant.',
       replaced: '{reserve} prend la place.',
+      replaceMoveUpBody:
+        '{up} monte de {upPool} et prend la place et les assauts de {name}. {reserve} (place {place}) prend la place et les assauts de {up} dans {upPool}. Pistes, heures et arbitres restent.',
+      replacedMoveUp:
+        '{up} monte ; {reserve} prend la place libérée dans la poule de niveau inférieur.',
       refusal: {
         round_not_over:
           "Le tour précédent n'est pas terminé : le tirage attend son dernier assaut.",
@@ -3375,6 +3379,15 @@ export const organizer = {
           "Un forfait ou un carton a été saisi à la main sur un assaut de ce combattant : annulez-le d'abord.",
         round_has_no_tiers:
           "Ce tour n'a pas de niveaux : il n'a pas de poules de niveau inférieur à dimensionner.",
+        move_up_gone:
+          "Le combattant du niveau inférieur n'a plus de place dans ce tour. Relisez le tour.",
+        move_up_taken: 'Le remplaçant est sorti du tournoi, ou a déjà une place dans ce tour.',
+        move_up_round_over: 'Le tour est terminé : ses places ne changent plus.',
+        move_up_started:
+          'Un assaut du combattant du niveau inférieur a commencé : il ne peut plus monter.',
+        move_up_forfeit_recorded:
+          "Un forfait ou un carton a été saisi à la main sur un assaut du combattant du niveau inférieur : annulez-le d'abord.",
+        move_up_not_tiers: 'Les niveaux de ces places ont changé entre-temps. Relisez le tour.',
         round_tiers_not_prepared:
           'Les niveaux de ce tour ont changé depuis sa préparation : préparez le tour à nouveau, puis tirez-le.',
         round_has_tiers:

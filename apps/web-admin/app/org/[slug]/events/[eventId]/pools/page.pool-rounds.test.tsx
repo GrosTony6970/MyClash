@@ -339,6 +339,37 @@ describe('round 2 drawn', () => {
     ]);
   });
 
+  // S2 part 3, decision 59: Ada's Upper seat; Cleo moves up from Pool 6, Eve takes her seat.
+  it.each([
+    ['en', 'Cleo moves up from Pool 6 into the seat and the bouts of Ada. Eve (place 7) takes'],
+    ['fr', 'Cleo monte de Pool 6 et prend la place et les assauts de Ada. Eve (place 7) prend'],
+  ] as const)('"Replace" names a move-up, and sends who moves up (%s)', async (locale, words) => {
+    const reserve = {
+      reserve: { entrantId: 'side-Eve', name: 'Eve', place: 7 },
+      moveUp: { entrantId: 'side-Cleo', name: 'Cleo', poolName: 'Pool 6' },
+      why: 'ok',
+    };
+    serve({ round2: DRAWN, reserve });
+    await openPage('round=2', locale);
+    const ada = [...container.querySelectorAll('[draggable]')].find((c) =>
+      c.textContent?.includes('Ada'),
+    )!;
+    const label = locale === 'en' ? 'Replace' : 'Remplacer';
+    await press([...ada.querySelectorAll('button')].find((b) => b.textContent === label)!);
+    expect(text()).toContain(words);
+    const confirm = [...document.body.querySelectorAll('[role="dialog"] button')].find(
+      (b) => b.textContent === label,
+    )!;
+    await press(confirm);
+    expect(sent()).toEqual([
+      [
+        'POST',
+        '/api/v1/pools/p2/members/side-Ada/replace',
+        { reserveId: 'side-Eve', upId: 'side-Cleo' },
+      ],
+    ]);
+  });
+
   it('"Replace" on a seat whose bout started says why, and sends nothing', async () => {
     serve({ round2: DRAWN, reserve: { reserve: null, why: 'started' } });
     await openPage('round=2');

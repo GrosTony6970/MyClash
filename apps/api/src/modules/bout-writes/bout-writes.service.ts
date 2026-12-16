@@ -128,7 +128,7 @@ export class BoutWritesService {
    * opponent who is out forfeits the new bout, so the reserve has the win (Review Focus 3).
    */
   async replaceSeat(poolId: string, entrantId: string, dto: ReplaceSeatDto, userId: string) {
-    const written = await this.reserves.replaceSeat(poolId, entrantId, dto.reserveId, userId);
+    const written = await this.reserves.replaceSeat(poolId, entrantId, dto, userId);
     const outFollowFailed = await this.followOut(
       `A reserve into Pool ${poolId}`,
       () => this.poolScope(poolId),

@@ -3376,6 +3376,10 @@ export const organizer = {
       replaceNobody: 'Nobody is left to take the seat.',
       replaceRoundOver: 'The round is over: its seats no longer go to a reserve.',
       replaced: '{reserve} takes the seat.',
+      /** S2 part 3, decision 59: an Upper seat goes to the best Lower Fighter, hers to the reserve. */
+      replaceMoveUpBody:
+        '{up} moves up from {upPool} into the seat and the bouts of {name}. {reserve} (place {place}) takes the seat and the bouts of {up} in {upPool}. Pistes, times and referees stay.',
+      replacedMoveUp: '{up} moves up; {reserve} takes the seat left in the Lower Pool.',
       refusal: {
         round_not_over: 'The round before is not over: the draw waits for its last bout.',
         tie_at_cut: 'Fighters are level for the last places: pick who goes on first.',
@@ -3397,6 +3401,13 @@ export const organizer = {
         seat_forfeit_recorded:
           'A forfeit or a card was recorded by hand on a bout of this Fighter: take it back first.',
         round_has_no_tiers: 'This round has no levels: it has no Lower Pools to size.',
+        move_up_gone: 'The Lower Fighter has no seat in the round any more. Read the round again.',
+        move_up_taken: 'The reserve is out of the Tournament, or already has a seat in the round.',
+        move_up_round_over: 'The round is over: its seats no longer change.',
+        move_up_started: 'A bout of the Lower Fighter has started: she can no longer move up.',
+        move_up_forfeit_recorded:
+          'A forfeit or a card was recorded by hand on a bout of the Lower Fighter: take it back first.',
+        move_up_not_tiers: 'The levels of these seats changed meanwhile. Read the round again.',
         round_tiers_not_prepared:
           'The levels of this round changed since it was prepared: prepare the round again, then draw.',
         round_has_tiers:

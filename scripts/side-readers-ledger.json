@@ -343,8 +343,8 @@
     },
     "apps/api/src/modules/phases/pool-rounds/reserve.service.ts": {
       "verdict": "individual-only",
-      "hits": 3,
-      "why": "S2 part 2: the reserve of a pool round reads the Registrations seated in it, and names a Registration in a Fighter's place; pool rounds are for individual Tournaments only (0313's `tournaments_team_one_pool_round`)"
+      "hits": 4,
+      "why": "S2 parts 2 and 3: the reserve of a pool round reads the Registrations seated in it (with their Pool's level), and names a Registration in a Fighter's place, or a Lower Fighter moving up; pool rounds are for individual Tournaments only (0313's `tournaments_team_one_pool_round`)"
     },
     "apps/api/src/modules/phases/pool-rounds/round-states.ts": {
       "verdict": "individual-only",
@@ -981,6 +981,11 @@
       "hits": 13,
       "why": "S2 part 3: 0319's `write_pool_round` again (a drawn bout's two Registrations written, a named bout read to replace it) and 0315's `prepare_pool_round` (bouts with no side), each now writing a Pool's tier; pool rounds are for individual Tournaments only (0313), so a round's bout names no team"
     },
+    "packages/db/migrations/0321_move_up_pool_seat.sql": {
+      "verdict": "individual-only",
+      "hits": 2,
+      "why": "S2 part 3: a move-up finds two Registrations' seats of a pool round and their Pools' levels, then hands both seats to 0316's `replace_pool_seat`; pool rounds are for individual Tournaments only (0313)"
+    },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
       "hits": 1,
@@ -1064,6 +1069,11 @@
       "verdict": "no-side-read",
       "hits": 8,
       "why": "probes 0311's note of a new name and 0317's `already_in_pool`: writes a bout's Registration sides and a team side, then reads the notes, never the sides"
+    },
+    "scripts/lib/pool-move-up-probe.mjs": {
+      "verdict": "individual-only",
+      "hits": 6,
+      "why": "the probe of a move-up in a pool round with levels (0321) seats Registrations and reads the Registrations its bouts were given; pool rounds are for individual Tournaments only"
     },
     "scripts/lib/pool-round-draw-names-probe.mjs": {
       "verdict": "individual-only",

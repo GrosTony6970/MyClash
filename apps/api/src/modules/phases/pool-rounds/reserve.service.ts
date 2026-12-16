@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { PoolRound } from '@myclash/types/tournament-format';
+import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import { insertAuditLog } from '../../../common/audit-log';
 import { databaseFailed } from '../../../common/database-failed';
 // Value imports ON PURPOSE: `import type` erases the DI metadata Nest needs.
@@ -20,7 +20,19 @@ type Held = 'round_over' | 'started' | 'forfeit_recorded';
 export interface ReserveAnswer {
   /** The next Fighter of the ranking after the round before, still in, with no seat in the round. */
   reserve: { entrantId: string; name: string; place: number } | null;
+  /**
+   * An Upper seat of a round with levels (S2 part 3, decision 59): the best Lower Fighter, still in,
+   * whose seat may change, moves up into it, and `reserve` takes her Lower seat. Null otherwise, and
+   * when every Lower Fighter's bouts started: then `reserve` takes the Upper seat (call 6).
+   */
+  moveUp: { entrantId: string; name: string; poolName: string } | null;
   why: 'ok' | Held | 'nobody_left';
+}
+
+/** Who takes the seat: the reserve, and with a move-up the Lower Fighter who moves up. */
+export interface SeatChoice {
+  reserveId: string;
+  upId?: string;
 }
 
 /** The seat's Pool: its phase, round and Tournament. */
@@ -29,6 +41,8 @@ interface SeatPool {
   phaseId: string;
   round: PoolRound;
   tournamentId: string;
+  /** Its level (0320); null in a round without levels. */
+  tier: PoolTier | null;
 }
 
 /** `replace_pool_seat`'s refusals, as the API answers them (409). */
@@ -50,6 +64,31 @@ const REFUSALS: Record<string, { code: string; message: string }> = {
     code: 'seat_forfeit_recorded',
     message:
       'A forfeit or a card was recorded by hand on a bout of this Fighter: take it back first.',
+  },
+  // A move-up's first step, the Lower Fighter's seat to the reserve (`move_up_pool_seat`, 0321).
+  up_gone: {
+    code: 'move_up_gone',
+    message: 'The Lower Fighter has no seat in the round any more.',
+  },
+  up_taken: {
+    code: 'move_up_taken',
+    message: 'The reserve is out of the Tournament, or already has a seat in the round.',
+  },
+  up_round_over: {
+    code: 'move_up_round_over',
+    message: 'The round is over: its seats no longer change.',
+  },
+  up_started: {
+    code: 'move_up_started',
+    message: 'A bout of the Lower Fighter has started: she can no longer move up.',
+  },
+  up_forfeit_recorded: {
+    code: 'move_up_forfeit_recorded',
+    message: 'A forfeit or a card was recorded by hand on a bout of the Lower Fighter.',
+  },
+  not_tiers: {
+    code: 'move_up_not_tiers',
+    message: 'A move-up takes an Upper seat for a Lower Fighter: the levels no longer fit.',
   },
 };
 
@@ -79,35 +118,42 @@ export class ReserveService {
   async reserveOf(poolId: string, entrantId: string): Promise<ReserveAnswer> {
     const db = this.supabase.service;
     const seat = await seatPoolOf(db, poolId);
-    const [held, reserve] = await Promise.all([
+    const [held, next] = await Promise.all([
       refusalOf(db, seat.phaseId, entrantId),
       this.nextReserve(seat),
     ]);
-    if (held) return { reserve, why: held };
-    return reserve ? { reserve, why: 'ok' } : { reserve: null, why: 'nobody_left' };
+    if (held) return { ...next, why: held };
+    return next.reserve
+      ? { ...next, why: 'ok' }
+      : { reserve: null, moveUp: null, why: 'nobody_left' };
   }
 
-  /** The seat goes to `reserveId`, under the round's lock; a refusal is a 409 by name. */
-  async replaceSeat(poolId: string, entrantId: string, reserveId: string, userId?: string) {
+  /**
+   * The seat goes to `reserveId`, or with `upId` to that Lower Fighter, whose Lower seat goes to
+   * `reserveId` (a move-up, one write: both or neither), under the round's lock; a refusal is a 409
+   * by name. Everyone whose seat changed is told her Pool (call 9; the move-up's two).
+   */
+  async replaceSeat(poolId: string, entrantId: string, choice: SeatChoice, userId?: string) {
     const db = this.supabase.service;
     const seat = await seatPoolOf(db, poolId);
     const rules = await matchRulesetForTournament(db, seat.tournamentId);
-    // The seats before: the reserve, who went in, is told her Pool (call 9); the others kept theirs.
     const before = await seatWordsOf(db, seat.phaseId);
-    const { data, error } = await db.rpc('replace_pool_seat', {
+    const call = choice.upId === undefined ? 'replace_pool_seat' : 'move_up_pool_seat';
+    const { data, error } = await db.rpc(call, {
       p_phase: seat.phaseId,
       p_out: entrantId,
-      p_in: reserveId,
+      ...(choice.upId === undefined ? {} : { p_up: choice.upId }),
+      p_in: choice.reserveId,
       p_match_rules: rules.match_rules_id,
     });
-    if (error) throw databaseFailed('the call of replace_pool_seat', error);
+    if (error) throw databaseFailed(`the call of ${call}`, error);
     if (data !== 'done') {
       const refusal = REFUSALS[String(data)];
-      if (!refusal) throw new Error(`replace_pool_seat answered ${String(data)}`);
+      if (!refusal) throw new Error(`${call} answered ${String(data)}`);
       throw new ConflictException(refusal);
     }
     await restampAfterInsert(db, { tournamentId: seat.tournamentId }, this.logger);
-    await this.audit(seat, entrantId, reserveId, userId);
+    await this.audit(seat, entrantId, choice, userId);
     if (this.scheduler) {
       const deps = {
         db,
@@ -116,32 +162,51 @@ export class ReserveService {
       };
       tellRoundDrawnLater(deps, seat.phaseId, before);
     }
-    return { poolId, round: seat.round, entrantId, reserveId };
+    return { poolId, round: seat.round, entrantId, ...choice };
   }
 
-  private async nextReserve(seat: SeatPool): Promise<ReserveAnswer['reserve']> {
+  private async nextReserve(seat: SeatPool): Promise<Omit<ReserveAnswer, 'why'>> {
     const db = this.supabase.service;
-    const [after, out, seated] = await Promise.all([
+    const [after, out, seats] = await Promise.all([
       this.rounds.rankingAfter(seat.tournamentId, (seat.round - 1) as PoolRound),
       outSinceByEntrantOf(db, seat.tournamentId, 'individual'),
-      seatedIn(db, seat.phaseId),
+      seatsIn(db, seat.phaseId),
     ]);
     // Only a Fighter of the round before, as `roundCut` reads it: under "score first" one cut
     // earlier may rank above them, and the draw would never have picked her.
     const next = after.rows.find(
       (row) =>
-        row.lastRound === seat.round - 1 && !out.has(row.entrantId) && !seated.has(row.entrantId),
+        row.lastRound === seat.round - 1 && !out.has(row.entrantId) && !seats.has(row.entrantId),
     );
-    return next ? { entrantId: next.entrantId, name: next.displayName, place: next.rank } : null;
+    const reserve = next
+      ? { entrantId: next.entrantId, name: next.displayName, place: next.rank }
+      : null;
+    if (seat.tier !== 'upper' || reserve === null) return { reserve, moveUp: null };
+    // The best Lower Fighter in line, still in, whose seat may change (decision 59).
+    for (const row of after.rows) {
+      const lower = seats.get(row.entrantId);
+      if (lower?.tier !== 'lower' || out.has(row.entrantId)) continue;
+      if ((await refusalOf(db, seat.phaseId, row.entrantId)) !== null) continue;
+      const moveUp = { entrantId: row.entrantId, name: row.displayName, poolName: lower.poolName };
+      return { reserve, moveUp };
+    }
+    return { reserve, moveUp: null };
   }
 
-  private async audit(seat: SeatPool, entrantId: string, reserveId: string, userId?: string) {
+  private async audit(seat: SeatPool, entrantId: string, choice: SeatChoice, userId?: string) {
+    const moved = choice.upId !== undefined;
     const { error } = await insertAuditLog(this.supabase.service, {
       actorUserId: userId ?? null,
-      action: 'pool.seat_replaced',
+      action: moved ? 'pool.seat_moved_up' : 'pool.seat_replaced',
       entityType: 'pool',
       entityId: seat.poolId,
-      payload: { phaseId: seat.phaseId, round: seat.round, out: entrantId, in: reserveId },
+      payload: {
+        phaseId: seat.phaseId,
+        round: seat.round,
+        out: entrantId,
+        ...(moved ? { up: choice.upId } : {}),
+        in: choice.reserveId,
+      },
     });
     if (error)
       this.logger.warn(`No audit row for the reserve of Pool ${seat.poolId}: ${error.message}`);
@@ -152,13 +217,14 @@ export class ReserveService {
 async function seatPoolOf(db: SupabaseClient, poolId: string): Promise<SeatPool> {
   const { data, error } = await db
     .from('pools')
-    .select('id, phase_id, phases!inner(round, tournament_id)')
+    .select('id, phase_id, tier, phases!inner(round, tournament_id)')
     .eq('id', poolId)
     .maybeSingle();
   if (error) throw databaseFailed('the read of pools', error);
   if (!data) throw new NotFoundException(`Pool ${poolId} not found`);
   const row = data as unknown as {
     phase_id: string;
+    tier: PoolTier | null;
     phases: { round: number | null; tournament_id: string };
   };
   const round = (row.phases.round ?? 1) as PoolRound;
@@ -168,7 +234,13 @@ async function seatPoolOf(db: SupabaseClient, poolId: string): Promise<SeatPool>
       message: 'A reserve takes a seat of pool round 2 or 3: round 1 has no ranking before it.',
     });
   }
-  return { poolId, phaseId: row.phase_id, round, tournamentId: row.phases.tournament_id };
+  return {
+    poolId,
+    phaseId: row.phase_id,
+    round,
+    tournamentId: row.phases.tournament_id,
+    tier: row.tier ?? null,
+  };
 }
 
 const HELD: readonly unknown[] = ['round_over', 'started', 'forfeit_recorded'];
@@ -187,16 +259,25 @@ async function refusalOf(db: SupabaseClient, phaseId: string, entrantId: string)
   return data as Held;
 }
 
-/** The Registrations seated in one pool round. */
-async function seatedIn(db: SupabaseClient, phaseId: string): Promise<Set<string>> {
+/** The Registrations seated in one pool round, each with her Pool's level and name. */
+async function seatsIn(
+  db: SupabaseClient,
+  phaseId: string,
+): Promise<Map<string, { tier: PoolTier | null; poolName: string }>> {
   const { data, error } = await db
     .from('pool_members')
-    .select('registration_id, pools!inner(phase_id)')
+    .select('registration_id, pools!inner(phase_id, tier, name)')
     .eq('pools.phase_id', phaseId);
   if (error) throw databaseFailed('the read of pool_members', error);
-  return new Set(
-    ((data ?? []) as Array<{ registration_id: string | null }>)
-      .map((row) => row.registration_id)
-      .filter((id): id is string => id !== null),
+  const rows = (data ?? []) as unknown as Array<{
+    registration_id: string | null;
+    pools: { tier: PoolTier | null; name: string };
+  }>;
+  return new Map(
+    rows.flatMap((row) =>
+      row.registration_id === null
+        ? []
+        : [[row.registration_id, { tier: row.pools.tier ?? null, poolName: row.pools.name }]],
+    ),
   );
 }

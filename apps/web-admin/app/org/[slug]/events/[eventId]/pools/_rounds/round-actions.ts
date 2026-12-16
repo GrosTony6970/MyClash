@@ -82,6 +82,12 @@ const REFUSALS: Readonly<Record<string, string>> = {
   seat_started: 'organizer.pools.rounds.refusal.seat_started',
   seat_forfeit_recorded: 'organizer.pools.rounds.refusal.seat_forfeit_recorded',
   round_has_no_tiers: 'organizer.pools.rounds.refusal.round_has_no_tiers',
+  move_up_gone: 'organizer.pools.rounds.refusal.move_up_gone',
+  move_up_taken: 'organizer.pools.rounds.refusal.move_up_taken',
+  move_up_round_over: 'organizer.pools.rounds.refusal.move_up_round_over',
+  move_up_started: 'organizer.pools.rounds.refusal.move_up_started',
+  move_up_forfeit_recorded: 'organizer.pools.rounds.refusal.move_up_forfeit_recorded',
+  move_up_not_tiers: 'organizer.pools.rounds.refusal.move_up_not_tiers',
   round_tiers_not_prepared: 'organizer.pools.rounds.refusal.round_tiers_not_prepared',
   // Add Pool (`phases.service.ts`, read by the page's Add Pool through `refusalSentence`).
   round_has_tiers: 'organizer.pools.rounds.refusal.round_has_tiers',

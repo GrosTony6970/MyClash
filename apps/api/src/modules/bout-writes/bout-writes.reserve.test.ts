@@ -46,9 +46,21 @@ describe('a reserve into a seat of round 2, then the follow of those who are out
       ...written,
       outFollowFailed: false,
     });
-    expect(reserves.replaceSeat.mock.calls).toEqual([['pool-5', 'ann', 'cleo', 'u-1']]);
+    expect(reserves.replaceSeat.mock.calls).toEqual([['pool-5', 'ann', DTO, 'u-1']]);
     expect(follow.followOutFighters.mock.calls).toEqual([['t-1', { userId: 'u-1' }]]);
     expect(follow.followOutTeams).not.toHaveBeenCalled();
+  });
+
+  // S2 part 3, decision 59: Cleo moves up from the Lower Pool 6, Eve takes her seat there. The
+  // follow is the Tournament's, so an out opponent in Pool 6 forfeits Eve's new bout too.
+  it('a move-up hands the Lower Fighter on, and follows the whole Tournament', async () => {
+    const moveUp = { reserveId: 'eve', upId: 'cleo' };
+    const { boutWrites, follow, reserves } = world(async () => ({ poolId: 'pool-5', ...moveUp }));
+
+    await boutWrites.replaceSeat('pool-5', 'ann', moveUp, 'u-1');
+
+    expect(reserves.replaceSeat.mock.calls).toEqual([['pool-5', 'ann', moveUp, 'u-1']]);
+    expect(follow.followOutFighters.mock.calls).toEqual([['t-1', { userId: 'u-1' }]]);
   });
 
   it('a Replace refused follows nothing', async () => {
