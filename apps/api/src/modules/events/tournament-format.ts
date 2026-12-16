@@ -141,17 +141,26 @@ async function assertKeepsPhases(
   });
 }
 
+/** The refusal of a format change on an ended Tournament (ruling 77). */
+export const tournamentCompleted = () =>
+  new ConflictException({
+    code: 'tournament_completed',
+    message: 'This tournament has ended. Set it back to running first.',
+  });
+
 /**
  * The `format_json` column of a save that sends `sent`; none when it sends none or the same format.
- * Throws 409 when it changes the cut of a round whose next round is drawn, or the card once a bout
- * of round 2 started.
+ * Throws 409 when the Tournament as read is completed (ruling 77: the STORED status decides, so a
+ * save that also sets it running is refused too), when it changes the cut of a round whose next
+ * round is drawn, or the card once a bout of round 2 started.
  */
 export async function formatColumnOfSave(
   db: SupabaseClient,
-  tournamentId: string,
-  stored: unknown,
+  row: { id: string; status: unknown; format_json: unknown },
   sent: TournamentFormat | undefined,
 ): Promise<Record<string, unknown>> {
+  const tournamentId = row.id;
+  const stored = row.format_json;
   if (sent === undefined) return {};
   // A damaged stored format (ruling 69) is replaced whole: every part counts as changed.
   const read = formatOrDamaged(stored);
@@ -168,6 +177,7 @@ export async function formatColumnOfSave(
     before.poolSize === sent.poolSize &&
     before.bracketSize === sent.bracketSize;
   if (unchanged) return {};
+  if (row.status === 'completed') throw tournamentCompleted();
   if (partsChanged) await assertKeepsPhases(db, tournamentId, sent);
   const rounds = await poolPhasesOf(db, tournamentId);
   for (const at of cutsChanged) {

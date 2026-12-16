@@ -65,6 +65,8 @@ const KIND_REFUSALS: RefusalKeys = {
     // A change of the format a drawn round or a started bout of round 2 settled (`tournament-format.ts`).
     format_round_drawn: 'organizer.tournaments.poolRounds.refusal.roundDrawn',
     ranking_card_settled: 'organizer.tournaments.poolRounds.refusal.cardSettled',
+    // An ended Tournament's format is locked (ruling 77): the race of the auto-finish.
+    tournament_completed: 'organizer.tournaments.formatCards.refusal.completed',
     // The default team size against the size rule, said from the Tournament tab's side (slice 7a, Call 39).
     team_default_size_outside_rule: DEFAULT_SIZE_BASICS,
   },

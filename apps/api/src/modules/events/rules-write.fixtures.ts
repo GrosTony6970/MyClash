@@ -221,6 +221,8 @@ export interface HarnessOptions {
   /** The status settle and the label reader of an audited forfeit rules change (5b). */
   fighterStatus?: unknown;
   labels?: unknown;
+  /** The auto-finish a format save asks (S4, ruling 81). */
+  completion?: unknown;
 }
 
 export function harness(
@@ -249,6 +251,7 @@ export function harness(
     rulesHash,
     options.fighterStatus as never,
     options.labels as never,
+    options.completion as never,
   );
   /** The rules the move wrote: the PATCH's own update, or what the re-pin sent the database. */
   const written = (): Row | undefined =>

@@ -14,6 +14,20 @@ import { useDirtyReport } from '../_shared/useSavedSnapshot';
 
 const apiUrl = getPublicApiUrl();
 
+interface VenuesEditorProps {
+  tournamentId: string;
+  eventId: string;
+  /**
+   * The server refuses the save and the three moves: the Event is archived, or the reader is
+   * below admin (ruling 101).
+   */
+  readOnly: boolean;
+  /** Why, the sentence the closed Save carries. */
+  readOnlyWhy: string | undefined;
+  /** A pick not saved yet (O15): the settings page asks before it is lost. */
+  onDirtyChange?: (dirty: boolean) => void;
+}
+
 /**
  * The settings Format tab: the format's card and its parts (`FormatFields`), then the venue of each
  * phase it uses (`PhaseVenuePicks`), both shared with the wizard's Format step. One Save: the format, then
@@ -27,19 +41,7 @@ export function TournamentVenuesEditor({
   readOnly,
   readOnlyWhy,
   onDirtyChange,
-}: {
-  tournamentId: string;
-  eventId: string;
-  /**
-   * The server refuses the save and the three moves: the Event is archived, or the reader is
-   * below admin (ruling 101).
-   */
-  readOnly: boolean;
-  /** Why, the sentence the closed Save carries. */
-  readOnlyWhy: string | undefined;
-  /** A pick not saved yet (O15): the settings page asks before it is lost. */
-  onDirtyChange?: (dirty: boolean) => void;
-}) {
+}: VenuesEditorProps) {
   const { t } = useI18n();
   const { phases, format, savable, save, ...shows } = useFormatTab(tournamentId, eventId);
   useDirtyReport(phases.dirty || format.dirty, onDirtyChange);
@@ -49,17 +51,24 @@ export function TournamentVenuesEditor({
       <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
         {t('organizer.tournaments.settings.tabs.format')}
       </h2>
-      <fieldset disabled={readOnly} className="min-w-0">
+      {format.completed && (
+        <p role="status" className="rounded-md border border-border bg-background p-3 text-sm">
+          {t('organizer.tournaments.formatCards.refusal.completed')}
+        </p>
+      )}
+      <fieldset disabled={readOnly || format.completed} className="min-w-0">
         <FormatFields format={format} />
       </fieldset>
       <p className="text-sm text-muted">{t('organizer.tournaments.venuesEditor.help')}</p>
       <PhaseVenuePicks phases={phases} uses={shows.uses} rounds={shows.rounds} />
-      <SaveButton
-        saving={phases.saving || format.saving}
-        closed={!savable || readOnly}
-        why={readOnlyWhy}
-        onSave={save}
-      />
+      {!format.completed && (
+        <SaveButton
+          saving={phases.saving || format.saving}
+          closed={!savable || readOnly}
+          why={readOnlyWhy}
+          onSave={save}
+        />
+      )}
       <MoveNow
         tournamentId={tournamentId}
         saved={phases.saved}

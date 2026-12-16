@@ -139,7 +139,7 @@ import { seatWeaponsColumnOf } from './seat-weapons';
 import { assertTeamRulesFit } from '../teams/composition/rules-fit';
 import { compositionCountsOf } from '../teams/composition/composition-counts';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
-import { formatColumnOfSave } from './tournament-format';
+import { formatColumnOfSave, tournamentCompleted } from './tournament-format';
 import { phasesOfRead } from './tournament-phases';
 import {
   formatOrDamaged,
@@ -3478,15 +3478,12 @@ export class EventsService {
       updates,
       kindColumnsOfSave(currentJson['entrant_kind'], dto, currentJson['format_json']),
     );
-    Object.assign(
-      updates,
-      await formatColumnOfSave(
-        this.supabase.service,
-        tournamentId,
-        currentJson['format_json'],
-        dto.format,
-      ),
+    const formatColumn = await formatColumnOfSave(
+      this.supabase.service,
+      { id: tournamentId, status: currentJson['status'], format_json: currentJson['format_json'] },
+      dto.format,
     );
+    Object.assign(updates, formatColumn);
     Object.assign(
       updates,
       await seatWeaponsColumnOf(this.supabase.service, currentJson['seat_weapons'], dto),
@@ -3623,7 +3620,8 @@ export class EventsService {
     // The fingerprint rides in the save's own write, so a ceremony landing in between is refused
     // by the condition below rather than overwritten by a stale hash.
     if (scoringChanged) await this.hashIntoSave(currentJson, updates, penaltyChanged);
-    const data = await this.writeTournamentSave(currentJson, updates);
+    const formatChanged = 'format_json' in formatColumn;
+    const data = await this.writeTournamentSave(currentJson, updates, formatChanged);
     // The pair moved: its version is pinned now, as a create pins it.
     if (codeChanged || versionChanged) await this.freezePairOf({ ...currentJson, ...updates });
     // Freeze the newly-pinned penalty ruleset's current version (best-effort).
@@ -3632,6 +3630,7 @@ export class EventsService {
     }
     const before = current as { id: string; event_id: string; status: string };
     await this.afterTournamentStatus(before, dto.status);
+    if (formatChanged) await this.settleAfterFormatSave(tournamentId);
     // The bouts not yet started follow (operator, 2026-10-11). Also when the
     // PATCH names the ruleset the Tournament already has: a second send of the
     // same form then repairs a restamp that failed. LAST: it can throw, and
@@ -3767,17 +3766,24 @@ export class EventsService {
    * The save's one write. A save that changes a rules column's value is written only on the row it
    * read (`updated_at`): a change landing in between (a ceremony, another organiser's save) makes it
    * 409 `rules_changed_since_read` instead of being overwritten. Any other save writes as before.
+   *
+   * A save that changes the format is written only on a row not completed (ruling 77): the last bout
+   * can end the Tournament between the read and the write. Then it writes nothing, and answers the
+   * same 409 `tournament_completed` as a save that read it completed, before any other answer.
    */
   private async writeTournamentSave(
     read: Record<string, unknown>,
     updates: Record<string, unknown>,
+    formatChanged = false,
   ): Promise<Record<string, unknown>> {
     const conditional = changesRulesColumn(read, updates);
     let query = this.supabase.service.from('tournaments').update(updates).eq('id', read['id']);
     if (conditional) query = query.eq('updated_at', read['updated_at']);
+    if (formatChanged) query = query.neq('status', 'completed');
     const { data, error } = await query.select('*').maybeSingle();
     if (error) throw entrantKindRefusal(error) ?? databaseFailed('the write of tournaments', error);
     if (data) return data as Record<string, unknown>;
+    if (formatChanged && (await this.isCompleted(String(read['id'])))) throw tournamentCompleted();
     if (conditional) {
       throw new ConflictException({
         code: RULES_CHANGE_CODES.changedSinceRead,
@@ -3786,6 +3792,36 @@ export class EventsService {
       });
     }
     throw new NotFoundException(`Tournament ${String(read['id'])} not found`);
+  }
+
+  private async isCompleted(tournamentId: string): Promise<boolean> {
+    const { data, error } = await this.supabase.service
+      .from('tournaments')
+      .select('id, status')
+      .eq('id', tournamentId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of tournaments', error);
+    return (data as { status?: string } | null)?.status === 'completed';
+  }
+
+  /**
+   * A format save may end the Tournament (ruling 81): "Pools, then bracket" changed to "Pools only"
+   * with the Pools over ends it, its places appear, and "results published" goes out, as after a
+   * last bout. Then the race the save's guard cannot see: an auto-finish that read the old format
+   * and wrote its end after the save's guard. A completed Tournament runs again unless the new
+   * format's last part is over. Logged on failure, never failing the save already written.
+   */
+  private async settleAfterFormatSave(tournamentId: string): Promise<void> {
+    try {
+      await this.tournamentCompletion?.settleAfterBout(tournamentId);
+      await this.tournamentCompletion?.reopenUnlessOver(tournamentId);
+    } catch (err) {
+      this.logger.warn(
+        `Tournament completion after a format save of ${tournamentId} failed: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
   }
 
   /**

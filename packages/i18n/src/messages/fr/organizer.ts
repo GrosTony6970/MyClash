@@ -1021,6 +1021,7 @@ export const organizer = {
       refusal: {
         dropsPhase:
           "Ce tournoi a une phase que ce format ne prévoit pas. Supprimez d'abord la phase, ou gardez un format qui la prévoit.",
+        completed: "Ce tournoi est terminé. Remettez-le en cours d'abord.",
       },
       notInFormat: {
         pool: "Le format de ce tournoi n'a pas de poules. Ajoutez-les d'abord au format.",

@@ -1018,6 +1018,8 @@ export const organizer = {
       refusal: {
         dropsPhase:
           'This tournament has a phase this format does not run. Delete the phase first, or keep a format with it.',
+        // An ended Tournament's format is locked (S4, ruling 77).
+        completed: 'This tournament has ended. Set it back to running first.',
       },
       // A phase the format does not run, asked for on the Pools, Bracket or Swiss page (S3).
       notInFormat: {

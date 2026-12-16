@@ -61,6 +61,8 @@ async function readFormat(tournamentId: string) {
   if (!damaged && !rounds.ok) return null;
   return {
     team: tournament.data['entrant_kind'] === 'team',
+    // Ruling 77: an ended Tournament's format is locked; the tab says so before any Save.
+    completed: tournament.data['status'] === 'completed',
     // Ruling 69: a damaged one starts from the default; nothing is stored until she saves.
     format: damaged ? DEFAULT_FORMAT : stored,
     saved: damaged ? null : stored,
@@ -92,6 +94,8 @@ export function useTournamentFormat(tournamentId: string) {
     format: read.format,
     phases: read.phases,
     closed: read.closed,
+    /** The Tournament has ended (ruling 77): its format is locked, the tab offers no Save. */
+    completed: read.completed,
     /** The stored format cannot be read (ruling 69): the form says so, and a save replaces it. */
     damaged: read.status === 'ready' && read.saved === null,
     dirty: read.status === 'ready' && !sameFormat(read.format, read.saved),
@@ -155,6 +159,8 @@ function useFormatSend(tournamentId: string, read: ReturnType<typeof useFormatRe
       void refetchEvents();
       return true;
     }
+    // The Tournament ended meanwhile (ruling 77): the tab locks as if it had read it ended.
+    if (r.kind === 'http' && r.code === 'tournament_completed') read.setCompleted(true);
     // A phase made meanwhile: the cards and the next Save follow it without a reload.
     read.setPhases((now) => phasesAfterRefusal(now, r));
     const message = refusalOf(r, t);
@@ -174,6 +180,7 @@ const refusalOf = (r: ApiFailure, t: Translator) =>
 function useFormatRead(tournamentId: string) {
   const [status, setStatus] = useState<Status>('loading');
   const [team, setTeam] = useState(false);
+  const [completed, setCompleted] = useState(false);
   const [format, setFormat] = useState<TournamentFormat>(DEFAULT_FORMAT);
   // Null: the stored format is damaged (ruling 69); any format differs from it.
   const [saved, setSaved] = useState<TournamentFormat | null>(DEFAULT_FORMAT);
@@ -187,6 +194,7 @@ function useFormatRead(tournamentId: string) {
       if (at !== latest.current) return;
       if (!answer) return setStatus('failed');
       setTeam(answer.team);
+      setCompleted(answer.completed);
       setFormat(answer.format);
       setSaved(answer.saved);
       setPhases(answer.phases);
@@ -199,7 +207,20 @@ function useFormatRead(tournamentId: string) {
     setStatus('loading');
     read();
   };
-  return { status, team, format, setFormat, saved, setSaved, phases, setPhases, closed, reload };
+  return {
+    status,
+    team,
+    completed,
+    setCompleted,
+    format,
+    setFormat,
+    saved,
+    setSaved,
+    phases,
+    setPhases,
+    closed,
+    reload,
+  };
 }
 
 export type TournamentFormatState = ReturnType<typeof useTournamentFormat>;
