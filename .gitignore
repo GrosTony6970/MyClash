@@ -40,6 +40,8 @@ node_modules/
 .pnpm-store/
 .turbo/
 dist/
+# packages/i18n's test run compiles its tests here, apart from the dist other workspaces import.
+dist-test/
 build/
 .next/
 # Written by every `next dev`, `next build` and `next typegen`; `next dev` points it at

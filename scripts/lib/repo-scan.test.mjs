@@ -56,6 +56,7 @@ test('excludes build output, tool caches and test artefacts', () => {
     'build',
     'coverage',
     'dist',
+    'dist-test',
     'node_modules',
     'playwright-report',
     'test-results',

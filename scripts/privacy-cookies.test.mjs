@@ -24,7 +24,7 @@ const PAGES = [
 ];
 const CODE_COOKIE = /['"](mc_[a-z_]+|sb-(?:access|refresh)-token)['"]/g;
 const EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.mjs', '.cjs']);
-const SKIP_DIRS = new Set(['node_modules', 'dist', '.next', '.turbo', 'coverage']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-test', '.next', '.turbo', 'coverage']);
 
 /**
  * Cookies whose name the walk cannot see: a library writes them under a name we hand it in

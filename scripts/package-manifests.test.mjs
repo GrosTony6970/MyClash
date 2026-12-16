@@ -39,16 +39,16 @@ import { isWalkablePath } from './lib/repo-scan.mjs';
 export const GENERATED_TARGETS = {
   'openapi.json':
     'the output of `pnpm openapi:emit`, which boots dist/app.module to produce it. Committing it would make the drift gate compare the document against itself.',
-  'packages/i18n/dist/index.test.js':
-    'packages/i18n has no vitest config — its `test` script is `tsc --project tsconfig.json && node dist/*.test.js`, so the COMPILED tests are the runner. The build (tsconfig.build.json) leaves them out of dist.',
-  'packages/i18n/dist/encoding.test.js':
-    'same as dist/index.test.js — compiled by its own test script.',
-  'packages/i18n/dist/no-literal-string-rule.test.js':
-    'same as dist/index.test.js — compiled by its own test script.',
-  'packages/i18n/dist/t-key-references.test.js':
-    'same as dist/index.test.js — compiled by its own test script.',
-  'packages/i18n/dist/rules-change-readers.test.js':
-    'same as dist/index.test.js — compiled by its own test script.',
+  'packages/i18n/dist-test/index.test.js':
+    'packages/i18n has no vitest config — its `test` script is `tsc --project tsconfig.json --outDir dist-test && node dist-test/*.test.js`, so the COMPILED tests are the runner. They compile into dist-test, never into dist: the other workspaces import dist while their tests run beside this one.',
+  'packages/i18n/dist-test/encoding.test.js':
+    'same as dist-test/index.test.js — compiled by its own test script.',
+  'packages/i18n/dist-test/no-literal-string-rule.test.js':
+    'same as dist-test/index.test.js — compiled by its own test script.',
+  'packages/i18n/dist-test/t-key-references.test.js':
+    'same as dist-test/index.test.js — compiled by its own test script.',
+  'packages/i18n/dist-test/rules-change-readers.test.js':
+    'same as dist-test/index.test.js — compiled by its own test script.',
 };
 
 /**

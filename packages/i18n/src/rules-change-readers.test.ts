@@ -46,7 +46,7 @@ const NOTICE_DIR = 'apps/web-public/app/e/[eventSlug]/t/[tournamentSlug]';
 // The Tournament page's rules-changes notice: worded on the server (`getServerT`, page.tsx).
 const ALLOWED_READERS = [`${NOTICE_DIR}/rules-changes-notice.ts`];
 
-const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', '.turbo', 'coverage']);
+const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'dist-test', '.turbo', 'coverage']);
 const READER_RE = /common\.rulesChange\b|['"]@myclash\/types\/(?:forfeit-)?rules-change['"]/;
 // `import type … from` and `export type … from` are erased at build: they carry no code, so they
 // do not make a module client code (client components take `BracketSlot` from page.tsx this way).

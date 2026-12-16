@@ -31,6 +31,8 @@ export const REPO_IGNORED_DIRS = new Set([
   'build',
   'coverage',
   'dist',
+  // packages/i18n's compiled tests (its `test` script).
+  'dist-test',
   'node_modules',
 
   // Test artefacts.

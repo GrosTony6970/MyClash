@@ -1,9 +1,12 @@
 {
   // TYPECHECK surface, and the config the `test` script compiles with: this
   // package has no vitest config, its tests are plain node scripts, so
-  // `tsc --project tsconfig.json && node dist/index.test.js && …` compiles them
-  // into dist and runs them there. The BUILD uses tsconfig.build.json, which
-  // leaves them out: packages/i18n/dist is copied into the API production image.
+  // `tsc --project tsconfig.json --outDir dist-test && node dist-test/index.test.js && …`
+  // compiles them into dist-test and runs them there. Never into dist: the other
+  // workspaces import dist while their tests run beside this one, and a rewrite
+  // there read a half-written message file (CI, 2026-12-16). The BUILD uses
+  // tsconfig.build.json, which leaves the tests out: packages/i18n/dist is copied
+  // into the API production image.
   "extends": "../../tsconfig.lib.json",
   "compilerOptions": {
     "outDir": "dist",
@@ -29,5 +32,5 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["node_modules", "dist"]
+  "exclude": ["node_modules", "dist", "dist-test"]
 }

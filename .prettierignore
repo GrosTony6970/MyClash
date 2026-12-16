@@ -1,6 +1,7 @@
 # Build artifacts
 **/.next/
 **/dist/
+**/dist-test/
 **/build/
 **/coverage/
 # Emitted at the repo root by `pnpm openapi:emit` (the drift gate uses its own

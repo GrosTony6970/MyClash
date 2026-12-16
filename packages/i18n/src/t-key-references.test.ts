@@ -108,7 +108,7 @@ const ROOTS = [
   'apps/api/src/modules/organizer-chat',
 ];
 
-const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', '.turbo', 'coverage']);
+const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'dist-test', '.turbo', 'coverage']);
 
 function* walk(root: string): Generator<string> {
   let entries: string[];
