@@ -930,6 +930,10 @@ its colour asks for action; the info stroke falls back to the text colour. The m
 "Problems only" switch are drawn by d3, which the tests do not load: they were checked in the local
 render.
 
+**Ruling 1031** (the operator, 2026-12-16, asked after the review): last night's backup can
+succeed while its copy never reached the cloud bucket, and the Backup bucket box was then green.
+The box is the bucket: a backup that succeeded with no copy in the bucket reads "no copy", orange.
+
 ### Verification (slice 3b)
 
 - A new `scripts/ops-skill-dashboard-facts.test.mjs` (the two page test files sit near the

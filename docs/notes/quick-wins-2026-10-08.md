@@ -4356,7 +4356,8 @@ day old; its reason sits beside the exemption in `pnpm-workspace.yaml`. Ruling 1
 morning: 16.5.2's own code took two page-load budgets just over (public 116 bytes, pad 311 bytes);
 they are now 370 KiB and 335 KiB (`scripts/check-bundle-budgets.mjs`). Ruling 1030, 2026-12-16
 (slice 3b, in the spec): the map gains an outside view of the public names from the cloud run,
-and its boxes show what the run already reads.
+and its boxes show what the run already reads. Ruling 1031, the same day: the Backup bucket box
+reads "no copy" (orange) when the last backup succeeded but left no copy in the bucket.
 
 ### Fixed since they were named
 

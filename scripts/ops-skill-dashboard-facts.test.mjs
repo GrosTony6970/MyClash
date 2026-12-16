@@ -104,6 +104,12 @@ describe("the map's facts", () => {
     assert.equal(bucket.state, 'success');
     const failed = snapshotOf(roundWith((r) => (r['backups.json'].lastBackup.status = 'failed')));
     assert.equal(boxes(failed).get('backup-bucket').tone, 'bad');
+    // Ruling 1031: the box is the bucket, so a success with no copy in it asks for a look.
+    const noCopy = snapshotOf(
+      roundWith((r) => (r['backups.json'].lastBackup.cloudAvailable = false)),
+    );
+    assert.equal(boxes(noCopy).get('backup-bucket').state, 'no copy');
+    assert.equal(boxes(noCopy).get('backup-bucket').tone, 'warn');
     const unused = snapshotOf(roundWith((r) => (r['backups.json'].cloudConfigured = false)));
     assert.equal(boxes(unused).get('backup-bucket').tone, 'outside');
   });

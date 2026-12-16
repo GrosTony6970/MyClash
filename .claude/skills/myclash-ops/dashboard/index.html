@@ -262,7 +262,7 @@
     if (state === 'unknown' || state == null) return 'unknown';
     return 'bad';
   }
-  const WORD_TONE = { healthy: 'ok', success: 'ok', ok: 'ok', running: 'ok', answering: 'ok', warning: 'warn', starting: 'warn', critical: 'bad', unavailable: 'bad', unhealthy: 'bad', failed: 'bad', exited: 'bad', missing: 'bad', error: 'bad', failing: 'bad', expiringSoon: 'warn', staging: 'info', 'partly checked': 'info', unread: 'unknown', not_configured: 'unknown', none: 'unknown' };
+  const WORD_TONE = { healthy: 'ok', success: 'ok', ok: 'ok', running: 'ok', answering: 'ok', warning: 'warn', starting: 'warn', critical: 'bad', unavailable: 'bad', unhealthy: 'bad', failed: 'bad', exited: 'bad', missing: 'bad', error: 'bad', failing: 'bad', expiringSoon: 'warn', staging: 'info', 'partly checked': 'info', 'no copy': 'warn', unread: 'unknown', not_configured: 'unknown', none: 'unknown' };
   /** The pill a word or a tone wears; a word with no tone wears none. */
   const toneClass = (w) => ({ ok: 'mc-ok', warn: 'mc-warn', bad: 'mc-bad', crit: 'mc-crit', info: 'mc-info', neutral: 'mc-neutral', stopped: 'mc-neutral', unknown: 'mc-neutral' })[WORD_TONE[w] ?? w] ?? '';
   /** This run's repair of a container, read after the containers were. */
@@ -396,7 +396,8 @@
   function outsideState(s, id) {
     if (id === 'healthchecks') { const ping = s?.health?.workerPing; return ping?.read === 'ok' ? (ping.failing ? 'failing' : 'answering') : null; }
     if (id === 'photo-bucket') return (s ? healthPart(s, 'photoStorage')?.status : null) ?? null;
-    if (id === 'backup-bucket') { const b = s?.backups; return ok(b) && b.cloudConfigured && b.last ? b.last.status : null; }
+    // The box is the bucket (ruling 1031): a backup that succeeded with no copy in it is "no copy".
+    if (id === 'backup-bucket') { const b = s?.backups; if (!(ok(b) && b.cloudConfigured && b.last)) return null; return b.last.status === 'success' && b.last.cloudAvailable === false ? 'no copy' : b.last.status; }
     if (id === 'internet') return internetState(s);
     return null;
   }
