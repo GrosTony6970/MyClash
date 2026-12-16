@@ -140,7 +140,11 @@ export default function EventDetailPage() {
   const { isArchived, isReadOnly } = useEventStatus(eventId);
   // A Workshops-only club sees no Tournaments card, no Tournaments table, Workshop cards in place
   // of the fighter and referee cards, and no AI question panel (ruling 566).
-  const showTournaments = useOrganizerSelectedEvent().menuProfile !== 'workshops';
+  const selected = useOrganizerSelectedEvent();
+  const showTournaments = selected.menuProfile !== 'workshops';
+  // Ruling 82: the SWISS column only when a Tournament uses Swiss. Null (no Tournament yet, or the
+  // list not read) shows it: nothing to hide by.
+  const showSwiss = selected.currentEvent?.phaseUses?.swiss ?? true;
   const [showDeletionModal, setShowDeletionModal] = useState(false);
   const { confirm, confirmDialog } = useConfirm();
 
@@ -513,7 +517,9 @@ export default function EventDetailPage() {
                 {t('organizer.eventHub.dashboard.assignedReferees')}
               </DataTableCell>
               <DataTableCell as="th">{t('organizer.eventHub.dashboard.colPools')}</DataTableCell>
-              <DataTableCell as="th">{t('organizer.eventHub.dashboard.colSwiss')}</DataTableCell>
+              {showSwiss && (
+                <DataTableCell as="th">{t('organizer.eventHub.dashboard.colSwiss')}</DataTableCell>
+              )}
               <DataTableCell as="th">{t('organizer.eventHub.dashboard.colBracket')}</DataTableCell>
               <DataTableCell as="th">{t('organizer.eventHub.dashboard.colElim')}</DataTableCell>
               <DataTableCell as="th">{t('organizer.eventHub.dashboard.colRuleset')}</DataTableCell>
@@ -526,7 +532,7 @@ export default function EventDetailPage() {
             <tbody>
               {(stats?.tournaments ?? []).length === 0 && (
                 <tr>
-                  <td colSpan={11} className="px-4 py-6 text-center text-muted">
+                  <td colSpan={showSwiss ? 11 : 10} className="px-4 py-6 text-center text-muted">
                     {t('organizer.eventHub.dashboard.noTournaments')}
                   </td>
                 </tr>
@@ -571,18 +577,23 @@ export default function EventDetailPage() {
                         {tournament.poolCount ?? 0}
                       </Link>
                     </DataTableCell>
-                    <DataTableCell>
-                      <Link
-                        href={withTournament(`/org/${slug}/events/${eventId}/swiss`, tournament.id)}
-                        className={cellLinkClass}
-                      >
-                        {tournament.swissRoundCount
-                          ? t('organizer.eventHub.dashboard.swissRounds', {
-                              count: tournament.swissRoundCount,
-                            })
-                          : '—'}
-                      </Link>
-                    </DataTableCell>
+                    {showSwiss && (
+                      <DataTableCell>
+                        <Link
+                          href={withTournament(
+                            `/org/${slug}/events/${eventId}/swiss`,
+                            tournament.id,
+                          )}
+                          className={cellLinkClass}
+                        >
+                          {tournament.swissRoundCount
+                            ? t('organizer.eventHub.dashboard.swissRounds', {
+                                count: tournament.swissRoundCount,
+                              })
+                            : '—'}
+                        </Link>
+                      </DataTableCell>
+                    )}
                     <DataTableCell>
                       <Link
                         href={withTournament(
