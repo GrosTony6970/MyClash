@@ -6,6 +6,7 @@ import type { GoOnBy, RankingCard, RoundCut } from '@myclash/types/tournament-fo
 import { ChoiceCards } from '@/components/ChoiceCards';
 import { goOnOf, RANKING_CARDS, ROUND_CHOICES, withCut, withRounds } from './format-words';
 import { RulesFormState } from './RulesFormState';
+import { TiersFields } from './TiersFields';
 import type { TournamentFormatState } from './useTournamentFormat';
 
 const CARD: Record<RankingCard, { title: string; text: string }> = {
@@ -109,7 +110,10 @@ function RoundsLine({ state }: { state: TournamentFormatState }) {
   );
 }
 
-/** "After round 1": how many go on (empty: everyone), chosen overall or by Pool place. */
+/**
+ * "After round 1": how many go on (empty: everyone), chosen overall or by Pool place, and the
+ * levels (S2 part 3): with them, the number is the Upper level's.
+ */
 function CutGroup({
   after,
   cut,
@@ -128,7 +132,9 @@ function CutGroup({
         {t('organizer.tournaments.poolRounds.afterRound', { round: after })}
       </legend>
       <label className="flex flex-wrap items-center gap-3 text-sm text-foreground-secondary">
-        {t('organizer.tournaments.poolRounds.goOn')}
+        {cut.tiers
+          ? t('organizer.tournaments.poolRounds.tiers.upper')
+          : t('organizer.tournaments.poolRounds.goOn')}
         <input
           type="number"
           min={2}
@@ -143,6 +149,7 @@ function CutGroup({
         <span className="text-xs text-muted">{t('organizer.tournaments.poolRounds.goOnHelp')}</span>
       </label>
       <ChosenBy by={cut.by} onChange={(by) => onChange({ by })} />
+      <TiersFields tiers={cut.tiers} onChange={(tiers) => onChange({ tiers })} />
       {closed && <Closed why={t('organizer.tournaments.poolRounds.refusal.roundDrawn')} />}
     </fieldset>
   );

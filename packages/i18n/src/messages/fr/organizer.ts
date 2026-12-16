@@ -960,6 +960,22 @@ export const organizer = {
       legend: 'Tours de poules',
       afterRound: 'Après le tour {round}',
       goOn: 'Combattants qui passent',
+      tiers: {
+        switch: 'Niveaux : ceux qui ne passent pas tirent dans des poules de niveau inférieur',
+        upper: 'Niveau supérieur : combattants',
+        lower: 'Niveau inférieur : combattants',
+        lowerHelp: 'Vide : tous les autres encore en lice.',
+        wayLegend: 'À quoi servent les poules de niveau inférieur',
+        placesTitle: 'Places seulement',
+        placesText: 'Le tour suivant, ou le tableau, prend le niveau supérieur seul.',
+        seatsTitle: 'Places pour le niveau inférieur',
+        seatsText:
+          'Un nombre de places du tour suivant, ou les dernières têtes de série du tableau, vont aux meilleurs des poules de niveau inférieur.',
+        commonTitle: 'Un classement commun',
+        commonText:
+          'Le tour suivant, ou le tableau, lit les deux niveaux comme un seul classement.',
+        seats: 'Nombre de places',
+      },
       goOnHelp: 'Vide : tout le monde passe.',
       chosen: 'Choisis',
       overall: 'Rang général',

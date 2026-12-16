@@ -95,6 +95,41 @@ describe('the pool rounds of a Tournament', () => {
     expect(sends().map(([method]) => method)).toEqual(['PATCH', 'PUT']);
   });
 
+  // S2 part 3, Task 12: after round 1, 16 go Upper, 16 Lower, with 2 seats of the bracket.
+  it('levels: Upper and Lower, and what the Lower Pools are for, sent with the cut', async () => {
+    opened = await openTab('format');
+    await pick('2');
+    await pick('Levels: those who do not go on fight in Lower Pools');
+    expect(text()).not.toContain('Fighters who go on');
+    await set('Upper level: Fighters', '16');
+    await set('Lower level: Fighters', '16');
+    await pick('Seats for the Lower Pools');
+    await set('Number of seats', '2');
+    await save();
+
+    expect(opened.saved[0]).toEqual({
+      format: {
+        poolRounds: 2,
+        cuts: [{ goOn: 16, by: 'overall', tiers: { lower: 16, back: { way: 'seats', seats: 2 } } }],
+        ranking: 'last-round',
+      },
+    });
+  });
+
+  it('levels turned off again: the cut has none', async () => {
+    const tiered = {
+      ...TWO,
+      cuts: [{ goOn: 16, by: 'overall', tiers: { lower: null, back: { way: 'common' } } }],
+    };
+    opened = await openTab('format', { row: { format_json: tiered } });
+    expect((control('One common table') as HTMLInputElement).checked).toBe(true);
+    await pick('Levels: those who do not go on fight in Lower Pools');
+    await save();
+    expect(opened.saved[0]).toEqual({
+      format: { ...TWO, cuts: [{ goOn: 16, by: 'overall', tiers: null }] },
+    });
+  });
+
   it('round 2 drawn and started: fewer rounds, its cut and the card closed, each saying why', async () => {
     const drawn = { ...POOL_ROUND_ONE, round: 2, started: true };
     opened = await openTab('format', {

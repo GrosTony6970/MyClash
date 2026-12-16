@@ -951,6 +951,22 @@ export const organizer = {
       legend: 'Pool rounds',
       afterRound: 'After round {round}',
       goOn: 'Fighters who go on',
+      /** S2 part 3: the levels after a round. */
+      tiers: {
+        switch: 'Levels: those who do not go on fight in Lower Pools',
+        upper: 'Upper level: Fighters',
+        lower: 'Lower level: Fighters',
+        lowerHelp: 'Empty: everyone else still in.',
+        wayLegend: 'What the Lower Pools are for',
+        placesTitle: 'Places only',
+        placesText: 'The next round, or the bracket, takes the Upper level alone.',
+        seatsTitle: 'Seats for the Lower Pools',
+        seatsText:
+          "A number of seats of the next round, or the bracket's last seeds, go to the best of the Lower Pools.",
+        commonTitle: 'One common table',
+        commonText: 'The next round, or the bracket, reads both levels as one table.',
+        seats: 'Number of seats',
+      },
       goOnHelp: 'Empty: everyone goes on.',
       chosen: 'Chosen',
       overall: 'Overall',
