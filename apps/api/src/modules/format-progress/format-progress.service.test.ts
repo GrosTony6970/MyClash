@@ -79,7 +79,14 @@ interface World {
   winnerless?: number;
   swissRounds?: string[];
   setAside?: string[];
+  /** Bracket slots with a voided bout, and those of them with a live bout again. */
+  voidedSlots?: string[];
+  replayed?: string[];
 }
+
+const slotRows = (ids: string[] | undefined) => ({
+  data: (ids ?? []).map((id) => ({ bracket_slot_id: id })),
+});
 
 function world(o: World) {
   return (q: Query): Answer => {
@@ -88,6 +95,10 @@ function world(o: World) {
     if (q.table === 'swiss_rounds') {
       return { data: (o.swissRounds ?? []).map((status, i) => ({ id: `r${i}`, status })) };
     }
+    if (q.select === 'bracket_slot_id, phases!inner(tournament_id, type)') {
+      return slotRows(o.voidedSlots);
+    }
+    if (q.select === 'bracket_slot_id') return slotRows(o.replayed);
     if (q.table === 'matches' && !q.head) {
       return { data: (o.setAside ?? []).map((id) => ({ id })) };
     }
@@ -142,6 +153,28 @@ describe('lastPartOver: the bracket is the last part', () => {
       ['is', 'winner_registration_id', null],
       ['is', 'winner_team_id', null],
     ]);
+  });
+
+  it('waits on a bracket bout voided for a replay until its slot has a live bout again', async () => {
+    const phases = [POOL_PHASE, BRACKET_PHASE];
+    // The final voided to fight it again (0094 keeps the voided row beside the fresh one).
+    const waiting = harness(
+      world({ phases, voidedSlots: ['final', 'final', 'semi'], replayed: ['semi'] }),
+    );
+    expect((await waiting.service.lastPartOver('t-1')).over).toBe(false);
+    const [voided, live] = waiting.queries.filter((q) => q.select?.startsWith('bracket_slot_id'));
+    expect(voided!.filters).toEqual([
+      ['eq', 'phases.tournament_id', 't-1'],
+      ['in', 'phases.type', ['single_elim', 'double_elim']],
+      ['eq', 'status', 'voided'],
+    ]);
+    expect(live!.table).toBe('matches');
+    expect(live!.filters).toEqual([
+      ['in', 'bracket_slot_id', ['final', 'semi']],
+      ['not', 'status', 'eq', 'voided'],
+    ]);
+    const replayed = world({ phases, voidedSlots: ['final'], replayed: ['final'] });
+    expect((await harness(replayed).service.lastPartOver('t-1')).over).toBe(true);
   });
 
   it('the default format with its Pools over and no bracket yet: not over, the Pools followed', async () => {

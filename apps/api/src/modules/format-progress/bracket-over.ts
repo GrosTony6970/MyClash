@@ -39,11 +39,42 @@ export async function bracketHasChampion(
     .is('winner_team_id', null);
   if (error) throw new Error(`winner count failed: ${error.message}`);
   if ((count ?? 1) > 0) return false;
+  if (await replayOwed(db, tournamentId)) return false;
 
   for (const phase of brackets) {
     if (await resetOwed(db, phase)) return false;
   }
   return true;
+}
+
+/**
+ * A bracket bout voided to be fought again: 0094 keeps the voided row beside the fresh one, and
+ * until the fresh one is made the slot has no live bout. That bout is neither left nor fought,
+ * so without this read a voided final would read as a champion.
+ */
+async function replayOwed(db: Db, tournamentId: string): Promise<boolean> {
+  const { data: voided, error } = await db
+    .from('matches')
+    .select('bracket_slot_id, phases!inner(tournament_id, type)')
+    .eq('phases.tournament_id', tournamentId)
+    .in('phases.type', [...ELIMINATION_PHASES])
+    .eq('status', 'voided');
+  if (error) throw new Error(`voided bracket bout read failed: ${error.message}`);
+  const slotsOf = (rows: unknown) =>
+    ((rows ?? []) as Array<{ bracket_slot_id: string | null }>).flatMap((row) =>
+      row.bracket_slot_id ? [row.bracket_slot_id] : [],
+    );
+  const slots = [...new Set(slotsOf(voided))];
+  if (slots.length === 0) return false;
+
+  const { data: live, error: liveError } = await db
+    .from('matches')
+    .select('bracket_slot_id')
+    .in('bracket_slot_id', slots)
+    .not('status', 'eq', 'voided');
+  if (liveError) throw new Error(`replayed bout read failed: ${liveError.message}`);
+  const replayed = new Set(slotsOf(live));
+  return slots.some((slot) => !replayed.has(slot));
 }
 
 /**
