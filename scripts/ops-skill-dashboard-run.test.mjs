@@ -95,11 +95,18 @@ describe('the script', () => {
     assert.equal(readRunFiles(dir)['host.json'], undefined);
     assert.equal(readRunFiles(dir)['round.txt'], ROUND['round.txt']);
     // Run from a folder outside any git clone: the count is unknown, and nothing is fetched. The
-    // outside view is off: a test never calls production.
+    // outside view is off, and the status page's id empty (a shell may hold one): a test never
+    // calls production or the uptime feed.
     const run = spawnSync(process.execPath, [SCRIPT, dir, 'daily', 'MyClash ops · daily'], {
       cwd: dir,
       encoding: 'utf8',
-      env: { ...process.env, MYCLASH_OUTSIDE_VIEW: 'off', HTTPS_PROXY: '', https_proxy: '' },
+      env: {
+        ...process.env,
+        MYCLASH_OUTSIDE_VIEW: 'off',
+        MYCLASH_UPTIME_PAGE: '',
+        HTTPS_PROXY: '',
+        https_proxy: '',
+      },
     });
     assert.equal(run.status, 0, run.stderr);
     const written = readFileSync(path.join(dir, 'snapshot.json'), 'utf8');
@@ -112,6 +119,7 @@ describe('the script', () => {
     );
     assert.equal(snap.deploy.behindMain, 'unknown');
     assert.deepEqual(snap.outside, { read: 'off' });
+    assert.deepEqual(snap.uptime, { read: 'off' });
     assert.deepEqual(snap.host, { read: 'failed' });
     assert.equal(snap.run.subject, 'MyClash ops · daily');
     // The real map and the real log services: every compose service is a box.
@@ -139,7 +147,10 @@ describe('the page', () => {
   }
 
   it('names no address of the operator', () => {
-    assert.doesNotMatch(page, /claude\.ai\/artifact\/|uptimerobot\.com\/|healthchecks\.io\/badge/u);
+    assert.doesNotMatch(
+      page,
+      /claude\.ai\/artifact\/|claude\.ai\/code\/routines\/trig_|uptimerobot\.com\/|healthchecks\.io\/badge/u,
+    );
   });
 });
 
@@ -163,13 +174,16 @@ describe('the skill', () => {
     });
   }
 
-  it('names no dashboard address: the repo is public', () => {
+  it('names no dashboard address and no status page id: the repo is public', () => {
     assert.doesNotMatch(skill, /claude\.ai\/artifact\//u);
+    assert.doesNotMatch(skill, /uptimerobot\.com\/(api\/getMonitorList\/)?[A-Za-z0-9]{6}/u);
+    assert.doesNotMatch(skill, /MYCLASH_UPTIME_PAGE=[A-Za-z0-9]/u);
   });
 
   for (const file of [
     'dashboard-snapshot.mjs',
     'outside-view.mjs',
+    'uptime-feed.mjs',
     'dashboard/topology.json',
     'dashboard/index.html',
     'dashboard/mc.css',

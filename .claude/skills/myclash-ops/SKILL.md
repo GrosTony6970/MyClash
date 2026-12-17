@@ -297,12 +297,17 @@ write "dashboard: no address in the prompt" as the last line of your last messag
    on a command line. For `<subject>` pass the subject you gave `send-report.mjs`.
 
    ```bash
-   node .claude/skills/myclash-ops/dashboard-snapshot.mjs /tmp/myclash-ops <type> "<subject>"
+   MYCLASH_UPTIME_PAGE=<page id> node .claude/skills/myclash-ops/dashboard-snapshot.mjs /tmp/myclash-ops <type> "<subject>"
    ```
 
+   `<page id>` is the UptimeRobot status page id your task's prompt names (letters and digits,
+   copied exactly). When your prompt names none, leave out `MYCLASH_UPTIME_PAGE=<page id>` and
+   start the command at `node`.
+
    It prints `snapshot <n> bytes, built <time>` and writes `/tmp/myclash-ops/snapshot.json`. It
-   also asks each public name for its first page from outside the VPS, by itself: no step of
-   yours, and a name that fails is a figure on the page, never a problem.
+   also asks each public name for its first page from outside the VPS, and reads the status page's
+   monitors, by itself: no step of yours, and a name or a status page that fails is a figure on the
+   page, never a problem. Node may print a warning that its proxy agent is experimental: ignore it.
 
 2. Load the `ArtifactData` tool with `ToolSearch` (query `ArtifactData`).
 3. Upload the file with the `Artifact` tool: `action: "publish"`, `asset: true`,

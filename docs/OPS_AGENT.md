@@ -94,7 +94,12 @@ call, and whether the outside watcher answers.
    its first page from outside the VPS, as a visitor does (`outside-view.mjs`, ruling 1030): a
    broken DNS record or a dead site shows on the map and the Certificates page. Only the names the
    cloud environment's network allows can be checked. Its address is in the task's prompt, never
-   in the repo.
+   in the repo. When the task's prompt names your UptimeRobot status page, the builder also reads
+   that page's public feed (`uptime-feed.mjs`, ruling 1032), and the dashboard's Uptime page draws
+   each monitor with its 90 daily bars; the page id is in the prompt only, and the cloud
+   environment must allow `stats.uptimerobot.com`. "Check now" at the top of the dashboard (ruling 1033) opens the "MyClash ops" routine on claude.ai, where you press Run now (a daily run: its
+   email and push come too); the page shows a bar until the new snapshot arrives. The routine's
+   address is in the dashboard's own `links.js`, never in the repo.
 
 ## The CVE watch (Mondays)
 
@@ -230,15 +235,15 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Where it lives
 
-| Part                                     | Path                                                                             |
-| ---------------------------------------- | -------------------------------------------------------------------------------- |
-| The agent's instructions                 | `.claude/skills/myclash-ops/SKILL.md`                                            |
-| The round and the repairs (cloud side)   | `.claude/skills/myclash-ops/door.mjs`                                            |
-| The report email                         | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                  |
-| The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`, `outside-view.mjs`          |
-| The dashboard's page, look and stack map | `.claude/skills/myclash-ops/dashboard/index.html`, `mc.css`, `topology.json`     |
-| The Monday CVE watch                     | `.claude/skills/myclash-cve-watch/SKILL.md`, `cve-watch.mjs`                     |
-| The agent door (API)                     | `apps/api/src/modules/ops-agent/`                                                |
-| The alert wake-up and the watcher's ping | `apps/api/src/workers/ops-agent-wake.ts`, `apps/api/src/workers/watcher-ping.ts` |
-| The ops runner                           | `infra/ops-runner/`                                                              |
-| The key's seed on deploy                 | `scripts/bootstrap-ops-agent.mjs`, `infra/scripts/lib/ops-agent-seed.sh`         |
+| Part                                     | Path                                                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------ |
+| The agent's instructions                 | `.claude/skills/myclash-ops/SKILL.md`                                                      |
+| The round and the repairs (cloud side)   | `.claude/skills/myclash-ops/door.mjs`                                                      |
+| The report email                         | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                            |
+| The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`, `outside-view.mjs`, `uptime-feed.mjs` |
+| The dashboard's page, look and stack map | `.claude/skills/myclash-ops/dashboard/index.html`, `mc.css`, `topology.json`               |
+| The Monday CVE watch                     | `.claude/skills/myclash-cve-watch/SKILL.md`, `cve-watch.mjs`                               |
+| The agent door (API)                     | `apps/api/src/modules/ops-agent/`                                                          |
+| The alert wake-up and the watcher's ping | `apps/api/src/workers/ops-agent-wake.ts`, `apps/api/src/workers/watcher-ping.ts`           |
+| The ops runner                           | `infra/ops-runner/`                                                                        |
+| The key's seed on deploy                 | `scripts/bootstrap-ops-agent.mjs`, `infra/scripts/lib/ops-agent-seed.sh`                   |

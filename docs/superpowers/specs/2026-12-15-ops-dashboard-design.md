@@ -958,3 +958,173 @@ The box is the bucket: a backup that succeeded with no copy in the bucket reads 
 - Live: B and C on the page as soon as the store has them (the operator opens the map); A after
   the next daily run (06:05 Paris) or one run by hand: the run log shows no crash (the socket error
   handler on the proxied path is proved only there) and the snapshot's `outside` holds eight names.
+
+## Slice 3c — the Uptime page and "Check now" (design)
+
+### Why (slice 3c)
+
+On 2026-12-17 the operator asked for two things. First, his UptimeRobot screen inside the dashboard,
+not a link to it. A Claude page cannot frame another site, load its images or fetch from it. Second,
+a button that refreshes the dashboard, with a progress bar. A page cannot start the cloud run: it
+has no route to Claude's routines and no fetch.
+
+### Rulings (slice 3c)
+
+| Ruling | Story                                                                                                                                                                                                                                                                | Ruling                                                                                                                                                                                                                                            |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1032   | The operator wants his UptimeRobot screen in the dashboard. The page cannot show it, but his public status page has a JSON feed with no key, which lists every monitor of the page (other sites included) with 90 daily figures.                                     | **The morning run reads that feed, and the dashboard draws its own Uptime page: each monitor, its state, 90 daily bars, as fresh as the last run.** The status page's id stays out of the repo (the task's prompt, or the store's `links.js`).    |
+| 1033   | He wants a refresh button with a progress bar. A page cannot start the run. Offered: his Home Assistant connector posting the run's wake-up through the page, with or without an email; or a button that opens the routine on claude.ai, where he presses "Run now". | **"Check now" opens the MyClash ops routine on claude.ai in a new tab; the page shows a progress bar and takes the new snapshot when it arrives.** The routine's address stays in the store's `links.js`. Home Assistant was offered, not chosen. |
+
+### What the probes found (2026-12-17)
+
+- From the operator's PC: `GET https://stats.uptimerobot.com/api/getMonitorList/<page id>?page=1`
+  answers 200, `application/json`, 30 KB. Top level: `status` (`"ok"`), `data` (the monitors),
+  `psp` (the page: `monitors` again, `totalMonitors`, `perPage` 30, `timezone` `"+00:00"`),
+  `statistics` (`counts`: `up`, `down`, `paused`, `total`), `days` (the 90 dates).
+- Each monitor: `monitorId`, `createdAt`, `statusClass` (`"success"`), `name`, `url` (null),
+  `type` (`"HTTP(s)"`), `groupId`, `groupName`, `dailyRatios` (90 × `{date, ratio, label, color}`,
+  oldest first, the ratio a string such as `"99.988"`), `30dRatio`, `90dRatio`, `ratio` (each
+  `{ratio, label, color}`), `hasIncidentComments`, `lastDowntime` (`{date: "YYYY-MM-DD HH:MM:SS",
+duration: <seconds>, reason}`, in the page's time zone). Two monitors today; labels seen
+  `excellent` (green) and `good` (blue).
+- **An open page takes a new snapshot by itself** (store probe, 2026-12-17 11:2x Paris). The type's
+  runtime file that can be read subscribes to the store's `datasets` collection only to prefetch,
+  and drops it 10 seconds after the page loads; its `app.js` cannot be read. So the operator kept
+  the dashboard open, `datasets/snapshot` was pointed at the snapshot of 16 Dec 12:16, and "Read"
+  changed to it within 30 seconds with no reload. The dataset was then put back. The wait needs no
+  polling.
+- A run takes about 70 seconds from its start to the new snapshot (2026-12-17: started 05:05:53,
+  snapshot 05:06:36, done 05:07:00).
+- From the ops task's own environment (a throwaway probe, 2026-12-17 10:37 UTC, after the operator
+  allowed `stats.uptimerobot.com`): `fetch` through the proxy (`NODE_USE_ENV_PROXY=1`, Node 22.23)
+  answers 200, JSON, 30 KB, in 1.2 seconds, with the same fields. Node prints a warning on stderr
+  ("EnvHttpProxyAgent is experimental"): harmless, and never on stdout. The bare `myclash.fr` now
+  resolves there too.
+
+### Design (slice 3c)
+
+One commit, one concern (the dashboard shows uptime and can be refreshed).
+
+**A — the feed, in the run.** A new `.claude/skills/myclash-ops/uptime-feed.mjs`:
+
+- `feedUrl(pageId)`: the feed's address, or null when the id is not 6 to 20 letters and digits.
+- `readFeed(url, fetchImpl)`: one `GET` through the proxy the builder already runs under, with
+  `redirect: 'error'`, `AbortSignal.timeout(10_000)` (it covers the body too), the user agent
+  `myclash-ops-dashboard`, no cookie and no key, and a 15-second deadline around the whole call (as
+  `guardedOutsideView`). A status other than 200, a body over 1 MB, a body that is not JSON, a
+  timeout or any throw gives `failed`. It never throws, and nothing of the feed is printed: the
+  builder's one line stays the only output the run's model reads.
+- The page id comes from the run's environment, `MYCLASH_UPTIME_PAGE`, which the run sets from its
+  task's prompt (SKILL.md §9 step 1). No variable: no call, and the part is `{ read: 'off' }`. An id
+  that is not one: `{ read: 'failed' }` (a typo shows, it is not silence).
+
+`dashboard-snapshot.mjs`'s `main` reads the feed beside the outside view and hands it to
+`buildSnapshot` as `options.uptime`. The part `uptime` is built field by field, by `uptimePart` in
+`uptime-feed.mjs` (the builder, past 600 lines, calls it rather than grow):
+
+- `read: 'ok'`, `checkedAt` (the builder's clock), `counts` (`up`, `down`, `paused`, `total`:
+  numbers or null);
+- `monitors`, the first 30: `name` (text, 80), `type` (text, 30), `status` (`statusClass`, a word),
+  `ratio30` and `ratio90` (a number from 0 to 100, else null), `lastDown` (`at`: the date as ISO
+  with the page's offset, `seconds`, `reason`: text, 80; or null), and `days`: the last 90, each
+  `date` (`YYYY-MM-DD`, else null), `ratio`, `color` (a word).
+- Not kept: `monitorId`, `url`, `createdAt`, the group, the labels, `hasIncidentComments`, `psp`,
+  `statistics.latest_downtime`, `count_result`. A feed whose `status` is not `ok`, or with no
+  `data` list, is `{ read: 'failed' }`.
+
+**B — the page.** A new section `#uptime` ("Uptime", in the sidebar after Certificates):
+
+- A lead with the time the run copied the feed, and the counts as cells: up, down, paused.
+- One card per monitor (a drawing): its name, its state as a pill by `WORD_TONE` (`success` ok,
+  `danger` bad, `paused` unknown, any other word none), "30 days 100.000 %", "90 days 99.988 %",
+  and the last time it was down ("6 Oct, 06:19 for 5 min: Incident detected", in Paris time).
+- Under it, its 90 daily bars, drawn as plain elements (no d3): one per day, coloured by
+  UptimeRobot's own colour word through `WORD_TONE` (`green` ok, `blue` info, `yellow` and
+  `orange` warn, `red` bad, any other word unknown), so the page says what UptimeRobot says. The
+  strip has `role="img"` and a label ("90 days: 88 at 100 %, 2 below"). Pointing at a day prints
+  its date and figure in a line under the strip, inside the drawing (the bars inside an image take
+  no focus: the printed list below is the keyboard's and the screen reader's way). Printed below too,
+  for a phone and a screenshot: "Days below 100 %" and each one ("6 Oct: 99.65 %"), or "none". A
+  day's date is printed from its string, never through `Date` (a date alone reads as UTC midnight).
+- The bars' look is new classes in `mc.css`, coloured only through its tokens (`--color-ok`,
+  `--color-warn`, `--color-bad`, `--mc-info`, `--color-fg-muted`). `files/mc.css` is written to the
+  store before the page's hunks that use it.
+- `off` reads "Not set up: the run has no status page id"; `failed` reads "not read"; a failed
+  load of the snapshot says so in place, as every table does.
+- The header's "Uptime on UptimeRobot" link stays: it opens the live page.
+
+**C — "Check now".** In the header's facts line, beside "Read" and the run's time:
+
+- A drawing makes a link "Check now" to `window.mcLinks.routine` (the store's `links.js`), in a new
+  tab, only when that address starts with `https://claude.ai/`; otherwise it draws nothing.
+- A click notes the snapshot's `run.builtAt` (the same clock as the dataset's `updated.at`) and the
+  time, and starts a one-second timer that redraws the progress drawing. That drawing shows one of
+  three sentences, all in the HTML: **waiting** ("Press Run now in the tab that opened: a run takes
+  about a minute.") with a `<progress>` that fills over two minutes and stops at 95 %; **done** ("A
+  new snapshot came in, read" and its time) once `run.builtAt` differs from the one noted; **late**
+  ("No new snapshot after 10 minutes: open the run in Claude to see why.") after 10 minutes. Done
+  and late stop the timer and stay until the next click. The page takes the new snapshot by the
+  type's own read (the store probe above); it does not poll. The line is a polite live region, and
+  the link says it opens a new tab.
+- The state lives in the open page only: a reload forgets a wait.
+
+**D — the run and the docs.** SKILL.md §9 step 1: when the task's prompt names an UptimeRobot status
+page id, the command starts with `MYCLASH_UPTIME_PAGE=<id>`; a failed feed is a figure on the page,
+never a problem. The task's prompt gains the id (`RemoteTrigger update`). The store's `links.js`
+gains `routine`. `docs/OPS_AGENT.md` step 6 names the Uptime page and "Check now", and its "Where it
+lives" table names `uptime-feed.mjs`; the register's
+ops paragraph names rulings 1032 and 1033.
+
+### My calls (slice 3c)
+
+1. **The page id travels in the task's prompt**, as the dashboard's address does, and the builder
+   reads it from its environment. The store's `links.js` keeps the link to the live page. The id is
+   written in two places, both outside the repo: the run cannot read the store's files.
+2. **Every monitor of the feed shows**, the operator's other sites too: the ruling says "each
+   monitor". Their names reach the dashboard's store only.
+3. **The bars wear UptimeRobot's colours** through the one table of tones, so blue ("good") stays
+   blue.
+4. **No badge, no email line, no map colour** from the uptime feed in this slice. A monitor that is
+   down shows on the Uptime page only. A badge is the operator's next choice.
+5. **"Check now" waits 10 minutes at most**, and its bar is an estimate (two minutes: the time to
+   press "Run now", then about 70 seconds of run). It knows the new snapshot by `run.builtAt`.
+6. **A run started with "Run now" is a daily run**: it sends the email and the phone push as every
+   morning does.
+7. **The feed's first page only** (30 monitors; he has 2).
+
+### After the review (slice 3c)
+
+The whole-slice review found one MAJOR, fixed before the commit: a click while the snapshot was
+still loading noted no time, so the old snapshot finishing its load read as "A new snapshot came
+in" with no run. Now the first snapshot to load becomes the one compared with. Also fixed: done and
+late stay until the next click (the next morning's run no longer turns an old "late" into "done");
+done prints the new snapshot's time; the line is a live region and the link says it opens a new
+tab; the feed's declared size is refused before its body is read, and the body is counted in
+bytes; a body that is JSON but no object is `failed`; a month 13 is no date; the deadline test has
+a time limit of its own; the fields-the-page-reads check names each expression. Named, not fixed:
+a middle-click opens the routine but starts no wait; with the outside view off and a page id set
+(a test setup only) a late network error is not let pass.
+
+### Verification (slice 3c)
+
+- A new `scripts/ops-skill-uptime.test.mjs`: `feedUrl` (a good id, a bad one); `readFeed` with a fake
+  fetch (a 200, a 404, a redirect refused, a body that is not JSON, a body over 1 MB, a throw, the
+  options: the URL, `redirect`, the signal, the user agent, no cookie); the part field by field (a
+  field the feed adds does not pass, `monitorId` and `url` are dropped, a ratio out of range is
+  null, `lastDown.at` carries the offset, 30 monitors and 90 days at most, a feed not `ok` is
+  `failed`, no feed is `off`). The fixture holds made-up monitor names, never the operator's.
+- A new `scripts/ops-skill-dashboard-uptime.test.mjs` (the page files sit near the 400-line cap):
+  the Uptime page from a fixture feed (the cards, the pills, the bars' tones, the label, the days
+  below 100 %, `off` and `failed`); "Check now" drawn only for a `https://claude.ai/` address;
+  waiting, the bar's value, done when a newer snapshot arrives, late after 10 minutes, the timer
+  stopped. The harness gains `links` and a `dash.draw(name)` that redraws.
+- `ops-skill-dashboard-run.test.mjs`: the real builder, run with `MYCLASH_UPTIME_PAGE` set empty
+  (a developer's shell may hold one), writes `uptime: { read: 'off' }` and calls nothing; its list
+  of files git must carry gains `uptime-feed.mjs`; SKILL.md and the page name no status page id
+  (`getMonitorList/` or `stats.uptimerobot.com/` followed by one). The fields the page reads are
+  checked in `ops-skill-uptime.test.mjs`, each by the exact expression the page reads it with
+  (`ops-skill-dashboard.test.mjs` sits at 393 lines, and its snapshot has no feed).
+- Each test seen red with its guard broken, the same number of tests collected.
+- Live: the operator opens Uptime (wide and narrow) after the next run; then presses "Check now",
+  "Run now" in the new tab, and sees the bar end on "A new snapshot". `check` and `runs` hold no
+  fault.

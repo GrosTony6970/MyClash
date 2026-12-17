@@ -4358,7 +4358,10 @@ morning: 16.5.2's own code took two page-load budgets just over (public 116 byte
 they are now 370 KiB and 335 KiB (`scripts/check-bundle-budgets.mjs`). Ruling 1030, 2026-12-16
 (slice 3b, in the spec): the map gains an outside view of the public names from the cloud run,
 and its boxes show what the run already reads. Ruling 1031, the same day: the Backup bucket box
-reads "no copy" (orange) when the last backup succeeded but left no copy in the bucket.
+reads "no copy" (orange) when the last backup succeeded but left no copy in the bucket. Rulings
+1032 and 1033, 2026-12-17 (slice 3c, in the spec): the morning run reads the operator's UptimeRobot
+status page feed and the dashboard draws its own Uptime page; "Check now" opens the ops routine on
+claude.ai and the page waits for the new snapshot with a progress bar.
 
 ### Rulings — operator, 2026-12-13 and 2026-12-17: the multi-weapon team Tournament (the armoury)
 

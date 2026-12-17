@@ -27,6 +27,7 @@
       <a href="#host"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></svg><span>Host and storage</span></a>
       <a href="#backups"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span>Backups</span></a>
       <a href="#certificates"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg><span>Certificates</span><span class="mc-badge" data-draw="nav-cert" data-source="nav" data-field="certDays" data-row="0"></span></a>
+      <a href="#uptime"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/></svg><span>Uptime</span></a>
       <a href="#logs"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg><span>Logs</span><span class="mc-badge" data-draw="nav-logs" data-source="nav" data-field="logErrors" data-row="0"></span></a>
       <p class="mc-group">Security</p>
       <a href="#cve"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span>Vulnerabilities (CVE)</span><span class="mc-badge" data-draw="nav-cve" data-source="cveSummary" data-field="toHandle" data-row="0"></span></a>
@@ -45,6 +46,13 @@
       <span>Docker <b data-draw="fact-docker" data-source="facts" data-field="docker" data-row="0">—</b></span>
       <span>Commit <b class="mc-mono" data-draw="running-commit" data-source="facts" data-field="commit" data-row="0">—</b></span>
       <span>Read <b data-draw="built-at" data-source="overview" data-field="builtAt" data-row="0">—</b> (Paris)</span>
+      <span class="mc-check" id="mc-check" aria-live="polite">
+        <span data-draw="check-now"></span>
+        <span data-when="waiting" hidden>Press Run now in the tab that opened: a run takes about a minute.</span>
+        <span data-when="done" hidden>A new snapshot came in, read</span>
+        <span data-when="late" hidden>No new snapshot after 10 minutes: open the run in Claude to see why.</span>
+        <span data-draw="check-progress" data-source="overview"></span>
+      </span>
       <span data-draw="uptime-link" id="mc-uptime"></span>
     </p>
   </header>
@@ -157,6 +165,20 @@
     </div>
   </section>
 
+  <section id="uptime" class="mc-page" hidden>
+    <h2 class="mc-h">Uptime</h2>
+    <p class="mc-lead">UptimeRobot's own checks of your sites, as the morning run copied them from your public status page, read <b data-draw="uptime-at" data-source="uptimeCounts" data-field="checkedAt" data-row="0">—</b> (Paris): as fresh as that run. The UptimeRobot link at the top opens the live page, outside Claude. Each bar is a day, in UptimeRobot's colours; point at one for its figure.</p>
+    <div class="mc-strip">
+     <div class="mc-cells" id="mc-uptime-cells">
+      <div class="mc-cell"><span class="mc-cell-label">Up</span><span class="mc-big" data-draw="uptime-up" data-source="uptimeCounts" data-field="up" data-row="0">—</span><span class="mc-cell-text">Monitors up</span></div>
+      <div class="mc-cell"><span class="mc-cell-label">Down</span><span class="mc-big" data-draw="uptime-down" data-source="uptimeCounts" data-field="down" data-row="0">—</span><span class="mc-cell-text">Monitors down</span></div>
+      <div class="mc-cell"><span class="mc-cell-label">Paused</span><span class="mc-big" data-draw="uptime-paused" data-source="uptimeCounts" data-field="paused" data-row="0">—</span><span class="mc-cell-text">Monitors paused</span></div>
+      <div class="mc-cell"><span class="mc-cell-label">Monitors</span><span class="mc-big" data-draw="uptime-total" data-source="uptimeCounts" data-field="total" data-row="0">—</span><span class="mc-cell-text">On the status page</span></div>
+     </div>
+    </div>
+    <div style="margin-top: var(--cds-gap-lg)" data-draw="uptime-monitors" data-source="uptime uptimeCounts"></div>
+  </section>
+
   <section id="host" class="mc-page" hidden>
     <h2 class="mc-h">Host and storage</h2>
     <p class="mc-lead">The VPS as the ops runner reads it over the Docker socket, and what Docker holds on its disk.</p>
@@ -262,7 +284,7 @@
     if (state === 'unknown' || state == null) return 'unknown';
     return 'bad';
   }
-  const WORD_TONE = { healthy: 'ok', success: 'ok', ok: 'ok', running: 'ok', answering: 'ok', warning: 'warn', starting: 'warn', critical: 'bad', unavailable: 'bad', unhealthy: 'bad', failed: 'bad', exited: 'bad', missing: 'bad', error: 'bad', failing: 'bad', expiringSoon: 'warn', staging: 'info', 'partly checked': 'info', 'no copy': 'warn', unread: 'unknown', not_configured: 'unknown', none: 'unknown' };
+  const WORD_TONE = { healthy: 'ok', success: 'ok', ok: 'ok', running: 'ok', answering: 'ok', warning: 'warn', starting: 'warn', critical: 'bad', unavailable: 'bad', unhealthy: 'bad', failed: 'bad', exited: 'bad', missing: 'bad', error: 'bad', failing: 'bad', expiringSoon: 'warn', staging: 'info', 'partly checked': 'info', 'no copy': 'warn', unread: 'unknown', not_configured: 'unknown', none: 'unknown', danger: 'bad', paused: 'unknown', green: 'ok', blue: 'info', yellow: 'warn', orange: 'warn', red: 'bad' };
   /** The pill a word or a tone wears; a word with no tone wears none. */
   const toneClass = (w) => ({ ok: 'mc-ok', warn: 'mc-warn', bad: 'mc-bad', crit: 'mc-crit', info: 'mc-info', neutral: 'mc-neutral', stopped: 'mc-neutral', unknown: 'mc-neutral' })[WORD_TONE[w] ?? w] ?? '';
   /** This run's repair of a container, read after the containers were. */
@@ -593,6 +615,47 @@
     fn: (snapshot) => outsideRows(obj(snapshot)).map(({ name, address, answer, time, trusted, verdict }) => ({ name, address, answer, time, trusted, verdict })),
   });
 
+  // The Uptime page (slice 3c, ruling 1032): the status page's monitors, as the run copied them.
+
+  /** UptimeRobot's state words, as the page says them. */
+  const MONITOR_WORD = { success: 'up', danger: 'down', paused: 'paused' };
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  /** A day as words, from its string: a date alone through `Date` reads as UTC midnight. */
+  const dayText = (date) => (typeof date === 'string' ? `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1]}` : 'a day with no date');
+  const pct = (v) => (typeof v === 'number' ? `${v.toFixed(3)} %` : 'unknown');
+  const lasted = (s) => (typeof s !== 'number' ? 'an unknown time' : s < 60 ? `${s} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
+  /** One monitor as the page says it; each day's tone is UptimeRobot's colour word, by the one table of tones. */
+  function monitorRow(m) {
+    const days = m.days.map((d) => ({ date: d.date, ratio: d.ratio, tone: WORD_TONE[d.color] ?? 'unknown' }));
+    const below = days.filter((d) => typeof d.ratio === 'number' && d.ratio < 100);
+    const down = m.lastDown;
+    return {
+      name: m.name, status: m.status, word: MONITOR_WORD[m.status] ?? m.status ?? 'unknown',
+      ratios: `30 days ${pct(m.ratio30)} · 90 days ${pct(m.ratio90)}`,
+      lastDown: down ? `last down ${when(down.at)} for ${lasted(down.seconds)}${down.reason ? `: ${down.reason}` : ''}` : 'never down in the feed',
+      days, below,
+      label: `${days.length} days: ${days.filter((d) => d.ratio === 100).length} at 100 %, ${below.length} below`,
+    };
+  }
+
+  dash.calc('uptimeCounts', {
+    inputs: ['snapshot'],
+    title: 'Uptime counts',
+    description: 'How many monitors of the UptimeRobot status page were up, down and paused when the run read it, and when it did.',
+    fn: (snapshot) => {
+      const u = obj(obj(snapshot)?.uptime);
+      const c = (ok(u) ? obj(u.counts) : null) ?? {};
+      return [{ read: u?.read ?? 'missing', checkedAt: ok(u) ? u.checkedAt : null, up: c.up ?? null, down: c.down ?? null, paused: c.paused ?? null, total: c.total ?? null }];
+    },
+  });
+
+  dash.calc('uptime', {
+    inputs: ['snapshot'],
+    title: 'Uptime monitors',
+    description: "Each monitor of the UptimeRobot status page: its state, its 30 and 90-day ratios, its last time down, and its 90 days in UptimeRobot's colours.",
+    fn: (snapshot) => { const u = obj(snapshot)?.uptime; return ok(u) ? u.monitors.map(monitorRow) : []; },
+  });
+
   pairs('host', 'Host and storage', 'The VPS facts the ops runner reads over the Docker socket; never its name.', (s) => {
     const h = s.host;
     if (!ok(h)) return [['Read', 'failed']];
@@ -818,6 +881,126 @@
     el.replaceChildren(a);
   });
 
+  // "Check now" (slice 3c, ruling 1033): a page cannot start the run, so the link opens the ops
+  // routine on claude.ai (its address is the store's links.js), the operator presses Run now there,
+  // and the page waits for a snapshot with another `run.builtAt`. The type loads a new snapshot into
+  // an open page by itself (the store probe of the spec's slice 3c): no polling, a one-second timer
+  // only moves the bar. Clicked before any snapshot has loaded, the wait compares with the first
+  // one that does (that one is no new run); done and late stay as they are until the next click,
+  // so the next morning's run never turns an old "late" into "done".
+  const CHECK_EXPECT_MS = 120_000;
+  const CHECK_GIVE_UP_MS = 600_000;
+  let checking = null;
+  let checkTimer = null;
+  const stopCheckTimer = () => { if (checkTimer != null) clearInterval(checkTimer); checkTimer = null; };
+  const builtAtNow = () => { const d = dash.data('overview'); return d.status === 'ok' ? (d.data[0]?.builtAt ?? null) : null; };
+  function startCheck() {
+    checking = { since: builtAtNow(), at: Date.now(), ended: null };
+    stopCheckTimer();
+    checkTimer = setInterval(() => dash.draw('check-progress'), 1000);
+    dash.draw('check-progress');
+  }
+  /** Waiting, done when another snapshot is in, late after 10 minutes; null before a click. */
+  function checkState() {
+    if (!checking) return null;
+    if (checking.ended) return checking.ended;
+    const builtAt = builtAtNow();
+    if (checking.since == null) checking.since = builtAt;
+    else if (builtAt && builtAt !== checking.since) checking.ended = 'done';
+    if (!checking.ended && Date.now() - checking.at > CHECK_GIVE_UP_MS) checking.ended = 'late';
+    return checking.ended ?? 'waiting';
+  }
+
+  dash.draw('check-now', (el) => {
+    const url = window.mcLinks?.routine;
+    if (typeof url !== 'string' || !url.startsWith('https://claude.ai/')) { el.replaceChildren(); return; }
+    const a = document.createElement('a');
+    a.href = url;
+    a.rel = 'noopener';
+    a.target = '_blank';
+    a.className = 'mc-check-link';
+    a.textContent = 'Check now';
+    a.setAttribute('aria-label', 'Check now: opens the MyClash ops routine in Claude, in a new tab');
+    a.addEventListener('click', startCheck);
+    el.replaceChildren(a);
+  });
+
+  dash.draw('check-progress', (el) => {
+    const state = checkState();
+    if (state !== 'waiting') stopCheckTimer();
+    for (const p of el.parentElement.querySelectorAll('[data-when]')) p.hidden = p.dataset.when !== state;
+    // Done ends its sentence with the new snapshot's time.
+    if (state === 'done') { el.textContent = `${when(builtAtNow())} (Paris).`; return; }
+    if (state !== 'waiting') { el.replaceChildren(); return; }
+    const bar = el.querySelector('progress') ?? document.createElement('progress');
+    bar.max = 100;
+    bar.value = Math.min(95, Math.round(((Date.now() - checking.at) / CHECK_EXPECT_MS) * 100));
+    bar.setAttribute('aria-label', 'Waiting for the run');
+    if (!bar.isConnected) el.replaceChildren(bar);
+  });
+
+  // The Uptime page's drawings.
+
+  field('uptime-at', 'checkedAt', when, 'uptimeCounts');
+  field('uptime-up', 'up', asText, 'uptimeCounts');
+  field('uptime-down', 'down', asText, 'uptimeCounts');
+  field('uptime-paused', 'paused', asText, 'uptimeCounts');
+  field('uptime-total', 'total', asText, 'uptimeCounts');
+
+  /** One monitor's card: its name and state, its ratios, its 90 bars, the day pointed at, the days below 100 %. */
+  function monitorCard(m) {
+    const card = document.createElement('div');
+    card.className = 'mc-card';
+    const h = document.createElement('h3');
+    const name = document.createElement('span');
+    name.textContent = m.name ?? 'a monitor with no name';
+    const pill = document.createElement('span');
+    pill.className = `mc-pill ${toneClass(m.status)}`;
+    pill.textContent = m.word;
+    h.append(name, pill);
+    const facts = document.createElement('p');
+    facts.className = 'mc-muted';
+    facts.textContent = `${m.ratios} · ${m.lastDown}`;
+    const strip = document.createElement('div');
+    strip.className = 'mc-days';
+    strip.setAttribute('role', 'img');
+    strip.setAttribute('aria-label', m.label);
+    strip.append(...m.days.map((d) => {
+      const bar = document.createElement('span');
+      bar.className = `mc-day mc-day-${d.tone}`;
+      if (d.date) bar.dataset.day = d.date;
+      return bar;
+    }));
+    const line = document.createElement('p');
+    line.className = 'mc-muted mc-day-line';
+    line.textContent = 'Point at a bar for its day.';
+    strip.addEventListener('mouseover', (e) => {
+      const d = m.days.find((x) => x.date && x.date === e.target.dataset?.day);
+      if (d) line.textContent = `${dayText(d.date)}: ${pct(d.ratio)}`;
+    });
+    const below = document.createElement('p');
+    below.textContent = `Days below 100 %: ${m.below.length ? m.below.map((d) => `${dayText(d.date)} ${pct(d.ratio)}`).join(', ') : 'none'}`;
+    card.append(h, facts, strip, line, below);
+    return card;
+  }
+
+  const UPTIME_UNREAD = {
+    off: 'Not set up: the run has no status page id.',
+    failed: 'Not read: the run could not read the status page.',
+    missing: 'Not in this snapshot: the next run reads the status page.',
+  };
+  dash.draw('uptime-monitors', (el) => {
+    const counts = dash.data('uptimeCounts');
+    const monitors = dash.data('uptime');
+    const say = (words) => { const p = document.createElement('p'); p.className = 'mc-muted'; p.textContent = words; el.replaceChildren(p); };
+    if (counts.status === 'error' || monitors.status === 'error') { say(FAILED); return; }
+    if (counts.status !== 'ok' || monitors.status !== 'ok') { el.replaceChildren(); return; }
+    const read = counts.data[0]?.read;
+    if (read !== 'ok') { say(UPTIME_UNREAD[read] ?? UPTIME_UNREAD.failed); return; }
+    if (!monitors.data.length) { say('The status page lists no monitor.'); return; }
+    el.replaceChildren(...monitors.data.map(monitorCard));
+  });
+
   dash.draw('event-band', (el) => {
     const d = dash.data('overview');
     const state = d.status === 'ok' ? (d.data[0]?.eventLive ?? null) : null;
@@ -1041,7 +1224,7 @@
 
   // Pages on the hash; printing shows them all, so each one's drawings run first.
 
-  const PAGES = ['overview', 'map', 'health', 'containers', 'backups', 'certificates', 'host', 'logs', 'cve', 'run'];
+  const PAGES = ['overview', 'map', 'health', 'containers', 'backups', 'certificates', 'uptime', 'host', 'logs', 'cve', 'run'];
   function show() {
     const want = location.hash.slice(1);
     const page = PAGES.includes(want) ? want : 'overview';

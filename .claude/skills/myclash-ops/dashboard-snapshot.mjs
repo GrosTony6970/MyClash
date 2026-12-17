@@ -18,7 +18,9 @@
  * first; anything it cannot tell is `unknown`, never 0. The fetch writes only under `.git/`.
  *
  * It also calls each public name from outside the VPS (`outside-view.mjs`, slice 3b), so it starts
- * itself again through the cloud's proxy first; `MYCLASH_OUTSIDE_VIEW=off` skips those calls.
+ * itself again through the cloud's proxy first; `MYCLASH_OUTSIDE_VIEW=off` skips those calls. With
+ * `MYCLASH_UPTIME_PAGE=<status page id>` it also reads that UptimeRobot page's feed (`uptime-feed.mjs`,
+ * slice 3c).
  *
  * Plain Node on purpose: the cloud run is a fresh clone with no `node_modules` and no build.
  * Exit codes: 0 written, 2 usage error, 1 a crash (a folder that does not exist).
@@ -38,6 +40,7 @@ import {
   publicNames,
 } from './outside-view.mjs';
 import { splitSections } from './report-html.mjs';
+import { uptimeFeed, uptimePart } from './uptime-feed.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SERVICES_FILE = path.join(
@@ -463,7 +466,8 @@ function eventLivePart(e) {
 /**
  * The snapshot, from the run's files (`{ 'versions.json': parsed, 'round.txt': text, … }`, a
  * missing or unreadable file absent) and `{ type, subject, builtAt, behindMain, logServices,
- * restartable, topology, outside }` (`outside`: the outside view's result, or `off`).
+ * restartable, topology, outside, uptime }` (`outside`: the outside view's result, or `off`;
+ * `uptime`: the status page's feed, `off` or `failed`).
  */
 export function buildSnapshot(files, options) {
   const versions = versionsPart(files['versions.json']);
@@ -493,6 +497,7 @@ export function buildSnapshot(files, options) {
     logs: parts.logs,
     map: mapPart(options.topology, parts),
     outside: outsidePart(options.outside),
+    uptime: uptimePart(options.uptime, options.builtAt),
   };
 }
 
@@ -590,12 +595,15 @@ async function main([dir, type, subject = '']) {
   // A failed or slow view is `failed` in its own part; the snapshot is still written, and a socket
   // the proxy resets after its request failed does not kill the run.
   if (process.env.MYCLASH_OUTSIDE_VIEW !== 'off') letLateNetworkErrorsPass();
-  const outside =
+  // The status page's feed (slice 3c) only when the run names its page; never a throw.
+  const [outside, uptime] = await Promise.all([
     process.env.MYCLASH_OUTSIDE_VIEW === 'off'
       ? 'off'
-      : await guardedOutsideView(publicNames(topology, DOMAIN), () =>
+      : guardedOutsideView(publicNames(topology, DOMAIN), () =>
           liveDeps(readFileSync(path.join(HERE, 'staging-root.pem'), 'utf8')),
-        );
+        ),
+    uptimeFeed(process.env),
+  ]);
   const snapshot = buildSnapshot(files, {
     type,
     subject,
@@ -605,6 +613,7 @@ async function main([dir, type, subject = '']) {
     restartable: RESTARTABLE_SERVICES,
     topology,
     outside,
+    uptime,
   });
   const body = JSON.stringify(snapshot);
   writeFileSync(path.join(dir, 'snapshot.json'), body);

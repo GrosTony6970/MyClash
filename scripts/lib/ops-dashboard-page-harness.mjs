@@ -77,15 +77,11 @@ export const CVE = {
 };
 
 /**
- * The page at `#hash`, its script run and the open page's drawings drawn. A dataset given as an
- * Error failed to load: it, and each calc above it, reads `status: 'error'`.
+ * A fake `dash` on `window`: it serves `datasets` and the calcs over them, and runs the open page's
+ * drawings. A dataset given as an Error failed to load: it, and each calc above it, reads
+ * `status: 'error'`.
  */
-export function open(hash = 'overview', datasets = { snapshot: SNAPSHOT, cve: CVE }) {
-  const body = HTML.replace(/<script[\s\S]*<\/script>/u, '');
-  const { window } = new JSDOM(`<div id="dash-root">${body}</div>`, {
-    url: `https://dash.test/#${hash}`,
-    runScripts: 'outside-only',
-  });
+function fakeDash(window, datasets) {
   const calcs = new Map();
   const draws = new Map();
   const errors = [];
@@ -101,26 +97,55 @@ export function open(hash = 'overview', datasets = { snapshot: SNAPSHOT, cve: CV
       return { status: 'error', data: [], message: error.message };
     }
   };
+  /** Each drawing of that name on the open page, as the type runs it; a throw is kept. */
+  const redraw = (name) => {
+    for (const el of window.document.querySelectorAll(`[data-draw="${name}"]`)) {
+      if (el.closest('[hidden]')) continue;
+      try {
+        draws.get(name)(el);
+      } catch (error) {
+        errors.push(`${name}: ${error.message}`);
+      }
+    }
+  };
   window.dash = {
     colors: ['var(--series-0)'],
     calc: (id, spec) => calcs.set(id, spec),
-    draw: (name, fn) => draws.set(name, fn),
+    // `dash.draw(name)` alone runs that drawing again, as the type does.
+    draw: (name, fn) => (fn ? draws.set(name, fn) : redraw(name)),
     data,
     onData: (fn) => fn(),
     setLink: () => {},
     params: () => ({}),
   };
+  return { calcs, draws, errors, data, redraw };
+}
+
+/**
+ * The page at `#hash`, its script run and the open page's drawings drawn, over `datasets` (see
+ * `fakeDash`). `links` stands for the store's own `links.js` (`window.mcLinks`), which the repo
+ * does not hold.
+ */
+export function open(
+  hash = 'overview',
+  datasets = { snapshot: SNAPSHOT, cve: CVE },
+  { links } = {},
+) {
+  const body = HTML.replace(/<script[\s\S]*<\/script>/u, '');
+  const { window } = new JSDOM(`<div id="dash-root">${body}</div>`, {
+    url: `https://dash.test/#${hash}`,
+    runScripts: 'outside-only',
+  });
+  const { calcs, draws, errors, data, redraw } = fakeDash(window, datasets);
   window.d3 = {};
+  if (links) window.mcLinks = links;
   window.eval(CODE);
-  for (const el of window.document.querySelectorAll('[data-draw]')) {
-    if (el.closest('[hidden]')) continue;
-    try {
-      draws.get(el.dataset.draw)(el);
-    } catch (error) {
-      errors.push(`${el.dataset.draw}: ${error.message}`);
-    }
+  for (const name of new Set(
+    [...window.document.querySelectorAll('[data-draw]')].map((el) => el.dataset.draw),
+  )) {
+    redraw(name);
   }
   const $ = (selector) => window.document.querySelector(selector);
-  return { window, document: window.document, $, calcs, draws, errors, data };
+  return { window, document: window.document, $, calcs, draws, errors, data, redraw };
 }
 export const text = (el) => el?.textContent.replace(/\s+/gu, ' ').trim();

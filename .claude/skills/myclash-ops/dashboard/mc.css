@@ -459,6 +459,54 @@ a.mc-cell:hover {
   height: 20px;
 }
 
+/* The Uptime page (slice 3c): 90 daily bars, coloured by UptimeRobot's own colour word. */
+.mc-days {
+  display: flex;
+  gap: 2px;
+  height: 32px;
+  margin: var(--cds-gap-md) 0 var(--cds-gap-xs);
+}
+.mc-day {
+  flex: 1 1 0;
+  min-width: 1px;
+  border-radius: 2px;
+  background: var(--color-border-line);
+}
+.mc-day-ok {
+  background: var(--color-ok);
+}
+.mc-day-info {
+  background: var(--mc-info, var(--color-fg-muted));
+}
+.mc-day-warn {
+  background: var(--color-warn);
+}
+.mc-day-bad {
+  background: var(--color-bad);
+}
+.mc-card + .mc-card {
+  margin-top: var(--cds-gap-md);
+}
+
+/* "Check now" (slice 3c): a link to the routine, then the wait for the new snapshot. */
+.mc-check {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--cds-gap-xs) var(--cds-gap-sm);
+  align-items: center;
+}
+.mc-facts .mc-check-link {
+  color: var(--color-fg);
+  border: 1px solid var(--color-border-line);
+  border-radius: var(--cds-radius);
+  padding: 2px var(--cds-pad-sm);
+  text-decoration: none;
+}
+.mc-check progress {
+  width: 8rem;
+  accent-color: var(--mc-info, var(--color-ok));
+}
+
 @container (max-width: 1000px) {
   .mc-cells {
     grid-template-columns: repeat(2, minmax(0, 1fr));
