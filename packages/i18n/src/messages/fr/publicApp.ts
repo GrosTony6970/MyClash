@@ -2066,5 +2066,10 @@ export const publicApp = {
       lost: '{team} a perdu ce duel',
       bothLost: 'Nul : perdu par les deux',
     },
+    matchWeapons: {
+      title: 'Armes de ce combat',
+      named: '{number} · {name} · {weapon}',
+      number: 'Numéro {number} · {weapon}',
+    },
   },
 } as const satisfies DeepString<typeof enPublicApp>;

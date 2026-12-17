@@ -2065,5 +2065,13 @@ export const publicApp = {
       // Both sides lost it, after hits or before any (ruling 1310 keeps its hits).
       bothLost: 'Drawn: lost by both',
     },
+    // The weapon each Fighter holds in this bout, drawn at the Armoury (D17, ruling 1418).
+    matchWeapons: {
+      title: 'Weapons in this bout',
+      // A member the bout's team names: her Slot number, her name, her weapon.
+      named: '{number} · {name} · {weapon}',
+      // No name for that number: an empty Slot, or the roster was not read.
+      number: 'Number {number} · {weapon}',
+    },
   },
 } as const satisfies MessageTree;

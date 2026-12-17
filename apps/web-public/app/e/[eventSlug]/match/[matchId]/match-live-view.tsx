@@ -17,6 +17,7 @@ import type { BoutScorers } from '@myclash/types/public-team';
 import { useMatchLiveChannel } from './use-match-live-channel';
 import { useMatchOrders } from './use-match-orders';
 import { OrdersReveal } from './orders-reveal';
+import { MatchWeaponsLines } from './match-weapons';
 import { MatchEventFeed } from './match-event-feed';
 import { SeriesBreak, SeriesCounter } from './series-lines';
 import { SideLabel, teamHref } from './side-label';
@@ -330,6 +331,7 @@ export function MatchLiveView({
 
       <ScoreBoard match={match} summary={summary} lineups={lineups} eventSlug={eventSlug} />
       <OrdersReveal orders={orders} match={match} summary={summary} />
+      <MatchWeaponsLines summary={summary} />
       <WhoScored
         matchId={matchId}
         match={match}

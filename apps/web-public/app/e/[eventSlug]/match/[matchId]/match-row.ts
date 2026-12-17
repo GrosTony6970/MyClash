@@ -14,7 +14,8 @@ import {
   type SeriesPlan,
   type TournamentScoringConfig,
 } from '@myclash/types';
-import type { DeclaredOrdersAnswer } from '@myclash/types/lineups';
+import type { BoutTeamAnswer, DeclaredOrdersAnswer } from '@myclash/types/lineups';
+import type { MatchWeapons } from '@myclash/types/seat-weapons';
 // The subpath, in this route's own chunk: the root barrel and `@myclash/ui` ship on every page.
 import { sideKey } from '@myclash/types/side-key';
 import type { ExchangeRow, ExchangeType, MatchProtest, Penalty } from '@myclash/ui';
@@ -111,6 +112,14 @@ export interface MatchSummary {
    * 'unknown' when the server could not read it; an older API sends no key.
    */
   orders?: DeclaredOrdersAnswer;
+  /** A team side's members (the bout read's `withTeams`), to name who holds a Match weapon. */
+  redTeam?: BoutTeamAnswer;
+  blueTeam?: BoutTeamAnswer;
+  /**
+   * The bout's own weapons (the Armoury, D17): absent with none or no Armoury, 'unknown' when the
+   * server could not read them.
+   */
+  matchWeapons?: MatchWeapons | 'unknown';
 }
 
 /**

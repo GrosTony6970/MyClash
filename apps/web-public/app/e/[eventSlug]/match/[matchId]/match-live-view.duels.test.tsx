@@ -224,3 +224,16 @@ describe("the board's two numbers (call 44, B10c)", () => {
     expect(board()).toEqual(['3', '2']);
   });
 });
+
+// The Armoury (D17): the page mounts the bout's weapons under the board (`match-weapons.test.tsx`).
+describe('the weapons of the bout', () => {
+  it('a bout with Match weapons lists them; one with none draws no block', () => {
+    draw({}, { ...SUMMARY, matchWeapons: { red: ['Rapier'], blue: [] } });
+    expect(document.querySelector('[data-testid="match-weapons-red"]')?.textContent).toContain(
+      'Number 1 · Rapier',
+    );
+
+    draw({}, SUMMARY);
+    expect(text()).not.toContain('Weapons in this bout');
+  });
+});

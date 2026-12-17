@@ -20,7 +20,7 @@ import * as React from 'react';
 import { useMemo } from 'react';
 import type { TopScorer } from '@myclash/types/public-team';
 import { onPisteOf, type OnPiste } from '@myclash/types/lineups';
-import { seatWeaponOf } from '@myclash/types/seat-weapons';
+import { seatWeaponOf, sideWeaponsOf } from '@myclash/types/seat-weapons';
 import {
   pointsRead,
   ruleInForce,
@@ -123,13 +123,14 @@ function CornerLines({ board, color }: { board: TeamShowBoard; color: TvColor })
 
 /**
  * The weapon label of the person on the piste (slice 7c; rulings 1282, 1334; Calls 64, 68): the
- * label of the number her on-piste row says she fights as, never the duel's nor "next"'s. None
+ * label of the number her on-piste row says she fights as, never the duel's nor "next"'s, from the
+ * bout's own Match weapons when it holds any (the Armoury, ruling 1418), else the seat list. None
  * while who is on is not known. A label only: the TV decides nothing from it.
  */
 function seatWeaponOnTv(match: DisplayMatch, color: TvColor): string | null {
   const on = color === 'red' ? match.redOnPiste : match.blueOnPiste;
   if (!on || on === 'unknown') return null;
-  return seatWeaponOf(match.seatWeapons, on.position);
+  return seatWeaponOf(sideWeaponsOf(match, color), on.position);
 }
 
 /** Survivor's numbers used up on a side, of its size (call 11); null before the first. */

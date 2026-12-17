@@ -205,6 +205,41 @@ describe('no line', () => {
   });
 });
 
+// The Armoury (rulings 1405, 1418): the bout's own weapons take the place of the seat list.
+describe('the bout’s own weapon (Match weapons)', () => {
+  it('Ben on as 2, red holds [null, "Rapier"], the seats say Sabre: "Rapier"', () => {
+    live.match = relay({
+      lineups: [on('lyon', 'Anna', 1), on('paris', 'Xavier', 1), on('lyon', 'Ben', 2)],
+      redOnPiste: onPiste('Ben', 2),
+      seatWeapons: ['Sabre', 'Sabre'],
+      matchWeapons: { red: [null, 'Rapier'], blue: [] },
+    });
+    const { left, right } = columns(render());
+    expect(label(left)).toBe('Rapier');
+    // A bout with Match weapons never falls back to the seat list, on either side.
+    expect(label(right)).toBeUndefined();
+  });
+
+  it('no Match weapons: the seat label, "Sabre"', () => {
+    live.match = relay({
+      lineups: [on('lyon', 'Anna', 1), on('paris', 'Xavier', 1), on('lyon', 'Ben', 2)],
+      redOnPiste: onPiste('Ben', 2),
+      seatWeapons: ['Sabre', 'Sabre'],
+    });
+    expect(label(columns(render()).left)).toBe('Sabre');
+  });
+
+  it("Match weapons not read ('unknown'): the seat label", () => {
+    live.match = relay({ matchWeapons: 'unknown' });
+    expect(label(columns(render()).left)).toBe('Longsword');
+  });
+
+  it("who is on is not known ('unknown'): no line on that side", () => {
+    live.match = relay({ redOnPiste: 'unknown', matchWeapons: { red: ['Rapier'], blue: [] } });
+    expect(render()).not.toContain('tv-seat-weapon');
+  });
+});
+
 // Ruling 1334: each Fighter shows the label of the number she fights as, so one duel may show two.
 describe('the number is not the duel’s', () => {
   it('Lyon’s Order 3, 1, 2, duel 1: Chloé on as 3 "Sabre", Xavier on as 1 "Longsword"', () => {
