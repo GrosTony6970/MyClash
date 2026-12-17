@@ -134,7 +134,24 @@ describe('Suggest, one Pools bar per pool round', () => {
   it('proposes round 1, then round 2, each sized on its own Pools', async () => {
     const supabase = mockSupabase({
       ...tables([]),
-      tournaments: { rows: [{ id: 't-1', event_id: EVENT, name: 'Longsword', sort_order: 0 }] },
+      tournaments: {
+        rows: [
+          {
+            id: 't-1',
+            event_id: EVENT,
+            name: 'Longsword',
+            sort_order: 0,
+            // Two pool rounds, as its phases: a bar names its round by the format's count.
+            format_json: {
+              start: 'pools',
+              poolRounds: 2,
+              cuts: [{ goOn: null, by: 'overall', tiers: null }],
+              ranking: 'last-round',
+              ending: 'none',
+            },
+          },
+        ],
+      },
       bracket_slots: { rows: [] },
       registrations: { rows: [] },
     });

@@ -778,8 +778,8 @@ export class ProgrammeService {
           competitionName: t.name,
           competitionPhase: 'pool',
           competitionRound: round,
-          // Its Pools bars: round 1 of two says "round 1" (as the format says, once read back).
-          competitionRounds: t.poolRounds.length,
+          // Round 1 of two says "round 1": the format's count, as the block read back gives it.
+          competitionRounds: t.poolRoundCount,
           estimated: !drawn,
           workshopId: null,
           liceCount: Math.max(1, licesUsed),

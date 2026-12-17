@@ -3,6 +3,7 @@ import type { TournamentWarning } from '@myclash/types';
 import { formatOrDamaged } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 import type { EntrantKind } from '../events/tournament-kind';
+import { poolRoundCountOf } from './block-row';
 import { estimateFormatBouts, headCount, type FormatBouts } from './format-estimate';
 import { poolRoundCounts, type PoolRoundCount } from './pool-round-counts';
 
@@ -22,6 +23,8 @@ export interface TournamentStats {
   name: string;
   /** Each pool round with bouts, or estimated; `drawn` per correction 5 (round 1, or `drawn_at`). */
   poolRounds: Array<PoolRoundCount & { drawn: boolean }>;
+  /** The format's pool rounds, as a read block counts them (`poolRoundCountOf`): names round 1. */
+  poolRoundCount: number;
   /**
    * Bouts the WHOLE Swiss phase will produce — `roundCount × ⌊entrants/2⌋` — not the bouts that
    * happen to exist yet. Rounds are paired one at a time as the previous one completes, so sizing
@@ -113,6 +116,7 @@ async function partsWithBouts(readers: PartReaders, t: SuggestTournament) {
     id: t.id,
     name: t.name,
     poolRounds: rounds.map((r) => ({ ...r, drawn: drawn(r.round) })),
+    poolRoundCount: poolRoundCountOf(t.format_json),
     swissMatchCount: await readers.swissCount(swissPhases),
     swissDrawn: swissPhases.length > 0,
     bracketMatchCount: bracket,

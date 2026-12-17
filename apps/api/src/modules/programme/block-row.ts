@@ -28,12 +28,19 @@ function tournamentOf(raw: Record<string, unknown>) {
     { name?: string; format_json?: unknown } | null | undefined;
 }
 
-/** The pool rounds of the block's Tournament: 1 with no Tournament, or a damaged format. */
+/**
+ * A stored format's pool rounds, as a block names its round: 1 for a damaged format. The one count:
+ * Suggest's bars and the blocks read back name a round alike.
+ */
+export function poolRoundCountOf(formatJson: unknown): number {
+  const format = formatOrDamaged(formatJson ?? null);
+  return format === 'damaged' ? 1 : format.poolRounds;
+}
+
+/** The pool rounds of the block's Tournament: 1 with no Tournament. */
 function poolRoundsOf(raw: Record<string, unknown>): number {
   const tournament = tournamentOf(raw);
-  if (!tournament) return 1;
-  const format = formatOrDamaged(tournament.format_json ?? null);
-  return format === 'damaged' ? 1 : format.poolRounds;
+  return tournament ? poolRoundCountOf(tournament.format_json) : 1;
 }
 
 /**

@@ -252,6 +252,36 @@ describe('Suggest says what it could not estimate', () => {
     expect(parts(blocks).map(([id]) => id)).toEqual(['t-2', 't-2', 't-2']);
   });
 
+  // The review of "round 1": Suggest counted the rounds with bouts, the blocks read back the format.
+  // A damaged format with two rounds drawn named round 1 "Pools, round 1" before the save, "Pools"
+  // after. One count now: the format's (`poolRoundCountOf`), 1 when damaged.
+  it('a damaged format: its Pools bars count the rounds as the saved blocks will', async () => {
+    const supabase = world({
+      tournaments: { rows: [tournament('t-1', { format_json: { poolRounds: 7 } })] },
+      phases: {
+        rows: [
+          { id: 'r1', tournament_id: 't-1', type: 'pool', round: 1, drawn_at: null },
+          { id: 'r2', tournament_id: 't-1', type: 'pool', round: 2, drawn_at: '2026-06-01' },
+        ],
+      },
+      pools: {
+        rows: [
+          { id: 'pool-1', phase_id: 'r1', sort_order: 0 },
+          { id: 'pool-2', phase_id: 'r2', sort_order: 1 },
+        ],
+      },
+      matches: { rows: [bout('a1', 'pool-1'), bout('b1', 'pool-2')] },
+    });
+
+    const { blocks } = await suggest(supabase);
+
+    const pools = blocks.filter((b) => b.competitionPhase === 'pool');
+    expect(pools.map((b) => [b.competitionRound, b.competitionRounds])).toEqual([
+      [1, 1],
+      [2, 1],
+    ]);
+  });
+
   it('fewer than two registered, no cap, nothing drawn: no block, too_few_entrants', async () => {
     const supabase = world({ registrations: { rows: registered('t-1', 1) } });
 
