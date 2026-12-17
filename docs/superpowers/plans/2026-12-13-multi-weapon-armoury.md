@@ -196,7 +196,7 @@ const LYON = {
       `team-swap.due.test.ts:27-39` does (`limitMs: 180_000`, `survivor: null`). In `packages/rules`
       (no dependency on `@myclash/types`, `packages/rules/package.json:33`) copy the factory of
       `level-at-time.test.ts:26-46` (pool `[draw]`, bracket and finals `[extra_time 60,
-  sudden_death]`, the defaults' values). Do **not** copy `countdown-zero.test.ts`'s factory: its
+sudden_death]`, the defaults' values). Do **not** copy `countdown-zero.test.ts`'s factory: its
       bracket is `[sudden_death]` and would give a false red below.
 
   `team-swap.multi-weapon.test.ts`:
