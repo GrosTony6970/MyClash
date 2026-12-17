@@ -1887,6 +1887,15 @@ with `E2E_CLEANUP=1`): two Pools of two teams of 3, every Fighter named, a stock
 | 5    | "Exchange" swaps two weapons on the board, and on the public page loaded after                   |
 | 6    | a press sent with a stale step is refused 409 `armoury_call_moved`                               |
 
+A second test, on an Event of its own, rolls the same call by the two other ways:
+
+| step | what it proves                                                                                                                    |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 7    | "Fighter by Fighter": the first Fighter by order rolls; her dice's final face is her face on the list                             |
+| 8    | the page reloaded with the full screen open: opened again, it comes back on the second Fighter                                    |
+| 9    | "Type the dice": a Rapier typed for a 6th Fighter is kept, and her row says the rack holds fewer                                  |
+| 10   | "Roll again" puts her weapon back first: a Rapier holder is refused (rack empty), keeps hers; a Longsword holder gets a Longsword |
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1984,7 +1993,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 68  | Two pool rounds with levels, to bracket | `68-pool-tiers.spec.ts`               | opt-in (`E2E_POOL_TIERS=1`); see above                |
 | 69  | Each format card, wizard to phases      | `69-format-cards.spec.ts`             | opt-in (`E2E_FORMAT_CARDS=1`); see above              |
 | 70  | The multi-weapon relay, its three ends  | `70-team-multi-weapon-format.spec.ts` | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
-| 71  | An Armoury call, rolled in one click    | `71-team-armoury.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 71  | An Armoury call, rolled three ways      | `71-team-armoury.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key

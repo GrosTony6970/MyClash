@@ -23,6 +23,8 @@ export interface CallSeat {
   teamId: string;
   number: number;
   memberName: string | null;
+  /** Her place in the call before any roll: "Fighter by Fighter" rolls the initiative in it. */
+  order: number;
   initiative: number[];
   weapon: string | null;
 }

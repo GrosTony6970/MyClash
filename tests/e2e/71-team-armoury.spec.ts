@@ -27,8 +27,8 @@ const TEAM_TOURNAMENT = ['1', 'true', 'yes'].includes(
 );
 const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase());
 
-/** Steps 1-2: the picker, then the two presses. */
-async function rollForEveryone(page: Page): Promise<void> {
+/** Step 1: the picker ticks the bout of each Pool, warns, and starts the call. */
+async function startCall(page: Page): Promise<void> {
   await expect(page.getByTestId('picker-short')).toHaveText(
     '12 Fighters, 5 weapons: 7 will have none.',
     { timeout: 30_000 },
@@ -38,7 +38,10 @@ async function rollForEveryone(page: Page): Promise<void> {
   for (const box of await boxes.all()) await expect(box).toBeChecked();
   await page.getByRole('button', { name: 'Start the call', exact: true }).click();
   await expect(armoury.rows(page)).toHaveCount(12, { timeout: 30_000 });
+}
 
+/** Step 2: "Roll for everyone" twice. */
+async function rollForEveryone(page: Page): Promise<void> {
   const roll = page.getByRole('button', { name: 'Roll for everyone', exact: true });
   await roll.click();
   await expect
@@ -111,6 +114,7 @@ test.describe('the Armoury call', () => {
     const api = apiFor(request);
     const t = await armoury.anArmouryTournament(api, 'armoury');
     await armoury.openArmoury(page, t.event.id);
+    await startCall(page);
     await rollForEveryone(page);
     await weaponShown(page, browser, api, t);
     await armoury.openArmoury(page, t.event.id);
@@ -119,7 +123,111 @@ test.describe('the Armoury call', () => {
     await exchange(page, browser, api, t);
     await staleStep(api, t.tournamentId);
   });
+
+  test('part 2: Fighter by Fighter with a reload between, a typed weapon over the rack, Roll again', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(360_000);
+    const api = apiFor(request);
+    const t = await armoury.anArmouryTournament(api, 'armoury-2');
+    await armoury.openArmoury(page, t.event.id);
+    await startCall(page);
+    await fighterByFighter(page, api, t.tournamentId);
+    await rollForEveryone(page);
+    await typedOverTheRack(page);
+    await rollAgain(page, api, t.tournamentId);
+  });
 });
+
+/** Her words on the board and on the full screen: "Gina (1)". */
+const named = (seat: armoury.CallSeat) => `${seat.memberName} (${seat.number})`;
+
+/**
+ * Part 2, steps 7-8 (ruling 1409; Review Focus 5): the first Fighter by order rolls on the full
+ * screen and her dice's final face is her face on the list; the page is reloaded with the screen
+ * still open, and opened again it comes back on the second Fighter by order, who rolls too.
+ */
+async function fighterByFighter(page: Page, api: Api, tournamentId: string): Promise<void> {
+  const call = await armoury.readCall(api, tournamentId);
+  const [first, second] = [...call.seats].sort((a, b) => a.order - b.order);
+  const face = await rollOnTheScreen(page, first!);
+  await page.reload();
+  await expect(armoury.rows(page)).toHaveCount(12, { timeout: 30_000 });
+  await expect(initiativeOf(page, first!)).toHaveText(face);
+  const again = await rollOnTheScreen(page, second!);
+  await screen(page).getByRole('button', { name: 'Back to the list', exact: true }).click();
+  await expect(screen(page)).toBeHidden();
+  await expect(initiativeOf(page, second!)).toHaveText(again);
+}
+
+const screen = (page: Page) => page.getByRole('dialog', { name: 'Fighter by Fighter' });
+const initiativeOf = (page: Page, seat: armoury.CallSeat) =>
+  armoury
+    .rows(page)
+    .filter({ hasText: named(seat) })
+    .locator('td')
+    .nth(armoury.INITIATIVE);
+
+/** Opens the full screen on `seat`, presses "Roll", and answers the face the dice stopped on. */
+async function rollOnTheScreen(page: Page, seat: armoury.CallSeat): Promise<string> {
+  await page.getByRole('button', { name: 'Fighter by Fighter', exact: true }).click();
+  await expect(screen(page).getByTestId('roll-fighter')).toHaveText(named(seat));
+  await screen(page).getByRole('button', { name: 'Roll', exact: true }).click();
+  // The dice turns about a second, then says its face.
+  await expect(screen(page).getByTestId('dice-said')).toHaveText(/^\d+$/, { timeout: 15_000 });
+  const face = (await screen(page).getByTestId('dice-face').textContent()) ?? '';
+  expect(await screen(page).getByTestId('dice-said').textContent()).toBe(face);
+  return face;
+}
+
+/**
+ * Part 2, step 9 (call 6): the 6th of the queue holds none and the rack is empty; the organiser
+ * types a Rapier for her. It is kept, and her row says the rack holds fewer.
+ */
+async function typedOverTheRack(page: Page): Promise<void> {
+  const typing = page.getByRole('button', { name: 'Type the dice', exact: true });
+  await typing.click();
+  const row = armoury.rows(page).nth(5);
+  await row.locator('select').selectOption('Rapier');
+  await row.getByRole('button', { name: /^Save the weapon of/ }).click();
+  await expect(row).toContainText('Rapier: more than the rack holds');
+  await expect(armoury.rackLines(page).filter({ hasText: 'Rapier' })).toHaveText('Rapier -1');
+  await typing.click();
+  await expect(row.locator('td').nth(armoury.WEAPON)).toHaveText('Rapier');
+}
+
+/**
+ * Part 2, step 10 (ruling 1420): "Roll again" puts her weapon back on the rack first. A Rapier
+ * holder rolls from a rack whose every type is at 0 (three Rapiers out of two): refused, she keeps
+ * hers. A Longsword holder rolls from a rack of one Longsword: she gets a Longsword.
+ */
+async function rollAgain(page: Page, api: Api, tournamentId: string): Promise<void> {
+  const holding = (weapon: string) =>
+    armoury.rows(page).filter({
+      has: page.locator(`td:nth-child(${armoury.WEAPON + 1})`, {
+        hasText: new RegExp(`^${weapon}$`),
+      }),
+    });
+  const rapier = holding('Rapier').first();
+  const rapierName = await rapier.locator('td').nth(armoury.FIGHTER).textContent();
+  await rapier.getByRole('button', { name: 'Roll again', exact: true }).click();
+  await expect(page.getByText('The rack is empty: this Fighter gets no weapon.')).toBeVisible();
+  const herRow = armoury.rows(page).filter({ hasText: rapierName! });
+  await expect(herRow.locator('td').nth(armoury.WEAPON)).toHaveText('Rapier');
+
+  // She held a Longsword already: the press shows by the call's step, not by her weapon alone.
+  const before = (await armoury.readCall(api, tournamentId)).seen;
+  const longsword = holding('Longsword').first();
+  const longswordName = await longsword.locator('td').nth(armoury.FIGHTER).textContent();
+  await longsword.getByRole('button', { name: 'Roll again', exact: true }).click();
+  await expect(page.getByText('The rack is empty: this Fighter gets no weapon.')).toBeHidden();
+  await expect
+    .poll(async () => (await armoury.readCall(api, tournamentId)).seen)
+    .toBeGreaterThan(before);
+  const hers = armoury.rows(page).filter({ hasText: longswordName! });
+  await expect(hers.locator('td').nth(armoury.WEAPON)).toHaveText('Longsword');
+}
 
 /** Step 4: the 6th of the queue holds none; "Set by hand" gives her a Rapier past the stock. */
 async function setBeyondTheStock(page: Page): Promise<void> {
