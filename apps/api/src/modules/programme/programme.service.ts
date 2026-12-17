@@ -144,11 +144,13 @@ type SuggestedBlock = Omit<
   | 'generatedAt'
   | 'colorHex'
   | 'competitionRound'
+  | 'competitionRounds'
   | 'competitionName'
   | 'estimated'
   | 'nameKind'
 > & {
   competitionRound?: number;
+  competitionRounds?: number;
   competitionName?: string;
   estimated?: boolean;
   nameKind?: ProgrammeBlock['nameKind'];
@@ -669,6 +671,7 @@ export class ProgrammeService {
         colorHex: null,
         generatedAt: null,
         competitionRound: 1,
+        competitionRounds: 1,
         competitionName: null,
         nameKind: null,
         // A competition block says whether its part is drawn (ruling 75); a bar never is estimated.
@@ -775,6 +778,8 @@ export class ProgrammeService {
           competitionName: t.name,
           competitionPhase: 'pool',
           competitionRound: round,
+          // Its Pools bars: round 1 of two says "round 1" (as the format says, once read back).
+          competitionRounds: t.poolRounds.length,
           estimated: !drawn,
           workshopId: null,
           liceCount: Math.max(1, licesUsed),

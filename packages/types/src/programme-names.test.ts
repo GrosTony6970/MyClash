@@ -33,7 +33,20 @@ describe('blockNameWords', () => {
     expect(bar('referee_meeting')).toBe('common.programme.blockNames.refereeMeeting');
   });
 
-  it('a competition block by its Tournament and part; round 1 says no round', () => {
+  // Review MINOR 7 of S4: round 1 read "Longsword — Pools" beside "Longsword — Pools, round 2".
+  it('round 1 says its round when the Tournament has more than one pool round', () => {
+    expect(blockName(block({ competitionRounds: 2 }), 'Longsword', t)).toBe(
+      'common.programme.blockNames.poolsRound{"tournament":"Longsword","round":1}',
+    );
+    expect(blockName(block({ competitionRound: 3, competitionRounds: 3 }), 'Longsword', t)).toBe(
+      'common.programme.blockNames.poolsRound{"tournament":"Longsword","round":3}',
+    );
+    expect(blockName(block({ competitionRounds: 1 }), 'Longsword', t)).toBe(
+      'common.programme.blockNames.pools{"tournament":"Longsword"}',
+    );
+  });
+
+  it('a competition block by its Tournament and part; round 1 of one round says no round', () => {
     expect(blockName(block({}), 'Longsword', t)).toBe(
       'common.programme.blockNames.pools{"tournament":"Longsword"}',
     );

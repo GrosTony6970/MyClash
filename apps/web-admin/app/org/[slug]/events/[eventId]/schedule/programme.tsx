@@ -393,6 +393,7 @@ export function ProgrammePlanner({
       sortOrder,
       blockType: 'admin',
       competitionRound: 1,
+      competitionRounds: 1,
       label: '',
       competitionId: null,
       competitionName: null,

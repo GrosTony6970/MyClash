@@ -27,6 +27,14 @@ describe('displayName', () => {
     expect(displayName(POOLS, fr)).toBe('Longsword — Poules, tour 2');
   });
 
+  // S4 review MINOR 7: round 1 of a two-round Longsword read "Longsword — Pools" beside round 2.
+  it('names round 1 of two by its round, in both languages; one round says none', () => {
+    const first = { ...POOLS, competitionRound: 1, competitionRounds: 2 };
+    expect(displayName(first, en)).toBe('Longsword — Pools, round 1');
+    expect(displayName(first, fr)).toBe('Longsword — Poules, tour 1');
+    expect(displayName({ ...first, competitionRounds: 1 }, en)).toBe('Longsword — Pools');
+  });
+
   it('shows a typed name as typed', () => {
     expect(displayName({ ...LUNCH, label: 'Déjeuner des arbitres' }, en)).toBe(
       'Déjeuner des arbitres',

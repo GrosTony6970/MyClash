@@ -9,6 +9,7 @@ export interface StoredBlockName {
   nameKind?: BlockNameKind | null;
   competitionPhase?: 'pool' | 'swiss' | 'bracket' | 'finals' | null;
   competitionRound?: number;
+  competitionRounds?: number;
   competitionName?: string | null;
 }
 
@@ -24,6 +25,7 @@ export function displayName(block: StoredBlockName, t: Translate): string {
       nameKind: block.nameKind ?? null,
       competitionPhase: block.competitionPhase ?? null,
       competitionRound: block.competitionRound ?? 1,
+      competitionRounds: block.competitionRounds ?? 1,
     },
     block.competitionName ?? null,
     t,

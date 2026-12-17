@@ -158,9 +158,9 @@ describe('Suggest, one Pools bar per pool round', () => {
       'user-1',
     );
     const pools = blocks.filter((b) => b.competitionPhase === 'pool');
-    // Stored unnamed (ruling 85): each reader names it; round 1 says no round.
+    // Stored unnamed (ruling 85): each reader names it; round 1 of two says its round.
     expect(pools.map((b) => [b.label, englishName(b), b.competitionRound])).toEqual([
-      [null, 'Longsword — Pools', 1],
+      [null, 'Longsword — Pools, round 1', 1],
       [null, 'Longsword — Pools, round 2', 2],
     ]);
     expect(pools[1]!.startTime >= pools[0]!.endTime).toBe(true);

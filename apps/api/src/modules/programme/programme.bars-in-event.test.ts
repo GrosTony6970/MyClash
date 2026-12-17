@@ -166,7 +166,7 @@ describe('createBlock', () => {
     // The bar is read back whole, its Tournament's name with it (S4): the planner shows it.
     expect(selectsFor(supabase.from, 'event_programme_blocks')).toEqual([
       'sort_order',
-      '*, tournaments(name)',
+      '*, tournaments(name, format_json)',
     ]);
   });
 });

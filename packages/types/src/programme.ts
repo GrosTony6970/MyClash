@@ -25,6 +25,11 @@ export interface ProgrammeBlock {
    * is not a Pools bar.
    */
   competitionRound: number;
+  /**
+   * The pool rounds of its Tournament's format, read with the block: round 1 of two or three is
+   * named "round 1" (`blockName`). 1 when the block has no Tournament or its format is damaged.
+   */
+  competitionRounds: number;
   workshopId: string | null;
   liceCount: number;
   startTime: string;

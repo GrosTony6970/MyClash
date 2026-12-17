@@ -36,6 +36,7 @@ const BAR: ProgrammeBlock = {
   nameKind: 'lunch',
   competitionPhase: null,
   competitionRound: 1,
+  competitionRounds: 1,
   workshopId: null,
   liceCount: 0,
   startTime: '12:00',

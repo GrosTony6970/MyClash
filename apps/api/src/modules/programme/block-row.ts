@@ -1,14 +1,15 @@
 import { t as english } from '@myclash/i18n';
 import type { BlockType, ProgrammeBlock, ProgrammePhase } from '@myclash/types';
 import { blockName, type BlockNameKind } from '@myclash/types/programme-names';
+import { formatOrDamaged } from '@myclash/types/tournament-format';
 
 /**
- * What every read of a block row selects: the row, and its Tournament's name (S4). Every read whose
- * row becomes a `ProgrammeBlock` asks this string, so a block moved, resized, created, renamed,
- * saved or generated comes back as whole as one listed: a field read by one select alone "blinks"
- * off after a move.
+ * What every read of a block row selects: the row, and its Tournament's name and format (S4; the
+ * format for its pool round count). Every read whose row becomes a `ProgrammeBlock` asks this
+ * string, so a block moved, resized, created, renamed, saved or generated comes back as whole as one
+ * listed: a field read by one select alone "blinks" off after a move.
  */
-export const BLOCK_ROW_SELECT = '*, tournaments(name)';
+export const BLOCK_ROW_SELECT = '*, tournaments(name, format_json)';
 
 /**
  * Normalise the `HH:MM:SS[.sss]` strings PostgREST returns for `TIME` columns down to the `HH:MM`
@@ -20,11 +21,19 @@ export function trimSeconds(raw: string | null | undefined): string {
   return /^\d{2}:\d{2}:/.test(raw) ? raw.slice(0, 5) : raw;
 }
 
-/** The Tournament's name from the row's `tournaments(name)` embed; null when it has none. */
-function tournamentNameOf(raw: Record<string, unknown>): string | null {
+/** The row's `tournaments(name, format_json)` embed; null when it has none. */
+function tournamentOf(raw: Record<string, unknown>) {
   const embed = raw['tournaments'];
-  const one = (Array.isArray(embed) ? embed[0] : embed) as { name?: string } | null | undefined;
-  return one?.name ?? null;
+  return (Array.isArray(embed) ? embed[0] : embed) as
+    { name?: string; format_json?: unknown } | null | undefined;
+}
+
+/** The pool rounds of the block's Tournament: 1 with no Tournament, or a damaged format. */
+function poolRoundsOf(raw: Record<string, unknown>): number {
+  const tournament = tournamentOf(raw);
+  if (!tournament) return 1;
+  const format = formatOrDamaged(tournament.format_json ?? null);
+  return format === 'damaged' ? 1 : format.poolRounds;
 }
 
 /**
@@ -42,9 +51,10 @@ export function blockOfRow(raw: Record<string, unknown>, estimated: boolean): Pr
     label: (raw['label'] as string | null) ?? null,
     nameKind: (raw['name_kind'] as BlockNameKind | null) ?? null,
     competitionId: (raw['competition_id'] as string | null) ?? null,
-    competitionName: tournamentNameOf(raw),
+    competitionName: tournamentOf(raw)?.name ?? null,
     competitionPhase: (raw['competition_phase'] as ProgrammePhase | null) ?? null,
     competitionRound: (raw['competition_round'] as number | null) ?? 1,
+    competitionRounds: poolRoundsOf(raw),
     workshopId: (raw['workshop_id'] as string | null) ?? null,
     liceCount: raw['lice_count'] as number,
     startTime: trimSeconds(raw['start_time'] as string),
@@ -63,7 +73,13 @@ export function blockOfRow(raw: Record<string, unknown>, estimated: boolean): Pr
 export function englishName(
   block: Pick<
     ProgrammeBlock,
-    'blockType' | 'label' | 'nameKind' | 'competitionPhase' | 'competitionRound' | 'competitionName'
+    | 'blockType'
+    | 'label'
+    | 'nameKind'
+    | 'competitionPhase'
+    | 'competitionRound'
+    | 'competitionRounds'
+    | 'competitionName'
   >,
 ): string {
   return blockName(block, block.competitionName, english);

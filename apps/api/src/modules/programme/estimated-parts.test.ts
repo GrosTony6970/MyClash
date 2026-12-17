@@ -115,4 +115,19 @@ describe('blockOfRow: the one mapper', () => {
     });
     expect(block({}).competitionName).toBeNull();
   });
+
+  // Review MINOR 7 of S4: round 1 of a two-round format names its round, so the count is read.
+  it("reads the pool rounds of its Tournament's format; 1 with none, a damaged one, or no format", () => {
+    const rounds = (tournaments: unknown) => block({ tournaments }).competitionRounds;
+    const twoRounds = {
+      start: 'pools',
+      poolRounds: 2,
+      ranking: 'last-round',
+      cuts: [{ goOn: null, by: 'overall', tiers: null }],
+    };
+    expect(rounds({ name: 'Longsword', format_json: twoRounds })).toBe(2);
+    expect(rounds({ name: 'Longsword', format_json: { poolRounds: 7 } })).toBe(1);
+    expect(rounds({ name: 'Longsword', format_json: null })).toBe(1);
+    expect(rounds(null)).toBe(1);
+  });
 });

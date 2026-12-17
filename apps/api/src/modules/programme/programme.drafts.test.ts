@@ -115,7 +115,9 @@ describe('the programme and its sheet leave a draft Tournament out for outsiders
       ['event_id', 'e1'],
       ['event_id', 'e1'],
     ]);
-    expect(selectsFor(db.from, 'event_programme_blocks')).toEqual(['*, tournaments(name)']);
+    expect(selectsFor(db.from, 'event_programme_blocks')).toEqual([
+      '*, tournaments(name, format_json)',
+    ]);
     expect(selectsFor(db.from, 'event_programme_configs')).toEqual(['config_json']);
     // A signed-out visitor costs no membership read.
     expect(queriedTables(db.from)).not.toContain('organization_members');

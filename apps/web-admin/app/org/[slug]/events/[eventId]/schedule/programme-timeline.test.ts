@@ -14,6 +14,7 @@ function block(p: Partial<ProgrammeBlock> & { id: string }): ProgrammeBlock {
     nameKind: null,
     competitionPhase: null,
     competitionRound: 1,
+    competitionRounds: 1,
     workshopId: null,
     liceCount: 0,
     startTime: '09:00',

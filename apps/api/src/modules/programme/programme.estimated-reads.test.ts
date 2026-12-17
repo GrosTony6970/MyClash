@@ -96,7 +96,9 @@ describe('every answer of a block carries its mark and its Tournament (ruling 75
       [1, false, 'Longsword'],
       [2, true, 'Longsword'],
     ]);
-    expect(selectsFor(db.from, 'event_programme_blocks')).toEqual(['*, tournaments(name)']);
+    expect(selectsFor(db.from, 'event_programme_blocks')).toEqual([
+      '*, tournaments(name, format_json)',
+    ]);
   });
 
   it("Save's answer", async () => {
@@ -125,7 +127,9 @@ describe('every answer of a block carries its mark and its Tournament (ruling 75
       [1, false, 'Longsword'],
       [2, true, 'Longsword'],
     ]);
-    expect(selectsFor(db.from, 'event_programme_blocks')).toContain('*, tournaments(name)');
+    expect(selectsFor(db.from, 'event_programme_blocks')).toContain(
+      '*, tournaments(name, format_json)',
+    );
   });
 
   it('a resize, a rename and a move answer round 2 still estimated', async () => {
@@ -142,7 +146,7 @@ describe('every answer of a block carries its mark and its Tournament (ruling 75
       true,
     ]);
     expect(new Set(selectsFor(db.from, 'event_programme_blocks'))).toContain(
-      '*, tournaments(name)',
+      '*, tournaments(name, format_json)',
     );
     expect(selectsFor(db.from, 'event_programme_blocks')).not.toContain('*');
   });

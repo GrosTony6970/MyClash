@@ -24,6 +24,8 @@ export interface NamedBlock {
   competitionPhase?: 'pool' | 'swiss' | 'bracket' | 'finals' | null;
   /** 1 when absent. */
   competitionRound?: number;
+  /** Its Tournament's pool rounds, from the format: round 1 of two or three says its round. */
+  competitionRounds?: number;
 }
 
 /**
@@ -75,7 +77,8 @@ function competitionWords(block: NamedBlock, tournament: string | null): BlockNa
     case 'finals':
       return { key: 'common.programme.blockNames.finals', params: { tournament } };
     default:
-      return round > 1
+      // A round is named when there is more than one: round 1 of two says "round 1".
+      return round > 1 || (block.competitionRounds ?? 1) > 1
         ? { key: 'common.programme.blockNames.poolsRound', params: { tournament, round } }
         : { key: 'common.programme.blockNames.pools', params: { tournament } };
   }

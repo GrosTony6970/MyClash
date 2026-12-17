@@ -111,7 +111,9 @@ describe('GET /programme/planner/* — the planner reads as the organiser (rulin
     const blocks = await controller(signedIn('tok-member')).blocks();
 
     expect(blocks.map((block) => block.id)).toEqual(['b-admin', 'b-secret']);
-    expect(selectsFor(db.from, 'event_programme_blocks')).toEqual(['*, tournaments(name)']);
+    expect(selectsFor(db.from, 'event_programme_blocks')).toEqual([
+      '*, tournaments(name, format_json)',
+    ]);
     expect(filtersFor(db.from, 'event_programme_blocks', 'eq')).toEqual([['event_id', 'e1']]);
   });
 

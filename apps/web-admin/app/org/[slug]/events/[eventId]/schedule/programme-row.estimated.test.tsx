@@ -34,6 +34,7 @@ const BLOCK: ProgrammeBlock = {
   nameKind: null,
   competitionPhase: 'pool',
   competitionRound: 2,
+  competitionRounds: 2,
   workshopId: null,
   liceCount: 2,
   startTime: '13:30',

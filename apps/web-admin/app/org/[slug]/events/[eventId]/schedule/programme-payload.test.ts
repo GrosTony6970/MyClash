@@ -14,6 +14,8 @@ const ROUND_2: ProgrammeBlock = {
   nameKind: null,
   competitionPhase: 'pool',
   competitionRound: 2,
+  // Read with the block, never sent back: the DTO refuses it (`.strict()`).
+  competitionRounds: 2,
   workshopId: null,
   liceCount: 2,
   startTime: '13:30',

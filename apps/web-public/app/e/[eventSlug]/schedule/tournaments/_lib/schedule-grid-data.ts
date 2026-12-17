@@ -66,6 +66,8 @@ interface RawProgrammeBlock {
   competitionId?: string | null;
   competitionPhase?: 'pool' | 'swiss' | 'bracket' | 'finals' | null;
   competitionRound?: number;
+  /** Its Tournament's pool rounds: round 1 of two says "round 1" (`blockName`). */
+  competitionRounds?: number;
   competitionName?: string | null;
   /** Its part is not drawn yet (S4, ruling 75). */
   estimated?: boolean;
