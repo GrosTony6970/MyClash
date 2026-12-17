@@ -1001,8 +1001,61 @@ What is **not** derivable from the DDL, and so belongs here:
     sends `armoury` only when it moved (`saveBodyOf`), checked first with `armouryRefusal`. The
     switch is closed while a weapon per seat is picked, the weapon per seat closed while the
     Armoury is on; switching the Armoury off is always open (ruling 1422: the Match weapons a call
-    gave stay stored). Nothing reads the stock beyond the tab yet: the Armoury call is the next
-    slice.
+    gave stay stored).
+- **The Armoury call** (migration 0325, rulings 1405, 1407-1411, 1420-1423; the spec's calls
+  1-10): before a set of bouts, their Fighters roll an initiative (a 20-face dice, the highest
+  first, a tie rolled again until the lists differ) and then a weapon (one face per type of the
+  stock; a face whose type is at zero on the rack is "none left", and the server rolls again in the
+  same press). A Fighter is a seat: a bout, a team, a Slot number.
+  - **Four tables**, RLS on. `armoury_calls` (one call of one Tournament: who, when, closed by
+    "Done"); `armoury_call_matches` (its bouts; `replaced` marks a link a newer call or a re-fill
+    took; `armoury_call_matches_live_key`: one live call per bout); `armoury_rolls` (the call's
+    history, append-only, one row per face that counted, `seq` 1, 2, … under the call's lock,
+    `client_uuid` the press on every row of it, so a press sent twice answers what it wrote; an
+    `initiative_fix` names the roll it corrects, both stay); `match_weapons` (the weapon in force
+    per bout, team and number; a replaced row stays, voided `replaced`, `refill` or `new_call`).
+    Only `match_weapons` has a read rule (anon, on a public Tournament's bout, as `match_orders`):
+    a row names a team and a number, no person. The queue and the dice stay closed. Every key
+    cascades (0237's order). Not in the realtime publication.
+  - **Two functions**, the only writers (SECURITY INVOKER, search_path pinned, service role
+    only). `armoury_start_call`: the Tournament FOR SHARE, then the bouts FOR SHARE by id; with
+    `p_replace`, the old calls FOR UPDATE by id, their links replaced and their weapons voided
+    `new_call`. `armoury_roll`: the call FOR UPDATE, then its seats' bouts FOR SHARE and their
+    teams FOR SHARE, by id. The function owns what a face gives: it reads the rack under the call's
+    lock (the stock less the live weapons of the call's other seats: "Roll again" puts her weapon
+    back first, ruling 1420). The API picks the faces (`crypto.randomInt`, `armoury-dice.ts`) and
+    sends `p_seen` (the count of the call's rolls the page saw) and `p_types` (the stock's types it
+    rolled from). Each refusal is a `code` the screens word (`armoury-refusals.ts`).
+  - **The races.** Two presses for one roll: the second waits on the call's lock and is refused
+    `armoury_call_moved` (the last weapon is given once). Two starts for one bout: the live key
+    refuses the second (23505, answered `armoury_match_has_weapons`). A roll against a re-fill of
+    one of its bouts: the bout's FOR SHARE makes one wait for the other; the re-fill trigger
+    (`matches_refill_voids_lineups`, 0300) voids the bout's live weapons `refill` and marks its
+    link replaced, so a weapon drawn against a team that left is none. A start with `p_replace`
+    against a roll of the old call: the bout locks are shared, so the two never wait in a cycle.
+    A stock edited during a call: `p_types` refuses a press whose faces came from another stock.
+  - **The API**, `apps/api/src/modules/armoury/`: `GET tournaments/:id/armoury` (the stock, the
+    calls newest first, the teams) and `GET …/calls/:callId` (`ArmouryCallView`: its seats with
+    their initiative through the latest fix and their weapon, the rolls, `seen`), any member of
+    the club; `POST …/calls`, `POST …/calls/:callId/rolls` (one press: initiative or weapon for
+    one Fighter or `'all'`, typed initiative, its fix, set, exchange) and `POST …/close`, editor,
+    refused on a completed Event. "Roll for everyone" on the initiative rolls every Fighter with
+    none, then each tied group's shortest lists again until no tie stands, in one request.
+  - **One reader of a bout's weapons**, `@myclash/types/seat-weapons`: `matchWeaponsOf(raw)`
+    (total: `'unknown'` or a damaged value is null) and `sideWeaponsOf(source, color)`: the bout's
+    own Match weapons when it holds any, else the weapon per number. `match-weapons-read.ts` reads
+    the live rows for the bouts of an Armoury Tournament only (a Tournament with none makes the
+    reads of before), and `summaryTeams` sends them by the team on each colour now (colours
+    swapped after the call keep each team's weapons), `'unknown'` on a failed read. They ride the
+    bout summary (the tablet, the public bout page) and the TV payload; the tablet keeps them in
+    its copy of the bout.
+  - **The screens.** The tablet's "Who starts?", the Order dialog and the fighter lists; the hall
+    TV's corner line; the public bout page's block "Weapons in this bout" (D17), which shows only
+    Match weapons. The admin's Armoury page (`EV/armoury/`, in the menu after Teams for an Event
+    with a team Tournament): the picker (each Pool's next bout ticked, the Fighters counted against
+    the rack), the board in queue order with the rack, "Roll for everyone", "Done", and per row
+    "Roll again", "Exchange" and "Set by hand". A press that failed on the way is resent unchanged
+    by "Try again"; a moved call is read again.
 - **Rule 8 sees a team through its members** (slice 1c-2a, ADR-016). Every named member of a team
   fights the whole team Match, a Reserve too (ruling 1106). The referee board reads a member
   through their Global Person (`apps/api/src/modules/referees/team-fighters.ts`), in Pools and in

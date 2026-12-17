@@ -1435,9 +1435,13 @@ Open questions the review left to the build (none blocks a task):
 - A team whose size is lowered after a call keeps the weapon of its old last number on the rack,
   with no seat on the board.
 - A Pool rewrite or a bracket write that deletes or updates several bouts in no set order could
-  deadlock with a roll. The roll answers 409 (Task 3.3); what the Pool rewrite answers when it is
-  the one cancelled is not checked yet: check it in Task 3.8.
+  deadlock with a roll. The roll answers 409 (Task 3.3). Checked in Task 3.8, by reading the code
+  (the race was not provoked): the Pool rewrite is one function (`write_pool_round`), so the one
+  cancelled is rolled back whole; `databaseFailed` takes a 40P01 for no refusal and answers a
+  500, logged as an error. The organiser sees a failed save and saves again. Told to the operator.
 - The guide page's section (`around`, Task 4.3) holds before-and-after pages today; the operator may
   prefer another place.
 - The `'all'` weapon press sends up to 200 faces per seat: about 11 KB for 18 Fighters, and about
-  1 MB at the 60-bout cap. Check PostgREST's body limit on the stack in Task 3.8.
+  1 MB at the 60-bout cap. Checked on the stack in Task 3.8: a body of 1,219 KB (2,400 seats of
+  200 faces) reached `armoury_roll` through the edge and PostgREST, the way the API's client
+  goes. No file of `infra/` sets a body limit on that path.
