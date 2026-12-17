@@ -117,6 +117,25 @@ describe('"Roll for everyone"', () => {
     expect(sent[0]?.body).toMatchObject({ action: { kind: 'initiative', seats: 'all' } });
   });
 
+  it('a double click sends one press; the button is busy until the answer lands', async () => {
+    let release: (answer: Answer) => void = () => undefined;
+    const held = new Promise<Answer>((resolve) => (release = resolve));
+    await open(withCall(CALL_VIEW), () => held as never);
+    const rollAll = () => buttons().find((b) => b.textContent === 'Roll for everyone')!;
+    await act(async () => {
+      rollAll().click();
+      rollAll().click();
+    });
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(rollAll().getAttribute('aria-busy')).toBe('true');
+    expect(rollAll().disabled).toBe(true);
+    await act(async () => release({ ok: true, data: ROLLED } as Answer));
+    await settle();
+    expect(rollAll().getAttribute('aria-busy')).toBeNull();
+    expect(rollAll().disabled).toBe(false);
+  });
+
   it('every Fighter holds a weapon: nothing left to roll, the button is off', async () => {
     const seats = ROLLED.seats.map((s) => ({ ...s, weapon: 'Longsword' }));
     await open(withCall({ ...ROLLED, seats }));

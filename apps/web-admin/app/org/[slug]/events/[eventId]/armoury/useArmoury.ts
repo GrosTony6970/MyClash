@@ -115,21 +115,22 @@ type Reads = ReturnType<typeof useArmouryReads>;
 /**
  * The presses: one sent, answered by the call as it stands. A 409 `armoury_call_moved` reads the
  * call again and says so once; a network failure or a 5xx keeps the press for "Try again".
+ * THE RACE: a double click. Both presses would carry one `seen`, and the server would refuse the
+ * second as "the call has moved", for the organiser's own press. So one press is out at a time:
+ * a press sent while one is out is dropped (a ref, as two clicks land before a render), and
+ * `busy` lets the buttons say so.
  */
 function usePresses(base: string, callAnswer: CallAnswer, reads: Reads) {
   const [moved, setMoved] = useState(false);
   const [pending, setPending] = useState<Press | null>(null);
   const [forbidden, setForbidden] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const out = useRef(false);
   const refusedBy = (r: ApiFailure) => {
     reads.setFailure(r);
     if (isForbidden(r)) setForbidden(true);
   };
-  const send = async (press: Press) => {
-    setMoved(false);
-    const path = `${base}/calls/${press.callId}/rolls`;
-    const r = await callAnswer(press.callId, () =>
-      apiRequest(apiUrl, path, { method: 'POST', body: press.body }),
-    );
+  const answered = async (press: Press, r: ApiResult<ArmouryCallView>) => {
     setPending(!r.ok && mayResend(r) ? press : null);
     if (r.ok) return reads.setFailure(null);
     if (r.kind !== 'http' || r.code !== 'armoury_call_moved') return refusedBy(r);
@@ -137,12 +138,40 @@ function usePresses(base: string, callAnswer: CallAnswer, reads: Reads) {
     reads.setFailure(null);
     await reads.readCall(press.callId);
   };
+  const send = async (press: Press) => {
+    if (out.current) return;
+    out.current = true;
+    setBusy(true);
+    setMoved(false);
+    const path = `${base}/calls/${press.callId}/rolls`;
+    try {
+      const r = await callAnswer(press.callId, () =>
+        apiRequest(apiUrl, path, { method: 'POST', body: press.body }),
+      );
+      await answered(press, r);
+    } finally {
+      out.current = false;
+      setBusy(false);
+    }
+  };
   const forget = () => {
     setPending(null);
     setMoved(false);
   };
-  return { moved, pending, forbidden, refusedBy, send, forget };
+  return { moved, pending, forbidden, busy, refusedBy, send, forget };
 }
+
+/** Start a call over the ticked bouts; `replace` takes them from their live call. */
+const startCall =
+  (base: string, reads: Reads, refusedBy: (r: ApiFailure) => void) =>
+  async (matchIds: string[], replace = false) => {
+    const init = { method: 'POST' as const, body: { matchIds, ...(replace ? { replace } : {}) } };
+    const r = await apiRequest<{ callId: string }>(apiUrl, `${base}/calls`, init);
+    if (!r.ok) return refusedBy(r);
+    reads.setFailure(null);
+    await reads.readView();
+    reads.setShown(r.data.callId);
+  };
 
 /**
  * The Armoury page's reads and writes (`tournaments/:id/armoury`): the Tournament's view, the call
@@ -162,21 +191,15 @@ export function useArmoury(tournamentId: string) {
     moved: presses.moved,
     pending: presses.pending,
     forbidden: presses.forbidden,
+    /** A press is out: no other is sent until it is answered. */
+    busy: presses.busy,
     /** Show a call, or the picker (null). A press waiting to resend was another call's: dropped. */
     show: (callId: string | null) => {
       presses.forget();
       reads.setFailure(null);
       reads.setShown(callId);
     },
-    /** Start a call over the ticked bouts; `replace` takes them from their live call. */
-    start: async (matchIds: string[], replace = false) => {
-      const init = { method: 'POST' as const, body: { matchIds, ...(replace ? { replace } : {}) } };
-      const r = await apiRequest<{ callId: string }>(apiUrl, `${base}/calls`, init);
-      if (!r.ok) return presses.refusedBy(r);
-      reads.setFailure(null);
-      await reads.readView();
-      reads.setShown(r.data.callId);
-    },
+    start: startCall(base, reads, presses.refusedBy),
     /** One press on the call shown, with the step the page saw. */
     roll: async (action: RollAction) => {
       if (!shownCall) return;

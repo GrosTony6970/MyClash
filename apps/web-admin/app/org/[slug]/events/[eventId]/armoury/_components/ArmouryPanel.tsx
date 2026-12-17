@@ -50,6 +50,7 @@ export function ArmouryPanel({
           <CallBoard
             call={call}
             number={numberOf(call.id)}
+            busy={armoury.busy}
             onRoll={(action) => void armoury.roll(action)}
             onClose={() => void armoury.close()}
             t={t}

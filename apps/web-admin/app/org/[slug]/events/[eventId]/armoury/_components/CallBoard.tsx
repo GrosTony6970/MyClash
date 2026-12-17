@@ -44,6 +44,7 @@ export function nextStepOf(call: ArmouryCallView, rack: readonly RackLine[]) {
 export function CallBoard({
   call,
   number,
+  busy,
   onRoll,
   onClose,
   t,
@@ -51,6 +52,8 @@ export function CallBoard({
   call: ArmouryCallView;
   /** Its place among the Tournament's calls, from 1. */
   number: number;
+  /** A press is out: "Roll for everyone" waits for its answer. */
+  busy: boolean;
   onRoll: (action: RollAction) => void;
   onClose: () => void;
   t: Translate;
@@ -66,7 +69,8 @@ export function CallBoard({
         </h2>
         <div className="flex gap-2">
           <Button
-            disabled={next === null}
+            disabled={next === null || busy}
+            loading={busy}
             onClick={() => next && onRoll({ kind: next, seats: 'all' })}
           >
             {t('organizer.armoury.board.rollAll')}
