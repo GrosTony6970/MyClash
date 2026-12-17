@@ -1068,6 +1068,37 @@ What is **not** derivable from the DDL, and so belongs here:
     keeps nothing: reopened, or after a reload, it starts where `turnOf` says. "Type the dice"
     (`TypedDice.tsx`) turns the two columns into fields: a typed face (1-20, `faceOf`) is a
     `typed-initiative` press, a typed weapon a `set`; a weapon past its count is kept and said.
+- **Team draw** (migration 0326; the multi-weapon spec's call 16, D15, D16): new teams of a team
+  Tournament from the Persons the organiser ticked, all written or none. Before the Pools are
+  drawn only.
+  - **The deal** (`apps/api/src/modules/teams/team-draw-deal.ts`): the order sent, or ("At
+    random") that order shuffled by `shuffledWith` (`phases/team-pool-draw.ts`, the Pool draw's own
+    Fisher-Yates, a new server seed), dealt in a snake by `snakeSeed` into floor(n / size) teams of
+    the Tournament's `team_default_size`. The member at place r of a team holds Slot r + 1; the last
+    n mod size stay out and are answered by name.
+  - **One function**, `draw_teams(p_tournament_id, p_teams)` (SECURITY INVOKER, search_path pinned,
+    service role only): the Tournament FOR UPDATE (two draws count the cap one after the other);
+    refused `team_draw_not_team`, `team_draw_drawn` (a Pool or a bracket slot of it holds a team,
+    `assertNotDrawn`'s test) and `team_draw_full` (the teams still in plus the drawn ones over
+    `max_participants`); then per team its `teams` row and `replace_team_members`, the roster write
+    every save uses, so a drawn team holds the Slot rows and frozen ratings a hand-made team saved
+    that day holds. Any refusal rolls every team back.
+  - **The API**: `GET tournaments/:id/teams/draw-candidates?weapon=` (any member): the Persons of
+    the Event on no live Slot or Reserve of the Tournament, rated today in the weapon asked (else
+    the Tournament's, in the catalog spelling) through `freshRatingsOf` (the members check's one
+    snapshot read), the rated high to low, then by name; a snapshot that cannot be read answers
+    `ratingsRead: false` and name order. `POST tournaments/:id/teams/draw` (editor, refused on a
+    completed Event; `TEAM_DRAW_MAX_PEOPLE`, 200, at most): "Team N" after the highest "Team N"
+    held, a free slug, the seed its rank in the deal after the highest seed held, each member's
+    rating under a rating rule (`ratingsNotRead` when the snapshot could not be read, as a roster
+    save says it); no team rule refuses it (D15): the Teams list marks a faulty drawn team, and
+    "Accept as it is" takes it. Two draws at once meet on the name key first: the names are read
+    again and written once more.
+  - **The screen**: "Draw teams" beside "Add a team" (`TeamDrawDialog.tsx`, `team-draw-form.ts`,
+    `useTeamDraw.ts`): everyone ticked in the list's order, drag or "Move up" / "Move down",
+    another weapon read again (asked first after a move; who is unticked stays unticked), "Ticked:
+    7 → teams of 3: 2. Left out: 1, the last of the order." "Draw" waits for one whole team, at
+    most 200 ticked and the newest list read; a refused draw reads the list again.
 - **Rule 8 sees a team through its members** (slice 1c-2a, ADR-016). Every named member of a team
   fights the whole team Match, a Reserve too (ruling 1106). The referee board reads a member
   through their Global Person (`apps/api/src/modules/referees/team-fighters.ts`), in Pools and in
