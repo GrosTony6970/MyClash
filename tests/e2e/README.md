@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`71` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`72` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -147,6 +147,7 @@ the pass/fail record.
 | `69` | format cards             | `E2E_CLEANUP`, `E2E_FORMAT_CARDS`                                                                                                                                                                                        |
 | `70` | team multi-weapon format | `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                   |
 | `71` | team armoury call        | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
+| `72` | team draw                | `E2E_CLEANUP`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                     |
 
 </div>
 
@@ -1896,6 +1897,19 @@ A second test, on an Event of its own, rolls the same call by the two other ways
 | 9    | "Type the dice": a Rapier typed for a 6th Fighter is kept, and her row says the rack holds fewer                                  |
 | 10   | "Roll again" puts her weapon back first: a Rapier holder is refused (rack empty), keeps hers; a Longsword holder gets a Longsword |
 
+## Team draw (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/72-team-draw.spec.ts` draws teams (spec "Team
+draw") on an Event of its own, put back to `test` after (deleted with `E2E_CLEANUP=1`): a team
+Tournament of size 3 with no team and the rule "Fighters of one Club on the seats, at most 2", seven
+unrated Persons, three of them of one Club.
+
+| step | what it proves                                                                                        |
+| ---- | ----------------------------------------------------------------------------------------------------- |
+| 1    | by order, seven ticked: two teams in a snake (1, 4, 5 and 2, 3, 6), the seventh left over and named   |
+| 2    | the team of three of one Club is made anyway, marked "Breaks a rule", and "Accept as it is" clears it |
+| 3    | once the Pools are drawn, "Draw teams" is refused with the sentence, and no team is added             |
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1994,6 +2008,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 69  | Each format card, wizard to phases      | `69-format-cards.spec.ts`             | opt-in (`E2E_FORMAT_CARDS=1`); see above              |
 | 70  | The multi-weapon relay, its three ends  | `70-team-multi-weapon-format.spec.ts` | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 71  | An Armoury call, rolled three ways      | `71-team-armoury.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 72  | Seven people drawn into two teams       | `72-team-draw.spec.ts`                | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key
