@@ -472,6 +472,34 @@ const TABLES = {
     clientUuid: 'pair',
     set: { staff_account_id: null },
   },
+  // The Armoury (0325), in insert order: a call, its bouts, its rolls, the weapon of a bout. The
+  // rows of one press share one `client_uuid`, so the copy's share one new one.
+  armoury_calls: {
+    key: 'armouryCalls',
+    collect: {
+      event: { from: 'tournaments', local: 'tournament_id', include: 'scoring' },
+      tournament: { from: 'tournaments', local: 'tournament_id', include: 'scoring' },
+    },
+    idMap: 'armouryCalls',
+  },
+  armoury_call_matches: {
+    key: 'armouryCallMatches',
+    collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
+    readOrder: ['call_id', 'match_id'],
+    fk: { call_id: 'armouryCalls' },
+  },
+  armoury_rolls: {
+    key: 'armouryRolls',
+    collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
+    clientUuid: 'pair',
+    fk: { call_id: 'armouryCalls' },
+    idMap: 'armouryRolls',
+  },
+  match_weapons: {
+    key: 'matchWeapons',
+    collect: { event: BY_MATCH_SCORING, tournament: BY_MATCH_SCORING },
+    fk: { roll_id: 'armouryRolls' },
+  },
 
   match_forfeits: {
     key: 'matchForfeits',

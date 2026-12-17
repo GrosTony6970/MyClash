@@ -50,6 +50,9 @@ export const ID_MAP_NAMES = [
   'refereeSkills',
   'matchForfeits',
   'matchPenalties',
+  // A link and a roll point at their call, a Match weapon at its roll (0325).
+  'armouryCalls',
+  'armouryRolls',
   'tournamentSlotConfig',
   'eventSlotConfig',
 ] as const;

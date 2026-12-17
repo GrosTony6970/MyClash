@@ -154,6 +154,32 @@ export const VERDICTS = [
     visible: ['0de00000-0000-4000-8000-00000000000a'],
     hidden: ['0de00000-0000-4000-8000-00000000000c'],
   },
+  // A Match weapon is read with its bout, as an order: the draft team Tournament's is hidden. The
+  // call, its links and its rolls are closed, the public one's too (0325).
+  {
+    table: 'match_weapons',
+    key: 'id',
+    visible: ['a4e00000-0000-4000-8000-00000000000a'],
+    hidden: ['a4e00000-0000-4000-8000-00000000000c'],
+  },
+  {
+    table: 'armoury_calls',
+    key: 'id',
+    visible: [],
+    hidden: ['a4c00000-0000-4000-8000-00000000000a', 'a4c00000-0000-4000-8000-00000000000c'],
+  },
+  {
+    table: 'armoury_call_matches',
+    key: 'call_id',
+    visible: [],
+    hidden: ['a4c00000-0000-4000-8000-00000000000a', 'a4c00000-0000-4000-8000-00000000000c'],
+  },
+  {
+    table: 'armoury_rolls',
+    key: 'id',
+    visible: [],
+    hidden: ['a4d00000-0000-4000-8000-00000000000a', 'a4d00000-0000-4000-8000-00000000000c'],
+  },
   {
     // A bout's copy of its rules is read with its Tournament (0229).
     table: 'match_rules',
@@ -325,6 +351,11 @@ export const API_ONLY_WRITES = [
   { table: 'match_lineups', key: 'id', row: '11e00000-0000-4000-8000-00000000000a' },
   // A team bout's declared orders, past the lock, the frozen results and the first pair (0301).
   { table: 'match_orders', key: 'id', row: '0de00000-0000-4000-8000-00000000000a' },
+  // An Armoury call, its link, a roll and a Match weapon: written by the two functions only (0325).
+  { table: 'armoury_calls', key: 'id', row: 'a4c00000-0000-4000-8000-00000000000a' },
+  { table: 'armoury_call_matches', key: 'call_id', row: 'a4c00000-0000-4000-8000-00000000000a' },
+  { table: 'armoury_rolls', key: 'id', row: 'a4d00000-0000-4000-8000-00000000000a' },
+  { table: 'match_weapons', key: 'id', row: 'a4e00000-0000-4000-8000-00000000000a' },
   // A phase and a Registration, whose delete takes Match rows by cascade (0238, rulings 99 and
   // 100; their inserts and updates, 0247).
   { table: 'phases', key: 'id', row: '99999999-0000-4000-8000-00000000000a' },

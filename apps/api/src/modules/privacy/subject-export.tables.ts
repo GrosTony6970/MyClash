@@ -189,6 +189,16 @@ export const SUBJECT_EXPORT_TABLES: Readonly<Record<string, SubjectTableSpec>> =
     file: 'exchanges.csv',
     note: 'by_user_id is who RECORDED the orders; the declared orders of the subject’s own matches are reached via matches.',
   },
+  armoury_calls: {
+    reaches: [{ column: 'started_by_user_id', reach: 'uid' }],
+    file: 'exchanges.csv',
+    note: 'started_by_user_id is who STARTED the Armoury call; the weapons of the subject’s own matches are reached via matches.',
+  },
+  armoury_rolls: {
+    reaches: [{ column: 'by_user_id', reach: 'uid' }],
+    file: 'exchanges.csv',
+    note: 'by_user_id is who PRESSED the roll; the rolls of the subject’s own matches are reached via matches.',
+  },
   match_forfeits: {
     reaches: [
       { column: 'by_user_id', reach: 'uid' },

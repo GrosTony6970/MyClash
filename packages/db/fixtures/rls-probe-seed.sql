@@ -182,6 +182,26 @@ INSERT INTO match_orders (id, client_uuid, match_id, team_id, place, position, t
    '75100000-0000-4000-8000-00000000000a'),
   ('0de00000-0000-4000-8000-00000000000c', '0de00000-0000-4000-8000-0000000000c2',
    'dddddddd-0000-4000-8000-00000000007c', '7ea00000-0000-4000-8000-00000000000c', 1, 1, NULL);
+-- An Armoury call of each team bout, its link, a weapon roll and the weapon it gave (0325): the
+-- weapon is read with its bout, the call, the link and the roll are closed.
+INSERT INTO armoury_calls (id, tournament_id) VALUES
+  ('a4c00000-0000-4000-8000-00000000000a', '77777777-0000-4000-8000-00000000007a'),
+  ('a4c00000-0000-4000-8000-00000000000c', '77777777-0000-4000-8000-00000000007c');
+INSERT INTO armoury_call_matches (call_id, match_id) VALUES
+  ('a4c00000-0000-4000-8000-00000000000a', 'dddddddd-0000-4000-8000-00000000007a'),
+  ('a4c00000-0000-4000-8000-00000000000c', 'dddddddd-0000-4000-8000-00000000007c');
+INSERT INTO armoury_rolls (id, call_id, seq, client_uuid, match_id, team_id, number, kind, face, faces, weapon) VALUES
+  ('a4d00000-0000-4000-8000-00000000000a', 'a4c00000-0000-4000-8000-00000000000a', 1,
+   'a4d00000-0000-4000-8000-0000000000c1', 'dddddddd-0000-4000-8000-00000000007a',
+   '7ea00000-0000-4000-8000-00000000000a', 1, 'weapon', 1, 1, 'Rapier'),
+  ('a4d00000-0000-4000-8000-00000000000c', 'a4c00000-0000-4000-8000-00000000000c', 1,
+   'a4d00000-0000-4000-8000-0000000000c2', 'dddddddd-0000-4000-8000-00000000007c',
+   '7ea00000-0000-4000-8000-00000000000c', 1, 'weapon', 1, 1, 'Rapier');
+INSERT INTO match_weapons (id, match_id, team_id, number, weapon, roll_id) VALUES
+  ('a4e00000-0000-4000-8000-00000000000a', 'dddddddd-0000-4000-8000-00000000007a',
+   '7ea00000-0000-4000-8000-00000000000a', 1, 'Rapier', 'a4d00000-0000-4000-8000-00000000000a'),
+  ('a4e00000-0000-4000-8000-00000000000c', 'dddddddd-0000-4000-8000-00000000007c',
+   '7ea00000-0000-4000-8000-00000000000c', 1, 'Rapier', 'a4d00000-0000-4000-8000-00000000000c');
 -- Their deferred keys, as the forfeit's above: a mistyped id fails the seed with the key's message.
 SET CONSTRAINTS matches_red_team_id_fkey, match_lineups_team_slot_id_fkey, match_orders_team_slot_id_fkey IMMEDIATE;
 SET CONSTRAINTS matches_red_team_id_fkey, match_lineups_team_slot_id_fkey, match_orders_team_slot_id_fkey DEFERRED;
