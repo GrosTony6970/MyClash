@@ -137,6 +137,7 @@ import {
   type EntrantKind,
 } from './tournament-kind';
 import { seatWeaponsColumnOf } from './seat-weapons';
+import { armouryColumnOf, armouryWriteRefusal, assertOneWeaponSource } from './armoury-stock';
 import { assertTeamRulesFit } from '../teams/composition/rules-fit';
 import { compositionCountsOf } from '../teams/composition/composition-counts';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
@@ -3359,6 +3360,7 @@ export class EventsService {
     // Strict: a row read without its kind is not an individual Tournament (call 8).
     const entrant = kindInForce(storedKind(currentJson['entrant_kind']), dto);
     assertFitsKind(entrant, dto);
+    assertOneWeaponSource(currentJson, dto);
     assertTeamRulesFit(entrant, currentJson, dto);
     // Does this save move the pair: the ONE answer, asked by the audited form and the switch.
     const currentCode = currentJson['ruleset_code'] as string | undefined;
@@ -3431,6 +3433,7 @@ export class EventsService {
       updates,
       await seatWeaponsColumnOf(this.supabase.service, currentJson['seat_weapons'], dto),
     );
+    Object.assign(updates, await armouryColumnOf(this.supabase.service, dto));
 
     // Monotonic: the operator can jump back and re-save an earlier step, and
     // that must not un-complete the later ones. Recorded rather than inferred —
@@ -3724,7 +3727,13 @@ export class EventsService {
     if (conditional) query = query.eq('updated_at', read['updated_at']);
     if (formatChanged) query = query.neq('status', 'completed');
     const { data, error } = await query.select('*').maybeSingle();
-    if (error) throw entrantKindRefusal(error) ?? databaseFailed('the write of tournaments', error);
+    if (error) {
+      throw (
+        entrantKindRefusal(error) ??
+        armouryWriteRefusal(error) ??
+        databaseFailed('the write of tournaments', error)
+      );
+    }
     if (data) return data as Record<string, unknown>;
     if (formatChanged && (await this.isCompleted(String(read['id'])))) throw tournamentCompleted();
     if (conditional) {

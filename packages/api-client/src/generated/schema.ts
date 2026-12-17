@@ -13017,6 +13017,12 @@ export interface components {
           }
       )[];
       seatWeapons?: (string | null)[];
+      armoury?:
+        | {
+            name: string;
+            count: number;
+          }[]
+        | null;
       audit?: {
         justification: string;
         confirm: string;

@@ -23,9 +23,12 @@ import { databaseFailed } from '../../common/database-failed';
  * - An individual Tournament has no seat (0307): a `seatWeapons` holding a label is refused (a list
  *   of nulls only is accepted). The list itself is written by `seat-weapons.ts`, which reads the
  *   weapon list.
+ * - An individual Tournament has no Armoury (0324): a non-null `armoury` is refused (null is
+ *   accepted). The stock itself is written by `armoury-stock.ts`.
  * - A team Tournament has one pool round (0313): a `format` of more rounds is refused.
  * - A switch to team clears `max_waitlist` and `format_json`; a switch to individual clears
- *   `team_default_size`, turns `blind_line_up` off, and empties `team_rules` and `seat_weapons`.
+ *   `team_default_size`, turns `blind_line_up` off, empties `team_rules` and `seat_weapons`, and
+ *   switches the Armoury off.
  *
  * Whether the kind may change at all is the database's (`entrant_kind_is_settled`, and
  * `entrant_kind_set_before_phases` since ruling 1101): the save is refused 409 once the Tournament
@@ -68,6 +71,8 @@ export interface KindFields {
   teamRules?: readonly unknown[];
   /** A team Tournament's weapon per number (`tournaments.seat_weapons`), null for no label. */
   seatWeapons?: readonly (string | null)[];
+  /** A team Tournament's Armoury (`tournaments.armoury`), null for none. */
+  armoury?: readonly unknown[] | null;
   maxWaitlist?: number | null;
   forfeitRules?: unknown;
   /** The Tournament's format (`tournament-format.ts`): a team runs its three cards (S3). */
@@ -102,6 +107,8 @@ export function assertFitsKind(kind: EntrantKind, body: KindFields): void {
     throw refused('teamRules', 'An individual Tournament has no team rule.');
   } else if (body.seatWeapons?.some((label) => label !== null)) {
     throw refused('seatWeapons', 'An individual Tournament has no seat.');
+  } else if (body.armoury != null) {
+    throw refused('armoury', 'An individual Tournament has no Armoury.');
   }
 }
 
@@ -150,6 +157,7 @@ export function kindColumnsOfSave(
       blind_line_up: false,
       team_rules: [],
       seat_weapons: [],
+      armoury: null,
     });
   return columns;
 }

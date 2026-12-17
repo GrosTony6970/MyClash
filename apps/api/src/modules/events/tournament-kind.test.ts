@@ -125,13 +125,14 @@ describe('kindColumnsOfSave', () => {
     }
   });
 
-  it('clears the team size, the line-up, the rules and the weapons on a switch to individual', () => {
+  it('clears the team size, the line-up, the rules, the weapons and the Armoury on a switch to individual', () => {
     expect(kindColumnsOfSave('team', { entrantKind: 'individual' }, null)).toEqual({
       entrant_kind: 'individual',
       team_default_size: null,
       blind_line_up: false,
       team_rules: [],
       seat_weapons: [],
+      armoury: null,
     });
   });
 

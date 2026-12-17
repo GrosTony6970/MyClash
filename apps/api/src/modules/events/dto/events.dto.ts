@@ -9,6 +9,7 @@ import { EVERY_BOUNDS } from '@myclash/rulesets/team-swap-bounds';
 import { canonicalZone } from '@myclash/time';
 import { EVENT_KINDS, isCalendarDay, PHOTO_MODES } from '@myclash/types';
 import { SEAT_WEAPONS_MAX } from '@myclash/types/seat-weapons';
+import { ARMOURY_COUNT_MAX, ARMOURY_NAME_MAX, ARMOURY_TYPES_MAX } from '@myclash/types/armoury';
 import { teamRulesSchema } from '../../teams/composition/team-rules.schema';
 import { tournamentFormatSchema } from '../tournament-format';
 import { settingsAuditSchema } from './rules-audit.schema';
@@ -505,6 +506,25 @@ const updateTournamentSchema = z
     seatWeapons: z
       .array(z.string().trim().min(1).max(100).nullable())
       .max(SEAT_WEAPONS_MAX)
+      .optional(),
+    /**
+     * A team Tournament's Armoury: the weapons its Fighters roll for, each with a count; null
+     * switches it off. The API refuses a name twice and respells the weapon list's names
+     * (`armoury-stock.ts`); refused on an individual Tournament, emptied on a switch to individual
+     * (`tournament-kind.ts`), and refused beside a weapon per seat.
+     */
+    armoury: z
+      .array(
+        z
+          .object({
+            name: z.string().trim().min(1).max(ARMOURY_NAME_MAX),
+            count: z.number().int().min(1).max(ARMOURY_COUNT_MAX),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(ARMOURY_TYPES_MAX)
+      .nullable()
       .optional(),
     /** The audited form of a rules save: sent again by the dialog the lock opened. */
     audit: settingsAuditSchema.optional(),
