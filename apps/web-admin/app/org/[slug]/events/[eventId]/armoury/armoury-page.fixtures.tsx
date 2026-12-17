@@ -166,6 +166,30 @@ export async function press(label: string, within: ParentNode = body()) {
   await act(async () => button.click());
   await settle();
 }
+/** The row of the call whose text holds `name` ("Anna (1)"). */
+export const rowOf = (name: string) =>
+  [...body().querySelectorAll<HTMLElement>('[data-testid="call-row"]')].find((row) =>
+    row.textContent?.includes(name),
+  )!;
+
+/** Types `text` into a field as a person would: React reads the native value setter. */
+export async function typeInto(field: HTMLInputElement | HTMLSelectElement, text: string) {
+  const proto = field instanceof HTMLInputElement ? HTMLInputElement : HTMLSelectElement;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto.prototype, 'value')!.set!.call(field, text);
+    field.dispatchEvent(
+      new Event(field instanceof HTMLInputElement ? 'input' : 'change', { bubbles: true }),
+    );
+  });
+}
+
+/** "Save" of the form holding the field labelled `label`. */
+export const saveIn = (within: ParentNode, label: string) =>
+  press(
+    'Save',
+    [...within.querySelectorAll('form')].find((f) => f.querySelector(`[aria-label="${label}"]`))!,
+  );
+
 /** The rows of the call, each as its cells' text. */
 export const rows = () =>
   [...body().querySelectorAll('[data-testid="call-row"]')].map((row) =>

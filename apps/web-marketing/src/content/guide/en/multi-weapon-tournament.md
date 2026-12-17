@@ -60,7 +60,8 @@ You choose how to roll, and the three ways mix in one call:
 - **Roll for everyone**: one press rolls the step for the whole queue.
 - **Fighter by Fighter**: a full screen shows one fighter, her team and a large **Roll** button. The
   dice turns for about a second and stops on the face MyClash saved. **Next** brings the next
-  fighter. If the page is reloaded, it comes back on the right fighter.
+  fighter. If the page is reloaded, press **Fighter by Fighter** again: it opens on the right
+  fighter.
 - **Type the dice**: the fighters roll real dice at the table, and you type each face and each
   weapon. You may type the weapons alone. A weapon typed past its count is kept, and its row says
   the rack holds fewer.

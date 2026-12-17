@@ -1,4 +1,4 @@
-import { act, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
 import type { ArmouryCallView, CallRoll, CallSeat } from '@myclash/types/armoury';
@@ -15,8 +15,11 @@ import {
   closePage,
   open,
   press,
+  rowOf,
   rows,
+  saveIn,
   sent,
+  typeInto,
   type Answer,
 } from './armoury-page.fixtures';
 
@@ -46,27 +49,7 @@ afterEach(closePage);
 const ANNA = { matchId: 'm1', teamId: 'team-1', number: 1 };
 const withCall = (call: ArmouryCallView) => ({ ...READS, [ARMOURY]: VIEW_WITH_CALL, [CALL]: call });
 const answered = (call: ArmouryCallView) => () => ({ ok: true, data: call }) as Answer;
-const rowOf = (name: string) =>
-  [...body().querySelectorAll<HTMLElement>('[data-testid="call-row"]')].find((row) =>
-    row.textContent?.includes(name),
-  )!;
 const dialog = () => body().querySelector<HTMLElement>('[role="dialog"]')!;
-
-/** Types `text` into a field as a person would: React reads the native value setter. */
-async function typeInto(field: HTMLInputElement | HTMLSelectElement, text: string) {
-  const proto = field instanceof HTMLInputElement ? HTMLInputElement : HTMLSelectElement;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(proto.prototype, 'value')!.set!.call(field, text);
-    field.dispatchEvent(
-      new Event(field instanceof HTMLInputElement ? 'input' : 'change', { bubbles: true }),
-    );
-  });
-}
-const saveIn = (within: ParentNode, label: string) =>
-  press(
-    'Save',
-    [...within.querySelectorAll('form')].find((f) => f.querySelector(`[aria-label="${label}"]`))!,
-  );
 
 const roll = (seq: number, s: CallSeat, more: Partial<CallRoll>): CallRoll => ({
   seq,

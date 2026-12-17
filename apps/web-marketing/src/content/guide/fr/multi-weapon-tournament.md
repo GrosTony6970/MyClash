@@ -63,8 +63,8 @@ Vous choisissez comment tirer, et les trois façons se mêlent dans un même app
 - **Tirer pour tout le monde** : un seul appui tire l'étape pour toute la file.
 - **Combattant par combattant** : un plein écran montre un combattant, son équipe et un grand bouton
   **Tirer**. Le dé tourne environ une seconde et s'arrête sur la face que MyClash a enregistrée.
-  **Suivant** amène le combattant suivant. Si la page est rechargée, elle revient sur le bon
-  combattant.
+  **Suivant** amène le combattant suivant. Si la page est rechargée, appuyez de nouveau sur
+  **Combattant par combattant** : il s'ouvre sur le bon combattant.
 - **Saisir les dés** : les combattants lancent de vrais dés à la table, et vous tapez chaque face et
   chaque arme. Vous pouvez taper les armes seules. Une arme tapée au-delà de son nombre est gardée,
   et sa ligne dit que le râtelier en compte moins.

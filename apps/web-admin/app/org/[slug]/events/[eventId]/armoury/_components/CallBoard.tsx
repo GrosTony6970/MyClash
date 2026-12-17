@@ -21,15 +21,14 @@ import { fighterWords, initiativeWords, weaponPressWords } from '../call-rows';
 import { rackNow, turnOf } from '../fighter-turn';
 import type { RollAction } from '../useArmoury';
 import { FighterRoll } from './FighterRoll';
+import { usePressBusy } from './press-busy';
 import { SeatActions } from './SeatActions';
-import { TypedInitiative, TypedWeapon } from './TypedDice';
+import { TypedInitiative, TypedWeapon, useTypedFocus } from './TypedDice';
 
 interface BoardProps {
   call: ArmouryCallView;
   /** Its place among the Tournament's calls, from 1. */
   number: number;
-  /** A press is out: the "Roll" buttons wait for its answer. */
-  busy: boolean;
   onRoll: (action: RollAction) => void;
   onClose: () => void;
   /** The page's notices, shown again over the full-screen roll. */
@@ -48,6 +47,11 @@ interface BoardProps {
 export function CallBoard(props: BoardProps) {
   const { call, number, onRoll, onClose, t } = props;
   const [typing, setTyping] = useState(false);
+  const focusNext = useTypedFocus(call);
+  const onTyped = (action: RollAction) => {
+    focusNext(action.kind === 'set' ? 'weapon' : 'initiative');
+    onRoll(action);
+  };
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -68,7 +72,7 @@ export function CallBoard(props: BoardProps) {
       {call.seats.length === 0 ? (
         <p className="text-sm text-muted">{t('organizer.armoury.board.empty')}</p>
       ) : (
-        <QueueTable call={call} typing={typing} onRoll={onRoll} t={t} />
+        <QueueTable call={call} onTyped={typing ? onTyped : null} onRoll={onRoll} t={t} />
       )}
       <RackList rack={rackNow(call)} t={t} />
     </section>
@@ -81,7 +85,8 @@ export function CallBoard(props: BoardProps) {
  * press), then the weapons while a Fighter has none and the rack holds one; else nothing.
  * "Fighter by Fighter" rolls the same steps one Fighter at a time.
  */
-function RollButtons({ call, busy, onRoll, notices, t }: BoardProps) {
+function RollButtons({ call, onRoll, notices, t }: BoardProps) {
+  const busy = usePressBusy();
   const turn = turnOf(call);
   return (
     <>
@@ -92,15 +97,19 @@ function RollButtons({ call, busy, onRoll, notices, t }: BoardProps) {
       >
         {t('organizer.armoury.board.rollAll')}
       </Button>
-      <FighterRoll {...{ call, busy, onRoll, notices, t }} />
+      <FighterRoll {...{ call, onRoll, notices, t }} />
     </>
   );
 }
 
-/** "Done": closes the call; its Fighters can still be corrected. */
+/**
+ * "Done": closes the call; its Fighters can still be corrected. It waits while a press is out: a
+ * close sent then could read the call before the press is saved, and its answer would hide hers.
+ */
 function DoneButton({ onClose, t }: { onClose: () => void; t: Translate }) {
+  const busy = usePressBusy();
   return (
-    <Button variant="secondary" onClick={onClose}>
+    <Button variant="secondary" disabled={busy} onClick={onClose}>
       {t('organizer.armoury.board.done')}
     </Button>
   );
@@ -109,12 +118,13 @@ function DoneButton({ onClose, t }: { onClose: () => void; t: Translate }) {
 /** The Fighters in queue order, each with her corrections. */
 function QueueTable({
   call,
-  typing,
+  onTyped,
   onRoll,
   t,
 }: {
   call: ArmouryCallView;
-  typing: boolean;
+  /** While the organiser types the dice: how a typed cell sends; else null. */
+  onTyped: ((action: RollAction) => void) | null;
   onRoll: (action: RollAction) => void;
   t: Translate;
 }) {
@@ -143,7 +153,7 @@ function QueueTable({
           <QueueRow
             key={seat.key}
             {...{ call, seat, place: place + 1, tied: tied.has(seat.key), onRoll, t }}
-            typed={typing ? rack : null}
+            typed={onTyped && { rack, onTyped }}
           />
         ))}
       </tbody>
@@ -153,7 +163,7 @@ function QueueTable({
 
 /**
  * One Fighter: place, name (and "tied"), team, initiative, last weapon press, weapon. While the
- * organiser types (`typed`: the rack, else null) the initiative and the weapon are fields.
+ * organiser types (`typed`, else null) the initiative and the weapon are fields.
  */
 function QueueRow({
   call,
@@ -168,7 +178,7 @@ function QueueRow({
   seat: CallSeat;
   place: number;
   tied: boolean;
-  typed: readonly RackLine[] | null;
+  typed: { rack: readonly RackLine[]; onTyped: (action: RollAction) => void } | null;
   onRoll: (action: RollAction) => void;
   t: Translate;
 }) {
@@ -180,16 +190,15 @@ function QueueRow({
       </DataTableCell>
       <DataTableCell>{seat.teamName}</DataTableCell>
       <DataTableCell>
-        {typed ? <TypedInitiative {...{ seat, onRoll, t }} /> : initiativeWords(seat, t)}
+        {typed ? (
+          <TypedInitiative {...{ seat, t }} onRoll={typed.onTyped} />
+        ) : (
+          initiativeWords(seat, t)
+        )}
       </DataTableCell>
       <DataTableCell>{weaponPressWords(call.rolls, seat, call.stock, t)}</DataTableCell>
       <DataTableCell>
-        {typed ? (
-          // A weapon saved comes back on her row: the list starts from it again.
-          <TypedWeapon key={seat.weapon} {...{ seat, onRoll, t }} stock={call.stock} rack={typed} />
-        ) : (
-          seat.weapon
-        )}
+        <WeaponCell {...{ call, seat, typed, t }} />
       </DataTableCell>
       <DataTableCell>
         <SeatActions
@@ -200,6 +209,31 @@ function QueueRow({
         />
       </DataTableCell>
     </DataTableRow>
+  );
+}
+
+/** Her weapon; while the organiser types, a list of the stock and "Save". */
+function WeaponCell({
+  call,
+  seat,
+  typed,
+  t,
+}: {
+  call: ArmouryCallView;
+  seat: CallSeat;
+  typed: { rack: readonly RackLine[]; onTyped: (action: RollAction) => void } | null;
+  t: Translate;
+}) {
+  if (!typed) return seat.weapon;
+  return (
+    // A weapon saved comes back on her row: the list starts from it again.
+    <TypedWeapon
+      key={seat.weapon}
+      {...{ seat, t }}
+      onRoll={typed.onTyped}
+      stock={call.stock}
+      rack={typed.rack}
+    />
   );
 }
 

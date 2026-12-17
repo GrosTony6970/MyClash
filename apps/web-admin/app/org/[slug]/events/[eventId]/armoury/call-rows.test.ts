@@ -75,27 +75,19 @@ describe('faceOf: a typed initiative face (call 6)', () => {
 });
 
 describe('initiativeRolls (ruling 1423)', () => {
-  it('her initiative rolls in order, each with its seq and its face through its latest fix', () => {
+  it('her initiative rolls in seq order, each with its seq and the face the API fixed', () => {
+    // The rows come in any order; her 14 was fixed to 18 (the API's `initiative` says so).
     const rolls = [
-      roll({ seq: 1, kind: 'initiative', face: 14, faces: 20 }),
-      roll({ seq: 2, kind: 'initiative', face: 9, faces: 20, number: 1 }),
       roll({ seq: 3, kind: 'initiative', face: 11, faces: 20 }),
+      roll({ seq: 2, kind: 'initiative', face: 9, faces: 20, number: 1 }),
       roll({ seq: 5, kind: 'initiative_fix', fixesSeq: 1, face: 18 }),
-      roll({ seq: 4, kind: 'initiative_fix', fixesSeq: 1, face: 17 }),
+      roll({ seq: 1, kind: 'initiative', face: 14, faces: 20 }),
       roll({ seq: 6, kind: 'weapon', face: 2 }),
     ];
-    expect(initiativeRolls(rolls, seat())).toEqual([
+    expect(initiativeRolls(rolls, seat({ initiative: [18, 11] }))).toEqual([
       { seq: 1, face: 18 },
       { seq: 3, face: 11 },
     ]);
-  });
-
-  it('a fix of another Fighter’s roll is not hers', () => {
-    const rolls = [
-      roll({ seq: 1, kind: 'initiative', face: 14, faces: 20 }),
-      roll({ seq: 2, kind: 'initiative_fix', fixesSeq: 1, face: 3, number: 1 }),
-    ];
-    expect(initiativeRolls(rolls, seat())).toEqual([{ seq: 1, face: 14 }]);
   });
 });
 

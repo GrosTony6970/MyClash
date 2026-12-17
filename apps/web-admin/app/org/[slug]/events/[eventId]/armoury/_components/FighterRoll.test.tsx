@@ -6,6 +6,7 @@ import type { ArmouryCallView, CallRoll, CallSeat } from '@myclash/types/armoury
 import type { Translate } from '../armoury-words';
 import { DICE_SPIN_MS, DICE_TICK_MS } from './Dice';
 import { FACE_STEP_MS, FighterRoll } from './FighterRoll';
+import { PressBusy } from './press-busy';
 
 /**
  * "Fighter by Fighter" (armoury plan, Task 4.1): the full screen where each Fighter rolls. Bout
@@ -121,7 +122,11 @@ afterEach(() => {
 
 function render(call: ArmouryCallView, busy = false, t: Translate = tEn) {
   act(() =>
-    root.render(<FighterRoll call={call} busy={busy} onRoll={onRoll} notices={NOTICES} t={t} />),
+    root.render(
+      <PressBusy.Provider value={busy}>
+        <FighterRoll call={call} onRoll={onRoll} notices={NOTICES} t={t} />
+      </PressBusy.Provider>,
+    ),
   );
 }
 
@@ -312,7 +317,9 @@ describe('"Fighter by Fighter"', () => {
     expect(document.activeElement?.textContent).toBe('Back to the list');
     click('Back to the list');
     expect(dialog()).toBeNull();
-    expect(button('Fighter by Fighter')?.disabled).toBe(true);
+    // The focus goes back to a live button: opened again, the screen says the same.
+    expect(document.activeElement?.textContent).toBe('Fighter by Fighter');
+    expect(button('Fighter by Fighter')?.disabled).toBe(false);
   });
 
   it('fills the display on open, and leaves it on "Back to the list"', () => {
@@ -338,5 +345,50 @@ describe('"Fighter by Fighter"', () => {
       Object.assign(document, { fullscreenEnabled: undefined, exitFullscreen: undefined });
       Object.assign(document.documentElement, { requestFullscreen: undefined });
     }
+  });
+
+  it('a display already full before it opened stays full after "Back to the list"', () => {
+    const requestFullscreen = vi.fn(async () => undefined);
+    const exitFullscreen = vi.fn(async () => undefined);
+    Object.assign(document, { fullscreenEnabled: true, exitFullscreen });
+    Object.assign(document.documentElement, { requestFullscreen });
+    Object.defineProperty(document, 'fullscreenElement', {
+      value: document.documentElement,
+      configurable: true,
+    });
+    try {
+      render(CALL);
+      click('Fighter by Fighter');
+      click('Back to the list');
+      expect([requestFullscreen.mock.calls.length, exitFullscreen.mock.calls.length]).toEqual([
+        0, 0,
+      ]);
+    } finally {
+      Object.defineProperty(document, 'fullscreenElement', { value: null, configurable: true });
+      Object.assign(document, { fullscreenEnabled: undefined, exitFullscreen: undefined });
+      Object.assign(document.documentElement, { requestFullscreen: undefined });
+    }
+  });
+
+  it('a press that failed gives the focus back to "Roll"', () => {
+    render(CALL);
+    click('Fighter by Fighter');
+    click('Roll');
+    render(CALL, true);
+    // A browser drops the focus of a button that turns disabled.
+    (document.activeElement as HTMLElement | null)?.blur();
+    render(CALL);
+    expect(document.activeElement?.textContent).toBe('Roll');
+  });
+
+  it('another tablet’s correction of her weapon is not shown as her dice', () => {
+    const set = row(9, SEATS[0]!, { kind: 'set', weapon: 'Longsword' });
+    rollOn(ROLLED, { ...ANNA_ROLLED, rolls: [...ANNA_ROLLED.rolls, set] });
+    wait(FACE_STEP_MS);
+    wait(DICE_SPIN_MS);
+    expect(byId('dice-said')).toBe('Sabre');
+    wait(FACE_STEP_MS);
+    expect(facesSaid()).toEqual(['Rapier: none left']);
+    expect(byId('dice-said')).toBe('Sabre');
   });
 });

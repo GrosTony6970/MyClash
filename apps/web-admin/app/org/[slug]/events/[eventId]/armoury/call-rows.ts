@@ -29,22 +29,17 @@ export function initiativeWords(seat: CallSeat, t: Translate): string {
 }
 
 /**
- * Her initiative rolls in roll order, each with its `seq` (what a fix names) and its face through
- * its latest fix (ruling 1423), as the API reads `CallSeat.initiative`.
+ * Her initiative rolls in roll order, each with its `seq` (what a fix names, ruling 1423) and its
+ * face as `CallSeat.initiative` gives it: the API reads each face through its latest fix, from the
+ * same rows in the same order, so the page keeps no second copy of that rule.
  */
 export function initiativeRolls(
   rolls: readonly CallRoll[],
   seat: CallSeat,
 ): { seq: number; face: number }[] {
-  const own = ownRows(rolls, seat);
-  const fixed = new Map<number, number>();
-  for (const fix of own.filter((r) => r.kind === 'initiative_fix')) {
-    // A fix row always names a roll and a face (migration 0325).
-    fixed.set(fix.fixesSeq!, fix.face!);
-  }
-  return own
+  return ownRows(rolls, seat)
     .filter((r) => r.kind === 'initiative')
-    .map((r) => ({ seq: r.seq, face: fixed.get(r.seq) ?? r.face! }));
+    .map((r, at) => ({ seq: r.seq, face: seat.initiative[at]! }));
 }
 
 /** A typed initiative face: a whole number of 1 to 20, else null (the field says why). */

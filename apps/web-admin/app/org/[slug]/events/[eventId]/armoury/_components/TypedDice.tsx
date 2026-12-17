@@ -1,46 +1,100 @@
 'use client';
 
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@myclash/ui';
 import {
   armouryKey,
+  queueOf,
+  type ArmouryCallView,
   type ArmouryWeapon,
   type CallSeat,
   type RackLine,
 } from '@myclash/types/armoury';
 import type { Translate } from '../armoury-words';
 import { faceOf, fighterWords, initiativeWords } from '../call-rows';
-import type { RollAction, SeatRef } from '../useArmoury';
+import { turnOf } from '../fighter-turn';
+import { seatRefOf, type RollAction } from '../useArmoury';
+import { usePressBusy } from './press-busy';
 
-const refOf = ({ matchId, teamId, number }: CallSeat): SeatRef => ({ matchId, teamId, number });
+/** The two typed fields of a row. */
+export type TypedField = 'initiative' | 'weapon';
+
+/** A typed field's mark: the focus finds the next one by it. */
+const typedMark = (seat: CallSeat, field: TypedField) => `${seat.key}:${field}`;
 
 /**
- * One initiative face typed: a number field and "Save". A face out of 1 to 20 is refused in the
- * field with its sentence and sends nothing; the browser's own check is off (`noValidate`), as it
- * speaks the browser's language, not the page's.
+ * The Fighter a typist goes to next: for a face, the one `turnOf` names (the next by order with
+ * none, else a tie to roll again); for a weapon, the first of the queue with none.
  */
-export function FaceForm({
-  label,
-  saveLabel,
-  initial,
-  onSave,
-  t,
-}: {
-  label: string;
-  saveLabel: string;
-  initial?: number;
-  onSave: (face: number) => void;
-  t: Translate;
-}) {
+function nextToType(call: ArmouryCallView, field: TypedField): CallSeat | null {
+  if (field === 'weapon') return queueOf(call.seats).find((s) => s.weapon === null) ?? null;
+  const turn = turnOf(call);
+  return turn.step === 'initiative' ? turn.seat : null;
+}
+
+/**
+ * Typing the dice keeps the keyboard's place. A saved face or weapon comes back with the call: her
+ * row sorts again and her field is new, so the focus would fall to the page. THE RACE: the focus
+ * moves when the next call lands (the press's answer, or a read that came first), to the field of
+ * the Fighter to type next. Returns the mark to set before the press is sent.
+ */
+export function useTypedFocus(call: ArmouryCallView): (field: TypedField) => void {
+  const next = useRef<TypedField | null>(null);
+  useEffect(() => {
+    const field = next.current;
+    if (field === null) return;
+    next.current = null;
+    const seat = nextToType(call, field);
+    if (seat) {
+      document.querySelector<HTMLElement>(`[data-typed="${typedMark(seat, field)}"]`)?.focus();
+    }
+  }, [call]);
+  return (field) => {
+    next.current = field;
+  };
+}
+
+/** A face field's text, its fault, and its submit: a face of 1 to 20 is saved, else said wrong. */
+function useFace(initial: number | undefined, onSave: (face: number) => void) {
   const [text, setText] = useState(initial === undefined ? '' : String(initial));
   const [wrong, setWrong] = useState(false);
-  const said = useId();
+  const type = (next: string) => {
+    setText(next);
+    setWrong(false);
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const face = faceOf(text);
     setWrong(face === null);
     if (face !== null) onSave(face);
   };
+  return { text, type, wrong, submit };
+}
+
+/**
+ * One initiative face typed: a number field and "Save". A face out of 1 to 20 is refused in the
+ * field with its sentence and sends nothing; the browser's own check is off (`noValidate`), as it
+ * speaks the browser's language, not the page's. "Save" waits while a press is out.
+ */
+export function FaceForm({
+  label,
+  saveLabel,
+  initial,
+  mark,
+  onSave,
+  t,
+}: {
+  label: string;
+  saveLabel: string;
+  initial?: number;
+  /** The field's `data-typed` mark, on the board. */
+  mark?: string;
+  onSave: (face: number) => void;
+  t: Translate;
+}) {
+  const busy = usePressBusy();
+  const { text, type, wrong, submit } = useFace(initial, onSave);
+  const said = useId();
   return (
     <form noValidate onSubmit={submit} className="flex flex-wrap items-center gap-2">
       <input
@@ -51,14 +105,12 @@ export function FaceForm({
         aria-label={label}
         aria-invalid={wrong || undefined}
         aria-describedby={wrong ? said : undefined}
+        data-typed={mark}
         value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setWrong(false);
-        }}
+        onChange={(e) => type(e.target.value)}
         className="w-16 rounded-md border border-border px-2 py-1 text-sm text-foreground"
       />
-      <Button type="submit" size="sm" variant="secondary" aria-label={saveLabel}>
+      <Button type="submit" size="sm" variant="secondary" aria-label={saveLabel} disabled={busy}>
         {t('organizer.armoury.seat.save')}
       </Button>
       {wrong && (
@@ -92,7 +144,8 @@ export function TypedInitiative({
         key={seat.initiative.length}
         label={t('organizer.armoury.typed.initiativeOf', { name })}
         saveLabel={t('organizer.armoury.typed.saveInitiative', { name })}
-        onSave={(face) => onRoll({ kind: 'typed-initiative', seat: refOf(seat), face })}
+        mark={typedMark(seat, 'initiative')}
+        onSave={(face) => onRoll({ kind: 'typed-initiative', seat: seatRefOf(seat), face })}
         t={t}
       />
     </div>
@@ -117,6 +170,7 @@ export function TypedWeapon({
   onRoll: (action: RollAction) => void;
   t: Translate;
 }) {
+  const busy = usePressBusy();
   const [weapon, setWeapon] = useState(seat.weapon ?? '');
   const name = fighterWords(seat, t);
   const held = seat.weapon === null ? null : armouryKey(seat.weapon);
@@ -124,20 +178,22 @@ export function TypedWeapon({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (weapon !== '' && weapon !== seat.weapon) {
-      onRoll({ kind: 'set', seat: refOf(seat), weapon });
+      onRoll({ kind: 'set', seat: seatRefOf(seat), weapon });
     }
   };
   return (
     <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
       <StockSelect
         label={t('organizer.armoury.typed.weaponOf', { name })}
-        none={seat.weapon === null ? t('organizer.armoury.typed.noWeapon') : null}
-        {...{ stock, weapon, setWeapon }}
+        none={t('organizer.armoury.typed.noWeapon')}
+        mark={typedMark(seat, 'weapon')}
+        {...{ seat, stock, weapon, setWeapon }}
       />
       <Button
         type="submit"
         size="sm"
         variant="secondary"
+        disabled={busy}
         aria-label={t('organizer.armoury.typed.saveWeapon', { name })}
       >
         {t('organizer.armoury.seat.save')}
@@ -151,22 +207,31 @@ export function TypedWeapon({
   );
 }
 
-/** The stock's types in a list; "No weapon" first while she holds none. */
+/**
+ * The stock's types in a list: "No weapon" first while she holds none, and her own weapon when its
+ * type has left the stock (Review Focus 1), so the list shows what she holds.
+ */
 function StockSelect(props: {
   label: string;
-  none: string | null;
+  none: string;
+  mark: string;
+  seat: CallSeat;
   stock: readonly ArmouryWeapon[];
   weapon: string;
   setWeapon: (weapon: string) => void;
 }) {
+  const held = props.seat.weapon;
+  const gone = held !== null && !props.stock.some((w) => armouryKey(w.name) === armouryKey(held));
   return (
     <select
       aria-label={props.label}
+      data-typed={props.mark}
       value={props.weapon}
       onChange={(e) => props.setWeapon(e.target.value)}
       className="rounded-md border border-border px-2 py-1 text-sm text-foreground"
     >
-      {props.none !== null && <option value="">{props.none}</option>}
+      {held === null && <option value="">{props.none}</option>}
+      {gone && <option value={held}>{held}</option>}
       {props.stock.map((w) => (
         <option key={w.name} value={w.name}>
           {w.name}

@@ -5,7 +5,7 @@ import { Button, Modal } from '@myclash/ui';
 import type { CallRoll, CallSeat } from '@myclash/types/armoury';
 import type { Translate } from '../armoury-words';
 import { fighterWords, initiativeRolls } from '../call-rows';
-import type { RollAction } from '../useArmoury';
+import { seatRefOf, type RollAction } from '../useArmoury';
 import { FaceForm } from './TypedDice';
 
 /**
@@ -30,8 +30,7 @@ export function FixInitiative({
   const name = fighterWords(seat, t);
   const save = (seq: number, was: number, face: number) => {
     if (face !== was) {
-      const { matchId, teamId, number } = seat;
-      onRoll({ kind: 'fix-initiative', seat: { matchId, teamId, number }, seq, face });
+      onRoll({ kind: 'fix-initiative', seat: seatRefOf(seat), seq, face });
     }
     setOpen(false);
   };

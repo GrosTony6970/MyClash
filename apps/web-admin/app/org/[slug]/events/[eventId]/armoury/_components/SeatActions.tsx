@@ -5,10 +5,9 @@ import { Button, Modal } from '@myclash/ui';
 import type { ArmouryWeapon, CallRoll, CallSeat } from '@myclash/types/armoury';
 import type { Translate } from '../armoury-words';
 import { fighterWords } from '../call-rows';
-import type { RollAction, SeatRef } from '../useArmoury';
+import { seatRefOf as refOf, type RollAction } from '../useArmoury';
 import { FixInitiative } from './FixInitiative';
-
-const refOf = ({ matchId, teamId, number }: CallSeat): SeatRef => ({ matchId, teamId, number });
+import { usePressBusy } from './press-busy';
 
 interface ActionProps {
   seat: CallSeat;
@@ -35,6 +34,7 @@ export function SeatActions({
   rolls: readonly CallRoll[];
 }) {
   const { seat, onRoll, t } = props;
+  const busy = usePressBusy();
   return (
     <div className="flex flex-wrap gap-2">
       {seat.weapon && (
@@ -42,6 +42,7 @@ export function SeatActions({
           <Button
             size="sm"
             variant="secondary"
+            disabled={busy}
             onClick={() => onRoll({ kind: 'weapon', seats: [refOf(seat)] })}
           >
             {t('organizer.armoury.seat.rollAgain')}
@@ -128,6 +129,7 @@ function PickDialog(props: {
   t: Translate;
 }) {
   const { options, t } = props;
+  const busy = usePressBusy();
   const [value, setValue] = useState('');
   const chosen = options.some((o) => o.value === value) ? value : (options[0]?.value ?? '');
   return (
@@ -140,7 +142,7 @@ function PickDialog(props: {
           <Button variant="secondary" onClick={props.onClose}>
             {t('common.cancel')}
           </Button>
-          <Button disabled={chosen === ''} onClick={() => props.onSave(chosen)}>
+          <Button disabled={chosen === '' || busy} onClick={() => props.onSave(chosen)}>
             {t('organizer.armoury.seat.save')}
           </Button>
         </>

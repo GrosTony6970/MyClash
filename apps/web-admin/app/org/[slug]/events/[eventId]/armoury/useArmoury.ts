@@ -14,6 +14,13 @@ export interface SeatRef {
   number: number;
 }
 
+/** A seat of a call as a press names it. */
+export const seatRefOf = ({ matchId, teamId, number }: SeatRef): SeatRef => ({
+  matchId,
+  teamId,
+  number,
+});
+
 /** What one press asks (`RollDto`'s kinds). */
 export type RollAction =
   | { kind: 'initiative'; seats: 'all' | [SeatRef] }

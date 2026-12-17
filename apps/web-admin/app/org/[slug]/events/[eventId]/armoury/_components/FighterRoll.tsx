@@ -13,8 +13,9 @@ import {
 import type { Translate } from '../armoury-words';
 import { fighterWords, initiativeWords, weaponFaceWords } from '../call-rows';
 import { turnOf } from '../fighter-turn';
-import type { RollAction, SeatRef } from '../useArmoury';
+import { seatRefOf, type RollAction, type SeatRef } from '../useArmoury';
 import { DICE_SPIN_MS, Dice, useReducedMotion } from './Dice';
+import { usePressBusy } from './press-busy';
 
 /** How long one face of a press shows before the next turns: the spin, then a pause to read it. */
 export const FACE_STEP_MS = DICE_SPIN_MS + 600;
@@ -36,13 +37,19 @@ type Screen =
   | { kind: 'done' };
 
 /**
- * The rows a press saved: hers, with a `seq` above the highest of the view it was sent from. Not
- * above `seen`: a bout deleted since takes its rolls, so `seen` (a count) can fall below the
- * highest `seq`, and her older rows would show again.
+ * The rows a press saved: hers, of the press's kind, with a `seq` above the highest of the view it
+ * was sent from. Not above `seen`: a bout deleted since takes its rolls, so `seen` (a count) can
+ * fall below the highest `seq`, and her older rows would show again. Of its kind: another tablet's
+ * correction of her ("Set by hand", a fix) is no face of her dice.
  */
 const rowsOf = (call: ArmouryCallView, sent: Sent): CallRoll[] =>
   call.rolls
-    .filter((r) => r.seq > sent.from && seatKey(r.matchId, r.teamId, r.number) === sent.seat.key)
+    .filter(
+      (r) =>
+        r.seq > sent.from &&
+        r.kind === sent.step &&
+        seatKey(r.matchId, r.teamId, r.number) === sent.seat.key,
+    )
     .sort((a, b) => a.seq - b.seq);
 
 /**
@@ -57,35 +64,32 @@ function screenOf(call: ArmouryCallView, sent: Sent | null, busy: boolean): Scre
   return turn.step === 'done' ? { kind: 'done' } : { kind: 'ready', ...turn };
 }
 
-const refOf = (s: CallSeat) => ({ matchId: s.matchId, teamId: s.teamId, number: s.number });
-
 /**
  * "Fighter by Fighter" (spec "An Armoury call"; ruling 1409): the button, and the full screen it
  * opens, where each Fighter taps "Roll" and watches her dice. The screen fills the display through
- * `useFullscreen` (the button's tap is the gesture a browser asks for) and leaves it on "Back to
- * the list". Nothing is kept: opened again, or after a reload, it starts on the Fighter `turnOf`
- * names (Review Focus 5).
+ * `useFullscreen` (the button's tap is the gesture a browser asks for) and, if it did, leaves it
+ * on "Back to the list". Nothing is kept: opened again, or after a reload, it starts on the
+ * Fighter `turnOf` names (Review Focus 5). The button stays live with nothing left to roll (the
+ * screen says so): the focus comes back to it when the screen closes.
  */
 export function FighterRoll(props: RollProps) {
   const [open, setOpen] = useState(false);
   const fullscreen = useFullscreen();
   const trigger = useRef<HTMLButtonElement>(null);
+  const entered = useRef(false);
   const show = () => {
     setOpen(true);
-    if (fullscreen.supported && !fullscreen.active) fullscreen.toggle();
+    entered.current = fullscreen.supported && !fullscreen.active;
+    if (entered.current) fullscreen.toggle();
   };
   const hide = () => {
     setOpen(false);
-    if (fullscreen.active) fullscreen.toggle();
+    if (entered.current && fullscreen.active) fullscreen.toggle();
+    entered.current = false;
   };
   return (
     <>
-      <Button
-        ref={trigger}
-        variant="secondary"
-        disabled={turnOf(props.call).step === 'done'}
-        onClick={show}
-      >
+      <Button ref={trigger} variant="secondary" onClick={show}>
         {props.t('organizer.armoury.roll.open')}
       </Button>
       {open && <RollScreen {...props} onClose={hide} returnFocus={() => trigger.current} />}
@@ -95,8 +99,6 @@ export function FighterRoll(props: RollProps) {
 
 interface RollProps {
   call: ArmouryCallView;
-  /** A press is out: "Roll" waits for its answer. */
-  busy: boolean;
   onRoll: (action: RollAction) => void;
   /** The page's notices (a refusal, "Try again"): the full screen covers the page's own. */
   notices: ReactNode;
@@ -106,13 +108,13 @@ interface RollProps {
 /** The full screen: the Fighter, her dice, "Roll" then "Next"; "Back to the list". */
 function RollScreen({
   call,
-  busy,
   onRoll,
   notices,
   onClose,
   returnFocus,
   t,
 }: RollProps & { onClose: () => void; returnFocus: () => HTMLElement | null }) {
+  const busy = usePressBusy();
   const [sent, setSent] = useState<Sent | null>(null);
   const screen = screenOf(call, sent, busy);
   const back = useRef<HTMLButtonElement>(null);
@@ -122,8 +124,9 @@ function RollScreen({
   }, [done]);
   const roll = (seat: CallSeat, step: Step) => {
     setSent({ seat, step, from: Math.max(0, ...call.rolls.map((r) => r.seq)) });
-    const seats: [SeatRef] = [refOf(seat)];
-    onRoll(step === 'initiative' ? { kind: step, seats } : { kind: step, seats });
+    const seats: [SeatRef] = [seatRefOf(seat)];
+    // Two literal kinds, so the union of actions narrows (one `{ kind: step }` would not).
+    onRoll(step === 'initiative' ? { kind: 'initiative', seats } : { kind: 'weapon', seats });
   };
   return (
     <Modal
@@ -168,8 +171,7 @@ function ScreenBody({
   t: Translate;
 }) {
   const sent = screen.kind === 'ready' ? null : screen.sent;
-  const at = sent ?? screen;
-  if (!('seat' in at)) return null;
+  const at = screen.kind === 'ready' ? screen : screen.sent;
   // Her row as it stands now: a roll answered gives her its face.
   const seat = call.seats.find((s) => s.key === at.seat.key) ?? at.seat;
   return (
@@ -278,11 +280,16 @@ function Faces({
   );
 }
 
-/** A button that takes the focus when it appears: each new Fighter, then "Next". */
+/**
+ * A button that takes the focus when it appears (each new Fighter, then "Next") and when it turns
+ * live again: a browser drops the focus of a disabled button, and a press that failed leaves
+ * "Roll" live with nothing focused.
+ */
 function Focused(props: ButtonProps) {
   const ref = useRef<HTMLButtonElement>(null);
+  const live = !props.disabled;
   useEffect(() => {
-    ref.current?.focus();
-  }, []);
+    if (live) ref.current?.focus();
+  }, [live]);
   return <Button ref={ref} size="lg" className="min-w-48" {...props} />;
 }

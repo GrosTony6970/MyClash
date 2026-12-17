@@ -12,6 +12,7 @@ import { useArmoury } from '../useArmoury';
 import { useCallBouts } from '../useCallBouts';
 import { CallBoard } from './CallBoard';
 import { CallPicker } from './CallPicker';
+import { PressBusy } from './press-busy';
 
 /**
  * One team Tournament's Armoury (spec "An Armoury call"): its calls, newest first, and "New call";
@@ -47,15 +48,16 @@ export function ArmouryPanel({
           <PickerStep view={view} bouts={bouts} inCall={inCall} onStart={armoury.start} t={t} />
         )}
         {call && (
-          <CallBoard
-            call={call}
-            number={numberOf(call.id)}
-            busy={armoury.busy}
-            onRoll={(action) => void armoury.roll(action)}
-            onClose={() => void armoury.close()}
-            notices={<PressNotices armoury={armoury} t={t} />}
-            t={t}
-          />
+          <PressBusy.Provider value={armoury.busy}>
+            <CallBoard
+              call={call}
+              number={numberOf(call.id)}
+              onRoll={(action) => void armoury.roll(action)}
+              onClose={() => void armoury.close()}
+              notices={<PressNotices armoury={armoury} t={t} />}
+              t={t}
+            />
+          </PressBusy.Provider>
         )}
       </fieldset>
     </div>
