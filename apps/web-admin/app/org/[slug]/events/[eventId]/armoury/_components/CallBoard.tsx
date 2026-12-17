@@ -10,57 +10,41 @@ import {
 } from '@myclash/ui';
 import {
   queueOf,
-  rackIsEmpty,
-  rackOf,
   tiedSeats,
   type ArmouryCallView,
   type CallSeat,
   type RackLine,
 } from '@myclash/types/armoury';
+import type { ReactNode } from 'react';
 import type { Translate } from '../armoury-words';
 import { fighterWords, initiativeWords, weaponPressWords } from '../call-rows';
+import { rackNow, turnOf } from '../fighter-turn';
 import type { RollAction } from '../useArmoury';
+import { FighterRoll } from './FighterRoll';
 import { SeatActions } from './SeatActions';
 
-/**
- * What "Roll for everyone" rolls now (ruling 1407): the initiative while a Fighter has none or a
- * tie stands (the server breaks the ties in the same press), then the weapons while a Fighter has
- * none and the rack holds one; else nothing.
- */
-export function nextStepOf(call: ArmouryCallView, rack: readonly RackLine[]) {
-  if (call.seats.some((s) => s.initiative.length === 0) || tiedSeats(call.seats).length > 0) {
-    return 'initiative' as const;
-  }
-  if (call.seats.some((s) => s.weapon === null) && !rackIsEmpty(rack)) return 'weapon' as const;
-  return null;
+interface BoardProps {
+  call: ArmouryCallView;
+  /** Its place among the Tournament's calls, from 1. */
+  number: number;
+  /** A press is out: the "Roll" buttons wait for its answer. */
+  busy: boolean;
+  onRoll: (action: RollAction) => void;
+  onClose: () => void;
+  /** The page's notices, shown again over the full-screen roll. */
+  notices: ReactNode;
+  t: Translate;
 }
 
 /**
  * Steps 2 and 3 of a call (spec "An Armoury call"): the Fighters in queue order, with their
  * initiative, the faces of their last weapon press and their weapon; a "tied" mark on a tie that
  * stands (plan point 4); the rack, a count below zero in the danger tone; "Roll for everyone",
- * "Done", and each row's corrections. A closed call still shows and can be corrected.
+ * "Fighter by Fighter", "Done", and each row's corrections. A closed call still shows and can be
+ * corrected.
  */
-export function CallBoard({
-  call,
-  number,
-  busy,
-  onRoll,
-  onClose,
-  t,
-}: {
-  call: ArmouryCallView;
-  /** Its place among the Tournament's calls, from 1. */
-  number: number;
-  /** A press is out: "Roll for everyone" waits for its answer. */
-  busy: boolean;
-  onRoll: (action: RollAction) => void;
-  onClose: () => void;
-  t: Translate;
-}) {
-  const held = call.seats.flatMap((s) => (s.weapon ? [s.weapon] : []));
-  const rack = rackOf(call.stock, held);
-  const next = nextStepOf(call, rack);
+export function CallBoard(props: BoardProps) {
+  const { call, number, onRoll, onClose, t } = props;
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -68,13 +52,7 @@ export function CallBoard({
           {t('organizer.armoury.page.callN', { n: number })}
         </h2>
         <div className="flex gap-2">
-          <Button
-            disabled={next === null || busy}
-            loading={busy}
-            onClick={() => next && onRoll({ kind: next, seats: 'all' })}
-          >
-            {t('organizer.armoury.board.rollAll')}
-          </Button>
+          <RollButtons {...props} />
           {call.closedAt === null && <DoneButton onClose={onClose} t={t} />}
         </div>
       </div>
@@ -86,8 +64,30 @@ export function CallBoard({
       ) : (
         <QueueTable call={call} onRoll={onRoll} t={t} />
       )}
-      <RackList rack={rack} t={t} />
+      <RackList rack={rackNow(call)} t={t} />
     </section>
+  );
+}
+
+/**
+ * "Roll for everyone" rolls what `turnOf` says comes next, for the whole queue (ruling 1407): the
+ * initiative while a Fighter has none or a tie stands (the server breaks the ties in the same
+ * press), then the weapons while a Fighter has none and the rack holds one; else nothing.
+ * "Fighter by Fighter" rolls the same steps one Fighter at a time.
+ */
+function RollButtons({ call, busy, onRoll, notices, t }: BoardProps) {
+  const turn = turnOf(call);
+  return (
+    <>
+      <Button
+        disabled={turn.step === 'done' || busy}
+        loading={busy}
+        onClick={() => turn.step !== 'done' && onRoll({ kind: turn.step, seats: 'all' })}
+      >
+        {t('organizer.armoury.board.rollAll')}
+      </Button>
+      <FighterRoll {...{ call, busy, onRoll, notices, t }} />
+    </>
   );
 }
 

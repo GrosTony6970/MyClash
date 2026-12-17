@@ -581,6 +581,17 @@ export const organizer = {
       done: 'Terminé',
       empty: "Aucun combattant dans cet appel : ses combats l'ont quitté.",
     },
+    roll: {
+      open: 'Combattant par combattant',
+      title: 'Combattant par combattant',
+      initiative: 'Initiative',
+      weapon: 'Arme',
+      tied: 'Égalité ({faces}) : relancez',
+      roll: 'Tirer',
+      next: 'Suivant',
+      back: 'Retour à la liste',
+      done: 'Plus rien à tirer dans cet appel.',
+    },
     seat: {
       rollAgain: 'Relancer',
       exchange: 'Échanger',

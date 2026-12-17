@@ -53,6 +53,7 @@ export function ArmouryPanel({
             busy={armoury.busy}
             onRoll={(action) => void armoury.roll(action)}
             onClose={() => void armoury.close()}
+            notices={<PressNotices armoury={armoury} t={t} />}
             t={t}
           />
         )}

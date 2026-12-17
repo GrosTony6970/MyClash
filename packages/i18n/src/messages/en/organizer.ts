@@ -578,6 +578,19 @@ export const organizer = {
       done: 'Done',
       empty: 'No Fighter in this call: its bouts left it.',
     },
+    // "Fighter by Fighter": the full screen where each Fighter rolls her own dice.
+    roll: {
+      open: 'Fighter by Fighter',
+      title: 'Fighter by Fighter',
+      initiative: 'Initiative',
+      weapon: 'Weapon',
+      // A tie she rolls again: "Tied (14): roll again".
+      tied: 'Tied ({faces}): roll again',
+      roll: 'Roll',
+      next: 'Next',
+      back: 'Back to the list',
+      done: 'Nothing is left to roll in this call.',
+    },
     seat: {
       rollAgain: 'Roll again',
       exchange: 'Exchange',

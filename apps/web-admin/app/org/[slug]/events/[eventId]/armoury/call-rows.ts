@@ -54,6 +54,15 @@ function faceName(roll: CallRoll, stock: readonly ArmouryWeapon[], t: Translate)
   return type ? type.name : t('organizer.armoury.board.face', { n: roll.face ?? 0 });
 }
 
+/** One face of a weapon press: the weapon it gave, or "Rapier: none left". */
+export function weaponFaceWords(
+  roll: CallRoll,
+  stock: readonly ArmouryWeapon[],
+  t: Translate,
+): string {
+  return roll.weapon ?? t('organizer.armoury.board.noneLeft', { weapon: faceName(roll, stock, t) });
+}
+
 /** "Rapier: none left · again: Sidesword": every face of her last weapon press, in order. */
 export function weaponPressWords(
   rolls: readonly CallRoll[],
@@ -61,8 +70,6 @@ export function weaponPressWords(
   stock: readonly ArmouryWeapon[],
   t: Translate,
 ): string {
-  const faces = lastWeaponPress(rolls, seat).map(
-    (r) => r.weapon ?? t('organizer.armoury.board.noneLeft', { weapon: faceName(r, stock, t) }),
-  );
+  const faces = lastWeaponPress(rolls, seat).map((r) => weaponFaceWords(r, stock, t));
   return againWords(faces, 'organizer.armoury.board.weaponAgain', t);
 }

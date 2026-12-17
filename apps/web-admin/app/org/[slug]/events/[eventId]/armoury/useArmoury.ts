@@ -14,9 +14,9 @@ export interface SeatRef {
   number: number;
 }
 
-/** What one press asks: this page's kinds (typed dice and fixes come with slice 4). */
+/** What one press asks: this page's kinds (typed dice and fixes come with Task 4.2). */
 export type RollAction =
-  | { kind: 'initiative'; seats: 'all' }
+  | { kind: 'initiative'; seats: 'all' | [SeatRef] }
   | { kind: 'weapon'; seats: 'all' | [SeatRef] }
   | { kind: 'set'; seat: SeatRef; weapon: string }
   | { kind: 'exchange'; seats: [SeatRef, SeatRef] };
