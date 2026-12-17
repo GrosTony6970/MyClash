@@ -55,6 +55,8 @@
     "src/modules/lineups/lineups.fixtures.ts",
     // The orders doors' seeded tables and `record_match_orders`, shared alike. It imports vitest.
     "src/modules/orders/orders.fixtures.ts",
+    // The Armoury's rows (a call, its bout, two teams), shared by its view and service tests.
+    "src/modules/armoury/armoury.fixtures.ts",
     "src/modules/notifications/event-handlers/notification-events.fixtures.ts",
     // The worker's check of new names over seeded tables, shared by its two test files. It imports vitest.
     "src/modules/referees/name-arrivals.fixtures.ts",

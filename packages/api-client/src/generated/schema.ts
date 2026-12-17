@@ -8468,6 +8468,91 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/armoury': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The Armoury of a team Tournament: its stock, its calls, its teams */
+    get: operations['ArmouryController_view'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/armoury/calls/{callId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One Armoury call: its Fighters, its rolls, the rack */
+    get: operations['ArmouryController_call'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/armoury/calls': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Start an Armoury call over the bouts ticked */
+    post: operations['ArmouryController_start'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/armoury/calls/{callId}/rolls': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** One press of an Armoury call: a roll, a typed result or a correction */
+    post: operations['ArmouryController_roll'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/armoury/calls/{callId}/close': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Close an Armoury call ("Done"): its Fighters can still be corrected */
+    post: operations['ArmouryController_close'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/notifications/vapid-public-key': {
     parameters: {
       query?: never;
@@ -13813,6 +13898,99 @@ export interface components {
       skip?: true;
       /** Format: uuid */
       replaces?: string | null;
+    };
+    StartCallDto: {
+      matchIds: string[];
+      replace?: boolean;
+    };
+    RollDto: {
+      /** Format: uuid */
+      clientUuid: string;
+      seen: number;
+      action:
+        | {
+            /** @enum {string} */
+            kind: 'initiative';
+            seats:
+              | 'all'
+              | {
+                  /** Format: uuid */
+                  matchId: string;
+                  /** Format: uuid */
+                  teamId: string;
+                  number: number;
+                }[];
+          }
+        | {
+            /** @enum {string} */
+            kind: 'weapon';
+            seats:
+              | 'all'
+              | {
+                  /** Format: uuid */
+                  matchId: string;
+                  /** Format: uuid */
+                  teamId: string;
+                  number: number;
+                }[];
+          }
+        | {
+            /** @enum {string} */
+            kind: 'typed-initiative';
+            seat: {
+              /** Format: uuid */
+              matchId: string;
+              /** Format: uuid */
+              teamId: string;
+              number: number;
+            };
+            face: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'fix-initiative';
+            seat: {
+              /** Format: uuid */
+              matchId: string;
+              /** Format: uuid */
+              teamId: string;
+              number: number;
+            };
+            seq: number;
+            face: number;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'set';
+            seat: {
+              /** Format: uuid */
+              matchId: string;
+              /** Format: uuid */
+              teamId: string;
+              number: number;
+            };
+            weapon: string;
+          }
+        | {
+            /** @enum {string} */
+            kind: 'exchange';
+            seats: [
+              {
+                /** Format: uuid */
+                matchId: string;
+                /** Format: uuid */
+                teamId: string;
+                number: number;
+              },
+              {
+                /** Format: uuid */
+                matchId: string;
+                /** Format: uuid */
+                teamId: string;
+                number: number;
+              },
+            ];
+          };
     };
     SubscribeDto: {
       /** Format: uri */
@@ -26969,6 +27147,112 @@ export interface operations {
     };
     responses: {
       201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ArmouryController_view: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ArmouryController_call: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        callId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ArmouryController_start: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StartCallDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ArmouryController_roll: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        callId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RollDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  ArmouryController_close: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+        callId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
         headers: {
           [name: string]: unknown;
         };

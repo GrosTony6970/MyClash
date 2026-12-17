@@ -189,3 +189,68 @@ export function armouryRefusal(
   }
   return null;
 }
+
+/** The kinds of a call's roll rows (migration 0325). */
+export type CallRollKind = 'initiative' | 'initiative_fix' | 'weapon' | 'set' | 'exchange';
+
+/** One Fighter of a call: a Slot number of a team in one of its bouts (spec call 1). */
+export interface CallSeat extends QueueSeat {
+  /** `seatKey(matchId, teamId, number)`. */
+  key: string;
+  matchId: string;
+  teamId: string;
+  teamName: string;
+  number: number;
+  /** Null for an empty Slot or a team with no names: the queue then reads "Lyon A, number 3". */
+  memberName: string | null;
+  /** Her place in the call before any roll: the bouts in order, red team first, then number. */
+  order: number;
+  /** Her initiative faces in roll order, each read through its latest fix (ruling 1423). */
+  initiative: number[];
+  /** Her live Match weapon in this bout; null for none. */
+  weapon: string | null;
+}
+
+/** One row of a call's history, as `armoury_rolls` keeps it. */
+export interface CallRoll {
+  seq: number;
+  matchId: string;
+  teamId: string;
+  number: number;
+  kind: CallRollKind;
+  /** The initiative roll an `initiative_fix` corrects; null otherwise. */
+  fixesSeq: number | null;
+  face: number | null;
+  faces: number | null;
+  /** The weapon a row gave; null for a "none left" face and for an initiative. */
+  weapon: string | null;
+  typed: boolean;
+}
+
+/** One call as the Armoury page shows it (`GET …/armoury/calls/:callId`). */
+export interface ArmouryCallView {
+  id: string;
+  startedAt: string;
+  closedAt: string | null;
+  /** The count of the call's rolls: the next press sends it back. */
+  seen: number;
+  bouts: {
+    matchId: string;
+    redTeamId: string | null;
+    blueTeamId: string | null;
+    replaced: boolean;
+  }[];
+  seats: CallSeat[];
+  rolls: CallRoll[];
+  /** The stock of now; empty when the Armoury was switched off (ruling 1422). */
+  stock: ArmouryWeapon[];
+}
+
+/** The Armoury page's first read (`GET tournaments/:id/armoury`). */
+export interface ArmouryView {
+  stock: ArmouryWeapon[] | null;
+  /** Newest first; `matchIds` are the call's live links only. */
+  calls: { id: string; startedAt: string; closedAt: string | null; matchIds: string[] }[];
+  /** The Tournament's teams, for the bouts' names. */
+  teams: { id: string; name: string; size: number }[];
+}

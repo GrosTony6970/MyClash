@@ -41,6 +41,7 @@ import { BoutWritesModule } from './modules/bout-writes/bout-writes.module';
 import { ProtestsModule } from './modules/protests/protests.module';
 import { LineupsModule } from './modules/lineups/lineups.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { ArmouryModule } from './modules/armoury/armoury.module';
 import { AIProvidersModule } from './modules/ai-providers/ai-providers.module';
 import { AIUsageModule } from './modules/ai-usage/ai-usage.module';
 import { ProgrammeModule } from './modules/programme/programme.module';
@@ -107,6 +108,7 @@ import { throttlerOptions } from './common/throttling/throttler-options';
     ProtestsModule,
     LineupsModule,
     OrdersModule,
+    ArmouryModule,
     RegistrationsModule,
     TeamsModule,
     MatchesModule,

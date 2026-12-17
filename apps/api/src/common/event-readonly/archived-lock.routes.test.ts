@@ -196,7 +196,10 @@ describe('the archived-Event lock, API-wide', () => {
     // 215: a pool round's "Draw" `POST …/pool-rounds/:round/draw` (0315), placed alike.
     // 216: a reserve's "Replace" `POST pools/:poolId/members/:entrantId/replace` (0316), placed by
     // its Pool and refused on a completed Event.
-    expect(placed).toHaveLength(216);
+    // 219: the Armoury's three writes (0325): start a call `POST …/armoury/calls`, a press
+    // `POST …/armoury/calls/:callId/rolls` and "Done" `POST …/armoury/calls/:callId/close`, placed
+    // by their Tournament and refused on a completed Event.
+    expect(placed).toHaveLength(219);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });
