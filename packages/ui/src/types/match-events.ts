@@ -36,6 +36,7 @@ import type {
   OnPisteAnswer,
   OnPisteRow,
 } from '@myclash/types/lineups';
+import type { MatchWeapons } from '@myclash/types/seat-weapons';
 
 export type MatchStatus = 'scheduled' | 'running' | 'paused' | 'completed' | 'voided';
 
@@ -335,6 +336,12 @@ export interface DisplayMatch {
    * label, or an API of before 7c. Read only through `@myclash/types/seat-weapons`.
    */
   seatWeapons?: (string | null)[];
+  /**
+   * The bout's own weapons (the Armoury, 0325): each side's list by number, in place of
+   * `seatWeapons` for this bout. Absent: none, or no Armoury. 'unknown': not read, keep what is
+   * held. Read only through `sideWeaponsOf` (`@myclash/types/seat-weapons`).
+   */
+  matchWeapons?: MatchWeapons | 'unknown';
   matchFormat?: MatchFormatConfig | null;
   // Best-of-N round state. `bestOf` is the EFFECTIVE number for this match's
   // phase, resolved server-side (a series of duels: its count). The round UI

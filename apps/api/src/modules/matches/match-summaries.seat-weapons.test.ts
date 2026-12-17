@@ -62,7 +62,7 @@ describe('the weapon per number on the summary', () => {
 
     expect(summaries.get('pool')?.seatWeapons).toEqual(['Longsword', 'Rapier', 'Sabre']);
     expect(selectsFor(db.from, 'tournaments')).toEqual([
-      'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons',
+      'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury',
     ]);
   });
 

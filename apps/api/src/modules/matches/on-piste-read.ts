@@ -85,14 +85,16 @@ async function liveLineupsOf(
  */
 async function teamsOf(db: SupabaseClient, bout: Record<string, unknown>): Promise<SummaryTeams> {
   const matchId = bout['id'] as string;
-  const tournamentId = asRow(asRow(bout['phases'])?.['tournaments'])?.['id'];
+  const tournament = asRow(asRow(bout['phases'])?.['tournaments']);
+  const tournamentId = tournament?.['id'];
   if (typeof tournamentId !== 'string') {
     logger.warn(
       `bout ${matchId} came without its Tournament, so the members of its teams are not sent`,
     );
     return { redTeam: null, blueTeam: null, orders: null };
   }
-  const teams = await summaryTeams(db, [{ matchId, tournamentId, row: bout }]);
+  const armoury = (tournament?.['armoury'] ?? null) !== null;
+  const teams = await summaryTeams(db, [{ matchId, tournamentId, row: bout, armoury }]);
   // `summaryTeams` answers every bout it is asked.
   return teams.get(matchId)!;
 }

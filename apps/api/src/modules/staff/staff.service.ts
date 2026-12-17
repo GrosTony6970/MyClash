@@ -1528,7 +1528,7 @@ export class StaffService {
         //   - match_rules: the bout's own copy of its rules, the only source of its match format
         //     (the Tournament's may be partial, and moves on after the bout starts).
         //   - the team sides: a team's name, colour and logo (call 6).
-        '*,lices(id,name,events(id,slug,name,status)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons)),pools(id,name,sort_order),bracket_slots(round),swiss_rounds(round_number),match_rules(ruleset_code,ruleset_version,ruleset_config),' +
+        '*,lices(id,name,events(id,slug,name,status)),red:registrations!matches_red_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),blue:registrations!matches_blue_registration_id_fkey(id,persons(given_name,family_name,club_id,clubs(name,logo_url),global_persons(photo_url))),phases(type,config_json,tournaments(id,name,weapon,scoring_config_json,seat_weapons,armoury)),pools(id,name,sort_order),bracket_slots(round),swiss_rounds(round_number),match_rules(ruleset_code,ruleset_version,ruleset_config),' +
           TEAM_SIDE_EMBEDS,
       )
       .eq('id', matchId)
@@ -1889,6 +1889,8 @@ export class StaffService {
         weapon?: string;
         scoring_config_json?: unknown;
         seat_weapons?: unknown;
+        /** Read for the bout's own weapons (`teamsOf`); never sent on `tournament`. */
+        armoury?: unknown;
       };
     } | null;
     const pool = match['pools'] as {
@@ -2000,7 +2002,8 @@ export class StaffService {
       blueFighterPhotoUrl: blue?.persons?.global_persons?.photo_url ?? null,
       lice: lices,
       event: lices?.events ?? null,
-      tournament: phases?.tournaments ?? null,
+      // The embed as before the Armoury: its stock is read for the bout's weapons, not sent.
+      tournament: phases?.tournaments ? withoutArmoury(phases.tournaments) : null,
       scoringConfig: phases?.tournaments?.scoring_config_json ?? null,
       ...seatWeaponsField(phases?.tournaments?.seat_weapons),
       matchFormat: boutFormat,
@@ -2054,4 +2057,10 @@ function withEventKind(account: unknown): unknown {
   if (!row.events) return account;
   const { event_kind: eventKind, ...event } = row.events;
   return { ...row, events: { ...event, kind: eventKind ?? 'standard' } };
+}
+
+/** A Tournament embed with its Armoury left out: the TV payload's `tournament` keeps its keys. */
+function withoutArmoury<T extends { armoury?: unknown }>(tournament: T): Omit<T, 'armoury'> {
+  const { armoury: _stock, ...rest } = tournament;
+  return rest;
 }

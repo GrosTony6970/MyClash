@@ -8,6 +8,12 @@ import type {
 } from '@myclash/types/lineups';
 import { databaseReason, logReason } from '../../common/log-reason';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
+import { matchWeaponsField, type MatchWeapons } from '@myclash/types/seat-weapons';
+import {
+  matchWeaponsByBout,
+  weaponsBySide,
+  type WeaponOfBout,
+} from '../armoury/match-weapons-read';
 import { declaredOrdersOf } from '../orders/orders-read';
 import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
 import { asRow } from './bout-rules';
@@ -29,6 +35,11 @@ export interface SummaryTeams {
   blueTeam: SummaryTeam;
   /** The declared pair (0301): null on a bout of no team or with no pair; 'unknown' unread. */
   orders: DeclaredOrdersAnswer;
+  /**
+   * The bout's own weapons (0325): only on a bout of a Tournament with an Armoury that holds one;
+   * 'unknown' when they could not be read, so a tablet keeps the list it holds.
+   */
+  matchWeapons?: MatchWeapons | 'unknown';
 }
 
 const logger = new Logger('SummaryTeams');
@@ -38,6 +49,8 @@ export interface SummaryBout {
   matchId: string;
   tournamentId: string;
   row: Record<string, unknown> | undefined;
+  /** Its Tournament has an Armoury: only then are its Match weapons read (ruling 1422). */
+  armoury: boolean;
 }
 
 const teamIdOf = ({ row }: SummaryBout, side: 'red' | 'blue') =>
@@ -100,6 +113,42 @@ async function pairsById(
   }
 }
 
+/** The live Match weapons of these bouts, one read for all of them; null when they were not read. */
+async function weaponsById(
+  db: SupabaseClient,
+  matchIds: string[],
+): Promise<Map<string, WeaponOfBout[]> | null> {
+  if (matchIds.length === 0) return new Map();
+  try {
+    return await matchWeaponsByBout(db, matchIds);
+  } catch (err) {
+    const why = err instanceof PageReadFailed ? databaseReason(err) : logReason(err);
+    logger.warn(`the Match weapons of the bouts ${matchIds.join(', ')} were not read: ${why}`);
+    return null;
+  }
+}
+
+/**
+ * Each bout's `matchWeapons` field: read for the bouts of a Tournament with an Armoury only, by
+ * the team on each colour now; absent with none; 'unknown' when the read failed.
+ */
+async function weaponFieldsOf(
+  db: SupabaseClient,
+  teamed: SummaryBout[],
+): Promise<(bout: SummaryBout) => Pick<SummaryTeams, 'matchWeapons'>> {
+  const armed = teamed.filter((bout) => bout.armoury);
+  const weapons = await weaponsById(
+    db,
+    armed.map((bout) => bout.matchId),
+  );
+  return (bout) => {
+    if (!armed.includes(bout)) return {};
+    if (weapons === null) return { matchWeapons: 'unknown' };
+    const sides = { redTeamId: teamIdOf(bout, 'red'), blueTeamId: teamIdOf(bout, 'blue') };
+    return matchWeaponsField(weaponsBySide(weapons.get(bout.matchId) ?? [], sides));
+  };
+}
+
 /**
  * The teams of each of `bouts`, by bout id, and the declared pair of each bout with a team. A failed
  * read never costs the summary, which is what the pad opens a bout with: its team sides, or its pair,
@@ -113,7 +162,7 @@ export async function summaryTeams(
 ): Promise<Map<string, SummaryTeams>> {
   const sides = (bout: SummaryBout) => [teamIdOf(bout, 'red'), teamIdOf(bout, 'blue')] as const;
   const teamed = bouts.filter((bout) => sides(bout).some((id) => id !== null));
-  const [rosters, pairs] = await Promise.all([
+  const [rosters, pairs, weaponsOf] = await Promise.all([
     rostersById(
       db,
       bouts.flatMap(sides).filter((id) => id !== null),
@@ -122,6 +171,7 @@ export async function summaryTeams(
       db,
       teamed.map((bout) => bout.matchId),
     ),
+    weaponFieldsOf(db, teamed),
   ]);
   const ordersOf = (bout: SummaryBout): DeclaredOrdersAnswer => {
     if (!teamed.includes(bout)) return null;
@@ -144,7 +194,12 @@ export async function summaryTeams(
       const [red, blue] = sides(bout);
       return [
         bout.matchId,
-        { redTeam: teamOf(bout, red), blueTeam: teamOf(bout, blue), orders: ordersOf(bout) },
+        {
+          redTeam: teamOf(bout, red),
+          blueTeam: teamOf(bout, blue),
+          orders: ordersOf(bout),
+          ...weaponsOf(bout),
+        },
       ];
     }),
   );

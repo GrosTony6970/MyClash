@@ -38,7 +38,7 @@ type Row = Record<string, unknown>;
  * weapon per number (slice 7c, a label only).
  */
 export const SUMMARY_TOURNAMENT_SELECT =
-  'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons';
+  'id, weapon, name, slug, scoring_config_json, blind_line_up, seat_weapons, armoury';
 
 /** The view names a team side by its team, with its colour and no club (0284). */
 const VIEW_SELECT =
@@ -381,6 +381,7 @@ export async function matchSummaries(
     matchId: match_id,
     tournamentId: tournament_id,
     row: context.bouts.get(match_id),
+    armoury: (context.tournaments.get(tournament_id)?.['armoury'] ?? null) !== null,
   }));
   const teams = withTeams ? await summaryTeams(db, asked) : null;
   return new Map(

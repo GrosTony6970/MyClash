@@ -40,12 +40,14 @@ export function serviceOn(
   lineups: readonly SupabaseRow[] = [],
   teams: readonly SupabaseRow[] = emptyRostersOf(rows),
   orders: readonly SupabaseRow[] = [],
+  weapons: readonly SupabaseRow[] = [],
 ) {
   const supabase = mockSupabase({
     matches: { rows },
     match_lineups: { rows: lineups },
     match_orders: { rows: orders },
     teams: { rows: teams },
+    match_weapons: { rows: weapons },
   });
   const service = new StaffService(
     supabase as never,
