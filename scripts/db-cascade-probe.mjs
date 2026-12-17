@@ -131,6 +131,7 @@ import { lineupWriteCases } from './lib/lineup-write-probe.mjs';
 import { nameArrivalsCases } from './lib/name-arrivals-probe.mjs';
 import { ordersWriteCases } from './lib/orders-write-probe.mjs';
 import { armouryCallsCases } from './lib/armoury-calls-probe.mjs';
+import { drawTeamsCases } from './lib/draw-teams-probe.mjs';
 import { refereeDutySwapCases } from './lib/referee-duty-swap-probe.mjs';
 import {
   noTombstoneBeforeDeletes,
@@ -171,7 +172,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 498;
+const EXPECTED_CHECKS = 510;
 
 let checks = 0;
 const failures = [];
@@ -252,6 +253,7 @@ try {
     await lineupRefillCases({ databaseUrl, watch: sql, check, event: EVENT });
     await ordersWriteCases({ databaseUrl, watch: sql, check, event: EVENT });
     await armouryCallsCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await drawTeamsCases({ databaseUrl, watch: sql, check, event: EVENT });
     await nameArrivalsCases({ watch: sql, check, event: EVENT });
     await refereeDutySwapCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolRoundsCases({ databaseUrl, watch: sql, check, event: EVENT });
