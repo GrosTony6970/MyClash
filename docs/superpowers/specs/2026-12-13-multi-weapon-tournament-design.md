@@ -1,6 +1,6 @@
 # The multi-weapon team Tournament (the armoury)
 
-Status: design, written 2026-12-13, approved by the operator the same day; D19-D21 added at the
+Status: design, written 2026-12-13, approved by the operator the same day; D19-D22 added at the
 plan review, 2026-12-17. Nothing is built.
 
 ## In plain words
@@ -129,6 +129,7 @@ the plan's Task 0 claims first).
 | D19 | "Roll again" puts the Fighter's weapon back on the rack first: she rolls from the rack as it is now, her own weapon included (2026-12-17).                                                                                             |
 | D20 | The Armoury switch shows on the Team rules tab from the stock's slice, before the Armoury page exists (2026-12-17).                                                                                                                    |
 | D21 | The Armoury can be switched off after a call: the screens stop showing the Match weapons, the rows stay, and switching it on again shows them (2026-12-17).                                                                            |
+| D22 | A Fighter's initiative can be fixed (a typo, 14 typed for 17): the organiser corrects one face; the history keeps both, and the queue re-sorts. Weapons already given stay (2026-12-17).                                               |
 
 ## My calls (not asked — say so if one is wrong)
 
@@ -467,7 +468,8 @@ Each slice gets its own plan and review, and its own push to `main`.
   the tablet and the TV show it for that Match and the seat label for no other.
 - Slice 3: the offline specs (06, 08, 40 and the offline drill) stay green.
 - Slice 4: the animation ends on the saved face (the test reads the saved roll, then the screen); a
-  typed weapon over the rack is kept and warned.
+  typed weapon over the rack is kept and warned; a fixed initiative re-sorts the queue and both
+  rolls stay in the history (D22).
 - Slice 5: 18 ticked give 6 teams of 3 with each person once; 20 give 6 teams and the last 2 of the
   order left over; "by order" deals the order shown in a snake (a fixture where the snake and a
   straight deal give different teams); a dragged person lands in the team her new place gives; a

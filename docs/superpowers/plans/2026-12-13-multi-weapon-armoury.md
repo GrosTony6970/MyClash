@@ -17,7 +17,7 @@ the screens through one new reader beside `seatWeaponOf`.
 (`apps/web-admin`), scoring PWA (`apps/web-staff`), public site (`apps/web-public`), shared
 `@myclash/types` and `@myclash/ui`, Vitest, Playwright.
 
-**Spec:** `docs/superpowers/specs/2026-12-13-multi-weapon-tournament-design.md` (decisions D1-D21,
+**Spec:** `docs/superpowers/specs/2026-12-13-multi-weapon-tournament-design.md` (decisions D1-D22,
 calls 1-17). Read it first; this plan argues from it.
 
 ## In plain words
@@ -122,6 +122,10 @@ the operator was told of all three. Points 4-9 come from the plan review of 2026
    would describe eight settings and no armoury.
 9. **Slice 6 gets its own design after slice 5** (the operator, 2026-12-17). Pool rounds are on
    `main`.
+10. **An initiative can be fixed** (D22, the operator, 2026-12-17). A fix is a new roll row that
+    names the roll it corrects (`initiative_fix`, `fixes_seq`); the history keeps both, and the
+    queue reads the latest fix. The database kind ships in slice 3 (one definition of
+    `armoury_roll`), the "Fix" button in Task 4.2.
 
 ## Review Focus
 
@@ -154,8 +158,8 @@ the operator was told of all three. Points 4-9 come from the plan review of 2026
       team track's free-rulings script (local tooling) whose `refs` are
       `['origin/main', 'feat/team-tournaments', 'feat/multi-weapon']` (the original names
       `origin/feat/team-tournaments`, which no longer exists, and crashes), and take its next free
-      number only if it is in 1402-1499. Take 21 numbers, one per decision D1-D21, in order
-      (expected 1402-1422). Add one register row per decision, in the spec's words.
+      number only if it is in 1402-1499. Take 22 numbers, one per decision D1-D22, in order
+      (expected 1402-1423). Add one register row per decision, in the spec's words.
 - [ ] **Step 2:** In the spec, write the ruling number beside each D-number in "What the operator
       decided".
 - [ ] **Step 3:** Commit: `docs(multi-weapon): rulings <first>-<last>`.
@@ -192,7 +196,7 @@ const LYON = {
       `team-swap.due.test.ts:27-39` does (`limitMs: 180_000`, `survivor: null`). In `packages/rules`
       (no dependency on `@myclash/types`, `packages/rules/package.json:33`) copy the factory of
       `level-at-time.test.ts:26-46` (pool `[draw]`, bracket and finals `[extra_time 60,
-    sudden_death]`, the defaults' values). Do **not** copy `countdown-zero.test.ts`'s factory: its
+  sudden_death]`, the defaults' values). Do **not** copy `countdown-zero.test.ts`'s factory: its
       bracket is `[sudden_death]` and would give a false red below.
 
   `team-swap.multi-weapon.test.ts`:
@@ -602,12 +606,12 @@ export function sideWeaponsOf(
 
 Tables, all RLS on:
 
-| Table                  | Columns                                                                                                                                                                                                                                                                                                                                                           | Read rule                                   |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `armoury_calls`        | `id`, `tournament_id` → tournaments cascade, `started_at`, `closed_at` null, `started_by_user_id uuid`                                                                                                                                                                                                                                                            | none (closed)                               |
-| `armoury_call_matches` | `call_id` → armoury_calls cascade, `match_id` → matches cascade, `replaced boolean default false`, pk (`call_id`, `match_id`); unique (`match_id`) where not `replaced`                                                                                                                                                                                           | none                                        |
-| `armoury_rolls`        | `id`, `call_id` → armoury_calls cascade, `seq int` (1.. within the call), `client_uuid uuid`, `match_id` → matches cascade, `team_id` → teams cascade, `number int 1..10`, `kind` in (`initiative`,`weapon`,`set`,`exchange`), `face int` null, `faces int` null, `weapon text` null, `typed boolean`, `by_user_id uuid`, `created_at`; unique (`call_id`, `seq`) | none                                        |
-| `match_weapons`        | `id`, `match_id` → matches cascade, `team_id` → teams cascade, `number int 1..10`, `weapon text` not empty, `roll_id` → armoury_rolls cascade, `voided boolean default false`, `voided_reason` in (`replaced`,`refill`,`new_call`), `created_at`; unique (`match_id`,`team_id`,`number`) where not `voided`                                                       | `match_orders_select`'s text, table renamed |
+| Table                  | Columns                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Read rule                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `armoury_calls`        | `id`, `tournament_id` → tournaments cascade, `started_at`, `closed_at` null, `started_by_user_id uuid`                                                                                                                                                                                                                                                                                                                                                                  | none (closed)                               |
+| `armoury_call_matches` | `call_id` → armoury_calls cascade, `match_id` → matches cascade, `replaced boolean default false`, pk (`call_id`, `match_id`); unique (`match_id`) where not `replaced`                                                                                                                                                                                                                                                                                                 | none                                        |
+| `armoury_rolls`        | `id`, `call_id` → armoury_calls cascade, `seq int` (1.. within the call), `client_uuid uuid`, `match_id` → matches cascade, `team_id` → teams cascade, `number int 1..10`, `kind` in (`initiative`,`initiative_fix`,`weapon`,`set`,`exchange`), `fixes_seq int` null (check: `(kind = 'initiative_fix') = (fixes_seq is not null)`), `face int` null, `faces int` null, `weapon text` null, `typed boolean`, `by_user_id uuid`, `created_at`; unique (`call_id`, `seq`) | none                                        |
+| `match_weapons`        | `id`, `match_id` → matches cascade, `team_id` → teams cascade, `number int 1..10`, `weapon text` not empty, `roll_id` → armoury_rolls cascade, `voided boolean default false`, `voided_reason` in (`replaced`,`refill`,`new_call`), `created_at`; unique (`match_id`,`team_id`,`number`) where not `voided`                                                                                                                                                             | `match_orders_select`'s text, table renamed |
 
 Every key is written out with its delete rule. A NO ACTION key whose child and parent both die by
 cascade from one Tournament is the 0237 trap (`scripts/lib/cascade-delete-probe.mjs:30-58`,
@@ -658,11 +662,16 @@ die); `armoury_off`; locks the seats' Matches `for share` and their teams `for s
 seat `armoury_match_left_call` (no live link), `armoury_seat_not_in_match` (the team is neither
 `red_team_id` nor `blue_team_id` of the Match, read under the lock) and `armoury_seat_above_size`
 (number above the team's `size`). `p_seats` is an ordered list
-`[{ matchId, teamId, number, faces?: int[], face?: int, weapon?: text }]`. Names compare by
+`[{ matchId, teamId, number, faces?: int[], face?: int, weapon?: text, fixesSeq?: int }]`. Names compare by
 `lower(regexp_replace(btrim(x), '\s+', ' ', 'g'))`, which is `armouryKey`. Then by `p_kind`:
 
 - `initiative`: one row per seat. Rolled: `face = faces[1]`, `faces = 20`, `typed = false`. Typed:
   `face` given (1..20, else `armoury_face`), `typed = true`.
+- `initiative_fix` (D22, a typo in a typed or rolled initiative): exactly one seat, `face` 1..20
+  (else `armoury_face`), `fixesSeq` names an `initiative` row of that same seat in this call (else
+  `armoury_fix_unknown_roll`). One row: `face`, `faces = 20`, `typed = true`, `fixes_seq`. Nothing is
+  deleted: the fixed roll stays in the history, and the view reads the latest fix in its place.
+  Weapons already given stay: the queue reorders, and a weapon is moved by the three corrections.
 - `weapon`: for each seat, in order. The rack is the stock less the live `match_weapons` of the
   call's live Matches **other than this seat's own** (point 5: her weapon goes back first). No type
   with stock left → no row for this seat. Else walk `faces` (each 1..type count, else
@@ -682,7 +691,7 @@ The refill trigger: copy the newest definition of `public.matches_refill_voids_l
 add: void the Match's live `match_weapons` with `refill`, and set `replaced` on its live
 `armoury_call_matches` row.
 
-- [ ] **Step 1: The probe cases** (cases 1-4, 6-9, 11-13 in `armoury-calls-probe.mjs`; 5, 14-16 in
+- [ ] **Step 1: The probe cases** (cases 1-4, 6-9, 11-13, 17 in `armoury-calls-probe.mjs`; 5, 14-16 in
       `armoury-calls-race.mjs`; 10 in the rls-probe), each a named case:
   1. _The face rule, exhaustive_: for every stock of 1 to 3 types with counts 0 to 2 held, and every
      face, `weapon` with `faces: [f]` gives a weapon of the face's type when that type has stock
@@ -720,6 +729,10 @@ add: void the Match's live `match_weapons` with `refill`, and set `replaced` on 
   15. _Roll then re-fill_: the same, in the other order.
   16. _Replace and roll_: `armoury_start_call(p_replace)` and a roll of the old call at once: after
       both, the bout has no live weapon from the old call.
+  17. _Fix the initiative_ (in `armoury-calls-probe.mjs`): S1 typed 14, then `initiative_fix` with
+      `fixesSeq` of that row and face 17: one more row, `fixes_seq` set, the first row unchanged;
+      `fixesSeq` of another seat's roll, of a `weapon` row or of no row → `armoury_fix_unknown_roll`;
+      face 21 → `armoury_face`.
 - [ ] **Step 2:** Write the migration (header as 0301's: story, WHAT CHANGES, THE KEYS, THE WRITE,
       THE RACES, WHAT DOES NOT CHANGE, Security posture; a `do $$` proof of the policy text, the
       grants, the unique indexes and each key's delete rule). Register the four tables in
@@ -756,7 +769,7 @@ export interface CallSeat {
   number: number;
   memberName: string | null; // null: an empty Slot or a team with no names
   order: number; // Match order of the call, red team first, then number
-  initiative: number[];
+  initiative: number[]; // her `initiative` faces in seq order, each read through its latest fix
   weapon: string | null;
 }
 export interface CallRoll {
@@ -764,7 +777,8 @@ export interface CallRoll {
   matchId: string;
   teamId: string;
   number: number;
-  kind: 'initiative' | 'weapon' | 'set' | 'exchange';
+  kind: 'initiative' | 'initiative_fix' | 'weapon' | 'set' | 'exchange';
+  fixesSeq: number | null; // the initiative roll an `initiative_fix` corrects
   face: number | null;
   faces: number | null;
   weapon: string | null;
@@ -801,7 +815,9 @@ Bodies (zod, strict): start `{ matchIds: uuid[] (1..60), replace?: boolean }`; r
 `{ clientUuid: uuid, seen: int >= 0, action }` with `action` one of
 `{ kind: 'initiative', seats: 'all' | SeatRef[] }`, `{ kind: 'weapon', seats: 'all' | [SeatRef] }`
 (exactly one SeatRef: a many-seat press could save rows for some seats, then answer 409 for one),
-`{ kind: 'typed-initiative', seat: SeatRef, face: 1..20 }`, `{ kind: 'set', seat: SeatRef, weapon: string }`,
+`{ kind: 'typed-initiative', seat: SeatRef, face: 1..20 }`,
+`{ kind: 'fix-initiative', seat: SeatRef, seq: int, face: 1..20 }` (→ `p_kind: 'initiative_fix'`),
+`{ kind: 'set', seat: SeatRef, weapon: string }`,
 `{ kind: 'exchange', seats: [SeatRef, SeatRef] }`; `SeatRef = { matchId, teamId, number }`.
 
 - `armoury-dice.ts`: `facesOf(count: number, faces: number): number[]` — `count` values from
@@ -828,7 +844,7 @@ Bodies (zod, strict): start `{ matchIds: uuid[] (1..60), replace?: boolean }`; r
     answers by reading again.
   - each start and each `set`/`exchange` writes `insertAuditLog` (best effort), actions
     `tournament.armoury.call_start`, `tournament.armoury.weapon_set`,
-    `tournament.armoury.weapon_exchange` (the repo's form, `teams/composition/accept-audit.ts:36`),
+    `tournament.armoury.weapon_exchange`, and each fix `tournament.armoury.initiative_fix` (the repo's form, `teams/composition/accept-audit.ts:36`),
     `entityType: 'tournament'`.
 - `armoury-view.ts`: `callViewOf(call, links, rolls, weapons, rosters, stock): ArmouryCallView`,
   pure. Rosters come from `teamRostersOf` (`teams/team-roster-read.ts:100`); a seat exists for every
@@ -840,7 +856,10 @@ Bodies (zod, strict): start `{ matchIds: uuid[] (1..60), replace?: boolean }`; r
 - [ ] **Step 1: Tests.**
   - `callViewOf`: a team of size 3 with one named member gives 3 seats, two with `memberName: null`
     (Review Focus 2); a replaced link gives no seat; `seen` is the roll count; a seat's `initiative`
-    is its initiative faces in `seq` order; its `weapon` is the live row's.
+    is its initiative faces in `seq` order; with two fixes of her first roll (14 → 17 → 16) it reads
+    `[16, …]`, the later fix wins; its `weapon` is the live row's.
+  - The service maps `{ kind: 'fix-initiative', seat, seq: 4, face: 17 }` to `rpc('armoury_roll', …)`
+    with `p_kind: 'initiative_fix'` and one seat `{ …, face: 17, fixesSeq: 4 }` (asserted).
   - `facesOf(500, 5)`: 500 values, each 1..5, every face present.
   - The service against the Supabase mock: `'all'` initiative calls `rpc('armoury_roll', …)` with
     `p_kind: 'initiative'` and 18 seats, then again with only `nextTieRollers` (assert the `.rpc()`
@@ -1172,23 +1191,33 @@ export function turnOf(view: ArmouryCallView): Turn;
       (stubbed routes).
 - [ ] **Step 3:** Commit: `feat(web-admin): each Fighter rolls her own dice at the armoury`.
 
-### Task 4.2: Typed dice
+### Task 4.2: Typed dice, and fixing an initiative
 
 **Files:**
 
-- Create: `EV/armoury/_components/TypedDice.tsx` (+ test)
-- Modify: `EV/armoury/_components/CallBoard.tsx`, i18n
+- Create: `EV/armoury/_components/TypedDice.tsx`, `EV/armoury/_components/FixInitiative.tsx` (+ tests)
+- Modify: `EV/armoury/_components/CallBoard.tsx`, `SeatActions.tsx`, i18n
+  (`organizer.armoury.fix.*`, EN and FR)
 
 - "Type the dice" turns the initiative cell into a number field (1-20) and the weapon cell into a
   select of the stock. A typed initiative sends `typed-initiative`; a typed weapon sends `set`.
   The initiative may stay empty (call 8). Under a weapon that brings its rack line below zero the
   row says "more rapiers than the rack holds" (call 6). Typed and rolled rows mix in one call.
+- **Fix the initiative** (D22): every row with at least one initiative face gets "Fix" in
+  `SeatActions`. It opens a `Modal` listing her initiative faces in order ("1st roll 14", "again
+  11"), each with a number field (1-20). Saving one changed face sends
+  `{ kind: 'fix-initiative', seat, seq, face }` with that face's `seq`. The board then re-sorts the
+  queue. When the Fighter already holds a weapon, the dialog says in one sentence that her weapon
+  stays and the three corrections move it. Read-only: no "Fix".
 - [ ] **Step 1: Tests.** 21 and 0 are refused in the field with the worded sentence and send
       nothing; a typed 14 sends `{ kind: 'typed-initiative', seat, face: 14 }`; a third Rapier on a
       stock of 2 is sent, kept, and the row shows the warning; a seat with a typed weapon and no
-      initiative sorts last in the queue.
+      initiative sorts last in the queue. Fix: changing her first face from 14 to 17 sends
+      `{ kind: 'fix-initiative', seat, seq: <that roll's seq>, face: 17 }` and nothing for the
+      unchanged faces; 21 is refused in the field; a seat holding a weapon shows the sentence, EN
+      and FR; a row with no initiative has no "Fix".
 - [ ] **Step 2:** Run red, implement, green.
-- [ ] **Step 3:** Commit: `feat(web-admin): the organiser types what the real dice said`.
+- [ ] **Step 3:** Commit: `feat(web-admin): the organiser types what the real dice said, and fixes a typo`.
 
 ### Task 4.3: Spec 71, part 2, the guide page, the slice's close
 
@@ -1403,8 +1432,6 @@ daily.
 
 Open questions the review left to the build (none blocks a task):
 
-- A typed initiative is appended, never replaced: a typo (14 for 17) reads as a tie-break roll. If
-  the operator wants a correction, it is a fourth button of slice 4.
 - A team whose size is lowered after a call keeps the weapon of its old last number on the rack,
   with no seat on the board.
 - A Pool rewrite or a bracket write that deletes or updates several bouts in no set order could
