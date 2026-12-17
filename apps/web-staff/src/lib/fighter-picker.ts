@@ -38,7 +38,7 @@ import {
   type OnPiste,
   type TeamOrder,
 } from '@myclash/types/lineups';
-import { seatWeaponsField, type SeatWeapons } from '@myclash/types/seat-weapons';
+import { sideWeaponsOf, type SeatWeapons } from '@myclash/types/seat-weapons';
 import type { SwapDue, UsedUp } from '@myclash/types/team-swap';
 import { onPisteLabel } from '@myclash/ui/on-piste';
 import type { MatchInfo } from '../components/MatchView';
@@ -244,11 +244,11 @@ function namedSides(match: MatchInfo) {
   );
 }
 
-/** The bout's weapon per number for a side, only when it holds a label (slice 7c, Calls 65, 75). */
-export function weaponsOf(match: MatchInfo): { weapons?: SeatWeapons } {
+/** A side's labels, only when it holds one (Calls 65, 75): `sideWeaponsOf`, the bout's first. */
+export function weaponsOf(match: MatchInfo, corner: PickerCorner): { weapons?: SeatWeapons } {
   // Through the one reader: the kept copy's body is not checked, so a damaged value gives none.
-  const { seatWeapons: weapons } = seatWeaponsField(match.seatWeapons);
-  return weapons ? { weapons } : {};
+  const weapons = sideWeaponsOf(match, corner);
+  return weapons.length > 0 ? { weapons } : {};
 }
 
 /** The corners a picker may ask: a team with a named member known ("Change fighter" shows there). */
@@ -278,7 +278,7 @@ export function questionOf(
     const order = orderOf(orders, teamId);
     const duel = 'duel' in occasion ? occasion : null;
     const taken = takenBy(entries, before, teamId, order, duel);
-    const side = { corner, teamId, teamName, entries, taken, ...weaponsOf(match) };
+    const side = { corner, teamId, teamName, entries, taken, ...weaponsOf(match, corner) };
     if (occasion.kind === 'wrong') return wrongSideOf(side, union, order, occasion);
     if (duel) return [duelSideOf(side, team, union, order, duel)];
     // "Swap due" asks each due side as "Change fighter" asks its one: on the next Fighter.

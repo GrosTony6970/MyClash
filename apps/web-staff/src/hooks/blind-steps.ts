@@ -63,7 +63,9 @@ export function blindSides(match: MatchInfo): BlindSide[] {
     },
   ];
   return sides.flatMap(({ teamId, team, ...side }) =>
-    teamId && team && team !== 'unknown' ? [{ ...side, teamId, team, ...weaponsOf(match) }] : [],
+    teamId && team && team !== 'unknown'
+      ? [{ ...side, teamId, team, ...weaponsOf(match, side.corner) }]
+      : [],
   );
 }
 

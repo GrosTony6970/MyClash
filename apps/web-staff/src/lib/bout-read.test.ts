@@ -118,6 +118,8 @@ describe('readBout', () => {
         blindLineUp: false,
         // A summary with no list says none (slice 7c, Call 66).
         seatWeapons: [],
+        // A summary with no Match weapons says none: it clears a list held (the Armoury).
+        matchWeapons: null,
       },
     });
   });

@@ -18,7 +18,7 @@
  */
 import type { MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
 import type { BoutTeamAnswer, BoutTeamMember, DeclaredOrdersAnswer } from '@myclash/types/lineups';
-import { seatWeaponsOf } from '@myclash/types/seat-weapons';
+import { matchWeaponsOf, seatWeaponsOf } from '@myclash/types/seat-weapons';
 import type { MatchInfo } from '../components/MatchView';
 import { classifySyncFailure, type FailureBody } from '../offline/failure-kind';
 
@@ -114,6 +114,8 @@ export interface BoutSummary {
   orders?: DeclaredOrdersAnswer;
   /** The Tournament's weapon per number, only when it holds a label (slice 7c, Call 66). */
   seatWeapons?: (string | null)[];
+  /** The bout's own weapons (the Armoury); 'unknown' when the server could not read them. */
+  matchWeapons?: unknown;
 }
 
 export async function readBout(
@@ -210,13 +212,21 @@ export function boutOf(raw: BoutRow, summary: BoutSummary | null): MatchInfo {
 function teamPartOf(
   raw: BoutRow,
   summary: BoutSummary | null,
-): Pick<MatchInfo, 'redTeam' | 'blueTeam' | 'blindLineUp' | 'orders' | 'seatWeapons'> {
+): Pick<
+  MatchInfo,
+  'redTeam' | 'blueTeam' | 'blindLineUp' | 'orders' | 'seatWeapons' | 'matchWeapons'
+> {
   return {
     redTeam: summary ? summary.redTeam : raw.red_team_id ? 'unknown' : null,
     blueTeam: summary ? summary.blueTeam : raw.blue_team_id ? 'unknown' : null,
     blindLineUp: summary ? summary.blindLineUp === true : undefined,
     orders: summary?.orders,
     seatWeapons: summary ? seatWeaponsOf(summary.seatWeapons) : undefined,
+    // No summary, or one whose weapons were not read: say nothing, so the held list stays.
+    matchWeapons:
+      !summary || summary.matchWeapons === 'unknown'
+        ? undefined
+        : matchWeaponsOf(summary.matchWeapons),
   };
 }
 
@@ -275,11 +285,16 @@ export function withHeldMembers(next: MatchInfo, held: MatchInfo | null | undefi
   const blueTeam = heldSide(next.blueTeam, next.blueTeamId, held.blueTeam, held.blueTeamId);
   const blindLineUp = next.blindLineUp ?? held.blindLineUp;
   const seatWeapons = next.seatWeapons ?? held.seatWeapons;
+  // `null` is "the server said none": it clears the held list; only `undefined` keeps it.
+  const matchWeapons = next.matchWeapons === undefined ? held.matchWeapons : next.matchWeapons;
   const phaseType = next.phaseType ?? held.phaseType ?? next.phaseType;
   const same = redTeam === next.redTeam && blueTeam === next.blueTeam;
-  const kept = blindLineUp === next.blindLineUp && seatWeapons === next.seatWeapons;
+  const kept =
+    blindLineUp === next.blindLineUp &&
+    seatWeapons === next.seatWeapons &&
+    matchWeapons === next.matchWeapons;
   if (same && kept && phaseType === next.phaseType) return next;
-  return { ...next, redTeam, blueTeam, blindLineUp, seatWeapons, phaseType };
+  return { ...next, redTeam, blueTeam, blindLineUp, seatWeapons, matchWeapons, phaseType };
 }
 
 /**

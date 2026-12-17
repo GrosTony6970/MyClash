@@ -58,6 +58,7 @@ import type { ClockPress, MatchFormatConfig, TournamentScoringConfig } from '@my
 import { boutPlanOf, protestRulesOf } from '@myclash/types';
 import type { ForfeitAsks } from '@myclash/types/forfeit-rules';
 import type { DeclaredOrdersAnswer } from '@myclash/types/lineups';
+import type { MatchWeapons } from '@myclash/types/seat-weapons';
 import { editionOf } from '../lib/bout-edition';
 import type { PadBoutRules, SummaryTeam } from '../lib/bout-read';
 import {
@@ -95,6 +96,11 @@ export interface MatchInfo {
   blindLineUp?: boolean;
   /** The weapon per number (slice 7c): undefined while no summary said it; `[]` none. */
   seatWeapons?: readonly (string | null)[];
+  /**
+   * The bout's own weapons (the Armoury): undefined while no summary said them (or the server could
+   * not read them); null when it said none. Read only through `sideWeaponsOf`.
+   */
+  matchWeapons?: MatchWeapons | null;
   /** The summary's pair, carried to `keepBoutsAskedAt` only: no screen reads it (Call 25). */
   orders?: DeclaredOrdersAnswer;
   redScore: number;
