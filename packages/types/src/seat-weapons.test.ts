@@ -3,7 +3,15 @@
  * Mixed" names number 1 Longsword and number 4 Sabre; numbers 2 and 3 have no label.
  */
 import { describe, expect, it } from 'vitest';
-import { SEAT_WEAPONS_MAX, seatWeaponOf, seatWeaponsField, seatWeaponsOf } from './seat-weapons';
+import {
+  matchWeaponsField,
+  matchWeaponsOf,
+  SEAT_WEAPONS_MAX,
+  seatWeaponOf,
+  seatWeaponsField,
+  seatWeaponsOf,
+  sideWeaponsOf,
+} from './seat-weapons';
 
 describe('seatWeaponsOf', () => {
   it('reads a label per number: a blank is no label, and the trailing nulls are dropped', () => {
@@ -78,5 +86,47 @@ describe('seatWeaponsField', () => {
     expect(seatWeaponsField([null])).toEqual({});
     expect(seatWeaponsField([])).toEqual({});
     expect(seatWeaponsField(undefined)).toEqual({});
+  });
+});
+
+/** A bout's Match weapons (the Armoury, armoury plan Task 3.1; rulings 1405, 1418). */
+describe('matchWeaponsOf', () => {
+  it('reads nothing from what holds no label', () => {
+    expect(matchWeaponsOf('x')).toBeNull();
+    expect(matchWeaponsOf('unknown')).toBeNull();
+    expect(matchWeaponsOf({})).toBeNull();
+    expect(matchWeaponsOf([])).toBeNull();
+    expect(matchWeaponsOf({ red: [], blue: [null] })).toBeNull();
+  });
+
+  it('reads each side through seatWeaponsOf, a damaged side as none', () => {
+    expect(matchWeaponsOf({ red: ['Rapier'], blue: 7 })).toEqual({ red: ['Rapier'], blue: [] });
+  });
+
+  it('the wire carries the field only when the bout holds one', () => {
+    const weapons = { red: ['Rapier'], blue: [] };
+    expect(matchWeaponsField(weapons)).toEqual({ matchWeapons: weapons });
+    expect(matchWeaponsField(null)).toEqual({});
+  });
+});
+
+describe('sideWeaponsOf', () => {
+  it('reads the weapon per number when the bout has no Match weapons', () => {
+    expect(sideWeaponsOf({ seatWeapons: ['Sabre'] }, 'red')).toEqual(['Sabre']);
+  });
+
+  it('reads the bout’s own list, and never falls back per side', () => {
+    const source = { matchWeapons: { red: [null, 'Rapier'], blue: [] }, seatWeapons: ['Sabre'] };
+    expect(sideWeaponsOf(source, 'red')).toEqual([null, 'Rapier']);
+    expect(sideWeaponsOf(source, 'blue')).toEqual([]);
+  });
+
+  it('falls back to the weapon per number when the Match weapons are damaged or unknown', () => {
+    expect(sideWeaponsOf({ matchWeapons: 'unknown', seatWeapons: ['Sabre'] }, 'blue')).toEqual([
+      'Sabre',
+    ]);
+    expect(sideWeaponsOf({ matchWeapons: { red: 3 }, seatWeapons: ['Sabre'] }, 'red')).toEqual([
+      'Sabre',
+    ]);
   });
 });

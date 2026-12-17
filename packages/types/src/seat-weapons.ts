@@ -49,3 +49,42 @@ export function seatWeaponsField(raw: unknown): { seatWeapons?: SeatWeapons } {
   const list = seatWeaponsOf(raw);
   return list.length > 0 ? { seatWeapons: list } : {};
 }
+
+/**
+ * The Match weapons of one bout (the Armoury, rulings 1405, 1418): each side's list by Slot number,
+ * as `seatWeaponsOf` shapes it. They take the place of the weapon per number for that bout only.
+ */
+export interface MatchWeapons {
+  red: SeatWeapons;
+  blue: SeatWeapons;
+}
+
+/**
+ * Total reader of a bout's Match weapons: null unless an object whose `red` or `blue` holds a
+ * label. `'unknown'` (a failed read, the Orders' convention) and a damaged value are null, so a
+ * reader falls back to the seat list and never shows a wrong label.
+ */
+export function matchWeaponsOf(raw: unknown): MatchWeapons | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { red, blue } = raw as { red?: unknown; blue?: unknown };
+  const weapons = { red: seatWeaponsOf(red), blue: seatWeaponsOf(blue) };
+  return weapons.red.length > 0 || weapons.blue.length > 0 ? weapons : null;
+}
+
+/** The wire's field: `{ matchWeapons }` when the bout holds one, else nothing (as before). */
+export function matchWeaponsField(weapons: MatchWeapons | null): { matchWeapons?: MatchWeapons } {
+  return weapons ? { matchWeapons: weapons } : {};
+}
+
+/**
+ * THE list a side's labels are read from: the bout's own Match weapons when it holds any (that
+ * side's list, even an empty one: a bout with Match weapons never falls back per side), else the
+ * Tournament's weapon per number.
+ */
+export function sideWeaponsOf(
+  source: { matchWeapons?: unknown; seatWeapons?: unknown },
+  color: 'red' | 'blue',
+): SeatWeapons {
+  const bout = matchWeaponsOf(source.matchWeapons);
+  return bout ? bout[color] : seatWeaponsOf(source.seatWeapons);
+}

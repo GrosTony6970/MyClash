@@ -55,6 +55,111 @@ export function armouryKey(name: string): string {
   return armouryName(name).toLowerCase();
 }
 
+/** The initiative dice: 20 faces (ruling 1407). A weapon roll has one face per type (ruling 1408). */
+export const INITIATIVE_FACES = 20;
+
+/** One weapon type on the rack: what is left of it in this call (negative when over-given). */
+export interface RackLine {
+  name: string;
+  left: number;
+}
+
+/**
+ * The rack (call 2 of the spec's races): the stock less the weapons `held` in the call, in stock
+ * order, names compared by `armouryKey`. A held name that is no stock name (a type removed since)
+ * is ignored; a count lowered under what is held shows as a negative line. Never stored.
+ */
+export function rackOf(stock: readonly ArmouryWeapon[], held: readonly string[]): RackLine[] {
+  const taken = new Map<string, number>();
+  for (const name of held) taken.set(armouryKey(name), (taken.get(armouryKey(name)) ?? 0) + 1);
+  return stock.map(({ name, count }) => ({
+    name,
+    left: count - (taken.get(armouryKey(name)) ?? 0),
+  }));
+}
+
+/** No type has a weapon left: a Fighter who comes now gets no roll (spec call 7). */
+export const rackIsEmpty = (rack: readonly RackLine[]): boolean =>
+  !rack.some(({ left }) => left > 0);
+
+/** One Fighter's place in the call's queue: her key, her order in the call, her initiative rolls. */
+export interface QueueSeat {
+  key: string;
+  order: number;
+  initiative: readonly number[];
+}
+
+/**
+ * Two lists, roll by roll, the higher first; a roll not made yet counts as the lowest, so a seat
+ * still to roll its tie-break comes after the one that rolled it. A total order: "keep the order
+ * while one list is a prefix of the other" is not one (A [14, 9] < D [14] < B [14, 12] < A).
+ */
+function byRolls(a: readonly number[], b: readonly number[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const [x, y] = [a[i] ?? -Infinity, b[i] ?? -Infinity];
+    if (x !== y) return x > y ? -1 : 1;
+  }
+  return 0;
+}
+
+/**
+ * The queue (ruling 1407): seats with a roll first, highest first roll first, a tie broken by the
+ * second roll and so on (`byRolls`); equal lists keep `order`. Seats with no roll come last, in
+ * `order`. A new list; the input is not touched.
+ */
+export function queueOf<S extends QueueSeat>(seats: readonly S[]): S[] {
+  // No roll is all "lowest" in `byRolls`: a seat with none sorts after every seat that rolled.
+  return [...seats].sort((a, b) => byRolls(a.initiative, b.initiative) || a.order - b.order);
+}
+
+const isPrefix = (a: readonly number[], b: readonly number[]): boolean =>
+  a.length <= b.length && a.every((v, i) => v === b[i]);
+
+/** Both rolled, and one list is a prefix of the other, equal included: still tied (plan point 4). */
+const prefixTied = (a: readonly number[], b: readonly number[]): boolean =>
+  a.length > 0 && b.length > 0 && (isPrefix(a, b) || isPrefix(b, a));
+
+/**
+ * The seats with at least one roll whose list is a prefix of another seat's list, or has that
+ * seat's list as a prefix (equal included): the tie stands until the lists differ. In queue order.
+ */
+export function tiedSeats<S extends QueueSeat>(seats: readonly S[]): S[] {
+  return queueOf(seats).filter((seat) =>
+    seats.some((other) => other !== seat && prefixTied(seat.initiative, other.initiative)),
+  );
+}
+
+/**
+ * In each tied group (seats joined by `prefixTied`, through each other), the seats with the
+ * shortest list: the ones who roll next. A [14, 9] and D [14]: D rolls, A waits. In queue order.
+ */
+export function nextTieRollers<S extends QueueSeat>(seats: readonly S[]): S[] {
+  const tied = tiedSeats(seats);
+  const groupOf = new Map<S, number>();
+  tied.forEach((seat, i) => {
+    if (groupOf.has(seat)) return;
+    const stack = [seat];
+    while (stack.length > 0) {
+      const next = stack.pop()!;
+      if (groupOf.has(next)) continue;
+      groupOf.set(next, i);
+      for (const other of tied) {
+        if (!groupOf.has(other) && prefixTied(next.initiative, other.initiative)) stack.push(other);
+      }
+    }
+  });
+  const shortest = new Map<number, number>();
+  for (const seat of tied) {
+    const group = groupOf.get(seat)!;
+    shortest.set(group, Math.min(shortest.get(group) ?? Infinity, seat.initiative.length));
+  }
+  return tied.filter((seat) => seat.initiative.length === shortest.get(groupOf.get(seat)!));
+}
+
+/** A seat's key in a call: its Match, its team and its Slot number (spec call 1). */
+export const seatKey = (matchId: string, teamId: string, number: number): string =>
+  `${matchId}:${teamId}:${number}`;
+
 export type ArmouryRefusalCode =
   | 'armoury_empty'
   | 'armoury_too_many_types'
