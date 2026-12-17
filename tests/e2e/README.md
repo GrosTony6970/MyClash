@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`70` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`71` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -146,6 +146,7 @@ the pass/fail record.
 | `68` | pool levels              | `E2E_CLEANUP`, `E2E_POOL_TIERS`, `E2E_PUBLIC_URL`                                                                                                                                                                        |
 | `69` | format cards             | `E2E_CLEANUP`, `E2E_FORMAT_CARDS`                                                                                                                                                                                        |
 | `70` | team multi-weapon format | `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                                                   |
+| `71` | team armoury call        | `E2E_CLEANUP`, `E2E_PUBLIC_URL`, `E2E_STAFF_URL`, `E2E_TEAM_TOURNAMENT`                                                                                                                                                  |
 
 </div>
 
@@ -1870,6 +1871,22 @@ in it is new code: it proves the format plays to each of its ends.
 - **No 3-minute wait.** Tests 2 and 3 run on a 3-second limit; test 1 reads the stored 180 seconds.
 - It uses the run's Event: nothing in it reads the public site.
 
+## The Armoury call (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/71-team-armoury.spec.ts` rolls an Armoury call
+(spec "An Armoury call") on an Event of its own, published, and put back to `test` after (deleted
+with `E2E_CLEANUP=1`): two Pools of two teams of 3, every Fighter named, a stock of 5 weapons
+(Longsword 2, Rapier 2, Sabre 1) for 12 Fighters.
+
+| step | what it proves                                                                                   |
+| ---- | ------------------------------------------------------------------------------------------------ |
+| 1    | the picker ticks the bout of each Pool and warns "12 Fighters, 5 weapons: 7 will have none"      |
+| 2    | "Roll for everyone" twice: no tie, the first 5 of the queue hold the 5 weapons, the rack reads 0 |
+| 3    | a Fighter's weapon in the TV payload, on the public bout page and on the tablet's "Who starts?"  |
+| 4    | "Set by hand" gives a 6th Fighter a Rapier: kept, the rack reads "Rapier -1" in the danger tone  |
+| 5    | "Exchange" swaps two weapons on the board, and on the public page loaded after                   |
+| 6    | a press sent with a stale step is refused 409 `armoury_call_moved`                               |
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -1967,6 +1984,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 68  | Two pool rounds with levels, to bracket | `68-pool-tiers.spec.ts`               | opt-in (`E2E_POOL_TIERS=1`); see above                |
 | 69  | Each format card, wizard to phases      | `69-format-cards.spec.ts`             | opt-in (`E2E_FORMAT_CARDS=1`); see above              |
 | 70  | The multi-weapon relay, its three ends  | `70-team-multi-weapon-format.spec.ts` | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 71  | An Armoury call, rolled in one click    | `71-team-armoury.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key
