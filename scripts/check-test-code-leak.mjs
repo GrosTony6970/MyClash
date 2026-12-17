@@ -57,8 +57,6 @@ export const EXEMPT = {};
 export const TEST_ONLY_ALLOWED = {
   'apps/api/src/modules/realtime/channels.ts':
     'the canonical Realtime channel-name contract (ARCHITECTURE.md §9.1). Clients build these names; no API code calls the helpers yet, so only its own test imports it. Production contract, not a test helper — do not exclude it from the build.',
-  'apps/api/src/modules/teams/team-draw-deal.ts':
-    'the Team draw deal (multi-weapon slice 5, Task 5.1); its caller, the draw service, lands in Task 5.3, whose commit removes this entry. Production code, not a test helper.',
 };
 
 const TEST_FILE = /\.(test|spec)\.tsx?$/;

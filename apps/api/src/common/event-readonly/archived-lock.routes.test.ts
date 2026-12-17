@@ -199,7 +199,9 @@ describe('the archived-Event lock, API-wide', () => {
     // 219: the Armoury's three writes (0325): start a call `POST …/armoury/calls`, a press
     // `POST …/armoury/calls/:callId/rolls` and "Done" `POST …/armoury/calls/:callId/close`, placed
     // by their Tournament and refused on a completed Event.
-    expect(placed).toHaveLength(219);
+    // 220: "Draw teams" `POST …/teams/draw` (multi-weapon slice 5), placed by its Tournament and
+    // refused on a completed Event, as "New team".
+    expect(placed).toHaveLength(220);
     expect(LISTS.NAMED_OPEN).toHaveLength(0);
   });
 });

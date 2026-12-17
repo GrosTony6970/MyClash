@@ -115,6 +115,28 @@ const setTeamOutSchema = z
   .strict();
 export class SetTeamOutDto extends createZodDto(setTeamOutSchema) {}
 
+/**
+ * "Draw teams" (slice 5): the people ticked, each once, in the order shown, and the mode: deal that
+ * order in a snake, or shuffle it first. 200 at most: a Tournament of the 60-bout cap holds fewer.
+ */
+const drawTeamsSchema = z
+  .object({
+    personIds: z
+      .array(z.uuid())
+      .min(1)
+      .max(200)
+      .refine((ids) => new Set(ids).size === ids.length, 'A Person is ticked twice'),
+    mode: z.enum(['order', 'random']),
+  })
+  .strict();
+export class DrawTeamsDto extends createZodDto(drawTeamsSchema) {}
+
+/** The weapon the draw's list is sorted by; none: the Tournament's. */
+const drawCandidatesQuerySchema = z
+  .object({ weapon: z.string().trim().min(1).max(120).optional() })
+  .strict();
+export class DrawCandidatesQueryDto extends createZodDto(drawCandidatesQuerySchema) {}
+
 /** The body as 0291's `p_members` takes it: one row per named member, a Reserve with no position. */
 export function memberRows(body: ReplaceTeamMembersDto) {
   const row = (personId: string, position: number | null) => ({

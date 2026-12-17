@@ -113,6 +113,7 @@ const ROUTES: Array<[string, number, string, 'file' | 'parts', Door]> = [
         orgsPass as never,
         any(),
         any(),
+        any(),
       ).uploadLogo(TOURNAMENT, UPLOAD_ID, req),
   ],
   [

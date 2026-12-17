@@ -1,0 +1,76 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
+import { teamMembersRefusal, teamWriteRefusal, type MembersSave } from './team-refusals';
+
+/**
+ * The refusals of Team draw (slice 5), in the convention of the members write's
+ * (`team-refusals.ts`): a 409 by its stable `reason`, a 400 by its `code`, each with an English
+ * `message` for a log.
+ */
+
+const CHECK_VIOLATION = '23514';
+const UNIQUE_VIOLATION = '23505';
+/** 0281's unique indexes on a team's name and slug in its Tournament. */
+const NAME_OR_SLUG_KEY = /teams_tournament_(name|slug)_key/;
+
+type DbError = { code?: string | null; message?: string | null; details?: string | null };
+
+/** The people ticked make no team of the Tournament's size. */
+export function teamDrawTooFew(ticked: number, size: number): BadRequestException {
+  return new BadRequestException({
+    code: 'team_draw_too_few',
+    message: 'The people ticked make no whole team.',
+    ticked,
+    size,
+  });
+}
+
+/** Two draws at once: one lost a name or a slug "Team N" to the other. The draw reads again. */
+export function isDrawNameTaken(error: DbError): boolean {
+  return error.code === UNIQUE_VIOLATION && NAME_OR_SLUG_KEY.test(error.message ?? '');
+}
+
+/** 0326's `detail`: a JSON object of numbers; anything else names nothing. */
+function countsOf(details: string | null | undefined): Record<string, number> {
+  try {
+    const parsed: unknown = JSON.parse(details ?? '');
+    if (parsed === null || typeof parsed !== 'object') return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        (entry): entry is [string, number] => typeof entry[1] === 'number',
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * What a refused `draw_teams` answers. Its own refusals by their prefix: the Pools or the bracket
+ * drawn, the cap (with its counts), a Tournament of the other kind. A name taken again after the
+ * one retry is the create's 409 `team_name_taken`. Every other refusal is the roster write's, worded
+ * as a members save words it, naming no team: the draw's teams were rolled back.
+ */
+export async function teamDrawRefusal(
+  save: Omit<MembersSave, 'teamId'>,
+  error: DbError,
+): Promise<Error> {
+  const startsWith = (prefix: string) =>
+    error.code === CHECK_VIOLATION && Boolean(error.message?.startsWith(`${prefix}:`));
+  if (startsWith('team_draw_drawn')) {
+    return new ConflictException({
+      reason: 'team_draw_drawn',
+      message: 'The Pools or the bracket of this Tournament are drawn: no Team draw now.',
+    });
+  }
+  if (startsWith('team_draw_full')) {
+    return new ConflictException({
+      reason: 'team_draw_full',
+      message: 'The drawn teams do not fit under the Tournament cap.',
+      params: countsOf(error.details),
+    });
+  }
+  if (startsWith('team_draw_not_team')) return entrantKindMismatch();
+  if (isDrawNameTaken(error)) return teamWriteRefusal(error);
+  return teamMembersRefusal({ ...save, teamId: null }, error);
+}

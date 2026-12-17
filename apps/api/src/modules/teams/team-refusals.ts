@@ -244,11 +244,14 @@ function memberRefusal(reason: MemberReason, params: Params): ConflictException 
   return new ConflictException({ reason, message: MEMBER_REFUSALS[reason], params });
 }
 
-/** The save the database refused: which team, of which Tournament, naming which Persons. */
+/**
+ * The save the database refused: which team, of which Tournament, naming which Persons. A Team
+ * draw names no team (null): its teams were rolled back with the refusal.
+ */
 export interface MembersSave {
   db: SupabaseClient;
   tournamentId: string;
-  teamId: string;
+  teamId: string | null;
   personIds: readonly string[];
 }
 
@@ -331,12 +334,12 @@ async function paramsOf(
 /** The clash under the race: a live row of another team of the Tournament naming a Person sent. */
 async function clashOf(save: MembersSave): Promise<Params> {
   if (save.personIds.length === 0) return {};
-  const { data, error } = await save.db
+  const slots = save.db
     .from('team_slots')
     .select('person_id, teams(name)')
     .eq('tournament_id', save.tournamentId)
-    .in('person_id', [...save.personIds])
-    .neq('team_id', save.teamId)
+    .in('person_id', [...save.personIds]);
+  const { data, error } = await (save.teamId === null ? slots : slots.neq('team_id', save.teamId))
     .is('retired_at', null)
     .limit(1);
   if (error) {

@@ -7,6 +7,7 @@ import { PhasesModule } from '../phases/phases.module';
 import { PublicTeamsController } from './public-teams.controller';
 import { PublicTeamsService } from './public-teams.service';
 import { TeamCompositionService } from './team-composition.service';
+import { TeamDrawService } from './team-draw.service';
 import { TeamsController } from './teams.controller';
 import { TeamsService } from './teams.service';
 import { TeamStatusService } from './team-status.service';
@@ -28,7 +29,13 @@ import { TeamStatusService } from './team-status.service';
     FrozenResultsModule,
   ],
   controllers: [TeamsController, PublicTeamsController],
-  providers: [TeamsService, TeamCompositionService, PublicTeamsService, TeamStatusService],
+  providers: [
+    TeamsService,
+    TeamCompositionService,
+    PublicTeamsService,
+    TeamStatusService,
+    TeamDrawService,
+  ],
   exports: [TeamStatusService],
 })
 export class TeamsModule {}

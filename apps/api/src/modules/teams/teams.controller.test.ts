@@ -21,6 +21,7 @@ import {
 import { OrganizationsService } from '../organizations/organizations.service';
 import {
   CreateTeamDto,
+  type DrawTeamsDto,
   ReplaceTeamMembersDto,
   SetTeamOutDto,
   UpdateTeamDto,
@@ -79,6 +80,9 @@ beforeEach(() => {
     refreshRatings: vi.fn(async () => ({ members: 0, acceptedMoved: [] })),
     // `TeamStatusService.setOut`, on the same record.
     setOut: vi.fn(async () => ({ outStatus: 'withdrawn', forfeited: 0, broughtBack: 0 })),
+    // `TeamDrawService.drawCandidates` and `.draw` (slice 5), on the same record.
+    drawCandidates: vi.fn(async () => ({ size: 3, weapon: null, ratingsRead: false, people: [] })),
+    draw: vi.fn(async () => ({ teamIds: [], leftOver: [] })),
   };
   // The token IS the user id here; no token at all is the anonymous caller.
   const supabase = {
@@ -89,6 +93,7 @@ beforeEach(() => {
     teams as never,
     supabase as never,
     new OrganizationsService(db as never),
+    teams as never,
     teams as never,
     teams as never,
   );
@@ -113,6 +118,7 @@ const MEMBERS = {
 } as ReplaceTeamMembersDto;
 const ACCEPT = { kinds: ['team_rating_total'] } as AcceptTeamRulesDto;
 const OUT = { outStatus: 'withdrawn', expected: null } as SetTeamOutDto;
+const DRAW = { personIds: [LYON], mode: 'order' } as DrawTeamsDto;
 
 interface Route {
   name: string;
@@ -170,6 +176,20 @@ const ROUTES: Route[] = [
     call: (r, t = TOURNAMENT_A) => controller.setOut(t, LYON, OUT, r),
     // The editor's own id: the status forfeits and the audit line name her.
     handed: [TOURNAMENT_A, LYON, OUT, 'u-editor-a'],
+  },
+  {
+    // Team draw's list (slice 5): any member of the club reads it.
+    name: 'drawCandidates',
+    bar: 'read',
+    call: (r, t = TOURNAMENT_A) => controller.drawCandidates(t, { weapon: 'Longsword' }, r),
+    handed: [TOURNAMENT_A, 'Longsword'],
+  },
+  {
+    // "Draw teams" (slice 5): the editor's own id goes on the audit line.
+    name: 'draw',
+    bar: 'change',
+    call: (r, t = TOURNAMENT_A) => controller.draw(t, DRAW, r),
+    handed: [TOURNAMENT_A, DRAW, 'u-editor-a'],
   },
   {
     name: 'remove',

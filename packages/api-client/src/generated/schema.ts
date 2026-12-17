@@ -7412,6 +7412,40 @@ export interface paths {
     patch: operations['TeamsController_setOut'];
     trace?: never;
   };
+  '/api/v1/tournaments/{tournamentId}/teams/draw-candidates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The Persons of the Event on no team of the Tournament, for Team draw: rated in the weapon asked (else the Tournament weapon) from high to low, then by name (409 entrant_kind_mismatch) */
+    get: operations['TeamsController_drawCandidates'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/teams/draw': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Draw new teams from the people ticked, in a snake over the order sent or at random; all or none (400 team_size_required, team_draw_too_few; 409 team_draw_drawn, team_draw_full, team_member_elsewhere, team_name_taken, entrant_kind_mismatch) */
+    post: operations['TeamsController_draw'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/tournaments/{tournamentId}/teams/refresh-ratings': {
     parameters: {
       query?: never;
@@ -13560,6 +13594,11 @@ export interface components {
       outStatus: 'withdrawn' | 'disqualified' | null;
       /** @enum {string|null} */
       expected: 'withdrawn' | 'disqualified' | null;
+    };
+    DrawTeamsDto: {
+      personIds: string[];
+      /** @enum {string} */
+      mode: 'order' | 'random';
     };
     SchedulePlacementsDto: {
       placements: {
@@ -25468,6 +25507,50 @@ export interface operations {
     };
     responses: {
       200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_drawCandidates: {
+    parameters: {
+      query?: {
+        weapon?: string;
+      };
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  TeamsController_draw: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DrawTeamsDto'];
+      };
+    };
+    responses: {
+      201: {
         headers: {
           [name: string]: unknown;
         };

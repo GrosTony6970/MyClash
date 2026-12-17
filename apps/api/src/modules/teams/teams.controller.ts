@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   Req,
 } from '@nestjs/common';
 import {
@@ -33,11 +34,14 @@ import { SupabaseService } from '../supabase/supabase.service';
 import {
   AcceptTeamRulesDto,
   CreateTeamDto,
+  DrawCandidatesQueryDto,
+  DrawTeamsDto,
   ReplaceTeamMembersDto,
   SetTeamOutDto,
   UpdateTeamDto,
 } from './dto/teams.dto';
 import { TeamCompositionService } from './team-composition.service';
+import { TeamDrawService } from './team-draw.service';
 import { TeamStatusService } from './team-status.service';
 import { TeamsService } from './teams.service';
 
@@ -59,6 +63,7 @@ export class TeamsController {
     private readonly organizations: OrganizationsService,
     private readonly composition: TeamCompositionService,
     private readonly status: TeamStatusService,
+    private readonly drawing: TeamDrawService,
   ) {}
 
   /** Deps in the shape `event-authz` takes. */
@@ -180,6 +185,41 @@ export class TeamsController {
   ) {
     const userId = await this.assertEditor(req, tournamentId);
     return this.status.setOut(tournamentId, teamId, dto, userId);
+  }
+
+  /** GET /api/v1/tournaments/:tournamentId/teams/draw-candidates */
+  @Get('tournaments/:tournamentId/teams/draw-candidates')
+  @ApiOperation({
+    summary:
+      'The Persons of the Event on no team of the Tournament, for Team draw: rated in the weapon asked (else the Tournament weapon) from high to low, then by name (409 entrant_kind_mismatch)',
+  })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  async drawCandidates(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Query() query: DrawCandidatesQueryDto,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await requireRequestUserId(req, this.supabase);
+    await assertTournamentMember(this.authz, tournamentId, userId);
+    return this.drawing.drawCandidates(tournamentId, query.weapon);
+  }
+
+  /** POST /api/v1/tournaments/:tournamentId/teams/draw */
+  @BlockOnCompletedEvent()
+  @Post('tournaments/:tournamentId/teams/draw')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary:
+      'Draw new teams from the people ticked, in a snake over the order sent or at random; all or none (400 team_size_required, team_draw_too_few; 409 team_draw_drawn, team_draw_full, team_member_elsewhere, team_name_taken, entrant_kind_mismatch)',
+  })
+  @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
+  async draw(
+    @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
+    @Body() dto: DrawTeamsDto,
+    @Req() req: FastifyRequest,
+  ) {
+    const userId = await this.assertEditor(req, tournamentId);
+    return this.drawing.draw(tournamentId, dto, userId);
   }
 
   /** POST /api/v1/tournaments/:tournamentId/teams/refresh-ratings */

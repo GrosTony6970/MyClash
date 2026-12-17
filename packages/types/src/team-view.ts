@@ -67,6 +67,36 @@ export interface TeamRatingsRefreshAnswer {
   acceptedMoved: string[];
 }
 
+/** A Person Team draw may deal (`GET tournaments/:id/teams/draw-candidates`, slice 5). */
+export interface DrawCandidate {
+  /** The Person of the Event. An id, never shown on a screen. */
+  personId: string;
+  name: string;
+  clubLabel: string | null;
+  /** Her rating in the list's weapon today; null when unrated or not read. */
+  rating: number | null;
+}
+
+/**
+ * The Persons of the Event on no team of the Tournament, rated in `weapon` (the one asked, else
+ * the Tournament's): the rated from high to low, then the rest by name. `weapon` null (none, or a
+ * name the catalog does not hold) or `ratingsRead` false (the snapshot could not be read): every
+ * rating is null and the list is in name order.
+ */
+export interface DrawCandidates {
+  /** The team size of the Tournament: the draw deals teams of it. Null: none set, no draw. */
+  size: number | null;
+  weapon: string | null;
+  ratingsRead: boolean;
+  people: DrawCandidate[];
+}
+
+/** Team draw's answer: the new teams, in deal order, and the Persons left over, in order. */
+export interface TeamDrawAnswer {
+  teamIds: string[];
+  leftOver: string[];
+}
+
 /**
  * One named member of a team, as referee rule 8 reads the schedule board's input
  * (`GET events/:eventId/referee-match-assignments`, `teamMembers`). A member with no Global Person
