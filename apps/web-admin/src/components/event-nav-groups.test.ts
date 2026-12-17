@@ -58,12 +58,13 @@ describe('event nav taxonomy', () => {
     ...EVENT_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href)),
   ];
 
-  it('covers exactly the 27 expected routes', () => {
+  it('covers exactly the 28 expected routes', () => {
     const expected = [
       '',
       'persons',
       'clubs',
       'teams',
+      'armoury',
       'referees',
       'staff',
       'day',
@@ -175,32 +176,36 @@ describe('the Workshops-only sidebar', () => {
 
 /**
  * Team Tournaments, slice 1b-1: "Teams" sits in People beside Persons and Clubs, and shows only for
- * an Event with a team Tournament (`hasTeamTournament` on the club's Event list).
+ * an Event with a team Tournament (`hasTeamTournament` on the club's Event list). The Armoury (its
+ * calls, spec "An Armoury call") follows Teams, under the same rule.
  */
 describe('applyTeamTournaments', () => {
   const people = (groups: readonly { key: string; items: readonly { href: string }[] }[]) =>
     groups.find((g) => g.key === 'people')?.items.map((i) => i.href);
 
-  it('shows Teams beside Persons and Clubs for an Event with a team Tournament', () => {
+  it('shows Teams and the Armoury beside Persons and Clubs for an Event with a team Tournament', () => {
     const shown = applyTeamTournaments(EVENT_NAV_GROUPS, true);
     expect(shown).toBe(EVENT_NAV_GROUPS);
-    expect(people(shown)).toEqual(['persons', 'clubs', 'teams', 'referees', 'staff']);
+    expect(people(shown)).toEqual(['persons', 'clubs', 'teams', 'armoury', 'referees', 'staff']);
   });
 
-  it('hides Teams, and only Teams, for an Event without one', () => {
+  it('hides Teams and the Armoury, and only them, for an Event without one', () => {
     const shown = applyTeamTournaments(EVENT_NAV_GROUPS, false);
     expect(people(shown)).toEqual(['persons', 'clubs', 'referees', 'staff']);
     const all = EVENT_NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
     const kept = shown.flatMap((g) => g.items.map((i) => i.href));
-    expect(all.filter((href) => !kept.includes(href))).toEqual(['teams']);
+    expect(all.filter((href) => !kept.includes(href))).toEqual(['teams', 'armoury']);
   });
 
-  it('asks for Teams the role Persons asks for, and keeps it out of Workshops only', () => {
-    const items = EVENT_NAV_GROUPS.flatMap((g) => g.items);
-    const teams = items.find((i) => i.href === 'teams')!;
-    expect(teams.minRole).toBe(items.find((i) => i.href === 'persons')!.minRole);
-    expect(teams.inWorkshops).toBe(false);
-  });
+  it.each(['teams', 'armoury'])(
+    'asks for %s the role Persons asks for, and keeps it out of Workshops only',
+    (href) => {
+      const items = EVENT_NAV_GROUPS.flatMap((g) => g.items);
+      const item = items.find((i) => i.href === href)!;
+      expect(item.minRole).toBe(items.find((i) => i.href === 'persons')!.minRole);
+      expect(item.inWorkshops).toBe(false);
+    },
+  );
 });
 
 // S3, Task 10: the menu follows the phases the Event's Tournaments' formats use.

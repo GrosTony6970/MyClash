@@ -1,0 +1,188 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiRequest, type ApiFailure, type ApiResult } from '@myclash/api-client';
+import type { ArmouryCallView, ArmouryView } from '@myclash/types/armoury';
+import { getPublicApiUrl } from '@/lib/api-url';
+
+const apiUrl = getPublicApiUrl();
+
+/** One Fighter of a call, as a press names her (`RollDto` of `apps/api/.../armoury.dto.ts`). */
+export interface SeatRef {
+  matchId: string;
+  teamId: string;
+  number: number;
+}
+
+/** What one press asks: this page's kinds (typed dice and fixes come with slice 4). */
+export type RollAction =
+  | { kind: 'initiative'; seats: 'all' }
+  | { kind: 'weapon'; seats: 'all' | [SeatRef] }
+  | { kind: 'set'; seat: SeatRef; weapon: string }
+  | { kind: 'exchange'; seats: [SeatRef, SeatRef] };
+
+/** A press as sent: resent unchanged by "Try again", so the server's `client_uuid` replays it. */
+export interface Press {
+  callId: string;
+  body: { clientUuid: string; seen: number; action: RollAction };
+}
+
+type CallAnswer = (
+  send: () => Promise<ApiResult<ArmouryCallView>>,
+) => Promise<ApiResult<ArmouryCallView>>;
+
+/** A failure the same press may get past: the network, or a 5xx. */
+const mayResend = (r: ApiFailure) => r.kind === 'network' || (r.kind === 'http' && r.status >= 500);
+
+/** The editor bar refused the write: the page then disables every control. */
+const isForbidden = (r: ApiFailure) =>
+  (r.kind === 'http' || r.kind === 'unauthenticated') && r.status === 403;
+
+/**
+ * The call as its newest request answered it. THE RACE: two answers for the shown call can land
+ * out of order (a press's, and the read a moved call or a tab shown again sends). Every read and
+ * write of the call takes a number when it is sent, and only the newest one's answer is kept. A
+ * press answered after a later read is then dropped: that read, or the next one, brings it.
+ */
+function useNewestCall() {
+  const [call, setCall] = useState<ArmouryCallView | null>(null);
+  const latest = useRef(0);
+  // State is set in the answer's callback only, never in the turn of the effect that sent it.
+  const callAnswer: CallAnswer = useCallback((send) => {
+    const n = ++latest.current;
+    return send().then((r) => {
+      if (n === latest.current && r.ok) setCall(r.data);
+      return r;
+    });
+  }, []);
+  return { call, callAnswer };
+}
+
+/**
+ * The Tournament's view and the call shown: the newest call once the view lands, or the picker
+ * (null). Both are read again when the tab is shown again.
+ */
+function useArmouryReads(base: string, callAnswer: CallAnswer) {
+  const [view, setView] = useState<ArmouryView | null>(null);
+  /** Undefined until the view lands; null: the picker. */
+  const [shown, setShown] = useState<string | null | undefined>(undefined);
+  const [failure, setFailure] = useState<ApiFailure | null>(null);
+
+  const readCall = useCallback(
+    (callId: string) =>
+      callAnswer(() => apiRequest(apiUrl, `${base}/calls/${callId}`)).then((r) => {
+        if (!r.ok) setFailure(r);
+      }),
+    [base, callAnswer],
+  );
+  const readView = useCallback(
+    () =>
+      apiRequest<ArmouryView>(apiUrl, base).then((r) => {
+        if (!r.ok) return setFailure(r);
+        setView(r.data);
+        setShown((now) => (now === undefined ? (r.data.calls[0]?.id ?? null) : now));
+      }),
+    [base],
+  );
+
+  useEffect(() => {
+    void readView();
+  }, [readView]);
+  useEffect(() => {
+    if (shown) void readCall(shown);
+  }, [shown, readCall]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      void readView();
+      if (shown) void readCall(shown);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [shown, readView, readCall]);
+
+  return { view, shown, setShown, failure, setFailure, readView, readCall };
+}
+
+type Reads = ReturnType<typeof useArmouryReads>;
+
+/**
+ * The presses: one sent, answered by the call as it stands. A 409 `armoury_call_moved` reads the
+ * call again and says so once; a network failure or a 5xx keeps the press for "Try again".
+ */
+function usePresses(base: string, callAnswer: CallAnswer, reads: Reads) {
+  const [moved, setMoved] = useState(false);
+  const [pending, setPending] = useState<Press | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const refusedBy = (r: ApiFailure) => {
+    reads.setFailure(r);
+    if (isForbidden(r)) setForbidden(true);
+  };
+  const send = async (press: Press) => {
+    setMoved(false);
+    const path = `${base}/calls/${press.callId}/rolls`;
+    const r = await callAnswer(() =>
+      apiRequest(apiUrl, path, { method: 'POST', body: press.body }),
+    );
+    setPending(!r.ok && mayResend(r) ? press : null);
+    if (r.ok) return reads.setFailure(null);
+    if (r.kind !== 'http' || r.code !== 'armoury_call_moved') return refusedBy(r);
+    setMoved(true);
+    reads.setFailure(null);
+    await reads.readCall(press.callId);
+  };
+  return { moved, pending, forbidden, refusedBy, send };
+}
+
+/**
+ * The Armoury page's reads and writes (`tournaments/:id/armoury`): the Tournament's view, the call
+ * shown (the newest by default; `show(null)` opens the picker), and the presses on it.
+ */
+export function useArmoury(tournamentId: string) {
+  const base = `/api/v1/tournaments/${tournamentId}/armoury`;
+  const { call, callAnswer } = useNewestCall();
+  const reads = useArmouryReads(base, callAnswer);
+  const presses = usePresses(base, callAnswer, reads);
+  const shownCall = reads.shown && call?.id === reads.shown ? call : null;
+  return {
+    view: reads.view,
+    call: shownCall,
+    shown: reads.shown,
+    failure: reads.failure,
+    moved: presses.moved,
+    pending: presses.pending,
+    forbidden: presses.forbidden,
+    /** Show a call, or the picker (null). */
+    show: (callId: string | null) => {
+      reads.setFailure(null);
+      reads.setShown(callId);
+    },
+    /** Start a call over the ticked bouts; `replace` takes them from their live call. */
+    start: async (matchIds: string[], replace = false) => {
+      const init = { method: 'POST' as const, body: { matchIds, ...(replace ? { replace } : {}) } };
+      const r = await apiRequest<{ callId: string }>(apiUrl, `${base}/calls`, init);
+      if (!r.ok) return presses.refusedBy(r);
+      reads.setFailure(null);
+      await reads.readView();
+      reads.setShown(r.data.callId);
+    },
+    /** One press on the call shown, with the step the page saw. */
+    roll: async (action: RollAction) => {
+      if (!shownCall) return;
+      const body = { clientUuid: crypto.randomUUID(), seen: shownCall.seen, action };
+      await presses.send({ callId: shownCall.id, body });
+    },
+    /** "Try again": the press that failed on the way, unchanged. */
+    retry: async () => {
+      if (presses.pending) await presses.send(presses.pending);
+    },
+    /** "Done". */
+    close: async () => {
+      if (!shownCall) return;
+      const path = `${base}/calls/${shownCall.id}/close`;
+      const r = await callAnswer(() => apiRequest(apiUrl, path, { method: 'POST' }));
+      if (r.ok) await reads.readView();
+      else presses.refusedBy(r);
+    },
+  };
+}

@@ -35,7 +35,7 @@ export interface EventNavItem {
   readonly minRole: OrgRole;
   /**
    * Shown only when the Event has a team Tournament ({@link applyTeamTournaments}). Absent on
-   * every entry but Teams: the other pages serve every Event.
+   * every entry but Teams and the Armoury: the other pages serve every Event.
    */
   readonly teamsOnly?: true;
   /**
@@ -84,6 +84,16 @@ export const EVENT_NAV_GROUPS: readonly EventNavGroup[] = [
         href: 'teams',
         labelKey: 'organizer.shell.nav.teams',
         icon: 'teams',
+        inWorkshops: false,
+        minRole: 'read_only',
+        teamsOnly: true,
+      },
+      // A team Tournament's Armoury calls (spec "An Armoury call"). Its read takes any member of
+      // the club, as the Teams read does.
+      {
+        href: 'armoury',
+        labelKey: 'organizer.shell.nav.armoury',
+        icon: 'weapons',
         inWorkshops: false,
         minRole: 'read_only',
         teamsOnly: true,
