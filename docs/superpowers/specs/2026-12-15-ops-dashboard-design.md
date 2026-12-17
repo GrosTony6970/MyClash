@@ -1105,6 +1105,14 @@ a time limit of its own; the fields-the-page-reads check names each expression. 
 a middle-click opens the routine but starts no wait; with the outside view off and a page id set
 (a test setup only) a late network error is not let pass.
 
+**Live check, first try (2026-12-17 ~12:10 Paris).** The operator reloaded the dashboard, pressed
+"Check now" and "Run now", and the page said "A new snapshot came in, read 17 Dec, 11:19". No run
+had started (the routine's last run was 10:19 UTC) and 11:19 Paris was the snapshot already in the
+store. The likely cause: an opened page first shows the snapshot the browser kept (here the 16 Dec
+file of the store probe), then the current one; a click in between noted the old one, and the
+current one read as new. The fix holds the whole class: done needs a snapshot built after the
+click, with two minutes of slack for the run's clock (`CHECK_CLOCK_SLACK_MS`).
+
 ### Verification (slice 3c)
 
 - A new `scripts/ops-skill-uptime.test.mjs`: `feedUrl` (a good id, a bad one); `readFeed` with a fake

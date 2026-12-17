@@ -114,6 +114,8 @@ describe('the Uptime page', () => {
 });
 
 /** A page with a routine link, its timers held by the test: `tick()` runs the one set. */
+const START = Date.parse('2026-12-15T06:10:00Z');
+
 function checkPage(snapshot = withUptime('off'), links = { routine: ROUTINE }) {
   const datasets = { snapshot, cve: CVE };
   const page = open('overview', datasets, { links });
@@ -124,7 +126,8 @@ function checkPage(snapshot = withUptime('off'), links = { routine: ROUTINE }) {
     return next++;
   };
   page.window.clearInterval = (id) => timers.delete(id);
-  let now = 1_000_000;
+  // The browser's clock, an hour after the fixture's snapshot (built 2026-12-15 05:10 UTC).
+  let now = START;
   page.window.Date.now = () => now;
   const sentence = () => {
     const shown = [...page.document.querySelectorAll('#mc-check [data-when]')].filter(
@@ -137,7 +140,7 @@ function checkPage(snapshot = withUptime('off'), links = { routine: ROUTINE }) {
     datasets,
     timers,
     sentence,
-    at: (ms) => (now = 1_000_000 + ms),
+    at: (ms) => (now = START + ms),
     tick: () => [...timers.values()].forEach((fn) => fn()),
     click: () =>
       page
@@ -206,11 +209,36 @@ describe('"Check now"', () => {
   it('clicked before the snapshot loaded, waits on through the first one to load', () => {
     const page = checkPage(new Error('not loaded yet'));
     page.click();
-    page.datasets.snapshot = withUptime('off');
+    // A run that ended a minute before the click: inside the clock slack, still no answer to it.
+    page.datasets.snapshot = withUptime('off', { builtAt: '2026-12-15T06:09:00Z' });
     page.at(5_000);
     page.tick();
     assert.equal(page.sentence(), 'waiting', 'the snapshot that was there before is no new run');
     page.datasets.snapshot = withUptime('off', { builtAt: '2026-12-15T07:00:00Z' });
+    page.tick();
+    assert.equal(page.sentence(), 'done');
+  });
+
+  it('waits on through a snapshot built before the click (one the browser kept, then refreshed)', () => {
+    // Live check, 2026-12-17: the page first showed an older snapshot, the click noted it, and the
+    // current one arriving read as "done" with no run.
+    const page = checkPage(withUptime('off', { builtAt: '2026-12-14T05:06:00Z' }));
+    page.click();
+    page.datasets.snapshot = withUptime('off');
+    page.at(5_000);
+    page.tick();
+    assert.equal(page.sentence(), 'waiting', 'the current snapshot is older than the click');
+    page.datasets.snapshot = withUptime('off', { builtAt: '2026-12-15T06:11:10Z' });
+    page.at(75_000);
+    page.tick();
+    assert.equal(page.sentence(), 'done', 'the run started by the click');
+  });
+
+  it('takes a run whose clock is a little behind the browser', () => {
+    const page = checkPage();
+    page.click();
+    page.datasets.snapshot = withUptime('off', { builtAt: '2026-12-15T06:09:00Z' });
+    page.at(60_000);
     page.tick();
     assert.equal(page.sentence(), 'done');
   });

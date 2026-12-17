@@ -886,10 +886,13 @@
   // and the page waits for a snapshot with another `run.builtAt`. The type loads a new snapshot into
   // an open page by itself (the store probe of the spec's slice 3c): no polling, a one-second timer
   // only moves the bar. Clicked before any snapshot has loaded, the wait compares with the first
-  // one that does (that one is no new run); done and late stay as they are until the next click,
+  // one that does (that one is no new run), and done needs a snapshot built after the click; done
+  // and late stay as they are until the next click,
   // so the next morning's run never turns an old "late" into "done".
   const CHECK_EXPECT_MS = 120_000;
   const CHECK_GIVE_UP_MS = 600_000;
+  /** How far the run's clock may sit behind the browser's: a snapshot built earlier is no answer to the click. */
+  const CHECK_CLOCK_SLACK_MS = 120_000;
   let checking = null;
   let checkTimer = null;
   const stopCheckTimer = () => { if (checkTimer != null) clearInterval(checkTimer); checkTimer = null; };
@@ -906,7 +909,9 @@
     if (checking.ended) return checking.ended;
     const builtAt = builtAtNow();
     if (checking.since == null) checking.since = builtAt;
-    else if (builtAt && builtAt !== checking.since) checking.ended = 'done';
+    // Only a snapshot built after the click answers it: one the browser kept from before (shown
+    // first, then refreshed, live check of 2026-12-17) is another snapshot, but no new run.
+    else if (builtAt && builtAt !== checking.since && Date.parse(builtAt) >= checking.at - CHECK_CLOCK_SLACK_MS) checking.ended = 'done';
     if (!checking.ended && Date.now() - checking.at > CHECK_GIVE_UP_MS) checking.ended = 'late';
     return checking.ended ?? 'waiting';
   }
