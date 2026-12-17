@@ -485,11 +485,14 @@ export class AssignmentsService {
     await this.settleTournaments(new Set(tournaments.filter((id): id is string => !!id)));
   }
 
-  /** Each Tournament asked once; a failure is logged, never fails the delete already done. */
+  /**
+   * Each Tournament asked once; a failure is logged, never fails the delete already done. Never
+   * reopens (`completeIfOver`): a delete makes no bout to fight.
+   */
   private async settleTournaments(tournamentIds: ReadonlySet<string>): Promise<void> {
     for (const tournamentId of tournamentIds) {
       try {
-        await this.tournamentCompletion?.settleAfterBout(tournamentId);
+        await this.tournamentCompletion?.completeIfOver(tournamentId);
       } catch (err) {
         const why = err instanceof Error ? err.message : String(err);
         roundLogger.warn(

@@ -53,7 +53,7 @@ function makeService(boutsThatGo: string[], matches: TableSeed = BOUTS) {
       return Promise.resolve();
     }),
   };
-  const completion = { settleAfterBout: vi.fn().mockResolvedValue(false) };
+  const completion = { completeIfOver: vi.fn().mockResolvedValue(false) };
   const service = new AssignmentsService(
     supabase as never,
     matchAlerts as never,
@@ -111,7 +111,7 @@ describe("force-deleting a Fighter: the referees' alerts of their Pools follow (
     await expect(door(service)).rejects.toBeInstanceOf(BadRequestException);
 
     expect(matchAlerts.refreshPools).not.toHaveBeenCalled();
-    expect(completion.settleAfterBout).not.toHaveBeenCalled();
+    expect(completion.completeIfOver).not.toHaveBeenCalled();
   });
 });
 
@@ -121,21 +121,21 @@ describe('force-deleting a Fighter: each Tournament of the deleted bouts settles
   it.each(DOORS)('%s: asks each Tournament touched once, after the delete', async (_l, door) => {
     const { service, supabase, completion } = makeService(['m-1', 'm-2', 'm-3']);
     const boutWrites: string[][] = [];
-    completion.settleAfterBout.mockImplementation(() => {
+    completion.completeIfOver.mockImplementation(() => {
       boutWrites.push(writesTo(supabase, 'matches').map((write) => write.op));
       return Promise.resolve(true);
     });
 
     await door(service);
 
-    expect(completion.settleAfterBout.mock.calls).toEqual([['t-1'], ['t-2']]);
+    expect(completion.completeIfOver.mock.calls).toEqual([['t-1'], ['t-2']]);
     expect(boutWrites).toEqual([['delete'], ['delete']]);
   });
 
   it.each(DOORS)('%s: a failed ask is logged and never fails the delete', async (_l, door) => {
     quietFailedCalls();
     const { service, completion } = makeService(['m-1']);
-    completion.settleAfterBout.mockRejectedValue(new Error('db down'));
+    completion.completeIfOver.mockRejectedValue(new Error('db down'));
 
     await expect(door(service)).resolves.toBeUndefined();
   });

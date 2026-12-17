@@ -181,6 +181,34 @@ describe('settleAfterBout: rule 1, the last part of the format is over', () => {
   });
 });
 
+describe('completeIfOver: bouts were deleted', () => {
+  it('completes an open Tournament whose last part is over, with its results notice', async () => {
+    const { service, writes, resultsPublished } = harness(world({ status: 'running' }), {
+      over: true,
+    });
+    await expect(service.completeIfOver('t-1')).resolves.toBe(true);
+    expect(writes().map((w) => w.update!['status'])).toEqual(['completed']);
+    expect(resultsPublished).toHaveBeenCalledWith('t-1');
+  });
+
+  // The review of the Pool delete: Marie ended Longsword by hand, two Pools still unfought, then
+  // deleted Pool 1. A delete makes no bout to fight: her Tournament stays ended.
+  it('never reopens a completed Tournament, bouts left or not', async () => {
+    const { service, writes, progress } = harness(world({ status: 'completed' }), { left: 3 });
+    await expect(service.completeIfOver('t-1')).resolves.toBe(false);
+    expect(writes()).toHaveLength(0);
+    expect(progress.boutsLeft).not.toHaveBeenCalled();
+  });
+
+  it('waits while the last part is not over, and leaves a draft', async () => {
+    const running = harness(world({ status: 'running' }), { over: false });
+    await expect(running.service.completeIfOver('t-1')).resolves.toBe(false);
+    const draft = harness(world({ status: 'draft' }), { over: true });
+    await expect(draft.service.completeIfOver('t-1')).resolves.toBe(false);
+    expect([...running.writes(), ...draft.writes()]).toEqual([]);
+  });
+});
+
 describe('reopenUnlessOver: a Swiss phase resumed', () => {
   it('runs a completed Tournament again when its last part is no longer over', async () => {
     // Finalised at a round before the last, then resumed: not finished, though nothing is paired.

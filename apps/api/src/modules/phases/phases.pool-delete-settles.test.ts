@@ -25,30 +25,30 @@ const POOL_1_OF_TWO: ChainResult[] = [
 
 describe('deletePool asks the Tournament auto-finish', () => {
   it('asks it once for the Tournament, after the Pool is gone', async () => {
-    const settleAfterBout = vi.fn().mockResolvedValue(true);
-    const { service, supabase } = makeService({ pools: POOL_1_OF_TWO }, { settleAfterBout });
+    const completeIfOver = vi.fn().mockResolvedValue(true);
+    const { service, supabase } = makeService({ pools: POOL_1_OF_TWO }, { completeIfOver });
 
     await service.deletePool('pool-1', 'user-1');
 
-    expect(settleAfterBout.mock.calls).toEqual([[T]]);
+    expect(completeIfOver.mock.calls).toEqual([[T]]);
     expect(writesTo(supabase, 'pools').map((write) => write.op)).toEqual(['delete']);
   });
 
   it('a failed ask is logged, and the delete already done still succeeds', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const settleAfterBout = vi.fn().mockRejectedValue(new Error('tournament read failed: boom'));
-    const { service } = makeService({ pools: POOL_1_OF_TWO }, { settleAfterBout });
+    const completeIfOver = vi.fn().mockRejectedValue(new Error('tournament read failed: boom'));
+    const { service } = makeService({ pools: POOL_1_OF_TWO }, { completeIfOver });
 
     await expect(service.deletePool('pool-1', 'user-1')).resolves.toBeUndefined();
 
     // `logReason`: the error's kind, never a message from below (it can hold a value).
     expect(warn.mock.calls.map(([message]) => message)).toEqual([
-      `Tournament completion after the delete of a Pool of ${T} failed: Error`,
+      `Tournament completion after a delete of bouts of ${T} failed: Error`,
     ]);
   });
 
   it('a refused delete asks nothing', async () => {
-    const settleAfterBout = vi.fn();
+    const completeIfOver = vi.fn();
     const { service } = makeService(
       {
         pools: [POOL_1_OF_TWO[0]!, { data: null, count: 1, error: null }],
@@ -62,11 +62,42 @@ describe('deletePool asks the Tournament auto-finish', () => {
           },
         ],
       },
-      { settleAfterBout },
+      { completeIfOver },
     );
 
     await expect(service.deletePool('pool-1', 'user-1')).rejects.toThrow();
 
-    expect(settleAfterBout).not.toHaveBeenCalled();
+    expect(completeIfOver).not.toHaveBeenCalled();
+  });
+});
+
+describe('the other deletes of bouts ask it too', () => {
+  it("deleting a round's every Pool asks it once, after the phase is gone", async () => {
+    const completeIfOver = vi.fn().mockResolvedValue(false);
+    const { service, supabase } = makeService({}, { completeIfOver });
+
+    await service.deleteAllPools(T, 'user-1');
+
+    expect(writesTo(supabase, 'phases').map((write) => write.op)).toEqual(['delete']);
+    expect(completeIfOver.mock.calls).toEqual([[T]]);
+  });
+
+  it('deleting a bracket asks it once for its Tournament', async () => {
+    const completeIfOver = vi.fn().mockResolvedValue(false);
+    const bracket = {
+      id: 'phase-b',
+      tournament_id: T,
+      type: 'single_elim',
+      tournaments: { event_id: 'event-1', events: { organization_id: 'org-1' } },
+    };
+    const { service, supabase } = makeService(
+      { phases: { rows: [bracket] }, matches: { rows: [] }, audit_log: { rows: [] } },
+      { completeIfOver },
+    );
+
+    await service.deleteBracketPhase('phase-b', 'user-1');
+
+    expect(writesTo(supabase, 'phases').map((write) => write.op)).toEqual(['delete']);
+    expect(completeIfOver.mock.calls).toEqual([[T]]);
   });
 });

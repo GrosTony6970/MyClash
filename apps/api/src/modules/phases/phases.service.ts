@@ -2006,6 +2006,7 @@ export class PhasesService {
       entityId: phaseId,
       payload: { phaseType, matchCount: matchIds.length },
     });
+    await this.completeAfterDelete(phase['tournament_id'] as string);
   }
 
   /**
@@ -3389,9 +3390,7 @@ export class PhasesService {
    * with no remaining pools, the phase row is dropped too so operators
    * return to the "no pool layout yet" state cleanly.
    *
-   * Then the Tournament is asked (S4): the Pools left may be the whole last round, all fought. The
-   * only delete of the three that can end one: deleting a round's every Pool, or a bracket, takes
-   * the last part itself away, and a part that does not exist is never over.
+   * Then the Tournament is asked (S4): the Pools left may be the whole last round, all fought.
    */
   async deletePool(poolId: string, userId: string): Promise<void> {
     const ctx = await this.assertPoolEditAuth(poolId, userId);
@@ -3404,16 +3403,20 @@ export class PhasesService {
     await thenRenumber(this.renumberDeps(), ctx.tournamentId, phases, () =>
       this.deletePoolRows(poolId, ctx.phaseId),
     );
-    await this.settleAfterPoolDelete(ctx.tournamentId);
+    await this.completeAfterDelete(ctx.tournamentId);
   }
 
-  /** A failure is logged, never fails the delete already done. */
-  private async settleAfterPoolDelete(tournamentId: string): Promise<void> {
+  /**
+   * Bouts were deleted: the Tournament may be over now (S4). Asked by the three deletes that take
+   * bouts (a Pool, a round's Pools, a bracket); `completeIfOver` never reopens one ended by hand.
+   * A failure is logged, never fails the delete already done.
+   */
+  private async completeAfterDelete(tournamentId: string): Promise<void> {
     try {
-      await this.tournamentCompletion?.settleAfterBout(tournamentId);
+      await this.tournamentCompletion?.completeIfOver(tournamentId);
     } catch (err) {
       this.logger.warn(
-        `Tournament completion after the delete of a Pool of ${tournamentId} failed: ${logReason(err)}`,
+        `Tournament completion after a delete of bouts of ${tournamentId} failed: ${logReason(err)}`,
       );
     }
   }
@@ -3514,6 +3517,7 @@ export class PhasesService {
 
     const phaseRes = await this.supabase.service.from('phases').delete().eq('id', phaseId);
     if (phaseRes.error) throw databaseFailed('the write of phases', phaseRes.error);
+    await this.completeAfterDelete(tournamentId);
   }
 
   /**

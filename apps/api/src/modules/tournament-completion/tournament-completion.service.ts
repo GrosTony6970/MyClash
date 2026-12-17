@@ -18,7 +18,8 @@ type Db = SupabaseService['service'];
  * Two rules:
  *   1. an open Tournament completes once the last part of its format is over: the bracket has a
  *      champion, the Swiss phase is finished (or finalised early), or the last pool round has no
- *      bout left. Asked after every bout end, a Swiss phase finalised, and a format save;
+ *      bout left. Asked after every bout end, a Swiss phase finalised, a format save, and a delete
+ *      of bouts (`completeIfOver`, which never reopens);
  *   2. every Tournament still open completes with its Event. Silently when the Event went
  *      straight from draft to completed: that is old news (ruling 190).
  *
@@ -55,6 +56,19 @@ export class TournamentCompletionService {
     if (status === 'completed') {
       return (await this.progress.boutsLeft(tournamentId)) > 0 && (await this.reopen(tournamentId));
     }
+    return this.completeIfOverFrom(tournamentId, status);
+  }
+
+  /**
+   * Bouts were deleted (a Fighter's, a Pool's, a round's, a bracket's): an open Tournament may be
+   * over now (rule 1). Never reopens: a delete makes no bout to fight, so a completed Tournament
+   * with bouts left was ended by hand, and stays ended. True when this call completed it.
+   */
+  async completeIfOver(tournamentId: string): Promise<boolean> {
+    return this.completeIfOverFrom(tournamentId, await this.statusOf(tournamentId));
+  }
+
+  private async completeIfOverFrom(tournamentId: string, status: string | undefined) {
     if (!isOpen(status) || !(await this.progress.lastPartOver(tournamentId)).over) return false;
     return this.complete(tournamentId, status, true);
   }

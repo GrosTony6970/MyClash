@@ -1562,9 +1562,9 @@ fighter is out of the Tournament; the rounds they missed count nothing (`missed_
 > also sweeps a completed Event's Tournaments left open). One check answers "is the last part over?"
 > for the auto-finish and the final ranking alike (`apps/api/src/modules/format-progress/`), so a
 > Tournament ends and shows its places at the same moment; no place is final before. It is asked
-> after every bout end and void, a bout put back, a bout deleted with a Fighter, a Pool deleted (the
-> Pools left may be the whole last round; deleting a round's every Pool or a bracket takes the last
-> part away, and a part that does not exist is never over), a Swiss phase
+> after every bout end and void, a bout put back, a delete of bouts (a Fighter's, a Pool, a round's
+> Pools, a bracket: `completeIfOver`, which ends an open Tournament and never reopens one, since a
+> delete makes no bout to fight and a completed one with bouts left was ended by hand), a Swiss phase
 > finalised or resumed, and a format save. The unfought round of a Swiss phase finalised early is
 > set aside (ruling 80): never a bout left. Each completion publishes its results. A completed
 > Tournament's format is locked (409 `tournament_completed`, ruling 77).
