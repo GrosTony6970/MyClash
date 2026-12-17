@@ -968,9 +968,41 @@ What is **not** derivable from the DDL, and so belongs here:
     panel, the TV's "next" or duel strip, the public bout page or the public live page (ruling
     1317 names the screens).
   - **The Team rules tab reads the weapon list only when needed.** The block "Weapon per seat"
-    stays closed while no label is stored. Its pickers, the tab's only caller of
-    `useWeaponOptions()`, mount once a label is stored or "Name a weapon per seat" is pressed. So
-    a Tournament with no label makes the reads of before 7c on every door, the tab included.
+    stays closed while no label is stored. Its pickers, a caller of `useWeaponOptions()` with the
+    Armoury's rows (below), mount once a label is stored or "Name a weapon per seat" is pressed.
+    So a Tournament with no label and no Armoury makes the reads of before 7c on every door, the
+    tab included.
+- **The Armoury** (migration 0324, the multi-weapon team Tournament, rulings 1406, 1421, 1422;
+  spec `docs/superpowers/specs/2026-12-13-multi-weapon-tournament-design.md`): the stock of
+  weapons a team Tournament's Fighters roll for before a Match. `tournaments.armoury jsonb`, an
+  ordered list of `{ name, count }`, null for no Armoury. A Tournament column read with its row
+  under `tournaments_select`, as the seat weapons are: a stock names no person, and no public page
+  shows it. Its CHECKs: `tournaments_armoury_shape` (null, or a list of 1 to 20) and
+  `tournaments_one_weapon_source` (an Armoury never beside a label of `seat_weapons`).
+  - **One reader**, `@myclash/types/armoury` (a subpath on no root barrel, importing nothing):
+    `armouryOf(raw)` (null unless a list; an entry with no name or no whole count of 1-99 dropped;
+    names trimmed), `armouryKey(name)` (trimmed, inner spaces collapsed, lower case: two names are
+    one type when their keys match), `armouryRefusal(list)` (the first fault of a list to save:
+    empty, a 21st type, a name of 0 or 61 characters, a count outside 1-99, a name twice) and the
+    three limits.
+  - **The save** (`PATCH tournaments/:id`, field `armoury`, null switches it off; who may save the
+    Tournament, no audit line). The DTO holds the limits; `events/armoury-stock.ts` collapses
+    inner spaces, refuses a name twice (400 `armoury_duplicate` `{ index }`), then reads the weapon
+    list once (`catalogWeaponNames`): a name it holds is stored in its spelling, any other as typed
+    (an own weapon of that Tournament, never added to the shared list). `assertOneWeaponSource`
+    refuses an Armoury beside a weapon per seat both ways (400 `armoury_with_seat_weapons`), the
+    value in force of each being the body's, else the stored one; two saves at once are refused by
+    `tournaments_one_weapon_source`, which `armouryWriteRefusal` answers with the same 400. The
+    kind (`tournament-kind.ts`): an Armoury on an individual Tournament is 400
+    `entrant_kind_field`, field `armoury`; a switch to individual writes `armoury: null`.
+  - **The Team rules tab**: the block "Armoury" under "Weapon per seat" (`ArmouryBlock.tsx`,
+    `armoury-form.ts`, both rendered by `WeaponBlocks.tsx`): a switch, one row per weapon (name with
+    the weapon list proposed in a `<datalist>`, count), and "N types, M weapons". The tab's Save
+    sends `armoury` only when it moved (`saveBodyOf`), checked first with `armouryRefusal`. The
+    switch is closed while a weapon per seat is picked, the weapon per seat closed while the
+    Armoury is on; switching the Armoury off is always open (ruling 1422: the Match weapons a call
+    gave stay stored). Nothing reads the stock beyond the tab yet: the Armoury call is the next
+    slice.
 - **Rule 8 sees a team through its members** (slice 1c-2a, ADR-016). Every named member of a team
   fights the whole team Match, a Reserve too (ruling 1106). The referee board reads a member
   through their Global Person (`apps/api/src/modules/referees/team-fighters.ts`), in Pools and in
