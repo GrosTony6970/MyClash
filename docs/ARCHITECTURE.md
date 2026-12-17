@@ -1054,8 +1054,20 @@ What is **not** derivable from the DDL, and so belongs here:
     Match weapons. The admin's Armoury page (`EV/armoury/`, in the menu after Teams for an Event
     with a team Tournament): the picker (each Pool's next bout ticked, the Fighters counted against
     the rack), the board in queue order with the rack, "Roll for everyone", "Done", and per row
-    "Roll again", "Exchange" and "Set by hand". A press that failed on the way is resent unchanged
-    by "Try again"; a moved call is read again.
+    "Roll again", "Exchange", "Set by hand" and "Fix" (a dialog per initiative face; one changed
+    face is one `fix-initiative` press naming that roll's `seq`). A press that failed on the way is
+    resent unchanged by "Try again"; a moved call is read again; one press is out at a time (a
+    second click while one is out is dropped, not sent with the same `seen`).
+  - **Three ways to roll, mixed in one call** (spec call 4). What rolls next has one owner,
+    `turnOf` (`EV/armoury/fighter-turn.ts`), read from the call alone: the initiative in `order`,
+    then each standing tie's shortest lists, then the weapons in queue order while the rack holds
+    one. "Roll for everyone" sends its step for `'all'`. "Fighter by Fighter" (`FighterRoll.tsx`,
+    a `Modal` made full screen by `useFullscreen`) sends one seat; it shows the answer's rows above
+    the highest `seq` of the view it sent from (not above `seen`, which a deleted bout lowers), one
+    dice each (`Dice.tsx`; under reduced motion the face shows at once and no timer starts). It
+    keeps nothing: reopened, or after a reload, it starts where `turnOf` says. "Type the dice"
+    (`TypedDice.tsx`) turns the two columns into fields: a typed face (1-20, `faceOf`) is a
+    `typed-initiative` press, a typed weapon a `set`; a weapon past its count is kept and said.
 - **Rule 8 sees a team through its members** (slice 1c-2a, ADR-016). Every named member of a team
   fights the whole team Match, a Reserve too (ruling 1106). The referee board reads a member
   through their Global Person (`apps/api/src/modules/referees/team-fighters.ts`), in Pools and in
