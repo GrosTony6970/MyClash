@@ -113,6 +113,8 @@ import { MatchPlacementService } from '../matches/match-placement.service';
 import { FOUGHT_STATUSES } from '../matches/fought-match';
 // Value import: a DI dependency (see di-wiring.regression.test.ts).
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
+// Value import: a DI dependency (see di-wiring.regression.test.ts).
+import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 import {
   assertOwnerDiscards,
   deletePhaseWithItsRequests,
@@ -327,6 +329,9 @@ export class PhasesService {
     // the bouts a deleted phase takes with it (`discard-fought-bouts.ts`).
     @Optional()
     private readonly frozenResults?: FrozenResultsGuard,
+    // Optional and last for the same reason. A Pool deleted may end its Tournament (S4).
+    @Optional()
+    private readonly tournamentCompletion?: TournamentCompletionService,
   ) {}
 
   // ── Generate pools ────────────────────────────────────────────────────────
@@ -3383,6 +3388,10 @@ export class PhasesService {
    * pool_members rows, drops the pool itself. If the pool's phase ends up
    * with no remaining pools, the phase row is dropped too so operators
    * return to the "no pool layout yet" state cleanly.
+   *
+   * Then the Tournament is asked (S4): the Pools left may be the whole last round, all fought. The
+   * only delete of the three that can end one: deleting a round's every Pool, or a bracket, takes
+   * the last part itself away, and a part that does not exist is never over.
    */
   async deletePool(poolId: string, userId: string): Promise<void> {
     const ctx = await this.assertPoolEditAuth(poolId, userId);
@@ -3395,6 +3404,18 @@ export class PhasesService {
     await thenRenumber(this.renumberDeps(), ctx.tournamentId, phases, () =>
       this.deletePoolRows(poolId, ctx.phaseId),
     );
+    await this.settleAfterPoolDelete(ctx.tournamentId);
+  }
+
+  /** A failure is logged, never fails the delete already done. */
+  private async settleAfterPoolDelete(tournamentId: string): Promise<void> {
+    try {
+      await this.tournamentCompletion?.settleAfterBout(tournamentId);
+    } catch (err) {
+      this.logger.warn(
+        `Tournament completion after the delete of a Pool of ${tournamentId} failed: ${logReason(err)}`,
+      );
+    }
   }
 
   private async poolCountOf(phaseId: string): Promise<number> {

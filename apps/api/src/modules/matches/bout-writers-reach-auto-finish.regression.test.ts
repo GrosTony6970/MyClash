@@ -19,6 +19,7 @@ describe('every writer of a bout reaches the Tournament auto-finish (S4)', () =>
     ['./fighter-status.service.ts', ['onMatchCompleted', 'onBoutPutBack']],
     ['../teams/team-status.service.ts', ['onMatchCompleted', 'onBoutPutBack']],
     ['../registrations/assignments.service.ts', ['settleAfterBout']],
+    ['../phases/phases.service.ts', ['settleAfterBout']],
   ])('%s, a writer of bouts, reaches the auto-finish by %j', (file, names) => {
     for (const name of names) expect(read(file), `${file} names ${name}`).toMatch(name);
   });

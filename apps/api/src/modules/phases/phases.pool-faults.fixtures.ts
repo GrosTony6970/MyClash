@@ -61,7 +61,8 @@ export const SEATS = [
   seat('reg-dan', 2, 'pool-2'),
 ];
 
-export function makeService(seed: Record<string, TableSeed>) {
+/** `completion`: the Tournament auto-finish a Pool delete asks (S4); none by default. */
+export function makeService(seed: Record<string, TableSeed>, completion?: unknown) {
   const supabase = mockSupabase(
     ...withStampedRules({
       pools: { rows: [pool('pool-1'), pool('pool-2')] },
@@ -94,6 +95,13 @@ export function makeService(seed: Record<string, TableSeed>) {
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,
     undefined,
     { assertOrgRole: vi.fn().mockResolvedValue(undefined) } as never,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    completion as never,
   );
   return { service, supabase };
 }
