@@ -155,7 +155,7 @@ describe('the draw', () => {
   it('sends six teams of three, dealt in a snake over the order sent, named after the teams held', async () => {
     const { db, drawing } = setup({
       people: CROWD,
-      teams: [{ tournament_id: T, name: 'team 2', slug: 'team-2' }],
+      teams: [{ tournament_id: T, name: 'team 2', slug: 'team-2', seed: 4 }],
       draw: () => ({ data: [1, 2, 3, 4, 5, 6].map((n) => id(900 + n)), error: null }),
     });
     const answer = await drawing.draw(T, { personIds: order, mode: 'order' }, USER);
@@ -165,7 +165,7 @@ describe('the draw', () => {
     expect((args?.['p_teams'] as Row[])[0]).toEqual({
       name: 'Team 3',
       slug: 'team-3',
-      seed: 1,
+      seed: 5,
       size: 3,
       members: [order[0], order[11], order[12]].map((p, at) => ({
         person_id: p,
@@ -173,16 +173,21 @@ describe('the draw', () => {
       })),
       ratings: [],
     });
-    // Each team's seed is its rank in the deal.
+    // Each team's seed is its rank in the deal, after the highest seed held (4): a second draw
+    // follows the first in seed order.
     expect((args?.['p_teams'] as Row[]).map((t) => `${t['name']}/${t['seed']}`)).toEqual([
-      'Team 3/1',
-      'Team 4/2',
-      'Team 5/3',
-      'Team 6/4',
-      'Team 7/5',
-      'Team 8/6',
+      'Team 3/5',
+      'Team 4/6',
+      'Team 5/7',
+      'Team 6/8',
+      'Team 7/9',
+      'Team 8/10',
     ]);
-    expect(answer).toEqual({ teamIds: [1, 2, 3, 4, 5, 6].map((n) => id(900 + n)), leftOver: [] });
+    expect(answer).toEqual({
+      teamIds: [1, 2, 3, 4, 5, 6].map((n) => id(900 + n)),
+      leftOver: [],
+      ratingsNotRead: false,
+    });
   });
 
   it('"At random" deals the order shuffled with the seed drawn, and names the people left over', async () => {
@@ -287,6 +292,37 @@ describe('the draw', () => {
       { person_id: BEN['id'], weapon: 'Longsword', rating: null },
       { person_id: YANN['id'], weapon: 'Longsword', rating: 1580 },
     ]);
+  });
+
+  it('under a rating rule with a snapshot that cannot be read: drawn, no rating taken, and said', async () => {
+    const failed = { data: null, error: { code: '57014', message: 'secret db text' } as never };
+    const { db, drawing } = setup({
+      tournament: { team_rules: [{ kind: 'member_rating', max: 2000, unratedAs: 0 }] },
+      snapshot: failed,
+    });
+    const answer = await drawing.draw(
+      T,
+      { personIds: [ANNA['id'], BEN['id'], YANN['id']] as string[], mode: 'order' },
+      USER,
+    );
+    expect((drawArgs(db)?.['p_teams'] as Row[])[0]?.['ratings']).toEqual([]);
+    expect(answer.ratingsNotRead).toBe(true);
+  });
+
+  it('a slug lost again after the one retry: 409 team_name_taken, never a 500', async () => {
+    const { drawing } = setup({
+      people: CROWD,
+      draw: () => ({
+        data: null,
+        error: {
+          code: '23505',
+          message: 'duplicate key value violates unique constraint "teams_tournament_slug_key"',
+        } as never,
+      }),
+    });
+    const refused = drawing.draw(T, { personIds: order.slice(0, 3), mode: 'order' }, USER);
+    await expect(refused).rejects.toBeInstanceOf(ConflictException);
+    await expect(refused).rejects.toMatchObject({ response: { reason: 'team_name_taken' } });
   });
 
   it("a Person on another team: the roster write's 409, naming her and the team", async () => {

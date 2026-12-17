@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
-import { teamMembersRefusal, teamWriteRefusal, type MembersSave } from './team-refusals';
+import { teamMembersRefusal, type MembersSave } from './team-refusals';
 
 /**
  * The refusals of Team draw (slice 5), in the convention of the members write's
@@ -71,6 +71,12 @@ export async function teamDrawRefusal(
     });
   }
   if (startsWith('team_draw_not_team')) return entrantKindMismatch();
-  if (isDrawNameTaken(error)) return teamWriteRefusal(error);
+  // A name or a slug lost again after the one retry: said as a name taken, as a create's.
+  if (isDrawNameTaken(error)) {
+    return new ConflictException({
+      reason: 'team_name_taken',
+      message: 'Another team of this Tournament took this name at the same moment.',
+    });
+  }
   return teamMembersRefusal({ ...save, teamId: null }, error);
 }

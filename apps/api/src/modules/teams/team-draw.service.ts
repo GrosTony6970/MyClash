@@ -41,15 +41,16 @@ const TEAM_N = /^team\s+(\d+)$/i;
  * - The order sent, or ("At random") that order shuffled with a new seed of the server's; the
  *   snake deals it (`dealTeams`); the last people over a whole team stay out and are answered.
  * - Names "Team N", after the highest "Team N" the Tournament holds (read case-insensitively, as
- *   `teams_tournament_name_key` compares them); slugs by `pickTeamSlug`; each team's seed its
- *   rank in the deal.
+ *   `teams_tournament_name_key` compares them); slugs by `pickTeamSlug`; each team's seed its rank
+ *   in the deal, after the highest seed held: a second draw follows the first in seed order.
  * - Under a rating rule with a weapon, each member's rating read today goes with her team: what a
- *   roster save freezes (0304). A snapshot that cannot be read sends none for those with an id.
+ *   roster save freezes (0304). A snapshot that cannot be read sends none for those with an id,
+ *   and the answer says `ratingsNotRead`, as a roster save's does (Call 33).
  * - The 409 of a team rule is not asked (D15): a drawn team that breaks one is made, and the Teams
  *   list marks it.
  *
  * THE RACE, named: the names are read before `draw_teams` takes its lock, so two draws at once
- * meet on the name key first. The loser reads the names again and writes once more; a third
+ * meet on the name key first. The loser reads the names again and writes once more; a second
  * collision is answered as a create's `team_name_taken`.
  */
 @Injectable()
@@ -84,7 +85,7 @@ export class TeamDrawService {
       dto.mode === 'random' ? shuffledWith(dto.personIds, randomInt(2 ** 31)) : dto.personIds;
     const { teams, leftOver } = dealTeams(order, size);
     if (teams.length === 0) throw teamDrawTooFew(dto.personIds.length, size);
-    const ratings = await this.ratingsOf(tournament, teams.flat());
+    const { ratings, notRead } = await this.ratingsOf(tournament, teams.flat());
     const write = async () =>
       db.rpc('draw_teams', {
         p_tournament_id: tournamentId,
@@ -96,26 +97,32 @@ export class TeamDrawService {
       throw await teamDrawRefusal({ db, tournamentId, personIds: teams.flat() }, written.error);
     }
     await this.audit(userId, tournamentId, teams.length, dto.mode);
-    return { teamIds: (written.data ?? []) as string[], leftOver };
+    return { teamIds: (written.data ?? []) as string[], leftOver, ratingsNotRead: notRead };
   }
 
-  /** The ratings to freeze, by Person: none without a rating rule and a weapon. */
+  /**
+   * The ratings to freeze, by Person: none without a rating rule and a weapon. `notRead`: the
+   * snapshot could not be read, and the members with an id have none taken.
+   */
   private async ratingsOf(
     tournament: DrawTournament,
     people: readonly string[],
-  ): Promise<Map<string, RatingSent>> {
+  ): Promise<{ ratings: Map<string, RatingSent>; notRead: boolean }> {
     const rules = teamRulesOf(tournament.team_rules);
     // An empty weapon is none, as `teamFactsOf` reads it.
     const weapon = tournament.weapon || null;
-    if (rules === null || !holdsRatingRule(rules) || weapon === null) return new Map();
+    if (rules === null || !holdsRatingRule(rules) || weapon === null) {
+      return { ratings: new Map(), notRead: false };
+    }
     const persons = await personsOf(this.supabase.service, tournament.event_id, people);
-    const { byPerson } = await freshRatingsOf(this.deps, weapon, persons, people, 'at a Team draw');
-    return new Map(
-      [...byPerson].map(([personId, rating]) => [
+    const fresh = await freshRatingsOf(this.deps, weapon, persons, people, 'at a Team draw');
+    const ratings = new Map(
+      [...fresh.byPerson].map(([personId, rating]) => [
         personId,
         { person_id: personId, weapon, rating },
       ]),
     );
+    return { ratings, notRead: fresh.notRead };
   }
 
   /** `p_teams`: "Team N" after the highest held, each with a free slug, in deal order. */
@@ -127,11 +134,12 @@ export class TeamDrawService {
   ): Promise<DrawnTeam[]> {
     const { data, error } = await this.supabase.service
       .from('teams')
-      .select('name, slug')
+      .select('name, slug, seed')
       .eq('tournament_id', tournamentId);
     if (error) throw databaseFailed('the read of teams', error);
-    const held = (data ?? []) as Array<{ name: string; slug: string }>;
+    const held = (data ?? []) as Array<{ name: string; slug: string; seed: number | null }>;
     const highest = Math.max(0, ...held.map((t) => Number(TEAM_N.exec(t.name.trim())?.[1] ?? 0)));
+    const lastSeed = Math.max(0, ...held.map((t) => t.seed ?? 0));
     const slugs = new Set(held.map((t) => t.slug));
     return teams.map((members, rank) => {
       const name = `Team ${highest + rank + 1}`;
@@ -140,7 +148,7 @@ export class TeamDrawService {
       return {
         name,
         slug,
-        seed: rank + 1,
+        seed: lastSeed + rank + 1,
         size,
         members: members.map((personId, at) => ({ person_id: personId, position: at + 1 })),
         ratings: members.flatMap((personId) => ratings.get(personId) ?? []),

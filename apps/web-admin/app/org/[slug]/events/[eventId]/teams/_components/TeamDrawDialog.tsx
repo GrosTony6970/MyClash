@@ -1,13 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ApiResult } from '@myclash/api-client';
 import { useI18n } from '@myclash/next-i18n/client';
-import type { DrawCandidates, TeamDrawAnswer } from '@myclash/types/team-view';
+import {
+  TEAM_DRAW_MAX_PEOPLE,
+  type DrawCandidates,
+  type TeamDrawAnswer,
+} from '@myclash/types/team-view';
 import { Button, Modal } from '@myclash/ui';
 import { successOutcome, type Outcome } from '@/components/PageAlert';
 import { useWeaponOptions } from '@/hooks/useWeaponOptions';
-import { previewOf, type DrawForm } from '../team-draw-form';
+import { previewOf, sentIds, type DrawForm } from '../team-draw-form';
 import { teamRefusal } from '../team-refusal';
 import { useDrawCandidates, useDrawForm, useDrawPress, type DrawPress } from '../useTeamDraw';
 import { DrawList, DrawNotice, DrawPreview } from './TeamDrawList';
@@ -67,11 +71,14 @@ function WeaponPicker(props: {
 /** "Sorting by Rapier puts the list back in rating order": yes, or keep the order moved by hand. */
 function ResetQuestion(props: { weapon: string; t: Translate; onAnswer: (yes: boolean) => void }) {
   const { t } = props;
+  // The question takes the focus: the keyboard answers it next.
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []);
   return (
     <div role="alert" className="space-y-2 rounded-md border border-warning p-3 text-sm">
       <p>{t('organizer.teams.draw.resetBody', { weapon: props.weapon })}</p>
       <div className="flex gap-2">
-        <Button size="sm" onClick={() => props.onAnswer(true)}>
+        <Button ref={first} size="sm" onClick={() => props.onAnswer(true)}>
           {t('organizer.teams.draw.resetYes')}
         </Button>
         <Button size="sm" variant="outline" onClick={() => props.onAnswer(false)}>
@@ -127,6 +134,30 @@ function readRefusal(answer: ApiResult<DrawCandidates> | null, t: Translate): st
   return teamRefusal(answer, t, t('organizer.teams.draw.loadError'));
 }
 
+/**
+ * Cancel and "Draw". "Draw" waits for one whole team, at most `TEAM_DRAW_MAX_PEOPLE` ticked, and
+ * the newest list read (`ready`); one press at a time (`busy`).
+ */
+function DrawFooter(props: {
+  busy: boolean;
+  ready: boolean;
+  onCancel: () => void;
+  onDraw: () => void;
+  t: Translate;
+}) {
+  const { busy, t } = props;
+  return (
+    <>
+      <Button variant="outline" onClick={props.onCancel} disabled={busy}>
+        {t('actions.cancel')}
+      </Button>
+      <Button onClick={props.onDraw} disabled={!props.ready || busy} loading={busy}>
+        {t('organizer.teams.draw.draw')}
+      </Button>
+    </>
+  );
+}
+
 export interface TeamDrawDialogProps {
   tournamentId: string;
   draw: DrawPress;
@@ -144,11 +175,18 @@ export interface TeamDrawDialogProps {
 export function TeamDrawDialog(props: TeamDrawDialogProps) {
   const { t } = useI18n();
   const [weapon, setWeapon] = useState<string | null>(null);
-  const answer = useDrawCandidates(props.tournamentId, weapon);
+  const candidates = useDrawCandidates(props.tournamentId, weapon);
+  const { answer } = candidates;
   const list = answer?.ok ? answer.data : null;
   const draft = useDrawForm(list);
-  const press = useDrawPress(props.draw, props.onDrawn, list, draft.form);
+  const on = { drawn: props.onDrawn, refused: candidates.reload };
+  const press = useDrawPress(props.draw, on, list, draft.form);
   const teams = list ? previewOf(draft.form, list.size).teams : 0;
+  const tooMany = sentIds(draft.form).length > TEAM_DRAW_MAX_PEOPLE;
+  const pick = (next: string) => {
+    draft.resetOrder();
+    setWeapon(next);
+  };
   return (
     <Modal
       open
@@ -158,28 +196,23 @@ export function TeamDrawDialog(props: TeamDrawDialogProps) {
       title={t('organizer.teams.draw.title')}
       description={list?.size ? t('organizer.teams.draw.intro', { size: list.size }) : undefined}
       footer={
-        <>
-          <Button variant="outline" onClick={props.onClose} disabled={press.busy}>
-            {t('actions.cancel')}
-          </Button>
-          <Button
-            onClick={() => void press.send()}
-            disabled={teams < 1 || press.busy}
-            loading={press.busy}
-          >
-            {t('organizer.teams.draw.draw')}
-          </Button>
-        </>
+        <DrawFooter
+          busy={press.busy}
+          ready={teams >= 1 && !tooMany && !candidates.reading}
+          onCancel={props.onClose}
+          onDraw={() => void press.send()}
+          t={t}
+        />
       }
     >
       <div className="space-y-4">
         <Refusals lines={[readRefusal(answer, t), press.refused]} />
         {list && (
           <>
-            <DrawNotice list={list} t={t} />
+            <DrawNotice list={list} tooMany={tooMany} t={t} />
             <div className="flex flex-wrap items-start justify-between gap-4">
               <ModeChoice mode={draft.form.mode} onMode={draft.setMode} t={t} />
-              <WeaponPicker list={list} movedByHand={draft.movedByHand} onPick={setWeapon} t={t} />
+              <WeaponPicker list={list} movedByHand={draft.movedByHand} onPick={pick} t={t} />
             </div>
             <DrawPreview form={draft.form} size={list.size} t={t} />
             <DrawList list={list} draft={draft} t={t} />
@@ -206,7 +239,11 @@ export function useDrawTeams(
     const done = t('organizer.teams.draw.done', { count: answer.teamIds.length });
     const names = leftOut.join(', ');
     const out = leftOut.length ? ` ${t('organizer.teams.draw.leftOut', { names })}` : '';
-    say(successOutcome(`${done}${out}`));
+    // As after a roster save (Call 33): the members with an id have no rating taken.
+    const notRead = answer.ratingsNotRead
+      ? ` ${t('organizer.teams.composition.ratingsNotRead')}`
+      : '';
+    say(successOutcome(`${done}${out}${notRead}`));
   };
   const dialog = open ? (
     <TeamDrawDialog

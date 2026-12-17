@@ -1,5 +1,6 @@
 import { TEAM_OUT_STATUSES } from '@myclash/types/team-out';
 import { acceptableKindsFor, TEAM_RULE_BOUNDS } from '@myclash/types/team-rules';
+import { TEAM_DRAW_MAX_PEOPLE } from '@myclash/types/team-view';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
@@ -117,14 +118,14 @@ export class SetTeamOutDto extends createZodDto(setTeamOutSchema) {}
 
 /**
  * "Draw teams" (slice 5): the people ticked, each once, in the order shown, and the mode: deal that
- * order in a snake, or shuffle it first. 200 at most: a Tournament of the 60-bout cap holds fewer.
+ * order in a snake, or shuffle it first. `TEAM_DRAW_MAX_PEOPLE` at most: the dialog says so first.
  */
 const drawTeamsSchema = z
   .object({
     personIds: z
       .array(z.uuid())
       .min(1)
-      .max(200)
+      .max(TEAM_DRAW_MAX_PEOPLE)
       .refine((ids) => new Set(ids).size === ids.length, 'A Person is ticked twice'),
     mode: z.enum(['order', 'random']),
   })

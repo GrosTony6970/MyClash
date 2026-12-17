@@ -2,7 +2,11 @@
 
 import { useRef } from 'react';
 import type { useI18n } from '@myclash/next-i18n/client';
-import type { DrawCandidate, DrawCandidates } from '@myclash/types/team-view';
+import {
+  TEAM_DRAW_MAX_PEOPLE,
+  type DrawCandidate,
+  type DrawCandidates,
+} from '@myclash/types/team-view';
 import { Button, DataTable, DataTableCell, DataTableHead, DataTableRow } from '@myclash/ui';
 import { previewOf, sentIds, type DrawForm } from '../team-draw-form';
 import type { useDrawForm } from '../useTeamDraw';
@@ -13,7 +17,21 @@ type Translate = ReturnType<typeof useI18n>['t'];
  * The sentence above the list (slice 5): no team size, nobody left to draw, no weapon, or ratings
  * that could not be read. Never a list in name order that looks sorted by rating in silence.
  */
-export function DrawNotice(props: { list: DrawCandidates; t: Translate }) {
+export function DrawNotice(props: { list: DrawCandidates; tooMany: boolean; t: Translate }) {
+  const { list, t } = props;
+  return (
+    <>
+      <ListNotice list={list} t={t} />
+      {props.tooMany && (
+        <p role="status" className="text-sm font-medium text-warning" data-testid="draw-too-many">
+          {t('organizer.teams.draw.tooMany', { max: TEAM_DRAW_MAX_PEOPLE })}
+        </p>
+      )}
+    </>
+  );
+}
+
+function ListNotice(props: { list: DrawCandidates; t: Translate }) {
   const { list, t } = props;
   const key =
     list.size === null
@@ -70,7 +88,11 @@ function CandidateRow(props: RowProps) {
   return (
     <DataTableRow
       draggable
-      onDragStart={props.onDragStart}
+      onDragStart={(e) => {
+        // Firefox starts no drag without data.
+        e.dataTransfer?.setData('text/plain', person.personId);
+        props.onDragStart();
+      }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={props.onDrop}
       data-testid="draw-row"
@@ -109,23 +131,34 @@ function MoveButtons(props: {
   onMove: (to: number) => void;
 }) {
   const { name, at, last, t } = props;
+  const up = useRef<HTMLButtonElement>(null);
+  const down = useRef<HTMLButtonElement>(null);
+  // A move to the top (or the bottom) disables the button pressed, and a disabled button loses the
+  // focus to the page: the row's other button takes it first. The row is keyed by the Person, so
+  // both buttons move with her.
+  const move = (to: number, other: HTMLButtonElement | null) => {
+    if (to === 0 || to === last) other?.focus();
+    props.onMove(to);
+  };
   return (
     <>
       <Button
+        ref={up}
         size="sm"
         variant="ghost"
         disabled={at === 0}
         aria-label={t('organizer.teams.draw.moveUp', { name })}
-        onClick={() => props.onMove(at - 1)}
+        onClick={() => move(at - 1, down.current)}
       >
         ↑
       </Button>
       <Button
+        ref={down}
         size="sm"
         variant="ghost"
         disabled={at === last}
         aria-label={t('organizer.teams.draw.moveDown', { name })}
-        onClick={() => props.onMove(at + 1)}
+        onClick={() => move(at + 1, up.current)}
       >
         ↓
       </Button>

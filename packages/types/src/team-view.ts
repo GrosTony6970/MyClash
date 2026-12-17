@@ -1,6 +1,6 @@
 /**
  * A team of a team Tournament as the API answers it (`GET tournaments/:id/teams`, and the members
- * write `PUT tournaments/:id/teams/:teamId/members`). Types only, on a subpath: it ships to no page
+ * write `PUT tournaments/:id/teams/:teamId/members`). Types, and Team draw's one bound, on a subpath: it ships to no page
  * through the package root.
  *
  * A member is a named Person of the Event: on a numbered Slot (`position`), or a Reserve (no
@@ -91,10 +91,21 @@ export interface DrawCandidates {
   people: DrawCandidate[];
 }
 
-/** Team draw's answer: the new teams, in deal order, and the Persons left over, in order. */
+/**
+ * The most Persons one Team draw takes (the API's body cap): the dialog says so before "Draw" when
+ * more are ticked. Its list holds every Person of the Event, not only the Tournament's.
+ */
+export const TEAM_DRAW_MAX_PEOPLE = 200;
+
+/**
+ * Team draw's answer: the new teams, in deal order, and the Persons left over, in order.
+ * `ratingsNotRead`: under a rating rule, HEMA Ratings could not be read, so the members with an
+ * id have no rating taken (as a roster save's `ratingsNotRead`, Call 33).
+ */
 export interface TeamDrawAnswer {
   teamIds: string[];
   leftOver: string[];
+  ratingsNotRead: boolean;
 }
 
 /**

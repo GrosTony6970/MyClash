@@ -1,5 +1,6 @@
 import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
 import { EVENT_ID, EVENTS_READ } from '../../archived-page.fixtures';
 import {
@@ -65,10 +66,8 @@ const DRAW_READS = {
   [`${CANDIDATES}?weapon=Rapier`]: RAPIER_LIST,
   '/api/v1/weapons?active=true': [{ name: 'Longsword' }, { name: 'Rapier' }],
 };
-const DRAWN = {
-  ok: true,
-  data: { teamIds: ['team-a', 'team-b'], leftOver: ['p-gil'] },
-} as Answer;
+const DRAWN_DATA = { teamIds: ['team-a', 'team-b'], leftOver: ['p-gil'], ratingsNotRead: false };
+const DRAWN = { ok: true, data: DRAWN_DATA } as Answer;
 
 async function openDraw(
   reads: Record<string, unknown> = DRAW_READS,
@@ -87,6 +86,15 @@ async function untick(name: string) {
   const row = rows().find((r) => r.textContent?.includes(name))!;
   await act(async () => row.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
 }
+async function pickWeapon(value: string) {
+  const select = dialog()!.querySelector('select')!;
+  await act(async () => {
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+const candidateReads = () =>
+  vi.mocked(apiRequest).mock.calls.filter(([, path]) => path === CANDIDATES).length;
 async function drag(from: number, to: number) {
   const fire = (row: HTMLElement, type: string) =>
     row.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
@@ -101,7 +109,7 @@ describe('Draw teams', () => {
   it('lists everyone ticked in rating order, and says what the draw makes', async () => {
     await openDraw();
     expect(names()).toEqual(SEVEN.map((p) => p.name));
-    expect(preview()).toBe('7 ticked → 2 teams of 3. 1 stay out: the last of the order.');
+    expect(preview()).toBe('Ticked: 7 → teams of 3: 2. Left out: 1, the last of the order.');
   });
 
   it('sends the order dragged: the third moved to the top is dealt first', async () => {
@@ -128,7 +136,7 @@ describe('Draw teams', () => {
     await untick('Gil Gris');
     const random = dialog()!.querySelector<HTMLInputElement>('input[value="random"]')!;
     await act(async () => random.click());
-    expect(preview()).toBe('6 ticked → 2 teams of 3.');
+    expect(preview()).toBe('Ticked: 6 → teams of 3: 2.');
     await press('Draw', dialog()!);
     expect(sent[0]?.body).toEqual({
       personIds: ['p-yann', 'p-anna', 'p-cleo', 'p-dan', 'p-eve', 'p-fay'],
@@ -140,7 +148,7 @@ describe('Draw teams', () => {
     await openDraw();
     for (const name of ['Cleo Roux', 'Dan Blanc', 'Eve Noir', 'Fay Vert', 'Gil Gris'])
       await untick(name);
-    expect(preview()).toBe('2 ticked → 0 teams of 3. 2 stay out: the last of the order.');
+    expect(preview()).toBe('Ticked: 2 → teams of 3: 0. Left out: 2, the last of the order.');
     expect(drawButton().disabled).toBe(true);
   });
 
@@ -172,16 +180,10 @@ describe('Draw teams', () => {
   it('another weapon after a move asks first; "Keep my order" keeps it, "Sort again" reads it', async () => {
     await openDraw();
     await drag(2, 0);
-    const select = dialog()!.querySelector('select')!;
-    const pick = async (value: string) =>
-      act(async () => {
-        select.value = value;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-    await pick('Rapier');
+    await pickWeapon('Rapier');
     await press('Keep my order', dialog()!);
     expect(names()[0]).toBe('Cleo Roux');
-    await pick('Rapier');
+    await pickWeapon('Rapier');
     await press('Sort again', dialog()!);
     await settle();
     expect(names()).toEqual(RAPIER_LIST.people.map((p) => p.name));
@@ -193,6 +195,48 @@ describe('Draw teams', () => {
       'This tournament has no team size: set it in the tournament settings first.',
     );
     expect(drawButton().disabled).toBe(true);
+  });
+
+  it('another weapon keeps who is unticked; the question takes the focus', async () => {
+    await openDraw();
+    await untick('Gil Gris');
+    await pickWeapon('Rapier');
+    await settle();
+    expect(names()).toEqual(RAPIER_LIST.people.map((p) => p.name));
+    expect(preview()).toBe('Ticked: 6 → teams of 3: 2.');
+    await drag(2, 0);
+    await pickWeapon('Longsword');
+    expect(document.activeElement?.textContent).toBe('Sort again');
+  });
+
+  it('a refused draw reads the list again: a Person may have joined a team meanwhile', async () => {
+    await openDraw(DRAW_READS, refused(409, 'CONFLICT', { reason: 'team_member_elsewhere' }));
+    const reads = candidateReads();
+    await press('Draw', dialog()!);
+    expect(candidateReads()).toBe(reads + 1);
+  });
+
+  it('more than 200 ticked: the sentence, and "Draw" waits', async () => {
+    const many = Array.from({ length: 201 }, (_, i) => person(`p-${i}`, `Person ${i}`, null));
+    await openDraw({ ...DRAW_READS, [CANDIDATES]: { ...LIST, people: many } });
+    expect(dialog()?.textContent).toContain('A draw takes 200 people at most: untick some.');
+    expect(drawButton().disabled).toBe(true);
+    await untick('Person 200');
+    expect(drawButton().disabled).toBe(false);
+  });
+
+  it('a draw whose ratings could not be read says so, as a roster save does', async () => {
+    const notRead = { ok: true, data: { ...DRAWN_DATA, ratingsNotRead: true } } as Answer;
+    await openDraw(DRAW_READS, notRead);
+    await press('Draw', dialog()!);
+    expect(body().textContent).toContain('HEMA Ratings could not be read.');
+  });
+
+  it('"Move up" to the top gives the focus to the row\'s "Move down"', async () => {
+    await openDraw();
+    await press('↑', rows()[1]!);
+    expect(names()[0]).toBe('Yann Petit');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Yann Petit down');
   });
 
   it('is not offered on an archived Event, whose server refuses every write', async () => {
