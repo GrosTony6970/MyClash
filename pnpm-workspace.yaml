@@ -15,24 +15,10 @@ packages:
 # ruling, 2026-10-31).
 
 # pnpm installs no release younger than one day (its default `minimumReleaseAge`, ruling 773):
-# a freshly hijacked release is usually caught within hours. Each entry below is an exception
-# the operator ruled, with its reason; `pnpm install` also appends one here on its own when a
-# range forces a too-new version, so read this list in every dependency diff.
-minimumReleaseAgeExclude:
-  # Ruling 1027 (2026-12-15): Next.js 16.5.2 clears GHSA-7v27-pfr2-q832 (high, a denial of
-  # service through self-hosted image optimization; 16.0.0-16.5.1). Released 18:55 UTC the
-  # same day; the advisory reds the repository-advisory gate on main until the bump. Remove
-  # these lines once 16.5.2 is a day old (2026-12-16 18:55 UTC).
-  - next@16.5.2
-  - '@next/env@16.5.2'
-  - '@next/swc-darwin-arm64@16.5.2'
-  - '@next/swc-darwin-x64@16.5.2'
-  - '@next/swc-linux-arm64-gnu@16.5.2'
-  - '@next/swc-linux-arm64-musl@16.5.2'
-  - '@next/swc-linux-x64-gnu@16.5.2'
-  - '@next/swc-linux-x64-musl@16.5.2'
-  - '@next/swc-win32-arm64-msvc@16.5.2'
-  - '@next/swc-win32-x64-msvc@16.5.2'
+# a freshly hijacked release is usually caught within hours. An exception the operator rules
+# goes in a `minimumReleaseAgeExclude:` list here, with its reason, and leaves once the release
+# is a day old; `pnpm install` also appends one here on its own when a range forces a too-new
+# version, so read this file in every dependency diff.
 
 # Dependency install/postinstall scripts, allowlisted one by one. pnpm blocks
 # every one of these by default (since pnpm 11; pnpm 10 only warned), so an
