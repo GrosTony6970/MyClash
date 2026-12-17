@@ -16,6 +16,7 @@ import {
 } from '../team-refusal';
 import { ratingsNotReadOf, useTeams, type TeamSave } from '../useTeams';
 import { TeamDialog } from './TeamDialog';
+import { useDrawTeams } from './TeamDrawDialog';
 import { TeamOutDialog } from './TeamOutDialog';
 import { TeamsTable } from './TeamsTable';
 
@@ -191,6 +192,7 @@ function TeamsToolbar(props: {
   teams: Pick<ReturnType<typeof useTeams>, 'refreshRatings'>;
   say: Say;
   onAdd: () => void;
+  onDraw: () => void;
 }) {
   const { tournament } = props;
   const { t } = useI18n();
@@ -201,6 +203,9 @@ function TeamsToolbar(props: {
     <div className="flex flex-wrap items-center gap-2">
       <Button size="sm" onClick={props.onAdd}>
         {t('organizer.teams.add')}
+      </Button>
+      <Button size="sm" variant="outline" onClick={props.onDraw}>
+        {t('organizer.teams.draw.open')}
       </Button>
       {rated && (
         <Button
@@ -308,6 +313,7 @@ export function TeamsPanel(props: { tournament: TeamTournament; readOnly: boolea
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const actions = useTeamActions(tournament.id, setOutcome);
   const { teams } = actions;
+  const draw = useDrawTeams(tournament.id, teams, setOutcome);
   // The dialog open: a new team (id null), or the team edited, read from the list each render.
   const [editing, setEditing] = useState<{ teamId: string | null } | null>(null);
   const edited = teams.teams.find((team) => team.id === editing?.teamId) ?? null;
@@ -320,6 +326,7 @@ export function TeamsPanel(props: { tournament: TeamTournament; readOnly: boolea
         teams={teams}
         say={setOutcome}
         onAdd={() => setEditing({ teamId: null })}
+        onDraw={draw.open}
       />
       <TeamsNotices
         teams={teams.teams}
@@ -345,6 +352,7 @@ export function TeamsPanel(props: { tournament: TeamTournament; readOnly: boolea
           refusalOf={actions.refusalOf}
         />
       )}
+      {draw.dialog}
       {actions.confirmDialog}
     </section>
   );

@@ -45,9 +45,14 @@ const TEAM_REFUSALS: RefusalKeys = {
     team_out_switch: 'organizer.teams.refusal.outSwitch',
     // Bring back while the teams still in fill the cap (ruling 1366).
     team_back_full: 'organizer.teams.refusal.backFull',
+    // "Draw teams" (multi-weapon slice 5): the Pools or bracket drawn, the cap.
+    team_draw_drawn: 'organizer.teams.refusal.drawDrawn',
+    team_draw_full: 'organizer.teams.refusal.drawFull',
   },
   code: {
     team_size_required: 'organizer.teams.refusal.sizeRequired',
+    // "Draw teams": the people ticked make no whole team.
+    team_draw_too_few: 'organizer.teams.refusal.drawTooFew',
     // A Pool seat for an out team (`addPoolTeam`, ruling 1338).
     team_is_out: 'organizer.teams.refusal.teamIsOut',
   },

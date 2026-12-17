@@ -4,7 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, type ApiFailure, type ApiResult } from '@myclash/api-client';
 import type { TeamOutAnswer, TeamOutStatus } from '@myclash/types/team-out';
 import type { TeamRuleKind } from '@myclash/types/team-rules';
-import type { TeamMembersAnswer, TeamRatingsRefreshAnswer } from '@myclash/types/team-view';
+import type {
+  TeamDrawAnswer,
+  TeamMembersAnswer,
+  TeamRatingsRefreshAnswer,
+} from '@myclash/types/team-view';
 import { getPublicApiUrl } from '@/lib/api-url';
 import {
   membersBody,
@@ -185,6 +189,9 @@ export function useTeams(tournamentId: string) {
     save: (loaded: Team, form: TeamForm, accept?: TeamRuleKind[]) =>
       saveTeam({ send, write }, loaded, form, accept),
     remove: (teamId: string) => write(`/${teamId}`, { method: 'DELETE' }),
+    /** "Draw teams" (slice 5): the new teams and who is left over, and the list read again. */
+    draw: (body: { personIds: string[]; mode: 'order' | 'random' }) =>
+      send<TeamDrawAnswer>('/draw', { method: 'POST', body }),
     /** "Refresh ratings" (slice 7a, Call 7): its answer, and the list read again. */
     refreshRatings: () => send<TeamRatingsRefreshAnswer>('/refresh-ratings', { method: 'POST' }),
     /** "Accept as it is" (slice 7a, Call 15): the kinds accepted for the roster of now. */

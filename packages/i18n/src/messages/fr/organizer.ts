@@ -356,6 +356,41 @@ export const organizer = {
       outDone: '{name} est sortie du tournoi. Combats de poule déclarés forfaits : {count}.',
       backDone: '{name} est réintégrée. Forfaits de poule annulés : {count}.',
     },
+    // « Tirer les équipes » (multi-armes, tranche 5, D15, D16).
+    draw: {
+      open: 'Tirer les équipes',
+      title: 'Tirer les équipes',
+      intro: 'Cochez les personnes, {size} par équipe.',
+      noSize:
+        "Ce tournoi n'a pas de taille d'équipe : fixez-la d'abord dans les réglages du tournoi.",
+      empty: "Personne à tirer : chaque personne de l'événement est dans une équipe.",
+      noWeapon: "Aucune arme choisie : la liste est dans l'ordre des noms.",
+      notRead: "Les classements n'ont pas pu être lus : la liste est dans l'ordre des noms.",
+      weapon: 'Trier par classement en',
+      noWeaponOption: 'Aucune arme',
+      resetBody:
+        "Trier par {weapon} remet la liste dans l'ordre du classement : vos déplacements sont perdus.",
+      resetYes: 'Trier à nouveau',
+      resetNo: 'Garder mon ordre',
+      modeLegend: 'Comment les équipes sont formées',
+      random: 'Au hasard',
+      byOrder: "Dans l'ordre",
+      preview: '{ticked} cochées → {teams} équipes de {size}.',
+      leftOverOrder: "{count} restent dehors : les dernières de l'ordre.",
+      leftOverRandom: '{count} restent dehors, tirées au hasard.',
+      colOrder: 'N°',
+      colName: 'Nom',
+      colClub: 'Club',
+      colRating: 'Classement',
+      colMove: 'Déplacer',
+      moveUp: 'Monter {name}',
+      moveDown: 'Descendre {name}',
+      draw: 'Tirer',
+      error: 'Impossible de tirer les équipes.',
+      loadError: 'Impossible de lire les personnes à tirer.',
+      done: 'Équipes tirées : {count}.',
+      leftOut: 'Restées dehors : {names}.',
+    },
     refusal: {
       tournamentFull: "Ce tournoi a atteint son nombre maximum d'équipes.",
       nameTaken: 'Une autre équipe de ce tournoi porte ce nom.',
@@ -386,6 +421,10 @@ export const organizer = {
         "Ce tournoi a atteint son nombre maximum d'équipes : augmentez le maximum ou sortez une autre équipe, puis réintégrez celle-ci.",
       forfeitRulesInvalid:
         'Les règles de forfait de ce tournoi sont illisibles. Corrigez son règlement de pénalités, puis appuyez de nouveau.',
+      drawDrawn:
+        'Les poules ou le tableau de ce tournoi sont tirés : on ne peut plus tirer les équipes.',
+      drawFull: "Ces équipes dépassent le nombre maximum d'équipes de ce tournoi.",
+      drawTooFew: 'Les personnes cochées ne forment aucune équipe entière.',
     },
     // L'onglet « Règles d'équipe » des paramètres et la ligne d'après un enregistrement (7a, T9).
     rules: {
