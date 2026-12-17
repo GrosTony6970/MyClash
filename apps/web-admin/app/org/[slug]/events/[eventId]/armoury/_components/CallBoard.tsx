@@ -15,13 +15,14 @@ import {
   type CallSeat,
   type RackLine,
 } from '@myclash/types/armoury';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Translate } from '../armoury-words';
 import { fighterWords, initiativeWords, weaponPressWords } from '../call-rows';
 import { rackNow, turnOf } from '../fighter-turn';
 import type { RollAction } from '../useArmoury';
 import { FighterRoll } from './FighterRoll';
 import { SeatActions } from './SeatActions';
+import { TypedInitiative, TypedWeapon } from './TypedDice';
 
 interface BoardProps {
   call: ArmouryCallView;
@@ -40,19 +41,24 @@ interface BoardProps {
  * Steps 2 and 3 of a call (spec "An Armoury call"): the Fighters in queue order, with their
  * initiative, the faces of their last weapon press and their weapon; a "tied" mark on a tie that
  * stands (plan point 4); the rack, a count below zero in the danger tone; "Roll for everyone",
- * "Fighter by Fighter", "Done", and each row's corrections. A closed call still shows and can be
- * corrected.
+ * "Fighter by Fighter", "Type the dice" (the two columns become fields; typed and rolled rows mix
+ * in one call, spec call 4), "Done", and each row's corrections. A closed call still shows and can
+ * be corrected.
  */
 export function CallBoard(props: BoardProps) {
   const { call, number, onRoll, onClose, t } = props;
+  const [typing, setTyping] = useState(false);
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-foreground">
           {t('organizer.armoury.page.callN', { n: number })}
         </h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <RollButtons {...props} />
+          <Button variant="secondary" aria-pressed={typing} onClick={() => setTyping(!typing)}>
+            {t('organizer.armoury.typed.open')}
+          </Button>
           {call.closedAt === null && <DoneButton onClose={onClose} t={t} />}
         </div>
       </div>
@@ -62,7 +68,7 @@ export function CallBoard(props: BoardProps) {
       {call.seats.length === 0 ? (
         <p className="text-sm text-muted">{t('organizer.armoury.board.empty')}</p>
       ) : (
-        <QueueTable call={call} onRoll={onRoll} t={t} />
+        <QueueTable call={call} typing={typing} onRoll={onRoll} t={t} />
       )}
       <RackList rack={rackNow(call)} t={t} />
     </section>
@@ -103,14 +109,17 @@ function DoneButton({ onClose, t }: { onClose: () => void; t: Translate }) {
 /** The Fighters in queue order, each with her corrections. */
 function QueueTable({
   call,
+  typing,
   onRoll,
   t,
 }: {
   call: ArmouryCallView;
+  typing: boolean;
   onRoll: (action: RollAction) => void;
   t: Translate;
 }) {
   const tied = new Set(tiedSeats(call.seats).map((s) => s.key));
+  const rack = rackNow(call);
   const heads = [
     t('organizer.armoury.board.place'),
     t('organizer.armoury.board.fighter'),
@@ -134,6 +143,7 @@ function QueueTable({
           <QueueRow
             key={seat.key}
             {...{ call, seat, place: place + 1, tied: tied.has(seat.key), onRoll, t }}
+            typed={typing ? rack : null}
           />
         ))}
       </tbody>
@@ -141,12 +151,16 @@ function QueueTable({
   );
 }
 
-/** One Fighter: place, name (and "tied"), team, initiative, last weapon press, weapon. */
+/**
+ * One Fighter: place, name (and "tied"), team, initiative, last weapon press, weapon. While the
+ * organiser types (`typed`: the rack, else null) the initiative and the weapon are fields.
+ */
 function QueueRow({
   call,
   seat,
   place,
   tied,
+  typed,
   onRoll,
   t,
 }: {
@@ -154,6 +168,7 @@ function QueueRow({
   seat: CallSeat;
   place: number;
   tied: boolean;
+  typed: readonly RackLine[] | null;
   onRoll: (action: RollAction) => void;
   t: Translate;
 }) {
@@ -161,23 +176,44 @@ function QueueRow({
     <DataTableRow data-testid="call-row">
       <DataTableCell>{place}</DataTableCell>
       <DataTableCell>
-        <span className="inline-flex items-center gap-2">
-          {fighterWords(seat, t)}
-          {tied && (
-            <StatusBadge semantic="paused" size="sm">
-              {t('organizer.armoury.board.tied')}
-            </StatusBadge>
-          )}
-        </span>
+        <FighterName {...{ seat, tied, t }} />
       </DataTableCell>
       <DataTableCell>{seat.teamName}</DataTableCell>
-      <DataTableCell>{initiativeWords(seat, t)}</DataTableCell>
-      <DataTableCell>{weaponPressWords(call.rolls, seat, call.stock, t)}</DataTableCell>
-      <DataTableCell>{seat.weapon}</DataTableCell>
       <DataTableCell>
-        <SeatActions seat={seat} seats={call.seats} stock={call.stock} onRoll={onRoll} t={t} />
+        {typed ? <TypedInitiative {...{ seat, onRoll, t }} /> : initiativeWords(seat, t)}
+      </DataTableCell>
+      <DataTableCell>{weaponPressWords(call.rolls, seat, call.stock, t)}</DataTableCell>
+      <DataTableCell>
+        {typed ? (
+          // A weapon saved comes back on her row: the list starts from it again.
+          <TypedWeapon key={seat.weapon} {...{ seat, onRoll, t }} stock={call.stock} rack={typed} />
+        ) : (
+          seat.weapon
+        )}
+      </DataTableCell>
+      <DataTableCell>
+        <SeatActions
+          {...{ seat, onRoll, t }}
+          seats={call.seats}
+          stock={call.stock}
+          rolls={call.rolls}
+        />
       </DataTableCell>
     </DataTableRow>
+  );
+}
+
+/** "Anna (1)", and the "tied" mark while her tie stands. */
+function FighterName({ seat, tied, t }: { seat: CallSeat; tied: boolean; t: Translate }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      {fighterWords(seat, t)}
+      {tied && (
+        <StatusBadge semantic="paused" size="sm">
+          {t('organizer.armoury.board.tied')}
+        </StatusBadge>
+      )}
+    </span>
   );
 }
 

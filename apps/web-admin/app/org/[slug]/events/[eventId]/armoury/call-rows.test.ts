@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createTranslator, en, fr } from '@myclash/i18n';
 import type { CallRoll, CallSeat } from '@myclash/types/armoury';
-import { fighterWords, initiativeWords, lastWeaponPress, weaponPressWords } from './call-rows';
+import {
+  faceOf,
+  fighterWords,
+  initiativeRolls,
+  initiativeWords,
+  lastWeaponPress,
+  weaponPressWords,
+} from './call-rows';
 
 /**
  * The words of a call's row (spec "An Armoury call"): Lyon A's number 3 has no name. The stock is
@@ -57,6 +64,38 @@ describe('initiativeWords', () => {
     expect(initiativeWords(seat({ initiative: [19] }), tEn)).toBe('19');
     expect(initiativeWords(seat({ initiative: [14, 11, 6] }), tEn)).toBe('14 · again 11 · again 6');
     expect(initiativeWords(seat({ initiative: [14, 11] }), tFr)).toBe('14 · relance 11');
+  });
+});
+
+describe('faceOf: a typed initiative face (call 6)', () => {
+  it('1 to 20 is a face; 0, 21, 14.5, a blank and a word are none', () => {
+    expect(['1', ' 14 ', '20'].map(faceOf)).toEqual([1, 14, 20]);
+    expect(['0', '21', '14.5', '', '  ', 'x', '-3'].map(faceOf)).toEqual(Array(7).fill(null));
+  });
+});
+
+describe('initiativeRolls (ruling 1423)', () => {
+  it('her initiative rolls in order, each with its seq and its face through its latest fix', () => {
+    const rolls = [
+      roll({ seq: 1, kind: 'initiative', face: 14, faces: 20 }),
+      roll({ seq: 2, kind: 'initiative', face: 9, faces: 20, number: 1 }),
+      roll({ seq: 3, kind: 'initiative', face: 11, faces: 20 }),
+      roll({ seq: 5, kind: 'initiative_fix', fixesSeq: 1, face: 18 }),
+      roll({ seq: 4, kind: 'initiative_fix', fixesSeq: 1, face: 17 }),
+      roll({ seq: 6, kind: 'weapon', face: 2 }),
+    ];
+    expect(initiativeRolls(rolls, seat())).toEqual([
+      { seq: 1, face: 18 },
+      { seq: 3, face: 11 },
+    ]);
+  });
+
+  it('a fix of another Fighter’s roll is not hers', () => {
+    const rolls = [
+      roll({ seq: 1, kind: 'initiative', face: 14, faces: 20 }),
+      roll({ seq: 2, kind: 'initiative_fix', fixesSeq: 1, face: 3, number: 1 }),
+    ];
+    expect(initiativeRolls(rolls, seat())).toEqual([{ seq: 1, face: 14 }]);
   });
 });
 

@@ -213,7 +213,8 @@ describe('the corrections of a row (call 5)', () => {
     const row = [...body().querySelectorAll<HTMLElement>('[data-testid="call-row"]')].find((r) =>
       r.textContent?.includes('Number 3'),
     )!;
-    expect(buttons(row).map((b) => b.textContent)).toEqual(['Set by hand']);
+    // No weapon: no "Roll again", no "Exchange"; she rolled, so "Fix" (ruling 1423).
+    expect(buttons(row).map((b) => b.textContent)).toEqual(['Set by hand', 'Fix']);
     await press('Set by hand', row);
     const dialog = body().querySelector<HTMLElement>('[role="dialog"]')!;
     const select = dialog.querySelector('select')!;

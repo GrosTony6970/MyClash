@@ -14,10 +14,12 @@ export interface SeatRef {
   number: number;
 }
 
-/** What one press asks: this page's kinds (typed dice and fixes come with Task 4.2). */
+/** What one press asks (`RollDto`'s kinds). */
 export type RollAction =
   | { kind: 'initiative'; seats: 'all' | [SeatRef] }
   | { kind: 'weapon'; seats: 'all' | [SeatRef] }
+  | { kind: 'typed-initiative'; seat: SeatRef; face: number }
+  | { kind: 'fix-initiative'; seat: SeatRef; seq: number; face: number }
   | { kind: 'set'; seat: SeatRef; weapon: string }
   | { kind: 'exchange'; seats: [SeatRef, SeatRef] };
 

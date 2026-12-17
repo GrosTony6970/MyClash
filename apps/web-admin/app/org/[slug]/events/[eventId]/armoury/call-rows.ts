@@ -1,4 +1,9 @@
-import type { ArmouryWeapon, CallRoll, CallSeat } from '@myclash/types/armoury';
+import {
+  INITIATIVE_FACES,
+  type ArmouryWeapon,
+  type CallRoll,
+  type CallSeat,
+} from '@myclash/types/armoury';
 import type { Translate } from './armoury-words';
 
 /** The rows that give or take a weapon. */
@@ -21,6 +26,32 @@ export function fighterWords(seat: CallSeat, t: Translate): string {
 /** Her initiative faces, each after the first said as a roll again: "14 · again 11"; '' for none. */
 export function initiativeWords(seat: CallSeat, t: Translate): string {
   return againWords(seat.initiative.map(String), 'organizer.armoury.board.again', t);
+}
+
+/**
+ * Her initiative rolls in roll order, each with its `seq` (what a fix names) and its face through
+ * its latest fix (ruling 1423), as the API reads `CallSeat.initiative`.
+ */
+export function initiativeRolls(
+  rolls: readonly CallRoll[],
+  seat: CallSeat,
+): { seq: number; face: number }[] {
+  const own = ownRows(rolls, seat);
+  const fixed = new Map<number, number>();
+  for (const fix of own.filter((r) => r.kind === 'initiative_fix')) {
+    // A fix row always names a roll and a face (migration 0325).
+    fixed.set(fix.fixesSeq!, fix.face!);
+  }
+  return own
+    .filter((r) => r.kind === 'initiative')
+    .map((r) => ({ seq: r.seq, face: fixed.get(r.seq) ?? r.face! }));
+}
+
+/** A typed initiative face: a whole number of 1 to 20, else null (the field says why). */
+export function faceOf(text: string): number | null {
+  // A blank reads as 0: below 1, refused with the rest.
+  const face = Number(text.trim());
+  return Number.isInteger(face) && face >= 1 && face <= INITIATIVE_FACES ? face : null;
 }
 
 /** The faces of a list in order, each after the first joined by `key`; '' for none. */

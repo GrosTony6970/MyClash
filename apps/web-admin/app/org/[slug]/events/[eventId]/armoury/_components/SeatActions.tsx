@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import { Button, Modal } from '@myclash/ui';
-import type { ArmouryWeapon, CallSeat } from '@myclash/types/armoury';
+import type { ArmouryWeapon, CallRoll, CallSeat } from '@myclash/types/armoury';
 import type { Translate } from '../armoury-words';
 import { fighterWords } from '../call-rows';
 import type { RollAction, SeatRef } from '../useArmoury';
+import { FixInitiative } from './FixInitiative';
 
 const refOf = ({ matchId, teamId, number }: CallSeat): SeatRef => ({ matchId, teamId, number });
 
@@ -16,18 +17,22 @@ interface ActionProps {
 }
 
 /**
- * A row's corrections (spec call 5; rulings 1409, 1420): "Roll again" (her weapon back on the rack
- * first) and "Exchange" with another Fighter of the call, once she holds a weapon; "Set by hand" on
- * every row, a type of the stock, kept even past its count (the rack then shows it below zero).
+ * A row's corrections (spec call 5; rulings 1409, 1420, 1423): "Roll again" (her weapon back on
+ * the rack first) and "Exchange" with another Fighter of the call, once she holds a weapon; "Set
+ * by hand" on every row, a type of the stock, kept even past its count (the rack then shows it
+ * below zero); "Fix" once she has an initiative face.
  */
 export function SeatActions({
   seats,
   stock,
+  rolls,
   ...props
 }: ActionProps & {
   /** The call's Fighters: the ones with a weapon can exchange with her. */
   seats: readonly CallSeat[];
   stock: readonly ArmouryWeapon[];
+  /** The call's rolls: "Fix" names the roll it corrects. */
+  rolls: readonly CallRoll[];
 }) {
   const { seat, onRoll, t } = props;
   return (
@@ -45,6 +50,7 @@ export function SeatActions({
         </>
       )}
       <SetButton {...props} stock={stock} />
+      {seat.initiative.length > 0 && <FixInitiative {...props} rolls={rolls} />}
     </div>
   );
 }

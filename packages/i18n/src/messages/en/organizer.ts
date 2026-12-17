@@ -591,6 +591,29 @@ export const organizer = {
       back: 'Back to the list',
       done: 'Nothing is left to roll in this call.',
     },
+    // "Type the dice": the organiser types what the real dice said.
+    typed: {
+      open: 'Type the dice',
+      range: 'A 20-sided dice gives 1 to 20.',
+      initiativeOf: 'Next initiative face of {name}',
+      saveInitiative: 'Save the initiative of {name}',
+      weaponOf: 'Weapon of {name}',
+      saveWeapon: 'Save the weapon of {name}',
+      noWeapon: 'No weapon',
+      // A weapon given past its count (call 6): kept, and said.
+      over: '{weapon}: more than the rack holds',
+    },
+    // "Fix": a face typed wrong, corrected (ruling 1423).
+    fix: {
+      button: 'Fix',
+      title: 'Fix the initiative of {name}',
+      help: 'Correct one face. The history keeps both, and the queue sorts again.',
+      first: '1st roll',
+      again: 'again',
+      faceOf: '{roll}: face',
+      saveFace: 'Save {roll}',
+      weaponStays: 'Her weapon stays. Roll again, Exchange or Set by hand changes it.',
+    },
     seat: {
       rollAgain: 'Roll again',
       exchange: 'Exchange',
