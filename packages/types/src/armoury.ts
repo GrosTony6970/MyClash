@@ -41,12 +41,18 @@ export function armouryOf(raw: unknown): ArmouryWeapon[] | null {
   return list;
 }
 
+/** A name as stored: trimmed, inner spaces collapsed to one. */
+export function armouryName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ');
+}
+
 /**
- * Trimmed, inner spaces collapsed, lower case: the key two names are compared by. The database
- * compares with the same rule: `lower(regexp_replace(btrim(x), '\s+', ' ', 'g'))`.
+ * The key two names are compared by: `armouryName`, lower case. No database function compares
+ * names yet; the roll's function (the call's slice) must use this rule, and a test must pin the
+ * two together (SQL's `btrim` takes spaces only, where `trim()` and `\s` take tabs too).
  */
 export function armouryKey(name: string): string {
-  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+  return armouryName(name).toLowerCase();
 }
 
 export type ArmouryRefusalCode =

@@ -509,9 +509,9 @@ export const organizer = {
       weapons: '{n} weapons',
       refusal: {
         empty: 'Add at least one weapon, or switch the Armoury off.',
-        tooManyTypes: 'An Armoury holds 20 weapon types at most.',
-        name: 'Weapon {row}: a name has 1 to 60 characters.',
-        count: 'Weapon {row}: the count is a whole number from 1 to 99.',
+        tooManyTypes: 'An Armoury holds {types} weapon types at most.',
+        name: 'Weapon {row}: a name has 1 to {name} characters.',
+        count: 'Weapon {row}: the count is a whole number from 1 to {count}.',
         duplicate: 'Weapon {row} is already in the Armoury.',
         withSeatWeapons:
           'This tournament has a weapon per seat now. Remove it to use the Armoury, or switch the Armoury off.',

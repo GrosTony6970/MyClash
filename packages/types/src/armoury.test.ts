@@ -4,6 +4,7 @@ import {
   ARMOURY_NAME_MAX,
   ARMOURY_TYPES_MAX,
   armouryKey,
+  armouryName,
   armouryOf,
   armouryRefusal,
   type ArmouryWeapon,
@@ -35,6 +36,12 @@ describe('armouryOf', () => {
         null,
       ]),
     ).toEqual([{ name: 'Rapier', count: 2 }]);
+  });
+});
+
+describe('armouryName', () => {
+  it('trims and collapses inner spaces, keeping the case', () => {
+    expect(armouryName('  Sidesword  +   Rotella ')).toBe('Sidesword + Rotella');
   });
 });
 

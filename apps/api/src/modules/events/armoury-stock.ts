@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import {
+  armouryName,
   armouryOf,
   armouryRefusal,
   type ArmouryRefusalCode,
@@ -32,10 +33,7 @@ export async function armouryColumnOf(
 ): Promise<Record<string, unknown>> {
   if (body.armoury === undefined) return {};
   if (body.armoury === null) return { armoury: null };
-  const list = body.armoury.map(({ name, count }) => ({
-    name: name.trim().replace(/\s+/g, ' '),
-    count,
-  }));
+  const list = body.armoury.map(({ name, count }) => ({ name: armouryName(name), count }));
   const refusal = armouryRefusal(list);
   if (refusal) throw armouryRefused(refusal.code, refusal.index);
   const names = await catalogWeaponNames(

@@ -1,5 +1,8 @@
 import type { ApiFailure } from '@myclash/api-client';
 import {
+  ARMOURY_COUNT_MAX,
+  ARMOURY_NAME_MAX,
+  ARMOURY_TYPES_MAX,
   armouryRefusal,
   type ArmouryRefusalCode,
   type ArmouryWeapon,
@@ -29,19 +32,21 @@ export const armouryFormOf = (stored: readonly ArmouryWeapon[] | null): ArmouryF
 /** A new row: no name, no count. */
 export const blankArmouryRow = (): ArmouryRow => ({ name: '', count: '' });
 
+const isBlank = (row: ArmouryRow) => row.name.trim() === '' && row.count.trim() === '';
+
 /**
- * The list a Save sends: null when off; else each row with its name trimmed and its count as a
- * number, a row left blank (no name, no count) dropped, so an Armoury switched on and left empty
- * is the empty list `armouryRefusal` words.
+ * The list a Save sends: null when off; the empty list when every row is blank (no name, no
+ * count), so an Armoury switched on and left empty is `armoury_empty`; else EVERY row, its name
+ * trimmed and its count as a number, so a refusal's index is the row the organiser sees (a blank
+ * row among others is refused by its own number).
  */
 export function armouryOfForm(form: ArmouryForm): ArmouryWeapon[] | null {
   if (form === null) return null;
-  return form
-    .filter((row) => row.name.trim() !== '' || row.count.trim() !== '')
-    .map((row) => ({
-      name: row.name.trim(),
-      count: row.count.trim() === '' ? Number.NaN : Number(row.count),
-    }));
+  if (form.every(isBlank)) return [];
+  return form.map((row) => ({
+    name: row.name.trim(),
+    count: row.count.trim() === '' ? Number.NaN : Number(row.count),
+  }));
 }
 
 /** The line under the rows, "3 types, 9 weapons": the rows that hold a name and a whole count. */
@@ -70,9 +75,14 @@ const REFUSAL: Record<ArmouryRefusalCode, string> = {
   armoury_duplicate: 'organizer.armoury.stock.refusal.duplicate',
 };
 
-/** A refusal in words: its row by number (from 1). */
+/** A refusal in words: its row by number (from 1), and the limits from their one owner. */
 const refusalWords = (code: ArmouryRefusalCode, index: number, t: Translate) =>
-  t(REFUSAL[code], { row: index + 1 });
+  t(REFUSAL[code], {
+    row: index + 1,
+    types: ARMOURY_TYPES_MAX,
+    name: ARMOURY_NAME_MAX,
+    count: ARMOURY_COUNT_MAX,
+  });
 
 /** What is wrong with a list a Save is about to send, in words; null when it fits. */
 export function armouryIssueOf(list: readonly ArmouryWeapon[], t: Translate): string | null {

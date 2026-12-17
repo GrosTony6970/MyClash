@@ -517,9 +517,9 @@ export const organizer = {
       weapons: '{n} armes',
       refusal: {
         empty: "Ajoutez au moins une arme, ou désactivez l'armurerie.",
-        tooManyTypes: "Une armurerie compte 20 types d'armes au plus.",
-        name: 'Arme {row} : un nom compte de 1 à 60 caractères.',
-        count: 'Arme {row} : le nombre est un entier de 1 à 99.',
+        tooManyTypes: "Une armurerie compte {types} types d'armes au plus.",
+        name: 'Arme {row} : un nom compte de 1 à {name} caractères.',
+        count: 'Arme {row} : le nombre est un entier de 1 à {count}.',
         duplicate: "L'arme {row} est déjà dans l'armurerie.",
         withSeatWeapons:
           "Ce tournoi a maintenant une arme par place. Retirez-la pour utiliser l'armurerie, ou désactivez l'armurerie.",

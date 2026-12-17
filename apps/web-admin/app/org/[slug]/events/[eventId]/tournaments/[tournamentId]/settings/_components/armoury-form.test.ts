@@ -23,7 +23,7 @@ describe('the rows and the list a Save sends', () => {
     expect(armouryFormOf(null)).toBeNull();
   });
 
-  it('sends null when off, trims the names, and drops a row left blank', () => {
+  it('sends null when off, trims the names, and keeps every row in its place', () => {
     expect(armouryOfForm(null)).toBeNull();
     expect(
       armouryOfForm([
@@ -33,12 +33,34 @@ describe('the rows and the list a Save sends', () => {
       ]),
     ).toEqual([
       { name: 'Rapier', count: 2 },
+      { name: '', count: Number.NaN },
       { name: 'Sabre', count: Number.NaN },
     ]);
   });
 
   it('turns an Armoury switched on and left blank into the empty list', () => {
     expect(armouryOfForm([{ name: '', count: '' }])).toEqual([]);
+    expect(
+      armouryOfForm([
+        { name: '', count: '' },
+        { name: ' ', count: '' },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('names the row on screen: a blank row among others is refused by its own number', () => {
+    const list = armouryOfForm([
+      { name: 'Longsword', count: '4' },
+      { name: '', count: '' },
+      { name: 'longsword', count: '1' },
+    ])!;
+    expect(armouryIssueOf(list, tEn)).toBe('Weapon 2: a name has 1 to 60 characters.');
+    const fixed = armouryOfForm([
+      { name: 'Longsword', count: '4' },
+      { name: 'Rapier', count: '2' },
+      { name: 'longsword', count: '1' },
+    ])!;
+    expect(armouryIssueOf(fixed, tEn)).toBe('Weapon 3 is already in the Armoury.');
   });
 });
 
