@@ -243,6 +243,65 @@ a.mc-cell:hover {
   overflow-wrap: anywhere;
 }
 
+/* A cell's tone (slice 3d): its figure and a top rule in the tone's colour */
+.mc-tone-ok {
+  --mc-tone: var(--color-ok);
+}
+.mc-tone-warn {
+  --mc-tone: var(--color-warn);
+}
+.mc-tone-bad {
+  --mc-tone: var(--color-bad);
+}
+.mc-cell:is(.mc-tone-ok, .mc-tone-warn, .mc-tone-bad) {
+  box-shadow:
+    inset 0 3px 0 var(--mc-tone),
+    inset -1px -1px 0 var(--color-border-line);
+}
+.mc-cell:is(.mc-tone-ok, .mc-tone-warn, .mc-tone-bad) .mc-big {
+  color: var(--mc-tone);
+}
+/* The empty drawing that sets a cell's tone takes no room in the cell's grid */
+.mc-cell > :is([data-draw='tile-tone'], [data-draw='cve-tone']) {
+  display: none;
+}
+/* The disk's bar: filled to the percentage, in its own tone */
+.mc-meter {
+  display: block;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-fg-muted) 20%, transparent);
+}
+.mc-meter > span {
+  display: block;
+  height: 100%;
+  background: var(--mc-tone, var(--color-fg-muted));
+}
+
+/* The general health badge: the word in a large pill, then the reasons */
+.mc-health {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cds-gap-sm) var(--cds-gap-md);
+  margin-top: var(--cds-gap-lg);
+  padding: var(--cds-pad-md) var(--cds-pad-lg);
+  border: 1px solid var(--color-border-line);
+  border-radius: var(--cds-radius);
+  background: var(--color-panel);
+}
+.mc-health > .mc-pill {
+  padding: 2px 14px;
+  font-size: var(--cds-font-size-body);
+  font-weight: 700;
+}
+.mc-health-why {
+  min-width: 0;
+  color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
+}
+
 /* Bands: one sentence the data picks */
 .mc-band {
   padding: var(--cds-pad-md) var(--cds-pad-lg);

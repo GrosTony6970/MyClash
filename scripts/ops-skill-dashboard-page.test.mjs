@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { describe, it } from 'node:test';
+import { JSDOM } from 'jsdom';
 import {
   CVE,
   DIR,
@@ -50,6 +51,24 @@ describe('the page, run as the type runs it', () => {
     );
     assert.deepEqual(
       [...draws.keys()].filter((d) => !marked.has(d)),
+      [],
+    );
+  });
+
+  // The type's one-writer rule: it never calls a drawing inside another, and stores a drawing
+  // with at most a dash in it (slice 3d's first draft broke the first and blanked seven cells).
+  it('nests no drawing inside another, and stores each one empty or with a dash', () => {
+    const { document } = open();
+    const marked = [...document.querySelectorAll('[data-draw]')];
+    assert.deepEqual(
+      marked.filter((el) => el.parentElement.closest('[data-draw]')).map((el) => el.dataset.draw),
+      [],
+    );
+    const stored = new JSDOM(HTML).window.document;
+    assert.deepEqual(
+      [...stored.querySelectorAll('[data-draw]')]
+        .filter((el) => el.children.length > 0 || !['', '—'].includes(el.textContent.trim()))
+        .map((el) => el.dataset.draw),
       [],
     );
   });

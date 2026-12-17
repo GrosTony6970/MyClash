@@ -4361,7 +4361,10 @@ and its boxes show what the run already reads. Ruling 1031, the same day: the Ba
 reads "no copy" (orange) when the last backup succeeded but left no copy in the bucket. Rulings
 1032 and 1033, 2026-12-17 (slice 3c, in the spec): the morning run reads the operator's UptimeRobot
 status page feed and the dashboard draws its own Uptime page; "Check now" opens the ops routine on
-claude.ai and the page waits for the new snapshot with a progress bar.
+claude.ai and the page waits for the new snapshot with a progress bar. Rulings 1034 and 1035, the
+same day (slice 3d, in the spec): a general health badge above the Overview's cells says down,
+degraded or healthy from what the page already colours, the CVE watch left out; each cell's figure
+wears its own tone (the disk by the server's own limits, with a bar), Deploy none.
 
 ### Rulings — operator, 2026-12-13 and 2026-12-17: the multi-weapon team Tournament (the armoury)
 

@@ -1136,3 +1136,112 @@ click, with two minutes of slack for the run's clock (`CHECK_CLOCK_SLACK_MS`).
 - Live: the operator opens Uptime (wide and narrow) after the next run; then presses "Check now",
   "Run now" in the new tab, and sees the bar end on "A new snapshot". `check` and `runs` hold no
   fault.
+- Live, the run of 2026-12-17 12:45 UTC (started from the session, at the operator's request):
+  done in 63 seconds, `uptime.read` `ok`, 2 monitors up, 90 days each; the outside view reached all
+  8 public names, the bare `myclash.fr` included.
+
+## Slice 3d — colours on the Overview and a general health badge (design)
+
+### Why (slice 3d)
+
+On 2026-12-17 the operator looked at the Overview and asked for "a bit of color": success in green,
+a colour scale for the disk, and so on. He also asked for a badge above the cells that says whether
+the system is healthy, degraded or down.
+
+### Rulings (slice 3d)
+
+| Ruling | Story                                                                                                                                                                                 | Ruling                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1034   | Three words for the whole system. Offered: a rule from what the page already colours. The CVE watch runs on Mondays and holds no key to the server; a CVE to handle is not an outage. | **Down** when the run could not reach the server, a public name does not answer from outside, a container is crashed, or the API's health says critical. **Degraded** when anything else is orange or red: a problem waiting, a health warning, a certificate under its minimum, a failed backup, a monitor down on UptimeRobot. **Healthy** otherwise. **The CVE watch is left out.**                                                                                |
+| 1035   | The cells of the Overview are all one colour. Offered: each cell from the figure's own rule; the disk by fixed steps or by the server's own limits.                                   | **Each cell's figure wears its tone:** Attention orange above 0; Containers red when one is crashed (the map's tone); Storage by the server's own disk limits (`diskWarnPct`, `diskCritPct`), with a thin bar that fills to the percentage in the same colour; PostgreSQL by the database's status; Backups by its word (success green, failed red, no copy orange); Certificates red under the minimum; Security red above 0 to handle. **Deploy stays uncoloured.** |
+
+### Design (slice 3d)
+
+**A. The figures the rule reads.** The `overview` calc gains three words from the snapshot:
+`diskStatus` (`health.disk.status`, which the API derives from its own limits), `dbStatus`
+(`health.database.status`) and `internet` (the Internet box's word, `internetState`). Nothing new is
+read on the server: the snapshot already holds them.
+
+**B. The cells' tones: one calc, `tiles`.** From `overview` and `mapBoxes`, one row of tones:
+
+| Cell         | Tone                                                                                                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Attention    | orange above 0 problems, green at 0                                                                                                                                                  |
+| Containers   | red when a service box of the map is red (crashed, unhealthy or missing, and not healed by the run), orange when one is starting, else green; none when the containers were not read |
+| Storage      | `WORD_TONE[diskStatus]`: healthy green, warning orange, critical red; none when unread                                                                                               |
+| PostgreSQL   | `WORD_TONE[dbStatus]`, the same way                                                                                                                                                  |
+| Backups      | `WORD_TONE[backupStatus]`: success green, failed red, no copy orange; `none` and `unread` none                                                                                       |
+| Certificates | red under the minimum, else green; none when either figure is missing                                                                                                                |
+| Security     | red above 0 to handle, else green; drawn from `cveSummary` alone, so a failed CVE analysis blanks only this cell (as its badge)                                                      |
+| Deploy       | none                                                                                                                                                                                 |
+
+A cell's big figure and a top rule take its tone's colour. The type never calls a drawing inside
+another, so the cell itself is no drawing: it holds an empty `tile-tone` drawing that sets the
+cell's class (`mc-tone-ok`, `-warn`, `-bad`; CSS by tokens). Under the disk figure a thin bar,
+stored empty, fills to the percentage in the same colour; it is `aria-hidden`, since the figure says
+it.
+
+**C. The badge: one calc, `general`.** From `overview`, `tiles`, `health` and `uptimeCounts` it
+returns `{ state, reasons }`, the reasons in plain words, the first that apply:
+
+- **down**, any of: the round ended `unreachable`, `door-down` or `key-store-down` (the platform,
+  the API or its key table did not answer); `internet` is `failing`; the Containers cell is red; a
+  health part other than Containers is `critical`.
+- **degraded**, any of: the Attention, Containers (starting), Backups or Certificates cell is orange
+  or red; a health part other than Containers is orange or red (`warning`, `unavailable`, `failing`);
+  `uptimeCounts.down` above 0; `internet` is `warning` (the names point at different servers); the
+  round did not end `done`; the health, containers, backups or certificates read failed ("not
+  read: …").
+- **healthy** otherwise. With no snapshot, no word: a sentence says there is none, or that it could
+  not be loaded.
+
+The badge sits between the Event band and the cells: the label "General health", the word in a large
+pill of its tone, then the reasons ("2 problems waiting · Disk: warning"). The label and the fixed
+sentences ("Nothing orange or red; the CVE watch is not counted.", no snapshot, could not be loaded)
+are in the HTML; the reasons' drawing shows the one that applies, as the Event band does.
+
+### My calls (slice 3d)
+
+1. **The containers come from the map, not from the API's Containers part.** The API reads them
+   before the run's repairs; the map counts a healed repair as healed and a stop on purpose as no
+   problem. So a worker the run restarted does not make the badge say "down". The API's
+   `critical` counts for every other part (database, Redis, queues, disk, photo storage).
+2. **A round that ended `refused`, `slow` or with no end line is degraded, not down**: the server
+   answered. The badge counts it itself, as the run's own problem list may be missing.
+3. **`unavailable` (a part the API could not read) is degraded, not down**, as the API ranks it
+   below `warning`.
+4. **Green at 0 problems and 0 CVE to handle.** Success in green, as asked.
+5. **No colour from an unknown**: an unread part, `none` and `not_configured` leave the figure in
+   its own colour; the badge counts only what is orange or red.
+6. **The other health parts are as the API read them, before the repairs.** A disk the run pruned
+   still shows its morning figure until the next run; only the containers know their repair.
+7. **The badge reads what the Overview reads.** A container that is not on the map (outside
+   `topology.json`) and a certificate the Certificates page marks unreachable or `expiringSoon`
+   without being under the minimum do not move it, as they do not move the Overview's cells.
+
+### After the review (slice 3d)
+
+The whole-slice review found one BLOCKER, fixed before the commit. The first draft put the tone
+drawing on each cell, around the figures' own drawings; the type never calls a drawing inside
+another (its `one-writer.md`), so on the live page every figure of seven cells would have stayed
+"—". The tests missed it: the harness called every drawing. Now the harness skips a drawing inside
+another, as the type does, and the page test checks that no drawing nests in another and that each
+is stored empty or with a dash. The badge's label and fixed sentences moved into the HTML (the same
+file: text known as it is written is in the HTML). Also fixed: a failed read made the badge say
+"Healthy" (now degraded, "not read: …"), the crash reason names "missing" too, and the bar's clamp
+and the failed-read cells have tests.
+
+### Verification (slice 3d)
+
+- A new `scripts/ops-skill-dashboard-health.test.mjs` through the shared harness, over the fixture
+  round changed one field at a time: each cell's tone (Attention 0 and above, a crashed and a healed
+  container, a starting one, the disk healthy/warning/critical and its bar's width and tone, the
+  database, each backup word, a certificate under its minimum, the CVE count and a failed CVE load,
+  Deploy never toned); the badge's state for each down cause, each degraded cause, the healthy case
+  and the CVE left out, with its reasons; a failed read; no word with no snapshot.
+- `ops-skill-dashboard-page.test.mjs`: no drawing inside another, each stored empty or with a dash;
+  the harness calls no drawing inside another.
+- Each test seen red with its guard broken, the same number of tests collected: 43 of 45 seeded
+  breaks. The two green ones: the harness's skip shows only with a nested drawing (the break that
+  nests one goes red through it), and mapping `unknown` to no tone was dead code, removed.
+- Live: the operator opens the Overview after the next run (wide and narrow).

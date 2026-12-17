@@ -97,10 +97,13 @@ function fakeDash(window, datasets) {
       return { status: 'error', data: [], message: error.message };
     }
   };
-  /** Each drawing of that name on the open page, as the type runs it; a throw is kept. */
+  /**
+   * Each drawing of that name on the open page, as the type runs it; a throw is kept. The type
+   * never calls a drawing inside another (its `one-writer.md`), so neither does this.
+   */
   const redraw = (name) => {
     for (const el of window.document.querySelectorAll(`[data-draw="${name}"]`)) {
-      if (el.closest('[hidden]')) continue;
+      if (el.closest('[hidden]') || el.parentElement?.closest('[data-draw]')) continue;
       try {
         draws.get(name)(el);
       } catch (error) {
