@@ -1,9 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
-import { hit } from './_pad';
-import { readBout } from './_survivor';
-import { clock, halt, openOnceOnline, primary, swapWindow } from './_swap';
+import { clockMs, hit } from './_pad';
+import { expectGold, readBout, tapHit } from './_survivor';
+import { clock, halt, openOnceOnline, primary, resumeAsksNothing, swapWindow } from './_swap';
 import * as lineUp from './_line-up';
 import { aLyonBout, LYON, readFormat } from './_multi-weapon';
 
@@ -31,11 +31,16 @@ const TEAM_TOURNAMENT = ['1', 'true', 'yes'].includes(
 const THREE_SECONDS = { timeLimitsSeconds: { pool: 3, bracket: 3, finals: 3 } };
 
 /**
- * The first button of `corner`'s column whose text holds `label`. In full mode an afterblow button
- * shows two pills, `+2` and `+1`, not its `2-1` label: `+2` picks it, as the other is `+1 +1`.
+ * The afterblow 2-1 of `corner`, tapped on the pad. In full mode an afterblow button shows two
+ * pills, `+2` and `+1`, not its `2-1` label: `+2` picks it, as the other button is `+1 +1`.
  */
-const tap = (page: Page, corner: lineUp.Corner, testId: string, label: string) =>
-  lineUp.scoringColumn(page, corner).getByTestId(testId).filter({ hasText: label }).first().click();
+const tapAfterblow21 = (page: Page, corner: lineUp.Corner) =>
+  lineUp
+    .scoringColumn(page, corner)
+    .getByTestId('afterblow-button')
+    .filter({ hasText: '+2' })
+    .first()
+    .click();
 
 /**
  * Through the API, after `hit`'s own start and halt (`openForScoring`): run past the 3-second
@@ -46,12 +51,10 @@ async function endAtTime(api: Api, matchId: string): Promise<void> {
   await api.ok(await act('resume'));
   await new Promise((resolve) => setTimeout(resolve, 3_500));
   await api.ok(await act('halt'));
-  const state = await api.json<{ totalActiveMs: number }>(
-    await api.get(`matches/${matchId}/clock`),
-  );
-  expect(state.totalActiveMs, 'the clock ran past the 3-second limit').toBeGreaterThanOrEqual(
-    3_000,
-  );
+  expect(
+    await clockMs(api, matchId),
+    'the clock ran past the 3-second limit',
+  ).toBeGreaterThanOrEqual(3_000);
   await api.ok(await act('end'));
 }
 
@@ -82,14 +85,15 @@ test.describe('the multi-weapon team format', () => {
     await primary(page).click();
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
     await halt(page);
-    await tap(page, 'red', 'clean-hit-button', '+2');
-    await tap(page, 'red', 'clean-hit-button', '+2');
+    await tapHit(page, 'red', 2);
+    await tapHit(page, 'red', 2);
+    await expectGold(page, 'red', false, 'blue has 2 left: no winner yet');
     // Red strikes 2, blue answers 1, both in full: blue 2 → 0, red 6 → 5.
-    await tap(page, 'red', 'afterblow-button', '+2');
-    await page.getByTestId('clock-end-button').click();
-    await expect(page.getByTestId('match-result-overlay')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByTestId('match-result-score')).toHaveText('5 – 0');
+    await tapAfterblow21(page, 'red');
+    await expectGold(page, 'red', true, 'blue is at zero: the pad names red the winner');
 
+    // The zero ends the bout on the server by itself, and nobody presses End: an End with a leader
+    // would complete it too, as `time_limit` (`time-limit-result.ts`), and prove nothing.
     await expect
       .poll(async () => (await readBout(api, bout.id)).status, { timeout: 30_000 })
       .toBe('completed');
@@ -97,8 +101,13 @@ test.describe('the multi-weapon team format', () => {
     expect({
       red: ended.red_score,
       blue: ended.blue_score,
+      endReason: ended.end_reason,
       winner: ended.winner_team_id,
-    }).toEqual({ red: 5, blue: 0, winner: bout.red_team_id });
+    }).toEqual({ red: 5, blue: 0, endReason: 'first_to_points', winner: bout.red_team_id });
+
+    // The tablet reads the end and shows the result with no End pressed.
+    await expect(page.getByTestId('match-result-overlay')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('match-result-score')).toHaveText('5 – 0');
   });
 
   test('at time, more points left wins', async ({ request }) => {
@@ -143,8 +152,15 @@ test.describe('the multi-weapon team format', () => {
       status: ended.status,
       red: ended.red_score,
       blue: ended.blue_score,
+      endReason: ended.end_reason,
       winner: ended.winner_team_id,
-    }).toEqual({ status: 'completed', red: 20, blue: 20, winner: null });
+    }).toEqual({
+      status: 'completed',
+      red: 20,
+      blue: 20,
+      endReason: 'time_limit',
+      winner: null,
+    });
   });
 
   test('the swap cue comes at 30 seconds, and both teams bring on their number 2', async ({
@@ -174,9 +190,13 @@ test.describe('the multi-weapon team format', () => {
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
     await halt(page);
 
+    // At 25 seconds nothing is due yet: Resume asks nothing.
     await primary(page).click();
     await expect(clock(page)).toHaveAttribute('data-status', 'running');
-    await page.waitForTimeout(30_500);
+    await page.waitForTimeout(25_000);
+    await halt(page);
+    await resumeAsksNothing(page, 'at 25 seconds no swap is due');
+    await page.waitForTimeout(5_500);
     await halt(page);
 
     // The pad lights the cue at the halt and asks at Resume (`swap-cue.ts`, spec 53's flow).

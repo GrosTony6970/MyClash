@@ -6,9 +6,9 @@ import { aScheduledTeamBout, type TeamPoolBout, type TeamTournament } from './_t
 /**
  * Lyon AMHE's multi-weapon team relay on today's settings (rulings 1402, 1403), for
  * `70-team-multi-weapon-format.spec.ts`: teams of 3, 20 hit points counting down, zero loses,
- * 3 minutes, both teams changing every 30 seconds, afterblow in full. The same constant is
- * declared in `packages/rules/src/multi-weapon-format.test.ts` and
- * `packages/types/src/team-swap.multi-weapon.test.ts`. Deliberately free of workspace-package
+ * 3 minutes, both teams changing every 30 seconds, afterblow in full. The engine's tests hold the
+ * same values: this constant in `packages/types/src/team-swap.multi-weapon.test.ts`, a factory in
+ * `packages/rules/src/multi-weapon-format.test.ts`. Deliberately free of workspace-package
  * imports, like its siblings.
  */
 export const LYON = {

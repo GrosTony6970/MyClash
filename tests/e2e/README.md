@@ -1853,6 +1853,23 @@ format card (S3) in the creation wizard, on a `club` Event of its own put back t
 are generated (a bracket sent no type gets the format's own), one phase it does not run is refused
 409 `phase_not_in_format`, and that phase's page does not offer the Tournament.
 
+## The multi-weapon relay, to its three ends (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/70-team-multi-weapon-format.spec.ts` plays
+Lyon AMHE's multi-weapon team relay (rulings 1402, 1403) with the settings that exist: hit points
+counting down to zero, 3 minutes, both teams changing every 30 seconds, afterblow in full. Nothing
+in it is new code: it proves the format plays to each of its ends.
+
+| test | what it proves                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------------- |
+| 1    | on the tablet, blue's team at zero ends the bout on the server by itself (`first_to_points`), red |
+| 2    | at time, the team with more points left wins (`time_limit`)                                       |
+| 3    | at time, a level Pool bout is a draw: no winner                                                   |
+| 4    | at 25 seconds Resume asks nothing; at 30 it asks both teams, and each number 2 comes on           |
+
+- **No 3-minute wait.** Tests 2 and 3 run on a 3-second limit; test 1 reads the stored 180 seconds.
+- It uses the run's Event: nothing in it reads the public site.
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
