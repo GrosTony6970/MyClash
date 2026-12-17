@@ -39,6 +39,8 @@ export const JSON_COLUMNS_WITHOUT_IDS = new Set<string>([
   'tournaments.forfeit_rules',
   // A team Tournament's team rules (0304): whitelisted kinds with numbers, no id.
   'tournaments.team_rules',
+  // A team Tournament's Armoury (0324): weapon names and counts, no id.
+  'tournaments.armoury',
   // The pool rounds, the cuts and the ranking card (0313): numbers and words, no id.
   'tournaments.format_json',
   'referee_assignments.conflicts_jsonb',
