@@ -113,21 +113,26 @@ export function byRatingThenSeed(
   };
 }
 
-/**
- * The teams in draw order. A random draw shuffles the teams in the order they come, which is id
- * order (the read orders them by id), with `mulberry32(drawSeed)`: one seed gives one draw,
- * whatever order the rows were written in.
- */
-export function orderTeams(teams: readonly DrawTeam[], draw: TeamOrder): DrawTeam[] {
-  if (draw.teamSpread === 'seed') return [...teams].sort(bySeed);
-  if (draw.teamSpread === 'rating') return [...teams].sort(byRatingThenSeed(draw.ratings));
-  const order = [...teams];
-  const rng = mulberry32(draw.drawSeed);
+/** A copy of `items` in a Fisher-Yates order of `mulberry32(seed)`: one seed gives one order. */
+export function shuffledWith<T>(items: readonly T[], seed: number): T[] {
+  const order = [...items];
+  const rng = mulberry32(seed);
   for (let i = order.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng() * (i + 1));
     [order[i], order[j]] = [order[j]!, order[i]!];
   }
   return order;
+}
+
+/**
+ * The teams in draw order. A random draw shuffles the teams in the order they come, which is id
+ * order (the read orders them by id), with `shuffledWith(drawSeed)`: one seed gives one draw,
+ * whatever order the rows were written in.
+ */
+export function orderTeams(teams: readonly DrawTeam[], draw: TeamOrder): DrawTeam[] {
+  if (draw.teamSpread === 'seed') return [...teams].sort(bySeed);
+  if (draw.teamSpread === 'rating') return [...teams].sort(byRatingThenSeed(draw.ratings));
+  return shuffledWith(teams, draw.drawSeed);
 }
 
 /**
