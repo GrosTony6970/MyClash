@@ -1,6 +1,7 @@
 # The multi-weapon team Tournament (the armoury)
 
-Status: design, written 2026-12-13, waiting for the operator's approval. Nothing is built.
+Status: design, written 2026-12-13, approved by the operator the same day; D19-D21 added at the
+plan review, 2026-12-17. Nothing is built.
 
 ## In plain words
 
@@ -102,7 +103,8 @@ FR, for the screens: « Armurerie », « Râtelier », « Passage à l'armurerie
 ## What the operator decided
 
 From the club's rules (2026-12-13) and the two question rounds of the same day. Ruling numbers are
-given in the register when the first slice lands (the team track's block, 1401-1499).
+given in the register when the first slice lands (the team track's new block, 1401-1499, which
+the plan's Task 0 claims first).
 
 | #   | Decision                                                                                                                                                                                                                               |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -124,6 +126,9 @@ given in the register when the first slice lands (the team track's block, 1401-1
 | D16 | "By seed" is an order the organiser sees and can change: the ticked list starts sorted by the HEMA rating of a weapon she picks, she can drag anyone, and MyClash deals the order shown.                                               |
 | D17 | The public bout page shows each Fighter's weapon for that bout, in the armoury slice. It is a new public display: no weapon shows there today.                                                                                         |
 | D18 | A team starts with 100 hit points or fewer. Today's limit stays.                                                                                                                                                                       |
+| D19 | "Roll again" puts the Fighter's weapon back on the rack first: she rolls from the rack as it is now, her own weapon included (2026-12-17).                                                                                             |
+| D20 | The Armoury switch shows on the Team rules tab from the stock's slice, before the Armoury page exists (2026-12-17).                                                                                                                    |
+| D21 | The Armoury can be switched off after a call: the screens stop showing the Match weapons, the rows stay, and switching it on again shows them (2026-12-17).                                                                            |
 
 ## My calls (not asked — say so if one is wrong)
 
@@ -357,9 +362,10 @@ marked (D15).
 
 ### Pool rounds for teams (last slice, waits)
 
-The wizard track's design (`2026-12-13-pool-rounds-design.md`, on `feat/wizard-s2`) gives one to
-three pool rounds to individual Tournaments only (its decision 18). This slice lifts that for teams.
-It gets its own short design when part 2 of that track is on `main`, because what it has to change
+The wizard track's design (`docs/superpowers/archive/specs/2026-12-13-pool-rounds-design.md`, on
+`main` since migrations 0313-0322) gives one to three pool rounds to individual Tournaments only (its
+decision 18, enforced by `tournaments_team_format` in 0322). This slice lifts that for teams. It
+gets its own short design after slice 5 (the operator, 2026-12-17), because what it has to change
 is whatever part 2 built: who goes on by side key, the draw of round 2 for teams (by seed, by rating
 or random, as the team Pool draw), and the ranking cards read by team. Nothing of it is planned in
 detail here.
