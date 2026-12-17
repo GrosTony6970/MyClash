@@ -81,6 +81,22 @@ export const VIEW_WITH_CALL: ArmouryView = {
   calls: [{ id: 'c1', startedAt: CALL_VIEW.startedAt, closedAt: null, matchIds: ['m1'] }],
 };
 
+/** Call c2, newer, over the same Fighters: each holds a Sabre, so its board tells it from c1's. */
+export const CALL2 = `${CALLS}/c2`;
+export const CALL2_VIEW: ArmouryCallView = {
+  ...CALL_VIEW,
+  id: 'c2',
+  seats: SEATS.map((s) => ({ ...s, initiative: [10 + s.number], weapon: 'Sabre' })),
+};
+/** Two calls, newest first: Call 2 (c2) shows by default. */
+export const VIEW_TWO_CALLS: ArmouryView = {
+  ...VIEW,
+  calls: [
+    { id: 'c2', startedAt: '2026-12-17T11:00:00.000Z', closedAt: null, matchIds: ['m3'] },
+    ...VIEW_WITH_CALL.calls,
+  ],
+};
+
 export const tournamentsRead = (armoury: unknown = STOCK) => [
   {
     id: TID,

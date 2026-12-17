@@ -338,8 +338,9 @@ export interface DisplayMatch {
   seatWeapons?: (string | null)[];
   /**
    * The bout's own weapons (the Armoury, 0325): each side's list by number, in place of
-   * `seatWeapons` for this bout. Absent: none, or no Armoury. 'unknown': not read, keep what is
-   * held. Read only through `sideWeaponsOf` (`@myclash/types/seat-weapons`).
+   * `seatWeapons` for this bout. Absent: none, or no Armoury. 'unknown': the server could not read
+   * them; the TV keeps nothing between two reads, so it shows no Match weapon then (the seat list,
+   * empty beside an Armoury). Read only through `sideWeaponsOf` (`@myclash/types/seat-weapons`).
    */
   matchWeapons?: MatchWeapons | 'unknown';
   matchFormat?: MatchFormatConfig | null;

@@ -214,7 +214,7 @@ describe('the corrections of a row (call 5)', () => {
 });
 
 describe('a read-only Event', () => {
-  it('no button is enabled', async () => {
+  it('nothing that writes is enabled; the call tabs stay open (reading)', async () => {
     await open({
       ...withCall(CALL_VIEW),
       [`/api/v1/events/${EVENT_ID}`]: ARCHIVED_EVENT,
@@ -223,6 +223,9 @@ describe('a read-only Event', () => {
     const fieldset = body().querySelector('fieldset');
     expect(fieldset?.disabled).toBe(true);
     expect(buttons(fieldset!).length).toBeGreaterThan(0);
+    const tab = (label: string) => buttons().find((b) => b.textContent === label);
+    expect(tab('Call 1')?.disabled).toBe(false);
+    expect(tab('New call')?.disabled).toBe(true);
   });
 });
 

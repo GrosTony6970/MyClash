@@ -25,6 +25,10 @@ const STOCK = [{ name: 'Rapier', count: 2 }];
 const ROWS = [
   { id: 'w1', match_id: 'pool', team_id: 'lyon', number: 2, weapon: 'Rapier', voided: false },
   { id: 'w2', match_id: 'pool', team_id: 'paris', number: 1, weapon: 'Sabre', voided: false },
+  // Voided rows (a weapon replaced, a re-fill, a newer call): never shown. Read without the
+  // `voided` filter, blue would gain a number 2 and red's number 2 would read Dagger.
+  { id: 'w3', match_id: 'pool', team_id: 'paris', number: 2, weapon: 'Dagger', voided: true },
+  { id: 'w4', match_id: 'pool', team_id: 'lyon', number: 2, weapon: 'Dagger', voided: true },
 ];
 
 function over(

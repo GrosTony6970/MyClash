@@ -15,8 +15,9 @@ import { CallPicker } from './CallPicker';
 
 /**
  * One team Tournament's Armoury (spec "An Armoury call"): its calls, newest first, and "New call";
- * the call shown, or the picker. Every control sits in a disabled `fieldset` on a read-only Event
- * or after the server refused the editor bar (403).
+ * the call shown, or the picker. On a read-only Event, or after the server refused the editor bar
+ * (403), every control that writes sits in a disabled `fieldset`; the call tabs stay open, as
+ * switching calls is reading (spec "Access": a read-only member reads the page).
  */
 export function ArmouryPanel({
   tournamentId,
@@ -32,32 +33,30 @@ export function ArmouryPanel({
   const inCall = useMemo(() => new Set(view?.calls.flatMap((c) => c.matchIds)), [view]);
   const calls = view?.calls ?? [];
   const numberOf = (callId: string) => calls.length - calls.findIndex((c) => c.id === callId);
+  const locked = readOnly || armoury.forbidden;
+  const onNew = () => {
+    void reload();
+    armoury.show(null);
+  };
   return (
-    <fieldset disabled={readOnly || armoury.forbidden} className="flex min-w-0 flex-col gap-4">
-      <PressNotices armoury={armoury} t={t} />
-      <CallTabs
-        calls={calls}
-        shown={shown}
-        onShow={armoury.show}
-        onNew={() => {
-          void reload();
-          armoury.show(null);
-        }}
-        t={t}
-      />
-      {shown === null && view && bouts && (
-        <PickerStep view={view} bouts={bouts} inCall={inCall} onStart={armoury.start} t={t} />
-      )}
-      {call && (
-        <CallBoard
-          call={call}
-          number={numberOf(call.id)}
-          onRoll={(action) => void armoury.roll(action)}
-          onClose={() => void armoury.close()}
-          t={t}
-        />
-      )}
-    </fieldset>
+    <div className="flex min-w-0 flex-col gap-4">
+      <CallTabs {...{ calls, shown, locked, onNew, t }} onShow={armoury.show} />
+      <fieldset disabled={locked} className="flex min-w-0 flex-col gap-4">
+        <PressNotices armoury={armoury} t={t} />
+        {shown === null && view && bouts && (
+          <PickerStep view={view} bouts={bouts} inCall={inCall} onStart={armoury.start} t={t} />
+        )}
+        {call && (
+          <CallBoard
+            call={call}
+            number={numberOf(call.id)}
+            onRoll={(action) => void armoury.roll(action)}
+            onClose={() => void armoury.close()}
+            t={t}
+          />
+        )}
+      </fieldset>
+    </div>
   );
 }
 
@@ -83,10 +82,11 @@ function PressNotices({ armoury, t }: { armoury: ReturnType<typeof useArmoury>; 
   );
 }
 
-/** "Call 3 · Call 2 · Call 1", the one shown pressed, and "New call". */
+/** "Call 3 · Call 2 · Call 1", the one shown pressed, and "New call" (off while `locked`). */
 function CallTabs(props: {
   calls: ArmouryView['calls'];
   shown: string | null | undefined;
+  locked: boolean;
   onShow: (callId: string) => void;
   onNew: () => void;
   t: Translate;
@@ -105,7 +105,7 @@ function CallTabs(props: {
           {t('organizer.armoury.page.callN', { n: calls.length - at })}
         </Button>
       ))}
-      <Button size="sm" variant="outline" onClick={props.onNew}>
+      <Button size="sm" variant="outline" disabled={props.locked} onClick={props.onNew}>
         {t('organizer.armoury.page.newCall')}
       </Button>
     </nav>

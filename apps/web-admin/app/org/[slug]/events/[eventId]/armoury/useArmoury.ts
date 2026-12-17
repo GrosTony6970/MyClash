@@ -28,6 +28,7 @@ export interface Press {
 }
 
 type CallAnswer = (
+  callId: string,
   send: () => Promise<ApiResult<ArmouryCallView>>,
 ) => Promise<ApiResult<ArmouryCallView>>;
 
@@ -39,23 +40,28 @@ const isForbidden = (r: ApiFailure) =>
   (r.kind === 'http' || r.kind === 'unauthenticated') && r.status === 403;
 
 /**
- * The call as its newest request answered it. THE RACE: two answers for the shown call can land
- * out of order (a press's, and the read a moved call or a tab shown again sends). Every read and
- * write of the call takes a number when it is sent, and only the newest one's answer is kept. A
- * press answered after a later read is then dropped: that read, or the next one, brings it.
+ * Each call as its newest request answered it, kept by its id: an answer for one call never
+ * replaces another (a press resent on Call 2 while Call 1 is shown). THE RACE: two answers for one
+ * call can land out of order (a press's, and the read a moved call or a tab shown again sends).
+ * Every read and write of a call takes a number of that call when it is sent, and only the newest
+ * one's answer is kept. A press answered after a later read is then dropped: that read, or the
+ * next one, brings it.
  */
-function useNewestCall() {
-  const [call, setCall] = useState<ArmouryCallView | null>(null);
-  const latest = useRef(0);
+function useNewestCalls() {
+  const [calls, setCalls] = useState<Readonly<Record<string, ArmouryCallView>>>({});
+  const latest = useRef(new Map<string, number>());
   // State is set in the answer's callback only, never in the turn of the effect that sent it.
-  const callAnswer: CallAnswer = useCallback((send) => {
-    const n = ++latest.current;
+  const callAnswer: CallAnswer = useCallback((callId, send) => {
+    const n = (latest.current.get(callId) ?? 0) + 1;
+    latest.current.set(callId, n);
     return send().then((r) => {
-      if (n === latest.current && r.ok) setCall(r.data);
+      if (latest.current.get(callId) === n && r.ok) {
+        setCalls((now) => ({ ...now, [callId]: r.data }));
+      }
       return r;
     });
   }, []);
-  return { call, callAnswer };
+  return { calls, callAnswer };
 }
 
 /**
@@ -70,7 +76,7 @@ function useArmouryReads(base: string, callAnswer: CallAnswer) {
 
   const readCall = useCallback(
     (callId: string) =>
-      callAnswer(() => apiRequest(apiUrl, `${base}/calls/${callId}`)).then((r) => {
+      callAnswer(callId, () => apiRequest(apiUrl, `${base}/calls/${callId}`)).then((r) => {
         if (!r.ok) setFailure(r);
       }),
     [base, callAnswer],
@@ -121,7 +127,7 @@ function usePresses(base: string, callAnswer: CallAnswer, reads: Reads) {
   const send = async (press: Press) => {
     setMoved(false);
     const path = `${base}/calls/${press.callId}/rolls`;
-    const r = await callAnswer(() =>
+    const r = await callAnswer(press.callId, () =>
       apiRequest(apiUrl, path, { method: 'POST', body: press.body }),
     );
     setPending(!r.ok && mayResend(r) ? press : null);
@@ -131,7 +137,11 @@ function usePresses(base: string, callAnswer: CallAnswer, reads: Reads) {
     reads.setFailure(null);
     await reads.readCall(press.callId);
   };
-  return { moved, pending, forbidden, refusedBy, send };
+  const forget = () => {
+    setPending(null);
+    setMoved(false);
+  };
+  return { moved, pending, forbidden, refusedBy, send, forget };
 }
 
 /**
@@ -140,10 +150,10 @@ function usePresses(base: string, callAnswer: CallAnswer, reads: Reads) {
  */
 export function useArmoury(tournamentId: string) {
   const base = `/api/v1/tournaments/${tournamentId}/armoury`;
-  const { call, callAnswer } = useNewestCall();
+  const { calls, callAnswer } = useNewestCalls();
   const reads = useArmouryReads(base, callAnswer);
   const presses = usePresses(base, callAnswer, reads);
-  const shownCall = reads.shown && call?.id === reads.shown ? call : null;
+  const shownCall = (reads.shown && calls[reads.shown]) || null;
   return {
     view: reads.view,
     call: shownCall,
@@ -152,8 +162,9 @@ export function useArmoury(tournamentId: string) {
     moved: presses.moved,
     pending: presses.pending,
     forbidden: presses.forbidden,
-    /** Show a call, or the picker (null). */
+    /** Show a call, or the picker (null). A press waiting to resend was another call's: dropped. */
     show: (callId: string | null) => {
+      presses.forget();
       reads.setFailure(null);
       reads.setShown(callId);
     },
@@ -180,7 +191,7 @@ export function useArmoury(tournamentId: string) {
     close: async () => {
       if (!shownCall) return;
       const path = `${base}/calls/${shownCall.id}/close`;
-      const r = await callAnswer(() => apiRequest(apiUrl, path, { method: 'POST' }));
+      const r = await callAnswer(shownCall.id, () => apiRequest(apiUrl, path, { method: 'POST' }));
       if (r.ok) await reads.readView();
       else presses.refusedBy(r);
     },

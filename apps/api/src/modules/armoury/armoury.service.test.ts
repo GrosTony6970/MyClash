@@ -144,6 +144,15 @@ describe('"Roll for everyone", weapons', () => {
           weapon: 'Rapier',
           voided: false,
         },
+        // A weapon replaced since: she holds none, and rolls (read without `voided`: 16 seats).
+        {
+          id: 'w2',
+          match_id: bout(1),
+          team_id: team(1),
+          number: 2,
+          weapon: 'Sabre',
+          voided: true,
+        },
       ],
     });
     await svc.press(
