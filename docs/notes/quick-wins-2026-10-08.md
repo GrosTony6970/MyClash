@@ -4340,6 +4340,7 @@ until the branch merges.
 | 1123   | The team track's 989-1012 collide with rulings this register already holds (MCP, TF_v1) or soon would. | **Rulings 1101 to 1199 belong to the team Tournaments track.** Its 989-1012 become 1101-1122 on its branch. Every other track numbers below 1100, or above 1199, and skips this block. |
 | 1201   | Rulings 1101 to 1199 are used up (the team track, 2026-11-30).                                         | **Rulings 1201 to 1299 belong to the team Tournaments track too.** Every other track numbers below 1100, or above 1299, and skips both blocks. There is no ruling 1200.                |
 | 1301   | Rulings 1201 to 1299 are used up too (the team track, 2026-12-04); slice 4's plan needs rulings.       | **Rulings 1301 to 1399 belong to the team Tournaments track too.** Every other track numbers below 1100, or above 1399, and skips the three blocks. There is no ruling 1300.           |
+| 1401   | Rulings 1301 to 1399 are used up, and slice 10 took 1400 (2026-12-12); the armoury's plan needs 22.    | **Rulings 1401 to 1499 belong to the team Tournaments track too.** Every other track numbers below 1100, or above 1499, and skips the four blocks. Ruling 1400 is slice 10's.          |
 
 ### Rulings — operator, 2026-12-15: the ops dashboard
 
@@ -4358,6 +4359,38 @@ they are now 370 KiB and 335 KiB (`scripts/check-bundle-budgets.mjs`). Ruling 10
 (slice 3b, in the spec): the map gains an outside view of the public names from the cloud run,
 and its boxes show what the run already reads. Ruling 1031, the same day: the Backup bucket box
 reads "no copy" (orange) when the last backup succeeded but left no copy in the bucket.
+
+### Rulings — operator, 2026-12-13 and 2026-12-17: the multi-weapon team Tournament (the armoury)
+
+Lyon AMHE's team relay, where each Fighter rolls for her weapon before a Match. Taken from the
+club's rules and two question rounds on 2026-12-13; D19 to D22 at the plan review on 2026-12-17.
+Spec: `docs/superpowers/specs/2026-12-13-multi-weapon-tournament-design.md` (its "What the operator
+decided" names each ruling beside its D-number; its "My calls" 1-17 are the builder's, not rulings).
+
+| Ruling | Spec | Ruling                                                                                                                                                                                                                                 |
+| ------ | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1402   | D1   | Teams of 3. The Match is a relay: each team starts with X hit points; a hit takes points off the other team; zero loses; turns of 30 seconds; 3 minutes at most; at time, the team with more points left wins.                         |
+| 1403   | D2   | Target values are those of the general rules. Afterblow counts in full.                                                                                                                                                                |
+| 1404   | D3   | The weapons are given first. Then each team sets its Order (1-2-3), which stays for the Match.                                                                                                                                         |
+| 1405   | D4   | Weapons are drawn again before every Match against a new team. A Fighter keeps hers for the whole Match. No exchange between team-mates, but for a bonus card.                                                                         |
+| 1406   | D5   | The Armoury takes MyClash's weapon list and lets the organiser add her own weapons. The organiser sets the count of each type.                                                                                                         |
+| 1407   | D6   | Initiative: a 20-sided dice, highest first. Fighters on the same number roll again between them, and MyClash shows each roll.                                                                                                          |
+| 1408   | D7   | Weapon roll: **one face per weapon type**, whatever its count. A type with none left on the rack is rolled again.                                                                                                                      |
+| 1409   | D8   | MyClash can roll, and it can record. When it rolls, the organiser picks: one click for every Fighter, or each Fighter taps the tablet and sees a short dice animation.                                                                 |
+| 1410   | D9   | The roll is made on the server, **one roll per press**. "Roll for everyone" is the same roll repeated by the server.                                                                                                                   |
+| 1411   | D10  | An Armoury call holds the Matches the organiser ticks. MyClash pre-ticks the next unfought Match of each Pool. All the Fighters of the call are in one queue. Every call starts from the full stock: the weapons came back in between. |
+| 1412   | D11  | The Armoury page is in the admin app, on the organiser's login. The organiser stays beside the tablet.                                                                                                                                 |
+| 1413   | D12  | Bonus cards (0 to X per Fighter, often 2 or 3) are handled outside MyClash. Nothing to build for them now.                                                                                                                             |
+| 1414   | D13  | Teams of 3 are made by hand, at random or by seed. The organiser ticks the people.                                                                                                                                                     |
+| 1415   | D14  | The second pool round for team Tournaments is the last slice of this plan. It starts when the wizard track's pool rounds (part 2) are on `main`.                                                                                       |
+| 1416   | D15  | A Team draw makes every team, also one that breaks a Team rule. That team carries the mark a faulty team shows today; the organiser moves a Fighter or presses "Accept as it is".                                                      |
+| 1417   | D16  | "By seed" is an order the organiser sees and can change: the ticked list starts sorted by the HEMA rating of a weapon she picks, she can drag anyone, and MyClash deals the order shown.                                               |
+| 1418   | D17  | The public bout page shows each Fighter's weapon for that bout, in the armoury slice. It is a new public display: no weapon shows there today.                                                                                         |
+| 1419   | D18  | A team starts with 100 hit points or fewer. Today's limit stays.                                                                                                                                                                       |
+| 1420   | D19  | "Roll again" puts the Fighter's weapon back on the rack first: she rolls from the rack as it is now, her own weapon included (2026-12-17).                                                                                             |
+| 1421   | D20  | The Armoury switch shows on the Team rules tab from the stock's slice, before the Armoury page exists (2026-12-17).                                                                                                                    |
+| 1422   | D21  | The Armoury can be switched off after a call: the screens stop showing the Match weapons, the rows stay, and switching it on again shows them (2026-12-17).                                                                            |
+| 1423   | D22  | A Fighter's initiative can be fixed (a typo, 14 typed for 17): the organiser corrects one face; the history keeps both, and the queue re-sorts. Weapons already given stay (2026-12-17).                                               |
 
 ### Fixed since they were named
 
