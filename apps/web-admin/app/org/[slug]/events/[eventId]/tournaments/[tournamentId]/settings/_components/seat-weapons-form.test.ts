@@ -55,7 +55,7 @@ describe('pickerCountOf (Call 74)', () => {
 
 describe('saveBodyOf (Call 69): the body carries what moved', () => {
   const CAP = { kind: 'team_rating_total', max: 4500, unratedAs: 1200 } as const;
-  const stored = { form: formOf([CAP]), seats: [] };
+  const stored = { form: formOf([CAP]), seats: [], armoury: null };
   const rulesMoved = formOf([{ ...CAP, max: 4000 }]);
 
   it("Marc's trap: the seats alone moved, the rules are not sent again", () => {
@@ -71,10 +71,18 @@ describe('saveBodyOf (Call 69): the body carries what moved', () => {
   });
 
   it('both moved: both', () => {
-    expect(saveBodyOf({ form: rulesMoved, seats: ['Sabre'] }, stored, false)).toEqual({
+    expect(saveBodyOf({ ...stored, form: rulesMoved, seats: ['Sabre'] }, stored, false)).toEqual({
       teamRules: [{ ...CAP, max: 4000 }],
       seatWeapons: ['Sabre'],
     });
+  });
+
+  it('the Armoury alone moved: the Armoury alone, as the list a Save sends', () => {
+    const armoury = [{ name: ' Rapier ', count: '2' }];
+    expect(saveBodyOf({ ...stored, armoury }, stored, false)).toEqual({
+      armoury: [{ name: 'Rapier', count: 2 }],
+    });
+    expect(saveBodyOf(stored, { ...stored, armoury }, false)).toEqual({ armoury: null });
   });
 
   it('nothing moved: the rules, as before 7c', () => {
@@ -82,7 +90,7 @@ describe('saveBodyOf (Call 69): the body carries what moved', () => {
   });
 
   it('stored rules that cannot be read count as moved: a seats change sends both', () => {
-    const empty = { form: formOf(null), seats: [] };
+    const empty = { form: formOf(null), seats: [], armoury: null };
     expect(saveBodyOf({ ...empty, seats: ['Rapier'] }, empty, true)).toEqual({
       teamRules: [],
       seatWeapons: ['Rapier'],

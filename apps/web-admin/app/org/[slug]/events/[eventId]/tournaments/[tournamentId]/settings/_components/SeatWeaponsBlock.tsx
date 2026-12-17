@@ -12,15 +12,17 @@ interface BlockProps {
   read: { seats: SeatsRead; teamDuels: TeamDuels | null };
   /** The label the last Save had refused, said under its picker while it still holds it. */
   issue: SeatIssue | null;
+  /** The Armoury is on: no weapon per seat beside it (armoury spec, call 3). */
+  disabled: boolean;
 }
 
 /**
- * "Weapon per seat", the last block of the Team rules tab (slice 7c; rulings 1317, 1334; Calls 69,
- * 71): a LABEL per number, saved by the tab's one Save. Closed while no label is stored and the
- * organiser has not asked for it: its title, its help line and one button. The pickers, and the
- * weapon list's read, mount only once open.
+ * "Weapon per seat", a block of the Team rules tab (slice 7c; rulings 1317, 1334; Calls 69, 71): a
+ * LABEL per number, saved by the tab's one Save. Closed while no label is stored and the organiser
+ * has not asked for it: its title, its help line and one button. The pickers, and the weapon
+ * list's read, mount only once open. Closed to changes, with one sentence, while the Armoury is on.
  */
-export function SeatWeaponsBlock({ read, issue }: BlockProps) {
+export function SeatWeaponsBlock({ read, issue, disabled }: BlockProps) {
   const { t } = useI18n();
   const [opened, setOpened] = useState(false);
   return (
@@ -29,20 +31,24 @@ export function SeatWeaponsBlock({ read, issue }: BlockProps) {
         {t('organizer.teams.seatWeapons.title')}
       </p>
       <p className="text-xs text-muted">{t('organizer.teams.seatWeapons.help')}</p>
-      {opened || read.seats.saved.length > 0 ? (
-        <SeatWeaponPickers seats={read.seats} teamDuels={read.teamDuels} issue={issue} />
-      ) : (
-        <Button variant="outline" size="sm" onClick={() => setOpened(true)}>
-          {t('organizer.teams.seatWeapons.open')}
-        </Button>
-      )}
+      {disabled && <p className="text-xs text-muted">{t('organizer.armoury.stock.seatsOff')}</p>}
+      <fieldset disabled={disabled} className="space-y-3">
+        {opened || read.seats.saved.length > 0 ? (
+          <SeatWeaponPickers seats={read.seats} teamDuels={read.teamDuels} issue={issue} />
+        ) : (
+          <Button variant="outline" size="sm" onClick={() => setOpened(true)}>
+            {t('organizer.teams.seatWeapons.open')}
+          </Button>
+        )}
+      </fieldset>
     </div>
   );
 }
 
 /**
- * One picker per number a bout can use (Call 74), and "Add a number" while under 10. The ONLY
- * caller of `useWeaponOptions` on the tab (Call 71). A change keeps the list in its one shape
+ * One picker per number a bout can use (Call 74), and "Add a number" while under 10. A caller of
+ * `useWeaponOptions` on the tab (Call 71), with the Armoury's rows: the two are never both open
+ * on a fresh read, as a Tournament holds one or the other. A change keeps the list in its one shape
  * (`seatWeaponsOf`): a label set, then put back to None, leaves the tab clean.
  */
 function SeatWeaponPickers(props: {

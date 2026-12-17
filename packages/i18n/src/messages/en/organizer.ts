@@ -491,6 +491,33 @@ export const organizer = {
       },
     },
   },
+  armoury: {
+    stock: {
+      title: 'Armoury',
+      help: 'Each Fighter rolls for a weapon before a bout. List the weapons of the rack and how many of each.',
+      seatsSet: 'A weapon per seat is set. Remove it to use the Armoury.',
+      seatsOff: 'The Armoury is on: a weapon per seat cannot be set beside it.',
+      weapon: 'Weapon {n}',
+      count: 'Count',
+      countOf: '{weapon}: count',
+      remove: 'Remove {weapon}',
+      add: 'Add a weapon',
+      counts: '{types}, {weapons}',
+      typesOne: '1 type',
+      types: '{n} types',
+      weaponsOne: '1 weapon',
+      weapons: '{n} weapons',
+      refusal: {
+        empty: 'Add at least one weapon, or switch the Armoury off.',
+        tooManyTypes: 'An Armoury holds 20 weapon types at most.',
+        name: 'Weapon {row}: a name has 1 to 60 characters.',
+        count: 'Weapon {row}: the count is a whole number from 1 to 99.',
+        duplicate: 'Weapon {row} is already in the Armoury.',
+        withSeatWeapons:
+          'This tournament has a weapon per seat now. Remove it to use the Armoury, or switch the Armoury off.',
+      },
+    },
+  },
   penaltyReviews: {
     title: 'Penalty reviews',
     loadError: 'Could not load the penalty reviews.',

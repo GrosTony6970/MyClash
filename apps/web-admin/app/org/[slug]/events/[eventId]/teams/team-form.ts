@@ -1,4 +1,5 @@
 import { seatWeaponsOf, type SeatWeapons } from '@myclash/types/seat-weapons';
+import { armouryOf, type ArmouryWeapon } from '@myclash/types/armoury';
 import { teamRulesOf, type TeamRule } from '@myclash/types/team-rules';
 import type { TeamMemberWire, TeamWire } from '@myclash/types/team-view';
 import { teamDuelsOf, type TeamDuels } from '@/lib/duel-seats';
@@ -23,6 +24,8 @@ export interface TeamTournament {
   weapon: string | null;
   /** Its weapon label per number (slice 7c): index = number - 1, null = none; `[]` = no label. */
   seatWeapons: SeatWeapons;
+  /** Its Armoury: the weapons its Fighters roll for, with a count each; null for none. */
+  armoury: ArmouryWeapon[] | null;
 }
 
 /** The team dialog's fields, as typed. Blank is none. */
@@ -215,7 +218,8 @@ const objectOrNull = (value: unknown): Record<string, unknown> | null =>
  * another. Its series of duels is its stored rules' (`ruleset_config.matchFormat.teamDuels`, whole:
  * the server's merge completes it); null when absent or not whole (`teamDuelsOf`). Its team rules
  * through their one reader (`teamRulesOf`), and its weapon: "Refresh ratings" needs a rating rule
- * and a weapon (Call 7). Its weapon labels through their one reader (`seatWeaponsOf`, slice 7c).
+ * and a weapon (Call 7). Its weapon labels through their one reader (`seatWeaponsOf`, slice 7c),
+ * and its Armoury through its own (`armouryOf`).
  */
 export function teamTournamentOf(row: Record<string, unknown>): TeamTournament | null {
   if (row['entrant_kind'] !== 'team') return null;
@@ -230,5 +234,6 @@ export function teamTournamentOf(row: Record<string, unknown>): TeamTournament |
     teamRules: teamRulesOf(row['team_rules']),
     weapon: typeof weapon === 'string' && weapon !== '' ? weapon : null,
     seatWeapons: seatWeaponsOf(row['seat_weapons']),
+    armoury: armouryOf(row['armoury']),
   };
 }

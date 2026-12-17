@@ -141,6 +141,7 @@ A person registers once per **event**, then holds a registration per **tournamen
 | **Team rule**                | A condition the organiser sets on every Team of a team Tournament: its size, its Reserves, its Clubs, its ratings or the women on its seats. Not a scoring rule.                                                                                                                              | "At most one Reserve"                    |
 | **Accepted team**            | A Team that breaks a Team rule or misses data, and that the organiser accepted as it is, for its roster of now.                                                                                                                                                                               | "Lyon, accepted over the rating cap"     |
 | **Weapon per number**        | A weapon name for one Slot number of every Team of a team Tournament. A label only: scoring and the rating rules use the Tournament's weapon.                                                                                                                                                 | "Number 2: Rapier"                       |
+| **Armoury**                  | The stock of weapons of one team Tournament: weapon types, each with a count. A Tournament has it or not, and never beside a Weapon per number.                                                                                                                                               | "4 longswords, 3 sideswords"             |
 | **Out team**                 | A Team the organiser withdrew or disqualified from its Tournament. Its unfought Pool Matches are forfeited. It stays on the Teams tab, its page and the standings, marked; it leaves the Pool draw, the counts and the participants.                                                          | "Lyon A, withdrawn"                      |
 
 A **place** is a position in the Order (place 1 comes on first); a number stays the Slot number, so
@@ -150,7 +151,8 @@ in "Lyon: 3, 1, 2" the Fighter at place 1 fights as number 3.
 is the **extra duel**.
 
 The screens say "Team rules" (FR « Règles d'équipe »); « Compositions sur la piste » is the
-line-ups. The screens say "Weapon per seat" (FR « Arme par place ») for the Weapon per number.
+line-ups. The screens say "Weapon per seat" (FR « Arme par place ») for the Weapon per number,
+and "Armoury" (FR « Armurerie ») for the Armoury.
 The screens say "Take out" and "Bring back" (FR « Sortir », « Réintégrer ») for making a Team an
 Out team and undoing it. An Out team is not the bracket's "her team is out" (a team that lost its
 bracket Match), nor Survivor's "out" (a team whose every Fighter has taken her N points).

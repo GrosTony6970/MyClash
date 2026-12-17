@@ -18,7 +18,13 @@ import { teamTournamentOf, type TeamTournament } from '../../../../teams/team-fo
 import { RulesFormState } from '../../../_shared/RulesFormState';
 import type { RulesStatus } from '../../../_shared/useEffectiveRules';
 import { sameForm, useDirtyReport } from '../../../_shared/useSavedSnapshot';
-import { SeatWeaponsBlock } from './SeatWeaponsBlock';
+import { WeaponBlocks } from './WeaponBlocks';
+import {
+  armouryFormOf,
+  armouryIssueOf,
+  armouryServerRefusal,
+  type ArmouryForm,
+} from './armoury-form';
 import {
   saveBodyOf,
   seatsReadOf,
@@ -60,11 +66,22 @@ interface TeamRulesRead {
   teamDuels: TeamDuels | null;
   /** The "Weapon per seat" block's part (slice 7c). */
   seats: SeatsRead;
-  /** The rules and labels as last read or saved: the dirty guard and the Save compare with it. */
+  /** The "Armoury" block's rows as typed (null while off), and their setter. */
+  armoury: { rows: ArmouryForm; set: (rows: ArmouryForm) => void };
+  /** The tab's values as last read or saved: the dirty guard and the Save compare with it. */
   stored: TabValues | null;
   /** A save took `sent`; the banner goes: unreadable rules are always sent (`saveBodyOf`). */
   saved: (sent: TabValues) => void;
   retry: () => void;
+}
+
+/** The tab's values from the Tournament as read: its rules, its labels and its Armoury. */
+function readValuesOf(row: Record<string, unknown>) {
+  const rules = teamRulesOf(row['team_rules']);
+  const read = teamTournamentOf(row);
+  const armoury = armouryFormOf(read?.armoury ?? null);
+  const values: TabValues = { form: formOf(rules), seats: read?.seatWeapons ?? [], armoury };
+  return { read, values, unreadable: rules === null };
 }
 
 function useTeamRulesRead(
@@ -74,10 +91,11 @@ function useTeamRulesRead(
   const [status, setStatus] = useState<RulesStatus>('loading');
   const [form, setForm] = useState<TeamRulesForm | null>(null);
   const [seatList, setSeatList] = useState<SeatWeapons>([]);
+  const [armouryRows, setArmouryRows] = useState<ArmouryForm>(null);
   const [stored, setStored] = useState<TabValues | null>(null);
   const [unreadable, setUnreadable] = useState(false);
   const [tournament, setTournament] = useState<TeamTournament | null>(null);
-  const now = form && { form, seats: seatList };
+  const now = form && { form, seats: seatList, armoury: armouryRows };
   useDirtyReport(now !== null && stored !== null && !sameForm(now, stored), onDirtyChange);
   // Each Retry reads again.
   const [reads, setReads] = useState(0);
@@ -87,13 +105,12 @@ function useTeamRulesRead(
     void apiRequest<Record<string, unknown>>(apiUrl, path).then((r) => {
       if (!current) return;
       if (!r.ok) return setStatus('failed');
-      const rules = teamRulesOf(r.data['team_rules']);
-      const read = teamTournamentOf(r.data);
-      const values = { form: formOf(rules), seats: read?.seatWeapons ?? [] };
+      const { read, values, unreadable: lost } = readValuesOf(r.data);
       setForm(values.form);
       setSeatList(values.seats);
+      setArmouryRows(values.armoury);
       setStored(values);
-      setUnreadable(rules === null);
+      setUnreadable(lost);
       setTournament(read);
       setStatus('ready');
     });
@@ -111,13 +128,15 @@ function useTeamRulesRead(
   };
   const seats = seatsReadOf(seatList, setSeatList, stored, tournament);
   const teamDuels = tournament?.teamDuels ?? null;
-  return { status, form, setForm, unreadable, teamDuels, seats, stored, saved, retry };
+  const armoury = { rows: armouryRows, set: setArmouryRows };
+  return { status, form, setForm, unreadable, teamDuels, seats, armoury, stored, saved, retry };
 }
 
 /**
  * The tab's Save: `PATCH tournaments/:id` with what moved (`saveBodyOf`, Call 69); the bounds of
  * the rules sent checked first (Call 40), with an issue nothing is sent; its refusals in the tab's
- * own words (Call 39), a refused label also under its picker. Only a save that sent the rules
+ * own words (Call 39), a refused label also under its picker. An Armoury sent is checked first
+ * too (`armouryIssueOf`), and its refusal is said under its rows. Only a save that sent the rules
  * tells the page (`onRulesSaved`): a label moves no team's verdict (review pass 2).
  */
 function useTeamRulesSave(tournamentId: string, read: TeamRulesRead, onRulesSaved?: () => void) {
@@ -125,18 +144,21 @@ function useTeamRulesSave(tournamentId: string, read: TeamRulesRead, onRulesSave
   const toast = useToast();
   const [issues, setIssues] = useState<Map<TeamRuleKind, IssueLine[]>>(new Map());
   const [seatIssue, setSeatIssue] = useState<SeatIssue | null>(null);
+  const [armouryIssue, setArmouryIssue] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   async function save() {
     if (!read.form || !read.stored) return;
-    const sent = { form: read.form, seats: read.seats.list };
+    const sent = { form: read.form, seats: read.seats.list, armoury: read.armoury.rows };
     const body = saveBodyOf(sent, read.stored, read.unreadable);
     // A save that sends no rules checks no bound.
     const found = body.teamRules
       ? issuesOf(body.teamRules, t)
       : new Map<TeamRuleKind, IssueLine[]>();
+    const stockIssue = body.armoury ? armouryIssueOf(body.armoury, t) : null;
     setIssues(found);
     setSeatIssue(null);
-    if (found.size > 0) return;
+    setArmouryIssue(stockIssue);
+    if (found.size > 0 || stockIssue) return;
     setSaving(true);
     try {
       const r = await apiRequest(apiUrl, `/api/v1/tournaments/${tournamentId}`, {
@@ -149,6 +171,7 @@ function useTeamRulesSave(tournamentId: string, read: TeamRulesRead, onRulesSave
         if (message) toast.error(message);
         const unknown = seatWeaponUnknownOf(r);
         if (unknown && message) setSeatIssue({ ...unknown, sentence: message });
+        setArmouryIssue(armouryServerRefusal(r, t));
         return;
       }
       read.saved(sent);
@@ -158,7 +181,8 @@ function useTeamRulesSave(tournamentId: string, read: TeamRulesRead, onRulesSave
       setSaving(false);
     }
   }
-  return { save, saving, issues, seatIssue, clearIssues: () => setIssues(new Map()) };
+  const clearIssues = () => setIssues(new Map());
+  return { save, saving, issues, seatIssue, armouryIssue, clearIssues };
 }
 
 /**
@@ -197,7 +221,7 @@ export function TeamRulesTab({
                 capLine={kind === 'team_rating_total' ? capCountWords(form, read.teamDuels) : null}
               />
             ))}
-            <SeatWeaponsBlock read={read} issue={saver.seatIssue} />
+            <WeaponBlocks read={read} issues={saver} />
           </fieldset>
           <button
             type="button"

@@ -1,20 +1,23 @@
 import { mostDuelsOf } from '@myclash/types';
 import type { TeamRule } from '@myclash/types/team-rules';
 import { SEAT_WEAPONS_MAX, type SeatWeapons } from '@myclash/types/seat-weapons';
+import type { ArmouryWeapon } from '@myclash/types/armoury';
 import type { TeamDuels } from '@/lib/duel-seats';
 import type { TeamTournament } from '../../../../teams/team-form';
 import { sameForm } from '../../../_shared/useSavedSnapshot';
 import { rulesOf, type TeamRulesForm } from './team-rules-form';
+import { armouryOfForm, type ArmouryForm } from './armoury-form';
 
 /**
  * The "Weapon per seat" block of the Team rules tab (slice 7c; rulings 1317, 1334; Calls 69, 74):
  * a LABEL per number, saved by the tab's one Save. Pure.
  */
 
-/** What the tab shows, and what it last read or saved: its rules and its labels. */
+/** What the tab shows, and what it last read or saved: its rules, its labels and its Armoury. */
 export interface TabValues {
   form: TeamRulesForm;
   seats: SeatWeapons;
+  armoury: ArmouryForm;
 }
 
 /** The block's part of the tab's read (Calls 69, 73, 74). */
@@ -67,20 +70,23 @@ export function pickerCountOf(
 
 /**
  * The Save's body (Call 69): `teamRules` when the rules moved from `saved`, `seatWeapons` when the
- * labels did; neither moved, the rules alone, as before 7c. Stored rules that cannot be read
- * (`unreadable`) count as moved, so any Save repairs them. A save of labels alone never sends the
- * rules again: a stored rating rule whose weapon was removed since would be refused for a rule the
- * organiser did not touch.
+ * labels did, `armoury` when the Armoury did (`armouryOfForm`: null when off); none moved, the
+ * rules alone, as before 7c. Stored rules that cannot be read (`unreadable`) count as moved, so any
+ * Save repairs them. A save of labels or of the Armoury alone never sends the rules again: a
+ * stored rating rule whose weapon was removed since would be refused for a rule the organiser did
+ * not touch.
  */
 export function saveBodyOf(
   now: TabValues,
   saved: TabValues,
   unreadable: boolean,
-): { teamRules?: TeamRule[]; seatWeapons?: SeatWeapons } {
+): { teamRules?: TeamRule[]; seatWeapons?: SeatWeapons; armoury?: ArmouryWeapon[] | null } {
   const seatsMoved = !sameForm(now.seats, saved.seats);
+  const armouryMoved = !sameForm(now.armoury, saved.armoury);
   const rulesMoved = unreadable || !sameForm(now.form, saved.form);
   return {
-    ...(rulesMoved || !seatsMoved ? { teamRules: rulesOf(now.form) } : {}),
+    ...(rulesMoved || (!seatsMoved && !armouryMoved) ? { teamRules: rulesOf(now.form) } : {}),
     ...(seatsMoved ? { seatWeapons: now.seats } : {}),
+    ...(armouryMoved ? { armoury: armouryOfForm(now.armoury) } : {}),
   };
 }

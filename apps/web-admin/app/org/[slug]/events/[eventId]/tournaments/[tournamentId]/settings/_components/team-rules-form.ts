@@ -10,6 +10,7 @@ import {
   type TeamRuleKind,
 } from '@myclash/types/team-rules';
 import { defaultSizeValues, kindRefusal } from '@/lib/named-refusal';
+import { armouryServerRefusal } from './armoury-form';
 import type { TeamDuels } from '@/lib/duel-seats';
 
 /**
@@ -161,10 +162,11 @@ export function seatWeaponUnknownOf(r: ApiFailure): { seat: number; value: strin
 /**
  * A refused Team rules save, in words (Calls 39, 40): the default size against the rule names the
  * way out with its numbers; a weapon label that left the weapon list names its number (slice 7c);
- * a rating rule with no weapon names the Tournament tab; a refusal of the
- * Tournament's kind (`entrant_kind_field`: the Tournament turned individual meanwhile) says so;
- * any other 400 is a bound, never the server's English (`failureMessage` puts `validationErrors`
- * first). Null for any other answer: the caller's `failureMessage` says it.
+ * a rating rule with no weapon names the Tournament tab; an Armoury's refusal says its own
+ * sentence (`armouryServerRefusal`); a refusal of the Tournament's kind (`entrant_kind_field`:
+ * the Tournament turned individual meanwhile) says so; any other 400 is a bound, never the
+ * server's English (`failureMessage` puts `validationErrors` first). Null for any other answer:
+ * the caller's `failureMessage` says it.
  */
 export function teamRulesRefusal(r: ApiFailure, t: Translate): string | null {
   if (r.kind !== 'http' || r.status !== 400) return null;
@@ -180,5 +182,7 @@ export function teamRulesRefusal(r: ApiFailure, t: Translate): string | null {
     return t('organizer.teams.seatWeapons.refusal.unknown', { seat, value: unknown.value });
   }
   if (r.code === 'team_rule_needs_weapon') return t('organizer.teams.rules.refusal.needsWeapon');
-  return kindRefusal(r, t) ?? t('organizer.teams.rules.refusal.bounds');
+  return (
+    armouryServerRefusal(r, t) ?? kindRefusal(r, t) ?? t('organizer.teams.rules.refusal.bounds')
+  );
 }

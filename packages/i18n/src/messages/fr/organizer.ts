@@ -499,6 +499,33 @@ export const organizer = {
       },
     },
   },
+  armoury: {
+    stock: {
+      title: 'Armurerie',
+      help: 'Chaque combattant tire son arme au sort avant un combat. Listez les armes du râtelier et le nombre de chacune.',
+      seatsSet: "Une arme par place est définie. Retirez-la pour utiliser l'armurerie.",
+      seatsOff: "L'armurerie est activée : aucune arme par place ne peut être définie à côté.",
+      weapon: 'Arme {n}',
+      count: 'Nombre',
+      countOf: '{weapon} : nombre',
+      remove: 'Retirer {weapon}',
+      add: 'Ajouter une arme',
+      counts: '{types}, {weapons}',
+      typesOne: '1 type',
+      types: '{n} types',
+      weaponsOne: '1 arme',
+      weapons: '{n} armes',
+      refusal: {
+        empty: "Ajoutez au moins une arme, ou désactivez l'armurerie.",
+        tooManyTypes: "Une armurerie compte 20 types d'armes au plus.",
+        name: 'Arme {row} : un nom compte de 1 à 60 caractères.',
+        count: 'Arme {row} : le nombre est un entier de 1 à 99.',
+        duplicate: "L'arme {row} est déjà dans l'armurerie.",
+        withSeatWeapons:
+          "Ce tournoi a maintenant une arme par place. Retirez-la pour utiliser l'armurerie, ou désactivez l'armurerie.",
+      },
+    },
+  },
   penaltyReviews: {
     title: 'Révisions de pénalités',
     loadError: 'Impossible de charger les révisions de pénalités.',

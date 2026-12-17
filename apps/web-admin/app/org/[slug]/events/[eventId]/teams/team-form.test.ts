@@ -86,7 +86,16 @@ describe('the team bodies', () => {
       teamRules: null,
       weapon: null,
       seatWeapons: [],
+      armoury: null,
     });
+  });
+
+  it('reads a team Tournament’s Armoury through its reader', () => {
+    const row = { id: 'tt-1', name: 'Team', entrant_kind: 'team' };
+    expect(
+      teamTournamentOf({ ...row, armoury: [{ name: ' Rapier ', count: 2 }, { name: '' }] })
+        ?.armoury,
+    ).toEqual([{ name: 'Rapier', count: 2 }]);
   });
 
   // "Refresh ratings" needs a rating rule and a weapon (slice 7a, Call 7).
