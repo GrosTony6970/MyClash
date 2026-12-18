@@ -26,6 +26,25 @@
 # `encode zstd gzip` compresses our own answers, and no directive decodes a
 # request body. REMOVE the entry when a Caddy release bundles
 # klauspost/compress 1.20.2 or later (the scan is then green without it).
+#
+# Accepted by the operator on 2026-12-18. Six findings of one Go security
+# release (GO-2026-7051 and its siblings), fixed in Go 1.27.5 and
+# golang.org/x/net 0.64.0; Caddy 2.11.9 bundles Go 1.27.3 and x/net v0.60.0,
+# and no Caddy release has the fixes. What each needs, and why this Caddy does
+# not reach it (Caddyfile: HTTP/1 only on :80, `auto_https off`, no host
+# matcher, no reverse_proxy, no request body read):
+#   CVE-2026-97044  IDNA conversion of a very long Unicode host name to ASCII.
+#                   No host name is matched or converted here; Traefik is the
+#                   edge and fronts every request.
+#   CVE-2026-97047  a malicious BACKEND's trailers: no reverse_proxy.
+#   CVE-2026-97048, CVE-2026-97049  crafted Content-Type / Content-Disposition
+#                   parsing (mime, multipart): no request body or upload read.
+#   CVE-2026-97050  the ReportErrorsWithLegacySemantics(true) option: not set.
+#   CVE-2026-97053  an HTTPS proxy on an outbound request: Caddy makes none
+#                   (no ACME, no proxy).
+# REMOVE the six when a Caddy release is built with Go 1.27.5 (or 1.26.12) and
+# bundles golang.org/x/net 0.64.0 or later. Traefik is Go too and is not
+# scanned here: the CVE watch checks its release for the same fixes.
 vulnerabilities:
   - id: CVE-2026-78661
     paths:
@@ -35,3 +54,27 @@ vulnerabilities:
     paths:
       - usr/bin/caddy
     statement: github.com/klauspost/compress v1.20.1 in the Caddy binary. This Caddy decodes no zstd input (the Caddyfile's encode only compresses answers). No Caddy release has the fix.
+  - id: CVE-2026-97044
+    paths:
+      - usr/bin/caddy
+    statement: IDNA label length in Go 1.27.3 / x/net v0.60.0 in the Caddy 2.11.9 binary. This Caddy matches and converts no host name; Traefik fronts it. No Caddy release has the fix.
+  - id: CVE-2026-97047
+    paths:
+      - usr/bin/caddy
+    statement: A malicious backend's trailers, Go 1.27.3 in the Caddy binary. This Caddy proxies to no backend. No Caddy release has the fix.
+  - id: CVE-2026-97048
+    paths:
+      - usr/bin/caddy
+    statement: Crafted Content-Type / Content-Disposition parsing, Go 1.27.3 in the Caddy binary. This Caddy reads no request body or upload. No Caddy release has the fix.
+  - id: CVE-2026-97049
+    paths:
+      - usr/bin/caddy
+    statement: Crafted Content-Disposition parsing, Go 1.27.3 in the Caddy binary. This Caddy reads no request body or upload. No Caddy release has the fix.
+  - id: CVE-2026-97050
+    paths:
+      - usr/bin/caddy
+    statement: Needs the ReportErrorsWithLegacySemantics(true) option, Go 1.27.3 in the Caddy binary; not set here. No Caddy release has the fix.
+  - id: CVE-2026-97053
+    paths:
+      - usr/bin/caddy
+    statement: An HTTPS proxy on an outbound request, Go 1.27.3 in the Caddy binary. This Caddy makes no outbound request (auto_https off, no proxy). No Caddy release has the fix.

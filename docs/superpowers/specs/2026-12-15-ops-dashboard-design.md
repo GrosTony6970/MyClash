@@ -712,6 +712,11 @@ restart count, and that the read had no one-at-a-time guard: all fixed, each wit
 - Each test seen red with its guard removed, with the same number of tests collected.
 - Live, after the operator's deploy: one `daily` run of "MyClash ops" (the operator gets its email);
   `container-detail.json` read `200`; the page shows each box's address, CPU and memory.
+- Done live 2026-12-18, after the operator's redeploy of that day: a `daily` run at 22:42 UTC
+  read `200 container-detail` (4,632 bytes); the snapshot's `containerDetail` is `read: ok` with
+  stats, networks, restarts and disk all `ok`, and every service box of the map carries its
+  addresses, ports, CPU, memory, restarts and start. The operator opened the Map (a box's details)
+  and "Host and storage" (Docker's disk): "both look right".
 
 ## Page redesign (design)
 
