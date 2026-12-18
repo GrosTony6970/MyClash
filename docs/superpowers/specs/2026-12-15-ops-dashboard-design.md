@@ -1245,3 +1245,155 @@ and the failed-read cells have tests.
   breaks. The two green ones: the harness's skip shows only with a nested drawing (the break that
   nests one goes red through it), and mapping `unknown` to no tone was dead code, removed.
 - Live: the operator opens the Overview after the next run (wide and narrow).
+
+## Slice 3e — the health hub (design)
+
+### Why (slice 3e)
+
+On 2026-12-18 the operator sent a picture of a dashboard with a ring in the centre and cards around
+it, joined to it by lines, and asked for the General health badge in the centre with the cells
+feeding into it. What he wants from it, in his words: see the health badge first and whether
+everything is alright, and when it is degraded, see which cell needs attention.
+
+### Rulings (slice 3e)
+
+| Ruling | Story                                                                                                                                                                                                                                                                             | Ruling                                                                                                                                                                                                                                                               |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1036   | Three layouts were shown in mockups (the brainstorm of 2026-12-18): cells on each side of the ring with a line each (A); the ring on top and a row of cells under it (B); four corner groups of two, one line per group, as in his picture (C).                                   | **Layout A: the ring in the centre, four counted cells on each side, one line from each cell into the ring.** Deploy and Security sit below, "not counted in the health", with no line. A phone has no lines: the ring, then the cells that need you, then the rest. |
+| 1037   | Some reasons for "Degraded" have no cell (a monitor down, a public name failing, Redis, the queues, a failed read), so on such a day the cells would all be green around a ring that says Degraded. Offered: two new counted cells and an "Other" arc, or the reasons line alone. | **Two new counted cells, Internet (the public names answering) and Uptime (the monitors up), and a short "Other" arc for what has no cell, named in the line under the ring.** Eight counted cells, no ninth (a "Jobs" cell was offered and not taken).              |
+| 1038   | Monday's CVE watch finds a critical flaw in Traefik: Security turns red, the server itself is fine, and the ring says Healthy.                                                                                                                                                    | **The red (or orange) Security cell still glows and says "Needs you"**, below the hub: it stays out of the ring and its count and has no line. Deploy has no tone and never does.                                                                                    |
+
+### Design (slice 3e)
+
+**A. The arrangement (wide).** The Overview keeps its title, its lead, the verdict line and the
+Event band. Under them, one hub:
+
+```text
+ATTENTION ──┐                     ┌── BACKUPS
+CONTAINERS ─┤      ( ring  )      ├── CERTIFICATES
+STORAGE ────┤   GENERAL HEALTH    ├── INTERNET
+POSTGRESQL ─┘      Degraded       └── UPTIME
+                3 of 8 need you
+                   + 1 other
+        Disk: warning · the last backup: no copy · Redis: unavailable
+
+        NOT COUNTED IN THE HEALTH
+        [ DEPLOY ]   [ SECURITY ]
+```
+
+- Left column: Attention, Containers, Storage, PostgreSQL. Right column: Backups, Certificates,
+  Internet, Uptime. The ring between them. Each cell is the cell of slice 3d (its label, figure,
+  words and detail, its tone, its link); the disk keeps its bar.
+- **The ring**: one arc per counted cell, on the side of its cell and in its order (the right half
+  for the right column, top to bottom; the left half for the left column, top to bottom), and a
+  short "Other" arc at the bottom. An arc takes its cell's tone; an arc that needs you (orange or
+  red) is thick and full, a green one thin and faded, an untoned one grey. Inside the ring: the
+  label "General health", the word (Healthy, Degraded, Down) in its tone, and the count ("3 of 8
+  need you", with "+ 1 other" when the Other arc is lit; "All 8 fine" when nothing needs you). A
+  cell with no tone was not judged: it leaves the count and is named after it ("All 6 fine · 2
+  not checked", "3 of 6 need you · 2 not checked").
+- **The lines**: one from the inner edge of each counted cell to the ring beside its own arc, with
+  right-angled bends. A line of a cell that needs you takes the cell's colour and is thicker; the
+  others are thin and grey. The lines are not read by a screen reader (the cells and the ring say
+  it all).
+- **A cell that needs you** keeps its tone (slice 3d) and also glows (a soft shadow in its tone) and
+  says "Needs you" in its corner. Security below the hub does too when it is orange or red
+  (ruling 1038), with no line and outside the count.
+- **Under the ring**: the reasons, as slice 3d's badge gives them ("Disk: warning · …"), or the
+  healthy sentence, or the no-snapshot and could-not-be-loaded sentences.
+- **Below the hub**: "Not counted in the health", then Deploy and Security, no line.
+
+**B. Narrow (when the hub itself is under about 950 px wide).** No lines. The ring and its reasons first, centred; then
+the counted cells, those that need you first (in the hub's order), then the others, two per row;
+then Deploy and Security. One column at the phone breakpoint.
+
+**C. The two new cells.**
+
+| Cell     | Figure                                                             | Tone                                                                                                                 | Opens                                      |
+| -------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Internet | public names answering, of all ("8 / 8"); detail: the outside time | the Internet box's word (`internetState`): `failing` red, `warning` orange, `answering` green, `partly checked` none | the Certificates page, "Seen from outside" |
+| Uptime   | monitors up, of all ("1 / 2"); detail: when the feed was read      | red when a monitor is down, green when none is, none when the feed is `off`, `failed` or missing                     | the Uptime page                            |
+
+With no outside view (`off`) or no feed, the figure is "—" and the cell has no tone; neither counts
+as a failed read (they are optional parts).
+
+**D. What the ring counts.** Slice 3d's `general` calc stays the one owner of the state and the
+reasons (ruling 1034, unchanged; Uptime red is still degraded, not down). It gains, per counted
+cell, whether that cell needs you, and the Other arc's tone. **Every reason for Degraded or Down
+lights at least one arc.** Each reason names the cell it belongs to, or none; a reason whose cell is
+not orange or red goes to the Other arc, which takes the tone of the worst such reason. So Redis,
+Queues, Photo storage and healthchecks.io, a round that did not end `done` and a failed read light
+the Other arc; so does a reason whose own cell is grey (the disk not read: the Storage cell has no
+tone, so "not read: health" lights Other). The count inside the ring is the number of counted cells
+in orange or red, out of the cells that have a tone.
+
+**E. The one-writer rule.** The type never calls a drawing inside another, and fixed words live in
+the HTML. So the cells stay plain HTML with their own drawings (as slice 3d left them); the ring is
+one drawing (an SVG made from data: arcs, word, count), with "General health" in the HTML above it;
+the lines are one drawing of its own, an SVG laid over the hub, that measures where the cells and
+the ring are and draws a path for each. It is drawn again when the page's width or its own width
+changes (the type calls a drawing then), and draws nothing when the hub is narrow. The "Needs you"
+mark is HTML in each cell, shown or hidden by that cell's tone drawing.
+
+### My calls (slice 3e)
+
+1. **The hub folds on its own width (about 950 px, a container query on the hub)**, not the page's:
+   the side menu takes 230 px, so a page 1000 px wide leaves the hub too narrow for four a side.
+   The lines drawing reads the same width and draws nothing under it.
+2. **The count counts cells, not reasons, and only the cells judged**: "3 of 8 need you" means
+   three cells are orange or red. A grey cell leaves the count and is named after it ("· 2 not
+   checked"), so the ring never says "All 8 fine" about a cell nobody read. The Other arc is counted
+   apart ("+ 1 other"), however many reasons it holds.
+3. **The lines are SVG drawn by script, not CSS borders**: their colour comes from the data and
+   their bends from where the cells really are at any width.
+4. **Internet opens the Certificates page at its "Seen from outside" table**, where the outside view
+   lives today; Uptime opens the Uptime page.
+5. **The Attention cell stays a counted cell**, although most of its problems also show elsewhere:
+   it is the run's own judgement, and a problem the dashboard has no figure for shows only there.
+6. **No animation.** The ring and the lines are drawn once per data change; nothing pulses.
+7. **Every reason lights an arc** (section D): a reason whose cell is not orange or red goes to the
+   Other arc, so the ring never says Degraded with every arc green or grey.
+
+### After the build and the review (slice 3e)
+
+- **No report, no Attention figure.** The review found that a missing report counted as "0 problems
+  waiting": Attention was green and the ring could say "All 8 fine" about a cell nobody read. The
+  count is now "—" without the report, Attention has no tone, and "not read: report" is a reason
+  (Other arc). So no cell is always judged: with nothing read the count says "Nothing checked", and
+  with one cell judged "1 fine".
+- **Deploy and Security are cards in their own row**, like the hub's cells, not the old strip: the
+  strip hides what overflows it, which would have clipped Security's glow.
+- **A line bends in the gap between its cell and the centre column** (a fifth of the gap for the
+  top row, four fifths for the bottom one), never inside the column: the first render had the lower
+  lines crossing the reasons under the ring.
+- **The lines are measured in the next frame, and everything is read again there**: whether the
+  hub has folded, whether the page is shown, whether there is a hub at all. A frame that runs after
+  a fold leaves no line behind.
+- **The "Needs you" words are in the text colour**, the tone in the mark's border and tint:
+  tone-coloured 11 px words on their own tint fell under 4.5:1 in the light look.
+- Left as they are, for the operator to weigh: the jump to "Seen from outside" runs before the
+  certificates table fills, so it may land a little high; folded, the screen puts the ring and the
+  cells that need you first, but the keyboard still goes left cells, ring, right cells (the DOM
+  order); the lines follow a change of width or of the hub's data, not a cell growing on its own
+  (a font loading).
+
+### Verification (slice 3e)
+
+- Through the shared harness (jsdom has no layout, so a test sets the cells' and the ring's boxes
+  where it needs positions): the hub's order (four left, four right, the ring between, Deploy and
+  Security below); each arc's tone and thickness for a calm day and for the example day of the
+  mockup; the Other arc for Redis unavailable, a failed read and an unfinished round, and dark
+  without them; the Other arc for a reason whose cell is grey (the disk not read); the count, its
+  "+ 1 other" and its "· N not checked"; the two new cells' figures, tones and links, and no tone
+  with no outside view and no feed; one line per counted cell, in its cell's colour when it needs
+  you, grey otherwise, none for Deploy and Security, none when narrow; the "Needs you" mark,
+  Security's included while the ring says Healthy; the narrow order (cells that need you first).
+- For every reason `general` can give, at least one arc is orange or red (a test walks them all).
+- The page test's rules hold: no drawing inside another, each stored empty or with a dash.
+- Each test seen red with its guard broken, the same number of tests collected.
+- Live: the operator opens the Overview wide and narrow after the store update.
+- Done 2026-12-18: `scripts/ops-skill-dashboard-hub.test.mjs` (the data and the ring) and
+  `scripts/ops-skill-dashboard-hub-page.test.mjs` (the lines, the hub's order, the new cells, the
+  mark, the scroll), 23 tests; the fold's CSS rules in the page test. 47 guards each broken in turn:
+  every one red, the same count. A local render at 1440, 1100 and 420 px (dark) and 1440 px
+  (light): the lines clear of the text, the fold with no line, the phone's order.

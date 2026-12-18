@@ -6,89 +6,17 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { publicNames } from '../.claude/skills/myclash-ops/outside-view.mjs';
+import { CVE, ROUND, open, text } from './lib/ops-dashboard-page-harness.mjs';
 import {
-  CVE,
-  ROUND,
-  TOPOLOGY,
-  open,
-  roundWith,
-  snapshotOf,
-  text,
-} from './lib/ops-dashboard-page-harness.mjs';
+  NO_CVE,
+  badge,
+  calm,
+  outside,
+  overview,
+  toneClassOf,
+  toneOf,
+} from './lib/ops-dashboard-overview-fixture.mjs';
 import { uptimeFeed } from './lib/ops-uptime-feed-fixture.mjs';
-
-const SERVICES = TOPOLOGY.boxes.filter((b) => b.kind === 'service').map((b) => b.id);
-/**
- * The fixture's round with nothing wrong: every service of the map running (the fixture holds three,
- * so the others read as missing), the disk healthy, no problem. The worker stays third.
- */
-const calm = (change = () => {}) =>
-  roundWith((r) => {
-    const order = [
-      'api',
-      'db',
-      'worker',
-      ...SERVICES.filter((s) => !['api', 'db', 'worker'].includes(s)),
-    ];
-    r['containers.json'].containers = order.map((service) => ({
-      name: `myclash-${service}`,
-      service,
-      state: 'running',
-      health: 'healthy',
-      status: 'Up 3 days (healthy)',
-      exitCode: null,
-    }));
-    r['runtime-health.json'].disk.status = 'healthy';
-    r['report.txt'] = r['report.txt'].replace('worker: exited 1', 'Nothing');
-    change(r);
-  });
-const NO_CVE = {
-  ...CVE,
-  toHandle: 0,
-  entries: CVE.entries.filter((e) => e.decision !== 'to handle'),
-};
-
-/** The Overview over a round (and the snapshot's options), with the CVE analysis given. */
-const overview = (round = calm(), options = {}, cve = CVE) =>
-  open('overview', { snapshot: snapshotOf(round, options), cve });
-/** An element's tone class, or null; two at once is a fault. */
-const toneClassOf = (el) => {
-  const tones = ['ok', 'warn', 'bad'].filter((t) => el.classList.contains(`mc-tone-${t}`));
-  assert.ok(tones.length <= 1, `two tones: ${tones}`);
-  return tones[0] ?? null;
-};
-const toneOf = (page, id) => toneClassOf(page.$(`#${id}`));
-/** The badge as a reader sees it: its word, its pill, and the words beside it not hidden. */
-const badge = (page) => ({
-  word: text(page.$('#mc-health .mc-pill')),
-  pill: page.$('#mc-health .mc-pill')?.className,
-  why: [...page.document.querySelectorAll('#mc-health .mc-health-why')]
-    .filter((el) => !el.hidden && text(el))
-    .map(text)
-    .join(' / '),
-});
-
-/** Every public name answering 200 from one address, then `change(name)` applied to each. */
-const outside = (change = () => {}) => ({
-  outside: {
-    checkedAt: '2026-12-16T05:10:00Z',
-    names: publicNames(TOPOLOGY, 'myclash.fr').map((n, i) => {
-      const row = {
-        ...n,
-        addresses: ['203.0.113.7'],
-        dns: 'ok',
-        status: 200,
-        ms: 320,
-        staging: true,
-        error: null,
-        proxyStatus: null,
-      };
-      change(row, i);
-      return row;
-    }),
-  },
-});
 
 describe('the cells of the Overview wear their tone', () => {
   it('a calm round: every cell green but Security (1 to handle), Deploy never toned', () => {
@@ -194,18 +122,18 @@ describe('the general health badge', () => {
     const page = overview();
     assert.deepEqual(badge(page), {
       word: 'Healthy',
-      pill: 'mc-pill mc-ok',
+      tone: 'ok',
       why: 'Nothing orange or red; the CVE watch is not counted.',
     });
     assert.equal(text(page.$('#mc-health .mc-eyebrow')), 'General health');
-    // It sits above the cells.
-    assert.ok(page.$('#mc-health').compareDocumentPosition(page.$('#mc-tiles')) & 4);
+    // It sits in the hub, between its cells (slice 3e; the hub test checks the order).
+    assert.ok(page.$('#mc-hub #mc-health'));
   });
 
   it('down when a container is crashed, and says why', () => {
     assert.deepEqual(badge(overview(ROUND)), {
       word: 'Down',
-      pill: 'mc-pill mc-bad',
+      tone: 'bad',
       why: 'a container is crashed, unhealthy or missing',
     });
   });
@@ -215,7 +143,7 @@ describe('the general health badge', () => {
     const page = overview(calm((r) => files.forEach((f) => delete r[f])));
     assert.deepEqual(badge(page), {
       word: 'Degraded',
-      pill: 'mc-pill mc-warn',
+      tone: 'warn',
       why: 'not read: health, containers, backups, certificates',
     });
     for (const id of ['tile-containers', 'tile-disk', 'tile-db', 'tile-backup', 'tile-certs']) {
@@ -240,7 +168,7 @@ describe('the general health badge', () => {
     const round = calm((r) => (r['round.txt'] = '401 key refused\nend refused\n'));
     assert.deepEqual(badge(overview(round)), {
       word: 'Degraded',
-      pill: 'mc-pill mc-warn',
+      tone: 'warn',
       why: 'the round did not finish (refused)',
     });
   });
@@ -252,7 +180,7 @@ describe('the general health badge', () => {
     );
     assert.deepEqual(badge(failing), {
       word: 'Down',
-      pill: 'mc-pill mc-bad',
+      tone: 'bad',
       why: 'a public name does not answer from outside',
     });
     const split = overview(
@@ -261,7 +189,7 @@ describe('the general health badge', () => {
     );
     assert.deepEqual(badge(split), {
       word: 'Degraded',
-      pill: 'mc-pill mc-warn',
+      tone: 'warn',
       why: 'the public names point at different servers',
     });
     assert.equal(badge(overview(calm(), outside())).word, 'Healthy');
@@ -271,7 +199,7 @@ describe('the general health badge', () => {
     const db = overview(calm((r) => (r['runtime-health.json'].database.status = 'critical')));
     assert.deepEqual(badge(db), {
       word: 'Down',
-      pill: 'mc-pill mc-bad',
+      tone: 'bad',
       why: 'Database is critical',
     });
     // Read before the repairs, the API says critical; the run healed the worker since.
@@ -301,7 +229,7 @@ describe('the general health badge', () => {
     });
     const b = badge(overview(round));
     assert.equal(b.word, 'Degraded');
-    assert.equal(b.pill, 'mc-pill mc-warn');
+    assert.equal(b.tone, 'warn');
     assert.equal(
       b.why,
       [
@@ -319,7 +247,7 @@ describe('the general health badge', () => {
     const page = overview(calm(), { uptime: uptimeFeed() });
     assert.deepEqual(badge(page), {
       word: 'Degraded',
-      pill: 'mc-pill mc-warn',
+      tone: 'warn',
       why: '1 monitor down on UptimeRobot',
     });
     const one = calm(

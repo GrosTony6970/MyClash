@@ -4364,7 +4364,11 @@ status page feed and the dashboard draws its own Uptime page; "Check now" opens 
 claude.ai and the page waits for the new snapshot with a progress bar. Rulings 1034 and 1035, the
 same day (slice 3d, in the spec): a general health badge above the Overview's cells says down,
 degraded or healthy from what the page already colours, the CVE watch left out; each cell's figure
-wears its own tone (the disk by the server's own limits, with a bar), Deploy none.
+wears its own tone (the disk by the server's own limits, with a bar), Deploy none. Rulings 1036 to
+1038, 2026-12-18 (slice 3e, in the spec): the general health becomes a ring in the centre of the
+Overview, four counted cells on each side joined to it by a line; two new counted cells, Internet
+and Uptime, and an "Other" arc for reasons with no cell; a red or orange Security cell below the hub
+still glows and says "Needs you", outside the ring's count.
 
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 

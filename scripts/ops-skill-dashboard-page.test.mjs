@@ -2,12 +2,12 @@
  * The ops dashboard's page as the type runs it (page redesign, 2026-12-16): its script runs in
  * jsdom over a snapshot built from the fixture, with a fake `dash` that serves the datasets and
  * the calcs and runs each drawing of the open page, as the type does. It holds the sidebar and its
- * badges, the header's facts, the strip of cells, the tagged points of attention and the pills.
+ * badges, the header's facts, the Overview's cells, the tagged points of attention and the pills.
  * The map's drawing needs d3 and stays out. Its own file: the other page tests sit near the
  * 400-line budget.
  */
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { JSDOM } from 'jsdom';
 import {
@@ -164,7 +164,7 @@ describe('the page, run as the type runs it', () => {
     assert.equal(text($('#tile-cve .mc-big')), '—');
   });
 
-  it('fills the strip of cells from the snapshot and the analysis', () => {
+  it("fills the Overview's cells from the snapshot and the analysis", () => {
     const { $ } = open();
     assert.equal(text($('#tile-containers .mc-big')), '2 / 3');
     assert.equal(text($('#tile-disk .mc-big')), '82 %');
@@ -236,5 +236,20 @@ describe('the page, run as the type runs it', () => {
   it('loads its look from mc.css, kept beside it', () => {
     assert.ok(HTML.includes('<link rel="stylesheet" href="mc.css">'));
     assert.ok(existsSync(`${DIR}/mc.css`));
+  });
+
+  it("folds the health hub on the hub's own width, in the CSS alone (slice 3e)", () => {
+    const css = readFileSync(`${DIR}/mc.css`, 'utf8');
+    assert.match(css, /\.mc-hub \{[^}]*container: mc-hub \/ inline-size;/u);
+    const fold = css.split('@container mc-hub (max-width: 949px) {')[1]?.split(/\n\}/u)[0];
+    assert.ok(fold, 'no fold block');
+    const rule = (selector) => fold.split(`${selector} {`)[1]?.split('}')[0] ?? '';
+    // jsdom applies no container query: the rules themselves are the check.
+    assert.match(rule('.mc-hub-lines'), /display: none;/u);
+    assert.match(rule('.mc-hub-side'), /display: contents;/u);
+    assert.match(rule('.mc-hub-centre'), /order: -2;/u);
+    assert.match(rule('.mc-hub .mc-cell.mc-needs'), /order: -1;/u);
+    // The page's script never names the width: the CSS is its one owner.
+    assert.doesNotMatch(HTML.slice(HTML.indexOf('<script>')), /\b9[45]\d\b/u);
   });
 });

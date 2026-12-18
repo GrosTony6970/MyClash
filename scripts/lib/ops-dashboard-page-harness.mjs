@@ -141,6 +141,10 @@ export function open(
   });
   const { calcs, draws, errors, data, redraw } = fakeDash(window, datasets);
   window.d3 = {};
+  // jsdom has no frames: a callback waits until the test runs `frame()`.
+  const frames = [];
+  window.requestAnimationFrame = (fn) => frames.push(fn);
+  const frame = () => frames.splice(0).forEach((fn) => fn());
   if (links) window.mcLinks = links;
   window.eval(CODE);
   for (const name of new Set(
@@ -149,6 +153,6 @@ export function open(
     redraw(name);
   }
   const $ = (selector) => window.document.querySelector(selector);
-  return { window, document: window.document, $, calcs, draws, errors, data, redraw };
+  return { window, document: window.document, $, calcs, draws, errors, data, redraw, frame };
 }
 export const text = (el) => el?.textContent.replace(/\s+/gu, ' ').trim();

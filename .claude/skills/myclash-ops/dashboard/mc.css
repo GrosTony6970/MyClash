@@ -279,27 +279,151 @@ a.mc-cell:hover {
   background: var(--mc-tone, var(--color-fg-muted));
 }
 
-/* The general health badge: the word in a large pill, then the reasons */
-.mc-health {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--cds-gap-sm) var(--cds-gap-md);
+/* The health hub (slice 3e): the general health as a ring in the centre, four counted cells on
+   each side joined to it by lines; Deploy and Security below it, outside the health */
+.mc-hub {
+  container: mc-hub / inline-size;
+  position: relative;
   margin-top: var(--cds-gap-lg);
-  padding: var(--cds-pad-md) var(--cds-pad-lg);
+}
+.mc-hub-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 260px) minmax(0, 1fr);
+  gap: var(--cds-gap-md) 56px;
+  align-items: center;
+}
+.mc-hub-side {
+  display: grid;
+  gap: var(--cds-gap-md);
+}
+.mc-hub-below {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cds-gap-md);
+}
+.mc-hub + .mc-eyebrow {
+  margin-top: var(--cds-gap-xl);
+}
+:is(.mc-hub, .mc-hub-below) .mc-cell {
+  position: relative;
   border: 1px solid var(--color-border-line);
   border-radius: var(--cds-radius);
   background: var(--color-panel);
+  box-shadow: none;
 }
-.mc-health > .mc-pill {
-  padding: 2px 14px;
-  font-size: var(--cds-font-size-body);
+:is(.mc-hub, .mc-hub-below) .mc-cell:is(.mc-tone-ok, .mc-tone-warn, .mc-tone-bad) {
+  box-shadow: inset 0 3px 0 var(--mc-tone);
+}
+/* A cell that needs you glows in its tone and says so in its corner */
+:is(.mc-hub, .mc-hub-below) .mc-cell.mc-needs {
+  box-shadow:
+    inset 0 3px 0 var(--mc-tone),
+    0 0 0 1px var(--mc-tone),
+    0 0 16px color-mix(in srgb, var(--mc-tone) 35%, transparent);
+}
+.mc-needs-mark {
+  position: absolute;
+  top: var(--cds-pad-md);
+  right: var(--cds-pad-md);
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
   font-weight: 700;
+  /* The words in the text colour, the tone in the border and the tint: tone-coloured 11 px text
+     on its own tint falls under 4.5:1 in the light look */
+  color: var(--color-fg);
+  border: 1px solid var(--mc-tone);
+  background: color-mix(in srgb, var(--mc-tone) 14%, transparent);
+}
+.mc-needs-mark[hidden] {
+  display: none;
+}
+.mc-hub-centre {
+  display: grid;
+  justify-items: center;
+  gap: var(--cds-gap-sm);
+  text-align: center;
+}
+.mc-ring {
+  width: 100%;
+  max-width: 220px;
+}
+.mc-ring svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mc-arc {
+  fill: none;
+  stroke: var(--mc-tone, var(--color-border-line));
+  stroke-width: 6;
+}
+.mc-arc:is(.mc-tone-ok, .mc-tone-warn, .mc-tone-bad):not(.mc-needs) {
+  stroke-opacity: 0.45;
+}
+.mc-arc.mc-needs {
+  stroke-width: 14;
+}
+.mc-ring-word {
+  fill: var(--mc-tone, var(--color-fg));
+  font-size: 22px;
+  font-weight: 700;
+}
+.mc-ring-count,
+.mc-ring-other {
+  fill: var(--color-fg-muted);
+  font-size: 11px;
 }
 .mc-health-why {
   min-width: 0;
   color: var(--color-fg-muted);
   overflow-wrap: anywhere;
+}
+/* The lines sit over the hub and take no pointer */
+.mc-hub-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mc-hub-lines svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.mc-line {
+  fill: none;
+  stroke: var(--color-border-line);
+  stroke-width: 1.5;
+}
+.mc-line.mc-needs {
+  stroke: var(--mc-tone);
+  stroke-width: 2.5;
+}
+/* Folded (the hub under four a side): no lines; the ring first, then the cells that need you */
+@container mc-hub (max-width: 949px) {
+  .mc-hub-lines {
+    display: none;
+  }
+  .mc-hub-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--cds-gap-md);
+  }
+  .mc-hub-side {
+    display: contents;
+  }
+  .mc-hub-centre {
+    grid-column: 1 / -1;
+    order: -2;
+  }
+  .mc-hub .mc-cell.mc-needs {
+    order: -1;
+  }
+}
+@container mc-hub (max-width: 440px) {
+  .mc-hub-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Bands: one sentence the data picks */
@@ -573,7 +697,8 @@ a.mc-cell:hover {
 }
 @container (max-width: 440px) {
   .mc-cells,
-  .mc-cells.mc-two {
+  .mc-cells.mc-two,
+  .mc-hub-below {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -67,25 +67,35 @@
       <p data-when="unknown" hidden><b>Whether an Event is live is unknown</b>, so the run counted it as live and held repairs back.</p>
       <p data-when="notLive" hidden>No Event is live: the run may make every repair on its list.</p>
     </div>
-    <div class="mc-health" id="mc-health" data-embeddable>
-      <span class="mc-eyebrow">General health</span>
-      <span data-draw="general-word" data-source="general"></span>
-      <span class="mc-health-why" data-draw="general-why" data-source="general"></span>
-      <span class="mc-health-why" data-when="healthy" hidden>Nothing orange or red; the CVE watch is not counted.</span>
-      <span class="mc-health-why" data-when="none" hidden>No snapshot yet: the general health is unknown.</span>
-      <span class="mc-health-why" data-when="failed" hidden>This part could not be loaded.</span>
-    </div>
-    <div class="mc-strip" style="margin-top: var(--cds-gap-lg)">
-     <div class="mc-cells" id="mc-tiles">
-      <a class="mc-cell" href="#mc-points" id="tile-problems" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="problems"></span><span class="mc-cell-label">Attention</span><span class="mc-big dash-skeleton" data-draw="problems-count" data-source="overview" data-field="problems" data-row="0">—</span><span class="mc-cell-text">Problems waiting for you</span><span class="mc-cell-detail">health: <span data-draw="overall" data-source="overview" data-field="overall" data-row="0">—</span></span></a>
-      <a class="mc-cell" href="#containers" id="tile-containers" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="containers"></span><span class="mc-cell-label">Containers</span><span class="mc-big"><span data-draw="running" data-source="overview" data-field="containersRunning" data-row="0">—</span><span class="mc-unit"> / <span data-draw="total" data-source="overview" data-field="containersTotal" data-row="0">—</span></span></span><span class="mc-cell-text">Containers running</span><span class="mc-cell-detail">before the run's repairs</span></a>
-      <a class="mc-cell" href="#host" id="tile-disk" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="disk"></span><span class="mc-cell-label">Storage</span><span class="mc-big"><span data-draw="disk" data-source="overview" data-field="diskUsePercent" data-row="0">—</span><span class="mc-unit"> %</span></span><span class="mc-meter" aria-hidden="true" data-draw="disk-meter" data-source="overview tiles"></span><span class="mc-cell-text">System disk used</span><span class="mc-cell-detail"><span data-draw="disk-free" data-source="overview" data-field="diskFreeGb" data-row="0">—</span> GB free of <span data-draw="disk-size" data-source="overview" data-field="diskSizeGb" data-row="0">—</span> GB</span></a>
-      <a class="mc-cell" href="#health" id="tile-db" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="db"></span><span class="mc-cell-label">PostgreSQL</span><span class="mc-big"><span data-draw="db-size" data-source="overview" data-field="dbSizeMb" data-row="0">—</span><span class="mc-unit"> MB</span></span><span class="mc-cell-text">Database size</span><span class="mc-cell-detail"><span data-draw="db-connections" data-source="overview" data-field="dbConnections" data-row="0">—</span> connections</span></a>
-      <a class="mc-cell" href="#backups" id="tile-backup" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="backup"></span><span class="mc-cell-label">Backups</span><span class="mc-big" data-draw="backup-status" data-source="overview" data-field="backupStatus" data-row="0">—</span><span class="mc-cell-text">Last backup</span><span class="mc-cell-detail" data-draw="backup-at" data-source="overview" data-field="backupAt" data-row="0">—</span></a>
-      <a class="mc-cell" href="#certificates" id="tile-certs" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="certs"></span><span class="mc-cell-label">Certificates</span><span class="mc-big"><span data-draw="cert-days" data-source="overview" data-field="certDaysMin" data-row="0">—</span><span class="mc-unit"> days</span></span><span class="mc-cell-text">Fewest days left on a certificate</span><span class="mc-cell-detail">minimum <span data-draw="min-days" data-source="overview" data-field="certMinDays" data-row="0">—</span> days</span></a>
-      <a class="mc-cell" href="#run" id="tile-behind" data-embeddable><span class="mc-cell-label">Deploy</span><span class="mc-big"><span data-draw="behind" data-source="overview" data-field="behindMain" data-row="0">—</span><span class="mc-unit"> commits</span></span><span class="mc-cell-text">Production is behind main</span><span class="mc-cell-detail">deployed <span data-draw="deployed-at" data-source="overview" data-field="deployedAt" data-row="0">—</span></span></a>
-      <a class="mc-cell" href="#cve" id="tile-cve" data-embeddable><span data-draw="cve-tone" data-source="cveSummary"></span><span class="mc-cell-label">Security</span><span class="mc-big dash-skeleton" data-draw="cve-handle" data-source="cveSummary" data-field="toHandle" data-row="0">—</span><span class="mc-cell-text">Vulnerabilities to handle</span><span class="mc-cell-detail"><span data-draw="cve-aside" data-source="cveSummary" data-field="setAside" data-row="0">—</span> set aside</span></a>
+    <div class="mc-hub" id="mc-hub">
+     <div class="mc-hub-grid">
+      <div class="mc-hub-side mc-hub-left">
+      <a class="mc-cell" href="#mc-points" id="tile-problems" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="problems"></span><span class="mc-cell-label">Attention</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big dash-skeleton" data-draw="problems-count" data-source="overview" data-field="problems" data-row="0">—</span><span class="mc-cell-text">Problems waiting for you</span><span class="mc-cell-detail">health: <span data-draw="overall" data-source="overview" data-field="overall" data-row="0">—</span></span></a>
+      <a class="mc-cell" href="#containers" id="tile-containers" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="containers"></span><span class="mc-cell-label">Containers</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="running" data-source="overview" data-field="containersRunning" data-row="0">—</span><span class="mc-unit"> / <span data-draw="total" data-source="overview" data-field="containersTotal" data-row="0">—</span></span></span><span class="mc-cell-text">Containers running</span><span class="mc-cell-detail">before the run's repairs</span></a>
+      <a class="mc-cell" href="#host" id="tile-disk" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="disk"></span><span class="mc-cell-label">Storage</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="disk" data-source="overview" data-field="diskUsePercent" data-row="0">—</span><span class="mc-unit"> %</span></span><span class="mc-meter" aria-hidden="true" data-draw="disk-meter" data-source="overview tiles"></span><span class="mc-cell-text">System disk used</span><span class="mc-cell-detail"><span data-draw="disk-free" data-source="overview" data-field="diskFreeGb" data-row="0">—</span> GB free of <span data-draw="disk-size" data-source="overview" data-field="diskSizeGb" data-row="0">—</span> GB</span></a>
+      <a class="mc-cell" href="#health" id="tile-db" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="db"></span><span class="mc-cell-label">PostgreSQL</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="db-size" data-source="overview" data-field="dbSizeMb" data-row="0">—</span><span class="mc-unit"> MB</span></span><span class="mc-cell-text">Database size</span><span class="mc-cell-detail"><span data-draw="db-connections" data-source="overview" data-field="dbConnections" data-row="0">—</span> connections</span></a>
+      </div>
+      <div class="mc-hub-centre" id="mc-health" data-embeddable>
+       <span class="mc-eyebrow">General health</span>
+       <div class="mc-ring" data-draw="hub-ring" data-source="hub"></div>
+       <span class="mc-health-why" data-draw="general-why" data-source="general"></span>
+       <span class="mc-health-why" data-when="healthy" hidden>Nothing orange or red; the CVE watch is not counted.</span>
+       <span class="mc-health-why" data-when="none" hidden>No snapshot yet: the general health is unknown.</span>
+       <span class="mc-health-why" data-when="failed" hidden>This part could not be loaded.</span>
+      </div>
+      <div class="mc-hub-side mc-hub-right">
+      <a class="mc-cell" href="#backups" id="tile-backup" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="backup"></span><span class="mc-cell-label">Backups</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big" data-draw="backup-status" data-source="overview" data-field="backupStatus" data-row="0">—</span><span class="mc-cell-text">Last backup</span><span class="mc-cell-detail" data-draw="backup-at" data-source="overview" data-field="backupAt" data-row="0">—</span></a>
+      <a class="mc-cell" href="#certificates" id="tile-certs" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="certs"></span><span class="mc-cell-label">Certificates</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="cert-days" data-source="overview" data-field="certDaysMin" data-row="0">—</span><span class="mc-unit"> days</span></span><span class="mc-cell-text">Fewest days left on a certificate</span><span class="mc-cell-detail">minimum <span data-draw="min-days" data-source="overview" data-field="certMinDays" data-row="0">—</span> days</span></a>
+      <a class="mc-cell" href="#certificates" data-scroll-to="mc-outside-table" id="tile-internet" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="internet"></span><span class="mc-cell-label">Internet</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="names-up" data-source="overview" data-field="namesAnswering" data-row="0">—</span><span class="mc-unit"> / <span data-draw="names-total" data-source="overview" data-field="namesTotal" data-row="0">—</span></span></span><span class="mc-cell-text">Public names answering from outside</span><span class="mc-cell-detail">checked <span data-draw="outside-at" data-source="overview" data-field="outsideAt" data-row="0">—</span></span></a>
+      <a class="mc-cell" href="#uptime" id="tile-uptime" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="uptime"></span><span class="mc-cell-label">Uptime</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="uptime-up" data-source="uptimeCounts" data-field="up" data-row="0">—</span><span class="mc-unit"> / <span data-draw="uptime-total" data-source="uptimeCounts" data-field="total" data-row="0">—</span></span></span><span class="mc-cell-text">Monitors up on UptimeRobot</span><span class="mc-cell-detail">read <span data-draw="uptime-at" data-source="uptimeCounts" data-field="checkedAt" data-row="0">—</span></span></a>
+      </div>
      </div>
+     <div class="mc-hub-lines" aria-hidden="true" data-draw="hub-lines" data-source="hub"></div>
+    </div>
+    <p class="mc-eyebrow">Not counted in the health</p>
+    <div class="mc-hub-below">
+      <a class="mc-cell" href="#run" id="tile-behind" data-embeddable><span class="mc-cell-label">Deploy</span><span class="mc-big"><span data-draw="behind" data-source="overview" data-field="behindMain" data-row="0">—</span><span class="mc-unit"> commits</span></span><span class="mc-cell-text">Production is behind main</span><span class="mc-cell-detail">deployed <span data-draw="deployed-at" data-source="overview" data-field="deployedAt" data-row="0">—</span></span></a>
+      <a class="mc-cell" href="#cve" id="tile-cve" data-embeddable><span data-draw="cve-tone" data-source="cveSummary"></span><span class="mc-cell-label">Security</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big dash-skeleton" data-draw="cve-handle" data-source="cveSummary" data-field="toHandle" data-row="0">—</span><span class="mc-cell-text">Vulnerabilities to handle</span><span class="mc-cell-detail"><span data-draw="cve-aside" data-source="cveSummary" data-field="setAside" data-row="0">—</span> set aside</span></a>
     </div>
     <h2 id="mc-points" style="margin-top: var(--cds-gap-xl)">Points of attention</h2>
     <div class="mc-attn" id="mc-problems"><p class="mc-eyebrow">To handle · <span data-draw="problems-count" data-source="overview" data-field="problems" data-row="0">—</span></p><ul class="mc-points" data-draw="problems" data-source="problems"></ul></div>
@@ -358,6 +368,12 @@
     if (rows.some((r) => r.verdict === 'info')) return 'partly checked';
     return 'answering';
   }
+  /** The Internet cell's figures (slice 3e): the names answering from outside, of all, and when. */
+  function outsideCounts(s) {
+    if (!ok(s?.outside)) return { namesAnswering: null, namesTotal: null, outsideAt: null };
+    const rows = outsideRows(s);
+    return { namesAnswering: rows.filter((r) => r.verdict === 'ok').length, namesTotal: rows.length, outsideAt: s.outside.checkedAt ?? null };
+  }
   /** What the certificates the outside saw say: a failing one first; none seen when no name answered. */
   function certificatesSeen(rows) {
     const failed = rows.filter((r) => r.certFailed).map((r) => r.name);
@@ -449,7 +465,8 @@
       return [{
         verdict: (s.run?.verdict ?? []).join(' ') || s.run?.subject || 'no report',
         roundEnd: s.run?.round?.end ?? 'missing',
-        problems: real(s.run?.problems).length,
+        // No report, no count: a "0" would read as nothing waiting (slice 3e).
+        problems: s.run?.report === 'ok' ? real(s.run.problems).length : null,
         notes: real(s.run?.notes).length,
         done: real(s.run?.doneByClaude).length,
         containersRunning: ok(s.containers) ? rows.filter((r) => r.state === 'running').length : null,
@@ -459,8 +476,9 @@
         diskStatus: disk?.status ?? null,
         dbStatus: db?.status ?? null,
         internet: internetState(s),
+        ...outsideCounts(s),
         // The reads whose failure the badge counts (ruling 1034): a part not read is no "healthy".
-        unread: ['health', 'containers', 'backups', 'certificates'].filter((part) => !ok(s[part])),
+        unread: [...['health', 'containers', 'backups', 'certificates'].filter((part) => !ok(s[part])), ...(s.run?.report === 'ok' ? [] : ['report'])],
         diskFreeGb: gb(disk?.availBytes),
         diskSizeGb: gb(disk?.sizeBytes),
         dbSizeMb: typeof db?.sizeBytes === 'number' ? Math.round(db.sizeBytes / 1e5) / 10 : null,
@@ -719,6 +737,8 @@
   // analysis on its own, so a failed analysis blanks only that badge.
 
   const ACTION = new Set(['warn', 'bad']);
+  /** The tones a cell can wear; any other word's tone (info, unknown) leaves it untoned. */
+  const TONES = ['ok', 'warn', 'bad'];
   dash.calc('nav', {
     inputs: ['overview', 'health', 'mapBoxes', 'logs'],
     title: "The sidebar's counts",
@@ -743,60 +763,94 @@
   // The Overview's colours and its general health (slice 3d, rulings 1034 and 1035).
 
   dash.calc('tiles', {
-    inputs: ['overview', 'mapBoxes'],
+    inputs: ['overview', 'mapBoxes', 'uptimeCounts'],
     title: "The Overview cells' tones",
-    description: "Each cell's tone from its own rule: problems waiting, the map's containers, the server's disk and database words, the backup's word, a certificate under its minimum. The CVE cell and Deploy are not here.",
-    fn: (overview, mapBoxes) => {
+    description: "Each cell's tone from its own rule: problems waiting, the map's containers, the server's disk and database words, the backup's word, a certificate under its minimum, the public names seen from outside, the monitors down. The CVE cell and Deploy are not here.",
+    fn: (overview, mapBoxes, uptimeCounts) => {
       const o = (overview ?? [])[0];
       if (!o) return [];
       // The map's tone: a healed repair is healed, a stop on purpose no problem.
       const services = (mapBoxes ?? []).filter((b) => b.kind === 'service');
       const tones = new Set(services.map((b) => b.tone));
-      // A word's tone; an unknown one (unread, none) colours nothing, since only ok, warn and bad do.
-      const word = (w) => WORD_TONE[w] ?? null;
+      // A word's tone when it is one a cell wears; any other (unread, none, partly checked) is none.
+      const word = (w) => (TONES.includes(WORD_TONE[w]) ? WORD_TONE[w] : null);
+      const u = (uptimeCounts ?? [])[0];
       return [{
-        problems: o.problems > 0 ? 'warn' : 'ok',
+        problems: o.problems == null ? null : o.problems > 0 ? 'warn' : 'ok',
         containers: o.containersTotal == null ? null : tones.has('bad') ? 'bad' : tones.has('warn') ? 'warn' : 'ok',
         disk: word(o.diskStatus),
         db: word(o.dbStatus),
         backup: word(o.backupStatus),
         certs: typeof o.certDaysMin === 'number' && typeof o.certMinDays === 'number' ? (o.certDaysMin < o.certMinDays ? 'bad' : 'ok') : null,
+        internet: word(o.internet),
+        // The counts are null unless the feed was read.
+        uptime: typeof u?.down === 'number' ? (u.down > 0 ? 'bad' : 'ok') : null,
       }];
     },
   });
 
   const DOWN_END = new Set(['unreachable', 'door-down', 'key-store-down']);
   const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  /** The hub's cell of a health part (slice 3e); a part with none lights the Other arc. */
+  const PART_CELL = { Disk: 'disk', Database: 'db' };
+  /** A reason when `when` holds: its words, and the counted cell that shows it, or none. */
+  const because = (when, text, cell = null) => (when ? { text, cell } : null);
   dash.calc('general', {
     inputs: ['overview', 'tiles', 'health', 'uptimeCounts'],
     title: 'General health',
-    description: 'Down, degraded or healthy, with the reasons. The CVE watch is not counted (ruling 1034); the containers are the map\'s, after the repairs.',
+    description: 'Down, degraded or healthy, with the reasons, each with the cell that shows it. The CVE watch is not counted (ruling 1034); the containers are the map\'s, after the repairs.',
     fn: (overview, tiles, health, uptimeCounts) => {
       const o = (overview ?? [])[0];
       const t = (tiles ?? [])[0];
       if (!o || !t || !Array.isArray(health)) return [];
       // The API's Containers part is read before the repairs: the map's tone judges them instead.
       const parts = health.filter((p) => p.part !== 'Containers');
+      const partReasons = (keep, say) => parts.filter(keep).map((p) => because(true, say(p), PART_CELL[p.part]));
       const down = [
-        DOWN_END.has(o.roundEnd) && `the run could not reach the server (${o.roundEnd})`,
-        o.internet === 'failing' && 'a public name does not answer from outside',
-        t.containers === 'bad' && 'a container is crashed, unhealthy or missing',
-        ...parts.filter((p) => p.status === 'critical').map((p) => `${p.part} is critical`),
+        because(DOWN_END.has(o.roundEnd), `the run could not reach the server (${o.roundEnd})`),
+        because(o.internet === 'failing', 'a public name does not answer from outside', 'internet'),
+        because(t.containers === 'bad', 'a container is crashed, unhealthy or missing', 'containers'),
+        ...partReasons((p) => p.status === 'critical', (p) => `${p.part} is critical`),
       ].filter(Boolean);
       if (down.length) return [{ state: 'down', reasons: down }];
       const monitorsDown = uptimeCounts?.[0]?.down;
       const degraded = [
-        o.roundEnd !== 'done' && `the round did not finish (${o.roundEnd})`,
-        o.unread.length > 0 && `not read: ${o.unread.join(', ')}`,
-        o.problems > 0 && `${count(o.problems, 'problem')} waiting`,
-        t.containers === 'warn' && 'a container is starting',
-        ...parts.filter((p) => ACTION.has(WORD_TONE[p.status])).map((p) => `${p.part}: ${p.status}`),
-        t.certs === 'bad' && 'a certificate is under its minimum',
-        ACTION.has(t.backup) && `the last backup: ${o.backupStatus}`,
-        monitorsDown > 0 && `${count(monitorsDown, 'monitor')} down on UptimeRobot`,
-        o.internet === 'warning' && 'the public names point at different servers',
+        because(o.roundEnd !== 'done', `the round did not finish (${o.roundEnd})`),
+        because(o.unread.length > 0, `not read: ${o.unread.join(', ')}`),
+        because(o.problems > 0, `${count(o.problems, 'problem')} waiting`, 'problems'),
+        because(t.containers === 'warn', 'a container is starting', 'containers'),
+        ...partReasons((p) => ACTION.has(WORD_TONE[p.status]), (p) => `${p.part}: ${p.status}`),
+        because(t.certs === 'bad', 'a certificate is under its minimum', 'certs'),
+        because(ACTION.has(t.backup), `the last backup: ${o.backupStatus}`, 'backup'),
+        because(monitorsDown > 0, `${count(monitorsDown, 'monitor')} down on UptimeRobot`, 'uptime'),
+        because(o.internet === 'warning', 'the public names point at different servers', 'internet'),
       ].filter(Boolean);
       return [{ state: degraded.length ? 'degraded' : 'healthy', reasons: degraded }];
+    },
+  });
+
+  // The health hub (slice 3e, rulings 1036-1038): the ring's arcs, the Other arc and the count.
+
+  /** The counted cells as the hub sets them out: the left column top first, then the right one. */
+  const HUB = ['problems', 'containers', 'disk', 'db', 'backup', 'certs', 'internet', 'uptime'];
+  dash.calc('hub', {
+    inputs: ['tiles', 'general'],
+    title: 'The health hub',
+    description: "Each counted cell's arc around the general health and whether it needs you, the Other arc for the reasons no orange or red cell shows, and the count of the cells that need you.",
+    fn: (tiles, general) => {
+      const t = (tiles ?? [])[0];
+      const g = (general ?? [])[0];
+      if (!t || !g) return [];
+      const arcs = HUB.map((cell) => ({ cell, tone: t[cell] ?? null, needs: ACTION.has(t[cell]) }));
+      const lit = new Set(arcs.filter((a) => a.needs).map((a) => a.cell));
+      // Every reason lights an arc: one whose cell is not orange or red lights the Other arc.
+      const other = g.reasons.some((r) => !lit.has(r.cell)) ? (g.state === 'down' ? 'bad' : 'warn') : null;
+      const judged = arcs.filter((a) => a.tone).length;
+      const unchecked = HUB.length - judged;
+      // A cell with no tone was not judged: it leaves the count and is named after it.
+      const fine = judged === 1 ? '1 fine' : `All ${judged} fine`;
+      const said = !judged ? 'Nothing checked' : (lit.size ? `${lit.size} of ${judged} need you` : fine) + (unchecked ? ` · ${unchecked} not checked` : '');
+      return [{ state: g.state, arcs, other, judged, needing: lit.size, unchecked, count: said, otherLine: other ? '+ 1 other' : '' }];
     },
   });
 
@@ -904,6 +958,9 @@
   field('disk-size', 'diskSizeGb');
   field('db-size', 'dbSizeMb');
   field('db-connections', 'dbConnections');
+  field('names-up', 'namesAnswering');
+  field('names-total', 'namesTotal');
+  field('outside-at', 'outsideAt', when);
   const asText = (v) => String(v);
   field('fact-system', 'system', asText, 'facts');
   field('fact-cpus', 'cpus', asText, 'facts');
@@ -947,16 +1004,22 @@
 
   // The Overview's colours (slice 3d). A drawing inside another is never called, so each cell holds
   // an empty tone drawing that sets its cell's tone class; the CSS colours it by tokens.
-  const TONES = ['ok', 'warn', 'bad'];
   const setTone = (el, tone) => { for (const t of TONES) el.classList.toggle(`mc-tone-${t}`, t === tone); };
   const tileTones = () => { const d = dash.data('tiles'); return d.status === 'ok' ? (d.data[0] ?? null) : null; };
   const cellOf = (el) => el.closest('.mc-cell') ?? el;
-  dash.draw('tile-tone', (el) => setTone(cellOf(el), tileTones()?.[el.dataset.tile]));
+  /** A cell's tone; one that needs you also glows and shows its "Needs you" mark (slice 3e). */
+  const markCell = (cell, tone) => {
+    setTone(cell, tone);
+    cell.classList.toggle('mc-needs', ACTION.has(tone));
+    for (const m of cell.querySelectorAll('.mc-needs-mark')) m.hidden = !ACTION.has(tone);
+  };
+  dash.draw('tile-tone', (el) => markCell(cellOf(el), tileTones()?.[el.dataset.tile]));
   // The CVE cell reads the Monday analysis on its own, as its badge does.
   dash.draw('cve-tone', (el) => {
     const d = dash.data('cveSummary');
     const n = d.status === 'ok' ? d.data[0]?.toHandle : null;
-    setTone(cellOf(el), typeof n === 'number' ? (n > 0 ? 'bad' : 'ok') : null);
+    // Outside the ring's count, it still says "Needs you" (ruling 1038).
+    markCell(cellOf(el), typeof n === 'number' ? (n > 0 ? 'bad' : 'ok') : null);
   });
   // The disk's bar: filled to the percentage, in the disk's tone; the figure above it says it.
   dash.draw('disk-meter', (el) => {
@@ -968,20 +1031,91 @@
     setTone(el, tileTones()?.disk);
   });
 
-  // The general health (ruling 1034): its word, and its reasons or the sentence the HTML holds.
+  // The general health (ruling 1034): its reasons, or the sentence the HTML holds; the ring says its word.
   const GENERAL = { healthy: ['Healthy', 'ok'], degraded: ['Degraded', 'warn'], down: ['Down', 'bad'] };
   const generalRow = () => { const d = dash.data('general'); return { status: d.status, row: d.status === 'ok' ? (d.data[0] ?? null) : null }; };
-  dash.draw('general-word', (el) => {
-    const { row } = generalRow();
-    el.textContent = row ? GENERAL[row.state][0] : '';
-    el.className = row ? `mc-pill ${toneClass(GENERAL[row.state][1])}` : '';
-  });
   dash.draw('general-why', (el) => {
     const { status, row } = generalRow();
     if (status === 'loading') return;
-    el.textContent = row ? row.reasons.join(' · ') : '';
+    el.textContent = row ? row.reasons.map((r) => r.text).join(' · ') : '';
     const sentence = status === 'error' ? 'failed' : !row ? 'none' : row.reasons.length ? null : 'healthy';
     for (const p of el.parentElement.querySelectorAll('[data-when]')) p.hidden = p.dataset.when !== sentence;
+  });
+
+  // The ring (slice 3e, ruling 1036): one arc per counted cell, on its cell's side and in its order,
+  // and the Other arc at the bottom; degrees clockwise from 12 o'clock. The lines read the same table.
+  const ARCS = Object.fromEntries([
+    ...HUB.slice(4).map((cell, i) => [cell, [6 + 38 * i, 40 + 38 * i]]),
+    ...HUB.slice(0, 4).map((cell, i) => [cell, [320 - 38 * i, 354 - 38 * i]]),
+    ['other', [160, 200]],
+  ]);
+  const RING = { size: 220, r: 96 };
+  /** The point of the ring (or of a circle of radius `r` around its centre) at `deg`. */
+  const onRing = (deg, r = RING.r) => { const t = (deg * Math.PI) / 180; return [RING.size / 2 + r * Math.sin(t), RING.size / 2 - r * Math.cos(t)]; };
+  const xy = ([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+  const svgEl = (name, attrs = {}) => {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    return e;
+  };
+  const hubRow = () => { const d = dash.data('hub'); return d.status === 'ok' ? (d.data[0] ?? null) : null; };
+  /** A mark's classes: its tone when it has one, and whether it needs you. */
+  const markClass = (base, tone, needs) => [base, tone && `mc-tone-${tone}`, needs && 'mc-needs'].filter(Boolean).join(' ');
+  dash.draw('hub-ring', (el) => {
+    const hub = hubRow();
+    const svg = svgEl('svg', { viewBox: `0 0 ${RING.size} ${RING.size}`, role: 'img' });
+    // With no hub yet (loading, no snapshot, a failed load), every arc is grey.
+    const cells = hub?.arcs ?? HUB.map((cell) => ({ cell, tone: null, needs: false }));
+    for (const a of [...cells, { cell: 'other', tone: hub?.other ?? null, needs: Boolean(hub?.other) }]) {
+      const [from, to] = ARCS[a.cell];
+      svg.append(svgEl('path', { class: markClass('mc-arc', a.tone, a.needs), 'data-cell': a.cell, d: `M ${xy(onRing(from))} A ${RING.r} ${RING.r} 0 0 1 ${xy(onRing(to))}` }));
+    }
+    const [word, tone] = hub ? GENERAL[hub.state] : ['', null];
+    const line = (base, y, said) => {
+      const t = svgEl('text', { class: markClass(base, tone && base === 'mc-ring-word' ? tone : null, false), x: RING.size / 2, y, 'text-anchor': 'middle' });
+      t.textContent = said;
+      svg.append(t);
+    };
+    line('mc-ring-word', 106, word);
+    line('mc-ring-count', 130, hub ? hub.count : DASH);
+    line('mc-ring-other', 148, hub ? hub.otherLine : '');
+    svg.setAttribute('aria-label', hub ? `General health: ${word}. ${hub.count}${hub.other ? ', and 1 other' : ''}.` : 'General health: unknown.');
+    el.replaceChildren(svg);
+  });
+
+  // The lines (slice 3e): one from each counted cell's inner edge to its arc, over the hub. The CSS
+  // hides them when the hub folds, so it alone owns that width. They are measured in the next frame,
+  // after the figures drawn in the same pass are laid out; the type draws them again on a resize.
+  const tenth = (v) => Math.round(v * 10) / 10;
+  dash.draw('hub-lines', (el) => {
+    requestAnimationFrame(() => {
+      const hub = hubRow();
+      const box = el.getBoundingClientRect();
+      // Read in the frame, not at the call: the hub may fold, or the page hide, in between.
+      if (!hub || getComputedStyle(el).display === 'none' || !box.width) { el.replaceChildren(); return; }
+      const r = el.parentElement.querySelector('.mc-ring svg').getBoundingClientRect();
+      const scale = r.width / RING.size;
+      const centre = el.parentElement.querySelector('#mc-health').getBoundingClientRect();
+      const paths = hub.arcs.map((a, i) => {
+        const c = document.getElementById(`tile-${a.cell}`).getBoundingClientRect();
+        const row = i % 4;
+        const sx = (i < 4 ? c.right : c.left) - box.left;
+        // The edge of the centre column this cell faces: a line bends before it, clear of the reasons.
+        const gx = (i < 4 ? centre.left : centre.right) - box.left;
+        const sy = c.top + c.height / 2 - box.top;
+        const [from, to] = ARCS[a.cell];
+        const [px, py] = onRing((from + to) / 2, RING.r + 6);
+        const ex = r.left - box.left + px * scale;
+        const ey = r.top - box.top + py * scale;
+        // Each row bends a little further from its cell, so two lines never share a leg.
+        const bx = sx + (gx - sx) * (0.2 + 0.2 * row);
+        return svgEl('path', { class: markClass('mc-line', a.tone, a.needs), 'data-cell': a.cell, d: `M ${tenth(sx)} ${tenth(sy)} H ${tenth(bx)} V ${tenth(ey)} H ${tenth(ex)}` });
+      });
+      const svg = svgEl('svg', { viewBox: `0 0 ${tenth(box.width)} ${tenth(box.height)}` });
+      // The lines that need you go last, so they are drawn over the grey ones.
+      svg.append(...paths.filter((p) => !p.classList.contains('mc-needs')), ...paths.filter((p) => p.classList.contains('mc-needs')));
+      el.replaceChildren(svg);
+    });
   });
 
   // The operator's outside link: its address is in the store's links.js, never in the repo.
@@ -1345,10 +1479,15 @@
   // Pages on the hash; printing shows them all, so each one's drawings run first.
 
   const PAGES = ['overview', 'map', 'health', 'containers', 'backups', 'certificates', 'uptime', 'host', 'logs', 'cve', 'run'];
+  // A cell that opens a page at one of its parts: the click only notes the part, since the page is
+  // shown by the hashchange that follows the click.
+  let scrollTo = null;
+  for (const a of document.querySelectorAll('[data-scroll-to]')) a.addEventListener('click', () => { scrollTo = a.dataset.scrollTo; });
   function show() {
     const want = location.hash.slice(1);
     const page = PAGES.includes(want) ? want : 'overview';
     for (const s of document.querySelectorAll('.mc-page')) s.hidden = s.id !== page;
+    if (scrollTo) { document.getElementById(scrollTo)?.scrollIntoView(); scrollTo = null; }
     for (const a of document.querySelectorAll('.mc-nav a')) {
       if (a.getAttribute('href') === `#${page}`) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
