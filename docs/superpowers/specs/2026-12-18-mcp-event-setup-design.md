@@ -94,7 +94,7 @@ before the next starts. Its tasks are planned in detail at its start from this d
   not, add it there (one owner).
 - `draftLink` and the `domain` plumbing go if nothing else reads them.
 
-### S2 — MyClash help (read-only)
+### S2 — MyClash help (read-only; plan: `docs/superpowers/plans/2026-12-19-mcp-help-tools.md`)
 
 - `myclash_formats`: the format cards (`FORMAT_CARDS`, `TEAM_CARDS`), the Pool size range
   (`POOL_SIZES`), the bracket sizes (`BRACKET_SIZE_CHOICES`), pool rounds 1-3 and cut kinds, the
