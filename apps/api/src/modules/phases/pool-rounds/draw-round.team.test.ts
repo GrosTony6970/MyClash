@@ -4,6 +4,7 @@
  * first, in Pool 1; Ann and Ben met. The format sends 2 on.
  */
 import type * as Crypto from 'node:crypto';
+import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type * as Scheduling from '@myclash/rules/scheduling';
 import { drawRound } from '@myclash/rules/scheduling';
@@ -28,6 +29,30 @@ vi.mock('@myclash/rules/scheduling', async (original) => {
 const AGAIN = { again: { drawnAt: DRAWN_AT } };
 const drawnAgain = (stored: Record<string, unknown>, kind?: 'team') =>
   world({ kind, round2: { drawn_at: DRAWN_AT }, stored });
+
+/** The 409 body of a refused draw. */
+const refusalOf = async (promise: Promise<unknown>) => {
+  const error = await promise.catch((e: unknown) => e);
+  expect(error).toBeInstanceOf(ConflictException);
+  return (error as ConflictException).getResponse() as { code: string; message: string };
+};
+
+describe('a tie at the cut, in the words of the kind', () => {
+  it('teams are level: the message says teams', async () => {
+    const team = await refusalOf(world({ kind: 'team', level: true }).service.drawRound(T, 2, ASK));
+    expect(team).toMatchObject({
+      code: 'tie_at_cut',
+      message: 'Teams are level at the last place that goes on: pick who goes on first.',
+    });
+  });
+
+  it('Fighters are level: the message still says Fighters', async () => {
+    const fighters = await refusalOf(world({ level: true }).service.drawRound(T, 2, ASK));
+    expect(fighters.message).toBe(
+      'Fighters are level at the last place that goes on: pick who goes on first.',
+    );
+  });
+});
 
 describe('the draw of round 2 of a team Tournament (ruling 1427)', () => {
   it('seats the teams that go on, never one out since round 1', async () => {

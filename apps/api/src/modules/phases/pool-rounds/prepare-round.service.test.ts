@@ -105,6 +105,21 @@ describe('prepare pool round 2 of a team Tournament', () => {
     // Seven teams in one Pool: 21 bouts.
     expect(args!.p_pools[0]!.labels).toHaveLength(21);
   });
+
+  it('a Pool of fewer than 2 is refused in the words of teams', async () => {
+    const everyone = {
+      poolRounds: 2,
+      cuts: [{ goOn: null, by: 'overall' }],
+      ranking: 'last-round',
+    };
+    const { service } = world({ kind: 'team', format: everyone });
+    const error = await service.prepareRound(T, 2, { poolCount: 4 }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect((error as BadRequestException).getResponse()).toEqual({
+      code: 'pool_size_below_two',
+      message: '7 teams in 4 Pools leaves a Pool with fewer than 2: no bout.',
+    });
+  });
 });
 
 describe('prepare pool round 2', () => {

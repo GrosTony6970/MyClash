@@ -38,7 +38,7 @@ export class PrepareRoundService {
     // The teams still in, or the active Registrations (ruling 1427).
     const stillIn = await countStillIn(db, tournamentId, kind);
     const planned = plannedTiers(format, stillIn, round);
-    const targets = plannedTargets(format, round, planned, dto);
+    const targets = plannedTargets(format, round, planned, dto, kind);
     const first = (await poolsBefore(db, tournamentId, round)) + 1;
     const { match_rules_id: matchRulesId } = await matchRulesetForTournament(db, tournamentId);
     const phaseId = await this.write(tournamentId, round, targets, first, matchRulesId);

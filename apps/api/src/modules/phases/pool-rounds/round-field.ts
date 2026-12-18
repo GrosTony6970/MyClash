@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { roundPoolSizes } from '@myclash/rules/scheduling';
 import type { PoolRound, TournamentFormat } from '@myclash/types/tournament-format';
+import type { EntrantKind } from '../../events/tournament-kind';
 import type { RoundTarget } from './plan-round-writes';
 
 /**
@@ -55,6 +56,7 @@ export function plannedTargets(
   round: PoolRound,
   planned: { upper: number; lower: number },
   ask: SizeAsk & { lower?: SizeAsk },
+  kind: EntrantKind,
 ): RoundTarget[] {
   const target = (tier: RoundTarget['tier']) => (size: number) => ({
     size,
@@ -68,10 +70,10 @@ export function plannedTargets(
         message: `Pool round ${round} has no levels: it has no Lower Pools to size.`,
       });
     }
-    return roundSizes(planned.upper + planned.lower, ask).map(target(null));
+    return roundSizes(planned.upper + planned.lower, ask, kind).map(target(null));
   }
-  const upper = roundSizes(planned.upper, ask).map(target('upper'));
-  const lower = planned.lower >= 2 ? roundSizes(planned.lower, ask.lower ?? {}) : [];
+  const upper = roundSizes(planned.upper, ask, kind).map(target('upper'));
+  const lower = planned.lower >= 2 ? roundSizes(planned.lower, ask.lower ?? {}, kind) : [];
   return [...upper, ...lower.map(target('lower'))];
 }
 
@@ -85,14 +87,16 @@ const DEFAULT_TARGET_SIZE = 8;
 export function roundSizes(
   fighters: number,
   ask: { poolCount?: number; targetSize?: number },
+  kind: EntrantKind,
 ): number[] {
   const pools =
     ask.poolCount ?? Math.max(1, Math.ceil(fighters / (ask.targetSize ?? DEFAULT_TARGET_SIZE)));
   const sizes = roundPoolSizes(fighters, pools);
   if (sizes.length === 0 || Math.min(...sizes) < 2) {
+    const who = kind === 'team' ? 'teams' : 'Fighters';
     throw new BadRequestException({
       code: 'pool_size_below_two',
-      message: `${fighters} Fighters in ${pools} Pools leaves a Pool with fewer than 2: no bout.`,
+      message: `${fighters} ${who} in ${pools} Pools leaves a Pool with fewer than 2: no bout.`,
     });
   }
   return sizes;

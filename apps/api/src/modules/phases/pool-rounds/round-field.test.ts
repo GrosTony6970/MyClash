@@ -92,13 +92,18 @@ describe('plannedTiers, a format with levels', () => {
 
 describe('roundSizes', () => {
   it('24 in 4 Pools: four of 6; in Pools of about 8: three of 8', () => {
-    expect(roundSizes(24, { poolCount: 4 })).toEqual([6, 6, 6, 6]);
-    expect(roundSizes(24, {})).toEqual([8, 8, 8]);
-    expect(roundSizes(14, { targetSize: 4 })).toEqual([4, 4, 3, 3]);
+    expect(roundSizes(24, { poolCount: 4 }, 'individual')).toEqual([6, 6, 6, 6]);
+    expect(roundSizes(24, {}, 'individual')).toEqual([8, 8, 8]);
+    expect(roundSizes(14, { targetSize: 4 }, 'individual')).toEqual([4, 4, 3, 3]);
   });
 
-  it('refuses a Pool of fewer than 2', () => {
-    expect(() => roundSizes(5, { poolCount: 3 })).toThrow(BadRequestException);
-    expect(() => roundSizes(1, {})).toThrow(BadRequestException);
+  it('refuses a Pool of fewer than 2, in the words of the kind', () => {
+    expect(() => roundSizes(5, { poolCount: 3 }, 'individual')).toThrow(
+      '5 Fighters in 3 Pools leaves a Pool with fewer than 2: no bout.',
+    );
+    expect(() => roundSizes(1, {}, 'individual')).toThrow(BadRequestException);
+    expect(() => roundSizes(5, { poolCount: 3 }, 'team')).toThrow(
+      '5 teams in 3 Pools leaves a Pool with fewer than 2: no bout.',
+    );
   });
 });

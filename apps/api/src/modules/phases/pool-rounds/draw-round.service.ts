@@ -131,7 +131,7 @@ export class DrawRoundService {
     if (cut.waiting !== null) {
       throw new ConflictException({
         code: 'tie_at_cut',
-        message: 'Fighters are level at the last place that goes on: pick who goes on first.',
+        message: `${at.kind === 'team' ? 'Teams' : 'Fighters'} are level at the last place that goes on: pick who goes on first.`,
         ties: tieWords(after, cut),
       });
     }
