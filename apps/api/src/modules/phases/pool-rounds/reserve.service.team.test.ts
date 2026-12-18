@@ -151,8 +151,11 @@ describe("the database refuses team Ann's seat", () => {
   });
 });
 
-/** Round 3 after a team round 2 with levels, back by one common table: Lea (Lower) above Ugo. */
-describe("team Ann's seat of round 3, back by one common table", () => {
+/**
+ * Round 3 after a team round 2 with levels, back by one common table: Lea (Lower) above Ugo. Round
+ * 3 has levels too, and team Ann's seat is Lower: "places" would fill it from the ranking (Ugo).
+ */
+describe("team Ann's Lower seat of round 3, back by one common table", () => {
   const common = (plain: ReturnType<typeof rankingWith>) => {
     const rows = plain.rows.map((row) => ({
       ...row,
@@ -166,13 +169,21 @@ describe("team Ann's seat of round 3, back by one common table", () => {
     }));
     const cuts = [
       { goOn: 3, by: 'overall', tiers: { lower: 1, back: { way: 'common' } } },
-      { goOn: 2, by: 'overall', tiers: null },
+      { goOn: 2, by: 'overall', tiers: { lower: 1, back: { way: 'places' } } },
     ];
     return { ...plain, format: { poolRounds: 3, cuts, ranking: 'last-round' }, rows, commonRows };
   };
 
-  it('the reserve comes from the common order: team Lea', async () => {
-    const { service } = teams({ round: 3, ranked: ['ann', 'ben', 'ugo', 'lea'], after: common });
-    expect((await service.reserveOf('pool-5', 'ann')).reserve?.entrantId).toBe('lea');
+  it('the reserve comes from the common order: team Lea, and nobody moves up', async () => {
+    const { service } = teams({
+      round: 3,
+      ranked: ['ann', 'ben', 'ugo', 'lea'],
+      tierOf: { ann: 'lower' },
+      after: common,
+    });
+    expect(await service.reserveOf('pool-5', 'ann')).toMatchObject({
+      reserve: { entrantId: 'lea' },
+      moveUp: null,
+    });
   });
 });
