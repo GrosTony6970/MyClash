@@ -237,7 +237,7 @@ const moveUp = async (q, w, out, up, into) =>
 
 const BEFORE = ['Pool 5:ann', 'Pool 5:ben', 'Pool 6:cleo', 'Pool 6:dan'];
 
-/** The move-up and its two refusals. Four checks. */
+/** The move-up. Two checks. */
 async function movedUp({ watch, check, event }) {
   const result = await rolledBack(watch, async (tx) => {
     const w = await moveUpWorld(tx, event, 'team-move-up-done');
@@ -264,6 +264,10 @@ async function movedUp({ watch, check, event }) {
       [upper, lower].every((bout) => bout.red_reg === null && bout.blue_reg === null),
     said(result),
   );
+}
+
+/** The move-up's two refusals, each writing nothing. Two checks. */
+async function moveUpRefused({ watch, check, event }) {
   const cases = [
     ['team Ben, Upper, named to move up', 'not_tiers', async () => {}, (w) => w.reg.ben],
     [
@@ -354,6 +358,7 @@ export async function poolSeatTeamCases(conns) {
   await wrongSeats(conns);
   await refusals(conns);
   await movedUp(conns);
+  await moveUpRefused(conns);
   await levels(conns);
   await racedStart(conns);
 }
