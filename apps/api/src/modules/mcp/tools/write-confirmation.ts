@@ -8,11 +8,20 @@ export const CONFIRMATION_TTL_MS = 10 * 60 * 1000;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
-const payloadSchema = z
+/** Who may open it (`sub` the person, `cid` the app) and until when, on every kind. */
+const sealed = {
+  v: z.literal(1),
+  sub: z.string(),
+  cid: z.string(),
+  /** Epoch ms. */
+  exp: z.number(),
+};
+
+/** A referee swap, as `preview_referee_assignment` showed it. */
+const refereeSchema = z
   .object({
-    v: z.literal(1),
-    sub: z.string(),
-    cid: z.string(),
+    ...sealed,
+    kind: z.literal('referee'),
     matchId: z.string(),
     role: z.string(),
     /** null = remove the holder. */
@@ -26,12 +35,30 @@ const payloadSchema = z
     next: z.string().nullable(),
     /** The Discouraged reason codes the preview showed, sorted. */
     codes: z.array(z.string()),
-    /** Epoch ms. */
-    exp: z.number(),
   })
   .strict();
 
-export type ConfirmationPayload = z.infer<typeof payloadSchema>;
+/** A saved draft, as a draft tool showed it: `updatedAt` is the draft row's as it was shown. */
+const draftSchema = z
+  .object({
+    ...sealed,
+    kind: z.literal('draft'),
+    draftId: z.string(),
+    eventId: z.string(),
+    updatedAt: z.string(),
+  })
+  .strict();
+
+const payloadSchema = z.discriminatedUnion('kind', [refereeSchema, draftSchema]);
+
+type ConfirmationPayload = z.infer<typeof payloadSchema>;
+type ConfirmationKind = ConfirmationPayload['kind'];
+export type RefereeConfirmation = z.infer<typeof refereeSchema>;
+export type DraftConfirmation = z.infer<typeof draftSchema>;
+
+/** What a tool seals: one kind's fields, without `v` and `exp`. */
+type SealablePayload =
+  Omit<RefereeConfirmation, 'v' | 'exp'> | Omit<DraftConfirmation, 'v' | 'exp'>;
 
 /** The 32-byte key for sealing, derived once from the server secret. */
 export function confirmationKey(secret: string): Buffer {
@@ -41,7 +68,7 @@ export function confirmationKey(secret: string): Buffer {
 /** Seals a payload (the caller supplies all but `v` and `exp`) into one opaque token. */
 export function sealConfirmation(
   key: Buffer,
-  payload: Omit<ConfirmationPayload, 'v' | 'exp'>,
+  payload: SealablePayload,
   now: number,
 ): { token: string; expiresAt: string } {
   const exp = now + CONFIRMATION_TTL_MS;
@@ -53,13 +80,17 @@ export function sealConfirmation(
   return { token, expiresAt: new Date(exp).toISOString() };
 }
 
-/** The payload, or null for anything wrong with the token. Never throws on input. */
-export function openConfirmation(
+/**
+ * The payload, or null for anything wrong with the token. Never throws on input. A token of
+ * another kind is null too: a referee swap's confirmation never applies a draft, and back.
+ */
+export function openConfirmation<K extends ConfirmationKind>(
   key: Buffer,
   token: unknown,
   caller: McpCaller,
   now: number,
-): ConfirmationPayload | null {
+  kind: K,
+): Extract<ConfirmationPayload, { kind: K }> | null {
   if (typeof token !== 'string') return null;
   const raw = Buffer.from(token, 'base64url');
   if (raw.length <= IV_BYTES + TAG_BYTES) return null;
@@ -89,5 +120,6 @@ export function openConfirmation(
   const p = parsed.data;
   if (now >= p.exp) return null;
   if (p.sub !== caller.userId || p.cid !== caller.clientId) return null;
-  return p;
+  if (p.kind !== kind) return null;
+  return p as Extract<ConfirmationPayload, { kind: K }>;
 }

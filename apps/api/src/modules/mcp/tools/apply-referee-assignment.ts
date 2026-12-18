@@ -47,7 +47,7 @@ import {
   type WritePerson,
 } from './referee-write-gate';
 import { eventSkills, type RefereeSkill } from '../../referees/event-skills';
-import { openConfirmation, type ConfirmationPayload } from './write-confirmation';
+import { openConfirmation, type RefereeConfirmation } from './write-confirmation';
 
 const logger = new Logger('ApplyRefereeAssignment');
 
@@ -129,7 +129,7 @@ type Checked = {
 async function recheck(
   deps: McpToolDeps,
   caller: McpCaller,
-  token: ConfirmationPayload,
+  token: RefereeConfirmation,
   event: GateEvent,
   found: { match: WriteMatch; skill: RefereeSkill },
 ): Promise<Checked | McpRefusal> {
@@ -172,7 +172,7 @@ async function recheck(
  */
 async function write(
   deps: McpToolDeps,
-  token: ConfirmationPayload,
+  token: RefereeConfirmation,
   found: { match: WriteMatch; skill: RefereeSkill },
   person: WritePerson | null,
 ): Promise<McpRefusal | null> {
@@ -201,7 +201,7 @@ async function write(
 async function gateRecheckWrite(
   deps: McpToolDeps,
   caller: McpCaller,
-  token: ConfirmationPayload,
+  token: RefereeConfirmation,
   skill: RefereeSkill,
 ): Promise<{ match: WriteMatch; checked: Checked } | McpRefusal> {
   const read = await readMatch(deps, token.matchId);
@@ -223,7 +223,7 @@ export async function applyRefereeAssignment(
   const maintenance = await maintenanceRefusal(deps);
   if (maintenance) return maintenance;
   if (!deps.confirmKey) throw new Error('no confirmation key: SUPABASE_JWT_SECRET is unset');
-  const token = openConfirmation(deps.confirmKey, confirmation, caller, Date.now());
+  const token = openConfirmation(deps.confirmKey, confirmation, caller, Date.now(), 'referee');
   if (!token) return STALE;
   const read = await readMatch(deps, token.matchId);
   if (!read) return STALE;
@@ -263,7 +263,7 @@ export async function applyRefereeAssignment(
 async function audit(
   deps: McpToolDeps,
   caller: McpCaller,
-  token: ConfirmationPayload,
+  token: RefereeConfirmation,
   names: { clientName: string | null; roleName: string },
 ): Promise<void> {
   const action =

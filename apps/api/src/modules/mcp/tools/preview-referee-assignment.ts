@@ -274,6 +274,7 @@ async function answerOf(
   const { token, expiresAt } = sealConfirmation(
     key,
     {
+      kind: 'referee',
       sub: caller.userId,
       cid: caller.clientId,
       matchId: match.seat.matchId,

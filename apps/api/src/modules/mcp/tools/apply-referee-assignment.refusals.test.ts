@@ -12,6 +12,7 @@ import {
   id,
   insert,
   JEAN,
+  key,
   judgeVerdict,
   listEventReferees,
   LUC,
@@ -78,6 +79,7 @@ describe('apply_referee_assignment refuses', () => {
     const forged = sealConfirmation(
       confirmationKey('another-secret'),
       {
+        kind: 'referee',
         sub: caller.userId,
         cid: caller.clientId,
         matchId: MATCH,
@@ -90,6 +92,23 @@ describe('apply_referee_assignment refuses', () => {
       Date.now(),
     ).token;
     expect(await refused(forged)).toBe(STALE);
+  });
+
+  it("a draft's confirmation, sealed for this person and app with the right key", async () => {
+    const draft = sealConfirmation(
+      key,
+      {
+        kind: 'draft',
+        sub: caller.userId,
+        cid: caller.clientId,
+        draftId: id(94),
+        eventId: id(95),
+        updatedAt: '2026-12-18T10:00:00.000Z',
+      },
+      Date.now(),
+    ).token;
+    expect(await refused(draft)).toBe(STALE);
+    expect(calls.some((c) => c.table === 'matches')).toBe(false);
   });
 
   it('a token sealed for another person', async () => {

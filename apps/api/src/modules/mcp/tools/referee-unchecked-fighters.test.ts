@@ -63,7 +63,9 @@ describe('the referee tools say when MyClash cannot check a team (ruling 1126)',
       notice: IN_POOL_2,
     });
     // Not a warning to confirm: the token seals no code for it.
-    expect(openConfirmation(key, answer.confirmation, caller, Date.now())?.codes).toEqual([]);
+    expect(
+      openConfirmation(key, answer.confirmation, caller, Date.now(), 'referee')?.codes,
+    ).toEqual([]);
   });
 
   it('names the bout, not a Pool, on a bracket bout', async () => {

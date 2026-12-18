@@ -28,6 +28,7 @@ const caller: McpCaller = {
   clientId: '22222222-2222-4222-8222-222222222222',
 };
 const payload = {
+  kind: 'referee' as const,
   sub: caller.userId,
   cid: caller.clientId,
   matchId: '33333333-3333-4333-8333-333333333333',
@@ -36,6 +37,14 @@ const payload = {
   prev: '55555555-5555-4555-8555-555555555555' as string | null,
   next: '44444444-4444-4444-8444-444444444444' as string | null,
   codes: ['a', 'b'],
+};
+const draft = {
+  kind: 'draft' as const,
+  sub: caller.userId,
+  cid: caller.clientId,
+  draftId: '77777777-7777-4777-8777-777777777777',
+  eventId: '88888888-8888-4888-8888-888888888888',
+  updatedAt: '2026-12-18T10:00:00.000Z',
 };
 
 /** Seals an arbitrary plaintext with the real key, to reach the shape checks. */
@@ -50,7 +59,7 @@ describe('write confirmation', () => {
   it('round-trips the payload and sets v and exp', () => {
     const { token, expiresAt } = sealConfirmation(key, payload, NOW);
     expect(expiresAt).toBe(new Date(NOW + CONFIRMATION_TTL_MS).toISOString());
-    expect(openConfirmation(key, token, caller, NOW + 1)).toEqual({
+    expect(openConfirmation(key, token, caller, NOW + 1, 'referee')).toEqual({
       ...payload,
       v: 1,
       exp: NOW + CONFIRMATION_TTL_MS,
@@ -60,7 +69,7 @@ describe('write confirmation', () => {
   it('round-trips a removal (personId null, prev null, nobody after)', () => {
     const removal = { ...payload, personId: null, prev: null, next: null };
     const { token } = sealConfirmation(key, removal, NOW);
-    const opened = openConfirmation(key, token, caller, NOW);
+    const opened = openConfirmation(key, token, caller, NOW, 'referee');
     expect(opened?.personId).toBeNull();
     expect(opened?.prev).toBeNull();
     expect(opened?.next).toBeNull();
@@ -69,24 +78,24 @@ describe('write confirmation', () => {
   it('round-trips a removal with who takes the role back', () => {
     const back = '66666666-6666-4666-8666-666666666666';
     const { token } = sealConfirmation(key, { ...payload, personId: null, next: back }, NOW);
-    expect(openConfirmation(key, token, caller, NOW)?.next).toBe(back);
+    expect(openConfirmation(key, token, caller, NOW, 'referee')?.next).toBe(back);
   });
 
   it('refuses a payload without who holds the role after', () => {
     const old: Record<string, unknown> = { ...payload, v: 1, exp: NOW + 1000 };
     delete old['next'];
-    expect(openConfirmation(key, sealRaw(JSON.stringify(old)), caller, NOW)).toBeNull();
+    expect(openConfirmation(key, sealRaw(JSON.stringify(old)), caller, NOW, 'referee')).toBeNull();
   });
 
   it('refuses a token that is not a string', () => {
-    expect(openConfirmation(key, 42, caller, NOW)).toBeNull();
-    expect(openConfirmation(key, undefined, caller, NOW)).toBeNull();
+    expect(openConfirmation(key, 42, caller, NOW, 'referee')).toBeNull();
+    expect(openConfirmation(key, undefined, caller, NOW, 'referee')).toBeNull();
   });
 
   it('refuses bad base64 and a too-short token', () => {
-    expect(openConfirmation(key, '!!!not base64!!!', caller, NOW)).toBeNull();
-    expect(openConfirmation(key, 'abc', caller, NOW)).toBeNull();
-    expect(openConfirmation(key, '', caller, NOW)).toBeNull();
+    expect(openConfirmation(key, '!!!not base64!!!', caller, NOW, 'referee')).toBeNull();
+    expect(openConfirmation(key, 'abc', caller, NOW, 'referee')).toBeNull();
+    expect(openConfirmation(key, '', caller, NOW, 'referee')).toBeNull();
   });
 
   it('refuses a token with one byte changed', () => {
@@ -95,32 +104,34 @@ describe('write confirmation', () => {
     for (const i of [0, 12, 28, raw.length - 1]) {
       const bad = Buffer.from(raw);
       bad[i] = bad[i]! ^ 1;
-      expect(openConfirmation(key, bad.toString('base64url'), caller, NOW)).toBeNull();
+      expect(openConfirmation(key, bad.toString('base64url'), caller, NOW, 'referee')).toBeNull();
     }
   });
 
   it('refuses a token sealed with another key', () => {
     const { token } = sealConfirmation(confirmationKey('secret-two'), payload, NOW);
-    expect(openConfirmation(key, token, caller, NOW)).toBeNull();
+    expect(openConfirmation(key, token, caller, NOW, 'referee')).toBeNull();
   });
 
   it('refuses a payload of the wrong shape', () => {
-    expect(openConfirmation(key, sealRaw('not json'), caller, NOW)).toBeNull();
-    expect(openConfirmation(key, sealRaw('{"v":1}'), caller, NOW)).toBeNull();
+    expect(openConfirmation(key, sealRaw('not json'), caller, NOW, 'referee')).toBeNull();
+    expect(openConfirmation(key, sealRaw('{"v":1}'), caller, NOW, 'referee')).toBeNull();
   });
 
   it('refuses a payload with a key it does not know', () => {
     const extra = { ...payload, admin: true } as typeof payload;
     const { token } = sealConfirmation(key, extra, NOW);
-    expect(openConfirmation(key, token, caller, NOW)).toBeNull();
+    expect(openConfirmation(key, token, caller, NOW, 'referee')).toBeNull();
   });
 
   it('refuses a payload with a field of the wrong type', () => {
     const good = { ...payload, v: 1, exp: NOW + 1000 };
-    expect(openConfirmation(key, sealRaw(JSON.stringify(good)), caller, NOW)).not.toBeNull();
+    expect(
+      openConfirmation(key, sealRaw(JSON.stringify(good)), caller, NOW, 'referee'),
+    ).not.toBeNull();
     for (const bad of [{ codes: 'own_pool' }, { exp: String(NOW + 1000) }]) {
       const body = JSON.stringify({ ...good, ...bad });
-      expect(openConfirmation(key, sealRaw(body), caller, NOW)).toBeNull();
+      expect(openConfirmation(key, sealRaw(body), caller, NOW, 'referee')).toBeNull();
     }
   });
 
@@ -130,7 +141,7 @@ describe('write confirmation', () => {
     vi.mocked(createCipheriv).mockClear();
     vi.mocked(createDecipheriv).mockClear();
     const { token } = sealConfirmation(key, payload, NOW);
-    expect(openConfirmation(key, token, caller, NOW)).not.toBeNull();
+    expect(openConfirmation(key, token, caller, NOW, 'referee')).not.toBeNull();
     const pin = { authTagLength: 16 };
     expect(vi.mocked(createCipheriv).mock.calls[0]?.[3]).toEqual(pin);
     expect(vi.mocked(createDecipheriv).mock.calls[0]?.[3]).toEqual(pin);
@@ -138,24 +149,32 @@ describe('write confirmation', () => {
 
   it('refuses another version', () => {
     const body = JSON.stringify({ ...payload, v: 2, exp: NOW + 1000 });
-    expect(openConfirmation(key, sealRaw(body), caller, NOW)).toBeNull();
+    expect(openConfirmation(key, sealRaw(body), caller, NOW, 'referee')).toBeNull();
   });
 
   it('refuses an expired token, at the instant and after', () => {
     const { token } = sealConfirmation(key, payload, NOW);
-    expect(openConfirmation(key, token, caller, NOW + CONFIRMATION_TTL_MS - 1)).not.toBeNull();
-    expect(openConfirmation(key, token, caller, NOW + CONFIRMATION_TTL_MS)).toBeNull();
-    expect(openConfirmation(key, token, caller, NOW + CONFIRMATION_TTL_MS + 1)).toBeNull();
+    expect(
+      openConfirmation(key, token, caller, NOW + CONFIRMATION_TTL_MS - 1, 'referee'),
+    ).not.toBeNull();
+    expect(openConfirmation(key, token, caller, NOW + CONFIRMATION_TTL_MS, 'referee')).toBeNull();
+    expect(
+      openConfirmation(key, token, caller, NOW + CONFIRMATION_TTL_MS + 1, 'referee'),
+    ).toBeNull();
   });
 
   it('refuses another user', () => {
     const { token } = sealConfirmation(key, payload, NOW);
-    expect(openConfirmation(key, token, { ...caller, userId: 'someone-else' }, NOW)).toBeNull();
+    expect(
+      openConfirmation(key, token, { ...caller, userId: 'someone-else' }, NOW, 'referee'),
+    ).toBeNull();
   });
 
   it('refuses another client', () => {
     const { token } = sealConfirmation(key, payload, NOW);
-    expect(openConfirmation(key, token, { ...caller, clientId: 'another-client' }, NOW)).toBeNull();
+    expect(
+      openConfirmation(key, token, { ...caller, clientId: 'another-client' }, NOW, 'referee'),
+    ).toBeNull();
   });
 
   it('shows no UUID in the token', () => {
@@ -167,5 +186,50 @@ describe('write confirmation', () => {
     expect(confirmationKey('s').equals(confirmationKey('s'))).toBe(true);
     expect(confirmationKey('s').equals(confirmationKey('t'))).toBe(false);
     expect(confirmationKey('s')).toHaveLength(32);
+  });
+});
+
+describe('a draft confirmation', () => {
+  it('round-trips the draft, its Event and the time it was shown', () => {
+    const { token } = sealConfirmation(key, draft, NOW);
+    expect(openConfirmation(key, token, caller, NOW + 1, 'draft')).toEqual({
+      ...draft,
+      v: 1,
+      exp: NOW + CONFIRMATION_TTL_MS,
+    });
+    expectNoRawIds({ token });
+  });
+
+  it('never opens as a referee swap, and a referee swap never opens as a draft', () => {
+    const forDraft = sealConfirmation(key, draft, NOW).token;
+    const forSwap = sealConfirmation(key, payload, NOW).token;
+    expect(openConfirmation(key, forDraft, caller, NOW, 'draft')).not.toBeNull();
+    expect(openConfirmation(key, forDraft, caller, NOW, 'referee')).toBeNull();
+    expect(openConfirmation(key, forSwap, caller, NOW, 'referee')).not.toBeNull();
+    expect(openConfirmation(key, forSwap, caller, NOW, 'draft')).toBeNull();
+  });
+
+  it('refuses a draft payload that carries a referee field, or misses one of its own', () => {
+    const good = { ...draft, v: 1, exp: NOW + 1000 };
+    expect(
+      openConfirmation(key, sealRaw(JSON.stringify(good)), caller, NOW, 'draft'),
+    ).not.toBeNull();
+    const mixed = JSON.stringify({ ...good, matchId: payload.matchId });
+    expect(openConfirmation(key, sealRaw(mixed), caller, NOW, 'draft')).toBeNull();
+    const short: Record<string, unknown> = { ...good };
+    delete short['updatedAt'];
+    expect(openConfirmation(key, sealRaw(JSON.stringify(short)), caller, NOW, 'draft')).toBeNull();
+  });
+
+  it('refuses an expired draft token, another person, another app and a changed byte', () => {
+    const { token } = sealConfirmation(key, draft, NOW);
+    expect(openConfirmation(key, token, caller, NOW + CONFIRMATION_TTL_MS, 'draft')).toBeNull();
+    const other = { ...caller, userId: 'someone-else' };
+    expect(openConfirmation(key, token, other, NOW, 'draft')).toBeNull();
+    const app = { ...caller, clientId: 'another-client' };
+    expect(openConfirmation(key, token, app, NOW, 'draft')).toBeNull();
+    const raw = Buffer.from(token, 'base64url');
+    raw[raw.length - 1] = raw[raw.length - 1]! ^ 1;
+    expect(openConfirmation(key, raw.toString('base64url'), caller, NOW, 'draft')).toBeNull();
   });
 });

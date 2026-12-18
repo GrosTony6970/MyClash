@@ -46,7 +46,7 @@ async function answered(over: Parameters<typeof preview>[0] = {}): Promise<Previ
   return result;
 }
 
-const payloadOf = (token: string) => openConfirmation(key, token, caller, Date.now());
+const payloadOf = (token: string) => openConfirmation(key, token, caller, Date.now(), 'referee');
 
 const theMatch = {
   code: 'LSW-P2-M04',

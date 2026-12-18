@@ -2,7 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { vi } from 'vitest';
 import type { McpCaller } from '../mcp-server';
 import { applyRefereeAssignment } from './apply-referee-assignment';
-import { confirmationKey, sealConfirmation, type ConfirmationPayload } from './write-confirmation';
+import { confirmationKey, sealConfirmation, type RefereeConfirmation } from './write-confirmation';
 import { previewRefereeAssignment, type PreviewRefereeArgs } from './preview-referee-assignment';
 
 // The harness of `preview_referee_assignment`'s and `apply_referee_assignment`'s tests: a
@@ -307,10 +307,11 @@ export const forbidden = () => new ForbiddenException('Requires editor role or h
  * A confirmation as a preview seals it: Paul for Jean as Déclarant on the bout, no warning, Paul
  * the holder once written. A removal's test names its own `next`.
  */
-export function seal(over: Partial<ConfirmationPayload> = {}, to: McpCaller = caller): string {
+export function seal(over: Partial<RefereeConfirmation> = {}, to: McpCaller = caller): string {
   return sealConfirmation(
     key,
     {
+      kind: 'referee',
       sub: to.userId,
       cid: to.clientId,
       matchId: MATCH,
