@@ -83,7 +83,7 @@ before the next starts. Its tasks are planned in detail at its start from this d
 
 ## 4. The slices
 
-### S1 — Chat apply (plan: `docs/superpowers/plans/2026-12-18-mcp-chat-apply.md`)
+### S1 — Chat apply (built; ARCHITECTURE §28.5d)
 
 - Confirmation kinds: `'referee'`, `'draft'` (`draftId`, `eventId`, `updatedAt`), and `'event'`
   (S3). A token of one kind never opens another.
