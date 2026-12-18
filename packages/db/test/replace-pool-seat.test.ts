@@ -36,7 +36,8 @@ describe('a reserve takes a seat of a pool round', () => {
     const body = functionStatement(sql, 'replace_pool_seat');
     const phaseLock = body.indexOf('for no key update');
     const boutLock = body.indexOf(
-      'where phase_id = p_phase and p_out in (red_registration_id, blue_registration_id) for update',
+      // Both kinds of side since 0328 (a team's seat too).
+      'where phase_id = p_phase and p_out in (red_registration_id, blue_registration_id, red_team_id, blue_team_id) for update',
     );
     const seat = body.indexOf('into seat_id');
     const refusal = body.indexOf('refusal := public.pool_seat_replace_refusal(p_phase, p_out)');

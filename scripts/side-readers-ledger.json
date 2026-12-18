@@ -954,7 +954,7 @@
     "packages/db/migrations/0316_replace_pool_seat.sql": {
       "verdict": "individual-only",
       "hits": 17,
-      "why": "S2 part 2: a reserve takes a Fighter's seat of a pool round; her bouts are found by their two Registrations and replaced by new ones with the reserve's Registration on her side; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
+      "why": "S2 part 2: a reserve takes a Fighter's seat of a pool round; her bouts are found by their two Registrations and replaced by new ones with the reserve's Registration on her side (since 0328 the writer seats either kind: `0328_team_pool_seats.sql`)"
     },
     "packages/db/migrations/0317_name_already_in_pool.sql": {
       "verdict": "side-key",
@@ -964,7 +964,7 @@
     "packages/db/migrations/0318_replace_seat_round_over.sql": {
       "verdict": "individual-only",
       "hits": 15,
-      "why": "S2 part 2, the closing review: 0316's refusal of a reserve (her bouts found by their two Registrations) gains `round_over`, and 0315's draw and renumbering are redefined with one lock per Tournament, their bodies unchanged; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
+      "why": "S2 part 2, the closing review: 0316's refusal of a reserve (her bouts found by their two Registrations) gains `round_over`, and 0315's draw and renumbering are redefined with one lock per Tournament, their bodies unchanged (since 0328 the refusal reads either kind: `0328_team_pool_seats.sql`)"
     },
     "packages/db/migrations/0319_write_pool_round_own_ids.sql": {
       "verdict": "individual-only",
@@ -979,7 +979,7 @@
     "packages/db/migrations/0321_move_up_pool_seat.sql": {
       "verdict": "individual-only",
       "hits": 2,
-      "why": "S2 part 3: a move-up finds two Registrations' seats of a pool round and their Pools' levels, then hands both seats to 0316's `replace_pool_seat`; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
+      "why": "S2 part 3: a move-up finds two Registrations' seats of a pool round and their Pools' levels, then hands both seats to 0316's `replace_pool_seat` (since 0328 the move-up seats either kind: `0328_team_pool_seats.sql`)"
     },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
@@ -1068,7 +1068,7 @@
     "scripts/lib/pool-move-up-probe.mjs": {
       "verdict": "individual-only",
       "hits": 6,
-      "why": "the probe of a move-up in a pool round with levels (0321) seats Registrations and reads the Registrations its bouts were given; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
+      "why": "the probe of a move-up in a pool round with levels (0321) seats Registrations and reads the Registrations its bouts were given; a team's move-up is `pool-seat-team-probe.mjs`'s (0328)"
     },
     "scripts/lib/pool-round-draw-names-probe.mjs": {
       "verdict": "individual-only",
@@ -1103,7 +1103,7 @@
     "scripts/lib/pool-seat-reserve-probe.mjs": {
       "verdict": "individual-only",
       "hits": 9,
-      "why": "the probe of a reserve in a pool round (0316) reads the Registrations its bouts were given; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
+      "why": "the probe of a reserve in a pool round (0316) reads the Registrations its bouts were given; a reserve team is `pool-seat-team-probe.mjs`'s (0328)"
     },
     "scripts/lib/replaced-forfeit-probe.mjs": {
       "verdict": "no-side-read",
@@ -1154,6 +1154,16 @@
       "verdict": "side-key",
       "hits": 3,
       "why": "the probe of a team Tournament's pool round (0327) reads both kinds of each seat and bout side, and asserts the Registration columns stay empty"
+    },
+    "packages/db/migrations/0328_team_pool_seats.sql": {
+      "verdict": "side-key",
+      "hits": 21,
+      "why": "slice 6 part 2 (rulings 1427, 1430): the reserve's three writers find a seat and its bouts by the entrant's id in both kinds of column, take a reserve of the Tournament's own kind, and swap the leaver for the reserve in whichever column holds it"
+    },
+    "scripts/lib/pool-seat-team-probe.mjs": {
+      "verdict": "side-key",
+      "hits": 4,
+      "why": "the probe of a reserve team and a Lower team moving up (0328) reads both kinds of each seat and bout side, and asserts the Registration columns stay empty"
     }
   },
   "rawSideAssignments": {

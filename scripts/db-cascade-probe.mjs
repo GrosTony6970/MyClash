@@ -104,6 +104,10 @@
  *     replaced on their piste, time and referee, a started bout or one with a forfeit or a card by
  *     hand refuses and writes nothing, a Start being saved is waited for, and two reserves at once:
  *     the second reads `gone`, and one reserve into two seats at once: the second reads `taken`;
+ *   - reserves, "move up" and levels for teams (0328, `lib/pool-seat-team-probe.mjs`): a reserve
+ *     team takes a seat and its bouts, never a Registration; an out or seated team, or a
+ *     Registration, is `taken`; the refusals read a team's bouts; a Lower team moves up; a team round
+ *     keeps its levels; a Start being saved is waited for;
  *   - the club delete commits, queues the photo's keys, and leaves none of the seeded rows.
  * Each check counts itself; the probe fails when any fails, and when fewer ran than it declares.
  */
@@ -151,6 +155,7 @@ import { poolTiersCases } from './lib/pool-tiers-probe.mjs';
 import { poolMoveUpCases } from './lib/pool-move-up-probe.mjs';
 import { poolRoundsCases } from './lib/pool-rounds-probe.mjs';
 import { poolSeatReserveCases } from './lib/pool-seat-reserve-probe.mjs';
+import { poolSeatTeamCases } from './lib/pool-seat-team-probe.mjs';
 import { teamKindRaces } from './lib/team-kind-race.mjs';
 import { teamRosterHistoryCases } from './lib/team-roster-history-probe.mjs';
 import { teamRosterCases } from './lib/team-roster-probe.mjs';
@@ -177,7 +182,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 516;
+const EXPECTED_CHECKS = 533;
 
 let checks = 0;
 const failures = [];
@@ -268,6 +273,7 @@ try {
     await poolRoundTeamCases({ watch: sql, check, event: EVENT });
     await poolSeatReserveCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolMoveUpCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await poolSeatTeamCases({ databaseUrl, watch: sql, check, event: EVENT });
     await formatCardsCases({ watch: sql, check, event: EVENT });
   } finally {
     await seedDeleted();
