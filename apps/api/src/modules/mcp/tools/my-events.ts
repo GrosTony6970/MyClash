@@ -1,5 +1,5 @@
 import type { McpCaller, McpToolDeps } from '../mcp-server';
-import { ROLE_WORDS, type RoleWord } from './whoami';
+import { personEvents, type RoleWord } from './person-events';
 
 export interface MyEventsAnswer {
   events: {
@@ -40,11 +40,12 @@ export interface MyEventsAnswer {
 }
 
 /**
- * The person's own Events, as the personal space lists them, in names. Each field is picked by
- * hand: a service row has ids, registration ids, seeds and bib numbers a model has no use for.
+ * The person's own Events, as the personal space lists them, and the Events they organise (ruling
+ * 1044), in names. Each field is picked by hand: a service row has ids, registration ids, seeds
+ * and bib numbers a model has no use for.
  */
 export async function myEvents(caller: McpCaller, deps: McpToolDeps): Promise<MyEventsAnswer> {
-  const entries = await deps.meEvents.listMyEvents({ userId: caller.userId, staff: null });
+  const entries = await personEvents(caller, deps);
   return {
     events: entries.map((entry) => ({
       name: entry.event.name,
@@ -53,16 +54,8 @@ export async function myEvents(caller: McpCaller, deps: McpToolDeps): Promise<My
       endDate: entry.event.endDate,
       status: entry.event.status,
       kind: entry.event.kind,
-      roles: ROLE_WORDS.filter(([flag]) => entry.roles[flag]).map(([, word]) => word),
-      tournaments: entry.tournaments.map((t) => ({
-        name: t.name,
-        slug: t.slug,
-        weapon: t.weapon,
-        registered: t.registered,
-        poolName: t.poolName,
-        // Name and seat only: the team's id is a raw id a model has no use for.
-        team: t.team ? { name: t.team.name, position: t.team.position } : null,
-      })),
+      roles: entry.roles,
+      tournaments: entry.tournaments,
       refereeOf: entry.refereeOf.map((r) => ({
         tournamentName: r.tournamentName,
         poolName: r.poolName,

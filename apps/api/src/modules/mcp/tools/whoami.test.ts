@@ -58,7 +58,7 @@ describe('whoami', () => {
     ]);
 
     const result = await whoami({ userId: 'user-1', email: 'a@b.c', clientId: 'claude-client' }, {
-      meEvents: { listMyEvents },
+      meEvents: { listMyEvents, listOrganisedEvents: vi.fn().mockResolvedValue([]) },
     } as never);
 
     expect(listMyEvents).toHaveBeenCalledWith({ userId: 'user-1', staff: null });
@@ -79,6 +79,32 @@ describe('whoami', () => {
         },
       ],
     });
+    expect(keysOf(JSON.parse(JSON.stringify(result)))).not.toContain('id');
+  });
+
+  // Ruling 1044: Claire organises the Paris Open and fights at FAL 2026, which her club runs too.
+  it('adds the Events she organises, each once, with the role word "organiser"', async () => {
+    const fal = entry('event-uuid-1', 'FAL 2026', 'fal-2026', '2026-03-14', { isCompetitor: true });
+    const paris = entry('event-uuid-3', 'Paris Open', 'paris-open', '2027-03-01', {});
+    const listOrganisedEvents = vi.fn().mockResolvedValue([
+      { event: paris.event, tournaments: [] },
+      { event: fal.event, tournaments: [] },
+    ]);
+
+    const result = await whoami({ userId: 'user-1', email: 'a@b.c', clientId: 'claude-client' }, {
+      meEvents: { listMyEvents: vi.fn().mockResolvedValue([fal]), listOrganisedEvents },
+    } as never);
+
+    expect(listOrganisedEvents).toHaveBeenCalledWith('user-1');
+    expect(result.events).toEqual([
+      { name: 'Paris Open', slug: 'paris-open', startDate: '2027-03-01', roles: ['organiser'] },
+      {
+        name: 'FAL 2026',
+        slug: 'fal-2026',
+        startDate: '2026-03-14',
+        roles: ['fighter', 'organiser'],
+      },
+    ]);
     expect(keysOf(JSON.parse(JSON.stringify(result)))).not.toContain('id');
   });
 });

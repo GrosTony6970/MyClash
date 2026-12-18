@@ -15,6 +15,7 @@ import {
   getMyDashboard,
   getUpcoming,
   listMyEvents,
+  listOrganisedEvents,
   rpc,
   useMcpDoor,
 } from './mcp.http.test-helper';
@@ -33,7 +34,7 @@ describe('the MCP door, over HTTP', () => {
       result: { serverInfo: { name: string; version: string } };
     };
     expect(body.result.serverInfo.name).toBe('myclash');
-    expect(body.result.serverInfo.version).toBe('1.7.0');
+    expect(body.result.serverInfo.version).toBe('1.8.0');
   });
 
   it('lists every tool, sorted', async () => {
@@ -118,6 +119,7 @@ describe('the MCP door, over HTTP', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { result: { content: [{ type: string; text: string }] } };
     expect(listMyEvents).toHaveBeenCalledWith({ userId: 'user-1', staff: null });
+    expect(listOrganisedEvents).toHaveBeenCalledWith('user-1');
     expect(JSON.parse(body.result.content[0].text)).toEqual({
       email: 'a@b.c',
       events: [{ name: 'FAL 2026', slug: 'fal-2026', startDate: '2026-03-14', roles: ['fighter'] }],

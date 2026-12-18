@@ -47,6 +47,7 @@ const refuse = {
   },
 };
 export const listMyEvents = vi.fn();
+export const listOrganisedEvents = vi.fn();
 export const getUpcoming = vi.fn();
 export const getMyDashboard = vi.fn();
 export const setRefereeRoleAssignment = vi.fn();
@@ -112,7 +113,7 @@ function doorProviders() {
     { provide: OrganizerAIAssistantService, useValue: { createDraftFromAction } },
     { provide: MatchPlacementService, useValue: {} },
     { provide: FightersService, useValue: { getMyDashboard } },
-    { provide: MeEventsService, useValue: { listMyEvents, getUpcoming } },
+    { provide: MeEventsService, useValue: { listMyEvents, listOrganisedEvents, getUpcoming } },
   ];
 }
 
@@ -153,8 +154,12 @@ export function useMcpDoor(): void {
           isWorkshopParticipant: false,
           isInstructor: false,
         },
+        tournaments: [],
+        refereeOf: [],
+        workshopsTeaching: [],
       },
     ]);
+    listOrganisedEvents.mockReset().mockResolvedValue([]);
   });
 }
 

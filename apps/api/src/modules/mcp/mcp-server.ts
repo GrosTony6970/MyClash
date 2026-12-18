@@ -61,7 +61,7 @@ export interface McpToolDeps extends EventAuthzDeps {
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */
-const MCP_SERVER_VERSION = '1.7.0';
+const MCP_SERVER_VERSION = '1.8.0';
 
 /**
  * One MCP server for one request (the door is stateless), with the caller already fixed: no tool
@@ -74,7 +74,8 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
     {
       description:
         'The MyClash account this connector is signed in as, and the Events where the person ' +
-        'fights, referees, teaches or attends a Workshop.',
+        'fights, referees, teaches or attends a Workshop, and those they organise ("organiser": ' +
+        'every Event, test ones included, of a club where they are an editor or above).',
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     () => answer('whoami', () => whoami(caller, deps)),
@@ -160,7 +161,9 @@ function registerMyTools(server: McpServer, caller: McpCaller, deps: McpToolDeps
     {
       description:
         'The Events the signed-in person is part of, with their roles, Tournaments, referee ' +
-        'duties and the Workshops they teach. A Tournament with a `team` is one the person ' +
+        'duties and the Workshops they teach, and the Events they organise (role "organiser": ' +
+        'every Event, test ones included, of a club where they are an editor or above, with all ' +
+        'its Tournaments). A Tournament with a `team` is one the person ' +
         'plays as a member of a team: say "your team" (`position` is their numbered seat, null ' +
         'for a Reserve) and give no personal stats for it.',
       annotations: { readOnlyHint: true, openWorldHint: false },

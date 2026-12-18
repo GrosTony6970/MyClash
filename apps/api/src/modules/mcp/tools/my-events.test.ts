@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MyEvent } from '../../me/me-events.service';
+import type { MyEvent, OrganisedEvent } from '../../me/me-events.service';
 import { myEvents } from './my-events';
 import { expectNoRawIds } from './no-raw-ids.test-helper';
 
@@ -91,11 +91,13 @@ const entry = {
 describe('my_events', () => {
   it('maps each Event to names and slugs, with no id', async () => {
     const listMyEvents = vi.fn().mockResolvedValue([entry]);
+    const listOrganisedEvents = vi.fn().mockResolvedValue([]);
     const result = await myEvents({ userId: 'user-1', email: 'a@b.c', clientId: 'c' }, {
-      meEvents: { listMyEvents },
+      meEvents: { listMyEvents, listOrganisedEvents },
     } as never);
 
     expect(listMyEvents).toHaveBeenCalledWith({ userId: 'user-1', staff: null });
+    expect(listOrganisedEvents).toHaveBeenCalledWith('user-1');
     expect(result).toEqual({
       events: [
         {
@@ -146,5 +148,80 @@ describe('my_events', () => {
       ],
     });
     expectNoRawIds(result);
+  });
+});
+
+/** An Event of her club, as `listOrganisedEvents` gives it, with a Tournament id slipped in. */
+const organised = (
+  id: string,
+  slug: string,
+  status: string,
+  startDate: string,
+  kind = 'tournament',
+) =>
+  ({
+    event: { ...entry.event, id, slug, name: slug, status, startDate, kind },
+    tournaments: [{ id: U(9), slug: 'sabre', name: 'Sabre', weapon: 'sabre' }],
+  }) as unknown as OrganisedEvent;
+
+async function merged(mine: MyEvent[], theirs: OrganisedEvent[]) {
+  return myEvents({ userId: 'user-1', email: 'a@b.c', clientId: 'c' }, {
+    meEvents: {
+      listMyEvents: vi.fn().mockResolvedValue(mine),
+      listOrganisedEvents: vi.fn().mockResolvedValue(theirs),
+    },
+  } as never);
+}
+
+describe('my_events — the Events she organises (ruling 1044)', () => {
+  it('lists an Event she only organises as "organiser", with every Tournament, none hers', async () => {
+    const result = await merged(
+      [],
+      [organised(U(5), 'paris-open', 'published', '2027-03-01', 'test')],
+    );
+    expect(result.events).toEqual([
+      {
+        name: 'paris-open',
+        slug: 'paris-open',
+        startDate: '2027-03-01',
+        endDate: '2026-03-15',
+        status: 'published',
+        kind: 'test',
+        roles: ['organiser'],
+        tournaments: [
+          {
+            name: 'Sabre',
+            slug: 'sabre',
+            weapon: 'sabre',
+            registered: false,
+            poolName: null,
+            team: null,
+          },
+        ],
+        refereeOf: [],
+        teaching: [],
+      },
+    ]);
+    expectNoRawIds(result);
+  });
+
+  it('lists an Event she organises and fights at once, with every role', async () => {
+    const result = await merged([entry], [organised(U(1), 'fal-2026', 'published', '2026-03-14')]);
+    expect(result.events).toHaveLength(1);
+    expect(result.events[0]!.roles).toEqual(['fighter', 'referee', 'instructor', 'organiser']);
+    // Her personal entry stands: her own Tournaments, her Pool.
+    expect(result.events[0]!.tournaments.map((t) => t.slug)).toEqual(['longsword', 'team-melee']);
+    expectNoRawIds(result);
+  });
+
+  it('lists the live Events first, then the newest start, across both lists', async () => {
+    const result = await merged(
+      [entry],
+      [
+        organised(U(2), 'done-new', 'completed', '2027-09-01'),
+        organised(U(3), 'live-new', 'running', '2027-05-01'),
+      ],
+    );
+    expect(result.events.map((e) => e.slug)).toEqual(['live-new', 'fal-2026', 'done-new']);
   });
 });
