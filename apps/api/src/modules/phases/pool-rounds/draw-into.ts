@@ -39,6 +39,8 @@ export interface DrawAsk {
   lower: Entrant[];
   met: Set<string> | null;
   first: number;
+  /** A draw again at random keeps the stored seed (ruling 1436); none: a new one is drawn. */
+  seed?: number;
 }
 
 /**
@@ -54,7 +56,7 @@ export function drawInto(
   ask: DrawAsk,
 ): { writes: RoundWrites; record: DrawRecord } {
   assertPreparedForTiers(now, ask);
-  const seed = randomInt(2 ** 31);
+  const seed = ask.seed ?? randomInt(2 ** 31);
   const levels: Array<[PoolTier | null, Entrant[], RoundPool[]]> = ask.tiered
     ? [
         ['upper', ask.upper, now.filter((pool) => pool.tier !== 'lower')],

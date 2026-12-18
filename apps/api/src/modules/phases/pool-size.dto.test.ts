@@ -23,6 +23,13 @@ describe('a Pool size, 3 to 12', () => {
     expect(takes(schema, { ...base, targetSize: 13 })).toBe(false);
   });
 
+  it('a round drawn balanced, by strength or at random, and no other way (rulings 1428, 1429)', () => {
+    for (const how of ['balanced', 'by-strength', 'random']) {
+      expect(takes(drawRoundSchema, { ...DRAW, how })).toBe(true);
+    }
+    expect(takes(drawRoundSchema, { ...DRAW, how: 'by-rating' })).toBe(false);
+  });
+
   it('the Lower Pools of a round, too', () => {
     expect(takes(prepareRoundSchema, { lower: { targetSize: 12 } })).toBe(true);
     expect(takes(prepareRoundSchema, { lower: { targetSize: 13 } })).toBe(false);

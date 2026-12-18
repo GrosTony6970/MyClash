@@ -40,7 +40,8 @@ export class PrepareRoundDto extends createZodDto(prepareRoundSchema) {}
  */
 export const drawRoundSchema = z
   .object({
-    how: z.enum(['balanced', 'by-strength']),
+    // At random: the field shuffled by a seed the server draws (rulings 1428, 1429).
+    how: z.enum(['balanced', 'by-strength', 'random']),
     keepMetApart: z.boolean(),
     keepClubsApart: z.boolean(),
     tiePicks: z.array(z.array(z.uuid()).max(500)).max(4).optional(),

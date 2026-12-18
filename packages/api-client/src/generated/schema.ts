@@ -13504,7 +13504,7 @@ export interface components {
     };
     DrawRoundDto: {
       /** @enum {string} */
-      how: 'balanced' | 'by-strength';
+      how: 'balanced' | 'by-strength' | 'random';
       keepMetApart: boolean;
       keepClubsApart: boolean;
       tiePicks?: string[][];

@@ -79,6 +79,9 @@
     "src/modules/phases/double-elim-simulation.harness.ts",
     "src/modules/phases/pool-rounds/pool-rounds-simulation.harness.ts",
     "src/modules/phases/pool-rounds/pool-rounds-simulation.tiers.harness.ts",
+    // The draw's world, shared by its three test files (slice 6, split at the 400-line cap). It
+    // imports vitest.
+    "src/modules/phases/pool-rounds/draw-round.fixtures.ts",
     // The organizer AI assistant's shared test doubles, split out when its
     // service test reached the 400-line cap. It imports vitest.
     "src/modules/organizer-ai-assistant/organizer-ai-assistant.harness.ts",

@@ -1,0 +1,77 @@
+/**
+ * Draw pool round 2 of a team Tournament, and a round drawn at random (`draw-round.service.ts`;
+ * slice 6, rulings 1427, 1428, 1429, 1436). Round 1 is over: teams Ann, Ben, Cleo and Dan, best
+ * first, in Pool 1; Ann and Ben met. The format sends 2 on.
+ */
+import type * as Crypto from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { selectsFor } from '../../../common/testing/supabase-chain';
+import { ASK, DRAWN_AT, T, world } from './draw-round.fixtures';
+
+vi.mock('../../notifications/event-handlers/pool-round-notice', () => ({
+  seatWordsOf: vi.fn(async () => new Map()),
+  tellRoundDrawnLater: vi.fn(),
+}));
+// A new draw's seed: 7.
+vi.mock('node:crypto', async (original) => ({
+  ...(await original<typeof Crypto>()),
+  randomInt: vi.fn(() => 7),
+}));
+
+const AGAIN = { again: { drawnAt: DRAWN_AT } };
+const drawnAgain = (stored: Record<string, unknown>, kind?: 'team') =>
+  world({ kind, round2: { drawn_at: DRAWN_AT }, stored });
+
+describe('the draw of round 2 of a team Tournament (ruling 1427)', () => {
+  it('seats the teams that go on, never one out since round 1', async () => {
+    const { service, writes } = world({ kind: 'team', out: ['ben'] });
+    expect(await service.drawRound(T, 2, ASK, 'u-1')).toMatchObject({ fighters: 2 });
+    const { writes: plan, draw } = writes[0]!;
+    expect(plan.pools[0]!.members!.sort()).toEqual(['ann', 'cleo']);
+    expect(draw).toMatchObject({ field: ['ann', 'cleo'] });
+  });
+
+  it('keeps apart teams that met: it reads the team sides of round 1', async () => {
+    const { service, writes, supabase } = world({ kind: 'team' });
+    await service.drawRound(T, 2, ASK, 'u-1');
+    expect(writes[0]!.draw).toMatchObject({ repeatedBouts: 1 });
+    expect(selectsFor(supabase.from, 'matches')).toContain('id, red_team_id, blue_team_id');
+  });
+
+  it('reads no club for a team', async () => {
+    const { service, supabase } = world({ kind: 'team' });
+    await service.drawRound(T, 2, ASK, 'u-1');
+    expect(selectsFor(supabase.from, 'registrations')).toEqual([]);
+  });
+});
+
+describe('a round drawn at random (rulings 1428, 1429)', () => {
+  it('reaches the draw and is stored with its seed', async () => {
+    const { service, writes } = world();
+    await service.drawRound(T, 2, { ...ASK, how: 'random' }, 'u-1');
+    expect(writes[0]!.draw).toMatchObject({ how: 'random', seed: 7 });
+  });
+});
+
+describe('"Draw again" keeps the shuffle of a round drawn at random (ruling 1436)', () => {
+  it('random drawn again at random: the stored seed', async () => {
+    const { service, writes } = drawnAgain({ how: 'random', seed: 42 }, 'team');
+    await service.drawRound(T, 2, { ...ASK, how: 'random', ...AGAIN }, 'u-1');
+    expect(writes[0]!.draw).toMatchObject({ how: 'random', seed: 42 });
+  });
+
+  it('another way on either side: a new seed', async () => {
+    const fromRandom = drawnAgain({ how: 'random', seed: 42 });
+    await fromRandom.service.drawRound(T, 2, { ...ASK, ...AGAIN }, 'u-1');
+    expect(fromRandom.writes[0]!.draw).toMatchObject({ how: 'balanced', seed: 7 });
+    const toRandom = drawnAgain({ how: 'balanced', seed: 42 });
+    await toRandom.service.drawRound(T, 2, { ...ASK, how: 'random', ...AGAIN }, 'u-1');
+    expect(toRandom.writes[0]!.draw).toMatchObject({ how: 'random', seed: 7 });
+  });
+
+  it('a first draw at random: a new seed, whatever is stored', async () => {
+    const { service, writes } = world({ stored: { how: 'random', seed: 42 } });
+    await service.drawRound(T, 2, { ...ASK, how: 'random' }, 'u-1');
+    expect(writes[0]!.draw).toMatchObject({ seed: 7 });
+  });
+});

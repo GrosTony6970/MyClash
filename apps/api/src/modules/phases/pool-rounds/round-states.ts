@@ -101,19 +101,26 @@ export async function poolRoundStates(
   );
 }
 
-/** The draw a round stores (`config_json.draw`, 0315): who was drawn, the picks (one per part), the pairs met. */
-function drawRecordOf(phase: PoolPhase | undefined) {
+/**
+ * The draw a round stores (`config_json.draw`, 0315): who was drawn, the picks (one per part), the
+ * pairs met, and how and with which seed (a draw again at random keeps the seed, ruling 1436).
+ */
+export function drawRecordOf(phase: PoolPhase | undefined) {
   const draw = (phase?.config['draw'] ?? {}) as {
     field?: string[];
     tiePicks?: string[][];
     repeatedBouts?: number;
     tiers?: { upper: string[]; lower: string[] };
+    how?: string;
+    seed?: number;
   };
   return {
     field: draw.field ?? [],
     tiePicks: draw.tiePicks ?? [],
     repeatedBouts: draw.repeatedBouts ?? 0,
     tiers: draw.tiers ?? null,
+    how: draw.how ?? null,
+    seed: typeof draw.seed === 'number' ? draw.seed : null,
   };
 }
 

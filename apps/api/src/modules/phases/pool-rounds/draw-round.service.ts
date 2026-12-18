@@ -27,6 +27,8 @@ import { roundCut, tieWords } from './round-cut';
 import { roundHasTiers } from './round-field';
 import { assertNoLaterRoundDrawn } from './round-locks';
 import { roundContext } from './round-context';
+import { drawRecordOf } from './round-states';
+import type { EntrantKind } from '../../events/tournament-kind';
 import { overBlockMinutes } from '../../programme/over-block';
 
 /** A plan that met a change meanwhile is made again, this many times at most. */
@@ -60,18 +62,19 @@ export class DrawRoundService {
 
   async drawRound(tournamentId: string, round: PoolRound, dto: DrawRoundDto, userId?: string) {
     const db = this.supabase.service;
-    const { format, phases, organizationId } = await roundContext(db, tournamentId, round);
+    const { format, phases, organizationId, kind } = await roundContext(db, tournamentId, round);
     const phase = phaseOfRound(phases, round);
     const seen = seenDrawnAt(phase, dto, round);
     if (dto.again) assertNoLaterRoundDrawn(phases, round);
     const discard = dto.again?.discardScoredResults ?? 0;
     if (discard > 0) await assertOwnerDiscards(this.orgs, organizationId, userId);
-    const field = await this.field(tournamentId, round, format, dto.tiePicks);
+    const field = await this.field({ tournamentId, round, format, kind }, dto.tiePicks);
     if (!phase) await this.prepare.prepareRound(tournamentId, round, dto);
     const earlier = phases.filter((p) => p.round < round).map((p) => p.id);
+    // A team Tournament's round reads its teams' bouts and keeps no club apart (ruling 1427).
     const [met, clubs, rules, before] = await Promise.all([
-      dto.keepMetApart ? metPairsIn(db, earlier) : Promise.resolve(null),
-      clubsOf(db, tournamentId),
+      dto.keepMetApart ? metPairsIn(db, earlier, kind) : Promise.resolve(null),
+      clubsOf(db, tournamentId, kind),
       matchRulesetForTournament(db, tournamentId),
       poolsBefore(db, tournamentId, round),
     ]);
@@ -79,7 +82,7 @@ export class DrawRoundService {
       ids.map((entrantId) => ({ entrantId, clubId: clubs.get(entrantId) ?? null }));
     const tiered = roundHasTiers(format, round);
     const draw = { dto, tiered, upper: entrants(field.upper), lower: entrants(field.lower), met };
-    const ask = { ...draw, seen, discard, first: before + 1 };
+    const ask = { ...draw, seen, discard, first: before + 1, seed: keptSeed(phase, dto) };
     // Who sat where before a new draw: only those it moves are told again.
     const seated = phase && dto.again ? await seatWordsOf(db, phase.id) : null;
     const { phaseId, record, deleted } = await this.write(
@@ -100,15 +103,14 @@ export class DrawRoundService {
 
   /** Who goes into each level, or the 409 that says why the draw waits. */
   private async field(
-    tournamentId: string,
-    round: PoolRound,
-    format: TournamentFormat,
+    at: { tournamentId: string; round: PoolRound; format: TournamentFormat; kind: EntrantKind },
     tiePicks: ReadonlyArray<readonly string[]> | undefined,
   ): Promise<StepField> {
+    const { tournamentId, round, format } = at;
     const db = this.supabase.service;
     const [after, out] = await Promise.all([
       this.rounds.rankingAfter(tournamentId, (round - 1) as PoolRound),
-      outSinceByEntrantOf(db, tournamentId, 'individual'),
+      outSinceByEntrantOf(db, tournamentId, at.kind),
     ]);
     if (!after.roundOver) {
       throw new ConflictException({
@@ -242,4 +244,15 @@ function seenDrawnAt(phase: PoolPhase | undefined, dto: DrawRoundDto, round: Poo
     });
   }
   return dto.again?.drawnAt ?? null;
+}
+
+/**
+ * The seed of a draw again at random of a round drawn at random: the stored one, so the shuffle
+ * stays and only those a correction moves change seat (ruling 1436). Any other draw: none, and
+ * `drawInto` draws a new one.
+ */
+function keptSeed(phase: PoolPhase | undefined, dto: DrawRoundDto): number | undefined {
+  if (!dto.again || dto.how !== 'random') return undefined;
+  const stored = drawRecordOf(phase);
+  return stored.how === 'random' ? (stored.seed ?? undefined) : undefined;
 }

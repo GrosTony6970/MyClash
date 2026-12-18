@@ -55,4 +55,53 @@ describe('the restore of pool rounds', () => {
       [2, '2026-12-15T13:00:00Z'],
     ]);
   });
+
+  it("a team Tournament's drawn round 2 names the copy's teams in its stored draw (ruling 1427)", async () => {
+    const { service, inserted } = makeService({
+      events: [EVENT],
+      tournaments: [
+        { id: 't-1', event_id: 'event-1', slug: 'relay', name: 'Relay', entrant_kind: 'team' },
+      ],
+      teams: [
+        { id: 'team-a', tournament_id: 't-1', name: 'Lyon', slug: 'lyon', size: 3 },
+        { id: 'team-b', tournament_id: 't-1', name: 'Nice', slug: 'nice', size: 3 },
+      ],
+      phases: [
+        { id: 'ph-1', tournament_id: 't-1', type: 'pool', round: 1, drawn_at: null },
+        {
+          id: 'ph-2',
+          tournament_id: 't-1',
+          type: 'pool',
+          round: 2,
+          drawn_at: '2026-12-15T13:00:00Z',
+          config_json: {
+            draw: {
+              field: ['team-a', 'team-b'],
+              tiePicks: [['team-b']],
+              tiers: { upper: ['team-a'], lower: ['team-b'] },
+            },
+          },
+        },
+      ],
+    });
+    const archive = await service.generateEventArchive('event-1', 'user-1', {
+      include: 'structure',
+    });
+    await service.restoreArchiveCopy(Buffer.from(JSON.stringify(archive)), 'user-1', {
+      targetOrganizationId: 'org-1',
+      confirmation: 'RESTORE MYCLASH ARCHIVE',
+    });
+
+    const copies = new Map((inserted.teams ?? []).map((team) => [team['name'], team['id']]));
+    const lyon = copies.get('Lyon');
+    const nice = copies.get('Nice');
+    expect(lyon).toBeDefined();
+    expect(lyon).not.toBe('team-a');
+    const draw = (inserted.phases?.[1]?.['config_json'] as { draw: Record<string, unknown> }).draw;
+    expect(draw).toEqual({
+      field: [lyon, nice],
+      tiePicks: [[nice]],
+      tiers: { upper: [lyon], lower: [nice] },
+    });
+  });
 });

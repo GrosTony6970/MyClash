@@ -328,6 +328,13 @@ const TABLES = {
       { path: 'config_json.draw.tiePicks[].[]', map: 'registrations' },
       { path: 'config_json.draw.tiers.upper[]', map: 'registrations' },
       { path: 'config_json.draw.tiers.lower[]', map: 'registrations' },
+      // A team Tournament's round draws teams (ruling 1427). Ids are UUIDs: each pass rewrites the
+      // ids of its own kind and leaves the others as they are.
+      { path: 'config_json.draw.field[]', map: 'teams' },
+      { path: 'config_json.draw.tiePick[]', map: 'teams' },
+      { path: 'config_json.draw.tiePicks[].[]', map: 'teams' },
+      { path: 'config_json.draw.tiers.upper[]', map: 'teams' },
+      { path: 'config_json.draw.tiers.lower[]', map: 'teams' },
     ],
   },
   pools: { key: 'pools', collect: { event: BY_PHASE, tournament: BY_PHASE }, idMap: 'pools' },

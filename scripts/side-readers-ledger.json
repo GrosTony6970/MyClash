@@ -336,11 +336,6 @@
       "hits": 3,
       "why": "the bracket's limit with several pool rounds counts the seats of the last round's Pools by side key (`sideKey` over a seat's Registration and team), for both kinds since slice 6 (ruling 1427); `stillInIds` reads a team Tournament's teams that are in, else its active Registrations"
     },
-    "apps/api/src/modules/phases/pool-rounds/draw-round-reads.ts": {
-      "verdict": "individual-only",
-      "hits": 4,
-      "why": "S2 part 2: the draw of a pool round keeps apart the pairs of Registrations that met in the earlier rounds; pool rounds are for individual Tournaments only (`tournaments_team_format`, 0322)"
-    },
     "apps/api/src/modules/phases/pool-rounds/reserve.service.ts": {
       "verdict": "individual-only",
       "hits": 4,
