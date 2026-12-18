@@ -4375,7 +4375,7 @@ still glows and says "Needs you", outside the ring's count.
 Lyon AMHE's team relay, where each Fighter rolls for her weapon before a Match. Taken from the
 club's rules and two question rounds on 2026-12-13; D19 to D22 at the plan review on 2026-12-17;
 1424 to 1426 after slice 5, on 2026-12-18; 1427 to 1436 for slice 6, the same day (spec
-`docs/superpowers/specs/2026-12-18-team-pool-rounds-design.md`).
+`docs/superpowers/archive/specs/2026-12-18-team-pool-rounds-design.md`, shipped in two parts).
 Spec: `docs/superpowers/archive/specs/2026-12-13-multi-weapon-tournament-design.md` (its "What the
 operator decided" names each ruling beside its D-number; its "My calls" 1-17 are the builder's, not
 rulings).

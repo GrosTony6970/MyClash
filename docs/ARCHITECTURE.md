@@ -1471,7 +1471,13 @@ What is **not** derivable from the DDL, and so belongs here:
   `@myclash/rules/scheduling`): at random deals the field sorted by id and shuffled by a seed the
   server draws (`shuffledWith`), stored with the draw; "Draw again" at random of a round drawn at
   random keeps that seed, so a correction moves only those it moves (`keptSeed`). Levels, reserves
-  and "move up" for teams are part 2 (ruling 1435: nothing guards the gap).
+  and "move up" seat teams too (slice 6 part 2, migration 0328): the three seat writers
+  (`pool_seat_replace_refusal`, `replace_pool_seat`, `move_up_pool_seat`) find a seat and its bouts
+  by the entrant's id in both kinds of column (an id is a Registration's or a team's, never both)
+  and take as the reserve a Registration still in or a team still in of the same Tournament, so a
+  Registration sent for a team's seat is `taken`. The level of each seat (`tiersOfRounds`) and the
+  reserve's seat and out reads key by side key, so Upper teams rank above Lower ones across rounds.
+  A replaced team bout is a new bout: its line-ups, order and Armoury weapons go with the old one.
 - **A cut may have levels** (S2 part 3, ADR-023 amended; migrations 0319 to 0321). A cut's `tiers`
   (null: none) gives the next round Lower Pools beside the Upper ones: `lower`, how many fight in
   them (null = everyone else still in), and `back`, what the Lower Pools lead to at the step after

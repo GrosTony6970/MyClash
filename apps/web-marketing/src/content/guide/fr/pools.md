@@ -69,8 +69,11 @@ l'après-midi ; le tableau a lieu le dimanche. Chacune de ces étapes est un **t
   garde le même mélange, donc un résultat corrigé ne déplace que les combattants qu'il déplace.
 - **Un tournoi par équipes** fait ses tours de poules de la même façon, avec des équipes au lieu
   de combattants : pas de case pour les clubs, et chaque membre d'une équipe qui a un compte reçoit
-  la poule, la piste et l'horaire de l'équipe, ou sa place. Les niveaux, les remplaçants et la
-  montée d'une équipe ne sont pas encore disponibles pour les équipes.
+  la poule, la piste et l'horaire de l'équipe, ou sa place. Les niveaux marchent aussi pour les
+  équipes : une équipe qui quitte le tour 2 avant son premier combat est remplacée par l'équipe
+  suivante du classement, ou, dans une poule de niveau supérieur, par la meilleure équipe du niveau
+  inférieur, dont la place revient à l'équipe suivante restée sur le banc. Sortez d'abord l'équipe
+  sur la page **Équipes**, puis cliquez sur **Remplacer** sur sa place.
 
 ### Niveaux : une seconde chance dans des poules de niveau inférieur
 

@@ -1,6 +1,8 @@
 # Pool rounds for team Tournaments (the armoury track, slice 6)
 
-Status: design, written 2026-12-18 with the operator (rulings 1427 to 1436). Nothing is built.
+Status: built. Written 2026-12-18 with the operator (rulings 1427 to 1436); part 1 shipped in
+`77578e1e1..52ece15c2`, part 2 (migration 0328, levels, reserves and "move up" for teams, spec 74)
+the same day. `docs/ARCHITECTURE.md` ("A round seats either kind") says what the code does now.
 The armoury's own design is archived at
 `docs/superpowers/archive/specs/2026-12-13-multi-weapon-tournament-design.md` (its D14, ruling 1415,
 promised this slice). The individual pool rounds it extends are in

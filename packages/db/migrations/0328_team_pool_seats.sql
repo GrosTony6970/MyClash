@@ -1,6 +1,6 @@
 -- 0328: a reserve team takes a seat of a pool round, and a Lower team moves up (the armoury track,
 -- slice 6 part 2; rulings 1427, 1430, 1435; spec
--- docs/superpowers/specs/2026-12-18-team-pool-rounds-design.md).
+-- docs/superpowers/archive/specs/2026-12-18-team-pool-rounds-design.md).
 --
 -- Lyon's relay plays round 2 with levels. Team Ann sits in Upper Pool 5 against team Ben, on Piste 1
 -- at 13:30. Before her first bout, Ann's captain says the team goes home: Marc takes Ann out, and

@@ -66,7 +66,10 @@ pools in the afternoon; the bracket is on Sunday. Each of those is a **pool roun
   the same shuffle, so a corrected result moves only the fighters it moves.
 - **A team tournament** plays pool rounds the same way, with teams instead of fighters: there is no
   box for clubs, and every member of a team with an account is told the team's pool, piste and
-  time, or its place. Levels, reserves and moving a team up are not available for teams yet.
+  time, or its place. Levels work for teams too: a team that leaves round 2 before its first bout
+  is replaced by the next team of the ranking, or, in an upper pool, by the best team of the lower
+  pools, whose seat goes to the next team at home. Take the team out on the **Teams** page first,
+  then click **Replace** on its seat.
 
 ### Levels: a second chance in lower pools
 
