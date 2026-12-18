@@ -32,3 +32,31 @@ describe('the refusals of a pool round, in the reader’s words', () => {
     expect(said(code)).toBe(`organizer.pools.rounds.refusal.${code}`);
   });
 });
+
+/** The refusals whose sentence names a Fighter have a team twin (slice 6 part 2). */
+const TEAM_TWINS = [
+  'tie_at_cut',
+  'pool_size_below_two',
+  'seat_gone',
+  'seat_started',
+  'seat_forfeit_recorded',
+  'move_up_gone',
+  'move_up_out',
+  'move_up_started',
+  'move_up_forfeit_recorded',
+];
+const saidToTeam = (code: string) =>
+  refusalSentence({ kind: 'http', status: 409, code } as never, (key) => key, 'the fallback', true);
+
+describe('the refusals of a team round, in the words of teams', () => {
+  it.each(TEAM_TWINS)('%s names the team', (code) => {
+    expect(saidToTeam(code)).toBe(`organizer.pools.rounds.refusalTeams.${code}`);
+  });
+
+  it.each(codesOfApi().filter((code) => !TEAM_TWINS.includes(code)))(
+    '%s, which names nobody, reads as for an individual Tournament',
+    (code) => {
+      expect(saidToTeam(code)).toBe(`organizer.pools.rounds.refusal.${code}`);
+    },
+  );
+});

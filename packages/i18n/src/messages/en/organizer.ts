@@ -3710,6 +3710,8 @@ export const organizer = {
       drawnToast: 'Round {round} is drawn.',
       notOver: 'Round {before} is not over: the draw waits for its last bout.',
       tieWaits: 'Fighters are level for the last places: pick who goes on first.',
+      // A team Tournament's twins of the words that say "Fighters" (slice 6 part 2).
+      tieWaitsTeams: 'Teams are level for the last places: pick which goes on first.',
       tieLegend: 'Level for the last places: pick {places}',
       tieLegendPool: '{pool}, level for the last places: pick {places}',
       disagrees:
@@ -3719,6 +3721,7 @@ export const organizer = {
       /** A Fighter of the notice in a round with levels (S2 part 3). */
       seatInTier: { upper: '{name} (Upper)', lower: '{name} (Lower)' },
       repeated: 'Bouts between Fighters who already met: {count}.',
+      repeatedTeams: 'Bouts between teams that already met: {count}.',
       noTime: 'Bouts with no time: {codes}.',
       drawnMeanwhile: 'Round {round} was drawn meanwhile. The page shows it now.',
       didNotGoOn: 'did not go on',
@@ -3729,6 +3732,8 @@ export const organizer = {
       replaceStarted: 'A bout of {name} has started: the seat can no longer change.',
       replaceForfeit:
         'A forfeit or a card was recorded by hand on a bout of {name}. Take it back first, then withdraw them on the Fighters page.',
+      replaceForfeitTeams:
+        'A forfeit or a card was recorded by hand on a bout of {name}. Take it back first, then take the team out on the Teams page.',
       replaceNobody: 'Nobody is left to take the seat.',
       replaceRoundOver: 'The round is over: its seats no longer go to a reserve.',
       replaced: '{reserve} takes the seat.',
@@ -3769,6 +3774,20 @@ export const organizer = {
           'The levels of this round changed since it was prepared: prepare the round again, then draw.',
         round_has_tiers:
           'This round has levels: prepare it again with another number of Pools instead of adding one.',
+      },
+      /** The refusals that name a Fighter, for a team Tournament (slice 6 part 2). */
+      refusalTeams: {
+        tie_at_cut: 'Teams are level for the last places: pick which goes on first.',
+        pool_size_below_two: 'Too many Pools for the teams: a Pool would have fewer than 2.',
+        seat_gone: 'This team has no seat in the round any more.',
+        seat_started: 'A bout of this team has started: the seat can no longer change.',
+        seat_forfeit_recorded:
+          'A forfeit or a card was recorded by hand on a bout of this team: take it back first.',
+        move_up_gone: 'The Lower team has no seat in the round any more. Read the round again.',
+        move_up_out: 'The Lower team left the Tournament: it can no longer move up.',
+        move_up_started: 'A bout of the Lower team has started: it can no longer move up.',
+        move_up_forfeit_recorded:
+          'A forfeit or a card was recorded by hand on a bout of the Lower team: take it back first.',
       },
     },
     tabs: {

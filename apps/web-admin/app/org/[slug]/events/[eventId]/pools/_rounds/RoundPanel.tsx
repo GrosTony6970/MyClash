@@ -50,7 +50,7 @@ export function RoundPanel({
 }: RoundPanelProps) {
   const { t } = useI18n();
   const tie = useTiePicks(state);
-  const writes = useRoundWrites(tournamentId, state.round, onChanged, tie.next);
+  const writes = useRoundWrites(tournamentId, state.round, onChanged, tie.next, team);
   const [size, setSize] = useState(NO_SIZE);
   const [choices, setChoices] = useState(DEFAULT_CHOICES);
   const tiered = state.tiers !== null;
@@ -77,7 +77,7 @@ export function RoundPanel({
       <DrawButton
         state={state}
         writes={writes}
-        why={drawWaits(state, tie.ties, tie.pick, t)}
+        why={drawWaits(state, tie.ties, tie.pick, t, team)}
         closed={closed}
         onDraw={() =>
           void writes.draw(drawBody(state, { choices, picks: tie.picks(), size, drawnAt, team }))
@@ -198,12 +198,13 @@ function drawWaits(
   ties: PoolRoundState['ties'],
   pick: readonly string[],
   t: Translate,
+  team: boolean,
 ): string | null {
   if ((state.boutsLeftBefore ?? 0) > 0) {
     return t('organizer.pools.rounds.notOver', { before: state.round - 1 });
   }
-  if (!tiesPicked(ties, pick)) return t('organizer.pools.rounds.tieWaits');
-  return null;
+  if (tiesPicked(ties, pick)) return null;
+  return t(team ? 'organizer.pools.rounds.tieWaitsTeams' : 'organizer.pools.rounds.tieWaits');
 }
 
 /** Literal keys: the i18n sweep reads a whole dotted string only. */

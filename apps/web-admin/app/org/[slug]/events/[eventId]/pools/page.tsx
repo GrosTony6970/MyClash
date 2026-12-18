@@ -889,7 +889,7 @@ export default function PoolsPage() {
                 the left column. Stacks vertically so each pool's fighter
                 list reads horizontally with room for the club label. */}
             {laterRound && rounds.state && (
-              <RoundNotices state={rounds.state} nameOf={names.nameOf} />
+              <RoundNotices state={rounds.state} nameOf={names.nameOf} team={seatKind === 'team'} />
             )}
             {laterRoundUndrawn && rounds.state && (
               <PreparedPools lines={rounds.state.poolLines} timezone={event?.timezone} />
@@ -1013,6 +1013,7 @@ export default function PoolsPage() {
                               poolId={pool.id}
                               entrantId={m.sideId}
                               name={nameOrUnknown(m.name, 'fighter', t)}
+                              team={seatKind === 'team'}
                               disabled={isReadOnly || editBusy}
                               onChanged={roundChanged}
                             />

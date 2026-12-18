@@ -23,6 +23,10 @@ const WAITS: Record<Exclude<ReserveAnswer['why'], 'ok'>, string> = {
   forfeit_recorded: 'organizer.pools.rounds.replaceForfeit',
   nobody_left: 'organizer.pools.rounds.replaceNobody',
 };
+/** A team Tournament's twins (slice 6 part 2): its out entrant is taken out on the Teams page. */
+const TEAM_WAITS: Partial<typeof WAITS> = {
+  forfeit_recorded: 'organizer.pools.rounds.replaceForfeitTeams',
+};
 
 /**
  * "Replace" on a seat of a drawn pool round 2 or 3 (S2 part 2, Task 16; spec "A reserve"). Its
@@ -36,17 +40,23 @@ export function ReserveButton({
   poolId,
   entrantId,
   name,
+  team,
   disabled,
   onChanged,
 }: {
   poolId: string;
   entrantId: string;
   name: string;
+  /** A team Tournament: what waits, and a refusal that names a Fighter, are said of a team. */
+  team: boolean;
   disabled: boolean;
   onChanged: () => void;
 }) {
   const { t } = useI18n();
-  const { answer, setAnswer, busy, ask, replace } = useReserve(poolId, entrantId, name, onChanged);
+  const { answer, setAnswer, busy, ask, replace } = useReserve(
+    { poolId, entrantId, name, team },
+    onChanged,
+  );
 
   const reserve = answer?.reserve ?? null;
   const moveUp = answer?.moveUp ?? null;
@@ -94,8 +104,28 @@ function replaceWords(
     : t('organizer.pools.rounds.replaceBody', values);
 }
 
+/** What the toast says once the seat changed: who took it, and with a move-up who moved up. */
+function replacedWords(
+  t: Translate,
+  reserve: NonNullable<ReserveAnswer['reserve']>,
+  moveUp: ReserveAnswer['moveUp'],
+): string {
+  return moveUp
+    ? t('organizer.pools.rounds.replacedMoveUp', { up: moveUp.name, reserve: reserve.name })
+    : t('organizer.pools.rounds.replaced', { reserve: reserve.name });
+}
+
+/** The seat "Replace" is on; `team`: a team Tournament's (slice 6 part 2). */
+interface ReserveSeat {
+  poolId: string;
+  entrantId: string;
+  name: string;
+  team: boolean;
+}
+
 /** Who would take the seat, and the write that gives it to them. */
-function useReserve(poolId: string, entrantId: string, name: string, onChanged: () => void) {
+function useReserve(seat: ReserveSeat, onChanged: () => void) {
+  const { poolId, entrantId, name, team } = seat;
   const { t } = useI18n();
   const toast = useToast();
   const [answer, setAnswer] = useState<ReserveAnswer | null>(null);
@@ -107,12 +137,13 @@ function useReserve(poolId: string, entrantId: string, name: string, onChanged: 
     const r = await apiRequest<ReserveAnswer>(apiUrl, `${path}/reserve`);
     setBusy(false);
     if (!r.ok) {
-      const message = refusalSentence(r, t, t('admin.common.saveFailed'));
+      const message = refusalSentence(r, t, t('admin.common.saveFailed'), team);
       if (message) toast.error(message);
       return;
     }
     if (r.data.why === 'ok') return setAnswer(r.data);
-    toast.error(t(WAITS[r.data.why], { name }));
+    const why = r.data.why;
+    toast.error(t((team ? TEAM_WAITS[why] : undefined) ?? WAITS[why], { name }));
   }
 
   async function replace(
@@ -127,14 +158,10 @@ function useReserve(poolId: string, entrantId: string, name: string, onChanged: 
     setBusy(false);
     setAnswer(null);
     if (r.ok) {
-      toast.success(
-        moveUp
-          ? t('organizer.pools.rounds.replacedMoveUp', { up: moveUp.name, reserve: reserve.name })
-          : t('organizer.pools.rounds.replaced', { reserve: reserve.name }),
-      );
+      toast.success(replacedWords(t, reserve, moveUp));
       return onChanged();
     }
-    const message = refusalSentence(r, t, t('admin.common.saveFailed'));
+    const message = refusalSentence(r, t, t('admin.common.saveFailed'), team);
     if (message) toast.error(message);
   }
 

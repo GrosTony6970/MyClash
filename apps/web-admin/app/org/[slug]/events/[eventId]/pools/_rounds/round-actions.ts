@@ -132,15 +132,37 @@ const REFUSALS: Readonly<Record<string, string>> = {
   round_has_tiers: 'organizer.pools.rounds.refusal.round_has_tiers',
 };
 
+/** The refusals whose sentence names a Fighter, said to a team Tournament (slice 6 part 2). */
+const TEAM_REFUSALS: Readonly<Record<string, string>> = {
+  tie_at_cut: 'organizer.pools.rounds.refusalTeams.tie_at_cut',
+  pool_size_below_two: 'organizer.pools.rounds.refusalTeams.pool_size_below_two',
+  seat_gone: 'organizer.pools.rounds.refusalTeams.seat_gone',
+  seat_started: 'organizer.pools.rounds.refusalTeams.seat_started',
+  seat_forfeit_recorded: 'organizer.pools.rounds.refusalTeams.seat_forfeit_recorded',
+  move_up_gone: 'organizer.pools.rounds.refusalTeams.move_up_gone',
+  move_up_out: 'organizer.pools.rounds.refusalTeams.move_up_out',
+  move_up_started: 'organizer.pools.rounds.refusalTeams.move_up_started',
+  move_up_forfeit_recorded: 'organizer.pools.rounds.refusalTeams.move_up_forfeit_recorded',
+};
+
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /** The code of a refusal; undefined for another failure. */
 export const codeOf = (r: ApiFailure): string | undefined =>
   r.kind === 'http' ? (r.code ?? undefined) : undefined;
 
-/** A refusal said in the reader's words: a named one by its code, else the API's own sentence. */
-export function refusalSentence(r: ApiFailure, t: Translate, fallback: string): string | null {
+/**
+ * A refusal said in the reader's words: a named one by its code (to a team Tournament, its team
+ * twin when it has one), else the API's own sentence.
+ */
+export function refusalSentence(
+  r: ApiFailure,
+  t: Translate,
+  fallback: string,
+  team = false,
+): string | null {
   const code = codeOf(r);
+  if (code && team && Object.hasOwn(TEAM_REFUSALS, code)) return t(TEAM_REFUSALS[code]!);
   if (code && Object.hasOwn(REFUSALS, code)) return t(REFUSALS[code]!);
   return failureMessage(r, t, fallback);
 }

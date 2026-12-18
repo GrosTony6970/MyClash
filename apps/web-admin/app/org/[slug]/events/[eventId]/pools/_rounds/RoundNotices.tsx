@@ -12,42 +12,22 @@ import type { PoolRoundSeat, PoolRoundState } from '@myclash/types/tournament-fo
 export function RoundNotices({
   state,
   nameOf,
+  team,
 }: {
   state: PoolRoundState;
   nameOf: (entrantId: string) => string;
+  /** A team Tournament: its repeated bouts are between teams (slice 6 part 2). */
+  team: boolean;
 }) {
   const { t } = useI18n();
-  const nameIn = ({ entrantId, tier }: PoolRoundSeat) => {
-    const name = nameOf(entrantId);
-    if (tier === 'upper') return t('organizer.pools.rounds.seatInTier.upper', { name });
-    if (tier === 'lower') return t('organizer.pools.rounds.seatInTier.lower', { name });
-    return name;
-  };
-  const names = (seats: readonly PoolRoundSeat[]) => seats.map(nameIn).join(', ');
-  const agrees = state.agrees;
   return (
     <>
-      {agrees && !agrees.agrees && (
-        <div
-          role="alert"
-          className="space-y-1 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning"
-        >
-          <p className="font-semibold">
-            {t('organizer.pools.rounds.disagrees', { round: state.round, before: state.round - 1 })}
-          </p>
-          {agrees.shouldBeIn.length > 0 && (
-            <p>{t('organizer.pools.rounds.shouldBeIn', { names: names(agrees.shouldBeIn) })}</p>
-          )}
-          {agrees.shouldNotBeIn.length > 0 && (
-            <p>
-              {t('organizer.pools.rounds.shouldNotBeIn', { names: names(agrees.shouldNotBeIn) })}
-            </p>
-          )}
-        </div>
-      )}
+      <Disagrees state={state} nameOf={nameOf} />
       {(state.repeatedBouts ?? 0) > 0 && (
         <p className="text-sm text-foreground-secondary">
-          {t('organizer.pools.rounds.repeated', { count: state.repeatedBouts ?? 0 })}
+          {t(team ? 'organizer.pools.rounds.repeatedTeams' : 'organizer.pools.rounds.repeated', {
+            count: state.repeatedBouts ?? 0,
+          })}
         </p>
       )}
       {state.boutsWithoutTime.length > 0 && (
@@ -56,5 +36,41 @@ export function RoundNotices({
         </p>
       )}
     </>
+  );
+}
+
+/** A drawn round that no longer agrees with the round before: who should and should not be in. */
+function Disagrees({
+  state,
+  nameOf,
+}: {
+  state: PoolRoundState;
+  nameOf: (entrantId: string) => string;
+}) {
+  const { t } = useI18n();
+  const agrees = state.agrees;
+  if (!agrees || agrees.agrees) return null;
+  const nameIn = ({ entrantId, tier }: PoolRoundSeat) => {
+    const name = nameOf(entrantId);
+    if (tier === 'upper') return t('organizer.pools.rounds.seatInTier.upper', { name });
+    if (tier === 'lower') return t('organizer.pools.rounds.seatInTier.lower', { name });
+    return name;
+  };
+  const names = (seats: readonly PoolRoundSeat[]) => seats.map(nameIn).join(', ');
+  return (
+    <div
+      role="alert"
+      className="space-y-1 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning"
+    >
+      <p className="font-semibold">
+        {t('organizer.pools.rounds.disagrees', { round: state.round, before: state.round - 1 })}
+      </p>
+      {agrees.shouldBeIn.length > 0 && (
+        <p>{t('organizer.pools.rounds.shouldBeIn', { names: names(agrees.shouldBeIn) })}</p>
+      )}
+      {agrees.shouldNotBeIn.length > 0 && (
+        <p>{t('organizer.pools.rounds.shouldNotBeIn', { names: names(agrees.shouldNotBeIn) })}</p>
+      )}
+    </div>
   );
 }

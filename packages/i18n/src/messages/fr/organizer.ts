@@ -3663,6 +3663,8 @@ export const organizer = {
       notOver: "Le tour {before} n'est pas terminé : le tirage attend son dernier assaut.",
       tieWaits:
         "Des combattants sont à égalité pour les dernières places : choisissez d'abord qui passe.",
+      tieWaitsTeams:
+        "Des équipes sont à égalité pour les dernières places : choisissez d'abord laquelle passe.",
       tieLegend: 'À égalité pour les dernières places : choisissez-en {places}',
       tieLegendPool: '{pool}, à égalité pour les dernières places : choisissez-en {places}',
       disagrees:
@@ -3671,6 +3673,7 @@ export const organizer = {
       shouldNotBeIn: 'Ne devraient pas passer : {names}',
       seatInTier: { upper: '{name} (niveau supérieur)', lower: '{name} (niveau inférieur)' },
       repeated: 'Assauts entre combattants qui se sont déjà affrontés : {count}.',
+      repeatedTeams: 'Assauts entre équipes qui se sont déjà affrontées : {count}.',
       noTime: 'Assauts sans horaire : {codes}.',
       drawnMeanwhile: 'Le tour {round} a été tiré entre-temps. La page le montre maintenant.',
       didNotGoOn: "n'est pas passé",
@@ -3681,6 +3684,8 @@ export const organizer = {
       replaceStarted: 'Un assaut de {name} a commencé : la place ne peut plus changer.',
       replaceForfeit:
         "Un forfait ou un carton a été saisi à la main sur un assaut de {name}. Annulez-le d'abord, puis retirez ce combattant sur la page Combattants.",
+      replaceForfeitTeams:
+        "Un forfait ou un carton a été saisi à la main sur un assaut de {name}. Annulez-le d'abord, puis sortez l'équipe sur la page Équipes.",
       replaceNobody: 'Il ne reste personne pour prendre la place.',
       replaceRoundOver: 'Le tour est terminé : ses places ne passent plus à un remplaçant.',
       replaced: '{reserve} prend la place.',
@@ -3730,6 +3735,23 @@ export const organizer = {
           'Les niveaux de ce tour ont changé depuis sa préparation : préparez le tour à nouveau, puis tirez-le.',
         round_has_tiers:
           "Ce tour a des niveaux : préparez-le à nouveau avec un autre nombre de poules au lieu d'en ajouter une.",
+      },
+      refusalTeams: {
+        tie_at_cut:
+          "Des équipes sont à égalité pour les dernières places : choisissez d'abord laquelle passe.",
+        pool_size_below_two:
+          'Trop de poules pour les équipes : une poule aurait moins de 2 équipes.',
+        seat_gone: "Cette équipe n'a plus de place dans ce tour.",
+        seat_started: 'Un assaut de cette équipe a commencé : la place ne peut plus changer.',
+        seat_forfeit_recorded:
+          "Un forfait ou un carton a été saisi à la main sur un assaut de cette équipe : annulez-le d'abord.",
+        move_up_gone:
+          "L'équipe du niveau inférieur n'a plus de place dans ce tour. Relisez le tour.",
+        move_up_out: "L'équipe du niveau inférieur a quitté le tournoi : elle ne peut plus monter.",
+        move_up_started:
+          "Un assaut de l'équipe du niveau inférieur a commencé : elle ne peut plus monter.",
+        move_up_forfeit_recorded:
+          "Un forfait ou un carton a été saisi à la main sur un assaut de l'équipe du niveau inférieur : annulez-le d'abord.",
       },
     },
     tabs: {

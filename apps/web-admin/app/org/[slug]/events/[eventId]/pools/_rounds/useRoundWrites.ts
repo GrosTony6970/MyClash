@@ -24,7 +24,7 @@ type DrawBody = Parameters<typeof drawRound>[2];
  * A write's busy flag, a refusal said in words, a plain write that reads the page again, and a Pool
  * size outside the rule said before anything is sent (ruling 68).
  */
-function useBusyWrite(onChanged: () => void) {
+function useBusyWrite(onChanged: () => void, team: boolean) {
   const { t } = useI18n();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ function useBusyWrite(onChanged: () => void) {
     return r;
   };
   const say = (r: ApiFailure) => {
-    const message = refusalSentence(r, t, t('admin.common.saveFailed'));
+    const message = refusalSentence(r, t, t('admin.common.saveFailed'), team);
     if (message) toast.error(message);
   };
   const write = async (send: () => ReturnType<typeof prepareRound>) => {
@@ -61,8 +61,10 @@ export function useRoundWrites(
   onChanged: () => void,
   /** A draw answered with the next line's ties (S2 part 3): the page shows them. */
   onTies: (ties: PoolRoundTie[]) => void = () => {},
+  /** A team Tournament: a refusal that names a Fighter is said of a team (slice 6 part 2). */
+  team = false,
 ) {
-  const writes = useBusyWrite(onChanged);
+  const writes = useBusyWrite(onChanged, team);
   const { busy, write, refuseSize } = writes;
   const drawing = useRoundDraw(tournamentId, round, onChanged, onTies, writes);
   return {
