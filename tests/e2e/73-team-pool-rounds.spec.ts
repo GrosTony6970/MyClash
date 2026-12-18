@@ -14,10 +14,11 @@ import {
  * A team Tournament of two pool rounds, from round 1 to its champion (slice 6 part 1, rulings
  * 1427 to 1436; run with E2E_TEAM_TOURNAMENT=1).
  *
- * Four made-up teams seeded 1 to 4 (`_team.ts`) play round 1 in two Pools (seeds 1-4 and 2-3, one
- * bout each), every bout scored through the API as the pad scores it, the lower seed winning.
- * Everyone goes on. On the Pools page the organiser asks one Pool for round 2 and draws it at
- * random: the Pool holds the four teams and its six bouts name teams, never a Registration.
+ * Eight made-up teams seeded 1 to 8 play round 1 in two Pools by seed (1, 4, 5, 8 and 2, 3, 6, 7;
+ * six bouts each), every bout scored through the API as the pad scores it, the lower seed winning.
+ * The best 4 overall go on: seeds 1 to 4 (three wins, then two; the fifth has one). On the Pools
+ * page the organiser asks one Pool for round 2 and draws it at random: the Pool holds those four
+ * teams and its six bouts name teams, never a Registration.
  * Round 2 is fought; the bracket of four is seeded from the ranking after round 2 (the last
  * round's card), so semi-finals 1-4 and 2-3 again, and the lower seed wins to the end.
  *
@@ -29,10 +30,11 @@ const TEAM_TOURNAMENT = ['1', 'true', 'yes'].includes(
   (process.env.E2E_TEAM_TOURNAMENT ?? '').toLowerCase(),
 );
 const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase());
-const EVERYONE_TWO_ROUNDS = {
+const NAMES = ['Lyon', 'Paris', 'Nice', 'Metz', 'Caen', 'Brest', 'Lille', 'Tours'];
+const FOUR_GO_ON = {
   start: 'pools',
   poolRounds: 2,
-  cuts: [{ goOn: null, by: 'overall', tiers: null }],
+  cuts: [{ goOn: 4, by: 'overall', tiers: null }],
   ranking: 'last-round',
   ending: 'single_elim',
   poolSize: null,
@@ -71,15 +73,14 @@ test.describe('team pool rounds', () => {
       name: `Team Rounds ${token}`,
       slug: `team-rounds-${token}`,
       poolCount: 2,
+      names: NAMES,
     });
     const teamIds = tournament.teams.map((team) => team.id);
-    await api.ok(
-      await api.patch(`tournaments/${tournament.id}`, { data: { format: EVERYONE_TWO_ROUNDS } }),
-    );
+    await api.ok(await api.patch(`tournaments/${tournament.id}`, { data: { format: FOUR_GO_ON } }));
     await publishTournamentAndEvent(api, event.id, tournament.id);
 
-    // ── Round 1: two Pools, one bout each ───────────────────────────────────
-    expect(await readTeamPoolBouts(api, tournament.id)).toHaveLength(2);
+    // ── Round 1: two Pools of four, six bouts each ─────────────────────────
+    expect(await readTeamPoolBouts(api, tournament.id)).toHaveLength(12);
     await playTeamPools(api, tournament);
 
     // ── Round 2, drawn at random on the Pools page ─────────────────────────
@@ -100,8 +101,8 @@ test.describe('team pool rounds', () => {
     expect(roundTwo.filter((bout) => !bout.red_team_id || !bout.blue_team_id)).toEqual([]);
     expect(
       new Set(roundTwo.flatMap((bout) => [bout.red_team_id, bout.blue_team_id])),
-      'the round 2 Pool holds the four teams',
-    ).toEqual(new Set(teamIds));
+      'the round 2 Pool holds the four teams that went on',
+    ).toEqual(new Set(teamIds.slice(0, 4)));
 
     // ── Round 2 fought, then the bracket of four from the last round ────────
     await playTeamPools(api, tournament);

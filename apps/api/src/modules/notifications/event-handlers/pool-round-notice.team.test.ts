@@ -41,7 +41,7 @@ const ACCOUNT: Record<string, string | null> = {
   finn: 'u-finn',
 };
 
-const team = (id: string) => ({
+const team = (id: string, members = MEMBERS) => ({
   id,
   tournament_id: T,
   name: NAMES[id],
@@ -52,7 +52,7 @@ const team = (id: string) => ({
   logo_url: null,
   out_status: id === 'metz' ? 'withdrawn' : null,
   out_since: id === 'metz' ? AT : null,
-  team_slots: MEMBERS[id]!.map(([person, position]) => ({
+  team_slots: members[id]!.map(([person, position]) => ({
     id: `slot-${person}`,
     position,
     person_id: person,
@@ -102,11 +102,11 @@ const POOL_5 = {
   ],
 };
 
-function world(before: ReadonlyMap<string, SeatWords> | null = null) {
+function world(before: ReadonlyMap<string, SeatWords> | null = null, members = MEMBERS) {
   const supabase = mockSupabase({
     phases: { rows: [ROUND_2] },
     pools: { rows: [POOL_5] },
-    teams: { rows: RANKED.map(team) },
+    teams: { rows: RANKED.map((id) => team(id, members)) },
     persons: {
       rows: Object.keys(ACCOUNT).map((id) => ({
         id,
@@ -165,6 +165,14 @@ describe('the draw of a team Tournament’s round 2 (ruling 1434)', () => {
       'name, tier, pool_members(registration_id, team_id), matches(red_registration_id, blue_registration_id, red_team_id, blue_team_id, scheduled_at, lices(name))',
     ]);
     expect(selectsFor(supabase.from, 'persons')).toEqual(['id, claimed_by_user_id, email']);
+  });
+
+  it('a team with no named member: nobody of it is told, nothing thrown, the others told', async () => {
+    const { deps, scheduler } = world(null, { ...MEMBERS, nice: [] });
+
+    await tellRoundDrawn(deps, 'r2', null);
+
+    expect(Object.keys(told(scheduler)).sort()).toEqual(['u-ann', 'u-bob', 'u-cleo']);
   });
 
   it('a new draw tells only the members of the teams whose seat changed', async () => {

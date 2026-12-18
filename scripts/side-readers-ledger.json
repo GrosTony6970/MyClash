@@ -385,7 +385,7 @@
     "apps/api/src/modules/pool-standings/pool-tiers.ts": {
       "verdict": "individual-only",
       "hits": 4,
-      "why": "S2 part 3: the level of each seat of a pool round with levels, by its Registration (`pool_members.registration_id`); pool rounds, so levels too, are for individual Tournaments only (0313), so a seat names no team"
+      "why": "S2 part 3: the level of each seat of a pool round with levels, by its Registration (`pool_members.registration_id`); teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
     },
     "apps/api/src/modules/pool-standings/ruleset-scores.ts": {
       "verdict": "side-key",
@@ -1068,12 +1068,12 @@
     "scripts/lib/pool-move-up-probe.mjs": {
       "verdict": "individual-only",
       "hits": 6,
-      "why": "the probe of a move-up in a pool round with levels (0321) seats Registrations and reads the Registrations its bouts were given; pool rounds are for individual Tournaments only"
+      "why": "the probe of a move-up in a pool round with levels (0321) seats Registrations and reads the Registrations its bouts were given; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
     },
     "scripts/lib/pool-round-draw-names-probe.mjs": {
       "verdict": "individual-only",
       "hits": 3,
-      "why": "the probe of a pool round's draw (0315) reads the Registrations its bouts were given; pool rounds are for individual Tournaments only"
+      "why": "the probe of a pool round's draw (0315) reads the Registrations its bouts were given; a team round's draw is `pool-round-team-probe.mjs`'s (0327, ruling 1427)"
     },
     "scripts/lib/pool-round-draw-world.mjs": {
       "verdict": "side-key",
@@ -1103,7 +1103,7 @@
     "scripts/lib/pool-seat-reserve-probe.mjs": {
       "verdict": "individual-only",
       "hits": 9,
-      "why": "the probe of a reserve in a pool round (0316) reads the Registrations its bouts were given; pool rounds are for individual Tournaments only"
+      "why": "the probe of a reserve in a pool round (0316) reads the Registrations its bouts were given; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
     },
     "scripts/lib/replaced-forfeit-probe.mjs": {
       "verdict": "no-side-read",

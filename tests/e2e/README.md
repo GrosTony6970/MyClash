@@ -1914,13 +1914,13 @@ unrated Persons, three of them of one Club.
 
 `E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/73-team-pool-rounds.spec.ts` plays a team
 Tournament of two pool rounds (slice 6, rulings 1427 to 1436) on an Event of its own, put back to
-`test` after (deleted with `E2E_CLEANUP=1`): four teams seeded 1 to 4, everyone goes on.
+`test` after (deleted with `E2E_CLEANUP=1`): eight teams seeded 1 to 8, the best 4 go on.
 
 | step | what it proves                                                                                    |
 | ---- | ------------------------------------------------------------------------------------------------- |
-| 1    | round 1 in two Pools (1-4, 2-3), scored through the API, the lower seed winning                   |
+| 1    | round 1 in two Pools of four by seed, scored through the API, the lower seed winning              |
 | 2    | the Pools page's round 2: "Teams going on", no club box; one Pool drawn "At random"               |
-| 3    | its six bouts name the four teams, never a Registration                                           |
+| 3    | its six bouts name seeds 1 to 4 (the cut), never a Registration                                   |
 | 4    | round 2 fought; the bracket of four seeded from the last round (1-4, 2-3); seed 1 is the champion |
 
 ## The organiser guide's screenshots (by hand)
