@@ -15,6 +15,11 @@ import {
 import type { TlsStatusResponseDto } from '../admin/dto/tls-status.dto';
 import { AdminHostInfoService } from '../admin/host-info.service';
 import { AdminRuntimeHealthService } from '../admin/runtime-health.service';
+import { RuntimeHealthAlertSettingsService } from '../admin/runtime-health-alert-settings.service';
+import {
+  RETENTION_DAYS,
+  RuntimeHealthSamplesService,
+} from '../admin/runtime-health-samples.service';
 import {
   AdminSystemActionsService,
   componentKeyForService,
@@ -38,22 +43,26 @@ import {
   maskBackupStarted,
   maskBackups,
   maskContainerDetail,
+  maskHealthHistory,
   maskVersions,
   withoutErrorText,
   type AgentBackupStatusDto,
   type AgentContainerDetailDto,
+  type AgentHealthHistoryDto,
   type AgentVersionsDto,
 } from './mask';
 
 /**
- * The ops agent's door: nine reads and four actions (the ops agent's design, section 2). Only the agent key opens
+ * The ops agent's door: ten reads and four actions (the ops agent's design, section 2). Only the agent key opens
  * it (`AgentDoor`). Five read the platform's health; their error texts are withheld
  * (`withoutErrorText`, ruling 870). Three read the containers: their state; their detail (network
  * addresses, ports, CPU, memory, restarts, copied field by field, ruling 1026); and the last lines of
  * one container's log, every line scrubbed (`scrubForAgent`: no address or phone, an IP address
- * cut in half, ruling 868), and never the log of `db` or `supabase-meta` (ruling 869). Alert
- * settings are not here: they list the email addresses of the people who receive alerts. One read
- * says whether an Event is live (rulings 882, 883). The actions (slice 4) restart or start one
+ * cut in half, ruling 868), and never the log of `db` or `supabase-meta` (ruling 869). One read
+ * gives the monitor's readings of the last 7 days (the ops dashboard's History, slice 4), copied
+ * field by field, with only the eight limit numbers of the alert settings (ruling 1043): the
+ * settings also list the email addresses of the people who receive alerts, and those never pass.
+ * One read says whether an Event is live (rulings 882, 883). The actions (slice 4) restart or start one
  * listed container, never stop it; run a backup; renew the certificates; free disk space (slice
  * 4b: the build cache and the dangling images, ruling 884). Each writes its audit
  * row under the key's own account (`AgentActor`), and answers no shell output or error text.
@@ -78,6 +87,8 @@ export class OpsAgentController {
     private readonly eventsLiveService: AgentEventsLiveService,
     private readonly systemActions: AdminSystemActionsService,
     private readonly agentTraces: OpsAgentTraceReader,
+    private readonly samples: RuntimeHealthSamplesService,
+    private readonly alertSettings: RuntimeHealthAlertSettingsService,
   ) {}
 
   @Get('runtime-health')
@@ -131,6 +142,19 @@ export class OpsAgentController {
   })
   async containerDetail(): Promise<AgentContainerDetailDto> {
     return maskContainerDetail(await this.systemActions.getContainerDetail());
+  }
+
+  @Get('health-history')
+  @ApiOperation({
+    summary:
+      "The monitor's readings of the last 7 days and the eight alert limits, never who receives the alerts",
+  })
+  async healthHistory(): Promise<AgentHealthHistoryDto> {
+    const [series, settings] = await Promise.all([
+      this.samples.getSeries(RETENTION_DAYS * 24),
+      this.alertSettings.getSettings(),
+    ]);
+    return maskHealthHistory(series, settings);
   }
 
   @Get('events/live')

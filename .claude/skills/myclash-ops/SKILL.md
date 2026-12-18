@@ -92,10 +92,11 @@ node .claude/skills/myclash-ops/door.mjs round /tmp/myclash-ops
 
 It reads, one after another: `versions`, `runtime-health`, `containers`, `events/live` (saved as
 `events-live.json`), `backups`, `tls`, `host`, `container-detail` (each container's network
-addresses, ports, CPU, memory and restarts, for the dashboard),
+addresses, ports, CPU, memory and restarts, for the dashboard), `health-history` (the monitor's readings of the last 7 days
+and the alert limits, for the dashboard's History),
 then the last 200 error lines of each log service of `AGENT_LOG_SERVICES`
 (`apps/api/src/modules/ops-agent/agent-log-services.ts`). It writes each 2xx answer to
-`/tmp/myclash-ops/<name>.json` (`versions.json` … `container-detail.json`, `log-<service>.json`); a read that
+`/tmp/myclash-ops/<name>.json` (`versions.json` … `health-history.json`, `log-<service>.json`); a read that
 failed leaves no file. It prints one line per read as it goes, and appends the same lines to
 `/tmp/myclash-ops/round.txt`: `200 <route> <n> bytes`, `401 key refused`, `503 <code>`,
 `<status> <code>`, or `unreachable <code>`. The last line says how the round ended:
@@ -121,7 +122,7 @@ A **problem** waits for the operator and causes a push. A **note** goes in the e
 
 | What you read            | Problem                                                                                                     | Note                                                                                                                                                                                                                  |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The round                | Any last line but `end done`, or no `end` line; any non-2xx on `versions`, `runtime-health` or `containers` | A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail` or a log read                                                                                                                                |
+| The round                | Any last line but `end done`, or no `end` line; any non-2xx on `versions`, `runtime-health` or `containers` | A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history` or a log read                                                                                                              |
 | A repair (§7)            | It failed, or a symptom was held back (a live Event, a deploy, read-only, busy)                             | A container stopped on purpose (exit code 0 or 143)                                                                                                                                                                   |
 | `runtime-health.overall` | `critical` or `unavailable`                                                                                 | `warning` (name the metric); a disk `warning` is also a repair (§7)                                                                                                                                                   |
 | `containers[]`           | `state` is not `running` (but see the note), `health` is `unhealthy`, or an expected service is missing     | `exited` with exit code 0 or 143: stopped on purpose (ruling 887); `exited` with exit code `null`: unknown (§7)                                                                                                       |

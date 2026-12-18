@@ -4368,7 +4368,12 @@ wears its own tone (the disk by the server's own limits, with a bar), Deploy non
 1038, 2026-12-18 (slice 3e, in the spec): the general health becomes a ring in the centre of the
 Overview, four counted cells on each side joined to it by a line; two new counted cells, Internet
 and Uptime, and an "Other" arc for reasons with no cell; a red or orange Security cell below the hub
-still glows and says "Needs you", outside the ring's count.
+still glows and says "Needs you", outside the ring's count. Ruling 1028, 2026-12-15, and rulings
+1039 to 1043, 2026-12-18 (slice 4, in the spec): the History page holds 7 days, one point per hour,
+each the hour's worst reading; the pace of the disk (on the Storage cell and History), of the
+database and of Redis (on History) is shown and never changes a colour; layout B, "Filling up"
+then "Load", one hover line across every chart; the door hands over the raw readings and the run's
+script makes the hours; the door sends the eight alert limit numbers, never the recipients.
 
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 

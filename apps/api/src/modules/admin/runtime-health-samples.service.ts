@@ -12,7 +12,11 @@ export const RETENTION_DAYS = 7;
 /** Guards the series endpoint; a caller asking for more than we retain gets what exists. */
 const MAX_WINDOW_HOURS = RETENTION_DAYS * 24;
 
+/** Rows per page of the series read: PostgREST's own cap (`PGRST_DB_MAX_ROWS`). */
+export const SERIES_PAGE = 1000;
+
 interface SampleRow {
+  id: number;
   sampled_at: string;
   overall: RuntimeHealthSample['overall'];
   conn_in_use: number | null;
@@ -95,11 +99,29 @@ export class RuntimeHealthSamplesService {
     return data?.length ?? 0;
   }
 
-  /** Newest-last series for the last `hours`, for the admin trend view. */
+  /**
+   * Newest-last series for the last `hours`, for the admin trend view and the ops door's
+   * `health-history` (ops dashboard slice 4). PostgREST answers at most 1,000 rows
+   * (`PGRST_DB_MAX_ROWS`), so the read goes in pages, BY KEY: each page asks for ids above the
+   * last one seen. Not by offset: the monitor prunes old rows on the same tick that writes a new
+   * one, and a prune between two offset pages shifts them, skipping a row with no error.
+   */
   async getSeries(hours: number, now: Date = new Date()): Promise<RuntimeHealthSeriesResponseDto> {
     const clamped = Math.min(Math.max(Math.trunc(hours) || 1, 1), MAX_WINDOW_HOURS);
     const since = new Date(now.getTime() - clamped * 60 * 60 * 1000).toISOString();
 
+    const rows: SampleRow[] = [];
+    for (let after = 0; ;) {
+      const page = await this.seriesPage(since, after);
+      rows.push(...page);
+      if (page.length < SERIES_PAGE) break;
+      after = page[page.length - 1]!.id;
+    }
+    rows.sort((a, b) => Date.parse(a.sampled_at) - Date.parse(b.sampled_at) || a.id - b.id);
+    return { since, samples: rows.map(toSample) };
+  }
+
+  private async seriesPage(since: string, after: number): Promise<SampleRow[]> {
     const { data, error } = await this.supabase.service
       .from('runtime_health_samples')
       // ONE string literal, deliberately not concatenated. The client parses
@@ -107,13 +129,15 @@ export class RuntimeHealthSamplesService {
       // row type to GenericStringError[] — the cast below then fails to compile.
       // Wrapping is fine; splitting it into joined pieces is not.
       .select(
-        'sampled_at, overall, conn_in_use, conn_max, db_size_bytes, longest_query_seconds, cache_hit_ratio, redis_used_bytes, redis_max_bytes, queue_waiting, queue_failed, disk_use_pct',
+        'id, sampled_at, overall, conn_in_use, conn_max, db_size_bytes, longest_query_seconds, cache_hit_ratio, redis_used_bytes, redis_max_bytes, queue_waiting, queue_failed, disk_use_pct',
       )
       .gte('sampled_at', since)
-      .order('sampled_at', { ascending: true });
+      .gt('id', after)
+      .order('id', { ascending: true })
+      .limit(SERIES_PAGE);
 
     if (error) throw new Error(error.message);
-    return { since, samples: ((data ?? []) as SampleRow[]).map(toSample) };
+    return (data ?? []) as SampleRow[];
   }
 }
 

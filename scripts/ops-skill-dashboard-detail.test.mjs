@@ -74,8 +74,7 @@ describe('buildSnapshot, the container detail', () => {
   const snap = build(DETAIL);
 
   it('the round reads it after the host, and its file is the read name', () => {
-    assert.equal(HEALTH_READS.at(-1), 'container-detail');
-    assert.equal(HEALTH_READS.indexOf('host'), HEALTH_READS.length - 2);
+    assert.equal(HEALTH_READS.indexOf('container-detail'), HEALTH_READS.indexOf('host') + 1);
   });
 
   it('copies each container field by field, without its container name', () => {
@@ -168,7 +167,7 @@ describe('buildSnapshot, the container detail', () => {
     assert.ok(skill.includes('`tls`, `host`, `container-detail` (each container'));
     assert.ok(
       skill.includes(
-        'A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail` or a log read',
+        'A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history` or a log read',
       ),
     );
   });

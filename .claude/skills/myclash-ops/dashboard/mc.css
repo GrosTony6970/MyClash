@@ -671,6 +671,147 @@ a.mc-cell:hover {
   margin-top: var(--cds-gap-md);
 }
 
+/* The History page (slice 4): a strip of 168 hours, then the charts, one hover line across all. */
+/* Never `display: none` when empty: a drawing the page cannot see may not be called again. */
+.mc-cell-pace {
+  font-size: 12px;
+  color: var(--color-fg-muted);
+}
+.mc-hist-strip {
+  position: relative;
+  margin: var(--cds-gap-md) 0 var(--cds-gap-lg);
+}
+.mc-hist-slots {
+  display: flex;
+  height: 20px;
+  border-radius: 3px;
+  overflow: hidden;
+  touch-action: none;
+}
+.mc-hist-slot {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  border-radius: 0;
+}
+.mc-hist-slot.mc-ok {
+  background: var(--color-ok);
+}
+.mc-hist-slot.mc-warn {
+  background: var(--color-warn);
+}
+.mc-hist-slot.mc-bad {
+  background: var(--color-bad);
+}
+.mc-hist-slot-empty {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border-line);
+}
+.mc-hist-strip > .mc-hist-hover {
+  position: absolute;
+  top: -3px;
+  height: 26px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-fg);
+  display: none;
+}
+.mc-hist-strip > .mc-hist-hover.mc-on {
+  display: block;
+}
+.mc-hist-days {
+  position: relative;
+  height: 1.4em;
+  margin-top: var(--cds-gap-xs);
+  font-size: 12px;
+  color: var(--color-fg-muted);
+}
+.mc-hist-days > span {
+  position: absolute;
+  padding-left: 3px;
+  border-left: 1px solid var(--color-border-line);
+}
+.mc-hist-grid {
+  display: grid;
+  gap: var(--cds-gap-md);
+  margin-bottom: var(--cds-gap-lg);
+}
+/* By card width, not by a fold: the page's container is wider than this column. */
+.mc-hist-filling {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.mc-hist-load {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+}
+.mc-hist-card {
+  background: var(--color-panel);
+  border: 1px solid var(--color-border-line);
+  border-radius: calc(var(--cds-radius) * 1.5);
+  padding: var(--cds-pad-md, var(--cds-gap-sm));
+  min-width: 0;
+}
+.mc-hist-card h4 {
+  margin: 0;
+  font-size: var(--cds-font-size-caption, 13px);
+  color: var(--color-fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.mc-hist-now {
+  margin: var(--cds-gap-xs) 0 0;
+  color: var(--color-fg);
+  font-variant-numeric: tabular-nums;
+}
+.mc-hist-pace {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-fg-muted);
+}
+.mc-hist-svg {
+  display: block;
+  width: 100%;
+  height: 72px;
+  margin-top: var(--cds-gap-xs);
+  overflow: visible;
+  touch-action: none;
+}
+.mc-hist-filling .mc-hist-svg {
+  height: 110px;
+}
+.mc-hist-line {
+  fill: none;
+  stroke: var(--mc-info, var(--color-fg));
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.mc-hist-limit {
+  stroke: var(--color-warn);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+.mc-hist-svg .mc-hist-hover {
+  stroke: var(--color-fg);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  display: none;
+}
+.mc-hist-svg .mc-hist-hover.mc-on {
+  display: inline;
+}
+.mc-hist-tip {
+  min-height: 1.4em;
+  margin: var(--cds-gap-xs) 0 0;
+  font-size: 12px;
+  color: var(--color-fg);
+  font-variant-numeric: tabular-nums;
+}
+.mc-hist-table summary {
+  cursor: pointer;
+  color: var(--color-fg-muted);
+}
+
 /* "Check now" (slice 3c): a link to the routine, then the wait for the new snapshot. */
 .mc-check {
   display: inline-flex;

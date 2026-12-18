@@ -15,6 +15,8 @@ import { configureHttpApp } from '../../common/http-bootstrap';
 import { AdminBackupsService } from '../admin/backups.service';
 import { AdminHostInfoService } from '../admin/host-info.service';
 import { AdminRuntimeHealthService } from '../admin/runtime-health.service';
+import { RuntimeHealthAlertSettingsService } from '../admin/runtime-health-alert-settings.service';
+import { RuntimeHealthSamplesService } from '../admin/runtime-health-samples.service';
 import { AdminSystemVersionsService } from '../admin/system-versions.service';
 import { AdminSystemActionsService } from '../admin/system-actions.service';
 import { AdminTlsStatusService } from '../admin/tls-status.service';
@@ -49,6 +51,8 @@ beforeAll(async () => {
       { provide: AgentLogsService, useValue: agentLogs },
       { provide: AgentEventsLiveService, useValue: {} },
       { provide: AdminSystemActionsService, useValue: systemActions },
+      { provide: RuntimeHealthSamplesService, useValue: {} },
+      { provide: RuntimeHealthAlertSettingsService, useValue: {} },
     ],
   })
     .overrideGuard(AgentKeyGuard)

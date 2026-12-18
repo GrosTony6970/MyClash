@@ -20,7 +20,8 @@
  * It also calls each public name from outside the VPS (`outside-view.mjs`, slice 3b), so it starts
  * itself again through the cloud's proxy first; `MYCLASH_OUTSIDE_VIEW=off` skips those calls. With
  * `MYCLASH_UPTIME_PAGE=<status page id>` it also reads that UptimeRobot page's feed (`uptime-feed.mjs`,
- * slice 3c).
+ * slice 3c). The round's `health-history.json` becomes `history`, one row per UTC hour
+ * (`dashboard-history.mjs`, slice 4).
  *
  * Plain Node on purpose: the cloud run is a fresh clone with no `node_modules` and no build.
  * Exit codes: 0 written, 2 usage error, 1 a crash (a folder that does not exist).
@@ -39,6 +40,7 @@ import {
   liveDeps,
   publicNames,
 } from './outside-view.mjs';
+import { historyPart } from './dashboard-history.mjs';
 import { splitSections } from './report-html.mjs';
 import { uptimeFeed, uptimePart } from './uptime-feed.mjs';
 
@@ -498,6 +500,7 @@ export function buildSnapshot(files, options) {
     map: mapPart(options.topology, parts),
     outside: outsidePart(options.outside),
     uptime: uptimePart(options.uptime, options.builtAt),
+    history: historyPart(files['health-history.json']),
   };
 }
 
@@ -537,6 +540,7 @@ const JSON_FILES = [
   'tls',
   'host',
   'container-detail',
+  'health-history',
 ];
 const TEXT_FILES = ['round.txt', 'act.txt', 'report.txt'];
 
