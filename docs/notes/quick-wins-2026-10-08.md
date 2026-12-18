@@ -4370,7 +4370,8 @@ wears its own tone (the disk by the server's own limits, with a bar), Deploy non
 
 Lyon AMHE's team relay, where each Fighter rolls for her weapon before a Match. Taken from the
 club's rules and two question rounds on 2026-12-13; D19 to D22 at the plan review on 2026-12-17;
-1424 to 1426 after slice 5, on 2026-12-18.
+1424 to 1426 after slice 5, on 2026-12-18; 1427 to 1436 for slice 6, the same day (spec
+`docs/superpowers/specs/2026-12-18-team-pool-rounds-design.md`).
 Spec: `docs/superpowers/archive/specs/2026-12-13-multi-weapon-tournament-design.md` (its "What the
 operator decided" names each ruling beside its D-number; its "My calls" 1-17 are the builder's, not
 rulings).
@@ -4402,6 +4403,16 @@ rulings).
 | 1424   | —    | The armoury's spec goes to the archive and its plan is deleted now, slices 1-5 built. The second pool round for teams gets its own spec (2026-12-18).                                                                                  |
 | 1425   | —    | A Team draw names its teams in the organiser's language: "Équipe 1" for a French organiser, "Team 1" for an English one. Changes call 16 (2026-12-18).                                                                                 |
 | 1426   | —    | The second pool round for team Tournaments is designed now, with the operator, before anything of it is built (2026-12-18).                                                                                                            |
+| 1427   | —    | A team Tournament gets what an individual one has across pool rounds: 1 to 3 rounds; everyone goes on, a cut, or levels; reserves and "move up"; the ranking cards. (2026-12-18).                                                      |
+| 1428   | —    | Rounds 2 and 3 are placed from the ranking after the round before (balanced or by strength), or at random. (2026-12-18).                                                                                                               |
+| 1429   | —    | "At random" is offered to individual Tournaments too. (2026-12-18).                                                                                                                                                                    |
+| 1430   | —    | One writer per job: each piece that seats Fighters learns the team columns, chosen by the Tournament's kind. No team copy. (2026-12-18).                                                                                               |
+| 1431   | —    | Two pushes. Part 1: the rounds, everyone or a cut, drawing, "at random", the message, the Armoury, the format screens. Part 2: levels, reserves, "move up". (2026-12-18).                                                              |
+| 1432   | —    | Team Tournaments get the "two pool rounds" format card and Custom; Swiss and double elimination stay off. (2026-12-18).                                                                                                                |
+| 1433   | —    | No "keep clubs apart" box for a team Tournament; "keep apart those who already met" is on by default for both kinds. (2026-12-18).                                                                                                     |
+| 1434   | —    | At the draw of round 2 or 3, each team member is told the team's Pool, piste and time, or its place. The Armoury pre-ticks bouts of the round being fought. (2026-12-18).                                                              |
+| 1435   | —    | No guard between the two parts: levels open for teams with part 1; part 2 follows. (2026-12-18).                                                                                                                                       |
+| 1436   | —    | "Draw again" on a round placed at random keeps the first shuffle: only those a correction moves change seat and are told. (2026-12-18).                                                                                                |
 
 ### Fixed since they were named
 
