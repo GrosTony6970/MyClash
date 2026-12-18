@@ -8351,25 +8351,26 @@ Every refusal logs the host it would have sent the person to.
   reads nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
-  `me/events`). It gives names, slugs and start dates, **never an id**: a model has no use for one,
-  and later tools take a slug. No tool takes a person from the model: the caller is fixed by the guard.
+  `me/events`), plus the Events they organise (role "organiser", ruling 1044; §28.5a). It gives
+  names, slugs and start dates, **never an id**: a model has no use for one, and later tools take a
+  slug. No tool takes a person from the model: the caller is fixed by the guard.
 
 ### 28.5a The read tools (slice 2)
 
 Nine tools sit beside `whoami` in `modules/mcp/tools/`, registered in `mcp-server.ts`. All are
 read-only. Each calls a service that an existing route already calls, so it applies that route's gate.
 
-| Tool                   | Reads                                                                     | Service (gate)                                                                                                                                 | Cap                   |
-| ---------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `my_events`            | the person's Events: roles, Tournaments, referee duties, taught Workshops | `MeEventsService`                                                                                                                              | none                  |
-| `my_upcoming`          | the next bouts and referee duties, soonest first                          | `MeEventsService`                                                                                                                              | `limit` 1–50, def. 20 |
-| `my_schedule`          | the person's own bouts, duties and Workshops at one Event (`event` slug)  | `readableEventBySlug` (the Event), the `persons` read (the caller's row at that Event), `PublicScheduleService` as `my-schedule.controller.ts` | none                  |
-| `my_stats`             | career, per-weapon, referee and HEMA Ratings numbers                      | `FightersService.getMyDashboard`                                                                                                               | none                  |
-| `my_fight_history`     | the newest completed bouts                                                | `FightersService.getMyDashboard`                                                                                                               | `limit` 1–10, def. 10 |
-| `my_workshops`         | Workshops taught (with session counts) and attended                       | `MeEventsService`                                                                                                                              | none                  |
-| `event_info`           | an Event's dates, city, country, status and visible Tournaments           | `readableEventBySlug` (the Event), `EventsService.listTournaments`                                                                             | none                  |
-| `tournament_standings` | a Tournament's Pool tables and bracket rounds                             | `readableEventBySlug`, then `EventsService.getPublicTournamentStandings` (the Tournament gate); `PoolStandingsService` reads the tables        | none                  |
-| `event_schedule`       | an Event's public Matches, soonest first                                  | `readableEventBySlug` (the Event), `ScheduleGridService`, `EventsService.listTournaments` (only with `tournament`), the `lices` read (names)   | `limit` 1–50, def. 20 |
+| Tool                   | Reads                                                                                              | Service (gate)                                                                                                                                 | Cap                   |
+| ---------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `my_events`            | the person's Events, those they organise too: roles, Tournaments, referee duties, taught Workshops | `MeEventsService`                                                                                                                              | none                  |
+| `my_upcoming`          | the next bouts and referee duties, soonest first                                                   | `MeEventsService`                                                                                                                              | `limit` 1–50, def. 20 |
+| `my_schedule`          | the person's own bouts, duties and Workshops at one Event (`event` slug)                           | `readableEventBySlug` (the Event), the `persons` read (the caller's row at that Event), `PublicScheduleService` as `my-schedule.controller.ts` | none                  |
+| `my_stats`             | career, per-weapon, referee and HEMA Ratings numbers                                               | `FightersService.getMyDashboard`                                                                                                               | none                  |
+| `my_fight_history`     | the newest completed bouts                                                                         | `FightersService.getMyDashboard`                                                                                                               | `limit` 1–10, def. 10 |
+| `my_workshops`         | Workshops taught (with session counts) and attended                                                | `MeEventsService`                                                                                                                              | none                  |
+| `event_info`           | an Event's dates, city, country, status and visible Tournaments                                    | `readableEventBySlug` (the Event), `EventsService.listTournaments`                                                                             | none                  |
+| `tournament_standings` | a Tournament's Pool tables and bracket rounds                                                      | `readableEventBySlug`, then `EventsService.getPublicTournamentStandings` (the Tournament gate); `PoolStandingsService` reads the tables        | none                  |
+| `event_schedule`       | an Event's public Matches, soonest first                                                           | `readableEventBySlug` (the Event), `ScheduleGridService`, `EventsService.listTournaments` (only with `tournament`), the `lices` read (names)   | `limit` 1–50, def. 20 |
 
 The rules:
 
@@ -8397,6 +8398,18 @@ The rules:
 - **A bout's result is the app's `outcome`.** `my_schedule` shows `result` (win, loss, draw; null
   until the bout is completed), the words `my_fight_history` uses. A forfeit wins on the lower
   score, so the scores never decide it. `score` is null while the bout is still scheduled.
+- **An organiser finds their Events in `my_events` and `whoami`** (ruling 1044). Both read
+  `personEvents` (`tools/person-events.ts`), the one owner of the merge: the personal space's list
+  (`listMyEvents`) and `MeEventsService.listOrganisedEvents`, every Event of each club where the
+  person is an editor or above (`MANAGE_EVENT_ROLE`, the referee swap's bar), with all its
+  Tournaments. An Event in both shows once and gains the role word "organiser"; one the person only
+  organises has `roles: ["organiser"]` and every Tournament with `registered: false`. A **test**
+  Event of the club is listed (`kind: "test"`), so an organiser can try the tools on it; the
+  personal space still never lists one (`mapEvent`). A member below editor, and a platform super
+  admin who is not a member, get no club Events. A failed read of the clubs, Events or Tournaments
+  fails the answer: an empty list would say "you organise nothing". Before ruling 1044 an
+  organiser who neither fought nor refereed saw no Event at all, and every organiser tool asks for
+  a slug "from `my_events`" (found at the first real Connect, 2026-12-18).
 - **A referee role is shown by the skill's name** (`skillName ?? role`) in `my_events` and
   `my_schedule`, as the app does. `my_upcoming` and the `my_stats` role keys carry the raw role:
   their services hold no name. `my_schedule`'s duties carry the duty's `roundCode`.
