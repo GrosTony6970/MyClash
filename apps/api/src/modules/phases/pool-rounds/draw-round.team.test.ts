@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type * as Scheduling from '@myclash/rules/scheduling';
 import { drawRound } from '@myclash/rules/scheduling';
 import { selectsFor } from '../../../common/testing/supabase-chain';
-import { ASK, DRAWN_AT, T, world } from './draw-round.fixtures';
+import { ASK, DRAWN_AT, T, preparedPool, world } from './draw-round.fixtures';
 
 vi.mock('../../notifications/event-handlers/pool-round-notice', () => ({
   seatWordsOf: vi.fn(async () => new Map()),
@@ -57,6 +57,26 @@ describe('a round drawn at random (rulings 1428, 1429)', () => {
     const { service, writes } = world();
     await service.drawRound(T, 2, { ...ASK, how: 'random' }, 'u-1');
     expect(writes[0]!.draw).toMatchObject({ how: 'random', seed: 7 });
+  });
+});
+
+describe('a team round with levels drawn at random (slice 6 part 2)', () => {
+  it('shuffles inside each level: the Upper teams in the Upper Pool, the Lower in the Lower', async () => {
+    const { service, writes } = world({
+      kind: 'team',
+      tiers: { lower: null },
+      prepared: [preparedPool(2, 'upper'), preparedPool(3, 'lower')],
+    });
+    await service.drawRound(T, 2, { ...ASK, how: 'random' }, 'u-1');
+    const { writes: plan, draw } = writes[0]!;
+    expect(plan.pools.map((pool) => [pool.tier, [...pool.members!].sort()])).toEqual([
+      ['upper', ['ann', 'ben']],
+      ['lower', ['cleo', 'dan']],
+    ]);
+    expect(draw).toMatchObject({
+      how: 'random',
+      tiers: { upper: ['ann', 'ben'], lower: ['cleo', 'dan'] },
+    });
   });
 });
 

@@ -174,6 +174,31 @@ describe('a round with levels', () => {
     ]);
   });
 
+  /** The same story with teams (slice 6 part 2, ruling 1427): Chloé's team, Anna's, and so on. */
+  const teams = (way: 'places' | 'common' = 'places') =>
+    roundsWorld(DRAWN, withTiers(way), false, true, true, 'team');
+
+  it('a team Tournament: Upper teams above Lower teams after the round', async () => {
+    const after = await teams().rounds.rankingAfter('t-1', 2);
+    expect(names(after.rows)).toEqual(['chloe', 'anna', 'dan', 'ben']);
+    expect(after.rows.map((row) => row.tier)).toEqual(['upper', 'upper', 'lower', 'lower']);
+  });
+
+  it('a team Tournament: commonRows is one table, the level ignored', async () => {
+    const after = await teams('common').rounds.rankingAfter('t-1', 2);
+    expect(names(after.commonRows)).toEqual(['chloe', 'dan', 'anna', 'ben']);
+  });
+
+  it('a team Tournament: the overall table shows Upper teams first', async () => {
+    const table = await teams().rounds.overallTable('t-1', 2);
+    expect('rows' in table ? table.rows.map((row) => row.entrantId) : []).toEqual([
+      'chloe',
+      'anna',
+      'dan',
+      'ben',
+    ]);
+  });
+
   it('a format without levels reads no seat level', async () => {
     const { rounds, supabase } = roundsWorld(DRAWN, format('last-round'));
     const after = await rounds.rankingAfter('t-1', 2);

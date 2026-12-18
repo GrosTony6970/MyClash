@@ -86,13 +86,45 @@ const LEVELS = {
   bouts: [win('m5', 'r2', 'pool-4', 'dan', 'ben')],
 };
 
-const tournamentRow = (format: unknown) => ({
+const tournamentRow = (format: unknown, kind: Kind) => ({
   id: 't-1',
   ruleset_code: 'TF_v1',
   ruleset_version: '1.0.0',
   ruleset_config: {},
   format_json: format,
+  entrant_kind: kind,
 });
+
+type Kind = 'individual' | 'team';
+
+/** The same story with teams (slice 6 part 2): each Fighter's id is a team's, in the team columns. */
+const SIDES = [
+  ['red_registration_id', 'red_team_id'],
+  ['blue_registration_id', 'blue_team_id'],
+  ['winner_registration_id', 'winner_team_id'],
+] as const;
+function asTeams(table: string, row: SupabaseRow): SupabaseRow {
+  if (table === 'matches') {
+    const bout = { ...row };
+    for (const [reg, team] of SIDES) {
+      bout[team] = row[reg] ?? null;
+      bout[reg] = null;
+    }
+    return bout;
+  }
+  if (table === 'pool_members')
+    return { ...row, registration_id: null, team_id: row['registration_id'] };
+  if (table !== 'pools') return row;
+  const members = row['pool_members'] as SupabaseRow[];
+  return {
+    ...row,
+    pool_members: members.map((member) => {
+      const id = member['registration_id'] as string;
+      const team = { id, name: id, color: null, logo_url: null, out_status: null };
+      return { registration_id: null, team_id: id, registrations: null, teams: team };
+    }),
+  };
+}
 
 function seeded(
   round2DrawnAt: string | null | 'none',
@@ -100,11 +132,14 @@ function seeded(
   open = false,
   fought2 = true,
   tiered = false,
+  kind: Kind = 'individual',
 ) {
   const two = round2DrawnAt !== 'none';
   const round2Pools = tiered ? LEVELS.pools : [pool('pool-3', 'r2', 2, ['chloe', 'anna'])];
+  const rows = (table: string, list: SupabaseRow[]) =>
+    kind === 'team' ? list.map((row) => asTeams(table, row)) : list;
   return mockSupabase({
-    tournaments: { rows: [tournamentRow(format)] },
+    tournaments: { rows: [tournamentRow(format, kind)] },
     phases: {
       rows: [
         ...(two
@@ -114,21 +149,21 @@ function seeded(
       ],
     },
     pools: {
-      rows: [
+      rows: rows('pools', [
         pool('pool-1', 'r1', 0, ['anna', 'ben']),
         pool('pool-2', 'r1', 1, ['chloe', 'dan']),
         ...(two ? round2Pools : []),
-      ],
+      ]),
     },
-    pool_members: { rows: tiered ? LEVELS.seats : [] },
+    pool_members: { rows: rows('pool_members', tiered ? LEVELS.seats : []) },
     matches: {
-      rows: [
+      rows: rows('matches', [
         win('m1', 'r1', 'pool-1', 'anna', 'ben'),
         win('m2', 'r1', 'pool-2', 'chloe', 'dan'),
         ...(two ? [round2Bout(fought2)] : []),
         ...(open ? [{ ...win('m4', 'r2', 'pool-3', 'anna', 'chloe'), status: 'scheduled' }] : []),
         ...(tiered ? LEVELS.bouts : []),
-      ],
+      ]),
     },
     exchanges: { rows: [] },
     match_forfeits: { rows: [] },
@@ -147,8 +182,9 @@ export function roundsWorld(
   open = false,
   fought2 = true,
   tiered = false,
+  kind: Kind = 'individual',
 ) {
-  const supabase = seeded(round2DrawnAt, format, open, fought2, tiered);
+  const supabase = seeded(round2DrawnAt, format, open, fought2, tiered, kind);
   const service = new PoolStandingsService(supabase as never, resolver as never);
   return {
     supabase,

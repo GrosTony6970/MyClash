@@ -27,10 +27,28 @@ describe('tiersOfRounds', () => {
     expect(tiers.get('r2')?.get('reg-0')).toBe('upper');
     expect(tiers.get('r2')?.get('reg-1199')).toBe('lower');
     expect(new Set(selectsFor(db.from, 'pool_members'))).toEqual(
-      new Set(['id, registration_id, pools!inner(tier, phase_id)']),
+      new Set(['id, registration_id, team_id, pools!inner(tier, phase_id)']),
     );
     expect(filtersFor(db.from, 'pool_members', 'in')[0]).toEqual(['pools.phase_id', ['r2']]);
     expect(filtersFor(db.from, 'pool_members', 'not')[0]).toEqual(['pools.tier', 'is', null]);
+  });
+
+  it("a team Tournament: each team's level, by its team id (slice 6 part 2)", async () => {
+    const rows = [
+      { ...seat(1, 'r2', 'upper'), registration_id: null, team_id: 'team-lyon' },
+      { ...seat(2, 'r2', 'lower'), registration_id: null, team_id: 'team-nice' },
+    ];
+    const db = mockSupabase({ pool_members: { rows } });
+
+    const tiers = await tiersOfRounds(db as never, ['r2']);
+
+    expect([...(tiers.get('r2') ?? [])]).toEqual([
+      ['team-lyon', 'upper'],
+      ['team-nice', 'lower'],
+    ]);
+    expect(new Set(selectsFor(db.from, 'pool_members'))).toEqual(
+      new Set(['id, registration_id, team_id, pools!inner(tier, phase_id)']),
+    );
   });
 
   it('reads nothing for no round', async () => {
