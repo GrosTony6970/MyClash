@@ -9,11 +9,10 @@ import {
   forbidden,
   harness,
   id,
-  LINK,
+  CONFIRMED,
   resetWorld,
   savedDraft,
   TOURNAMENT,
-  withoutLink,
   world,
 } from './draft-tools.test-helper';
 import { expectNoRawIds } from './no-raw-ids.test-helper';
@@ -80,7 +79,7 @@ describe('draft_pools saves one draft', () => {
     expect(await run().result).not.toHaveProperty('note');
   });
 
-  it('of one generate_pools action, from Claude, and answers it by name with its link', async () => {
+  it('of one generate_pools action, from Claude, and answers it by name with its confirmation', async () => {
     const { h, result } = run({ schoolSeparation: true, skillBalance: false });
     const answer = await result;
     expect(createDraftFromAction).toHaveBeenCalledTimes(1);
@@ -103,10 +102,10 @@ describe('draft_pools saves one draft', () => {
     );
     expect(answer).toEqual({
       draft: [{ kind: 'generate_pools', tournament: { name: 'Longsword Open' }, poolCount: 4 }],
-      link: LINK,
+      ...CONFIRMED,
       status: 'ready',
     });
-    expectNoRawIds(withoutLink(answer));
+    expectNoRawIds(answer);
     // This Tournament's Pool phase only: another Tournament's Pools and this one's bracket are not.
     // Read through the one reader of the Pool phases, every round (0313).
     expect(selectsFor(h.supabase.from, 'phases')).toEqual(['id, round, drawn_at, config_json']);
@@ -128,11 +127,11 @@ describe('draft_pools saves one draft', () => {
     const answer = await result;
     expect(answer).toStrictEqual({
       draft: [{ kind: 'generate_pools', tournament: { name: 'Longsword Open' }, poolCount: 4 }],
-      link: LINK,
+      ...CONFIRMED,
       status: 'ready',
       teamsBreakingRules: teams,
     });
-    expectNoRawIds(withoutLink(answer));
+    expectNoRawIds(answer);
   });
 
   it('of an individual Tournament carries no team rules line', async () => {
@@ -207,7 +206,7 @@ describe('draft_pools refuses', () => {
     expect(createDraftFromAction).not.toHaveBeenCalled();
   });
 
-  it('a draft the shape check failed, with its errors and no link', async () => {
+  it('a draft the shape check failed, with its errors and no confirmation', async () => {
     createDraftFromAction.mockResolvedValue(
       savedDraft({
         status: 'failed',

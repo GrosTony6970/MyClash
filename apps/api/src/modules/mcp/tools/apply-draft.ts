@@ -1,0 +1,196 @@
+/**
+ * apply-draft.ts — `apply_draft` and `reject_draft`, the person's "yes" and "no" to a draft a
+ * draft tool showed in the chat (rulings 1045, 1045b). Each takes nothing but the sealed
+ * `confirmation` the draft tool answered: the draft, its Event and the draft as it was shown.
+ *
+ * The order, the referee swap's (`apply-referee-assignment.ts`): maintenance first, before the
+ * token is opened or anything is read; the token (bad, expired, another person's or app's, or a
+ * referee swap's: one sentence); the app's name, before the write window, so no wait on the auth
+ * server holds it open; then, one Claude write per Event at a time (`runOnePerEvent`), the Event
+ * read again through the public Event gate (an Event over or archived refuses: Apply reads no
+ * Event status), and the draft engine's own Apply or Reject, which ask the admin bar, a closed
+ * draft and a draft changed since it was shown again.
+ *
+ * Refusals are an allow-list (design §4b). The draft's own checks before the claim speak in our
+ * words; an owner's refusal after the claim can name an id, so it is the generic failure.
+ */
+import type { ReadableDraftAction } from '@myclash/types';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { isOver } from '../../../common/live-status';
+import type { McpCaller, McpToolDeps } from '../mcp-server';
+import { appName } from './connector-app-name';
+import { answer, confirmation, isRefusal, type McpRefusal } from './mcp-answer';
+import { runOnePerEvent } from './one-write-per-event';
+import { readableEventById, type McpEvent } from './readable-event';
+import { maintenanceRefusal } from './referee-write-gate';
+import { openConfirmation, type DraftConfirmation } from './write-confirmation';
+
+const STALE: McpRefusal = {
+  refusal: 'This confirmation is not valid any more. Ask for the draft again.',
+};
+
+/** The draft engine's two conflict codes: refusals in its own words, with no id, at any time. */
+const OUR_CONFLICTS = new Set(['draft_closed', 'schedule_collision']);
+
+function ourConflict(error: unknown): McpRefusal | null {
+  if (!(error instanceof ConflictException)) return null;
+  const body = error.getResponse() as { code?: unknown; message?: unknown };
+  return OUR_CONFLICTS.has(String(body.code)) ? { refusal: String(body.message) } : null;
+}
+
+/** The admin bar's 403: the drafts and their Apply and Reject are for org admins and owners. */
+function adminRefusal(error: unknown, event: McpEvent): McpRefusal | null {
+  if (!(error instanceof ForbiddenException)) return null;
+  return { refusal: `Only the organisation's admins can apply or reject drafts at ${event.name}.` };
+}
+
+/**
+ * The words of an Apply's refusal the person may read, or null: the caller then throws, and the
+ * person gets the generic failure. `claimed`: the claim had landed when it was thrown, so the
+ * refusal may be an owner's, and an owner's words can name an id (`phases.service.ts`,
+ * `registration-authz.ts`). Before it, a 400 is one of the draft's own checks, in our words.
+ */
+function applyRefusal(error: unknown, event: McpEvent, claimed: boolean): McpRefusal | null {
+  const conflict = ourConflict(error);
+  if (conflict || claimed) return conflict;
+  if (error instanceof BadRequestException) {
+    return { refusal: `MyClash cannot apply this draft: ${error.message}` };
+  }
+  return adminRefusal(error, event);
+}
+
+/** The token, or the refusal for it; maintenance first, before it is opened. */
+async function openDraftToken(
+  confirmation: string,
+  caller: McpCaller,
+  deps: McpToolDeps,
+): Promise<DraftConfirmation | McpRefusal> {
+  const maintenance = await maintenanceRefusal(deps);
+  if (maintenance) return maintenance;
+  if (!deps.confirmKey) throw new Error('no confirmation key: SUPABASE_JWT_SECRET is unset');
+  return openConfirmation(deps.confirmKey, confirmation, caller, Date.now(), 'draft') ?? STALE;
+}
+
+/** Inside the per-Event lock: the Event as it is now, refused when it is gone or over. */
+async function openEvent(
+  token: DraftConfirmation,
+  caller: McpCaller,
+  deps: McpToolDeps,
+): Promise<McpEvent | McpRefusal> {
+  const event = await readableEventById(token.eventId, caller, deps);
+  if (!event) return STALE;
+  if (isOver(event.status)) {
+    return { refusal: `${event.name} is over: nothing there can change now.` };
+  }
+  return event;
+}
+
+export interface ApplyDraftAnswer {
+  result: 'Done';
+  draft: ReadableDraftAction[];
+}
+
+/** `apply_draft`: the draft as it was shown, applied as the Apply button of MyClash applies it. */
+export async function applyDraft(
+  confirmation: string,
+  caller: McpCaller,
+  deps: McpToolDeps,
+): Promise<ApplyDraftAnswer | McpRefusal> {
+  const token = await openDraftToken(confirmation, caller, deps);
+  if (isRefusal(token)) return token;
+  const clientName = await appName(deps, caller.clientId);
+  return runOnePerEvent(token.eventId, async () => {
+    const event = await openEvent(token, caller, deps);
+    if (isRefusal(event)) return event;
+    let claimed = false;
+    try {
+      // The draft's words, read before the Apply: an Apply that wrote is never answered as failed
+      // because a read after it failed.
+      const shown = await deps.assistant.getDraft(event.id, token.draftId, caller.userId);
+      await deps.assistant.applyDraft(event.id, token.draftId, caller.userId, {
+        expectedUpdatedAt: token.updatedAt,
+        auditExtra: { via: 'mcp', clientId: caller.clientId, clientName },
+        onClaimed: () => {
+          claimed = true;
+        },
+      });
+      return { result: 'Done' as const, draft: shown.readable };
+    } catch (error) {
+      const refusal = applyRefusal(error, event, claimed);
+      if (refusal) return refusal;
+      throw error;
+    }
+  });
+}
+
+/** `reject_draft`: the draft as it was shown, marked rejected as the Reject button marks it. */
+export async function rejectDraft(
+  confirmation: string,
+  caller: McpCaller,
+  deps: McpToolDeps,
+): Promise<{ result: 'Rejected' } | McpRefusal> {
+  const token = await openDraftToken(confirmation, caller, deps);
+  if (isRefusal(token)) return token;
+  return runOnePerEvent(token.eventId, async () => {
+    const event = await openEvent(token, caller, deps);
+    if (isRefusal(event)) return event;
+    try {
+      await deps.assistant.updateDraft(
+        event.id,
+        token.draftId,
+        caller.userId,
+        { status: 'rejected' },
+        token.updatedAt,
+      );
+      return { result: 'Rejected' as const };
+    } catch (error) {
+      const refusal = ourConflict(error) ?? adminRefusal(error, event);
+      if (refusal) return refusal;
+      throw error;
+    }
+  });
+}
+
+export function registerChatApplyTools(
+  server: McpServer,
+  caller: McpCaller,
+  deps: McpToolDeps,
+): void {
+  server.registerTool(
+    'apply_draft',
+    {
+      description:
+        'Apply the draft a draft tool showed, exactly as it was shown, and nothing else. Call it ' +
+        'only after the person saw what the draft does and said yes. Takes nothing but the ' +
+        "draft's `confirmation` (good for ten minutes, for the same person and app). It checks " +
+        'everything again, and refuses when the draft changed since it was shown: then ask for ' +
+        "the draft again. For the organisation's admins.",
+      inputSchema: { confirmation },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    (input) => answer('apply_draft', () => applyDraft(input.confirmation, caller, deps)),
+  );
+  server.registerTool(
+    'reject_draft',
+    {
+      description:
+        'Reject the draft a draft tool showed, when the person said no to it. Takes nothing but ' +
+        "the draft's `confirmation`. Changes nothing in the Event: the draft is kept in its " +
+        "history, marked rejected. For the organisation's admins.",
+      inputSchema: { confirmation },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    (input) => answer('reject_draft', () => rejectDraft(input.confirmation, caller, deps)),
+  );
+}

@@ -57,12 +57,33 @@ export async function readableEventBySlug(
   caller: McpCaller,
   deps: EventAuthzDeps,
 ): Promise<McpEvent | null> {
+  return readableEventWhere('slug', slug, caller, deps);
+}
+
+/**
+ * `readableEventBySlug` for an Event a sealed confirmation names by id (`apply_draft`): the same
+ * row, the same gate, the same null for an Event gone or hidden.
+ */
+export async function readableEventById(
+  id: string,
+  caller: McpCaller,
+  deps: EventAuthzDeps,
+): Promise<McpEvent | null> {
+  return readableEventWhere('id', id, caller, deps);
+}
+
+async function readableEventWhere(
+  column: 'slug' | 'id',
+  value: string,
+  caller: McpCaller,
+  deps: EventAuthzDeps,
+): Promise<McpEvent | null> {
   const { data, error } = await deps.supabase.service
     .from('events')
     .select(
       'id, name, slug, start_date, end_date, status, timezone, city, country, organization_id, event_kind',
     )
-    .eq('slug', slug)
+    .eq(column, value)
     .maybeSingle();
   if (error) throw new Error(`event read failed: ${error.message}`);
   if (!data) return null;

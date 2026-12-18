@@ -6,16 +6,18 @@ import {
   assertOrgRole,
   caller,
   createDraftFromAction,
+  DRAFT,
   EVENT,
   forbidden,
   getClient,
   harness,
-  LINK,
+  CONFIRMED,
   ORG,
   resetWorld,
   savedDraft,
+  sealedIn,
+  SHOWN,
   usableRulesetVersion,
-  withoutLink,
   world,
 } from './draft-tools.test-helper';
 import { expectNoRawIds } from './no-raw-ids.test-helper';
@@ -24,8 +26,8 @@ const READABLE = [
   { kind: 'create_tournament', name: 'Sabre Open', slug: 'sabre-open', rulesetCode: 'TF_v1' },
 ];
 
-function run(over: Partial<DraftTournamentArgs> = {}, domain?: string | null) {
-  const h = harness(domain);
+function run(over: Partial<DraftTournamentArgs> = {}, confirmKey?: Buffer | null) {
+  const h = harness(confirmKey);
   const args = { event: 'fal-2026', name: 'Sabre Open', slug: 'sabre-open', ...over };
   return { h, result: draftTournament(args, caller, h.deps) };
 }
@@ -51,7 +53,7 @@ describe('draft_tournament on a format card (S3)', () => {
 });
 
 describe('draft_tournament saves one draft', () => {
-  it('of one create_tournament action, from Claude, and answers it by name with its link', async () => {
+  it('of one create_tournament action, from Claude, and answers it by name with its confirmation', async () => {
     const { h, result } = run({ weapon: 'longsword' });
     const answer = await result;
     expect(createDraftFromAction).toHaveBeenCalledTimes(1);
@@ -72,8 +74,19 @@ describe('draft_tournament saves one draft', () => {
         auditExtra: { via: 'mcp', clientId: caller.clientId, clientName: 'Claude' },
       },
     );
-    expect(answer).toEqual({ draft: READABLE, link: LINK, status: 'ready' });
-    expectNoRawIds(withoutLink(answer));
+    expect(answer).toEqual({ draft: READABLE, ...CONFIRMED, status: 'ready' });
+    expectNoRawIds(answer);
+    // The confirmation seals this draft as it was saved, for this person and app (ruling 1045).
+    expect(sealedIn(answer)).toEqual({
+      kind: 'draft',
+      sub: caller.userId,
+      cid: caller.clientId,
+      draftId: DRAFT,
+      eventId: EVENT,
+      updatedAt: SHOWN,
+      v: 1,
+      exp: expect.any(Number),
+    });
     expect(getClient).toHaveBeenCalledWith(caller.clientId);
     // The slug is looked for in this Event only: another Event's `sabre-open` does not count.
     expect(selectsFor(h.supabase.from, 'tournaments')).toEqual(['id']);
@@ -85,12 +98,10 @@ describe('draft_tournament saves one draft', () => {
     expect(filtersFor(h.supabase.from, 'weapon_catalog', 'eq')).toEqual([['active', true]]);
   });
 
-  it("reads the Event's organisation for the admin bar and the link", async () => {
+  it("reads the Event's organisation for the admin bar", async () => {
     const { h, result } = run();
     await result;
-    expect(selectsFor(h.supabase.from, 'events')[1]).toBe(
-      'organization_id, organizations!inner(slug)',
-    );
+    expect(selectsFor(h.supabase.from, 'events')[1]).toBe('organization_id');
     expect(filtersFor(h.supabase.from, 'events', 'eq')[1]).toEqual(['id', EVENT]);
     expect(assertOrgRole).toHaveBeenCalledWith(ORG, caller.userId, 'admin');
   });
@@ -176,7 +187,7 @@ describe('draft_tournament refuses', () => {
     expect(createDraftFromAction).not.toHaveBeenCalled();
   });
 
-  it('a draft the shape check failed, with its errors and no link', async () => {
+  it('a draft the shape check failed, with its errors and no confirmation', async () => {
     createDraftFromAction.mockResolvedValue(
       savedDraft({
         status: 'failed',
@@ -191,9 +202,9 @@ describe('draft_tournament refuses', () => {
 });
 
 describe('draft_tournament fails', () => {
-  it('before it saves, when the server has no DOMAIN for the link', async () => {
+  it('before it saves, when the server has no key to seal the confirmation', async () => {
     const { result } = run({}, null);
-    await expect(result).rejects.toThrow('no DOMAIN');
+    await expect(result).rejects.toThrow('no confirmation key');
     expect(createDraftFromAction).not.toHaveBeenCalled();
   });
 

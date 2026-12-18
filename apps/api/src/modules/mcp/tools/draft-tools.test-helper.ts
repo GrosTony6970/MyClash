@@ -1,7 +1,8 @@
 import { ForbiddenException } from '@nestjs/common';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../../../common/testing/supabase-chain';
 import type { McpCaller } from '../mcp-server';
+import { confirmationKey, openConfirmation, sealConfirmation } from './write-confirmation';
 
 // The harness of the draft tools' tests: the shared Supabase double over one Event (FAL 2026,
 // club `salle-lyon`) and its Tournament (Longsword Open) with its bouts and pistes, uuid ids in
@@ -24,8 +25,32 @@ export const PISTE_3 = id(41);
 export const ARENE = id(42);
 export const caller: McpCaller = { userId: id(90), email: 'marie@example.org', clientId: id(91) };
 
-/** Where the draft opens: the assistant page of the Event, on this draft (call W). */
-export const LINK = `https://admin.myclash.fr/org/salle-lyon/events/${EVENT}/ai-assistant?draft=${DRAFT}`;
+/** The key the draft tools seal their confirmations with. */
+export const key = confirmationKey('test-secret');
+/** The draft's `updated_at` when it was saved, and so shown. */
+export const SHOWN = '2026-12-18T09:00:00.000Z';
+
+/** A draft's confirmation in an answer: an opaque token, and when it expires. */
+export const CONFIRMED = { confirmation: expect.any(String), expiresAt: expect.any(String) };
+
+/** What an answer's confirmation seals, opened as `apply_draft` opens it. */
+export function sealedIn(answer: unknown) {
+  const { confirmation } = answer as { confirmation?: unknown };
+  return openConfirmation(key, confirmation, caller, Date.now(), 'draft');
+}
+
+/** The confirmation a draft tool hands Marie for the saved draft, sealed at `now`. */
+export function sealDraft(to: McpCaller = caller, now = Date.now()): string {
+  const payload = {
+    kind: 'draft' as const,
+    sub: to.userId,
+    cid: to.clientId,
+    draftId: DRAFT,
+    eventId: EVENT,
+    updatedAt: SHOWN,
+  };
+  return sealConfirmation(key, payload, now).token;
+}
 
 export const world = {
   readOnly: false,
@@ -126,6 +151,10 @@ const LICES: SupabaseRow[] = [
 
 export const assertOrgRole = vi.fn();
 export const createDraftFromAction = vi.fn();
+/** The draft engine's Apply, Reject and read, as `apply_draft` and `reject_draft` call them. */
+export const engineApply = vi.fn();
+export const engineReject = vi.fn();
+export const getDraft = vi.fn();
 export const usableRulesetVersion = vi.fn();
 export const getClient = vi.fn();
 export const placeMatches = vi.fn();
@@ -144,6 +173,7 @@ export function savedDraft(over: Record<string, unknown> = {}): Record<string, u
     status: 'ready',
     applyStarted: false,
     error: null,
+    updatedAt: SHOWN,
     readable: [{ kind: 'generate_pools', tournament: { name: 'Longsword Open' }, poolCount: 4 }],
     ...over,
   };
@@ -165,6 +195,9 @@ export function resetWorld(): void {
   });
   assertOrgRole.mockReset().mockResolvedValue('admin');
   createDraftFromAction.mockReset().mockResolvedValue(savedDraft());
+  engineApply.mockReset().mockResolvedValue({ status: 'applied' });
+  engineReject.mockReset().mockResolvedValue(savedDraft({ status: 'rejected' }));
+  getDraft.mockReset().mockResolvedValue(savedDraft());
   usableRulesetVersion.mockReset().mockResolvedValue('1.1.0');
   placeMatches.mockReset().mockResolvedValue(undefined);
   getClient.mockReset().mockResolvedValue({ data: { client_name: 'Claude' }, error: null });
@@ -181,7 +214,7 @@ const tournamentRows = () =>
   );
 
 /** The double over `world`, and the deps a draft tool takes. */
-export function harness(domain: string | null = 'myclash.fr') {
+export function harness(confirmKey: Buffer | null = key) {
   const supabase = mockSupabase({
     feature_flags: { rows: [{ key: 'read_only_mode', enabled: world.readOnly }] },
     events: {
@@ -219,16 +252,15 @@ export function harness(domain: string | null = 'myclash.fr') {
   const deps = {
     supabase: { service: { ...supabase.service, auth: { admin: { oauth: { getClient } } } } },
     orgs: { assertOrgRole },
-    assistant: { createDraftFromAction },
+    assistant: {
+      createDraftFromAction,
+      applyDraft: engineApply,
+      updateDraft: engineReject,
+      getDraft,
+    },
     placement: { placeMatches },
     events: { usableRulesetVersion },
-    domain,
+    confirmKey,
   } as never;
   return { supabase, deps };
-}
-
-/** An answer without its link: what the no-raw-ids check reads (the link holds ids by design). */
-export function withoutLink(answer: unknown): unknown {
-  const { link: _link, ...rest } = answer as Record<string, unknown>;
-  return rest;
 }

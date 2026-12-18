@@ -201,6 +201,11 @@ export interface ShownDraftOptions {
   expectedUpdatedAt?: string;
   /** Merged into the applied audit row's payload (MCP: `via`, `clientId`, `clientName`). */
   auditExtra?: Record<string, unknown>;
+  /**
+   * Called once the claim landed. A refusal thrown before it is one of the draft's own checks,
+   * in our words; one thrown after it can come from an owner and name an id (`apply_draft`).
+   */
+  onClaimed?: () => void;
 }
 
 /**
@@ -521,6 +526,7 @@ export class OrganizerAIAssistantService {
     await this.assertDraftAccess(draft, actorUserId);
     await this.assertAppliable(eventId, draft, opts.expectedUpdatedAt);
     await this.claimDraft(draft, actorUserId);
+    opts.onClaimed?.();
 
     // NOTE: applyAction dispatches to separate services (createTournament,
     // generatePools, …) that each write via stateless PostgREST calls, so a

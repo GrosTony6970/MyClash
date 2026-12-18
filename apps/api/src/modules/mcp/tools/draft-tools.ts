@@ -1,8 +1,9 @@
 /**
  * draft-tools.ts — Claude's draft tools (MCP slice 4b): each saves ONE assistant draft that the
- * person applies in MyClash. Every one goes through `draftGate`, refuses what Apply would refuse
- * (call X), and answers through `saveDraft`. `force` is never exposed: a draft never replaces
- * Pools or a bracket. `draft_match_schedule` is `draft-match-schedule.ts`'s.
+ * person applies or rejects in the chat (ruling 1045). Every one goes through `draftGate`,
+ * refuses what Apply would refuse (call X), and answers through `saveDraft`. `force` is never
+ * exposed: a draft never replaces Pools or a bracket. `draft_match_schedule` is
+ * `draft-match-schedule.ts`'s.
  */
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';

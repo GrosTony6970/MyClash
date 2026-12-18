@@ -6,11 +6,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  applyDraft,
   createDraftFromAction,
   door,
   from,
   rpc,
   setRefereeRoleAssignment,
+  updateDraft,
   useMcpDoor,
   type ToolResultBody,
 } from './mcp.http.test-helper';
@@ -31,13 +33,43 @@ describe('the MCP tools that write, over HTTP', () => {
     };
     const notReadOnly = body.result.tools.filter((t) => t.annotations?.readOnlyHint !== true);
     expect(notReadOnly.map((t) => t.name).sort()).toEqual([
+      'apply_draft',
       'apply_referee_assignment',
       'draft_bracket',
       'draft_match_schedule',
       'draft_pools',
       'draft_tournament',
+      'reject_draft',
     ]);
   });
+
+  // Ruling 1045: the yes changes the Event, so claude.ai asks the person to allow it too; the no
+  // only marks the draft.
+  it("annotates the chat's apply as destructive and its reject as not", async () => {
+    const res = await rpc('tools/list');
+    const body = (await res.json()) as {
+      result: { tools: { name: string; annotations?: Record<string, boolean> }[] };
+    };
+    const annotations = (name: string) =>
+      body.result.tools.find((t) => t.name === name)?.annotations;
+    const writes = { readOnlyHint: false, idempotentHint: false, openWorldHint: false };
+    expect(annotations('apply_draft')).toEqual({ ...writes, destructiveHint: true });
+    expect(annotations('reject_draft')).toEqual({ ...writes, destructiveHint: false });
+  });
+
+  it.each(['apply_draft', 'reject_draft'])(
+    'refuses %s while MyClash is read-only, before it reads anything else',
+    async (name) => {
+      door.readOnly = true;
+      const res = await rpc('tools/call', { name, arguments: { confirmation: 'any' } });
+      const body = (await res.json()) as ToolResultBody;
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toBe(MAINTENANCE);
+      expect(from.mock.calls.map(([table]) => table)).toEqual(['feature_flags']);
+      expect(applyDraft).not.toHaveBeenCalled();
+      expect(updateDraft).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses apply_referee_assignment while MyClash is read-only, and writes nothing', async () => {
     door.readOnly = true;

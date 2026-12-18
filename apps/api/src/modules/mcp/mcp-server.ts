@@ -14,11 +14,12 @@ import type { AssignmentBoardService } from '../referees/assignment-board.servic
 import type { QualificationsService } from '../referees/qualifications.service';
 import type { ScheduleGridService } from '../schedule/schedule-grid.service';
 import type { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
+import { registerChatApplyTools } from './tools/apply-draft';
 import { applyRefereeAssignment } from './tools/apply-referee-assignment';
 import { registerDraftTools } from './tools/draft-tools';
 import { eventInfo } from './tools/event-info';
 import { eventSchedule } from './tools/event-schedule';
-import { answer, slug } from './tools/mcp-answer';
+import { answer, confirmation, slug } from './tools/mcp-answer';
 import { previewRefereeAssignment } from './tools/preview-referee-assignment';
 import { registerOrganiserTools } from './tools/tournament-query';
 import { tournamentStandings } from './tools/tournament-standings';
@@ -50,18 +51,21 @@ export interface McpToolDeps extends EventAuthzDeps {
   matches: MatchesService;
   refereeBoard: AssignmentBoardService;
   qualifications: QualificationsService;
-  /** Seals a write preview's confirmation; null when the server has no secret (writes fail). */
+  /**
+   * Seals a write preview's or a draft's confirmation; null when the server has no secret (the
+   * writes and the draft tools fail).
+   */
   confirmKey: Buffer | null;
-  /** The drafts Claude saves for the person to apply in MyClash (slice 4b). */
+  /** The drafts Claude saves, applies and rejects in the chat (slice 4b, ruling 1045). */
   assistant: OrganizerAIAssistantService;
   /** The one placement owner: a schedule draft's placements are checked by it, never written. */
   placement: MatchPlacementService;
-  /** `DOMAIN`, for a draft's admin link; null when unset (a draft tool then fails). */
+  /** `DOMAIN`; null when unset. No tool reads it since the chat apply (ruling 1045). */
   domain: string | null;
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */
-const MCP_SERVER_VERSION = '1.8.0';
+const MCP_SERVER_VERSION = '1.9.0';
 
 /**
  * One MCP server for one request (the door is stateless), with the caller already fixed: no tool
@@ -86,16 +90,9 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
   registerOrganiserTools(server, caller, deps);
   registerRefereeWriteTools(server, caller, deps);
   registerDraftTools(server, caller, deps);
+  registerChatApplyTools(server, caller, deps);
   return server;
 }
-
-/**
- * A sealed confirmation's cap. The token is base64url of a 12-byte IV, a 16-byte tag and the
- * payload's JSON: five UUIDs, a skill id, at most eleven reason codes and an epoch — under 1 KB
- * of JSON, so about 1.4 KB of text. 4096 leaves room for a long custom skill id and still
- * refuses a bulk paste before the tool runs.
- */
-const confirmation = z.string().min(1).max(4096);
 
 /** Preview → yes → apply for one referee on one Match (slice 4a). */
 function registerRefereeWriteTools(server: McpServer, caller: McpCaller, deps: McpToolDeps): void {

@@ -1,7 +1,8 @@
 /**
  * draft-gate.ts — what every draft tool asks before it saves, and how it answers (MCP slice 4b,
- * calls R, W, X). Marie asks Claude for 4 Pools; the tool saves ONE draft and answers its names
- * and a link. Nothing in the Event changes until she presses Apply in MyClash.
+ * calls R, X; ruling 1045). Marie asks Claude for 4 Pools; the tool saves ONE draft and answers
+ * it in words with a sealed `confirmation`. Claude shows the words and asks her. Her "yes" is
+ * `apply_draft`, her "no" `reject_draft` (`apply-draft.ts`); nothing in the Event changes before.
  *
  * The order: maintenance, before any read; the Event by slug, through the public Event gate; an
  * org admin or owner, the bar of the drafts and of Apply (call R); an Event that is over. Each
@@ -13,8 +14,7 @@
  * from the catalogue, the schedule board fills a piste the draft places a bout on, the
  * registrations a bracket without `qualifyCount` counts at Apply change. Apply asks each again;
  * a busy piste refuses before any bout moves and the draft stays ready, the others mark it
- * failed, closed for good (ruling 997). The page shows the refusal once, as Apply answers it
- * (`applyFailureMessage`); the draft's stored `error` is not shown, then or later.
+ * failed, closed for good (ruling 997).
  */
 import type { ReadableDraftAction } from '@myclash/types';
 import { ForbiddenException } from '@nestjs/common';
@@ -24,19 +24,21 @@ import { appName } from './connector-app-name';
 import type { McpRefusal } from './mcp-answer';
 import { noEventRefusal, readableEventBySlug, type McpEvent } from './readable-event';
 import { maintenanceRefusal } from './referee-write-gate';
+import { sealConfirmation } from './write-confirmation';
 
-/** The Event a draft is made at, and its organisation: its id for checks, its slug for the link. */
+/** The Event a draft is made at, and its organisation's id for checks. */
 export interface DraftGate {
   event: McpEvent;
   orgId: string;
-  orgSlug: string;
 }
 
-/** What a draft tool answers: the draft by name, where to open it, and its status. */
+/** What a draft tool answers: the draft by name, its status, and the confirmation of it. */
 export interface DraftAnswer {
   draft: ReadableDraftAction[];
-  link: string;
   status: string;
+  /** For `apply_draft` or `reject_draft`: this draft as shown, for this person and app. */
+  confirmation: string;
+  expiresAt: string;
   /**
    * A draft of a team Tournament's Pools or bracket (Call 25): the teams that break a team rule or
    * miss data, `[]` when the Tournament holds rules and every team meets them, null when MyClash
@@ -63,29 +65,23 @@ export const DRAFT_ANNOTATIONS = {
 
 /** The end of every draft tool's description: what it changes, and what Claude does next. */
 export const DRAFT_NEXT =
-  ' Changes nothing in the Event: it saves a draft and answers it by name with a `link`. Tell ' +
-  'the person what the draft does and give them the link; it changes the Event only when they ' +
-  "press Apply in MyClash. For the organisation's admins.";
+  ' Changes nothing in the Event: it saves a draft and answers what the draft does, in words, ' +
+  'with a `confirmation` (good for ten minutes, for the same person and app). Tell the person ' +
+  'what the draft does and ask them. On yes, call apply_draft with the `confirmation`; on no, ' +
+  'call reject_draft with it. Never call either without their answer. A new draft of the same ' +
+  "kind replaces this one. For the organisation's admins.";
 
-/** The Event's organisation: its id for the admin bar, its slug for the link. */
-async function eventOrganisation(
-  deps: McpToolDeps,
-  eventId: string,
-): Promise<{ id: string; slug: string }> {
+/** The Event's organisation, for the admin bar. */
+async function eventOrganisation(deps: McpToolDeps, eventId: string): Promise<string> {
   const { data, error } = await deps.supabase.service
     .from('events')
-    .select('organization_id, organizations!inner(slug)')
+    .select('organization_id')
     .eq('id', eventId)
     .maybeSingle();
   if (error) throw new Error(`event organisation read failed: ${error.message}`);
-  const row = data as {
-    organization_id: string;
-    organizations: { slug: string } | { slug: string }[];
-  } | null;
-  // The typed client reads a to-one embed as an array.
-  const org = Array.isArray(row?.organizations) ? row.organizations[0] : row?.organizations;
-  if (!row || !org?.slug) throw new Error('event organisation read failed: no organisation');
-  return { id: row.organization_id, slug: org.slug };
+  const orgId = (data as { organization_id?: string | null } | null)?.organization_id;
+  if (!orgId) throw new Error('event organisation read failed: no organisation');
+  return orgId;
 }
 
 /** Maintenance, the Event, the admin bar and an Event that is over, in that order. */
@@ -98,9 +94,9 @@ export async function draftGate(
   if (maintenance) return maintenance;
   const event = await readableEventBySlug(eventSlug, caller, deps);
   if (!event) return noEventRefusal(eventSlug);
-  const org = await eventOrganisation(deps, event.id);
+  const orgId = await eventOrganisation(deps, event.id);
   try {
-    await deps.orgs.assertOrgRole(org.id, caller.userId, 'admin');
+    await deps.orgs.assertOrgRole(orgId, caller.userId, 'admin');
   } catch (refused) {
     if (!(refused instanceof ForbiddenException)) throw refused;
     return { refusal: `Only the organisation's admins can make drafts at ${event.name}.` };
@@ -108,21 +104,13 @@ export async function draftGate(
   if (isOver(event.status)) {
     return { refusal: `${event.name} is over: nothing there can change now.` };
   }
-  return { event, orgId: org.id, orgSlug: org.slug };
+  return { event, orgId };
 }
 
 /**
- * The one place an id leaves the MCP server (call W): the assistant page, opened on this draft.
- * The tools' text never names an id.
- */
-export function draftLink(domain: string, gate: DraftGate, draftId: string): string {
-  const path = `/org/${gate.orgSlug}/events/${gate.event.id}/ai-assistant`;
-  return `https://admin.${domain}${path}?draft=${draftId}`;
-}
-
-/**
- * The save: ONE draft of `actions`, from Claude (`source: 'mcp'`), its audit row naming the app.
- * A draft the shape check marks `failed` answers its errors as a refusal, not a link.
+ * The save: ONE draft of `actions`, from Claude (`source: 'mcp'`), its audit row naming the app,
+ * and its confirmation, sealing the draft as it was saved (`updatedAt`). A draft the shape check
+ * marks `failed` answers its errors as a refusal, with no confirmation.
  */
 export async function saveDraft(
   gate: DraftGate,
@@ -130,8 +118,8 @@ export async function saveDraft(
   caller: McpCaller,
   deps: McpToolDeps,
 ): Promise<DraftAnswer | McpRefusal> {
-  // Before the save: a draft whose link cannot be built would be saved and never shown.
-  if (!deps.domain) throw new Error('no DOMAIN: a draft link cannot be built');
+  // Before the save: a draft that cannot be confirmed would be saved and never answered.
+  if (!deps.confirmKey) throw new Error('no confirmation key: SUPABASE_JWT_SECRET is unset');
   const clientName = await appName(deps, caller.clientId);
   const draft = await deps.assistant.createDraftFromAction(gate.event.id, caller.userId, actions, {
     source: 'mcp',
@@ -142,10 +130,23 @@ export async function saveDraft(
     const words = Array.isArray(errors) ? errors.filter((e) => typeof e === 'string') : [];
     return { refusal: `MyClash cannot use this draft: ${words.join('; ')}.` };
   }
+  const { token, expiresAt } = sealConfirmation(
+    deps.confirmKey,
+    {
+      kind: 'draft',
+      sub: caller.userId,
+      cid: caller.clientId,
+      draftId: String(draft.id),
+      eventId: gate.event.id,
+      updatedAt: String(draft.updatedAt),
+    },
+    Date.now(),
+  );
   return {
     draft: draft.readable,
-    link: draftLink(deps.domain, gate, draft.id),
     status: draft.status,
+    confirmation: token,
+    expiresAt,
     ...(draft.teamsBreakingRules === undefined
       ? {}
       : { teamsBreakingRules: draft.teamsBreakingRules }),

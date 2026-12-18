@@ -53,3 +53,12 @@ export async function answer(tool: string, run: () => Promise<unknown>): Promise
 
 /** An Event or Tournament named by its slug, the handle `my_events` gives. */
 export const slug = z.string().min(1).max(200);
+
+/**
+ * A sealed confirmation's cap. The token is base64url of a 12-byte IV, a 16-byte tag and the
+ * payload's JSON. The largest, a referee swap's, holds five UUIDs, a skill id, at most eleven
+ * reason codes and an epoch — under 1 KB of JSON, so about 1.4 KB of text; a draft's holds three
+ * ids and two times. 4096 leaves room for a long custom skill id and still refuses a bulk paste
+ * before the tool runs.
+ */
+export const confirmation = z.string().min(1).max(4096);

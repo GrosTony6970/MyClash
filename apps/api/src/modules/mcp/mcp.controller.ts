@@ -74,10 +74,11 @@ export class McpController {
     config: ConfigService,
   ) {
     // Derived once: the tools never read the environment. No secret, no key: a write preview
-    // then fails rather than hand out a token apply could not check.
+    // then fails rather than hand out a token apply could not check; so does a draft tool, before
+    // it saves.
     const secret = config.get<string>('SUPABASE_JWT_SECRET');
     this.confirmKey = secret ? confirmationKey(secret) : null;
-    // No DOMAIN, no draft link: a draft tool then fails before it saves.
+    // Kept for the help tools to come (design S2); no tool reads it since the chat apply.
     this.domain = config.get<string>('DOMAIN') ?? null;
   }
 

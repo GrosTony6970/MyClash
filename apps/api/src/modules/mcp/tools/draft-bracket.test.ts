@@ -9,13 +9,12 @@ import {
   forbidden,
   harness,
   id,
-  LINK,
+  CONFIRMED,
   PHASE,
   registrationsOf,
   resetWorld,
   savedDraft,
   TOURNAMENT,
-  withoutLink,
   world,
 } from './draft-tools.test-helper';
 import { expectNoRawIds } from './no-raw-ids.test-helper';
@@ -66,7 +65,7 @@ beforeEach(() => {
 });
 
 describe('draft_bracket saves one draft', () => {
-  it('of one generate_bracket action, from Claude, and answers it by name with its link', async () => {
+  it('of one generate_bracket action, from Claude, and answers it by name with its confirmation', async () => {
     const { h, result } = run({ phaseType: 'single_elim', bracketSize: 16 });
     const answer = await result;
     expect(createDraftFromAction).toHaveBeenCalledTimes(1);
@@ -87,8 +86,8 @@ describe('draft_bracket saves one draft', () => {
         auditExtra: { via: 'mcp', clientId: caller.clientId, clientName: 'Claude' },
       },
     );
-    expect(answer).toEqual({ draft: READABLE, link: LINK, status: 'ready' });
-    expectNoRawIds(withoutLink(answer));
+    expect(answer).toEqual({ draft: READABLE, ...CONFIRMED, status: 'ready' });
+    expectNoRawIds(answer);
     // This Tournament's bracket of either type only: its Pools and another's bracket are not.
     expect(selectsFor(h.supabase.from, 'phases')).toEqual(['id']);
     expect(filtersFor(h.supabase.from, 'phases', 'eq')).toEqual([['tournament_id', TOURNAMENT]]);
@@ -130,7 +129,7 @@ describe('draft_bracket saves one draft', () => {
   // builder is given it, as Generate gives it the entrants still in.
   it('with a size but no count: the count is read, and the draft is saved', async () => {
     const { h, result } = run({ qualifyCount: undefined, bracketSize: 16 });
-    expect(await result).toEqual({ draft: READABLE, link: LINK, status: 'ready' });
+    expect(await result).toEqual({ draft: READABLE, ...CONFIRMED, status: 'ready' });
     const [, , actions] = createDraftFromAction.mock.calls[0]!;
     expect(actions).toEqual([
       { kind: 'generate_bracket', tournamentId: TOURNAMENT, bracketSize: 16 },
@@ -155,11 +154,11 @@ describe('draft_bracket saves one draft', () => {
     const answer = await result;
     expect(answer).toStrictEqual({
       draft: READABLE,
-      link: LINK,
+      ...CONFIRMED,
       status: 'ready',
       teamsBreakingRules: ['Lyon'],
     });
-    expectNoRawIds(withoutLink(answer));
+    expectNoRawIds(answer);
   });
 });
 
@@ -296,7 +295,7 @@ describe('draft_bracket refuses', () => {
     });
   });
 
-  it('a draft the shape check failed, with its errors and no link', async () => {
+  it('a draft the shape check failed, with its errors and no confirmation', async () => {
     createDraftFromAction.mockResolvedValue(
       savedDraft({
         status: 'failed',

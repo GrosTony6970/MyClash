@@ -17,7 +17,7 @@ import {
   forbidden,
   harness,
   id,
-  LINK,
+  CONFIRMED,
   M04,
   M05,
   PHASE,
@@ -27,7 +27,6 @@ import {
   resetWorld,
   savedDraft,
   TOURNAMENT,
-  withoutLink,
   world,
 } from './draft-tools.test-helper';
 import { expectNoRawIds } from './no-raw-ids.test-helper';
@@ -67,7 +66,7 @@ beforeEach(() => {
 });
 
 describe('draft_match_schedule saves one draft', () => {
-  it('of one schedule_match action per placement, from Claude, with its link', async () => {
+  it('of one schedule_match action per placement, from Claude, with its confirmation', async () => {
     const { h, result } = run();
     const answer = await result;
     expect(createDraftFromAction).toHaveBeenCalledTimes(1);
@@ -94,8 +93,8 @@ describe('draft_match_schedule saves one draft', () => {
         auditExtra: { via: 'mcp', clientId: caller.clientId, clientName: 'Claude' },
       },
     );
-    expect(answer).toEqual({ draft: READABLE, link: LINK, status: 'ready' });
-    expectNoRawIds(withoutLink(answer));
+    expect(answer).toEqual({ draft: READABLE, ...CONFIRMED, status: 'ready' });
+    expectNoRawIds(answer);
     // The Tournament's bouts, read once for every code, page by page until an empty one;
     // another Tournament's are not read.
     expect(selectsFor(h.supabase.from, 'matches')).toEqual([MATCH_SELECT, MATCH_SELECT]);
@@ -283,7 +282,7 @@ describe('draft_match_schedule refuses', () => {
     });
   });
 
-  it('a draft the shape check failed, with its errors and no link', async () => {
+  it('a draft the shape check failed, with its errors and no confirmation', async () => {
     createDraftFromAction.mockResolvedValue(
       savedDraft({
         status: 'failed',

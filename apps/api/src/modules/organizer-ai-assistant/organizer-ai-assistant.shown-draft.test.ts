@@ -120,6 +120,37 @@ describe("Claude's Apply of a draft as it was shown", () => {
   });
 });
 
+/**
+ * `apply_draft` tells an Apply's own refusal, in our words, from an owner's after the claim,
+ * which can name an id: the engine says when the claim landed.
+ */
+describe('the claim, as the Apply tells it', () => {
+  it('is told once the claim landed, before the actions run', async () => {
+    const onClaimed = vi.fn();
+    mockGeneratePools.mockImplementation(async () => {
+      expect(onClaimed).toHaveBeenCalledTimes(1);
+      return { poolCount: 4 };
+    });
+    drafts(SHOWN);
+
+    await service().applyDraft('event-1', 'draft-1', 'user-1', { onClaimed });
+
+    expect(mockGeneratePools).toHaveBeenCalledTimes(1);
+    expect(onClaimed).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not told when the Apply refuses before the claim', async () => {
+    const onClaimed = vi.fn();
+    drafts(EDITED);
+
+    await expect(
+      service().applyDraft('event-1', 'draft-1', 'user-1', { expectedUpdatedAt: SHOWN, onClaimed }),
+    ).rejects.toMatchObject(CHANGED);
+
+    expect(onClaimed).not.toHaveBeenCalled();
+  });
+});
+
 describe("Claude's Reject of a draft as it was shown", () => {
   it('refuses a draft changed since it was shown, and writes nothing', async () => {
     const supabase = drafts(EDITED);

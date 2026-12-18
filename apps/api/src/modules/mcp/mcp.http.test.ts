@@ -34,7 +34,7 @@ describe('the MCP door, over HTTP', () => {
       result: { serverInfo: { name: string; version: string } };
     };
     expect(body.result.serverInfo.name).toBe('myclash');
-    expect(body.result.serverInfo.version).toBe('1.8.0');
+    expect(body.result.serverInfo.version).toBe('1.9.0');
   });
 
   it('lists every tool, sorted', async () => {
@@ -42,6 +42,7 @@ describe('the MCP door, over HTTP', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { result: { tools: { name: string }[] } };
     expect(body.result.tools.map((t) => t.name).sort()).toEqual([
+      'apply_draft',
       'apply_referee_assignment',
       'compare_clubs',
       'draft_bracket',
@@ -68,6 +69,7 @@ describe('the MCP door, over HTTP', () => {
       'my_workshops',
       'preview_referee_assignment',
       'rank_fighters',
+      'reject_draft',
       'tournament_standings',
       'whoami',
     ]);
