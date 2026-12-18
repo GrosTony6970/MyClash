@@ -37,6 +37,8 @@ export interface World {
   after?: (plain: ReturnType<typeof rankingWith>) => unknown;
   /** A team Tournament: Ann, Ben, Cleo and Dan are teams (slice 6 part 2). */
   kind?: 'team';
+  /** The read of the Tournament's kind fails. */
+  kindReadFails?: boolean;
 }
 
 /** The ranking after round 1, those of `cutEarlier` cut before it. */
@@ -75,7 +77,9 @@ export function tablesOf(w: World) {
   const tierOf = w.tierOf ?? {};
   const team = w.kind === 'team';
   return {
-    tournaments: { rows: [{ id: T, entrant_kind: w.kind ?? 'individual' }] },
+    tournaments: w.kindReadFails
+      ? { data: null, error: { message: 'the database is away' } }
+      : { rows: [{ id: T, entrant_kind: w.kind ?? 'individual' }] },
     pools: {
       rows: [
         {

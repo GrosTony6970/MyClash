@@ -139,6 +139,14 @@ describe("the database refuses team Ann's seat", () => {
     );
   });
 
+  it('the kind is read before the write: a failed read changes no seat', async () => {
+    const { service, rpcs } = world({ kind: 'team', kindReadFails: true, answer: 'started' });
+    await expect(
+      service.replaceSeat('pool-5', 'ann', { reserveId: 'eve' }, 'u-1'),
+    ).rejects.toThrow();
+    expect(rpcs.map(([name]) => name)).not.toContain('replace_pool_seat');
+  });
+
   it('a Fighter Tournament still hears of a Fighter', async () => {
     expect((await refusal({ answer: 'gone' }, { reserveId: 'cleo' })).message).toBe(
       'This Fighter has no seat in the round any more.',
@@ -178,7 +186,7 @@ describe("team Ann's Lower seat of round 3, back by one common table", () => {
     const { service } = teams({
       round: 3,
       ranked: ['ann', 'ben', 'ugo', 'lea'],
-      tierOf: { ann: 'lower' },
+      tierOf: { ann: 'lower', ben: 'upper' },
       after: common,
     });
     expect(await service.reserveOf('pool-5', 'ann')).toMatchObject({

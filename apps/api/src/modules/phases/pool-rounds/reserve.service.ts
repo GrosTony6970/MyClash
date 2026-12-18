@@ -188,6 +188,8 @@ export class ReserveService {
   async replaceSeat(poolId: string, entrantId: string, choice: SeatChoice, userId?: string) {
     const db = this.supabase.service;
     const seat = await seatPoolOf(db, poolId);
+    // Read before the write: a failed read stops the Replace, and never hides its refusal.
+    const kind = await storedKindOf(db, seat.tournamentId);
     const rules = await matchRulesetForTournament(db, seat.tournamentId);
     const before = await seatWordsOf(db, seat.phaseId);
     const call = choice.upId === undefined ? 'replace_pool_seat' : 'move_up_pool_seat';
@@ -202,7 +204,7 @@ export class ReserveService {
     if (data !== 'done') {
       const refusal = refusalOfAnswer(call, String(data));
       if (!refusal) throw new Error(`${call} answered ${String(data)}`);
-      throw new ConflictException(bodyOf(refusal, await storedKindOf(db, seat.tournamentId)));
+      throw new ConflictException(bodyOf(refusal, kind));
     }
     await restampAfterInsert(db, { tournamentId: seat.tournamentId }, this.logger);
     await this.audit(seat, entrantId, choice, userId);
