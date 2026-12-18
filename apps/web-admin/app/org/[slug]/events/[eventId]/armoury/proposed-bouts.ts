@@ -53,8 +53,9 @@ function boutOf(
 /**
  * Every scheduled bout with two known teams, the Pools' first, in the reads' order. Ticked: the
  * first such bout of each Pool that is not in a live call (`inLiveCall`), so one press rolls for
- * the next bout of every Pool. A team Tournament has one pool round, so each Pool's first bout is
- * its next one. Bracket bouts are offered, never ticked. A null bracket read gives none.
+ * the next bout of every Pool. The reads hold every pool round's Pools (ruling 1434): a Pool whose
+ * bouts are all fought offers none, a prepared Pool with no teams yet offers none, so the bouts
+ * ticked are those of the round being fought. Bracket bouts are offered, never ticked. A null bracket read gives none.
  */
 export function pickerBoutsOf(
   pools: readonly PoolRead[],

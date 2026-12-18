@@ -104,3 +104,23 @@ describe('pickerBoutsOf', () => {
     expect(pickerBoutsOf(POOLS.slice(0, 1), null, new Set(), teams)[0]?.fighters).toBe(7);
   });
 });
+
+/** A team Tournament of two pool rounds (ruling 1434): the reads hold every round's Pools. */
+describe('pickerBoutsOf with pool rounds', () => {
+  it('round 1 fought, round 2 drawn: the next bout of each round 2 Pool is ticked', () => {
+    const roundOne = [
+      pool('p1', bout('m1', 'A', 'B', 'completed'), bout('m2', 'C', 'D', 'completed')),
+    ];
+    const roundTwo = [pool('p5', bout('m9', 'A', 'C'), bout('m10', 'C', 'A'))];
+    const list = pickerBoutsOf([...roundOne, ...roundTwo], null, new Set(), TEAMS);
+    expect(ticked(list)).toEqual(['m9']);
+    expect(list.map((b) => b.matchId)).toEqual(['m9', 'm10']);
+  });
+
+  it('round 2 prepared, its bouts with no team yet: none of them offered', () => {
+    const roundOne = [pool('p1', bout('m1', 'A', 'B'))];
+    const prepared = [pool('p5', bout('m9', null, null), bout('m10', null, null))];
+    const list = pickerBoutsOf([...roundOne, ...prepared], null, new Set(), TEAMS);
+    expect(list.map((b) => b.matchId)).toEqual(['m1']);
+  });
+});
