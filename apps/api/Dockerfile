@@ -65,7 +65,11 @@ RUN pnpm --filter @myclash/schedule-core build
 RUN pnpm --filter @myclash/rulesets build
 RUN pnpm --filter @myclash/feature-flags build
 RUN pnpm --filter @myclash/i18n build
-RUN pnpm --filter @myclash/api build
+# The API's type-check holds ~2.4 GB of heap (tsc --extendedDiagnostics, 2026-12-18). Node's
+# default cap scales with host RAM: ~2 GB on the 8 GB VPS, so `nest build` died there with
+# "heap out of memory" while CI's 16 GB runners passed. 3 GB, not more: the web images build
+# beside this one on the same 8 GB.
+RUN NODE_OPTIONS=--max-old-space-size=3072 pnpm --filter @myclash/api build
 
 # Runtime dependencies only. This avoids shipping pnpm, Vite, Vitest, esbuild,
 # and other build/test tooling in the final production image.
