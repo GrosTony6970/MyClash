@@ -1,0 +1,268 @@
+# Set up a whole Event from Claude — design
+
+Track of the MCP connector. Rulings **1045** (chat apply), **1045b** (reject on "no"), **1047**
+(one plan for everything), **1048** (staff logins stay in MyClash), **1049** (every change is a
+draft), **1050** (approved; one branch `feat/mcp-event-setup`), **1051** (four side fixes),
+**1052** (Event slug unique across MyClash), **1053** (emails through Claude, wiped after).
+Operator, 2026-12-18. Built on recon of 2026-12-18 and a cold review (§4b).
+
+## 1. In plain words
+
+An organiser connects Claude and says, in her own words, what she wants: "create the Lyon Open,
+13-14 February, in Lyon", "add four pistes", "a Longsword Open, Pools of 6 then a top 16",
+"register these 24 fighters", "draw the Pools", "put the referees on", "publish it". For each
+change, Claude shows what MyClash will do, in words, and asks. She answers in the chat. "Yes"
+makes the change. "No" throws it away. She never has to open MyClash to approve, though every
+change Claude made shows in the Event's draft history there, in English and French.
+
+She can also ask Claude about MyClash itself: "can I run Pools of 8, then the top 4 of each
+Pool in a second round?" Claude answers from the same rules MyClash checks, so the answer
+cannot drift from what MyClash accepts.
+
+What stays in MyClash only: staff logins for the scoring pads (their PIN is the organiser's
+secret, chosen and typed by her, never readable back — ruling 1048; Claude says where to do it),
+club sign-up, photos and logos, and anything a Tournament does on the day (scoring).
+
+## 2. The one pattern every change follows
+
+1. A **draft tool** reads what it needs, refuses in words what MyClash would refuse, and saves
+   ONE draft (`organizer_ai_assistant_drafts`, `source: 'mcp'`). It answers the draft **in
+   words** (`readable`, no id) and a sealed one-time `confirmation`. No link.
+2. Claude shows the words and asks. It never applies or rejects without the person's answer
+   (tool descriptions say so; the apply tool is `destructiveHint: true`, so claude.ai asks the
+   person to allow it too).
+3. **`apply_draft(confirmation)`** applies it through the draft engine's `applyDraft`, the same
+   Apply the MyClash page runs. **`reject_draft(confirmation)`** marks it rejected.
+4. The confirmation is good 10 minutes, for this person and this Claude app, for this draft as it
+   was shown (`updated_at`). A changed, applied or rejected draft refuses: "show it again".
+
+The one exception: **creating the Event**. A draft belongs to an Event (`event_id NOT NULL`),
+and there is none yet. `draft_event` validates and answers the words and a confirmation that
+carries the Event itself (a few fields, sealed); `apply_draft` creates it. Nothing is saved
+before the yes; the creation writes an audit row naming the app.
+
+### Gates every writing tool runs (the order of today's draft gate)
+
+1. **Maintenance first**, before any read (`maintenanceRefusal`). The HTTP read-only interceptor
+   lets the MCP door through whole, so the tool must ask itself.
+2. The Event by slug through the public Event gate (`readableEventBySlug`); a hidden one is
+   unknown.
+3. The bar: **admin or owner** of the Event's club, for every draft and its Apply (today's bar,
+   `assertDraftAccess`, call R). Several owner doors sit at editor (pistes, people,
+   registrations, Match crew); through Claude they stay admin: one bar for every Claude change,
+   no per-kind bar to get wrong. (Cost if wrong: an editor cannot use Claude to register people;
+   they still can in MyClash.)
+4. An Event that is **over or archived** refuses (`isOver`). The HTTP guard that refuses writes to
+   an archived Event finds the Event in the URL path and so never runs for a tool: the gate must
+   refuse it itself. This also holds at Apply (Apply re-reads the Event).
+5. One Claude write per Event at a time (`runOnePerEvent`), around the Apply.
+
+### What Claude answers never holds
+
+A raw id at any depth (`expectNoRawIds`), an email, a birth date or a PIN. People are named by
+name (and club when two share a name); a name that matches several asks "Which one?" with their
+clubs (`namedBest`, the referee preview's pattern).
+
+## 3. What exists, and what each slice adds
+
+| Step (organiser guide order)                                               | Today                      | Slice                        |
+| -------------------------------------------------------------------------- | -------------------------- | ---------------------------- |
+| Apply / reject a draft in the chat                                         | link to MyClash            | **S1**                       |
+| Questions about MyClash: formats, Pool sizes, rulesets                     | —                          | **S2**                       |
+| Create the Event; edit its settings; publish / back to draft               | —                          | **S3**                       |
+| Pistes (create, rename, delete); link a club venue                         | —                          | **S4**                       |
+| Tournament: full settings at creation; edit; delete                        | create only, card only     | **S5**                       |
+| People: add to the Event; register in / take out of a Tournament           | —                          | **S6**                       |
+| Draw Pools; pool rounds 2-3 (prepare, draw); bracket; schedule             | round 1, bracket, schedule | **S7**                       |
+| Referees: roster and skills; Pool crews; auto-assign; lock ("send anyway") | one Match swap             | **S8**                       |
+| Teams of a team Tournament                                                 | —                          | **S9** (ask before building) |
+| Staff logins                                                               | —                          | never (ruling 1048)          |
+
+Each slice is its own branch and worktree, landed on `main` when green (ruling 1013's way),
+before the next starts. Its tasks are planned in detail at its start from this design.
+
+## 4. The slices
+
+### S1 — Chat apply (plan: `docs/superpowers/plans/2026-12-18-mcp-chat-apply.md`)
+
+- Confirmation kinds: `'referee'`, `'draft'` (`draftId`, `eventId`, `updatedAt`), and `'event'`
+  (S3). A token of one kind never opens another.
+- `applyDraft` / the reject take `expectedUpdatedAt` (a changed draft refuses before any claim)
+  and `auditExtra` (`via: 'mcp'`, the app's name).
+- The four draft tools answer a confirmation, no link; `apply_draft`, `reject_draft`.
+- The draft gate also refuses an archived Event (gate 4) — check `isOver` covers `archived`; if
+  not, add it there (one owner).
+- `draftLink` and the `domain` plumbing go if nothing else reads them.
+
+### S2 — MyClash help (read-only)
+
+- `myclash_formats`: the format cards (`FORMAT_CARDS`, `TEAM_CARDS`), the Pool size range
+  (`POOL_SIZES`), the bracket sizes (`BRACKET_SIZE_CHOICES`), pool rounds 1-3 and cut kinds, the
+  rankings — read from `packages/types`, never restated.
+- `check_format`: takes a format as Claude understood it (the `tournamentFormatSchema` shape:
+  start, poolRounds, cuts, ranking, ending, poolSize, bracketSize; team or individual) and
+  answers `formatIssues` in words (`RULE_MESSAGES`), or "MyClash can run this".
+- `list_rulesets(event?)`: built-ins, and with an Event the ones its club may use
+  (`selectable-rulesets.service`, admin bar for the club's own).
+- The organiser guide's text is NOT read by the API (it lives in the marketing site; shipping it
+  into the API image is a Docker change). The tools answer the guide page's public address for
+  "how do I…" questions.
+
+### S3 — The Event
+
+- `draft_event(club?, name, slug?, startDate, endDate, city?, country?, timezone?, kind?)`:
+  - The club: the person must be admin or owner there. With one such club it is that one; with
+    several, `club` (name or slug) is required, and a missing one answers "Which club?" with
+    their names.
+  - Validated with `createEventSchema` (one owner): slug free in the club (409 → words),
+    end ≥ start, a real IANA zone. A missing slug is made from the name, the way the web form
+    makes it (find that owner; never a second slug rule).
+  - Answers the words and an `'event'` confirmation. `apply_draft` runs `createEvent` and writes
+    the audit row. Status `draft`.
+- Draft kind `update_event`: name, dates, place, time zone, kind (standard / club / test),
+  photo mode. Applies `updateEvent` with only those fields (never `status`, `archived`, logo,
+  AI cap). A kind change rated ↔ unrated recomputes leagues: the draft's words say so.
+- Draft kind `set_event_status`: `published` (runs `publishEvent`, with its first-publish
+  announcement — the words say who is told) or back to `draft` (`unpublishEvent`). Completing
+  and archiving an Event stay in MyClash (they close Tournaments and lock the Event).
+
+### S4 — Pistes and venues
+
+- Draft kinds `create_lices` (names, optional colours, in order), `rename_lice`, `delete_lice`.
+  The owner deletes a piste with bouts silently (`ON DELETE SET NULL`): the draft's words name how
+  many bouts lose their piste, and the tool refuses a piste with a bout started.
+- Draft kind `link_venue`: one of the club's venues to the Event (`setEventVenues`, which copies
+  the venue's pistes). Creating a venue (a club-level thing) stays in MyClash.
+
+### S5 — Tournament settings
+
+- `create_tournament` grows to the whole `createTournamentSchema` an organiser sets before the
+  day: entrant kind (team, team size), the full format (Pool size, rounds and cuts, ranking,
+  ending, bracket size — checked by `formatIssues` before saving), cap and waitlist, colour,
+  ruleset and version.
+- Draft kind `update_tournament`: rename and the same settings, through `updateTournament`, which
+  owns every lock (`tournament_completed`, `format_drops_phase`, `format_round_drawn`,
+  `ranking_card_settled`, the ruleset after start). The draft tool asks the same checks first so
+  a refusal comes before the save; Apply asks again. A format save that ends the Tournament
+  (`settleAfterFormatSave`) is said in the words.
+- Draft kind `delete_tournament`: refused once running or a bout is past scheduled (the owner's
+  rule, asked first).
+
+### S6 — People and registrations
+
+- Draft kind `add_people`: up to 300 people, each a name (given + family), optional club, optional
+  HEMA Ratings id, optional email. Applied through the import's commit core (`importCsv`'s row
+  path, not the CSV parser): a duplicate is skipped and reported, never an error that stops the
+  rest. A Global Person is matched by the resolver as the import does. The words list who is
+  added, who already is on the Event, and new clubs to review. Emails are never echoed back.
+- Draft kind `register`: named people of the Event into a Tournament (individual), with an
+  optional seed. Refuses a team Tournament (S9), a full Tournament (says how many places are
+  left), a name not on the Event ("add them first?"), a name that matches several.
+- Draft kind `unregister`: through `force-delete` (refuses a played bout; deletes the unplayed
+  ones, which the words count), never the plain delete that fails with a database error.
+- An Event roster read by name (`event_people`, read-only): who is on the Event and in which
+  Tournament, by name and club, so Claude can check a list against it.
+
+### S7 — Pools, rounds, bracket, schedule
+
+- `draft_pools` exists (round 1). Draft kinds `prepare_pool_round` and `draw_pool_round` for
+  rounds 2-3 (the bout-writes doors), refusing what they refuse (round not ready, cut unsettled).
+- `draft_bracket` and `draft_match_schedule` exist; S7 only checks their words and refusals
+  against the new format fields of S5.
+
+### S8 — Referees
+
+- Draft kind `referee_roster`: add / remove named people as referees, with their roles (a role is
+  a skill id; named by the skill's name), and availability by day. Through
+  `ensureEventReferee`, `removeEventReferee`, `upsert` (qualifications), `updateAvailability`.
+- Draft kind `pool_crew`: a role on a Pool, through `setPoolRefereeRoleAssignment` (admin; refused
+  once a bout is scored; skips the bouts the person fights).
+- Draft kind `auto_assign_referees`: the auto-assign preview's proposal, applied through
+  `applyPreview` (never a Discouraged candidate). The words list each duty and each empty slot
+  with its reasons.
+- Draft kind `lock_referee_plan`: the lock, with "send anyway" over exactly the Impossible duties
+  the words listed (ruling 138); and `unlock_referee_plan`.
+- Hard rule 8 is the checker's, at every one of these doors; nothing here judges a referee.
+
+### S9 — Teams (ask before building)
+
+Team create, members and reserves, the team draw. Listed, not designed: the operator decides
+when.
+
+## 4b. Decisions after the cold review (2026-12-18) — they override §2-§4 where they differ
+
+- **Refusals at Apply are an allow-list.** `apply_draft` passes on only known refusals:
+  `draft_closed`, the "changed since shown" refusal, `schedule_collision`, the admin 403, and the
+  shape/validation errors raised BEFORE the claim (those name no id). Every other exception,
+  including an owner's `BadRequestException` after the claim (some name ids:
+  `phases.service.ts:942`, `registration-authz.ts:93`, `getDraftRow`), is the generic failure.
+  Tested with an owner message that holds an id.
+- **A new Claude draft supersedes the older one.** When a draft tool saves, the same person's
+  older open `source: 'mcp'` drafts of the same draft type at that Event are marked rejected (the
+  page and the history say so). An expired confirmation therefore never leaves an appliable stale
+  draft behind; "show it again" = call the draft tool again.
+- **Reject matches what was shown:** the reject write also matches `updated_at` (today it does
+  not, `service.ts:420-430`).
+- **`domain` stays** (S2 answers the guide's public address from it); only `draftLink` goes.
+- **Gate 4 is the tool's own:** `applyDraft` reads no Event status; `apply_draft` re-reads the
+  Event (`isOver`, which covers archived) inside `runOnePerEvent` before calling it.
+- **The new kinds are Claude-only.** `ORGANIZER_AI_DRAFT_TYPES` stays the in-app form's list;
+  Claude's kinds live in their own list, so the in-app AI cannot draft "delete Tournament" from
+  free text (`ACTION_CONTRACT` is exhaustive over the form list only).
+- **Every pre-check also runs at Apply,** inside `applyAction` or the owning service: a piste with
+  a started bout (S4), the person on the Event roster (`assertCanRegister`, today only in the
+  controller) (S6).
+- **Bulk kinds never stop half-way:** `register` skips people already entered and reports them,
+  as the import skips duplicates; a full Tournament is checked once before any insert (the owner's
+  count-then-insert race is accepted and named). `referee_roster` carries an op per row and the
+  same skip-and-report rule.
+- **Auto-assign applies the plan shown:** the draft stores the proposal; Apply runs the preview
+  again and refuses when it differs ("the plan changed, here is the new one"), else writes it.
+- **History keeps names:** each action stores its targets' names beside their ids, so a deleted
+  piste or a removed fighter still reads by name.
+- **An Event confirmation replayed** answers "already created", never the generic failure.
+- **Ruling 1052 — an Event's web address is unique across MyClash** (S3): `createEvent` and
+  `updateEvent` refuse a slug any Event uses, in MyClash and through Claude, with a suggestion;
+  a migration adds a global unique index. Today slugs are unique per club only (`0001_init.sql:175`)
+  while every read by slug is global (`readable-event.ts:62-67`, `events.service.ts:738-743`): two
+  equal slugs break both public pages (a 500). Before the migration, find existing duplicates and
+  report them to the operator; the migration must fail loudly on one, never rename silently.
+- **Ruling 1053 — Claude takes emails** (S6), and the draft's copy is wiped once the draft is
+  applied or rejected (or superseded). Until then the privacy tools reach it: a person's data
+  export and erasure cover an open draft that holds their email. The slug owner: the web form's
+  `slugify` (`apps/web-admin/app/org/[slug]/events/new/page.tsx:76`) moves to `packages/` first.
+- The import's row loop is split out of `importCsv` (`persons.service.ts:414-526`) so `add_people`
+  reuses it; its report's masked `existingEmail` never reaches Claude.
+- Each "no" writes a Platform log line (`admin-platform-log.service.ts:436-440`): accepted.
+
+## 5. Every new draft kind touches (from recon)
+
+The `draft_type` CHECK (a migration when the kind needs a new type), `ORGANIZER_AI_DRAFT_TYPES`,
+`ACTION_KIND_TO_DRAFT_TYPE`, `ID_FIELDS`, `validateActions` / `validateActionShape`,
+`ACTION_CONTRACT`, `applyAction`, `ReadableDraftAction` (packages/types), `NAMERS`
+(`readable-draft.ts`), the EN and FR words (`organizer.aiAssistant.readable.*`),
+`DraftActionsView`, the web `DraftType`, the MCP draft tool and its registration, tests. So the
+in-app history shows every kind in both languages (ruling 1049), and the in-app assistant could
+propose the same kinds later without new apply code.
+
+## 6. Found on the way (reported, not fixed by this track unless the operator says so)
+
+- The organiser guide says a team Tournament has three format cards; the code has four
+  (`apps/web-marketing/src/content/guide/en/add-tournament.md:31-32`).
+- A PIN reset does not end a scoring pad's open session (`staff-jwt.service.ts`: the token's
+  issue time is never compared).
+- Taking a fighter out with bouts through `DELETE registrations/:id` fails with a database error;
+  `force-delete` is the friendly door.
+- A Registration can be added to a completed Event (no completed-Event block on that door).
+- The in-app assistant's `assign_referee` Apply inserts the row directly: no slot-config skill
+  check, not the `replace_match_referee_role` path the other doors use.
+- Creating or editing an Event, a Person, a Registration, a piste or a venue writes no audit row.
+
+## 7. Verification, per slice
+
+Hard rule 10: each kind has tests that go red without its guard (falsified); every new read
+asserts its select string; `expectNoRawIds` on every answer; the HTTP test lists each tool with
+its annotations; read-only mode refuses each writing tool. `gates-select.sh` between commits, the
+full chain before landing, the browser suite when a web workspace changes (every slice from S3
+on touches `DraftActionsView`). A manual check on production after each slice: the operator says
+the sentence, Claude shows it, "yes", MyClash shows the change.
