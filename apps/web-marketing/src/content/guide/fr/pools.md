@@ -49,8 +49,8 @@ l'après-midi ; le tableau a lieu le dimanche. Chacune de ces étapes est un **t
    **Préparer le tour 2**. Ses poules et ses combats existent, sans personne dedans (« À
    définir »). Placez-les au planning et donnez-leur des arbitres, comme toute poule. Vous pouvez
    le faire dès le vendredi.
-4. Quand le tour 1 est fini, choisissez comment se font les **Nouvelles poules** (**Équilibrées**
-   ou **Par niveau**), laissez cochées les deux cases qui séparent les combattants qui se sont déjà
+4. Quand le tour 1 est fini, choisissez comment se font les **Nouvelles poules** (**Équilibrées**,
+   **Par niveau** ou **Au hasard**), laissez cochées les deux cases qui séparent les combattants qui se sont déjà
    affrontés et les clubs, et cliquez sur **Tirer le tour 2**. Les noms entrent dans les combats
    préparés : pistes, horaires et arbitres restent. Chaque combattant qui a un compte reçoit sa
    poule, sa piste et son horaire, ou sa place.
@@ -65,6 +65,12 @@ l'après-midi ; le tableau a lieu le dimanche. Chacune de ces étapes est un **t
   combattant suivant du classement, avec ses combats, ses pistes et ses horaires.
 - Les poules continuent leur numérotation : après les poules 1 à 4, le tour 2 commence à la
   poule 5. Le tableau se remplit à partir du dernier tour, une fois celui-ci fini.
+- **Au hasard** ignore le classement : il mélange ceux qui passent. **Tirer le tour 2** à nouveau
+  garde le même mélange, donc un résultat corrigé ne déplace que les combattants qu'il déplace.
+- **Un tournoi par équipes** fait ses tours de poules de la même façon, avec des équipes au lieu
+  de combattants : pas de case pour les clubs, et chaque membre d'une équipe qui a un compte reçoit
+  la poule, la piste et l'horaire de l'équipe, ou sa place. Les niveaux, les remplaçants et la
+  montée d'une équipe ne sont pas encore disponibles pour les équipes.
 
 ### Niveaux : une seconde chance dans des poules de niveau inférieur
 

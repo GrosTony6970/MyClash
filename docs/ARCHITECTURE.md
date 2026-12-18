@@ -1454,11 +1454,24 @@ What is **not** derivable from the DDL, and so belongs here:
   is its own Pool phase: `phases.round` (1 to 3), one Pool phase per Tournament and round
   (`phases_one_pool_phase_per_round`), and `phases.drawn_at`, set when a later round gets its names
   (round 1 is drawn by being made). The database refuses a round above the format, a format below the
-  rounds that exist, several rounds beside a Swiss phase, and several rounds on a team Tournament.
+  rounds that exist, and several rounds beside a Swiss phase. A team Tournament plays rounds too
+  since 0327 (slice 6, ruling 1427; `tournaments_team_format` keeps no Swiss and no double
+  elimination for it).
   `tournament_phase_venues.round` and `event_programme_blocks.competition_round` give each round its
   venue and its time block (0314). The Pool phases are read by one function, `poolPhasesOf`
   (`phases/pool-phases.ts`), which a test holds (`pool-phase-reads.test.ts`); the format by
   `formatOfTournament`. Pools go on counting: round 2 starts at Pool 5 after Pools 1 to 4.
+- **A round seats either kind** (slice 6 part 1, rulings 1427 to 1436; migration 0327).
+  `write_pool_round` reads the Tournament's `entrant_kind` once and writes each seat and bout side
+  in its kind's column; a bout had names when any of its four side columns has one, and such a bout
+  is replaced, never renamed. Every read that sizes, states or draws a round takes the kind
+  (`roundContext().kind`, `stillInIds`, `outSinceByEntrantOf`, `metPairsIn`; a team has no club,
+  so `clubsOf` reads none). The message at the draw goes to every live member of a team with an
+  account (`teamAudienceOf`). A round is drawn balanced, by strength, or at random (`drawRound`,
+  `@myclash/rules/scheduling`): at random deals the field sorted by id and shuffled by a seed the
+  server draws (`shuffledWith`), stored with the draw; "Draw again" at random of a round drawn at
+  random keeps that seed, so a correction moves only those it moves (`keptSeed`). Levels, reserves
+  and "move up" for teams are part 2 (ruling 1435: nothing guards the gap).
 - **A cut may have levels** (S2 part 3, ADR-023 amended; migrations 0319 to 0321). A cut's `tiers`
   (null: none) gives the next round Lower Pools beside the Upper ones: `lower`, how many fight in
   them (null = everyone else still in), and `back`, what the Lower Pools lead to at the step after

@@ -46,7 +46,8 @@ pools in the afternoon; the bracket is on Sunday. Each of those is a **pool roun
 3. Open **Round 2**. Set a **Number of Pools** (or a pool size) and click **Prepare round 2**.
    Its pools and bouts exist with nobody in them ("To be decided"). Place them on the schedule and
    give them referees, as any pool. You can do this on Friday.
-4. When round 1 is over, choose how the **New Pools** are made (**Balanced** or **By strength**),
+4. When round 1 is over, choose how the **New Pools** are made (**Balanced**, **By strength** or
+   **At random**),
    leave the two boxes ticked to keep apart fighters who already met and clubs, and click **Draw
    round 2**. The names go into the prepared bouts: pistes, times and referees stay. Each fighter
    with an account is told her pool, piste and time, or her place.
@@ -61,6 +62,11 @@ pools in the afternoon; the bracket is on Sunday. Each of those is a **pool roun
   next fighter in the ranking, with her bouts, pistes and times.
 - The pools go on counting: after Pools 1 to 4, round 2 starts at Pool 5. The bracket is filled
   from the last round, once it is over.
+- **At random** ignores the ranking: it shuffles those who go on. **Draw round 2** again keeps
+  the same shuffle, so a corrected result moves only the fighters it moves.
+- **A team tournament** plays pool rounds the same way, with teams instead of fighters: there is no
+  box for clubs, and every member of a team with an account is told the team's pool, piste and
+  time, or its place. Levels, reserves and moving a team up are not available for teams yet.
 
 ### Levels: a second chance in lower pools
 
