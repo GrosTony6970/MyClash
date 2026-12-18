@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { sideKey } from '@myclash/types/side-key';
 import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import { insertAuditLog } from '../../../common/audit-log';
 import { databaseFailed } from '../../../common/database-failed';
@@ -11,6 +12,7 @@ import {
   seatWordsOf,
   tellRoundDrawnLater,
 } from '../../notifications/event-handlers/pool-round-notice';
+import { storedKindOf } from '../entrant-reads';
 import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset';
 import { outSinceByEntrantOf } from '../out-entrants';
 
@@ -192,9 +194,11 @@ export class ReserveService {
 
   private async nextReserve(seat: SeatPool): Promise<Omit<ReserveAnswer, 'why'>> {
     const db = this.supabase.service;
+    // A team Tournament's out entrants are its teams that are out (slice 6 part 2, ruling 1427).
+    const kind = await storedKindOf(db, seat.tournamentId);
     const [after, out, seats] = await Promise.all([
       this.rounds.rankingAfter(seat.tournamentId, (seat.round - 1) as PoolRound),
-      outSinceByEntrantOf(db, seat.tournamentId, 'individual'),
+      outSinceByEntrantOf(db, seat.tournamentId, kind),
       seatsIn(db, seat.phaseId),
     ]);
     // Only a Fighter of the round before, as `roundCut` reads it: under "score first" one cut
@@ -284,25 +288,30 @@ async function refusalOf(db: SupabaseClient, phaseId: string, entrantId: string)
   return data as Held;
 }
 
-/** The Registrations seated in one pool round, each with her Pool's level and name. */
+/**
+ * The entrants seated in one pool round, Fighters or teams, by side key (slice 6 part 2), each with
+ * its Pool's level and name.
+ */
 async function seatsIn(
   db: SupabaseClient,
   phaseId: string,
 ): Promise<Map<string, { tier: PoolTier | null; poolName: string }>> {
   const { data, error } = await db
     .from('pool_members')
-    .select('registration_id, pools!inner(phase_id, tier, name)')
+    .select('registration_id, team_id, pools!inner(phase_id, tier, name)')
     .eq('pools.phase_id', phaseId);
   if (error) throw databaseFailed('the read of pool_members', error);
   const rows = (data ?? []) as unknown as Array<{
     registration_id: string | null;
+    team_id: string | null;
     pools: { tier: PoolTier | null; name: string };
   }>;
   return new Map(
-    rows.flatMap((row) =>
-      row.registration_id === null
+    rows.flatMap((row) => {
+      const entrant = sideKey(row.registration_id, row.team_id);
+      return entrant === null
         ? []
-        : [[row.registration_id, { tier: row.pools.tier ?? null, poolName: row.pools.name }]],
-    ),
+        : [[entrant, { tier: row.pools.tier ?? null, poolName: row.pools.name }]];
+    }),
   );
 }

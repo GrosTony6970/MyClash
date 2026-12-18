@@ -337,9 +337,9 @@
       "why": "the bracket's limit with several pool rounds counts the seats of the last round's Pools by side key (`sideKey` over a seat's Registration and team), for both kinds since slice 6 (ruling 1427); `stillInIds` reads a team Tournament's teams that are in, else its active Registrations"
     },
     "apps/api/src/modules/phases/pool-rounds/reserve.service.ts": {
-      "verdict": "individual-only",
-      "hits": 4,
-      "why": "S2 parts 2 and 3: the reserve of a pool round reads the Registrations seated in it (with their Pool's level), and names a Registration in a Fighter's place, or a Lower Fighter moving up; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
+      "verdict": "side-key",
+      "hits": 3,
+      "why": "S2 parts 2 and 3, slice 6 part 2: the reserve of a pool round reads the entrants seated in it by `sideKey` (a Registration or a team, with their Pool's level) and the out entrants of the Tournament's kind, and names an entrant in the leaver's place, or a Lower one moving up"
     },
     "apps/api/src/modules/phases/pool-rounds/round-states.ts": {
       "verdict": "side-key",
