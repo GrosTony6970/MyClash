@@ -50,8 +50,11 @@ const roundCutSchema = z
   })
   .strict();
 
-/** The sentence of each rule of the cuts (`formatIssues`, the one owner the format screen reads). */
-const RULE_MESSAGES: Record<FormatRule, string> = {
+/**
+ * The sentence of each rule of the cuts (`formatIssues`, the one owner the format screen reads).
+ * The schema below says them; so does Claude's `check_format`, through the schema.
+ */
+export const RULE_MESSAGES: Record<FormatRule, string> = {
   tiers_need_upper: 'Levels need a number for the Upper level.',
   lower_seats_fill_next: 'The Lower seats must leave the Upper level a seat of the next round.',
   round_three_too_many: 'More Fighters cannot go on to round 3 than fought round 2.',
@@ -85,6 +88,20 @@ export const tournamentFormatSchema = z
       ctx.addIssue({ code: 'custom', path, message: RULE_MESSAGES[rule] });
     }
   });
+
+/**
+ * The choices a save of a format accepts, read off its schema so they cannot drift from it: the
+ * pool rounds, the ranking cards, how the Fighters who go on are chosen, and the ways back of the
+ * Lower level. Claude's `myclash_formats` answers them.
+ */
+export function formatChoices() {
+  return {
+    poolRounds: tournamentFormatSchema.shape.poolRounds.options.map((round) => round.value),
+    rankings: tournamentFormatSchema.shape.ranking.options,
+    cutKinds: roundCutSchema.shape.by.options,
+    waysBack: wayBackSchema.options.map((back) => back.shape.way.value),
+  };
+}
 
 type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 type AssertTrue<T extends true> = T;

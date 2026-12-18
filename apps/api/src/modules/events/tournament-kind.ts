@@ -83,6 +83,9 @@ export interface KindFields {
 const refused = (field: string, message: string) =>
   new BadRequestException({ code: 'entrant_kind_field', field, message });
 
+/** The sentence of the team rule (`teamFormatIssue`): a save's refusal and Claude's `check_format`. */
+export const TEAM_FORMAT_REFUSAL = 'A team Tournament runs no Swiss and no double elimination.';
+
 /** Throws 400 when `body` sends what a Tournament of `kind` refuses. */
 export function assertFitsKind(kind: EntrantKind, body: KindFields): void {
   if (kind === 'team') {
@@ -95,7 +98,7 @@ export function assertFitsKind(kind: EntrantKind, body: KindFields): void {
     // The ONE owner of the team rule (`teamFormatIssue`), on create and on save alike: a team
     // format the database's CHECK would refuse as a 5xx is a 400 by its field here.
     if (body.format !== undefined && teamFormatIssue(body.format)) {
-      throw refused('format', 'A team Tournament runs no Swiss and no double elimination.');
+      throw refused('format', TEAM_FORMAT_REFUSAL);
     }
   } else if (body.teamDefaultSize != null) {
     throw refused('teamDefaultSize', 'An individual Tournament has no team size.');
