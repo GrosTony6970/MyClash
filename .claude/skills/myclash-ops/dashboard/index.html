@@ -28,6 +28,7 @@
       <a href="#backups"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span>Backups</span></a>
       <a href="#certificates"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg><span>Certificates</span><span class="mc-badge" data-draw="nav-cert" data-source="nav" data-field="certDays" data-row="0"></span></a>
       <a href="#uptime"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/></svg><span>Uptime</span></a>
+      <a href="#history"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg><span>History</span></a>
       <a href="#logs"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg><span>Logs</span><span class="mc-badge" data-draw="nav-logs" data-source="nav" data-field="logErrors" data-row="0"></span></a>
       <p class="mc-group">Security</p>
       <a href="#cve"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span>Vulnerabilities (CVE)</span><span class="mc-badge" data-draw="nav-cve" data-source="cveSummary" data-field="toHandle" data-row="0"></span></a>
@@ -72,7 +73,7 @@
       <div class="mc-hub-side mc-hub-left">
       <a class="mc-cell" href="#mc-points" id="tile-problems" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="problems"></span><span class="mc-cell-label">Attention</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big dash-skeleton" data-draw="problems-count" data-source="overview" data-field="problems" data-row="0">—</span><span class="mc-cell-text">Problems waiting for you</span><span class="mc-cell-detail">health: <span data-draw="overall" data-source="overview" data-field="overall" data-row="0">—</span></span></a>
       <a class="mc-cell" href="#containers" id="tile-containers" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="containers"></span><span class="mc-cell-label">Containers</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="running" data-source="overview" data-field="containersRunning" data-row="0">—</span><span class="mc-unit"> / <span data-draw="total" data-source="overview" data-field="containersTotal" data-row="0">—</span></span></span><span class="mc-cell-text">Containers running</span><span class="mc-cell-detail">before the run's repairs</span></a>
-      <a class="mc-cell" href="#host" id="tile-disk" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="disk"></span><span class="mc-cell-label">Storage</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="disk" data-source="overview" data-field="diskUsePercent" data-row="0">—</span><span class="mc-unit"> %</span></span><span class="mc-meter" aria-hidden="true" data-draw="disk-meter" data-source="overview tiles"></span><span class="mc-cell-text">System disk used</span><span class="mc-cell-detail"><span data-draw="disk-free" data-source="overview" data-field="diskFreeGb" data-row="0">—</span> GB free of <span data-draw="disk-size" data-source="overview" data-field="diskSizeGb" data-row="0">—</span> GB</span></a>
+      <a class="mc-cell" href="#host" id="tile-disk" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="disk"></span><span class="mc-cell-label">Storage</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="disk" data-source="overview" data-field="diskUsePercent" data-row="0">—</span><span class="mc-unit"> %</span></span><span class="mc-meter" aria-hidden="true" data-draw="disk-meter" data-source="overview tiles"></span><span class="mc-cell-pace" data-draw="disk-pace" data-source="pace">—</span><span class="mc-cell-text">System disk used</span><span class="mc-cell-detail"><span data-draw="disk-free" data-source="overview" data-field="diskFreeGb" data-row="0">—</span> GB free of <span data-draw="disk-size" data-source="overview" data-field="diskSizeGb" data-row="0">—</span> GB</span></a>
       <a class="mc-cell" href="#health" id="tile-db" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="db"></span><span class="mc-cell-label">PostgreSQL</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="db-size" data-source="overview" data-field="dbSizeMb" data-row="0">—</span><span class="mc-unit"> MB</span></span><span class="mc-cell-text">Database size</span><span class="mc-cell-detail"><span data-draw="db-connections" data-source="overview" data-field="dbConnections" data-row="0">—</span> connections</span></a>
       </div>
       <div class="mc-hub-centre" id="mc-health" data-embeddable>
@@ -195,6 +196,41 @@
      </div>
     </div>
     <div style="margin-top: var(--cds-gap-lg)" data-draw="uptime-monitors" data-source="uptime uptimeCounts"></div>
+  </section>
+
+  <section id="history" class="mc-page" hidden>
+    <h2 class="mc-h">History</h2>
+    <p class="mc-lead">The monitor's readings of the last 7 days, one point per hour, each the hour's worst. Times in Paris. Point at an hour to see it on every chart; a gap is an hour the monitor did not run. The dashed line is where the server's own colour turns orange.</p>
+    <span data-draw="history-state" data-source="history"></span>
+    <p data-history-when="missing" hidden>Not in this snapshot: the next run reads the history.</p>
+    <p data-history-when="failed" hidden>Not read: the run could not read the history; the round's notes say why.</p>
+    <p data-history-when="empty" hidden>No readings in the last 7 days: the monitor has not run.</p>
+    <div class="mc-hist-charts">
+      <div class="mc-hist-strip" data-draw="history-strip" data-source="history"></div>
+      <h3>Filling up</h3>
+      <div class="mc-hist-grid mc-hist-filling">
+        <div class="mc-hist-card"><h4>Disk</h4><div data-draw="history-chart" data-source="historyCharts history" data-figure="disk"></div></div>
+        <div class="mc-hist-card"><h4>Database size</h4><div data-draw="history-chart" data-source="historyCharts history" data-figure="db"></div></div>
+        <div class="mc-hist-card"><h4>Redis memory</h4><div data-draw="history-chart" data-source="historyCharts history" data-figure="redis"></div></div>
+      </div>
+      <h3>Load</h3>
+      <div class="mc-hist-grid mc-hist-load">
+        <div class="mc-hist-card"><h4>Connections in use</h4><div data-draw="history-chart" data-source="historyCharts history" data-figure="conn"></div></div>
+        <div class="mc-hist-card"><h4>Jobs waiting</h4><div data-draw="history-chart" data-source="historyCharts history" data-figure="waiting"></div></div>
+        <div class="mc-hist-card"><h4>Jobs failed</h4><div data-draw="history-chart" data-source="historyCharts history" data-figure="failed"></div></div>
+        <div class="mc-hist-card"><h4>Cache hit</h4><div data-draw="history-chart" data-source="historyCharts history" data-figure="cache"></div></div>
+        <div class="mc-hist-card"><h4>Longest query</h4><div data-draw="history-chart" data-source="historyCharts history" data-figure="query"></div></div>
+      </div>
+      <details class="mc-hist-table">
+        <summary>Show as a table</summary>
+        <div class="mc-scroll">
+          <table id="mc-history-table" data-source="historyTable" data-row-key="hour">
+            <thead><tr><th data-field="hour">Hour (Paris)</th><th data-field="status">Status</th><th data-field="disk">Disk</th><th data-field="db">Database size</th><th data-field="conn">Connections</th><th data-field="connMax">Connection maximum</th><th data-field="redis">Redis used</th><th data-field="redisMax">Redis maximum</th><th data-field="waiting">Jobs waiting</th><th data-field="failed">Jobs failed</th><th data-field="cache">Cache hit</th><th data-field="query">Longest query</th></tr></thead>
+            <tbody data-draw="history-rows"></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
   </section>
 
   <section id="host" class="mc-page" hidden>
@@ -688,6 +724,179 @@
     title: 'Uptime monitors',
     description: "Each monitor of the UptimeRobot status page: its state, its 30 and 90-day ratios, its last time down, and its 90 days in UptimeRobot's colours.",
     fn: (snapshot) => { const u = obj(snapshot)?.uptime; return ok(u) ? u.monitors.map(monitorRow) : []; },
+  });
+
+  // History (slice 4, rulings 1028, 1039-1043): 168 hourly slots, the charts' series, the pace.
+  // The pace is shown and never changes a tone: no calc of the Overview reads these (ruling 1039).
+  const HOUR_MS = 3_600_000;
+  const DAY_MS = 24 * HOUR_MS;
+  const SLOTS = 168;
+  const HOUR_KEYS = ['diskUsePct', 'dbSizeBytes', 'connInUse', 'connMax', 'redisUsedBytes', 'redisMaxBytes', 'queueWaiting', 'queueFailed', 'cacheHitRatio', 'longestQuerySeconds'];
+  const DAY_DATE = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', day: 'numeric', month: 'short' });
+  const HOUR_TEXT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  /** The snapshot's history, or why there is none: `missing` (an older snapshot), `failed`, `empty`. */
+  function historyOf(snapshot) {
+    const h = obj(obj(snapshot)?.history);
+    if (!h) return { read: 'missing' };
+    if (!ok(h)) return { read: 'failed' };
+    return Array.isArray(h.hours) && h.hours.length ? h : { read: 'empty' };
+  }
+  /** Least squares: the slope of `points` ([x, y]) per unit of x. */
+  function slope(points) {
+    const n = points.length;
+    const mx = points.reduce((s, [x]) => s + x, 0) / n;
+    const my = points.reduce((s, [, y]) => s + y, 0) / n;
+    const sxx = points.reduce((s, [x]) => s + (x - mx) ** 2, 0);
+    return sxx ? points.reduce((s, [x, y]) => s + (x - mx) * (y - my), 0) / sxx : 0;
+  }
+  /** A signed change; one that rounds to nothing reads `+0`, never `−0.0`. */
+  const signed = (d, fmt) => { const words = fmt(Math.abs(d)); return `${d < 0 && /[1-9]/u.test(words) ? '−' : '+'}${words}`; };
+  const bytesADay = (perDay) => (perDay < 1e9 ? `${Math.round(perDay / 1e6)} MB a day` : `${(perDay / 1e9).toFixed(1)} GB a day`);
+  /** A figure's pace over the week (spec D): words for the Storage cell and the chart. */
+  function paceOf(h, figure) {
+    const none = { figure, state: 'none', perDay: null, fullAt: null, words: '' };
+    if (h.read !== 'ok') return none;
+    // Redis's maximum as its chart reads it: the last one read, not the last hour's.
+    const lastMax = num(h.hours.findLast((r) => num(r.redisMaxBytes) !== null)?.redisMaxBytes);
+    const percent = figure === 'disk' || (figure === 'redis' && lastMax > 0);
+    const value = (r) => {
+      if (figure === 'disk') return num(r.diskUsePct);
+      if (figure === 'db') return num(r.dbSizeBytes);
+      const used = num(r.redisUsedBytes);
+      if (!percent) return used;
+      return used !== null && num(r.redisMaxBytes) > 0 ? (used / r.redisMaxBytes) * 100 : null;
+    };
+    const points = h.hours.map((r) => [Date.parse(r.hour), value(r)]).filter(([t, v]) => Number.isFinite(t) && v !== null);
+    if (!points.length) return none;
+    if (points.length < 2 || points.at(-1)[0] - points[0][0] < DAY_MS) return { ...none, state: 'unknown', words: 'pace: not enough readings yet' };
+    const perDay = slope(points.map(([t, v]) => [(t - points[0][0]) / DAY_MS, v]));
+    const [lastT, latest] = points.at(-1);
+    const floor = percent ? 0.1 : 1e6;
+    if (perDay <= -floor) return { ...none, state: 'falling', perDay, words: 'falling' };
+    if (perDay < floor) return { ...none, state: 'steady', perDay, words: 'steady' };
+    if (!percent) return { ...none, state: 'rising', perDay, words: `+${bytesADay(perDay)}` };
+    const days = Math.max(0, (100 - latest) / perDay);
+    const fullAt = days <= 365 ? new Date(lastT + days * DAY_MS).toISOString() : null;
+    const rate = `+${perDay.toFixed(1)} % a day`;
+    return { ...none, state: 'rising', perDay, fullAt, words: fullAt ? `${rate} · full around ${DAY_DATE.format(Date.parse(fullAt))}` : rate };
+  }
+
+  dash.calc('history', {
+    inputs: ['snapshot'],
+    title: 'History',
+    description: "The monitor's last 7 days, one slot per hour (168), each the hour's worst reading; a slot with no reading is a gap. One row with `read` missing, failed or empty when there is no history.",
+    fn: (snapshot) => {
+      const h = historyOf(snapshot);
+      if (h.read !== 'ok') return [{ i: 0, read: h.read, hour: null, status: null }];
+      const byHour = new Map(h.hours.map((r) => [Date.parse(r.hour), r]));
+      // The week ends when the run read it (`since` + 7 days), so a monitor that stopped leaves a
+      // trailing gap; without `since`, at the last reading.
+      const readAt = Date.parse(h.since ?? '') + SLOTS * HOUR_MS;
+      const lastReading = Date.parse(h.hours.at(-1).hour);
+      const last = Number.isFinite(readAt) ? Math.max(lastReading, Math.floor(readAt / HOUR_MS) * HOUR_MS) : lastReading;
+      return Array.from({ length: SLOTS }, (_, i) => {
+        const t = last - (SLOTS - 1 - i) * HOUR_MS;
+        const r = byHour.get(t);
+        const figures = Object.fromEntries(HOUR_KEYS.map((k) => [k, r ? num(r[k]) : null]));
+        return { i, read: 'ok', hour: new Date(t).toISOString(), status: r ? r.overall : null, readings: r ? r.readings : 0, ...figures };
+      });
+    },
+  });
+
+  dash.calc('pace', {
+    inputs: ['snapshot'],
+    title: 'Pace',
+    description: 'How fast the disk, the database and Redis fill: a straight line through the week, in a day. Shown only; it never changes a colour.',
+    fn: (snapshot) => { const h = historyOf(snapshot); return ['disk', 'db', 'redis'].map((f) => paceOf(h, f)); },
+  });
+
+  /** Each chart of the History: its group, its title, its key and how its values read. */
+  const CHARTS = [
+    { figure: 'disk', group: 'filling', title: 'Disk', key: 'diskUsePct', fmt: (v) => `${v.toFixed(1)} %` },
+    { figure: 'db', group: 'filling', title: 'Database size', key: 'dbSizeBytes', fmt: (v) => sizeText(v) },
+    { figure: 'redis', group: 'filling', title: 'Redis memory', key: 'redisUsedBytes', fmt: (v, s) => (num(s?.redisMaxBytes) > 0 ? `${Math.round(v / 1e6)} / ${Math.round(s.redisMaxBytes / 1e6)} MB` : sizeText(v)), delta: (v) => `${Math.round(v / 1e6)} MB` },
+    { figure: 'conn', group: 'load', title: 'Connections in use', key: 'connInUse', fmt: (v, s) => (num(s?.connMax) !== null ? `${v} of ${s.connMax}` : `${v}`), delta: (v) => `${v}` },
+    { figure: 'waiting', group: 'load', title: 'Jobs waiting', key: 'queueWaiting', fmt: (v) => `${v} waiting`, delta: (v) => `${v}` },
+    { figure: 'failed', group: 'load', title: 'Jobs failed', key: 'queueFailed', fmt: (v) => `${v} failed`, delta: (v) => `${v}` },
+    { figure: 'cache', group: 'load', title: 'Cache hit', key: 'cacheHitRatio', fmt: (v) => `${(v * 100).toFixed(1)} %`, lowest: true },
+    { figure: 'query', group: 'load', title: 'Longest query', key: 'longestQuerySeconds', fmt: (v) => `${v.toFixed(1)} s` },
+  ];
+  const lastOf = (slots, key) => num(slots.findLast((s) => num(s[key]) !== null)?.[key]);
+  /** The dashed line: where the server's own tone turns orange (ruling 1043), or null. */
+  function limitOf(figure, limits, slots) {
+    const l = obj(limits) ?? {};
+    const pct = (warn, ceiling) => (num(warn) !== null && num(ceiling) > 0 ? (warn / 100) * ceiling : null);
+    if (figure === 'disk') return num(l.diskWarnPct);
+    if (figure === 'conn') return pct(l.connWarnPct, lastOf(slots, 'connMax'));
+    if (figure === 'redis') return pct(l.redisWarnPct, lastOf(slots, 'redisMaxBytes'));
+    if (figure === 'waiting') return num(l.queueBacklogWarn);
+    return null;
+  }
+  function topOf(c, values, slots) {
+    const high = Math.max(0, ...values.filter((v) => v !== null));
+    if (c.figure === 'disk' || c.figure === 'cache') return c.figure === 'disk' ? 100 : 1;
+    const ceiling = c.figure === 'conn' ? lastOf(slots, 'connMax') : c.figure === 'redis' ? lastOf(slots, 'redisMaxBytes') : null;
+    return ceiling > 0 ? Math.max(ceiling, high) : high || 1;
+  }
+  function chartRow(c, slots, limits, pace) {
+    const values = slots.map((s) => num(s[c.key]));
+    const read = values.filter((v) => v !== null);
+    // Now: the hour the run read in, or the one before when this one holds no reading yet; an
+    // older value is no "now" (a monitor that stopped).
+    const at = [SLOTS - 1, SLOTS - 2].find((i) => num(slots[i]?.[c.key]) !== null) ?? SLOTS - 1;
+    const last = slots[at];
+    const now = num(last[c.key]);
+    const before = num(slots[at - 24]?.[c.key]);
+    const latest = now === null ? '—' : c.fmt(now, last);
+    const since = now === null || before === null ? '—' : `${signed(now - before, c.delta ?? ((v) => c.fmt(v)))} since yesterday`;
+    const paceWords = pace?.words || null;
+    const worst = c.lowest ? Math.min(...read) : Math.max(...read);
+    const label = read.length
+      ? `${c.title}: now ${latest}, the week's ${c.lowest ? 'lowest' : 'highest'} ${c.fmt(worst, last)}${paceWords ? `, ${paceWords}` : ''}.`
+      : `${c.title}: no readings this week.`;
+    // The top leaves room for the dashed line: a limit above the week's highest is still drawn where it is.
+    const limit = limitOf(c.figure, limits, slots);
+    const top = Math.max(topOf(c, values, slots), limit ?? 0);
+    return { figure: c.figure, group: c.group, title: c.title, values, top, limit, latest, since, label, pace: paceWords };
+  }
+  /** How the value of a slot reads in a chart's tip: `Mon 04:00 · 412 waiting`. */
+  const tipText = (figure, slot) => {
+    const c = CHARTS.find((x) => x.figure === figure);
+    const v = num(slot?.[c.key]);
+    return `${HOUR_TEXT.format(Date.parse(slot.hour)).replace(',', '')} · ${v === null ? 'no reading' : c.fmt(v, slot)}`;
+  };
+
+  const orDash = (v, fmt) => (num(v) === null ? '—' : fmt(v));
+  dash.calc('historyTable', {
+    inputs: ['history'],
+    title: 'History as a table',
+    description: "The hours of the History that hold a reading, newest first, each figure as the page writes it: for a screen reader and a narrow screen.",
+    fn: (slots) => (slots[0]?.read !== 'ok' ? [] : slots.filter((s) => s.readings > 0).reverse().map((s) => ({
+      hour: when(s.hour),
+      status: s.status,
+      disk: orDash(s.diskUsePct, (v) => `${v.toFixed(1)} %`),
+      db: orDash(s.dbSizeBytes, sizeText),
+      conn: orDash(s.connInUse, String),
+      connMax: orDash(s.connMax, String),
+      redis: orDash(s.redisUsedBytes, sizeText),
+      redisMax: orDash(s.redisMaxBytes, sizeText),
+      waiting: orDash(s.queueWaiting, String),
+      failed: orDash(s.queueFailed, String),
+      cache: orDash(s.cacheHitRatio, (v) => `${(v * 100).toFixed(1)} %`),
+      query: orDash(s.longestQuerySeconds, (v) => `${v.toFixed(1)} s`),
+    }))),
+  });
+
+  dash.calc('historyCharts', {
+    inputs: ['history', 'pace', 'snapshot'],
+    title: 'History charts',
+    description: "One row per chart of the History, in page order: its 168 values, its top, the server's warning limit, its latest value, the change since yesterday, a sentence for a screen reader, and the pace of the three that fill.",
+    fn: (slots, pace, snapshot) => {
+      if (slots[0]?.read !== 'ok') return [];
+      const limits = obj(snapshot)?.history?.limits;
+      return CHARTS.map((c) => chartRow(c, slots, limits, pace.find((p) => p.figure === c.figure)));
+    },
   });
 
   pairs('host', 'Host and storage', 'The VPS facts the ops runner reads over the Docker socket; never its name.', (s) => {
@@ -1255,6 +1464,115 @@
     el.replaceChildren(...monitors.data.map(monitorCard));
   });
 
+  // The History page's drawings (slice 4, ruling 1041). The hovered hour travels as one event on
+  // the page (`mc-hour`); each drawing listens for it and moves only what it made itself.
+  const para = (className, words) => { const p = document.createElement('p'); p.className = className; p.textContent = words; return p; };
+  const PARIS_DAY = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short' });
+  const PARIS_HOUR = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' });
+  const hourListeners = new Map();
+  /** `handler` hears the hovered hour for `el`, in place of what its last drawing listened with. */
+  function onHour(el, handler) {
+    const page = document.getElementById('history');
+    if (hourListeners.has(el)) page.removeEventListener('mc-hour', hourListeners.get(el));
+    hourListeners.delete(el);
+    if (!handler) return;
+    hourListeners.set(el, handler);
+    page.addEventListener('mc-hour', handler);
+  }
+  /**
+   * A pointer on `target` names the hour under it (of 168). A mouse clears it when it leaves; a
+   * tap (a finger lifts and "leaves" at once) keeps it until the next tap.
+   */
+  function pointsAnHour(target, figure) {
+    const say = (i) => document.getElementById('history').dispatchEvent(new CustomEvent('mc-hour', { detail: { i, figure } }));
+    const at = (e) => {
+      const r = target.getBoundingClientRect();
+      if (r.width > 0) say(Math.min(SLOTS - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * SLOTS))));
+    };
+    target.addEventListener('pointermove', at);
+    target.addEventListener('pointerdown', at);
+    target.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && e.pointerType !== 'pen') say(null); });
+  }
+  const historySlots = () => { const d = dash.data('history'); return d.status === 'ok' && d.data[0]?.read === 'ok' ? d.data : []; };
+
+  // Which of the three sentences, or the charts: it sets `hidden` only, and is never hidden itself.
+  dash.draw('history-state', (el) => {
+    const d = dash.data('history');
+    const read = d.status === 'ok' ? (d.data[0]?.read ?? 'missing') : 'missing';
+    const page = el.closest('section');
+    for (const p of page.querySelectorAll('[data-history-when]')) p.hidden = p.dataset.historyWhen !== read;
+    page.querySelector('.mc-hist-charts').hidden = read !== 'ok';
+  });
+
+  dash.draw('history-strip', (el) => {
+    const slots = historySlots();
+    if (!slots.length) { el.replaceChildren(); onHour(el, null); return; }
+    const bar = document.createElement('div');
+    bar.className = 'mc-hist-slots';
+    bar.setAttribute('role', 'img');
+    const worst = slots.filter((s) => s.status && s.status !== 'healthy').length;
+    bar.setAttribute('aria-label', `7 days, one slot an hour: ${slots.filter((s) => s.status).length} hours read, ${worst} not healthy, ${slots.filter((s) => !s.status).length} with no reading`);
+    bar.append(...slots.map((s) => { const span = document.createElement('span'); span.className = `mc-hist-slot ${s.status ? toneClass(s.status) : 'mc-hist-slot-empty'}`; return span; }));
+    const hover = document.createElement('span');
+    hover.className = 'mc-hist-hover';
+    const days = document.createElement('div');
+    days.className = 'mc-hist-days';
+    slots.forEach((s, i) => {
+      if (PARIS_HOUR.format(Date.parse(s.hour)) !== '00') return;
+      const day = document.createElement('span');
+      day.textContent = PARIS_DAY.format(Date.parse(s.hour));
+      day.style.left = `${(i / SLOTS) * 100}%`;
+      days.append(day);
+    });
+    el.replaceChildren(bar, hover, days);
+    pointsAnHour(bar, null);
+    onHour(el, (e) => {
+      const { i } = e.detail;
+      hover.classList.toggle('mc-on', i !== null);
+      if (i !== null) hover.style.left = `${((i + 0.5) / SLOTS) * 100}%`;
+    });
+  });
+
+  dash.draw('history-chart', (el) => {
+    const figure = el.dataset.figure;
+    const charts = dash.data('historyCharts');
+    const c = charts.status === 'ok' ? charts.data.find((r) => r.figure === figure) : null;
+    if (!c) { el.replaceChildren(); onHour(el, null); return; }
+    const slots = historySlots();
+    const H = 60;
+    const y = (v) => (H - 2 - Math.min(1, Math.max(0, v / c.top)) * (H - 4)).toFixed(2);
+    let d = '';
+    let pen = false;
+    c.values.forEach((v, i) => {
+      if (v === null) { pen = false; return; }
+      d += `${pen ? 'L' : 'M'}${i + 0.5} ${y(v)} `;
+      pen = true;
+    });
+    const svg = svgEl('svg', { class: 'mc-hist-svg', viewBox: `0 0 ${SLOTS} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': c.label });
+    if (c.limit !== null) svg.append(svgEl('line', { class: 'mc-hist-limit', x1: 0, x2: SLOTS, y1: y(c.limit), y2: y(c.limit) }));
+    if (d) svg.append(svgEl('path', { class: 'mc-hist-line', d: d.trim() }));
+    const hover = svgEl('line', { class: 'mc-hist-hover', x1: 0, x2: 0, y1: 0, y2: H });
+    svg.append(hover);
+    const tip = para('mc-hist-tip', '');
+    const words = [para('mc-hist-now', c.since === '—' ? c.latest : `${c.latest} · ${c.since}`)];
+    if (c.group === 'filling' && c.pace) words.push(para('mc-hist-pace', c.pace));
+    el.replaceChildren(...words, svg, tip);
+    pointsAnHour(svg, figure);
+    onHour(el, (e) => {
+      const { i, figure: at } = e.detail;
+      hover.classList.toggle('mc-on', i !== null);
+      if (i !== null) { hover.setAttribute('x1', i + 0.5); hover.setAttribute('x2', i + 0.5); }
+      tip.textContent = i !== null && at === figure && slots[i] ? tipText(figure, slots[i]) : '';
+    });
+  });
+
+  // Storage's pace (ruling 1040): empty, never hidden, with no history, since a drawing under
+  // `hidden` is never called again.
+  dash.draw('disk-pace', (el) => {
+    const d = dash.data('pace');
+    el.textContent = d.status === 'ok' ? (d.data.find((p) => p.figure === 'disk')?.words ?? '') : '';
+  });
+
   dash.draw('event-band', (el) => {
     const d = dash.data('overview');
     const state = d.status === 'ok' ? (d.data[0]?.eventLive ?? null) : null;
@@ -1343,6 +1661,7 @@
   });
 
   const below = (days, min) => typeof days === 'number' && typeof min === 'number' && days < min;
+  table('history-rows', 'historyTable', (r) => [['hour', r.hour], ['status', r.status], ['disk', r.disk], ['db', r.db], ['conn', r.conn], ['connMax', r.connMax], ['redis', r.redis], ['redisMax', r.redisMax], ['waiting', r.waiting], ['failed', r.failed], ['cache', r.cache], ['query', r.query]], (r) => ({ status: toneClass(r.status) }));
   table('health-rows', 'health', (r) => [['part', r.part], ['status', r.status], ['detail', r.detail]], (r) => ({ status: toneClass(r.status) }));
   table('queue-rows', 'queues', (r) => [['name', r.name], ['active', r.active], ['waiting', r.waiting], ['delayed', r.delayed], ['failed', r.failed], ['consumers', r.consumers]], (r) => ({ failed: r.failed > 0 ? 'mc-warn' : '' }));
   const restartTone = (r) => (typeof r.restarts === 'number' && r.restarts > 0 ? 'mc-warn' : '');
@@ -1478,7 +1797,7 @@
 
   // Pages on the hash; printing shows them all, so each one's drawings run first.
 
-  const PAGES = ['overview', 'map', 'health', 'containers', 'backups', 'certificates', 'uptime', 'host', 'logs', 'cve', 'run'];
+  const PAGES = ['overview', 'map', 'health', 'containers', 'backups', 'certificates', 'uptime', 'history', 'host', 'logs', 'cve', 'run'];
   // A cell that opens a page at one of its parts: the click only notes the part, since the page is
   // shown by the hashchange that follows the click.
   let scrollTo = null;

@@ -62,6 +62,7 @@ describe('route authorization, API-wide', () => {
         'containerDetail',
         'containers',
         'eventsLive',
+        'healthHistory',
         'host',
         'log',
         'pruneDisk',

@@ -44,6 +44,9 @@ export const HEALTH_READS = Object.freeze([
   'host',
   // Addresses, ports, CPU, memory, restarts (ops dashboard slice 3): a failed read is a note.
   'container-detail',
+  // The monitor's readings of the last 7 days and the alert limits, for the dashboard's History
+  // (slice 4): a failed read is a note.
+  'health-history',
 ]);
 
 /** The door's routes, as `ops-agent.controller.ts` declares them (a test holds the two equal). */

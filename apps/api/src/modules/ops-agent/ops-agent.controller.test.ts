@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_ALERT_SETTINGS } from '../admin/dto/runtime-health.dto';
 import { AdminSystemActionsService } from '../admin/system-actions.service';
 import { AgentLogsService } from './agent-logs.service';
+import { maskHealthHistory } from './mask';
 import { OpsAgentController } from './ops-agent.controller';
 
 /** Slice 4's doubles: the live-Event read, the system actions, the backup's trigger. */
@@ -50,6 +52,7 @@ function build() {
   });
   // Ruling 904: a silent run reads when the worker last pinged the outside watcher.
   const traces = { readWatcher: vi.fn().mockResolvedValue({ read: 'not_checked' }) };
+  const history = historyDoubles();
   const controller = new OpsAgentController(
     runtime as never,
     host as never,
@@ -60,8 +63,28 @@ function build() {
     eventsLive as never,
     systemActions as never,
     traces as never,
+    history.samples as never,
+    history.settings as never,
   );
-  return { controller, runtime, host, versions, backups, tls, runner, eventsLive, systemActions };
+  const reads = { runtime, host, versions, backups, tls };
+  return { controller, runner, eventsLive, systemActions, ...reads, ...history };
+}
+
+/** Slice 4 of the ops dashboard: the history read and the alert settings it takes limits from. */
+function historyDoubles() {
+  const samples = {
+    getSeries: vi.fn().mockResolvedValue({
+      since: '2026-12-11T04:15:00.000Z',
+      samples: [{ sampledAt: '2026-12-18T04:15:00.000Z', overall: 'healthy', diskUsePct: 79.8 }],
+    }),
+  };
+  const settings = {
+    getSettings: vi.fn().mockResolvedValue({
+      ...DEFAULT_ALERT_SETTINGS,
+      recipientEmails: ['someone@example.test'],
+    }),
+  };
+  return { samples, settings };
 }
 
 /** The admin services the door's health reads pass through. */
@@ -175,6 +198,20 @@ describe('OpsAgentController', () => {
     const renewed = await controller.renewCertificates('agent-user');
     expect(systemActions.renewCertificates).toHaveBeenCalledWith('agent-user');
     expect(renewed).toMatchObject({ service: 'traefik', action: 'renew-certs', scheduled: true });
+  });
+
+  it('health history reads the 7 days the table keeps, masked, with no recipient', async () => {
+    const { controller, samples, settings } = build();
+    const answer = await controller.healthHistory();
+    expect(samples.getSeries).toHaveBeenCalledWith(168);
+    expect(answer).toEqual(
+      maskHealthHistory(
+        await samples.getSeries.mock.results[0]!.value,
+        await settings.getSettings.mock.results[0]!.value,
+      ),
+    );
+    expect(answer.samples[0]).toMatchObject({ diskUsePct: 79.8, connMax: null });
+    expect(JSON.stringify(answer)).not.toContain('someone@example.test');
   });
 
   it('answers the live-Event read of its service as it is', async () => {

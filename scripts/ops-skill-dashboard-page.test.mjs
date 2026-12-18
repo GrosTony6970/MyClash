@@ -29,6 +29,7 @@ const PAGES = [
   'containers',
   'backups',
   'certificates',
+  'history',
   'host',
   'logs',
   'cve',

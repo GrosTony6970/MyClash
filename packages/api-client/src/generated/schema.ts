@@ -5360,6 +5360,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/ops-agent/health-history': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The monitor's readings of the last 7 days and the eight alert limits, never who receives the alerts */
+    get: operations['OpsAgentController_healthHistory'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/ops-agent/events/live': {
     parameters: {
       query?: never;
@@ -22275,6 +22292,23 @@ export interface operations {
     };
   };
   OpsAgentController_containerDetail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OpsAgentController_healthHistory: {
     parameters: {
       query?: never;
       header?: never;

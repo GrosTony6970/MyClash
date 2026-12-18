@@ -1397,3 +1397,265 @@ mark is HTML in each cell, shown or hidden by that cell's tone drawing.
   mark, the scroll), 23 tests; the fold's CSS rules in the page test. 47 guards each broken in turn:
   every one red, the same count. A local render at 1440, 1100 and 420 px (dark) and 1440 px
   (light): the lines clear of the text, the fold with no line, the phone's order.
+
+## Slice 4 — the History page and the disk's pace (design)
+
+### Why (slice 4)
+
+The dashboard shows one morning's reading. A disk that fills over five days, or a queue that jammed
+at 3 a.m. and drained by 6, does not show in it. Asked what History should tell him when Storage
+says 82 %, the operator answered (2026-12-18): **whether the disk is filling up, and how fast**.
+The monitor already keeps a reading every 15 minutes (every 5 while something is wrong) for 7 days
+(`runtime_health_samples`, migration 0171; `RuntimeHealthSamplesService`); the admin console draws
+them. One new door read brings them to the morning run.
+
+### Rulings (slice 4)
+
+| Ruling | Story                                                                                                                                                                                                                                                                                                                                                                                        | Ruling                                                                                                                                                                                                          |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1028   | A disk that fills over 5 days shows only on a 7-day chart; a queue jammed for 20 minutes at 3 a.m. shows only if each hour keeps its worst reading. Every reading for 7 days is up to 2,000 points and 200-600 KB of snapshot a day, uploaded daily. (2026-12-15)                                                                                                                            | **The charts hold 7 days, one point per hour, and each point is that hour's worst reading** (highest disk, connections, jobs, memory, size, longest query; lowest cache hit; worst status).                     |
+| 1039   | A disk at 70 % rising 8 % a day is full in under four days, while the server's own limits (80 / 90) still call it healthy: Storage is green and the ring says "All 8 fine". Offered: the pace turns Storage orange and counts in the ring, or the pace is shown and never changes a colour.                                                                                                  | **The pace is shown and never changes a colour.** Storage's tone and the ring keep judging the disk by the server's own limits alone.                                                                           |
+| 1040   | The database's size and Redis's memory also fill over time; the database has no ceiling of its own (it lives on the disk), Redis has its maximum. Offered: Redis and the database get a pace on History; disk only; all three on the Overview too.                                                                                                                                           | **The pace shows on the Storage cell of the Overview, and on History under the disk, database-size and Redis charts.** Redis gets "full around …" against its maximum; the database gets its growth a day only. |
+| 1041   | Three History layouts were shown in mockups (2026-12-18): eight equal charts in a grid (A); two groups, "Filling up" then "Load", with one hover line across every chart and the strip (B); one big chart with buttons to pick the figure (C).                                                                                                                                               | **Layout B.**                                                                                                                                                                                                   |
+| 1042   | Where the hourly worst is worked out: the door hands over the raw readings and the run's script makes the hours, or the database makes the hours (a new function, a migration, its rules and a grant, since PostgREST aggregates are off) and the door hands over 168 rows.                                                                                                                  | **The door hands over the raw readings; the run's snapshot script makes the hours.**                                                                                                                            |
+| 1043   | A dashed line at the disk's warning level shows how close the line is to orange, but the level is an alert setting, and the alert settings also list the recipients' email addresses; `ARCHITECTURE.md` §17.8 keeps them off the door. Offered: let the eight limit numbers through, or no dashed line (a line at the default 80 % was not offered: it would lie after a change of setting). | **The door sends the eight limit numbers (warning and critical, for disk, connections, Redis and jobs waiting), copied one by one, and nothing else of the settings.**                                          |
+
+### What recon found
+
+- **The console's 7-day series is cut at 1,000 rows, silently.** PostgREST answers at most
+  `PGRST_DB_MAX_ROWS: '1000'` rows (`infra/docker-compose.prod.yml`). `getSeries` orders oldest
+  first, so past 1,000 rows the NEWEST readings are the ones dropped, with no error. A quiet week is
+  672 rows (15 min); every hour at the 5-minute alert cadence adds 8, and a check interval set
+  below 10 minutes passes 1,000 alone. The console's trend view has this today. Fixed here at the
+  root (below).
+- **The server's limits are settings, not constants.** `RuntimeHealthAlertSettings` holds
+  `diskWarnPct` / `diskCritPct`, `connWarnPct` / `connCritPct`, `redisWarnPct` / `redisCritPct` and
+  `queueBacklogWarn` / `queueBacklogCrit` (defaults 80/90, 70/90, 75/90, 500/2000), beside the alert
+  recipients' email addresses. The page does not know them today: Storage's tone comes from the
+  server's word.
+- **A Data-type file whose top level has `rows`, `data` or `results` loads as that list alone.** The
+  history lives inside the snapshot, under `history.hours`, never as a top-level `rows`.
+
+### Approaches (slice 4)
+
+1. **The door hands over the raw readings; the snapshot script makes the hours (chosen, ruling
+   1042).** 700 to 2,000 readings cross the door once a day. "Worst" has one owner, the script,
+   tested in plain Node. The 1,000-row cut is fixed in the shared read, so the console's trend view
+   is fixed too.
+2. **The database makes the hours.** Smaller transfer, but a new SQL function, a migration, its RLS
+   reasoning and a grant, for a dashboard; the console keeps its silent cut unless fixed apart.
+   Not chosen.
+3. Ruled out before the choice: the run reading the console's own endpoint (it needs an admin's
+   login; the run has only the door), and the snapshot carrying every raw reading (ruling 1028).
+
+### Design (slice 4)
+
+**A. The API.**
+
+- `RuntimeHealthSamplesService.getSeries` reads in pages of 1,000 **by key**: each page asks for
+  `id` greater than the last `id` seen, ordered by `id`, until a page comes back short; the result
+  is then sorted by `sampled_at`, then `id`. Not `.range()` offsets: the monitor prunes old
+  readings on the same tick that writes a new one, and a prune between two offset pages shifts
+  them, skipping a reading with no error (the same silent loss this fixes). `id` is selected for
+  the paging and not returned. The console's endpoint and the door both use it.
+- The door gains `GET /ops-agent/health-history`: `getSeries(168)` (the 7 days the table keeps,
+  `RETENTION_DAYS`) and the server's limits, copied field by field in `maskHealthHistory`
+  (`mask.ts`):
+  - `since`;
+  - per sample: `sampledAt` (ISO time), `overall` (one of the four `MetricStatus` words, else
+    `unavailable`), and the ten figures of `RuntimeHealthSample` (each a finite number at or
+    above 0, else `null`);
+  - `limits`: the eight warning and critical numbers named above, each a finite number at or above
+    0, else `null`. **Never the recipients, `enabled`, or any other setting.**
+- A failed read is the API's 5xx (its message is scrubbed); the round notes it.
+- Walls: `public-routes.test.ts` (route list and door count), `route-authz.test.ts`,
+  `ops-agent.controller.test.ts`, `agent-door.wall.test.ts`; `pnpm openapi:emit` and
+  `pnpm openapi:client`.
+
+**B. The run.** `door.mjs` `HEALTH_READS` gains `health-history` (after `container-detail`), so the
+round reads it and writes `health-history.json`. SKILL.md §3 names it; §4: a non-2xx on it is a
+note, never a problem.
+
+**C. The snapshot.** `dashboard-snapshot.mjs` reads `health-history.json` and builds `history`:
+
+- `read: 'ok'`, `since`, `limits` (as the door gave them), and `hours`: one row per UTC hour that
+  holds a reading, oldest first.
+- A row: `hour` (ISO, the hour's start), `readings` (how many), `overall` (worst, in the server's
+  own order, `RANK` in `runtime-health/status.ts`: `critical` > `warning` > `unavailable` >
+  `healthy`), and per figure the hour's worst (ruling 1028): the
+  highest for disk, database size, connections in use, Redis used, jobs waiting, jobs failed and
+  longest query; the lowest for cache hit. The two ceilings (`connMax`, `redisMaxBytes`) take the
+  hour's last non-null reading. A figure is `null` when every reading of the hour is `null`.
+- An hour with no reading has no row: a gap reads as a gap (the monitor did not run), never as a
+  flat line.
+- A missing or unreadable file is `{ read: 'failed' }`; a door field the builder does not name does
+  not pass.
+
+**D. The pace (rulings 1039, 1040).** A page calc, `pace`, from `history.hours`:
+
+- **The slope** is a least-squares straight line through the last 7 days of hourly values of the
+  figure (disk %, database bytes, Redis used as a % of its maximum). Seven days, not one: a nightly
+  backup that fills and frees space makes a sawtooth that a one-day line would swing on.
+- **Not enough readings**: fewer than 24 hours between the first and the last row holding the
+  figure → "pace: not enough readings yet" (after a wipe and redeploy).
+- **The words**, for the disk and Redis:
+  - rising by 0.1 % a day or more: "+1.4 % a day · full around 3 Jan", where the date is the day
+    the line from the latest value at that slope reaches 100 % (Paris date). Over a year away, the
+    date is left out: "+0.2 % a day".
+  - between −0.1 and +0.1 % a day: "steady"; −0.1 % a day or lower: "falling".
+  - Redis with no maximum (`redisMaxBytes` null or 0) is paced in bytes, like the database.
+- **The database** (no ceiling): "+120 MB a day" (rounded, MB or GB), "steady" under 1 MB a day
+  either way, "falling" below −1 MB a day; never a date.
+- **Where it shows**: the Storage cell of the Overview, a line under its bar (only the disk's
+  pace); and under the titles of the three "Filling up" charts on History. History not read → no
+  pace line on Storage (the round's notes say why), and History says it could not be read.
+- **It never changes a tone**: `tiles`, `general` and `hub` do not read `pace` (ruling 1039).
+
+**E. The History page (layout B, ruling 1041).** A new `#history` section and a "History" link in
+the side menu, after Uptime.
+
+```text
+History                                       7 days · times in Paris
+[■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■]  status strip
+ Fri     Sat     Sun     Mon     Tue     Wed     Thu
+FILLING UP
+┌ Disk ───────────────┐ ┌ Database size ──────┐ ┌ Redis memory ───────┐
+│ 82 % · +3 since     │ │ 4.2 GB · +0.1       │ │ 210 / 512 MB        │
+│ +1.4 % a day ~3 Jan │ │ +120 MB a day       │ │ steady              │
+│ chart               │ │ chart               │ │ chart               │
+└─────────────────────┘ └─────────────────────┘ └─────────────────────┘
+LOAD
+[Connections] [Jobs waiting] [Jobs failed] [Cache hit] [Longest query]
+▸ Show as a table
+```
+
+- **The status strip**: one slot per hour of the 7 days; a slot takes the colour of its hour's
+  worst status, in the page's own colours (`WORD_TONE`: `healthy` green, `warning` orange,
+  `critical` and `unavailable` red, as everywhere else on the page); an hour with no reading is an
+  empty slot. Day names under it.
+- **"Filling up"**: disk, database size, Redis memory, three to a row, wider. **"Load"**:
+  connections in use, jobs waiting, jobs failed, cache hit, longest query, smaller, five to a row.
+  One chart per row on a phone (the page's 440 px fold).
+- **Each chart**: its title; under it the latest hour's value and the change from 24 hours before
+  ("+3 since yesterday"; "—" when there is no reading 24 hours before); the pace on the three
+  "Filling up" charts. Lines point to point, broken at a missing hour. The y-axis tops at the
+  figure's ceiling where it has one (disk 100 %, the connection maximum, Redis's maximum). **A
+  dashed line marks the server's warning limit** (disk, connections, Redis, jobs waiting), where
+  the figure's own tone turns orange — from `history.limits`, none when the limit is `null`.
+- **One hover line across all (ruling 1041)**: pointing at an hour on any chart or on the strip (a
+  tap on a phone) draws one vertical line at that hour on every chart and on the strip; the chart
+  under the pointer shows a tip with the hour (Paris) and its value ("Mon 03:00 · 412 waiting").
+  Leaving clears it. No animation.
+- **For a screen reader and a narrow screen**: each chart has an `aria-label` sentence (the figure,
+  the latest value, the week's highest, and the pace where it has one); "Show as a table"
+  (`<details>`) holds the same hours as rows (hour, status, the ten figures).
+- **No history**: no snapshot, `{ read: 'failed' }`, or no hours → the page says which, and draws
+  no chart.
+
+**F. The one-writer rule.** The type never calls a drawing inside another; fixed words live in the
+HTML; outside a drawing a script sets only class, style, hidden and aria-*. So: the strip is one
+drawing, each chart is one drawing (a plain SVG built with `createElementNS`, as the health ring
+is: the page harness has no `d3`, so a `d3` chart could not be tested there), and the table body
+one drawing. Each
+chart drawing owns its own hover line and tip, created with its SVG. The hovered hour travels
+between them as an event on the `#history` section; each listener moves only the elements its own
+drawing made. Chart titles, group headings and "Show as a table" are HTML.
+
+**G. Docs.** `ARCHITECTURE.md` §17.8: "The health reads" gains `health-history`, and its sentence
+"Alert settings are not on the door: they list email addresses" becomes: only the eight limit
+numbers cross the door, in `health-history`, never the addresses (ruling 1043);
+`docs/OPS_AGENT.md`'s route table; the rulings register gains 1028 and 1039 to 1043.
+
+### My calls (slice 4)
+
+1. **The door reads the raw samples; the builder buckets** (the operator's choice of approach,
+   ruling 1042); the door stays a copy of the console's read, with no second meaning of "worst".
+2. **Hours in UTC**, labelled in Paris time on the page: a Paris hour across the October change is
+   two UTC hours, which the bucket must not merge.
+3. **No hours parameter on the door**: always the retention window. Fewer inputs to validate.
+4. **The pace is a page calc, not a snapshot field**: the snapshot holds what was read, the page
+   what it means (as with the tones). The builder's tests and the page's both run on the same rows.
+5. **A 7-day straight line, with a 24-hour floor and ±0.1 % a day (±1 MB a day for the database)
+   for "steady"**: the reasons are in D. The thresholds are mine to tune after a real week.
+6. **The door also hands over the server's limits** (masked to the eight numbers), so the dashed
+   line sits where the tone really turns, even after the operator changes a setting in the console.
+   The alert recipients never cross the door. The operator allowed it (ruling 1043).
+7. **The two ceilings take the hour's last reading**, not a worst: a ceiling has no "worse" side.
+8. **History is not in the health ring and has no tone of its own**: the hub stays the one verdict.
+9. **Plain SVG, not `d3`** (F): testable in the harness, no new dependency, as the ring.
+10. **The hour's worst status follows the server's order** (C), and the strip the page's colours
+    (E): one meaning of "worst", one meaning of each colour.
+11. **Paging by key, not by offset** (A): a prune between two pages cannot skip a reading.
+12. **No cap on the door's volume**: the check interval can be set as low as 1 minute, about
+    10,000 readings (some 3 MB) in one daily read; that is still one read a day, and the hours
+    the script keeps stay 168.
+
+### Left to the builder (slice 4)
+
+- The exact sizes, tick marks and axis labels of the charts, inside the existing tokens of `mc.css`
+  (light and dark).
+- How the hover event is named and carried, within F.
+- The table's number formatting (the cells' own formatting where one exists).
+
+### After the build and the review (slice 4)
+
+- **The door rewrites each time as ISO in Z form.** PostgREST writes `timestamptz` as `+00:00`; a
+  pattern that wanted `Z` would have read every reading's time as missing in production.
+- **The week ends when the run read it** (`since` + 7 days, the hour it falls in), not at the last
+  reading: the review found that a monitor stopped on Tuesday and read on Thursday showed no gap at
+  the end and still said "now 79.8 %". "Now" is the hour the run read in, or the one before when
+  that hour holds no reading yet; an older value is no "now" ("—").
+- **A tap shows the hour on a phone**, and stays when the finger lifts; a mouse clears it on leaving.
+- **Storage's pace line empties itself, never `hidden`, and no CSS hides it**: a drawing under
+  `hidden` is never called again, so a hidden line would never come back.
+- **A figure with no reading all week has no pace** (not "not enough readings yet"); Redis is paced
+  against the last maximum read, as its chart is.
+- **A chart's top leaves room for its limit**: jobs waiting peaking at 412 under a limit of 500 had
+  its dashed line clamped to the edge. A change that rounds to nothing reads `+0.0`, never `−0.0`.
+- **The chart grids fit by card width** (240 px Filling up, 140 px Load), not by the page's folds:
+  the page's container is wider than this column, and at 1100 px five Load cards were cramped.
+- **The table is newest first**, drawn by the page's one `table()` helper from a `historyTable`
+  calc.
+- Left as they are, for the operator to weigh: with no history the charts' wrapper is `hidden` (as
+  the page hides whole pages), so a failed run followed by a good one relies on the type drawing on
+  reveal, as it does for a page; the series read stops on a short page, so a PostgREST cap set
+  below 1,000 would cut it silently; the oldest partial hour can fall outside the 168 slots; the
+  October duplicate 02:00 hour reads twice with no zone mark.
+
+### Verification (slice 4)
+
+- `runtime-health-samples.service.test.ts`: 2,300 rows over three pages come back whole and in
+  `sampled_at` order; each page's `id` filter, its order and limit, and the select string are
+  asserted (the mocks ignore them otherwise); rows pruned between two pages skip nothing still
+  kept; a page error throws.
+- `mask.test.ts`: `maskHealthHistory` passes only named fields; an odd status reads `unavailable`,
+  a bad number `null`; a settings object with recipients and `enabled` gives `limits` with the
+  eight numbers only.
+- The door's walls, `ops-skill-act.test.mjs`, `ops-skill.test.mjs` (round list: a new file if the
+  400-line cap bites).
+- A new `scripts/ops-skill-dashboard-history.test.mjs` (the snapshot): buckets by UTC hour across
+  the October change, worst per figure (lowest cache hit), the two ceilings' last reading, the
+  status order, an all-null figure is `null`, a gap hour has no row, a missing file is
+  `{ read: 'failed' }`, an unknown door field does not pass.
+- A new `scripts/ops-skill-dashboard-pace.test.mjs` (the calc, in the page's vm): rising with a
+  date, a date over a year away left out, steady, falling, under 24 hours, Redis with no maximum,
+  the database's MB and GB, the sawtooth week that is steady over 7 days; `tiles`, `general` and
+  `hub` unchanged by a fast-rising disk under the limits (ruling 1039).
+- A new `scripts/ops-skill-dashboard-history-page.test.mjs` (the page, through the shared harness):
+  the strip's slots and colours with an empty slot for a gap; the two groups and their order; a
+  chart's line broken at a gap; the dashed limit line, none with a `null` limit; "since yesterday";
+  the pace under the three "Filling up" titles and on Storage; the hover line on every chart and
+  the strip, and its clearing; the `aria-label` sentences; the table's rows; the no-history
+  sentences; no drawing inside another, each stored empty or with a dash.
+- Each test seen red with its guard removed, the same number of tests collected.
+- Local render at 1440, 1100 and 420 px (dark) and 1440 px (light) from a fixture week.
+- Live, after the operator's production deploy: one `daily` run; `health-history.json` read `200`;
+  `#history` draws 7 days; Storage shows its pace.
+- Done 2026-12-18: `runtime-health-samples.service.test.ts` (key paging, 5 new tests),
+  `mask-health-history.test.ts` (6), the controller and route walls,
+  `scripts/ops-skill-dashboard-history.test.mjs` (the hours, 14),
+  `scripts/ops-skill-dashboard-pace.test.mjs` (the calcs, 17) and
+  `scripts/ops-skill-dashboard-history-page.test.mjs` (the page, 14). Every guard broken in turn
+  turned its test red (API 11, snapshot 7, calcs 10, page 11, review fixes 7). A local render at
+  1440, 1100 and 420 px (dark) and 1440 px (light): no error, no overflow at 420 px, the hover
+  across nine lines, the tip "Mon 04:00 · 412 waiting".

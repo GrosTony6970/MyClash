@@ -6,6 +6,11 @@ import type {
   BackupOperationStatus,
   BackupStatusDto,
 } from '../admin/dto/admin-backups.dto';
+import type {
+  MetricStatus,
+  RuntimeHealthAlertSettings,
+  RuntimeHealthSeriesResponseDto,
+} from '../admin/dto/runtime-health.dto';
 import type { SystemVersionsResponseDto } from '../admin/dto/system-versions.dto';
 import { RUNTIME_HEALTH_TIMEOUT } from '@myclash/types';
 
@@ -255,6 +260,87 @@ export function maskActionResult(
     exitCode: typeof result.exitCode === 'number' ? result.exitCode : null,
     timedOut: result.timedOut === true,
     scheduled: result.scheduled === true,
+  };
+}
+
+/** The eight numbers of the alert settings the door may pass (ruling 1043). */
+const HISTORY_LIMITS = [
+  'diskWarnPct',
+  'diskCritPct',
+  'connWarnPct',
+  'connCritPct',
+  'redisWarnPct',
+  'redisCritPct',
+  'queueBacklogWarn',
+  'queueBacklogCrit',
+] as const;
+type HistoryLimit = (typeof HISTORY_LIMITS)[number];
+const METRIC_STATUSES: ReadonlySet<string> = new Set([
+  'healthy',
+  'warning',
+  'critical',
+  'unavailable',
+]);
+
+/** The door's history read (ops dashboard slice 4): the readings by name, and eight limits. */
+export interface AgentHealthHistoryDto {
+  since: string | null;
+  samples: {
+    sampledAt: string | null;
+    overall: MetricStatus;
+    connInUse: number | null;
+    connMax: number | null;
+    dbSizeBytes: number | null;
+    longestQuerySeconds: number | null;
+    cacheHitRatio: number | null;
+    redisUsedBytes: number | null;
+    redisMaxBytes: number | null;
+    queueWaiting: number | null;
+    queueFailed: number | null;
+    diskUsePct: number | null;
+  }[];
+  limits: Record<HistoryLimit, number | null>;
+}
+
+/** Any time Date can read, as ISO in Z form: PostgREST writes `+00:00`, never `Z`. */
+const isoTime = (value: unknown): string | null => {
+  const t = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+};
+
+/**
+ * The monitor's readings of the last 7 days for the dashboard's History, copied field by field.
+ * Of the alert settings only the eight limit numbers pass (ruling 1043): the settings also list
+ * who receives the alerts, and those addresses never cross the door.
+ */
+export function maskHealthHistory(
+  series: RuntimeHealthSeriesResponseDto,
+  settings: RuntimeHealthAlertSettings,
+): AgentHealthHistoryDto {
+  const s = settings as unknown as Record<string, unknown>;
+  const limits = Object.fromEntries(HISTORY_LIMITS.map((k) => [k, amount(s[k])])) as Record<
+    HistoryLimit,
+    number | null
+  >;
+  return {
+    since: isoTime(series.since),
+    samples: asList(series.samples).map((r) => ({
+      sampledAt: isoTime(r['sampledAt']),
+      overall: (METRIC_STATUSES.has(r['overall'] as string)
+        ? r['overall']
+        : 'unavailable') as MetricStatus,
+      connInUse: amount(r['connInUse']),
+      connMax: amount(r['connMax']),
+      dbSizeBytes: amount(r['dbSizeBytes']),
+      longestQuerySeconds: amount(r['longestQuerySeconds']),
+      cacheHitRatio: amount(r['cacheHitRatio']),
+      redisUsedBytes: amount(r['redisUsedBytes']),
+      redisMaxBytes: amount(r['redisMaxBytes']),
+      queueWaiting: amount(r['queueWaiting']),
+      queueFailed: amount(r['queueFailed']),
+      diskUsePct: amount(r['diskUsePct']),
+    })),
+    limits,
   };
 }
 
