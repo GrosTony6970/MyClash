@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { inListChunks } from '../../common/postgrest-in-list';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
+import { lastRoundSeats } from '../phases/last-round-pool';
 import { boutsFoughtBy, type FoughtBout } from '../teams/fought-bouts';
 import type { LiveSeat } from '../teams/team-roster-read';
 
@@ -73,16 +74,14 @@ function notRead(what: string) {
 async function teamPoolNames(db: SupabaseClient, teamIds: string[]): Promise<Map<string, string>> {
   const names = new Map<string, string>();
   for (const piece of inListChunks(teamIds)) {
+    // The Pool of the last pool round the team sits in (ruling 1427), as a Fighter's card reads it.
     const { data, error } = await db
       .from('pool_members')
-      .select('team_id, pools ( name )')
+      .select('team_id, pools ( name, tier, phases ( round ) )')
       .in('team_id', piece);
     if (error) throw new Error(`My events: Pools not read: ${error.message}`);
-    for (const row of (data ?? []) as Array<{ team_id: string; pools: unknown }>) {
-      const pool = (Array.isArray(row.pools) ? row.pools[0] : row.pools) as {
-        name?: string;
-      } | null;
-      if (pool?.name) names.set(row.team_id, pool.name);
+    for (const [teamId, seat] of lastRoundSeats(data ?? [], 'team_id')) {
+      if (seat.name) names.set(teamId, seat.name);
     }
   }
   return names;

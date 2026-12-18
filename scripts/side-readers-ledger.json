@@ -237,9 +237,9 @@
       "why": "\"my events\": an entry is a Registration or a live seat on a team (`readMySeats` in `my-team-seats.ts`, the team's Pool by `team_id`), each flagging its Tournament (`addTournaments`; `registrationId` only for a Registration, `team` for a seat); her bout counts select both kinds of side, find her bouts by her Registrations and her live teams in one paged read (`ownBoutsFilter`) and count each by side key (`sidesOf`, `ownSidesOf`), a finished team bout by `boutsFoughtBy` (`my-team-seats.ts`) instead; a Registration's Pool is read by `registration_id`"
     },
     "apps/api/src/modules/notifications/event-handlers/pool-round-notice.ts": {
-      "verdict": "individual-only",
+      "verdict": "side-key",
       "hits": 9,
-      "why": "S2 part 2: the message at the draw of a pool round finds each Fighter's first bout by its two Registrations, for its piste and time; pool rounds are for individual Tournaments only (`tournaments_team_format`, 0322)"
+      "why": "the message at the draw of a pool round reads each seat and each bout side by side key (`sideKey` over a Registration and a team) for its first bout's piste and time; a team Tournament's line goes to every live member of the team with an account (`teamAudienceOf`, slice 6, ruling 1434)"
     },
     "apps/api/src/modules/notifications/event-handlers/swiss-round-context.ts": {
       "verdict": "individual-only",

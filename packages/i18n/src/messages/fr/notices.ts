@@ -73,6 +73,13 @@ export const notices = {
     goOnWhen: 'Vous passez au tour de poules {round} : {pool}, {when}.',
     goOnOnWhen: 'Vous passez au tour de poules {round} : {pool}, {piste}, {when}.',
     over: 'Le tour de poules {before} est terminé : vous êtes {place} sur {count}.',
+    teamGoOn: 'Votre équipe {team} passe au tour de poules {round} : {pool}.',
+    teamGoOnOn: 'Votre équipe {team} passe au tour de poules {round} : {pool}, {piste}.',
+    teamGoOnWhen: 'Votre équipe {team} passe au tour de poules {round} : {pool}, {when}.',
+    teamGoOnOnWhen:
+      'Votre équipe {team} passe au tour de poules {round} : {pool}, {piste}, {when}.',
+    teamOver:
+      'Le tour de poules {before} est terminé : votre équipe {team} est {place} sur {count}.',
     poolUpper: '{pool} (niveau supérieur)',
     poolLower: '{pool} (niveau inférieur)',
   },

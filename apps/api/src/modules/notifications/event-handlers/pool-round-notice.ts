@@ -7,7 +7,10 @@ import type {
   NotificationSchedulerService,
   ScheduledNotificationJob,
 } from '../../../workers/notification-scheduler.worker';
+import { sideKey } from '@myclash/types/side-key';
+import { storedKind } from '../../events/tournament-kind';
 import { outSinceByEntrantOf } from '../../phases/out-entrants';
+import { teamAudienceOf, type Audience, type Recipient } from './pool-round-team-contacts';
 import type { RankingAfter } from '../../pool-standings/pool-rounds.service';
 import { goOnTo, poolRound, roundOver } from '../notice-texts/pool-round-texts';
 import { sessionWhen } from '../notice-texts/session-when';
@@ -38,6 +41,7 @@ interface RoundRow {
     name: string;
     slug?: string | null;
     status?: string | null;
+    entrant_kind?: string | null;
     events?: {
       slug?: string | null;
       status?: string | null;
@@ -50,16 +54,21 @@ interface RoundRow {
 interface PoolRow {
   name: string;
   tier: PoolTier | null;
-  pool_members: Array<{ registration_id: string | null }> | null;
+  pool_members: Array<{ registration_id: string | null; team_id: string | null }> | null;
   matches: Array<{
     red_registration_id: string | null;
     blue_registration_id: string | null;
+    red_team_id: string | null;
+    blue_team_id: string | null;
     scheduled_at: string | null;
     lices: { name?: string | null } | null;
   }> | null;
 }
 
-/** Who sits where in a round, by Registration: read before a new draw, and after each. */
+/**
+ * Who sits where in a round, by side key (a Registration, or a team: ruling 1434): read before a
+ * new draw, and after each.
+ */
 export async function seatWordsOf(
   db: SupabaseClient,
   phaseId: string,
@@ -67,16 +76,21 @@ export async function seatWordsOf(
   const { data, error } = await db
     .from('pools')
     .select(
-      'name, tier, pool_members(registration_id), matches(red_registration_id, blue_registration_id, scheduled_at, lices(name))',
+      'name, tier, pool_members(registration_id, team_id), matches(red_registration_id, blue_registration_id, red_team_id, blue_team_id, scheduled_at, lices(name))',
     )
     .eq('phase_id', phaseId);
   if (error) throw databaseFailed('the read of pools', error);
   const seats = new Map<string, SeatWords>();
   for (const pool of (data ?? []) as unknown as PoolRow[]) {
-    for (const { registration_id: id } of pool.pool_members ?? []) {
+    for (const seat of pool.pool_members ?? []) {
+      const id = sideKey(seat.registration_id, seat.team_id);
       if (!id) continue;
       const first = (pool.matches ?? [])
-        .filter((bout) => bout.red_registration_id === id || bout.blue_registration_id === id)
+        .filter(
+          (bout) =>
+            sideKey(bout.red_registration_id, bout.red_team_id) === id ||
+            sideKey(bout.blue_registration_id, bout.blue_team_id) === id,
+        )
         .sort((a, b) => (a.scheduled_at ?? '￿').localeCompare(b.scheduled_at ?? '￿'))[0];
       seats.set(id, {
         pool: pool.name,
@@ -117,35 +131,35 @@ export async function tellRoundDrawn(
     return;
   }
   const number = (round.round ?? 1) as PoolRound;
-  const [now, after, out] = await Promise.all([
+  const kind = storedKind(tournament.entrant_kind);
+  // A team Tournament tells each member of a team, a Reserve too (ruling 1434).
+  const [now, after, out, teams] = await Promise.all([
     seatWordsOf(deps.db, phaseId),
     deps.rankingAfter(tournament.id, (number - 1) as PoolRound),
-    outSinceByEntrantOf(deps.db, tournament.id, 'individual'),
+    outSinceByEntrantOf(deps.db, tournament.id, kind),
+    kind === 'team' ? teamAudienceOf(deps.db, tournament.id) : Promise.resolve(null),
   ]);
-  const lines = linesOf(number, { now, after, out, before }, tournament.events?.timezone);
+  const seen = { now, after, out, before };
+  const lines = linesOf(number, seen, tournament.events?.timezone, teams?.names ?? null);
   if (lines.size === 0) return;
 
-  const contacts = await contactsOf(deps.db, [...lines.keys()]);
+  const audience = teams ?? (await registrationAudienceOf(deps.db, [...lines.keys()]));
   const page =
     tournament.events?.slug && tournament.slug
       ? `/e/${tournament.events.slug}/t/${tournament.slug}`
       : null;
-  const jobs: ScheduledNotificationJob[] = [...lines].flatMap(([id, line]) => {
-    const contact = contacts.get(id);
-    if (!contact?.userId) return [];
-    return [
-      {
-        kind: 'pool_round_drawn' as const,
-        entityId: phaseId,
-        userId: contact.userId,
-        ...poolRound(tournament.name, number),
-        body: line.body,
-        url: page ? `${page}${line.anchor}` : '/notifications',
-        email: contact.email,
-        preference: 'swiss_round_published' as const,
-      },
-    ];
-  });
+  const jobs: ScheduledNotificationJob[] = [...lines].flatMap(([id, line]) =>
+    (audience.to.get(id) ?? []).map((recipient: Recipient) => ({
+      kind: 'pool_round_drawn' as const,
+      entityId: phaseId,
+      userId: recipient.userId,
+      ...poolRound(tournament.name, number),
+      body: line.body,
+      url: page ? `${page}${line.anchor}` : '/notifications',
+      email: recipient.email,
+      preference: 'swiss_round_published' as const,
+    })),
+  );
   if (jobs.length === 0) return;
   await deps.scheduler.sendImmediateBulk(jobs, { replace: before !== null });
   logger.log(`pool_round_drawn phase=${phaseId} recipients=${jobs.length}`);
@@ -161,20 +175,23 @@ function linesOf(
     before: ReadonlyMap<string, SeatWords> | null;
   },
   zone: string | null | undefined,
+  teamNames: ReadonlyMap<string, string> | null,
 ): Map<string, { body: string; anchor: string }> {
   const { now, after, out, before } = seen;
+  // A team's members hear its name; a Fighter hears "you".
+  const teamOf = (id: string) => (teamNames ? (teamNames.get(id) ?? '') : null);
   const lines = new Map<string, { body: string; anchor: string }>();
   for (const [id, seat] of now) {
     if (out.has(id) || sameSeat(before?.get(id), seat)) continue;
     const when = sessionWhen(seat.at, zone);
-    lines.set(id, { body: goOnTo(number, { ...seat, when }), anchor: '#pools' });
+    lines.set(id, { body: goOnTo(number, { ...seat, when }, teamOf(id)), anchor: '#pools' });
   }
   for (const row of after.rows) {
     const id = row.entrantId;
     if (now.has(id) || out.has(id) || row.lastRound !== number - 1) continue;
     // A new draw tells only those it took out.
     if (before && !before.has(id)) continue;
-    const body = roundOver(number - 1, row.rank, after.rows.length);
+    const body = roundOver(number - 1, row.rank, after.rows.length, teamOf(id));
     lines.set(id, { body, anchor: '#standings' });
   }
   return lines;
@@ -195,12 +212,26 @@ async function roundOf(db: SupabaseClient, phaseId: string): Promise<RoundRow | 
   const { data, error } = await db
     .from('phases')
     .select(
-      'round, tournaments(id, name, slug, status, events(slug, status, event_kind, timezone))',
+      'round, tournaments(id, name, slug, status, entrant_kind, events(slug, status, event_kind, timezone))',
     )
     .eq('id', phaseId)
     .maybeSingle();
   if (error) throw databaseFailed('the read of phases', error);
   return data as unknown as RoundRow | null;
+}
+
+/** An individual Tournament's audience: each Registration's account; one with none is told nothing. */
+async function registrationAudienceOf(db: SupabaseClient, ids: string[]): Promise<Audience> {
+  const contacts = await contactsOf(db, ids);
+  return {
+    names: null,
+    to: new Map(
+      [...contacts].map(([id, contact]) => [
+        id,
+        contact.userId ? [{ userId: contact.userId, email: contact.email }] : [],
+      ]),
+    ),
+  };
 }
 
 /** Each Registration's account and email; one with no account is told nothing. */

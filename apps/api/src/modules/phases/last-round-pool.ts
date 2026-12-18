@@ -18,12 +18,16 @@ type Row = Record<string, unknown>;
 const one = (value: unknown): Row | null =>
   ((Array.isArray(value) ? value[0] : value) as Row | null | undefined) ?? null;
 
-export function lastRoundSeats(rows: readonly Row[]): Map<string, LastRoundSeat> {
+/** `key`: the seat's column the map is keyed by; a team's seat (`team_id`) since ruling 1427. */
+export function lastRoundSeats(
+  rows: readonly Row[],
+  key: 'registration_id' | 'team_id' = 'registration_id',
+): Map<string, LastRoundSeat> {
   const best = new Map<string, LastRoundSeat & { round: number }>();
   for (const row of rows) {
     const pool = one(row['pools']);
     const round = (one(pool?.['phases'])?.['round'] as number | null | undefined) ?? 1;
-    const id = String(row['registration_id']);
+    const id = String(row[key]);
     const held = best.get(id);
     if (!held || round > held.round) {
       best.set(id, {

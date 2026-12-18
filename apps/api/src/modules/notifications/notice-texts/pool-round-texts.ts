@@ -29,22 +29,45 @@ const POOL_IN_TIER = {
   lower: 'notices.poolRound.poolLower',
 } as const;
 
-/** "You go on to pool round 2: Pool 5, Piste 1, Sat 19 Dec, 13:30", with what is known. */
-export function goOnTo(round: number, seat: SeatLine): string {
+/** The four seat sentences, a Fighter's and a team member's (ruling 1434), each a whole key. */
+const GO_ON = {
+  fighter: {
+    onWhen: 'notices.poolRound.goOnOnWhen',
+    on: 'notices.poolRound.goOnOn',
+    when: 'notices.poolRound.goOnWhen',
+    bare: 'notices.poolRound.goOn',
+  },
+  team: {
+    onWhen: 'notices.poolRound.teamGoOnOnWhen',
+    on: 'notices.poolRound.teamGoOnOn',
+    when: 'notices.poolRound.teamGoOnWhen',
+    bare: 'notices.poolRound.teamGoOn',
+  },
+} as const;
+
+/**
+ * "You go on to pool round 2: Pool 5, Piste 1, Sat 19 Dec, 13:30", with what is known. `team`: the
+ * team's name, to each member of a team ("Your team Lyon goes on…").
+ */
+export function goOnTo(round: number, seat: SeatLine, team: string | null = null): string {
   const pool = seat.tier ? inEachLanguage(POOL_IN_TIER[seat.tier], { pool: seat.pool }) : seat.pool;
-  const values = { round, pool };
+  const keys = team === null ? GO_ON.fighter : GO_ON.team;
+  const values = { round, pool, ...(team === null ? {} : { team }) };
   if (seat.piste && seat.when) {
-    return bilingual('notices.poolRound.goOnOnWhen', {
-      ...values,
-      piste: seat.piste,
-      when: seat.when,
-    });
+    return bilingual(keys.onWhen, { ...values, piste: seat.piste, when: seat.when });
   }
-  if (seat.piste) return bilingual('notices.poolRound.goOnOn', { ...values, piste: seat.piste });
-  if (seat.when) return bilingual('notices.poolRound.goOnWhen', { ...values, when: seat.when });
-  return bilingual('notices.poolRound.goOn', values);
+  if (seat.piste) return bilingual(keys.on, { ...values, piste: seat.piste });
+  if (seat.when) return bilingual(keys.when, { ...values, when: seat.when });
+  return bilingual(keys.bare, values);
 }
 
-/** "Pool round 1 is over: you are 9 of 24", to one who did not go on. */
-export const roundOver = (before: number, place: number, count: number): string =>
-  bilingual('notices.poolRound.over', { before, place, count });
+/** "Pool round 1 is over: you are 9 of 24", to one who did not go on; `team`: to its members. */
+export const roundOver = (
+  before: number,
+  place: number,
+  count: number,
+  team: string | null = null,
+): string =>
+  team === null
+    ? bilingual('notices.poolRound.over', { before, place, count })
+    : bilingual('notices.poolRound.teamOver', { before, place, count, team });

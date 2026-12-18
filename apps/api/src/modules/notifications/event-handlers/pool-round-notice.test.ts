@@ -42,6 +42,25 @@ const pool = (name: string, ids: string[], bouts: SupabaseRow[], tier: string | 
   matches: bouts,
 });
 
+/** The round's phase, with its Tournament and Event as the message reads them. */
+const roundRow = (eventStatus: string, eventKind: string, round: number) => ({
+  id: 'r2',
+  round,
+  tournaments: {
+    id: T,
+    name: 'Longsword',
+    slug: 'longsword',
+    status: 'published',
+    entrant_kind: 'individual',
+    events: {
+      slug: 'winter-games',
+      status: eventStatus,
+      event_kind: eventKind,
+      timezone: 'Europe/Paris',
+    },
+  },
+});
+
 /** The round's phase, its Pools, and the Registrations; `out` withdrawn; `tiered`: 5 Upper, 6 Lower. */
 function tables(
   eventStatus: string,
@@ -51,26 +70,7 @@ function tables(
   tiered: boolean,
 ) {
   return {
-    phases: {
-      rows: [
-        {
-          id: 'r2',
-          round,
-          tournaments: {
-            id: T,
-            name: 'Longsword',
-            slug: 'longsword',
-            status: 'published',
-            events: {
-              slug: 'winter-games',
-              status: eventStatus,
-              event_kind: eventKind,
-              timezone: 'Europe/Paris',
-            },
-          },
-        },
-      ],
-    },
+    phases: { rows: [roundRow(eventStatus, eventKind, round)] },
     pools: {
       rows: [
         pool(

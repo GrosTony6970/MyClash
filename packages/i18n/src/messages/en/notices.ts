@@ -79,6 +79,12 @@ export const notices = {
     goOnWhen: 'You go on to pool round {round}: {pool}, {when}.',
     goOnOnWhen: 'You go on to pool round {round}: {pool}, {piste}, {when}.',
     over: 'Pool round {before} is over: you are {place} of {count}.',
+    // To each member of a team of a team Tournament (ruling 1434).
+    teamGoOn: 'Your team {team} goes on to pool round {round}: {pool}.',
+    teamGoOnOn: 'Your team {team} goes on to pool round {round}: {pool}, {piste}.',
+    teamGoOnWhen: 'Your team {team} goes on to pool round {round}: {pool}, {when}.',
+    teamGoOnOnWhen: 'Your team {team} goes on to pool round {round}: {pool}, {piste}, {when}.',
+    teamOver: 'Pool round {before} is over: your team {team} is {place} of {count}.',
     // A Pool of a round with levels (S2 part 3).
     poolUpper: '{pool} (Upper)',
     poolLower: '{pool} (Lower)',
