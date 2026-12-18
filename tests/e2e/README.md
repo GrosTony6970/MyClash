@@ -1922,6 +1922,7 @@ Tournament of two pool rounds (slice 6, rulings 1427 to 1436) on an Event of its
 | 2    | the Pools page's round 2: "Teams going on", no club box; one Pool drawn "At random"               |
 | 3    | its six bouts name seeds 1 to 4 (the cut), never a Registration                                   |
 | 4    | round 2 fought; the bracket of four seeded from the last round (1-4, 2-3); seed 1 is the champion |
+| 5    | the public Pools tab: round 2's Pool names seeds 1 to 4, and none of the four that went home      |
 
 ## Team pool levels (opt-in)
 

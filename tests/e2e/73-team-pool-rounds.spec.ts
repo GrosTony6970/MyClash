@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { runContext } from './_context';
 import { apiFor } from './_api';
 import { publishTournamentAndEvent } from './_tournament';
@@ -20,16 +20,20 @@ import {
  * page the organiser asks one Pool for round 2 and draws it at random: the Pool holds those four
  * teams and its six bouts name teams, never a Registration.
  * Round 2 is fought; the bracket of four is seeded from the ranking after round 2 (the last
- * round's card), so semi-finals 1-4 and 2-3 again, and the lower seed wins to the end.
+ * round's card), so semi-finals 1-4 and 2-3 again, and the lower seed wins to the end. On the
+ * public page, the Pools tab shows round 2's Pool with the four teams that went on.
  *
  * What only a whole run reaches: 0327's round writer seating teams on the real database, the
  * Pools page sending "At random" with no club box, the round 2 team bouts scored by the ruleset
- * engine like round 1's, and the bracket fill reading the last round by team.
+ * engine like round 1's, the bracket fill reading the last round by team, and the public page
+ * reading a later round's seats by team.
  */
 const TEAM_TOURNAMENT = ['1', 'true', 'yes'].includes(
   (process.env.E2E_TEAM_TOURNAMENT ?? '').toLowerCase(),
 );
 const CLEANUP = ['1', 'true', 'yes'].includes((process.env.E2E_CLEANUP ?? '').toLowerCase());
+/** The deployed web-public host, as in `49-team-tournament.spec.ts`. */
+const publicBase = (process.env.E2E_PUBLIC_URL ?? 'https://app.myclash.fr').replace(/\/$/, '');
 const NAMES = ['Lyon', 'Paris', 'Nice', 'Metz', 'Caen', 'Brest', 'Lille', 'Tours'];
 const FOUR_GO_ON = {
   start: 'pools',
@@ -43,6 +47,23 @@ const FOUR_GO_ON = {
 
 let createdEventId: string | null = null;
 
+/**
+ * The public Pools tab: one Pool holds Lyon and Paris (round 1 parted them), and it is round 2's,
+ * with the four teams that went on and none of the four that went home.
+ */
+async function roundTwoInPublic(page: Page, eventSlug: string, tournamentSlug: string) {
+  await page.goto(`${publicBase}/e/${eventSlug}/t/${tournamentSlug}#pools`, {
+    waitUntil: 'domcontentloaded',
+  });
+  const roundTwo = page
+    .locator('a[id^="poollist-pool-"]')
+    .filter({ hasText: 'Lyon' })
+    .filter({ hasText: 'Paris' });
+  await expect(roundTwo).toHaveCount(1, { timeout: 30_000 });
+  for (const name of NAMES.slice(0, 4)) await expect(roundTwo).toContainText(name);
+  for (const name of NAMES.slice(4)) await expect(roundTwo).not.toContainText(name);
+}
+
 test.describe('team pool rounds', () => {
   test.skip(!TEAM_TOURNAMENT, 'set E2E_TEAM_TOURNAMENT=1 to play two pool rounds of teams');
 
@@ -55,7 +76,7 @@ test.describe('team pool rounds', () => {
     const { orgId, orgSlug } = runContext();
     const token = Date.now().toString(36);
 
-    const event = await api.json<{ id: string }>(
+    const event = await api.json<{ id: string; slug: string }>(
       await api.post(`organizations/${orgId}/events`, {
         data: {
           name: `E2E TEST (auto) team rounds — ${token}`,
@@ -117,6 +138,8 @@ test.describe('team pool rounds', () => {
     const played = await playTeamBracket(api, tournament);
     const final = played.find((slot) => slot.round === 2 && slot.position === 1);
     expect(final?.winnerSideId, 'seed 1 is the champion').toBe(teamIds[0]);
+
+    await roundTwoInPublic(page, event.slug, tournament.slug);
   });
 });
 
