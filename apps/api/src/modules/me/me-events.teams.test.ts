@@ -89,7 +89,8 @@ function withTeams(position: number | null = 2): Tables {
   };
   tables['pool_members'] = {
     rows: [
-      { registration_id: null, team_id: 'team-lyon', pools: { name: 'Pool B' } },
+      // Slice 6 part 2: a team's Pool of a round with levels says its level, as a Fighter's does.
+      { registration_id: null, team_id: 'team-lyon', pools: { name: 'Pool B', tier: 'upper' } },
       {
         registration_id: 'r-sabre',
         team_id: null,
@@ -115,7 +116,7 @@ const MELEE_ENTRY = {
   registered: true,
   registrationId: null,
   poolName: 'Pool B',
-  poolTier: null,
+  poolTier: 'upper',
   swissRoundsCompleted: null,
   swissRoundCount: null,
   seed: null,
@@ -263,7 +264,7 @@ describe('/me/events: her teams’ Pools, and two entries in one Tournament', ()
       // Round 2's seat first: a read that keeps the last row would name round 1's Pool.
       pool_members: {
         rows: [
-          { team_id: 'team-lyon', pools: { name: 'Pool C', tier: null, phases: { round: 2 } } },
+          { team_id: 'team-lyon', pools: { name: 'Pool C', tier: 'lower', phases: { round: 2 } } },
           { team_id: 'team-lyon', pools: { name: 'Pool A', tier: null, phases: { round: 1 } } },
         ],
       },
@@ -271,7 +272,10 @@ describe('/me/events: her teams’ Pools, and two entries in one Tournament', ()
 
     const seats = await readMySeats(supabase.service as never, ['p-pub']);
 
-    expect(seats.find((s) => s.teamId === 'team-lyon')?.poolName).toBe('Pool C');
+    expect(seats.find((s) => s.teamId === 'team-lyon')).toMatchObject({
+      poolName: 'Pool C',
+      poolTier: 'lower',
+    });
     expect(selectsFor(supabase.from, 'pool_members')).toEqual([
       'team_id, pools ( name, tier, phases ( round ) )',
     ]);

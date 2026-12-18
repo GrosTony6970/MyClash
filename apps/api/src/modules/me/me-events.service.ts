@@ -544,7 +544,7 @@ export class MeEventsService {
         registered: Boolean(reg ?? seat),
         registrationId: reg?.id ?? null,
         poolName: (reg ?? seat)?.poolName ?? null,
-        poolTier: reg?.poolTier ?? null,
+        poolTier: (reg ?? seat)?.poolTier ?? null,
         swissRoundsCompleted: swissByTournament.get(t.id)?.completed ?? null,
         swissRoundCount: swissByTournament.get(t.id)?.total ?? null,
         seed: reg?.seed ?? null,

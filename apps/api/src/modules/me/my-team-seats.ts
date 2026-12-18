@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { PoolTier } from '@myclash/types/tournament-format';
 import { inListChunks } from '../../common/postgrest-in-list';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
-import { lastRoundSeats } from '../phases/last-round-pool';
+import { lastRoundSeats, type LastRoundSeat } from '../phases/last-round-pool';
 import { boutsFoughtBy, type FoughtBout } from '../teams/fought-bouts';
 import type { LiveSeat } from '../teams/team-roster-read';
 
@@ -19,6 +20,8 @@ export interface MySeat {
   position: number | null;
   /** Her team's Pool; null while the team sits in none. */
   poolName: string | null;
+  /** Its level, in a round with levels (slice 6 part 2); null otherwise. */
+  poolTier: PoolTier | null;
   /** Whether she is on the team now: only then are its bouts not finished hers (ruling 1189). */
   live: boolean;
   /** How many finished bouts she fought in the Tournament, for any team of it. */
@@ -50,7 +53,8 @@ export async function readMySeats(db: SupabaseClient, personIds: string[]): Prom
     // The team's row comes with the seat (a foreign key); both reads type it nullable.
     teamName: s.teamName ?? '',
     position: s.position,
-    poolName: pools.get(s.teamId) ?? null,
+    poolName: pools.get(s.teamId)?.name ?? null,
+    poolTier: pools.get(s.teamId)?.tier ?? null,
     live: held.has(s.tournamentId),
     fought: fought.filter((bout) => bout.tournamentId === s.tournamentId).length,
   }));
@@ -71,8 +75,11 @@ function notRead(what: string) {
  * 200 ids, so a long list stays inside one request line; a team sits in few Pools, so a piece is
  * not paged.
  */
-async function teamPoolNames(db: SupabaseClient, teamIds: string[]): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
+async function teamPoolNames(
+  db: SupabaseClient,
+  teamIds: string[],
+): Promise<Map<string, LastRoundSeat>> {
+  const names = new Map<string, LastRoundSeat>();
   for (const piece of inListChunks(teamIds)) {
     // The Pool of the last pool round the team sits in (ruling 1427), as a Fighter's card reads it.
     const { data, error } = await db
@@ -81,7 +88,7 @@ async function teamPoolNames(db: SupabaseClient, teamIds: string[]): Promise<Map
       .in('team_id', piece);
     if (error) throw new Error(`My events: Pools not read: ${error.message}`);
     for (const [teamId, seat] of lastRoundSeats(data ?? [], 'team_id')) {
-      if (seat.name) names.set(teamId, seat.name);
+      if (seat.name) names.set(teamId, seat);
     }
   }
   return names;
