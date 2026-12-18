@@ -77,7 +77,7 @@ describe('apply_draft', () => {
 });
 
 describe('reject_draft', () => {
-  it('rejects the draft as shown, through the Reject of MyClash', async () => {
+  it('rejects the draft as shown, through the Reject of MyClash, naming the app', async () => {
     const answer = await rejectDraft(sealDraft(), caller, harness().deps);
 
     expect(answer).toEqual({ result: 'Rejected' });
@@ -86,9 +86,21 @@ describe('reject_draft', () => {
       DRAFT,
       caller.userId,
       { status: 'rejected' },
-      SHOWN,
+      {
+        expectedUpdatedAt: SHOWN,
+        auditExtra: { via: 'mcp', clientId: caller.clientId, clientName: 'Claude' },
+      },
     );
     expect(engineApply).not.toHaveBeenCalled();
+  });
+
+  it("reads the app's name before the reject, outside the write window", async () => {
+    await rejectDraft(sealDraft(), caller, harness().deps);
+
+    expect(getClient).toHaveBeenCalledWith(caller.clientId);
+    expect(getClient.mock.invocationCallOrder[0]!).toBeLessThan(
+      engineReject.mock.invocationCallOrder[0]!,
+    );
   });
 });
 

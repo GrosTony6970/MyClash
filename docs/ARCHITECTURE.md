@@ -8776,8 +8776,9 @@ Then each tool asks what Apply would refuse (call X) and calls `saveDraft`
 
 1. The app's name (`appName`, `tools/connector-app-name.ts`), as in §28.5c.
 2. `createDraftFromAction` with the actions, `source: 'mcp'` and the audit extra (call S). It
-   asks the admin bar again, marks rejected the same person's older open Claude drafts of the same
-   draft type at that Event ("supersede", below), and runs the draft's shape check.
+   asks the admin bar again, runs the draft's shape check and saves the draft. A `ready` draft,
+   once saved, marks rejected the same person's older open Claude drafts of the same draft type at
+   that Event ("supersede", below).
 3. A draft the shape check marks `failed` answers a refusal with its errors ("MyClash cannot use
    this draft: …"), with no confirmation. A `ready` one answers the draft, its status and a
    `'draft'` confirmation sealing the draft, its Event and its `updated_at`.
@@ -8883,25 +8884,37 @@ The races, named (`draft-gate.ts:11-18`):
   the write window); then, one Claude write per Event at a time (`runOnePerEvent`): the Event read
   again by id through the public Event gate (`readableEventById`; gone or hidden = the token
   sentence; over or archived refuses, because `applyDraft` reads no Event status); then
-  `applyDraft` or `updateDraft(…, { status: 'rejected' })`. `apply_draft` reads the draft's words
+  `applyDraft` or `updateDraft(…, { status: 'rejected' }, …)`. `apply_draft` reads the draft's words
   before it applies, so a failed read after the write cannot report a made change as a failure,
   and answers `{ result: 'Done', draft }`; `reject_draft` answers `{ result: 'Rejected' }`.
 - **As shown, or not at all.** Both pass `expectedUpdatedAt`: the draft engine refuses a draft
   changed since it was shown before any claim (`draft_closed`, "This draft changed since it was
   shown. Show it again."), and the reject's write also matches `updated_at`. The page's own Apply
   and Reject pass nothing and behave as before.
-- **The applied audit row** carries `via: 'mcp'`, `clientId` and `clientName` (`auditExtra`). The
-  rejected row stays the page's.
+- **The audit rows name the app.** The applied row and the rejected row carry `via: 'mcp'`,
+  `clientId` and `clientName` (`auditExtra`, the same option on `applyDraft` and `updateDraft`).
+  The fixed fields come last, so an extra field cannot overwrite them. The page passes no extra:
+  its rows are as before.
 - **Refusals are an allow-list.** `draft_closed` and `schedule_collision` pass in their own words
-  at any time. Before the claim (the engine's `onClaimed` hook tells before from after), a 400 is
-  the draft's own check ("MyClash cannot apply this draft: …") and a 403 the admin sentence. After
-  the claim an owner's refusal can name an id (`phases.service.ts`, `registration-authz.ts`), so
-  every other exception is the generic failure. `reject_draft` passes only `draft_closed` and the 403.
-- **Supersede.** A new Claude draft marks rejected the same person's older open `source: 'mcp'`
-  drafts of the same draft type at that Event, each with an audit row (`reason: 'superseded'`), so
-  an expired confirmation never leaves an appliable stale draft behind. A draft that fails its
-  shape check supersedes too. The race accepted: two saves of one type by one person at once both
-  stay open; each still applies once.
+  at any time. The engine's `onClaimed` hook tells before the claim from after it.
+  - Before the claim, a 400 passes ("MyClash cannot apply this draft: …") only when its words hold
+    no uuid (`containsUuidShape`, `common/uuid-shape.ts`). It is mostly the draft's own check, but
+    a schedule draft reaches the placement owner there (`assertPlacementsFit`), and an owner's
+    words can name an id (`phases.service.ts`, `registration-authz.ts`). A 400 with an id is the
+    generic failure. A 403 is the admin sentence.
+  - After the claim, every other throw is an Apply that stopped part-way: some actions may have
+    run, and the engine marked the draft `failed` for good (ruling 997). The answer says so, with
+    no id: "Apply stopped before it finished. Part of it may have run, so this draft cannot be
+    applied again. Check the Event in MyClash, then ask for a new draft." The cause goes to the log
+    (`logFailure`, as a tool's failure does).
+  - `reject_draft` passes only `draft_closed` and the 403.
+- **Supersede.** A new Claude draft, once saved and `ready`, marks rejected the same person's older
+  open `source: 'mcp'` drafts of the same draft type at that Event, itself excluded by id. Each gets
+  an audit row (`reason: 'superseded'`, and the app, as the save's). So an expired confirmation
+  never leaves an appliable stale draft behind. A draft that fails its shape check, or a save that
+  fails, gives the person nothing to answer, so it leaves the older drafts open. The race accepted:
+  two saves of one type by one person at once each save, then each may reject the other; a "yes"
+  to a rejected one refuses as closed, and the person asks again.
 - **Annotations:** `apply_draft` is `destructiveHint: true`, `reject_draft` `false`; both
   `readOnlyHint: false`, so read-only mode refuses them (ruling 985).
 

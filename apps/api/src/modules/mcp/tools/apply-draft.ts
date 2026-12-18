@@ -11,16 +11,18 @@
  * Event status), and the draft engine's own Apply or Reject, which ask the admin bar, a closed
  * draft and a draft changed since it was shown again.
  *
- * Refusals are an allow-list (design §4b). The draft's own checks before the claim speak in our
- * words; an owner's refusal after the claim can name an id, so it is the generic failure.
+ * Refusals are an allow-list (design §4b). Before the claim, a 400 speaks in its own words when
+ * they name no id; after it, any throw but the engine's two conflicts is an Apply that stopped
+ * part-way, and says so (ruling 997).
  */
 import type { ReadableDraftAction } from '@myclash/types';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { isOver } from '../../../common/live-status';
+import { containsUuidShape } from '../../../common/uuid-shape';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { appName } from './connector-app-name';
-import { answer, confirmation, isRefusal, type McpRefusal } from './mcp-answer';
+import { answer, confirmation, isRefusal, logFailure, type McpRefusal } from './mcp-answer';
 import { runOnePerEvent } from './one-write-per-event';
 import { readableEventById, type McpEvent } from './readable-event';
 import { maintenanceRefusal } from './referee-write-gate';
@@ -46,15 +48,30 @@ function adminRefusal(error: unknown, event: McpEvent): McpRefusal | null {
 }
 
 /**
+ * A throw after the claim: some actions may have run, and the engine marked the draft failed,
+ * closed for good (ruling 997). The person learns that, not the cause, which can name an id.
+ */
+const STOPPED: McpRefusal = {
+  refusal:
+    'Apply stopped before it finished. Part of it may have run, so this draft cannot be applied ' +
+    'again. Check the Event in MyClash, then ask for a new draft.',
+};
+
+/**
  * The words of an Apply's refusal the person may read, or null: the caller then throws, and the
- * person gets the generic failure. `claimed`: the claim had landed when it was thrown, so the
- * refusal may be an owner's, and an owner's words can name an id (`phases.service.ts`,
- * `registration-authz.ts`). Before it, a 400 is one of the draft's own checks, in our words.
+ * person gets the generic failure. `claimed`: the claim had landed when it was thrown (`STOPPED`).
+ * Before it, a 400 is mostly one of the draft's own checks, but a schedule draft reaches owner code
+ * there too (`assertPlacementsFit`), and an owner's words can name an id (`phases.service.ts`,
+ * `registration-authz.ts`): a 400 passes only when its words hold no id.
  */
 function applyRefusal(error: unknown, event: McpEvent, claimed: boolean): McpRefusal | null {
   const conflict = ourConflict(error);
-  if (conflict || claimed) return conflict;
-  if (error instanceof BadRequestException) {
+  if (conflict) return conflict;
+  if (claimed) {
+    logFailure('apply_draft', error);
+    return STOPPED;
+  }
+  if (error instanceof BadRequestException && !containsUuidShape(error.message)) {
     return { refusal: `MyClash cannot apply this draft: ${error.message}` };
   }
   return adminRefusal(error, event);
@@ -132,6 +149,7 @@ export async function rejectDraft(
 ): Promise<{ result: 'Rejected' } | McpRefusal> {
   const token = await openDraftToken(confirmation, caller, deps);
   if (isRefusal(token)) return token;
+  const clientName = await appName(deps, caller.clientId);
   return runOnePerEvent(token.eventId, async () => {
     const event = await openEvent(token, caller, deps);
     if (isRefusal(event)) return event;
@@ -141,7 +159,10 @@ export async function rejectDraft(
         token.draftId,
         caller.userId,
         { status: 'rejected' },
-        token.updatedAt,
+        {
+          expectedUpdatedAt: token.updatedAt,
+          auditExtra: { via: 'mcp', clientId: caller.clientId, clientName },
+        },
       );
       return { result: 'Rejected' as const };
     } catch (error) {

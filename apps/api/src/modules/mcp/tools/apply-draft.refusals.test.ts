@@ -2,23 +2,29 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { queriedTables } from '../../../common/testing/supabase-chain';
 import type { ShownDraftOptions } from '../../organizer-ai-assistant/organizer-ai-assistant.service';
 import { applyDraft, rejectDraft } from './apply-draft';
 import {
+  assertOrgRole,
   caller,
+  DRAFT,
   engineApply,
   engineReject,
+  forbidden,
   getClient,
   getDraft,
   harness,
   id,
   key,
+  ORG,
   resetWorld,
   sealDraft,
+  SHOWN,
   world,
 } from './draft-tools.test-helper';
 import { answer } from './mcp-answer';
@@ -29,6 +35,9 @@ const MAINTENANCE = 'MyClash is in maintenance: nothing can change right now.';
 const STALE = 'This confirmation is not valid any more. Ask for the draft again.';
 const NOT_ADMIN = "Only the organisation's admins can apply or reject drafts at FAL 2026.";
 const GENERIC = 'MyClash could not answer this. Try again later.';
+const STOPPED =
+  'Apply stopped before it finished. Part of it may have run, so this draft cannot be applied ' +
+  'again. Check the Event in MyClash, then ask for a new draft.';
 
 /** The two tools, run as the MCP server runs them: a refusal and a failure as their text. */
 const tools = {
@@ -112,6 +121,34 @@ describe.each(['apply_draft', 'reject_draft'] as const)('%s refuses', (tool) => 
     expect(engine[tool]).not.toHaveBeenCalled();
   });
 
+  it('at an Event that is gone, before the draft engine', async () => {
+    const gone = sealConfirmation(
+      key,
+      {
+        kind: 'draft',
+        sub: caller.userId,
+        cid: caller.clientId,
+        draftId: DRAFT,
+        eventId: id(99),
+        updatedAt: SHOWN,
+      },
+      Date.now(),
+    ).token;
+    expect(await said(tool, gone)).toBe(STALE);
+    expect(getDraft).not.toHaveBeenCalled();
+    expect(engine[tool]).not.toHaveBeenCalled();
+  });
+
+  it('at an Event hidden from the person (a draft one, not a member), before the draft engine', async () => {
+    world.eventStatus = 'draft';
+    current = harness();
+    assertOrgRole.mockRejectedValue(forbidden());
+    expect(await said(tool, sealDraft())).toBe(STALE);
+    expect(assertOrgRole).toHaveBeenCalledWith(ORG, caller.userId, 'read_only');
+    expect(getDraft).not.toHaveBeenCalled();
+    expect(engine[tool]).not.toHaveBeenCalled();
+  });
+
   it.each(['completed', 'archived'])('at an Event that is %s', async (status) => {
     world.eventStatus = status;
     current = harness();
@@ -160,15 +197,27 @@ describe('apply_draft refuses', () => {
     );
   });
 
-  // Design §4b: some owners name an id in a 400 (`phases.service.ts`, `registration-authz.ts`).
+  // A schedule draft reaches owner code before the claim (`assertPlacementsFit`), and some owners
+  // name an id in a 400 (`phases.service.ts`, `registration-authz.ts`).
+  it('a 400 before the claim whose words name an id, with the generic failure', async () => {
+    engineApply.mockRejectedValue(new BadRequestException(`Match ${id(76)} is not in this Event`));
+    expect(await said('apply_draft', sealDraft())).toBe(GENERIC);
+  });
+
+  // Ruling 997: after the claim the draft is closed for good, and some actions may have run.
   it.each([
     ['a 400', new BadRequestException(`Phase ${id(77)} has no pool for ${id(78)}`)],
     ['a 403', new ForbiddenException(`Registration ${id(79)} is not yours`)],
+    ['a failed read', new Error(`pools read failed for ${id(80)}`)],
   ])(
-    'an owner’s %s after the claim with the generic failure: its id never shows',
+    'an owner’s %s after the claim as an Apply that stopped part-way: its id never shows',
     async (_c, e) => {
+      const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
       failsAfterClaim(e);
-      expect(await said('apply_draft', sealDraft())).toBe(GENERIC);
+      expect(await said('apply_draft', sealDraft())).toBe(STOPPED);
+      // The cause goes to the log, as a tool's failure does.
+      expect(logged).toHaveBeenCalledWith(`mcp tool apply_draft failed: ${e.message}`);
+      logged.mockRestore();
     },
   );
 });

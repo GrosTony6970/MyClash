@@ -199,11 +199,14 @@ export interface ActionDraftOptions {
 export interface ShownDraftOptions {
   /** The draft's `updated_at` when it was shown (`assertAsShown`). */
   expectedUpdatedAt?: string;
-  /** Merged into the applied audit row's payload (MCP: `via`, `clientId`, `clientName`). */
+  /**
+   * Merged into the audit row's payload, the applied or the updated one (MCP: `via`, `clientId`,
+   * `clientName`).
+   */
   auditExtra?: Record<string, unknown>;
   /**
-   * Called once the claim landed. A refusal thrown before it is one of the draft's own checks,
-   * in our words; one thrown after it can come from an owner and name an id (`apply_draft`).
+   * Called once the claim landed. A throw after it is an Apply that stopped part-way: the draft is
+   * closed for good, and `apply_draft` answers it so (ruling 997).
    */
   onClaimed?: () => void;
 }
@@ -344,7 +347,6 @@ export class OrganizerAIAssistantService {
       source: opts.source,
       conversation_id: opts.conversationId ?? null,
     };
-    if (!chat) await this.supersedeClaudeDrafts(eventId, actorUserId, draftType);
     const { data, error } = await this.supabase.service
       .from('organizer_ai_assistant_drafts')
       .insert(row)
@@ -360,20 +362,29 @@ export class OrganizerAIAssistantService {
       source: opts.source,
       conversationId: opts.conversationId ?? null,
     });
+    await this.supersedeClaudeDrafts(data as DraftRow, actorUserId, opts.auditExtra);
 
     return this.draftView(eventId, data as DraftRow);
   }
 
   /**
-   * A new draft from Claude supersedes the same person's older open drafts from Claude of its
-   * type at the Event (design §4b). Marie asks Claude for 4 Pools, lets the confirmation expire,
-   * then asks for 6: the 4-Pools draft is rejected, so no draft she was shown and did not answer
-   * stays appliable. The page and the history show it rejected, each with its audit row.
+   * A new ready draft from Claude, once saved, supersedes the same person's older open drafts
+   * from Claude of its type at the Event (design §4b). Marie asks Claude for 4 Pools, lets the
+   * confirmation expire, then asks for 6: the 4-Pools draft is rejected, so no draft she was shown
+   * and did not answer stays appliable. The page and the history show it rejected, each with its
+   * audit row naming the app. A new draft refused by its check, or a save that failed, gives her
+   * nothing to say yes to, so it leaves the older drafts open.
    *
-   * The race it accepts: two saves of one type by one person at once each reject the older
-   * drafts before either inserts, and both new drafts stay open. Each Apply still applies once.
+   * The race it accepts: two saves of one type by one person at once each save, then each rejects
+   * every open draft but its own, so both new drafts may end rejected. A yes to either refuses as
+   * closed and she asks again: no draft she did not answer stays appliable.
    */
-  private async supersedeClaudeDrafts(eventId: string, actorUserId: string, draftType: string) {
+  private async supersedeClaudeDrafts(
+    saved: DraftRow,
+    actorUserId: string,
+    auditExtra?: Record<string, unknown>,
+  ) {
+    if (saved.source !== 'mcp' || saved.status !== 'ready') return;
     const now = new Date().toISOString();
     const { data, error } = await this.supabase.service
       .from('organizer_ai_assistant_drafts')
@@ -383,18 +394,20 @@ export class OrganizerAIAssistantService {
         rejected_by_user_id: actorUserId,
         updated_at: now,
       })
-      .eq('event_id', eventId)
+      .eq('event_id', saved.event_id)
       .eq('actor_user_id', actorUserId)
       .eq('source', 'mcp')
-      .eq('draft_type', draftType)
+      .eq('draft_type', saved.draft_type)
       .in('status', OPEN_STATUSES)
       .is('applied_at', null)
+      .neq('id', saved.id)
       .select('id');
     if (error) throw databaseFailed('the write of organizer_ai_assistant_drafts', error);
     for (const { id } of (data ?? []) as Array<{ id: string }>) {
-      await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_updated', id, {
+      await this.audit(actorUserId, saved.event_id, 'event.ai_assistant_draft_updated', id, {
+        ...auditExtra,
         status: 'rejected',
-        draftType,
+        draftType: saved.draft_type,
         reason: 'superseded',
       });
     }
@@ -456,8 +469,9 @@ export class OrganizerAIAssistantService {
     draftId: string,
     actorUserId: string,
     dto: UpdateOrganizerAIDraftDto,
-    expectedUpdatedAt?: string,
+    opts: Omit<ShownDraftOptions, 'onClaimed'> = {},
   ) {
+    const { expectedUpdatedAt } = opts;
     const draft = await this.getDraftRow(eventId, draftId);
     await this.assertDraftAccess(draft, actorUserId);
     const closed = closedReason(draft);
@@ -483,6 +497,7 @@ export class OrganizerAIAssistantService {
     const data = await this.writeOpenDraft(eventId, draftId, updates, expectedUpdatedAt);
 
     await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_updated', draftId, {
+      ...opts.auditExtra,
       status: updates['status'] ?? draft.status,
       draftType: draft.draft_type,
     });

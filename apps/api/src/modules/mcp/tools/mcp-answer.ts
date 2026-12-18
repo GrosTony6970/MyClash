@@ -4,14 +4,19 @@ import { z } from 'zod';
 
 const logger = new Logger('McpServer');
 
+/** A tool's failure, to the log: its cause, which never reaches the person. */
+export function logFailure(tool: string, error: unknown): void {
+  logger.error(
+    `mcp tool ${tool} failed: ${error instanceof Error ? error.message : String(error)}`,
+  );
+}
+
 /**
  * The answer of a tool that failed. The SDK would send the error's own message, which can be a
  * database's; this one says nothing about the cause, and the cause goes to the log.
  */
 function failed(tool: string, error: unknown): CallToolResult {
-  logger.error(
-    `mcp tool ${tool} failed: ${error instanceof Error ? error.message : String(error)}`,
-  );
+  logFailure(tool, error);
   return {
     isError: true,
     content: [{ type: 'text', text: 'MyClash could not answer this. Try again later.' }],

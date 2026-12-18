@@ -156,7 +156,13 @@ describe("Claude's Reject of a draft as it was shown", () => {
     const supabase = drafts(EDITED);
 
     await expect(
-      service().updateDraft('event-1', 'draft-1', 'user-1', { status: 'rejected' }, SHOWN),
+      service().updateDraft(
+        'event-1',
+        'draft-1',
+        'user-1',
+        { status: 'rejected' },
+        { expectedUpdatedAt: SHOWN },
+      ),
     ).rejects.toMatchObject(CHANGED);
 
     expect(supabase.writes).toEqual([]);
@@ -170,7 +176,7 @@ describe("Claude's Reject of a draft as it was shown", () => {
       'draft-1',
       'user-1',
       { status: 'rejected' },
-      SHOWN,
+      { expectedUpdatedAt: SHOWN },
     );
 
     expect(draft.id).toBe('draft-1');
@@ -189,5 +195,37 @@ describe("Claude's Reject of a draft as it was shown", () => {
       { method: 'eq', args: ['updated_at', SHOWN] },
     ]);
     expect(selectsFor(supabase.from, DRAFTS)).toEqual(['*, events(organization_id)', '*']);
+  });
+
+  it("names the app in its audit row, the reject's own fields last", async () => {
+    const supabase = drafts(SHOWN);
+
+    await service().updateDraft(
+      'event-1',
+      'draft-1',
+      'user-1',
+      { status: 'rejected' },
+      {
+        expectedUpdatedAt: SHOWN,
+        // An extra cannot overwrite the row's own fields.
+        auditExtra: { via: 'mcp', clientId: 'client-1', clientName: 'Claude', status: 'ready' },
+      },
+    );
+
+    expect(writesTo(supabase, 'audit_log').map((w) => w.row)).toEqual([
+      {
+        actor_user_id: 'user-1',
+        action: 'event.ai_assistant_draft_updated',
+        entity_type: 'organizer_ai_assistant_draft',
+        entity_id: 'draft-1',
+        payload_json: {
+          via: 'mcp',
+          clientId: 'client-1',
+          clientName: 'Claude',
+          status: 'rejected',
+          draftType: 'pool_plan',
+        },
+      },
+    ]);
   });
 });
