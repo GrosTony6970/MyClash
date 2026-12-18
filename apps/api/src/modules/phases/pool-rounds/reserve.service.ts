@@ -12,6 +12,7 @@ import {
   seatWordsOf,
   tellRoundDrawnLater,
 } from '../../notifications/event-handlers/pool-round-notice';
+import type { EntrantKind } from '../../events/tournament-kind';
 import { storedKindOf } from '../entrant-reads';
 import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset';
 import { outSinceByEntrantOf } from '../out-entrants';
@@ -62,9 +63,20 @@ function reserveOrder(after: RankingAfter, seat: SeatPool): RankingAfter['rows']
   return after.rows;
 }
 
+/** A refusal of the API (409); `team`, its words to a team Tournament when it names who refused. */
+interface Refusal {
+  code: string;
+  message: string;
+  team?: string;
+}
+
 /** `replace_pool_seat`'s refusals, as the API answers them (409). */
-const REFUSALS: Record<string, { code: string; message: string }> = {
-  gone: { code: 'seat_gone', message: 'This Fighter has no seat in the round any more.' },
+const REFUSALS: Record<string, Refusal> = {
+  gone: {
+    code: 'seat_gone',
+    message: 'This Fighter has no seat in the round any more.',
+    team: 'This team has no seat in the round any more.',
+  },
   taken: {
     code: 'reserve_taken',
     message: 'The reserve is out of the Tournament, or already has a seat in the round.',
@@ -76,16 +88,19 @@ const REFUSALS: Record<string, { code: string; message: string }> = {
   started: {
     code: 'seat_started',
     message: 'A bout of this Fighter has started: her seat can no longer go to a reserve.',
+    team: 'A bout of this team has started: its seat can no longer go to a reserve.',
   },
   forfeit_recorded: {
     code: 'seat_forfeit_recorded',
     message:
       'A forfeit or a card was recorded by hand on a bout of this Fighter: take it back first.',
+    team: 'A forfeit or a card was recorded by hand on a bout of this team: take it back first.',
   },
   // A move-up's first step, the Lower Fighter's seat to the reserve (`move_up_pool_seat`, 0321).
   up_gone: {
     code: 'move_up_gone',
     message: 'The Lower Fighter has no seat in the round any more.',
+    team: 'The Lower team has no seat in the round any more.',
   },
   up_taken: {
     code: 'move_up_taken',
@@ -98,26 +113,36 @@ const REFUSALS: Record<string, { code: string; message: string }> = {
   up_started: {
     code: 'move_up_started',
     message: 'A bout of the Lower Fighter has started: she can no longer move up.',
+    team: 'A bout of the Lower team has started: it can no longer move up.',
   },
   up_forfeit_recorded: {
     code: 'move_up_forfeit_recorded',
     message: 'A forfeit or a card was recorded by hand on a bout of the Lower Fighter.',
+    team: 'A forfeit or a card was recorded by hand on a bout of the Lower team.',
   },
   not_tiers: {
     code: 'move_up_not_tiers',
     message: 'A move-up takes an Upper seat for a Lower Fighter: the levels no longer fit.',
+    team: 'A move-up takes an Upper seat for a Lower team: the levels no longer fit.',
   },
   // A move-up's second step gives the Upper seat to the Lower Fighter, seatless after the first:
   // its `taken` can only mean she left the Tournament meanwhile.
   up_out: {
     code: 'move_up_out',
     message: 'The Lower Fighter left the Tournament: she can no longer move up.',
+    team: 'The Lower team left the Tournament: it can no longer move up.',
   },
 };
 
 /** The refusal of `call`'s answer: a move-up's own `taken` is the Lower Fighter's. */
 const refusalOfAnswer = (call: string, answer: string) =>
   REFUSALS[call === 'move_up_pool_seat' && answer === 'taken' ? 'up_out' : answer];
+
+/** The 409's body: a team Tournament reads the team words where the refusal names who refused. */
+const bodyOf = ({ code, message, team }: Refusal, kind: EntrantKind) => ({
+  code,
+  message: kind === 'team' && team !== undefined ? team : message,
+});
 
 /**
  * A reserve takes the seat of a Fighter who left a pool round (S2 part 2, Task 13; spec "A
@@ -177,7 +202,7 @@ export class ReserveService {
     if (data !== 'done') {
       const refusal = refusalOfAnswer(call, String(data));
       if (!refusal) throw new Error(`${call} answered ${String(data)}`);
-      throw new ConflictException(refusal);
+      throw new ConflictException(bodyOf(refusal, await storedKindOf(db, seat.tournamentId)));
     }
     await restampAfterInsert(db, { tournamentId: seat.tournamentId }, this.logger);
     await this.audit(seat, entrantId, choice, userId);

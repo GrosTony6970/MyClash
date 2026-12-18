@@ -4,6 +4,7 @@
  * Ben went on to Pool 5. What the database does with the seat is the cascade probe's
  * (`scripts/lib/pool-seat-team-probe.mjs`); here, what the API reads and asks it.
  */
+import { ConflictException } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { filtersFor, selectsFor } from '../../../common/testing/supabase-chain';
 import { type World, type rankingWith, world } from './reserve.service.fixtures';
@@ -76,6 +77,77 @@ describe('a seat of a team round with levels', () => {
       'move_up_pool_seat',
       { p_phase: 'r2', p_out: 'ann', p_up: 'cleo', p_in: 'eve', p_match_rules: 'copy-1' },
     ]);
+  });
+});
+
+/** An API client shows a refusal's `message`: to a team Tournament it speaks of a team. */
+describe("the database refuses team Ann's seat", () => {
+  const LEVELS: World = { seated: ['ann', 'cleo'], tierOf: { ann: 'upper', cleo: 'lower' } };
+  const refusal = async (w: World, choice: { reserveId: string; upId?: string }) => {
+    const error = await world(w)
+      .service.replaceSeat('pool-5', 'ann', choice, 'u-1')
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ConflictException);
+    return (error as ConflictException).getResponse() as { code: string; message: string };
+  };
+
+  it.each([
+    ['gone', 'seat_gone', 'This team has no seat in the round any more.'],
+    [
+      'started',
+      'seat_started',
+      'A bout of this team has started: its seat can no longer go to a reserve.',
+    ],
+    [
+      'forfeit_recorded',
+      'seat_forfeit_recorded',
+      'A forfeit or a card was recorded by hand on a bout of this team: take it back first.',
+    ],
+  ])('the replace answers %s: 409 %s, in team words', async (answer, code, message) => {
+    expect(await refusal({ kind: 'team', answer }, { reserveId: 'eve' })).toEqual({
+      code,
+      message,
+    });
+  });
+
+  it.each([
+    ['up_gone', 'move_up_gone', 'The Lower team has no seat in the round any more.'],
+    [
+      'up_started',
+      'move_up_started',
+      'A bout of the Lower team has started: it can no longer move up.',
+    ],
+    [
+      'up_forfeit_recorded',
+      'move_up_forfeit_recorded',
+      'A forfeit or a card was recorded by hand on a bout of the Lower team.',
+    ],
+    [
+      'not_tiers',
+      'move_up_not_tiers',
+      'A move-up takes an Upper seat for a Lower team: the levels no longer fit.',
+    ],
+    ['taken', 'move_up_out', 'The Lower team left the Tournament: it can no longer move up.'],
+  ])('the move-up answers %s: 409 %s, in team words', async (answer, code, message) => {
+    const w: World = { ...LEVELS, kind: 'team', moveUpAnswer: answer };
+    expect(await refusal(w, { reserveId: 'eve', upId: 'cleo' })).toEqual({ code, message });
+  });
+
+  it('a refusal with no one named keeps its words', async () => {
+    expect((await refusal({ kind: 'team', answer: 'taken' }, { reserveId: 'eve' })).message).toBe(
+      'The reserve is out of the Tournament, or already has a seat in the round.',
+    );
+  });
+
+  it('a Fighter Tournament still hears of a Fighter', async () => {
+    expect((await refusal({ answer: 'gone' }, { reserveId: 'cleo' })).message).toBe(
+      'This Fighter has no seat in the round any more.',
+    );
+    const up = await refusal(
+      { ...LEVELS, moveUpAnswer: 'taken' },
+      { reserveId: 'eve', upId: 'cleo' },
+    );
+    expect(up.message).toBe('The Lower Fighter left the Tournament: she can no longer move up.');
   });
 });
 
