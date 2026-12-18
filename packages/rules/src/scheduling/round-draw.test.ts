@@ -203,6 +203,31 @@ describe('drawRound at random', () => {
     );
   });
 
+  it('a draw again after a correction swapped who goes on: only the newcomer takes a seat', () => {
+    // 8 in 2 Pools; round 2 drawn at random with t04, then a correction puts t99 in its place.
+    const before = Array.from({ length: 8 }, (_, i) => ({
+      entrantId: `t0${i + 1}`,
+      clubId: null,
+    }));
+    const after = before.map((e) => (e.entrantId === 't04' ? { ...e, entrantId: 't99' } : e));
+    const sizes8 = roundPoolSizes(8, 2);
+    const first = drawRound(input({ entrants: before, sizes: sizes8, how: 'random', seed: 42 }));
+    const again = drawRound(
+      input({
+        entrants: after,
+        sizes: sizes8,
+        how: 'random',
+        seed: 42,
+        previous: before.map((e) => e.entrantId),
+      }),
+    );
+    const poolOf = (pools: string[][], id: string) => pools.findIndex((p) => p.includes(id));
+    for (const stayed of after.filter((e) => e.entrantId !== 't99')) {
+      expect(poolOf(again.pools, stayed.entrantId)).toBe(poolOf(first.pools, stayed.entrantId));
+    }
+    expect(poolOf(again.pools, 't99')).toBe(poolOf(first.pools, 't04'));
+  });
+
   it('still parts a pair that met', () => {
     const together = random({ seed: 5 }).pools.find((pool) => pool.length > 1)!;
     const met = new Set([pairKey(together[0]!, together[1]!)]);

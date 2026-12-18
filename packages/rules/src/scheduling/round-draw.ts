@@ -35,6 +35,8 @@ export interface RoundDrawInput {
   met: ReadonlySet<string> | null;
   keepClubsApart: boolean;
   seed: number;
+  /** At random, a draw again: the ids drawn before with this seed, so those who stay keep a slot. */
+  previous?: readonly string[];
 }
 
 export interface RoundDraw {
@@ -128,11 +130,34 @@ function settle(search: RoundSearch): PoolAssignment[] {
   return slots;
 }
 
-/** The order the start slots take the field in: the ranking's, or at random the ids' shuffled. */
+const byId = <T extends { entrantId: string }>(entrants: readonly T[]): T[] =>
+  [...entrants].sort((a, b) => a.entrantId.localeCompare(b.entrantId));
+
+/**
+ * The order the start slots take the field in: the ranking's, or at random the ids' shuffled. A
+ * draw again at random with the field drawn before (`previous`, same seed) rebuilds that first
+ * shuffle and puts each newcomer in the slot of one who left, in the new shuffle's order: those who
+ * stayed keep their slot (ruling 1436).
+ */
 function dealOrder(input: RoundDrawInput): RoundDrawInput['entrants'] {
   if (input.how !== 'random') return input.entrants;
-  const byId = [...input.entrants].sort((a, b) => a.entrantId.localeCompare(b.entrantId));
-  return shuffledWith(byId, input.seed);
+  const fresh = shuffledWith(byId(input.entrants), input.seed);
+  if (!input.previous) return fresh;
+  // The first draw's order, rebuilt as `fresh` was then: the same sort, the same seed.
+  const before = shuffledWith(
+    byId(input.previous.map((entrantId) => ({ entrantId }))),
+    input.seed,
+  ).map((entrant) => entrant.entrantId);
+  const now = new Map(input.entrants.map((entrant) => [entrant.entrantId, entrant]));
+  const held = new Set(before);
+  const newcomers = fresh.filter((entrant) => !held.has(entrant.entrantId));
+  const kept = before.flatMap((id) => {
+    const stayed = now.get(id);
+    if (stayed) return [stayed];
+    const newcomer = newcomers.shift();
+    return newcomer ? [newcomer] : [];
+  });
+  return [...kept, ...newcomers];
 }
 
 function randomSearch(input: RoundDrawInput): RoundSearch {

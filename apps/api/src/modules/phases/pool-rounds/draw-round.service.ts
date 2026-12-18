@@ -82,7 +82,7 @@ export class DrawRoundService {
       ids.map((entrantId) => ({ entrantId, clubId: clubs.get(entrantId) ?? null }));
     const tiered = roundHasTiers(format, round);
     const draw = { dto, tiered, upper: entrants(field.upper), lower: entrants(field.lower), met };
-    const ask = { ...draw, seen, discard, first: before + 1, seed: keptSeed(phase, dto) };
+    const ask = { ...draw, seen, discard, first: before + 1, kept: keptDraw(phase, dto) };
     // Who sat where before a new draw: only those it moves are told again.
     const seated = phase && dto.again ? await seatWordsOf(db, phase.id) : null;
     const { phaseId, record, deleted } = await this.write(
@@ -247,12 +247,14 @@ function seenDrawnAt(phase: PoolPhase | undefined, dto: DrawRoundDto, round: Poo
 }
 
 /**
- * The seed of a draw again at random of a round drawn at random: the stored one, so the shuffle
- * stays and only those a correction moves change seat (ruling 1436). Any other draw: none, and
- * `drawInto` draws a new one.
+ * A draw again at random of a round drawn at random: its stored seed and who each level drew, so
+ * the shuffle is rebuilt and only those a correction moves change seat (ruling 1436). Any other
+ * draw: nothing kept, and `drawInto` draws a new seed.
  */
-function keptSeed(phase: PoolPhase | undefined, dto: DrawRoundDto): number | undefined {
+function keptDraw(phase: PoolPhase | undefined, dto: DrawRoundDto): DrawAsk['kept'] {
   if (!dto.again || dto.how !== 'random') return undefined;
   const stored = drawRecordOf(phase);
-  return stored.how === 'random' ? (stored.seed ?? undefined) : undefined;
+  if (stored.how !== 'random' || stored.seed === null) return undefined;
+  const previous = stored.tiers ?? { upper: stored.field, lower: [] };
+  return { seed: stored.seed, previous };
 }

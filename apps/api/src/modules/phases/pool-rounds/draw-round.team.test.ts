@@ -5,6 +5,8 @@
  */
 import type * as Crypto from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import type * as Scheduling from '@myclash/rules/scheduling';
+import { drawRound } from '@myclash/rules/scheduling';
 import { selectsFor } from '../../../common/testing/supabase-chain';
 import { ASK, DRAWN_AT, T, world } from './draw-round.fixtures';
 
@@ -17,6 +19,11 @@ vi.mock('node:crypto', async (original) => ({
   ...(await original<typeof Crypto>()),
   randomInt: vi.fn(() => 7),
 }));
+// The real draw, watched: what the service hands it.
+vi.mock('@myclash/rules/scheduling', async (original) => {
+  const real = await original<typeof Scheduling>();
+  return { ...real, drawRound: vi.fn(real.drawRound) };
+});
 
 const AGAIN = { again: { drawnAt: DRAWN_AT } };
 const drawnAgain = (stored: Record<string, unknown>, kind?: 'team') =>
@@ -67,6 +74,23 @@ describe('"Draw again" keeps the shuffle of a round drawn at random (ruling 1436
     const toRandom = drawnAgain({ how: 'balanced', seed: 42 });
     await toRandom.service.drawRound(T, 2, { ...ASK, how: 'random', ...AGAIN }, 'u-1');
     expect(toRandom.writes[0]!.draw).toMatchObject({ how: 'random', seed: 7 });
+  });
+
+  it('balanced drawn again balanced: a new seed, as an individual round always had', async () => {
+    const { service, writes } = drawnAgain({ how: 'balanced', seed: 42 });
+    await service.drawRound(T, 2, { ...ASK, ...AGAIN }, 'u-1');
+    expect(writes[0]!.draw).toMatchObject({ how: 'balanced', seed: 7 });
+  });
+
+  it('the field drawn before reaches the deal, so those who stay keep their slot', async () => {
+    const { service } = drawnAgain({ how: 'random', seed: 42, field: ['ann', 'dan'] }, 'team');
+    vi.mocked(drawRound).mockClear();
+    await service.drawRound(T, 2, { ...ASK, how: 'random', ...AGAIN }, 'u-1');
+    expect(vi.mocked(drawRound).mock.calls[0]?.[0]).toMatchObject({
+      how: 'random',
+      seed: 42,
+      previous: ['ann', 'dan'],
+    });
   });
 
   it('a first draw at random: a new seed, whatever is stored', async () => {

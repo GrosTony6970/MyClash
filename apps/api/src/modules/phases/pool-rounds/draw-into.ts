@@ -39,8 +39,11 @@ export interface DrawAsk {
   lower: Entrant[];
   met: Set<string> | null;
   first: number;
-  /** A draw again at random keeps the stored seed (ruling 1436); none: a new one is drawn. */
-  seed?: number;
+  /**
+   * A draw again at random of a round drawn at random (ruling 1436): the stored seed, and who each
+   * level drew with it; none: a new seed is drawn.
+   */
+  kept?: { seed: number; previous: { upper: readonly string[]; lower: readonly string[] } };
 }
 
 /**
@@ -56,7 +59,7 @@ export function drawInto(
   ask: DrawAsk,
 ): { writes: RoundWrites; record: DrawRecord } {
   assertPreparedForTiers(now, ask);
-  const seed = ask.seed ?? randomInt(2 ** 31);
+  const seed = ask.kept?.seed ?? randomInt(2 ** 31);
   const levels: Array<[PoolTier | null, Entrant[], RoundPool[]]> = ask.tiered
     ? [
         ['upper', ask.upper, now.filter((pool) => pool.tier !== 'lower')],
@@ -64,7 +67,11 @@ export function drawInto(
       ]
     : [[null, ask.upper, [...now]]];
   const drawn = levels.map(([tier, entrants, pools], k) =>
-    drawTier(tier, entrants, pools.length, { ...ask, seed: seed + k }),
+    drawTier(tier, entrants, pools.length, {
+      ...ask,
+      seed: seed + k,
+      previous: ask.kept?.previous[tier === 'lower' ? 'lower' : 'upper'],
+    }),
   );
   const ids = (entrants: Entrant[]) => entrants.map((e) => e.entrantId);
   const record: DrawRecord = {
@@ -86,7 +93,7 @@ function drawTier(
   tier: PoolTier | null,
   entrants: Entrant[],
   prepared: number,
-  ask: DrawAsk & { seed: number },
+  ask: DrawAsk & { seed: number; previous: readonly string[] | undefined },
 ): { targets: RoundTarget[]; repeatedBouts: number } {
   const pools = Math.max(1, Math.min(prepared, Math.floor(entrants.length / 2)));
   const sizes = roundPoolSizes(entrants.length, pools);
@@ -97,6 +104,7 @@ function drawTier(
     met: ask.met,
     keepClubsApart: ask.dto.keepClubsApart,
     seed: ask.seed,
+    ...(ask.previous ? { previous: ask.previous } : {}),
   });
   const targets = sizes.map((size, i) => ({ size, entrantIds: draw.pools[i]!, tier }));
   return { targets, repeatedBouts: draw.repeatedBouts };
