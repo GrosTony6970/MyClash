@@ -28,7 +28,8 @@ On your event, open **Tournaments** and click **Create tournament**. The form ha
      **Pools only**, **Swiss, then single elimination**, **Bracket only**, or **Two pool rounds,
      then single elimination**. **Custom** builds your own: a start (Pools, Swiss, Pools then
      Swiss, or none) and a bracket (none, single or double elimination). A team tournament has
-     three cards: Pools then single elimination, Pools only, Bracket only.
+     four cards: Pools then single elimination, Pools only, Bracket only, Two pool rounds then
+     single elimination.
    - **Pool size** and **Bracket size**: what **Generate pools** and **Generate bracket** start
      from. Leave them empty and the page chooses.
    - Then the venue of each phase the format has.

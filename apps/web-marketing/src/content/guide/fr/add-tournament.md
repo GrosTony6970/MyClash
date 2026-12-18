@@ -29,8 +29,8 @@ trois étapes : **Tournoi**, **Format**, **Règles des matchs**.
      **Poules seules**, **Système suisse, puis élimination simple**, **Tableau seul**, ou **Deux
      tours de poules, puis élimination simple**. **Personnalisé** compose le vôtre : un début
      (poules, système suisse, poules puis système suisse, ou aucun) et un tableau (aucun,
-     élimination simple ou double). Un tournoi par équipes a trois cartes : poules puis
-     élimination simple, poules seules, tableau seul.
+     élimination simple ou double). Un tournoi par équipes a quatre cartes : poules puis
+     élimination simple, poules seules, tableau seul, deux tours de poules puis élimination simple.
    - **Taille des poules** et **Taille du tableau** : le point de départ de **Générer les poules**
      et de **Générer le tableau**. Laissez-les vides et la page choisit.
    - Puis le lieu de chaque phase du format.
