@@ -15,7 +15,7 @@ import {
  */
 const CARDS = ['last-round', 'stage-first', 'score-first'] as const;
 const WAYS = ['overall', 'by-pool-place'] as const;
-const DRAWS = ['balanced', 'by-strength'] as const;
+const DRAWS = ['balanced', 'by-strength', 'random'] as const;
 
 const ALL: SimSettings[] = [2, 3].flatMap((rounds) =>
   CARDS.flatMap((card) =>
@@ -95,7 +95,7 @@ function searchedPools(round: SimRound): string[][] {
 
 describe('a Tournament of pool rounds, simulated whole', () => {
   it('runs every card, way to choose, way to draw, number of rounds, with and without a bracket', () => {
-    expect(RUNS).toHaveLength(48);
+    expect(RUNS).toHaveLength(72);
     // The fixed results hold ties at the cut, so the pick is tested.
     expect(
       RUNS.filter(([, , sim]) => sim.rounds.some((round) => round.ties.length > 0)).length,

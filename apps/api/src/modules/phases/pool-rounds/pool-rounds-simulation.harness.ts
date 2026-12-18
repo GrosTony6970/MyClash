@@ -48,7 +48,7 @@ export interface SimSettings {
   rounds: 2 | 3;
   card: RankingCard;
   by: GoOnBy;
-  how: 'balanced' | 'by-strength';
+  how: RoundDrawInput['how'];
   /** A bracket of 8 after the last round; without, the last round's places are final. */
   bracket: boolean;
   seed: number;
