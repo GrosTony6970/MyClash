@@ -80,6 +80,18 @@ function applyStarted(draft: Pick<DraftRow, 'applied_at'>): boolean {
 }
 
 /**
+ * Claude's Apply and Reject name the draft as it was shown (ruling 1045): its `updated_at` then.
+ * Marie sees "4 Pools" in the chat; an edit in MyClash makes it 6 before her "yes". The draft
+ * changed since it was shown, so the yes refuses before any claim or write. Absent (the page's
+ * own Apply and Reject), nothing is compared.
+ */
+function assertAsShown(draft: Pick<DraftRow, 'updated_at'>, expectedUpdatedAt?: string) {
+  if (expectedUpdatedAt !== undefined && draft.updated_at !== expectedUpdatedAt) {
+    throw draftClosed('This draft changed since it was shown. Show it again.');
+  }
+}
+
+/**
  * A bout of a schedule draft that overlaps another on its piste, at Apply: a code the page words
  * in EN and FR, and a sentence with no id.
  */
@@ -180,6 +192,14 @@ export interface ActionDraftOptions {
   /** The row's prompt (NOT NULL). Default: the summary, else "<who> proposed: <kind>". */
   prompt?: string;
   /** Merged into the create audit row's payload (MCP: `via`, `clientId`, `clientName`). */
+  auditExtra?: Record<string, unknown>;
+}
+
+/** How Claude's apply names the draft it applies: as it was shown, and who applies it. */
+export interface ShownDraftOptions {
+  /** The draft's `updated_at` when it was shown (`assertAsShown`). */
+  expectedUpdatedAt?: string;
+  /** Merged into the applied audit row's payload (MCP: `via`, `clientId`, `clientName`). */
   auditExtra?: Record<string, unknown>;
 }
 
@@ -319,7 +339,7 @@ export class OrganizerAIAssistantService {
       source: opts.source,
       conversation_id: opts.conversationId ?? null,
     };
-
+    if (!chat) await this.supersedeClaudeDrafts(eventId, actorUserId, draftType);
     const { data, error } = await this.supabase.service
       .from('organizer_ai_assistant_drafts')
       .insert(row)
@@ -337,6 +357,42 @@ export class OrganizerAIAssistantService {
     });
 
     return this.draftView(eventId, data as DraftRow);
+  }
+
+  /**
+   * A new draft from Claude supersedes the same person's older open drafts from Claude of its
+   * type at the Event (design §4b). Marie asks Claude for 4 Pools, lets the confirmation expire,
+   * then asks for 6: the 4-Pools draft is rejected, so no draft she was shown and did not answer
+   * stays appliable. The page and the history show it rejected, each with its audit row.
+   *
+   * The race it accepts: two saves of one type by one person at once each reject the older
+   * drafts before either inserts, and both new drafts stay open. Each Apply still applies once.
+   */
+  private async supersedeClaudeDrafts(eventId: string, actorUserId: string, draftType: string) {
+    const now = new Date().toISOString();
+    const { data, error } = await this.supabase.service
+      .from('organizer_ai_assistant_drafts')
+      .update({
+        status: 'rejected',
+        rejected_at: now,
+        rejected_by_user_id: actorUserId,
+        updated_at: now,
+      })
+      .eq('event_id', eventId)
+      .eq('actor_user_id', actorUserId)
+      .eq('source', 'mcp')
+      .eq('draft_type', draftType)
+      .in('status', OPEN_STATUSES)
+      .is('applied_at', null)
+      .select('id');
+    if (error) throw databaseFailed('the write of organizer_ai_assistant_drafts', error);
+    for (const { id } of (data ?? []) as Array<{ id: string }>) {
+      await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_updated', id, {
+        status: 'rejected',
+        draftType,
+        reason: 'superseded',
+      });
+    }
   }
 
   /**
@@ -395,11 +451,13 @@ export class OrganizerAIAssistantService {
     draftId: string,
     actorUserId: string,
     dto: UpdateOrganizerAIDraftDto,
+    expectedUpdatedAt?: string,
   ) {
     const draft = await this.getDraftRow(eventId, draftId);
     await this.assertDraftAccess(draft, actorUserId);
     const closed = closedReason(draft);
     if (closed) throw draftClosed(closed);
+    assertAsShown(draft, expectedUpdatedAt);
 
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (dto.summary !== undefined) updates['summary'] = dto.summary;
@@ -417,46 +475,51 @@ export class OrganizerAIAssistantService {
       updates['rejected_by_user_id'] = actorUserId;
     }
 
-    const { data, error } = await this.supabase.service
-      .from('organizer_ai_assistant_drafts')
-      .update(updates)
-      .eq('id', draftId)
-      .eq('event_id', eventId)
-      // The read above and this write are two requests: an Apply or a Reject in another tab
-      // may close the draft between them. The write then matches no row and refuses.
-      .in('status', OPEN_STATUSES)
-      .is('applied_at', null)
-      .select('*')
-      .maybeSingle();
-    if (error) throw databaseFailed('the write of organizer_ai_assistant_drafts', error);
-    if (!data) throw draftClosed('This draft is already applied or rejected.');
+    const data = await this.writeOpenDraft(eventId, draftId, updates, expectedUpdatedAt);
 
     await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_updated', draftId, {
       status: updates['status'] ?? draft.status,
       draftType: draft.draft_type,
     });
 
-    return this.draftView(eventId, data as DraftRow);
+    return this.draftView(eventId, data);
   }
 
-  async applyDraft(eventId: string, draftId: string, actorUserId: string) {
+  /**
+   * The write of an edit or a Reject, on a row still open. The read before it and this write are
+   * two requests: an Apply or a Reject in another tab may close the draft between them. The write
+   * then matches no row and refuses. With `expectedUpdatedAt` (Claude's reject), an edit landing
+   * between the two empties it too.
+   */
+  private async writeOpenDraft(
+    eventId: string,
+    draftId: string,
+    updates: Record<string, unknown>,
+    expectedUpdatedAt?: string,
+  ): Promise<DraftRow> {
+    let write = this.supabase.service
+      .from('organizer_ai_assistant_drafts')
+      .update(updates)
+      .eq('id', draftId)
+      .eq('event_id', eventId)
+      .in('status', OPEN_STATUSES)
+      .is('applied_at', null);
+    if (expectedUpdatedAt !== undefined) write = write.eq('updated_at', expectedUpdatedAt);
+    const { data, error } = await write.select('*').maybeSingle();
+    if (error) throw databaseFailed('the write of organizer_ai_assistant_drafts', error);
+    if (!data) throw draftClosed('This draft is already applied or rejected.');
+    return data as DraftRow;
+  }
+
+  async applyDraft(
+    eventId: string,
+    draftId: string,
+    actorUserId: string,
+    opts: ShownDraftOptions = {},
+  ) {
     const draft = await this.getDraftRow(eventId, draftId);
     await this.assertDraftAccess(draft, actorUserId);
-    const closed = closedReason(draft);
-    if (closed) throw draftClosed(closed);
-    if (draft.status !== 'ready') throw new BadRequestException('Only ready drafts can be applied');
-
-    // A bracket or Pools draft saved before its form check is refused here by its code, before the
-    // claim, so it stays open (ruling 997); the validation below would refuse it in English only.
-    for (const action of draft.proposed_actions_json) {
-      if (action['kind'] === 'generate_bracket') bracketDraftRequest(action);
-      if (action['kind'] === 'generate_pools') poolsDraftNumbers(action);
-    }
-    // A draft saved before an id check existed is refused here, before any read with its ids. The
-    // check also lower-cases the ids in place, so every read below names them as the rows do.
-    const validation = this.validateActions(draft.draft_type, draft.proposed_actions_json);
-    if (!validation.ok) throw new BadRequestException(validation.errors.join('; '));
-    await this.assertPlacementsFit(eventId, draft);
+    await this.assertAppliable(eventId, draft, opts.expectedUpdatedAt);
     await this.claimDraft(draft, actorUserId);
 
     // NOTE: applyAction dispatches to separate services (createTournament,
@@ -481,6 +544,7 @@ export class OrganizerAIAssistantService {
     }
 
     await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_applied', draftId, {
+      ...opts.auditExtra,
       draftType: draft.draft_type,
       actionCount: draft.proposed_actions_json.length,
       source: draft.source ?? 'form',
@@ -488,6 +552,26 @@ export class OrganizerAIAssistantService {
     });
 
     return { id: draftId, status: 'applied', appliedResults };
+  }
+
+  /** Every refusal of an Apply before its claim: the draft then stays as it was. */
+  private async assertAppliable(eventId: string, draft: DraftRow, expectedUpdatedAt?: string) {
+    const closed = closedReason(draft);
+    if (closed) throw draftClosed(closed);
+    assertAsShown(draft, expectedUpdatedAt);
+    if (draft.status !== 'ready') throw new BadRequestException('Only ready drafts can be applied');
+
+    // A bracket or Pools draft saved before its form check is refused here by its code, before the
+    // claim, so it stays open (ruling 997); the validation below would refuse it in English only.
+    for (const action of draft.proposed_actions_json) {
+      if (action['kind'] === 'generate_bracket') bracketDraftRequest(action);
+      if (action['kind'] === 'generate_pools') poolsDraftNumbers(action);
+    }
+    // A draft saved before an id check existed is refused here, before any read with its ids. The
+    // check also lower-cases the ids in place, so every read below names them as the rows do.
+    const validation = this.validateActions(draft.draft_type, draft.proposed_actions_json);
+    if (!validation.ok) throw new BadRequestException(validation.errors.join('; '));
+    await this.assertPlacementsFit(eventId, draft);
   }
 
   /** The stored kind of one of this Event's Tournaments. It throws when the read finds none. */

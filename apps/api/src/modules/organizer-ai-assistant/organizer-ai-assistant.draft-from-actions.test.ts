@@ -1,5 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { mockSupabase, queriedTables, writesTo } from '../../common/testing/supabase-chain';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  mockSupabase,
+  queriedTables,
+  selectsFor,
+  writesTo,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
 import {
   mockSupabaseFrom,
   resetHarness,
@@ -22,11 +28,11 @@ const EVENT = 'event-1';
 const TOURNAMENT = '11111111-1111-4111-8111-111111111111';
 const DRAFTS = 'organizer_ai_assistant_drafts';
 
-function seeded() {
+function seeded(drafts: SupabaseRow[] = []) {
   const supabase = mockSupabase({
     events: { rows: [{ id: EVENT, organization_id: 'org-1', name: 'Spring Open' }] },
     tournaments: { rows: [{ id: TOURNAMENT, event_id: EVENT, entrant_kind: 'individual' }] },
-    [DRAFTS]: { rows: [], returning: { id: 'draft-1' } },
+    [DRAFTS]: { rows: drafts, returning: { id: 'draft-1' } },
     audit_log: { data: null, error: null },
     // The answer names the placements' Matches and pistes (call U); this suite is about the row.
     matches: { rows: [] },
@@ -35,6 +41,24 @@ function seeded() {
   mockSupabaseFrom.mockImplementation((table: string) => supabase.from(table));
   return supabase;
 }
+
+/** The clock, pinned so the supersede's timestamps can be asserted whole. */
+const NOW = '2026-12-18T10:00:00.000Z';
+
+/** What the supersede writes on each older draft from Claude. */
+const SUPERSEDED = {
+  status: 'rejected',
+  rejected_at: NOW,
+  rejected_by_user_id: 'user-1',
+  updated_at: NOW,
+};
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(NOW));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const rowsTo = (supabase: ReturnType<typeof seeded>, table: string) =>
   writesTo(supabase, table).map((write) => ({ op: write.op, row: write.row }));
@@ -116,6 +140,8 @@ describe('createDraftFromAction, by source', () => {
     });
 
     expect(rowsTo(supabase, DRAFTS)).toEqual([
+      // The supersede (design §4b), before the save; it found no older draft.
+      { op: 'update', row: SUPERSEDED },
       {
         op: 'insert',
         row: {
@@ -164,7 +190,7 @@ describe('createDraftFromAction, by source', () => {
       prompt: 'Make 4 Pools in the Longsword Open',
     });
 
-    const [write] = rowsTo(supabase, DRAFTS);
+    const write = rowsTo(supabase, DRAFTS).find((w) => w.op === 'insert');
     expect((write?.row as Record<string, unknown>)['prompt']).toBe(
       'Make 4 Pools in the Longsword Open',
     );
@@ -211,4 +237,72 @@ describe('createDraftFromAction, by source', () => {
       expect(supabase.writes).toEqual([]);
     },
   );
+});
+
+/**
+ * Design §4b. Marie asks Claude for 4 Pools and lets the confirmation expire; she asks again for
+ * 6. The 4-Pools draft must not stay appliable: the new draft from Claude rejects the same
+ * person's older open drafts from Claude of its type at the Event, each with its audit row.
+ */
+describe('a new draft from Claude supersedes the older one', () => {
+  beforeEach(resetHarness);
+
+  const older = (id: string, over: SupabaseRow = {}): SupabaseRow => ({
+    id,
+    event_id: EVENT,
+    actor_user_id: 'user-1',
+    source: 'mcp',
+    draft_type: 'pool_plan',
+    status: 'ready',
+    applied_at: null,
+    ...over,
+  });
+
+  it("rejects the person's open drafts from Claude of that type, and no other", async () => {
+    const supabase = seeded([
+      older('old-ready'),
+      older('old-failed', { status: 'failed' }),
+      older('other-type', { draft_type: 'schedule_grid' }),
+      older('other-person', { actor_user_id: 'user-2' }),
+      older('from-the-chat', { source: 'chat' }),
+      older('applied', { status: 'applied', applied_at: NOW }),
+      older('apply-stopped', { status: 'failed', applied_at: NOW }),
+      older('other-event', { event_id: 'event-2' }),
+    ]);
+
+    await service().createDraftFromAction(EVENT, 'user-1', [pools], { source: 'mcp' });
+
+    const [supersede, save] = writesTo(supabase, DRAFTS);
+    expect(supersede).toMatchObject({ op: 'update', row: SUPERSEDED });
+    expect(supersede?.filters).toEqual([
+      { method: 'eq', args: ['event_id', EVENT] },
+      { method: 'eq', args: ['actor_user_id', 'user-1'] },
+      { method: 'eq', args: ['source', 'mcp'] },
+      { method: 'eq', args: ['draft_type', 'pool_plan'] },
+      { method: 'in', args: ['status', ['draft', 'ready', 'failed']] },
+      { method: 'is', args: ['applied_at', null] },
+    ]);
+    // The supersede reads back the ids it rejected; the save reads back its row.
+    expect(selectsFor(supabase.from, DRAFTS)).toEqual(['id', '*']);
+    expect(save?.op).toBe('insert');
+    const audits = rowsTo(supabase, 'audit_log').map((a) => a.row as Record<string, unknown>);
+    expect(audits.slice(0, 2)).toEqual(
+      ['old-ready', 'old-failed'].map((id) => ({
+        actor_user_id: 'user-1',
+        action: 'event.ai_assistant_draft_updated',
+        entity_type: 'organizer_ai_assistant_draft',
+        entity_id: id,
+        payload_json: { status: 'rejected', draftType: 'pool_plan', reason: 'superseded' },
+      })),
+    );
+    expect(audits.slice(2).map((a) => a['action'])).toEqual(['event.ai_assistant_draft_created']);
+  });
+
+  it("leaves the chat's drafts alone: a draft from the chat supersedes nothing", async () => {
+    const supabase = seeded([older('old-ready', { source: 'chat' })]);
+
+    await service().createDraftFromAction(EVENT, 'user-1', [pools], { source: 'chat' });
+
+    expect(writesTo(supabase, DRAFTS).map((w) => w.op)).toEqual(['insert']);
+  });
 });
