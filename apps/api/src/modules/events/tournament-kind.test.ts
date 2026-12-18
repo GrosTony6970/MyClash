@@ -39,6 +39,22 @@ describe('assertFitsKind', () => {
     expect(refusalOf('team', { maxWaitlist: 0 })).toMatchObject({ field: 'maxWaitlist' });
   });
 
+  it('takes a team format of two pool rounds, and refuses double elimination (ruling 1427)', () => {
+    const twoRounds = {
+      ...DEFAULT_FORMAT,
+      poolRounds: 2 as const,
+      cuts: [{ goOn: 4, by: 'overall' as const, tiers: null }],
+    };
+    expect(refusalOf('team', { format: twoRounds })).toBeNull();
+    expect(
+      refusalOf('team', { format: { ...DEFAULT_FORMAT, ending: 'double_elim' as const } }),
+    ).toEqual({
+      code: 'entrant_kind_field',
+      field: 'format',
+      message: 'A team Tournament runs no Swiss and no double elimination.',
+    });
+  });
+
   it("accepts a team Tournament's cleared waitlist cap, as the Tournament tab sends it", () => {
     expect(refusalOf('team', { maxWaitlist: null })).toBeNull();
     expect(refusalOf('team', {})).toBeNull();
@@ -115,9 +131,14 @@ describe('kindColumnsOfSave', () => {
     ).toMatchObject({ entrant_kind: 'team', format_json: null });
   });
 
-  it('keeps a format a team runs on a switch to team (none, Pools only)', () => {
+  it('keeps a format a team runs on a switch to team (none, Pools only, two pool rounds)', () => {
     const poolsOnly = { ...DEFAULT_FORMAT, ending: 'none' as const };
-    for (const stored of [null, poolsOnly]) {
+    const twoRounds = {
+      ...DEFAULT_FORMAT,
+      poolRounds: 2 as const,
+      cuts: [{ goOn: 8, by: 'overall' as const, tiers: null }],
+    };
+    for (const stored of [null, poolsOnly, twoRounds]) {
       expect(kindColumnsOfSave('individual', { entrantKind: 'team' }, stored)).toEqual({
         entrant_kind: 'team',
         max_waitlist: null,

@@ -50,8 +50,16 @@ export const FORMAT_CARD_IDS: readonly FormatCardId[] = FORMAT_CARDS.map((c) => 
 export const isFormatCardId = (value: unknown): value is FormatCardId =>
   (FORMAT_CARD_IDS as readonly unknown[]).includes(value);
 
-/** The cards a team Tournament is offered: every mix a team can run, so no Custom. */
-export const TEAM_CARDS: readonly FormatCardId[] = ['pools-single', 'pools-only', 'bracket-only'];
+/**
+ * The cards a team Tournament is offered: those a team can run (no Swiss, no double elimination);
+ * the screen adds Custom for the rest (rulings 1427, 1432).
+ */
+export const TEAM_CARDS: readonly FormatCardId[] = [
+  'pools-single',
+  'pools-only',
+  'bracket-only',
+  'two-rounds-single',
+];
 
 /** The card a format is, or Custom: by its start, pool rounds and ending, nothing else. */
 export function cardOf(format: TournamentFormat): FormatCardId | 'custom' {
@@ -140,15 +148,12 @@ export function withFormatUses(
 
 /**
  * The field of this format a team Tournament cannot run, or null: a team runs no Swiss and no
- * double elimination (0290), and one pool round (decision 18). The ONE owner of the team rule: the
- * API's `assertFitsKind` asks it on create and on save, and a switch to team clears a format it
- * names. The screen never needs it: a team is offered `TEAM_CARDS` alone, and no Custom.
+ * double elimination (0290); it runs one to three pool rounds since 0327 (ruling 1427). The ONE
+ * owner of the team rule: the API's `assertFitsKind` asks it on create and on save, and a switch to
+ * team clears a format it names.
  */
-export function teamFormatIssue(
-  format: TournamentFormat,
-): 'start' | 'ending' | 'poolRounds' | null {
+export function teamFormatIssue(format: TournamentFormat): 'start' | 'ending' | null {
   if (format.start === 'swiss' || format.start === 'pools-swiss') return 'start';
   if (format.ending === 'double_elim') return 'ending';
-  if (format.poolRounds !== 1) return 'poolRounds';
   return null;
 }

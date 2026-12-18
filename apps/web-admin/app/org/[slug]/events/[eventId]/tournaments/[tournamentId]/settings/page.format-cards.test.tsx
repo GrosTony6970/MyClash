@@ -103,12 +103,17 @@ describe('the format cards', () => {
     expect((control(SIX[0]!) as HTMLInputElement).checked).toBe(true);
   });
 
-  it('a team Tournament sees its three cards and no Custom', async () => {
+  it('a team Tournament sees its four cards', async () => {
     opened = await openTab('format', {
       ...NO_PHASES,
       row: { phase_types: [], entrant_kind: 'team' },
     });
-    expect(cards()).toEqual(['Pools, then single elimination', 'Pools only', 'Bracket only']);
+    expect(cards()).toEqual([
+      'Pools, then single elimination',
+      'Pools only',
+      'Bracket only',
+      'Two pool rounds, then single elimination',
+    ]);
   });
 
   it('Swiss, then single elimination: no rounds, no cut; the ranking kept; saved with its start', async () => {

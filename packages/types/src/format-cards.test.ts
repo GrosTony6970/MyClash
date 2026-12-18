@@ -129,17 +129,29 @@ describe('formatUses', () => {
 });
 
 describe('teamFormatIssue', () => {
-  it('a team runs its three cards, and the default', () => {
+  it('a team runs its four cards, and the default', () => {
     for (const id of TEAM_CARDS) expect(teamFormatIssue(card(id))).toBeNull();
     expect(teamFormatIssue(DEFAULT_FORMAT)).toBeNull();
-    expect(TEAM_CARDS).toEqual(['pools-single', 'pools-only', 'bracket-only']);
+    expect(TEAM_CARDS).toEqual(['pools-single', 'pools-only', 'bracket-only', 'two-rounds-single']);
   });
 
-  it('a team runs no Swiss, no double elimination and one pool round', () => {
+  it('a team runs two or three pool rounds (ruling 1427)', () => {
+    expect(teamFormatIssue(card('two-rounds-single'))).toBeNull();
+    const three = {
+      ...card('two-rounds-single'),
+      poolRounds: 3 as const,
+      cuts: [
+        { goOn: 8, by: 'overall' as const, tiers: null },
+        { goOn: 4, by: 'overall' as const, tiers: null },
+      ],
+    };
+    expect(teamFormatIssue(three)).toBeNull();
+  });
+
+  it('a team runs no Swiss and no double elimination', () => {
     expect(teamFormatIssue(card('pools-double'))).toBe('ending');
     expect(teamFormatIssue(card('swiss-single'))).toBe('start');
     expect(teamFormatIssue({ ...DEFAULT_FORMAT, start: 'pools-swiss' })).toBe('start');
-    expect(teamFormatIssue(card('two-rounds-single'))).toBe('poolRounds');
   });
 });
 

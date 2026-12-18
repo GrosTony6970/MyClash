@@ -12,7 +12,7 @@ import NewTournamentPage from './page';
  * The format cards on the creation wizard's Format step (S3, Task 8; the operator, 2026-12-16:
  * "update the wizard for tournament creation"). Marie picks a card; Next saves its start and ending,
  * then the venues of the phases it uses, then the step. A team Tournament (its kind picked on step
- * 1) opens on its three cards, and "Resume setup" on the stored card.
+ * 1) opens on its four cards, and "Resume setup" on the stored card.
  */
 vi.mock('next/navigation', () => ({
   useParams: () => ({ slug: 'org', eventId: 'ev1' }),
@@ -83,9 +83,14 @@ describe('the format cards of the Format step', () => {
     expect(current()).toBe('3/3Match rules');
   });
 
-  it('a team Tournament (step 1) opens on its three cards', async () => {
+  it('a team Tournament (step 1) opens on its four cards', async () => {
     await openFormatStep({ entrant_kind: 'team' });
-    expect(cardTitles()).toEqual(['Pools, then single elimination', 'Pools only', 'Bracket only']);
+    expect(cardTitles()).toEqual([
+      'Pools, then single elimination',
+      'Pools only',
+      'Bracket only',
+      'Two pool rounds, then single elimination',
+    ]);
   });
 
   it('"Resume setup" opens on the stored card', async () => {

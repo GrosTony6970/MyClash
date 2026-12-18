@@ -25,8 +25,9 @@ import { databaseFailed } from '../../common/database-failed';
  *   weapon list.
  * - An individual Tournament has no Armoury (0324): a non-null `armoury` is refused (null is
  *   accepted). The stock itself is written by `armoury-stock.ts`.
- * - A team Tournament has one pool round (0313): a `format` of more rounds is refused.
- * - A switch to team clears `max_waitlist` and `format_json`; a switch to individual clears
+ * - A team Tournament runs no Swiss and no double elimination (0322, `teamFormatIssue`); one to
+ *   three pool rounds since 0327 (ruling 1427).
+ * - A switch to team clears `max_waitlist`, and `format_json` when a team cannot run it; a switch to individual clears
  *   `team_default_size`, turns `blind_line_up` off, empties `team_rules` and `seat_weapons`, and
  *   switches the Armoury off.
  *
@@ -94,10 +95,7 @@ export function assertFitsKind(kind: EntrantKind, body: KindFields): void {
     // The ONE owner of the team rule (`teamFormatIssue`), on create and on save alike: a team
     // format the database's CHECK would refuse as a 5xx is a 400 by its field here.
     if (body.format !== undefined && teamFormatIssue(body.format)) {
-      throw refused(
-        'format',
-        'A team Tournament runs no Swiss, no double elimination and one pool round.',
-      );
+      throw refused('format', 'A team Tournament runs no Swiss and no double elimination.');
     }
   } else if (body.teamDefaultSize != null) {
     throw refused('teamDefaultSize', 'An individual Tournament has no team size.');

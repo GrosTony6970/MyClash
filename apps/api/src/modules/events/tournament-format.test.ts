@@ -308,13 +308,23 @@ describe('the save', () => {
     },
   );
 
-  it('refuses two rounds on a team Tournament, and writes nothing', async () => {
+  it('saves two rounds on a team Tournament (ruling 1427)', async () => {
     const h = harness({ ...ON_TF_1_0_0, entrant_kind: 'team', team_default_size: 3 });
 
-    const error = await h.svc.updateTournament('t1', { format: TWO } as never, 'u1').then(
-      () => null,
-      (e: unknown) => e,
-    );
+    await h.svc.updateTournament('t1', { format: TWO } as never, 'u1');
+
+    expect(writesTo(h.db, 'tournaments')[0]?.row).toMatchObject({ format_json: TWO });
+  });
+
+  it('refuses double elimination on a team Tournament, and writes nothing', async () => {
+    const h = harness({ ...ON_TF_1_0_0, entrant_kind: 'team', team_default_size: 3 });
+
+    const error = await h.svc
+      .updateTournament('t1', { format: { ...S3, ending: 'double_elim' } } as never, 'u1')
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
 
     expect(error).toBeInstanceOf(BadRequestException);
     expect((error as BadRequestException).getResponse()).toMatchObject({
@@ -324,12 +334,23 @@ describe('the save', () => {
     expect(writesTo(h.db, 'tournaments')).toEqual([]);
   });
 
-  it('clears the format of a Tournament switched to team', async () => {
-    const h = harness(STORED);
+  it('keeps the two-round format of a Tournament switched to team, clears a double elimination', async () => {
+    const kept = harness(STORED);
+    await kept.svc.updateTournament(
+      't1',
+      { entrantKind: 'team', teamDefaultSize: 3 } as never,
+      'u1',
+    );
+    expect(writesTo(kept.db, 'tournaments')[0]?.row).toMatchObject({ entrant_kind: 'team' });
+    expect(writesTo(kept.db, 'tournaments')[0]?.row).not.toHaveProperty('format_json');
 
-    await h.svc.updateTournament('t1', { entrantKind: 'team', teamDefaultSize: 3 } as never, 'u1');
-
-    expect(writesTo(h.db, 'tournaments')[0]?.row).toMatchObject({
+    const cleared = harness({ ...STORED, format_json: { ...S3, ending: 'double_elim' } });
+    await cleared.svc.updateTournament(
+      't1',
+      { entrantKind: 'team', teamDefaultSize: 3 } as never,
+      'u1',
+    );
+    expect(writesTo(cleared.db, 'tournaments')[0]?.row).toMatchObject({
       entrant_kind: 'team',
       format_json: null,
     });
