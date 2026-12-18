@@ -8405,11 +8405,11 @@ The rules:
   Tournaments. An Event in both shows once and gains the role word "organiser"; one the person only
   organises has `roles: ["organiser"]` and every Tournament with `registered: false`. A **test**
   Event of the club is listed (`kind: "test"`), so an organiser can try the tools on it; the
-  personal space still never lists one (`mapEvent`). A member below editor, and a platform super
-  admin who is not a member, get no club Events. A failed read of the clubs, Events or Tournaments
-  fails the answer: an empty list would say "you organise nothing". Before ruling 1044 an
-  organiser who neither fought nor refereed saw no Event at all, and every organiser tool asks for
-  a slug "from `my_events`" (found at the first real Connect, 2026-12-18).
+  personal space still never lists one (`mapEvent`). So at a test Event only the organiser role is
+  known: an organiser who also fights or referees there shows `registered: false` and no duty in
+  `my_events` (`my_schedule` shows them), and the tool's description says so. A member below
+  editor, and a platform super admin who is not a member, get no club Events. A failed read of the
+  clubs, Events or Tournaments fails the answer: an empty list would say "you organise nothing".
 - **A referee role is shown by the skill's name** (`skillName ?? role`) in `my_events` and
   `my_schedule`, as the app does. `my_upcoming` and the `my_stats` role keys carry the raw role:
   their services hold no name. `my_schedule`'s duties carry the duty's `roundCode`.

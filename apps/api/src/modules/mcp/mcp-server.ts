@@ -163,7 +163,9 @@ function registerMyTools(server: McpServer, caller: McpCaller, deps: McpToolDeps
         'The Events the signed-in person is part of, with their roles, Tournaments, referee ' +
         'duties and the Workshops they teach, and the Events they organise (role "organiser": ' +
         'every Event, test ones included, of a club where they are an editor or above, with all ' +
-        'its Tournaments). A Tournament with a `team` is one the person ' +
+        'its Tournaments). At a test Event only the organiser role is known: `registered` is ' +
+        'false there and no duty is listed, so read their bouts with my_schedule. ' +
+        'A Tournament with a `team` is one the person ' +
         'plays as a member of a team: say "your team" (`position` is their numbered seat, null ' +
         'for a Reserve) and give no personal stats for it.',
       annotations: { readOnlyHint: true, openWorldHint: false },

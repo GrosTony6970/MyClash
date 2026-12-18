@@ -36,8 +36,10 @@ export interface PersonEvent {
 /**
  * The person's Events: the personal space's list (`listMyEvents`) and the Events of each club
  * where she is an editor or above (`listOrganisedEvents`, ruling 1044), one entry per Event. An
- * Event in both keeps its personal entry and gains "organiser"; one she only organises lists
- * every Tournament, none hers. The one owner of the merge: `whoami` and `my_events` both read it.
+ * Event in both keeps its personal entry and gains "organiser"; one found only among those she
+ * organises lists every Tournament, none marked hers. A test Event is always such an Event: the
+ * personal list never holds one, so her own entries and duties there are not known here
+ * (`my_schedule` shows them). The one owner of the merge: `whoami` and `my_events` both read it.
  */
 export async function personEvents(caller: McpCaller, deps: McpToolDeps): Promise<PersonEvent[]> {
   const [mine, organised] = await Promise.all([
