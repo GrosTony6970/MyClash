@@ -4,7 +4,7 @@
  */
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { mockSupabase, type SupabaseRow } from '../../../common/testing/supabase-chain';
+import { mockSupabase, selectsFor, type SupabaseRow } from '../../../common/testing/supabase-chain';
 import { PrepareRoundService } from './prepare-round.service';
 import type { RoundWrites } from './plan-round-writes';
 
@@ -29,12 +29,22 @@ const round1Pools = [1, 2, 3, 4].map((n) => ({
   sort_order: n - 1,
 }));
 
+/** Lyon's relay: 8 teams, the eighth out since round 1 (ruling 1427). */
+const EIGHT_TEAMS = Array.from({ length: 8 }, (_, i) => ({
+  id: `team-${i + 1}`,
+  tournament_id: T,
+  seed: i + 1,
+  created_at: '2026-12-18T09:00:00Z',
+  out_status: i === 7 ? 'withdrawn' : null,
+}));
+
 function world(
   over: {
     phases?: SupabaseRow[];
     pools?: SupabaseRow[];
     format?: unknown;
     answers?: string[];
+    kind?: 'individual' | 'team';
   } = {},
 ) {
   const prepared: unknown[] = [];
@@ -42,7 +52,10 @@ function world(
   const answers = [...(over.answers ?? ['done'])];
   const supabase = mockSupabase(
     {
-      tournaments: { rows: [{ id: T, format_json: over.format ?? TWO }] },
+      tournaments: {
+        rows: [{ id: T, format_json: over.format ?? TWO, entrant_kind: over.kind ?? 'individual' }],
+      },
+      teams: { rows: EIGHT_TEAMS },
       phases: { rows: over.phases ?? [ROUND_1] },
       registrations: { rows: FORTY },
       pools: { rows: over.pools ?? round1Pools },
@@ -62,7 +75,7 @@ function world(
   );
   const service = new PrepareRoundService(supabase as never);
   vi.spyOn((service as unknown as { logger: { warn: () => void } }).logger, 'warn');
-  return { service, prepared, written };
+  return { service, prepared, written, supabase };
 }
 
 const codeOf = async (promise: Promise<unknown>) => {
@@ -70,6 +83,29 @@ const codeOf = async (promise: Promise<unknown>) => {
   expect(error).toBeInstanceOf(ConflictException);
   return ((error as ConflictException).getResponse() as { code: string }).code;
 };
+
+describe('prepare pool round 2 of a team Tournament', () => {
+  it('sizes the round from the teams still in, not the Registrations', async () => {
+    const everyone = {
+      poolRounds: 2,
+      cuts: [{ goOn: null, by: 'overall' }],
+      ranking: 'last-round',
+    };
+    const { service, prepared, supabase } = world({ kind: 'team', format: everyone });
+    expect(await service.prepareRound(T, 2, { poolCount: 1 })).toEqual({
+      phaseId: 'r2',
+      pools: 1,
+      fighters: 7,
+    });
+    expect(selectsFor(supabase.from, 'tournaments')).toContain(
+      'format_json, entrant_kind, events(organization_id)',
+    );
+    expect(selectsFor(supabase.from, 'teams')).toContain('id, seed, created_at');
+    const [args] = prepared as Array<{ p_pools: Array<{ labels: string[] }> }>;
+    // Seven teams in one Pool: 21 bouts.
+    expect(args!.p_pools[0]!.labels).toHaveLength(21);
+  });
+});
 
 describe('prepare pool round 2', () => {
   it('24 go on, 4 Pools: Pools 5 to 8 of 6, 60 bouts with nobody in them', async () => {

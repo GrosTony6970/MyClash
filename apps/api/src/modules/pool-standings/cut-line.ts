@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { StepField } from '@myclash/rules/results';
 import type { PoolRound, TournamentFormat } from '@myclash/types/tournament-format';
 import type { StandingsCut, StandingsCutLine } from '@myclash/types/pool-standings';
+import { storedKindOf } from '../phases/entrant-reads';
 import { outSinceByEntrantOf } from '../phases/out-entrants';
 import { formatOfTournament } from '../phases/pool-phases';
 import { roundCut } from '../phases/pool-rounds/round-cut';
@@ -28,9 +29,12 @@ export async function cutLine(
   const format = await formatOfTournament(deps.db, tournamentId);
   const cut = format.cuts[round - 1];
   if (!cut || (cut.goOn === null && cut.tiers === null)) return null;
+  // The out entrants of the Tournament's kind: its teams, or its Registrations (ruling 1427).
   const [after, out] = await Promise.all([
     deps.rankingAfter(tournamentId, round),
-    outSinceByEntrantOf(deps.db, tournamentId, 'individual'),
+    storedKindOf(deps.db, tournamentId).then((kind) =>
+      outSinceByEntrantOf(deps.db, tournamentId, kind),
+    ),
   ]);
   const outIds = new Set(out.keys());
   const field = roundCut(after, format, (round + 1) as PoolRound, outIds, undefined, false);

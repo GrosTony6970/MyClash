@@ -103,8 +103,29 @@ describe('countBracketEntrants with several pool rounds (spec, call 11)', () => 
       pools: { rows: [{ id: 'pool-5', phase_id: 'p2', pool_members: seated }] },
     });
     expect(await countBracketEntrants(clientOf(supabase), 't-1', 'individual')).toBe(23);
-    expect(selectsFor(supabase.from, 'pools')).toEqual(['tier, pool_members(registration_id)']);
+    expect(selectsFor(supabase.from, 'pools')).toEqual([
+      'tier, pool_members(registration_id, team_id)',
+    ]);
     expect(filtersFor(supabase.from, 'pools', 'eq')).toEqual([['phase_id', 'p2']]);
+  });
+
+  it('a team Tournament, round 2 drawn: its teams still in, one out since (ruling 1427)', async () => {
+    const teams = Array.from({ length: 8 }, (_, i) => ({
+      id: `tm-${i}`,
+      tournament_id: 't-1',
+      seed: i + 1,
+      created_at: '2026-01-01T00:00:00Z',
+      out_status: i === 0 ? 'withdrawn' : null,
+    }));
+    const seated = teams.slice(0, 4).map((team) => ({ registration_id: null, team_id: team.id }));
+    const twoForTeams = { ...FORMAT, cuts: [{ goOn: 4, by: 'overall' }] };
+    const supabase = mockSupabase({
+      teams: { rows: teams },
+      tournaments: { rows: [{ id: 't-1', entrant_kind: 'team', format_json: twoForTeams }] },
+      phases: { rows: [phase('p1', 1, null), phase('p2', 2, '2026-12-15T13:00:00Z')] },
+      pools: { rows: [{ id: 'pool-3', phase_id: 'p2', pool_members: seated }] },
+    });
+    expect(await countBracketEntrants(clientOf(supabase), 't-1', 'team')).toBe(3);
   });
 
   // S2 part 3, Task 10: after round 1, 16 go Upper, 16 Lower; the way back decides who may seed.
@@ -141,7 +162,9 @@ describe('countBracketEntrants with several pool rounds (spec, call 11)', () => 
       },
     });
     expect(await countBracketEntrants(clientOf(supabase), 't-1', 'individual')).toBe(16);
-    expect(selectsFor(supabase.from, 'pools')).toEqual(['tier, pool_members(registration_id)']);
+    expect(selectsFor(supabase.from, 'pools')).toEqual([
+      'tier, pool_members(registration_id, team_id)',
+    ]);
   });
 
   it('everyone goes on: those still in', async () => {

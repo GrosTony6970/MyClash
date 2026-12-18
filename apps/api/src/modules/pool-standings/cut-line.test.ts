@@ -20,6 +20,7 @@ function world({
   roundOver = false,
   format: given = null as unknown,
   after: givenAfter = null as RankingAfter | null,
+  kind = 'individual' as 'individual' | 'team',
 } = {}) {
   const format = given ?? {
     poolRounds: rounds,
@@ -27,12 +28,14 @@ function world({
     ranking: 'last-round',
   };
   const db = mockSupabase({
-    tournaments: { rows: [{ id: T, format_json: format }] },
-    registrations: {
+    tournaments: { rows: [{ id: T, format_json: format, entrant_kind: kind }] },
+    // The same four entrants as Registrations or as teams, by the kind asked.
+    [kind === 'team' ? 'teams' : 'registrations']: {
       rows: RANKED.map((id) => ({
         id,
         tournament_id: T,
         status: out.includes(id) ? 'withdrawn' : 'registered',
+        out_status: out.includes(id) ? 'withdrawn' : null,
         out_since: out.includes(id) ? '2026-12-19T12:00:00Z' : null,
       })),
     },
@@ -66,6 +69,11 @@ describe('the cut line of round 1', () => {
 
   it('Ben withdrew, above the line: it moves down one', async () => {
     const { deps } = world({ out: ['ben'] });
+    expect((await cutLine(deps, T, 1))?.lines[0]).toMatchObject({ lastRank: 3 });
+  });
+
+  it('a team Tournament: team Ben out, above the line: it moves down one (ruling 1427)', async () => {
+    const { deps } = world({ out: ['ben'], kind: 'team' });
     expect((await cutLine(deps, T, 1))?.lines[0]).toMatchObject({ lastRank: 3 });
   });
 

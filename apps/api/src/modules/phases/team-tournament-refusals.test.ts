@@ -139,9 +139,10 @@ describe('generateBracket — one team', () => {
     await expect(service.generateBracket('t-1', {}, false, 'system')).rejects.toThrow(
       'Need at least 2 teams to generate a bracket',
     );
-    // The kind came from the one Tournament read: the count does not read it again.
+    // The kind came from the one Tournament read; the count reads the format for its rounds.
     expect(selectsFor(supabase.from, 'tournaments')).toEqual([
       'id, entrant_kind, format_json, events!inner(organization_id)',
+      'format_json',
     ]);
   });
 });

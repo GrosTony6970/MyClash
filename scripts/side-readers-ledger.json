@@ -332,9 +332,9 @@
       "why": "the slot override body names each side by `registrationAId` / `teamAId` (b likewise), at most one per side (call 4)"
     },
     "apps/api/src/modules/phases/entrant-reads.ts": {
-      "verdict": "individual-only",
+      "verdict": "side-key",
       "hits": 3,
-      "why": "S2 part 2 (spec, call 11): the bracket's limit with several pool rounds counts the seats of the last round's Pools by Registration; a team Tournament has one pool round (`tournaments_team_format`, 0322) and counts its teams through `readTeamsForDraw` before this read"
+      "why": "the bracket's limit with several pool rounds counts the seats of the last round's Pools by side key (`sideKey` over a seat's Registration and team), for both kinds since slice 6 (ruling 1427); `stillInIds` reads a team Tournament's teams that are in, else its active Registrations"
     },
     "apps/api/src/modules/phases/pool-rounds/draw-round-reads.ts": {
       "verdict": "individual-only",
@@ -347,9 +347,9 @@
       "why": "S2 parts 2 and 3: the reserve of a pool round reads the Registrations seated in it (with their Pool's level), and names a Registration in a Fighter's place, or a Lower Fighter moving up; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
     },
     "apps/api/src/modules/phases/pool-rounds/round-states.ts": {
-      "verdict": "individual-only",
+      "verdict": "side-key",
       "hits": 2,
-      "why": "S2 part 2: a drawn pool round's Fighters are counted from its Pools' seats by Registration; pool rounds are for individual Tournaments only (`tournaments_team_format`, 0322), so no team sits in a round's Pool"
+      "why": "a pool round's Pools are counted by their seat rows (a Registration or a team: a row either way), and the entrants still in and out are read by the Tournament's kind (`countStillIn`, `outSinceByEntrantOf`), so a team Tournament's rounds read as an individual one's (slice 6, ruling 1427)"
     },
     "apps/api/src/modules/phases/match-completion.service.ts": {
       "verdict": "side-key",
@@ -359,7 +359,7 @@
     },
     "apps/api/src/modules/phases/phases.service.ts": {
       "verdict": "side-key",
-      "hits": 51,
+      "hits": 49,
       "why": "the bracket writers name a side by kind (`seatColumns`), and a populate compares both kinds of each slot and bout side with what it writes (`holdsSeats`); a team bracket is sized and seeded by its teams; a team Tournament takes single elimination only, checked for every caller at generation, fill and reseed (`assertTeamBracket`, call 2). The Pools take teams (`poolEntrantColumns`, `poolSeatOf`). The bracket read (`getTournamentBracket`, also the pad's) reads both kinds of each slot side and the bout's two winner columns, and names each side through `bracketSlotSides` (`sideLabel`, keyed with `sideKey`); its seeding drift (`computeSeedingDrift`) compares the slots by side key (`slotSideKeys`). The Registration ids stay on the wire under their own names, null on a team side"
     },
     "apps/api/src/modules/phases/pool-entrant.ts": {

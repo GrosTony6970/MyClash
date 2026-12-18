@@ -32,7 +32,9 @@ function db(
   format: unknown = TWO,
 ) {
   return mockSupabase({
-    tournaments: { rows: [{ id: T, format_json: format, weapon: 'longsword' }] },
+    tournaments: {
+      rows: [{ id: T, format_json: format, weapon: 'longsword', entrant_kind: 'individual' }],
+    },
     phases: {
       rows: [
         { id: 'r1', tournament_id: T, type: 'pool', round: 1, drawn_at: null, config_json: {} },

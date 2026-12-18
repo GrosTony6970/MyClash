@@ -12,7 +12,7 @@ import type {
 import type { RankingAfter } from '../../pool-standings/pool-rounds.service';
 import { databaseFailed } from '../../../common/database-failed';
 import { roundCodeFromMatchRow } from '../../matches/round-code.helper';
-import { countActiveRegistrations } from '../entrant-reads';
+import { countStillIn, storedKindOf } from '../entrant-reads';
 import {
   formatOfTournament,
   isDrawn,
@@ -57,12 +57,14 @@ export async function poolRoundStates(
   rankingAfter: RankingAfterRead,
   tournamentId: string,
 ): Promise<PoolRoundState[]> {
+  // A team Tournament's rounds count its teams (ruling 1427).
+  const kind = await storedKindOf(db, tournamentId);
   const [format, phases, stillIn, weapon, out] = await Promise.all([
     formatOfTournament(db, tournamentId),
     poolPhasesOf(db, tournamentId),
-    countActiveRegistrations(db, tournamentId),
+    countStillIn(db, tournamentId, kind),
     weaponOf(db, tournamentId),
-    outSinceByEntrantOf(db, tournamentId, 'individual'),
+    outSinceByEntrantOf(db, tournamentId, kind),
   ]);
   const cutOf = (round: PoolRound, phase: PoolPhase | undefined, left: number | null) =>
     round === 1 || left !== 0

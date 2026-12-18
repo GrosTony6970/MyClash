@@ -45,8 +45,9 @@ describe('listUnassignedEntrants', () => {
         rows: [
           {
             team_id: 'team-a',
-            pools: { phase_id: 'phase-1', phases: { tournament_id: TEAM_T } },
+            pools: { phase_id: 'phase-1', phases: { tournament_id: TEAM_T, round: 1 } },
             'pools.phases.tournament_id': TEAM_T,
+            'pools.phases.round': 1,
           },
         ],
       },
@@ -70,7 +71,56 @@ describe('listUnassignedEntrants', () => {
     expect(selectsFor(supabase.from, 'tournaments')).toEqual(['entrant_kind']);
     expect(selectsFor(supabase.from, 'teams')).toEqual(['id, name, color, logo_url']);
     expect(selectsFor(supabase.from, 'pool_members')).toEqual([
-      'team_id, pools!inner(phase_id, phases!inner(tournament_id))',
+      'team_id, pools!inner(phase_id, phases!inner(tournament_id, round))',
+    ]);
+  });
+
+  it('round 2 of a team Tournament: the teams not in round 2, each saying if it went on (ruling 1427)', async () => {
+    const team = (id: string, name: string) => ({
+      id,
+      name,
+      color: null,
+      logo_url: null,
+      tournament_id: TEAM_T,
+    });
+    const seat = (teamId: string, round: number) => ({
+      team_id: teamId,
+      pools: { phase_id: `phase-${round}`, phases: { tournament_id: TEAM_T, round } },
+      'pools.phases.tournament_id': TEAM_T,
+      'pools.phases.round': round,
+    });
+    const { service, supabase } = makeService({
+      tournaments: { rows: [{ id: TEAM_T, entrant_kind: 'team' }] },
+      teams: {
+        rows: [team('team-a', 'Lyon Blades'), team('team-b', 'Paris Fers'), team('team-c', 'Nice')],
+      },
+      phases: {
+        rows: [
+          { id: 'phase-1', tournament_id: TEAM_T, type: 'pool', round: 1, config_json: {} },
+          {
+            id: 'phase-2',
+            tournament_id: TEAM_T,
+            type: 'pool',
+            round: 2,
+            drawn_at: '2026-12-18T12:00:00Z',
+            config_json: { draw: { field: ['team-a', 'team-b'] } },
+          },
+        ],
+      },
+      // All three fought round 1; round 2 seats Lyon Blades only (Paris Fers went out after).
+      pool_members: {
+        rows: [seat('team-a', 1), seat('team-b', 1), seat('team-c', 1), seat('team-a', 2)],
+      },
+    });
+
+    const result = await service.listUnassignedEntrants(TEAM_T, 2);
+
+    expect(result.map((entry) => [entry.sideId, entry.wentOn])).toEqual([
+      ['team-c', false],
+      ['team-b', true],
+    ]);
+    expect(selectsFor(supabase.from, 'pool_members')).toEqual([
+      'team_id, pools!inner(phase_id, phases!inner(tournament_id, round))',
     ]);
   });
 

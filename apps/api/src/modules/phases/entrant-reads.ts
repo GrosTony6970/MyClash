@@ -6,6 +6,7 @@ import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import type { DrawTeam } from './team-pool-draw';
 import { databaseFailed } from '../../common/database-failed';
+import { sideKey } from '@myclash/types/side-key';
 import type { TournamentFormat } from '@myclash/types/tournament-format';
 import { formatOfTournament, isDrawn, phaseOfRound, poolPhasesOf } from './pool-phases';
 import { plannedTiers } from './pool-rounds/round-field';
@@ -104,6 +105,41 @@ export async function readPoolRegistrations(
   return rows;
 }
 
+/** The Tournament's kind of entrant, read from its row (`storedKind`). No Tournament: 404. */
+export async function storedKindOf(db: SupabaseClient, tournamentId: string): Promise<EntrantKind> {
+  const { data, error } = await db
+    .from('tournaments')
+    .select('entrant_kind')
+    .eq('id', tournamentId)
+    .maybeSingle();
+  if (error) throw databaseFailed('the read of tournaments', error);
+  if (!data) throw new NotFoundException('Tournament not found');
+  return storedKind((data as { entrant_kind?: unknown }).entrant_kind);
+}
+
+/**
+ * The entrants still in, by id: a team Tournament's teams that are in (ruling 1338), else the
+ * active Registrations. What a pool round is sized from, for both kinds (ruling 1427).
+ */
+export async function stillInIds(
+  db: SupabaseClient,
+  tournamentId: string,
+  kind: EntrantKind,
+): Promise<string[]> {
+  return kind === 'team'
+    ? (await readTeamsForDraw(db, tournamentId)).map((team) => team.id)
+    : activeRegistrationIds(db, tournamentId);
+}
+
+/** How many entrants are still in (`stillInIds`). */
+export async function countStillIn(
+  db: SupabaseClient,
+  tournamentId: string,
+  kind: EntrantKind,
+): Promise<number> {
+  return (await stillInIds(db, tournamentId, kind)).length;
+}
+
 /**
  * How many Registrations an individual bracket counts as still in: the active ones, the same two
  * statuses a Pool seats. There is no `done` status (migration 0078's CHECK). Every id is
@@ -135,7 +171,7 @@ async function activeRegistrationIds(db: SupabaseClient, tournamentId: string): 
 /**
  * The entrants still in that a bracket takes: the teams of a team Tournament that are in (ruling
  * 1338), else the active Registrations; with several pool rounds, those of the last round
- * (`entrantsAfterRounds`). Generate sizes an Auto bracket with it and refuses above it (ruling
+ * (`entrantsAfterRounds`), for both kinds (ruling 1427). Generate sizes an Auto bracket with it and refuses above it (ruling
  * 1373); Claude's bracket draft and the bracket page ask it too.
  */
 export async function countBracketEntrants(
@@ -143,9 +179,8 @@ export async function countBracketEntrants(
   tournamentId: string,
   kind: EntrantKind,
 ): Promise<number> {
-  if (kind === 'team') return (await readTeamsForDraw(db, tournamentId)).length;
   const [stillIn, format] = await Promise.all([
-    activeRegistrationIds(db, tournamentId),
+    stillInIds(db, tournamentId, kind),
     formatOfTournament(db, tournamentId),
   ]);
   if (format.poolRounds === 1) return stillIn.length;
@@ -170,17 +205,18 @@ async function entrantsAfterRounds(
     // One round's Pools: a few dozen rows, each with its seats.
     const { data, error } = await db
       .from('pools')
-      .select('tier, pool_members(registration_id)')
+      .select('tier, pool_members(registration_id, team_id)')
       .eq('phase_id', last.id);
     if (error) throw databaseFailed('the read of pools', error);
     const pools = (data ?? []) as Array<{
       tier: string | null;
-      pool_members: Array<{ registration_id: string | null }>;
+      pool_members: Array<{ registration_id: string | null; team_id: string | null }>;
     }>;
+    // A seat holds a Registration or a team (ruling 1427): its side key.
     const seated = new Set(
       pools
         .filter((pool) => !upperOnly || pool.tier === 'upper')
-        .flatMap((pool) => pool.pool_members.map((m) => m.registration_id)),
+        .flatMap((pool) => pool.pool_members.map((m) => sideKey(m.registration_id, m.team_id))),
     );
     return stillIn.filter((id) => seated.has(id)).length;
   }
@@ -205,15 +241,7 @@ export function plannedBracketEntrants(format: TournamentFormat, stillIn: number
  * kind, then `countBracketEntrants`. No Tournament: 404.
  */
 export async function bracketEntrantsOf(db: SupabaseClient, tournamentId: string): Promise<number> {
-  const { data, error } = await db
-    .from('tournaments')
-    .select('entrant_kind')
-    .eq('id', tournamentId)
-    .maybeSingle();
-  if (error) throw databaseFailed('the read of tournaments', error);
-  if (!data) throw new NotFoundException('Tournament not found');
-  const kind = storedKind((data as { entrant_kind?: unknown }).entrant_kind);
-  return countBracketEntrants(db, tournamentId, kind);
+  return countBracketEntrants(db, tournamentId, await storedKindOf(db, tournamentId));
 }
 
 /** Every Registration of the Tournament, whatever its status, with its HEMA Ratings ids. */

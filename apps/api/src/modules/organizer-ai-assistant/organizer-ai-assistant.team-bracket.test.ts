@@ -99,9 +99,11 @@ describe('the assistant generates a team bracket', () => {
     const phase = writesTo(supabase, 'phases').find((write) => write.op === 'insert');
     expect(phase?.row).toMatchObject({ tournament_id: TEAM_T, type: 'single_elim' });
     expect((phase?.row as SupabaseRow)['config_json']).toMatchObject({ fighterCount: 3 });
+    // The count reads the format for its pool rounds, for both kinds (ruling 1427).
     expect(selectsFor(supabase.from, 'tournaments')).toEqual([
       'id',
       'id, entrant_kind, format_json, events!inner(organization_id)',
+      'format_json',
     ]);
   });
 

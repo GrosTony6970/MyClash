@@ -45,9 +45,26 @@ const POOLS = [
   },
 ];
 
-function db(format: unknown = THREE, pools: unknown[] = POOLS) {
+/** A team Tournament's five teams, the fifth out (ruling 1427). */
+const TEAMS = ['t-a', 't-b', 't-c', 't-d', 't-e'].map((id) => ({
+  id,
+  tournament_id: T,
+  seed: null,
+  created_at: '2026-12-18T09:00:00Z',
+  out_status: id === 't-e' ? 'withdrawn' : null,
+  out_since: id === 't-e' ? '2026-12-18T10:00:00Z' : null,
+}));
+
+function db(
+  format: unknown = THREE,
+  pools: unknown[] = POOLS,
+  kind: 'individual' | 'team' = 'individual',
+) {
   return mockSupabase({
-    tournaments: { rows: [{ id: T, format_json: format, weapon: 'longsword' }] },
+    tournaments: {
+      rows: [{ id: T, format_json: format, weapon: 'longsword', entrant_kind: kind }],
+    },
+    teams: { rows: TEAMS },
     phases: {
       rows: [
         { id: 'r1', tournament_id: T, type: 'pool', round: 1, drawn_at: null, config_json: {} },
@@ -105,6 +122,30 @@ describe('poolRoundStates with levels', () => {
     expect(states[1]!.poolLines.map((line) => [line.name, line.tier])).toEqual([
       ['Pool 2', 'lower'],
     ]);
+  });
+});
+
+describe('poolRoundStates of a team Tournament (ruling 1427)', () => {
+  it('plans round 2 from the teams still in, the out team left out', async () => {
+    const tiered = {
+      ...THREE,
+      cuts: [
+        { goOn: 2, by: 'overall', tiers: { lower: null, back: { way: 'places' } } },
+        { goOn: null, by: 'overall' },
+      ],
+    };
+    const supabase = db(tiered, POOLS, 'team');
+    const notOver = async () => ({ roundOver: false }) as never;
+    const states = await poolRoundStates(supabase.service as never, notOver, T);
+    expect(states.map((s) => [s.round, s.tiers, s.fighters])[1]).toEqual([
+      2,
+      { upper: 2, lower: 2 },
+      4,
+    ]);
+    expect(selectsFor(supabase.from, 'tournaments')).toContain('entrant_kind');
+    expect(selectsFor(supabase.from, 'teams')).toEqual(
+      expect.arrayContaining(['id, seed, created_at', 'id, out_since']),
+    );
   });
 });
 

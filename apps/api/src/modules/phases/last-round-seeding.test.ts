@@ -53,6 +53,23 @@ describe('lastRoundSeeds', () => {
     ]);
   });
 
+  it('a team Tournament of two rounds: its 4 teams of round 2, by team id (ruling 1427)', () => {
+    const after = afterTwo([
+      ['team-lyon', 2],
+      ['team-nice', 1],
+      ['team-paris', 2],
+      ['team-metz', 2],
+      ['team-caen', 2],
+    ]);
+    const teams = { ...after, rows: after.rows.map((row) => ({ ...row, kind: 'team' as const })) };
+    expect(lastRoundSeeds(teams, 4)).toEqual([
+      { rank: 1, entrantId: 'team-lyon' },
+      { rank: 2, entrantId: 'team-paris' },
+      { rank: 3, entrantId: 'team-metz' },
+      { rank: 4, entrantId: 'team-caen' },
+    ]);
+  });
+
   it('one round: the overall rows as they are', () => {
     expect(
       lastRoundSeeds(oneRoundAfter(['a', 'b'], [{ poolId: 'p', ids: ['a', 'b'] }]), 2),

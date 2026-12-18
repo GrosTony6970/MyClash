@@ -3310,18 +3310,21 @@ export class PhasesService {
       }));
   }
 
-  /** The Registrations seated in one pool round's Pools. */
-  private async seatedIn(tournamentId: string, round: PoolRound): Promise<Set<string>> {
+  /** The entrants seated in one pool round's Pools: its Registrations, or its teams (ruling 1427). */
+  private async seatedIn(
+    tournamentId: string,
+    round: PoolRound,
+    kind: EntrantKind = 'individual',
+  ): Promise<Set<string>> {
+    const { member } = poolEntrantColumns(kind);
     const { data, error } = await this.supabase.service
       .from('pool_members')
-      .select('registration_id, pools!inner(phase_id, phases!inner(tournament_id, round))')
+      .select(`${member}, pools!inner(phase_id, phases!inner(tournament_id, round))`)
       .eq('pools.phases.tournament_id', tournamentId)
       .eq('pools.phases.round', round);
     if (error) throw databaseFailed('the read of pool_members', error);
     return new Set(
-      ((data ?? []) as Array<Record<string, unknown>>).map(
-        (row) => row['registration_id'] as string,
-      ),
+      ((data ?? []) as Array<Record<string, unknown>>).map((row) => row[member] as string),
     );
   }
 
@@ -3337,9 +3340,8 @@ export class PhasesService {
    */
   async listUnassignedEntrants(tournamentId: string, round: PoolRound = 1) {
     const kind = await this.readEntrantKind(tournamentId);
-    // A team Tournament has one pool round (0313).
     return kind === 'team'
-      ? this.listUnassignedTeams(tournamentId)
+      ? this.listUnassignedTeams(tournamentId, round)
       : this.listUnassignedFighters(tournamentId, round);
   }
 
@@ -3354,8 +3356,12 @@ export class PhasesService {
     return storedKind((data as { entrant_kind?: unknown } | null)?.entrant_kind);
   }
 
-  /** A team Tournament's teams not yet in a Pool. An out team is not offered (ruling 1338). */
-  private async listUnassignedTeams(tournamentId: string) {
+  /**
+   * A team Tournament's teams not in one pool round's Pools, as `listUnassignedFighters` lists
+   * Fighters (ruling 1427): a later round says who was drawn into it. An out team is not offered
+   * (ruling 1338).
+   */
+  private async listUnassignedTeams(tournamentId: string, round: PoolRound) {
     const { data: teams, error: teamErr } = await this.supabase.service
       .from('teams')
       .select('id, name, color, logo_url')
@@ -3364,22 +3370,18 @@ export class PhasesService {
       .order('name', { ascending: true });
     if (teamErr) throw databaseFailed('the read of teams', teamErr);
 
-    const { data: pooled, error: poolErr } = await this.supabase.service
-      .from('pool_members')
-      .select('team_id, pools!inner(phase_id, phases!inner(tournament_id))')
-      .eq('pools.phases.tournament_id', tournamentId);
-    if (poolErr) throw databaseFailed('the read of pool_members', poolErr);
-    const seated = new Set(
-      ((pooled ?? []) as Array<{ team_id: string | null }>).map((row) => row.team_id),
-    );
-
+    const seated = await this.seatedIn(tournamentId, round, 'team');
+    const drawn = round > 1 ? await this.drawnInto(tournamentId, round) : new Set<string>();
     const waiting = ((teams ?? []) as TeamEmbed[]).filter((team) => !seated.has(team.id));
     const ratings =
       waiting.length > 0
         ? await this.teamRatingsOf(tournamentId, await this.ratingWeapon(tournamentId), true)
         : new Map<string, number>();
 
-    return waiting.map((team) => poolSeatOf(null, team, new Map(), ratings));
+    return waiting.map((team) => ({
+      ...poolSeatOf(null, team, new Map(), ratings),
+      ...(round > 1 ? { wentOn: drawn.has(team.id) } : {}),
+    }));
   }
 
   // ── Pool lifecycle (delete one / delete all / add empty) ─────────────────

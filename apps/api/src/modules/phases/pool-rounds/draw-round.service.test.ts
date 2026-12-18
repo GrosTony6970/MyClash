@@ -75,6 +75,7 @@ const pool3 = (w: World) =>
 const tournamentRow = (w: World) => ({
   id: T,
   format_json: format(w.goOn ?? 2, w.tiers ?? null),
+  entrant_kind: 'individual',
   events: { organization_id: 'org-1' },
 });
 

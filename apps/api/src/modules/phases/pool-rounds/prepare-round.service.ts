@@ -2,7 +2,7 @@ import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { bergerSchedule } from '@myclash/rules/scheduling';
 import type { PoolRound } from '@myclash/types/tournament-format';
 import { SupabaseService } from '../../supabase/supabase.service';
-import { countActiveRegistrations } from '../entrant-reads';
+import { countStillIn } from '../entrant-reads';
 import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset';
 import { isDrawn, phaseOfRound, poolPhasesOf, poolsBefore } from '../pool-phases';
 import { planTierWrites, type RoundTarget } from './plan-round-writes';
@@ -34,10 +34,9 @@ export class PrepareRoundService {
     dto: PrepareRoundDto,
   ): Promise<{ phaseId: string; pools: number; fighters: number }> {
     const db = this.supabase.service;
-    const [{ format }, stillIn] = await Promise.all([
-      roundContext(db, tournamentId, round),
-      countActiveRegistrations(db, tournamentId),
-    ]);
+    const { format, kind } = await roundContext(db, tournamentId, round);
+    // The teams still in, or the active Registrations (ruling 1427).
+    const stillIn = await countStillIn(db, tournamentId, kind);
     const planned = plannedTiers(format, stillIn, round);
     const targets = plannedTargets(format, round, planned, dto);
     const first = (await poolsBefore(db, tournamentId, round)) + 1;

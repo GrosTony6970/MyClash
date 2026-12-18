@@ -373,6 +373,7 @@ describe('generateBracket — a team Tournament', () => {
     expect(selectsFor(supabase.from, 'teams')).toEqual(TEAMS_READ);
     expect(selectsFor(supabase.from, 'tournaments')).toEqual([
       'id, entrant_kind, format_json, events!inner(organization_id)',
+      'format_json',
     ]);
     expect(queriedTables(supabase.from)).not.toContain('registrations');
   });
