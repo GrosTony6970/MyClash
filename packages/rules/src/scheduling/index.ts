@@ -16,6 +16,7 @@ export { localSearch, computeCost, buildCostReport, mulberry32 } from './local-s
 export type { PoolAssignmentSettings, CostReport, RoundCosts } from './local-search';
 // The Pools of a new pool round (S2 part 2).
 export { drawRound, roundPoolSizes, searchRound } from './round-draw';
+export { shuffledWith } from './shuffled-with';
 export type { RoundDraw, RoundDrawInput, RoundSearch } from './round-draw';
 export { pairKey } from './pair-key';
 

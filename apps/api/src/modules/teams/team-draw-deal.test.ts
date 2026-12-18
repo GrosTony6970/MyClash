@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { shuffledWith } from '../phases/team-pool-draw';
 import { dealTeams } from './team-draw-deal';
 
 /**
@@ -33,16 +32,5 @@ describe('dealTeams', () => {
 
   it.each([0, -1])('makes no team at size %i: everyone is left over', (size) => {
     expect(dealTeams(['a', 'b', 'c'], size)).toEqual({ teams: [], leftOver: ['a', 'b', 'c'] });
-  });
-});
-
-describe('shuffledWith', () => {
-  it('gives one order per seed, keeps every item, and leaves its input alone', () => {
-    const items = ['a', 'b', 'c', 'd', 'e', 'f'];
-    const once = shuffledWith(items, 7);
-    expect(shuffledWith(items, 7)).toEqual(once);
-    expect([...once].sort()).toEqual(items);
-    expect(once).not.toEqual(items);
-    expect(items).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
   });
 });

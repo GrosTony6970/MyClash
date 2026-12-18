@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { mulberry32, snakeSeed } from '@myclash/rules/scheduling';
+import { shuffledWith, snakeSeed } from '@myclash/rules/scheduling';
 import type { EntrantKind } from '../events/tournament-kind';
 
 /**
@@ -111,17 +111,6 @@ export function byRatingThenSeed(
     }
     return bySeed(a, b);
   };
-}
-
-/** A copy of `items` in a Fisher-Yates order of `mulberry32(seed)`: one seed gives one order. */
-export function shuffledWith<T>(items: readonly T[], seed: number): T[] {
-  const order = [...items];
-  const rng = mulberry32(seed);
-  for (let i = order.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    [order[i], order[j]] = [order[j]!, order[i]!];
-  }
-  return order;
 }
 
 /**

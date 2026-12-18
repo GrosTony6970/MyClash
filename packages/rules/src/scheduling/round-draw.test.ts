@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { pairKey } from './pair-key';
 import { computeCost } from './local-search';
 import { drawRound, roundPoolSizes, searchRound, type RoundDrawInput } from './round-draw';
+import { shuffledWith } from './shuffled-with';
 
 const field = (count: number, clubOf: (i: number) => string | null = () => null) =>
   Array.from({ length: count }, (_, i) => ({ entrantId: `f${i + 1}`, clubId: clubOf(i) }));
@@ -171,5 +172,46 @@ describe('drawRound', () => {
     const entrants = field(30, (i) => `club-${i % 4}`);
     const ask = input({ entrants, sizes: roundPoolSizes(30, 5), keepClubsApart: true, seed: 11 });
     expect(drawRound(ask)).toEqual(drawRound(ask));
+  });
+});
+
+/** "At random" (rulings 1428, 1429, 1436): the field placed by a seeded shuffle, not by rank. */
+describe('drawRound at random', () => {
+  const twelve = field(12);
+  const sizes = roundPoolSizes(12, 3);
+  const random = (over: Partial<RoundDrawInput> = {}) =>
+    drawRound(input({ entrants: twelve, sizes, how: 'random', ...over }));
+  const members = (pools: string[][]) => pools.map((pool) => [...pool].sort());
+
+  it('one seed draws one set of Pools; another seed another', () => {
+    expect(random({ seed: 3 })).toEqual(random({ seed: 3 }));
+    expect(members(random({ seed: 3 }).pools)).not.toEqual(members(random({ seed: 4 }).pools));
+  });
+
+  it('deals the field sorted by id, then shuffled, as balanced deals a ranking', () => {
+    const byId = [...twelve].sort((a, b) => a.entrantId.localeCompare(b.entrantId));
+    const dealt = drawRound(
+      input({ entrants: shuffledWith(byId, 5), sizes, how: 'balanced', seed: 5 }),
+    );
+    expect(members(random({ seed: 5 }).pools)).toEqual(members(dealt.pools));
+  });
+
+  it('the ranking order places nobody: the same field in another order draws the same Pools', () => {
+    const corrected = [twelve[1]!, twelve[0]!, ...twelve.slice(2).reverse()];
+    expect(members(random({ seed: 9 }).pools)).toEqual(
+      members(drawRound(input({ entrants: corrected, sizes, how: 'random', seed: 9 })).pools),
+    );
+  });
+
+  it('still parts a pair that met', () => {
+    const together = random({ seed: 5 }).pools.find((pool) => pool.length > 1)!;
+    const met = new Set([pairKey(together[0]!, together[1]!)]);
+    expect(random({ seed: 5, met }).repeatedBouts).toBe(0);
+  });
+
+  it('lists each Pool best first, by the ranking it was given', () => {
+    for (const pool of random({ seed: 2 }).pools) {
+      expect(ranks(pool)).toEqual([...ranks(pool)].sort((a, b) => a - b));
+    }
   });
 });

@@ -2,7 +2,10 @@
  * The Pools of a new pool round (S2 part 2; spec "Preparing and drawing", decisions 11, 28, 33):
  * who goes on, best first, into Pools of the sizes given. Balanced spreads the ranking over the
  * Pools, the best apart; by strength fills Pool by Pool from the top, so the last and weakest Pool
- * is the short one. Both then swap Fighters to part clubs and pairs that already met
+ * is the short one. At random (rulings 1428, 1429) deals the field as balanced deals a ranking,
+ * in an order that is the ids' shuffled by the seed, never the ranking's: a corrected rank moves
+ * nobody, and "Draw again" with the stored seed keeps the shuffle (ruling 1436). All three then
+ * swap Fighters to part clubs and pairs that already met
  * (`localSearch` with the round's costs): never a refusal, and the repeated bouts left are
  * counted. Pure and seeded: the same input draws the same Pools.
  */
@@ -13,6 +16,7 @@ import {
   type RoundCosts,
 } from './local-search';
 import { pairKey } from './pair-key';
+import { shuffledWith } from './shuffled-with';
 import type { Fighter, PoolAssignment } from './snake-seeding';
 
 /** `count` Fighters in `pools` Pools: sizes one apart at most, the last Pools the short ones. */
@@ -26,7 +30,7 @@ export interface RoundDrawInput {
   /** Who goes on, best first. */
   entrants: ReadonlyArray<{ entrantId: string; clubId: string | null }>;
   sizes: readonly number[];
-  how: 'balanced' | 'by-strength';
+  how: 'balanced' | 'by-strength' | 'random';
   /** Each pair that met, as `pairKey(a, b)`; null: not kept apart. */
   met: ReadonlySet<string> | null;
   keepClubsApart: boolean;
@@ -40,7 +44,10 @@ export interface RoundDraw {
 }
 
 /** Where each entrant starts, by her place in `entrants`: her Pool and her row. */
-function startSlots(sizes: readonly number[], how: RoundDrawInput['how']): PoolAssignmentSlot[] {
+function startSlots(
+  sizes: readonly number[],
+  how: 'balanced' | 'by-strength',
+): PoolAssignmentSlot[] {
   if (how === 'by-strength') {
     return sizes.flatMap((size, pool) => Array.from({ length: size }, () => ({ pool, row: pool })));
   }
@@ -121,9 +128,17 @@ function settle(search: RoundSearch): PoolAssignment[] {
   return slots;
 }
 
+/** The order the start slots take the field in: the ranking's, or at random the ids' shuffled. */
+function dealOrder(input: RoundDrawInput): RoundDrawInput['entrants'] {
+  if (input.how !== 'random') return input.entrants;
+  const byId = [...input.entrants].sort((a, b) => a.entrantId.localeCompare(b.entrantId));
+  return shuffledWith(byId, input.seed);
+}
+
 function randomSearch(input: RoundDrawInput): RoundSearch {
-  const { entrants, sizes } = input;
-  const slots = startSlots(sizes, input.how);
+  const { sizes } = input;
+  const entrants = dealOrder(input);
+  const slots = startSlots(sizes, input.how === 'by-strength' ? 'by-strength' : 'balanced');
   const fighters: Fighter[] = entrants.map((entrant, i) => ({
     entrantId: entrant.entrantId,
     clubId: entrant.clubId,

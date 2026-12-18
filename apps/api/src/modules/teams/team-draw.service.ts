@@ -2,13 +2,13 @@ import { randomInt } from 'node:crypto';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Locale } from '@myclash/i18n';
+import { shuffledWith } from '@myclash/rules/scheduling';
 import { holdsRatingRule, teamRulesOf } from '@myclash/types/team-rules';
 import type { DrawCandidates, TeamDrawAnswer } from '@myclash/types/team-view';
 import { insertAuditLog } from '../../common/audit-log';
 import { databaseFailed } from '../../common/database-failed';
 import { databaseReason } from '../../common/log-reason';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
-import { shuffledWith } from '../phases/team-pool-draw';
 import { SupabaseService } from '../supabase/supabase.service';
 import { assertCreateSizeFits } from './composition/create-check';
 import {

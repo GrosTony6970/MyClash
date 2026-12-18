@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { lastFunctionParams } from '../../common/testing/migration-function';
 import { filtersFor, selectsFor } from '../../common/testing/supabase-chain';
-import { shuffledWith } from '../phases/team-pool-draw';
+import { shuffledWith } from '@myclash/rules/scheduling';
 import { dealTeams } from './team-draw-deal';
 import {
   ANNA,
