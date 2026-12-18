@@ -3681,6 +3681,8 @@ export const organizer = {
       waitingOne: 'Waiting for round {before}: 1 bout left.',
       waitingMany: 'Waiting for round {before}: {count} bouts left.',
       plan: 'Fighters going on: {fighters} · Pools: {pools}',
+      // A team Tournament's round (ruling 1427).
+      planTeams: 'Teams going on: {fighters} · Pools: {pools}',
       poolCount: 'Number of Pools',
       poolSize: 'or a Pool size',
       lowerPoolCount: 'Lower Pools: number of Pools',
@@ -3698,7 +3700,10 @@ export const organizer = {
       how: 'New Pools',
       balanced: 'Balanced',
       byStrength: 'By strength',
+      // The field shuffled by a seed (rulings 1428, 1429).
+      random: 'At random',
       keepMetApart: 'Keep apart Fighters who already met',
+      keepMetApartTeams: 'Keep apart teams that already met',
       keepClubsApart: 'Keep clubs apart',
       draw: 'Draw round {round}',
       drawAgain: 'Draw round {round} again',

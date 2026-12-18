@@ -1044,6 +1044,7 @@ export default function PoolsPage() {
                   state={rounds.state}
                   drawnAt={poolsRead?.rounds.find((r) => r.round === round)?.drawnAt ?? null}
                   readOnly={isReadOnly}
+                  team={seatKind === 'team'}
                   names={names}
                   onChanged={roundChanged}
                 />

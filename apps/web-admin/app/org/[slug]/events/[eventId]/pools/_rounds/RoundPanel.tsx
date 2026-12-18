@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { ConfirmDialog } from '@myclash/ui';
 import { POOL_SIZES, type PoolRoundState } from '@myclash/types/tournament-format';
@@ -9,6 +9,7 @@ import { sizeBody, type DrawChoices, type RoundSize } from './round-actions';
 
 /** A Pool size is 3 to 12 (ruling 68). */
 const SIZE_BOUNDS = { min: POOL_SIZES.min, max: POOL_SIZES.max };
+import { ChoiceFields } from './ChoiceFields';
 import { TiePick, tiesPicked } from './TiePick';
 import { useRoundWrites } from './useRoundWrites';
 import { OverBlockNotice } from '@/components/OverBlockNotice';
@@ -27,6 +28,8 @@ interface RoundPanelProps {
   /** The round's `drawnAt` as the Pools read gave it: sent back as it came for a new draw. */
   drawnAt: string | null;
   readOnly: boolean;
+  /** A team Tournament: its teams go on, and no club is kept apart (rulings 1427, 1433). */
+  team: boolean;
   names: { nameOf: (id: string) => string; poolNameOf: (id: string) => string | null };
   onChanged: () => void;
 }
@@ -41,6 +44,7 @@ export function RoundPanel({
   state,
   drawnAt,
   readOnly,
+  team,
   names,
   onChanged,
 }: RoundPanelProps) {
@@ -53,7 +57,7 @@ export function RoundPanel({
   const closed = writes.busy || readOnly;
   return (
     <div className="space-y-4">
-      <RoundStatus state={state} />
+      <RoundStatus state={state} team={team} />
       <OverBlockNotice overBlock={writes.overBlock} />
       {state.state !== 'drawn' && (
         <SizeFields
@@ -66,7 +70,7 @@ export function RoundPanel({
           closed={closed}
         />
       )}
-      <ChoiceFields choices={choices} onChange={setChoices} />
+      <ChoiceFields choices={choices} team={team} onChange={setChoices} />
       {tie.ties.length > 0 && (
         <TiePick ties={tie.ties} pick={tie.pick} onPick={tie.setPick} tiered={tiered} {...names} />
       )}
@@ -76,7 +80,7 @@ export function RoundPanel({
         why={drawWaits(state, tie.ties, tie.pick, t)}
         closed={closed}
         onDraw={() =>
-          void writes.draw(drawBody(state, { choices, picks: tie.picks(), size, drawnAt }))
+          void writes.draw(drawBody(state, { choices, picks: tie.picks(), size, drawnAt, team }))
         }
       />
       {state.state !== 'missing' && (
@@ -94,10 +98,13 @@ function drawBody(
     picks: string[][] | undefined;
     size: RoundSize;
     drawnAt: string | null;
+    team: boolean;
   },
 ) {
   return {
     ...form.choices,
+    // A team has no club (ruling 1433).
+    ...(form.team ? { keepClubsApart: false } : {}),
     ...(form.picks ? { tiePicks: form.picks } : {}),
     ...(state.state === 'missing' ? sizeBody(form.size, state.tiers !== null) : {}),
     ...(state.state === 'drawn' && form.drawnAt ? { again: { drawnAt: form.drawnAt } } : {}),
@@ -207,7 +214,7 @@ const STATE_LINE: Record<PoolRoundState['state'], string> = {
 };
 
 /** "Round 2 is prepared", the bouts left in the round before, who goes on and how many Pools. */
-function RoundStatus({ state }: { state: PoolRoundState }) {
+function RoundStatus({ state, team }: { state: PoolRoundState; team: boolean }) {
   const { t } = useI18n();
   const left = state.boutsLeftBefore ?? 0;
   const values = { round: state.round, before: state.round - 1, count: left };
@@ -223,7 +230,10 @@ function RoundStatus({ state }: { state: PoolRoundState }) {
         </p>
       )}
       <p className="text-muted">
-        {t('organizer.pools.rounds.plan', { fighters: state.fighters, pools: state.pools })}
+        {t(team ? 'organizer.pools.rounds.planTeams' : 'organizer.pools.rounds.plan', {
+          fighters: state.fighters,
+          pools: state.pools,
+        })}
       </p>
     </div>
   );
@@ -341,52 +351,5 @@ function SizeField({
         className="w-20 rounded-md border border-border px-2 py-1 text-sm"
       />
     </label>
-  );
-}
-
-/** "New Pools (•) Balanced ( ) By strength", and the two boxes that keep Fighters apart. */
-function ChoiceFields({
-  choices,
-  onChange,
-}: {
-  choices: DrawChoices;
-  onChange: (choices: DrawChoices) => void;
-}) {
-  const { t } = useI18n();
-  const name = useId();
-  const ways: Array<[DrawChoices['how'], string]> = [
-    ['balanced', t('organizer.pools.rounds.balanced')],
-    ['by-strength', t('organizer.pools.rounds.byStrength')],
-  ];
-  const box = (key: 'keepMetApart' | 'keepClubsApart', label: string) => (
-    <label className="flex items-center justify-between gap-2 text-sm text-foreground-secondary">
-      {label}
-      <input
-        type="checkbox"
-        checked={choices[key]}
-        onChange={(e) => onChange({ ...choices, [key]: e.target.checked })}
-      />
-    </label>
-  );
-  return (
-    <fieldset className="space-y-2 border-t border-border pt-4">
-      <legend className="text-xs font-semibold uppercase tracking-wider text-muted">
-        {t('organizer.pools.rounds.how')}
-      </legend>
-      {ways.map(([how, label]) => (
-        <label key={how} className="flex items-center gap-2 text-sm text-foreground">
-          <input
-            type="radio"
-            name={name}
-            checked={choices.how === how}
-            onChange={() => onChange({ ...choices, how })}
-            className="accent-accent"
-          />
-          {label}
-        </label>
-      ))}
-      {box('keepMetApart', t('organizer.pools.rounds.keepMetApart'))}
-      {box('keepClubsApart', t('organizer.pools.rounds.keepClubsApart'))}
-    </fieldset>
   );
 }

@@ -67,6 +67,41 @@ describe('a team Tournament of two pool rounds (ruling 1427)', () => {
     expect(button('Round 1').getAttribute('aria-current')).toBe('page');
     expect(button('Round 2')).toBeTruthy();
   });
+
+  it('round 2: teams going on, no club box, and a draw at random keeps no club apart', async () => {
+    serve({ kind: 'team' });
+    await openPage('round=2');
+    expect(text()).toContain('Teams going on: 2 · Pools: 1');
+    expect(text()).toContain('Keep apart teams that already met');
+    expect(text()).not.toContain('Keep clubs apart');
+    const random = [...document.body.querySelectorAll('label')].find(
+      (l) => l.textContent === 'At random',
+    )!;
+    await press(random.querySelector('input')!);
+    await press(button('Draw round 2'));
+    expect(sent()).toEqual([
+      [
+        'POST',
+        '/api/v1/tournaments/t1/pool-rounds/2/draw',
+        { how: 'random', keepMetApart: true, keepClubsApart: false },
+      ],
+    ]);
+  });
+});
+
+describe('an individual Tournament draws at random (ruling 1429)', () => {
+  it('offers three ways and both boxes; at random is sent as such', async () => {
+    serve();
+    await openPage('round=2');
+    expect(text()).toContain('Fighters going on: 2 · Pools: 1');
+    expect(text()).toContain('Keep clubs apart');
+    const random = [...document.body.querySelectorAll('label')].find(
+      (l) => l.textContent === 'At random',
+    )!;
+    await press(random.querySelector('input')!);
+    await press(button('Draw round 2'));
+    expect(sent()[0]?.[2]).toEqual({ how: 'random', keepMetApart: true, keepClubsApart: true });
+  });
 });
 
 describe('a Tournament of two pool rounds', () => {

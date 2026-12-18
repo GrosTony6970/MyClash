@@ -6,7 +6,7 @@ const apiUrl = getPublicApiUrl();
 
 /** How round 2's Pools are made, as the Pools page asks (`DrawRoundDto`). */
 export interface DrawChoices {
-  how: 'balanced' | 'by-strength';
+  how: 'balanced' | 'by-strength' | 'random';
   keepMetApart: boolean;
   keepClubsApart: boolean;
 }
