@@ -12,8 +12,8 @@
  *     (`swiss_with_pool_rounds`), by the phase trigger and by the format trigger;
  *   - a Swiss phase of round 2 is refused by `phases_round_known` (its Tournament's format has
  *     Swiss, so 0322's phase trigger lets it through to the CHECK);
- *   - a team Tournament of two rounds is refused (`tournaments_team_format`, 0322); an individual
- *     one of two rounds switched to team with its format cleared is taken, kept is refused.
+ *   - a team Tournament of two rounds is taken (0327 dropped 0322's one round for teams, ruling
+ *     1427); an individual one of two rounds switched to team, its format cleared or kept, is taken.
  * Then two connections, on committed rows: a phase of round 2 written and not committed, the format
  * lowered by another, which waits and is refused; and the reverse. The race Tournaments go with the
  * seed's Event, by the probe's club delete.
@@ -105,7 +105,7 @@ const CASES = [
   },
   {
     what: 'a team Tournament of two rounds',
-    refusedBy: 'tournaments_team_format',
+    refusedBy: null,
     write: (q, event) => tournament(q, event, 'team-two', TWO, 'team'),
   },
   {
@@ -118,7 +118,7 @@ const CASES = [
   },
   {
     what: 'a Tournament of two rounds switched to team, its format kept',
-    refusedBy: 'tournaments_team_format',
+    refusedBy: null,
     write: async (q, event) => {
       const id = await tournament(q, event, 'two-to-team-kept', TWO);
       await q`UPDATE tournaments SET entrant_kind = 'team' WHERE id = ${id}`;

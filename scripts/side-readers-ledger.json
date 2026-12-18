@@ -344,7 +344,7 @@
     "apps/api/src/modules/phases/pool-rounds/reserve.service.ts": {
       "verdict": "individual-only",
       "hits": 4,
-      "why": "S2 parts 2 and 3: the reserve of a pool round reads the Registrations seated in it (with their Pool's level), and names a Registration in a Fighter's place, or a Lower Fighter moving up; pool rounds are for individual Tournaments only (`tournaments_team_format`, 0322)"
+      "why": "S2 parts 2 and 3: the reserve of a pool round reads the Registrations seated in it (with their Pool's level), and names a Registration in a Fighter's place, or a Lower Fighter moving up; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
     },
     "apps/api/src/modules/phases/pool-rounds/round-states.ts": {
       "verdict": "individual-only",
@@ -954,12 +954,12 @@
     "packages/db/migrations/0315_prepare_and_draw_pool_rounds.sql": {
       "verdict": "individual-only",
       "hits": 13,
-      "why": "S2 part 2: the draw of a pool round writes each bout's two Registrations, and replaces a bout that had one with a new bout; pool rounds are for individual Tournaments only (`tournaments_team_format`, 0322), so a round's bout names no team"
+      "why": "S2 part 2: the draw of a pool round writes each bout's two Registrations, and replaces a bout that had one with a new bout (since 0327 the writer is kind-aware: `0327_team_pool_rounds.sql`)"
     },
     "packages/db/migrations/0316_replace_pool_seat.sql": {
       "verdict": "individual-only",
       "hits": 17,
-      "why": "S2 part 2: a reserve takes a Fighter's seat of a pool round; her bouts are found by their two Registrations and replaced by new ones with the reserve's Registration on her side; pool rounds are for individual Tournaments only (0313), so a round's bout names no team"
+      "why": "S2 part 2: a reserve takes a Fighter's seat of a pool round; her bouts are found by their two Registrations and replaced by new ones with the reserve's Registration on her side; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
     },
     "packages/db/migrations/0317_name_already_in_pool.sql": {
       "verdict": "side-key",
@@ -969,22 +969,22 @@
     "packages/db/migrations/0318_replace_seat_round_over.sql": {
       "verdict": "individual-only",
       "hits": 15,
-      "why": "S2 part 2, the closing review: 0316's refusal of a reserve (her bouts found by their two Registrations) gains `round_over`, and 0315's draw and renumbering are redefined with one lock per Tournament, their bodies unchanged; pool rounds are for individual Tournaments only (0313), so a round's bout names no team"
+      "why": "S2 part 2, the closing review: 0316's refusal of a reserve (her bouts found by their two Registrations) gains `round_over`, and 0315's draw and renumbering are redefined with one lock per Tournament, their bodies unchanged; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
     },
     "packages/db/migrations/0319_write_pool_round_own_ids.sql": {
       "verdict": "individual-only",
       "hits": 13,
-      "why": "0318's `write_pool_round` again (a drawn bout's two Registrations written, a named bout read to replace it), plus a refusal of a Pool or bout of another round; pool rounds are for individual Tournaments only (0313), so a round's bout names no team"
+      "why": "0318's `write_pool_round` again (a drawn bout's two Registrations written, a named bout read to replace it), plus a refusal of a Pool or bout of another round (since 0327 the writer is kind-aware: `0327_team_pool_rounds.sql`)"
     },
     "packages/db/migrations/0320_pool_tiers.sql": {
       "verdict": "individual-only",
       "hits": 13,
-      "why": "S2 part 3: 0319's `write_pool_round` again (a drawn bout's two Registrations written, a named bout read to replace it) and 0315's `prepare_pool_round` (bouts with no side), each now writing a Pool's tier; pool rounds are for individual Tournaments only (0313), so a round's bout names no team"
+      "why": "S2 part 3: 0319's `write_pool_round` again (a drawn bout's two Registrations written, a named bout read to replace it) and 0315's `prepare_pool_round` (bouts with no side), each now writing a Pool's tier (since 0327 the writer is kind-aware: `0327_team_pool_rounds.sql`)"
     },
     "packages/db/migrations/0321_move_up_pool_seat.sql": {
       "verdict": "individual-only",
       "hits": 2,
-      "why": "S2 part 3: a move-up finds two Registrations' seats of a pool round and their Pools' levels, then hands both seats to 0316's `replace_pool_seat`; pool rounds are for individual Tournaments only (0313)"
+      "why": "S2 part 3: a move-up finds two Registrations' seats of a pool round and their Pools' levels, then hands both seats to 0316's `replace_pool_seat`; teams: reserves, \"move up\" and levels are slice 6 part 2 (ruling 1435)"
     },
     "packages/rules/src/domain.ts": {
       "verdict": "no-side-read",
@@ -1081,9 +1081,9 @@
       "why": "the probe of a pool round's draw (0315) reads the Registrations its bouts were given; pool rounds are for individual Tournaments only"
     },
     "scripts/lib/pool-round-draw-world.mjs": {
-      "verdict": "individual-only",
+      "verdict": "side-key",
       "hits": 2,
-      "why": "the probe's Tournament of pool rounds seats Registrations in a round 1 bout; pool rounds are for individual Tournaments only"
+      "why": "the probe's Tournament of pool rounds: an individual one seats Registrations in its round 1 bout, a team one (`kind: 'team'`, slice 6) teams, each side written in its kind's column"
     },
     "scripts/lib/cascade-probe-tables.mjs": {
       "verdict": "no-side-read",
@@ -1149,6 +1149,16 @@
       "verdict": "no-side-read",
       "hits": 5,
       "why": "probes the view of 0284: reads back the columns of a team bout and of an individual bout it wrote, and compares them with what it wrote; keys no side"
+    },
+    "packages/db/migrations/0327_team_pool_rounds.sql": {
+      "verdict": "side-key",
+      "hits": 15,
+      "why": "slice 6 part 1 (rulings 1427, 1430): `write_pool_round` reads the Tournament's kind once and writes each seat and each bout side in that kind's column (a team, or a Registration); a bout had names when any of its four side columns has one"
+    },
+    "scripts/lib/pool-round-team-probe.mjs": {
+      "verdict": "side-key",
+      "hits": 3,
+      "why": "the probe of a team Tournament's pool round (0327) reads both kinds of each seat and bout side, and asserts the Registration columns stay empty"
     }
   },
   "rawSideAssignments": {

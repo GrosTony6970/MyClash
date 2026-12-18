@@ -33,12 +33,35 @@ async function registrations(q, event, id, slug) {
   return reg;
 }
 
-/** The world; `round2Pools` Pools in round 2, and a prepared round 3 when `round3`. */
-export async function drawWorld(q, event, slug, { round2Pools = 1, round3 = false } = {}) {
+/** A team Tournament's four teams, named as the Fighters are (slice 6, ruling 1427). */
+async function teams(q, id, slug) {
+  const team = {};
+  for (const name of NAMES) {
+    const [{ row }] = await q`INSERT INTO teams (tournament_id, name, slug, size)
+                              VALUES (${id}, ${name}, ${`${slug}-${name}`}, 3) RETURNING id AS row`;
+    team[name] = row;
+  }
+  return team;
+}
+
+/**
+ * The world; `round2Pools` Pools in round 2, and a prepared round 3 when `round3`. `kind: 'team'`:
+ * a team Tournament, whose `reg` holds the four teams' ids and whose bouts name teams.
+ */
+export async function drawWorld(
+  q,
+  event,
+  slug,
+  { round2Pools = 1, round3 = false, kind = 'individual' } = {},
+) {
   const [{ id }] =
     await q`INSERT INTO tournaments (event_id, slug, name, status, entrant_kind, format_json)
-            VALUES (${event}, ${slug}, ${slug}, 'draft', 'individual', ${q.json(THREE)}) RETURNING id`;
-  const reg = await registrations(q, event, id, slug);
+            VALUES (${event}, ${slug}, ${slug}, 'draft', ${kind}, ${q.json(THREE)}) RETURNING id`;
+  const reg = kind === 'team' ? await teams(q, id, slug) : await registrations(q, event, id, slug);
+  const [red, blue] =
+    kind === 'team'
+      ? ['red_team_id', 'blue_team_id']
+      : ['red_registration_id', 'blue_registration_id'];
   const [{ r1 }] = await q`INSERT INTO phases (tournament_id, type, round)
                            VALUES (${id}, 'pool', 1) RETURNING id AS r1`;
   const poolIds = [];
@@ -48,9 +71,14 @@ export async function drawWorld(q, event, slug, { round2Pools = 1, round3 = fals
     poolIds.push(pool);
   }
   const [{ copy }] = await q`SELECT public.stamp_match_rules(${id}) AS copy`;
-  await q`INSERT INTO matches (phase_id, pool_id, match_rules_id, status,
-                               red_registration_id, blue_registration_id)
-          VALUES (${r1}, ${poolIds[0]}, ${copy}, 'completed', ${reg.ann}, ${reg.ben})`;
+  await q`INSERT INTO matches ${q({
+    phase_id: r1,
+    pool_id: poolIds[0],
+    match_rules_id: copy,
+    status: 'completed',
+    [red]: reg.ann,
+    [blue]: reg.ben,
+  })}`;
   const [{ r2 }] =
     await q`SELECT (public.prepare_pool_round(${id}, 2, ${q.json(pools(5, round2Pools))},
                                                              ${copy}) ->> 'phaseId')::uuid AS r2`;

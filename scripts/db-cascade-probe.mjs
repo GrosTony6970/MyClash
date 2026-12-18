@@ -88,7 +88,8 @@
  *     scope, the role and the lock, the change is stored with them, a duty that moved meanwhile is
  *     `gone` or `stale`, and two swaps at once never give one person two duties;
  *   - the pool rounds (0313, `lib/pool-rounds-probe.mjs`): one Pool phase per round, none above the
- *     Tournament's format, no Swiss phase beside several rounds, one round for a team Tournament,
+ *     Tournament's format, no Swiss phase beside several rounds, (since 0327) rounds for a team
+ *     Tournament too,
  *     and a change of format and a phase of round 2 at once: the second waits and is refused;
  *   - preparing a pool round (0315, `lib/pool-round-draw-probe.mjs`): one write or none, its Pools
  *     numbered after the rounds before (a drawn round keeps its numbers), a stale plan writes
@@ -96,6 +97,9 @@
  *   - drawing a pool round (0315, `lib/pool-round-draw-names-probe.mjs`): the first draw names its
  *     bouts in place, a fought bout is replaced on its piste, time and referee, a draw that fails
  *     leaves nothing, and two draws at once: the second reads `already_drawn`;
+ *   - pool rounds for teams (0327, `lib/pool-round-team-probe.mjs`): a team Tournament of two
+ *     rounds is saved, Swiss and double elimination still refused; a team round seats teams and
+ *     names its bouts with teams, never a Registration; a fought team bout drawn again is replaced;
  *   - a reserve takes a seat of a pool round (0316, `lib/pool-seat-reserve-probe.mjs`): her bouts
  *     replaced on their piste, time and referee, a started bout or one with a forfeit or a card by
  *     hand refuses and writes nothing, a Start being saved is waited for, and two reserves at once:
@@ -141,6 +145,7 @@ import {
 import { photoAccountCases } from './lib/photo-account-probe.mjs';
 import { poolRoundDrawNamesCases } from './lib/pool-round-draw-names-probe.mjs';
 import { poolRoundDrawCases } from './lib/pool-round-draw-probe.mjs';
+import { poolRoundTeamCases } from './lib/pool-round-team-probe.mjs';
 import { formatCardsCases } from './lib/format-cards-probe.mjs';
 import { poolTiersCases } from './lib/pool-tiers-probe.mjs';
 import { poolMoveUpCases } from './lib/pool-move-up-probe.mjs';
@@ -172,7 +177,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 510;
+const EXPECTED_CHECKS = 516;
 
 let checks = 0;
 const failures = [];
@@ -260,6 +265,7 @@ try {
     await poolRoundDrawCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolTiersCases({ watch: sql, check, event: EVENT });
     await poolRoundDrawNamesCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await poolRoundTeamCases({ watch: sql, check, event: EVENT });
     await poolSeatReserveCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolMoveUpCases({ databaseUrl, watch: sql, check, event: EVENT });
     await formatCardsCases({ watch: sql, check, event: EVENT });
