@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, type ApiFailure, type ApiResult } from '@myclash/api-client';
+import type { Locale } from '@myclash/i18n/runtime';
 import type { TeamOutAnswer, TeamOutStatus } from '@myclash/types/team-out';
 import type { TeamRuleKind } from '@myclash/types/team-rules';
 import type {
@@ -190,7 +191,7 @@ export function useTeams(tournamentId: string) {
       saveTeam({ send, write }, loaded, form, accept),
     remove: (teamId: string) => write(`/${teamId}`, { method: 'DELETE' }),
     /** "Draw teams" (slice 5): the new teams and who is left over, and the list read again. */
-    draw: (body: { personIds: string[]; mode: 'order' | 'random' }) =>
+    draw: (body: { personIds: string[]; mode: 'order' | 'random'; locale: Locale }) =>
       send<TeamDrawAnswer>('/draw', { method: 'POST', body }),
     /** "Refresh ratings" (slice 7a, Call 7): its answer, and the list read again. */
     refreshRatings: () => send<TeamRatingsRefreshAnswer>('/refresh-ratings', { method: 'POST' }),

@@ -121,6 +121,9 @@
     // The team status door's Pool and doubles (slice 8, D3), shared by its test files. It imports
     // vitest.
     "src/modules/teams/team-status.fixtures.ts",
+    // The Team draw's world (multi-weapon slice 5), split out when its service test reached the
+    // 400-line cap (ruling 1425). Imported by tests and nothing else.
+    "src/modules/teams/team-draw.fixtures.ts",
     // The one caller of the Pool writers over a database that reads its writes back (slice 9).
     // It imports vitest.
     "src/modules/bout-writes/bout-writes.fixtures.ts",

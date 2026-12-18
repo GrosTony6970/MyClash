@@ -392,6 +392,7 @@ export const organizer = {
       loadError: 'Impossible de lire les personnes à tirer.',
       done: 'Équipes tirées : {count}.',
       leftOut: 'Restées dehors : {names}.',
+      teamName: 'Équipe {n}',
     },
     refusal: {
       tournamentFull: "Ce tournoi a atteint son nombre maximum d'équipes.",

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { apiRequest, type ApiResult } from '@myclash/api-client';
+import type { Locale } from '@myclash/i18n/runtime';
 import { useI18n } from '@myclash/next-i18n/client';
 import type { DrawCandidates, TeamDrawAnswer } from '@myclash/types/team-view';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -84,6 +85,7 @@ export function useDrawForm(list: DrawCandidates | null) {
 export type DrawPress = (body: {
   personIds: string[];
   mode: Mode;
+  locale: Locale;
 }) => Promise<ApiResult<TeamDrawAnswer>>;
 
 /**
@@ -100,7 +102,7 @@ export function useDrawPress(
   list: DrawCandidates | null,
   form: DrawForm,
 ) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   // A second click before the re-render still sees it.
@@ -110,7 +112,8 @@ export function useDrawPress(
     pressing.current = true;
     setBusy(true);
     setRefused(null);
-    const r = await draw({ personIds: sentIds(form), mode: form.mode }).finally(() => {
+    // The teams are named in the screen's language (ruling 1425).
+    const r = await draw({ personIds: sentIds(form), mode: form.mode, locale }).finally(() => {
       pressing.current = false;
       setBusy(false);
     });

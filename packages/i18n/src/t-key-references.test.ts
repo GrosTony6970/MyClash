@@ -106,6 +106,9 @@ const ROOTS = [
   // namespace there as a whole literal, in the language of the screen that sent the message.
   // Only this directory: no template in it may start with a dotted prefix.
   'apps/api/src/modules/organizer-chat',
+  // The name a Team draw stores (ruling 1425): the API words `organizer.teams.draw.teamName` there,
+  // in the organiser's language. Only this directory, which names no other key.
+  'apps/api/src/modules/teams/drawn-name',
 ];
 
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'dist-test', '.turbo', 'coverage']);

@@ -1088,8 +1088,10 @@ What is **not** derivable from the DDL, and so belongs here:
     the Tournament's, in the catalog spelling) through `freshRatingsOf` (the members check's one
     snapshot read), the rated high to low, then by name; a snapshot that cannot be read answers
     `ratingsRead: false` and name order. `POST tournaments/:id/teams/draw` (editor, refused on a
-    completed Event; `TEAM_DRAW_MAX_PEOPLE`, 200, at most): "Team N" after the highest "Team N"
-    held, a free slug, the seed its rank in the deal after the highest seed held, each member's
+    completed Event; `TEAM_DRAW_MAX_PEOPLE`, 200, at most): "Team N" in the language the body
+    names (`locale`, the organiser's screen; "Équipe N" in French, ruling 1425), after the highest
+    drawn name held in any language (`teams/drawn-name/`, the API's one owner of that key), a free
+    slug, the seed its rank in the deal after the highest seed held, each member's
     rating under a rating rule (`ratingsNotRead` when the snapshot could not be read, as a roster
     save says it); no team rule refuses it (D15): the Teams list marks a faulty drawn team, and
     "Accept as it is" takes it. Two draws at once meet on the name key first: the names are read

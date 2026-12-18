@@ -392,6 +392,8 @@ export const organizer = {
       loadError: 'Could not read the people to draw.',
       done: 'Teams drawn: {count}.',
       leftOut: 'Left out: {names}.',
+      // The name a draw stores, worded by the API in the organiser's language (ruling 1425).
+      teamName: 'Team {n}',
     },
     refusal: {
       tournamentFull: 'This tournament has its maximum number of teams.',

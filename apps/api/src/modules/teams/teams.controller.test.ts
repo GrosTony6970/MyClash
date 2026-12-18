@@ -118,7 +118,7 @@ const MEMBERS = {
 } as ReplaceTeamMembersDto;
 const ACCEPT = { kinds: ['team_rating_total'] } as AcceptTeamRulesDto;
 const OUT = { outStatus: 'withdrawn', expected: null } as SetTeamOutDto;
-const DRAW = { personIds: [LYON], mode: 'order' } as DrawTeamsDto;
+const DRAW = { personIds: [LYON], mode: 'order', locale: 'en' } as DrawTeamsDto;
 
 interface Route {
   name: string;

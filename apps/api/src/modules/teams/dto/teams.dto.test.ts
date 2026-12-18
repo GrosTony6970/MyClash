@@ -26,8 +26,10 @@ describe('ReplaceTeamMembersDto: accept', () => {
 /** "Draw teams" (slice 5): the people ticked, each once, 1 to 200, in one of two modes. */
 describe('DrawTeamsDto', () => {
   const id = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
-  const draw = (personIds: string[], mode = 'order') =>
-    DrawTeamsDto.schema.safeParse({ personIds, mode }).success;
+  // `locale` null: the body has none.
+  const draw = (personIds: string[], mode = 'order', locale: string | null = 'en') =>
+    DrawTeamsDto.schema.safeParse({ personIds, mode, ...(locale === null ? {} : { locale }) })
+      .success;
 
   it('takes 1 to 200 people, each once', () => {
     expect(draw([id(1)])).toBe(true);
@@ -40,5 +42,11 @@ describe('DrawTeamsDto', () => {
     expect(draw([id(1), id(2), id(1)])).toBe(false);
     expect(draw([id(1)], 'random')).toBe(true);
     expect(draw([id(1)], 'rating')).toBe(false);
+  });
+
+  it("takes the organiser's language, one MyClash speaks, and needs it (ruling 1425)", () => {
+    expect(draw([id(1)], 'order', 'fr')).toBe(true);
+    expect(draw([id(1)], 'order', 'de')).toBe(false);
+    expect(draw([id(1)], 'order', null)).toBe(false);
   });
 });

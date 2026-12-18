@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Locale } from '@myclash/i18n';
 import { holdsRatingRule, teamRulesOf } from '@myclash/types/team-rules';
 import type { DrawCandidates, TeamDrawAnswer } from '@myclash/types/team-view';
 import { insertAuditLog } from '../../common/audit-log';
@@ -16,6 +17,7 @@ import {
   type RatingSent,
 } from './composition/members-check';
 import { personsOf } from './composition/members-reads';
+import { drawnTeamName, drawnTeamNumber } from './drawn-name/drawn-team-name';
 import type { DrawTeamsDto } from './dto/teams.dto';
 import { drawCandidatesOf, drawTournamentOf, type DrawTournament } from './team-draw.candidates';
 import { dealTeams } from './team-draw-deal';
@@ -32,16 +34,15 @@ interface DrawnTeam {
   ratings: RatingSent[];
 }
 
-const TEAM_N = /^team\s+(\d+)$/i;
-
 /**
  * Team draw (slice 5, D15, D16; the spec's call 16): the people the organiser ticked, dealt in a
  * snake into new teams of the Tournament's size, written all or none by `draw_teams` (0326).
  *
  * - The order sent, or ("At random") that order shuffled with a new seed of the server's; the
  *   snake deals it (`dealTeams`); the last people over a whole team stay out and are answered.
- * - Names "Team N", after the highest "Team N" the Tournament holds (read case-insensitively, as
- *   `teams_tournament_name_key` compares them); slugs by `pickTeamSlug`; each team's seed its rank
+ * - Names "Team N" in the organiser's language ("Équipe N", ruling 1425), after the highest drawn
+ *   name the Tournament holds in any language (`drawnTeamNumber`); slugs by `pickTeamSlug`; each
+ *   team's seed its rank
  *   in the deal, after the highest seed held: a second draw follows the first in seed order.
  * - Under a rating rule with a weapon, each member's rating read today goes with her team: what a
  *   roster save freezes (0304). A snapshot that cannot be read sends none for those with an id,
@@ -89,7 +90,7 @@ export class TeamDrawService {
     const write = async () =>
       db.rpc('draw_teams', {
         p_tournament_id: tournamentId,
-        p_teams: await this.drawnTeams(tournamentId, teams, size, ratings),
+        p_teams: await this.drawnTeams(tournamentId, { teams, size, locale: dto.locale }, ratings),
       });
     let written = await write();
     if (written.error && isDrawNameTaken(written.error)) written = await write();
@@ -125,11 +126,13 @@ export class TeamDrawService {
     return { ratings, notRead: fresh.notRead };
   }
 
-  /** `p_teams`: "Team N" after the highest held, each with a free slug, in deal order. */
+  /**
+   * `p_teams`: "Team N" in the organiser's language, after the highest drawn name held in any,
+   * each with a free slug, in deal order.
+   */
   private async drawnTeams(
     tournamentId: string,
-    teams: readonly string[][],
-    size: number,
+    { teams, size, locale }: { teams: readonly string[][]; size: number; locale: Locale },
     ratings: ReadonlyMap<string, RatingSent>,
   ): Promise<DrawnTeam[]> {
     const { data, error } = await this.supabase.service
@@ -138,11 +141,11 @@ export class TeamDrawService {
       .eq('tournament_id', tournamentId);
     if (error) throw databaseFailed('the read of teams', error);
     const held = (data ?? []) as Array<{ name: string; slug: string; seed: number | null }>;
-    const highest = Math.max(0, ...held.map((t) => Number(TEAM_N.exec(t.name.trim())?.[1] ?? 0)));
+    const highest = Math.max(0, ...held.map((t) => drawnTeamNumber(t.name)));
     const lastSeed = Math.max(0, ...held.map((t) => t.seed ?? 0));
     const slugs = new Set(held.map((t) => t.slug));
     return teams.map((members, rank) => {
-      const name = `Team ${highest + rank + 1}`;
+      const name = drawnTeamName(locale, highest + rank + 1);
       const slug = pickTeamSlug(name, slugs);
       slugs.add(slug);
       return {

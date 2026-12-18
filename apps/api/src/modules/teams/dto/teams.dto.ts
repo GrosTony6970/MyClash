@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES, type Locale } from '@myclash/i18n';
 import { TEAM_OUT_STATUSES } from '@myclash/types/team-out';
 import { acceptableKindsFor, TEAM_RULE_BOUNDS } from '@myclash/types/team-rules';
 import { TEAM_DRAW_MAX_PEOPLE } from '@myclash/types/team-view';
@@ -119,6 +120,7 @@ export class SetTeamOutDto extends createZodDto(setTeamOutSchema) {}
 /**
  * "Draw teams" (slice 5): the people ticked, each once, in the order shown, and the mode: deal that
  * order in a snake, or shuffle it first. `TEAM_DRAW_MAX_PEOPLE` at most: the dialog says so first.
+ * `locale`: the language of the organiser's screen; the teams are named in it (ruling 1425).
  */
 const drawTeamsSchema = z
   .object({
@@ -128,6 +130,7 @@ const drawTeamsSchema = z
       .max(TEAM_DRAW_MAX_PEOPLE)
       .refine((ids) => new Set(ids).size === ids.length, 'A Person is ticked twice'),
     mode: z.enum(['order', 'random']),
+    locale: z.enum(SUPPORTED_LOCALES as readonly [Locale, ...Locale[]]),
   })
   .strict();
 export class DrawTeamsDto extends createZodDto(drawTeamsSchema) {}

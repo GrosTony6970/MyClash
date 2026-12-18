@@ -2,17 +2,24 @@ import type * as Crypto from 'node:crypto';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { lastFunctionParams } from '../../common/testing/migration-function';
-import {
-  filtersFor,
-  mockSupabase,
-  selectsFor,
-  type ChainResult,
-  type TableSeed,
-} from '../../common/testing/supabase-chain';
-import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
+import { filtersFor, selectsFor } from '../../common/testing/supabase-chain';
 import { shuffledWith } from '../phases/team-pool-draw';
 import { dealTeams } from './team-draw-deal';
-import { TeamDrawService } from './team-draw.service';
+import {
+  ANNA,
+  BEN,
+  CROWD,
+  drawArgs,
+  HUGO,
+  id,
+  membersOf,
+  person,
+  setup,
+  T,
+  USER,
+  YANN,
+  type Row,
+} from './team-draw.fixtures';
 import { snapshotOf } from './teams.members.composition.fixtures';
 
 /**
@@ -25,82 +32,6 @@ vi.mock('node:crypto', async (original) => ({
   ...(await original<typeof Crypto>()),
   randomInt: vi.fn(() => 7),
 }));
-
-type Row = Record<string, unknown>;
-const EV = '11111111-1111-4111-8111-111111111111';
-const T = '55555555-5555-4555-8555-555555555555';
-const USER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
-const id = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`;
-
-/** A Person of the Event: her first name is her HEMA Ratings id after `h-`. */
-const person = (n: number, given: string, family: string, hema = true): Row => ({
-  id: id(n),
-  event_id: EV,
-  given_name: given,
-  family_name: family,
-  club_id: 'club-lyon',
-  clubs: { name: 'Lyon AMHE' },
-  hema_ratings_id: hema ? `h-${given.toLowerCase()}` : null,
-  global_persons: null,
-});
-
-const ANNA = person(1, 'Anna', 'Martin');
-const BEN = person(2, 'Ben', 'Roux');
-const YANN = person(3, 'Yann', 'Petit');
-const HUGO = person(4, 'Hugo', 'Blanc');
-/** Eighteen more, for a whole draw. */
-const CROWD = Array.from({ length: 18 }, (_, i) => person(100 + i, `P${i}`, 'Crowd', false));
-
-interface World {
-  tournament?: Row;
-  people?: Row[];
-  slots?: Row[];
-  teams?: Row[];
-  snapshot?: TableSeed;
-  draw?: (args: Row) => ChainResult;
-}
-
-function setup(world: World = {}) {
-  const teams = [...(world.teams ?? [])];
-  const db = mockSupabase(
-    {
-      tournaments: {
-        rows: [
-          {
-            id: T,
-            event_id: EV,
-            entrant_kind: 'team',
-            weapon: 'Longsword',
-            team_default_size: 3,
-            team_rules: [],
-            ...world.tournament,
-          },
-        ],
-      },
-      persons: { rows: world.people ?? [ANNA, BEN, YANN, HUGO] },
-      team_slots: { rows: world.slots ?? [] },
-      teams: { rows: teams },
-      weapon_catalog: {
-        rows: [
-          { name: 'Longsword', active: true },
-          { name: 'Rapier', active: true },
-        ],
-      },
-      hema_ratings_snapshots: world.snapshot ?? snapshotOf({ anna: 1640, yann: 1580 } as never),
-      audit_log: { data: null, error: null },
-    },
-    { draw_teams: world.draw ?? (() => ({ data: [id(901), id(902)], error: null })) },
-  );
-  const service = { service: db.service } as never;
-  return { db, teams, drawing: new TeamDrawService(service, new HemaRatingsService(service)) };
-}
-
-const drawArgs = (db: ReturnType<typeof mockSupabase>, call = 0) =>
-  db.rpc.mock.calls.filter(([name]) => name === 'draw_teams')[call]?.[1] as Row | undefined;
-const membersOf = (args: Row | undefined) =>
-  ((args?.['p_teams'] ?? []) as Row[]).map((team) =>
-    (team['members'] as Row[]).map((m) => m['person_id']),
-  );
 
 describe('the draw candidates', () => {
   it('lists the rated from high to low, then the unrated by name; a Person on a team is not listed', async () => {
@@ -158,7 +89,7 @@ describe('the draw', () => {
       teams: [{ tournament_id: T, name: 'team 2', slug: 'team-2', seed: 4 }],
       draw: () => ({ data: [1, 2, 3, 4, 5, 6].map((n) => id(900 + n)), error: null }),
     });
-    const answer = await drawing.draw(T, { personIds: order, mode: 'order' }, USER);
+    const answer = await drawing.draw(T, { personIds: order, mode: 'order', locale: 'en' }, USER);
     const args = drawArgs(db);
     expect(Object.keys(args ?? {}).sort()).toEqual(lastFunctionParams('draw_teams').sort());
     expect(membersOf(args)).toEqual(dealTeams(order, 3).teams);
@@ -190,10 +121,25 @@ describe('the draw', () => {
     });
   });
 
+  it("names the teams in the organiser's language, after the highest drawn name in any (ruling 1425)", async () => {
+    const { db, drawing } = setup({
+      people: CROWD,
+      teams: [
+        { tournament_id: T, name: 'Team 4', slug: 'team-4', seed: 1 },
+        { tournament_id: T, name: 'équipe 2', slug: 'equipe-2', seed: 2 },
+      ],
+    });
+    await drawing.draw(T, { personIds: order.slice(0, 6), mode: 'order', locale: 'fr' }, USER);
+    expect((drawArgs(db)?.['p_teams'] as Row[]).map((t) => `${t['name']}/${t['slug']}`)).toEqual([
+      'Équipe 5/equipe-5',
+      'Équipe 6/equipe-6',
+    ]);
+  });
+
   it('"At random" deals the order shuffled with the seed drawn, and names the people left over', async () => {
     const { db, drawing } = setup({ people: CROWD });
     const twenty = [...order, ANNA['id'] as string, BEN['id'] as string];
-    const answer = await drawing.draw(T, { personIds: twenty, mode: 'random' }, USER);
+    const answer = await drawing.draw(T, { personIds: twenty, mode: 'random', locale: 'en' }, USER);
     const shuffled = shuffledWith(twenty, 7);
     expect(membersOf(drawArgs(db))).toEqual(dealTeams(shuffled, 3).teams);
     expect(membersOf(drawArgs(db))).not.toEqual(dealTeams(twenty, 3).teams);
@@ -205,7 +151,7 @@ describe('the draw', () => {
       tournament: { team_rules: [{ kind: 'club_same', min: 3 }] },
       people: CROWD,
     });
-    await drawing.draw(T, { personIds: order.slice(0, 6), mode: 'order' }, USER);
+    await drawing.draw(T, { personIds: order.slice(0, 6), mode: 'order', locale: 'en' }, USER);
     expect(drawArgs(db)).toBeDefined();
   });
 
@@ -213,7 +159,7 @@ describe('the draw', () => {
     const { db, drawing } = setup();
     const refused = drawing.draw(
       T,
-      { personIds: [ANNA['id'], BEN['id']] as string[], mode: 'order' },
+      { personIds: [ANNA['id'], BEN['id']] as string[], mode: 'order', locale: 'en' },
       USER,
     );
     await expect(refused).rejects.toBeInstanceOf(BadRequestException);
@@ -226,7 +172,7 @@ describe('the draw', () => {
     await expect(
       drawing.draw(
         T,
-        { personIds: [ANNA['id'], BEN['id'], YANN['id']] as string[], mode: 'order' },
+        { personIds: [ANNA['id'], BEN['id'], YANN['id']] as string[], mode: 'order', locale: 'en' },
         USER,
       ),
     ).rejects.toMatchObject({ response: { code: 'team_size_required' } });
@@ -249,7 +195,7 @@ describe('the draw', () => {
         };
       },
     });
-    await drawing.draw(T, { personIds: order.slice(0, 6), mode: 'order' }, USER);
+    await drawing.draw(T, { personIds: order.slice(0, 6), mode: 'order', locale: 'en' }, USER);
     expect((drawArgs(db, 0)?.['p_teams'] as Row[]).map((t) => t['name'])).toEqual([
       'Team 1',
       'Team 2',
@@ -271,7 +217,11 @@ describe('the draw', () => {
         error: { code: '23514', message, details: JSON.stringify(params ?? {}) } as never,
       }),
     });
-    const refused = drawing.draw(T, { personIds: order.slice(0, 3), mode: 'order' }, USER);
+    const refused = drawing.draw(
+      T,
+      { personIds: order.slice(0, 3), mode: 'order', locale: 'en' },
+      USER,
+    );
     await expect(refused).rejects.toBeInstanceOf(ConflictException);
     await expect(refused).rejects.toMatchObject({
       response: { reason, ...(params ? { params } : {}) },
@@ -284,7 +234,7 @@ describe('the draw', () => {
     });
     await drawing.draw(
       T,
-      { personIds: [ANNA['id'], BEN['id'], YANN['id']] as string[], mode: 'order' },
+      { personIds: [ANNA['id'], BEN['id'], YANN['id']] as string[], mode: 'order', locale: 'en' },
       USER,
     );
     expect((drawArgs(db)?.['p_teams'] as Row[])[0]?.['ratings']).toEqual([
@@ -302,7 +252,7 @@ describe('the draw', () => {
     });
     const answer = await drawing.draw(
       T,
-      { personIds: [ANNA['id'], BEN['id'], YANN['id']] as string[], mode: 'order' },
+      { personIds: [ANNA['id'], BEN['id'], YANN['id']] as string[], mode: 'order', locale: 'en' },
       USER,
     );
     expect((drawArgs(db)?.['p_teams'] as Row[])[0]?.['ratings']).toEqual([]);
@@ -320,7 +270,11 @@ describe('the draw', () => {
         } as never,
       }),
     });
-    const refused = drawing.draw(T, { personIds: order.slice(0, 3), mode: 'order' }, USER);
+    const refused = drawing.draw(
+      T,
+      { personIds: order.slice(0, 3), mode: 'order', locale: 'en' },
+      USER,
+    );
     await expect(refused).rejects.toBeInstanceOf(ConflictException);
     await expect(refused).rejects.toMatchObject({ response: { reason: 'team_name_taken' } });
   });
@@ -338,7 +292,7 @@ describe('the draw', () => {
     });
     const refused = drawing.draw(
       T,
-      { personIds: [ANNA['id'], BEN['id'], YANN['id']] as string[], mode: 'order' },
+      { personIds: [ANNA['id'], BEN['id'], YANN['id']] as string[], mode: 'order', locale: 'en' },
       USER,
     );
     await expect(refused).rejects.toMatchObject({
@@ -365,7 +319,7 @@ describe('the draw', () => {
     });
     const refused = drawing.draw(
       T,
-      { personIds: [ANNA['id'], BEN['id'], YANN['id']] as string[], mode: 'order' },
+      { personIds: [ANNA['id'], BEN['id'], YANN['id']] as string[], mode: 'order', locale: 'en' },
       USER,
     );
     await expect(refused).rejects.toMatchObject({
@@ -379,7 +333,7 @@ describe('the draw', () => {
 
   it('writes one audit line: the number of teams and the mode, no person', async () => {
     const { db, drawing } = setup({ people: CROWD });
-    await drawing.draw(T, { personIds: order.slice(0, 6), mode: 'order' }, USER);
+    await drawing.draw(T, { personIds: order.slice(0, 6), mode: 'order', locale: 'en' }, USER);
     expect(db.writes.filter((w) => w.table === 'audit_log').map((w) => w.row)).toEqual([
       expect.objectContaining({
         actor_user_id: USER,

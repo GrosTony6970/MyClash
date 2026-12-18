@@ -13599,6 +13599,8 @@ export interface components {
       personIds: string[];
       /** @enum {string} */
       mode: 'order' | 'random';
+      /** @enum {string} */
+      locale: 'en' | 'fr';
     };
     SchedulePlacementsDto: {
       placements: {

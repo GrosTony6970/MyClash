@@ -124,6 +124,7 @@ describe('Draw teams', () => {
         body: {
           personIds: ['p-cleo', 'p-anna', 'p-yann', 'p-dan', 'p-eve', 'p-fay', 'p-gil'],
           mode: 'order',
+          locale: 'en',
         },
       },
     ]);
@@ -141,6 +142,7 @@ describe('Draw teams', () => {
     expect(sent[0]?.body).toEqual({
       personIds: ['p-yann', 'p-anna', 'p-cleo', 'p-dan', 'p-eve', 'p-fay'],
       mode: 'random',
+      locale: 'en',
     });
   });
 
@@ -175,6 +177,12 @@ describe('Draw teams', () => {
     expect(dialog()?.textContent).toContain(
       "Les classements n'ont pas pu être lus : la liste est dans l'ordre des noms.",
     );
+  });
+
+  it("sends the screen's language: the teams are named in it (ruling 1425)", async () => {
+    await openDraw(DRAW_READS, DRAWN, 'fr');
+    await press('Tirer', dialog()!);
+    expect(sent[0]?.body).toMatchObject({ mode: 'order', locale: 'fr' });
   });
 
   it('another weapon after a move asks first; "Keep my order" keeps it, "Sort again" reads it', async () => {

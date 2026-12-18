@@ -86,7 +86,7 @@ need '^packages/i18n/' @myclash/types
 # sweep reads every tree in `ROOTS` (packages/i18n/src/t-key-references.test.ts).
 I18N_READ='^packages/(ui|types|next-i18n|feature-flags|api-client)/|^packages/rulesets/src/scheduling/'
 I18N_READ="$I18N_READ|^apps/(web-public|web-staff|web-admin)/"
-I18N_READ="$I18N_READ|^apps/api/src/modules/(notifications/notice-texts|tournament-query|organizer-chat)/"
+I18N_READ="$I18N_READ|^apps/api/src/modules/(notifications/notice-texts|tournament-query|organizer-chat|teams/drawn-name)/"
 need "$I18N_READ" @myclash/i18n
 # The API's migration readers (migration-schema, the archive and export coverage, the league
 # parity, rpc-function-conformance, …) read packages/db/migrations; the API does not depend on db.
