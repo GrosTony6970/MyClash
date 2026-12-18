@@ -4366,12 +4366,14 @@ same day (slice 3d, in the spec): a general health badge above the Overview's ce
 degraded or healthy from what the page already colours, the CVE watch left out; each cell's figure
 wears its own tone (the disk by the server's own limits, with a bar), Deploy none.
 
-### Rulings — operator, 2026-12-13 and 2026-12-17: the multi-weapon team Tournament (the armoury)
+### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 
 Lyon AMHE's team relay, where each Fighter rolls for her weapon before a Match. Taken from the
-club's rules and two question rounds on 2026-12-13; D19 to D22 at the plan review on 2026-12-17.
-Spec: `docs/superpowers/specs/2026-12-13-multi-weapon-tournament-design.md` (its "What the operator
-decided" names each ruling beside its D-number; its "My calls" 1-17 are the builder's, not rulings).
+club's rules and two question rounds on 2026-12-13; D19 to D22 at the plan review on 2026-12-17;
+1424 to 1426 after slice 5, on 2026-12-18.
+Spec: `docs/superpowers/archive/specs/2026-12-13-multi-weapon-tournament-design.md` (its "What the
+operator decided" names each ruling beside its D-number; its "My calls" 1-17 are the builder's, not
+rulings).
 
 | Ruling | Spec | Ruling                                                                                                                                                                                                                                 |
 | ------ | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -4397,6 +4399,9 @@ decided" names each ruling beside its D-number; its "My calls" 1-17 are the buil
 | 1421   | D20  | The Armoury switch shows on the Team rules tab from the stock's slice, before the Armoury page exists (2026-12-17).                                                                                                                    |
 | 1422   | D21  | The Armoury can be switched off after a call: the screens stop showing the Match weapons, the rows stay, and switching it on again shows them (2026-12-17).                                                                            |
 | 1423   | D22  | A Fighter's initiative can be fixed (a typo, 14 typed for 17): the organiser corrects one face; the history keeps both, and the queue re-sorts. Weapons already given stay (2026-12-17).                                               |
+| 1424   | —    | The armoury's spec goes to the archive and its plan is deleted now, slices 1-5 built. The second pool round for teams gets its own spec (2026-12-18).                                                                                  |
+| 1425   | —    | A Team draw names its teams in the organiser's language: "Équipe 1" for a French organiser, "Team 1" for an English one. Changes call 16 (2026-12-18).                                                                                 |
+| 1426   | —    | The second pool round for team Tournaments is designed now, with the operator, before anything of it is built (2026-12-18).                                                                                                            |
 
 ### Fixed since they were named
 

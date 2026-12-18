@@ -973,7 +973,7 @@ What is **not** derivable from the DDL, and so belongs here:
     So a Tournament with no label and no Armoury makes the reads of before 7c on every door, the
     tab included.
 - **The Armoury** (migration 0324, the multi-weapon team Tournament, rulings 1406, 1421, 1422;
-  spec `docs/superpowers/specs/2026-12-13-multi-weapon-tournament-design.md`): the stock of
+  spec `docs/superpowers/archive/specs/2026-12-13-multi-weapon-tournament-design.md`): the stock of
   weapons a team Tournament's Fighters roll for before a Match. `tournaments.armoury jsonb`, an
   ordered list of `{ name, count }`, null for no Armoury. A Tournament column read with its row
   under `tournaments_select`, as the seat weapons are: a stock names no person, and no public page

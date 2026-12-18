@@ -1,7 +1,10 @@
 # The multi-weapon team Tournament (the armoury)
 
-Status: design, written 2026-12-13, approved by the operator the same day; D19-D22 added at the
-plan review, 2026-12-17. Nothing is built.
+Status: built. Written 2026-12-13, approved by the operator the same day; D19-D22 added at the
+plan review, 2026-12-17. Slices 1-5 are on `main` (`919221656..0cb68c564`, 2026-12-17); the plan
+is deleted. The second pool round for teams (D14) is not built from this design: it gets its own
+spec (rulings 1424 and 1426, 2026-12-18). Ruling 1425 changes call 16: a drawn team is named in
+the organiser's language. `docs/ARCHITECTURE.md` says what the code does now.
 
 ## In plain words
 
