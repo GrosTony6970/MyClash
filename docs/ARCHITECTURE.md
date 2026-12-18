@@ -7974,7 +7974,7 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 
 **A schedule draft is checked whole, then written whole** (`assertPlacementsFit`, `applySchedule`). Before the claim, Apply checks every Match is at this Event, then gives every placement to the placement owner with `checkOnly` (`placeMatches`, which writes nothing). Two bouts of one draft on one Lice at one time, or a bout on a Lice the board has filled since, refuse the Apply: nothing moves, and the draft stays `ready`. After the claim, Apply writes every placement in ONE `placeMatches` call, as the schedule board writes a batch. One call per action refused a shift the check had passed: Marie moves M01 14:00→14:30, M02 14:30→15:00 and M03 15:00→15:30 on one Lice, and M01 alone met M02, still at 14:30. The owner leaves the batch's own bouts out by their old place, so the shift and a swap pass. The one call is not atomic: the owner writes row by row (`allSettled`). After its check passes, a row fails only on a database error, and the owner's refusal then says "k/N placements applied". The board can still change between the check and the write; the write's own check then refuses before any bout moves. A collision, at the check or at the write, refuses with 409 `schedule_collision` and "A bout of this draft overlaps another on its piste." (`placeSchedule`): the owner's own 409 names a Match by its id, and the page would show it. Any other refusal of the owner stays as it is. Like a move on the board, a moved bout's referees are not judged again (ADR-016 rejected refusing schedule moves that break a referee rule).
 
-**The page** (`/org/[slug]/events/[eventId]/ai-assistant`). `?draft=<id>` opens one draft through `GET …/drafts/:draftId`, so a link from Claude opens a draft older than the list's newest 50. An id of no draft at this Event (404) or a malformed one (400) shows "This draft is not at this Event.", never the API's sentence, which names the id. Choosing a draft in the history writes its id into the address. The draft shows in words only, with Apply and Reject (ruling 993): the JSON box and its Save are gone, so to change a draft the organiser rejects it and asks again. `DraftActionsView` (`apps/web-admin/src/components/ai/DraftActionsView.tsx`) words `readable` in EN and FR, each start on its Event's wall clock; the chat's proposal card shows the same view (ruling 995). After Apply or Reject the open draft reads again and shows its new state. A draft whose Apply started shows neither Apply nor Reject; one whose Apply stopped (`failed` and `applyStarted`) says so in words: "Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft." It never says how far the Apply got, because the count of completed actions is not what ran (ruling 997). `draft_closed` has its own words on the page and on the card, and the card reads the conversation again after any refused Confirm or Dismiss. `schedule_collision` has its own words on Apply, on the page and on the card (`applyFailureMessage`, `apps/web-admin/src/lib/discard-refusal.ts`).
+**The page** (`/org/[slug]/events/[eventId]/ai-assistant`). `?draft=<id>` opens one draft through `GET …/drafts/:draftId`, so an address opens a draft older than the list's newest 50. An id of no draft at this Event (404) or a malformed one (400) shows "This draft is not at this Event.", never the API's sentence, which names the id. Choosing a draft in the history writes its id into the address. The draft shows in words only, with Apply and Reject (ruling 993): the JSON box and its Save are gone, so to change a draft the organiser rejects it and asks again. `DraftActionsView` (`apps/web-admin/src/components/ai/DraftActionsView.tsx`) words `readable` in EN and FR, each start on its Event's wall clock; the chat's proposal card shows the same view (ruling 995). After Apply or Reject the open draft reads again and shows its new state. A draft whose Apply started shows neither Apply nor Reject; one whose Apply stopped (`failed` and `applyStarted`) says so in words: "Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft." It never says how far the Apply got, because the count of completed actions is not what ran (ruling 997). `draft_closed` has its own words on the page and on the card, and the card reads the conversation again after any refused Confirm or Dismiss. `schedule_collision` has its own words on Apply, on the page and on the card (`applyFailureMessage`, `apps/web-admin/src/lib/discard-refusal.ts`).
 
 ### 26.5 Super-admin AI Data Quality (T-1305)
 
@@ -8729,12 +8729,15 @@ The races, named:
 
 An organiser asks Claude for a big change: a new Tournament, its Pools, its bracket, or when and
 where its Matches are fought. Marie types "make 4 Pools in the Longsword Open, keep clubs apart".
-Claude calls `draft_pools`. MyClash saves one assistant draft (§26.4) and answers it by name, with
-a link. Nothing in the Event changes until Marie opens the link and presses Apply in MyClash
-(ruling 989). Code: `modules/mcp/tools/draft-gate.ts` (what every draft tool asks, and its
-answer), `draft-tools.ts` (three tools) and `draft-match-schedule.ts`. The tools save through the
-assistant's own `createDraftFromAction`, and Apply is the assistant's. Adding the four tools
-raised `MCP_SERVER_VERSION` to `1.3.0` (`mcp-server.ts:63`).
+Claude calls `draft_pools`. MyClash saves one assistant draft (§26.4) and answers it in words,
+with a one-time `confirmation`. Claude shows Marie what the draft does and asks her. Nothing in
+the Event changes until she answers "yes" in the chat: Claude then calls `apply_draft`, which
+runs the same Apply as the button in MyClash. On "no" it calls `reject_draft` (rulings 1045,
+1045b, "Apply and reject in the chat" below). There is no link: before ruling 1045 the tool
+answered a link to the assistant page, where Marie pressed Apply (ruling 989). Code:
+`modules/mcp/tools/draft-gate.ts` (what every draft tool asks, and its answer), `draft-tools.ts`
+(three tools), `draft-match-schedule.ts` and `apply-draft.ts`. The tools save through the
+assistant's own `createDraftFromAction`, and Apply and Reject are the assistant's.
 
 | Tool                   | Input (`event` and `tournament` are slugs)                                                                                                                                                                            | The draft holds                    |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
@@ -8745,38 +8748,39 @@ raised `MCP_SERVER_VERSION` to `1.3.0` (`mcp-server.ts:63`).
 
 The bounds are the app's own schemas (`createTournamentSchema`, `generatePoolsSchema`,
 `generateBracketSchema`), so the SDK refuses a value outside them before the tool runs. Every tool
-answers `{ draft, link, status }`: `draft` is the draft's actions by name (`readable`, §26.4),
-`link` opens it, and `status` is `ready`. A `draft_pools` or `draft_bracket` answer of a team
+answers `{ draft, status, confirmation, expiresAt }`: `draft` is the draft's actions by name
+(`readable`, §26.4), `status` is `ready`, and `confirmation` is what `apply_draft` and
+`reject_draft` take, good until `expiresAt`. A `draft_pools` or `draft_bracket` answer of a team
 Tournament with team rules adds `teamsBreakingRules` (slice 7a, Calls 25 and 44): the names of
 the teams that break a team rule or miss data, `[]` for none, `null` when MyClash could not check
 them (`organizer-ai-assistant/broken-teams.ts`, the line the assistant page and the chat's proposal
 card show). A Tournament with no rule has no such key. It blocks nothing. Slice 7a raised `MCP_SERVER_VERSION` to `1.5.0` for it
-(`mcp-server.ts:63`). Every description ends with the same words: the tool
-changes nothing in the Event, Claude tells the person what the draft does and gives them the
-link, and the tools are for the organisation's admins (`DRAFT_NEXT`).
+(`mcp-server.ts:63`). Every description ends with the same words (`DRAFT_NEXT`): the tool
+changes nothing in the Event; Claude tells the person what the draft does and asks; on yes it
+calls `apply_draft`, on no `reject_draft`, never either without their answer; a new draft of the
+same kind replaces this one; the tools are for the organisation's admins.
 
-**The gate, in order** (`draftGate`, `draft-gate.ts:78-98`):
+**The gate, in order** (`draftGate`, `draft-gate.ts:88-108`):
 
 1. Maintenance (`maintenanceRefusal`), before any read.
 2. The Event by slug, through the public Event gate (`readableEventBySlug`). An Event the person
    cannot see refuses like an unknown one (`noEventRefusal`).
-3. The Event's organisation: `events` with `organizations!inner(slug)`, by the Event's id. Its id
-   is for the bar, its slug for the link.
+3. The Event's organisation: `events.organization_id`, by the Event's id, for the bar.
 4. An admin or owner of that organisation (call R). Only a `ForbiddenException` is a refusal:
    "Only the organisation's admins can make drafts at (Event)."
 5. An Event that is over (`isOver`: completed or archived): "(Event) is over: nothing there can
    change now."
 
 Then each tool asks what Apply would refuse (call X) and calls `saveDraft`
-(`draft-gate.ts:113-136`):
+(`draft-gate.ts:115-154`):
 
-1. No `DOMAIN` → the tool throws (the generic failure) before it saves: a draft whose link cannot
-   be built would be saved and never shown.
-2. The app's name (`appName`, `tools/connector-app-name.ts`), as in §28.5c.
-3. `createDraftFromAction` with the actions, `source: 'mcp'` and the audit extra (call S). It
-   asks the admin bar again and runs the draft's shape check.
-4. A draft the shape check marks `failed` answers a refusal with its errors ("MyClash cannot use
-   this draft: …"), never a link. A `ready` one answers `{ draft, link, status }`.
+1. The app's name (`appName`, `tools/connector-app-name.ts`), as in §28.5c.
+2. `createDraftFromAction` with the actions, `source: 'mcp'` and the audit extra (call S). It
+   asks the admin bar again, marks rejected the same person's older open Claude drafts of the same
+   draft type at that Event ("supersede", below), and runs the draft's shape check.
+3. A draft the shape check marks `failed` answers a refusal with its errors ("MyClash cannot use
+   this draft: …"), with no confirmation. A `ready` one answers the draft, its status and a
+   `'draft'` confirmation sealing the draft, its Event and its `updated_at`.
 
 The calls made (the operator may overrule):
 
@@ -8796,13 +8800,12 @@ The calls made (the operator may overrule):
 - **U. The names live in the API; the words live in web-admin.** `readableDraftActions` names
   every id (§26.4). Claude reads those names and words them itself (spec call F); the page and the
   chat card word them with `DraftActionsView`. No second wording of a draft exists in the API.
-- **V. The page opens one draft by `?draft=<id>`** (§26.4).
-- **W. The link is the one place an id leaves the MCP server.** It is
-  `https://admin.${DOMAIN}/org/(org slug)/events/(Event id)/ai-assistant?draft=(draft id)`
-  (`draftLink`): the page's route has the Event's id in its path. The controller reads `DOMAIN`
-  once (`config.get`), and the tools read no environment. The tests check the answer for raw ids
-  with `link` removed, and assert `link` itself.
-- **X. Each tool refuses before it saves what Apply would refuse, so a link never leads to a
+- **V. The page opens one draft by `?draft=<id>`** (§26.4). Claude no longer links to it; the
+  history's own choice writes the address.
+- **W. No id leaves the MCP server.** The link of ruling 989 was the one exception; ruling 1045
+  removed it. The tests check every answer for raw ids (`expectNoRawIds`). The controller still
+  reads `DOMAIN` (`deps.domain`) for the help tools of slice S2; no tool reads it today.
+- **X. Each tool refuses before it saves what Apply would refuse, so a "yes" never meets a
   draft Apply refuses at once.** After the gate:
   - `draft_tournament`: a slug the Event already has, hidden Tournaments included
     (`tournamentIdBySlug`); a weapon that is not active in the catalogue (`catalogWeaponName`;
@@ -8853,10 +8856,10 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the five writing
-  tools (§28.5).
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the seven writing
+  tools (§28.5): these four, `apply_referee_assignment`, `apply_draft` and `reject_draft`.
 
-The races, named (`draft-gate.ts:10-17`):
+The races, named (`draft-gate.ts:11-18`):
 
 - **The gate vs the save.** The gate and `createDraftFromAction` each ask the admin bar. An admin
   removed between the two gets the generic failure, not the admin refusal. Accepted.
@@ -8867,6 +8870,40 @@ The races, named (`draft-gate.ts:10-17`):
   (`assertPlacementsFit`, §26.4). The others fail inside Apply. The page shows the refusal once,
   as Apply answers it, and never the draft's stored `error`. The draft reads `failed` and stays
   closed (ruling 997, `markApplyFailed`).
+
+**Apply and reject in the chat** (rulings 1045, 1045b; `tools/apply-draft.ts`,
+`MCP_SERVER_VERSION` `1.9.0`). `apply_draft` and `reject_draft` take nothing but the
+`confirmation` a draft tool answered.
+
+- **The confirmation** (`write-confirmation.ts`) is the referee swap's sealed token (§28.5c) with
+  a `kind`: `'referee'` (the swap) or `'draft'` (`draftId`, `eventId`, `updatedAt`). It opens only
+  for its own kind, person and app, within ten minutes. A bad, expired or foreign token answers
+  one sentence: "This confirmation is not valid any more. Ask for the draft again."
+- **The order:** maintenance first, before the token is opened; the token; the app's name (before
+  the write window); then, one Claude write per Event at a time (`runOnePerEvent`): the Event read
+  again by id through the public Event gate (`readableEventById`; gone or hidden = the token
+  sentence; over or archived refuses, because `applyDraft` reads no Event status); then
+  `applyDraft` or `updateDraft(…, { status: 'rejected' })`. `apply_draft` reads the draft's words
+  before it applies, so a failed read after the write cannot report a made change as a failure,
+  and answers `{ result: 'Done', draft }`; `reject_draft` answers `{ result: 'Rejected' }`.
+- **As shown, or not at all.** Both pass `expectedUpdatedAt`: the draft engine refuses a draft
+  changed since it was shown before any claim (`draft_closed`, "This draft changed since it was
+  shown. Show it again."), and the reject's write also matches `updated_at`. The page's own Apply
+  and Reject pass nothing and behave as before.
+- **The applied audit row** carries `via: 'mcp'`, `clientId` and `clientName` (`auditExtra`). The
+  rejected row stays the page's.
+- **Refusals are an allow-list.** `draft_closed` and `schedule_collision` pass in their own words
+  at any time. Before the claim (the engine's `onClaimed` hook tells before from after), a 400 is
+  the draft's own check ("MyClash cannot apply this draft: …") and a 403 the admin sentence. After
+  the claim an owner's refusal can name an id (`phases.service.ts`, `registration-authz.ts`), so
+  every other exception is the generic failure. `reject_draft` passes only `draft_closed` and the 403.
+- **Supersede.** A new Claude draft marks rejected the same person's older open `source: 'mcp'`
+  drafts of the same draft type at that Event, each with an audit row (`reason: 'superseded'`), so
+  an expired confirmation never leaves an appliable stale draft behind. A draft that fails its
+  shape check supersedes too. The race accepted: two saves of one type by one person at once both
+  stay open; each still applies once.
+- **Annotations:** `apply_draft` is `destructiveHint: true`, `reject_draft` `false`; both
+  `readOnlyHint: false`, so read-only mode refuses them (ruling 985).
 
 ### 28.6 Connected apps
 
