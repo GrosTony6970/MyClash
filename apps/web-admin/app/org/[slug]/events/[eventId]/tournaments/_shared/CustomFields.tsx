@@ -5,6 +5,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import {
   FORMAT_ENDINGS,
   FORMAT_STARTS,
+  teamFormatIssue,
   withRounds,
   type FormatStart,
   type TournamentFormat,
@@ -27,6 +28,9 @@ export function CustomFields({ state }: { state: TournamentFormatState }) {
     ...withRounds(format, start === 'pools' ? format.poolRounds : 1),
     start,
   });
+  // A team Tournament is offered what a team runs: no Swiss, no double elimination (ruling 1432).
+  const runs = (option: { next: TournamentFormat }) =>
+    !state.team || teamFormatIssue(option.next) === null;
   return (
     <div className="space-y-4 rounded-md border border-border p-4">
       <Choice
@@ -35,7 +39,7 @@ export function CustomFields({ state }: { state: TournamentFormatState }) {
           value: start,
           label: t(START_WORDS[start]),
           next: withStart(start),
-        }))}
+        })).filter(runs)}
         value={format.start}
         why={why}
         onPick={state.set}
@@ -47,7 +51,7 @@ export function CustomFields({ state }: { state: TournamentFormatState }) {
           value: ending,
           label: t(ENDING_WORDS[ending]),
           next: { ...format, ending },
-        }))}
+        })).filter(runs)}
         value={format.ending}
         why={why}
         onPick={state.set}

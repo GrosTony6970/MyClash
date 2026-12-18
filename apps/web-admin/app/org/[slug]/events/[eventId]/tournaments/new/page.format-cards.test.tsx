@@ -83,14 +83,23 @@ describe('the format cards of the Format step', () => {
     expect(current()).toBe('3/3Match rules');
   });
 
-  it('a team Tournament (step 1) opens on its four cards', async () => {
+  it('a team Tournament (step 1) opens on its four cards, then Custom (ruling 1432)', async () => {
     await openFormatStep({ entrant_kind: 'team' });
     expect(cardTitles()).toEqual([
       'Pools, then single elimination',
       'Pools only',
       'Bracket only',
       'Two pool rounds, then single elimination',
+      'Custom',
     ]);
+  });
+
+  it('a team Tournament of two pool rounds: a Pools venue per round (ruling 1427)', async () => {
+    await openFormatStep({ entrant_kind: 'team' });
+    await act(async () =>
+      (control('Two pool rounds, then single elimination') as HTMLInputElement).click(),
+    );
+    expect(text()).toContain('Pools venue, round 2');
   });
 
   it('"Resume setup" opens on the stored card', async () => {

@@ -70,9 +70,13 @@ describe('the pool rounds of a Tournament', () => {
     expect(text()).not.toContain('Last round only');
   });
 
-  it('a team Tournament shows no rounds line: it has one pool round', async () => {
+  it('a team Tournament of two rounds: the teams who go on, and a venue per round (ruling 1427)', async () => {
     opened = await openTab('format', { row: { entrant_kind: 'team' } });
-    expect(text()).not.toContain('Pool rounds');
+    await pick(TWO_ROUNDS);
+    expect(text()).toContain('After round 1');
+    expect(text()).toContain('Teams who go on');
+    expect(text()).not.toContain('Fighters who go on');
+    expect(text()).toContain('Pools venue, round 2');
   });
 
   it('two rounds: who goes on, how, and the ranking, sent first, then a venue per round', async () => {

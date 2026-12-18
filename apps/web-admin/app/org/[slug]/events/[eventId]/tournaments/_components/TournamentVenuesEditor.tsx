@@ -106,7 +106,7 @@ function useFormatTab(tournamentId: string, eventId: string) {
   const toast = useToast();
   const phases = usePhaseVenues(tournamentId, eventId);
   const format = useTournamentFormat(tournamentId);
-  const rounds = format.team ? 1 : format.format.poolRounds;
+  const rounds = format.format.poolRounds;
   const uses = formatUses(format.format);
   // Venues read whole, and at least one to pick: a save from a failed read would write "none"
   // over venues nobody saw.

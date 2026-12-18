@@ -18,7 +18,7 @@ type Picked = FormatCardId | 'custom';
 
 /**
  * The format cards (S3): the six common formats, each with its drawing, then Custom; a team
- * Tournament has its three (`TEAM_CARDS`) and no Custom (spec, "My calls" 2). A card a phase of the
+ * Tournament has its four (`TEAM_CARDS`), then Custom with what a team runs (ruling 1432). A card a phase of the
  * Tournament rules out stays shown, closed, with its reason (`closedWhy`). Picking a card writes its
  * start, rounds and ending (`withCard`): the cuts it can keep, the ranking and the sizes stay.
  * Custom keeps the format as it is and opens its own fields (`custom`).
@@ -34,7 +34,7 @@ export function FormatCards({
 }) {
   const { t } = useI18n();
   const { format, phases, closed } = state;
-  const ids: Picked[] = state.team ? [...TEAM_CARDS] : [...FORMAT_CARD_IDS, 'custom'];
+  const ids: Picked[] = [...(state.team ? TEAM_CARDS : FORMAT_CARD_IDS), 'custom'];
   const options = ids.map((id) => {
     const shown = id === 'custom' ? format : withCard(format, id);
     const why = id === 'custom' ? null : closedWhy(shown, phases, closed.fewestRounds);

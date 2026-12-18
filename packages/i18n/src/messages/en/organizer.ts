@@ -1245,6 +1245,8 @@ export const organizer = {
       legend: 'Pool rounds',
       afterRound: 'After round {round}',
       goOn: 'Fighters who go on',
+      // A team Tournament's cut (ruling 1427).
+      goOnTeams: 'Teams who go on',
       // A rule of the cuts the save would break (`formatIssues`), said before it.
       rule: {
         tiersNeedUpper: 'Levels need a number of Fighters for the Upper level.',

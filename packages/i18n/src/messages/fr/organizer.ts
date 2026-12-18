@@ -1237,6 +1237,7 @@ export const organizer = {
       legend: 'Tours de poules',
       afterRound: 'Après le tour {round}',
       goOn: 'Combattants qui passent',
+      goOnTeams: 'Équipes qui passent',
       rule: {
         tiersNeedUpper: 'Les niveaux demandent un nombre de combattants pour le niveau supérieur.',
         lowerSeatsFillNext:

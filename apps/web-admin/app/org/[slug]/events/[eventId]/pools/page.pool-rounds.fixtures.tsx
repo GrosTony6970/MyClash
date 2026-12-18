@@ -60,6 +60,8 @@ export const failed = (code: string, details: object | null = null) => ({
 
 export interface World {
   rounds?: number;
+  /** A team Tournament (ruling 1427). */
+  kind?: 'team';
   round2?: PoolRoundState;
   /** The writes' answers, by "METHOD path". */
   writes?: Record<string, unknown[]>;
@@ -77,8 +79,10 @@ export function serve(w: World = {}) {
       return (w.writes?.[key]?.shift() ?? { ok: true, data: {} }) as never;
     }
     const answers: Record<string, unknown> = {
+      // A team Tournament's notice reads its team list (none here).
+      '/api/v1/tournaments/t1/teams': [],
       '/api/v1/events/ev1/tournaments': [
-        { id: 't1', name: 'Longsword', entrant_kind: 'individual', format_json: format },
+        { id: 't1', name: 'Longsword', entrant_kind: w.kind ?? 'individual', format_json: format },
       ],
       '/api/v1/tournaments/t1/pools': {
         rounds: [

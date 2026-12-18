@@ -168,7 +168,8 @@ export default function PoolsPage() {
   const teamList = useTeamList(seatKind === 'team' ? selectedTournament : null);
   // Its pool rounds (S2 part 2): a Tournament of one round reads and shows what it did before.
   const format = pageFormat(selectedTournamentObj?.format_json);
-  const poolRounds = seatKind === 'team' ? 1 : format.poolRounds;
+  // Both kinds play their format's pool rounds (ruling 1427).
+  const poolRounds = format.poolRounds;
   const rounds = usePoolRounds(selectedTournament, poolRounds);
   const round = rounds.round;
   const laterRound = round > 1;

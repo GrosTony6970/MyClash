@@ -103,7 +103,7 @@ describe('the format cards', () => {
     expect((control(SIX[0]!) as HTMLInputElement).checked).toBe(true);
   });
 
-  it('a team Tournament sees its four cards', async () => {
+  it('a team Tournament sees its four cards and Custom (ruling 1432)', async () => {
     opened = await openTab('format', {
       ...NO_PHASES,
       row: { phase_types: [], entrant_kind: 'team' },
@@ -113,7 +113,25 @@ describe('the format cards', () => {
       'Pools only',
       'Bracket only',
       'Two pool rounds, then single elimination',
+      'Custom',
     ]);
+  });
+
+  it("a team Tournament's Custom offers no Swiss start and no double elimination", async () => {
+    opened = await openTab('format', {
+      ...NO_PHASES,
+      row: { phase_types: [], entrant_kind: 'team' },
+    });
+    await pick('Custom');
+    expect([...group('Start').querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+      'Pools',
+      'No Pools',
+    ]);
+    expect([...group('Bracket').querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+      'no bracket',
+      'single elimination',
+    ]);
+    expect(text()).toContain('Pool rounds');
   });
 
   it('Swiss, then single elimination: no rounds, no cut; the ranking kept; saved with its start', async () => {

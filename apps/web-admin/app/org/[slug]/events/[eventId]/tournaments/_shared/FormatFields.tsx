@@ -52,7 +52,7 @@ export function FormatFields({ format: state }: { format: TournamentFormatState 
       />
     );
   }
-  const custom = !state.team && (customPicked || cardOf(state.format) === 'custom');
+  const custom = customPicked || cardOf(state.format) === 'custom';
   return (
     <div className="space-y-4">
       {state.damaged && (
@@ -82,6 +82,7 @@ function RoundsFields({ state }: { state: TournamentFormatState }) {
         <CutGroup
           key={at}
           after={at + 1}
+          team={state.team}
           cut={cut}
           closed={closed.cutClosed[at] ?? false}
           onChange={(change) => state.set(withCut(format, at + 1, change))}
@@ -115,11 +116,14 @@ function RoundsFields({ state }: { state: TournamentFormatState }) {
  */
 function CutGroup({
   after,
+  team,
   cut,
   closed,
   onChange,
 }: {
   after: number;
+  /** A team Tournament: its teams go on (ruling 1427). */
+  team: boolean;
   cut: RoundCut;
   closed: boolean;
   onChange: (change: Partial<RoundCut>) => void;
@@ -133,7 +137,9 @@ function CutGroup({
       <label className="flex flex-wrap items-center gap-3 text-sm text-foreground-secondary">
         {cut.tiers
           ? t('organizer.tournaments.poolRounds.tiers.upper')
-          : t('organizer.tournaments.poolRounds.goOn')}
+          : team
+            ? t('organizer.tournaments.poolRounds.goOnTeams')
+            : t('organizer.tournaments.poolRounds.goOn')}
         <input
           type="number"
           min={2}

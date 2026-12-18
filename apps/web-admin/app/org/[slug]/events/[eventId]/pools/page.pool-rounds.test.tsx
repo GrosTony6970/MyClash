@@ -60,6 +60,15 @@ describe('the Pools page of a Tournament of one pool round', () => {
   });
 });
 
+describe('a team Tournament of two pool rounds (ruling 1427)', () => {
+  it('has the round switch, as an individual one', async () => {
+    serve({ kind: 'team' });
+    await openPage();
+    expect(button('Round 1').getAttribute('aria-current')).toBe('page');
+    expect(button('Round 2')).toBeTruthy();
+  });
+});
+
 describe('a Tournament of two pool rounds', () => {
   it('round 1: the switch, and a click puts round 2 in the address', async () => {
     serve();

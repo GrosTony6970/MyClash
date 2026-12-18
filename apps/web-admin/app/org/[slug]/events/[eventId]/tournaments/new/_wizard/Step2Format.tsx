@@ -38,7 +38,7 @@ export function Step2Format({
   const { t } = useI18n();
   const phases = usePhaseVenues(tournamentId, eventId);
   const format = useTournamentFormat(tournamentId);
-  const rounds = format.team ? 1 : format.format.poolRounds;
+  const rounds = format.format.poolRounds;
   const { recording, record } = useRecordStep(tournamentId, onNext);
   const busy = phases.saving || format.saving || recording;
   useDirtyReport(phases.dirty || format.dirty, report.onDirtyChange);
