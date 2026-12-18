@@ -137,6 +137,40 @@ describe('the pool rounds of a Tournament', () => {
     expect(sends()).toEqual([]);
   });
 
+  // Slice 6 part 2: a team Tournament's levels, ranking cards and rules speak of teams.
+  it('a team Tournament: the levels and the ranking cards speak of teams, so does the rule', async () => {
+    opened = await openTab('format', { row: { entrant_kind: 'team' } });
+    await pick(TWO_ROUNDS);
+    await pick('Levels: those who do not go on fight in Lower Pools');
+    expect(text()).toContain('Upper level: teams');
+    expect(text()).toContain('Lower level: teams');
+    expect(text()).toContain("The average of a team's rounds. Going further always ranks higher.");
+    expect(text()).toContain("The average of a team's rounds. One that was cut can finish above");
+    expect(text()).not.toContain('Fighter');
+    await save();
+
+    expect(said()).toContain('Levels need a number of teams for the Upper level.');
+    expect(sends()).toEqual([]);
+  });
+
+  it('a team Tournament: more teams into round 3 than fought round 2 is said of teams', async () => {
+    const three = {
+      ...DEFAULT_FORMAT,
+      poolRounds: 3,
+      cuts: [
+        { goOn: 8, by: 'overall', tiers: null },
+        { goOn: 12, by: 'overall', tiers: null },
+      ],
+      ranking: 'last-round',
+    };
+    opened = await openTab('format', { row: { entrant_kind: 'team', format_json: three } });
+    await pick('All rounds, stage first');
+    await save();
+
+    expect(said()).toContain('More teams cannot go on to round 3 than fought round 2.');
+    expect(sends()).toEqual([]);
+  });
+
   it('levels turned off again: the cut has none', async () => {
     const tiered = {
       ...TWO,

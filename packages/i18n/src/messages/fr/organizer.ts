@@ -1240,10 +1240,13 @@ export const organizer = {
       goOnTeams: 'Équipes qui passent',
       rule: {
         tiersNeedUpper: 'Les niveaux demandent un nombre de combattants pour le niveau supérieur.',
+        tiersNeedUpperTeams: "Les niveaux demandent un nombre d'équipes pour le niveau supérieur.",
         lowerSeatsFillNext:
           'Les places pour le niveau inférieur doivent laisser au niveau supérieur au moins une place du tour suivant.',
         roundThreeTooMany:
           "Il ne peut pas passer plus de combattants au tour 3 qu'il n'en a combattu au tour 2.",
+        roundThreeTooManyTeams:
+          "Il ne peut pas passer plus d'équipes au tour 3 qu'il n'en a combattu au tour 2.",
         formatEmpty: 'Un format doit avoir un début, une fin, ou les deux.',
         roundsNeedPools:
           'Deux ou trois tours de poules demandent un format qui commence par des poules.',
@@ -1254,6 +1257,8 @@ export const organizer = {
         switch: 'Niveaux : ceux qui ne passent pas tirent dans des poules de niveau inférieur',
         upper: 'Niveau supérieur : combattants',
         lower: 'Niveau inférieur : combattants',
+        upperTeams: 'Niveau supérieur : équipes',
+        lowerTeams: 'Niveau inférieur : équipes',
         lowerHelp: 'Vide : tous les autres encore en lice.',
         wayLegend: 'À quoi servent les poules de niveau inférieur',
         placesTitle: 'Places seulement',
@@ -1281,6 +1286,10 @@ export const organizer = {
       scoreFirstTitle: 'Tous les tours, score d’abord',
       scoreFirstText:
         'La moyenne des tours d’un combattant. Un combattant éliminé peut finir devant un autre qui est passé.',
+      stageFirstTextTeams:
+        "La moyenne des tours d'une équipe. Aller plus loin classe toujours plus haut.",
+      scoreFirstTextTeams:
+        "La moyenne des tours d'une équipe. Une équipe éliminée peut finir devant une autre qui est passée.",
       saveError: "Impossible d'enregistrer la formule.",
       loadError: 'Impossible de charger la formule.',
     },

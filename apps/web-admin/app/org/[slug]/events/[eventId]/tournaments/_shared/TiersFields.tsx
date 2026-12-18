@@ -41,9 +41,12 @@ function backOf(way: WayBack['way'], before: WayBack): WayBack {
  */
 export function TiersFields({
   tiers,
+  team,
   onChange,
 }: {
   tiers: RoundTiers | null;
+  /** A team Tournament: its Lower level is a number of teams (slice 6 part 2). */
+  team: boolean;
   onChange: (tiers: RoundTiers | null) => void;
 }) {
   const { t } = useI18n();
@@ -60,7 +63,7 @@ export function TiersFields({
       </label>
       {tiers && (
         <>
-          <LowerField tiers={tiers} onChange={onChange} />
+          <LowerField tiers={tiers} team={team} onChange={onChange} />
           <ChoiceCards
             legend={t('organizer.tournaments.poolRounds.tiers.wayLegend')}
             value={tiers.back.way}
@@ -82,12 +85,16 @@ export function TiersFields({
 
 type FieldProps = { tiers: RoundTiers; onChange: (tiers: RoundTiers | null) => void };
 
-/** "Lower level: Fighters", empty for everyone else still in. */
-function LowerField({ tiers, onChange }: FieldProps) {
+/** "Lower level: Fighters" (or teams), empty for everyone else still in. */
+function LowerField({ tiers, team, onChange }: FieldProps & { team: boolean }) {
   const { t } = useI18n();
   return (
     <label className="flex flex-wrap items-center gap-3 text-sm text-foreground-secondary">
-      {t('organizer.tournaments.poolRounds.tiers.lower')}
+      {t(
+        team
+          ? 'organizer.tournaments.poolRounds.tiers.lowerTeams'
+          : 'organizer.tournaments.poolRounds.tiers.lower',
+      )}
       <input
         type="number"
         min={2}

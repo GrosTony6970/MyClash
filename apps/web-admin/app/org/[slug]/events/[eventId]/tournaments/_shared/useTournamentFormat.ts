@@ -43,6 +43,11 @@ const RULE_KEYS: Record<FormatRule, string> = {
   pool_size: 'organizer.tournaments.poolRounds.rule.poolSize',
   bracket_size: 'organizer.tournaments.poolRounds.rule.bracketSize',
 };
+/** A team Tournament's words for the rules that name Fighters (slice 6 part 2). */
+const TEAM_RULE_KEYS: Partial<Record<FormatRule, string>> = {
+  tiers_need_upper: 'organizer.tournaments.poolRounds.rule.tiersNeedUpperTeams',
+  round_three_too_many: 'organizer.tournaments.poolRounds.rule.roundThreeTooManyTeams',
+};
 
 /**
  * The stored format, the Tournament's kind, the phases it has (S3: they close the cards that would
@@ -123,7 +128,7 @@ function useFormatSave(tournamentId: string, read: ReturnType<typeof useFormatRe
     // A rule of the format the API would refuse in English: said here first, in her language.
     const issue = formatIssues(format)[0];
     if (issue) {
-      toast.error(t(RULE_KEYS[issue.rule]));
+      toast.error(t((read.team ? TEAM_RULE_KEYS[issue.rule] : undefined) ?? RULE_KEYS[issue.rule]));
       return false;
     }
     const sent = format;

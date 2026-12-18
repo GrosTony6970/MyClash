@@ -1250,9 +1250,12 @@ export const organizer = {
       // A rule of the cuts the save would break (`formatIssues`), said before it.
       rule: {
         tiersNeedUpper: 'Levels need a number of Fighters for the Upper level.',
+        // A team Tournament's twins (slice 6 part 2).
+        tiersNeedUpperTeams: 'Levels need a number of teams for the Upper level.',
         lowerSeatsFillNext:
           'The seats for the Lower Pools must leave the Upper level at least one seat of the next round.',
         roundThreeTooMany: 'More Fighters cannot go on to round 3 than fought round 2.',
+        roundThreeTooManyTeams: 'More teams cannot go on to round 3 than fought round 2.',
         formatEmpty: 'A format runs something: pick a start, an ending, or both.',
         roundsNeedPools: 'Two or three pool rounds need a format that starts with Pools.',
         poolSize: 'A Pool size is 3 to 12.',
@@ -1263,6 +1266,8 @@ export const organizer = {
         switch: 'Levels: those who do not go on fight in Lower Pools',
         upper: 'Upper level: Fighters',
         lower: 'Lower level: Fighters',
+        upperTeams: 'Upper level: teams',
+        lowerTeams: 'Lower level: teams',
         lowerHelp: 'Empty: everyone else still in.',
         wayLegend: 'What the Lower Pools are for',
         placesTitle: 'Places only',
@@ -1288,6 +1293,9 @@ export const organizer = {
       scoreFirstTitle: 'All rounds, score first',
       scoreFirstText:
         "The average of a Fighter's rounds. One who was cut can finish above one who went on.",
+      stageFirstTextTeams: "The average of a team's rounds. Going further always ranks higher.",
+      scoreFirstTextTeams:
+        "The average of a team's rounds. One that was cut can finish above one that went on.",
       saveError: 'Could not save the format.',
       loadError: 'Could not load the format.',
     },

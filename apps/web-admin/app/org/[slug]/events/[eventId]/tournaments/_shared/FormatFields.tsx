@@ -17,7 +17,8 @@ import { SizeFields } from './SizeFields';
 import { TiersFields } from './TiersFields';
 import type { TournamentFormatState } from './useTournamentFormat';
 
-const CARD: Record<RankingCard, { title: string; text: string }> = {
+/** Each ranking card's words; `textTeams`: a team Tournament's, where the text names a Fighter. */
+const CARD: Record<RankingCard, { title: string; text: string; textTeams?: string }> = {
   'last-round': {
     title: 'organizer.tournaments.poolRounds.lastRoundTitle',
     text: 'organizer.tournaments.poolRounds.lastRoundText',
@@ -25,10 +26,12 @@ const CARD: Record<RankingCard, { title: string; text: string }> = {
   'stage-first': {
     title: 'organizer.tournaments.poolRounds.stageFirstTitle',
     text: 'organizer.tournaments.poolRounds.stageFirstText',
+    textTeams: 'organizer.tournaments.poolRounds.stageFirstTextTeams',
   },
   'score-first': {
     title: 'organizer.tournaments.poolRounds.scoreFirstTitle',
     text: 'organizer.tournaments.poolRounds.scoreFirstText',
+    textTeams: 'organizer.tournaments.poolRounds.scoreFirstTextTeams',
   },
 };
 
@@ -96,7 +99,7 @@ function RoundsFields({ state }: { state: TournamentFormatState }) {
             options={RANKING_CARDS.map((value) => ({
               value,
               title: t(CARD[value].title),
-              description: t(CARD[value].text),
+              description: t((state.team ? CARD[value].textTeams : undefined) ?? CARD[value].text),
             }))}
             onChange={(ranking) => state.set({ ...format, ranking })}
             disabled={closed.cardClosed}
@@ -135,11 +138,7 @@ function CutGroup({
         {t('organizer.tournaments.poolRounds.afterRound', { round: after })}
       </legend>
       <label className="flex flex-wrap items-center gap-3 text-sm text-foreground-secondary">
-        {cut.tiers
-          ? t('organizer.tournaments.poolRounds.tiers.upper')
-          : team
-            ? t('organizer.tournaments.poolRounds.goOnTeams')
-            : t('organizer.tournaments.poolRounds.goOn')}
+        {t(GO_ON[cut.tiers ? 'upper' : 'all'][team ? 'team' : 'individual'])}
         <input
           type="number"
           min={2}
@@ -154,11 +153,23 @@ function CutGroup({
         <span className="text-xs text-muted">{t('organizer.tournaments.poolRounds.goOnHelp')}</span>
       </label>
       <ChosenBy by={cut.by} onChange={(by) => onChange({ by })} />
-      <TiersFields tiers={cut.tiers} onChange={(tiers) => onChange({ tiers })} />
+      <TiersFields tiers={cut.tiers} team={team} onChange={(tiers) => onChange({ tiers })} />
       {closed && <Closed why={t('organizer.tournaments.poolRounds.refusal.roundDrawn')} />}
     </fieldset>
   );
 }
+
+/** The cut's number: who goes on, or with levels the Upper level's, said of the kind. */
+const GO_ON = {
+  all: {
+    individual: 'organizer.tournaments.poolRounds.goOn',
+    team: 'organizer.tournaments.poolRounds.goOnTeams',
+  },
+  upper: {
+    individual: 'organizer.tournaments.poolRounds.tiers.upper',
+    team: 'organizer.tournaments.poolRounds.tiers.upperTeams',
+  },
+} as const;
 
 const WAYS: Array<[GoOnBy, string, string]> = [
   [
