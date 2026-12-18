@@ -11,6 +11,11 @@ import { I18nProvider } from '@/i18n/I18nProvider';
 import PoolsPage from './page';
 import { poolsRead } from './pools-read.fixtures';
 
+// The whole Pools page renders in each case: alone a case takes well under a second, but with
+// every workspace's tests running at once the first one passed the default 5 s (the operator,
+// 2026-12-18: "increase time for the test"). This file only.
+vi.setConfig({ testTimeout: 20_000 });
+
 /**
  * The Pools page follows the Tournament's format (S3, Task 9). Marie's Longsword starts its Pools
  * from 6 (the format's pool size); her Rapier has none and starts from the page's 8. A Tournament
