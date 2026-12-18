@@ -115,6 +115,9 @@ Fighter-only today:
   round) and `entrantsAfterRounds` reads `registration_id`; `phases.service.ts` near `:3340`
   (`listUnassignedEntrants`) ignores `round` for teams.
 - The message: `notifications/event-handlers/pool-round-notice.ts` reads Registrations and Persons.
+- A team member's "My events" card names a Pool of any round (`me/my-team-seats.ts:72-89`, the
+  last row wins); an archive restore maps a round's stored draw through Registrations only
+  (`exports/archive.tables.ts:326-330`). Both found by the plan review.
 - The Armoury: `armoury/proposed-bouts.ts:56` assumes one round.
 - The screen: `pools/_rounds/RoundPanel.tsx` (`:22` defaults, `:358-389` the two ways and the two
   boxes); words say "Fighters" (`organizer.pools.rounds.goOn`, `organizer.ts:1247`; the plan line
