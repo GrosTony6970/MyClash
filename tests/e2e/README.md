@@ -40,7 +40,7 @@ pnpm e2e:cleanup                      # …and delete them
 pnpm test:e2e:prod tests/e2e/07-*.spec.ts  # run one test by number (here: test 7)
 ```
 
-Specs are numbered `01`…`73` (see the index below and the Status table), so you can run one by number.
+Specs are numbered `01`…`74` (see the index below and the Status table), so you can run one by number.
 
 ### Cleaning up leftovers — `pnpm e2e:cleanup`
 
@@ -1923,6 +1923,20 @@ Tournament of two pool rounds (slice 6, rulings 1427 to 1436) on an Event of its
 | 3    | its six bouts name seeds 1 to 4 (the cut), never a Registration                                   |
 | 4    | round 2 fought; the bracket of four seeded from the last round (1-4, 2-3); seed 1 is the champion |
 
+## Team pool levels (opt-in)
+
+`E2E_TEAM_TOURNAMENT=1 pnpm test:e2e:prod tests/e2e/74-team-pool-levels.spec.ts` plays a team
+Tournament of two pool rounds with levels (slice 6 part 2, ruling 1427) on an Event of its own, put
+back to `test` after (deleted with `E2E_CLEANUP=1`): eight teams seeded 1 to 8, 4 Upper, 2 Lower.
+
+| step | what it proves                                                                                |
+| ---- | --------------------------------------------------------------------------------------------- |
+| 1    | the Format tab sets the levels in the words of teams ("Upper level: teams")                   |
+| 2    | round 2 prepared and drawn on the Pools page: seeds 1 to 4 Upper, seeds 5 and 6 Lower         |
+| 3    | seed 4 taken out; "Replace" moves the best Lower team up and gives its seat to a team at home |
+| 4    | round 2 fought; the bracket of four takes the Upper level alone; seed 1 is the champion       |
+| 5    | the public final ranking lists the four Upper teams first, in the bracket's order             |
+
 ## The organiser guide's screenshots (by hand)
 
 `tests/guide/screenshots.spec.ts` is not part of this suite. It has its own config,
@@ -2023,6 +2037,7 @@ E2E_CLEANUP=1 pnpm guide:screenshots
 | 71  | An Armoury call, rolled three ways      | `71-team-armoury.spec.ts`             | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 72  | Seven people drawn into two teams       | `72-team-draw.spec.ts`                | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 | 73  | A team Tournament of two pool rounds    | `73-team-pool-rounds.spec.ts`         | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
+| 74  | A team round with levels and a move-up  | `74-team-pool-levels.spec.ts`         | opt-in (`E2E_TEAM_TOURNAMENT=1`), runs with `49`      |
 
 Every spec in the table above runs — there are no `test.fixme` flows left. The
 opt-in ones are gated on their env flag, and a few also need more, as the table says: the AI key
