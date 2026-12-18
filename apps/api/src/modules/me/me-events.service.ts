@@ -9,6 +9,8 @@
  *   - getUpcoming(reader, limit): the next N time-ordered fights + referee slots
  *     across ALL the user's events, for the dashboard "Next up".
  *   Both leave out what the draft bar hides from the reader (ruling 164).
+ *   - listOrganisedEvents(userId): the Events of her clubs where she is an editor or above, for
+ *     Claude's list of her Events only (ruling 1044); test Events included.
  *
  * Identity chain (reused project-wide):
  *   global_persons.claimed_by_user_id → per-event `persons` (event-scoped) for
@@ -25,10 +27,12 @@ import {
   asEventKind,
   asPhotoMode,
   isPubliclyVisible,
+  rolesAtLeast,
   type EventKind,
   type PhotoMode,
 } from '@myclash/types';
 import { sideKey } from '@myclash/types/side-key';
+import { MANAGE_EVENT_ROLE } from '../../common/auth/event-authz';
 import {
   type CompetitionEvent,
   type PublicReader,
@@ -62,7 +66,10 @@ export interface MyEventInfo {
   endDate: string | null;
   status: string;
   timezone: string | null;
-  /** Drives the "Club event" tag in the personal space. Never 'test' here — see mapEvent. */
+  /**
+   * Drives the "Club event" tag in the personal space. Never 'test' there — see mapEvent. Only
+   * `listOrganisedEvents`, Claude's list, keeps a test Event (ruling 1044).
+   */
   kind: EventKind;
   /**
    * The Event's photo mode, for the personal space's Photos tab (slice 6). Null when unknown, and
@@ -159,6 +166,20 @@ export interface MyEvent {
   /** Workshops the user teaches at this event (empty for roster-only instructors). */
   workshopsTeaching: MyEventWorkshopTeaching[];
   counts: { matches: number; refereeSlots: number; workshops: number };
+}
+
+/** An Event of a club where the caller is an editor or above, with its Tournaments (ruling 1044). */
+export interface OrganisedEvent {
+  event: MyEventInfo;
+  tournaments: { slug: string; name: string; weapon: string | null }[];
+}
+
+/** The order of a list of Events: live (`running`, `published`) first, then the newest start. */
+export function byLiveThenNewest(a: MyEventInfo, b: MyEventInfo): number {
+  const liveA = a.status === 'running' || a.status === 'published' ? 0 : 1;
+  const liveB = b.status === 'running' || b.status === 'published' ? 0 : 1;
+  if (liveA !== liveB) return liveA - liveB;
+  return (b.startDate ?? '').localeCompare(a.startDate ?? '');
 }
 
 export interface UpcomingItem {
@@ -287,6 +308,21 @@ export interface InstructorWorkshopGroup {
 function one<T = Row>(value: unknown): T | null {
   if (Array.isArray(value)) return (value[0] as T) ?? null;
   return (value as T) ?? null;
+}
+
+/** An `events` row as an Event of a list, whatever its kind: `mapEvent` is the filter. */
+function toEventInfo(row: Row): MyEventInfo {
+  return {
+    id: String(row['id']),
+    slug: String(row['slug']),
+    name: String(row['name']),
+    startDate: (row['start_date'] as string | null) ?? null,
+    endDate: (row['end_date'] as string | null) ?? null,
+    status: String(row['status'] ?? ''),
+    timezone: (row['timezone'] as string | null) ?? null,
+    kind: asEventKind(row['event_kind']),
+    photoMode: asPhotoMode(row['photo_mode']),
+  };
 }
 
 /** A Workshop's sessions embed (one-to-many since 0257: always an array), in start order. */
@@ -489,13 +525,41 @@ export class MeEventsService {
     const listed = [...events.keys()].flatMap((id) => visible.get(id) ?? []);
     await this.addTournaments(events, listed, registrations, seats);
 
-    // Sort: live first, then by start date desc.
-    return [...events.values()].sort((a, b) => {
-      const liveA = a.event.status === 'running' || a.event.status === 'published' ? 0 : 1;
-      const liveB = b.event.status === 'running' || b.event.status === 'published' ? 0 : 1;
-      if (liveA !== liveB) return liveA - liveB;
-      return (b.event.startDate ?? '').localeCompare(a.event.startDate ?? '');
-    });
+    return [...events.values()].sort((a, b) => byLiveThenNewest(a.event, b.event));
+  }
+
+  /**
+   * Every Event of each club where the caller is an editor or above (`MANAGE_EVENT_ROLE`, the bar
+   * of the referee swap), with its Tournaments: Claude's list of the Events she organises (ruling
+   * 1044). A test Event is KEPT, for her to test on: the personal space never lists one, and this
+   * read is not its. An editor of the club is an insider of each of its Events, so every Tournament
+   * is hers to see. A failed read throws: an empty list would say "you organise nothing".
+   */
+  async listOrganisedEvents(userId: string): Promise<OrganisedEvent[]> {
+    const { data: members, error: membersError } = await this.supabase.service
+      .from('organization_members')
+      .select('organization_id')
+      .eq('user_id', userId)
+      .in('role', rolesAtLeast(MANAGE_EVENT_ROLE));
+    if (membersError) throw new Error(`Organised events: clubs not read: ${membersError.message}`);
+    const orgIds = (Array.isArray(members) ? (members as Row[]) : []).map((m) =>
+      String(m['organization_id']),
+    );
+    if (orgIds.length === 0) return [];
+
+    const { data, error } = await this.supabase.service
+      .from('events')
+      .select('id, slug, name, start_date, end_date, status, timezone, event_kind, photo_mode')
+      .in('organization_id', orgIds);
+    if (error) throw new Error(`Organised events: Events not read: ${error.message}`);
+    const events = (Array.isArray(data) ? (data as Row[]) : []).map(toEventInfo);
+    const tournaments = await this.fetchTournamentsForEvents(events.map((event) => event.id));
+    return events.sort(byLiveThenNewest).map((event) => ({
+      event,
+      tournaments: tournaments
+        .filter((t) => t.eventId === event.id)
+        .map(({ slug, name, weapon }) => ({ slug, name, weapon })),
+    }));
   }
 
   /**
@@ -1160,19 +1224,8 @@ export class MeEventsService {
     // Club events are NOT dropped: they are public and the user took part in
     // them, they simply never count toward statistics. The kind rides along so
     // the UI can tag them.
-    const kind = asEventKind(row['event_kind']);
-    if (!isPubliclyVisible(kind)) return null;
-    return {
-      id: String(row['id']),
-      slug: String(row['slug']),
-      name: String(row['name']),
-      startDate: (row['start_date'] as string | null) ?? null,
-      endDate: (row['end_date'] as string | null) ?? null,
-      status: String(row['status'] ?? ''),
-      timezone: (row['timezone'] as string | null) ?? null,
-      kind,
-      photoMode: asPhotoMode(row['photo_mode']),
-    };
+    if (!isPubliclyVisible(asEventKind(row['event_kind']))) return null;
+    return toEventInfo(row);
   }
 
   // ── /me/workshop-history ────────────────────────────────────────────────────
