@@ -426,8 +426,9 @@ test.describe('league', () => {
       fighters,
     });
     // Published, or it would earn nothing and "stays put while frozen" below
-    // would pass for the wrong reason.
-    await publishTournamentAndEvent(api, eventId, secondTournament.id);
+    // would pass for the wrong reason. The Event is published already: a
+    // second Publish of it is refused (409 `event_status_changed`).
+    await api.ok(await api.post(`tournaments/${secondTournament.id}/publish`, { data: {} }));
     await api.ok(
       await api.post(`admin/leagues/${league.id}/tournaments/${secondTournament.id}/link`, {
         data: { groupId },

@@ -11,12 +11,14 @@
  * still reads after a later change of the Event. Apply refuses before it writes when the Event no
  * longer holds a stored `before` ("The Event changed since this was shown. Show it again."), and a
  * status draft also when the announcement it promised changed (the Event's kind, or a publish in
- * between). The status rule is the Event page's switch (`eventStatusToggle`, review B1): a draft
- * made earlier never republishes an Event that has started or ended since.
+ * between). The status rule is the Event page's switch (`eventStatusToggle`, review B1): Apply
+ * refuses a status draft whose Event has started or ended since it was drafted.
  *
  * The race, named: between Apply's read of the Event and the owner's write (`updateEvent`,
- * `publishEvent`, `unpublishEvent`), another save can land. The owner checks the dates again; the
- * rest is the last writer's, as two organisers saving the settings form at once.
+ * `publishEvent`, `unpublishEvent`), another save can land. Publish and Unpublish write only from
+ * the status the rule allows (`events/event-status-switch.ts`): an Event that started in between
+ * refuses with 409 `event_status_changed`, and nothing is written. `updateEvent` checks the dates
+ * again; the rest of the settings is the last writer's, as two organisers saving the form at once.
  */
 import {
   announcesOnPublish,

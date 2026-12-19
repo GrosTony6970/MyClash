@@ -828,6 +828,12 @@ export const organizer = {
     published: "L'événement est publié.",
     unpublished: "L'événement est repassé en brouillon.",
     visibilityError: "Impossible de changer la visibilité de l'événement.",
+    statusChanged: {
+      publish:
+        "Le statut de l'événement est maintenant « {status} » : il ne peut plus être publié d'ici.",
+      unpublish:
+        "Le statut de l'événement est maintenant « {status} » : il ne peut plus être remis en brouillon d'ici.",
+    },
     deleted: 'Événement supprimé.',
     deleteError: "Impossible de supprimer l'événement.",
     deletionPending: 'Suppression en attente · en revue',

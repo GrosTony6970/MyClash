@@ -1,5 +1,6 @@
 import { failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { bracketSizeRefusal } from './bracket-size-refusal';
+import { eventStatusRefusal } from './event-status-refusal';
 import { kindRefusal } from './named-refusal';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -42,14 +43,18 @@ export function discardFailureMessage(
  * A bracket draft bigger than the field is refused as on the bracket page
  * (`bracketSizeRefusal`, ruling 1373), and a bracket or Pools draft its form
  * refuses by `bracket_draft_invalid` or `pools_draft_invalid` with its field
- * (`draftFormRefusal`).
+ * (`draftFormRefusal`). A status draft of Claude's whose Event started as it was
+ * published is refused as the Publish button is (`eventStatusRefusal`).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
   t: Translate,
   fallback: string,
 ): string | null {
-  const formRefusal = bracketSizeRefusal(failure, t) ?? draftFormRefusal(failure, t);
+  const formRefusal =
+    bracketSizeRefusal(failure, t) ??
+    draftFormRefusal(failure, t) ??
+    eventStatusRefusal(failure, t);
   if (formRefusal) return formRefusal;
   if (failureCode(failure) === 'scored_bouts_would_be_discarded') {
     return t('organizer.aiAssistant.applyFoughtBouts');

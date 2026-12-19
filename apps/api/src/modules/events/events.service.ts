@@ -49,6 +49,7 @@ import { sideColorsFromScoringConfig } from './side-colors';
 import { parseSwissConfig } from '../swiss/dto/swiss-config.dto';
 import { END_BEFORE_START } from './date-window';
 import { eventSlugTaken, eventSlugTakenRefusal, eventWriteRefusal } from './event-slug-free';
+import { statusChangedRefusal, statusSwitch, type StatusSwitch } from './event-status-switch';
 import { computeEventReadiness, type ReadinessRows } from './event-readiness';
 import { buildReadinessSnapshot } from './event-readiness-snapshot';
 import { isLive } from '../../common/live-status';
@@ -881,11 +882,13 @@ export class EventsService {
     const event = await this.getEventById(eventId);
     const orgId = (event as { organization_id: string }).organization_id;
     await this.orgs.assertOrgRole(orgId, userId, 'admin');
+    const move = statusSwitch((event as { status?: unknown }).status, 'published');
 
     const { row, firstPublish } = await this.writePublishedEvent(
       eventId,
       { status: 'published', updated_at: new Date().toISOString() },
       orgId,
+      move,
     );
     await this.afterEventStatus(eventId, event, 'published', firstPublish);
     return row;
@@ -898,19 +901,47 @@ export class EventsService {
    * sending its status with every save, must not re-spam every follower. Two saves at once: SQL
    * gives the row to one of them. Already published once: the second write, without the stamp.
    * The stamp is the write's own `updated_at`, which the type makes every caller pass: without it
-   * the stamp would drop out of the body and every publish would announce.
+   * the stamp would drop out of the body and every publish would announce. With `move` (the
+   * Publish button), both writes match only the status it moves from (`event-status-switch.ts`).
    */
-  private async writePublishedEvent(eventId: string, updates: EventWrite, orgId: string) {
-    const { data: first, error } = await this.supabase.service
+  private async writePublishedEvent(
+    eventId: string,
+    updates: EventWrite,
+    orgId: string,
+    move?: StatusSwitch,
+  ) {
+    let write = this.supabase.service
       .from('events')
       .update({ ...updates, first_published_at: updates.updated_at })
       .eq('id', eventId)
-      .is('first_published_at', null)
+      .is('first_published_at', null);
+    if (move) write = write.eq('status', move.from);
+    const { data: first, error } = await write.select('*').maybeSingle();
+    if (error) throw await this.writeRefusal(error, updates, orgId);
+    if (first) return { row: first, firstPublish: true };
+    const row = move
+      ? await this.writeSwitch(eventId, updates, orgId, move)
+      : await this.writeEvent(eventId, updates, orgId);
+    return { row, firstPublish: false };
+  }
+
+  /** A switch's write: only while the Event holds the status it moves from, else the 409. */
+  private async writeSwitch(
+    eventId: string,
+    updates: EventWrite,
+    orgId: string,
+    move: StatusSwitch,
+  ) {
+    const { data, error } = await this.supabase.service
+      .from('events')
+      .update(updates)
+      .eq('id', eventId)
+      .eq('status', move.from)
       .select('*')
       .maybeSingle();
     if (error) throw await this.writeRefusal(error, updates, orgId);
-    if (first) return { row: first, firstPublish: true };
-    return { row: await this.writeEvent(eventId, updates, orgId), firstPublish: false };
+    if (!data) throw await statusChangedRefusal(this.supabase.service, eventId, move.to);
+    return data;
   }
 
   private async writeEvent(eventId: string, updates: Record<string, unknown>, orgId: string) {
@@ -1003,21 +1034,12 @@ export class EventsService {
 
   async unpublishEvent(eventId: string, userId: string) {
     const event = await this.getEventById(eventId);
-    await this.orgs.assertOrgRole(
-      (event as { organization_id: string }).organization_id,
-      userId,
-      'admin',
-    );
+    const orgId = (event as { organization_id: string }).organization_id;
+    await this.orgs.assertOrgRole(orgId, userId, 'admin');
+    const move = statusSwitch((event as { status?: unknown }).status, 'draft');
 
-    const { data, error } = await this.supabase.service
-      .from('events')
-      .update({ status: 'draft', updated_at: new Date().toISOString() })
-      .eq('id', eventId)
-      .select('*')
-      .single();
-
-    if (error) throw databaseFailed('the write of events', error);
-    return data;
+    const updates = { status: 'draft', updated_at: new Date().toISOString() };
+    return this.writeSwitch(eventId, updates, orgId, move);
   }
 
   async getEventDashboardStats(eventId: string, userId: string) {

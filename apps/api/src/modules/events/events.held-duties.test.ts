@@ -96,8 +96,13 @@ describe('a draft Event going live resends the lock messages', () => {
     expect(notificationEvents.organizerPublishedEvent).not.toHaveBeenCalled();
   });
 
+  it('not publishing an Event already published: the button refuses it (event-status-switch)', async () => {
+    db = mockSupabase(tables('published', 'draft'));
+    await expect(service().publishEvent(EVENT, 'u')).rejects.toThrow('This Event is published now');
+    expect(notificationEvents.lockedDutiesPublished).not.toHaveBeenCalled();
+  });
+
   it.each<[string, string, Act]>([
-    ['publishing an Event already published', 'published', (s) => s.publishEvent(EVENT, 'u')],
     ['sending a published Event back to draft', 'published', (s) => s.unpublishEvent(EVENT, 'u')],
     [
       'the edit form renaming a draft Event',

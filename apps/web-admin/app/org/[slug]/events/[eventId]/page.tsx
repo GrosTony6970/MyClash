@@ -43,6 +43,7 @@ import { statusChangeQuestion } from './tournaments/_lib/status-change-question'
 import { TournamentRowActions } from './tournaments/_components/TournamentRowActions';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { visibilityFailureMessage } from '@/lib/event-status-refusal';
 import { withTournament } from '@/lib/tournament-choice';
 import { EventZoneSelect } from '@/components/EventZoneSelect';
 import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
@@ -279,7 +280,7 @@ export default function EventDetailPage() {
     try {
       const r = await apiRequest(apiUrl, `/api/v1/events/${eventId}/${mode}`, { method: 'POST' });
       if (!r.ok) {
-        const message = failureMessage(r, t, t('organizer.events.visibilityError'));
+        const message = visibilityFailureMessage(r, t, t('organizer.events.visibilityError'));
         if (message) setStatsError(message);
         return;
       }

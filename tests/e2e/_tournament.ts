@@ -118,8 +118,9 @@ export async function playTournamentToChampion(
  * Never call it on the shared throwaway Event: later specs read that Event as a
  * draft. A league spec builds its own Event. Publishing a `standard` Event
  * announces it, once, to the organisation's followers; the E2E organisation
- * has no real followers (operator ruling, 2026-11-17). Republishing is a
- * no-op, so it is safe to call once per Tournament of one Event.
+ * has no real followers (operator ruling, 2026-11-17). Call it once per
+ * Event: Publish refuses an Event that is not a draft (409
+ * `event_status_changed`), so a second Tournament publishes on its own.
  */
 export async function publishTournamentAndEvent(
   api: Api,

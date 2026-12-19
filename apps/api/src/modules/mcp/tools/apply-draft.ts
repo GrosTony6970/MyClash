@@ -12,7 +12,7 @@
  * draft and a draft changed since it was shown again.
  *
  * Refusals are an allow-list (design §4b). Before the claim, a 400 speaks in its own words when
- * they name no id; after it, any throw but the engine's two conflicts is an Apply that stopped
+ * they name no id; after it, any throw but the allowed conflicts is an Apply that stopped
  * part-way, and says so (ruling 997).
  *
  * The one exception is an Event to create (`draft_event`, ruling 1049): no draft is saved, and its
@@ -41,8 +41,12 @@ const STALE: McpRefusal = {
   refusal: 'This confirmation is not valid any more. Ask for the draft again.',
 };
 
-/** The draft engine's two conflict codes: refusals in its own words, with no id, at any time. */
-const OUR_CONFLICTS = new Set(['draft_closed', 'schedule_collision']);
+/**
+ * The conflicts that pass in their own words, with no id, at any time: the draft engine's two, and
+ * the Publish button's status changed under a status draft (`event-status-switch.ts`), which
+ * refuses before it writes.
+ */
+const OUR_CONFLICTS = new Set(['draft_closed', 'schedule_collision', 'event_status_changed']);
 
 function ourConflict(error: unknown): McpRefusal | null {
   if (!(error instanceof ConflictException)) return null;

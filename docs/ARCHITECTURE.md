@@ -1736,6 +1736,7 @@ shelved before it ever runs).
 stateDiagram-v2
   [*] --> draft: organiser creates
   draft --> published: publish (becomes publicly visible)
+  published --> draft: unpublish
   published --> running: 00:00 on its first day, in the Event's zone
   running --> completed: 06:00 after its last day, in the Event's zone
   published --> completed: its last day ended before it opened
@@ -1743,6 +1744,18 @@ stateDiagram-v2
   draft --> archived: abandon
   published --> archived: cancel
 ```
+
+**The Publish and Unpublish buttons hold to their arrows** (`events/event-status-switch.ts`,
+slice S3). `POST /events/:id/publish` moves only a draft, and `POST /events/:id/unpublish` only a
+published Event: the rule is the switch's (`eventStatusToggle`, `@myclash/types`). Each reads the
+Event, asks the rule of the status it read, and writes only while the row still holds it
+(`.eq('status', from)`, on both of Publish's writes). A status the rule refuses, or one changed
+between the read and the write, is a 409 `event_status_changed`: "This Event is running now: it
+cannot be published from here.", with `details.status` and `details.to`, and nothing is written.
+So a page opened while the Event was a draft cannot set it back to published once it runs. The
+Event page and the Events list word it in EN and FR (`eventStatusRefusal`,
+`apps/web-admin/src/lib/event-status-refusal.ts`). The edit form's status (the PATCH) is not this
+switch: it still reopens a completed Event.
 
 **Match** — the scoring flow. `paused` is a halt (deliberation, cards, border calls) and returns to
 `running`; `voided` annuls a bout without deleting it, preserving its exchanges.
@@ -8957,8 +8970,9 @@ The races, named (`draft-gate.ts:11-18`):
   `clientId` and `clientName` (`auditExtra`, the same option on `applyDraft` and `updateDraft`).
   The fixed fields come last, so an extra field cannot overwrite them. The page passes no extra:
   its rows are as before.
-- **Refusals are an allow-list.** `draft_closed` and `schedule_collision` pass in their own words
-  at any time. The engine's `onClaimed` hook tells before the claim from after it.
+- **Refusals are an allow-list.** `draft_closed`, `schedule_collision` and the Publish button's
+  `event_status_changed` (§5.5, which refuses before it writes) pass in their own words at any
+  time. The engine's `onClaimed` hook tells before the claim from after it.
   - Before the claim, a 400 passes ("MyClash cannot apply this draft: …") only when its words hold
     no uuid (`containsUuidShape`, `common/uuid-shape.ts`). It is mostly the draft's own check, but
     a schedule draft reaches the placement owner there (`assertPlacementsFit`), and an owner's
@@ -9140,8 +9154,11 @@ in-app form never offers them, and the engine refuses them to any source but `mc
   again."; an Event that has started or ended since is the rule's 400.
 - **Apply writes through the owners**: `updateEvent` with only the draft's settings,
   `publishEvent` (its first-publish announcement) or `unpublishEvent`. Each asks the admin bar.
-  The race between Apply's read and that write is the last writer's, as two organisers saving the
-  settings form at once (`event-actions.ts`'s header).
+  The race between Apply's read and that write: Publish and Unpublish write only from the status
+  they move from (§5.5), so an Event that started in between refuses with 409
+  `event_status_changed` and nothing is written; `apply_draft` passes its words. For the settings
+  it is the last writer's, as two organisers saving the settings form at once
+  (`event-actions.ts`'s header).
 
 ### 28.6 Connected apps
 

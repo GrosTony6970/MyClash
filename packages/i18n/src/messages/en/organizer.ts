@@ -828,6 +828,11 @@ export const organizer = {
     published: 'Event published.',
     unpublished: 'Event set back to draft.',
     visibilityError: 'Could not change event visibility.',
+    statusChanged: {
+      publish: "The Event's status is now “{status}”: it can no longer be published from here.",
+      unpublish:
+        "The Event's status is now “{status}”: it can no longer be set back to draft from here.",
+    },
     deleted: 'Event deleted.',
     deleteError: 'Could not delete event.',
     deletionPending: 'Deletion pending · under review',

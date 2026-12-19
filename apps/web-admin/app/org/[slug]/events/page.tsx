@@ -44,6 +44,7 @@ import { validateLogoFile } from '../../../../src/lib/validate-logo-file';
 import { RequestDeletionModal } from './_components/RequestDeletionModal';
 import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { visibilityFailureMessage } from '@/lib/event-status-refusal';
 import { useOrganizerSelectedEvent } from '@/components/organizer-event-context';
 
 interface OrgEvent {
@@ -475,7 +476,7 @@ export default function OrgEventsListPage() {
     try {
       const r = await apiRequest(apiUrl, `/api/v1/events/${event.id}/${mode}`, { method: 'POST' });
       if (!r.ok) {
-        const message = failureMessage(r, t, t('organizer.events.visibilityError'));
+        const message = visibilityFailureMessage(r, t, t('organizer.events.visibilityError'));
         if (message) setError(message);
         return;
       }
