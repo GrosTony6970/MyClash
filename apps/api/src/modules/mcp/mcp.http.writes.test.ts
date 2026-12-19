@@ -43,6 +43,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'draft_event_settings',
       'draft_event_status',
       'draft_match_schedule',
+      'draft_piste_delete',
       'draft_piste_rename',
       'draft_pistes',
       'draft_pools',
@@ -72,6 +73,7 @@ describe('the MCP tools that write, over HTTP', () => {
     // S4: a draft of the Event's pistes, nothing in the Event until apply_draft.
     expect(annotations('draft_pistes')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_piste_rename')).toEqual({ ...writes, destructiveHint: false });
+    expect(annotations('draft_piste_delete')).toEqual({ ...writes, destructiveHint: false });
   });
 
   it.each(['apply_draft', 'reject_draft'])(
@@ -108,6 +110,7 @@ describe('the MCP tools that write, over HTTP', () => {
     ['draft_match_schedule', { event: 'fal-2026', tournament: 'longsword-open', placements }],
     ['draft_pistes', { event: 'fal-2026', pistes: [{ name: 'Piste 4' }] }],
     ['draft_piste_rename', { event: 'fal-2026', piste: 'Piste 2', name: 'Finals piste' }],
+    ['draft_piste_delete', { event: 'fal-2026', piste: 'Piste 2' }],
     ['draft_event', lyonOpen],
     ['draft_event_settings', { event: 'fal-2026', startDate: '2027-02-20' }],
     ['draft_event_status', { event: 'fal-2026', status: 'published' }],

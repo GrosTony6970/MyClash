@@ -145,6 +145,17 @@ export type ReadableDraftAction =
       before?: string;
       after?: string;
     }
+  | {
+      /**
+       * Claude's draft that deletes one piste (slice S4), as the draft stored it: the piste's name
+       * (absent when not plain text), its bouts that lose their piste and its scoring logins that
+       * lose it, as counted when it was drafted.
+       */
+      kind: 'delete_lice';
+      name?: string;
+      bouts: number;
+      staffLogins: number;
+    }
   | { kind: 'unsupported' };
 
 /**

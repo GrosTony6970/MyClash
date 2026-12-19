@@ -1,7 +1,7 @@
 /**
  * lice-drafts.ts — Claude's drafts of an Event's pistes (slice S4; rulings 1049, 1050, 1057).
  * Marie tells Claude "add four pistes: Piste 1 to Piste 4, Piste 1 in red", then "rename Piste 4
- * to Finals piste". Each tool saves ONE draft and answers it in words with a confirmation
+ * to Finals piste", then "delete Piste 3". Each tool saves ONE draft and answers it in words with a confirmation
  * (`saveDraft`); her "yes" is `apply_draft`, which writes through the pistes' owner, and only
  * when the Event's pistes still fit what she was shown (the engine's `lice-actions.ts`).
  *
@@ -14,6 +14,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { pisteByName, readEventPistes } from '../../lices/lice-by-name';
+import { pisteReach } from '../../lices/piste-bouts';
 import {
   createLicesAction,
   liceActionFaults,
@@ -22,6 +23,8 @@ import {
   renameMisfit,
   takenPisteNames,
 } from '../../organizer-ai-assistant/lice-actions';
+import { deleteLiceAction } from '../../organizer-ai-assistant/lice-delete-action';
+import { plainText } from '../../organizer-ai-assistant/plain-text';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
   DRAFT_ANNOTATIONS,
@@ -98,6 +101,38 @@ export async function draftPisteRename(
   return saveDraft(gate, [action], caller, deps);
 }
 
+export interface DraftPisteDeleteArgs {
+  event: string;
+  /** The piste's name; with its venue in brackets when two pistes share the name. */
+  piste: string;
+}
+
+/**
+ * `draft_piste_delete`: one piste deleted, as one draft that holds what the delete reaches. A
+ * piste where a bout has been fought is refused here, before any draft: its owner never deletes it.
+ */
+export async function draftPisteDelete(
+  args: DraftPisteDeleteArgs,
+  caller: McpCaller,
+  deps: McpToolDeps,
+): Promise<DraftAnswer | McpRefusal> {
+  const gate = await draftGate(args.event, caller, deps);
+  if (isRefusal(gate)) return gate;
+  const db = deps.supabase.service;
+  const piste = pisteByName(await readEventPistes(db, gate.event.id), args.piste, gate.event.name);
+  if (isRefusal(piste)) return piste;
+  const reach = await pisteReach(db, piste.id);
+  if (reach.fought) {
+    const name = plainText(piste.name);
+    return {
+      refusal:
+        `A bout has been fought on ${name ? `the piste ${name}` : 'this piste'} at ` +
+        `${gate.event.name}: MyClash never deletes it, because its results name it.`,
+    };
+  }
+  return saveDraft(gate, [deleteLiceAction(piste, reach)], caller, deps);
+}
+
 const newPiste = z.object({
   name: z.string().max(200),
   color: z.string().max(20).optional(),
@@ -129,6 +164,11 @@ export function registerLiceDrafts(server: McpServer, caller: McpCaller, deps: M
     },
     (input) => answer('draft_pistes', () => draftPistes(input, caller, deps)),
   );
+  registerOnePisteDrafts(server, caller, deps);
+}
+
+/** The drafts of one piste each: its rename and its delete. */
+function registerOnePisteDrafts(server: McpServer, caller: McpCaller, deps: McpToolDeps): void {
   server.registerTool(
     'draft_piste_rename',
     {
@@ -149,5 +189,22 @@ export function registerLiceDrafts(server: McpServer, caller: McpCaller, deps: M
       annotations: DRAFT_ANNOTATIONS,
     },
     (input) => answer('draft_piste_rename', () => draftPisteRename(input, caller, deps)),
+  );
+  server.registerTool(
+    'draft_piste_delete',
+    {
+      description:
+        "Draft the delete of one of an Event's pistes (`event` is its web address): `piste` is " +
+        'its whole name (when two pistes share it, as the refusal shows them: the name with its ' +
+        'venue in brackets). A piste where a bout has been fought is never deleted: the answer ' +
+        'refuses it. The draft counts its bouts not yet fought, which lose their piste, and its ' +
+        'scoring logins, which lose it: tell the person both, and that a piste screen open on ' +
+        'it stops showing it.' +
+        ONE_AT_A_TIME +
+        DRAFT_NEXT,
+      inputSchema: { event: slug, piste: z.string().min(1).max(300) },
+      annotations: DRAFT_ANNOTATIONS,
+    },
+    (input) => answer('draft_piste_delete', () => draftPisteDelete(input, caller, deps)),
   );
 }

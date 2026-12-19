@@ -46,7 +46,9 @@ const STALE: McpRefusal = {
  * (`event_changed` is an Event draft whose Event is not as shown, `event-actions.ts`), the
  * Publish button's status changed under a status draft (`event-status-switch.ts`), and a piste
  * name the Event has taken since the draft was shown (`lice_name_taken`, before the claim only,
- * `lice-actions.ts`). Each after the claim refuses before any write.
+ * `lice-actions.ts`), and a piste where a bout has been fought (`lice_has_started_bouts`, before
+ * the claim or from the pistes' owner after it, `piste-bouts.ts`). Each after the claim refuses
+ * before any write.
  */
 const OUR_CONFLICTS = new Set([
   'draft_closed',
@@ -54,6 +56,7 @@ const OUR_CONFLICTS = new Set([
   'event_changed',
   'event_status_changed',
   'lice_name_taken',
+  'lice_has_started_bouts',
 ]);
 
 function ourConflict(error: unknown): McpRefusal | null {

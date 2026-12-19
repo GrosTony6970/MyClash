@@ -12,14 +12,9 @@ import { assertCanManageEvent, assertCanManageLice } from '../../common/auth/eve
 import { assertCanReadEvent } from '../../common/auth/event-read-gate';
 import type { CreateLiceDto, UpdateLiceDto } from './dto/lices.dto';
 import { databaseFailed } from '../../common/database-failed';
-import { hasFoughtBout } from './piste-bouts';
+import { FOUGHT_PISTE, hasFoughtBout } from './piste-bouts';
 
 type Row = Record<string, unknown>;
-
-/** A piste where a bout has been fought: its delete is refused, with this code and words. */
-export const LICE_HAS_STARTED_BOUTS = 'lice_has_started_bouts';
-const FOUGHT_PISTE =
-  'A bout has been fought on this piste: it cannot be deleted, because its results name it.';
 
 @Injectable()
 export class LicesService {
@@ -197,7 +192,7 @@ export class LicesService {
   async delete(liceId: string, userId: string) {
     await assertCanManageLice(this.authz, liceId, userId);
     if (await hasFoughtBout(this.supabase.service, liceId)) {
-      throw new ConflictException({ code: LICE_HAS_STARTED_BOUTS, message: FOUGHT_PISTE });
+      throw new ConflictException({ ...FOUGHT_PISTE });
     }
     const { error } = await this.supabase.service.from('lices').delete().eq('id', liceId);
 

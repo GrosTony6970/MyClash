@@ -121,6 +121,22 @@ describe('a piste draft whose name the Event took, at Apply', () => {
   });
 });
 
+// S4: Claude drafted "delete Piste 3"; a bout was fought there before the yes.
+describe('a piste delete whose piste has a fought bout, at Apply', () => {
+  it('says so in words, in the reader’s language', () => {
+    const fought = refused(409, 'lice_has_started_bouts');
+    expect(applyFailureMessage(fought, t, 'fallback')).toBe(
+      'organizer.aiAssistant.liceHasStartedBouts',
+    );
+    expect(en.organizer.aiAssistant.liceHasStartedBouts).toBe(
+      'A bout has been fought on this piste, so it cannot be deleted: its results name it. Nothing was changed.',
+    );
+    expect(fr.organizer.aiAssistant.liceHasStartedBouts).toBe(
+      "Un combat s'est déroulé sur cette piste : elle ne peut pas être supprimée, car ses résultats la nomment. Rien n'a été modifié.",
+    );
+  });
+});
+
 describe('a schedule draft that collides at Apply', () => {
   it('says so in words, not in the API’s sentence, which names a bout by id', () => {
     expect(applyFailureMessage(refused(409, 'schedule_collision'), t, 'fallback')).toBe(

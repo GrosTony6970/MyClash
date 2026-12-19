@@ -159,6 +159,8 @@ function actionParts(action: WordsAction, t: Translator, bcp47: string): string[
       return eventParts(action, t, bcp47);
     case 'rename_lice':
       return renameParts(action, t);
+    case 'delete_lice':
+      return deleteParts(action, t);
     case 'unsupported':
       return [t('organizer.aiAssistant.readable.unsupported')];
   }
@@ -177,6 +179,34 @@ function renameParts(
   return [
     t('organizer.aiAssistant.readable.renamePiste', { before, after: action.after ?? noName }),
     t('organizer.aiAssistant.readable.renamePisteScreen', { before }),
+  ];
+}
+
+/**
+ * Claude's delete of one piste (slice S4), from what the draft stored: its bouts not yet fought
+ * lose their piste and its scoring logins lose it, each said only when there is one.
+ */
+function deleteParts(
+  action: Extract<ReadableDraftAction, { kind: 'delete_lice' }>,
+  t: Translator,
+): string[] {
+  const { bouts, staffLogins } = action;
+  const name = action.name ?? t('organizer.aiAssistant.readable.pisteNoName');
+  const count = (n: number, one: string, many: string) =>
+    n === 0 ? [] : [n === 1 ? t(one) : t(many, { count: n })];
+  return [
+    t('organizer.aiAssistant.readable.deletePiste', { name }),
+    ...count(
+      bouts,
+      'organizer.aiAssistant.readable.deletePisteBoutsOne',
+      'organizer.aiAssistant.readable.deletePisteBouts',
+    ),
+    ...count(
+      staffLogins,
+      'organizer.aiAssistant.readable.deletePisteLoginsOne',
+      'organizer.aiAssistant.readable.deletePisteLogins',
+    ),
+    t('organizer.aiAssistant.readable.deletePisteScreen'),
   ];
 }
 

@@ -206,6 +206,14 @@ describe('apply_draft refuses', () => {
     expect(await said('apply_draft', sealDraft())).toBe(message);
   });
 
+  // S4: a bout fought on the piste a delete draft names, before the claim or at the owner.
+  it('a piste delete whose piste has a fought bout, in the owner’s words', async () => {
+    const message =
+      'A bout has been fought on this piste: it cannot be deleted, because its results name it.';
+    engineApply.mockRejectedValue(conflict('lice_has_started_bouts', message));
+    expect(await said('apply_draft', sealDraft())).toBe(message);
+  });
+
   // The Publish button refuses before it writes, so its words are true after the claim too.
   it('a status draft whose Event started as it was published, in the button’s words', async () => {
     const message = 'This Event is running now: it cannot be published from here.';

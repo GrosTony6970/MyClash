@@ -72,7 +72,8 @@ const boutWrites = { generatePools: mockGeneratePools };
 /** The pistes' owner, which Claude's piste drafts apply through (slice S4). */
 export const mockCreateManyLices = vi.fn();
 export const mockUpdateLice = vi.fn();
-const lices = { createMany: mockCreateManyLices, update: mockUpdateLice };
+export const mockDeleteLice = vi.fn();
+const lices = { createMany: mockCreateManyLices, update: mockUpdateLice, delete: mockDeleteLice };
 
 export function chain(
   result: { data?: unknown; error?: unknown } = { data: null, error: null },

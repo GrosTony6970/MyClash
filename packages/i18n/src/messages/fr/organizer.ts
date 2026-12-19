@@ -2087,6 +2087,8 @@ export const organizer = {
       "L'événement a changé depuis l'affichage de ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon.",
     liceNameTaken:
       "Une piste de l'événement porte déjà un nom que donne ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon avec un autre nom.",
+    liceHasStartedBouts:
+      "Un combat s'est déroulé sur cette piste : elle ne peut pas être supprimée, car ses résultats la nomment. Rien n'a été modifié.",
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',
@@ -2188,6 +2190,12 @@ export const organizer = {
       pisteNoName: 'une piste sans nom',
       renamePiste: 'Renommer la piste {before} en {after}',
       renamePisteScreen: "un écran de piste ouvert sur {before} ne l'affiche plus",
+      deletePiste: 'Supprimer la piste {name}',
+      deletePisteBoutsOne: '1 combat perd sa piste',
+      deletePisteBouts: '{count} combats perdent leur piste',
+      deletePisteLoginsOne: '1 compte staff de saisie la perd',
+      deletePisteLogins: '{count} comptes staff de saisie la perdent',
+      deletePisteScreen: "un écran de piste ouvert sur elle ne l'affiche plus",
       missing: {
         tournament: 'un tournoi supprimé depuis',
         match: 'un combat supprimé depuis',

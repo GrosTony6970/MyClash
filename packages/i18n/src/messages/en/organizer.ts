@@ -2094,6 +2094,8 @@ export const organizer = {
       'The Event changed since this draft was shown. Nothing was changed: ask for a new draft.',
     liceNameTaken:
       'A piste of the Event already has a name this draft gives. Nothing was changed: ask for a new draft with another name.',
+    liceHasStartedBouts:
+      'A bout has been fought on this piste, so it cannot be deleted: its results name it. Nothing was changed.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',
@@ -2195,6 +2197,12 @@ export const organizer = {
       pisteNoName: 'a piste with no name',
       renamePiste: 'Rename piste {before} to {after}',
       renamePisteScreen: 'a piste screen open on {before} stops showing it',
+      deletePiste: 'Delete piste {name}',
+      deletePisteBoutsOne: '1 bout loses its piste',
+      deletePisteBouts: '{count} bouts lose their piste',
+      deletePisteLoginsOne: '1 scoring login loses it',
+      deletePisteLogins: '{count} scoring logins lose it',
+      deletePisteScreen: 'a piste screen open on it stops showing it',
       missing: {
         tournament: 'a Tournament removed since',
         match: 'a bout removed since',

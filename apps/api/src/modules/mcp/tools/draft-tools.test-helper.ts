@@ -71,6 +71,8 @@ export const world = {
   /** Longsword Open's Registrations and teams: what a bracket draft counts as still in. */
   registrations: [] as SupabaseRow[],
   teams: [] as SupabaseRow[],
+  /** The scoring logins' pistes (`event_staff_lice_assignments`): what a piste delete counts. */
+  staffLogins: [] as SupabaseRow[],
 };
 
 /** `n` Registrations of Longsword Open, each of `status`. */
@@ -201,6 +203,7 @@ export function resetWorld(): void {
     lices: [...LICES],
     registrations: [],
     teams: [],
+    staffLogins: [],
   });
   assertOrgRole.mockReset().mockResolvedValue('admin');
   createDraftFromAction.mockReset().mockResolvedValue(savedDraft());
@@ -222,35 +225,37 @@ const tournamentRows = () =>
       : t,
   );
 
+/** Another club's Event, and FAL 2026 as `world` has it. */
+const eventRows = () => [
+  eventRow({
+    id: OTHER_EVENT,
+    slug: 'other-2026',
+    status: 'published',
+    organization_id: id(9),
+    organizations: { slug: 'other-club' },
+  }),
+  eventRow({
+    id: EVENT,
+    slug: 'fal-2026',
+    status: world.eventStatus,
+    timezone: world.timezone,
+    organization_id: ORG,
+    organizations: { slug: 'salle-lyon' },
+  }),
+];
+
 /** The double over `world`, and the deps a draft tool takes. */
 export function harness(confirmKey: Buffer | null = key) {
   const supabase = mockSupabase({
     feature_flags: { rows: [{ key: 'read_only_mode', enabled: world.readOnly }] },
-    events: {
-      rows: [
-        eventRow({
-          id: OTHER_EVENT,
-          slug: 'other-2026',
-          status: 'published',
-          organization_id: id(9),
-          organizations: { slug: 'other-club' },
-        }),
-        eventRow({
-          id: EVENT,
-          slug: 'fal-2026',
-          status: world.eventStatus,
-          timezone: world.timezone,
-          organization_id: ORG,
-          organizations: { slug: 'salle-lyon' },
-        }),
-      ],
-    },
+    events: { rows: eventRows() },
     tournaments: { rows: tournamentRows() },
     phases: { rows: [...world.decoys, ...world.phases] },
     matches: { rows: world.matches },
     lices: { rows: world.lices },
     registrations: { rows: world.registrations },
     teams: { rows: world.teams },
+    event_staff_lice_assignments: { rows: world.staffLogins },
     weapon_catalog: {
       rows: [
         { name: 'Longsword', active: true },

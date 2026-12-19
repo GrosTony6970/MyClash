@@ -25,6 +25,7 @@ import { liceNameKey, readEventPistes, type EventPiste } from '../lices/lice-by-
 import type { LicesService } from '../lices/lices.service';
 import type { VenuesService } from '../venues/venues.service';
 import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
+import { DELETE_LICE } from './lice-delete-action';
 import { plainText } from './plain-text';
 
 type Action = Record<string, unknown>;
@@ -46,8 +47,8 @@ export interface LiceOwners {
  */
 export type LiceMisfit = { changed: true } | { conflict: { code: string; message: string } };
 
-/** One kind of piste action: its checks and its write. */
-interface LiceKind {
+/** One kind of piste action: its checks and its write. A kind may live in a file of its own. */
+export interface LiceKind {
   /** What the draft check refuses in the action, without a read: its shape and rules. */
   faults(action: Action): string[];
   /** Why Apply would refuse the checked action on the Event as it is now; null: it may run. */
@@ -236,6 +237,7 @@ export function readableRenameLice(action: Action): ReadableDraftAction {
 const LICE_KINDS: Partial<Record<LiceActionKind, LiceKind>> = {
   create_lices: CREATE_LICES,
   rename_lice: RENAME_LICE,
+  delete_lice: DELETE_LICE,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */

@@ -47,7 +47,8 @@ export function discardFailureMessage(
  * is refused with `event_changed`, and nothing is changed. A status draft whose
  * Event started as it was published is refused as the Publish button is
  * (`eventStatusRefusal`). A piste draft of Claude's whose name a piste of the
- * Event took since it was shown is refused with `lice_name_taken`.
+ * Event took since it was shown is refused with `lice_name_taken`, and a piste
+ * delete of Claude's whose piste has a fought bout with `lice_has_started_bouts`.
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -70,6 +71,9 @@ export function applyFailureMessage(
   }
   if (failureCode(failure) === 'lice_name_taken') {
     return t('organizer.aiAssistant.liceNameTaken');
+  }
+  if (failureCode(failure) === 'lice_has_started_bouts') {
+    return t('organizer.aiAssistant.liceHasStartedBouts');
   }
   return rejectFailureMessage(failure, t, fallback);
 }
