@@ -3353,7 +3353,12 @@ bouts is where an official sees that entries still wait.
 > (`src/lib/held-hit.ts`). Those names stay on the tablet: the drain posts named fields only and the
 > heartbeat sends counts.
 >
-> A **401 is not a refusal of the hit** (status `signed-out`): nobody is signed in. A PIN session ends with its Event's last day, and no PIN signs in on an Event that is over. The
+> A **401 is not a refusal of the hit** (status `signed-out`): nobody is signed in. A PIN session ends with its Event's last day, and no PIN signs in on an Event that is over.
+> A new PIN ends it too (ruling 1051): a PIN reset writes `event_staff_accounts.pin_changed_at`
+> (0329), and the per-request staff check (`requireStaffFromRequest`, the read that checks the
+> account's status) answers 401 to a token issued (`iat`) in an earlier second. A sign-in in the
+> same second as the reset stays signed in. A disabled account keeps its own 403
+> (`staff_account_disabled`), which leaves the pad on the bout screen with its bar. The
 > drain ends at the first 401 and every hit waits, in order. The pad sends nothing and says so: the
 > bout screen's bar names the ended session (`src/lib/sync-bar.ts`), and the sign-in screen, where
 > such a tablet lands and which has no bar, counts the hits the tablet holds

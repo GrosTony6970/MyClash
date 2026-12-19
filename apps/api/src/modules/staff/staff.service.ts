@@ -294,6 +294,7 @@ export class StaffService {
         display_name: dto.displayName.trim(),
         username: normalizeStaffUsername(dto.username),
         pin_hash: await this.hashPin(dto.pin),
+        pin_changed_at: new Date().toISOString(),
         status: 'active',
         // Omitted rather than defaulted here: the column's own DEFAULT 'scoring'
         // is the one owner of what a role-less staff account means, and writing
@@ -382,11 +383,13 @@ export class StaffService {
     return data;
   }
 
+  /** Ends every session signed in with the old PIN (`pin_changed_at`, ruling 1051). */
   async resetPin(eventId: string, accountId: string, dto: ResetStaffPinDto, userId: string) {
     await this.assertCanManageEventStaff(eventId, userId);
+    const now = new Date().toISOString();
     const { data, error } = await this.supabase.service
       .from('event_staff_accounts')
-      .update({ pin_hash: await this.hashPin(dto.pin), updated_at: new Date().toISOString() })
+      .update({ pin_hash: await this.hashPin(dto.pin), pin_changed_at: now, updated_at: now })
       .eq('event_id', eventId)
       .eq('id', accountId)
       .select('id,event_id,display_name,username,status,updated_at')
@@ -1684,6 +1687,12 @@ export class StaffService {
     const payload = this.jwt.verify(token);
     const account = await this.getAccountForEvent(payload.event_id, payload.sub);
     if (account.status !== 'active') throw staffAccountDisabled();
+    // A token signed with the old PIN (ruling 1051): a 401, so the pad goes to its sign-in screen
+    // and keeps its queue (ruling 342). `iat` is whole seconds, so the reset is too: a sign-in in
+    // the same second as the reset stays signed in.
+    if (payload.iat < Math.floor(Date.parse(account.pin_changed_at) / 1000)) {
+      throw new UnauthorizedException('Staff session ended: the PIN was changed');
+    }
     if (allowedRoles && !allowedRoles.includes(parseStaffRole(account.role))) {
       throw staffRoleNotAllowed();
     }
@@ -1764,16 +1773,19 @@ export class StaffService {
     return !end || end.getTime() < Date.now() ? fallback : end;
   }
 
-  private async getAccountForEvent(eventId: string, accountId: string): Promise<StaffAccountRow> {
+  private async getAccountForEvent(
+    eventId: string,
+    accountId: string,
+  ): Promise<StaffAccountRow & { pin_changed_at: string }> {
     const { data, error } = await this.supabase.service
       .from('event_staff_accounts')
-      .select('id,event_id,display_name,username,pin_hash,status,role')
+      .select('id,event_id,display_name,username,pin_hash,status,role,pin_changed_at')
       .eq('event_id', eventId)
       .eq('id', accountId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of event_staff_accounts', error);
     if (!data) throw new NotFoundException('Staff account not found');
-    return data as StaffAccountRow;
+    return data as StaffAccountRow & { pin_changed_at: string };
   }
 
   private async listAssignmentsForEvent(eventId: string) {
