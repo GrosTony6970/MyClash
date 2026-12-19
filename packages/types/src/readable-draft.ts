@@ -5,6 +5,22 @@
  * Piste 2", never `matchId`. Types only, so no app ships code for them.
  */
 import type { FormatCardId } from './format-cards';
+import type { FormatEnding, FormatStart, PoolRound } from './tournament-format';
+
+/**
+ * A Tournament's format in words (slice S5): its card's name ("Custom" for a mix no card has), its
+ * parts and its sizes. `event_info` answers a Tournament's format so, and Claude's drafts their
+ * format so; the page words it from the parts, in EN and FR.
+ */
+export interface FormatInfo {
+  name: string;
+  start: FormatStart;
+  poolRounds: PoolRound;
+  ending: FormatEnding;
+  /** What "Generate pools" and "Generate bracket" start from; null: the page's own. */
+  poolSize: number | null;
+  bracketSize: number | null;
+}
 
 /**
  * An id the Event does not have: a Match deleted since the draft was made, another Event's
@@ -74,6 +90,19 @@ export type ReadableDraftAction =
       rulesetCode?: string;
       /** The format card it is created on (S3); absent: none, or one no one knows. */
       format?: FormatCardId;
+      /**
+       * The settings only a draft of Claude's holds (slice S5, review M6): absent on a draft of
+       * the chat or the form, and each when the draft does not set it. `wholeFormat` is a whole
+       * format Claude drafted (`format` names a card); a cap of null is no cap, and absent.
+       */
+      rulesetVersion?: string;
+      entrantKind?: 'individual' | 'team';
+      teamSize?: number;
+      blindLineUp?: boolean;
+      wholeFormat?: FormatInfo;
+      maxEntrants?: number;
+      maxWaitlist?: number;
+      color?: string;
     }
   | {
       kind: 'generate_pools';

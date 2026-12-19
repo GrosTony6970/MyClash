@@ -239,14 +239,21 @@ describe('the MCP tools that write, over HTTP', () => {
     expect([...(pools.required ?? [])].sort()).toEqual(['event', 'tournament']);
     const tournament = schema('draft_tournament');
     expect(Object.keys(tournament.properties ?? {}).sort()).toEqual([
+      'color',
       'event',
       'format',
+      'maxEntrants',
+      'maxWaitlist',
       'name',
       'ruleset',
+      'rulesetVersion',
       'slug',
+      'team',
       'weapon',
     ]);
     expect(tournament.properties?.['name']?.type).toBe('string');
+    // A card or a whole format: the union reaches Claude whole (slice S5).
+    expect(JSON.stringify(tournament.properties?.['format'])).toContain('poolRounds');
     const bracket = schema('draft_bracket');
     expect(Object.keys(bracket.properties ?? {}).sort()).toEqual([
       'bracketSize',

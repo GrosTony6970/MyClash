@@ -7,7 +7,6 @@ import type {
   ReadablePool,
 } from '@myclash/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isFormatCardId } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 import { eventZone } from '../../common/event-clock';
 import { inListChunks } from '../../common/postgrest-in-list';
@@ -19,9 +18,11 @@ import { rosterDisplayName, type RosterPersonName } from '../referees/roster-dis
 import { readableEventSettings, readableEventStatus } from './event-actions';
 import { readableCreateLices, readableRenameLice } from './lice-actions';
 import { readableDeleteLice } from './lice-delete-action';
+import type { DraftSource } from './tournament-create-action';
+import { readableCreateTournament } from './tournament-namers';
 import { readableTournamentStatus } from './tournament-status-action';
 import { readableLinkVenue } from './venue-link-action';
-import { plainText, text } from '../../common/plain-text';
+import { text } from '../../common/plain-text';
 
 /**
  * readable-draft.ts — a draft's actions by name (MCP slice 4b, call U). Marie opens a draft and
@@ -289,16 +290,9 @@ function namedIfGiven<T>(names: Map<string, T>, id: unknown): T | ReadableMissin
   return id === undefined || id === null ? undefined : named(names, id);
 }
 
-/** One namer per action kind the drafts carry. */
-const NAMERS: Record<string, (a: Action, n: Names) => ReadableDraftAction> = {
-  create_tournament: (a) => ({
-    kind: 'create_tournament',
-    name: plainText(a['name']),
-    slug: plainText(a['slug']),
-    weapon: plainText(a['weapon']),
-    rulesetCode: plainText(a['rulesetCode']),
-    ...(isFormatCardId(a['format']) ? { format: a['format'] } : {}),
-  }),
+/** One namer per action kind the drafts carry; `source` is who proposed the draft. */
+const NAMERS: Record<string, (a: Action, n: Names, source: DraftSource) => ReadableDraftAction> = {
+  create_tournament: (a, _n, source) => readableCreateTournament(a, source),
   generate_pools: (a, n) => ({
     kind: 'generate_pools',
     tournament: nameOf(n.tournaments, a['tournamentId']),
@@ -348,12 +342,12 @@ const NAMERS: Record<string, (a: Action, n: Names) => ReadableDraftAction> = {
   set_tournament_status: readableTournamentStatus,
 };
 
-function nameAction(action: unknown, names: Names): ReadableDraftAction {
+function nameAction(action: unknown, names: Names, source: DraftSource): ReadableDraftAction {
   if (!isAction(action)) return { kind: 'unsupported' };
   const kind = String(action['kind']);
   // An own key only: a stored kind of `constructor` would find Object.prototype's.
   const namer = Object.hasOwn(NAMERS, kind) ? NAMERS[kind] : undefined;
-  return namer ? namer(action, names) : { kind: 'unsupported' };
+  return namer ? namer(action, names, source) : { kind: 'unsupported' };
 }
 
 /** The drafts by name, and the drafts' Tournaments as that read found them. */
@@ -366,18 +360,22 @@ export interface ReadableDrafts {
 
 /**
  * Each draft's actions by name, in the order given: `drafts[i]` is the i-th draft's
- * `proposed_actions_json`. One batched read per kind of id across all of them. The Tournament
- * rows of that read come back too: the team rules line reads them, not the table (Call 25).
+ * `proposed_actions_json`, and `sources[i]` its `source` (none: not Claude's). One batched read per
+ * kind of id across all of them. The Tournament rows of that read come back too: the team rules
+ * line reads them, not the table (Call 25).
  */
 export async function readableDraftActions(
   db: SupabaseClient,
   eventId: string,
   drafts: readonly unknown[],
+  sources: readonly DraftSource[] = [],
 ): Promise<ReadableDrafts> {
   const lists = drafts.map((actions) => (Array.isArray(actions) ? (actions as unknown[]) : []));
   const { names, tournaments } = await readNames(db, eventId, lists.flat().filter(isAction));
   return {
-    actions: lists.map((actions) => actions.map((action) => nameAction(action, names))),
+    actions: lists.map((actions, i) =>
+      actions.map((action) => nameAction(action, names, sources[i])),
+    ),
     tournaments,
   };
 }

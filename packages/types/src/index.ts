@@ -39,6 +39,7 @@ export * from './programme';
 // Types only: a draft's actions by name, answered by the API (MCP slice 4b, call U).
 export type {
   EventSettingsField,
+  FormatInfo,
   ReadableDraftAction,
   ReadableEventChange,
   ReadableMatch,

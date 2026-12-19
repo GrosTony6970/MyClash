@@ -16,7 +16,7 @@ import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { nameOrUnknown } from '@myclash/ui';
 import { FORMAT_CARD_WORDS } from '@/lib/format-card-words';
 import { photoModeLabel } from '@/components/photos/photo-mode-label';
-import { tournamentStatusParts } from './tournament-draft-parts';
+import { createSettingsParts, tournamentStatusParts } from './tournament-draft-parts';
 
 /**
  * A draft's actions in words, one line each (ruling 993): the assistant page and the chat's
@@ -118,6 +118,7 @@ function createParts(
           }),
         ]
       : []),
+    ...createSettingsParts(action, t),
   ];
 }
 

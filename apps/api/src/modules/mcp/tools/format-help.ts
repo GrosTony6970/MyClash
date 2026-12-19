@@ -5,7 +5,6 @@
  * save of the format runs, so the answer cannot drift from what MyClash accepts. Nothing is read
  * from the database and nothing is written: any signed-in person may ask.
  */
-import { messages } from '@myclash/i18n';
 import {
   BRACKET_SIZE_CHOICES,
   cardOf,
@@ -20,6 +19,7 @@ import {
   type TournamentFormat,
 } from '@myclash/types/tournament-format';
 import { z } from 'zod';
+import { cardName } from '../../events/format-info';
 import {
   formatChoices,
   roundCutSchema,
@@ -31,24 +31,6 @@ import {
 } from '../../events/tournament-format';
 import { TEAM_FORMAT_REFUSAL } from '../../events/tournament-kind';
 import { guideOf } from './guide-address';
-
-/** `two-rounds-single` → `twoRoundsSingle`: a card's key among the format screen's words. */
-type CamelOf<S extends string> = S extends `${infer Head}-${infer Tail}`
-  ? `${Head}${Capitalize<CamelOf<Tail>>}`
-  : S;
-
-const CARD_WORDS = messages.en.organizer.tournaments.formatCards.card;
-
-/**
- * A card's plain name: its title on the Format step, in English (`format-card-words.ts`' keys);
- * "Custom" for a mix no card has. `event_info` names a Tournament's format with it too.
- */
-export const cardName = (id: FormatCardId | 'custom'): string =>
-  CARD_WORDS[
-    id.replace(/-(\w)/g, (_, first: string) => first.toUpperCase()) as CamelOf<
-      FormatCardId | 'custom'
-    >
-  ].title;
 
 /**
  * Everything a format may hold, from the owners the save and the Format step read, and the guide's

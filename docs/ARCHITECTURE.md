@@ -8855,15 +8855,16 @@ runs the same Apply as the button in MyClash. On "no" it calls `reject_draft` (r
 1045b, "Apply and reject in the chat" below). There is no link: before ruling 1045 the tool
 answered a link to the assistant page, where Marie pressed Apply (ruling 989). Code:
 `modules/mcp/tools/draft-gate.ts` (what every draft tool asks, and its answer), `draft-tools.ts`
-(three tools), `draft-match-schedule.ts` and `apply-draft.ts`. The tools save through the
+(the Pools and the bracket), `draft-tournament.ts`, `draft-match-schedule.ts` and
+`apply-draft.ts`. The tools save through the
 assistant's own `createDraftFromAction`, and Apply and Reject are the assistant's.
 
-| Tool                   | Input (`event` and `tournament` are slugs)                                                                                                                                                                            | The draft holds                    |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `draft_tournament`     | `event`, `name` (trimmed, then 2 to 200 characters), `slug` (2 to 100, lowercase letters, digits and hyphens), `weapon` (the catalogue's name, optional), `ruleset` (a code, default `TF_v1`)                         | one `create_tournament`            |
-| `draft_pools`          | `event`, `tournament`, exactly one of `poolCount` (1 or more) or `targetSize` (2 to 20), `schoolSeparation`, `skillBalance`, `teamSpread` (`seed`, `rating` or `random`; a team Tournament's, required there)         | one `generate_pools`               |
-| `draft_bracket`        | `event`, `tournament`, `phaseType` (`single_elim` or `double_elim`), `qualifyCount` (2 or more), `bracketSize` (2 to 128); a team Tournament takes `single_elim` only (`double_elim` is refused, as Apply refuses it) | one `generate_bracket`             |
-| `draft_match_schedule` | `event`, `tournament`, `placements`: 1 to 50 of `{ match, piste, start }`                                                                                                                                             | one `schedule_match` per placement |
+| Tool                   | Input (`event` and `tournament` are slugs)                                                                                                                                                                                                    | The draft holds                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `draft_tournament`     | `event`, `name` (trimmed, then 2 to 200 characters), `slug` (2 to 100, lowercase letters, digits and hyphens), `weapon` (the catalogue's name, optional), `ruleset` (a code, default `TF_v1`); since S5 every setting Claude may set (§28.5h) | one `create_tournament`            |
+| `draft_pools`          | `event`, `tournament`, exactly one of `poolCount` (1 or more) or `targetSize` (2 to 20), `schoolSeparation`, `skillBalance`, `teamSpread` (`seed`, `rating` or `random`; a team Tournament's, required there)                                 | one `generate_pools`               |
+| `draft_bracket`        | `event`, `tournament`, `phaseType` (`single_elim` or `double_elim`), `qualifyCount` (2 or more), `bracketSize` (2 to 128); a team Tournament takes `single_elim` only (`double_elim` is refused, as Apply refuses it)                         | one `generate_bracket`             |
+| `draft_match_schedule` | `event`, `tournament`, `placements`: 1 to 50 of `{ match, piste, start }`                                                                                                                                                                     | one `schedule_match` per placement |
 
 The bounds are the app's own schemas (`createTournamentSchema`, `generatePoolsSchema`,
 `generateBracketSchema`), so the SDK refuses a value outside them before the tool runs. Every tool
@@ -8930,7 +8931,8 @@ The calls made (the operator may overrule):
   - `draft_tournament`: a slug the Event already has, hidden Tournaments included
     (`tournamentIdBySlug`); a weapon that is not active in the catalogue (`catalogWeaponName`;
     the draft stores the catalogue's own name); a ruleset the organisation cannot use
-    (`EventsService.usableRulesetVersion`, Create Tournament's own check).
+    (`EventsService.usableRulesetVersion`, Create Tournament's own check); since S5 a format a save
+    refuses and what Create Tournament's schema and kind rule refuse (§28.5h).
   - `draft_pools` and `draft_bracket`: the Tournament by slug through the Tournament gate
     (`readableTournamentIn`); a Tournament that has a Pool phase, or an elimination phase of
     either type (`existingPhase`, §11quater.1): 'The Tournament "(slug)" already has Pools.
@@ -9286,7 +9288,7 @@ nothing changes before her "yes" (rulings 1049, 1050, 1058, 1059; design
 read; S5b and S5c add a Tournament's settings and its delete. Code:
 `modules/mcp/tools/tournament-drafts.ts`; the checks live in the draft engine (§26.4),
 `organizer-ai-assistant/tournament-status-action.ts`.
-S5a raised `MCP_SERVER_VERSION` to `1.13.0`.
+S5a raised `MCP_SERVER_VERSION` to `1.13.0`, S5b to `1.14.0`.
 
 | Tool                      | Input (`event`, `tournament` are slugs)                                     | Saves                                                                                                                 |
 | ------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -9315,13 +9317,34 @@ S5a raised `MCP_SERVER_VERSION` to `1.13.0`.
   draft of the same Tournament (`tournament_id`), so "publish the Longsword Open and the Sabre
   Open" keeps two drafts. Its description says so (`TOURNAMENT_DRAFT_NEXT`).
 - **`event_info` says each Tournament's settings** (ruling 1059.8), for every reader of the
-  list: its status, `kind` and `teamSize`, `format` (the card's name through `check_format`'s
-  `cardName`, or Custom, and its start, pool rounds, ending, Pool and bracket sizes; null when
+  list: its status, `kind` and `teamSize`, `format` (the card's name through `cardName`, or
+  Custom, and its start, pool rounds, ending, Pool and bracket sizes; null when
   the stored format cannot be read, ruling 69), its ruleset code and version (as the registry
   names it, `normalizeRulesetVersion`), `maxEntrants`, `maxWaitlist` and colour. Names and values
   only, never an id: a name that holds one is `null` (`plainText`), and the Tournament is still
   listed by its slug. The list is
-  `listTournaments`': a club member sees the draft Tournaments too (rulings 81-83).
+  `listTournaments`': a club member sees the draft Tournaments too (rulings 81-83). The format's
+  words have one owner, `events/format-info.ts` (`storedFormatInfo`, `cardName`), which Claude's
+  Tournament drafts word their format with too.
+
+**A new Tournament with every setting (S5b, ruling 1059.1).** `draft_tournament`
+(`tools/draft-tournament.ts`) takes, beside its name, slug, weapon and ruleset: `rulesetVersion`,
+`format` (a card when text, a whole format in `check_format`'s shape when an object), `team`
+(`{ size, blindLineUp? }`), `maxEntrants`, `maxWaitlist` and `color` (Create Tournament's own
+bounds). It refuses in words before any draft: a format a save refuses (`checkFormat`, the save's
+schema and `formatIssues`, with a team's own rule), a slug the Event has, a weapon not in the
+catalogue, a ruleset or version the club cannot use (`usableRulesetVersion`, which also gives the
+version as the registry names it), then the draft check's own words. The action holds every
+setting by Create Tournament's names (`maxEntrants` is `maxParticipants`, the team size
+`teamDefaultSize`). ONE builder makes Create Tournament's request from an action
+(`organizer-ai-assistant/tournament-create-action.ts`): the draft check, at the save and at every
+edit of the actions, parses it with `createTournamentSchema` and `assertFitsKind`, and Apply
+passes what that parse answers. Review M6: only a draft whose `source` is `mcp` is read for the
+whole set; a draft of the chat or the form is read for its five fields (name, slug, weapon,
+ruleset, a card), so a stray cap its model wrote is neither applied nor shown, and a whole format
+there is refused. The chat's `ACTION_CONTRACT` is a subset, and says so. The words say every
+setting (`tournament-namers.ts`; the format by its parts and sizes, `FormatInfo`), and the page
+says them in EN and FR (`tournament-draft-parts.ts`).
 
 ### 28.6 Connected apps
 

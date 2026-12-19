@@ -3,14 +3,12 @@
  * person applies or rejects in the chat (ruling 1045). Every one goes through `draftGate`,
  * refuses what Apply would refuse (call X), and answers through `saveDraft`. `force` is never
  * exposed: a draft never replaces Pools or a bracket. `draft_match_schedule` is
- * `draft-match-schedule.ts`'s.
+ * `draft-match-schedule.ts`'s, `draft_tournament` `draft-tournament.ts`'s.
  */
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { createTournamentSchema, rulesetCodeSchema } from '../../events/dto/events.dto';
 import { storedKind, type EntrantKind } from '../../events/tournament-kind';
-import { catalogWeaponName } from '../../fighters/weapon-catalog.util';
 import { generateBracketSchema, generatePoolsSchema } from '../../phases/dto/phases.dto';
 import { buildBracketShape, refuseBracketAboveEntrants } from '../../phases/bracket-shape';
 import { countBracketEntrants } from '../../phases/entrant-reads';
@@ -28,75 +26,11 @@ import {
   saveDraft,
   TEAM_RULES_NEXT,
   type DraftAnswer,
-  type DraftGate,
 } from './draft-gate';
 import { registerDraftMatchSchedule } from './draft-match-schedule';
+import { registerDraftTournament } from './draft-tournament';
 import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
-import { readableTournamentIn, tournamentIdBySlug } from './readable-event';
-import { FORMAT_CARD_IDS, type FormatCardId } from '@myclash/types/tournament-format';
-
-/** A Tournament's code-level ruleset when Claude names none: the one `create_tournament` uses. */
-const DEFAULT_RULESET = 'TF_v1';
-
-export interface DraftTournamentArgs {
-  event: string;
-  name: string;
-  slug: string;
-  weapon?: string;
-  ruleset?: string;
-  /** A format card by its id (S3); none: "Pools, then single elimination". Never Custom. */
-  format?: FormatCardId;
-}
-
-/** A ruleset the Event's organisation cannot use refuses, as Create Tournament would. */
-async function rulesetRefusal(
-  deps: McpToolDeps,
-  code: string,
-  gate: DraftGate,
-  caller: McpCaller,
-): Promise<McpRefusal | null> {
-  const org = { organization_id: gate.orgId };
-  try {
-    await deps.events.usableRulesetVersion(code, undefined, org, caller.userId);
-    return null;
-  } catch (refused) {
-    if (!(refused instanceof BadRequestException)) throw refused;
-    return { refusal: `MyClash has no ruleset "${code}" that ${gate.event.name} can use.` };
-  }
-}
-
-/** `draft_tournament`: a new Tournament, by name and slug (call Y). */
-export async function draftTournament(
-  args: DraftTournamentArgs,
-  caller: McpCaller,
-  deps: McpToolDeps,
-): Promise<DraftAnswer | McpRefusal> {
-  const gate = await draftGate(args.event, caller, deps);
-  if (isRefusal(gate)) return gate;
-  const { event } = gate;
-  if (await tournamentIdBySlug(deps, event.id, args.slug)) {
-    return { refusal: `${event.name} already has a Tournament "${args.slug}".` };
-  }
-  const weapon =
-    args.weapon === undefined
-      ? undefined
-      : await catalogWeaponName(deps.supabase.service, args.weapon);
-  if (weapon === null) {
-    return { refusal: `MyClash has no weapon "${args.weapon}" in its catalogue.` };
-  }
-  const rulesetCode = args.ruleset ?? DEFAULT_RULESET;
-  const ruleset = await rulesetRefusal(deps, rulesetCode, gate, caller);
-  if (ruleset) return ruleset;
-  const action = {
-    kind: 'create_tournament',
-    name: args.name,
-    slug: args.slug,
-    ...(weapon === undefined ? {} : { weapon }),
-    rulesetCode,
-    ...(args.format === undefined ? {} : { format: args.format }),
-  };
-  return saveDraft(gate, [action], caller, deps);
-}
+import { readableTournamentIn } from './readable-event';
 
 export interface DraftPoolsArgs {
   event: string;
@@ -314,35 +248,8 @@ const poolsInput = z
     message: 'Give poolCount or targetSize, not both.',
   });
 
-/**
- * Create Tournament's own name rule (2 to 200 characters), on the trimmed name: a name of spaces
- * would pass it and save a draft the shape check fails.
- */
-const tournamentName = z.string().trim().pipe(createTournamentSchema.shape.name);
-
 export function registerDraftTools(server: McpServer, caller: McpCaller, deps: McpToolDeps): void {
-  server.registerTool(
-    'draft_tournament',
-    {
-      description:
-        'Draft a new Tournament at an Event (`event`, its slug): its `name`, a `slug` (lowercase ' +
-        'letters, digits and hyphens, new in the Event), a `weapon` by its MyClash catalogue name ' +
-        'and a `ruleset` by its code (default TF_v1). Its `format` is one of the format cards: ' +
-        `${FORMAT_CARD_IDS.join(', ')} (default pools-single: Pools, then single elimination); ` +
-        "a format of its own is built on the Tournament's Format tab, by the organiser." +
-        DRAFT_NEXT,
-      inputSchema: {
-        event: slug,
-        name: tournamentName,
-        slug: createTournamentSchema.shape.slug,
-        weapon: z.string().min(1).max(200).optional(),
-        ruleset: rulesetCodeSchema.min(1).optional(),
-        format: z.enum(FORMAT_CARD_IDS as [FormatCardId, ...FormatCardId[]]).optional(),
-      },
-      annotations: DRAFT_ANNOTATIONS,
-    },
-    (input) => answer('draft_tournament', () => draftTournament(input, caller, deps)),
-  );
+  registerDraftTournament(server, caller, deps);
   server.registerTool(
     'draft_pools',
     {

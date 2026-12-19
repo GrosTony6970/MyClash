@@ -1,7 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
+import type { TournamentFormat } from '@myclash/types/tournament-format';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { filtersFor, queriedTables, selectsFor } from '../../../common/testing/supabase-chain';
-import { draftTournament, type DraftTournamentArgs } from './draft-tools';
+import { TEAM_FORMAT_REFUSAL } from '../../events/tournament-kind';
+import { draftTournament, type DraftTournamentArgs } from './draft-tournament';
 import {
   assertOrgRole,
   caller,
@@ -214,6 +216,93 @@ describe('draft_tournament fails', () => {
     await expect(result).rejects.toThrow('ruleset read failed');
     assertOrgRole.mockRejectedValue(new Error('membership read failed'));
     await expect(run().result).rejects.toThrow('membership read failed');
+    expect(createDraftFromAction).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Slice S5 (ruling 1059.1): "add a Longsword Open: Pools of 6, two pool rounds, the top 16 to a
+ * bracket, 48 places, 10 on the waiting list, ruleset TF v1". Every setting is drafted, and what
+ * Create Tournament refuses is refused in words before any draft.
+ */
+describe('draft_tournament with every setting Claude names (S5)', () => {
+  const TWO_ROUNDS: TournamentFormat = {
+    start: 'pools',
+    poolRounds: 2,
+    cuts: [{ goOn: 16, by: 'overall', tiers: null }],
+    ranking: 'last-round',
+    ending: 'single_elim',
+    poolSize: 6,
+    bracketSize: 16,
+  };
+
+  it('saves each one as Create Tournament names it, the version as the registry names it', async () => {
+    await run({
+      rulesetVersion: '1.1',
+      format: TWO_ROUNDS,
+      maxEntrants: 48,
+      maxWaitlist: 10,
+      color: 'amber',
+    }).result;
+
+    expect(usableRulesetVersion).toHaveBeenCalledWith(
+      'TF_v1',
+      '1.1',
+      { organization_id: ORG },
+      caller.userId,
+    );
+    expect(createDraftFromAction.mock.calls[0]?.[2]).toEqual([
+      {
+        kind: 'create_tournament',
+        name: 'Sabre Open',
+        slug: 'sabre-open',
+        rulesetCode: 'TF_v1',
+        rulesetVersion: '1.1.0',
+        format: TWO_ROUNDS,
+        maxParticipants: 48,
+        maxWaitlist: 10,
+        color: 'amber',
+      },
+    ]);
+  });
+
+  it('saves a team Tournament by its size and line-up', async () => {
+    await run({ team: { size: 3, blindLineUp: true }, format: 'pools-single' }).result;
+
+    expect(createDraftFromAction.mock.calls[0]?.[2]?.[0]).toMatchObject({
+      entrantKind: 'team',
+      teamDefaultSize: 3,
+      blindLineUp: true,
+      format: 'pools-single',
+    });
+  });
+
+  it.each([
+    [
+      'a whole format a save refuses',
+      { format: { ...TWO_ROUNDS, poolSize: 20 } },
+      'MyClash cannot run this format: A Pool size is 3 to 12.',
+    ],
+    [
+      'a Swiss card on a team Tournament',
+      { format: 'swiss-single' as const, team: { size: 3 } },
+      `MyClash cannot run this format: ${TEAM_FORMAT_REFUSAL}`,
+    ],
+    [
+      'a waiting list on a team Tournament',
+      { team: { size: 3 }, maxWaitlist: 10 },
+      'MyClash cannot use this draft: A team Tournament has no waitlist.',
+    ],
+  ])('refuses %s, in the owner’s words, before any draft', async (_case, over, refusal) => {
+    expect(await run(over).result).toEqual({ refusal });
+    expect(createDraftFromAction).not.toHaveBeenCalled();
+  });
+
+  it('refuses a ruleset version the organisation cannot use', async () => {
+    usableRulesetVersion.mockRejectedValue(new BadRequestException('does not exist'));
+    expect(await run({ rulesetVersion: '9' }).result).toEqual({
+      refusal: 'MyClash has no ruleset "TF_v1" version 9 that FAL 2026 can use.',
+    });
     expect(createDraftFromAction).not.toHaveBeenCalled();
   });
 });

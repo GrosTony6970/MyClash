@@ -1,16 +1,11 @@
-import {
-  cardOf,
-  formatOrDamaged,
-  type FormatEnding,
-  type FormatStart,
-} from '@myclash/types/tournament-format';
+import type { FormatInfo } from '@myclash/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../../common/database-failed';
 import { plainText } from '../../../common/plain-text';
+import { storedFormatInfo } from '../../events/format-info';
 import { normalizeRulesetVersion } from '../../events/ruleset-row-projection';
 import { storedKind, type EntrantKind } from '../../events/tournament-kind';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
-import { cardName } from './format-help';
 import type { McpRefusal } from './mcp-answer';
 import { noEventRefusal, readableEventBySlug } from './readable-event';
 
@@ -30,17 +25,6 @@ export interface EventInfoAnswer {
    */
   pistes: string[];
   tournaments: TournamentInfo[];
-}
-
-/** A Tournament's format: its card's name ("Custom" for a mix no card has) and its parts. */
-export interface FormatInfo {
-  name: string;
-  start: FormatStart;
-  poolRounds: number;
-  ending: FormatEnding;
-  /** What "Generate pools" and "Generate bracket" start from; null: the page's own. */
-  poolSize: number | null;
-  bracketSize: number | null;
 }
 
 /**
@@ -100,14 +84,6 @@ interface ListedTournament {
   color: string | null;
 }
 
-/** A stored format in words, through S2's card names; null when it cannot be read. */
-function formatInfo(stored: unknown): FormatInfo | null {
-  const format = formatOrDamaged(stored);
-  if (format === 'damaged') return null;
-  const { start, poolRounds, ending, poolSize, bracketSize } = format;
-  return { name: cardName(cardOf(format)), start, poolRounds, ending, poolSize, bracketSize };
-}
-
 /** A listed Tournament and its settings, field by field: no id leaves. */
 function tournamentInfo(t: ListedTournament): TournamentInfo {
   return {
@@ -117,7 +93,7 @@ function tournamentInfo(t: ListedTournament): TournamentInfo {
     status: t.status,
     kind: storedKind(t.entrant_kind),
     teamSize: t.team_default_size ?? null,
-    format: formatInfo(t.format_json),
+    format: storedFormatInfo(t.format_json),
     ruleset: {
       code: t.ruleset_code ?? null,
       version: t.ruleset_version ? normalizeRulesetVersion(t.ruleset_version) : null,

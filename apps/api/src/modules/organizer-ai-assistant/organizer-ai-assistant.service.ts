@@ -51,12 +51,12 @@ import { poolsDraftFault, poolsDraftNumbers } from './pools-draft-request';
 import { readableDraftActions } from './readable-draft';
 import { databaseFailed } from '../../common/database-failed';
 import { storedReason } from '../../common/log-reason';
+import { FORMAT_CARD_IDS } from '@myclash/types/tournament-format';
 import {
-  DEFAULT_FORMAT,
-  FORMAT_CARD_IDS,
-  isFormatCardId,
-  withCard,
-} from '@myclash/types/tournament-format';
+  createTournamentDto,
+  createTournamentFaults,
+  type DraftSource,
+} from './tournament-create-action';
 
 type DraftStatus = 'draft' | 'ready' | 'failed' | 'applied' | 'rejected';
 
@@ -407,7 +407,7 @@ export class OrganizerAIAssistantService {
     await this.organizations.assertOrgRole(event.organization_id, actorUserId, 'admin');
 
     const { kind, draftType } = draftTypeOf(actions, opts.source);
-    const validation = this.validateActions(draftType, actions);
+    const validation = this.validateActions(draftType, actions, opts.source);
     const status: DraftStatus = validation.ok ? 'ready' : 'failed';
     const tournamentId = await this.draftTournament(eventId, actions, opts.tournamentId);
 
@@ -570,7 +570,7 @@ export class OrganizerAIAssistantService {
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (dto.summary !== undefined) updates['summary'] = dto.summary;
     if (dto.proposedActions !== undefined) {
-      const validation = this.validateActions(draft.draft_type, dto.proposedActions);
+      const validation = this.validateActions(draft.draft_type, dto.proposedActions, draft.source);
       updates['proposed_actions_json'] = dto.proposedActions;
       updates['validation_state'] = validation;
       updates['status'] = validation.ok ? (dto.status ?? 'ready') : 'failed';
@@ -645,7 +645,7 @@ export class OrganizerAIAssistantService {
         appliedResults.push(...(await this.applySchedule(eventId, draft)));
       } else {
         for (const action of draft.proposed_actions_json) {
-          appliedResults.push(await this.applyAction(eventId, actorUserId, action));
+          appliedResults.push(await this.applyAction(eventId, actorUserId, action, draft.source));
         }
       }
     } catch (err) {
@@ -679,7 +679,11 @@ export class OrganizerAIAssistantService {
     }
     // A draft saved before an id check existed is refused here, before any read with its ids. The
     // check also lower-cases the ids in place, so every read below names them as the rows do.
-    const validation = this.validateActions(draft.draft_type, draft.proposed_actions_json);
+    const validation = this.validateActions(
+      draft.draft_type,
+      draft.proposed_actions_json,
+      draft.source,
+    );
     if (!validation.ok) throw new BadRequestException(validation.errors.join('; '));
     await this.assertPlacementsFit(eventId, draft);
     await assertEventDraftFits(this.supabase.service, eventId, draft.proposed_actions_json);
@@ -829,24 +833,17 @@ export class OrganizerAIAssistantService {
       );
   }
 
-  private async applyAction(eventId: string, actorUserId: string, action: Record<string, unknown>) {
+  private async applyAction(
+    eventId: string,
+    actorUserId: string,
+    action: Record<string, unknown>,
+    source: DraftSource,
+  ) {
     const kind = action['kind'];
     if (kind === 'create_tournament') {
-      const result = await this.events.createTournament(
-        eventId,
-        {
-          name: String(action['name']),
-          slug: String(action['slug']),
-          weapon: typeof action['weapon'] === 'string' ? action['weapon'] : undefined,
-          rulesetCode: typeof action['rulesetCode'] === 'string' ? action['rulesetCode'] : 'TF_v1',
-          // The card the draft names (S3); none: "Pools, then single elimination".
-          format: isFormatCardId(action['format'])
-            ? withCard(DEFAULT_FORMAT, action['format'])
-            : undefined,
-        },
-        actorUserId,
-      );
-      return { kind, result };
+      // The request the draft check parsed: Claude's whole create set, or the chat's five fields.
+      const dto = createTournamentDto(action, source);
+      return { kind, result: await this.events.createTournament(eventId, dto, actorUserId) };
     }
     if (kind === 'generate_pools') {
       await assertTournamentsBelongToEvent(this.supabase.service, eventId, [
@@ -980,7 +977,11 @@ export class OrganizerAIAssistantService {
    * it too, so it cannot put another kind into a draft, nor an Event setting the kind does not
    * allow, nor a second Event action.
    */
-  private validateActions(draftType: AssistantDraftType, actions: Array<Record<string, unknown>>) {
+  private validateActions(
+    draftType: AssistantDraftType,
+    actions: Array<Record<string, unknown>>,
+    source?: DraftSource,
+  ) {
     const errors: string[] = [];
     const warnings: string[] = [];
     if (!Array.isArray(actions) || actions.length === 0) errors.push('Draft must contain actions');
@@ -988,7 +989,7 @@ export class OrganizerAIAssistantService {
 
     for (const action of actions) {
       if (draftTypeHolding(action['kind']) !== draftType) errors.push(ONLY_KIND[draftType]);
-      this.validateActionShape(action, errors);
+      this.validateActionShape(action, errors, source);
     }
 
     return { ok: errors.length === 0, warnings, errors };
@@ -1010,7 +1011,9 @@ export class OrganizerAIAssistantService {
    * masking this one: fix the parser and the drafts merely failed one step
    * later.
    *
-   * Keep in step with `validateActionShape` and `applyAction`.
+   * The contract is a subset of what a draft may hold: Claude's drafts of a Tournament hold more
+   * (`tournament-create-action.ts`, review M6), and only they are read for it. Every field the
+   * contract names is checked by `validateActionShape` and applied by `applyAction`.
    *
    * Keyed by the form's types only (`OrganizerAIDraftType`), on purpose: Claude's own types
    * (`CLAUDE_DRAFT_TYPES`, slice S3) have no contract, so the in-app model is never told of them.
@@ -1041,14 +1044,14 @@ export class OrganizerAIAssistantService {
       '"poolId":<string> or "matchId":<string>}',
   };
 
-  private validateActionShape(action: Record<string, unknown>, errors: string[]) {
+  private validateActionShape(
+    action: Record<string, unknown>,
+    errors: string[],
+    source?: DraftSource,
+  ) {
     const kind = action['kind'];
     if (kind === 'create_tournament') {
-      if (!this.nonEmpty(action['name'])) errors.push('Tournament name is required');
-      if (!this.nonEmpty(action['slug'])) errors.push('Tournament slug is required');
-      if (action['format'] !== undefined && !isFormatCardId(action['format'])) {
-        errors.push(`Tournament format must be one of ${FORMAT_CARD_IDS.join(', ')}`);
-      }
+      errors.push(...createTournamentFaults(action, source));
     } else if (kind === 'generate_pools') {
       if (!this.nonEmpty(action['tournamentId']))
         errors.push('Pool draft tournamentId is required');
@@ -1205,6 +1208,7 @@ export class OrganizerAIAssistantService {
       this.supabase.service,
       eventId,
       rows.map((row) => row.proposed_actions_json),
+      rows.map((row) => row.source),
     );
     const open = rows.filter((row) => closedReason(row) === null);
     const [unchecked, breaking] = await Promise.all([

@@ -62,7 +62,11 @@ describe('the assistant creates a Tournament on a card', () => {
         service() as unknown as {
           validateActionShape: (action: Record<string, unknown>, errors: string[]) => void;
         }
-      ).validateActionShape({ kind: 'create_tournament', name: 'A', slug: 'a', format }, errors);
+      ).validateActionShape(
+        // A name and a slug Create Tournament's schema takes (2 characters at least, slice S5).
+        { kind: 'create_tournament', name: 'Swiss Open', slug: 'swiss-open', format },
+        errors,
+      );
       return errors;
     };
     expect(shape('swiss-single')).toEqual([]);

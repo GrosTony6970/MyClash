@@ -63,7 +63,10 @@ export const ENDING_WORDS: Record<FormatEnding, string> = {
  * ("3 pool rounds, then double elimination"); with no bracket, its start alone ("Pools, then
  * Swiss"). The drawing's label and every screen that names it.
  */
-export function formatName(format: TournamentFormat, t: Translator): string {
+export function formatName(
+  format: Pick<TournamentFormat, 'start' | 'poolRounds' | 'ending'>,
+  t: Translator,
+): string {
   const card = cardOf(format);
   if (card !== 'custom') return t(FORMAT_CARD_WORDS[card].title);
   const start =
