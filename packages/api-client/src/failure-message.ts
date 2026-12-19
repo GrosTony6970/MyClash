@@ -81,8 +81,9 @@ import type { ApiFailure } from './request';
  * `details.limit`, so the sentence names the limit. And the two refusals of a
  * Fighter's delete (`registration_in_forfeit`, `registration_has_bouts`, ruling
  * 1051): one forfeit read (`registration-forfeits.ts`) answers them to the
- * deletes that take a Fighter out (the plain one and "Unassign from"), and the
- * delete window words a refusal through here. These ten are the exception, not a pattern: each is answered by one
+ * deletes that take a Fighter out (the plain one, "Unassign from" and the
+ * person's delete from the Event), and the delete window words a refusal
+ * through here. These ten are the exception, not a pattern: each is answered by one
  * check to many screens or doors. Another coded refusal belongs in its own
  * screens' mapper.
  *

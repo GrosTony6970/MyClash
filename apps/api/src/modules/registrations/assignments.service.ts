@@ -541,7 +541,9 @@ export class AssignmentsService {
    * Force-delete a person from a specific event:
    *
    *   1. Probe the event-scoped assignment graph; refuse with 409 if
-   *      any blocking match exists (fighter, team member or referee).
+   *      any blocking match exists (fighter, team member or referee), or
+   *      if a forfeit names one of the person's registrations (ruling 1051).
+   *      A key's refusal at the registrations' delete is `keyRefusal`'s 409.
    *   2. Take the person off their teams: their seats empty (rulings 1107, 1181).
    *      Then force-delete each of the person's registrations in the event
    *      (Slice B logic — deletes their unplayed matches, then the
@@ -582,6 +584,8 @@ export class AssignmentsService {
     const regIds = (regRows ?? [])
       .map((r) => (r as { id: string }).id)
       .filter((id) => typeof id === 'string');
+    // A forfeit naming any of them refuses the whole delete, before anything goes (ruling 1051).
+    for (const regId of regIds) await assertNotInForfeit(this.supabase.service, regId);
 
     // Her seats empty and her Reserve places go, after every check (ruling 1107). Her
     // teams' bouts stay: none of them is in matchesAsFighter.
@@ -593,6 +597,9 @@ export class AssignmentsService {
         .from('registrations')
         .delete()
         .in('id', regIds);
+      if (delRegsErr?.code === FOREIGN_KEY_VIOLATION) {
+        throw await keyRefusal(this.supabase.service, regIds);
+      }
       if (delRegsErr) throw databaseFailed('the write of registrations', delRegsErr);
     }
 
