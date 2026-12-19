@@ -131,5 +131,6 @@ export function makeService(
     inserted,
     steps,
     rpc,
+    from: supabase.service.from,
   };
 }

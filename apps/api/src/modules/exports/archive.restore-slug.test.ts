@@ -1,6 +1,8 @@
 import type * as Crypto from 'node:crypto';
+import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { makeService } from './archive.fixtures';
+import { failCall } from '../../common/testing/failing-call';
+import { makeService, type TableRows } from './archive.fixtures';
 
 /**
  * A restored copy's web address: the source's with `-restored-` and the copy's first eight id
@@ -16,26 +18,35 @@ vi.mock('node:crypto', async (original) => {
   };
 });
 
+const archiveOf = (sourceSlug: string) =>
+  Buffer.from(
+    JSON.stringify({
+      manifest: 'myclash.archive.v1',
+      version: 1,
+      generatedAt: new Date().toISOString(),
+      scope: 'event',
+      include: 'structure',
+      source: { eventId: 'event-1', eventSlug: sourceSlug, eventName: 'FAL', eventStatus: 'draft' },
+      data: {
+        events: [
+          {
+            id: 'event-1',
+            organization_id: 'org-1',
+            slug: sourceSlug,
+            name: 'FAL',
+            status: 'draft',
+          },
+        ],
+      },
+      reports: { tournaments: [] },
+    }),
+  );
+
+const OPTIONS = { targetOrganizationId: 'org-1', confirmation: 'RESTORE MYCLASH ARCHIVE' };
+
 async function restoreSlug(sourceSlug: string, otherEvents: Array<Record<string, unknown>> = []) {
   const { service, inserted } = makeService({ events: otherEvents });
-  const archive = {
-    manifest: 'myclash.archive.v1',
-    version: 1,
-    generatedAt: new Date().toISOString(),
-    scope: 'event',
-    include: 'structure',
-    source: { eventId: 'event-1', eventSlug: sourceSlug, eventName: 'FAL', eventStatus: 'draft' },
-    data: {
-      events: [
-        { id: 'event-1', organization_id: 'org-1', slug: sourceSlug, name: 'FAL', status: 'draft' },
-      ],
-    },
-    reports: { tournaments: [] },
-  };
-  await service.restoreArchiveCopy(Buffer.from(JSON.stringify(archive)), 'user-1', {
-    targetOrganizationId: 'org-1',
-    confirmation: 'RESTORE MYCLASH ARCHIVE',
-  });
+  await service.restoreArchiveCopy(archiveOf(sourceSlug), 'user-1', OPTIONS);
   return inserted.events?.[0]?.['slug'] as string;
 }
 
@@ -59,5 +70,31 @@ describe('ArchiveService — the restored Event address', () => {
       status: 'draft',
     };
     expect(await restoreSlug('fal', [elsewhere])).toBe('fal-restored-1a2b3c4d-2');
+  });
+
+  it('answers the create’s 409 when another save takes the address before the insert', async () => {
+    const rows: TableRows = { organizations: [{ id: 'org-1', slug: 'lyon-hema' }] };
+    const { service, from } = makeService(rows);
+    const made = failCall(from as never, {
+      table: 'events',
+      verb: 'insert',
+      answer: {
+        data: null,
+        error: { code: '23505', message: 'duplicate key value violates "events_slug_key"' },
+      },
+    });
+    const failure = await service.restoreArchiveCopy(archiveOf('fal'), 'user-1', OPTIONS).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(made()).toBe(true);
+    expect(failure).toBeInstanceOf(ConflictException);
+    expect((failure as ConflictException).getResponse()).toEqual({
+      code: 'event_slug_taken',
+      message:
+        'Another Event already uses the web address "fal-restored-1a2b3c4d". ' +
+        'Try "fal-restored-1a2b3c4d-lyon-hema".',
+      suggestion: 'fal-restored-1a2b3c4d-lyon-hema',
+    });
   });
 });

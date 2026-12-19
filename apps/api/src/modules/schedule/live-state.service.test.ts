@@ -160,9 +160,9 @@ describe('LiveStateService — a refused read is not an empty one', () => {
     );
   });
 
-  // `maybeSingle` raises PGRST116 when a slug matches more than one row, which
-  // `events` allows: the UNIQUE is per organisation, not global. Swallowing the
-  // error turned that into "Event not found" for an event that exists.
+  // A failed slug read is a fault, never "Event not found": swallowing the error
+  // once hid an Event that exists. Two Events of one address can no longer cause
+  // it (ruling 1052: unique across MyClash); the PGRST116 stands for any failure.
   it('distinguishes a failed slug lookup from a missing event', async () => {
     tables['events'] = { data: null, error: { message: 'PGRST116: multiple rows returned' } };
 

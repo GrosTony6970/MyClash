@@ -44,7 +44,7 @@ import {
   jsonIdPathsFor,
 } from './archive.tables';
 import type { ArchiveTableName } from './archive.tables';
-import { eventSlugCandidates, freeEventSlug } from '../events/event-slug-free';
+import { eventSlugCandidates, eventWriteRefusal, freeEventSlug } from '../events/event-slug-free';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -810,10 +810,15 @@ export class ArchiveService {
 
   /**
    * A kind trigger's refusal (an entrant or a phase the Tournament's kind does not take) is the
-   * named 409 the doors answer, not the trigger's raw text.
+   * named 409 the doors answer, not the trigger's raw text. So is the copy's web address, taken by
+   * another save after `uniqueEventSlug` read it free: the create's 409 (ruling 1052).
    */
   private async insertRows(table: ArchiveTableName, rows: ArchiveRow[]): Promise<void> {
     const { error } = await this.db().from(table).insert(rows).select('*');
+    if (error && table === 'events') {
+      const [copy] = rows as [{ slug: string; organization_id: string }];
+      throw await eventWriteRefusal(this.supabase.service, error, copy.slug, copy.organization_id);
+    }
     if (error) throw entrantKindRefusal(error) ?? databaseFailed(`the write of ${table}`, error);
     await dropRestoredNameArrivals(this.supabase.service, table, rows);
   }

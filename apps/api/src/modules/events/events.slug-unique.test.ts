@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { eventSlugCandidates } from './event-slug-free';
 import { EventsService } from './events.service';
 import { failCall } from '../../common/testing/failing-call';
 import {
@@ -93,6 +94,20 @@ describe('createEvent: an address any Event uses', () => {
     const { service } = serviceOver([PARIS_OPEN, taken]);
     expect(await refusal(create(service, 'open-2027'))).toMatchObject({
       suggestion: 'open-2027-2',
+    });
+  });
+
+  it('suggests nothing when every candidate is taken', async () => {
+    const taken = eventSlugCandidates('open-2027', 'lyon-hema').map((slug, n) => ({
+      ...LYON_CUP,
+      id: `ev-${n + 2}`,
+      slug,
+    }));
+    const { service } = serviceOver([PARIS_OPEN, ...taken]);
+    expect(await refusal(create(service, 'open-2027'))).toEqual({
+      code: 'event_slug_taken',
+      message: 'Another Event already uses the web address "open-2027".',
+      suggestion: null,
     });
   });
 
