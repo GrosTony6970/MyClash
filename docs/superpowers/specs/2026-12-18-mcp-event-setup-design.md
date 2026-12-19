@@ -126,13 +126,17 @@ before the next starts. Its tasks are planned in detail at its start from this d
   announcement — the words say who is told) or back to `draft` (`unpublishEvent`). Completing
   and archiving an Event stay in MyClash (they close Tournaments and lock the Event).
 
-### S4 — Pistes and venues
+### S4 — Pistes and venues (built; ARCHITECTURE §28.5g, §5.4bis, §26.4; ruling 1057)
 
 - Draft kinds `create_lices` (names, optional colours, in order), `rename_lice`, `delete_lice`.
   The owner deletes a piste with bouts silently (`ON DELETE SET NULL`): the draft's words name how
   many bouts lose their piste, and the tool refuses a piste with a bout started.
 - Draft kind `link_venue`: one of the club's venues to the Event (`setEventVenues`, which copies
   the venue's pistes). Creating a venue (a club-level thing) stays in MyClash.
+- As built (ruling 1057): the link goes through `ensureEventVenueLinked` (one venue, never the
+  whole-set reconcile); a fought bout (`fought-match.ts`) blocks a delete in the owner, at every
+  door; piste names are unique in an Event through Claude; the delete counts bouts and scoring
+  logins (a workshop session has no piste since 0088).
 
 ### S5 — Tournament settings
 
