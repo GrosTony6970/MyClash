@@ -8,15 +8,25 @@ import {
   selectsFor,
   writesTo,
 } from '../../common/testing/supabase-chain';
+import {
+  EVENT as LOGIN_EVENT,
+  PIN,
+  accountRow as loginAccountRow,
+  build,
+  eventRow,
+  pinHash,
+  signInQueue,
+} from './staff.service.login.fixtures';
 
 /**
  * A new PIN ends the scoring pads signed in with the old one (ruling 1051).
  *
- * The organiser gives Marie's account a new PIN at 10:00:00.700. The tablet that signed in at
- * 09:12 with the old PIN carries a token issued then (`iat`, whole seconds): its next request is
- * answered 401, so the pad goes to its sign-in screen and keeps its queue (ruling 342). A tablet
- * that signs in with the new PIN at 10:00:00.900 has `iat` 10:00:00, which is before the reset by
- * the clock but in the same second: it stays signed in.
+ * The staff token carries the account's `pin_changed_at` as read with the PIN hash its sign-in was
+ * checked against (`pca`). Each request reads the stored value with the status and asks for the
+ * SAME value. The organiser resets Marie's PIN at 10:00:00.700. A tablet that signed in with the
+ * old PIN at 10:00:00.200, in the same second, carries the old value: refused, with a 401, so the
+ * pad goes to its sign-in screen and keeps its queue (ruling 342). No time is compared, so no
+ * second is shared.
  */
 
 const EVENT = {
@@ -29,8 +39,8 @@ const EVENT = {
   end_date: '2099-12-31',
 };
 
-const RESET_AT = '2026-12-19T10:00:00.700Z';
-const RESET_SECOND = Date.parse('2026-12-19T10:00:00Z') / 1000;
+const OLD_PIN_AT = '2026-12-19T10:00:00.2+00:00';
+const RESET_AT = '2026-12-19T10:00:00.7+00:00';
 
 function accountRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -50,14 +60,15 @@ function staffRequest(): FastifyRequest {
   return { cookies: { [STAFF_COOKIE_NAME]: 'token' }, headers: {} } as unknown as FastifyRequest;
 }
 
-/** A pad whose token was issued at `iat` (seconds), against the stored account `row`. */
-function padSignedInAt(iat: number, row = accountRow()) {
+/** A pad whose token carries `pca` (absent: a token issued before the claim), against `row`. */
+function padWithToken(pca: string | undefined, row = accountRow()) {
   const supabase = mockSupabase({
     event_staff_accounts: { data: row, error: null },
     events: { data: EVENT, error: null },
     event_staff_lice_assignments: { data: [], error: null },
   });
-  const jwt = { verify: () => ({ sub: 'staff-1', event_id: EVENT.id, type: 'staff', iat }) };
+  const claims = { sub: 'staff-1', event_id: EVENT.id, type: 'staff', iat: 1_800_000_000 };
+  const jwt = { verify: () => (pca === undefined ? claims : { ...claims, pca }) };
   const service = new StaffService(supabase as never, {} as never, jwt as never, {} as never);
   const lices = () =>
     (
@@ -66,32 +77,39 @@ function padSignedInAt(iat: number, row = accountRow()) {
   return { supabase, lices };
 }
 
-describe('a staff session and its PIN', () => {
-  it('refuses a token issued before the PIN changed, with a 401', async () => {
-    const { lices } = padSignedInAt(RESET_SECOND - 3 * 60 * 60);
+async function refusalOf(attempt: Promise<unknown>): Promise<unknown> {
+  return attempt.then(
+    () => 'accepted',
+    (error: unknown) => error,
+  );
+}
 
-    const refused = await lices().catch((error: unknown) => error);
+describe('a staff session and its PIN', () => {
+  it('refuses a sign-in checked against the old PIN in the same second as the reset, with a 401', async () => {
+    const { lices } = padWithToken(OLD_PIN_AT);
+
+    const refused = await refusalOf(lices());
 
     expect(refused).toBeInstanceOf(UnauthorizedException);
     expect((refused as UnauthorizedException).getResponse()).not.toHaveProperty('code');
   });
 
-  it('accepts a token issued after the PIN changed', async () => {
-    const { lices } = padSignedInAt(RESET_SECOND + 1);
+  it('accepts a sign-in with the current PIN', async () => {
+    const { lices } = padWithToken(RESET_AT);
 
     await expect(lices()).resolves.toEqual([]);
   });
 
-  it('accepts a sign-in in the same second as the reset', async () => {
-    const { lices } = padSignedInAt(RESET_SECOND);
+  it('refuses a token issued before the PIN claim existed', async () => {
+    const { lices } = padWithToken(undefined);
 
-    await expect(lices()).resolves.toEqual([]);
+    expect(await refusalOf(lices())).toBeInstanceOf(UnauthorizedException);
   });
 
   it('still refuses a disabled account with its own 403, whatever the token', async () => {
-    const { lices } = padSignedInAt(RESET_SECOND + 1, accountRow({ status: 'disabled' }));
+    const { lices } = padWithToken(RESET_AT, accountRow({ status: 'disabled' }));
 
-    const refused = await lices().catch((error: unknown) => error);
+    const refused = await refusalOf(lices());
 
     expect(refused).toBeInstanceOf(ForbiddenException);
     expect((refused as ForbiddenException).getResponse()).toMatchObject({
@@ -99,8 +117,8 @@ describe('a staff session and its PIN', () => {
     });
   });
 
-  it('reads the PIN time in the same read as the status, scoped to the token', async () => {
-    const { supabase, lices } = padSignedInAt(RESET_SECOND + 1);
+  it('reads the PIN value in the same read as the status, scoped to the token', async () => {
+    const { supabase, lices } = padWithToken(RESET_AT);
 
     await lices();
 
@@ -111,6 +129,27 @@ describe('a staff session and its PIN', () => {
       ['event_id', EVENT.id],
       ['id', 'staff-1'],
     ]);
+  });
+});
+
+describe('a sign-in carries the PIN it was checked against', () => {
+  it('signs the pin_changed_at of the row whose hash it verified, read in that same read', async () => {
+    const hash = await pinHash(PIN);
+    const { service, supabase, sign } = build({
+      events: { rows: [eventRow(LOGIN_EVENT)] },
+      event_staff_accounts: signInQueue(loginAccountRow(hash, { pin_changed_at: OLD_PIN_AT })),
+      event_staff_lice_assignments: { rows: [] },
+    });
+
+    await service.login({ eventId: LOGIN_EVENT, username: 'marie', pin: PIN } as never);
+
+    expect(selectsFor(supabase.from, 'event_staff_accounts')[0]).toBe(
+      'id,event_id,display_name,username,pin_hash,status,role,pin_changed_at',
+    );
+    expect(sign).toHaveBeenCalledWith(
+      { sub: 'staff-1', event_id: LOGIN_EVENT, type: 'staff', pca: OLD_PIN_AT },
+      expect.any(Date),
+    );
   });
 });
 

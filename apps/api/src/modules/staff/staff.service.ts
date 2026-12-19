@@ -523,9 +523,11 @@ export class StaffService {
       ? await this.getEventById(dto.eventId)
       : await this.findEventBySlug(dto.eventSlugOrCode);
 
+    // `pin_changed_at` in the same read as the hash: the token carries the value of the PIN it
+    // was checked against, never of one a reset wrote since (ruling 1051).
     const { data: account, error } = await this.supabase.service
       .from('event_staff_accounts')
-      .select('id,event_id,display_name,username,pin_hash,status,role')
+      .select('id,event_id,display_name,username,pin_hash,status,role,pin_changed_at')
       .eq('event_id', event.id)
       // Exact, never `ilike` (ruling 48): `_` and `%` in a typed name were
       // wildcards that reached another account. Every writer stores the
@@ -541,7 +543,7 @@ export class StaffService {
     );
     if (!account) throw new UnauthorizedException('Invalid staff credentials');
 
-    const staff = account as StaffAccountRow;
+    const staff = account as StaffAccountRow & { pin_changed_at: string };
     if (staff.status !== 'active') throw new ForbiddenException('Staff account is disabled');
     const valid = await this.verifyPin(dto.pin, staff.pin_hash);
     if (!valid) throw new UnauthorizedException('Invalid staff credentials');
@@ -552,7 +554,10 @@ export class StaffService {
       .eq('id', staff.id);
 
     const expiresAt = this.getStaffSessionExpiry(event);
-    const token = this.jwt.sign({ sub: staff.id, event_id: event.id, type: 'staff' }, expiresAt);
+    const token = this.jwt.sign(
+      { sub: staff.id, event_id: event.id, type: 'staff', pca: staff.pin_changed_at },
+      expiresAt,
+    );
     return { token, expiresAt, me: await this.getMeForStaff(staff.id) };
   }
 
@@ -1687,10 +1692,11 @@ export class StaffService {
     const payload = this.jwt.verify(token);
     const account = await this.getAccountForEvent(payload.event_id, payload.sub);
     if (account.status !== 'active') throw staffAccountDisabled();
-    // A token signed with the old PIN (ruling 1051): a 401, so the pad goes to its sign-in screen
-    // and keeps its queue (ruling 342). `iat` is whole seconds, so the reset is too: a sign-in in
-    // the same second as the reset stays signed in.
-    if (payload.iat < Math.floor(Date.parse(account.pin_changed_at) / 1000)) {
+    // A token of another PIN than the stored one (ruling 1051), or with no PIN claim (issued
+    // before it existed; the column is never null): a 401, so the pad goes to its sign-in screen
+    // and keeps its queue (ruling 342). Exact equality, never a time comparison: a sign-in checked
+    // against the old PIN in the same second as the reset carries the old value.
+    if (payload.pca !== account.pin_changed_at) {
       throw new UnauthorizedException('Staff session ended: the PIN was changed');
     }
     if (allowedRoles && !allowedRoles.includes(parseStaffRole(account.role))) {

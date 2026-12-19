@@ -9,8 +9,9 @@ describe('StaffJwtService', () => {
       new ConfigService({ MYCLASH_STAFF_JWT_SECRET: 'test-staff-secret' }),
     );
 
+    const pca = '2026-12-19T10:00:00.7+00:00';
     const token = service.sign(
-      { sub: 'staff-1', event_id: 'event-1', type: 'staff' },
+      { sub: 'staff-1', event_id: 'event-1', type: 'staff', pca },
       new Date(Date.now() + 60_000),
     );
 
@@ -18,6 +19,7 @@ describe('StaffJwtService', () => {
       sub: 'staff-1',
       event_id: 'event-1',
       type: 'staff',
+      pca,
     });
   });
 
@@ -26,7 +28,7 @@ describe('StaffJwtService', () => {
       new ConfigService({ MYCLASH_STAFF_JWT_SECRET: 'test-staff-secret' }),
     );
     const token = service.sign(
-      { sub: 'staff-1', event_id: 'event-1', type: 'staff' },
+      { sub: 'staff-1', event_id: 'event-1', type: 'staff', pca: 'pin-1' },
       new Date(Date.now() + 60_000),
     );
     const otherService = new StaffJwtService(

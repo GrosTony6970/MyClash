@@ -6,6 +6,11 @@ export interface StaffJwtPayload {
   sub: string;
   event_id: string;
   type: 'staff';
+  /**
+   * The account's `pin_changed_at` as read with the PIN hash this sign-in was checked against
+   * (ruling 1051). Absent from a token issued before the claim existed: such a token is refused.
+   */
+  pca?: string;
   iat: number;
   exp: number;
 }
@@ -27,7 +32,7 @@ export class StaffJwtService {
     this.secret = 'dev-staff-secret-change-me';
   }
 
-  sign(payload: Omit<StaffJwtPayload, 'iat' | 'exp'>, expiresAt: Date): string {
+  sign(payload: Omit<StaffJwtPayload, 'iat' | 'exp'> & { pca: string }, expiresAt: Date): string {
     const expiresIn = Math.max(60, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
     return jwt.sign(payload, this.secret, { expiresIn });
   }

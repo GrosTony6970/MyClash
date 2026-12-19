@@ -7,13 +7,12 @@
 -- pad, because the session check reads the account's status on every request.
 --
 -- WHAT CHANGES. One column, `pin_changed_at`: when this account's current PIN was set. The API
--- writes it on create and on every PIN reset, with its own clock (the clock that stamps `iat`). The
--- per-request session check reads it with the status and refuses a token issued before it.
+-- writes it on create and on every PIN reset. A sign-in reads it in the same row read as the PIN
+-- hash it checks, and the token carries that value. The per-request session check reads it with
+-- the status and refuses a token that carries another value, or none.
 --
--- Existing rows take their `created_at`: a pad signed in since the account was made stays signed in
--- through this migration, as it would have before. A PIN reset before this migration is not
--- recorded; its old sessions end with their Event, as they did. Never NULL: a NULL would read as
--- "never changed", and a session the check cannot date would pass.
+-- Existing rows take their `created_at`. Every pad signed in before the API that reads this column
+-- carries no value and signs in again. Never NULL: a token with no value must never equal it.
 --
 -- WHAT DOES NOT CHANGE. RLS: the table keeps its rules; no web role reads this column (the API reads
 -- it with the service role). No other table.
@@ -28,6 +27,6 @@ ALTER TABLE event_staff_accounts
   ALTER COLUMN pin_changed_at SET NOT NULL;
 
 COMMENT ON COLUMN event_staff_accounts.pin_changed_at IS
-  'When the current PIN was set. A staff session issued before it (whole seconds) is refused.';
+  'When the current PIN was set. A staff session carries the value it signed in with; another value is refused.';
 
 NOTIFY pgrst, 'reload schema';
