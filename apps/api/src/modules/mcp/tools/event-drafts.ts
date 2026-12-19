@@ -1,15 +1,15 @@
 /**
- * event-drafts.ts — Claude's drafts of an Event's own settings (slice S3; rulings 1049, 1050).
- * Marie tells Claude "move the Lyon Open to the 20th, and make it a club Event". The tool saves
- * ONE draft, the settings it changes each with its value now, and answers it in words with a
- * confirmation (`saveDraft`); her "yes" is `apply_draft`, which writes through the Event's own
- * editor, and only when the Event still holds what she was shown (the engine's
- * `event-actions.ts`, review M1-M3).
+ * event-drafts.ts — Claude's drafts of an Event's own settings and status (slice S3; rulings
+ * 1049, 1050). Marie tells Claude "move the Lyon Open to the 20th, and make it a club Event", then
+ * "publish it". Each tool saves ONE draft, what it changes each with its value now, and answers
+ * it in words with a confirmation (`saveDraft`); her "yes" is `apply_draft`, which writes through
+ * the Event's own editor, publish or unpublish, and only when the Event still holds what she was
+ * shown (the engine's `event-actions.ts`, review M1-M3, B1).
  *
  * The order: the draft gate (maintenance first; the Event by its web address through the public
- * Event gate; an admin or owner of its club; an Event that is over refuses); the Event's settings
- * as they are now; the settings asked, through the Event edit's own schema; what the engine's
- * check refuses (the dates' order against the end or start kept); then the save.
+ * Event gate; an admin or owner of its club; an Event that is over refuses); what is asked (the
+ * settings through the Event edit's own schema; a status Claude may set); the Event as it is now;
+ * what the engine's check refuses (the dates' order, the status rule); then the save.
  */
 import { EVENT_KINDS, PHOTO_MODES, type EventKind, type PhotoMode } from '@myclash/types';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -20,6 +20,7 @@ import {
   eventActionMisfit,
   eventSettingsAction,
   eventSettingsSchema,
+  eventStatusAction,
   readEventNow,
 } from '../../organizer-ai-assistant/event-actions';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
@@ -85,6 +86,42 @@ export async function draftEventSettings(
   return saveDraft(gate, [action], caller, deps);
 }
 
+/** The statuses a person may ask Claude for; only `published` and `draft` are drafted. */
+const ASKED_STATUSES = ['published', 'draft', 'running', 'completed', 'archived'] as const;
+
+export interface DraftEventStatusArgs {
+  event: string;
+  status: (typeof ASKED_STATUSES)[number];
+}
+
+/**
+ * `draft_event_status`: publish the Event, or put it back to draft (the status rule, review B1).
+ * Starting, completing and archiving stay in MyClash: completing closes every Tournament still
+ * open, archiving locks the Event.
+ */
+export async function draftEventStatus(
+  args: DraftEventStatusArgs,
+  caller: McpCaller,
+  deps: McpToolDeps,
+): Promise<DraftAnswer | McpRefusal> {
+  const gate = await draftGate(args.event, caller, deps);
+  if (isRefusal(gate)) return gate;
+  const { status } = args;
+  if (status !== 'published' && status !== 'draft') {
+    return {
+      refusal:
+        'Claude only publishes an Event or puts it back to draft. Starting, completing or ' +
+        'archiving an Event: do that in MyClash.',
+    };
+  }
+  const now = await readEventNow(deps.supabase.service, gate.event.id);
+  if (now.status === status) return { refusal: `${gate.event.name} is already ${status}.` };
+  const action = eventStatusAction(now, status);
+  const faults = eventActionFaults(action);
+  if (faults.length > 0) return { refusal: `${faults.join('; ')}.` };
+  return saveDraft(gate, [action], caller, deps);
+}
+
 const draftEventSettingsInput = {
   event: slug,
   name: z.string().trim().pipe(createEventSchema.shape.name).optional(),
@@ -110,8 +147,8 @@ export function registerEventDrafts(server: McpServer, caller: McpCaller, deps: 
         '`startDate` and `endDate` (YYYY-MM-DD), `city` and `country` (two capital letters, ' +
         'e.g. FR; null clears either), `timezone` (an IANA name), `kind` (standard, club: ' +
         'unrated, or test: hidden and unrated) and `photoMode` (off, live, or approve: each ' +
-        "photo approved first). Give only what changes. Never the Event's status, web " +
-        'address, logo or AI budget: those are changed in MyClash. ' +
+        "photo approved first). Give only what changes. Never the Event's status (that is " +
+        'draft_event_status), web address, logo or AI budget: those are changed in MyClash. ' +
         'The answer names each setting as it is and as it will be; when the kind goes between ' +
         'rated and unrated (`recomputesLeagues`), say the league rankings will be recomputed.' +
         DRAFT_NEXT,
@@ -119,5 +156,21 @@ export function registerEventDrafts(server: McpServer, caller: McpCaller, deps: 
       annotations: DRAFT_ANNOTATIONS,
     },
     (input) => answer('draft_event_settings', () => draftEventSettings(input, caller, deps)),
+  );
+  server.registerTool(
+    'draft_event_status',
+    {
+      description:
+        'Draft publishing an Event (`status`: published), or putting a published one back to ' +
+        'draft (`status`: draft); `event` is its web address. Starting, completing and ' +
+        'archiving an Event are done in MyClash: this tool refuses them. When the draft ' +
+        "publishes, say who is told: `announces` true means the club's followers get an " +
+        'announcement (the first publish of a standard Event), false means nobody is told. ' +
+        'When it puts the Event back to draft, say its public pages disappear.' +
+        DRAFT_NEXT,
+      inputSchema: { event: slug, status: z.enum(ASKED_STATUSES) },
+      annotations: DRAFT_ANNOTATIONS,
+    },
+    (input) => answer('draft_event_status', () => draftEventStatus(input, caller, deps)),
   );
 }

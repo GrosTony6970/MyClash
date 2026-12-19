@@ -50,6 +50,7 @@ describe('the MCP door, over HTTP', () => {
       'draft_bracket',
       'draft_event',
       'draft_event_settings',
+      'draft_event_status',
       'draft_match_schedule',
       'draft_pools',
       'draft_tournament',

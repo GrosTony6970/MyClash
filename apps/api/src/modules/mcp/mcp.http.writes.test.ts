@@ -41,6 +41,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'draft_bracket',
       'draft_event',
       'draft_event_settings',
+      'draft_event_status',
       'draft_match_schedule',
       'draft_pools',
       'draft_tournament',
@@ -65,6 +66,7 @@ describe('the MCP tools that write, over HTTP', () => {
     expect(annotations('draft_event')).toEqual({ ...writes, destructiveHint: false });
     // A draft of the Event's settings: a draft row, nothing in the Event until apply_draft.
     expect(annotations('draft_event_settings')).toEqual({ ...writes, destructiveHint: false });
+    expect(annotations('draft_event_status')).toEqual({ ...writes, destructiveHint: false });
   });
 
   it.each(['apply_draft', 'reject_draft'])(
@@ -101,6 +103,7 @@ describe('the MCP tools that write, over HTTP', () => {
     ['draft_match_schedule', { event: 'fal-2026', tournament: 'longsword-open', placements }],
     ['draft_event', lyonOpen],
     ['draft_event_settings', { event: 'fal-2026', startDate: '2027-02-20' }],
+    ['draft_event_status', { event: 'fal-2026', status: 'published' }],
   ])('refuses %s while MyClash is read-only, before any other read', async (name, args) => {
     door.readOnly = true;
     const res = await rpc('tools/call', { name, arguments: args });
