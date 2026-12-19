@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { filtersFor, mockSupabase, selectsFor } from '../../../common/testing/supabase-chain';
 import { expectNoRawIds } from './no-raw-ids.test-helper';
 import { eventInfo } from './event-info';
 
@@ -19,17 +20,40 @@ const eventRow = {
   event_kind: 'real',
 };
 
-function depsFor(event: unknown, listTournaments = vi.fn().mockResolvedValue([])) {
-  const maybeSingle = () => Promise.resolve({ data: event, error: null });
-  const chain = { select: () => chain, eq: () => chain, maybeSingle };
+const piste = (n: number, name: string, sortOrder: number, eventId = EVENT_ID) => ({
+  id: `00000004-aaaa-4bbb-8ccc-00000000000${n}`,
+  event_id: eventId,
+  name,
+  sort_order: sortOrder,
+});
+
+/**
+ * FAL 2026's pistes, stored out of order: Arène and Piste 2 share an order, told apart by id; a
+ * name that holds an id, made in MyClash; another Event's piste.
+ */
+const PISTES = [
+  piste(5, 'Piste 3', 2),
+  piste(3, 'Piste 2', 1),
+  piste(2, 'Arène', 1),
+  piste(1, 'Main Hall', 0),
+  piste(6, `Piste ${EVENT_ID}`, 3),
+  piste(7, 'Elsewhere', 0, '00000009-aaaa-4bbb-8ccc-000000000009'),
+];
+
+function depsFor(events: unknown[], listTournaments = vi.fn().mockResolvedValue([])) {
+  const supabase = mockSupabase({
+    events: { rows: events as never },
+    lices: { rows: PISTES },
+  });
   return {
-    deps: { supabase: { service: { from: () => chain } }, orgs: {}, events: { listTournaments } },
+    deps: { supabase, orgs: {}, events: { listTournaments } } as never,
+    supabase,
     listTournaments,
-  } as never as { deps: never; listTournaments: typeof listTournaments };
+  };
 }
 
 describe('event_info', () => {
-  it('answers the Event and its visible Tournaments, with no id at any depth', async () => {
+  it('answers the Event, its pistes and its visible Tournaments, with no id at any depth', async () => {
     const listTournaments = vi.fn().mockResolvedValue([
       {
         id: '00000002-aaaa-4bbb-8ccc-000000000002',
@@ -41,7 +65,7 @@ describe('event_info', () => {
         registered: 12,
       },
     ]);
-    const d = depsFor(eventRow, listTournaments);
+    const d = depsFor([eventRow], listTournaments);
     const result = await eventInfo('fal-2026', caller, d.deps);
     // The reader is the connector's person, with no staff session.
     expect(listTournaments).toHaveBeenCalledWith(EVENT_ID, { userId: 'user-1', staff: null });
@@ -54,15 +78,22 @@ describe('event_info', () => {
       timezone: 'Europe/Paris',
       city: 'Lyon',
       country: 'FR',
+      pistes: ['Main Hall', 'Arène', 'Piste 2', 'Piste 3'],
       tournaments: [
         { name: 'Longsword', slug: 'longsword', weapon: 'longsword', status: 'published' },
       ],
     });
     expectNoRawIds(result);
+    expect(selectsFor(d.supabase.from, 'lices')).toEqual(['name']);
+    expect(filtersFor(d.supabase.from, 'lices', 'eq')).toEqual([['event_id', EVENT_ID]]);
+    expect(filtersFor(d.supabase.from, 'lices', 'order')).toEqual([
+      ['sort_order', { ascending: true }],
+      ['id', { ascending: true }],
+    ]);
   });
 
   it('refuses an Event the caller cannot read as unknown', async () => {
-    const d = depsFor(null);
+    const d = depsFor([]);
     expect(await eventInfo('nope', caller, d.deps)).toEqual({
       refusal: 'No Event "nope" that you can see.',
     });

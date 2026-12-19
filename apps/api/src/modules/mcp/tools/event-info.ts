@@ -1,3 +1,6 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { databaseFailed } from '../../../common/database-failed';
+import { plainText } from '../../organizer-ai-assistant/plain-text';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import type { McpRefusal } from './mcp-answer';
 import { noEventRefusal, readableEventBySlug } from './readable-event';
@@ -12,7 +15,27 @@ export interface EventInfoAnswer {
   timezone: string;
   city: string | null;
   country: string | null;
+  /**
+   * The Event's pistes by name, in the board's order (slice S4, ruling 1057 choice 7): Claude
+   * names one this way to rename or delete it. A name that holds an id is left out.
+   */
+  pistes: string[];
   tournaments: { name: string; slug: string; weapon: string | null; status: string }[];
+}
+
+/**
+ * The Event's piste names, by `sort_order`, then `id` so two of one order keep one order. The
+ * public piste read gives the same visitors these names. A failed read throws.
+ */
+async function pisteNames(db: SupabaseClient, eventId: string): Promise<string[]> {
+  const { data, error } = await db
+    .from('lices')
+    .select('name')
+    .eq('event_id', eventId)
+    .order('sort_order', { ascending: true })
+    .order('id', { ascending: true });
+  if (error) throw databaseFailed('the read of lices', error);
+  return ((data ?? []) as Array<{ name: unknown }>).flatMap((row) => plainText(row.name) ?? []);
 }
 
 /** The Tournament row fields this tool shows; `listTournaments` carries many more. */
@@ -48,6 +71,7 @@ export async function eventInfo(
     timezone: event.timezone,
     city: event.city,
     country: event.country,
+    pistes: await pisteNames(deps.supabase.service, event.id),
     tournaments: rows.map((t) => ({
       name: t.name,
       slug: t.slug,

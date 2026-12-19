@@ -1660,7 +1660,22 @@ A Match is placed only on a Lice of its own Event: the API refuses another Event
 that takes a Lice id from its caller (`apps/api/src/modules/lices/lices-in-event.ts`), and a trigger on `matches` refuses it underneath
 (migration `0197`).
 **A Venue Lice is not a Lice**: it is setup data that event creation copies from, and nothing is
-ever scheduled onto one. Served by `apps/api/src/modules/venues/`.
+ever scheduled onto one. Served by `apps/api/src/modules/venues/`. Linking a Venue that hosts
+Tournaments copies its catalogue into the Event, in order, once: only while the Event has none of
+its Lices yet. One owner says what a link copies (`venues/venue-copies.ts`, `venueCopies`): the
+link's write (`seedLices`) copies what it answers, and Claude's venue draft shows it (§28.5g).
+
+**A Lice where a bout has been fought is never deleted** (slice S4, ruling 1057 choice 3). Deleting
+a Lice sets its bouts' Lice to none (`matches.lice_id` is ON DELETE SET NULL) and removes it from
+the scoring logins given it (`event_staff_lice_assignments`, ON DELETE CASCADE). The owner,
+`LicesService.delete`, refuses a Lice with a fought bout, at every door: 409
+`lice_has_started_bouts`, in words with no id. "Fought" is `matches/fought-match.ts`'s rule
+(`started_at` set, or a status in `FOUGHT_STATUSES`); a voided bout blocks nothing. The probe and
+the count of what a delete reaches live in `lices/piste-bouts.ts`. The race, named: a bout started
+between the check and the delete loses its Lice. Removing a Venue from an Event
+(`setEventVenues`) is stricter: it deletes its Lices only when they have no bout at all.
+`LicesService.createMany` adds several Lices in one insert, after the Event's last one, behind the
+editor bar (Claude's `create_lices`); two adds at once can share sort orders (named there).
 
 **`events.event_kind` is `standard | test | club`** (migration `0162`). It is not cosmetic: a
 `test` Event is hidden from the public as a draft is, and left out of public listings. A `club`
@@ -8033,6 +8048,8 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 
 **Claude's own draft types** (slice S3, rulings 1049, 1050; migration `0331`). Beside the form's five types (`ORGANIZER_AI_DRAFT_TYPES`), Claude has its own list (`CLAUDE_DRAFT_TYPES`): `event_settings` (action `update_event`) and `event_status` (action `set_event_status`). The form never offers them and `ACTION_CONTRACT` is keyed by the form's types only, so the in-app model is never told of them; `createDraftFromAction` refuses them to any source but `mcp` (the chat's model could otherwise name them in its tool arguments). One map owns type ↔ kind (`ACTION_KIND_TO_DRAFT_TYPE`): the save and the draft check read it, so an edit of a draft's actions cannot put another kind into a draft. Every check of the two kinds lives in `organizer-ai-assistant/event-actions.ts`: the settings allow-list (name, dates, city, country, time zone, kind, photo mode; never status, archived, logo, AI cap or web address) through the Event edit's own schema (`updateEventSchema`, strict), the dates' order, and the status rule the Event page's switch uses (`eventStatusToggle` in `@myclash/types`: draft → published, published → draft, nothing else). An action stores the value each setting had when it was drafted (`before`); a publish stores whether it announces the Event (`announcesOnPublish` of its kind, and no `first_published_at` yet). An Event draft holds one action (`ONE_EVENT_ACTION`, the draft check). Apply reads the Event before its claim and again just before the write. Before the claim, a changed setting, status or announcement refuses with 409 `event_changed` ("The Event changed since this draft was shown. Ask for a new one."), and the rule or the dates with a 400; the draft stays open. At the write, after the claim, any of these is one refusal, 409 `event_changed`: "The Event changed while this draft was being applied; nothing was changed. Ask for a new draft." The draft is closed `failed`, and its one action never ran. It then writes through `updateEvent` (only the draft's settings), `publishEvent` or `unpublishEvent`. The words (`readable`) are the stored values, before → after, so the history still reads after a later change; a kind change between rated and unrated says the league rankings are recomputed.
 
+**Claude's piste and venue draft types** (slice S4, rulings 1049, 1050, 1057; migration `0332`). `CLAUDE_DRAFT_TYPES` gains four more, one per kind, so a draft of one kind never supersedes a draft of another: `lices_add` (action `create_lices`), `lice_rename` (`rename_lice`), `lice_delete` (`delete_lice`) and `venue_link` (`link_venue`). Each holds one action. Their checks, reads, Apply and words live in `organizer-ai-assistant/lice-actions.ts`, one entry per kind in `LICE_KINDS` (`delete_lice` in `lice-delete-action.ts`, `link_venue` in `venue-link-action.ts`, plugged in there). Before the claim, an action that no longer fits refuses with 409 `event_changed` when the Event is not as shown, else with the kind's own code (`lice_name_taken`, `lice_has_started_bouts`), which the page words; the draft stays open. After the claim any misfit is `event_changed` in Apply's words, and the draft closes `failed` with nothing written. §28.5g has the kinds.
+
 **A draft in words** (rulings 993, 995). Every draft the API answers (the list, `GET …/drafts/:draftId`, a create, an edit, and the chat conversation's proposals) carries `readable` beside the raw `proposedActions`. `readableDraftActions` (`organizer-ai-assistant/readable-draft.ts`) names each id: the Tournament's name, the Match's round code, the Lice's name, the start with the Event's zone, the Pool's number, the phase's type, the referee's and the role's names. It makes one read per kind of id for all the drafts of an answer, each scoped to the Event. An id the Event does not have (a Match deleted since, another Event's Tournament) reads as `{ missing: true }`, never as the id. A value that is not uuid-shaped (a model that passed `"matchId": "LSW-P2-M04"`) is never sent to the database, and reads as missing too: one such value in an `.in()` list fails the whole read (22P02), and the list would answer 500. The draft check (`validateActionShape`, through `checkIds`) refuses such a value in any id field, so the draft saves `failed` with a sentence that names the field, not the value; Apply checks again, so an older draft that holds one is refused before any read. The ids the check keeps are stored lower-cased, as the database answers them. A failed read throws; it never reads as missing. The type is `ReadableDraftAction` in `@myclash/types`, so the API, web-admin and Claude read one shape. Each draft also answers `applyStarted`: whether an Apply of it started.
 
 **The teams that break a team rule** (slice 7a, Calls 25 and 44; §5.2, "Team rules"). An open draft that generates the Pools or the bracket of a team Tournament with team rules carries `teamsBreakingRules`: the names of the teams that break a rule or miss data. `[]` means every team meets the rules. `null` means MyClash could not check them: the stored list cannot be read, or a read failed. A Tournament with no rule carries no key: an absent key is never read as "every team meets". A closed draft is not judged and carries no key. The flag blocks nothing. The assistant page and the chat's proposal card show it as one line (`organizer-ai-assistant/broken-teams.ts`).
@@ -8279,10 +8296,11 @@ delete photos it knows nothing of.
 
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
-This section describes what slices 1 to 4 and S1 to S3 built: sign-in, and a door with thirty-six
+This section describes what slices 1 to 4 and S1 to S4 built: sign-in, and a door with forty
 tools. Twenty-six read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview of §28.5c
-and the three help tools of §28.5e), and ten write: the apply of §28.5c, the four draft tools with
-`apply_draft` and `reject_draft` of §28.5d, and the three Event tools of §28.5f.
+and the three help tools of §28.5e), and fourteen write: the apply of §28.5c, the four draft tools
+with `apply_draft` and `reject_draft` of §28.5d, the three Event tools of §28.5f and the four
+piste and venue tools of §28.5g.
 
 ### 28.1 Addresses
 
@@ -8412,9 +8430,9 @@ Every refusal logs the host it would have sent the person to.
 - **Read-only (maintenance) mode lets the door through** (operator ruling 985). Every MCP call is a
   `POST`, a question included, so `read-only.interceptor.ts` passes the door's exact path
   (`/api/v1/mcp`, nothing beside it) without reading the switch. So the door itself never refuses
-  in maintenance, and each tool that writes asks the switch itself. Ten tools write:
+  in maintenance, and each tool that writes asks the switch itself. Fourteen tools write:
   `apply_referee_assignment` (§28.5c), the four draft tools with `apply_draft` and `reject_draft`
-  (§28.5d), and `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f). Each calls
+  (§28.5d), `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), and the four piste and venue tools (§28.5g). Each calls
   `assertNotReadOnly` first, as the sign-up doors under `auth/` do. It does so before it reads
   anything: apply before it opens its confirmation, a draft tool before it reads the Event. In
   maintenance it answers the maintenance refusal: "MyClash is in maintenance: nothing can change
@@ -8441,7 +8459,7 @@ read-only. Each calls a service that an existing route already calls, so it appl
 | `my_stats`             | career, per-weapon, referee and HEMA Ratings numbers                                               | `FightersService.getMyDashboard`                                                                                                               | none                  |
 | `my_fight_history`     | the newest completed bouts                                                                         | `FightersService.getMyDashboard`                                                                                                               | `limit` 1–10, def. 10 |
 | `my_workshops`         | Workshops taught (with session counts) and attended                                                | `MeEventsService`                                                                                                                              | none                  |
-| `event_info`           | an Event's dates, city, country, status and visible Tournaments                                    | `readableEventBySlug` (the Event), `EventsService.listTournaments`                                                                             | none                  |
+| `event_info`           | an Event's dates, city, country, status, pistes (names, S4) and visible Tournaments                | `readableEventBySlug` (the Event), `EventsService.listTournaments`, the `lices` read (names, in the board's order)                             | none                  |
 | `tournament_standings` | a Tournament's Pool tables and bracket rounds                                                      | `readableEventBySlug`, then `EventsService.getPublicTournamentStandings` (the Tournament gate); `PoolStandingsService` reads the tables        | none                  |
 | `event_schedule`       | an Event's public Matches, soonest first                                                           | `readableEventBySlug` (the Event), `ScheduleGridService`, `EventsService.listTournaments` (only with `tournament`), the `lices` read (names)   | `limit` 1–50, def. 20 |
 
@@ -8930,10 +8948,11 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the ten writing tools
-  (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`, `draft_event`,
-  `draft_event_settings` and `draft_event_status` (§28.5f; the last three are `DRAFT_ANNOTATIONS`
-  too).
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the fourteen writing
+  tools (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`,
+  `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), and `draft_pistes`,
+  `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g); the last seven are
+  `DRAFT_ANNOTATIONS` too.
 
 The races, named (`draft-gate.ts:11-18`):
 
@@ -8970,8 +8989,8 @@ The races, named (`draft-gate.ts:11-18`):
   `clientId` and `clientName` (`auditExtra`, the same option on `applyDraft` and `updateDraft`).
   The fixed fields come last, so an extra field cannot overwrite them. The page passes no extra:
   its rows are as before.
-- **Refusals are an allow-list.** `draft_closed`, `schedule_collision`, `event_changed` (§28.5f)
-  and the Publish button's `event_status_changed` (§5.5) pass in their own words at any time;
+- **Refusals are an allow-list.** `draft_closed`, `schedule_collision`, `event_changed` (§28.5f),
+  the Publish button's `event_status_changed` (§5.5), and `lice_name_taken` and `lice_has_started_bouts` (§28.5g) pass in their own words at any time;
   after the claim, each refuses before any write. The engine's `onClaimed` hook tells before the claim from after it.
   - Before the claim, a 400 passes ("MyClash cannot apply this draft: …") only when its words hold
     no uuid (`containsUuidShape`, `common/uuid-shape.ts`). It is mostly the draft's own check, but
@@ -9162,6 +9181,64 @@ in-app form never offers them, and the engine refuses them to any source but `mc
   `event_status_changed` and nothing is written; `apply_draft` passes its words. For the settings
   it is the last writer's, as two organisers saving the settings form at once
   (`event-actions.ts`'s header).
+
+### 28.5g Pistes and venues from Claude (S4)
+
+Marie tells Claude "add four pistes: Piste 1 to Piste 4, Piste 1 in red", later "rename Piste 4
+to Finals piste", "delete Piste 3" and "use our venue Gymnase Jean Moulin". Each is a draft in
+words with a confirmation (§28.5d), and nothing changes before her "yes" (rulings 1049, 1050,
+1057; design `docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S4). Code:
+`modules/mcp/tools/lice-drafts.ts` and `venue-drafts.ts`; the checks live in the draft engine
+(§26.4), `organizer-ai-assistant/lice-actions.ts`. `event_info` lists the Event's pistes by name,
+in the board's order (`sort_order`, then `id`), so Claude can name one (ruling 1057 choice 7). S4
+raised `MCP_SERVER_VERSION` to `1.12.0`.
+
+| Tool                 | Input (`event` is a slug)                                    | Saves                                                                               |
+| -------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| `draft_pistes`       | `event`, `pistes`: 1 to 50 of `{ name, color? }` (`#rrggbb`) | one `create_lices` (type `lices_add`)                                               |
+| `draft_piste_rename` | `event`, `piste` (its whole name), `name`                    | one `rename_lice` (type `lice_rename`): the piste, its name then, the new name      |
+| `draft_piste_delete` | `event`, `piste` (its whole name)                            | one `delete_lice` (type `lice_delete`): the piste, its name, `bouts`, `staffLogins` |
+| `draft_venue_link`   | `event`, `venue` (one of the club's venues, by name)         | one `link_venue` (type `venue_link`): the venue, its name, the pistes it copies     |
+
+- **One owner of a piste by name** (`lices/lice-by-name.ts`, review M2). Two names are one when
+  `fold(name.trim())` matches: case, accents and the spaces around them ignored. A piste is found
+  by its whole name, never a part of one; none lists the Event's pistes. The schedule draft uses
+  it too. Two pistes of one name made in MyClash are told apart by their venue ("Piste 1
+  (Gymnase Jean Moulin)", "Piste 1 (no venue)"); two of one name in one venue refuse, naming the
+  limit.
+- **Claude never makes two pistes of one name** (ruling 1057 choice 2, review M3). An add refuses
+  a name the Event has or one given twice; a rename refuses a name another piste has; a venue
+  link refuses copies named as a piste of the Event or as each other, naming them ("rename Piste
+  1 first"). MyClash's own forms are unchanged.
+- **The checks, as shown.** Each draft stores what it was shown: the names (`create_lices`), the
+  piste's name then (`rename_lice`, `delete_lice`), what a delete reaches (`delete_lice`: the
+  bouts neither voided nor fought, which lose their piste, and the scoring logins given it, which
+  lose it; review B1: a Workshop session has no piste), and the pistes a link copies
+  (`link_venue`). Apply reads the Event before its claim and again at the write. A piste gone,
+  another Event's or renamed, a count or a copy list changed, or a copy that now clashes is
+  `event_changed`. A name taken since is 409 `lice_name_taken` before the claim; a fought bout on
+  the piste is 409 `lice_has_started_bouts`, the owner's own refusal (§5.4bis). The page words
+  both codes in EN and FR (`applyFailureMessage`), and `apply_draft` passes them in their words
+  (`OUR_CONFLICTS`). An owner's 404 after a delete's or a link's claim (the piste or venue deleted since) names it by
+  its id, so Apply says it as `event_changed` instead. Their tools' refusals say a stored name only
+  through `plainText`, and the link's echoes what the person asked only when it holds no id.
+- **The tools refuse first.** `draft_piste_delete` refuses a piste with a fought bout in words
+  before any draft. `draft_venue_link` refuses a venue already linked when it has nothing left to
+  copy (review m4), and clashing copies by name. A rename or a delete takes one piste at a time:
+  a new draft of its kind replaces the one not applied (m2). The words of a rename and a delete
+  say that a piste screen open on the piste stops showing it: the public piste screen finds its
+  piste by the name in its address (m1).
+- **Ruling 1057's choices.** A link goes through `VenuesService.ensureEventVenueLinked`, which
+  adds one venue and never removes; the whole-set reconcile (`setEventVenues`) would delete the
+  pistes of a venue another save linked meanwhile (choice 1). What a link copies is the venues
+  module's one rule, `venueCopies`, which `seedLices` copies by (review m3). An add is one insert,
+  `LicesService.createMany`, at most 50 pistes, after the Event's last one (choice 6). Unlinking a
+  venue, and a piste's venue, area, place label or order, stay in MyClash.
+- **The races, named.** Two adds at once can share sort orders (`createMany`). A rename between
+  Apply's last check and the write is the last writer's. A bout started between Apply's check and
+  the owner's is refused by the owner; one started between the owner's check and its delete loses
+  its piste (`LicesService.delete`). A piste named as a copy, added between a link's last check
+  and its write, makes two pistes of one name, as two organisers saving at once would.
 
 ### 28.6 Connected apps
 
