@@ -9,6 +9,7 @@ import { OrganizerAIAssistantModule } from '../organizer-ai-assistant/organizer-
 import { PersonsModule } from '../persons/persons.module';
 import { PoolStandingsModule } from '../pool-standings/pool-standings.module';
 import { RefereesModule } from '../referees/referees.module';
+import { RulesetsModule } from '../rulesets/rulesets.module';
 import { ScheduleModule } from '../schedule/schedule.module';
 import { TournamentQueryModule } from '../tournament-query/tournament-query.module';
 import { ConnectedAppsController } from './connected-apps.controller';
@@ -32,6 +33,7 @@ import { ProtectedResourceController } from './protected-resource.controller';
     PersonsModule,
     PoolStandingsModule,
     RefereesModule,
+    RulesetsModule,
     ScheduleModule,
     TournamentQueryModule,
   ],

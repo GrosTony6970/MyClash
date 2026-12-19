@@ -25,6 +25,7 @@ import { OrganizerAIAssistantService } from '../organizer-ai-assistant/organizer
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { AssignmentBoardService } from '../referees/assignment-board.service';
 import { QualificationsService } from '../referees/qualifications.service';
+import { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import { ScheduleGridService } from '../schedule/schedule-grid.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
@@ -71,6 +72,7 @@ export class McpController {
     private readonly qualifications: QualificationsService,
     private readonly assistant: OrganizerAIAssistantService,
     private readonly placement: MatchPlacementService,
+    private readonly rulesets: SelectableRulesetsService,
     config: ConfigService,
   ) {
     // Derived once: the tools never read the environment. No secret, no key: a write preview
@@ -78,7 +80,7 @@ export class McpController {
     // it saves.
     const secret = config.get<string>('SUPABASE_JWT_SECRET');
     this.confirmKey = secret ? confirmationKey(secret) : null;
-    // Kept for the help tools to come (design S2); no tool reads it since the chat apply.
+    // The help tools answer the organiser guide's address from it (design S2).
     this.domain = config.get<string>('DOMAIN') ?? null;
   }
 
@@ -138,6 +140,7 @@ export class McpController {
       assistant: this.assistant,
       placement: this.placement,
       domain: this.domain,
+      rulesets: this.rulesets,
     };
   }
 

@@ -1,13 +1,12 @@
 import { Controller, Get, NotFoundException, Param, ParseUUIDPipe, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
-import { RulesetRegistry } from '@myclash/rulesets';
 import { SupabaseService } from '../supabase/supabase.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { Public } from '../../common/auth/public.decorator';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { SelectableRulesetsService } from './selectable-rulesets.service';
-import { toRulesetSummary, type RulesetSummary } from './ruleset-summary';
+import type { RulesetSummary } from './ruleset-summary';
 
 @ApiTags('rulesets')
 @Controller('rulesets')
@@ -16,7 +15,6 @@ export class RulesetsController {
     private readonly selectable: SelectableRulesetsService,
     private readonly supabase: SupabaseService,
     private readonly orgs: OrganizationsService,
-    private readonly registry: RulesetRegistry,
   ) {}
 
   /**
@@ -31,7 +29,7 @@ export class RulesetsController {
   @Get()
   @ApiOperation({ summary: 'List the coded (built-in) rulesets (public)' })
   list(): RulesetSummary[] {
-    return this.registry.latestOfEach().map((ruleset) => toRulesetSummary(ruleset, false));
+    return this.selectable.builtIns();
   }
 
   /**

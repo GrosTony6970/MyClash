@@ -41,6 +41,14 @@ export class SelectableRulesetsService {
   ) {}
 
   /**
+   * The coded built-ins, the latest version of each: the public `GET /rulesets`, the start of
+   * `listForOrganization`, and Claude's `list_rulesets` without an Event.
+   */
+  builtIns(): RulesetSummary[] {
+    return this.registry.latestOfEach().map((r) => toRulesetSummary(r, false));
+  }
+
+  /**
    * Coded built-ins plus every org-visible custom ruleset that resolves.
    *
    * Built-ins come from the registry rather than from their `is_system` mirror
@@ -53,11 +61,10 @@ export class SelectableRulesetsService {
     orgId: string,
     { withDrafts = false }: { withDrafts?: boolean } = {},
   ): Promise<RulesetSummary[]> {
-    const coded = this.registry.latestOfEach();
     // Every registered version, not only the offered ones: a database row named
     // like an older built-in resolves to that engine and must not be listed.
     const seen = new Set(this.registry.list().map((r) => `${r.code}@${r.version}`));
-    const summaries = coded.map((r) => toRulesetSummary(r, false));
+    const summaries = this.builtIns();
 
     for (const row of await this.candidateRows(orgId, withDrafts)) {
       const key = `${row.code}@${row.version}`;

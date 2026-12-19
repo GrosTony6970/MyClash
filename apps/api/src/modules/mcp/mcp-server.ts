@@ -12,6 +12,7 @@ import type { PublicScheduleService } from '../persons/public-schedule.service';
 import type { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import type { AssignmentBoardService } from '../referees/assignment-board.service';
 import type { QualificationsService } from '../referees/qualifications.service';
+import type { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import type { ScheduleGridService } from '../schedule/schedule-grid.service';
 import type { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
 import { registerChatApplyTools } from './tools/apply-draft';
@@ -60,8 +61,10 @@ export interface McpToolDeps extends EventAuthzDeps {
   assistant: OrganizerAIAssistantService;
   /** The one placement owner: a schedule draft's placements are checked by it, never written. */
   placement: MatchPlacementService;
-  /** `DOMAIN`; null when unset. No tool reads it since the chat apply (ruling 1045). */
+  /** `DOMAIN`; null when unset. The help tools answer the organiser guide's address from it. */
   domain: string | null;
+  /** The rulesets a Tournament may use, as the ruleset pickers list them (`list_rulesets`). */
+  rulesets: SelectableRulesetsService;
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */

@@ -22,6 +22,7 @@ import {
 import { z } from 'zod';
 import { formatChoices, tournamentFormatSchema } from '../../events/tournament-format';
 import { TEAM_FORMAT_REFUSAL } from '../../events/tournament-kind';
+import { guideOf } from './guide-address';
 
 /** `two-rounds-single` → `twoRoundsSingle`: a card's key among the format screen's words. */
 type CamelOf<S extends string> = S extends `${infer Head}-${infer Tail}`
@@ -36,8 +37,11 @@ const cardName = (id: FormatCardId): string =>
     id.replace(/-(\w)/g, (_, first: string) => first.toUpperCase()) as CamelOf<FormatCardId>
   ].title;
 
-/** Everything a format may hold, from the owners the save and the Format step read. */
-export function myclashFormats() {
+/**
+ * Everything a format may hold, from the owners the save and the Format step read, and the guide's
+ * formats page (left out with no `DOMAIN`).
+ */
+export function myclashFormats(domain: string | null) {
   return {
     cards: FORMAT_CARDS.map((card) => ({
       id: card.id,
@@ -52,6 +56,7 @@ export function myclashFormats() {
     ...formatChoices(),
     poolSize: { ...POOL_SIZES, default: POOL_TARGET_DEFAULT },
     bracketSizes: BRACKET_SIZE_CHOICES,
+    ...guideOf(domain, 'formats'),
   };
 }
 

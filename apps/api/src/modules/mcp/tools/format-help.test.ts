@@ -47,7 +47,7 @@ const BREAKS: Record<FormatRule, TournamentFormat> = {
 };
 
 describe('myclash_formats', () => {
-  const answer = myclashFormats();
+  const answer = myclashFormats('myclash.fr');
 
   it('lists the six cards from their owner, each with its name and whether a team runs it', () => {
     expect(
@@ -78,6 +78,14 @@ describe('myclash_formats', () => {
       waysBack: ['places', 'common', 'seats'],
     });
     expectNoRawIds(answer);
+  });
+
+  it("answers the guide's formats page, and leaves it out with no DOMAIN", () => {
+    expect(answer.guide).toEqual({
+      en: 'https://myclash.fr/en/guide/formats',
+      fr: 'https://myclash.fr/guide/formats',
+    });
+    expect(myclashFormats(null)).not.toHaveProperty('guide');
   });
 });
 

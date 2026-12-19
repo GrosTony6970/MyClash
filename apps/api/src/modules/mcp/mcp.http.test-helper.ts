@@ -28,6 +28,7 @@ import { OrganizerAIAssistantService } from '../organizer-ai-assistant/organizer
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { AssignmentBoardService } from '../referees/assignment-board.service';
 import { QualificationsService } from '../referees/qualifications.service';
+import { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import { ScheduleGridService } from '../schedule/schedule-grid.service';
 import { StaffJwtService } from '../staff/staff-jwt.service';
 import { verifyAccessTokenLocally } from '../supabase/access-token';
@@ -117,6 +118,7 @@ function doorProviders() {
       useValue: { createDraftFromAction, applyDraft, updateDraft },
     },
     { provide: MatchPlacementService, useValue: {} },
+    { provide: SelectableRulesetsService, useValue: {} },
     { provide: FightersService, useValue: { getMyDashboard } },
     { provide: MeEventsService, useValue: { listMyEvents, listOrganisedEvents, getUpcoming } },
   ];

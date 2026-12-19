@@ -116,12 +116,13 @@ need '^apps/api/src/modules/swiss/swiss-standings\.service\.ts$' @myclash/web-ad
 need '^packages/(rules/src/match-format|types/src/platform-role)\.ts$' @myclash/db
 # packages/ui's status-label.test.ts reads the migrations (ui does not depend on db).
 need '^packages/db/migrations/' @myclash/ui
-# Three API test files read another app's files or CI's: run those files alone.
+# Four API test files read another app's files or CI's: run those files alone.
 API_READERS=()
 needApi() { if has "$1"; then API_READERS+=("$2"); fi; }
 needApi '^apps/(web-public|web-staff|web-admin)/' src/common/routes/frontend-route-contract.test.ts
 needApi '^\.github/workflows/' src/modules/admin/ci-health/gates.drift.test.ts
 needApi '^apps/web-admin/public/csv-samples/' src/modules/persons/csv-import.service.test.ts
+needApi '^apps/web-marketing/src/content/guide/' src/modules/mcp/tools/guide-address.test.ts
 
 FILTERS=(); for t in "${TESTS[@]}"; do FILTERS+=("--filter=$t"); done
 [ "${#FILTERS[@]}" -gt 0 ] && selected_tests="$(pnpm turbo ls "${FILTERS[@]}" 2>/dev/null | sed -nE 's/^  (@[^ ]+) .*/\1/p')"

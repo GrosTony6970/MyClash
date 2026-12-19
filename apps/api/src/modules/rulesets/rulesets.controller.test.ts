@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { RulesetsController } from './rulesets.controller';
-import type { SelectableRulesetsService } from './selectable-rulesets.service';
+import { SelectableRulesetsService } from './selectable-rulesets.service';
 import { createRulesetRegistry } from './ruleset-registry';
 
 function makeController(overrides?: {
@@ -21,7 +21,10 @@ function makeController(overrides?: {
     getAuthUser: vi.fn().mockResolvedValue({ id: 'u1' }),
   };
   const assertOrgRole = overrides?.assertOrgRole ?? vi.fn().mockResolvedValue(undefined);
+  // The built-ins are the service's own (one owner of the catalog); it reads the registry only.
+  const catalog = new SelectableRulesetsService({} as never, {} as never, createRulesetRegistry());
   const selectable = {
+    builtIns: () => catalog.builtIns(),
     listForOrganization: vi.fn().mockResolvedValue([]),
     draftsOfferedTo: vi.fn().mockResolvedValue(false),
     ...overrides?.selectable,
@@ -32,7 +35,6 @@ function makeController(overrides?: {
     {
       assertOrgRole,
     } as never,
-    createRulesetRegistry(),
   );
   return { controller, selectable, assertOrgRole };
 }
