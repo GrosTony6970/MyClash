@@ -109,6 +109,7 @@ import {
 import { cardChangeLocked, tournamentClockOf } from './tournament-clock';
 import {
   hasRecordedResults,
+  PLANNING_STATUSES,
   tournamentDeleteForbidden,
   tournamentDeleteRefusal,
 } from './tournament-delete-rules';
@@ -4266,25 +4267,32 @@ export class EventsService {
     if (fetchErr) throw databaseFailed('the read of tournaments', fetchErr);
     if (!row) throw new NotFoundException(`Tournament ${tournamentId} not found`);
 
-    // Past planning, or a bout with a recorded result: the one predicate, which Claude's delete
-    // draft asks too (`tournament-delete-rules.ts`).
-    const status = (row as { status: string }).status;
-    const rule = await tournamentDeleteRefusal(this.supabase.service, { id: tournamentId, status });
-    if (rule) throw tournamentDeleteForbidden(rule);
-
+    // The admin bar first: a caller who is not an admin learns nothing of the Tournament's state.
     const event = await this.getEventById((row as { event_id: string }).event_id);
     await this.orgs.assertOrgRole(
       (event as { organization_id: string }).organization_id,
       userId,
       'admin',
     );
-    // One delete: the cascade takes the bouts and registrations whatever order its triggers fire in
-    // (0237).
-    const { error } = await this.supabase.service
+    // Past planning, or a bout with a recorded result: the one predicate, which Claude's delete
+    // draft asks too (`tournament-delete-rules.ts`).
+    const status = (row as { status: string }).status;
+    const rule = await tournamentDeleteRefusal(this.supabase.service, { id: tournamentId, status });
+    if (rule) throw tournamentDeleteForbidden(rule);
+
+    // One delete, from a planning status only: a Tournament started since the rule was asked is
+    // not deleted, and is refused by the same rule. The cascade takes the bouts and registrations
+    // whatever order its triggers fire in (0237). THE RACE, named and open: a bout that STARTS
+    // between `hasRecordedResults` and this delete is deleted with its exchanges; closing it needs
+    // a trigger or a database function that asks both in the delete's own statement.
+    const { data: deleted, error } = await this.supabase.service
       .from('tournaments')
       .delete()
-      .eq('id', tournamentId);
+      .eq('id', tournamentId)
+      .in('status', PLANNING_STATUSES)
+      .select('id');
     if (error) throw databaseFailed('the write of tournaments', error);
+    if ((deleted ?? []).length === 0) throw tournamentDeleteForbidden('tournament_started');
     return { id: tournamentId };
   }
 

@@ -9424,9 +9424,15 @@ registrations (every status, the waiting list and the withdrawn too), its teams 
   a rule now names it by `code` (`tournamentDeleteForbidden`; its words are unchanged, and the
   Tournaments page shows them): a Tournament or a bout that starts between Apply's last check and
   the owner's is said as the same coded 409, never "only admins", and nothing was written. The
-  race, named: a registration, a team or a bout that lands between Apply's count and the owner's
-  delete is deleted with the Tournament, without a word; nothing counts again in between. A
-  Tournament deleted in between is the owner's 404, "the Event changed".
+  owner asks the admin bar first, then its rule, so a caller who is not an admin never learns a
+  Tournament's status or that it has results; its delete writes only from a planning status
+  (`.in('status', PLANNING_STATUSES)`), and a delete that matched no row (the Tournament started
+  since its rule was asked) is the same 403 `tournament_started`. One window stays open: a bout
+  that STARTS between the owner's `hasRecordedResults` and its delete is deleted with its
+  exchanges; closing it needs a trigger or a database function, not this slice. The race, named:
+  a registration, a team or a bout that lands between Apply's count and the owner's delete is
+  deleted with the Tournament, without a word; nothing counts again in between. A Tournament
+  deleted in between is the owner's 404, "the Event changed".
 - **The words** (`readableDeleteTournament`, `tournament-namers.ts`; the page's
   `tournament-draft-parts.ts`): "Delete Sabre Open", then each count that is not 0, in its one or
   many words ("24 registrations are deleted with it", "1 team is deleted with it"; EN, FR).

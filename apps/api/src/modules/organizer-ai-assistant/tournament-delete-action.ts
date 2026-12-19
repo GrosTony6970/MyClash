@@ -136,7 +136,11 @@ function ruleOf(error: unknown): TournamentDeleteRule | null {
 /**
  * Apply's write, through the owner. The races: a bout that starts, or a Tournament that starts,
  * between Apply's last check and the owner's is the owner's 403 of its rule, before any write: it
- * is said as our coded 409, never as the admin bar's "only admins". A Registration (or a team, or
+ * is said as our coded 409, never as the admin bar's "only admins". The owner's delete writes only
+ * from a planning status, so a Tournament that starts between the owner's check and its delete is
+ * not deleted and is the same 403 (`tournament_started`). One window stays open: a bout that
+ * STARTS between the owner's `hasRecordedResults` and its delete is deleted with its exchanges;
+ * closing it needs a trigger or a database function, not this slice. A Registration (or a team, or
  * a bout) that lands between Apply's count and the owner's delete is deleted with the Tournament,
  * without a word: the delete is one statement, and nothing counts again in between. A Tournament
  * deleted in between is the owner's 404, which `applyRowAction` words as "the Event changed".

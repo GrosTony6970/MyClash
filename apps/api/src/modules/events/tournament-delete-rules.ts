@@ -16,6 +16,9 @@ export type TournamentDeleteRule = 'tournament_started' | 'tournament_has_result
 
 const PAST_PLANNING = ['running', 'completed', 'archived'];
 
+/** The statuses a Tournament is deleted from: the owner's delete is conditional on them. */
+export const PLANNING_STATUSES = ['draft', 'published'];
+
 /** The owner's words of each rule; the Tournaments page shows them. */
 const OWNER_WORDS: Record<TournamentDeleteRule, string> = {
   tournament_started:

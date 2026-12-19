@@ -1255,19 +1255,23 @@ describe('EventsService', () => {
   // ── deleteTournament lifecycle protection ─────────────────────────────────
   // Each 403 names its rule by `code` (S5c): Claude's delete draft says it as a 409 of its own,
   // never as the admin bar's "only admins" (`tournament-delete-action.ts`).
+  // The admin bar is asked first (`events.delete-tournament.test.ts`): the Event is read before
+  // the rule.
   const PAST_PLANNING = { status: 403, response: { code: 'tournament_started' } };
+  const lyonOpen = () =>
+    makeChain({ data: { id: 'event-1', organization_id: 'org-1' }, error: null });
 
   it('deleteTournament throws ForbiddenException when status is "running"', async () => {
     const tournamentChain = makeChain({
       data: { event_id: 'event-1', status: 'running' },
       error: null,
     });
-    fromMock.mockReturnValueOnce(tournamentChain);
+    fromMock.mockReturnValueOnce(tournamentChain).mockReturnValueOnce(lyonOpen());
 
     await expect(service.deleteTournament('tourn-1', 'user-1')).rejects.toMatchObject(
       PAST_PLANNING,
     );
-    expect(assertOrgRole).not.toHaveBeenCalled();
+    expect(assertOrgRole).toHaveBeenCalledWith('org-1', 'user-1', 'admin');
   });
 
   it('deleteTournament throws ForbiddenException when status is "completed"', async () => {
@@ -1275,7 +1279,7 @@ describe('EventsService', () => {
       data: { event_id: 'event-1', status: 'completed' },
       error: null,
     });
-    fromMock.mockReturnValueOnce(tournamentChain);
+    fromMock.mockReturnValueOnce(tournamentChain).mockReturnValueOnce(lyonOpen());
 
     await expect(service.deleteTournament('tourn-1', 'user-1')).rejects.toMatchObject(
       PAST_PLANNING,
@@ -1287,7 +1291,7 @@ describe('EventsService', () => {
       data: { event_id: 'event-1', status: 'archived' },
       error: null,
     });
-    fromMock.mockReturnValueOnce(tournamentChain);
+    fromMock.mockReturnValueOnce(tournamentChain).mockReturnValueOnce(lyonOpen());
 
     await expect(service.deleteTournament('tourn-1', 'user-1')).rejects.toMatchObject(
       PAST_PLANNING,
@@ -1307,6 +1311,7 @@ describe('EventsService', () => {
 
     fromMock
       .mockReturnValueOnce(tournamentChain)
+      .mockReturnValueOnce(lyonOpen())
       .mockReturnValueOnce(phasesChain)
       .mockReturnValueOnce(matchesChain);
 
@@ -1314,7 +1319,7 @@ describe('EventsService', () => {
       status: 403,
       response: { code: 'tournament_has_results' },
     });
-    expect(assertOrgRole).not.toHaveBeenCalled();
+    expect(assertOrgRole).toHaveBeenCalledWith('org-1', 'user-1', 'admin');
   });
 
   it('submits an unverified club review request for organizer-created clubs', async () => {
