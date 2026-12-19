@@ -18,6 +18,7 @@ import {
   listOrganisedEvents,
   rpc,
   useMcpDoor,
+  type ToolResultBody,
 } from './mcp.http.test-helper';
 
 useMcpDoor();
@@ -34,7 +35,7 @@ describe('the MCP door, over HTTP', () => {
       result: { serverInfo: { name: string; version: string } };
     };
     expect(body.result.serverInfo.name).toBe('myclash');
-    expect(body.result.serverInfo.version).toBe('1.9.0');
+    expect(body.result.serverInfo.version).toBe('1.10.0');
   });
 
   it('lists every tool, sorted', async () => {
@@ -44,6 +45,7 @@ describe('the MCP door, over HTTP', () => {
     expect(body.result.tools.map((t) => t.name).sort()).toEqual([
       'apply_draft',
       'apply_referee_assignment',
+      'check_format',
       'compare_clubs',
       'draft_bracket',
       'draft_match_schedule',
@@ -61,12 +63,14 @@ describe('the MCP door, over HTTP', () => {
       'get_ring_status',
       'get_schedule_status',
       'get_tournament_summary',
+      'list_rulesets',
       'my_events',
       'my_fight_history',
       'my_schedule',
       'my_stats',
       'my_upcoming',
       'my_workshops',
+      'myclash_formats',
       'preview_referee_assignment',
       'rank_fighters',
       'reject_draft',
@@ -104,6 +108,34 @@ describe('the MCP door, over HTTP', () => {
     const body = (await res.json()) as { result?: { isError?: boolean }; error?: unknown };
     expect(body.result?.isError === true || body.error !== undefined).toBe(true);
     expect(getMyDashboard).not.toHaveBeenCalled();
+  });
+
+  // S2: a format that breaks a rule passes the SDK's input check and gets its sentence; the SDK's
+  // check is the shape's alone, so it refuses only a wrong type.
+  it('answers check_format with the broken rule in words, and the SDK refuses a wrong type', async () => {
+    const format = {
+      start: 'pools',
+      poolRounds: 2,
+      cuts: [],
+      ranking: 'last-round',
+      ending: 'single_elim',
+      poolSize: 8,
+      bracketSize: 16,
+    };
+    const res = await rpc('tools/call', { name: 'check_format', arguments: { format } });
+    const body = (await res.json()) as ToolResultBody;
+    expect(body.result.isError).toBeUndefined();
+    expect(JSON.parse(body.result.content[0].text)).toEqual({
+      runs: false,
+      card: 'two-rounds-single',
+      issues: ['A Tournament of 2 pool rounds has 1 cuts.'],
+    });
+    const wrong = await rpc('tools/call', {
+      name: 'check_format',
+      arguments: { format: { ...format, poolRounds: 4 } },
+    });
+    const refused = (await wrong.json()) as { result?: { isError?: boolean }; error?: unknown };
+    expect(refused.result?.isError === true || refused.error !== undefined).toBe(true);
   });
 
   it('answers a refusal as an error result with its one sentence, not a success', async () => {

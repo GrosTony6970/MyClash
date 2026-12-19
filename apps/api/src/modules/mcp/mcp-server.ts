@@ -20,6 +20,7 @@ import { applyRefereeAssignment } from './tools/apply-referee-assignment';
 import { registerDraftTools } from './tools/draft-tools';
 import { eventInfo } from './tools/event-info';
 import { eventSchedule } from './tools/event-schedule';
+import { registerHelpTools } from './tools/help-tools';
 import { answer, confirmation, slug } from './tools/mcp-answer';
 import { previewRefereeAssignment } from './tools/preview-referee-assignment';
 import { registerOrganiserTools } from './tools/tournament-query';
@@ -68,7 +69,7 @@ export interface McpToolDeps extends EventAuthzDeps {
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */
-const MCP_SERVER_VERSION = '1.9.0';
+const MCP_SERVER_VERSION = '1.10.0';
 
 /**
  * One MCP server for one request (the door is stateless), with the caller already fixed: no tool
@@ -94,6 +95,7 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
   registerRefereeWriteTools(server, caller, deps);
   registerDraftTools(server, caller, deps);
   registerChatApplyTools(server, caller, deps);
+  registerHelpTools(server, caller, deps);
   return server;
 }
 

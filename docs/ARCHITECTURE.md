@@ -8805,7 +8805,7 @@ The calls made (the operator may overrule):
   history's own choice writes the address.
 - **W. No id leaves the MCP server.** The link of ruling 989 was the one exception; ruling 1045
   removed it. The tests check every answer for raw ids (`expectNoRawIds`). The controller still
-  reads `DOMAIN` (`deps.domain`) for the help tools of slice S2; no tool reads it today.
+  reads `DOMAIN` (`deps.domain`): the help tools answer the guide's address from it (§28.5e).
 - **X. Each tool refuses before it saves what Apply would refuse, so a "yes" never meets a
   draft Apply refuses at once.** After the gate:
   - `draft_tournament`: a slug the Event already has, hidden Tournaments included
@@ -8917,6 +8917,51 @@ The races, named (`draft-gate.ts:11-18`):
   to a rejected one refuses as closed, and the person asks again.
 - **Annotations:** `apply_draft` is `destructiveHint: true`, `reject_draft` `false`; both
   `readOnlyHint: false`, so read-only mode refuses them (ruling 985).
+
+### 28.5e The help tools (S2)
+
+An organiser asks Claude about MyClash itself: "can I run Pools of 8, then the top 4 of each Pool
+in a second round?", "which rulesets can I use at the Lyon Open?". Three read-only tools answer
+from the rules MyClash checks, so the answer cannot drift from the app (design
+`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S2, rulings 1047, 1050). Code:
+`modules/mcp/tools/help-tools.ts` registers them; `MCP_SERVER_VERSION` is `1.10.0`.
+
+| Tool              | Input                       | Answers                                                                                                                             | Owner                                                                                                               |
+| ----------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `myclash_formats` | none                        | the six format cards (id, English name, start, pool rounds, ending, `team`), starts, endings, the choices of a save, sizes, `guide` | `FORMAT_CARDS`, `TEAM_CARDS`, `POOL_SIZES`, `BRACKET_SIZE_CHOICES`; `formatChoices` (`events/tournament-format.ts`) |
+| `check_format`    | `format`, `team` (optional) | `runs`, `card` (or `custom`), `issues` in words                                                                                     | `tournamentFormatSchema` and `teamFormatIssue`                                                                      |
+| `list_rulesets`   | `event` (slug, optional)    | each ruleset's `code`, `version`, `label`, `custom`; `guide`                                                                        | `SelectableRulesetsService` (`builtIns`, `listForOrganization`)                                                     |
+
+The rules:
+
+- **No person, no Event bar for the format tools.** They read no database and answer any
+  signed-in person.
+- **A card's name is the Format step's English title**, read from the `organizer` messages by the
+  card's id (`two-rounds-single` → `twoRoundsSingle`), the keys `format-card-words.ts` reads.
+- **The choices come from the save's schema.** The pool rounds, the ranking cards, how Fighters go
+  on (`cutKinds`) and the Lower level's ways back are read off `tournamentFormatSchema`
+  (`formatChoices`), so a choice the save refuses is never offered.
+- **`check_format` runs the save's own schema.** `tournamentFormatSchema.safeParse` gives the cut
+  count's sentence and, through its refinement, each `formatIssues` rule in `RULE_MESSAGES`' words.
+  With `team`, the team rule adds `TEAM_FORMAT_REFUSAL` (`events/tournament-kind.ts`), the sentence
+  a save refuses with. The tool's input (`checkFormatInput`) is the schema's shape without the
+  refinement: a broken rule reaches the tool, which says it; a wrong type is the SDK's refusal, as
+  for every tool.
+- **`list_rulesets` without an Event** lists the built-ins, the latest version of each: the one
+  owner `builtIns`, which `GET /rulesets` and `listForOrganization` also read. **With an Event**:
+  the Event through the public Event gate (a hidden one is unknown), then the bar of
+  `GET /rulesets/for-event/:eventId`, an admin of the Event's club (`assertCanManageEvent`, role
+  `admin`). Below it, one sentence: "Only the organisation's admins can see the rulesets of
+  (Event)." Only a `ForbiddenException` is that refusal; a failed read is the generic failure. Then
+  `listForOrganization`, with the platform drafts `draftsOfferedTo` offers, as the route. No id
+  leaves: a custom ruleset's id is in its metadata, which the tool drops.
+- **The guide is an address, not its text.** The organiser guide lives in the marketing site, so
+  the API does not read it. `guideOf` (`tools/guide-address.ts`) answers
+  `https://${DOMAIN}/guide/<page>` (French, the site's root) and `https://${DOMAIN}/en/guide/<page>`,
+  no trailing slash (`trailingSlash: 'never'`). With no `DOMAIN` the `guide` key is left out and
+  the tool still answers. `guide-address.test.ts` pins each named page (`formats`, `rulesets`) to
+  its two files under `apps/web-marketing/src/content/guide/`; `gates-select.sh` lists it as a
+  reader of that folder.
 
 ### 28.6 Connected apps
 
