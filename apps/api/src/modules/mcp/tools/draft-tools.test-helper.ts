@@ -56,6 +56,10 @@ export const world = {
   readOnly: false,
   eventStatus: 'published',
   timezone: 'Europe/Paris',
+  /** FAL 2026's kind, photo mode and first publish (the Event settings and status drafts, S3). */
+  eventKind: 'real',
+  photoMode: 'off',
+  firstPublishedAt: null as string | null,
   /** Longsword Open's `entrant_kind`; the other Event's Tournament is individual. */
   entrantKind: 'individual' as unknown,
   /** Longsword Open's format (0313): null, one pool round. */
@@ -80,7 +84,9 @@ const eventRow = (over: SupabaseRow): SupabaseRow => ({
   timezone: 'Europe/Paris',
   city: 'Lyon',
   country: 'FR',
-  event_kind: 'real',
+  event_kind: world.eventKind,
+  photo_mode: world.photoMode,
+  first_published_at: world.firstPublishedAt,
   ...over,
 });
 
@@ -184,6 +190,9 @@ export function resetWorld(): void {
     readOnly: false,
     eventStatus: 'published',
     timezone: 'Europe/Paris',
+    eventKind: 'real',
+    photoMode: 'off',
+    firstPublishedAt: null,
     entrantKind: 'individual',
     formatJson: null,
     phases: [],

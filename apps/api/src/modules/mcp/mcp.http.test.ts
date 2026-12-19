@@ -49,6 +49,7 @@ describe('the MCP door, over HTTP', () => {
       'compare_clubs',
       'draft_bracket',
       'draft_event',
+      'draft_event_settings',
       'draft_match_schedule',
       'draft_pools',
       'draft_tournament',
