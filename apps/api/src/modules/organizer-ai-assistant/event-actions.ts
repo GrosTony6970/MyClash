@@ -1,18 +1,21 @@
 /**
  * event-actions.ts — the Event's own draft actions, Claude's only (slice S3; rulings 1049, 1050;
  * design §4b). Marie tells Claude "move the Lyon Open to the 20th" or "publish it". The draft
- * holds one action: `update_event` (draft type `event_settings`) or `set_event_status`
- * (`event_status`). Every check of these two kinds lives here (review M1). The draft engine asks
- * them at the save, at an edit of the draft's actions (the PATCH), before Apply's claim, and again
- * just before Apply's write; the MCP tools build their actions and ask their refusals here too.
+ * holds one action (`ONE_EVENT_ACTION`): `update_event` (draft type `event_settings`) or
+ * `set_event_status` (`event_status`). Every check of these two kinds lives here (review M1). The
+ * draft engine asks them at the save, at an edit of the draft's actions (the PATCH), before Apply's
+ * claim, and again just before Apply's write; the MCP tools build their actions and ask their
+ * refusals here too.
  *
  * An action stores what it changes and, beside it, the value of each such setting when it was
  * drafted (`before`, review M3): "13 Feb → 20 Feb". The history shows those stored values, so it
  * still reads after a later change of the Event. Apply refuses before it writes when the Event no
- * longer holds a stored `before` ("The Event changed since this was shown. Show it again."), and a
- * status draft also when the announcement it promised changed (the Event's kind, or a publish in
- * between). The status rule is the Event page's switch (`eventStatusToggle`, review B1): Apply
- * refuses a status draft whose Event has started or ended since it was drafted.
+ * longer holds a stored `before`, and a status draft also when the announcement it promised changed
+ * (the Event's kind, or a publish in between): 409 `event_changed`. The status rule is the Event
+ * page's switch (`eventStatusToggle`, review B1): Apply refuses a status draft whose Event has
+ * started or ended since it was drafted. Before the claim the draft stays open; after it, at the
+ * write, any misfit is the claimed refusal (`EVENT_CHANGED_IN_APPLY`): the draft is closed failed,
+ * and nothing was written, because its one action is the one refused.
  *
  * The race, named: between Apply's read of the Event and the owner's write (`updateEvent`,
  * `publishEvent`, `unpublishEvent`), another save can land. Publish and Unpublish write only from
@@ -29,15 +32,15 @@ import {
   PHOTO_MODES,
   type EventSettingsField,
   type ReadableDraftAction,
+  type ReadableUnknown,
 } from '@myclash/types';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 import { containsUuidShape } from '../../common/uuid-shape';
 import { END_BEFORE_START } from '../events/date-window';
 import { updateEventSchema } from '../events/dto/events.dto';
 import type { EventsService } from '../events/events.service';
-import { draftClosed } from './draft-closed';
 
 type Action = Record<string, unknown>;
 
@@ -92,7 +95,18 @@ export const eventSettingsSchema = updateEventSchema
   } satisfies Record<EventSettingsField, true>)
   .strict();
 
-export const EVENT_CHANGED = 'The Event changed since this was shown. Show it again.';
+/** Before Apply's claim: the draft stays open, and asking again makes one that fits. */
+export const EVENT_CHANGED = 'The Event changed since this draft was shown. Ask for a new one.';
+
+/** After the claim, at the write: the draft is closed failed, and its one action never ran. */
+export const EVENT_CHANGED_IN_APPLY =
+  'The Event changed while this draft was being applied; nothing was changed. Ask for a new draft.';
+
+/** An Event draft holds one action, so an Apply refused at its write has written nothing. */
+export const ONE_EVENT_ACTION = 'An Event draft holds one action';
+
+/** The Event is not as the draft was shown: `event_changed`, which the page and Claude read. */
+const eventChanged = (message: string) => new ConflictException({ code: 'event_changed', message });
 
 /** The status rule's words (`eventStatusToggle`): what a status draft may do. */
 export const EVENT_STATUS_RULE =
@@ -228,11 +242,16 @@ export function eventActionMisfit(
   return null;
 }
 
-/** `eventActionMisfit` as Apply's refusal: `draft_closed` when not as shown, else a 400. */
-function assertEventActionFits(now: EventNow, action: Action): void {
+/**
+ * `eventActionMisfit` as Apply's refusal. Before the claim: `event_changed` when not as shown, else
+ * the rule's 400; the draft stays open. After it (`claimed`): one refusal for either, as the Event
+ * changed between the two reads.
+ */
+function assertEventActionFits(now: EventNow, action: Action, claimed: boolean): void {
   const misfit = eventActionMisfit(now, action);
   if (!misfit) return;
-  if ('changed' in misfit) throw draftClosed(EVENT_CHANGED);
+  if (claimed) throw eventChanged(EVENT_CHANGED_IN_APPLY);
+  if ('changed' in misfit) throw eventChanged(EVENT_CHANGED);
   throw new BadRequestException(misfit.rule);
 }
 
@@ -249,13 +268,14 @@ export async function assertEventDraftFits(
   const ours = actions.filter((action) => isEventActionKind(action['kind']));
   if (ours.length === 0) return;
   const now = await readEventNow(db, eventId);
-  for (const action of ours) assertEventActionFits(now, action);
+  for (const action of ours) assertEventActionFits(now, action, false);
 }
 
 /**
- * Apply's write of one Event action, after the Event is read and checked again: the settings
- * through `updateEvent` with only the draft's settings, the status through `publishEvent` (its
- * first-publish announcement) or `unpublishEvent`. Each owner asks the admin bar itself.
+ * Apply's write of one Event action, after its claim, once the Event is read and checked again:
+ * the settings through `updateEvent` with only the draft's settings, the status through
+ * `publishEvent` (its first-publish announcement) or `unpublishEvent`. Each owner asks the admin
+ * bar itself.
  */
 export async function applyEventAction(
   db: SupabaseClient,
@@ -264,7 +284,7 @@ export async function applyEventAction(
   actorUserId: string,
   action: Action,
 ) {
-  assertEventActionFits(await readEventNow(db, eventId), action);
+  assertEventActionFits(await readEventNow(db, eventId), action, true);
   if (action['kind'] === 'update_event') {
     const settings = eventSettingsSchema.parse(action['changes']);
     return events.updateEvent(eventId, settings, actorUserId);
@@ -274,13 +294,19 @@ export async function applyEventAction(
     : events.unpublishEvent(eventId, actorUserId);
 }
 
-/** A stored value as the words show it: a kind or a photo mode only when MyClash knows it. */
-function shownValue(field: EventSettingsField, value: unknown): string | null {
-  if (typeof value !== 'string' || value.length === 0 || containsUuidShape(value)) return null;
+const UNKNOWN: ReadableUnknown = { unknown: true };
+
+/**
+ * A stored value as the words show it: null for no value (a city cleared), a kind or a photo mode
+ * only when MyClash knows it, and `UNKNOWN` for any value it cannot word (not text, a raw id).
+ */
+function shownValue(field: EventSettingsField, value: unknown): string | null | ReadableUnknown {
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string' || containsUuidShape(value)) return UNKNOWN;
   if (field === 'eventKind')
-    return (EVENT_KINDS as readonly string[]).includes(value) ? value : null;
+    return (EVENT_KINDS as readonly string[]).includes(value) ? value : UNKNOWN;
   if (field === 'photoMode')
-    return (PHOTO_MODES as readonly string[]).includes(value) ? value : null;
+    return (PHOTO_MODES as readonly string[]).includes(value) ? value : UNKNOWN;
   return value;
 }
 

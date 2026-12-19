@@ -43,8 +43,10 @@ export function discardFailureMessage(
  * A bracket draft bigger than the field is refused as on the bracket page
  * (`bracketSizeRefusal`, ruling 1373), and a bracket or Pools draft its form
  * refuses by `bracket_draft_invalid` or `pools_draft_invalid` with its field
- * (`draftFormRefusal`). A status draft of Claude's whose Event started as it was
- * published is refused as the Publish button is (`eventStatusRefusal`).
+ * (`draftFormRefusal`). An Event draft of Claude's whose Event is not as shown
+ * is refused with `event_changed`, and nothing is changed. A status draft whose
+ * Event started as it was published is refused as the Publish button is
+ * (`eventStatusRefusal`).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -61,6 +63,9 @@ export function applyFailureMessage(
   }
   if (failureCode(failure) === 'schedule_collision') {
     return t('organizer.aiAssistant.scheduleCollision');
+  }
+  if (failureCode(failure) === 'event_changed') {
+    return t('organizer.aiAssistant.eventChanged');
   }
   return rejectFailureMessage(failure, t, fallback);
 }

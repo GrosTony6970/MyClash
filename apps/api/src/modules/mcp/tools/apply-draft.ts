@@ -42,11 +42,17 @@ const STALE: McpRefusal = {
 };
 
 /**
- * The conflicts that pass in their own words, with no id, at any time: the draft engine's two, and
- * the Publish button's status changed under a status draft (`event-status-switch.ts`), which
- * refuses before it writes.
+ * The conflicts that pass in their own words, with no id, at any time: the draft engine's three
+ * (`event_changed` is an Event draft whose Event is not as shown, `event-actions.ts`), and the
+ * Publish button's status changed under a status draft (`event-status-switch.ts`). Each after the
+ * claim refuses before any write.
  */
-const OUR_CONFLICTS = new Set(['draft_closed', 'schedule_collision', 'event_status_changed']);
+const OUR_CONFLICTS = new Set([
+  'draft_closed',
+  'schedule_collision',
+  'event_changed',
+  'event_status_changed',
+]);
 
 function ourConflict(error: unknown): McpRefusal | null {
   if (!(error instanceof ConflictException)) return null;

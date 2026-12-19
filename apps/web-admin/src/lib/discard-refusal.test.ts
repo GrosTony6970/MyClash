@@ -93,6 +93,20 @@ describe('a closed draft (rulings 994, 997)', () => {
   });
 });
 
+/** An Event draft of Claude's whose Event changed since it was shown: its own code, not closed. */
+describe('an Event draft whose Event changed, at Apply', () => {
+  it('says so in words, never "already applied"', () => {
+    const changed = refused(409, 'event_changed');
+    expect(applyFailureMessage(changed, t, 'fallback')).toBe('organizer.aiAssistant.eventChanged');
+    expect(en.organizer.aiAssistant.eventChanged).toBe(
+      'The Event changed since this draft was shown. Nothing was changed: ask for a new draft.',
+    );
+    expect(fr.organizer.aiAssistant.eventChanged).toBe(
+      "L'événement a changé depuis l'affichage de ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon.",
+    );
+  });
+});
+
 describe('a schedule draft that collides at Apply', () => {
   it('says so in words, not in the API’s sentence, which names a bout by id', () => {
     expect(applyFailureMessage(refused(409, 'schedule_collision'), t, 'fallback')).toBe(

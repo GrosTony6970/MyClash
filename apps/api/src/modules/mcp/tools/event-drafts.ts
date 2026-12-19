@@ -143,8 +143,8 @@ export function registerEventDrafts(server: McpServer, caller: McpCaller, deps: 
     'draft_event_settings',
     {
       description:
-        "Draft a change of an Event's settings (`event` is its web address): any of `name`, " +
-        '`startDate` and `endDate` (YYYY-MM-DD), `city` and `country` (two capital letters, ' +
+        "Draft a change of an Event's settings (`event` is its web address): one or more of " +
+        '`name`, `startDate` and `endDate` (YYYY-MM-DD), `city` and `country` (two capital letters, ' +
         'e.g. FR; null clears either), `timezone` (an IANA name), `kind` (standard, club: ' +
         'unrated, or test: hidden and unrated) and `photoMode` (off, live, or approve: each ' +
         "photo approved first). Give only what changes. Never the Event's status (that is " +

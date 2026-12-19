@@ -7,7 +7,13 @@ import {
   type SupabaseRow,
 } from '../../common/testing/supabase-chain';
 import { END_BEFORE_START } from '../events/date-window';
-import { EVENT_NOW_SELECT, EVENT_STATUS_RULE } from './event-actions';
+import {
+  EVENT_CHANGED,
+  EVENT_CHANGED_IN_APPLY,
+  EVENT_NOW_SELECT,
+  EVENT_STATUS_RULE,
+  ONE_EVENT_ACTION,
+} from './event-actions';
 import {
   MATCH_1,
   LICE_1,
@@ -32,12 +38,8 @@ import {
 const EVENT = 'event-1';
 const DRAFTS = 'organizer_ai_assistant_drafts';
 const NOW = '2026-12-19T10:00:00.000Z';
-const CHANGED = {
-  response: {
-    code: 'draft_closed',
-    message: 'The Event changed since this was shown. Show it again.',
-  },
-};
+const CHANGED = { response: { code: 'event_changed', message: EVENT_CHANGED } };
+const CHANGED_IN_APPLY = { response: { code: 'event_changed', message: EVENT_CHANGED_IN_APPLY } };
 
 /** The Lyon Open as the Event read finds it: a draft standard Event, never published. */
 const LYON: SupabaseRow = {
@@ -281,12 +283,56 @@ describe("Apply of Claude's Event drafts", () => {
       end_date: '2027-03-02',
     });
 
-    await expect(service().applyDraft(EVENT, 'draft-1', 'user-1')).rejects.toMatchObject(CHANGED);
+    await expect(service().applyDraft(EVENT, 'draft-1', 'user-1')).rejects.toMatchObject(
+      CHANGED_IN_APPLY,
+    );
 
     expect(mockUpdateEvent).not.toHaveBeenCalled();
     const [claim, failed] = writesTo(rest, DRAFTS);
     expect(claim?.row).toMatchObject({ status: 'applied' });
     expect(failed?.row).toMatchObject({ status: 'failed' });
+  });
+
+  it('refuses at the write, in the same words, an Event that started after the first check', async () => {
+    const { rest } = seeded([draftRow('event_status', [PUBLISH])], LYON, {
+      ...LYON,
+      status: 'running',
+    });
+
+    await expect(service().applyDraft(EVENT, 'draft-1', 'user-1')).rejects.toMatchObject(
+      CHANGED_IN_APPLY,
+    );
+
+    expect(mockPublishEvent).not.toHaveBeenCalled();
+    expect(writesTo(rest, DRAFTS).map((write) => write.row)).toEqual([
+      expect.objectContaining({ status: 'applied' }),
+      expect.objectContaining({ status: 'failed' }),
+    ]);
+  });
+
+  it('says each refusal in true words: open before the claim, closed and untouched after', () => {
+    expect(EVENT_CHANGED).toBe('The Event changed since this draft was shown. Ask for a new one.');
+    expect(EVENT_CHANGED_IN_APPLY).toBe(
+      'The Event changed while this draft was being applied; nothing was changed. Ask for a new draft.',
+    );
+  });
+
+  // "Nothing was changed" holds because the draft's one action is the one refused at its write.
+  it('refuses a second Event action, at an edit and at Apply before the claim', async () => {
+    const { rest } = seeded([draftRow('event_settings', [])]);
+    await service().updateDraft(EVENT, 'draft-1', 'user-1', { proposedActions: [MOVE, MOVE] });
+    const [edit] = writesTo(rest, DRAFTS);
+    expect(edit?.row).toMatchObject({ status: 'failed' });
+    expect(
+      (edit?.row as { validation_state: { errors: string[] } }).validation_state.errors,
+    ).toContain(ONE_EVENT_ACTION);
+
+    const two = seeded([draftRow('event_settings', [MOVE, MOVE])]);
+    await expect(service().applyDraft(EVENT, 'draft-1', 'user-1')).rejects.toThrow(
+      ONE_EVENT_ACTION,
+    );
+    expect(two.rest.writes).toEqual([]);
+    expect(mockUpdateEvent).not.toHaveBeenCalled();
   });
 
   it('publishes through the Event writer, with its first-publish announcement', async () => {

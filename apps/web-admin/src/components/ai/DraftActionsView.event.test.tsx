@@ -34,7 +34,7 @@ describe("DraftActionsView, Claude's Event drafts", () => {
     const html = lines('en', SETTINGS);
     expect(html).toContain('Change the Event&#x27;s settings');
     expect(html).toContain('first day: 13 Feb 2027 → 20 Feb 2027');
-    expect(html).toContain('city: Lyon → none');
+    expect(html).toContain('city: Lyon → —');
     expect(html).toContain('kind: Standard event → Club event');
     expect(html).toContain('photos: Off → Live');
     expect(html).toContain('league rankings will be recomputed');
@@ -43,9 +43,25 @@ describe("DraftActionsView, Claude's Event drafts", () => {
   it('words them in FR', () => {
     const html = lines('fr', SETTINGS);
     expect(html).toContain('premier jour : 13 févr. 2027 → 20 févr. 2027');
-    expect(html).toContain('ville : Lyon → aucun');
+    expect(html).toContain('ville : Lyon → —');
     expect(html).toContain('type : Événement standard → Événement de club');
     expect(html).toContain('les classements de ligue seront recalculés');
+  });
+
+  it('words a value the API could not word as unknown, never as no value', () => {
+    const unknown: ReadableDraftAction[] = [
+      {
+        kind: 'update_event',
+        changes: [
+          { field: 'country', before: { unknown: true }, after: null },
+          { field: 'photoMode', before: 'off', after: { unknown: true } },
+        ],
+        recomputesLeagues: false,
+      },
+    ];
+    expect(lines('en', unknown)).toContain('country: (unknown) → —');
+    expect(lines('en', unknown)).toContain('photos: Off → (unknown)');
+    expect(lines('fr', unknown)).toContain('pays : (inconnu) → —');
   });
 
   it('says nothing of leagues when the kind stays rated or unrated', () => {

@@ -30,6 +30,7 @@ import {
   assertEventDraftFits,
   eventActionFaults,
   isEventActionKind,
+  ONE_EVENT_ACTION,
 } from './event-actions';
 import { assertMatchesBelongToEvent, assertTournamentsBelongToEvent } from '../events/in-event';
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
@@ -915,13 +916,15 @@ export class OrganizerAIAssistantService {
 
   /**
    * The draft check: every action of the draft's one kind (`ACTION_KIND_TO_DRAFT_TYPE`), and each
-   * action's shape. An edit of the actions (the PATCH) runs it too, so it cannot put another kind
-   * into a draft, nor an Event setting the kind does not allow.
+   * action's shape; Claude's Event drafts hold one action. An edit of the actions (the PATCH) runs
+   * it too, so it cannot put another kind into a draft, nor an Event setting the kind does not
+   * allow, nor a second Event action.
    */
   private validateActions(draftType: AssistantDraftType, actions: Array<Record<string, unknown>>) {
     const errors: string[] = [];
     const warnings: string[] = [];
     if (!Array.isArray(actions) || actions.length === 0) errors.push('Draft must contain actions');
+    if (isClaudeDraftType(draftType) && actions.length > 1) errors.push(ONE_EVENT_ACTION);
 
     for (const action of actions) {
       if (draftTypeHolding(action['kind']) !== draftType) errors.push(ONLY_KIND[draftType]);

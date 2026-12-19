@@ -126,14 +126,18 @@ function actionParts(action: ReadableDraftAction, t: Translator, bcp47: string):
 /** An Event's day (`YYYY-MM-DD`): a calendar day, the same in every zone. */
 const DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
 
-/** One stored setting's value in words: a day, a kind, a photo mode, or as stored. */
+/**
+ * One stored setting's value in words: a day, a kind, a photo mode, or as stored. No value is a
+ * dash, whatever the setting; a value the API could not word is "(unknown)", never that dash.
+ */
 function eventValue(
   field: ReadableEventChange['field'],
-  value: string | null,
+  value: ReadableEventChange['before'],
   t: Translator,
   bcp47: string,
 ): string {
   if (value === null) return t('organizer.aiAssistant.readable.eventValueNone');
+  if (typeof value !== 'string') return t('organizer.aiAssistant.readable.eventValueUnknown');
   if (field === 'startDate' || field === 'endDate') {
     return formatInZone(value, 'UTC', DAY, bcp47) || value;
   }

@@ -46,6 +46,7 @@ export type {
   ReadableName,
   ReadablePhase,
   ReadablePool,
+  ReadableUnknown,
 } from './readable-draft';
 export * from './persons';
 export * from './platform-role';

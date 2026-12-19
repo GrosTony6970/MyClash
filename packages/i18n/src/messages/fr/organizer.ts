@@ -2083,6 +2083,8 @@ export const organizer = {
       'Ce brouillon est déjà appliqué, appliqué en partie ou rejeté, peut-être dans un autre onglet. Il ne peut plus changer.',
     scheduleCollision:
       "Un combat de ce brouillon chevauche un autre combat sur sa piste. Rien n'a été déplacé.",
+    eventChanged:
+      "L'événement a changé depuis l'affichage de ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon.",
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',
@@ -2159,7 +2161,8 @@ export const organizer = {
       assign: 'Affecter {referee} comme {role}',
       eventSettings: "Modifier les réglages de l'événement",
       eventChange: '{field} : {before} → {after}',
-      eventValueNone: 'aucun',
+      eventValueNone: '—',
+      eventValueUnknown: '(inconnu)',
       eventFields: {
         name: 'nom',
         startDate: 'premier jour',

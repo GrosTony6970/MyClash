@@ -184,6 +184,20 @@ describe('apply_draft refuses', () => {
     expect(await said('apply_draft', sealDraft())).toBe(message);
   });
 
+  it('an Event draft whose Event changed since it was shown, in the engine’s words', async () => {
+    const message = 'The Event changed since this draft was shown. Ask for a new one.';
+    engineApply.mockRejectedValue(conflict('event_changed', message));
+    expect(await said('apply_draft', sealDraft())).toBe(message);
+  });
+
+  // The engine refuses an Event draft's one action before it writes: "nothing was changed" is true.
+  it('an Event draft whose Event changed during the Apply, in the engine’s words', async () => {
+    const message =
+      'The Event changed while this draft was being applied; nothing was changed. Ask for a new draft.';
+    failsAfterClaim(conflict('event_changed', message));
+    expect(await said('apply_draft', sealDraft())).toBe(message);
+  });
+
   // The Publish button refuses before it writes, so its words are true after the claim too.
   it('a status draft whose Event started as it was published, in the button’s words', async () => {
     const message = 'This Event is running now: it cannot be published from here.';

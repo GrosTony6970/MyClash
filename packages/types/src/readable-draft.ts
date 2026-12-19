@@ -42,14 +42,22 @@ export type EventSettingsField =
   'name' | 'startDate' | 'endDate' | 'city' | 'country' | 'timezone' | 'eventKind' | 'photoMode';
 
 /**
+ * A stored value the words cannot say: not text, a raw id, or a kind or a photo mode MyClash does
+ * not know. Never the value itself, and never read as "no value".
+ */
+export interface ReadableUnknown {
+  unknown: true;
+}
+
+/**
  * One setting a draft changes: its value when the draft was made, and the new one, as stored in
  * the draft. A history entry reads the same after a later change of the Event. A day is
  * `YYYY-MM-DD`, a kind and a photo mode their code; null is no value (a city cleared).
  */
 export interface ReadableEventChange {
   field: EventSettingsField;
-  before: string | null;
-  after: string | null;
+  before: string | null | ReadableUnknown;
+  after: string | null | ReadableUnknown;
 }
 
 /**

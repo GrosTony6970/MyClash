@@ -2090,6 +2090,8 @@ export const organizer = {
       'This draft is already applied, partly applied or rejected, perhaps in another tab. It cannot change any more.',
     scheduleCollision:
       'A bout in this draft overlaps another bout on its piste. Nothing was moved.',
+    eventChanged:
+      'The Event changed since this draft was shown. Nothing was changed: ask for a new draft.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',
@@ -2166,7 +2168,8 @@ export const organizer = {
       assign: 'Assign {referee} as {role}',
       eventSettings: "Change the Event's settings",
       eventChange: '{field}: {before} → {after}',
-      eventValueNone: 'none',
+      eventValueNone: '—',
+      eventValueUnknown: '(unknown)',
       eventFields: {
         name: 'name',
         startDate: 'first day',

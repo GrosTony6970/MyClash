@@ -258,14 +258,30 @@ describe('the words of an Event draft (the history reads what the draft stored)'
       },
       before: { eventKind: 'standard', name: 'Lyon Open', status: 'draft' },
     };
+    // Unknown, never "no value": a city cleared reads null, these do not.
     expect(readableEventSettings(action)).toEqual({
       kind: 'update_event',
       changes: [
-        { field: 'name', before: 'Lyon Open', after: null },
-        { field: 'eventKind', before: 'standard', after: null },
+        { field: 'name', before: 'Lyon Open', after: { unknown: true } },
+        { field: 'eventKind', before: 'standard', after: { unknown: true } },
       ],
       // An unknown kind reads as standard (`asEventKind`, fail visible): no league change.
       recomputesLeagues: false,
+    });
+  });
+
+  it('reads a value of no text, or a before it lost, as unknown; a cleared one as none', () => {
+    const action = {
+      kind: 'update_event',
+      changes: { city: null, country: 42, photoMode: 'drone' },
+      before: { city: 'Lyon', photoMode: 'off' },
+    };
+    expect(readableEventSettings(action)).toMatchObject({
+      changes: [
+        { field: 'city', before: 'Lyon', after: null },
+        { field: 'country', before: { unknown: true }, after: { unknown: true } },
+        { field: 'photoMode', before: 'off', after: { unknown: true } },
+      ],
     });
   });
 
