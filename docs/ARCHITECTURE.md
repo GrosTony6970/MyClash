@@ -1782,7 +1782,8 @@ plain delete (`DELETE registrations/:id`, unticking a Tournament on the person's
 Fighter that a bout names on either side, with a 409 `registration_has_bouts` that names the two ways
 out (ruling 1051): "Unassign from" (`POST registrations/:id/force-delete`), which deletes the unplayed
 bouts and refuses while a played one stands, or a withdrawal. A bout made between that read and the
-delete fails the delete on its key (0237, 23503), and the answer is the same 409.
+delete fails the delete on its key (0237, 23503), and the answer is the same 409. A completed Event
+takes no new Registration (ruling 1051, see the Event lock in §12.5bis).
 
 A no-show's first bracket bout goes to a reserve when one is left. The forfeit is then **closed**
 (`match_forfeits.replaced_at`, migration `0295`, ruling 1215; `matches/forfeit-replaced.ts`): it is
@@ -6492,7 +6493,13 @@ own refusal carries the code `event_archived`; `failureMessage` of `@myclash/api
 the reader's language on every screen of web-admin and web-public that shows a failed call through
 it (ruling 234). On a COMPLETED Event the same lock refuses the routes marked
 `@BlockOnCompletedEvent()` with the code `event_completed`, said the same way (289): these two are
-the only coded refusals that function maps. A Tournament restored from an archive is
+the only coded refusals that function maps. Two of those routes add an entrant: a Registration
+(`POST tournaments/:tournamentId/registrations`) and a place on the waiting list
+(`…/waitlist`), as the team doors already did; nobody is entered after the end (ruling 1051).
+The persons page says that refusal in its own words, naming the Tournaments or the people
+(`toastEventOver`), because `failureMessage`'s sentence is about the plan. The promote from the
+waiting list and the status doors keep their own rule: an Event that is over is a super admin's
+(`FrozenResultsGuard`). A Tournament restored from an archive is
 refused into an archived Event by the restore itself. web-admin offers the roster edit
 and the League panel on an archived Event (222d).
 

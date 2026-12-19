@@ -699,6 +699,7 @@ export default function ParticipantsPage() {
       // waiting-list confirm dialog rather than the generic "failed"
       // toast so the operator can act on them with one click.
       const failedTournaments: string[] = [];
+      const closedOut: string[] = [];
       const fullPending: WaitlistRow[] = [];
       const personName = `${addForm.givenName.trim()} ${addForm.familyName.trim()}`.trim();
       for (const tournamentId of selectedTournaments) {
@@ -719,10 +720,14 @@ export default function ParticipantsPage() {
             maxParticipants: outcome.maxParticipants,
             body,
           });
-        } else if (outcome.status === 'error') {
+        } else if (outcome.status !== 'ok') {
           const tour = tournaments.find((x) => x.id === tournamentId);
-          failedTournaments.push(tour?.name ?? tournamentId);
+          const list = outcome.status === 'closed' ? closedOut : failedTournaments;
+          list.push(tour?.name ?? tournamentId);
         }
+      }
+      if (closedOut.length > 0) {
+        toast.warning(t('admin.orgPersons.toastEventOver', { list: closedOut.join(', ') }));
       }
       // Every add says so (O16): at a desk queue, the window may stay open for the next one.
       if (failedTournaments.length > 0) {
@@ -731,7 +736,7 @@ export default function ParticipantsPage() {
             list: failedTournaments.join(', '),
           }),
         );
-      } else if (selectedTournaments.size > 0 && fullPending.length === 0) {
+      } else if (selectedTournaments.size > 0 && fullPending.length + closedOut.length === 0) {
         toast.success(
           t('admin.orgPersons.toastAddedToTournaments', {
             name: personName,
@@ -821,6 +826,7 @@ export default function ParticipantsPage() {
       );
       const failed: string[] = [];
       const withBouts: string[] = [];
+      const closedOut: string[] = [];
       const fullPending: WaitlistRow[] = [];
       const editPersonName = `${editPerson.givenName} ${editPerson.familyName}`.trim();
 
@@ -841,9 +847,9 @@ export default function ParticipantsPage() {
             maxParticipants: outcome.maxParticipants,
             body,
           });
-        } else if (outcome.status === 'error') {
+        } else if (outcome.status !== 'ok') {
           const tour = tournaments.find((x) => x.id === tournamentId);
-          failed.push(tour?.name ?? tournamentId);
+          (outcome.status === 'closed' ? closedOut : failed).push(tour?.name ?? tournamentId);
         }
       }
       for (const tournamentId of toRemove) {
@@ -860,10 +866,13 @@ export default function ParticipantsPage() {
       if (withBouts.length > 0) {
         toast.warning(t('admin.orgPersons.toastUnassignHasBouts', { list: withBouts.join(', ') }));
       }
+      if (closedOut.length > 0) {
+        toast.warning(t('admin.orgPersons.toastEventOver', { list: closedOut.join(', ') }));
+      }
       if (failed.length > 0) {
         toast.warning(t('admin.orgPersons.toastSavedAssignFailed', { list: failed.join(', ') }));
       } else if (
-        withBouts.length === 0 &&
+        withBouts.length + closedOut.length === 0 &&
         (toAdd.length > 0 || toRemove.length > 0) &&
         fullPending.length === 0
       ) {
@@ -980,6 +989,7 @@ export default function ParticipantsPage() {
     const tournamentName = tour?.name ?? tournamentId;
     const fullPending: WaitlistRow[] = [];
     const erroredNames: string[] = [];
+    const closedNames: string[] = [];
     const batch = new Set(selected);
     // A full Tournament is not a refusal: the waiting-list question takes those.
     const refused = new Set<string>();
@@ -1002,10 +1012,13 @@ export default function ParticipantsPage() {
           maxParticipants: outcome.maxParticipants,
           body,
         });
-      } else if (outcome.status === 'error') {
-        erroredNames.push(personName);
+      } else if (outcome.status !== 'ok') {
+        (outcome.status === 'closed' ? closedNames : erroredNames).push(personName);
         refused.add(personId);
       }
+    }
+    if (closedNames.length > 0) {
+      toast.warning(t('admin.orgPersons.toastEventOver', { list: closedNames.join(', ') }));
     }
     if (erroredNames.length > 0) {
       toast.warning(

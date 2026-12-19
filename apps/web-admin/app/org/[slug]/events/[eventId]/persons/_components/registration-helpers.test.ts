@@ -86,6 +86,15 @@ describe('tryRegisterInTournament', () => {
     });
   });
 
+  it("returns status='closed' for the completed-Event refusal, by its code (ruling 1051)", async () => {
+    const refused = { status: 403, code: 'event_completed', detail: 'This event is completed.' };
+    vi.stubGlobal('fetch', mockFetch(refused, { status: 403 }));
+
+    const result = await tryRegisterInTournament(API, 't-1', { personId: 'p-1' });
+
+    expect(result).toEqual({ status: 'closed' });
+  });
+
   it("returns status='error' carrying the BE reason on 400 (duplicate registration path)", async () => {
     vi.stubGlobal(
       'fetch',

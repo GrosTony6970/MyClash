@@ -415,6 +415,8 @@ export const admin = {
     toastUnassignHasBouts:
       'Toujours inscrit dans {list} : ce combattant y a des combats. Utilisez « Retirer de » dans la liste, qui supprime les combats non joués, ou retirez le combattant.',
     toastRegisterFailedFor: 'Inscription impossible : {list}.',
+    toastEventOver:
+      'Cet événement est terminé : aucune inscription n’a été ajoutée ({list}). Rouvrez l’événement pour en ajouter une.',
     toastRemovedSkipped: '{count} retiré(s) · Ignoré(s) : {skipped}',
     toastSkipped: 'Ignoré(s) : {skipped}',
     toastWaitlistPromoted: "Promu depuis la liste d'attente",

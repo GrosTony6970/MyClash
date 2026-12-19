@@ -28,6 +28,8 @@ export type RegisterOutcome =
       registeredCount: number;
       maxParticipants: number;
     }
+  /** The Event is completed: no entry after the end (`event_completed`, ruling 1051). */
+  | { status: 'closed' }
   | { status: 'error'; failure: ApiFailure };
 
 /** `details` is `Record<string, unknown>`; narrow one field at a time. */
@@ -56,6 +58,7 @@ export async function tryRegisterInTournament(
       maxParticipants: numberFrom(r.details?.['maxParticipants']),
     };
   }
+  if (failureCode(r) === 'event_completed') return { status: 'closed' };
   return { status: 'error', failure: r };
 }
 

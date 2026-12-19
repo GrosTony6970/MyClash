@@ -411,6 +411,9 @@ export const admin = {
     toastUnassignHasBouts:
       'Still entered in {list}: this fighter has bouts there. Use “Unassign from” in the list, which deletes the unplayed ones, or withdraw the fighter.',
     toastRegisterFailedFor: 'Could not register: {list}.',
+    // A completed Event takes no new entry (`event_completed`, ruling 1051).
+    toastEventOver:
+      'This event is completed, so no entry was added ({list}). Re-open the event to add one.',
     toastRemovedSkipped: 'Removed {count} · Skipped: {skipped}',
     toastSkipped: 'Skipped: {skipped}',
     toastWaitlistPromoted: 'Promoted from waitlist',

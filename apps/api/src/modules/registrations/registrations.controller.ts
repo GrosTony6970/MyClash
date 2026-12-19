@@ -24,6 +24,7 @@ import {
   assertCanRegister,
 } from '../../common/auth/registration-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
+import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-completed.decorator';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { RegistrationsService } from './registrations.service';
@@ -104,7 +105,12 @@ export class RegistrationsController {
     return this.registrations.listForEvent(eventId);
   }
 
-  /** POST /api/v1/tournaments/:tournamentId/registrations */
+  /**
+   * POST /api/v1/tournaments/:tournamentId/registrations
+   *
+   * Refused once the Event is completed: nobody is entered after the end (ruling 1051).
+   */
+  @BlockOnCompletedEvent()
   @Post('tournaments/:tournamentId/registrations')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Register a person to a tournament (bib auto-assigned if omitted)' })
@@ -124,8 +130,10 @@ export class RegistrationsController {
    *
    * Slice 2: explicit waitlist add. Operator calls this after the regular
    * create returned 409 reason='tournament_full'. Inserts at the next
-   * waitlist_position; returns 409 reason='waitlist_full' when capped.
+   * waitlist_position; returns 409 reason='waitlist_full' when capped. Refused once the Event is
+   * completed, as the entry itself (ruling 1051).
    */
+  @BlockOnCompletedEvent()
   @Post('tournaments/:tournamentId/waitlist')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Add a person to the tournament waitlist' })
