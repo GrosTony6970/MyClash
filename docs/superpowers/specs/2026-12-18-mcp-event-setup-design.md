@@ -138,7 +138,12 @@ before the next starts. Its tasks are planned in detail at its start from this d
   door; piste names are unique in an Event through Claude; the delete counts bouts and scoring
   logins (a workshop session has no piste since 0088).
 
-### S5 — Tournament settings
+### S5 — Tournament settings (built; ARCHITECTURE §28.5h, §26.4, §5.5; rulings 1058, 1059)
+
+As built: S5 also publishes a Tournament or puts it back to draft (ruling 1058, only draft ↔
+published, a conditional write shared with the Event's switch); the new create fields come only
+from Claude's drafts; the owner is its own pre-check (`updateTournament` with `checkOnly`), the
+triggers stay final; a delete asks the admin bar first and deletes only from a planning status.
 
 - `create_tournament` grows to the whole `createTournamentSchema` an organiser sets before the
   day: entrant kind (team, team size), the full format (Pool size, rounds and cuts, ranking,
