@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   filtersFor,
@@ -222,10 +223,11 @@ describe('create_lices: new pistes (ruling 1057 choices 2 and 6)', () => {
       ['event_id', EVENT],
       ['event_id', EVENT],
     ]);
-    expect(filtersFor(read!.from, 'lices', 'order')).toEqual([
+    const order = [
       ['sort_order', { ascending: true }],
-      ['sort_order', { ascending: true }],
-    ]);
+      ['id', { ascending: true }],
+    ];
+    expect(filtersFor(read!.from, 'lices', 'order')).toEqual([...order, ...order]);
   });
 
   it('refuses before the claim a name a piste of the Event took since: the draft stays open', async () => {
@@ -345,6 +347,29 @@ describe('rename_lice: one piste renamed (ruling 1057 choice 2)', () => {
     });
     expect(db.writes).toEqual([]);
   });
+
+  // m-1: the owner's 404 names the Event or the piste by its id; the page and Claude would show it.
+  it.each([
+    ['lices_add', named('Piste 5'), mockCreateManyLices, `Event ${LICE_2} not found`],
+    ['lice_rename', TO_FINALS, mockUpdateLice, `Lice ${LICE_1} not found`],
+  ])(
+    'says the owner’s 404 to a %s draft in Apply’s words, with no id',
+    async (type, action, owner, why) => {
+      owner.mockRejectedValue(new NotFoundException(why));
+      const db = seeded([draftRow(type, [action])]);
+
+      const refused = await service()
+        .applyDraft(EVENT, 'draft-1', 'user-1')
+        .catch((e: unknown) => e);
+      expect(refused).toMatchObject({
+        response: { code: 'event_changed', message: EVENT_CHANGED_IN_APPLY },
+      });
+      expectNoRawIds((refused as { getResponse(): unknown }).getResponse());
+      const failed = writesTo(db, DRAFTS).at(-1)?.row as { status: string; error: string };
+      expect(failed.status).toBe('failed');
+      expectNoRawIds(failed.error);
+    },
+  );
 
   it('refuses at the write a piste renamed after the first check: the draft closes', async () => {
     const db = seeded([draftRow('lice_rename', [TO_FINALS])], LYON_PISTES, [piste('Piste 1bis')]);

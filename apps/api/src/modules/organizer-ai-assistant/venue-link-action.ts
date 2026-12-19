@@ -8,12 +8,10 @@
  * is plugged into `LICE_KINDS`.
  */
 import type { ReadableDraftAction } from '@myclash/types';
-import { NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 import { liceNameKey, readEventPistes } from '../lices/lice-by-name';
 import { venueCopies } from '../venues/venue-copies';
-import { EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
 import type { LiceKind, LiceMisfit } from './lice-actions';
 import { plainText } from './plain-text';
 
@@ -113,26 +111,14 @@ async function linkMisfit(
  * too, and the misfit checked the venue is the Event's club's. The races: a piste
  * of a copy's name added between Apply's last check and the write makes two pistes of one name,
  * as two organisers saving at once would; the owner counts the Event's pistes of the venue again
- * before it copies. A venue deleted since is the owner's 404, which names it by its id: it is
- * "the Event changed" in Apply's words instead, and nothing was written.
+ * before it copies. A venue deleted since is the owner's 404, which `applyLiceAction` words as
+ * "the Event changed".
  */
-async function linkVenue(
-  venues: { ensureEventVenueLinked(eventId: string, venueId: string): Promise<void> },
-  eventId: string,
-  action: Action,
-): Promise<void> {
-  try {
-    await venues.ensureEventVenueLinked(eventId, String(action['venueId']));
-  } catch (error) {
-    if (error instanceof NotFoundException) throw eventChanged(EVENT_CHANGED_IN_APPLY);
-    throw error;
-  }
-}
-
 export const LINK_VENUE: LiceKind = {
   faults: linkVenueFaults,
   misfit: linkMisfit,
-  apply: (owners, eventId, _actorUserId, action) => linkVenue(owners.venues, eventId, action),
+  apply: (owners, eventId, _actorUserId, action) =>
+    owners.venues.ensureEventVenueLinked(eventId, String(action['venueId'])),
 };
 
 /** A `link_venue` action by name: the venue's name and the pistes it copies, as stored. */

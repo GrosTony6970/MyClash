@@ -72,7 +72,8 @@ function startInstant(start: string, zone: string): string | null {
 function toAction(placement: DraftPlacement, board: Board): ScheduleAction | McpRefusal {
   const match = matchByCode(board.bouts, placement.match);
   if (isRefusal(match)) return match;
-  // The piste by its name in the Event, the one piste-by-name owner's way (review M2).
+  // The piste by its name in the Event, the one piste-by-name owner's way (review M2). Never by
+  // its venue: the draft's words name the piste bare, so two of one name are refused (m-4).
   const piste = pisteByName(board.pistes, placement.piste, board.event.name);
   if (isRefusal(piste)) return piste;
   const scheduledAt = startInstant(placement.start, board.zone);

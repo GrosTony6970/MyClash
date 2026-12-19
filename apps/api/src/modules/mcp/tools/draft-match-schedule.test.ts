@@ -265,14 +265,18 @@ describe('draft_match_schedule refuses', () => {
     });
   });
 
-  // Review M3: two pistes of one name, made in MyClash, are told apart by their venue.
-  it('a piste name two venues share, asking which one by venue', async () => {
+  // Ruling 1057, review m-4: the draft's words name the piste bare, so a piste picked by its venue
+  // would read as either one. The schedule draft never picks one by its venue.
+  it('a piste name two venues share, never picked by venue', async () => {
     const gym = { name: 'Gymnase Jean Moulin' };
     world.lices = [...world.lices, { id: id(44), event_id: EVENT, name: 'Piste 2', venues: gym }];
     expect(await refused()).toEqual({
+      refusal: 'Several pistes at FAL 2026 are "Piste 2": MyClash cannot tell them apart.',
+    });
+    expect(await refused(placing({ piste: 'Piste 2 (Gymnase Jean Moulin)' }))).toEqual({
       refusal:
-        'Several pistes at FAL 2026 are "Piste 2": say which one, Piste 2 (no venue) or ' +
-        'Piste 2 (Gymnase Jean Moulin).',
+        'No piste "Piste 2 (Gymnase Jean Moulin)" at FAL 2026; its pistes are: Piste 2, ' +
+        'Piste 3, Arène, Piste 2.',
     });
   });
 

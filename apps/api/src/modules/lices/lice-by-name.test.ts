@@ -8,6 +8,9 @@ import {
   readEventPistes,
   type EventPiste,
 } from './lice-by-name';
+import { expectNoRawIds } from '../mcp/tools/no-raw-ids.test-helper';
+
+const BY_VENUE = { byVenue: true };
 
 /**
  * The one owner of a piste by its name (slice S4, review M2, M3). The Lyon Open has Piste 1 twice,
@@ -35,7 +38,7 @@ describe('pisteByName', () => {
   });
 
   it('never by a part of a name: none lists the pistes as Claude may name them', () => {
-    expect(pisteByName(LYON, 'Piste', 'Lyon Open')).toEqual({
+    expect(pisteByName(LYON, 'Piste', 'Lyon Open', BY_VENUE)).toEqual({
       refusal:
         'No piste "Piste" at Lyon Open; its pistes are: Piste 1 (Gymnase Jean Moulin), ' +
         'piste 1 (no venue), Piste 2, Arène.',
@@ -43,7 +46,7 @@ describe('pisteByName', () => {
   });
 
   it('asks which one by venue when two pistes share a name', () => {
-    expect(pisteByName(LYON, 'Piste 1', 'Lyon Open')).toEqual({
+    expect(pisteByName(LYON, 'Piste 1', 'Lyon Open', BY_VENUE)).toEqual({
       refusal:
         'Several pistes at Lyon Open are "Piste 1": say which one, Piste 1 (Gymnase Jean ' +
         'Moulin) or piste 1 (no venue).',
@@ -51,22 +54,84 @@ describe('pisteByName', () => {
   });
 
   it('finds each of them by its name with its venue', () => {
-    expect(pisteByName(LYON, 'Piste 1 (Gymnase Jean Moulin)', 'Lyon Open')).toBe(P1_GYM);
-    expect(pisteByName(LYON, 'piste 1 (no venue)', 'Lyon Open')).toBe(P1_NONE);
+    expect(pisteByName(LYON, 'Piste 1 (Gymnase Jean Moulin)', 'Lyon Open', BY_VENUE)).toBe(P1_GYM);
+    expect(pisteByName(LYON, 'piste 1 (no venue)', 'Lyon Open', BY_VENUE)).toBe(P1_NONE);
   });
 
   it('names the limit when two of one name share a venue', () => {
     const twin: EventPiste = { ...P1_GYM, id: 'p1-gym-2' };
-    expect(pisteByName([...LYON, twin], 'Piste 1 (Gymnase Jean Moulin)', 'Lyon Open')).toEqual({
+    const asked = 'Piste 1 (Gymnase Jean Moulin)';
+    expect(pisteByName([...LYON, twin], asked, 'Lyon Open', BY_VENUE)).toEqual({
       refusal:
         'Several pistes at Lyon Open are "Piste 1 (Gymnase Jean Moulin)": MyClash cannot tell ' +
         'them apart.',
     });
   });
 
+  // Review m-4: the schedule draft names a piste bare, so it never picks one by its venue.
+  it('without byVenue, never picks one by venue nor lists the venues', () => {
+    expect(pisteByName(LYON, 'Piste 1', 'Lyon Open')).toEqual({
+      refusal: 'Several pistes at Lyon Open are "Piste 1": MyClash cannot tell them apart.',
+    });
+    expect(pisteByName(LYON, 'Piste 1 (Gymnase Jean Moulin)', 'Lyon Open')).toEqual({
+      refusal:
+        'No piste "Piste 1 (Gymnase Jean Moulin)" at Lyon Open; its pistes are: Piste 1, ' +
+        'piste 1, Piste 2, Arène.',
+    });
+  });
+
   it('labels a piste with its venue only when another shares its name', () => {
     expect(pisteLabel(P2, LYON)).toBe('Piste 2');
     expect(pisteLabel(P1_GYM, LYON)).toBe('Piste 1 (Gymnase Jean Moulin)');
+  });
+});
+
+/**
+ * Review m-3: a stored name or venue that holds an id, made in MyClash's forms, is never shown, and
+ * the person's own text is echoed only when it holds none.
+ */
+describe('pisteByName never words an id', () => {
+  const ID = 'c0000000-0000-4000-8000-000000000001';
+  const ODD: EventPiste = { id: 'odd', name: `Piste ${ID}`, venue: null };
+  const ODD_VENUE: EventPiste = { id: 'p1-odd', name: 'Piste 1', venue: `Hall ${ID}` };
+
+  it.each([[{}], [BY_VENUE]])('a stored name in the list of pistes (%o)', (options) => {
+    const refusal = pisteByName([...LYON, ODD], 'Piste 9', 'Lyon Open', options);
+    expect(JSON.stringify(refusal)).toContain('a piste with no readable name');
+    expectNoRawIds(refusal);
+  });
+
+  it('a stored venue in the pistes to pick from', () => {
+    const refusal = pisteByName([P1_GYM, ODD_VENUE], 'Piste 1', 'Lyon Open', BY_VENUE);
+    expect(refusal).toEqual({
+      refusal:
+        'Several pistes at Lyon Open are "Piste 1": say which one, Piste 1 (Gymnase Jean ' +
+        'Moulin) or Piste 1 (a venue with no readable name).',
+    });
+    expect(pisteLabel(ODD_VENUE, [P1_GYM, ODD_VENUE])).toBe(
+      'Piste 1 (a venue with no readable name)',
+    );
+    expect(pisteLabel(ODD, [ODD])).toBeUndefined();
+  });
+
+  it('the asked text, when it holds an id', () => {
+    const none = pisteByName(LYON, `Piste ${ID}`, 'Lyon Open', BY_VENUE);
+    expect(none).toEqual({
+      refusal:
+        'No piste of that name at Lyon Open; its pistes are: Piste 1 (Gymnase Jean Moulin), ' +
+        'piste 1 (no venue), Piste 2, Arène.',
+    });
+    const twins = [ODD, { ...ODD, id: 'odd-2', venue: GYM }];
+    const several = pisteByName(twins, `PISTE ${ID}`, 'Lyon Open', BY_VENUE);
+    expect(several).toEqual({
+      refusal:
+        'Several pistes at Lyon Open have that name: say which one, a piste with no readable ' +
+        'name or a piste with no readable name.',
+    });
+  });
+
+  it('still finds a piste the asked text names exactly', () => {
+    expect(pisteByName([...LYON, ODD], `piste ${ID}`, 'Lyon Open')).toBe(ODD);
   });
 });
 
@@ -89,6 +154,10 @@ describe('readEventPistes', () => {
     expect(selectsFor(db.from, 'lices')).toEqual([EVENT_PISTES_SELECT]);
     expect(EVENT_PISTES_SELECT).toBe('id, name, venues(name)');
     expect(filtersFor(db.from, 'lices', 'eq')).toEqual([['event_id', 'event-1']]);
-    expect(filtersFor(db.from, 'lices', 'order')).toEqual([['sort_order', { ascending: true }]]);
+    // One order every read: pistes of one sort order are never read in two orders.
+    expect(filtersFor(db.from, 'lices', 'order')).toEqual([
+      ['sort_order', { ascending: true }],
+      ['id', { ascending: true }],
+    ]);
   });
 });

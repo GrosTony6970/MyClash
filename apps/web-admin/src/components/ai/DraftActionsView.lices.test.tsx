@@ -60,13 +60,25 @@ describe("DraftActionsView, Claude's piste drafts", () => {
       { kind: 'rename_lice', before: 'Piste 4', after: 'Finals piste' },
     ];
     expect(lines('en', rename)).toContain(
-      'Rename piste Piste 4 to Finals piste — a piste screen open on Piste 4 stops showing it',
+      'Rename Piste 4 to Finals piste — a piste screen open on its old name stops showing it',
     );
     expect(lines('fr', rename)).toContain(
-      'Renommer la piste Piste 4 en Finals piste — un écran de piste ouvert sur Piste 4 ne',
+      'Renommer Piste 4 en Finals piste — un écran de piste ouvert sur son ancien nom ne',
     );
     expect(lines('en', [{ kind: 'rename_lice', after: 'Finals piste' }])).toContain(
-      'Rename piste a piste with no name to Finals piste',
+      'Rename a piste with no name to Finals piste',
+    );
+    expect(lines('fr', [{ kind: 'rename_lice', after: 'Finals piste' }])).toContain(
+      'Renommer une piste sans nom en Finals piste',
+    );
+  });
+
+  // A new name the API does not show is never worded as a piste ("to a piste with no name").
+  it('says a rename whose new name cannot be shown, in EN and FR', () => {
+    const hidden: ReadableDraftAction[] = [{ kind: 'rename_lice', before: 'Piste 4' }];
+    expect(lines('en', hidden)).toContain('Rename Piste 4: its new name cannot be shown');
+    expect(lines('fr', hidden)).toContain(
+      'Renommer Piste 4 : son nouveau nom ne peut pas être affiché',
     );
   });
 

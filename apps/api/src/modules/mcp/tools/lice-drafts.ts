@@ -19,6 +19,7 @@ import {
   createLicesAction,
   liceActionFaults,
   MAX_PISTES_PER_DRAFT,
+  pisteNameTaken,
   renameLiceAction,
   renameMisfit,
   takenPisteNames,
@@ -40,10 +41,13 @@ export interface DraftPistesArgs {
   pistes: Array<{ name: string; color?: string }>;
 }
 
-/** The refusal of a name the Event's pistes have, then what to do. */
+/** The refusal of a name the Event's pistes have, in the engine's own sentence, then what to do. */
 const takenRefusal = (eventName: string, names: readonly string[], next: string): McpRefusal => ({
-  refusal: `${eventName} already has a piste named ${names.map((name) => `"${name}"`).join(', ')}: ${next}.`,
+  refusal: `${pisteNameTaken(eventName, names)}: ${next}.`,
 });
+
+/** The rename and the delete pick one of two pistes of a name by its venue (review M3). */
+const BY_VENUE = { byVenue: true };
 
 /** `draft_pistes`: new pistes at the Event, after its last one, as one draft. */
 export async function draftPistes(
@@ -86,7 +90,7 @@ export async function draftPisteRename(
   const gate = await draftGate(args.event, caller, deps);
   if (isRefusal(gate)) return gate;
   const pistes = await readEventPistes(deps.supabase.service, gate.event.id);
-  const piste = pisteByName(pistes, args.piste, gate.event.name);
+  const piste = pisteByName(pistes, args.piste, gate.event.name, BY_VENUE);
   if (isRefusal(piste)) return piste;
   const action = renameLiceAction(piste, args.name);
   const faults = liceActionFaults(action);
@@ -94,7 +98,8 @@ export async function draftPisteRename(
     return { refusal: `MyClash cannot rename this piste: ${faults.join('; ')}.` };
   }
   // Built from the pistes now, the action is as shown: what can misfit is a name another has.
-  if (renameMisfit(pistes, action)) {
+  const misfit = renameMisfit(pistes, action);
+  if (misfit && 'conflict' in misfit) {
     const next = 'give the piste a name the Event does not have';
     return takenRefusal(gate.event.name, [String(action['name'])], next);
   }
@@ -119,7 +124,8 @@ export async function draftPisteDelete(
   const gate = await draftGate(args.event, caller, deps);
   if (isRefusal(gate)) return gate;
   const db = deps.supabase.service;
-  const piste = pisteByName(await readEventPistes(db, gate.event.id), args.piste, gate.event.name);
+  const pistes = await readEventPistes(db, gate.event.id);
+  const piste = pisteByName(pistes, args.piste, gate.event.name, BY_VENUE);
   if (isRefusal(piste)) return piste;
   const reach = await pisteReach(db, piste.id);
   if (reach.fought) {

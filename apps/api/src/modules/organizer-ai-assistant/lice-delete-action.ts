@@ -7,11 +7,9 @@
  * fought is refused at every door (`LicesService.delete`). Its entry is plugged into `LICE_KINDS`.
  */
 import type { ReadableDraftAction } from '@myclash/types';
-import { NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEventPistes, type EventPiste } from '../lices/lice-by-name';
 import { FOUGHT_PISTE, pisteReach, type PisteReach } from '../lices/piste-bouts';
-import { EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
 import type { LiceKind, LiceMisfit } from './lice-actions';
 import { plainText } from './plain-text';
 
@@ -65,26 +63,13 @@ async function deleteMisfit(
  * Apply's write, through the owner. The races: a bout started between Apply's last check and the
  * owner's is refused by the owner, before any write; one started between the owner's check and
  * its delete loses its piste (named there). A piste deleted between Apply's last check and the
- * owner's bar is the owner's 404, which names the piste by its id: it is "the Event changed" in
- * Apply's words instead, and nothing was written.
+ * owner's bar is the owner's 404, which `applyLiceAction` words as "the Event changed".
  */
-async function deleteLice(
-  lices: { delete(liceId: string, userId: string): Promise<void> },
-  actorUserId: string,
-  action: Action,
-): Promise<void> {
-  try {
-    await lices.delete(String(action['liceId']), actorUserId);
-  } catch (error) {
-    if (error instanceof NotFoundException) throw eventChanged(EVENT_CHANGED_IN_APPLY);
-    throw error;
-  }
-}
-
 export const DELETE_LICE: LiceKind = {
   faults: deleteLiceFaults,
   misfit: deleteMisfit,
-  apply: (owners, _eventId, actorUserId, action) => deleteLice(owners.lices, actorUserId, action),
+  apply: (owners, _eventId, actorUserId, action) =>
+    owners.lices.delete(String(action['liceId']), actorUserId),
 };
 
 /** A `delete_lice` action by name: the piste's name and its counts, as the draft stored them. */

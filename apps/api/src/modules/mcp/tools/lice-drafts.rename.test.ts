@@ -83,6 +83,18 @@ describe('draft_piste_rename refuses', () => {
     expect(createDraftFromAction).not.toHaveBeenCalled();
   });
 
+  // Review m-3: a name made in MyClash's forms may hold an id; Claude may send one.
+  it('a name it does not find, wording no stored name nor asked text that holds an id', async () => {
+    world.lices = [...world.lices, { id: id(44), event_id: EVENT, name: `Piste ${id(9)}` }];
+    const answer = await run(`Piste ${id(8)}`).result;
+    expect(answer).toEqual({
+      refusal:
+        'No piste of that name at FAL 2026; its pistes are: Piste 2, Piste 3, Arène, a piste ' +
+        'with no readable name.',
+    });
+    expectNoRawIds(answer);
+  });
+
   it('a name two pistes share, asking which one by venue', async () => {
     const gym = { name: 'Gymnase Jean Moulin' };
     world.lices = [...world.lices, { id: id(44), event_id: EVENT, name: 'Piste 3', venues: gym }];

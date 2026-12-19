@@ -170,17 +170,20 @@ function actionParts(action: WordsAction, t: Translator, bcp47: string): string[
 
 /**
  * Claude's rename of one piste (slice S4), from the names the draft stored: a piste screen open on
- * the old name finds its piste by that name, so it stops showing it.
+ * the old name finds its piste by that name, so it stops showing it. A new name the API does not
+ * show (it held an id) is said to be hidden, never worded as a piste.
  */
 function renameParts(
   action: Extract<ReadableDraftAction, { kind: 'rename_lice' }>,
   t: Translator,
 ): string[] {
-  const noName = t('organizer.aiAssistant.readable.pisteNoName');
-  const before = action.before ?? noName;
+  const before = action.before ?? t('organizer.aiAssistant.readable.pisteNoName');
+  const { after } = action;
   return [
-    t('organizer.aiAssistant.readable.renamePiste', { before, after: action.after ?? noName }),
-    t('organizer.aiAssistant.readable.renamePisteScreen', { before }),
+    after === undefined
+      ? t('organizer.aiAssistant.readable.renamePisteHidden', { before })
+      : t('organizer.aiAssistant.readable.renamePiste', { before, after }),
+    t('organizer.aiAssistant.readable.renamePisteScreen'),
   ];
 }
 

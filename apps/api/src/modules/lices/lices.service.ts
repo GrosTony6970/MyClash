@@ -79,9 +79,11 @@ export class LicesService {
    * a refusal writes none of them. The editor bar, as `create`. The caller has checked each name
    * and colour by the DTO's own rules (`liceNameSchema`, `liceColorSchema`).
    *
-   * The race: two adds at once each read the same last `sort_order`, so their pistes share sort
+   * The races: two adds at once each read the same last `sort_order`, so their pistes share sort
    * orders. Nothing breaks: the list then gives equal ones in no set order between them, and the
-   * piste placement editor orders them by name.
+   * piste placement editor orders them by name. Two adds at once (the draft page and Claude, or two
+   * admins) can both pass the caller's name check, then both write the same name: the database
+   * holds no unique piste name, so Claude's one-name rule is best-effort.
    */
   async createMany(
     eventId: string,
