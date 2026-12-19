@@ -16,7 +16,6 @@ import { fighterStatusDouble } from '../modules/matches/fighter-status.fixtures'
 import { RegistrationsService } from '../modules/registrations/registrations.service';
 import { createRulesetRegistry } from '../modules/rulesets/ruleset-registry';
 import { VenuesService } from '../modules/venues/venues.service';
-import { isUniqueViolation } from './database-failed';
 import { OwnWordsError } from './log-reason';
 import { mockSupabase, type ChainResult, type TableSeed } from './testing/supabase-chain';
 import { quietFailedCalls } from './testing/quiet-failed-calls';
@@ -101,11 +100,22 @@ const league = (failed: Failed) => {
 /** The service with its private parts given, for one method of it, a private one too. */
 const bare = (of: { prototype: object }, parts: object) =>
   Object.assign(Object.create(of.prototype) as object, parts) as Record<
-    'createCodedFork' | 'requestGlobalPersonClaim' | 'completeClaim',
+    'createCodedFork' | 'requestGlobalPersonClaim' | 'completeClaim' | 'createEvent',
     (...args: unknown[]) => Promise<unknown>
   >;
 
 const SITES: Site[] = [
+  {
+    name: 'an Event (its edit: events.slug-unique.test.ts)',
+    key: 'events_slug_key',
+    press: (failed) =>
+      bare(EventsService, {
+        supabase: overTables({ events: [NONE, refused(failed), NONE], organizations: NONE }),
+        orgs: ANY_ROLE,
+      }).createEvent('org-1', { name: 'O', slug: 'o' }, 'u'),
+    says: 'event_slug_taken',
+    kind: ConflictException,
+  },
   {
     name: 'a scoring ruleset',
     press: (failed) => rulesets(refused(failed)).create(RULESET, 'actor'),
@@ -374,16 +384,5 @@ describe('a duplicate that is an answer', () => {
     });
     await expect(claim({ code: '57014', message })).rejects.toThrow();
     await expect(claim({ code: '23505', message: 'another_key' })).rejects.toThrow();
-  });
-});
-
-describe('isUniqueViolation', () => {
-  it('asks the code, then the constraint when one is named', () => {
-    expect(isUniqueViolation({ code: '23505' })).toBe(true);
-    expect(isUniqueViolation({ code: '23505', message: 'of "a_key"' }, 'a_key')).toBe(true);
-    expect(isUniqueViolation({ code: '23505', message: 'of "b_key"' }, 'a_key')).toBe(false);
-    expect(isUniqueViolation({ code: '23505' }, 'a_key')).toBe(false);
-    expect(isUniqueViolation({ code: '23503', message: 'duplicate a_key' }, 'a_key')).toBe(false);
-    expect(isUniqueViolation(null)).toBe(false);
   });
 });

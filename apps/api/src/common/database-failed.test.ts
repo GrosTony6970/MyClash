@@ -7,6 +7,7 @@ import {
   SEQUENCE_TAKEN_MESSAGE,
   databaseFailed,
   isFailedRead,
+  isUniqueViolation,
   logUniqueRefusal,
   pagedReadOrFault,
   sequenceTaken,
@@ -224,5 +225,16 @@ describe('isFailedRead: what databaseFailed answers, and nothing else', () => {
     expect(isFailedRead(databaseFailed('the read of teams', { code: '23505' }))).toBe(true);
     expect(isFailedRead(new TypeError('x is undefined'))).toBe(false);
     expect(isFailedRead(new Error('a bug'))).toBe(false);
+  });
+});
+
+describe('isUniqueViolation', () => {
+  it('asks the code, then the constraint when one is named', () => {
+    expect(isUniqueViolation({ code: '23505' })).toBe(true);
+    expect(isUniqueViolation({ code: '23505', message: 'of "a_key"' }, 'a_key')).toBe(true);
+    expect(isUniqueViolation({ code: '23505', message: 'of "b_key"' }, 'a_key')).toBe(false);
+    expect(isUniqueViolation({ code: '23505' }, 'a_key')).toBe(false);
+    expect(isUniqueViolation({ code: '23503', message: 'duplicate a_key' }, 'a_key')).toBe(false);
+    expect(isUniqueViolation(null)).toBe(false);
   });
 });

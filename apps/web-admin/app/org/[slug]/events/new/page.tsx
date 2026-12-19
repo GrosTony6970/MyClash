@@ -24,6 +24,7 @@ import {
   type CreateProgress,
   type UnsavedPart,
 } from './create-event';
+import { slugTakenMessage } from './slug-taken';
 
 const UNSAVED_WORD: Record<UnsavedPart, string> = {
   details: 'organizer.newEvent.unsaved.details',
@@ -1017,7 +1018,8 @@ export default function NewEventPage() {
       );
       setProgress(outcome.progress);
       if (outcome.refusal) {
-        fail(failureMessage(outcome.refusal.failure, t, t(outcome.refusal.fallbackKey)));
+        const { failure, fallbackKey } = outcome.refusal;
+        fail(slugTakenMessage(failure, t) ?? failureMessage(failure, t, t(fallbackKey)));
         return;
       }
       const event = { id: outcome.progress.eventId! };

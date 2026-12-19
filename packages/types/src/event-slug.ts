@@ -18,8 +18,18 @@ export function eventSlugFromName(name: string): string {
     name
       .toLowerCase()
       .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
+      .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-'),
   );
   return trimHyphens(slug.slice(0, EVENT_SLUG_MAX));
+}
+
+/**
+ * `base`, a hyphen and `suffix`, within `EVENT_SLUG_MAX`: `base` is cut to make room, and a hyphen
+ * the cut left at its end trimmed. A suggestion (`open-2027-lyon-hema`) and a restored copy's
+ * address (`open-2027-restored-1a2b3c4d`) are made with it. An empty `base` gives `suffix` alone.
+ */
+export function eventSlugWithSuffix(base: string, suffix: string): string {
+  const head = trimHyphens(base.slice(0, Math.max(EVENT_SLUG_MAX - suffix.length - 1, 0)));
+  return head ? `${head}-${suffix}` : suffix;
 }

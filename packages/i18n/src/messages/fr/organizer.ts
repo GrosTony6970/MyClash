@@ -1726,6 +1726,9 @@ export const organizer = {
       logoSize: 'Le logo doit faire 10 Mo ou moins.',
       organizationNotFound: 'Organisation introuvable',
       createFailed: "Impossible de créer l'événement",
+      // Ruling 1052 : l'adresse web d'un événement est unique dans tout MyClash, tous clubs compris.
+      slugTaken: 'Un autre événement utilise déjà cette adresse web. Choisissez-en une autre.',
+      slugTakenTry: 'Un autre événement utilise déjà cette adresse web. Essayez « {suggestion} ».',
       generic: 'Une erreur est survenue',
     },
   },

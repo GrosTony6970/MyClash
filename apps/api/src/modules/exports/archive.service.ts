@@ -7,6 +7,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { RulesetRegistry } from '@myclash/rulesets';
 import { canonicalZone, DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
+import { eventSlugFromName, eventSlugWithSuffix } from '@myclash/types';
 import { createStoredZip } from '../../common/stored-zip';
 import { archivedEventRefusal } from '../../common/event-readonly/event-readonly.guard';
 import { withFighterStatusCauses } from './archive-fighter-status';
@@ -43,6 +44,7 @@ import {
   jsonIdPathsFor,
 } from './archive.tables';
 import type { ArchiveTableName } from './archive.tables';
+import { eventSlugCandidates, freeEventSlug } from '../events/event-slug-free';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -325,8 +327,8 @@ export class ArchiveService {
     // pointed at `restoredEventId`. See `restoreTournamentCopy` for the same.
     maps.events.set(restoredEventId, restoredEventId);
     const restoredSlug = await this.uniqueEventSlug(
-      targetOrganizationId,
-      `${sourceEvent['slug'] as string}-restored-${restoredEventId.slice(0, 8)}`,
+      sourceEvent['slug'] as string,
+      `restored-${restoredEventId.slice(0, 8)}`,
     );
 
     // Only an IANA name is stored, in its one spelling; any other becomes the default, and the
@@ -816,8 +818,18 @@ export class ArchiveService {
     await dropRestoredNameArrivals(this.supabase.service, table, rows);
   }
 
-  private async uniqueEventSlug(orgId: string, desired: string): Promise<string> {
-    return this.uniqueSlug('events', 'organization_id', orgId, desired);
+  /**
+   * The copy's web address: the source's with `suffix`, within the cap, free across MyClash
+   * (ruling 1052), else the first free of the suggestion rule's candidates.
+   */
+  private async uniqueEventSlug(sourceSlug: string, suffix: string): Promise<string> {
+    const desired = eventSlugWithSuffix(eventSlugFromName(sourceSlug), suffix);
+    const free = await freeEventSlug(this.supabase.service, [
+      desired,
+      ...eventSlugCandidates(desired, null),
+    ]);
+    if (!free) throw new ConflictException('Could not find an available restored slug.');
+    return free;
   }
 
   private async uniqueTournamentSlug(eventId: string, desired: string): Promise<string> {

@@ -1345,8 +1345,8 @@ describe('EventsService', () => {
   // ── R1: events-list overhaul ─────────────────────────────────────────────
 
   it('createEvent stamps created_by_user_id with the actor on insert', async () => {
-    // 1) slug-uniqueness probe — no existing event with that slug
-    const slugProbe = makeChain({ data: null, error: null });
+    // 1) slug probe across clubs — no Event holds that slug
+    const slugProbe = makeFullChain({ data: [], error: null });
     // 2) insert — capture payload via assertion in the .single() mock
     const insertChain = makeChain({
       data: { id: 'event-1', slug: 'fal-2026', created_by_user_id: 'user-7' },
@@ -1376,7 +1376,7 @@ describe('EventsService', () => {
   });
 
   it('createEvent refuses an end before the start, with the sentence, and inserts nothing', async () => {
-    fromMock.mockReturnValueOnce(makeChain({ data: null, error: null }));
+    fromMock.mockReturnValueOnce(makeFullChain({ data: [], error: null }));
     assertOrgRole.mockResolvedValue(undefined);
     const dto = {
       name: 'FAL 2027',
@@ -1392,14 +1392,14 @@ describe('EventsService', () => {
     expect(fromMock).toHaveBeenCalledTimes(1);
   });
 
-  it('updateEvent writes a new slug after an org-scoped uniqueness probe (excluding self)', async () => {
+  it('updateEvent writes a new slug after a uniqueness probe across clubs (excluding self)', async () => {
     // 1) getEventById → current draft event
     const eventChain = makeChain({
       data: { id: 'event-1', organization_id: 'org-1', status: 'draft' },
       error: null,
     });
-    // 2) slug-uniqueness probe — no OTHER event in the org owns it
-    const slugProbe = makeChain({ data: null, error: null });
+    // 2) slug probe across clubs — no OTHER Event holds it
+    const slugProbe = makeFullChain({ data: [], error: null });
     // 3) update(...).eq(...).select(...).single() → returns the updated row
     const updateChain = {
       update: vi.fn().mockReturnThis(),
@@ -1417,10 +1417,12 @@ describe('EventsService', () => {
 
     await service.updateEvent('event-1', { slug: 'fosse-aux-lions-2027' }, 'user-7');
 
-    // Probe is scoped to the org + requested slug and excludes the event itself.
-    expect(slugProbe.eq).toHaveBeenCalledWith('organization_id', 'org-1');
+    // Probe asks for the requested slug in every club (ruling 1052) and excludes the event itself.
+    expect(slugProbe.select).toHaveBeenCalledWith('id');
+    expect(slugProbe.eq).toHaveBeenCalledTimes(1);
     expect(slugProbe.eq).toHaveBeenCalledWith('slug', 'fosse-aux-lions-2027');
     expect(slugProbe.neq).toHaveBeenCalledWith('id', 'event-1');
+    expect(slugProbe.limit).toHaveBeenCalledWith(1);
     // Slug is written on the update.
     expect(updateChain.update).toHaveBeenCalledWith(
       expect.objectContaining({ slug: 'fosse-aux-lions-2027' }),
@@ -1512,14 +1514,19 @@ describe('EventsService', () => {
     });
   });
 
-  it('updateEvent rejects a slug already used by another event in the org', async () => {
+  it('updateEvent rejects a slug already used by another event', async () => {
     const eventChain = makeChain({
       data: { id: 'event-1', organization_id: 'org-1', status: 'draft' },
       error: null,
     });
-    // Probe finds a DIFFERENT event already holding the slug → conflict.
-    const slugProbe = makeChain({ data: { id: 'event-2' }, error: null });
-    fromMock.mockReturnValueOnce(eventChain).mockReturnValueOnce(slugProbe);
+    // Probe finds a DIFFERENT event already holding the slug → conflict, then the suggestion's
+    // two reads (the club's address, the candidates taken).
+    const slugProbe = makeFullChain({ data: [{ id: 'event-2' }], error: null });
+    fromMock
+      .mockReturnValueOnce(eventChain)
+      .mockReturnValueOnce(slugProbe)
+      .mockReturnValueOnce(makeFullChain({ data: { slug: 'club' }, error: null }))
+      .mockReturnValueOnce(makeFullChain({ data: [], error: null }));
     assertOrgRole.mockResolvedValue(undefined);
 
     await expect(

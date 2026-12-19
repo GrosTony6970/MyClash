@@ -1734,6 +1734,9 @@ export const organizer = {
       logoSize: 'Logo must be 10 MB or smaller.',
       organizationNotFound: 'Organization not found',
       createFailed: 'Failed to create event',
+      // Ruling 1052: an Event's web address is unique across MyClash, every club included.
+      slugTaken: 'Another event already uses this web address. Choose another one.',
+      slugTakenTry: 'Another event already uses this web address. Try "{suggestion}".',
       generic: 'Something went wrong',
     },
   },

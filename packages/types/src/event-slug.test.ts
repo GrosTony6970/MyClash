@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EVENT_SLUG_MAX, eventSlugFromName } from './event-slug';
+import { EVENT_SLUG_MAX, eventSlugFromName, eventSlugWithSuffix } from './event-slug';
 
 describe('eventSlugFromName', () => {
   it('drops accents and lowercases', () => {
@@ -33,5 +33,27 @@ describe('eventSlugFromName', () => {
   it('gives an empty address for a name with no letter or digit', () => {
     expect(eventSlugFromName('— !? —')).toBe('');
     expect(eventSlugFromName('')).toBe('');
+  });
+});
+
+describe('eventSlugWithSuffix', () => {
+  it('joins the address and the suffix with a hyphen', () => {
+    expect(eventSlugWithSuffix('open-2027', 'lyon-hema')).toBe('open-2027-lyon-hema');
+  });
+
+  it('cuts the address, never the suffix, to stay within the cap', () => {
+    const slug = eventSlugWithSuffix('a'.repeat(EVENT_SLUG_MAX), 'restored-1a2b3c4d');
+    expect(slug).toHaveLength(EVENT_SLUG_MAX);
+    expect(slug.endsWith('a-restored-1a2b3c4d')).toBe(true);
+  });
+
+  it('trims a hyphen the cut left at the end of the address', () => {
+    // Room for 98 before "-2": 97 letters and the hyphen after them.
+    const slug = eventSlugWithSuffix(`${'a'.repeat(97)}-bcd`, '2');
+    expect(slug).toBe(`${'a'.repeat(97)}-2`);
+  });
+
+  it('gives the suffix alone for an empty address', () => {
+    expect(eventSlugWithSuffix('', 'restored-1a2b3c4d')).toBe('restored-1a2b3c4d');
   });
 });

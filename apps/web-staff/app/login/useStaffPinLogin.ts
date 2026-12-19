@@ -81,9 +81,8 @@ async function signIn(
   username: string,
   pin: string,
 ): Promise<StaffMe> {
-  // The id goes when we have one. `events.slug` is unique per ORGANISATION, not
-  // globally, so slug resolution is ambiguous across orgs; picking from the
-  // list is the one path that always knows the id.
+  // The id goes when we have one: it is the Event picked from the list. A slug
+  // names one Event too (unique across MyClash since migration 0330).
   const me = await api.post<StaffMe>('/api/v1/staff-auth/login', {
     eventSlugOrCode,
     ...(selected ? { eventId: selected.id } : {}),

@@ -99,13 +99,9 @@ const staffLoginSchema = z
      * Preferred over the slug when the caller knows it — which the login
      * page's event picker always does.
      *
-     * `events.slug` is UNIQUE **(organization_id, slug)**, not globally unique
-     * (`events_organization_id_slug_key`). Two organisations may both run an
-     * `open-2026`, and `findEventBySlug` resolves with `.maybeSingle()`, which
-     * does not survive a multi-row match — so a slug collision makes staff
-     * login fail with "Event not found" for BOTH events, with nothing on the
-     * screen to suggest why. Picking from a list makes the id available, so the
-     * ambiguity simply never arises on that path.
+     * `events.slug` is unique across MyClash since migration 0330 (ruling
+     * 1052), so a slug names one Event. The id still goes when the picker has
+     * it: it is the Event the organiser picked, whatever its address is now.
      *
      * Optional, and `eventSlugOrCode` stays required: the `?event=<slug>` deep
      * link an organiser prints on a QR code carries no id, and a `.refine()`

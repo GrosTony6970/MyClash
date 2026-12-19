@@ -1,7 +1,7 @@
 import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
-import { openEventPage, type, type OpenedPage } from '../[eventId]/archived-page.fixtures';
+import { openEventPage, refused, type, type OpenedPage } from '../[eventId]/archived-page.fixtures';
 import NewEventPage from './page';
 
 /** The Event's web address on the new-Event form (slice S3, ruling 1052). */
@@ -35,5 +35,49 @@ describe('the address made from the name', () => {
 
     act(() => type(byId<HTMLInputElement>('wizard-event-name'), `${'a'.repeat(99)} b`));
     expect(byId<HTMLInputElement>('wizard-event-slug').value).toBe('a'.repeat(99));
+  });
+});
+
+const byTestId = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+function buttonNamed(label: string): HTMLButtonElement {
+  const found = [...document.body.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === label,
+  );
+  if (!found) throw new Error(`no "${label}" button`);
+  return found;
+}
+async function click(target: HTMLElement) {
+  await act(async () => target.click());
+  await page.settle();
+}
+
+describe('an address another Event uses', () => {
+  it('says so in the reader’s words, with the free one the server suggests', async () => {
+    const taken = refused({
+      ok: false,
+      kind: 'http',
+      status: 409,
+      detail: 'Another Event already uses the web address "open-2027". Try "open-2027-club".',
+      validationErrors: null,
+      code: 'event_slug_taken',
+      details: { suggestion: 'open-2027-club' },
+    });
+    page = await openEventPage(
+      <NewEventPage />,
+      { '/api/v1/organizations/org-1/venues': [] },
+      { 'POST /api/v1/organizations/org-1/events': taken },
+    );
+    act(() => type(byId<HTMLInputElement>('wizard-event-name'), 'Open 2027'));
+    await click(byId('wizard-start-date'));
+    await click(buttonNamed('10'));
+    await click(byTestId('wizard-next'));
+    act(() => type(byId<HTMLInputElement>('wizard-venue-name'), 'Gymnase'));
+    await click(byTestId('wizard-next'));
+    await click(byTestId('wizard-next'));
+    await click(byTestId('wizard-create'));
+
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toBe(
+      'Another event already uses this web address. Try "open-2027-club".',
+    );
   });
 });

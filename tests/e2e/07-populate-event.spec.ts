@@ -452,8 +452,8 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
 
   // Give the event a human slug (web-public serves it at /e/<slug>); otherwise the
   // throwaway `e2e--<token>` slug from global-setup is what shows in the URL. Slugs are
-  // org-scoped UNIQUE and demo events persist (scored → undeletable), so fall back to a
-  // token-suffixed slug when the clean one is already taken by a prior run. Its own
+  // unique across MyClash (ruling 1052) and demo events persist (scored → undeletable), so fall
+  // back to a token-suffixed slug when the clean one is already taken by a prior run. Its own
   // best-effort step: an API predating slug-in-update rejects it (400) and this logs ✗
   // without touching the rename above.
   let eventSlugSet: string | null = null;

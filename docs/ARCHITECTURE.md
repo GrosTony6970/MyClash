@@ -1670,6 +1670,17 @@ the policy working; a member of its club reads it (`isPublicEvent`, `assertCanRe
 rule for a draft and a test Event, operator ruling 2026-10-13). Anything counting or listing
 events has to say which kinds it means.
 
+**An Event's web address (`events.slug`, `/e/<slug>`) is unique across MyClash** (ruling 1052,
+migration `0330`, index `events_slug_key`), not only inside one club: every read by address (the
+public pages, the staff sign-in, Claude) looks across all clubs, and two Events of one address
+broke both. One owner says whether an address is free (`apps/api/src/modules/events/event-slug-free.ts`):
+the Event's create and edit and the archive restore ask it. A taken address is a 409
+`event_slug_taken` with `details.suggestion`, the first free of the address with the club's own
+address, then with 2 to 9; the unique index refuses the race the check cannot see, and that 23505
+answers the same 409. The new-Event form words it in the reader's language. One owner makes an
+address from a name, for the form and for Claude (`eventSlugFromName`, `packages/types/src/event-slug.ts`,
+at most 100 characters).
+
 **Swiss is a first-class format**, alongside pools, single-elim and double-elim — not a variant of
 one. It has its own tables (`swiss_rounds`, `swiss_entrants`), its own module
 (`apps/api/src/modules/swiss/`), and its own staffing path.

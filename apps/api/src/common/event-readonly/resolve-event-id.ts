@@ -145,9 +145,8 @@ export function placementsOf(
  * An Event named by id or by slug, read as the handlers read it. `event-ref.ts`
  * takes an RFC uuid for an id and anything else for a slug; `ParseUUIDPipe`
  * takes any uuid for an id. So a uuid of no RFC version is looked for as both.
- * A slug is unique within one organisation only (`UNIQUE(organization_id,
- * slug)`): two Events of that slug place nothing, and `event-ref.ts` finds no
- * Event either.
+ * A slug is unique across MyClash (migration 0330, ruling 1052), so it names one
+ * Event; two rows (a database that predates 0330) place nothing.
  */
 async function eventOfReference(db: Db, ref: string): Promise<string | null> {
   if (isEventUuid(ref)) return ref;

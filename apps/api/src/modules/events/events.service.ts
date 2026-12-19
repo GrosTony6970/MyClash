@@ -48,6 +48,7 @@ import { sideColorsFromScoringConfig } from './side-colors';
 // Swiss modules and nothing for module-graph.test.ts to object to.
 import { parseSwissConfig } from '../swiss/dto/swiss-config.dto';
 import { END_BEFORE_START } from './date-window';
+import { eventSlugTaken, eventSlugTakenRefusal, eventWriteRefusal } from './event-slug-free';
 import { computeEventReadiness, type ReadinessRows } from './event-readiness';
 import { buildReadinessSnapshot } from './event-readiness-snapshot';
 import { isLive } from '../../common/live-status';
@@ -767,16 +768,9 @@ export class EventsService {
     // Verify user is a member of the organization
     await this.orgs.assertOrgRole(orgId, userId, 'admin');
 
-    // Check slug uniqueness within org
-    const { data: existing } = await this.supabase.service
-      .from('events')
-      .select('id')
-      .eq('organization_id', orgId)
-      .eq('slug', dto.slug)
-      .maybeSingle();
-
-    if (existing)
-      throw new ConflictException(`Event slug "${dto.slug}" already exists in this organization`);
+    // An Event of any club holding the address refuses it (ruling 1052).
+    const db = this.supabase.service;
+    if (await eventSlugTaken(db, dto.slug)) throw await eventSlugTakenRefusal(db, dto.slug, orgId);
     if (dto.endDate < dto.startDate) throw new BadRequestException(END_BEFORE_START);
 
     const { data, error } = await this.supabase.service
@@ -798,34 +792,23 @@ export class EventsService {
       .select('*')
       .single();
 
-    if (error) throw databaseFailed('the write of events', error);
+    if (error) throw await eventWriteRefusal(db, error, dto.slug, orgId);
     return data;
   }
 
   async updateEvent(eventId: string, dto: UpdateEventDto, userId: string) {
     const event = await this.getEventById(eventId);
-    await this.orgs.assertOrgRole(
-      (event as { organization_id: string }).organization_id,
-      userId,
-      'admin',
-    );
+    const orgId = (event as { organization_id: string }).organization_id;
+    await this.orgs.assertOrgRole(orgId, userId, 'admin');
 
     const updates: EventWrite = { updated_at: new Date().toISOString() };
     if (dto.name !== undefined) updates['name'] = dto.name.trim();
     if (dto.slug !== undefined) {
-      // Slug is org-scoped UNIQUE(organization_id, slug). Mirror createEvent's
-      // conflict guard, but exclude self so re-patching the same slug is a no-op
-      // rather than a false conflict.
-      const orgId = (event as { organization_id: string }).organization_id;
-      const { data: slugClash } = await this.supabase.service
-        .from('events')
-        .select('id')
-        .eq('organization_id', orgId)
-        .eq('slug', dto.slug)
-        .neq('id', eventId)
-        .maybeSingle();
-      if (slugClash)
-        throw new ConflictException(`Event slug "${dto.slug}" already exists in this organization`);
+      // The create's check (ruling 1052), but the Event itself does not count: saving its own
+      // address again is no conflict.
+      const db = this.supabase.service;
+      if (await eventSlugTaken(db, dto.slug, eventId))
+        throw await eventSlugTakenRefusal(db, dto.slug, orgId);
       updates['slug'] = dto.slug;
     }
     if (dto.city !== undefined) updates['city'] = dto.city;
@@ -858,8 +841,8 @@ export class EventsService {
     // compare-and-set says so.
     const { row: data, firstPublish } =
       dto.status !== undefined && dto.status !== 'draft'
-        ? await this.writePublishedEvent(eventId, updates)
-        : { row: await this.writeEvent(eventId, updates), firstPublish: false };
+        ? await this.writePublishedEvent(eventId, updates, orgId)
+        : { row: await this.writeEvent(eventId, updates, orgId), firstPublish: false };
     // Before the recompute, which may throw: the status and the first-publish stamp are already
     // written, so nothing would ever send these again.
     await this.afterEventStatus(eventId, event, dto.status, firstPublish);
@@ -896,16 +879,14 @@ export class EventsService {
 
   async publishEvent(eventId: string, userId: string) {
     const event = await this.getEventById(eventId);
-    await this.orgs.assertOrgRole(
-      (event as { organization_id: string }).organization_id,
-      userId,
-      'admin',
-    );
+    const orgId = (event as { organization_id: string }).organization_id;
+    await this.orgs.assertOrgRole(orgId, userId, 'admin');
 
-    const { row, firstPublish } = await this.writePublishedEvent(eventId, {
-      status: 'published',
-      updated_at: new Date().toISOString(),
-    });
+    const { row, firstPublish } = await this.writePublishedEvent(
+      eventId,
+      { status: 'published', updated_at: new Date().toISOString() },
+      orgId,
+    );
     await this.afterEventStatus(eventId, event, 'published', firstPublish);
     return row;
   }
@@ -919,7 +900,7 @@ export class EventsService {
    * The stamp is the write's own `updated_at`, which the type makes every caller pass: without it
    * the stamp would drop out of the body and every publish would announce.
    */
-  private async writePublishedEvent(eventId: string, updates: EventWrite) {
+  private async writePublishedEvent(eventId: string, updates: EventWrite, orgId: string) {
     const { data: first, error } = await this.supabase.service
       .from('events')
       .update({ ...updates, first_published_at: updates.updated_at })
@@ -927,20 +908,30 @@ export class EventsService {
       .is('first_published_at', null)
       .select('*')
       .maybeSingle();
-    if (error) throw databaseFailed('the write of events', error);
+    if (error) throw await this.writeRefusal(error, updates, orgId);
     if (first) return { row: first, firstPublish: true };
-    return { row: await this.writeEvent(eventId, updates), firstPublish: false };
+    return { row: await this.writeEvent(eventId, updates, orgId), firstPublish: false };
   }
 
-  private async writeEvent(eventId: string, updates: Record<string, unknown>) {
+  private async writeEvent(eventId: string, updates: Record<string, unknown>, orgId: string) {
     const { data, error } = await this.supabase.service
       .from('events')
       .update(updates)
       .eq('id', eventId)
       .select('*')
       .single();
-    if (error) throw databaseFailed('the write of events', error);
+    if (error) throw await this.writeRefusal(error, updates, orgId);
     return data;
+  }
+
+  /** A refused write: an address another save took meanwhile is the 409 (ruling 1052). */
+  private writeRefusal(
+    error: { code?: string; message?: string },
+    updates: Record<string, unknown>,
+    orgId: string,
+  ): Promise<Error> {
+    const slug = typeof updates['slug'] === 'string' ? updates['slug'] : undefined;
+    return eventWriteRefusal(this.supabase.service, error, slug, orgId);
   }
 
   /**

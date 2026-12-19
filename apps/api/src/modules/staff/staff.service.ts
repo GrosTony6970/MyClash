@@ -515,10 +515,8 @@ export class StaffService {
   }
 
   async login(dto: StaffLoginDto): Promise<{ token: string; expiresAt: Date; me: unknown }> {
-    // The id wins when the caller has one (the picker always does): slugs are
-    // unique per organisation, not globally, so resolving by slug is ambiguous
-    // across orgs in a way that surfaces as a bare "Event not found". See the
-    // eventId field's note in dto.ts.
+    // The id wins when the caller has one (the picker always does): it is the
+    // Event picked. See the eventId field's note in dto.ts.
     const event = dto.eventId
       ? await this.getEventById(dto.eventId)
       : await this.findEventBySlug(dto.eventSlugOrCode);

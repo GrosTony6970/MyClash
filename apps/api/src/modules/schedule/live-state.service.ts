@@ -279,9 +279,9 @@ export class LiveStateService {
       .eq('slug', slug)
       .maybeSingle();
     // Dropping `error` here turned every failure into "Event not found",
-    // including PGRST116 — which `maybeSingle` raises when two organisations
-    // have slugged an event the same way, since `events` is UNIQUE per org and
-    // not globally. A real event then 404s and the reason is invisible.
+    // including PGRST116, which `maybeSingle` raises on two rows. A slug is
+    // unique across MyClash since migration 0330 (ruling 1052); a failed read
+    // still says why rather than 404ing a real event.
     const data = this.orThrow(res as ReadResult<{ id: string }>, 'event slug');
     if (!data) throw eventNotFound(slug);
     return data.id;
