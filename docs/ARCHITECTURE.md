@@ -8266,9 +8266,10 @@ delete photos it knows nothing of.
 
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
-This section describes what slices 1 to 4 built: sign-in, and a door with twenty-eight tools.
-Twenty-three read (`whoami`, the nine of §28.5a, the twelve of §28.5b and the preview of §28.5c),
-and five write: the apply of §28.5c and the four draft tools of §28.5d.
+This section describes what slices 1 to 4 and S1 to S3 built: sign-in, and a door with thirty-six
+tools. Twenty-six read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview of §28.5c
+and the three help tools of §28.5e), and ten write: the apply of §28.5c, the four draft tools with
+`apply_draft` and `reject_draft` of §28.5d, and the three Event tools of §28.5f.
 
 ### 28.1 Addresses
 
@@ -8398,15 +8399,16 @@ Every refusal logs the host it would have sent the person to.
 - **Read-only (maintenance) mode lets the door through** (operator ruling 985). Every MCP call is a
   `POST`, a question included, so `read-only.interceptor.ts` passes the door's exact path
   (`/api/v1/mcp`, nothing beside it) without reading the switch. So the door itself never refuses
-  in maintenance, and each tool that writes asks the switch itself. Five tools write:
-  `apply_referee_assignment` (§28.5c) and the four draft tools (§28.5d). Each calls
+  in maintenance, and each tool that writes asks the switch itself. Ten tools write:
+  `apply_referee_assignment` (§28.5c), the four draft tools with `apply_draft` and `reject_draft`
+  (§28.5d), and `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f). Each calls
   `assertNotReadOnly` first, as the sign-up doors under `auth/` do. It does so before it reads
   anything: apply before it opens its confirmation, a draft tool before it reads the Event. In
   maintenance it answers the maintenance refusal: "MyClash is in maintenance: nothing can change
   right now." (`maintenanceRefusal`, `tools/referee-write-gate.ts:31-47`).
   `mcp.http.writes.test.ts` fails when any other listed tool is not marked `readOnlyHint`. It
-  proves that each of the five refuses in maintenance and writes nothing, and that a draft tool
-  reads nothing but the switch.
+  proves that each of the ten refuses in maintenance and writes nothing, and that a draft tool,
+  `apply_draft` and `reject_draft` read nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
   `me/events`), plus the Events they organise (role "organiser", ruling 1044; §28.5a). It gives
@@ -8915,8 +8917,10 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the seven writing
-  tools (§28.5): these four, `apply_referee_assignment`, `apply_draft` and `reject_draft`.
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the ten writing tools
+  (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`, `draft_event`,
+  `draft_event_settings` and `draft_event_status` (§28.5f; the last three are `DRAFT_ANNOTATIONS`
+  too).
 
 The races, named (`draft-gate.ts:11-18`):
 
@@ -8982,7 +8986,7 @@ An organiser asks Claude about MyClash itself: "can I run Pools of 8, then the t
 in a second round?", "which rulesets can I use at the Lyon Open?". Three read-only tools answer
 from the rules MyClash checks, so the answer cannot drift from the app (design
 `docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S2, rulings 1047, 1050). Code:
-`modules/mcp/tools/help-tools.ts` registers them; `MCP_SERVER_VERSION` is `1.10.0`.
+`modules/mcp/tools/help-tools.ts` registers them; S2 raised `MCP_SERVER_VERSION` to `1.10.0`.
 
 | Tool              | Input                       | Answers                                                                                                                             | Owner                                                                                                               |
 | ----------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -9029,6 +9033,115 @@ The rules:
   the tool still answers. `guide-address.test.ts` pins each named page (`formats`, `rulesets`) to
   its two files under `apps/web-marketing/src/content/guide/`; `gates-select.sh` lists it as a
   reader of that folder.
+
+### 28.5f The Event from Claude (S3)
+
+An organiser says "create the Lyon Open, 13-14 February 2027 in Lyon". Claude shows the Event in
+words and asks. A "yes" creates it as a draft Event, not public yet. Later "move it to the 20th"
+or "make it a club Event" is a settings draft, and "publish it" a status draft. Every change waits
+for the person's "yes" (rulings 1049, 1050, 1052; design
+`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S3). Code: `modules/mcp/tools/draft-event.ts`,
+`create-drafted-event.ts` and `event-drafts.ts`; the checks of the two Event kinds live in the draft
+engine, `organizer-ai-assistant/event-actions.ts`. S3 raised `MCP_SERVER_VERSION` to `1.11.0`.
+
+| Tool                   | Input                                                                                                                                                                                                         | Saves                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `draft_event`          | `name` (trimmed, 2 to 200), `startDate`, `endDate`; optional `club` (name or web address), `slug`, `city` (1 to 100), `country` (two capital letters), `timezone` (IANA), `kind` (`standard`, `club`, `test`) | nothing: the Event travels in an `'event'` confirmation |
+| `draft_event_settings` | `event` (slug) and any of `name`, `startDate`, `endDate`, `city`, `country` (null clears either), `timezone`, `kind`, `photoMode`                                                                             | one `update_event` (type `event_settings`)              |
+| `draft_event_status`   | `event` (slug), `status`                                                                                                                                                                                      | one `set_event_status` (type `event_status`)            |
+
+**`draft_event`: no draft, a sealed Event.** A draft belongs to an Event, and there is none yet.
+So the tool saves nothing. It answers `{ event, confirmation, expiresAt }`: the Event in words
+(name, web address, dates, city, country, time zone, kind, status `draft`, and the club's name),
+with every default resolved. The confirmation (`write-confirmation.ts`) is a third kind beside
+`'referee'` and `'draft'`: `'event'` seals the create's validated fields and the club's id
+(`orgId`), which the person never sees. It opens only for its own person and app, within ten
+minutes. The order:
+
+1. Maintenance (`maintenanceRefusal`), before any read.
+2. The club. The person's clubs where they are an admin or owner (`organization_members`,
+   `rolesAtLeast('admin')`, the bar of every Claude change, call R). None: "Only a club's admins
+   can create an Event, and you are an admin of none." One: that club. Several: `club` is needed,
+   else "Which club? You are an admin of …" with their names. `club` matches a club's web address,
+   or its name case- and accent-blind (`fold`). When two of the person's clubs fold to the same
+   name, the name picks neither: "Which club?" with each name and web address.
+3. The web address: the one given, else the name's (`eventSlugFromName`, the new-Event form's
+   owner). A name that makes fewer than 2 characters asks for a `slug`.
+4. The create's own schema (`createEventSchema`), the dates' order (`END_BEFORE_START`), and the
+   address free in all of MyClash (`eventSlugTaken`, ruling 1052). A taken address answers the
+   create's own refusal with its suggestion (`eventSlugTakenRefusal`), and names no other Event.
+
+**The city takes 100 characters through Claude** (`CHAT_CITY_MAX`), not the create's 500. The
+confirmation's cap is 4096 characters (`confirmation`, `mcp-answer.ts:71`), and in its JSON one control
+character takes six bytes (`\u0001`): 500 of them beside a name of 200 would pass it. A test seals
+that worst case. A longer city is typed in MyClash.
+
+**`apply_draft` with an `'event'` confirmation** (`create-drafted-event.ts`). One apply tool
+serves Claude: `openDraftToken` opens `'draft'` or `'event'`, maintenance first. Then:
+
+- The app's name (`appName`), before the write window.
+- One create per web address at a time: `runOnePerEvent` keyed `event-slug:<slug>`, a prefix no
+  Event id has. Two yeses to one confirmation make one Event; the second finds the address taken.
+- `EventsService.createEvent`, which asks the admin bar again, the address free and the dates'
+  order. The Event is created with status `draft`.
+- One audit row through `insertAuditLog`: `event.created`, with `via: 'mcp'`, `clientId`,
+  `clientName` and the slug. A failed audit write is logged, and the Event is still answered as
+  created.
+- The answer: `{ result: 'Created', event }`, the Event in words.
+
+The refusals: a 403 is "Only the club's admins can create an Event there, and you are not one."
+A 409 `event_slug_taken` (review M4) answers `{ result: 'Already created', event }` only when the
+Event at that address is this same create: the same club, `created_by_user_id` the caller, the
+same name and dates. Any other Event there (another club's, or one made in between by someone
+else) gets the address refusal with its suggestion. A 400 whose words hold no id passes: "MyClash
+cannot create this Event: …", with one period at its end. Anything else is the generic failure.
+
+**`reject_draft` with an `'event'` confirmation** writes nothing: `{ result: 'Rejected', note:
+'Nothing was saved: the Event was not created.' }`.
+
+The races, named (`create-drafted-event.ts`'s header):
+
+- **An `'event'` confirmation is not single-use.** If the new Event moves to another web address,
+  or is deleted, within the ten minutes, a second apply with the same token finds the address free
+  and creates a second Event. Accepted.
+- **An Event renamed or re-dated between the yes and a replay** is no longer "the same create":
+  the replay reads "address taken" about the person's own Event. Accepted.
+
+**`draft_event_settings` and `draft_event_status`** are draft tools of §28.5d: the same gate
+(maintenance; the Event by slug through the public Event gate; an admin or owner of its club; an
+Event that is over refuses), the same `saveDraft`, the same `'draft'` confirmation, `apply_draft`,
+`reject_draft` and supersede. Their kinds are Claude's own draft types (§26.4, migration `0331`):
+`event_settings` (action `update_event`) and `event_status` (action `set_event_status`). The
+in-app form never offers them, and the engine refuses them to any source but `mcp`.
+
+- **The checks live in the engine** (review M1). A draft's actions can be edited (the PATCH of a
+  draft), so the tools ask the engine's own checks (`eventActionFaults`, `eventActionMisfit`), and
+  the engine asks them again at the save, at an edit, before Apply's claim and just before the
+  write.
+- **Settings.** Name, dates, city, country, time zone, kind and photo mode, through the Event
+  edit's own schema (`eventSettingsSchema`, `updateEventSchema` picked, strict). Never the status,
+  archived, the logo, the AI cap or the web address: those are changed in MyClash. The tool reads
+  the Event now (`readEventNow`) and keeps only the settings that change (none: "(Event) already
+  has these settings: nothing to change."). The dates' order is asked against the date the Event
+  keeps. A kind change between rated and unrated says so (`recomputesLeagues`): the league
+  rankings are recomputed.
+- **Status: draft ↔ published only** (review B1). The rule is the Event page's switch,
+  `eventStatusToggle` (`packages/types`): a draft Event is published, a published one is put back
+  to draft, nothing else. Asked to start, complete or archive, the tool refuses: "Claude only
+  publishes an Event or puts it back to draft. Starting, completing or archiving an Event: do that
+  in MyClash." Completing closes every Tournament still open, and archiving locks the Event.
+- **As shown, the announcement included** (review M3). Each action stores the value it was drafted
+  against (`before`): each changed setting's, or the status. A publish stores `announces`: whether
+  it tells the club's followers (`announcesOnPublish` of the Event's kind, and no
+  `first_published_at` yet). A test or club Event, or a second publish, tells nobody. The words are
+  the stored values, before → after, so the history still reads after a later change. Apply
+  refuses when the Event no longer holds what was shown: a changed setting, another status, or
+  another announcement is a 409 `draft_closed`, "The Event changed since this was shown. Show it
+  again."; an Event that has started or ended since is the rule's 400.
+- **Apply writes through the owners**: `updateEvent` with only the draft's settings,
+  `publishEvent` (its first-publish announcement) or `unpublishEvent`. Each asks the admin bar.
+  The race between Apply's read and that write is the last writer's, as two organisers saving the
+  settings form at once (`event-actions.ts`'s header).
 
 ### 28.6 Connected apps
 
