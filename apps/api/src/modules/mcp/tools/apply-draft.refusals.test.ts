@@ -259,6 +259,22 @@ describe('apply_draft refuses', () => {
     expect(await said('apply_draft', sealDraft())).toBe(`Refused: ${code}.`);
   });
 
+  // S5c, review M3: a Tournament delete the Delete button refuses, before the claim or from the
+  // owner's 403 after it (said as our 409): never "only admins", never "part may have run".
+  const failsBeforeClaim = (error: unknown) => engineApply.mockRejectedValue(error);
+  it.each([
+    ['tournament_started', 'before', failsBeforeClaim],
+    ['tournament_has_results', 'before', failsBeforeClaim],
+    ['tournament_started', 'after', failsAfterClaim],
+    ['tournament_has_results', 'after', failsAfterClaim],
+  ])(
+    'a Tournament delete refused with %s %s the claim, in its words',
+    async (code, _when, fail) => {
+      fail(conflict(code, `Refused: ${code}.`));
+      expect(await said('apply_draft', sealDraft())).toBe(`Refused: ${code}.`);
+    },
+  );
+
   // Review M1: some owners name their 409 `reason`, not `code`; only its message passes.
   it('an allowed conflict named by its reason, with its message only', async () => {
     const message = 'This Tournament is completed now: it cannot be set back to draft from here.';

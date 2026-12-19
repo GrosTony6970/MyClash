@@ -32,29 +32,6 @@ describe('the save of a Tournament draft: Claude only (design §4b)', () => {
       expect(db.writes).toEqual([]);
     },
   );
-
-  // Ruling 1059.2: each type is there before its kind; until its kind has an entry in the row
-  // kinds' frame, a draft of it is saved failed, never ready. The status and settings kinds have
-  // their entries (`organizer-ai-assistant.tournament-status.test.ts`, `…tournament-settings.test.ts`).
-  it.each([DELETE])(
-    'saves %o from Claude as failed while its kind has no entry',
-    async (action) => {
-      const db = withTournament([]);
-
-      const draft = await service().createDraftFromAction(EVENT, 'user-1', [action], {
-        source: 'mcp',
-      });
-
-      expect(draft.status).toBe('failed');
-      expect(writesTo(db, DRAFTS)[0]?.row).toMatchObject({
-        status: 'failed',
-        tournament_id: TOURNAMENT_1,
-      });
-      expect((draft.validationState as { errors: string[] }).errors).toContain(
-        `Unsupported draft action: ${action.kind}`,
-      );
-    },
-  );
 });
 
 /**

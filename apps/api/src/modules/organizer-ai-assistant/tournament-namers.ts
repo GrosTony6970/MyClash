@@ -14,6 +14,7 @@ import { plainText } from '../../common/plain-text';
 import { formatInfoOf, storedFormatInfo } from '../events/format-info';
 import { tournamentFormatSchema } from '../events/tournament-format';
 import type { DraftSource } from './tournament-create-action';
+import { isCount } from './tournament-delete-action';
 import { CLEARS } from './tournament-settings-action';
 
 type Action = Record<string, unknown>;
@@ -102,6 +103,17 @@ export function readableUpdateTournament(a: Action): ReadableDraftAction {
     clears: clears.filter((clear) => (CLEARS as readonly unknown[]).includes(clear)),
     rulesReset: a['rulesReset'] === true,
     mayEnd: a['mayEnd'] === true,
+  };
+}
+
+/** Claude's delete of a Tournament (slice S5): its name and its counts, as the draft stored them. */
+export function readableDeleteTournament(a: Action): ReadableDraftAction {
+  return {
+    kind: 'delete_tournament',
+    tournament: plainText(a['name']),
+    registrations: isCount(a['registrations']) ? a['registrations'] : 0,
+    teams: isCount(a['teams']) ? a['teams'] : 0,
+    bouts: isCount(a['bouts']) ? a['bouts'] : 0,
   };
 }
 

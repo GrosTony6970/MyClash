@@ -8076,7 +8076,7 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 
 **Claude's piste and venue draft types** (slice S4, rulings 1049, 1050, 1057; migration `0332`). `CLAUDE_DRAFT_TYPES` gains four more, one per kind, so a draft of one kind never supersedes a draft of another: `lices_add` (action `create_lices`), `lice_rename` (`rename_lice`), `lice_delete` (`delete_lice`) and `venue_link` (`link_venue`). Each holds one action. Their checks, reads, Apply and words live in `organizer-ai-assistant/lice-actions.ts` (`delete_lice` in `lice-delete-action.ts`, `link_venue` in `venue-link-action.ts`), each kind an entry of the frame of Claude's row kinds (`row-actions.ts`, ruling 1059.3: `ROW_KINDS`, its `faults`, `misfit` and `apply`, which receive the owners, the Event's own service included). Before the claim, an action that no longer fits refuses with 409 `event_changed` when the Event is not as shown, else with the kind's own code (`lice_name_taken`, `lice_has_started_bouts`), which the page words; the draft stays open. After the claim any misfit is `event_changed` in Apply's words, and the draft closes `failed` with nothing written; an owner's 404 at the write is the same refusal, in one place (`applyRowAction`). §28.5g has the kinds.
 
-**Claude's Tournament draft types** (slice S5, rulings 1058, 1059.2; migration `0333`). `CLAUDE_DRAFT_TYPES` gains `tournament_settings` (action `update_tournament`), `tournament_delete` (`delete_tournament`) and `tournament_status` (`set_tournament_status`), each action naming its Tournament (`tournamentId`, checked as an id). A kind with no entry in the frame yet is refused as unsupported: S5a built `set_tournament_status` (`tournament-status-action.ts`); S5b and S5c add the other two. A new draft of these types supersedes the older one of its own Tournament only (review M4). §28.5h has the kind.
+**Claude's Tournament draft types** (slice S5, rulings 1058, 1059.2; migration `0333`). `CLAUDE_DRAFT_TYPES` gains `tournament_settings` (action `update_tournament`), `tournament_delete` (`delete_tournament`) and `tournament_status` (`set_tournament_status`), each action naming its Tournament (`tournamentId`, checked as an id). Each kind has its entry in the frame: S5a built `set_tournament_status` (`tournament-status-action.ts`), S5b `update_tournament` (`tournament-settings-action.ts`), S5c `delete_tournament` (`tournament-delete-action.ts`). A new draft of these types supersedes the older one of its own Tournament only (review M4). §28.5h has the kind.
 
 **A draft in words** (rulings 993, 995). Every draft the API answers (the list, `GET …/drafts/:draftId`, a create, an edit, and the chat conversation's proposals) carries `readable` beside the raw `proposedActions`. `readableDraftActions` (`organizer-ai-assistant/readable-draft.ts`) names each id: the Tournament's name, the Match's round code, the Lice's name, the start with the Event's zone, the Pool's number, the phase's type, the referee's and the role's names. It makes one read per kind of id for all the drafts of an answer, each scoped to the Event. An id the Event does not have (a Match deleted since, another Event's Tournament) reads as `{ missing: true }`, never as the id. A value that is not uuid-shaped (a model that passed `"matchId": "LSW-P2-M04"`) is never sent to the database, and reads as missing too: one such value in an `.in()` list fails the whole read (22P02), and the list would answer 500. The draft check (`validateActionShape`, through `checkIds`) refuses such a value in any id field, so the draft saves `failed` with a sentence that names the field, not the value; Apply checks again, so an older draft that holds one is refused before any read. The ids the check keeps are stored lower-cased, as the database answers them. A failed read throws; it never reads as missing. The type is `ReadableDraftAction` in `@myclash/types`, so the API, web-admin and Claude read one shape. Each draft also answers `applyStarted`: whether an Apply of it started.
 
@@ -8324,11 +8324,12 @@ delete photos it knows nothing of.
 
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
-This section describes what slices 1 to 4, S1 to S4, S5a and S5b built: sign-in, and a door with
-forty-two tools. Twenty-six read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
-of §28.5c and the three help tools of §28.5e), and sixteen write: the apply of §28.5c, the four
+This section describes what slices 1 to 4, S1 to S4 and S5 built: sign-in, and a door with
+forty-three tools. Twenty-six read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
+of §28.5c and the three help tools of §28.5e), and seventeen write: the apply of §28.5c, the four
 draft tools with `apply_draft` and `reject_draft` of §28.5d, the three Event tools of §28.5f, the
-four piste and venue tools of §28.5g and the Tournament status and settings tools of §28.5h.
+four piste and venue tools of §28.5g and the Tournament status, settings and delete tools of
+§28.5h.
 
 ### 28.1 Addresses
 
@@ -8458,17 +8459,17 @@ Every refusal logs the host it would have sent the person to.
 - **Read-only (maintenance) mode lets the door through** (operator ruling 985). Every MCP call is a
   `POST`, a question included, so `read-only.interceptor.ts` passes the door's exact path
   (`/api/v1/mcp`, nothing beside it) without reading the switch. So the door itself never refuses
-  in maintenance, and each tool that writes asks the switch itself. Sixteen tools write:
+  in maintenance, and each tool that writes asks the switch itself. Seventeen tools write:
   `apply_referee_assignment` (§28.5c), the four draft tools with `apply_draft` and `reject_draft`
   (§28.5d), `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), the four
-  piste and venue tools (§28.5g), and `draft_tournament_status` and `draft_tournament_settings`
-  (§28.5h). Each calls
+  piste and venue tools (§28.5g), and `draft_tournament_status`, `draft_tournament_settings` and
+  `draft_tournament_delete` (§28.5h). Each calls
   `assertNotReadOnly` first, as the sign-up doors under `auth/` do. It does so before it reads
   anything: apply before it opens its confirmation, a draft tool before it reads the Event. In
   maintenance it answers the maintenance refusal: "MyClash is in maintenance: nothing can change
   right now." (`maintenanceRefusal`, `tools/referee-write-gate.ts:31-47`).
   `mcp.http.writes.test.ts` fails when any other listed tool is not marked `readOnlyHint`. It
-  proves that each of the sixteen refuses in maintenance and writes nothing, and that a draft tool,
+  proves that each of the seventeen refuses in maintenance and writes nothing, and that a draft tool,
   `apply_draft` and `reject_draft` read nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
@@ -8980,12 +8981,12 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the sixteen writing
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the seventeen writing
   tools (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`,
   `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), `draft_pistes`,
   `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g), and
-  `draft_tournament_status` and `draft_tournament_settings` (§28.5h); the last nine are
-  `DRAFT_ANNOTATIONS` too.
+  `draft_tournament_status`, `draft_tournament_settings` and `draft_tournament_delete` (§28.5h);
+  the last ten are `DRAFT_ANNOTATIONS` too (a delete draft deletes nothing: Apply does).
 
 The races, named (`draft-gate.ts:11-18`):
 
@@ -9297,6 +9298,7 @@ S5a raised `MCP_SERVER_VERSION` to `1.13.0`, S5b to `1.14.0`.
 | --------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `draft_tournament_status`   | `event`, `tournament`, `status` (`published` or `draft`; any other refuses) | one `set_tournament_status` (type `tournament_status`): the Tournament, its name, the status, `before`, `eventPublic`                 |
 | `draft_tournament_settings` | `event`, `tournament`, the settings that change (below)                     | one `update_tournament` (type `tournament_settings`): the Tournament, its name, `changes`, `before`, `clears`, `rulesReset`, `mayEnd` |
+| `draft_tournament_delete`   | `event`, `tournament`                                                       | one `delete_tournament` (type `tournament_delete`): the Tournament, its name, `registrations`, `teams`, `bouts` (below)               |
 
 - **Only draft ↔ published** (ruling 1058). The rule is the switch's own (`statusToggle`, §5.5),
   asked at the tool, at the save and at every edit (the draft check), before Apply's claim and at
@@ -9391,6 +9393,36 @@ of what follows. A setting already as asked is no change (a format by the save's
   ending dropped while the phase of its new last part exists, ruling 81; whether that part is
   over is the save's own follow-up). A change that drops a phase the Tournament has is refused
   (`format_drops_phase`).
+
+**A Tournament's delete (S5c, ruling 1059.6).** `draft_tournament_delete` (`tools/tournament-drafts.ts`)
+takes the Tournament's slug. The action (`delete_tournament`, type `tournament_delete`,
+`organizer-ai-assistant/tournament-delete-action.ts`) holds the Tournament's name and what goes
+with it, as counted when drafted by ONE read the tool and Apply share (`tournamentReach`): its
+registrations (every status, the waiting list and the withdrawn too), its teams and its bouts
+(every bout of its phases). The database deletes those by cascade (`registrations`, `teams` and
+`phases` → `matches`, ON DELETE CASCADE); the words name these three only.
+
+- **The Delete button's rules, asked first (review M3).** The owner (`deleteTournament`) refuses a
+  Tournament that is running, completed or archived, and one where a bout has left `scheduled`, a
+  voided one included. Its one predicate is `events/tournament-delete-rules.ts`
+  (`tournamentDeleteRefusal`, `hasRecordedResults`), which the owner, the tool and Apply before its
+  claim ask. The tool refuses in words; before the claim Apply refuses with 409s of ours,
+  `tournament_started` and `tournament_has_results` (no id), which `apply_draft` passes
+  (`OUR_CONFLICTS`) and the page words in EN and FR (`applyFailureMessage`). The owner's own 403
+  would read as the admin bar's "only admins" (`adminRefusal`).
+- **As shown.** Before the claim, the Tournament gone, another Event's, renamed, or any of the
+  three counts changed since it was drafted is `event_changed`. After the claim any misfit is
+  `event_changed` in Apply's words, and the draft closes failed with nothing written.
+- **Apply** deletes through `deleteTournament`, one statement after its checks. The owner's 403 of
+  a rule now names it by `code` (`tournamentDeleteForbidden`; its words are unchanged, and the
+  Tournaments page shows them): a Tournament or a bout that starts between Apply's last check and
+  the owner's is said as the same coded 409, never "only admins", and nothing was written. The
+  race, named: a registration, a team or a bout that lands between Apply's count and the owner's
+  delete is deleted with the Tournament, without a word; nothing counts again in between. A
+  Tournament deleted in between is the owner's 404, "the Event changed".
+- **The words** (`readableDeleteTournament`, `tournament-namers.ts`; the page's
+  `tournament-draft-parts.ts`): "Delete Sabre Open", then each count that is not 0, in its one or
+  many words ("24 registrations are deleted with it", "1 team is deleted with it"; EN, FR).
 
 ### 28.6 Connected apps
 

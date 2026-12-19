@@ -16,7 +16,7 @@ import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { nameOrUnknown } from '@myclash/ui';
 import { FORMAT_CARD_WORDS } from '@/lib/format-card-words';
 import { photoModeLabel } from '@/components/photos/photo-mode-label';
-import { createSettingsParts, tournamentParts } from './tournament-draft-parts';
+import { createSettingsParts, isTournamentDraft, tournamentParts } from './tournament-draft-parts';
 
 /**
  * A draft's actions in words, one line each (ruling 993): the assistant page and the chat's
@@ -123,6 +123,7 @@ function createParts(
 }
 
 function actionParts(action: WordsAction, t: Translator, bcp47: string): string[] {
+  if (isTournamentDraft(action)) return tournamentParts(action, t);
   switch (action.kind) {
     case 'create_tournament':
       return createParts(action, t);
@@ -165,9 +166,6 @@ function actionParts(action: WordsAction, t: Translator, bcp47: string): string[
       return deleteParts(action, t);
     case 'link_venue':
       return linkParts(action, t);
-    case 'set_tournament_status':
-    case 'update_tournament':
-      return tournamentParts(action, t);
     case 'unsupported':
       return [t('organizer.aiAssistant.readable.unsupported')];
   }

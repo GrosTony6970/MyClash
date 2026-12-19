@@ -106,6 +106,11 @@ import {
   type RulesSeed,
 } from './ruleset-move-config';
 import { cardChangeLocked, tournamentClockOf } from './tournament-clock';
+import {
+  hasRecordedResults,
+  tournamentDeleteForbidden,
+  tournamentDeleteRefusal,
+} from './tournament-delete-rules';
 import { forkSettingsOf } from './swap-rule';
 import { assertKindSwitchPlayable } from './duels-rule';
 import {
@@ -4250,18 +4255,11 @@ export class EventsService {
     if (fetchErr) throw databaseFailed('the read of tournaments', fetchErr);
     if (!row) throw new NotFoundException(`Tournament ${tournamentId} not found`);
 
+    // Past planning, or a bout with a recorded result: the one predicate, which Claude's delete
+    // draft asks too (`tournament-delete-rules.ts`).
     const status = (row as { status: string }).status;
-    if (['running', 'completed', 'archived'].includes(status)) {
-      throw new ForbiddenException(
-        'This tournament has progressed past the planning phase. Submit a deletion request.',
-      );
-    }
-
-    // For draft/published: block if any match has a recorded result.
-    await this.assertNoRecordedResults(
-      [tournamentId],
-      'This tournament has scored matches. Submit a deletion request.',
-    );
+    const rule = await tournamentDeleteRefusal(this.supabase.service, { id: tournamentId, status });
+    if (rule) throw tournamentDeleteForbidden(rule);
 
     const event = await this.getEventById((row as { event_id: string }).event_id);
     await this.orgs.assertOrgRole(
@@ -4280,31 +4278,13 @@ export class EventsService {
   }
 
   /**
-   * Refuse a hard delete when any match in the given tournaments has progressed
-   * past `scheduled` (i.e. has a recorded result). Generated-but-unplayed
-   * schedules (all `scheduled`) are safe to tear down — that's the common
-   * "delete my test event" case. A voided bout counts: one fought, then voided, still holds its
-   * exchanges and its cards (the rules lock asks the same question of one Tournament,
-   * `tournamentClockOf`). A failed read throws: read as "no result", the delete took the results
-   * with it.
+   * Refuse a hard delete when any match in the given tournaments has a recorded result
+   * (`hasRecordedResults`).
    */
   private async assertNoRecordedResults(tournamentIds: string[], message: string): Promise<void> {
-    if (tournamentIds.length === 0) return;
-    const { data: phases, error: phasesError } = await this.supabase.service
-      .from('phases')
-      .select('id')
-      .in('tournament_id', tournamentIds);
-    if (phasesError)
-      throw new Error(`The phases were not read before a delete: ${phasesError.message}`);
-    const phaseIds = ((phases ?? []) as Array<{ id: string }>).map((p) => p.id);
-    if (phaseIds.length === 0) return;
-    const { count, error } = await this.supabase.service
-      .from('matches')
-      .select('id', { count: 'exact', head: true })
-      .in('phase_id', phaseIds)
-      .neq('status', 'scheduled');
-    if (error) throw new Error(`The bouts were not counted before a delete: ${error.message}`);
-    if ((count ?? 0) > 0) throw new ForbiddenException(message);
+    if (await hasRecordedResults(this.supabase.service, tournamentIds)) {
+      throw new ForbiddenException(message);
+    }
   }
 
   async publishTournament(tournamentId: string, userId: string) {

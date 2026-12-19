@@ -53,7 +53,9 @@ const STALE: McpRefusal = {
  * `tournament-settings-checks.ts`) passes the settings save's own refusals before the claim, and
  * after it the ones of its one update: a trigger's (`entrant-kind-refusal.ts`), a rules write
  * landing in between (`rules_changed_since_read`), an ended Tournament
- * (`tournament_completed`). Each after the claim refuses before any write.
+ * (`tournament_completed`). Each after the claim refuses before any write. A Tournament delete
+ * (`tournament-delete-action.ts`) whose Tournament started or ended (`tournament_started`), or has
+ * a bout that started (`tournament_has_results`), before the claim or from the owner's 403 after it.
  */
 const OUR_CONFLICTS = new Set([
   'draft_closed',
@@ -78,6 +80,9 @@ const OUR_CONFLICTS = new Set([
   'format_below_rounds',
   'swiss_with_pool_rounds',
   'league_link_blocks_team',
+  // A Tournament's delete (S5): the owner's two rules.
+  'tournament_started',
+  'tournament_has_results',
 ]);
 
 /**

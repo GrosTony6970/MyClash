@@ -11,11 +11,21 @@
  * set; the Tournament by its web address in the Event (`readableTournamentIn`: an admin is a club
  * member, so a draft Tournament is found); the Tournament as it is now; the engine's check (the
  * status rule); then the save.
+ *
+ * "Delete the Sabre Open" (`draft_tournament_delete`, ruling 1059.6) goes the same way, with the
+ * Delete button's own rules in place of the status rule (`tournamentDeleteRefusal`), and the
+ * counts of what goes with it stored in the draft (`tournament-delete-action.ts`).
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { plainText } from '../../../common/plain-text';
+import { tournamentDeleteRefusal } from '../../events/tournament-delete-rules';
 import { rowActionFaults } from '../../organizer-ai-assistant/row-actions';
+import {
+  deleteTournamentAction,
+  TOURNAMENT_DELETE_REFUSALS,
+  tournamentReach,
+} from '../../organizer-ai-assistant/tournament-delete-action';
 import {
   eventIsPublic,
   readTournamentNow,
@@ -76,6 +86,36 @@ export async function draftTournamentStatus(
   return saveDraft(gate, [action], caller, deps);
 }
 
+export interface DraftTournamentDeleteArgs {
+  event: string;
+  tournament: string;
+}
+
+/**
+ * `draft_tournament_delete`: delete a Tournament, as one draft that holds what goes with it. One
+ * the Delete button refuses is refused here, before any draft, in the words Apply would use.
+ */
+export async function draftTournamentDelete(
+  args: DraftTournamentDeleteArgs,
+  caller: McpCaller,
+  deps: McpToolDeps,
+): Promise<DraftAnswer | McpRefusal> {
+  const gate = await draftGate(args.event, caller, deps);
+  if (isRefusal(gate)) return gate;
+  const found = await readableTournamentIn(gate.event, args.tournament, caller, deps);
+  if (isRefusal(found)) return found;
+  const db = deps.supabase.service;
+  const now = await readTournamentNow(db, gate.event.id, found.tournamentId);
+  // Deleted between the two reads: the same refusal as a Tournament the Event never had.
+  if (!now) return noTournamentRefusal(args.tournament, gate.event);
+  const rule = await tournamentDeleteRefusal(db, now);
+  if (rule) return { refusal: TOURNAMENT_DELETE_REFUSALS[rule].message };
+  const action = deleteTournamentAction(now, await tournamentReach(db, now.id));
+  const faults = rowActionFaults(action);
+  if (faults.length > 0) return { refusal: `${faults.join('; ')}.` };
+  return saveDraft(gate, [action], caller, deps);
+}
+
 export function registerTournamentDrafts(
   server: McpServer,
   caller: McpCaller,
@@ -102,6 +142,21 @@ export function registerTournamentDrafts(
       annotations: DRAFT_ANNOTATIONS,
     },
     (input) => answer('draft_tournament_status', () => draftTournamentStatus(input, caller, deps)),
+  );
+  server.registerTool(
+    'draft_tournament_delete',
+    {
+      description:
+        "Draft the delete of a Tournament: `event` is the Event's web address and `tournament` " +
+        "the Tournament's (from event_info). A Tournament that has started, ended or been " +
+        'archived, or where a bout has started, is never deleted: the answer refuses it. The ' +
+        'draft counts what goes with the Tournament: its registrations (the waiting list too), ' +
+        'its teams and its bouts. Tell the person each count that is not 0.' +
+        TOURNAMENT_DRAFT_NEXT,
+      inputSchema: { event: slug, tournament: slug },
+      annotations: DRAFT_ANNOTATIONS,
+    },
+    (input) => answer('draft_tournament_delete', () => draftTournamentDelete(input, caller, deps)),
   );
   registerTournamentSettingsDraft(server, caller, deps);
 }

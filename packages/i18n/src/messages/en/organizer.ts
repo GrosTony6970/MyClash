@@ -2105,6 +2105,10 @@ export const organizer = {
       'A bout has been fought on this piste, so it cannot be deleted: its results name it. Nothing was changed.',
     tournamentStartedRuleset:
       'This Tournament has started, so its ruleset changes only in its settings, with a reason that is shown publicly. Nothing was changed.',
+    tournamentStarted:
+      'This Tournament has started, ended or been archived, so it cannot be deleted. Nothing was changed.',
+    tournamentHasResults:
+      'A bout of this Tournament has started, so it cannot be deleted: its results would go with it. Nothing was changed.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',
@@ -2226,6 +2230,13 @@ export const organizer = {
         "Publish {tournament}: it shows on the Event's public page once the Event is published",
       unpublishTournament: 'Put {tournament} back to draft: it leaves the public page',
       tournamentNoName: 'a Tournament whose name cannot be shown',
+      deleteTournament: 'Delete {tournament}',
+      deleteTournamentRegistrationsOne: '1 registration is deleted with it',
+      deleteTournamentRegistrations: '{count} registrations are deleted with it',
+      deleteTournamentTeamsOne: '1 team is deleted with it',
+      deleteTournamentTeams: '{count} teams are deleted with it',
+      deleteTournamentBoutsOne: '1 bout is deleted with it',
+      deleteTournamentBouts: '{count} bouts are deleted with it',
       rulesetVersion: 'version {version}',
       teamTournament: 'teams of {size}',
       teamTournamentNoSize: 'a team Tournament',

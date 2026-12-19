@@ -1253,6 +1253,9 @@ describe('EventsService', () => {
   });
 
   // ── deleteTournament lifecycle protection ─────────────────────────────────
+  // Each 403 names its rule by `code` (S5c): Claude's delete draft says it as a 409 of its own,
+  // never as the admin bar's "only admins" (`tournament-delete-action.ts`).
+  const PAST_PLANNING = { status: 403, response: { code: 'tournament_started' } };
 
   it('deleteTournament throws ForbiddenException when status is "running"', async () => {
     const tournamentChain = makeChain({
@@ -1261,7 +1264,9 @@ describe('EventsService', () => {
     });
     fromMock.mockReturnValueOnce(tournamentChain);
 
-    await expect(service.deleteTournament('tourn-1', 'user-1')).rejects.toThrow(ForbiddenException);
+    await expect(service.deleteTournament('tourn-1', 'user-1')).rejects.toMatchObject(
+      PAST_PLANNING,
+    );
     expect(assertOrgRole).not.toHaveBeenCalled();
   });
 
@@ -1272,7 +1277,9 @@ describe('EventsService', () => {
     });
     fromMock.mockReturnValueOnce(tournamentChain);
 
-    await expect(service.deleteTournament('tourn-1', 'user-1')).rejects.toThrow(ForbiddenException);
+    await expect(service.deleteTournament('tourn-1', 'user-1')).rejects.toMatchObject(
+      PAST_PLANNING,
+    );
   });
 
   it('deleteTournament throws ForbiddenException when status is "archived"', async () => {
@@ -1282,7 +1289,9 @@ describe('EventsService', () => {
     });
     fromMock.mockReturnValueOnce(tournamentChain);
 
-    await expect(service.deleteTournament('tourn-1', 'user-1')).rejects.toThrow(ForbiddenException);
+    await expect(service.deleteTournament('tourn-1', 'user-1')).rejects.toMatchObject(
+      PAST_PLANNING,
+    );
   });
 
   it('deleteTournament throws ForbiddenException when a draft tournament has scored matches', async () => {
@@ -1301,7 +1310,10 @@ describe('EventsService', () => {
       .mockReturnValueOnce(phasesChain)
       .mockReturnValueOnce(matchesChain);
 
-    await expect(service.deleteTournament('tourn-1', 'user-1')).rejects.toThrow(ForbiddenException);
+    await expect(service.deleteTournament('tourn-1', 'user-1')).rejects.toMatchObject({
+      status: 403,
+      response: { code: 'tournament_has_results' },
+    });
     expect(assertOrgRole).not.toHaveBeenCalled();
   });
 

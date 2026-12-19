@@ -166,6 +166,29 @@ describe("a Tournament settings draft of Claude's refused at Apply", () => {
     expect(applyFailureMessage(settled, t, 'fallback')).toBe('organizer.tournaments.kind.settled');
   });
 
+  // S5c: Claude drafted "delete the Sabre Open"; the Delete button refuses it (review M3).
+  it.each([
+    ['tournament_started', 'organizer.aiAssistant.tournamentStarted'],
+    ['tournament_has_results', 'organizer.aiAssistant.tournamentHasResults'],
+  ])('words a Tournament delete refused with %s, never as the API’s English', (code, key) => {
+    expect(applyFailureMessage(refused(409, code), t, 'fallback')).toBe(key);
+  });
+
+  it('says the refused Tournament delete in EN and FR', () => {
+    expect(en.organizer.aiAssistant.tournamentStarted).toBe(
+      'This Tournament has started, ended or been archived, so it cannot be deleted. Nothing was changed.',
+    );
+    expect(fr.organizer.aiAssistant.tournamentStarted).toBe(
+      "Ce tournoi a commencé, est terminé ou est archivé : il ne peut pas être supprimé. Rien n'a été modifié.",
+    );
+    expect(en.organizer.aiAssistant.tournamentHasResults).toContain(
+      'A bout of this Tournament has started',
+    );
+    expect(fr.organizer.aiAssistant.tournamentHasResults).toContain(
+      'Un combat de ce tournoi a commencé',
+    );
+  });
+
   it('says the started ruleset in EN and FR', () => {
     expect(en.organizer.aiAssistant.tournamentStartedRuleset).toContain(
       'This Tournament has started',

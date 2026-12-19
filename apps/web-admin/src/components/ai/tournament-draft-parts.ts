@@ -8,17 +8,68 @@ import type {
 import type { Translator } from '@myclash/next-i18n/client';
 import { formatName } from '@/lib/format-card-words';
 
+type TournamentDraft = Extract<
+  ReadableDraftAction,
+  { kind: 'set_tournament_status' | 'update_tournament' | 'delete_tournament' }
+>;
+
+const TOURNAMENT_KINDS: ReadonlySet<string> = new Set<TournamentDraft['kind']>([
+  'set_tournament_status',
+  'update_tournament',
+  'delete_tournament',
+]);
+
+/** Is it one of Claude's Tournament drafts, which `tournamentParts` words? */
+export const isTournamentDraft = (action: ReadableDraftAction): action is TournamentDraft =>
+  TOURNAMENT_KINDS.has(action.kind);
+
 /**
  * Claude's Tournament drafts in words (slice S5), for `DraftActionsView`, which is at its line
- * cap: a status draft, or a settings draft (`tournamentSettingsParts`).
+ * cap: a status draft, a settings draft (`tournamentSettingsParts`) or a delete.
  */
-export function tournamentParts(
-  action: Extract<ReadableDraftAction, { kind: 'set_tournament_status' | 'update_tournament' }>,
-  t: Translator,
-): string[] {
+export function tournamentParts(action: TournamentDraft, t: Translator): string[] {
+  if (action.kind === 'delete_tournament') return tournamentDeleteParts(action, t);
   return action.kind === 'update_tournament'
     ? tournamentSettingsParts(action, t)
     : tournamentStatusParts(action, t);
+}
+
+/** Each count a delete says, by its one and many words (literal keys: the i18n sweep). */
+const GOES_WITH_IT = [
+  [
+    'registrations',
+    'organizer.aiAssistant.readable.deleteTournamentRegistrationsOne',
+    'organizer.aiAssistant.readable.deleteTournamentRegistrations',
+  ],
+  [
+    'teams',
+    'organizer.aiAssistant.readable.deleteTournamentTeamsOne',
+    'organizer.aiAssistant.readable.deleteTournamentTeams',
+  ],
+  [
+    'bouts',
+    'organizer.aiAssistant.readable.deleteTournamentBoutsOne',
+    'organizer.aiAssistant.readable.deleteTournamentBouts',
+  ],
+] as const;
+
+/**
+ * Claude's delete of a Tournament (slice S5): its registrations, teams and bouts go with it, each
+ * said only when there is one, as counted when it was drafted.
+ */
+function tournamentDeleteParts(
+  action: Extract<ReadableDraftAction, { kind: 'delete_tournament' }>,
+  t: Translator,
+): string[] {
+  const tournament = action.tournament ?? t('organizer.aiAssistant.readable.tournamentNoName');
+  return [
+    t('organizer.aiAssistant.readable.deleteTournament', { tournament }),
+    ...GOES_WITH_IT.flatMap(([field, one, many]) => {
+      const count = action[field];
+      if (count === 0) return [];
+      return [count === 1 ? t(one) : t(many, { count })];
+    }),
+  ];
 }
 
 /**

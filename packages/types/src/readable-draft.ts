@@ -221,6 +221,18 @@ export type ReadableDraftAction =
       rulesReset: boolean;
       mayEnd: boolean;
     }
+  | {
+      /**
+       * Claude's draft that deletes a Tournament (slice S5, ruling 1059.6), as the draft stored it:
+       * the Tournament's name (absent when not plain text) and what its delete takes with it, as
+       * counted when it was drafted: its registrations, its teams and its bouts.
+       */
+      kind: 'delete_tournament';
+      tournament?: string;
+      registrations: number;
+      teams: number;
+      bouts: number;
+    }
   | { kind: 'unsupported' };
 
 /** A Tournament setting a draft of Claude's may change (ruling 1059.4), by `event_info`'s names. */

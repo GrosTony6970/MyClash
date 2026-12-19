@@ -2097,6 +2097,10 @@ export const organizer = {
       "Un combat s'est déroulé sur cette piste : elle ne peut pas être supprimée, car ses résultats la nomment. Rien n'a été modifié.",
     tournamentStartedRuleset:
       "Ce tournoi a commencé : son règlement ne change plus que dans ses réglages, avec un motif affiché publiquement. Rien n'a été modifié.",
+    tournamentStarted:
+      "Ce tournoi a commencé, est terminé ou est archivé : il ne peut pas être supprimé. Rien n'a été modifié.",
+    tournamentHasResults:
+      "Un combat de ce tournoi a commencé : le tournoi ne peut pas être supprimé, car ses résultats partiraient avec lui. Rien n'a été modifié.",
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',
@@ -2218,6 +2222,13 @@ export const organizer = {
         "Publier {tournament} : il apparaîtra sur la page publique de l'événement une fois l'événement publié",
       unpublishTournament: 'Remettre {tournament} en brouillon : il quitte la page publique',
       tournamentNoName: 'un tournoi dont le nom ne peut pas être affiché',
+      deleteTournament: 'Supprimer {tournament}',
+      deleteTournamentRegistrationsOne: '1 inscription est supprimée avec lui',
+      deleteTournamentRegistrations: '{count} inscriptions sont supprimées avec lui',
+      deleteTournamentTeamsOne: '1 équipe est supprimée avec lui',
+      deleteTournamentTeams: '{count} équipes sont supprimées avec lui',
+      deleteTournamentBoutsOne: '1 combat est supprimé avec lui',
+      deleteTournamentBouts: '{count} combats sont supprimés avec lui',
       rulesetVersion: 'version {version}',
       teamTournament: 'équipes de {size}',
       teamTournamentNoSize: 'un tournoi par équipes',
