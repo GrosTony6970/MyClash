@@ -2103,6 +2103,8 @@ export const organizer = {
       'A piste of the Event already has a name this draft gives. Nothing was changed: ask for a new draft with another name.',
     liceHasStartedBouts:
       'A bout has been fought on this piste, so it cannot be deleted: its results name it. Nothing was changed.',
+    tournamentStartedRuleset:
+      'This Tournament has started, so its ruleset changes only in its settings, with a reason that is shown publicly. Nothing was changed.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',
@@ -2233,6 +2235,35 @@ export const organizer = {
       maxEntrants: 'at most {count} entrants',
       maxWaitlist: 'a waiting list of {count}',
       color: 'colour {color}',
+      tournamentSettings: 'Change the settings of {tournament}',
+      tournamentFields: {
+        name: 'name',
+        weapon: 'weapon',
+        ruleset: 'ruleset',
+        rulesetVersion: 'ruleset version',
+        format: 'format',
+        maxEntrants: 'most entrants',
+        maxWaitlist: 'waiting list',
+        color: 'colour',
+        kind: 'entrants',
+        teamSize: 'team size',
+      },
+      tournamentKinds: {
+        team: 'teams',
+        individual: 'individual Fighters',
+      },
+      tournamentClearsList: 'this clears {clears}',
+      tournamentClears: {
+        waitlist: 'the waiting list',
+        format: 'a format a team cannot run',
+        teamSize: 'the team size',
+        lineUp: 'the blind line-up',
+        teamRules: 'the team rules',
+        seatWeapons: 'the seat weapons',
+        armoury: 'the Armoury',
+      },
+      rulesReset: "the match rules go back to the new ruleset's",
+      mayEnd: 'if its last part is over, this change ends the Tournament',
       missing: {
         tournament: 'a Tournament removed since',
         match: 'a bout removed since',

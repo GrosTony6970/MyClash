@@ -440,7 +440,7 @@ export const createTournamentSchema = z
   .strict();
 export class CreateTournamentDto extends createZodDto(createTournamentSchema) {}
 
-const updateTournamentSchema = z
+export const updateTournamentSchema = z
   .object({
     name: z.string().min(2).max(200).optional(),
     // Nullish so selecting "None" clears the weapon (send null); the service's

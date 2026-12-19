@@ -48,6 +48,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'draft_pistes',
       'draft_pools',
       'draft_tournament',
+      'draft_tournament_settings',
       'draft_tournament_status',
       'draft_venue_link',
       'reject_draft',
@@ -79,6 +80,7 @@ describe('the MCP tools that write, over HTTP', () => {
     expect(annotations('draft_venue_link')).toEqual({ ...writes, destructiveHint: false });
     // S5: a draft of a Tournament's status, nothing in the Event until apply_draft.
     expect(annotations('draft_tournament_status')).toEqual({ ...writes, destructiveHint: false });
+    expect(annotations('draft_tournament_settings')).toEqual({ ...writes, destructiveHint: false });
   });
 
   it.each(['apply_draft', 'reject_draft'])(
@@ -120,6 +122,10 @@ describe('the MCP tools that write, over HTTP', () => {
     [
       'draft_tournament_status',
       { event: 'fal-2026', tournament: 'longsword-open', status: 'published' },
+    ],
+    [
+      'draft_tournament_settings',
+      { event: 'fal-2026', tournament: 'longsword-open', maxEntrants: 64 },
     ],
     ['draft_event', lyonOpen],
     ['draft_event_settings', { event: 'fal-2026', startDate: '2027-02-20' }],

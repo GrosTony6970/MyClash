@@ -31,6 +31,7 @@ import {
 } from './draft-gate';
 import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
 import { noTournamentRefusal, readableTournamentIn } from './readable-event';
+import { registerTournamentSettingsDraft } from './tournament-settings-draft';
 
 /** The statuses a person may ask Claude for; only `published` and `draft` are drafted. */
 const ASKED_STATUSES = ['published', 'draft', 'running', 'completed', 'archived'] as const;
@@ -102,4 +103,5 @@ export function registerTournamentDrafts(
     },
     (input) => answer('draft_tournament_status', () => draftTournamentStatus(input, caller, deps)),
   );
+  registerTournamentSettingsDraft(server, caller, deps);
 }

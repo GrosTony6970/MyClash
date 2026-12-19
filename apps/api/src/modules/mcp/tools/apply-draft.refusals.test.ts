@@ -228,6 +228,37 @@ describe('apply_draft refuses', () => {
     expect(await said('apply_draft', sealDraft())).toBe(message);
   });
 
+  // S5b, review M2: a settings draft's one update, refused by a trigger, wrote nothing; the save's
+  // own refusals come before the claim. Each passes in its own words, never as "part may have run".
+  it.each([
+    ['entrant_kind_settled', 'This Tournament already has entrants, so its kind cannot change.'],
+    ['kind_locked_by_phase', 'Delete the Pools and the bracket first.'],
+    ['format_below_rounds', 'Delete the later pool rounds first.'],
+    ['league_link_blocks_team', 'Remove the League link first: League points belong to persons.'],
+    ['rules_changed_since_read', 'The rules of this tournament changed since you opened them.'],
+    ['tournament_completed', 'This tournament has ended. Set it back to running first.'],
+  ])(
+    'a settings draft whose write %s refused after the claim, in its words',
+    async (reason, message) => {
+      failsAfterClaim(new ConflictException({ reason, message }));
+      expect(await said('apply_draft', sealDraft())).toBe(message);
+    },
+  );
+
+  it.each([
+    'tournament_started_ruleset',
+    'format_drops_phase',
+    'format_round_drawn',
+    'ranking_card_settled',
+    'entrant_kind_field',
+    'team_default_size_outside_rule',
+    'duels_on_individual',
+    'swiss_with_pool_rounds',
+  ])('a settings draft the save refuses with %s before the claim, in its words', async (code) => {
+    engineApply.mockRejectedValue(conflict(code, `Refused: ${code}.`));
+    expect(await said('apply_draft', sealDraft())).toBe(`Refused: ${code}.`);
+  });
+
   // Review M1: some owners name their 409 `reason`, not `code`; only its message passes.
   it('an allowed conflict named by its reason, with its message only', async () => {
     const message = 'This Tournament is completed now: it cannot be set back to draft from here.';

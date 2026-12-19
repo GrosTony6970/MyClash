@@ -628,7 +628,7 @@ export class OrganizerAIAssistantService {
   ) {
     const draft = await this.getDraftRow(eventId, draftId);
     await this.assertDraftAccess(draft, actorUserId);
-    await this.assertAppliable(eventId, draft, opts.expectedUpdatedAt);
+    await this.assertAppliable(eventId, draft, actorUserId, opts.expectedUpdatedAt);
     await this.claimDraft(draft, actorUserId);
     opts.onClaimed?.();
 
@@ -665,7 +665,12 @@ export class OrganizerAIAssistantService {
   }
 
   /** Every refusal of an Apply before its claim: the draft then stays as it was. */
-  private async assertAppliable(eventId: string, draft: DraftRow, expectedUpdatedAt?: string) {
+  private async assertAppliable(
+    eventId: string,
+    draft: DraftRow,
+    actorUserId: string,
+    expectedUpdatedAt?: string,
+  ) {
     const closed = closedReason(draft);
     if (closed) throw draftClosed(closed);
     assertAsShown(draft, expectedUpdatedAt);
@@ -688,7 +693,8 @@ export class OrganizerAIAssistantService {
     await this.assertPlacementsFit(eventId, draft);
     await assertEventDraftFits(this.supabase.service, eventId, draft.proposed_actions_json);
     const actions = draft.proposed_actions_json;
-    await assertRowDraftFits(this.supabase.service, this.rowOwners(), eventId, actions);
+    const owners = this.rowOwners();
+    await assertRowDraftFits(this.supabase.service, owners, eventId, actorUserId, actions);
   }
 
   /** The stored kind of one of this Event's Tournaments. It throws when the read finds none. */

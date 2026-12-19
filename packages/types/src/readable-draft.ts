@@ -207,7 +207,52 @@ export type ReadableDraftAction =
       status: 'published' | 'draft';
       eventPublic: boolean;
     }
+  | {
+      /**
+       * Claude's draft of a Tournament's settings (slice S5, ruling 1059.4), as the draft stored
+       * it: the Tournament's name (absent when not plain text), each setting before → after, and
+       * what follows: what a change of kind clears, the match rules back to the new ruleset's,
+       * and a format change that may end the Tournament.
+       */
+      kind: 'update_tournament';
+      tournament?: string;
+      changes: ReadableTournamentChange[];
+      clears: TournamentClear[];
+      rulesReset: boolean;
+      mayEnd: boolean;
+    }
   | { kind: 'unsupported' };
+
+/** A Tournament setting a draft of Claude's may change (ruling 1059.4), by `event_info`'s names. */
+export type TournamentSettingsField =
+  | 'name'
+  | 'weapon'
+  | 'ruleset'
+  | 'rulesetVersion'
+  | 'format'
+  | 'maxEntrants'
+  | 'maxWaitlist'
+  | 'color'
+  | 'kind'
+  | 'teamSize';
+
+/**
+ * What a change of a Tournament's kind clears, when it holds one: to team, its waiting list and a
+ * format a team cannot run; to individual, its team size, line-up, team rules, seat weapons and
+ * Armoury.
+ */
+export type TournamentClear =
+  'waitlist' | 'format' | 'teamSize' | 'lineUp' | 'teamRules' | 'seatWeapons' | 'armoury';
+
+/**
+ * One Tournament setting a draft changes: its value when the draft was made, and the new one. A
+ * kind is its code, a format its words; null is no value (no cap).
+ */
+export interface ReadableTournamentChange {
+  field: TournamentSettingsField;
+  before: string | number | FormatInfo | null | ReadableUnknown;
+  after: string | number | FormatInfo | null | ReadableUnknown;
+}
 
 /**
  * A piste a draft adds, as the draft stored it: its name (absent when it is not plain text) and

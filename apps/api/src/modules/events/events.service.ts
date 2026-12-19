@@ -3329,7 +3329,18 @@ export class EventsService {
     return rulesSeedOf(this.rulesDeps(), code, version);
   }
 
-  async updateTournament(tournamentId: string, dto: UpdateTournamentDto, userId: string) {
+  /**
+   * A Tournament's settings save. `checkOnly` (Claude's settings draft, slice S5, review M2) asks
+   * every check up to the write and stops there: no write, no follow-up, null answered. The
+   * refusals only a trigger makes (a kind settled by its entrants or phases, a format below its
+   * rounds, a League link) stay the write's: the caller asks them through their own reads.
+   */
+  async updateTournament(
+    tournamentId: string,
+    dto: UpdateTournamentDto,
+    userId: string,
+    opts: { checkOnly?: true } = {},
+  ) {
     // Read the full current row so we can deep-merge any nested JSONB fields the
     // caller included in the patch. Without this, a wizard step saving only one
     // nested key would wipe everything else under that JSONB column.
@@ -3535,6 +3546,7 @@ export class EventsService {
         { audited: dto.audit !== undefined, scoring: scoringTouched, forfeit: forfeit.changed },
       );
       if (dto.audit) {
+        if (opts.checkOnly) return null;
         return this.writeAuditedSettings(currentJson, candidate, lock, dto.audit, userId);
       }
       if (lock.locked) {
@@ -3550,6 +3562,7 @@ export class EventsService {
       }
     }
 
+    if (opts.checkOnly) return null;
     const scoringChanged =
       codeChanged ||
       versionChanged ||

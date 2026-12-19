@@ -48,7 +48,10 @@ export type {
   ReadablePhase,
   ReadablePiste,
   ReadablePool,
+  ReadableTournamentChange,
   ReadableUnknown,
+  TournamentClear,
+  TournamentSettingsField,
 } from './readable-draft';
 export * from './persons';
 export * from './platform-role';

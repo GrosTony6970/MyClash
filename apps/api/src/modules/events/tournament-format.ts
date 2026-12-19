@@ -135,6 +135,25 @@ const sameCut = (a: TournamentFormat['cuts'][number] | undefined, b: typeof a) =
   a?.goOn === b?.goOn && a?.by === b?.by && sameTiers(a?.tiers, b?.tiers);
 
 /**
+ * Is `sent` the format stored now? The save's own equality: a save of the same format writes no
+ * format, and Claude's settings draft (slice S5) drafts no change of it. A damaged stored format
+ * (ruling 69) is never the same: it is replaced whole.
+ */
+export function sameFormat(stored: unknown, sent: TournamentFormat): boolean {
+  const before = formatOrDamaged(stored);
+  if (before === 'damaged') return false;
+  return (
+    [0, 1].every((at) => sameCut(before.cuts[at], sent.cuts[at])) &&
+    before.ranking === sent.ranking &&
+    before.start === sent.start &&
+    before.ending === sent.ending &&
+    before.poolRounds === sent.poolRounds &&
+    before.poolSize === sent.poolSize &&
+    before.bracketSize === sent.bracketSize
+  );
+}
+
+/**
  * Throws 409 `format_drops_phase` when `sent` no longer runs a phase the Tournament has (decision
  * 19): its type, its id, and for a bracket whether a bout of it started, so the Format tab can offer
  * to delete a bracket that has not (ruling 66). The save itself never deletes. The database refuses
@@ -178,22 +197,13 @@ export async function formatColumnOfSave(
 ): Promise<Record<string, unknown>> {
   const tournamentId = row.id;
   const stored = row.format_json;
-  if (sent === undefined) return {};
+  if (sent === undefined || sameFormat(stored, sent)) return {};
   // A damaged stored format (ruling 69) is replaced whole: every part counts as changed.
   const read = formatOrDamaged(stored);
   const before = read === 'damaged' ? null : read;
   const cutsChanged = [0, 1].filter((at) => !before || !sameCut(before.cuts[at], sent.cuts[at]));
   const cardChanged = before?.ranking !== sent.ranking;
   const partsChanged = before?.start !== sent.start || before?.ending !== sent.ending;
-  const unchanged =
-    before !== null &&
-    cutsChanged.length === 0 &&
-    !cardChanged &&
-    !partsChanged &&
-    before.poolRounds === sent.poolRounds &&
-    before.poolSize === sent.poolSize &&
-    before.bracketSize === sent.bracketSize;
-  if (unchanged) return {};
   if (row.status === 'completed') throw tournamentCompleted();
   if (partsChanged) await assertKeepsPhases(db, tournamentId, sent);
   const rounds = await poolPhasesOf(db, tournamentId);

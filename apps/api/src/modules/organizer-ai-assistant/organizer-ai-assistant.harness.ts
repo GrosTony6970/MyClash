@@ -60,7 +60,10 @@ export const mockUnpublishEvent = vi.fn();
 /** A Tournament's Publish and Unpublish, which Claude's Tournament status drafts apply through (S5). */
 export const mockPublishTournament = vi.fn();
 export const mockUnpublishTournament = vi.fn();
+/** A Tournament's settings save, which Claude's settings drafts check and apply through (S5). */
+export const mockUpdateTournament = vi.fn();
 const events = {
+  updateTournament: mockUpdateTournament,
   createTournament: mockCreateTournament,
   updateEvent: mockUpdateEvent,
   publishEvent: mockPublishEvent,

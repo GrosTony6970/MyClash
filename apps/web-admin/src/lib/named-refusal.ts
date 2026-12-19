@@ -69,6 +69,12 @@ const KIND_REFUSALS: RefusalKeys = {
     tournament_completed: 'organizer.tournaments.formatCards.refusal.completed',
     // The default team size against the size rule, said from the Tournament tab's side (slice 7a, Call 39).
     team_default_size_outside_rule: DEFAULT_SIZE_BASICS,
+    // A trigger's refusal said before the write by Claude's settings draft (slice S5): its 409 names
+    // it by `code`, as the draft engine's refusals do, never by `reason`.
+    entrant_kind_settled: 'organizer.tournaments.kind.settled',
+    kind_locked_by_phase: 'organizer.tournaments.kind.lockedByPhase',
+    format_below_rounds: 'organizer.tournaments.poolRounds.refusal.belowRounds',
+    format_drops_phase: 'organizer.tournaments.formatCards.refusal.dropsPhase',
   },
 };
 

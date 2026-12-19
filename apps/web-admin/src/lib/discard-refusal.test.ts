@@ -148,6 +148,32 @@ describe('a piste delete whose piste has a fought bout, at Apply', () => {
   });
 });
 
+// S5b: Claude drafted "make the Longsword Open a team Tournament, move it to the club's ruleset".
+describe("a Tournament settings draft of Claude's refused at Apply", () => {
+  it.each([
+    ['tournament_started_ruleset', 'organizer.aiAssistant.tournamentStartedRuleset'],
+    ['entrant_kind_settled', 'organizer.tournaments.kind.settled'],
+    ['kind_locked_by_phase', 'organizer.tournaments.kind.lockedByPhase'],
+    ['format_below_rounds', 'organizer.tournaments.poolRounds.refusal.belowRounds'],
+    ['format_drops_phase', 'organizer.tournaments.formatCards.refusal.dropsPhase'],
+    ['rules_changed_since_read', 'admin.rulesChange.refusal.changedSinceRead'],
+  ])('words %s, which its 409 names by code, as the settings screen does', (code, key) => {
+    expect(applyFailureMessage(refused(409, code), t, 'fallback')).toBe(key);
+  });
+
+  it('words a trigger’s refusal at the write, named by its reason', () => {
+    const settled = refused(409, null, { reason: 'entrant_kind_settled' });
+    expect(applyFailureMessage(settled, t, 'fallback')).toBe('organizer.tournaments.kind.settled');
+  });
+
+  it('says the started ruleset in EN and FR', () => {
+    expect(en.organizer.aiAssistant.tournamentStartedRuleset).toContain(
+      'This Tournament has started',
+    );
+    expect(fr.organizer.aiAssistant.tournamentStartedRuleset).toContain('Ce tournoi a commencé');
+  });
+});
+
 describe('a schedule draft that collides at Apply', () => {
   it('says so in words, not in the API’s sentence, which names a bout by id', () => {
     expect(applyFailureMessage(refused(409, 'schedule_collision'), t, 'fallback')).toBe(

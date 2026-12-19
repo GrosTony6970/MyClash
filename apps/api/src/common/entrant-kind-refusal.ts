@@ -106,6 +106,13 @@ function conflictOf(reason: (typeof REFUSALS)[number]['reason']): ConflictExcept
   return new ConflictException({ reason, message });
 }
 
+/**
+ * The 409 of a kind trigger, said before the write by a caller that asked the trigger's own
+ * question through its reads (Claude's Tournament settings draft, slice S5): the same reason and
+ * sentence as the write's refusal.
+ */
+export const kindTriggerRefusal = conflictOf;
+
 /** The 409 for an entrant of the other kind, said by the API before the database would refuse it. */
 export function entrantKindMismatch(): ConflictException {
   return conflictOf('entrant_kind_mismatch');

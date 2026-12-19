@@ -2,6 +2,7 @@ import { failureCode, failureMessage, type ApiFailure } from '@myclash/api-clien
 import { bracketSizeRefusal } from './bracket-size-refusal';
 import { statusRefusal } from './event-status-refusal';
 import { kindRefusal } from './named-refusal';
+import { rulesChangeRefusal } from './rules-change-refusal';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -50,7 +51,10 @@ export function discardFailureMessage(
  * Event took since it was shown is refused with `lice_name_taken`, and a piste
  * delete of Claude's whose piste has a fought bout with `lice_has_started_bouts`.
  * A refusal of the Tournament's kind or format is said as its settings screen
- * says it (`kindRefusal`).
+ * says it (`kindRefusal`), and so is a refusal of its rules (`rulesChangeRefusal`:
+ * a rules save landing in between, duels on an individual Tournament). A settings
+ * draft of Claude's that moves the ruleset of a Tournament that started is refused
+ * with `tournament_started_ruleset` (slice S5).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -61,8 +65,12 @@ export function applyFailureMessage(
     bracketSizeRefusal(failure, t) ??
     draftFormRefusal(failure, t) ??
     statusRefusal(failure, t) ??
-    kindRefusal(failure, t);
+    kindRefusal(failure, t) ??
+    rulesChangeRefusal(failure, t);
   if (formRefusal) return formRefusal;
+  if (failureCode(failure) === 'tournament_started_ruleset') {
+    return t('organizer.aiAssistant.tournamentStartedRuleset');
+  }
   if (failureCode(failure) === 'scored_bouts_would_be_discarded') {
     return t('organizer.aiAssistant.applyFoughtBouts');
   }

@@ -8324,11 +8324,11 @@ delete photos it knows nothing of.
 
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
-This section describes what slices 1 to 4, S1 to S4 and S5a built: sign-in, and a door with
-forty-one tools. Twenty-six read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
-of §28.5c and the three help tools of §28.5e), and fifteen write: the apply of §28.5c, the four
+This section describes what slices 1 to 4, S1 to S4, S5a and S5b built: sign-in, and a door with
+forty-two tools. Twenty-six read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
+of §28.5c and the three help tools of §28.5e), and sixteen write: the apply of §28.5c, the four
 draft tools with `apply_draft` and `reject_draft` of §28.5d, the three Event tools of §28.5f, the
-four piste and venue tools of §28.5g and the Tournament status tool of §28.5h.
+four piste and venue tools of §28.5g and the Tournament status and settings tools of §28.5h.
 
 ### 28.1 Addresses
 
@@ -8458,15 +8458,17 @@ Every refusal logs the host it would have sent the person to.
 - **Read-only (maintenance) mode lets the door through** (operator ruling 985). Every MCP call is a
   `POST`, a question included, so `read-only.interceptor.ts` passes the door's exact path
   (`/api/v1/mcp`, nothing beside it) without reading the switch. So the door itself never refuses
-  in maintenance, and each tool that writes asks the switch itself. Fourteen tools write:
+  in maintenance, and each tool that writes asks the switch itself. Sixteen tools write:
   `apply_referee_assignment` (§28.5c), the four draft tools with `apply_draft` and `reject_draft`
-  (§28.5d), `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), and the four piste and venue tools (§28.5g). Each calls
+  (§28.5d), `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), the four
+  piste and venue tools (§28.5g), and `draft_tournament_status` and `draft_tournament_settings`
+  (§28.5h). Each calls
   `assertNotReadOnly` first, as the sign-up doors under `auth/` do. It does so before it reads
   anything: apply before it opens its confirmation, a draft tool before it reads the Event. In
   maintenance it answers the maintenance refusal: "MyClash is in maintenance: nothing can change
   right now." (`maintenanceRefusal`, `tools/referee-write-gate.ts:31-47`).
   `mcp.http.writes.test.ts` fails when any other listed tool is not marked `readOnlyHint`. It
-  proves that each of the ten refuses in maintenance and writes nothing, and that a draft tool,
+  proves that each of the sixteen refuses in maintenance and writes nothing, and that a draft tool,
   `apply_draft` and `reject_draft` read nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
@@ -8978,11 +8980,12 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the fifteen writing
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the sixteen writing
   tools (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`,
   `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), `draft_pistes`,
   `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g), and
-  `draft_tournament_status` (§28.5h); the last eight are `DRAFT_ANNOTATIONS` too.
+  `draft_tournament_status` and `draft_tournament_settings` (§28.5h); the last nine are
+  `DRAFT_ANNOTATIONS` too.
 
 The races, named (`draft-gate.ts:11-18`):
 
@@ -9285,14 +9288,15 @@ published Event, and nobody can register. It is a draft in words with a confirma
 nothing changes before her "yes" (rulings 1049, 1050, 1058, 1059; design
 `docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S5, plan
 `docs/superpowers/plans/2026-12-19-mcp-tournaments-s5.md`). S5a built the status draft and the
-read; S5b and S5c add a Tournament's settings and its delete. Code:
+read; S5b adds a new Tournament's every setting and a Tournament's settings, S5c its delete. Code:
 `modules/mcp/tools/tournament-drafts.ts`; the checks live in the draft engine (§26.4),
 `organizer-ai-assistant/tournament-status-action.ts`.
 S5a raised `MCP_SERVER_VERSION` to `1.13.0`, S5b to `1.14.0`.
 
-| Tool                      | Input (`event`, `tournament` are slugs)                                     | Saves                                                                                                                 |
-| ------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `draft_tournament_status` | `event`, `tournament`, `status` (`published` or `draft`; any other refuses) | one `set_tournament_status` (type `tournament_status`): the Tournament, its name, the status, `before`, `eventPublic` |
+| Tool                        | Input (`event`, `tournament` are slugs)                                     | Saves                                                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `draft_tournament_status`   | `event`, `tournament`, `status` (`published` or `draft`; any other refuses) | one `set_tournament_status` (type `tournament_status`): the Tournament, its name, the status, `before`, `eventPublic`                 |
+| `draft_tournament_settings` | `event`, `tournament`, the settings that change (below)                     | one `update_tournament` (type `tournament_settings`): the Tournament, its name, `changes`, `before`, `clears`, `rulesReset`, `mayEnd` |
 
 - **Only draft ↔ published** (ruling 1058). The rule is the switch's own (`statusToggle`, §5.5),
   asked at the tool, at the save and at every edit (the draft check), before Apply's claim and at
@@ -9345,6 +9349,48 @@ ruleset, a card), so a stray cap its model wrote is neither applied nor shown, a
 there is refused. The chat's `ACTION_CONTRACT` is a subset, and says so. The words say every
 setting (`tournament-namers.ts`; the format by its parts and sizes, `FormatInfo`), and the page
 says them in EN and FR (`tournament-draft-parts.ts`).
+
+**A Tournament's settings (S5b, ruling 1059.4).** `draft_tournament_settings`
+(`tools/tournament-settings-draft.ts`) takes the Tournament's slug and only the settings that
+change: `name`, `weapon`, `ruleset`, `rulesetVersion`, `format` (a card on the format now, or a
+whole format), `maxEntrants`, `maxWaitlist`, `color` (null clears a cap, the weapon or the colour),
+`kind` and `teamSize`. Never the status (its own tool), the logo, the scoring and lock settings,
+the penalties, the forfeit rules, the team rules, the seat weapons or the Armoury. The action
+(`update_tournament`, type `tournament_settings`,
+`organizer-ai-assistant/tournament-settings-action.ts`) holds the Tournament's name, `changes` by
+the save's names, `before` (each changed setting's value then, S3's as-shown model) and the words
+of what follows. A setting already as asked is no change (a format by the save's own equality,
+`sameFormat`, exported from `formatColumnOfSave`); nothing to change refuses.
+
+- **The owner is the pre-check, the trigger is final (review M2).** `updateTournament` takes
+  `{ checkOnly: true }`: every check up to `writeTournamentSave`, then null, with no write and no
+  follow-up (the format's settle, the restamp). The tool asks it before it drafts, and Apply
+  before its claim and again at the write (`tournament-settings-checks.ts`, `settingsMisfit`).
+  Before it, a ruleset move of a Tournament that started is asked through the clock
+  (`clockLocks(tournamentClockOf(…))`): 409 `tournament_started_ruleset`, so the save's 403
+  never reaches the person (review M3). The refusals only a trigger makes are asked through the
+  owner's reads: a change of kind once it holds an entrant (`countTournamentEntrants`) or has a
+  phase, and a format of fewer pool rounds than exist (each the trigger's own 409,
+  `kindTriggerRefusal`). A League link that blocks a switch to team stays the write's.
+- **The owner's refusals keep their code and words (review M1).** A 409 or a coded 400 of the
+  save is `{ conflict: { code: code ?? reason, message } }`, never the rest of its body (a
+  `phaseId`); an uncoded 400 (a ruleset or a weapon retired since) and a 404 are "not as shown".
+  `apply_draft` passes each by its code (`OUR_CONFLICTS`); the page words them as the settings
+  screen does (`kindRefusal`, which also reads the trigger codes by `code`; `rulesChangeRefusal`),
+  and `tournament_started_ruleset` with its own words (EN, FR).
+- **Before the claim**, the Tournament gone, another Event's, renamed, or any changed setting
+  moved since it was drafted is `event_changed`. **Apply** saves through `updateTournament` with
+  only the changes, in ONE update: a trigger refusing it (a Registration landed after the last
+  check) wrote nothing, and `apply_draft` passes it in its own words; the draft closes failed.
+- **The words** say each setting before → after (`event_info`'s names), what a change of kind
+  clears that the Tournament holds (`clearsOf`, from the save's own `kindColumnsOfSave`: to team,
+  the waiting list and a format a team cannot run; to individual, the team size, line-up, team
+  rules, seat weapons and Armoury), that the match rules go back to the new ruleset's on a move
+  to another code or to a club ruleset's other version (`rulesReset`; a built-in's other version
+  keeps them, `nextOfMove`), and that a format change may end the Tournament (`mayEnd`: its
+  ending dropped while the phase of its new last part exists, ruling 81; whether that part is
+  over is the save's own follow-up). A change that drops a phase the Tournament has is refused
+  (`format_drops_phase`).
 
 ### 28.6 Connected apps
 

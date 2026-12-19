@@ -26,13 +26,19 @@ import type { VenuesService } from '../venues/venues.service';
 import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
 import { CREATE_LICES, RENAME_LICE } from './lice-actions';
 import { DELETE_LICE } from './lice-delete-action';
+import { UPDATE_TOURNAMENT } from './tournament-settings-action';
 import { SET_TOURNAMENT_STATUS } from './tournament-status-action';
 import { LINK_VENUE } from './venue-link-action';
 
 type Action = Record<string, unknown>;
 
 type RowActionKind =
-  'create_lices' | 'rename_lice' | 'delete_lice' | 'link_venue' | 'set_tournament_status';
+  | 'create_lices'
+  | 'rename_lice'
+  | 'delete_lice'
+  | 'link_venue'
+  | 'set_tournament_status'
+  | 'update_tournament';
 
 /**
  * The owners a row action is checked against and applied through; each asks its own role bar.
@@ -54,12 +60,16 @@ export type RowMisfit = { changed: true } | { conflict: { code: string; message:
 export interface RowKind {
   /** What the draft check refuses in the action, without a read: its shape and rules. */
   faults(action: Action): string[];
-  /** Why Apply would refuse the checked action on the Event as it is now; null: it may run. */
+  /**
+   * Why Apply would refuse the checked action on the Event as it is now; null: it may run. The
+   * actor is who applies it: an owner's check-only save asks their role bar (`update_tournament`).
+   */
   misfit(
     db: SupabaseClient,
     eventId: string,
     action: Action,
     owners: RowOwners,
+    actorUserId: string,
   ): Promise<RowMisfit | null>;
   /** Apply's write of the checked action, through its owner. */
   apply(owners: RowOwners, eventId: string, actorUserId: string, action: Action): Promise<unknown>;
@@ -71,6 +81,7 @@ const ROW_KINDS: Partial<Record<RowActionKind, RowKind>> = {
   delete_lice: DELETE_LICE,
   link_venue: LINK_VENUE,
   set_tournament_status: SET_TOURNAMENT_STATUS,
+  update_tournament: UPDATE_TOURNAMENT,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */
@@ -99,10 +110,11 @@ async function assertRowActionFits(
   db: SupabaseClient,
   owners: RowOwners,
   eventId: string,
+  actorUserId: string,
   action: Action,
   claimed: boolean,
 ): Promise<void> {
-  const misfit = await kindOf(action).misfit(db, eventId, action, owners);
+  const misfit = await kindOf(action).misfit(db, eventId, action, owners, actorUserId);
   if (misfit) throw refusalOf(misfit, claimed);
 }
 
@@ -114,11 +126,12 @@ export async function assertRowDraftFits(
   db: SupabaseClient,
   owners: RowOwners,
   eventId: string,
+  actorUserId: string,
   actions: readonly Action[],
 ): Promise<void> {
   for (const action of actions) {
     if (isRowActionKind(action['kind'])) {
-      await assertRowActionFits(db, owners, eventId, action, false);
+      await assertRowActionFits(db, owners, eventId, actorUserId, action, false);
     }
   }
 }
@@ -136,7 +149,7 @@ export async function applyRowAction(
   actorUserId: string,
   action: Action,
 ): Promise<unknown> {
-  await assertRowActionFits(db, owners, eventId, action, true);
+  await assertRowActionFits(db, owners, eventId, actorUserId, action, true);
   try {
     return await kindOf(action).apply(owners, eventId, actorUserId, action);
   } catch (error) {

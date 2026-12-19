@@ -2095,6 +2095,8 @@ export const organizer = {
       "Une piste de l'événement porte déjà un nom que donne ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon avec un autre nom.",
     liceHasStartedBouts:
       "Un combat s'est déroulé sur cette piste : elle ne peut pas être supprimée, car ses résultats la nomment. Rien n'a été modifié.",
+    tournamentStartedRuleset:
+      "Ce tournoi a commencé : son règlement ne change plus que dans ses réglages, avec un motif affiché publiquement. Rien n'a été modifié.",
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',
@@ -2225,6 +2227,35 @@ export const organizer = {
       maxEntrants: '{count} inscrits au plus',
       maxWaitlist: "liste d'attente de {count}",
       color: 'couleur {color}',
+      tournamentSettings: 'Modifier les réglages de {tournament}',
+      tournamentFields: {
+        name: 'nom',
+        weapon: 'arme',
+        ruleset: 'règlement',
+        rulesetVersion: 'version du règlement',
+        format: 'format',
+        maxEntrants: 'inscrits au plus',
+        maxWaitlist: "liste d'attente",
+        color: 'couleur',
+        kind: 'inscrits',
+        teamSize: "taille d'équipe",
+      },
+      tournamentKinds: {
+        team: 'équipes',
+        individual: 'combattants individuels',
+      },
+      tournamentClearsList: 'cela efface {clears}',
+      tournamentClears: {
+        waitlist: "la liste d'attente",
+        format: "un format qu'une équipe ne peut pas jouer",
+        teamSize: "la taille d'équipe",
+        lineUp: "la composition à l'aveugle",
+        teamRules: "les règles d'équipe",
+        seatWeapons: 'les armes par place',
+        armoury: "l'armurerie",
+      },
+      rulesReset: 'les règles de match reviennent à celles du nouveau règlement',
+      mayEnd: 'si sa dernière partie est terminée, ce changement termine le tournoi',
       missing: {
         tournament: 'un tournoi supprimé depuis',
         match: 'un combat supprimé depuis',

@@ -49,8 +49,11 @@ const STALE: McpRefusal = {
  * `lice-actions.ts`), and a piste where a bout has been fought (`lice_has_started_bouts`, before
  * the claim or from the pistes' owner after it, `piste-bouts.ts`), and a Tournament's Publish or
  * Unpublish whose Tournament started or ended since (`tournament_status_changed`, before the claim
- * or from the owner after it, `event-status-switch.ts`). Each after the claim refuses before any
- * write.
+ * or from the owner after it, `event-status-switch.ts`). A Tournament settings draft (slice S5,
+ * `tournament-settings-checks.ts`) passes the settings save's own refusals before the claim, and
+ * after it the ones of its one update: a trigger's (`entrant-kind-refusal.ts`), a rules write
+ * landing in between (`rules_changed_since_read`), an ended Tournament
+ * (`tournament_completed`). Each after the claim refuses before any write.
  */
 const OUR_CONFLICTS = new Set([
   'draft_closed',
@@ -60,6 +63,21 @@ const OUR_CONFLICTS = new Set([
   'lice_name_taken',
   'lice_has_started_bouts',
   'tournament_status_changed',
+  // A Tournament's settings (S5): the save's own refusals, and the triggers of its write.
+  'tournament_started_ruleset',
+  'tournament_completed',
+  'format_drops_phase',
+  'format_round_drawn',
+  'ranking_card_settled',
+  'rules_changed_since_read',
+  'entrant_kind_field',
+  'team_default_size_outside_rule',
+  'duels_on_individual',
+  'entrant_kind_settled',
+  'kind_locked_by_phase',
+  'format_below_rounds',
+  'swiss_with_pool_rounds',
+  'league_link_blocks_team',
 ]);
 
 /**

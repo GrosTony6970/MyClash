@@ -66,6 +66,8 @@ export const world = {
   formatJson: null as unknown,
   /** Longsword Open's status (draft_tournament_status, S5). */
   tournamentStatus: 'published',
+  /** Longsword Open's other columns (draft_tournament_settings, S5). */
+  tournamentColumns: {} as SupabaseRow,
   phases: [] as SupabaseRow[],
   decoys: [] as SupabaseRow[],
   matches: [] as SupabaseRow[],
@@ -170,6 +172,8 @@ export const engineApply = vi.fn();
 export const engineReject = vi.fn();
 export const getDraft = vi.fn();
 export const usableRulesetVersion = vi.fn();
+/** The settings save, asked with `checkOnly` by the settings draft (S5). */
+export const updateTournament = vi.fn();
 export const getClient = vi.fn();
 export const placeMatches = vi.fn();
 
@@ -204,6 +208,7 @@ export function resetWorld(): void {
     entrantKind: 'individual',
     formatJson: null,
     tournamentStatus: 'published',
+    tournamentColumns: {},
     phases: [],
     decoys: DECOY_PHASES,
     matches: [...BOUTS],
@@ -221,6 +226,7 @@ export function resetWorld(): void {
   engineReject.mockReset().mockResolvedValue(savedDraft({ status: 'rejected' }));
   getDraft.mockReset().mockResolvedValue(savedDraft());
   usableRulesetVersion.mockReset().mockResolvedValue('1.1.0');
+  updateTournament.mockReset().mockResolvedValue(null);
   placeMatches.mockReset().mockResolvedValue(undefined);
   getClient.mockReset().mockResolvedValue({ data: { client_name: 'Claude' }, error: null });
 }
@@ -236,6 +242,7 @@ const tournamentRows = () =>
           entrant_kind: world.entrantKind,
           format_json: world.formatJson,
           status: world.tournamentStatus,
+          ...world.tournamentColumns,
         }
       : t,
   );
@@ -292,7 +299,8 @@ export function harness(confirmKey: Buffer | null = key) {
       getDraft,
     },
     placement: { placeMatches },
-    events: { usableRulesetVersion },
+    events: { usableRulesetVersion, updateTournament },
+    rulesets: { builtIns: () => [{ code: 'TF_v1', version: '1.0.0' }] },
     confirmKey,
   } as never;
   return { supabase, deps };

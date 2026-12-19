@@ -1,14 +1,32 @@
-import type { FormatInfo, ReadableDraftAction } from '@myclash/types';
+import type {
+  FormatInfo,
+  ReadableDraftAction,
+  ReadableTournamentChange,
+  TournamentClear,
+  TournamentSettingsField,
+} from '@myclash/types';
 import type { Translator } from '@myclash/next-i18n/client';
 import { formatName } from '@/lib/format-card-words';
 
 /**
  * Claude's Tournament drafts in words (slice S5), for `DraftActionsView`, which is at its line
- * cap. A status draft says where the Tournament shows: on the Event's public page, once the Event
- * is published when it was not then, or that it leaves it. A name the API does not show (it held
- * an id) is said to be hidden, never worded as a Tournament.
+ * cap: a status draft, or a settings draft (`tournamentSettingsParts`).
  */
-export function tournamentStatusParts(
+export function tournamentParts(
+  action: Extract<ReadableDraftAction, { kind: 'set_tournament_status' | 'update_tournament' }>,
+  t: Translator,
+): string[] {
+  return action.kind === 'update_tournament'
+    ? tournamentSettingsParts(action, t)
+    : tournamentStatusParts(action, t);
+}
+
+/**
+ * A status draft says where the Tournament shows: on the Event's public page, once the Event is
+ * published when it was not then, or that it leaves it. A name the API does not show (it held an
+ * id) is said to be hidden, never worded as a Tournament.
+ */
+function tournamentStatusParts(
   action: Extract<ReadableDraftAction, { kind: 'set_tournament_status' }>,
   t: Translator,
 ): string[] {
@@ -23,11 +41,85 @@ export function tournamentStatusParts(
   ];
 }
 
+/** Each setting a settings draft may change, by its words (literal keys: the i18n sweep). */
+const FIELD_WORDS: Record<TournamentSettingsField, string> = {
+  name: 'organizer.aiAssistant.readable.tournamentFields.name',
+  weapon: 'organizer.aiAssistant.readable.tournamentFields.weapon',
+  ruleset: 'organizer.aiAssistant.readable.tournamentFields.ruleset',
+  rulesetVersion: 'organizer.aiAssistant.readable.tournamentFields.rulesetVersion',
+  format: 'organizer.aiAssistant.readable.tournamentFields.format',
+  maxEntrants: 'organizer.aiAssistant.readable.tournamentFields.maxEntrants',
+  maxWaitlist: 'organizer.aiAssistant.readable.tournamentFields.maxWaitlist',
+  color: 'organizer.aiAssistant.readable.tournamentFields.color',
+  kind: 'organizer.aiAssistant.readable.tournamentFields.kind',
+  teamSize: 'organizer.aiAssistant.readable.tournamentFields.teamSize',
+};
+
+/** What a change of kind clears, by its words. */
+const CLEAR_WORDS: Record<TournamentClear, string> = {
+  waitlist: 'organizer.aiAssistant.readable.tournamentClears.waitlist',
+  format: 'organizer.aiAssistant.readable.tournamentClears.format',
+  teamSize: 'organizer.aiAssistant.readable.tournamentClears.teamSize',
+  lineUp: 'organizer.aiAssistant.readable.tournamentClears.lineUp',
+  teamRules: 'organizer.aiAssistant.readable.tournamentClears.teamRules',
+  seatWeapons: 'organizer.aiAssistant.readable.tournamentClears.seatWeapons',
+  armoury: 'organizer.aiAssistant.readable.tournamentClears.armoury',
+};
+
+const KIND_WORDS: Record<string, string> = {
+  team: 'organizer.aiAssistant.readable.tournamentKinds.team',
+  individual: 'organizer.aiAssistant.readable.tournamentKinds.individual',
+};
+
+/**
+ * One stored setting's value in words: a format by its parts, a kind, or as stored. No value is a
+ * dash; a value the API could not word is "(unknown)", never that dash.
+ */
+function settingValue(
+  field: TournamentSettingsField,
+  value: ReadableTournamentChange['before'],
+  t: Translator,
+): string {
+  if (value === null) return t('organizer.aiAssistant.readable.eventValueNone');
+  if (typeof value === 'object' && 'unknown' in value) {
+    return t('organizer.aiAssistant.readable.eventValueUnknown');
+  }
+  if (typeof value === 'object') return formatWords(value, t).join(', ');
+  if (field === 'kind' && Object.hasOwn(KIND_WORDS, value)) return t(KIND_WORDS[value as string]!);
+  return String(value);
+}
+
+/**
+ * Claude's change of a Tournament's settings (slice S5): each setting before → after, then what
+ * follows: what a change of kind clears, the match rules back to the new ruleset's, and a format
+ * change that may end the Tournament.
+ */
+function tournamentSettingsParts(
+  action: Extract<ReadableDraftAction, { kind: 'update_tournament' }>,
+  t: Translator,
+): string[] {
+  const tournament = action.tournament ?? t('organizer.aiAssistant.readable.tournamentNoName');
+  const clears = action.clears.map((clear) => t(CLEAR_WORDS[clear])).join(', ');
+  return [
+    t('organizer.aiAssistant.readable.tournamentSettings', { tournament }),
+    ...action.changes.map(({ field, before, after }) =>
+      t('organizer.aiAssistant.readable.eventChange', {
+        field: t(FIELD_WORDS[field]),
+        before: settingValue(field, before, t),
+        after: settingValue(field, after, t),
+      }),
+    ),
+    ...(clears ? [t('organizer.aiAssistant.readable.tournamentClearsList', { clears })] : []),
+    ...(action.rulesReset ? [t('organizer.aiAssistant.readable.rulesReset')] : []),
+    ...(action.mayEnd ? [t('organizer.aiAssistant.readable.mayEnd')] : []),
+  ];
+}
+
 /** A format in words: its name from its parts (the page's own words), then its sizes. */
-export function formatInfoParts(format: FormatInfo, t: Translator): string[] {
+function formatWords(format: FormatInfo, t: Translator): string[] {
   const { poolSize, bracketSize } = format;
   return [
-    t('organizer.aiAssistant.readable.format', { format: formatName(format, t) }),
+    formatName(format, t),
     ...(poolSize === null
       ? []
       : [t('organizer.aiAssistant.readable.formatPoolSize', { size: poolSize })]),
@@ -35,6 +127,12 @@ export function formatInfoParts(format: FormatInfo, t: Translator): string[] {
       ? []
       : [t('organizer.aiAssistant.readable.bracketSize', { size: bracketSize })]),
   ];
+}
+
+/** A new Tournament's whole format: "format: (its name)", then its sizes. */
+function formatParts(format: FormatInfo, t: Translator): string[] {
+  const [name, ...sizes] = formatWords(format, t);
+  return [t('organizer.aiAssistant.readable.format', { format: name! }), ...sizes];
 }
 
 /** The kind of entrant a new Tournament takes, when the draft sets it. */
@@ -66,7 +164,7 @@ export function createSettingsParts(
   return [
     ...(version ? [t('organizer.aiAssistant.readable.rulesetVersion', { version })] : []),
     ...kindParts(action, t),
-    ...(wholeFormat ? formatInfoParts(wholeFormat, t) : []),
+    ...(wholeFormat ? formatParts(wholeFormat, t) : []),
     ...(maxEntrants === undefined
       ? []
       : [t('organizer.aiAssistant.readable.maxEntrants', { count: maxEntrants })]),

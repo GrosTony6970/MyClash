@@ -19,7 +19,7 @@ import { readableEventSettings, readableEventStatus } from './event-actions';
 import { readableCreateLices, readableRenameLice } from './lice-actions';
 import { readableDeleteLice } from './lice-delete-action';
 import type { DraftSource } from './tournament-create-action';
-import { readableCreateTournament } from './tournament-namers';
+import { readableCreateTournament, readableUpdateTournament } from './tournament-namers';
 import { readableTournamentStatus } from './tournament-status-action';
 import { readableLinkVenue } from './venue-link-action';
 import { text } from '../../common/plain-text';
@@ -340,6 +340,7 @@ const NAMERS: Record<string, (a: Action, n: Names, source: DraftSource) => Reada
   link_venue: readableLinkVenue,
   // Claude's Tournament kinds (slice S5): the name each action stored is its words.
   set_tournament_status: readableTournamentStatus,
+  update_tournament: readableUpdateTournament,
 };
 
 function nameAction(action: unknown, names: Names, source: DraftSource): ReadableDraftAction {
