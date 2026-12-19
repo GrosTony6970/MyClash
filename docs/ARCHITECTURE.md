@@ -9288,9 +9288,8 @@ raised `MCP_SERVER_VERSION` to `1.12.0`.
 Marie tells Claude "publish the Longsword Open": until then it is a hidden draft, also on a
 published Event, and nobody can register. It is a draft in words with a confirmation (§28.5d), and
 nothing changes before her "yes" (rulings 1049, 1050, 1058, 1059; design
-`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S5, plan
-`docs/superpowers/plans/2026-12-19-mcp-tournaments-s5.md`). S5a built the status draft and the
-read; S5b adds a new Tournament's every setting and a Tournament's settings, S5c its delete. Code:
+`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S5). S5a built the status draft and
+the read; S5b a new Tournament's every setting and a Tournament's settings; S5c its delete. Code:
 `modules/mcp/tools/tournament-drafts.ts`; the checks live in the draft engine (§26.4),
 `organizer-ai-assistant/tournament-status-action.ts`.
 S5a raised `MCP_SERVER_VERSION` to `1.13.0`, S5b to `1.14.0`.
