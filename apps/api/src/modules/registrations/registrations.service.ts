@@ -21,6 +21,7 @@ import {
   type CreateRegistrationDto,
 } from './dto/registrations.dto';
 import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
+import { assertNotInForfeit } from './registration-forfeits';
 
 /**
  * A written registration row plus the identity notice for THIS write. The row
@@ -44,12 +45,15 @@ const SEATED: SettleInput['entry'] = {
 
 const FOREIGN_KEY_VIOLATION = '23503';
 
-/** The refusal of a plain delete of a Fighter whom a bout or a forfeit names (ruling 1051). */
+/**
+ * The refusal of a plain delete of a Fighter whom a bout names (ruling 1051). One whom a forfeit
+ * names has her own (`registrationInForfeit`).
+ */
 const registrationHasBouts = () =>
   new ConflictException({
     code: 'registration_has_bouts',
     message:
-      'This fighter has bouts or forfeits in this tournament. Use "Unassign from" the tournament in the participant list, which deletes the unplayed bouts, or withdraw the fighter.',
+      'This fighter has bouts in this tournament. Use "Unassign from" the tournament in the participant list, which deletes the unplayed bouts, or withdraw the fighter.',
   });
 
 /** What a hand door reads of an entry before it settles. */
@@ -503,7 +507,8 @@ export class RegistrationsService {
 
   /**
    * A Fighter with bouts or forfeits is refused in words (ruling 1051): the force delete removes
-   * the unplayed bouts, a withdrawal keeps them. The keys of the bouts and of the forfeits refuse
+   * the unplayed bouts, a withdrawal keeps them; a forfeit only a withdrawal can keep (its own
+   * code, `registrationInForfeit`). The keys of the bouts and of the forfeits refuse
    * the delete too, at its commit (0237): one made between the read and the delete gets the same
    * answer.
    */
@@ -551,11 +556,11 @@ export class RegistrationsService {
   // ── Private helpers ──────────────────────────────────────────────────────────
 
   /**
-   * Does a bout name the Registration on either side, or a forfeit as the one who forfeited or the
-   * winner? A no-show replaced by a reserve is no longer in the bout, but the forfeit still names
-   * her (0032).
+   * Does a forfeit name the Registration (`assertNotInForfeit`), or a bout on either side? The
+   * forfeit is asked first: "Unassign from", which the bouts' refusal names, refuses it too.
    */
   private async assertNoBoutsOrForfeits(registrationId: string): Promise<void> {
+    await assertNotInForfeit(this.supabase.service, registrationId);
     const { data: bouts, error: boutsError } = await this.supabase.service
       .from('matches')
       .select('id')
@@ -563,16 +568,6 @@ export class RegistrationsService {
       .limit(1);
     if (boutsError) throw databaseFailed('the read of matches', boutsError);
     if ((bouts ?? []).length > 0) throw registrationHasBouts();
-
-    const { data: forfeits, error: forfeitsError } = await this.supabase.service
-      .from('match_forfeits')
-      .select('id')
-      .or(
-        `forfeiting_registration_id.eq.${registrationId},winner_registration_id.eq.${registrationId}`,
-      )
-      .limit(1);
-    if (forfeitsError) throw databaseFailed('the read of match_forfeits', forfeitsError);
-    if ((forfeits ?? []).length > 0) throw registrationHasBouts();
   }
 
   private async nextBibNumber(tournamentId: string): Promise<number> {

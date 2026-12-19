@@ -34,6 +34,8 @@ function makeService(boutsThatGo: string[], matches: TableSeed = BOUTS) {
     {
       // No lock row: the board is unlocked, and the lock is another file's.
       referee_assignments: { rows: [] },
+      // No forfeit names her (`registration-forfeits.ts`, ruling 1051).
+      match_forfeits: { rows: [] },
       registrations: {
         rows: [
           { id: 'reg-1', person_id: 'person-1', tournament_id: 't-1', tournaments: REG_EVENT },

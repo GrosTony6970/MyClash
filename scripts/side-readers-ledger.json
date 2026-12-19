@@ -449,13 +449,13 @@
     },
     "apps/api/src/modules/registrations/assignments.service.ts": {
       "verdict": "side-key",
-      "hits": 23,
-      "why": "deleting a Person reads a Fighter's bouts and bracket slots by Registration, and their team seats and running team bouts through `teams/person-team-seats.ts`, which keys a team bout's sides with `sideKey`; team bouts never enter `matchesAsFighter`, the bouts a force delete deletes (ruling 1107)"
+      "hits": 24,
+      "why": "deleting a Person reads a Fighter's bouts and bracket slots by Registration, and their team seats and running team bouts through `teams/person-team-seats.ts`, which keys a team bout's sides with `sideKey`; team bouts never enter `matchesAsFighter`, the bouts a force delete deletes (ruling 1107). The force delete of one Registration asks `registration-forfeits.ts` first, by its Registration id (ruling 1051)"
     },
-    "apps/api/src/modules/registrations/registrations.service.ts": {
+    "apps/api/src/modules/registrations/registration-forfeits.ts": {
       "verdict": "individual-only",
-      "hits": 22,
-      "why": "a plain delete of a Registration asks whether a bout names it on either side, through `ownBoutsFilter` (persons/own-bout-side.ts) with no team, and whether a forfeit names it as the one who forfeited or the winner: a Registration is an individual side, and a team leaves through its own doors (ruling 1051); the forfeit read names `match_forfeits`, so every `registration_id` of the file counts"
+      "hits": 5,
+      "why": "both deletes of a Registration (the plain one and \"Unassign from\") ask whether a forfeit names it as the one who forfeited or the winner: a forfeit names its sides by Registration (0032), a Registration is an individual side, and a team leaves through its own doors (ruling 1051)"
     },
     "apps/api/src/modules/schedule/live-state.service.ts": {
       "verdict": "side-key",

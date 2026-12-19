@@ -21,6 +21,10 @@ import { TournamentCompletionService } from '../tournament-completion/tournament
 import { isRefereeBoardLocked, refereeBoardLocked } from '../referees/referee-lock';
 import { deletePersonSlots, personDeleteRefusal, reportTeamPart } from '../teams/person-team-seats';
 import { databaseFailed } from '../../common/database-failed';
+import { assertNotInForfeit, registrationInForfeit } from './registration-forfeits';
+
+/** The bouts are gone when the Registration is deleted: what its keys refuse then is a forfeit. */
+const FOREIGN_KEY_VIOLATION = '23503';
 
 /**
  * Operational blocking set for force-delete: a match in any of these
@@ -414,8 +418,13 @@ export class AssignmentsService {
    *
    * Does NOT touch the person row or referee assignments — those are
    * person-scoped and handled by `forceDeletePersonInEvent`.
+   *
+   * A Registration a forfeit names is refused FIRST, before any delete (ruling 1051): the
+   * forfeit's key refused the last delete, after the bouts were gone. One made since that read
+   * meets the key: the same 409, never the database's generic refusal.
    */
   async forceDeleteRegistration(registrationId: string): Promise<void> {
+    await assertNotInForfeit(this.supabase.service, registrationId);
     const { data: reg, error: regErr } = await this.supabase.service
       .from('registrations')
       .select('id, person_id, tournament_id, tournaments(id, name, event_id)')
@@ -456,6 +465,7 @@ export class AssignmentsService {
       .from('registrations')
       .delete()
       .eq('id', registrationId);
+    if (delRegErr?.code === FOREIGN_KEY_VIOLATION) throw registrationInForfeit();
     if (delRegErr) throw databaseFailed('the write of registrations', delRegErr);
   }
 

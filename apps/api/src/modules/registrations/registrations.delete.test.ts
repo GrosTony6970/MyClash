@@ -113,7 +113,8 @@ describe('RegistrationsService.delete — a Fighter with bouts', () => {
 /**
  * Anna did not come. Her first bracket bout went to Cleo, a reserve: the bout names Cleo now, but
  * the forfeit still names Anna as the one who forfeited (0032). Her delete would meet the forfeit's
- * key at its commit; MyClash refuses it first, and the sentence says "bouts or forfeits".
+ * key at its commit; MyClash refuses it first, with a code of its own: "Unassign from" cannot
+ * take her out either (its door refuses her the same way), so the sentence says to withdraw her.
  */
 describe('RegistrationsService.delete — a Fighter a forfeit names', () => {
   const cleoBout = {
@@ -128,16 +129,34 @@ describe('RegistrationsService.delete — a Fighter a forfeit names', () => {
       { forfeiting_registration_id: ANNA, winner_registration_id: 'reg-ben' },
     ],
     ['the winner', { forfeiting_registration_id: 'reg-ben', winner_registration_id: ANNA }],
-  ])('refuses with the same 409 when she is %s, and deletes nothing', async (_, names) => {
+  ])('refuses with a 409 of its own when she is %s, and deletes nothing', async (_, names) => {
     const { supabase, service } = build([cleoBout], [{ id: 'forfeit-1', ...names }]);
 
     const refused = await refusal(service.delete(ANNA));
 
     expect(refused).toBeInstanceOf(ConflictException);
     const body = (refused as ConflictException).getResponse() as Record<string, string>;
-    expect(body['code']).toBe('registration_has_bouts');
-    expect(body['message']).toMatch(/bouts or forfeits/);
+    expect(body['code']).toBe('registration_in_forfeit');
+    expect(body['message']).toBe(
+      'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead.',
+    );
     expect(writesTo(supabase, 'registrations')).toEqual([]);
+  });
+
+  it('says the forfeit when she also has a bout: "Unassign from" would refuse her', async () => {
+    const annaBout = { id: 'bout-4', red_registration_id: ANNA, blue_registration_id: 'reg-ben' };
+    const forfeit = {
+      id: 'forfeit-1',
+      forfeiting_registration_id: ANNA,
+      winner_registration_id: 'reg-ben',
+    };
+    const { service } = build([annaBout], [forfeit]);
+
+    const refused = await refusal(service.delete(ANNA));
+
+    expect((refused as ConflictException).getResponse()).toMatchObject({
+      code: 'registration_in_forfeit',
+    });
   });
 
   it('deletes her when a forfeit names two others', async () => {

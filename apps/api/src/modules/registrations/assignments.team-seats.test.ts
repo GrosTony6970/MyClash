@@ -107,6 +107,8 @@ function setup(options: Seeds = {}) {
       // No Global Person: no referee duty, and the board lock is another file's.
       persons: options.persons ?? { data: { global_person_id: null }, error: null },
       referee_assignments: { rows: [] },
+      // No forfeit names her (`registration-forfeits.ts`, ruling 1051).
+      match_forfeits: { rows: [] },
       team_slots: { rows: options.slots ?? SLOTS },
       matches: { rows: (options.bouts ?? [COMPLETED, SCHEDULED]) as Record<string, unknown>[] },
     },

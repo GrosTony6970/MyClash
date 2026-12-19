@@ -826,6 +826,7 @@ export default function ParticipantsPage() {
       );
       const failed: string[] = [];
       const withBouts: string[] = [];
+      const inForfeit: string[] = [];
       const closedOut: string[] = [];
       const fullPending: WaitlistRow[] = [];
       const editPersonName = `${editPerson.givenName} ${editPerson.familyName}`.trim();
@@ -852,6 +853,7 @@ export default function ParticipantsPage() {
           (outcome.status === 'closed' ? closedOut : failed).push(tour?.name ?? tournamentId);
         }
       }
+      const unregisterRefused = { has_bouts: withBouts, in_forfeit: inForfeit, error: failed };
       for (const tournamentId of toRemove) {
         const reg = registrations.find(
           (x) => x.personId === editPerson.id && x.tournamentId === tournamentId,
@@ -860,11 +862,14 @@ export default function ParticipantsPage() {
         const outcome = await tryUnregister(apiUrl, reg.id);
         if (outcome !== 'ok') {
           const tour = tournaments.find((x) => x.id === tournamentId);
-          (outcome === 'has_bouts' ? withBouts : failed).push(tour?.name ?? tournamentId);
+          unregisterRefused[outcome].push(tour?.name ?? tournamentId);
         }
       }
       if (withBouts.length > 0) {
         toast.warning(t('admin.orgPersons.toastUnassignHasBouts', { list: withBouts.join(', ') }));
+      }
+      if (inForfeit.length > 0) {
+        toast.warning(t('admin.orgPersons.toastUnassignInForfeit', { list: inForfeit.join(', ') }));
       }
       if (closedOut.length > 0) {
         toast.warning(t('admin.orgPersons.toastEventOver', { list: closedOut.join(', ') }));
@@ -872,7 +877,7 @@ export default function ParticipantsPage() {
       if (failed.length > 0) {
         toast.warning(t('admin.orgPersons.toastSavedAssignFailed', { list: failed.join(', ') }));
       } else if (
-        withBouts.length + closedOut.length === 0 &&
+        withBouts.length + inForfeit.length + closedOut.length === 0 &&
         (toAdd.length > 0 || toRemove.length > 0) &&
         fullPending.length === 0
       ) {

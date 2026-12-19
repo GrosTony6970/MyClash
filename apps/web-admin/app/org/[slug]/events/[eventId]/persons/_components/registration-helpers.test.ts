@@ -197,6 +197,17 @@ describe('tryUnregister (ruling 1051)', () => {
     expect(await tryUnregister(API, 'reg-1')).toBe('has_bouts');
   });
 
+  it("returns 'in_forfeit' for the refusal of a Fighter a forfeit names, by its code", async () => {
+    const refused = {
+      status: 409,
+      code: 'registration_in_forfeit',
+      detail: 'This fighter is named in a forfeit',
+    };
+    vi.stubGlobal('fetch', mockFetch(refused, { status: 409 }));
+
+    expect(await tryUnregister(API, 'reg-1')).toBe('in_forfeit');
+  });
+
   it("returns 'error' for any other refusal", async () => {
     vi.stubGlobal('fetch', mockFetch({ status: 400, code: 'database_refused' }, { status: 400 }));
 

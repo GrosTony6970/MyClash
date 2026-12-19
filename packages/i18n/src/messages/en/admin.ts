@@ -409,7 +409,10 @@ export const admin = {
       'Saved profile, but failed to update tournament assignments for: {list}.',
     // A Fighter with bouts or forfeits is not removed by unticking a tournament (ruling 1051).
     toastUnassignHasBouts:
-      'Still entered in {list}: this fighter has bouts or forfeits there. Use “Unassign from” in the list, which deletes the unplayed bouts, or withdraw the fighter.',
+      'Still entered in {list}: this fighter has bouts there. Use “Unassign from” in the list, which deletes the unplayed bouts, or withdraw the fighter.',
+    // A forfeit stays in the results: “Unassign from” refuses her too, only Withdraw is left.
+    toastUnassignInForfeit:
+      'Still entered in {list}: this fighter is named in a forfeit there, which stays in the results. Use “Withdraw” on the tournament’s tab instead.',
     toastRegisterFailedFor: 'Could not register: {list}.',
     // A completed Event takes no new entry (`event_completed`, ruling 1051).
     toastEventOver:

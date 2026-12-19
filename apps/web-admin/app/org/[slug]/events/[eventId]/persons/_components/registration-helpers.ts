@@ -63,19 +63,22 @@ export async function tryRegisterInTournament(
 }
 
 /**
- * Take a person out of one tournament (`DELETE /api/v1/registrations/:id`). A Fighter with bouts
- * or forfeits is refused with the code `registration_has_bouts` (ruling 1051): the screen says to
- * use "Unassign from", which deletes the unplayed bouts, or to withdraw them.
+ * Take a person out of one tournament (`DELETE /api/v1/registrations/:id`). Two refusals are told
+ * by their code (ruling 1051): a Fighter with bouts (`registration_has_bouts`: the screen says to
+ * use "Unassign from", which deletes the unplayed bouts, or to withdraw them), and one a forfeit
+ * names (`registration_in_forfeit`: "Unassign from" refuses her too, so the screen says Withdraw).
  */
 export async function tryUnregister(
   apiUrl: string,
   registrationId: string,
-): Promise<'ok' | 'has_bouts' | 'error'> {
+): Promise<'ok' | 'has_bouts' | 'in_forfeit' | 'error'> {
   const r = await apiRequest(apiUrl, `/api/v1/registrations/${registrationId}`, {
     method: 'DELETE',
   });
   if (r.ok) return 'ok';
-  return failureCode(r) === 'registration_has_bouts' ? 'has_bouts' : 'error';
+  const code = failureCode(r);
+  if (code === 'registration_has_bouts') return 'has_bouts';
+  return code === 'registration_in_forfeit' ? 'in_forfeit' : 'error';
 }
 
 export async function addToWaitingList(

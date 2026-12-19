@@ -1779,13 +1779,19 @@ one, settles after its own write.
 
 A Registration leaves its Tournament by a withdrawal, which keeps its bouts, or by a delete. The
 plain delete (`DELETE registrations/:id`, unticking a Tournament on the person's card) refuses a
-Fighter that a bout names on either side, or that a forfeit names as the one who forfeited or the
-winner (a no-show replaced by a reserve is no longer in the bout, but her forfeit names her), with a
-409 `registration_has_bouts` that says "bouts or forfeits" and names the two ways out (ruling
-1051): "Unassign from" (`POST registrations/:id/force-delete`), which deletes the unplayed bouts
-and refuses while a played one stands, or a withdrawal. A bout or a forfeit made between that read
-and the delete fails the delete on its key (0237, 23503), and the answer is the same 409. A completed Event
-takes no new Registration (ruling 1051, see the Event lock in §12.5bis).
+Fighter in two cases, each with its own 409 and a sentence with no id (ruling 1051). A forfeit that
+names her as the one who forfeited or the winner (a no-show replaced by a reserve is no longer in
+the bout, but her forfeit names her, 0295) gives `registration_in_forfeit`: the forfeit stays in
+the results, so only a withdrawal is left. Asked first, so the bouts' sentence never points at a
+door that refuses her too. Otherwise a bout that names her on either side gives
+`registration_has_bouts`, which names the two ways out: "Unassign from"
+(`POST registrations/:id/force-delete`), which deletes the unplayed bouts and refuses while a
+played one stands, or a withdrawal. A bout or a forfeit made between that read and the delete fails
+the delete on its key (0237, 23503), and the answer is `registration_has_bouts`. "Unassign from"
+asks the same forfeit read (`registrations/registration-forfeits.ts`, its one owner) before it
+deletes anything, and refuses with `registration_in_forfeit`; a 23503 at its own last delete, the
+bouts gone, is a forfeit made since, and gets the same 409. A completed Event takes no new
+Registration (ruling 1051, see the Event lock in §12.5bis).
 
 A no-show's first bracket bout goes to a reserve when one is left. The forfeit is then **closed**
 (`match_forfeits.replaced_at`, migration `0295`, ruling 1215; `matches/forfeit-replaced.ts`): it is
