@@ -19,6 +19,7 @@ import { rosterDisplayName, type RosterPersonName } from '../referees/roster-dis
 import { readableEventSettings, readableEventStatus } from './event-actions';
 import { readableCreateLices, readableRenameLice } from './lice-actions';
 import { readableDeleteLice } from './lice-delete-action';
+import { readableTournamentStatus } from './tournament-status-action';
 import { readableLinkVenue } from './venue-link-action';
 import { plainText, text } from '../../common/plain-text';
 
@@ -343,6 +344,8 @@ const NAMERS: Record<string, (a: Action, n: Names) => ReadableDraftAction> = {
   rename_lice: readableRenameLice,
   delete_lice: readableDeleteLice,
   link_venue: readableLinkVenue,
+  // Claude's Tournament kinds (slice S5): the name each action stored is its words.
+  set_tournament_status: readableTournamentStatus,
 };
 
 function nameAction(action: unknown, names: Names): ReadableDraftAction {

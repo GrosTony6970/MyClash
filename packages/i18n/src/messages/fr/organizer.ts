@@ -2211,6 +2211,11 @@ export const organizer = {
       linkVenueNoName: 'Utiliser un lieu dont le nom ne peut pas être affiché',
       linkVenueCopies: 'copie ses pistes {pistes}',
       linkVenueCopiesNone: 'ne copie aucune piste',
+      publishTournament: "Publier {tournament} : il apparaît sur la page publique de l'événement",
+      publishTournamentLater:
+        "Publier {tournament} : il apparaîtra sur la page publique de l'événement une fois l'événement publié",
+      unpublishTournament: 'Remettre {tournament} en brouillon : il quitte la page publique',
+      tournamentNoName: 'un tournoi dont le nom ne peut pas être affiché',
       missing: {
         tournament: 'un tournoi supprimé depuis',
         match: 'un combat supprimé depuis',

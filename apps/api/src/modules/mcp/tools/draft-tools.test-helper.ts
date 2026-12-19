@@ -64,6 +64,8 @@ export const world = {
   entrantKind: 'individual' as unknown,
   /** Longsword Open's format (0313): null, one pool round. */
   formatJson: null as unknown,
+  /** Longsword Open's status (draft_tournament_status, S5). */
+  tournamentStatus: 'published',
   phases: [] as SupabaseRow[],
   decoys: [] as SupabaseRow[],
   matches: [] as SupabaseRow[],
@@ -201,6 +203,7 @@ export function resetWorld(): void {
     firstPublishedAt: null,
     entrantKind: 'individual',
     formatJson: null,
+    tournamentStatus: 'published',
     phases: [],
     decoys: DECOY_PHASES,
     matches: [...BOUTS],
@@ -228,7 +231,12 @@ export const forbidden = () => new ForbiddenException('Requires admin role or hi
 const tournamentRows = () =>
   TOURNAMENTS.map((t) =>
     t['id'] === TOURNAMENT
-      ? { ...t, entrant_kind: world.entrantKind, format_json: world.formatJson }
+      ? {
+          ...t,
+          entrant_kind: world.entrantKind,
+          format_json: world.formatJson,
+          status: world.tournamentStatus,
+        }
       : t,
   );
 

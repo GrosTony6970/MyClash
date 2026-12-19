@@ -244,6 +244,13 @@ const ONLY_KIND: Record<AssistantDraftType, string> = {
   tournament_status: "Tournament status drafts can only change a Tournament's status",
 };
 
+/** The types whose new draft supersedes the older drafts of its own Tournament only (review M4). */
+const PER_TOURNAMENT_TYPES: readonly AssistantDraftType[] = [
+  'tournament_settings',
+  'tournament_delete',
+  'tournament_status',
+];
+
 /** How a caller of `createDraftFromAction` names the draft it saves. */
 export interface ActionDraftOptions {
   /** Who proposed it: the in-app chat, or Claude through the MCP server (call S). */
@@ -449,6 +456,9 @@ export class OrganizerAIAssistantService {
    * audit row naming the app. A new draft refused by its check, or a save that failed, gives her
    * nothing to say yes to, so it leaves the older drafts open.
    *
+   * A Tournament's own drafts supersede per Tournament (review M4): "publish the Longsword Open and
+   * the Sabre Open" keeps two drafts, one each.
+   *
    * The race it accepts: two saves of one type by one person at once each save, then each rejects
    * every open draft but its own, so both new drafts may end rejected. A yes to either refuses as
    * closed and she asks again: no draft she did not answer stays appliable.
@@ -460,7 +470,7 @@ export class OrganizerAIAssistantService {
   ) {
     if (saved.source !== 'mcp' || saved.status !== 'ready') return;
     const now = new Date().toISOString();
-    const { data, error } = await this.supabase.service
+    let older = this.supabase.service
       .from('organizer_ai_assistant_drafts')
       .update({
         status: 'rejected',
@@ -471,7 +481,12 @@ export class OrganizerAIAssistantService {
       .eq('event_id', saved.event_id)
       .eq('actor_user_id', actorUserId)
       .eq('source', 'mcp')
-      .eq('draft_type', saved.draft_type)
+      .eq('draft_type', saved.draft_type);
+    // A ready draft of these types names its Tournament (its action's `tournamentId`).
+    if (PER_TOURNAMENT_TYPES.includes(saved.draft_type)) {
+      older = older.eq('tournament_id', saved.tournament_id);
+    }
+    const { data, error } = await older
       .in('status', OPEN_STATUSES)
       .is('applied_at', null)
       .neq('id', saved.id)

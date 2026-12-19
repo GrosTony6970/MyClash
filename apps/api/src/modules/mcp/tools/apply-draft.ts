@@ -47,8 +47,10 @@ const STALE: McpRefusal = {
  * Publish button's status changed under a status draft (`event-status-switch.ts`), and a piste
  * name the Event has taken since the draft was shown (`lice_name_taken`, before the claim only,
  * `lice-actions.ts`), and a piste where a bout has been fought (`lice_has_started_bouts`, before
- * the claim or from the pistes' owner after it, `piste-bouts.ts`). Each after the claim refuses
- * before any write.
+ * the claim or from the pistes' owner after it, `piste-bouts.ts`), and a Tournament's Publish or
+ * Unpublish whose Tournament started or ended since (`tournament_status_changed`, before the claim
+ * or from the owner after it, `event-status-switch.ts`). Each after the claim refuses before any
+ * write.
  */
 const OUR_CONFLICTS = new Set([
   'draft_closed',
@@ -57,12 +59,19 @@ const OUR_CONFLICTS = new Set([
   'event_status_changed',
   'lice_name_taken',
   'lice_has_started_bouts',
+  'tournament_status_changed',
 ]);
 
+/**
+ * An allowed conflict in its own words. Some owners name their refusal `reason`, not `code`
+ * (review M1): both are read. Only `message` passes, never the rest of the body.
+ */
 function ourConflict(error: unknown): McpRefusal | null {
   if (!(error instanceof ConflictException)) return null;
-  const body = error.getResponse() as { code?: unknown; message?: unknown };
-  return OUR_CONFLICTS.has(String(body.code)) ? { refusal: String(body.message) } : null;
+  const body = error.getResponse() as { code?: unknown; reason?: unknown; message?: unknown };
+  return OUR_CONFLICTS.has(String(body.code ?? body.reason))
+    ? { refusal: String(body.message) }
+    : null;
 }
 
 /** The admin bar's 403: the drafts and their Apply and Reject are for org admins and owners. */

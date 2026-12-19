@@ -57,11 +57,16 @@ const orgs = { assertOrgRole: mockAssertOrgRole };
 export const mockUpdateEvent = vi.fn();
 export const mockPublishEvent = vi.fn();
 export const mockUnpublishEvent = vi.fn();
+/** A Tournament's Publish and Unpublish, which Claude's Tournament status drafts apply through (S5). */
+export const mockPublishTournament = vi.fn();
+export const mockUnpublishTournament = vi.fn();
 const events = {
   createTournament: mockCreateTournament,
   updateEvent: mockUpdateEvent,
   publishEvent: mockPublishEvent,
   unpublishEvent: mockUnpublishEvent,
+  publishTournament: mockPublishTournament,
+  unpublishTournament: mockUnpublishTournament,
 };
 const phases = { generateBracket: mockGenerateBracket };
 /**

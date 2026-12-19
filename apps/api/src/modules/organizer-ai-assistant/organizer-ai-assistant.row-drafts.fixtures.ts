@@ -73,9 +73,12 @@ export function seededWith(
   return { ...db, liceReads };
 }
 
-/** The errors a draft of `action` from Claude was saved with. */
-export async function savedErrors(action: Record<string, unknown>): Promise<string[]> {
-  const db = seeded([]);
+/** The errors a draft of `action` from Claude was saved with; `tables` as `seededWith` takes them. */
+export async function savedErrors(
+  action: Record<string, unknown>,
+  tables: Record<string, TableSeed> = {},
+): Promise<string[]> {
+  const db = seededWith(tables, []);
   const draft = await service().createDraftFromAction(EVENT, 'user-1', [action], {
     source: 'mcp',
   });

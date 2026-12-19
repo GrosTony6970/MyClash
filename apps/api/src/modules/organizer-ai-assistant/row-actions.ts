@@ -26,11 +26,13 @@ import type { VenuesService } from '../venues/venues.service';
 import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
 import { CREATE_LICES, RENAME_LICE } from './lice-actions';
 import { DELETE_LICE } from './lice-delete-action';
+import { SET_TOURNAMENT_STATUS } from './tournament-status-action';
 import { LINK_VENUE } from './venue-link-action';
 
 type Action = Record<string, unknown>;
 
-type RowActionKind = 'create_lices' | 'rename_lice' | 'delete_lice' | 'link_venue';
+type RowActionKind =
+  'create_lices' | 'rename_lice' | 'delete_lice' | 'link_venue' | 'set_tournament_status';
 
 /**
  * The owners a row action is checked against and applied through; each asks its own role bar.
@@ -68,6 +70,7 @@ const ROW_KINDS: Partial<Record<RowActionKind, RowKind>> = {
   rename_lice: RENAME_LICE,
   delete_lice: DELETE_LICE,
   link_venue: LINK_VENUE,
+  set_tournament_status: SET_TOURNAMENT_STATUS,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */

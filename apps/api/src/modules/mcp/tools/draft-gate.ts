@@ -66,13 +66,21 @@ export const DRAFT_ANNOTATIONS = {
   openWorldHint: false,
 };
 
-/** The end of every draft tool's description: what it changes, and what Claude does next. */
-export const DRAFT_NEXT =
+/** What a draft changes, and what Claude does next: the start of `DRAFT_NEXT`. */
+const DRAFT_ASK =
   ' Changes nothing in the Event: it saves a draft and answers what the draft does, in words, ' +
   'with a `confirmation` (good for ten minutes, for the same person and app). Tell the person ' +
   'what the draft does and ask them. On yes, call apply_draft with the `confirmation`; on no, ' +
-  'call reject_draft with it. Never call either without their answer. A new draft of the same ' +
-  "kind replaces this one. For the organisation's admins.";
+  'call reject_draft with it. Never call either without their answer.';
+const FOR_ADMINS = " For the organisation's admins.";
+
+/** The end of every draft tool's description: what it changes, and what Claude does next. */
+export const DRAFT_NEXT = `${DRAFT_ASK} A new draft of the same kind replaces this one.${FOR_ADMINS}`;
+
+/** `DRAFT_NEXT` of a Tournament's own drafts, which supersede per Tournament (review M4). */
+export const TOURNAMENT_DRAFT_NEXT =
+  `${DRAFT_ASK} A new draft of the same kind for the same Tournament replaces this one; one for ` +
+  `another Tournament does not.${FOR_ADMINS}`;
 
 /** The Event's organisation, for the admin bar. */
 async function eventOrganisation(deps: McpToolDeps, eventId: string): Promise<string> {

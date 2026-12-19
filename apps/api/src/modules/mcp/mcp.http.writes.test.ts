@@ -48,6 +48,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'draft_pistes',
       'draft_pools',
       'draft_tournament',
+      'draft_tournament_status',
       'draft_venue_link',
       'reject_draft',
     ]);
@@ -76,6 +77,8 @@ describe('the MCP tools that write, over HTTP', () => {
     expect(annotations('draft_piste_rename')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_piste_delete')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_venue_link')).toEqual({ ...writes, destructiveHint: false });
+    // S5: a draft of a Tournament's status, nothing in the Event until apply_draft.
+    expect(annotations('draft_tournament_status')).toEqual({ ...writes, destructiveHint: false });
   });
 
   it.each(['apply_draft', 'reject_draft'])(
@@ -114,6 +117,10 @@ describe('the MCP tools that write, over HTTP', () => {
     ['draft_piste_rename', { event: 'fal-2026', piste: 'Piste 2', name: 'Finals piste' }],
     ['draft_piste_delete', { event: 'fal-2026', piste: 'Piste 2' }],
     ['draft_venue_link', { event: 'fal-2026', venue: 'Gymnase Jean Moulin' }],
+    [
+      'draft_tournament_status',
+      { event: 'fal-2026', tournament: 'longsword-open', status: 'published' },
+    ],
     ['draft_event', lyonOpen],
     ['draft_event_settings', { event: 'fal-2026', startDate: '2027-02-20' }],
     ['draft_event_status', { event: 'fal-2026', status: 'published' }],

@@ -34,8 +34,9 @@ describe('the save of a Tournament draft: Claude only (design §4b)', () => {
   );
 
   // Ruling 1059.2: each type is there before its kind; until its kind has an entry in the row
-  // kinds' frame, a draft of it is saved failed, never ready.
-  it.each([SETTINGS, DELETE, STATUS])(
+  // kinds' frame, a draft of it is saved failed, never ready. The status kind has its entry
+  // (`organizer-ai-assistant.tournament-status.test.ts`).
+  it.each([SETTINGS, DELETE])(
     'saves %o from Claude as failed while its kind has no entry',
     async (action) => {
       const db = withTournament([]);

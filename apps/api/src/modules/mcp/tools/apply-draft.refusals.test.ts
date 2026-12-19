@@ -221,6 +221,23 @@ describe('apply_draft refuses', () => {
     expect(await said('apply_draft', sealDraft())).toBe(message);
   });
 
+  // S5: a Tournament's Publish refuses before it writes too, before the claim or at the owner.
+  it('a Tournament status draft whose Tournament started, in the owner’s words', async () => {
+    const message = 'This Tournament is running now: it cannot be published from here.';
+    failsAfterClaim(conflict('tournament_status_changed', message));
+    expect(await said('apply_draft', sealDraft())).toBe(message);
+  });
+
+  // Review M1: some owners name their 409 `reason`, not `code`; only its message passes.
+  it('an allowed conflict named by its reason, with its message only', async () => {
+    const message = 'This Tournament is completed now: it cannot be set back to draft from here.';
+    const body = { reason: 'tournament_status_changed', message, phaseId: id(77) };
+    engineApply.mockRejectedValue(new ConflictException(body));
+    const words = await said('apply_draft', sealDraft());
+    expect(words).toBe(message);
+    expectNoRawIds(words);
+  });
+
   it("a person below admin, at the draft's read", async () => {
     getDraft.mockRejectedValue(new ForbiddenException('Requires admin role or higher'));
     expect(await said('apply_draft', sealDraft())).toBe(NOT_ADMIN);

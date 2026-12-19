@@ -166,6 +166,18 @@ export type ReadableDraftAction =
       venue?: string;
       copies: Array<{ name?: string }>;
     }
+  | {
+      /**
+       * Claude's draft of a Tournament's status (slice S5, ruling 1058): published, or back to
+       * draft, as the draft stored it: the Tournament's name (absent when not plain text), and
+       * whether its Event was on the public pages then. On a draft Event, a published Tournament
+       * shows there once the Event is published.
+       */
+      kind: 'set_tournament_status';
+      tournament?: string;
+      status: 'published' | 'draft';
+      eventPublic: boolean;
+    }
   | { kind: 'unsupported' };
 
 /**
