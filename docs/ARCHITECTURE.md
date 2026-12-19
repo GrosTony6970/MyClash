@@ -1789,8 +1789,10 @@ door that refuses her too. Otherwise a bout that names her on either side gives
 played one stands, or a withdrawal. A bout or a forfeit made between that read and the delete fails
 the delete on its key (0237, 23503), and the answer is `registration_has_bouts`. "Unassign from"
 asks the same forfeit read (`registrations/registration-forfeits.ts`, its one owner) before it
-deletes anything, and refuses with `registration_in_forfeit`; a 23503 at its own last delete, the
-bouts gone, is a forfeit made since, and gets the same 409. A completed Event takes no new
+deletes anything, and refuses with `registration_in_forfeit`. A 23503 at its own last delete is a
+forfeit or a bout made since: the forfeit read is asked again (`keyRefusal`), and the answer is
+`registration_in_forfeit` or `registration_has_bouts`. The delete window says both refusals in the
+reader's language (`failureMessage`, `common.apiFailure.*`). A completed Event takes no new
 Registration (ruling 1051, see the Event lock in §12.5bis).
 
 A no-show's first bracket bout goes to a reserve when one is left. The forfeit is then **closed**

@@ -21,7 +21,7 @@ import {
   type CreateRegistrationDto,
 } from './dto/registrations.dto';
 import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
-import { assertNotInForfeit } from './registration-forfeits';
+import { assertNotInForfeit, registrationHasBouts } from './registration-forfeits';
 
 /**
  * A written registration row plus the identity notice for THIS write. The row
@@ -44,17 +44,6 @@ const SEATED: SettleInput['entry'] = {
 };
 
 const FOREIGN_KEY_VIOLATION = '23503';
-
-/**
- * The refusal of a plain delete of a Fighter whom a bout names (ruling 1051). One whom a forfeit
- * names has her own (`registrationInForfeit`).
- */
-const registrationHasBouts = () =>
-  new ConflictException({
-    code: 'registration_has_bouts',
-    message:
-      'This fighter has bouts in this tournament. Use "Unassign from" the tournament in the participant list, which deletes the unplayed bouts, or withdraw the fighter.',
-  });
 
 /** What a hand door reads of an entry before it settles. */
 interface EntryRow {

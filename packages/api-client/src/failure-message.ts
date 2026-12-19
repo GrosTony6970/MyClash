@@ -78,9 +78,13 @@ import type { ApiFailure } from './request';
  * refusal by an AI spending limit (`ai_budget_exceeded`, rulings 1172 and
  * 1173): one code for the key's, the organisation's and the platform's budgets
  * and the Event's cap, answered to every AI screen, with the limit in
- * `details.limit`, so the sentence names the limit. These eight are the
- * exception, not a pattern: each is answered by one check to many screens.
- * Another coded refusal belongs in its own screens' mapper.
+ * `details.limit`, so the sentence names the limit. And the two refusals of a
+ * Fighter's delete (`registration_in_forfeit`, `registration_has_bouts`, ruling
+ * 1051): one forfeit read (`registration-forfeits.ts`) answers them to the
+ * deletes that take a Fighter out (the plain one and "Unassign from"), and the
+ * delete window words a refusal through here. These ten are the exception, not a pattern: each is answered by one
+ * check to many screens or doors. Another coded refusal belongs in its own
+ * screens' mapper.
  *
  * ── An intermediary is not a dead session ──────────────────────────────────
  * The API fills `detail` AND `code` on every problem+json body it sends, so a
@@ -243,6 +247,13 @@ function codedRefusalMessage(
   // An AI spending limit refused the call, by its code, said by which limit (rulings 1172, 1173).
   if (failure.code === 'ai_budget_exceeded') {
     return aiBudgetMessage(failure.details?.['limit'], t);
+  }
+  // A Fighter's delete refused by a forfeit or a bout that names her, by its code (ruling 1051).
+  if (failure.code === 'registration_in_forfeit') {
+    return t('common.apiFailure.registrationInForfeit');
+  }
+  if (failure.code === 'registration_has_bouts') {
+    return t('common.apiFailure.registrationHasBouts');
   }
   return null;
 }

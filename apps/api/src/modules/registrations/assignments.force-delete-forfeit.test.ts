@@ -27,6 +27,11 @@ const IN_FORFEIT = {
   message:
     'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead.',
 };
+const HAS_BOUTS = {
+  code: 'registration_has_bouts',
+  message:
+    'This fighter has bouts in this tournament. Use "Unassign from" the tournament in the participant list, which deletes the unplayed bouts, or withdraw the fighter.',
+};
 
 function makeService(forfeits: Record<string, unknown>[]) {
   const supabase = mockSupabase({
@@ -99,16 +104,47 @@ describe('force-deleting a Registration a forfeit names', () => {
 
   it('answers the same 409 when a forfeit made after the look refuses the delete (23503)', async () => {
     const { service, supabase } = makeService([]);
-    const failed = failCall(supabase.from, {
-      table: 'registrations',
-      verb: 'delete',
-      answer: { data: null, error: { code: '23503', message: 'violates foreign key' } },
+    const failed = refuseByKey(supabase);
+    // The second look (the one after the key's refusal) finds the forfeit made since.
+    const looked = failCall(supabase.from, {
+      table: 'match_forfeits',
+      verb: 'select',
+      nth: 2,
+      answer: { data: [{ id: 'forfeit-new' }], error: null },
     });
 
     const refused = await refusal(service.forceDeleteRegistration(ANNA));
 
     expect(failed()).toBe(true);
+    expect(looked()).toBe(true);
     expect(refused).toBeInstanceOf(ConflictException);
     expect((refused as ConflictException).getResponse()).toEqual(IN_FORFEIT);
   });
+
+  // Marc opened the window; meanwhile Cleo's organiser regenerated the bracket, which made Anna a
+  // new bout. Its key refuses the delete too, and no forfeit names her: the bouts' refusal.
+  it('answers the bouts’ 409 when a bout made after the look refuses the delete (23503)', async () => {
+    const { service, supabase } = makeService([]);
+    const failed = refuseByKey(supabase);
+
+    const refused = await refusal(service.forceDeleteRegistration(ANNA));
+
+    expect(failed()).toBe(true);
+    expect(refused).toBeInstanceOf(ConflictException);
+    expect((refused as ConflictException).getResponse()).toEqual(HAS_BOUTS);
+    // Asked twice: before any delete, and again after the key's refusal.
+    expect(filtersFor(supabase.from, 'match_forfeits', 'or')).toEqual([
+      [`forfeiting_registration_id.eq.${ANNA},winner_registration_id.eq.${ANNA}`],
+      [`forfeiting_registration_id.eq.${ANNA},winner_registration_id.eq.${ANNA}`],
+    ]);
+  });
 });
+
+/** The Registration's delete meets a key (0237). */
+function refuseByKey(supabase: ReturnType<typeof makeService>['supabase']) {
+  return failCall(supabase.from, {
+    table: 'registrations',
+    verb: 'delete',
+    answer: { data: null, error: { code: '23503', message: 'violates foreign key' } },
+  });
+}

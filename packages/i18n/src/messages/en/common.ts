@@ -82,6 +82,12 @@ export const common = {
     // The file store refused an uploaded file (its size, its type, a name already taken), by its
     // code `storage_refused`: one helper answers it on every image upload.
     storageRefused: 'The file store refused this file. Try another file.',
+    // A Fighter's delete refused by a forfeit or a bout that names her, by its code
+    // (`registration_in_forfeit`, `registration_has_bouts`, ruling 1051): the delete window says it.
+    registrationInForfeit:
+      'This fighter is named in a forfeit, which stays in the results. Use “Withdraw” on the tournament’s tab instead.',
+    registrationHasBouts:
+      'This fighter has bouts. Use “Unassign from” in the list, which deletes the unplayed bouts, or withdraw the fighter.',
     // An AI spending limit refused a call, by its code `ai_budget_exceeded`, said by which limit
     // (`details.limit`, rulings 1172, 1173). The organiser chat's note says the same words.
     aiBudgetExceeded: {
