@@ -97,4 +97,24 @@ describe("DraftActionsView, Claude's piste drafts", () => {
       'Delete piste a piste with no name',
     );
   });
+
+  it('says a venue link with the pistes it copies, in order, or none, in EN and FR', () => {
+    const link = (copies: Array<{ name?: string }>): ReadableDraftAction[] => [
+      { kind: 'link_venue', venue: 'Gymnase Jean Moulin', copies },
+    ];
+    const three = link([{ name: 'Piste A' }, {}, { name: 'Piste C' }]);
+    expect(lines('en', three)).toContain(
+      'Use venue Gymnase Jean Moulin — copies its pistes Piste A, a piste with no name, Piste C',
+    );
+    expect(lines('fr', three)).toContain(
+      'Utiliser le lieu Gymnase Jean Moulin — copie ses pistes Piste A, une piste sans nom, Piste C',
+    );
+    expect(lines('en', link([]))).toContain('Use venue Gymnase Jean Moulin — copies no piste');
+    expect(lines('fr', link([]))).toContain(
+      'Utiliser le lieu Gymnase Jean Moulin — ne copie aucune piste',
+    );
+    expect(lines('en', [{ kind: 'link_venue', copies: [] }])).toContain(
+      'Use venue a venue with no name',
+    );
+  });
 });

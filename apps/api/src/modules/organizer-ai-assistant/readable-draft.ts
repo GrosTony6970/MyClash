@@ -19,6 +19,7 @@ import { rosterDisplayName, type RosterPersonName } from '../referees/roster-dis
 import { readableEventSettings, readableEventStatus } from './event-actions';
 import { readableCreateLices, readableRenameLice } from './lice-actions';
 import { readableDeleteLice } from './lice-delete-action';
+import { readableLinkVenue } from './venue-link-action';
 import { plainText, text } from './plain-text';
 
 /**
@@ -341,6 +342,7 @@ const NAMERS: Record<string, (a: Action, n: Names) => ReadableDraftAction> = {
   create_lices: readableCreateLices,
   rename_lice: readableRenameLice,
   delete_lice: readableDeleteLice,
+  link_venue: readableLinkVenue,
 };
 
 function nameAction(action: unknown, names: Names): ReadableDraftAction {

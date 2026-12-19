@@ -27,6 +27,7 @@ import type { VenuesService } from '../venues/venues.service';
 import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
 import { DELETE_LICE } from './lice-delete-action';
 import { plainText } from './plain-text';
+import { LINK_VENUE } from './venue-link-action';
 
 type Action = Record<string, unknown>;
 
@@ -238,6 +239,7 @@ const LICE_KINDS: Partial<Record<LiceActionKind, LiceKind>> = {
   create_lices: CREATE_LICES,
   rename_lice: RENAME_LICE,
   delete_lice: DELETE_LICE,
+  link_venue: LINK_VENUE,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */

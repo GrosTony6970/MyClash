@@ -156,6 +156,16 @@ export type ReadableDraftAction =
       bouts: number;
       staffLogins: number;
     }
+  | {
+      /**
+       * Claude's draft that links one of the club's venues to the Event (slice S4), as the draft
+       * stored it: the venue's name and the pistes its link copies into the Event, in order (none
+       * when it copies none). A name is absent when not plain text.
+       */
+      kind: 'link_venue';
+      venue?: string;
+      copies: Array<{ name?: string }>;
+    }
   | { kind: 'unsupported' };
 
 /**

@@ -2196,6 +2196,10 @@ export const organizer = {
       deletePisteLoginsOne: '1 compte staff de saisie la perd',
       deletePisteLogins: '{count} comptes staff de saisie la perdent',
       deletePisteScreen: "un écran de piste ouvert sur elle ne l'affiche plus",
+      linkVenue: 'Utiliser le lieu {venue}',
+      venueNoName: 'un lieu sans nom',
+      linkVenueCopies: 'copie ses pistes {pistes}',
+      linkVenueCopiesNone: 'ne copie aucune piste',
       missing: {
         tournament: 'un tournoi supprimé depuis',
         match: 'un combat supprimé depuis',

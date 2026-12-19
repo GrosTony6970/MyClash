@@ -17,6 +17,7 @@ import { OrganizationsService } from '../organizations/organizations.service';
 // Value import, not `import type` — `import type` erases the DI metadata.
 import { MatchAlertRefresherService } from '../notifications/match-alert-refresher.service';
 import { withAreaLeaves } from './venue-area-leaves';
+import { venueCopies } from './venue-copies';
 import type {
   CreateVenueAreaDto,
   CreateVenueDto,
@@ -517,7 +518,8 @@ export class VenuesService {
     // The pistes first: a venue linked with no piste would read as already there, and no later save
     // would copy its catalogue. One with its pistes and no link is of the Event all the same.
     for (const venueId of toAdd) {
-      if (orgVenueById.get(venueId)?.hosts_tournament) await this.seedLices(eventId, venueId);
+      const hostsTournament = Boolean(orgVenueById.get(venueId)?.hosts_tournament);
+      await this.seedLices(eventId, { id: venueId, hostsTournament });
       await this.linkVenue(eventId, venueId);
     }
 
@@ -561,7 +563,8 @@ export class VenuesService {
     if (linkErr) throw databaseFailed('the read of event_venues', linkErr);
     if ((linkCount ?? 0) === 0) await this.linkVenue(eventId, venueId);
 
-    if ((venue as Row)['hosts_tournament']) await this.seedLices(eventId, venueId);
+    const hostsTournament = Boolean((venue as Row)['hosts_tournament']);
+    await this.seedLices(eventId, { id: venueId, hostsTournament });
   }
 
   /** A link another save wrote meanwhile (23505) is the link asked for. */
@@ -572,28 +575,20 @@ export class VenuesService {
     if (error && error.code !== '23505') throw databaseFailed('the write of event_venues', error);
   }
 
-  /** Seed the event's lices from a tournament venue's catalogue (once). */
-  private async seedLices(eventId: string, venueId: string): Promise<void> {
-    const { count: existing, error: existingErr } = await this.supabase.service
-      .from('lices')
-      .select('id', { count: 'exact', head: true })
-      .eq('event_id', eventId)
-      .eq('venue_id', venueId);
-    // A fault is not "none yet": the catalogue would be copied a second time.
-    if (existingErr) throw databaseFailed('the read of lices', existingErr);
-    if ((existing ?? 0) > 0) return;
-    const { data: catalogue, error: catalogueErr } = await this.supabase.service
-      .from('venue_lices')
-      .select('name, sort_order')
-      .eq('venue_id', venueId)
-      .order('sort_order', { ascending: true });
-    if (catalogueErr) throw databaseFailed('the read of venue_lices', catalogueErr);
-    const rows = (catalogue ?? []) as Array<{ name: string; sort_order: number | null }>;
+  /**
+   * Seed the event's lices from a tournament venue's catalogue (once): what `venueCopies` answers,
+   * the rule Claude's venue draft shows (review m3).
+   */
+  private async seedLices(
+    eventId: string,
+    venue: { id: string; hostsTournament: boolean },
+  ): Promise<void> {
+    const rows = await venueCopies(this.supabase.service, eventId, venue);
     if (rows.length === 0) return;
     const { error } = await this.supabase.service.from('lices').insert(
       rows.map((l, index) => ({
         event_id: eventId,
-        venue_id: venueId,
+        venue_id: venue.id,
         name: l.name,
         sort_order: l.sort_order ?? index,
       })),

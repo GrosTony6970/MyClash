@@ -2203,6 +2203,10 @@ export const organizer = {
       deletePisteLoginsOne: '1 scoring login loses it',
       deletePisteLogins: '{count} scoring logins lose it',
       deletePisteScreen: 'a piste screen open on it stops showing it',
+      linkVenue: 'Use venue {venue}',
+      venueNoName: 'a venue with no name',
+      linkVenueCopies: 'copies its pistes {pistes}',
+      linkVenueCopiesNone: 'copies no piste',
       missing: {
         tournament: 'a Tournament removed since',
         match: 'a bout removed since',

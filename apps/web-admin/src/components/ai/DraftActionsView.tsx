@@ -161,6 +161,8 @@ function actionParts(action: WordsAction, t: Translator, bcp47: string): string[
       return renameParts(action, t);
     case 'delete_lice':
       return deleteParts(action, t);
+    case 'link_venue':
+      return linkParts(action, t);
     case 'unsupported':
       return [t('organizer.aiAssistant.readable.unsupported')];
   }
@@ -207,6 +209,22 @@ function deleteParts(
       'organizer.aiAssistant.readable.deletePisteLogins',
     ),
     t('organizer.aiAssistant.readable.deletePisteScreen'),
+  ];
+}
+
+/** Claude's link of one of the club's venues (slice S4): the pistes it copies, by name, in order. */
+function linkParts(
+  action: Extract<ReadableDraftAction, { kind: 'link_venue' }>,
+  t: Translator,
+): string[] {
+  const venue = action.venue ?? t('organizer.aiAssistant.readable.venueNoName');
+  const noName = t('organizer.aiAssistant.readable.pisteNoName');
+  const pistes = action.copies.map((piste) => piste.name ?? noName).join(', ');
+  return [
+    t('organizer.aiAssistant.readable.linkVenue', { venue }),
+    pistes
+      ? t('organizer.aiAssistant.readable.linkVenueCopies', { pistes })
+      : t('organizer.aiAssistant.readable.linkVenueCopiesNone'),
   ];
 }
 

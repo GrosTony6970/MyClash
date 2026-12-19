@@ -73,6 +73,10 @@ export const world = {
   teams: [] as SupabaseRow[],
   /** The scoring logins' pistes (`event_staff_lice_assignments`): what a piste delete counts. */
   staffLogins: [] as SupabaseRow[],
+  /** The clubs' venues, their piste catalogues and the Events they are linked to (`link_venue`). */
+  venues: [] as SupabaseRow[],
+  venueLices: [] as SupabaseRow[],
+  eventVenues: [] as SupabaseRow[],
 };
 
 /** `n` Registrations of Longsword Open, each of `status`. */
@@ -204,6 +208,9 @@ export function resetWorld(): void {
     registrations: [],
     teams: [],
     staffLogins: [],
+    venues: [],
+    venueLices: [],
+    eventVenues: [],
   });
   assertOrgRole.mockReset().mockResolvedValue('admin');
   createDraftFromAction.mockReset().mockResolvedValue(savedDraft());
@@ -256,6 +263,10 @@ export function harness(confirmKey: Buffer | null = key) {
     registrations: { rows: world.registrations },
     teams: { rows: world.teams },
     event_staff_lice_assignments: { rows: world.staffLogins },
+    venues: { rows: world.venues },
+    venue_lices: { rows: world.venueLices },
+    event_venues: { rows: world.eventVenues },
+    organizations: { rows: [{ id: ORG, name: 'Salle Lyon' }] },
     weapon_catalog: {
       rows: [
         { name: 'Longsword', active: true },
