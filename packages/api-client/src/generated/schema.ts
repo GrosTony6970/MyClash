@@ -7531,6 +7531,218 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/events/{eventId}/lices': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List lices for an event (public) */
+    get: operations['LicesController_list'];
+    put?: never;
+    /** Create a lice (org editor+) */
+    post: operations['LicesController_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/lices/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete a lice (org editor+) */
+    delete: operations['LicesController_delete'];
+    options?: never;
+    head?: never;
+    /** Update a lice (org editor+) */
+    patch: operations['LicesController_update'];
+    trace?: never;
+  };
+  '/api/v1/organizations/{orgId}/venues': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List venues for an organization (org member) */
+    get: operations['VenuesController_listForOrg'];
+    put?: never;
+    /** Create a venue (org admin+) */
+    post: operations['VenuesController_create'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/venues/{venueId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get a venue with its areas (org member) */
+    get: operations['VenuesController_get'];
+    put?: never;
+    post?: never;
+    /** Delete a venue (org admin+). Refuses while any lice or workshop session still points at it. */
+    delete: operations['VenuesController_delete'];
+    options?: never;
+    head?: never;
+    /** Update a venue (org admin+) */
+    patch: operations['VenuesController_update'];
+    trace?: never;
+  };
+  '/api/v1/venues/{venueId}/areas': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create an area inside a venue (org admin+) */
+    post: operations['VenuesController_createArea'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/venue-areas/{areaId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete a venue area (org admin+) */
+    delete: operations['VenuesController_deleteArea'];
+    options?: never;
+    head?: never;
+    /** Update a venue area (org admin+) */
+    patch: operations['VenuesController_updateArea'];
+    trace?: never;
+  };
+  '/api/v1/venues/{venueId}/lices': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Create a lice inside a venue (org admin+) */
+    post: operations['VenuesController_createLice'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/venue-lices/{liceId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete a venue lice (org admin+) */
+    delete: operations['VenuesController_deleteLice'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events/{eventId}/venues': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Distinct venues used by this event's lices + workshop sessions (public; a draft or test Event answers an outsider as an unknown one). */
+    get: operations['VenuesController_listForEvent'];
+    /** Reconcile the venues this event spreads on (org admin+). Adds links + seeds tournament lices; safe-removes (blocks venues with matches/sessions). */
+    put: operations['VenuesController_setEventVenues'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/phase-venues': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A tournament's per-phase venue assignment (pools / bracket). Public; a hidden Tournament answers an outsider as an unknown one. */
+    get: operations['VenuesController_getTournamentPhaseVenues'];
+    /** Set a tournament's per-phase venue (org admin+). Links the venue to the event + seeds its lices; stores intent (does not move existing matches). */
+    put: operations['VenuesController_setTournamentPhaseVenues'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/tournaments/{tournamentId}/phase-venues/{kind}/apply': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Move now: re-point a phase's existing matches onto its assigned venue's lices (org admin+). For the Pools, one pool round's (default 1). */
+    post: operations['VenuesController_applyTournamentPhaseVenue'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/events/slug/{eventSlug}/venues': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Public venues for an event by slug; a draft or test Event answers an outsider as an unknown slug. */
+    get: operations['VenuesController_listForEventSlug'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/events/{eventId}/my-schedule': {
     parameters: {
       query?: never;
@@ -7821,218 +8033,6 @@ export interface paths {
     head?: never;
     /** Toggle paid status for a referee (personId = global_persons.id) */
     patch: operations['CompensationController_togglePaid'];
-    trace?: never;
-  };
-  '/api/v1/events/{eventId}/lices': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** List lices for an event (public) */
-    get: operations['LicesController_list'];
-    put?: never;
-    /** Create a lice (org editor+) */
-    post: operations['LicesController_create'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/lices/{id}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    /** Delete a lice (org editor+) */
-    delete: operations['LicesController_delete'];
-    options?: never;
-    head?: never;
-    /** Update a lice (org editor+) */
-    patch: operations['LicesController_update'];
-    trace?: never;
-  };
-  '/api/v1/organizations/{orgId}/venues': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** List venues for an organization (org member) */
-    get: operations['VenuesController_listForOrg'];
-    put?: never;
-    /** Create a venue (org admin+) */
-    post: operations['VenuesController_create'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/venues/{venueId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Get a venue with its areas (org member) */
-    get: operations['VenuesController_get'];
-    put?: never;
-    post?: never;
-    /** Delete a venue (org admin+). Refuses while any lice or workshop session still points at it. */
-    delete: operations['VenuesController_delete'];
-    options?: never;
-    head?: never;
-    /** Update a venue (org admin+) */
-    patch: operations['VenuesController_update'];
-    trace?: never;
-  };
-  '/api/v1/venues/{venueId}/areas': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Create an area inside a venue (org admin+) */
-    post: operations['VenuesController_createArea'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/venue-areas/{areaId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    /** Delete a venue area (org admin+) */
-    delete: operations['VenuesController_deleteArea'];
-    options?: never;
-    head?: never;
-    /** Update a venue area (org admin+) */
-    patch: operations['VenuesController_updateArea'];
-    trace?: never;
-  };
-  '/api/v1/venues/{venueId}/lices': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Create a lice inside a venue (org admin+) */
-    post: operations['VenuesController_createLice'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/venue-lices/{liceId}': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    post?: never;
-    /** Delete a venue lice (org admin+) */
-    delete: operations['VenuesController_deleteLice'];
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/events/{eventId}/venues': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Distinct venues used by this event's lices + workshop sessions (public; a draft or test Event answers an outsider as an unknown one). */
-    get: operations['VenuesController_listForEvent'];
-    /** Reconcile the venues this event spreads on (org admin+). Adds links + seeds tournament lices; safe-removes (blocks venues with matches/sessions). */
-    put: operations['VenuesController_setEventVenues'];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/tournaments/{tournamentId}/phase-venues': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** A tournament's per-phase venue assignment (pools / bracket). Public; a hidden Tournament answers an outsider as an unknown one. */
-    get: operations['VenuesController_getTournamentPhaseVenues'];
-    /** Set a tournament's per-phase venue (org admin+). Links the venue to the event + seeds its lices; stores intent (does not move existing matches). */
-    put: operations['VenuesController_setTournamentPhaseVenues'];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/tournaments/{tournamentId}/phase-venues/{kind}/apply': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /** Move now: re-point a phase's existing matches onto its assigned venue's lices (org admin+). For the Pools, one pool round's (default 1). */
-    post: operations['VenuesController_applyTournamentPhaseVenue'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/api/v1/events/slug/{eventSlug}/venues': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Public venues for an event by slug; a draft or test Event answers an outsider as an unknown slug. */
-    get: operations['VenuesController_listForEventSlug'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
     trace?: never;
   };
   '/api/v1/penalty-rulesets': {
@@ -13619,66 +13619,6 @@ export interface components {
       /** @enum {string} */
       locale: 'en' | 'fr';
     };
-    SchedulePlacementsDto: {
-      placements: {
-        /** Format: uuid */
-        matchId: string;
-        /** Format: uuid */
-        liceId: string | null;
-        /** Format: date-time */
-        scheduledAt: string | null;
-      }[];
-    };
-    ScheduleRunDto: {
-      matchIds: string[];
-      /** Format: date-time */
-      startAt: string;
-      plannedDurationOverrideMinutes?: number | null;
-    };
-    TournamentQueryDto: {
-      question: string;
-      /** @enum {string} */
-      locale: 'en' | 'fr';
-    };
-    TournamentQuerySettingsDto: {
-      /** @enum {string} */
-      accessPolicy?: 'organizers_only' | 'organizers_head_judges' | 'anyone_with_tournament_access';
-      rateLimitPerHour?: number;
-    };
-    CreatePlanDto: {
-      name: string;
-      description?: string;
-      publicVisibility?: boolean;
-    };
-    UpdatePlanDto: {
-      name?: string;
-      description?: string;
-      publicVisibility?: boolean;
-    };
-    UpsertRoleRatesDto: {
-      rates: {
-        refereeRole: string;
-        /** @enum {string} */
-        compensationPhase: 'pool' | 'swiss' | 'bracket' | 'finals';
-        tokensPerMatch: number;
-      }[];
-    };
-    UpsertTiersDto: {
-      tiers: {
-        minTokens: number;
-        maxTokens?: number | null;
-        amount: number;
-      }[];
-    };
-    UpsertEventSettingsDto: {
-      /** Format: uuid */
-      planId: string;
-      maxCompensationAmount?: number | null;
-      minCompensationAmount?: number | null;
-    };
-    TogglePaidDto: {
-      paid: boolean;
-    };
     CreateLiceDto: {
       name: string;
       locationLabel?: string;
@@ -13738,6 +13678,66 @@ export interface components {
       swiss?: string | null;
       /** Format: uuid */
       bracket?: string | null;
+    };
+    SchedulePlacementsDto: {
+      placements: {
+        /** Format: uuid */
+        matchId: string;
+        /** Format: uuid */
+        liceId: string | null;
+        /** Format: date-time */
+        scheduledAt: string | null;
+      }[];
+    };
+    ScheduleRunDto: {
+      matchIds: string[];
+      /** Format: date-time */
+      startAt: string;
+      plannedDurationOverrideMinutes?: number | null;
+    };
+    TournamentQueryDto: {
+      question: string;
+      /** @enum {string} */
+      locale: 'en' | 'fr';
+    };
+    TournamentQuerySettingsDto: {
+      /** @enum {string} */
+      accessPolicy?: 'organizers_only' | 'organizers_head_judges' | 'anyone_with_tournament_access';
+      rateLimitPerHour?: number;
+    };
+    CreatePlanDto: {
+      name: string;
+      description?: string;
+      publicVisibility?: boolean;
+    };
+    UpdatePlanDto: {
+      name?: string;
+      description?: string;
+      publicVisibility?: boolean;
+    };
+    UpsertRoleRatesDto: {
+      rates: {
+        refereeRole: string;
+        /** @enum {string} */
+        compensationPhase: 'pool' | 'swiss' | 'bracket' | 'finals';
+        tokensPerMatch: number;
+      }[];
+    };
+    UpsertTiersDto: {
+      tiers: {
+        minTokens: number;
+        maxTokens?: number | null;
+        amount: number;
+      }[];
+    };
+    UpsertEventSettingsDto: {
+      /** Format: uuid */
+      planId: string;
+      maxCompensationAmount?: number | null;
+      minCompensationAmount?: number | null;
+    };
+    TogglePaidDto: {
+      paid: boolean;
     };
     CreatePenaltyRulesetDto: {
       /** Format: uuid */
@@ -25681,6 +25681,425 @@ export interface operations {
       };
     };
   };
+  LicesController_list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  LicesController_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateLiceDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  LicesController_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  LicesController_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateLiceDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_listForOrg: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        orgId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_create: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        orgId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateVenueDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        venueId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        venueId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_update: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        venueId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateVenueDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_createArea: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        venueId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateVenueAreaDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_deleteArea: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        areaId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_updateArea: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        areaId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateVenueAreaDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_createLice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        venueId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateVenueLiceDto'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_deleteLice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        liceId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_listForEvent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_setEventVenues: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetEventVenuesDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_getTournamentPhaseVenues: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_setTournamentPhaseVenues: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tournamentId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetTournamentPhaseVenuesDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_applyTournamentPhaseVenue: {
+    parameters: {
+      query?: {
+        round?: '1' | '2' | '3';
+      };
+      header?: never;
+      path: {
+        tournamentId: string;
+        kind: 'pool' | 'swiss' | 'bracket';
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  VenuesController_listForEventSlug: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        eventSlug: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   MyScheduleController_getMySchedule: {
     parameters: {
       query?: never;
@@ -26097,425 +26516,6 @@ export interface operations {
         'application/json': components['schemas']['TogglePaidDto'];
       };
     };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  LicesController_list: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  LicesController_create: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateLiceDto'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  LicesController_delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  LicesController_update: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['UpdateLiceDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_listForOrg: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        orgId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_create: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        orgId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateVenueDto'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        venueId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        venueId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_update: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        venueId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['UpdateVenueDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_createArea: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        venueId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateVenueAreaDto'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_deleteArea: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        areaId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_updateArea: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        areaId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['UpdateVenueAreaDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_createLice: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        venueId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['CreateVenueLiceDto'];
-      };
-    };
-    responses: {
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_deleteLice: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        liceId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_listForEvent: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_setEventVenues: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SetEventVenuesDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_getTournamentPhaseVenues: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        tournamentId: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_setTournamentPhaseVenues: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        tournamentId: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['SetTournamentPhaseVenuesDto'];
-      };
-    };
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_applyTournamentPhaseVenue: {
-    parameters: {
-      query?: {
-        round?: '1' | '2' | '3';
-      };
-      header?: never;
-      path: {
-        tournamentId: string;
-        kind: 'pool' | 'swiss' | 'bracket';
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  VenuesController_listForEventSlug: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        eventSlug: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
     responses: {
       200: {
         headers: {
