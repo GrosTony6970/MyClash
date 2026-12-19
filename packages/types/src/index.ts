@@ -17,6 +17,7 @@ export * from './date';
 // types are for the API and the ruleset screens (`@myclash/types/effective-rules`).
 export type { EffectiveRules, EffectiveTfRules, RulesStart } from './effective-rules';
 export * from './event-kind';
+export * from './event-slug';
 export * from './final-ranking';
 export * from './html';
 export * from './event-photos';

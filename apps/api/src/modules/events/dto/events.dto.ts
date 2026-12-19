@@ -7,7 +7,7 @@ import {
 } from '@myclash/rulesets';
 import { EVERY_BOUNDS } from '@myclash/rulesets/team-swap-bounds';
 import { canonicalZone } from '@myclash/time';
-import { EVENT_KINDS, isCalendarDay, PHOTO_MODES } from '@myclash/types';
+import { EVENT_KINDS, EVENT_SLUG_MAX, isCalendarDay, PHOTO_MODES } from '@myclash/types';
 import { SEAT_WEAPONS_MAX } from '@myclash/types/seat-weapons';
 import { ARMOURY_COUNT_MAX, ARMOURY_NAME_MAX, ARMOURY_TYPES_MAX } from '@myclash/types/armoury';
 import { teamRulesSchema } from '../../teams/composition/team-rules.schema';
@@ -47,7 +47,7 @@ const createEventSchema = z
     slug: z
       .string()
       .min(2)
-      .max(100)
+      .max(EVENT_SLUG_MAX)
       .regex(/^[a-z0-9-]+$/, 'Slug must be lowercase letters, digits, and hyphens'),
     startDate: calendarDay,
     endDate: calendarDay,
@@ -76,7 +76,7 @@ const updateEventSchema = z
     slug: z
       .string()
       .min(2)
-      .max(100)
+      .max(EVENT_SLUG_MAX)
       .regex(/^[a-z0-9-]+$/, 'Slug must be lowercase letters, digits, and hyphens')
       .optional(),
     city: z.string().max(500).nullable().optional(),

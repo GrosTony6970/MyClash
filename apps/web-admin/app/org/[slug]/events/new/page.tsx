@@ -3,7 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button, CountryCombobox, formatCountryName, useLeaveGuard } from '@myclash/ui';
-import { EVENT_KINDS } from '@myclash/types';
+import { EVENT_KINDS, eventSlugFromName } from '@myclash/types';
 import { IsoDatePicker } from '../../../../../src/components/IsoDatePicker';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useOrganizerSelectedEvent } from '../../../../../src/components/organizer-event-context';
@@ -72,16 +72,6 @@ type Action =
 
 const MAX_LOGO_BYTES = 10 * 1024 * 1024;
 const ALLOWED_LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
-
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-}
 
 function reducer(state: WizardState, action: Action): WizardState {
   switch (action.type) {
@@ -230,8 +220,12 @@ function Step1({
           value={state.name}
           onChange={(event) => {
             dispatch({ type: 'SET_FIELD', field: 'name', value: event.target.value });
-            if (!slugLocked && (!state.slug || state.slug === slugify(state.name))) {
-              dispatch({ type: 'SET_FIELD', field: 'slug', value: slugify(event.target.value) });
+            if (!slugLocked && (!state.slug || state.slug === eventSlugFromName(state.name))) {
+              dispatch({
+                type: 'SET_FIELD',
+                field: 'slug',
+                value: eventSlugFromName(event.target.value),
+              });
             }
           }}
           placeholder={t('organizer.newEvent.eventNamePlaceholder')}
