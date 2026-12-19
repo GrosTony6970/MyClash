@@ -15,6 +15,7 @@ import {
 } from '../matches/fighter-status.service';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
+import { ownBoutsFilter } from '../persons/own-bout-side';
 import {
   REGISTRATION_STATUS_TRANSITIONS,
   type CreateRegistrationDto,
@@ -40,6 +41,16 @@ const SEATED: SettleInput['entry'] = {
   expected: 'waitlist',
   clearWaitlist: true,
 };
+
+const FOREIGN_KEY_VIOLATION = '23503';
+
+/** The refusal of a plain delete of a Fighter who has bouts (ruling 1051). */
+const registrationHasBouts = () =>
+  new ConflictException({
+    code: 'registration_has_bouts',
+    message:
+      'This fighter has bouts in this tournament. Use "Unassign from" the tournament in the participant list, which deletes the unplayed ones, or withdraw the fighter.',
+  });
 
 /** What a hand door reads of an entry before it settles. */
 interface EntryRow {
@@ -490,7 +501,20 @@ export class RegistrationsService {
 
   // ── Delete ───────────────────────────────────────────────────────────────────
 
+  /**
+   * A Fighter with bouts is refused in words (ruling 1051): the force delete removes the unplayed
+   * ones, a withdrawal keeps them. The bouts' keys refuse the delete too, at its commit (0237): a
+   * bout made between the read and the delete gets the same answer.
+   */
   async delete(registrationId: string) {
+    const { data: bouts, error: boutsError } = await this.supabase.service
+      .from('matches')
+      .select('id')
+      .or(ownBoutsFilter([registrationId], [])!)
+      .limit(1);
+    if (boutsError) throw databaseFailed('the read of matches', boutsError);
+    if ((bouts ?? []).length > 0) throw registrationHasBouts();
+
     // Slice 3d: when the row being deleted was on the waitlist, compact
     // the positions of every row behind it. Already-registered deletions
     // don't touch the queue.
@@ -505,6 +529,7 @@ export class RegistrationsService {
       .delete()
       .eq('id', registrationId);
 
+    if (error?.code === FOREIGN_KEY_VIOLATION) throw registrationHasBouts();
     if (error) throw databaseFailed('the write of registrations', error);
 
     if (existing) {

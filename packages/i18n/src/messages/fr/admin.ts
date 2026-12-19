@@ -412,6 +412,8 @@ export const admin = {
     toastCreatedRegisterFailed: 'Participant créé, mais inscription impossible dans : {list}.',
     toastSavedAssignFailed:
       'Profil enregistré, mais mise à jour des inscriptions impossible pour : {list}.',
+    toastUnassignHasBouts:
+      'Toujours inscrit dans {list} : ce combattant y a des combats. Utilisez « Retirer de » dans la liste, qui supprime les combats non joués, ou retirez le combattant.',
     toastRegisterFailedFor: 'Inscription impossible : {list}.',
     toastRemovedSkipped: '{count} retiré(s) · Ignoré(s) : {skipped}',
     toastSkipped: 'Ignoré(s) : {skipped}',

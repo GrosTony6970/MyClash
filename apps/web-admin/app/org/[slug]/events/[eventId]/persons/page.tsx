@@ -38,7 +38,11 @@ import { GenderSelect } from './_components/GenderSelect';
 import { MailPassesButton } from './_components/MailPassesButton';
 import { WaitingListPanel } from './_components/WaitingListPanel';
 import { WithdrawControls, type EntryStatus } from './_components/WithdrawControls';
-import { addToWaitingList, tryRegisterInTournament } from './_components/registration-helpers';
+import {
+  addToWaitingList,
+  tryRegisterInTournament,
+  tryUnregister,
+} from './_components/registration-helpers';
 import { useEventStatus } from '../_hooks/useEventStatus';
 import { apiRequest, failureCode, failureMessage } from '@myclash/api-client';
 import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
@@ -816,6 +820,7 @@ export default function ParticipantsPage() {
         (id) => !editSelectedTournaments.has(id),
       );
       const failed: string[] = [];
+      const withBouts: string[] = [];
       const fullPending: WaitlistRow[] = [];
       const editPersonName = `${editPerson.givenName} ${editPerson.familyName}`.trim();
 
@@ -846,17 +851,22 @@ export default function ParticipantsPage() {
           (x) => x.personId === editPerson.id && x.tournamentId === tournamentId,
         );
         if (!reg) continue;
-        const r = await apiRequest(apiUrl, `/api/v1/registrations/${reg.id}`, {
-          method: 'DELETE',
-        });
-        if (!r.ok) {
+        const outcome = await tryUnregister(apiUrl, reg.id);
+        if (outcome !== 'ok') {
           const tour = tournaments.find((x) => x.id === tournamentId);
-          failed.push(tour?.name ?? tournamentId);
+          (outcome === 'has_bouts' ? withBouts : failed).push(tour?.name ?? tournamentId);
         }
+      }
+      if (withBouts.length > 0) {
+        toast.warning(t('admin.orgPersons.toastUnassignHasBouts', { list: withBouts.join(', ') }));
       }
       if (failed.length > 0) {
         toast.warning(t('admin.orgPersons.toastSavedAssignFailed', { list: failed.join(', ') }));
-      } else if ((toAdd.length > 0 || toRemove.length > 0) && fullPending.length === 0) {
+      } else if (
+        withBouts.length === 0 &&
+        (toAdd.length > 0 || toRemove.length > 0) &&
+        fullPending.length === 0
+      ) {
         toast.success(t('admin.orgPersons.toastProfileUpdated'));
       }
       if (fullPending.length > 0) setWaitlistPrompt(fullPending);

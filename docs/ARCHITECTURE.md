@@ -1777,6 +1777,13 @@ two live cards it answered, "disqualify after N", and the organiser's hand
 start of the current spell out. Every door that adds, voids or answers a cause, and every retry of
 one, settles after its own write.
 
+A Registration leaves its Tournament by a withdrawal, which keeps its bouts, or by a delete. The
+plain delete (`DELETE registrations/:id`, unticking a Tournament on the person's card) refuses a
+Fighter that a bout names on either side, with a 409 `registration_has_bouts` that names the two ways
+out (ruling 1051): "Unassign from" (`POST registrations/:id/force-delete`), which deletes the unplayed
+bouts and refuses while a played one stands, or a withdrawal. A bout made between that read and the
+delete fails the delete on its key (0237, 23503), and the answer is the same 409.
+
 A no-show's first bracket bout goes to a reserve when one is left. The forfeit is then **closed**
 (`match_forfeits.replaced_at`, migration `0295`, ruling 1215; `matches/forfeit-replaced.ts`): it is
 not the live record of its bout any more, so it holds no result, the HEMA Ratings file keeps the

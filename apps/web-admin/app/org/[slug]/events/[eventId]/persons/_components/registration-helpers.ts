@@ -18,7 +18,7 @@
  * sentence to `failureMessage` at whatever call site decides to render one.
  */
 
-import { apiRequest, type ApiFailure } from '@myclash/api-client';
+import { apiRequest, failureCode, type ApiFailure } from '@myclash/api-client';
 import { conflictReason } from '@/lib/named-refusal';
 
 export type RegisterOutcome =
@@ -57,6 +57,22 @@ export async function tryRegisterInTournament(
     };
   }
   return { status: 'error', failure: r };
+}
+
+/**
+ * Take a person out of one tournament (`DELETE /api/v1/registrations/:id`). A Fighter with bouts
+ * is refused with the code `registration_has_bouts` (ruling 1051): the screen says to use
+ * "Unassign from", which deletes the unplayed bouts, or to withdraw them.
+ */
+export async function tryUnregister(
+  apiUrl: string,
+  registrationId: string,
+): Promise<'ok' | 'has_bouts' | 'error'> {
+  const r = await apiRequest(apiUrl, `/api/v1/registrations/${registrationId}`, {
+    method: 'DELETE',
+  });
+  if (r.ok) return 'ok';
+  return failureCode(r) === 'registration_has_bouts' ? 'has_bouts' : 'error';
 }
 
 export async function addToWaitingList(

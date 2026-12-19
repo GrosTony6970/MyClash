@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addToWaitingList, tryRegisterInTournament } from './registration-helpers';
+import { addToWaitingList, tryRegisterInTournament, tryUnregister } from './registration-helpers';
 
 const API = 'https://api.test';
 
@@ -163,5 +163,34 @@ describe('addToWaitingList', () => {
       ok: false,
       failure: { kind: 'http', status: 409, detail: 'Waitlist is full' },
     });
+  });
+});
+
+describe('tryUnregister (ruling 1051)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns 'ok' on 204", async () => {
+    vi.stubGlobal('fetch', mockFetch(null, { status: 204 }));
+
+    expect(await tryUnregister(API, 'reg-1')).toBe('ok');
+  });
+
+  it("returns 'has_bouts' for the refusal of a Fighter with bouts, by its code", async () => {
+    const refused = {
+      status: 409,
+      code: 'registration_has_bouts',
+      detail: 'This fighter has bouts',
+    };
+    vi.stubGlobal('fetch', mockFetch(refused, { status: 409 }));
+
+    expect(await tryUnregister(API, 'reg-1')).toBe('has_bouts');
+  });
+
+  it("returns 'error' for any other refusal", async () => {
+    vi.stubGlobal('fetch', mockFetch({ status: 400, code: 'database_refused' }, { status: 400 }));
+
+    expect(await tryUnregister(API, 'reg-1')).toBe('error');
   });
 });

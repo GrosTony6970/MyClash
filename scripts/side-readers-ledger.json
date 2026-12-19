@@ -452,6 +452,12 @@
       "hits": 23,
       "why": "deleting a Person reads a Fighter's bouts and bracket slots by Registration, and their team seats and running team bouts through `teams/person-team-seats.ts`, which keys a team bout's sides with `sideKey`; team bouts never enter `matchesAsFighter`, the bouts a force delete deletes (ruling 1107)"
     },
+    "apps/api/src/modules/registrations/registrations.service.ts": {
+      "verdict": "individual-only",
+      "hits": 0,
+      "why": "a plain delete of a Registration asks whether a bout names it on either side, through `ownBoutsFilter` (persons/own-bout-side.ts) with no team: a Registration is an individual side, and a team leaves through its own doors (ruling 1051); no side token, listed by hand",
+      "byHand": true
+    },
     "apps/api/src/modules/schedule/live-state.service.ts": {
       "verdict": "side-key",
       "hits": 2,
