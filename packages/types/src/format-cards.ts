@@ -62,8 +62,8 @@ export const TEAM_CARDS: readonly FormatCardId[] = [
 ];
 
 /** The card a format is, or Custom: by its start, pool rounds and ending, nothing else. */
-export function cardOf(
-  format: Pick<TournamentFormat, 'start' | 'poolRounds' | 'ending'>,
+export function cardOf<F extends Pick<TournamentFormat, 'start' | 'poolRounds' | 'ending'>>(
+  format: F,
 ): FormatCardId | 'custom' {
   const card = FORMAT_CARDS.find(
     (c) =>
