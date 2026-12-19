@@ -1780,9 +1780,21 @@ Event, asks the rule of the status it read, and writes only while the row still 
 between the read and the write, is a 409 `event_status_changed`: "This Event is running now: it
 cannot be published from here.", with `details.status` and `details.to`, and nothing is written.
 So a page opened while the Event was a draft cannot set it back to published once it runs. The
-Event page and the Events list word it in EN and FR (`eventStatusRefusal`,
+Event page and the Events list word it in EN and FR (`statusRefusal`,
 `apps/web-admin/src/lib/event-status-refusal.ts`). The edit form's status (the PATCH) is not this
 switch: it still reopens a completed Event.
+
+**A Tournament's Publish and Unpublish hold to the same switch** (ruling 1059.7). A Tournament
+turns `running` on its own, and its buttons wrote from any status: a page opened while it was a
+draft, or a publish applied late, set a running Tournament back to published. Its Publish
+(`POST /tournaments/:id/publish`) and Unpublish now ask the one rule (`statusToggle`) of the
+status they read and write only while the row still holds it; the switch is one module for both tables
+(`events/event-status-switch.ts`: `statusSwitch`, `writeStatusSwitch`, `statusChangedRefusal`,
+the table and its words as parameters). A refused move is a 409 `tournament_status_changed`:
+"This Tournament is running now: it cannot be published from here.", with `details.status` and
+`details.to`, and nothing is written. The Event page's Tournament switch offers only the rule's
+move and words the refusal in EN and FR (`statusRefusal`). A failed read of the Tournament throws;
+it is never "not found". The Tournaments page's status menu (the PATCH) is not this switch.
 
 **Match** — the scoring flow. `paused` is a halt (deliberation, cards, border calls) and returns to
 `running`; `voided` annuls a bout without deleting it, preserving its exchanges.
@@ -8060,7 +8072,9 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 
 **Claude's own draft types** (slice S3, rulings 1049, 1050; migration `0331`). Beside the form's five types (`ORGANIZER_AI_DRAFT_TYPES`), Claude has its own list (`CLAUDE_DRAFT_TYPES`): `event_settings` (action `update_event`) and `event_status` (action `set_event_status`). The form never offers them and `ACTION_CONTRACT` is keyed by the form's types only, so the in-app model is never told of them; `createDraftFromAction` refuses them to any source but `mcp` (the chat's model could otherwise name them in its tool arguments). One map owns type ↔ kind (`ACTION_KIND_TO_DRAFT_TYPE`): the save and the draft check read it, so an edit of a draft's actions cannot put another kind into a draft. Every check of the two kinds lives in `organizer-ai-assistant/event-actions.ts`: the settings allow-list (name, dates, city, country, time zone, kind, photo mode; never status, archived, logo, AI cap or web address) through the Event edit's own schema (`updateEventSchema`, strict), the dates' order, and the status rule the Event page's switch uses (`statusToggle` in `@myclash/types`: draft → published, published → draft, nothing else). An action stores the value each setting had when it was drafted (`before`); a publish stores whether it announces the Event (`announcesOnPublish` of its kind, and no `first_published_at` yet). An Event draft holds one action (`ONE_EVENT_ACTION`, the draft check). Apply reads the Event before its claim and again just before the write. Before the claim, a changed setting, status or announcement refuses with 409 `event_changed` ("The Event changed since this draft was shown. Ask for a new one."), and the rule or the dates with a 400; the draft stays open. At the write, after the claim, any of these is one refusal, 409 `event_changed`: "The Event changed while this draft was being applied; nothing was changed. Ask for a new draft." The draft is closed `failed`, and its one action never ran. It then writes through `updateEvent` (only the draft's settings), `publishEvent` or `unpublishEvent`. The words (`readable`) are the stored values, before → after, so the history still reads after a later change; a kind change between rated and unrated says the league rankings are recomputed.
 
-**Claude's piste and venue draft types** (slice S4, rulings 1049, 1050, 1057; migration `0332`). `CLAUDE_DRAFT_TYPES` gains four more, one per kind, so a draft of one kind never supersedes a draft of another: `lices_add` (action `create_lices`), `lice_rename` (`rename_lice`), `lice_delete` (`delete_lice`) and `venue_link` (`link_venue`). Each holds one action. Their checks, reads, Apply and words live in `organizer-ai-assistant/lice-actions.ts`, one entry per kind in `LICE_KINDS` (`delete_lice` in `lice-delete-action.ts`, `link_venue` in `venue-link-action.ts`, plugged in there). Before the claim, an action that no longer fits refuses with 409 `event_changed` when the Event is not as shown, else with the kind's own code (`lice_name_taken`, `lice_has_started_bouts`), which the page words; the draft stays open. After the claim any misfit is `event_changed` in Apply's words, and the draft closes `failed` with nothing written. §28.5g has the kinds.
+**Claude's piste and venue draft types** (slice S4, rulings 1049, 1050, 1057; migration `0332`). `CLAUDE_DRAFT_TYPES` gains four more, one per kind, so a draft of one kind never supersedes a draft of another: `lices_add` (action `create_lices`), `lice_rename` (`rename_lice`), `lice_delete` (`delete_lice`) and `venue_link` (`link_venue`). Each holds one action. Their checks, reads, Apply and words live in `organizer-ai-assistant/lice-actions.ts` (`delete_lice` in `lice-delete-action.ts`, `link_venue` in `venue-link-action.ts`), each kind an entry of the frame of Claude's row kinds (`row-actions.ts`, ruling 1059.3: `ROW_KINDS`, its `faults`, `misfit` and `apply`, which receive the owners, the Event's own service included). Before the claim, an action that no longer fits refuses with 409 `event_changed` when the Event is not as shown, else with the kind's own code (`lice_name_taken`, `lice_has_started_bouts`), which the page words; the draft stays open. After the claim any misfit is `event_changed` in Apply's words, and the draft closes `failed` with nothing written; an owner's 404 at the write is the same refusal, in one place (`applyRowAction`). §28.5g has the kinds.
+
+**Claude's Tournament draft types** (slice S5, rulings 1058, 1059.2; migration `0333`). `CLAUDE_DRAFT_TYPES` gains `tournament_settings` (action `update_tournament`), `tournament_delete` (`delete_tournament`) and `tournament_status` (`set_tournament_status`), each action naming its Tournament (`tournamentId`, checked as an id). A kind with no entry in the frame yet is refused as unsupported: S5a built `set_tournament_status` (`tournament-status-action.ts`); S5b and S5c add the other two. A new draft of these types supersedes the older one of its own Tournament only (review M4). §28.5h has the kind.
 
 **A draft in words** (rulings 993, 995). Every draft the API answers (the list, `GET …/drafts/:draftId`, a create, an edit, and the chat conversation's proposals) carries `readable` beside the raw `proposedActions`. `readableDraftActions` (`organizer-ai-assistant/readable-draft.ts`) names each id: the Tournament's name, the Match's round code, the Lice's name, the start with the Event's zone, the Pool's number, the phase's type, the referee's and the role's names. It makes one read per kind of id for all the drafts of an answer, each scoped to the Event. An id the Event does not have (a Match deleted since, another Event's Tournament) reads as `{ missing: true }`, never as the id. A value that is not uuid-shaped (a model that passed `"matchId": "LSW-P2-M04"`) is never sent to the database, and reads as missing too: one such value in an `.in()` list fails the whole read (22P02), and the list would answer 500. The draft check (`validateActionShape`, through `checkIds`) refuses such a value in any id field, so the draft saves `failed` with a sentence that names the field, not the value; Apply checks again, so an older draft that holds one is refused before any read. The ids the check keeps are stored lower-cased, as the database answers them. A failed read throws; it never reads as missing. The type is `ReadableDraftAction` in `@myclash/types`, so the API, web-admin and Claude read one shape. Each draft also answers `applyStarted`: whether an Apply of it started.
 
@@ -8463,17 +8477,17 @@ Every refusal logs the host it would have sent the person to.
 Nine tools sit beside `whoami` in `modules/mcp/tools/`, registered in `mcp-server.ts`. All are
 read-only. Each calls a service that an existing route already calls, so it applies that route's gate.
 
-| Tool                   | Reads                                                                                              | Service (gate)                                                                                                                                 | Cap                   |
-| ---------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `my_events`            | the person's Events, those they organise too: roles, Tournaments, referee duties, taught Workshops | `MeEventsService`                                                                                                                              | none                  |
-| `my_upcoming`          | the next bouts and referee duties, soonest first                                                   | `MeEventsService`                                                                                                                              | `limit` 1–50, def. 20 |
-| `my_schedule`          | the person's own bouts, duties and Workshops at one Event (`event` slug)                           | `readableEventBySlug` (the Event), the `persons` read (the caller's row at that Event), `PublicScheduleService` as `my-schedule.controller.ts` | none                  |
-| `my_stats`             | career, per-weapon, referee and HEMA Ratings numbers                                               | `FightersService.getMyDashboard`                                                                                                               | none                  |
-| `my_fight_history`     | the newest completed bouts                                                                         | `FightersService.getMyDashboard`                                                                                                               | `limit` 1–10, def. 10 |
-| `my_workshops`         | Workshops taught (with session counts) and attended                                                | `MeEventsService`                                                                                                                              | none                  |
-| `event_info`           | an Event's dates, city, country, status, pistes (names, S4) and visible Tournaments                | `readableEventBySlug` (the Event), `EventsService.listTournaments`, the `lices` read (names, in the board's order)                             | none                  |
-| `tournament_standings` | a Tournament's Pool tables and bracket rounds                                                      | `readableEventBySlug`, then `EventsService.getPublicTournamentStandings` (the Tournament gate); `PoolStandingsService` reads the tables        | none                  |
-| `event_schedule`       | an Event's public Matches, soonest first                                                           | `readableEventBySlug` (the Event), `ScheduleGridService`, `EventsService.listTournaments` (only with `tournament`), the `lices` read (names)   | `limit` 1–50, def. 20 |
+| Tool                   | Reads                                                                                                                    | Service (gate)                                                                                                                                 | Cap                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `my_events`            | the person's Events, those they organise too: roles, Tournaments, referee duties, taught Workshops                       | `MeEventsService`                                                                                                                              | none                  |
+| `my_upcoming`          | the next bouts and referee duties, soonest first                                                                         | `MeEventsService`                                                                                                                              | `limit` 1–50, def. 20 |
+| `my_schedule`          | the person's own bouts, duties and Workshops at one Event (`event` slug)                                                 | `readableEventBySlug` (the Event), the `persons` read (the caller's row at that Event), `PublicScheduleService` as `my-schedule.controller.ts` | none                  |
+| `my_stats`             | career, per-weapon, referee and HEMA Ratings numbers                                                                     | `FightersService.getMyDashboard`                                                                                                               | none                  |
+| `my_fight_history`     | the newest completed bouts                                                                                               | `FightersService.getMyDashboard`                                                                                                               | `limit` 1–10, def. 10 |
+| `my_workshops`         | Workshops taught (with session counts) and attended                                                                      | `MeEventsService`                                                                                                                              | none                  |
+| `event_info`           | an Event's dates, city, country, status, pistes (names, S4) and visible Tournaments, each with its settings (S5, §28.5h) | `readableEventBySlug` (the Event), `EventsService.listTournaments`, the `lices` read (names, in the board's order)                             | none                  |
+| `tournament_standings` | a Tournament's Pool tables and bracket rounds                                                                            | `readableEventBySlug`, then `EventsService.getPublicTournamentStandings` (the Tournament gate); `PoolStandingsService` reads the tables        | none                  |
+| `event_schedule`       | an Event's public Matches, soonest first                                                                                 | `readableEventBySlug` (the Event), `ScheduleGridService`, `EventsService.listTournaments` (only with `tournament`), the `lices` read (names)   | `limit` 1–50, def. 20 |
 
 The rules:
 
@@ -9002,7 +9016,7 @@ The races, named (`draft-gate.ts:11-18`):
   The fixed fields come last, so an extra field cannot overwrite them. The page passes no extra:
   its rows are as before.
 - **Refusals are an allow-list.** `draft_closed`, `schedule_collision`, `event_changed` (§28.5f),
-  the Publish button's `event_status_changed` (§5.5), and `lice_name_taken` and `lice_has_started_bouts` (§28.5g) pass in their own words at any time;
+  the Publish buttons' `event_status_changed` and `tournament_status_changed` (§5.5), and `lice_name_taken` and `lice_has_started_bouts` (§28.5g) pass in their own words at any time, named by the body's `code` or its `reason` (review M1: only the message passes);
   after the claim, each refuses before any write. The engine's `onClaimed` hook tells before the claim from after it.
   - Before the claim, a 400 passes ("MyClash cannot apply this draft: …") only when its words hold
     no uuid (`containsUuidShape`, `common/uuid-shape.ts`). It is mostly the draft's own check, but
@@ -9016,7 +9030,8 @@ The races, named (`draft-gate.ts:11-18`):
     (`logFailure`, as a tool's failure does).
   - `reject_draft` passes only `draft_closed` and the 403.
 - **Supersede.** A new Claude draft, once saved and `ready`, marks rejected the same person's older
-  open `source: 'mcp'` drafts of the same draft type at that Event, itself excluded by id. Each gets
+  open `source: 'mcp'` drafts of the same draft type at that Event, itself excluded by id; for a
+  Tournament's own types, of the same Tournament only (§28.5h). Each gets
   an audit row (`reason: 'superseded'`, and the app, as the save's). So an expired confirmation
   never leaves an appliable stale draft behind. A draft that fails its shape check, or a save that
   fails, gives the person nothing to answer, so it leaves the older drafts open. The race accepted:
@@ -9236,7 +9251,7 @@ raised `MCP_SERVER_VERSION` to `1.12.0`.
   both codes in EN and FR (`applyFailureMessage`), and `apply_draft` passes them in their words
   (`OUR_CONFLICTS`). An owner's 404 after any piste kind's claim (the Event, piste or venue
   deleted since) names it by its id, so Apply says it as `event_changed` instead, in one place
-  (`applyLiceAction`, review m-1). The tools' refusals say a stored name only through
+  (`applyRowAction`, review m-1). The tools' refusals say a stored name only through
   `plainText`, and echo what the person asked only when it holds no id.
 - **The tools refuse first.** `draft_piste_delete` refuses a piste with a fought bout in words
   before any draft. `draft_venue_link` refuses a venue already linked when it has nothing left to
@@ -9258,6 +9273,51 @@ raised `MCP_SERVER_VERSION` to `1.12.0`.
   Applies at once (the draft page and Claude, or two admins) can both pass the name check and
   write the same name: the database holds no unique piste name, so Claude's one-name rule is
   best-effort (review m-2).
+
+### 28.5h Tournaments from Claude (S5)
+
+Marie tells Claude "publish the Longsword Open": until then it is a hidden draft, also on a
+published Event, and nobody can register. It is a draft in words with a confirmation (§28.5d), and
+nothing changes before her "yes" (rulings 1049, 1050, 1058, 1059; design
+`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S5, plan
+`docs/superpowers/plans/2026-12-19-mcp-tournaments-s5.md`). S5a built the status draft and the
+read; S5b and S5c add a Tournament's settings and its delete. Code:
+`modules/mcp/tools/tournament-drafts.ts`; the checks live in the draft engine (§26.4),
+`organizer-ai-assistant/tournament-status-action.ts`.
+S5a raised `MCP_SERVER_VERSION` to `1.13.0`.
+
+| Tool                      | Input (`event`, `tournament` are slugs)                                     | Saves                                                                                                                 |
+| ------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `draft_tournament_status` | `event`, `tournament`, `status` (`published` or `draft`; any other refuses) | one `set_tournament_status` (type `tournament_status`): the Tournament, its name, the status, `before`, `eventPublic` |
+
+- **Only draft ↔ published** (ruling 1058). The rule is the switch's own (`statusToggle`, §5.5),
+  asked at the tool, at the save and at every edit (the draft check), before Apply's claim and at
+  its write. Starting, completing and archiving a Tournament stay in MyClash: the tool refuses them
+  in words ("do that in MyClash"), and a Tournament already in the status asked.
+- **The Tournament by its web address** (`readableTournamentIn`): the gate's admin is a club
+  member, so a draft Tournament is found. One gone between the two reads is unknown.
+- **The checks, as shown.** The action stores the Tournament's name and the status it had
+  (`before`). Apply reads the Tournament before its claim and again at the write. One gone,
+  another Event's, renamed, or switched in between is `event_changed`; one started or ended since
+  is the owner's own 409 `tournament_status_changed` with its status now (`statusChangedBody`),
+  which the page words in EN and FR and `apply_draft` passes. After the claim any misfit is
+  `event_changed` in Apply's words. Apply writes through `publishTournament` or
+  `unpublishTournament`, which hold to the same rule at their write (§5.5): a Tournament that
+  starts between Apply's last check and the write is refused there, and nothing is written.
+- **The words** say where the Tournament shows: on the Event's public page; on a draft or test
+  Event, "once the Event is published" (`eventPublic`, stored when drafted, by `isPublicEvent`);
+  back to draft, it leaves the public page. `eventPublic` is never compared at Apply: Marie may
+  publish the Event between the draft and her yes, and the words then came true.
+- **One draft per Tournament** (review M4). A new draft of a Tournament's own types
+  (`tournament_settings`, `tournament_delete`, `tournament_status`) supersedes only the older
+  draft of the same Tournament (`tournament_id`), so "publish the Longsword Open and the Sabre
+  Open" keeps two drafts. Its description says so (`TOURNAMENT_DRAFT_NEXT`).
+- **`event_info` says each Tournament's settings** (ruling 1059.8), for every reader of the
+  list: its status, `kind` and `teamSize`, `format` (the card's name through `check_format`'s
+  `cardName`, or Custom, and its start, pool rounds, ending, Pool and bracket sizes; null when
+  the stored format cannot be read, ruling 69), its ruleset code and version, `maxEntrants`,
+  `maxWaitlist` and colour. Names and values only, never an id. The list is
+  `listTournaments`': a club member sees the draft Tournaments too (rulings 81-83).
 
 ### 28.6 Connected apps
 

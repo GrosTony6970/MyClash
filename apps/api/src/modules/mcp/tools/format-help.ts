@@ -39,10 +39,15 @@ type CamelOf<S extends string> = S extends `${infer Head}-${infer Tail}`
 
 const CARD_WORDS = messages.en.organizer.tournaments.formatCards.card;
 
-/** A card's plain name: its title on the Format step, in English (`format-card-words.ts`' keys). */
-const cardName = (id: FormatCardId): string =>
+/**
+ * A card's plain name: its title on the Format step, in English (`format-card-words.ts`' keys);
+ * "Custom" for a mix no card has. `event_info` names a Tournament's format with it too.
+ */
+export const cardName = (id: FormatCardId | 'custom'): string =>
   CARD_WORDS[
-    id.replace(/-(\w)/g, (_, first: string) => first.toUpperCase()) as CamelOf<FormatCardId>
+    id.replace(/-(\w)/g, (_, first: string) => first.toUpperCase()) as CamelOf<
+      FormatCardId | 'custom'
+    >
   ].title;
 
 /**

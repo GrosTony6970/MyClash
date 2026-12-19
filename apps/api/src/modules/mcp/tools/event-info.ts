@@ -1,7 +1,15 @@
+import {
+  cardOf,
+  formatOrDamaged,
+  type FormatEnding,
+  type FormatStart,
+} from '@myclash/types/tournament-format';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../../common/database-failed';
 import { plainText } from '../../../common/plain-text';
+import { storedKind, type EntrantKind } from '../../events/tournament-kind';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
+import { cardName } from './format-help';
 import type { McpRefusal } from './mcp-answer';
 import { noEventRefusal, readableEventBySlug } from './readable-event';
 
@@ -20,7 +28,39 @@ export interface EventInfoAnswer {
    * names one this way to rename or delete it. A name that holds an id is left out.
    */
   pistes: string[];
-  tournaments: { name: string; slug: string; weapon: string | null; status: string }[];
+  tournaments: TournamentInfo[];
+}
+
+/** A Tournament's format: its card's name ("Custom" for a mix no card has) and its parts. */
+export interface FormatInfo {
+  name: string;
+  start: FormatStart;
+  poolRounds: number;
+  ending: FormatEnding;
+  /** What "Generate pools" and "Generate bracket" start from; null: the page's own. */
+  poolSize: number | null;
+  bracketSize: number | null;
+}
+
+/**
+ * A Tournament and its settings (slice S5, ruling 1059.8): Claude reads them before it drafts a
+ * change. Names and values only, never an id.
+ */
+export interface TournamentInfo {
+  name: string;
+  slug: string;
+  weapon: string | null;
+  status: string;
+  kind: EntrantKind;
+  /** A team Tournament's team size; null for an individual one, or none set. */
+  teamSize: number | null;
+  /** Null when the stored format cannot be read (ruling 69): MyClash's Format tab says so. */
+  format: FormatInfo | null;
+  ruleset: { code: string | null; version: string | null };
+  /** The most entrants it takes, and the most on its waiting list; null: no cap. */
+  maxEntrants: number | null;
+  maxWaitlist: number | null;
+  color: string | null;
 }
 
 /**
@@ -38,17 +78,51 @@ async function pisteNames(db: SupabaseClient, eventId: string): Promise<string[]
   return ((data ?? []) as Array<{ name: unknown }>).flatMap((row) => plainText(row.name) ?? []);
 }
 
-/** The Tournament row fields this tool shows; `listTournaments` carries many more. */
+/** The Tournament row fields this tool shows; `listTournaments` carries many more (`*`). */
 interface ListedTournament {
   name: string;
   slug: string;
   weapon: string | null;
   status: string;
+  entrant_kind: unknown;
+  team_default_size: number | null;
+  format_json: unknown;
+  ruleset_code: string | null;
+  ruleset_version: string | null;
+  max_participants: number | null;
+  max_waitlist: number | null;
+  color: string | null;
+}
+
+/** A stored format in words, through S2's card names; null when it cannot be read. */
+function formatInfo(stored: unknown): FormatInfo | null {
+  const format = formatOrDamaged(stored);
+  if (format === 'damaged') return null;
+  const { start, poolRounds, ending, poolSize, bracketSize } = format;
+  return { name: cardName(cardOf(format)), start, poolRounds, ending, poolSize, bracketSize };
+}
+
+/** A listed Tournament and its settings, field by field: no id leaves. */
+function tournamentInfo(t: ListedTournament): TournamentInfo {
+  return {
+    name: t.name,
+    slug: t.slug,
+    weapon: t.weapon ?? null,
+    status: t.status,
+    kind: storedKind(t.entrant_kind),
+    teamSize: t.team_default_size ?? null,
+    format: formatInfo(t.format_json),
+    ruleset: { code: t.ruleset_code ?? null, version: t.ruleset_version ?? null },
+    maxEntrants: t.max_participants ?? null,
+    maxWaitlist: t.max_waitlist ?? null,
+    color: t.color ?? null,
+  };
 }
 
 /**
- * An Event's public front page: its dates, place and the Tournaments the person may see. The
- * Tournament list is the one the public Event page shows, so a draft Tournament is left out.
+ * An Event's front page: its dates, place and the Tournaments the person may see, each with its
+ * settings. The Tournaments are the ones the Event's pages show this person (`listTournaments`,
+ * rulings 81-83): the public ones, and to a member of the Event's club its draft ones too.
  */
 export async function eventInfo(
   eventSlug: string,
@@ -72,11 +146,6 @@ export async function eventInfo(
     city: event.city,
     country: event.country,
     pistes: await pisteNames(deps.supabase.service, event.id),
-    tournaments: rows.map((t) => ({
-      name: t.name,
-      slug: t.slug,
-      weapon: t.weapon ?? null,
-      status: t.status,
-    })),
+    tournaments: rows.map(tournamentInfo),
   };
 }

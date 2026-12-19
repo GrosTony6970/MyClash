@@ -74,7 +74,7 @@ export interface McpToolDeps extends EventAuthzDeps {
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */
-const MCP_SERVER_VERSION = '1.12.0';
+const MCP_SERVER_VERSION = '1.13.0';
 
 /**
  * One MCP server for one request (the door is stateless), with the caller already fixed: no tool
@@ -262,9 +262,12 @@ function registerEventTools(server: McpServer, caller: McpCaller, deps: McpToolD
     {
       description:
         "An Event's dates, place, status, its pistes by name (in the board's order) and the " +
-        'Tournaments the person can see, named by the ' +
-        "Event's slug (`event`, from my_events). Times are UTC ISO; `timezone` is the Event's " +
-        'own zone.',
+        'Tournaments the person can see (a member of the club sees the draft ones too), named by ' +
+        "the Event's slug (`event`, from my_events). Each Tournament has its status, its `kind` " +
+        "(individual or team, with `teamSize`), its `format` (the card's name, or Custom, and its " +
+        'parts; null when MyClash cannot read it), its ruleset code and version, `maxEntrants` and ' +
+        '`maxWaitlist` (null: no cap) and its colour. Times are UTC ISO; `timezone` is the ' +
+        "Event's own zone.",
       inputSchema: { event: slug },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

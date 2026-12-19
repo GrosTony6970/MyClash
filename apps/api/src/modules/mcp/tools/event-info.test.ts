@@ -52,19 +52,44 @@ function depsFor(events: unknown[], listTournaments = vi.fn().mockResolvedValue(
   };
 }
 
+/**
+ * A Tournament as `listTournaments` answers it: every column (its select is `*`), ids included,
+ * and the counts it adds.
+ */
+const listed = (over: Record<string, unknown>) => ({
+  id: '00000002-aaaa-4bbb-8ccc-000000000002',
+  event_id: EVENT_ID,
+  name: 'Longsword',
+  slug: 'longsword',
+  weapon: 'longsword',
+  status: 'published',
+  entrant_kind: 'individual',
+  team_default_size: null,
+  format_json: null,
+  ruleset_code: 'TF_v1',
+  ruleset_version: '1.1.0',
+  penalty_ruleset_id: '00000005-aaaa-4bbb-8ccc-000000000005',
+  max_participants: 48,
+  max_waitlist: 10,
+  color: '#c0392b',
+  registered: 12,
+  ...over,
+});
+
+/** Pools of 6, two pool rounds (the top 16 go on), then single elimination: a card's format. */
+const TWO_ROUNDS = {
+  start: 'pools',
+  poolRounds: 2,
+  cuts: [{ goOn: 16, by: 'overall', tiers: null }],
+  ranking: 'last-round',
+  ending: 'single_elim',
+  poolSize: 6,
+  bracketSize: 16,
+};
+
 describe('event_info', () => {
   it('answers the Event, its pistes and its visible Tournaments, with no id at any depth', async () => {
-    const listTournaments = vi.fn().mockResolvedValue([
-      {
-        id: '00000002-aaaa-4bbb-8ccc-000000000002',
-        name: 'Longsword',
-        slug: 'longsword',
-        weapon: 'longsword',
-        status: 'published',
-        color: 'red',
-        registered: 12,
-      },
-    ]);
+    const listTournaments = vi.fn().mockResolvedValue([listed({})]);
     const d = depsFor([eventRow], listTournaments);
     const result = await eventInfo('fal-2026', caller, d.deps);
     // The reader is the connector's person, with no staff session.
@@ -80,7 +105,27 @@ describe('event_info', () => {
       country: 'FR',
       pistes: ['Main Hall', 'Arène', 'Piste 2', 'Piste 3'],
       tournaments: [
-        { name: 'Longsword', slug: 'longsword', weapon: 'longsword', status: 'published' },
+        {
+          name: 'Longsword',
+          slug: 'longsword',
+          weapon: 'longsword',
+          status: 'published',
+          kind: 'individual',
+          teamSize: null,
+          // No stored format: MyClash's default, Pools then single elimination.
+          format: {
+            name: 'Pools, then single elimination',
+            start: 'pools',
+            poolRounds: 1,
+            ending: 'single_elim',
+            poolSize: null,
+            bracketSize: null,
+          },
+          ruleset: { code: 'TF_v1', version: '1.1.0' },
+          maxEntrants: 48,
+          maxWaitlist: 10,
+          color: '#c0392b',
+        },
       ],
     });
     expectNoRawIds(result);
@@ -90,6 +135,85 @@ describe('event_info', () => {
       ['sort_order', { ascending: true }],
       ['id', { ascending: true }],
     ]);
+  });
+
+  // Ruling 1059.8: Claude reads a Tournament's settings before it drafts a change; a club member
+  // is listed the draft ones too (`listTournaments`), with the same fields.
+  it("says each Tournament's settings: a team one, a draft one, a format no card has", async () => {
+    const listTournaments = vi.fn().mockResolvedValue([
+      listed({
+        name: 'Team Longsword',
+        slug: 'team-longsword',
+        status: 'draft',
+        entrant_kind: 'team',
+        team_default_size: 3,
+        format_json: TWO_ROUNDS,
+        max_waitlist: null,
+        color: null,
+      }),
+      listed({
+        name: 'Sabre Open',
+        slug: 'sabre-open',
+        weapon: null,
+        format_json: { ...TWO_ROUNDS, ending: 'double_elim' },
+        ruleset_code: null,
+        ruleset_version: null,
+        max_participants: null,
+      }),
+    ]);
+    const result = await eventInfo('fal-2026', caller, depsFor([eventRow], listTournaments).deps);
+    if ('refusal' in result) throw new Error(result.refusal);
+    expect(result.tournaments).toEqual([
+      {
+        name: 'Team Longsword',
+        slug: 'team-longsword',
+        weapon: 'longsword',
+        status: 'draft',
+        kind: 'team',
+        teamSize: 3,
+        format: {
+          name: 'Two pool rounds, then single elimination',
+          start: 'pools',
+          poolRounds: 2,
+          ending: 'single_elim',
+          poolSize: 6,
+          bracketSize: 16,
+        },
+        ruleset: { code: 'TF_v1', version: '1.1.0' },
+        maxEntrants: 48,
+        maxWaitlist: null,
+        color: null,
+      },
+      {
+        name: 'Sabre Open',
+        slug: 'sabre-open',
+        weapon: null,
+        status: 'published',
+        kind: 'individual',
+        teamSize: null,
+        format: {
+          name: 'Custom',
+          start: 'pools',
+          poolRounds: 2,
+          ending: 'double_elim',
+          poolSize: 6,
+          bracketSize: 16,
+        },
+        ruleset: { code: null, version: null },
+        maxEntrants: null,
+        maxWaitlist: 10,
+        color: '#c0392b',
+      },
+    ]);
+    expectNoRawIds(result);
+  });
+
+  it('says a stored format MyClash cannot read as null, and still lists the Tournament', async () => {
+    const damaged = listed({ format_json: { poolRounds: 7 } });
+    const listTournaments = vi.fn().mockResolvedValue([damaged]);
+    const result = await eventInfo('fal-2026', caller, depsFor([eventRow], listTournaments).deps);
+    if ('refusal' in result) throw new Error(result.refusal);
+    expect(result.tournaments[0]).toMatchObject({ name: 'Longsword', format: null });
   });
 
   it('refuses an Event the caller cannot read as unknown', async () => {
