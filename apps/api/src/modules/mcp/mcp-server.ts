@@ -266,7 +266,8 @@ function registerEventTools(server: McpServer, caller: McpCaller, deps: McpToolD
         "the Event's slug (`event`, from my_events). Each Tournament has its status, its `kind` " +
         "(individual or team, with `teamSize`), its `format` (the card's name, or Custom, and its " +
         'parts; null when MyClash cannot read it), its ruleset code and version, `maxEntrants` and ' +
-        '`maxWaitlist` (null: no cap) and its colour. Times are UTC ISO; `timezone` is the ' +
+        '`maxWaitlist` (null: no cap) and its colour; a `name` MyClash cannot show is null (use ' +
+        'the slug). Times are UTC ISO; `timezone` is the ' +
         "Event's own zone.",
       inputSchema: { event: slug },
       annotations: { readOnlyHint: true, openWorldHint: false },

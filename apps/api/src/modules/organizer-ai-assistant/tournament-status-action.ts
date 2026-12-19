@@ -120,8 +120,9 @@ async function statusMisfit(
 
 /**
  * Apply's write, through the owner, which asks the admin bar and writes only from the status the
- * rule allows. The race: a Tournament that starts between Apply's last check and the owner's
- * write is the owner's 409 `tournament_status_changed`, and nothing is written. One deleted in
+ * rule allows. The race: a Tournament that moves between Apply's last check and the owner's write
+ * (it completes on its own, or the status menu starts it) is the owner's 409
+ * `tournament_status_changed`, and nothing is written. One deleted in
  * between is the owner's 404, which `applyRowAction` words as "the Event changed".
  */
 export const SET_TOURNAMENT_STATUS: RowKind = {

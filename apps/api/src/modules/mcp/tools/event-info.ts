@@ -7,6 +7,7 @@ import {
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../../common/database-failed';
 import { plainText } from '../../../common/plain-text';
+import { normalizeRulesetVersion } from '../../events/ruleset-row-projection';
 import { storedKind, type EntrantKind } from '../../events/tournament-kind';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { cardName } from './format-help';
@@ -47,7 +48,11 @@ export interface FormatInfo {
  * change. Names and values only, never an id.
  */
 export interface TournamentInfo {
-  name: string;
+  /**
+   * Null when the stored name cannot be shown (it holds an id): the Tournament is still listed,
+   * by its `slug`.
+   */
+  name: string | null;
   slug: string;
   weapon: string | null;
   status: string;
@@ -56,6 +61,7 @@ export interface TournamentInfo {
   teamSize: number | null;
   /** Null when the stored format cannot be read (ruling 69): MyClash's Format tab says so. */
   format: FormatInfo | null;
+  /** The version as the rulesets registry names it (`normalizeRulesetVersion`: "1" is "1.0.0"). */
   ruleset: { code: string | null; version: string | null };
   /** The most entrants it takes, and the most on its waiting list; null: no cap. */
   maxEntrants: number | null;
@@ -105,14 +111,17 @@ function formatInfo(stored: unknown): FormatInfo | null {
 /** A listed Tournament and its settings, field by field: no id leaves. */
 function tournamentInfo(t: ListedTournament): TournamentInfo {
   return {
-    name: t.name,
+    name: plainText(t.name) ?? null,
     slug: t.slug,
     weapon: t.weapon ?? null,
     status: t.status,
     kind: storedKind(t.entrant_kind),
     teamSize: t.team_default_size ?? null,
     format: formatInfo(t.format_json),
-    ruleset: { code: t.ruleset_code ?? null, version: t.ruleset_version ?? null },
+    ruleset: {
+      code: t.ruleset_code ?? null,
+      version: t.ruleset_version ? normalizeRulesetVersion(t.ruleset_version) : null,
+    },
     maxEntrants: t.max_participants ?? null,
     maxWaitlist: t.max_waitlist ?? null,
     color: t.color ?? null,

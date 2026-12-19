@@ -3,8 +3,9 @@
  * (slice S3, review B1) and a Tournament's (slice S5, ruling 1059.7) alike. Marie opens the Event
  * page while the Lyon Open is a draft; it starts at midnight; she presses Publish in the morning.
  * The button used to write `published` over `running`, and the Event went back to "published" on
- * its first day. A Tournament turns `running` on its own too, and a publish applied late wrote
- * over it. Now each button asks the switch's one rule (`statusToggle`) of the status it read, then
+ * its first day. A published Tournament completes on its own (`TournamentCompletionService`), and
+ * an Unpublish applied late wrote `draft` over `completed`: its results left the public pages. Now
+ * each button asks the switch's one rule (`statusToggle`) of the status it read, then
  * writes only while the row still holds that status (`.eq('status', from)`). A status changed
  * since, or between the read and the write, is a 409 that names the status now:
  * `event_status_changed` or `tournament_status_changed`. The Event pages word it, and Claude's

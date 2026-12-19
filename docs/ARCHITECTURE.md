@@ -1784,9 +1784,11 @@ Event page and the Events list word it in EN and FR (`statusRefusal`,
 `apps/web-admin/src/lib/event-status-refusal.ts`). The edit form's status (the PATCH) is not this
 switch: it still reopens a completed Event.
 
-**A Tournament's Publish and Unpublish hold to the same switch** (ruling 1059.7). A Tournament
-turns `running` on its own, and its buttons wrote from any status: a page opened while it was a
-draft, or a publish applied late, set a running Tournament back to published. Its Publish
+**A Tournament's Publish and Unpublish hold to the same switch** (ruling 1059.7). Its buttons
+wrote from any status. A published Tournament completes on its own when the last part of its
+format is over (`TournamentCompletionService`; only the status menu moves it to `running`), so an
+Unpublish applied late, from a page opened earlier or a draft of Claude's, wrote `draft` over
+`completed` and took its results off the public pages. Its Publish
 (`POST /tournaments/:id/publish`) and Unpublish now ask the one rule (`statusToggle`) of the
 status they read and write only while the row still holds it; the switch is one module for both tables
 (`events/event-status-switch.ts`: `statusSwitch`, `writeStatusSwitch`, `statusChangedRefusal`,
@@ -8322,11 +8324,11 @@ delete photos it knows nothing of.
 
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
-This section describes what slices 1 to 4 and S1 to S4 built: sign-in, and a door with forty
-tools. Twenty-six read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview of §28.5c
-and the three help tools of §28.5e), and fourteen write: the apply of §28.5c, the four draft tools
-with `apply_draft` and `reject_draft` of §28.5d, the three Event tools of §28.5f and the four
-piste and venue tools of §28.5g.
+This section describes what slices 1 to 4, S1 to S4 and S5a built: sign-in, and a door with
+forty-one tools. Twenty-six read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
+of §28.5c and the three help tools of §28.5e), and fifteen write: the apply of §28.5c, the four
+draft tools with `apply_draft` and `reject_draft` of §28.5d, the three Event tools of §28.5f, the
+four piste and venue tools of §28.5g and the Tournament status tool of §28.5h.
 
 ### 28.1 Addresses
 
@@ -8974,11 +8976,11 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the fourteen writing
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the fifteen writing
   tools (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`,
-  `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), and `draft_pistes`,
-  `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g); the last seven are
-  `DRAFT_ANNOTATIONS` too.
+  `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), `draft_pistes`,
+  `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g), and
+  `draft_tournament_status` (§28.5h); the last eight are `DRAFT_ANNOTATIONS` too.
 
 The races, named (`draft-gate.ts:11-18`):
 
@@ -9315,8 +9317,10 @@ S5a raised `MCP_SERVER_VERSION` to `1.13.0`.
 - **`event_info` says each Tournament's settings** (ruling 1059.8), for every reader of the
   list: its status, `kind` and `teamSize`, `format` (the card's name through `check_format`'s
   `cardName`, or Custom, and its start, pool rounds, ending, Pool and bracket sizes; null when
-  the stored format cannot be read, ruling 69), its ruleset code and version, `maxEntrants`,
-  `maxWaitlist` and colour. Names and values only, never an id. The list is
+  the stored format cannot be read, ruling 69), its ruleset code and version (as the registry
+  names it, `normalizeRulesetVersion`), `maxEntrants`, `maxWaitlist` and colour. Names and values
+  only, never an id: a name that holds one is `null` (`plainText`), and the Tournament is still
+  listed by its slug. The list is
   `listTournaments`': a club member sees the draft Tournaments too (rulings 81-83).
 
 ### 28.6 Connected apps

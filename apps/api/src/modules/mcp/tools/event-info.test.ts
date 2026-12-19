@@ -208,6 +208,26 @@ describe('event_info', () => {
     expectNoRawIds(result);
   });
 
+  // Review n2: a name made in MyClash can hold an id; the Tournament stays listed, by its slug.
+  it('says a Tournament name that holds an id as null, and still lists the Tournament', async () => {
+    const named = listed({ name: `Longsword ${EVENT_ID}` });
+    const listTournaments = vi.fn().mockResolvedValue([named]);
+    const result = await eventInfo('fal-2026', caller, depsFor([eventRow], listTournaments).deps);
+    if ('refusal' in result) throw new Error(result.refusal);
+    expect(result.tournaments).toHaveLength(1);
+    expect(result.tournaments[0]).toMatchObject({ name: null, slug: 'longsword' });
+    expectNoRawIds(result);
+  });
+
+  // Review n3: the version as the rulesets registry names it, the one normaliser's.
+  it('says a stored shorthand ruleset version as the registry names it', async () => {
+    const shorthand = listed({ ruleset_version: '1' });
+    const listTournaments = vi.fn().mockResolvedValue([shorthand]);
+    const result = await eventInfo('fal-2026', caller, depsFor([eventRow], listTournaments).deps);
+    if ('refusal' in result) throw new Error(result.refusal);
+    expect(result.tournaments[0]?.ruleset).toEqual({ code: 'TF_v1', version: '1.0.0' });
+  });
+
   it('says a stored format MyClash cannot read as null, and still lists the Tournament', async () => {
     const damaged = listed({ format_json: { poolRounds: 7 } });
     const listTournaments = vi.fn().mockResolvedValue([damaged]);
