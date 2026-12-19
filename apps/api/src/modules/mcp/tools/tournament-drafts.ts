@@ -64,7 +64,7 @@ export async function draftTournamentStatus(
   if (isRefusal(found)) return found;
   const db = deps.supabase.service;
   const now = await readTournamentNow(db, gate.event.id, found.tournamentId);
-  // Deleted between the two reads: as unknown as any other.
+  // Deleted between the two reads: the same refusal as a Tournament the Event never had.
   if (!now) return noTournamentRefusal(args.tournament, gate.event);
   if (now.status === status) {
     return { refusal: `${plainText(now.name) ?? 'This Tournament'} is already ${status}.` };
