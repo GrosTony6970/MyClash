@@ -35,11 +35,12 @@ import {
   ONE_EVENT_ACTION,
 } from './event-actions';
 import {
-  applyLiceAction,
-  assertLiceDraftFits,
-  isLiceActionKind,
-  liceActionFaults,
-} from './lice-actions';
+  applyRowAction,
+  assertRowDraftFits,
+  isRowActionKind,
+  rowActionFaults,
+  type RowOwners,
+} from './row-actions';
 import { assertMatchesBelongToEvent, assertTournamentsBelongToEvent } from '../events/in-event';
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import { draftsOfTeamFighters } from './unchecked-fighters';
@@ -126,6 +127,9 @@ const ID_FIELDS: Record<string, readonly string[]> = {
   rename_lice: ['liceId'],
   delete_lice: ['liceId'],
   link_venue: ['venueId'],
+  update_tournament: ['tournamentId'],
+  delete_tournament: ['tournamentId'],
+  set_tournament_status: ['tournamentId'],
 };
 
 /**
@@ -192,7 +196,8 @@ interface DraftRow {
 /**
  * Each action kind and the one draft type that holds it: the one owner of type ↔ kind (the save
  * and the draft check, `validateActions`, both read it). The chat's write tools are the first five;
- * the rest are Claude's own: the Event (slice S3), its pistes and venues (slice S4).
+ * the rest are Claude's own: the Event (slice S3), its pistes and venues (slice S4), a Tournament's
+ * settings, delete and status (slice S5).
  */
 const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   create_tournament: 'tournament_config',
@@ -206,6 +211,9 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   rename_lice: 'lice_rename',
   delete_lice: 'lice_delete',
   link_venue: 'venue_link',
+  update_tournament: 'tournament_settings',
+  delete_tournament: 'tournament_delete',
+  set_tournament_status: 'tournament_status',
 };
 
 /**
@@ -231,6 +239,9 @@ const ONLY_KIND: Record<AssistantDraftType, string> = {
   lice_rename: 'Piste rename drafts can only rename a piste',
   lice_delete: 'Piste delete drafts can only delete a piste',
   venue_link: 'Venue drafts can only link a venue to the Event',
+  tournament_settings: "Tournament settings drafts can only change a Tournament's settings",
+  tournament_delete: 'Tournament delete drafts can only delete a Tournament',
+  tournament_status: "Tournament status drafts can only change a Tournament's status",
 };
 
 /** How a caller of `createDraftFromAction` names the draft it saves. */
@@ -310,6 +321,11 @@ export class OrganizerAIAssistantService {
     private readonly lices: LicesService,
     private readonly venues: VenuesService,
   ) {}
+
+  /** The owners Claude's row drafts are checked against and applied through (S4, S5). */
+  private rowOwners(): RowOwners {
+    return { lices: this.lices, venues: this.venues, events: this.events };
+  }
 
   async createDraft(eventId: string, actorUserId: string, dto: CreateOrganizerAIDraftDto) {
     const event = await this.getEvent(eventId);
@@ -652,7 +668,8 @@ export class OrganizerAIAssistantService {
     if (!validation.ok) throw new BadRequestException(validation.errors.join('; '));
     await this.assertPlacementsFit(eventId, draft);
     await assertEventDraftFits(this.supabase.service, eventId, draft.proposed_actions_json);
-    await assertLiceDraftFits(this.supabase.service, eventId, draft.proposed_actions_json);
+    const actions = draft.proposed_actions_json;
+    await assertRowDraftFits(this.supabase.service, this.rowOwners(), eventId, actions);
   }
 
   /** The stored kind of one of this Event's Tournaments. It throws when the read finds none. */
@@ -881,10 +898,10 @@ export class OrganizerAIAssistantService {
         result: await applyEventAction(db, this.events, eventId, actorUserId, action),
       };
     }
-    if (isLiceActionKind(kind)) {
-      const owners = { lices: this.lices, venues: this.venues };
+    if (isRowActionKind(kind)) {
       const db = this.supabase.service;
-      return { kind, result: await applyLiceAction(db, owners, eventId, actorUserId, action) };
+      const owners = this.rowOwners();
+      return { kind, result: await applyRowAction(db, owners, eventId, actorUserId, action) };
     }
     throw new BadRequestException(`Unsupported draft action: ${String(kind)}`);
   }
@@ -1043,8 +1060,8 @@ export class OrganizerAIAssistantService {
       }
     } else if (isEventActionKind(kind)) {
       errors.push(...eventActionFaults(action));
-    } else if (isLiceActionKind(kind)) {
-      errors.push(...liceActionFaults(action));
+    } else if (isRowActionKind(kind)) {
+      errors.push(...rowActionFaults(action));
     } else {
       errors.push(`Unsupported draft action: ${String(kind)}`);
     }

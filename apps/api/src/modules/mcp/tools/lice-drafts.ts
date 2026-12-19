@@ -17,7 +17,6 @@ import { pisteByName, readEventPistes } from '../../lices/lice-by-name';
 import { pisteReach } from '../../lices/piste-bouts';
 import {
   createLicesAction,
-  liceActionFaults,
   MAX_PISTES_PER_DRAFT,
   pisteNameTaken,
   renameLiceAction,
@@ -25,6 +24,7 @@ import {
   takenPisteNames,
 } from '../../organizer-ai-assistant/lice-actions';
 import { deleteLiceAction } from '../../organizer-ai-assistant/lice-delete-action';
+import { rowActionFaults } from '../../organizer-ai-assistant/row-actions';
 import { plainText } from '../../../common/plain-text';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
@@ -58,7 +58,7 @@ export async function draftPistes(
   const gate = await draftGate(args.event, caller, deps);
   if (isRefusal(gate)) return gate;
   const action = createLicesAction(args.pistes);
-  const faults = liceActionFaults(action);
+  const faults = rowActionFaults(action);
   if (faults.length > 0) {
     return { refusal: `MyClash cannot add these pistes: ${faults.join('; ')}.` };
   }
@@ -93,7 +93,7 @@ export async function draftPisteRename(
   const piste = pisteByName(pistes, args.piste, gate.event.name, BY_VENUE);
   if (isRefusal(piste)) return piste;
   const action = renameLiceAction(piste, args.name);
-  const faults = liceActionFaults(action);
+  const faults = rowActionFaults(action);
   if (faults.length > 0) {
     return { refusal: `MyClash cannot rename this piste: ${faults.join('; ')}.` };
   }

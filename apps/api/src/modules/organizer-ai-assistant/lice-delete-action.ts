@@ -4,13 +4,13 @@
  * draft stores the piste's name and what its delete reaches as counted then: the bouts not yet
  * fought, which lose their piste, and the scoring logins given it, which lose it. Apply refuses
  * when the piste or either count changed since it was shown, and a piste where a bout has been
- * fought is refused at every door (`LicesService.delete`). Its entry is plugged into `LICE_KINDS`.
+ * fought is refused at every door (`LicesService.delete`). Its entry is plugged into `ROW_KINDS`.
  */
 import type { ReadableDraftAction } from '@myclash/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEventPistes, type EventPiste } from '../lices/lice-by-name';
 import { FOUGHT_PISTE, pisteReach, type PisteReach } from '../lices/piste-bouts';
-import type { LiceKind, LiceMisfit } from './lice-actions';
+import type { RowKind, RowMisfit } from './row-actions';
 import { plainText } from '../../common/plain-text';
 
 type Action = Record<string, unknown>;
@@ -49,7 +49,7 @@ async function deleteMisfit(
   db: SupabaseClient,
   eventId: string,
   action: Action,
-): Promise<LiceMisfit | null> {
+): Promise<RowMisfit | null> {
   const pistes = await readEventPistes(db, eventId);
   const piste = pistes.find((one) => one.id === action['liceId']);
   if (!piste || piste.name !== action['name']) return { changed: true };
@@ -63,9 +63,9 @@ async function deleteMisfit(
  * Apply's write, through the owner. The races: a bout started between Apply's last check and the
  * owner's is refused by the owner, before any write; one started between the owner's check and
  * its delete loses its piste (named there). A piste deleted between Apply's last check and the
- * owner's bar is the owner's 404, which `applyLiceAction` words as "the Event changed".
+ * owner's bar is the owner's 404, which `applyRowAction` words as "the Event changed".
  */
-export const DELETE_LICE: LiceKind = {
+export const DELETE_LICE: RowKind = {
   faults: deleteLiceFaults,
   misfit: deleteMisfit,
   apply: (owners, _eventId, actorUserId, action) =>

@@ -4,61 +4,23 @@
  * piste", "delete Piste 3" or "use our venue Gymnase Jean Moulin". Each draft holds one action
  * (`ONE_EVENT_ACTION`), of one kind and its own draft type, so a draft never supersedes another
  * kind's: `create_lices` (`lices_add`), `rename_lice` (`lice_rename`), `delete_lice`
- * (`lice_delete`), `link_venue` (`venue_link`).
+ * (`lice_delete`, `lice-delete-action.ts`), `link_venue` (`venue_link`, `venue-link-action.ts`).
  *
- * Every check of these kinds lives here, one entry per kind in `LICE_KINDS`. The draft engine asks
- * `faults` at the save and at an edit of the draft's actions (the PATCH); it asks `misfit` before
- * Apply's claim and again after it, just before Apply's write. The MCP tools build their actions
- * and ask their refusals here too. A kind with no entry is no piste action yet: the draft check
- * refuses it as unsupported.
- *
- * Before the claim, an action that no longer fits the Event refuses and the draft stays open: 409
- * `event_changed` when the Event is not as shown, else the kind's own 409 code, which the page
- * words. After the claim, at the write, any misfit is `event_changed` in Apply's words: the draft
- * is closed failed, and nothing was written, because its one action is the one refused. An
- * owner's 404 at the write is the same refusal (`applyLiceAction`).
+ * Every check of the first two kinds lives here, each an entry of the frame of Claude's row kinds
+ * (`row-actions.ts`), which asks them at the save, before Apply's claim and at its write. The MCP
+ * tools build their actions and ask their refusals here too.
  */
 import type { ReadableDraftAction } from '@myclash/types';
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { containsUuidShape } from '../../common/uuid-shape';
 import { liceColorSchema, liceNameSchema } from '../lices/dto/lices.dto';
 import { liceNameKey, readEventPistes, type EventPiste } from '../lices/lice-by-name';
-import type { LicesService } from '../lices/lices.service';
-import type { VenuesService } from '../venues/venues.service';
-import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
-import { DELETE_LICE } from './lice-delete-action';
 import { plainText } from '../../common/plain-text';
-import { LINK_VENUE } from './venue-link-action';
+import type { RowKind, RowMisfit } from './row-actions';
 
 type Action = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-type LiceActionKind = 'create_lices' | 'rename_lice' | 'delete_lice' | 'link_venue';
-
-/** The owners a piste action is applied through; each asks its own role bar. */
-export interface LiceOwners {
-  lices: LicesService;
-  venues: VenuesService;
-}
-
-/**
- * Why Apply would refuse an action on the Event as it is now: it is not as shown (`changed`), or a
- * refusal with its own code and words, which name no id.
- */
-export type LiceMisfit = { changed: true } | { conflict: { code: string; message: string } };
-
-/** One kind of piste action: its checks and its write. A kind may live in a file of its own. */
-export interface LiceKind {
-  /** What the draft check refuses in the action, without a read: its shape and rules. */
-  faults(action: Action): string[];
-  /** Why Apply would refuse the checked action on the Event as it is now; null: it may run. */
-  misfit(db: SupabaseClient, eventId: string, action: Action): Promise<LiceMisfit | null>;
-  /** Apply's write of the checked action, through its owner. */
-  apply(owners: LiceOwners, eventId: string, actorUserId: string, action: Action): Promise<unknown>;
-}
 
 /** A name the Event's pistes already have: a code the page words, and the names, quoted. */
 export const LICE_NAME_TAKEN = 'lice_name_taken';
@@ -74,7 +36,7 @@ export function pisteNameTaken(who: string, names: readonly string[]): string {
 }
 
 /** Names the Event's pistes have taken since the draft was shown: its own code and words. */
-const nameTaken = (names: readonly string[]): LiceMisfit => ({
+const nameTaken = (names: readonly string[]): RowMisfit => ({
   conflict: {
     code: LICE_NAME_TAKEN,
     message: `${pisteNameTaken('The Event', names)}. Ask for a new draft with another name.`,
@@ -164,7 +126,7 @@ export function takenPisteNames(pistes: readonly EventPiste[], action: Action): 
  * name check, then both write the same name. The database holds no unique piste name, so Claude's
  * one-name rule is best-effort.
  */
-const CREATE_LICES: LiceKind = {
+export const CREATE_LICES: RowKind = {
   faults: createLicesFaults,
   async misfit(db, eventId, action) {
     const taken = takenPisteNames(await readEventPistes(db, eventId), action);
@@ -218,7 +180,7 @@ function renameLiceFaults(action: Action): string[] {
  * another Event's or was renamed since (not as shown), or another piste has the new name (case,
  * accents and spaces ignored). Null: it may run.
  */
-export function renameMisfit(pistes: readonly EventPiste[], action: Action): LiceMisfit | null {
+export function renameMisfit(pistes: readonly EventPiste[], action: Action): RowMisfit | null {
   const piste = pistes.find((one) => one.id === action['liceId']);
   if (!piste || piste.name !== action['before']) return { changed: true };
   const name = String(action['name']).trim();
@@ -233,7 +195,7 @@ export function renameMisfit(pistes: readonly EventPiste[], action: Action): Lic
  * two admins) can both pass the name check, then both write the same name. The database holds no
  * unique piste name, so Claude's one-name rule is best-effort.
  */
-const RENAME_LICE: LiceKind = {
+export const RENAME_LICE: RowKind = {
   faults: renameLiceFaults,
   misfit: async (db, eventId, action) => renameMisfit(await readEventPistes(db, eventId), action),
   apply: (owners, _eventId, actorUserId, action) =>
@@ -250,80 +212,4 @@ export function readableRenameLice(action: Action): ReadableDraftAction {
     before: plainText(action['before']),
     after: plainText(typeof action['name'] === 'string' ? action['name'].trim() : undefined),
   };
-}
-
-const LICE_KINDS: Partial<Record<LiceActionKind, LiceKind>> = {
-  create_lices: CREATE_LICES,
-  rename_lice: RENAME_LICE,
-  delete_lice: DELETE_LICE,
-  link_venue: LINK_VENUE,
-};
-
-/** An own key only: a stored kind of `constructor` would find Object.prototype's. */
-export const isLiceActionKind = (kind: unknown): kind is LiceActionKind =>
-  Object.hasOwn(LICE_KINDS, String(kind));
-
-/** The entry of a piste action the caller has asked `isLiceActionKind` of. */
-const kindOf = (action: Action): LiceKind => LICE_KINDS[action['kind'] as LiceActionKind]!;
-
-/** What the draft check refuses in a piste action, without a read. */
-export function liceActionFaults(action: Action): string[] {
-  return kindOf(action).faults(action);
-}
-
-/**
- * A misfit as Apply's refusal. Before the claim: `event_changed` when not as shown, else the kind's
- * own conflict; the draft stays open. After it (`claimed`): one refusal for either.
- */
-function refusalOf(misfit: LiceMisfit, claimed: boolean): ConflictException {
-  if (claimed) return eventChanged(EVENT_CHANGED_IN_APPLY);
-  if ('changed' in misfit) return eventChanged(EVENT_CHANGED);
-  return new ConflictException(misfit.conflict);
-}
-
-async function assertLiceActionFits(
-  db: SupabaseClient,
-  eventId: string,
-  action: Action,
-  claimed: boolean,
-): Promise<void> {
-  const misfit = await kindOf(action).misfit(db, eventId, action);
-  if (misfit) throw refusalOf(misfit, claimed);
-}
-
-/**
- * Before Apply's claim: a draft's piste actions against the Event as it is now, so a stale draft
- * is refused and stays open. No read when the draft holds none.
- */
-export async function assertLiceDraftFits(
-  db: SupabaseClient,
-  eventId: string,
-  actions: readonly Action[],
-): Promise<void> {
-  for (const action of actions) {
-    if (isLiceActionKind(action['kind'])) await assertLiceActionFits(db, eventId, action, false);
-  }
-}
-
-/**
- * Apply's write of one piste action, after its claim, once it is checked against the Event again.
- * The race: the Event, the piste or the venue deleted between that check and the owner's bar is
- * the owner's 404, which names it by its id ("Lice <id> not found"). It is "the Event changed" in
- * Apply's words instead, for every kind, and nothing was written: the owner refuses before it
- * writes.
- */
-export async function applyLiceAction(
-  db: SupabaseClient,
-  owners: LiceOwners,
-  eventId: string,
-  actorUserId: string,
-  action: Action,
-): Promise<unknown> {
-  await assertLiceActionFits(db, eventId, action, true);
-  try {
-    return await kindOf(action).apply(owners, eventId, actorUserId, action);
-  } catch (error) {
-    if (error instanceof NotFoundException) throw eventChanged(EVENT_CHANGED_IN_APPLY);
-    throw error;
-  }
 }

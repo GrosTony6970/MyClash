@@ -2135,6 +2135,9 @@ export const organizer = {
       lice_rename: 'Piste rename',
       lice_delete: 'Piste deletion',
       venue_link: 'Venue link',
+      tournament_settings: 'Tournament settings',
+      tournament_delete: 'Tournament deletion',
+      tournament_status: 'Tournament status',
     },
     readable: {
       none: 'This draft holds no action.',

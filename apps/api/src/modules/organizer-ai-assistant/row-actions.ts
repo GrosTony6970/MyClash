@@ -1,0 +1,143 @@
+/**
+ * row-actions.ts — the frame of Claude's draft kinds that each name a row of the Event: its pistes
+ * and venues (slice S4; rulings 1049, 1050, 1057) and its Tournaments (slice S5; rulings 1058,
+ * 1059.3). Each draft holds one action (`ONE_EVENT_ACTION`), of one kind and its own draft type, so
+ * a draft never supersedes another kind's. The Event's own kinds (`event-actions.ts`, slice S3)
+ * name no row and stay apart.
+ *
+ * Every check of these kinds lives in its kind's entry of `ROW_KINDS`, one file per kind family
+ * (`lice-actions.ts`, `lice-delete-action.ts`, `venue-link-action.ts`, the Tournament kinds). The
+ * draft engine asks `faults` at the save and at an edit of the draft's actions (the PATCH); it asks
+ * `misfit` before Apply's claim and again after it, just before Apply's write. The MCP tools build
+ * their actions and ask their refusals of the same files. A kind with no entry is no row action
+ * yet: the draft check refuses it as unsupported.
+ *
+ * Before the claim, an action that no longer fits the Event refuses and the draft stays open: 409
+ * `event_changed` when the Event is not as shown, else the kind's own 409 code, which the page
+ * words. After the claim, at the write, any misfit is `event_changed` in Apply's words: the draft
+ * is closed failed, and nothing was written, because its one action is the one refused. An
+ * owner's 404 at the write is the same refusal (`applyRowAction`).
+ */
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { EventsService } from '../events/events.service';
+import type { LicesService } from '../lices/lices.service';
+import type { VenuesService } from '../venues/venues.service';
+import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
+import { CREATE_LICES, RENAME_LICE } from './lice-actions';
+import { DELETE_LICE } from './lice-delete-action';
+import { LINK_VENUE } from './venue-link-action';
+
+type Action = Record<string, unknown>;
+
+type RowActionKind = 'create_lices' | 'rename_lice' | 'delete_lice' | 'link_venue';
+
+/**
+ * The owners a row action is checked against and applied through; each asks its own role bar.
+ * The Event's own service owns its Tournaments.
+ */
+export interface RowOwners {
+  lices: LicesService;
+  venues: VenuesService;
+  events: EventsService;
+}
+
+/**
+ * Why Apply would refuse an action on the Event as it is now: it is not as shown (`changed`), or a
+ * refusal with its own code and words, which name no id.
+ */
+export type RowMisfit = { changed: true } | { conflict: { code: string; message: string } };
+
+/** One kind of row action: its checks and its write. A kind may live in a file of its own. */
+export interface RowKind {
+  /** What the draft check refuses in the action, without a read: its shape and rules. */
+  faults(action: Action): string[];
+  /** Why Apply would refuse the checked action on the Event as it is now; null: it may run. */
+  misfit(
+    db: SupabaseClient,
+    eventId: string,
+    action: Action,
+    owners: RowOwners,
+  ): Promise<RowMisfit | null>;
+  /** Apply's write of the checked action, through its owner. */
+  apply(owners: RowOwners, eventId: string, actorUserId: string, action: Action): Promise<unknown>;
+}
+
+const ROW_KINDS: Partial<Record<RowActionKind, RowKind>> = {
+  create_lices: CREATE_LICES,
+  rename_lice: RENAME_LICE,
+  delete_lice: DELETE_LICE,
+  link_venue: LINK_VENUE,
+};
+
+/** An own key only: a stored kind of `constructor` would find Object.prototype's. */
+export const isRowActionKind = (kind: unknown): kind is RowActionKind =>
+  Object.hasOwn(ROW_KINDS, String(kind));
+
+/** The entry of a row action the caller has asked `isRowActionKind` of. */
+const kindOf = (action: Action): RowKind => ROW_KINDS[action['kind'] as RowActionKind]!;
+
+/** What the draft check refuses in a row action, without a read. */
+export function rowActionFaults(action: Action): string[] {
+  return kindOf(action).faults(action);
+}
+
+/**
+ * A misfit as Apply's refusal. Before the claim: `event_changed` when not as shown, else the kind's
+ * own conflict; the draft stays open. After it (`claimed`): one refusal for either.
+ */
+function refusalOf(misfit: RowMisfit, claimed: boolean): ConflictException {
+  if (claimed) return eventChanged(EVENT_CHANGED_IN_APPLY);
+  if ('changed' in misfit) return eventChanged(EVENT_CHANGED);
+  return new ConflictException(misfit.conflict);
+}
+
+async function assertRowActionFits(
+  db: SupabaseClient,
+  owners: RowOwners,
+  eventId: string,
+  action: Action,
+  claimed: boolean,
+): Promise<void> {
+  const misfit = await kindOf(action).misfit(db, eventId, action, owners);
+  if (misfit) throw refusalOf(misfit, claimed);
+}
+
+/**
+ * Before Apply's claim: a draft's row actions against the Event as it is now, so a stale draft
+ * is refused and stays open. No read when the draft holds none.
+ */
+export async function assertRowDraftFits(
+  db: SupabaseClient,
+  owners: RowOwners,
+  eventId: string,
+  actions: readonly Action[],
+): Promise<void> {
+  for (const action of actions) {
+    if (isRowActionKind(action['kind'])) {
+      await assertRowActionFits(db, owners, eventId, action, false);
+    }
+  }
+}
+
+/**
+ * Apply's write of one row action, after its claim, once it is checked against the Event again.
+ * The race: the Event or the row deleted between that check and the owner's bar is the owner's
+ * 404, which names it by its id ("Lice <id> not found"). It is "the Event changed" in Apply's
+ * words instead, for every kind, and nothing was written: the owner refuses before it writes.
+ */
+export async function applyRowAction(
+  db: SupabaseClient,
+  owners: RowOwners,
+  eventId: string,
+  actorUserId: string,
+  action: Action,
+): Promise<unknown> {
+  await assertRowActionFits(db, owners, eventId, action, true);
+  try {
+    return await kindOf(action).apply(owners, eventId, actorUserId, action);
+  } catch (error) {
+    if (error instanceof NotFoundException) throw eventChanged(EVENT_CHANGED_IN_APPLY);
+    throw error;
+  }
+}

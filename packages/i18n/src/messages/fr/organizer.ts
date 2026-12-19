@@ -2128,6 +2128,9 @@ export const organizer = {
       lice_rename: 'Renommage de piste',
       lice_delete: 'Suppression de piste',
       venue_link: "Association d'un lieu",
+      tournament_settings: 'Paramètres du tournoi',
+      tournament_delete: 'Suppression de tournoi',
+      tournament_status: 'Statut du tournoi',
     },
     readable: {
       none: 'Ce brouillon ne contient aucune action.',
