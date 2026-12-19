@@ -53,7 +53,16 @@ export const mockGenerateBracket = vi.fn();
 const supabase = { service: { from: mockSupabaseFrom } };
 const aiUsage = { generateWithCap: mockGenerateWithCap };
 const orgs = { assertOrgRole: mockAssertOrgRole };
-const events = { createTournament: mockCreateTournament };
+/** The Event's own writers, which Claude's Event drafts apply through (slice S3). */
+export const mockUpdateEvent = vi.fn();
+export const mockPublishEvent = vi.fn();
+export const mockUnpublishEvent = vi.fn();
+const events = {
+  createTournament: mockCreateTournament,
+  updateEvent: mockUpdateEvent,
+  publishEvent: mockPublishEvent,
+  unpublishEvent: mockUnpublishEvent,
+};
 const phases = { generateBracket: mockGenerateBracket };
 /**
  * The one caller of the Pool writers, which re-checks the out entrants after the write (ruling

@@ -18,6 +18,7 @@ export * from './date';
 export type { EffectiveRules, EffectiveTfRules, RulesStart } from './effective-rules';
 export * from './event-kind';
 export * from './event-slug';
+export * from './event-status-toggle';
 export * from './final-ranking';
 export * from './html';
 export * from './event-photos';
@@ -37,7 +38,9 @@ export * from './pin-strength';
 export * from './programme';
 // Types only: a draft's actions by name, answered by the API (MCP slice 4b, call U).
 export type {
+  EventSettingsField,
   ReadableDraftAction,
+  ReadableEventChange,
   ReadableMatch,
   ReadableMissing,
   ReadableName,

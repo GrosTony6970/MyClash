@@ -17,11 +17,20 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { parseModelJson } from '../../common/model-json';
 import { isUuidShape } from '../../common/uuid-shape';
-import type {
-  CreateOrganizerAIDraftDto,
-  OrganizerAIDraftType,
-  UpdateOrganizerAIDraftDto,
+import {
+  isClaudeDraftType,
+  type AssistantDraftType,
+  type CreateOrganizerAIDraftDto,
+  type OrganizerAIDraftType,
+  type UpdateOrganizerAIDraftDto,
 } from './dto/organizer-ai-assistant.dto';
+import { draftClosed } from './draft-closed';
+import {
+  applyEventAction,
+  assertEventDraftFits,
+  eventActionFaults,
+  isEventActionKind,
+} from './event-actions';
 import { assertMatchesBelongToEvent, assertTournamentsBelongToEvent } from '../events/in-event';
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import { draftsOfTeamFighters } from './unchecked-fighters';
@@ -47,11 +56,6 @@ type DraftStatus = 'draft' | 'ready' | 'failed' | 'applied' | 'rejected';
  * an edit that made it `ready` again would let a second Apply generate them again.
  */
 const OPEN_STATUSES: DraftStatus[] = ['draft', 'ready', 'failed'];
-
-/** The refusal of a change to a closed draft, with a code the page can read. */
-function draftClosed(message: string): ConflictException {
-  return new ConflictException({ code: 'draft_closed', message });
-}
 
 /**
  * Why a draft is closed, or null while it is open. A draft whose Apply started is closed too,
@@ -157,7 +161,7 @@ interface DraftRow {
   event_id: string;
   tournament_id?: string | null;
   actor_user_id?: string | null;
-  draft_type: OrganizerAIDraftType;
+  draft_type: AssistantDraftType;
   prompt: string;
   summary?: string | null;
   proposed_actions_json: Array<Record<string, unknown>>;
@@ -173,13 +177,40 @@ interface DraftRow {
   events?: { organization_id?: string | null } | null;
 }
 
-/** Maps a chatbot write-tool name to the single-kind draft_type it produces. */
-const ACTION_KIND_TO_DRAFT_TYPE: Record<string, OrganizerAIDraftType> = {
+/**
+ * Each action kind and the one draft type that holds it: the one owner of type ↔ kind (the save
+ * and the draft check, `validateActions`, both read it). The chat's write tools are the first five;
+ * the last two are Claude's own (slice S3).
+ */
+const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   create_tournament: 'tournament_config',
   generate_pools: 'pool_plan',
   generate_bracket: 'bracket_plan',
   schedule_match: 'schedule_grid',
   assign_referee: 'referee_assignments',
+  update_event: 'event_settings',
+  set_event_status: 'event_status',
+};
+
+/**
+ * The draft type that holds actions of `kind`, or undefined for a kind no draft holds. An own key
+ * only: `constructor` or `toString` would find Object.prototype's (the kind comes from a model's
+ * tool call, through the chat or the MCP server, or from a draft's edited actions).
+ */
+const draftTypeHolding = (kind: unknown): AssistantDraftType | undefined =>
+  Object.hasOwn(ACTION_KIND_TO_DRAFT_TYPE, String(kind))
+    ? ACTION_KIND_TO_DRAFT_TYPE[String(kind)]
+    : undefined;
+
+/** What the draft check says of an action that its draft's type does not hold. */
+const ONLY_KIND: Record<AssistantDraftType, string> = {
+  tournament_config: 'Tournament drafts can only create tournaments',
+  pool_plan: 'Pool drafts can only generate pools',
+  bracket_plan: 'Bracket drafts can only generate brackets',
+  schedule_grid: 'Schedule drafts can only schedule matches',
+  referee_assignments: 'Referee drafts can only assign referees',
+  event_settings: "Event settings drafts can only change the Event's settings",
+  event_status: "Event status drafts can only change the Event's status",
 };
 
 /** How a caller of `createDraftFromAction` names the draft it saves. */
@@ -214,20 +245,24 @@ export interface ShownDraftOptions {
 /**
  * The one draft type a list of actions makes (call T): at least one action, all of one
  * kind. A draft type allows one kind, so a mixed list is refused before anything is saved.
+ * Claude's own kinds (slice S3, design §4b) are refused to any other source: the in-app chat's
+ * model cannot draft them, whatever `kind` its tool arguments carry.
  */
-function draftTypeOf(actions: Array<Record<string, unknown>>) {
+function draftTypeOf(
+  actions: Array<Record<string, unknown>>,
+  source: ActionDraftOptions['source'],
+) {
   const kinds = [...new Set(actions.map((action) => String(action['kind'])))];
   if (kinds.length === 0) throw new BadRequestException('A draft needs at least one action');
   if (kinds.length > 1) {
     throw new BadRequestException(`A draft holds actions of one kind, not ${kinds.join(', ')}`);
   }
   const kind = kinds[0] as string;
-  // An own key only: `constructor` or `toString` would find Object.prototype's (the kind comes
-  // from a model's tool call, through the chat or the MCP server).
-  if (!Object.hasOwn(ACTION_KIND_TO_DRAFT_TYPE, kind)) {
+  const draftType = draftTypeHolding(kind);
+  if (!draftType || (source !== 'mcp' && isClaudeDraftType(draftType))) {
     throw new BadRequestException(`Unsupported action: ${kind}`);
   }
-  return { kind, draftType: ACTION_KIND_TO_DRAFT_TYPE[kind] as OrganizerAIDraftType };
+  return { kind, draftType };
 }
 
 interface ParsedAIDraft {
@@ -325,7 +360,7 @@ export class OrganizerAIAssistantService {
     const event = await this.getEvent(eventId);
     await this.organizations.assertOrgRole(event.organization_id, actorUserId, 'admin');
 
-    const { kind, draftType } = draftTypeOf(actions);
+    const { kind, draftType } = draftTypeOf(actions, opts.source);
     const validation = this.validateActions(draftType, actions);
     const status: DraftStatus = validation.ok ? 'ready' : 'failed';
     const tournamentId = await this.draftTournament(eventId, actions, opts.tournamentId);
@@ -593,6 +628,7 @@ export class OrganizerAIAssistantService {
     const validation = this.validateActions(draft.draft_type, draft.proposed_actions_json);
     if (!validation.ok) throw new BadRequestException(validation.errors.join('; '));
     await this.assertPlacementsFit(eventId, draft);
+    await assertEventDraftFits(this.supabase.service, eventId, draft.proposed_actions_json);
   }
 
   /** The stored kind of one of this Event's Tournaments. It throws when the read finds none. */
@@ -814,6 +850,13 @@ export class OrganizerAIAssistantService {
     // `schedule_match` is not here: a schedule draft is written whole (`applySchedule`).
     if (kind === 'assign_referee')
       return { kind, result: await this.assignReferee(eventId, action) };
+    if (isEventActionKind(kind)) {
+      const db = this.supabase.service;
+      return {
+        kind,
+        result: await applyEventAction(db, this.events, eventId, actorUserId, action),
+      };
+    }
     throw new BadRequestException(`Unsupported draft action: ${String(kind)}`);
   }
 
@@ -870,31 +913,18 @@ export class OrganizerAIAssistantService {
     return data;
   }
 
-  private validateActions(
-    draftType: OrganizerAIDraftType,
-    actions: Array<Record<string, unknown>>,
-  ) {
+  /**
+   * The draft check: every action of the draft's one kind (`ACTION_KIND_TO_DRAFT_TYPE`), and each
+   * action's shape. An edit of the actions (the PATCH) runs it too, so it cannot put another kind
+   * into a draft, nor an Event setting the kind does not allow.
+   */
+  private validateActions(draftType: AssistantDraftType, actions: Array<Record<string, unknown>>) {
     const errors: string[] = [];
     const warnings: string[] = [];
     if (!Array.isArray(actions) || actions.length === 0) errors.push('Draft must contain actions');
 
     for (const action of actions) {
-      const kind = action['kind'];
-      if (draftType === 'tournament_config' && kind !== 'create_tournament') {
-        errors.push('Tournament drafts can only create tournaments');
-      }
-      if (draftType === 'pool_plan' && kind !== 'generate_pools') {
-        errors.push('Pool drafts can only generate pools');
-      }
-      if (draftType === 'bracket_plan' && kind !== 'generate_bracket') {
-        errors.push('Bracket drafts can only generate brackets');
-      }
-      if (draftType === 'schedule_grid' && kind !== 'schedule_match') {
-        errors.push('Schedule drafts can only schedule matches');
-      }
-      if (draftType === 'referee_assignments' && kind !== 'assign_referee') {
-        errors.push('Referee drafts can only assign referees');
-      }
+      if (draftTypeHolding(action['kind']) !== draftType) errors.push(ONLY_KIND[draftType]);
       this.validateActionShape(action, errors);
     }
 
@@ -918,6 +948,9 @@ export class OrganizerAIAssistantService {
    * later.
    *
    * Keep in step with `validateActionShape` and `applyAction`.
+   *
+   * Keyed by the form's types only (`OrganizerAIDraftType`), on purpose: Claude's own types
+   * (`CLAUDE_DRAFT_TYPES`, slice S3) have no contract, so the in-app model is never told of them.
    */
   private static readonly ACTION_CONTRACT: Record<OrganizerAIDraftType, string> = {
     tournament_config:
@@ -977,6 +1010,8 @@ export class OrganizerAIAssistantService {
       if (!this.nonEmpty(action['poolId']) && !this.nonEmpty(action['matchId'])) {
         errors.push('Referee assignment requires poolId or matchId');
       }
+    } else if (isEventActionKind(kind)) {
+      errors.push(...eventActionFaults(action));
     } else {
       errors.push(`Unsupported draft action: ${String(kind)}`);
     }

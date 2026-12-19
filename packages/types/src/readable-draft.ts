@@ -37,6 +37,21 @@ export interface ReadablePhase {
   round: number;
 }
 
+/** An Event setting a draft of Claude's may change (slice S3): never its status, logo or address. */
+export type EventSettingsField =
+  'name' | 'startDate' | 'endDate' | 'city' | 'country' | 'timezone' | 'eventKind' | 'photoMode';
+
+/**
+ * One setting a draft changes: its value when the draft was made, and the new one, as stored in
+ * the draft. A history entry reads the same after a later change of the Event. A day is
+ * `YYYY-MM-DD`, a kind and a photo mode their code; null is no value (a city cleared).
+ */
+export interface ReadableEventChange {
+  field: EventSettingsField;
+  before: string | null;
+  after: string | null;
+}
+
 /**
  * One draft action by name, one variant per action kind a draft carries. A plain value the
  * action does not hold (or holds in the wrong type, or as a uuid) is absent. `unsupported` is an action of
@@ -93,5 +108,19 @@ export type ReadableDraftAction =
       pool?: ReadablePool | ReadableMissing;
       /** The Match the referee is assigned to, when the action names one. */
       match?: ReadableMatch | ReadableMissing;
+    }
+  | {
+      /** Claude's draft of the Event's settings (slice S3). */
+      kind: 'update_event';
+      changes: ReadableEventChange[];
+      /** The kind goes from rated to unrated or back: league rankings are recomputed. */
+      recomputesLeagues: boolean;
+    }
+  | {
+      /** Claude's draft of the Event's status (slice S3): published, or back to draft. */
+      kind: 'set_event_status';
+      status: 'published' | 'draft';
+      /** Publishing announces the Event to its club's followers (a first publish of a standard Event). */
+      announces: boolean;
     }
   | { kind: 'unsupported' };

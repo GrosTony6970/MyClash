@@ -1,3 +1,5 @@
+import { eventStatusToggle } from '@myclash/types';
+
 /**
  * Maps an event's `status` to its public-visibility + toggle state, so the
  * overview card and the events list agree on one rule.
@@ -5,8 +7,9 @@
  * Public visibility mirrors the public site filter + the `events_select_public`
  * RLS policy: an event is shown publicly when its status is published, running
  * or completed. The visibility toggle only flips draft ↔ published (the
- * publish/unpublish endpoints); running/completed/archived are lifecycle
- * states, not a simple toggle, so they're surfaced read-only.
+ * publish/unpublish endpoints; the rule is `eventStatusToggle`, which Claude's
+ * status drafts ask too); running/completed/archived are lifecycle states, not
+ * a simple toggle, so they're surfaced read-only.
  */
 export interface EventVisibility {
   /** Shown on the public site? */
@@ -20,9 +23,10 @@ export interface EventVisibility {
 const PUBLIC_STATUSES = new Set(['published', 'running', 'completed']);
 
 export function eventVisibility(status: string): EventVisibility {
+  const target = eventStatusToggle(status);
   return {
     isPublic: PUBLIC_STATUSES.has(status),
-    canToggle: status === 'draft' || status === 'published',
-    mode: status === 'draft' ? 'publish' : status === 'published' ? 'unpublish' : null,
+    canToggle: target !== null,
+    mode: target === 'published' ? 'publish' : target === 'draft' ? 'unpublish' : null,
   };
 }

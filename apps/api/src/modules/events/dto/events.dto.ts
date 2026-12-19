@@ -70,7 +70,7 @@ export const createEventSchema = z
   .strict();
 export class CreateEventDto extends createZodDto(createEventSchema) {}
 
-const updateEventSchema = z
+export const updateEventSchema = z
   .object({
     name: z.string().min(2).max(200).optional(),
     slug: z

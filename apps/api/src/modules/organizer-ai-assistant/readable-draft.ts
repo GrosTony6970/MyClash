@@ -16,6 +16,7 @@ import { containsUuidShape, isUuidShape } from '../../common/uuid-shape';
 import { ROUND_CODE_EMBEDS, roundCodeFromMatchRow } from '../matches/round-code.helper';
 import { eventSkills } from '../referees/event-skills';
 import { rosterDisplayName, type RosterPersonName } from '../referees/roster-display-name';
+import { readableEventSettings, readableEventStatus } from './event-actions';
 
 /**
  * readable-draft.ts — a draft's actions by name (MCP slice 4b, call U). Marie opens a draft and
@@ -340,6 +341,9 @@ const NAMERS: Record<string, (a: Action, n: Names) => ReadableDraftAction> = {
     pool: namedIfGiven(n.pools, a['poolId']),
     match: namedIfGiven(n.matches, a['matchId']),
   }),
+  // Claude's own kinds (slice S3) hold no id: their stored values are their words.
+  update_event: readableEventSettings,
+  set_event_status: readableEventStatus,
 };
 
 function nameAction(action: unknown, names: Names): ReadableDraftAction {

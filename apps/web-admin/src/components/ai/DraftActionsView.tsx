@@ -1,7 +1,9 @@
 'use client';
 
 import type {
+  PhotoMode,
   ReadableDraftAction,
+  ReadableEventChange,
   ReadableMatch,
   ReadableMissing,
   ReadableName,
@@ -12,6 +14,7 @@ import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { nameOrUnknown } from '@myclash/ui';
 import { FORMAT_CARD_WORDS } from '@/lib/format-card-words';
+import { photoModeLabel } from '@/components/photos/photo-mode-label';
 
 /**
  * A draft's actions in words, one line each (ruling 993): the assistant page and the chat's
@@ -112,9 +115,67 @@ function actionParts(action: ReadableDraftAction, t: Translator, bcp47: string):
       return [scheduleSentence(action, t, bcp47)];
     case 'assign_referee':
       return [assignSentence(action, t)];
+    case 'update_event':
+    case 'set_event_status':
+      return eventParts(action, t, bcp47);
     case 'unsupported':
       return [t('organizer.aiAssistant.readable.unsupported')];
   }
+}
+
+/** An Event's day (`YYYY-MM-DD`): a calendar day, the same in every zone. */
+const DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
+
+/** One stored setting's value in words: a day, a kind, a photo mode, or as stored. */
+function eventValue(
+  field: ReadableEventChange['field'],
+  value: string | null,
+  t: Translator,
+  bcp47: string,
+): string {
+  if (value === null) return t('organizer.aiAssistant.readable.eventValueNone');
+  if (field === 'startDate' || field === 'endDate') {
+    return formatInZone(value, 'UTC', DAY, bcp47) || value;
+  }
+  if (field === 'eventKind') return t(`organizer.events.kinds.${value}`);
+  if (field === 'photoMode') return photoModeLabel(value as PhotoMode, t);
+  return value;
+}
+
+/**
+ * Claude's Event drafts (slice S3): each setting before → after, and what follows (leagues
+ * recomputed; who is told of a publish; the public pages gone on a return to draft).
+ */
+function eventParts(
+  action: Extract<ReadableDraftAction, { kind: 'update_event' | 'set_event_status' }>,
+  t: Translator,
+  bcp47: string,
+): string[] {
+  if (action.kind === 'update_event') {
+    return [
+      t('organizer.aiAssistant.readable.eventSettings'),
+      ...action.changes.map((change) => eventChangeLine(change, t, bcp47)),
+      ...(action.recomputesLeagues ? [t('organizer.aiAssistant.readable.recomputesLeagues')] : []),
+    ];
+  }
+  if (action.status === 'draft') return [t('organizer.aiAssistant.readable.unpublishEvent')];
+  return [
+    t('organizer.aiAssistant.readable.publishEvent'),
+    t(
+      action.announces
+        ? 'organizer.aiAssistant.readable.announces'
+        : 'organizer.aiAssistant.readable.announcesNobody',
+    ),
+  ];
+}
+
+/** "first day: 13 Feb 2027 → 20 Feb 2027": the value the draft was made against, and the new one. */
+function eventChangeLine(change: ReadableEventChange, t: Translator, bcp47: string): string {
+  return t('organizer.aiAssistant.readable.eventChange', {
+    field: t(`organizer.aiAssistant.readable.eventFields.${change.field}`),
+    before: eventValue(change.field, change.before, t, bcp47),
+    after: eventValue(change.field, change.after, t, bcp47),
+  });
 }
 
 function tournamentName(value: ReadableName, t: Translator): string {
