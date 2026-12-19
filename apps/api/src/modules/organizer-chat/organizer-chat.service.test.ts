@@ -366,4 +366,21 @@ describe('OrganizerChatService proposes a write', () => {
       ],
     ]);
   });
+
+  it("keeps the called tool's kind when the model's arguments name another kind", async () => {
+    const assistant = { createDraftFromAction: vi.fn().mockResolvedValue({ id: 'draft-1' }) };
+    const none = {} as never;
+    const service = new OrganizerChatService(none, none, none, assistant as never, none, none);
+    const call = {
+      id: 'call-1',
+      name: 'generate_pools',
+      arguments: { kind: 'set_event_status', tournamentId: OWN_TOURNAMENT, poolCount: 4 },
+    };
+
+    await service['proposeWrite'](EVENT, 'user-1', 'chat-1', call, '');
+
+    expect(assistant.createDraftFromAction.mock.calls[0]?.[2]).toEqual([
+      { kind: 'generate_pools', tournamentId: OWN_TOURNAMENT, poolCount: 4 },
+    ]);
+  });
 });

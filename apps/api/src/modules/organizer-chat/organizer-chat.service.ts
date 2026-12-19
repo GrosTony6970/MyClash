@@ -322,7 +322,8 @@ export class OrganizerChatService {
     call: ToolCall,
     summary: string,
   ) {
-    const action = { kind: call.name, ...call.arguments };
+    // The called tool names the kind: an argument named `kind` must not swap it.
+    const action = { ...call.arguments, kind: call.name };
     return this.assistant.createDraftFromAction(eventId, userId, [action], {
       source: 'chat',
       conversationId,
