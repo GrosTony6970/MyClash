@@ -131,12 +131,28 @@ describe("the Event's venues", () => {
     expect(writesTo(supabase, 'lices').map((write) => write.op)).toEqual(['insert']);
   });
 
-  it('a link that cannot be read is a fault, and no second copy of the pistes is made', async () => {
+  it('a link that cannot be read is a fault, and no link is written', async () => {
     const { service, supabase } = makeService(['event_venues', 1]);
 
     await expect(service.ensureEventVenueLinked('event-1', 'arena')).rejects.toEqual(
       new OwnWordsError('the read of event_venues: no code'),
     );
-    expect(supabase.writes).toEqual([]);
+    // The pistes are copied first; the next call finds them, so it copies none again.
+    expect(supabase.writes.map((write) => [write.table, write.op])).toEqual([['lices', 'insert']]);
+  });
+
+  // Ruling 1057, review m2: Claude's venue link, and a phase's venue, copy the pistes first.
+  it.each<[string, [string, number], string]>([
+    ['its pistes', ['lices', 1], 'the read of lices'],
+    ['its catalogue', ['venue_lices', 1], 'the read of venue_lices'],
+    ['the copy of its catalogue', ['lices', 2], 'the write of lices'],
+  ])('one venue linked: a failed call on %s writes no link', async (_, failing, what) => {
+    const { service, supabase } = makeService(failing);
+
+    await expect(service.ensureEventVenueLinked('event-1', 'arena')).rejects.toEqual(
+      new OwnWordsError(`${what}: no code`),
+    );
+    // Not linked, so the next call copies its catalogue.
+    expect(writesTo(supabase, 'event_venues')).toEqual([]);
   });
 });

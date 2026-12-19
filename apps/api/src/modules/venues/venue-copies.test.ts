@@ -46,6 +46,11 @@ describe('venueCopies', () => {
     ]);
     expect(selectsFor(db.from, 'venue_lices')).toEqual(['name, sort_order']);
     expect(filtersFor(db.from, 'venue_lices', 'eq')).toEqual([['venue_id', GYM]]);
+    // One order every read: Apply compares the copies in order (review m1).
+    expect(filtersFor(db.from, 'venue_lices', 'order')).toEqual([
+      ['sort_order', { ascending: true }],
+      ['name', { ascending: true }],
+    ]);
   });
 
   it('answers none when the Event has a piste of the venue: it was copied once', async () => {

@@ -554,6 +554,11 @@ export class VenuesService {
       throw new BadRequestException('Venue belongs to a different organization');
     }
 
+    // The pistes first, as `setEventVenues` (ruling 1057, review m2): a failed copy leaves no
+    // link, and the next call copies them (`seedLices` copies only while the Event has none).
+    const hostsTournament = Boolean((venue as Row)['hosts_tournament']);
+    await this.seedLices(eventId, { id: venueId, hostsTournament });
+
     // Link (idempotent on UNIQUE(event_id, venue_id)).
     const { count: linkCount, error: linkErr } = await this.supabase.service
       .from('event_venues')
@@ -562,9 +567,6 @@ export class VenuesService {
       .eq('venue_id', venueId);
     if (linkErr) throw databaseFailed('the read of event_venues', linkErr);
     if ((linkCount ?? 0) === 0) await this.linkVenue(eventId, venueId);
-
-    const hostsTournament = Boolean((venue as Row)['hosts_tournament']);
-    await this.seedLices(eventId, { id: venueId, hostsTournament });
   }
 
   /** A link another save wrote meanwhile (23505) is the link asked for. */

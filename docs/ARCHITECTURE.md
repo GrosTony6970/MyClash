@@ -1661,9 +1661,12 @@ that takes a Lice id from its caller (`apps/api/src/modules/lices/lices-in-event
 (migration `0197`).
 **A Venue Lice is not a Lice**: it is setup data that event creation copies from, and nothing is
 ever scheduled onto one. Served by `apps/api/src/modules/venues/`. Linking a Venue that hosts
-Tournaments copies its catalogue into the Event, in order, once: only while the Event has none of
-its Lices yet. One owner says what a link copies (`venues/venue-copies.ts`, `venueCopies`): the
-link's write (`seedLices`) copies what it answers, and Claude's venue draft shows it (§28.5g).
+Tournaments copies its catalogue into the Event, in order (its sort order, then its name: one
+fixed order, review m1), once: only while the Event has none of its Lices yet. One owner says what
+a link copies (`venues/venue-copies.ts`, `venueCopies`): the link's write (`seedLices`) copies what
+it answers, and Claude's venue draft shows it (§28.5g). Both writes of a link (`setEventVenues`,
+`ensureEventVenueLinked`) copy the Lices before they write the link: a failed copy leaves no link,
+and the next save copies them (review m2).
 
 **A Lice where a bout has been fought is never deleted** (slice S4, ruling 1057 choice 3). Deleting
 a Lice sets its bouts' Lice to none (`matches.lice_id` is ON DELETE SET NULL) and removes it from
@@ -1671,7 +1674,12 @@ the scoring logins given it (`event_staff_lice_assignments`, ON DELETE CASCADE).
 `LicesService.delete`, refuses a Lice with a fought bout, at every door: 409
 `lice_has_started_bouts`, in words with no id. "Fought" is `matches/fought-match.ts`'s rule
 (`started_at` set, or a status in `FOUGHT_STATUSES`); a voided bout blocks nothing. The probe and
-the count of what a delete reaches live in `lices/piste-bouts.ts`. The race, named: a bout started
+the count of what a delete reaches live in `lices/piste-bouts.ts`. Two more rows follow a delete
+and are left out of that count (ruling 1057, review m4): a referee duty of the Lice's own scope is
+deleted with it (`referee_assignments.lice_id`, ON DELETE CASCADE, migration `0179`), but no code
+writes one now (the referee board writes Pool and Match duties only); and a scoring tablet's
+check-in report loses its Lice (`scoring_device_sync_reports.lice_id`, ON DELETE SET NULL,
+migration `0279`), history that names no one's work. The race, named: a bout started
 between the check and the delete loses its Lice. Removing a Venue from an Event
 (`setEventVenues`) is stricter: it deletes its Lices only when they have no bout at all.
 `LicesService.createMany` adds several Lices in one insert, after the Event's last one, behind the
@@ -9203,9 +9211,12 @@ raised `MCP_SERVER_VERSION` to `1.12.0`.
 - **One owner of a piste by name** (`lices/lice-by-name.ts`, review M2). Two names are one when
   `fold(name.trim())` matches: case, accents and the spaces around them ignored. A piste is found
   by its whole name, never a part of one; none lists the Event's pistes. The schedule draft uses
-  it too. Two pistes of one name made in MyClash are told apart by their venue ("Piste 1
-  (Gymnase Jean Moulin)", "Piste 1 (no venue)"); two of one name in one venue refuse, naming the
-  limit.
+  it too, but its words name a piste bare, so it never picks one by its venue: two of one name
+  refuse (review m-4). The rename and the delete tell two pistes of one name made in MyClash
+  apart by their venue (`byVenue`: "Piste 1 (Gymnase Jean Moulin)", "Piste 1 (no venue)"); two
+  of one name in one venue refuse, naming the limit. A stored piste or venue name that holds an
+  id is never worded ("a piste with no readable name"), nor is the person's text that holds one
+  (review m-3).
 - **Claude never makes two pistes of one name** (ruling 1057 choice 2, review M3). An add refuses
   a name the Event has or one given twice; a rename refuses a name another piste has; a venue
   link refuses copies named as a piste of the Event or as each other, naming them ("rename Piste
@@ -9219,9 +9230,10 @@ raised `MCP_SERVER_VERSION` to `1.12.0`.
   `event_changed`. A name taken since is 409 `lice_name_taken` before the claim; a fought bout on
   the piste is 409 `lice_has_started_bouts`, the owner's own refusal (§5.4bis). The page words
   both codes in EN and FR (`applyFailureMessage`), and `apply_draft` passes them in their words
-  (`OUR_CONFLICTS`). An owner's 404 after a delete's or a link's claim (the piste or venue deleted since) names it by
-  its id, so Apply says it as `event_changed` instead. Their tools' refusals say a stored name only
-  through `plainText`, and the link's echoes what the person asked only when it holds no id.
+  (`OUR_CONFLICTS`). An owner's 404 after any piste kind's claim (the Event, piste or venue
+  deleted since) names it by its id, so Apply says it as `event_changed` instead, in one place
+  (`applyLiceAction`, review m-1). The tools' refusals say a stored name only through
+  `plainText`, and echo what the person asked only when it holds no id.
 - **The tools refuse first.** `draft_piste_delete` refuses a piste with a fought bout in words
   before any draft. `draft_venue_link` refuses a venue already linked when it has nothing left to
   copy (review m4), and clashing copies by name. A rename or a delete takes one piste at a time:
@@ -9238,7 +9250,10 @@ raised `MCP_SERVER_VERSION` to `1.12.0`.
   Apply's last check and the write is the last writer's. A bout started between Apply's check and
   the owner's is refused by the owner; one started between the owner's check and its delete loses
   its piste (`LicesService.delete`). A piste named as a copy, added between a link's last check
-  and its write, makes two pistes of one name, as two organisers saving at once would.
+  and its write, makes two pistes of one name, as two organisers saving at once would. Two
+  Applies at once (the draft page and Claude, or two admins) can both pass the name check and
+  write the same name: the database holds no unique piste name, so Claude's one-name rule is
+  best-effort (review m-2).
 
 ### 28.6 Connected apps
 

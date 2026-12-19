@@ -79,6 +79,7 @@ describe('draft_venue_link saves one draft', () => {
     expectNoRawIds(answer);
     expect(selectsFor(h.supabase.from, 'venues')).toEqual([CLUB_VENUE_SELECT]);
     expect(filtersFor(h.supabase.from, 'venues', 'eq')).toEqual([['organization_id', ORG]]);
+    expect(filtersFor(h.supabase.from, 'venues', 'order')).toEqual([['name', { ascending: true }]]);
     expect(filtersFor(h.supabase.from, 'venue_lices', 'eq')).toEqual([['venue_id', GYM]]);
     expect(filtersFor(h.supabase.from, 'lices', 'eq')).toEqual([
       ['event_id', EVENT],
@@ -117,6 +118,7 @@ describe('draft_venue_link refuses', () => {
         'No venue named "Halle Tony Garnier" in Salle Lyon. Its venues: Dojo, Gymnase Jean Moulin, ' +
         'Gymnase Nord.',
     });
+    expect(selectsFor(h.supabase.from, 'organizations')).toEqual(['name']);
     expect(filtersFor(h.supabase.from, 'organizations', 'eq')).toEqual([['id', ORG]]);
     expect(createDraftFromAction).not.toHaveBeenCalled();
   });
@@ -142,10 +144,12 @@ describe('draft_venue_link refuses', () => {
     expect(await result).toEqual({
       refusal: 'FAL 2026 already uses Dojo, and it has no piste to copy.',
     });
+    expect(selectsFor(h.supabase.from, 'event_venues')).toEqual(['id']);
     expect(filtersFor(h.supabase.from, 'event_venues', 'eq')).toEqual([
       ['event_id', EVENT],
       ['venue_id', DOJO],
     ]);
+    expect(filtersFor(h.supabase.from, 'event_venues', 'limit')).toEqual([[1]]);
     expect(createDraftFromAction).not.toHaveBeenCalled();
   });
 
@@ -156,6 +160,20 @@ describe('draft_venue_link refuses', () => {
         'Rename Piste 2 first, then ask again.',
     });
     expect(createDraftFromAction).not.toHaveBeenCalled();
+  });
+
+  // Review n1: a name that holds an id is never shown, and the words never say "none".
+  it('copies whose clashing names all hold an id, never naming them', async () => {
+    const odd = `Piste ${id(9)}`;
+    world.lices = [...world.lices, { id: id(45), event_id: EVENT, name: odd }];
+    world.venueLices = [{ venue_id: NORD, name: odd, sort_order: 0 }];
+    const answer = await run('Gymnase Nord').result;
+    expect(answer).toEqual({
+      refusal:
+        'Gymnase Nord would copy pistes whose names FAL 2026 or the venue has already: some of ' +
+        'its pistes. Rename them first, then ask again.',
+    });
+    expectNoRawIds(answer);
   });
 
   it('copies named as each other, case and accents ignored', async () => {

@@ -35,7 +35,10 @@ export async function venueCopies(
     .from('venue_lices')
     .select('name, sort_order')
     .eq('venue_id', venue.id)
-    .order('sort_order', { ascending: true });
+    // A fixed order (ruling 1057, review m1): two catalogue pistes may share a sort order (0 by
+    // default), and the venue draft compares its copies in order at Apply.
+    .order('sort_order', { ascending: true })
+    .order('name', { ascending: true });
   if (catalogueErr) throw databaseFailed('the read of venue_lices', catalogueErr);
   return (catalogue ?? []) as CataloguePiste[];
 }

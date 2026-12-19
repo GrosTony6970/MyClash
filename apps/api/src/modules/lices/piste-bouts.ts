@@ -3,6 +3,12 @@
  * and 4, review M1, B1). Marie deletes Piste 3: a bout fought there must keep its piste, so the
  * delete is refused; a bout not fought yet only loses its piste (`matches.lice_id` is ON DELETE
  * SET NULL), and a scoring login loses it (`event_staff_lice_assignments` is ON DELETE CASCADE).
+ *
+ * Two more rows follow the delete and are not counted (ruling 1057, review m4): a referee duty of
+ * the piste's own scope goes with it (`referee_assignments.lice_id`, ON DELETE CASCADE, migration
+ * 0179), but no code writes one now; and a scoring tablet's check-in report loses its piste
+ * (`scoring_device_sync_reports.lice_id`, ON DELETE SET NULL, migration 0279), history that names
+ * no one's work.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';

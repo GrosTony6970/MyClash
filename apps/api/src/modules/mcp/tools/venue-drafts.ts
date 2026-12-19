@@ -51,9 +51,9 @@ async function clubVenues(db: SupabaseClient, orgId: string): Promise<ClubVenue[
   return (data ?? []) as ClubVenue[];
 }
 
-/** Stored names as words: a name that holds an id is left out (`plainText`). */
-const listed = (names: readonly string[]) =>
-  names.flatMap((name) => plainText(name) ?? []).join(', ') || 'none';
+/** Stored names as words: a name that holds an id is left out (`plainText`); `none` if none is left. */
+const listed = (names: readonly string[], none = 'none') =>
+  names.flatMap((name) => plainText(name) ?? []).join(', ') || none;
 
 /** The club's name, for the refusal of a venue it does not have. */
 async function clubName(db: SupabaseClient, orgId: string): Promise<string> {
@@ -114,11 +114,12 @@ export async function draftVenueLink(
     return { refusal: `${gate.event.name} already uses ${name}, and it has no piste to copy.` };
   }
   if (link.clashes.length > 0) {
-    const clashes = listed(link.clashes);
+    // Review n1: clashing names may all hold an id; the words then never say "none".
+    const clashes = listed(link.clashes, '');
     return {
       refusal:
         `${name} would copy pistes whose names ${gate.event.name} or the venue has already: ` +
-        `${clashes}. Rename ${clashes} first, then ask again.`,
+        `${clashes || 'some of its pistes'}. Rename ${clashes || 'them'} first, then ask again.`,
     };
   }
   return saveDraft(gate, [linkVenueAction(venue, link)], caller, deps);

@@ -230,9 +230,14 @@ describe('delete_lice: Apply', () => {
   });
 
   it('passes the owner’s refusal of a bout fought after the last check, which deleted nothing', async () => {
-    seeded();
+    const db = seeded();
     mockDeleteLice.mockRejectedValue(new ConflictException({ ...FOUGHT_PISTE }));
     await expect(apply()).rejects.toMatchObject({ response: FOUGHT_PISTE });
+    // Review n2: after the claim the draft closes failed, in words with no id.
+    const failed = writesTo(db, DRAFTS).at(-1)?.row as { status: string; error: string };
+    expect(failed.status).toBe('failed');
+    expect(failed.error).toContain(FOUGHT_PISTE.message);
+    expectNoRawIds(failed.error);
   });
 
   // The owner's 404 names the piste by its id; the page would show it.

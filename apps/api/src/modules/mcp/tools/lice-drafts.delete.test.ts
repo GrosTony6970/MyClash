@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { filtersFor, queriedTables, selectsFor } from '../../../common/testing/supabase-chain';
 import { EVENT_PISTES_SELECT } from '../../lices/lice-by-name';
+import { FOUGHT_STATUSES } from '../../matches/fought-match';
 import {
   ARENE,
   caller,
@@ -37,6 +38,38 @@ const onPiste = (status: string, startedAt: string | null = null, liceId = PISTE
 function run(piste: string) {
   const h = harness();
   return { h, result: draftPisteDelete({ event: 'fal-2026', piste }, caller, h.deps) };
+}
+
+type From = ReturnType<typeof harness>['supabase']['from'];
+
+/** Every argument list `select` got on `table`, its options too (`selectsFor` keeps the first). */
+const selectArgs = (from: From, table: string) =>
+  from.mock.calls.flatMap(([queried], index) => {
+    const call = from.mock.results[index];
+    return queried === table && call?.type === 'return' ? call.value.select.mock.calls : [];
+  });
+
+/**
+ * Review m3: the reads of what the delete reaches, whole (the double ignores projections and
+ * filters): one fought bout at most, the bouts not fought nor voided, the scoring logins, counted.
+ */
+function expectReachReads(from: From): void {
+  const counted = { count: 'exact', head: true };
+  expect(selectArgs(from, 'matches')).toEqual([['id'], ['id', counted]]);
+  expect(filtersFor(from, 'matches', 'eq')).toEqual([
+    ['lice_id', PISTE_3],
+    ['lice_id', PISTE_3],
+  ]);
+  expect(filtersFor(from, 'matches', 'neq')).toEqual([['status', 'voided']]);
+  expect(filtersFor(from, 'matches', 'or')).toEqual([
+    [`started_at.not.is.null,status.in.(${FOUGHT_STATUSES.join(',')})`],
+  ]);
+  expect(filtersFor(from, 'matches', 'limit')).toEqual([[1]]);
+  expect(filtersFor(from, 'matches', 'is')).toEqual([['started_at', null]]);
+  expect(filtersFor(from, 'matches', 'not')).toEqual([
+    ['status', 'in', `(${[...FOUGHT_STATUSES, 'voided'].join(',')})`],
+  ]);
+  expect(selectArgs(from, 'event_staff_lice_assignments')).toEqual([['id', counted]]);
 }
 
 /** The one action `createDraftFromAction` was given. */
@@ -76,6 +109,7 @@ describe('draft_piste_delete saves one draft', () => {
     expect(filtersFor(h.supabase.from, 'event_staff_lice_assignments', 'eq')).toEqual([
       ['lice_id', PISTE_3],
     ]);
+    expectReachReads(h.supabase.from);
   });
 
   it('of a piste with nothing on it', async () => {
