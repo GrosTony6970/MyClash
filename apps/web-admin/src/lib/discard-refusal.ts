@@ -1,6 +1,6 @@
 import { failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { bracketSizeRefusal } from './bracket-size-refusal';
-import { eventStatusRefusal } from './event-status-refusal';
+import { statusRefusal } from './event-status-refusal';
 import { kindRefusal } from './named-refusal';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
@@ -45,10 +45,12 @@ export function discardFailureMessage(
  * refuses by `bracket_draft_invalid` or `pools_draft_invalid` with its field
  * (`draftFormRefusal`). An Event draft of Claude's whose Event is not as shown
  * is refused with `event_changed`, and nothing is changed. A status draft whose
- * Event started as it was published is refused as the Publish button is
- * (`eventStatusRefusal`). A piste draft of Claude's whose name a piste of the
+ * Event or Tournament started as it was published is refused as the Publish
+ * button is (`statusRefusal`). A piste draft of Claude's whose name a piste of the
  * Event took since it was shown is refused with `lice_name_taken`, and a piste
  * delete of Claude's whose piste has a fought bout with `lice_has_started_bouts`.
+ * A refusal of the Tournament's kind or format is said as its settings screen
+ * says it (`kindRefusal`).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -58,7 +60,8 @@ export function applyFailureMessage(
   const formRefusal =
     bracketSizeRefusal(failure, t) ??
     draftFormRefusal(failure, t) ??
-    eventStatusRefusal(failure, t);
+    statusRefusal(failure, t) ??
+    kindRefusal(failure, t);
   if (formRefusal) return formRefusal;
   if (failureCode(failure) === 'scored_bouts_would_be_discarded') {
     return t('organizer.aiAssistant.applyFoughtBouts');

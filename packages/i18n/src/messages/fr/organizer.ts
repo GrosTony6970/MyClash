@@ -1798,6 +1798,12 @@ export const organizer = {
       setDraft: 'Repasser le tournoi en brouillon',
       statusUpdateError: 'Impossible de modifier le statut du tournoi.',
       visibilityError: 'Impossible de changer la visibilité du tournoi.',
+      tournamentStatusChanged: {
+        publish:
+          "Le statut du tournoi est maintenant « {status} » : il ne peut plus être publié d'ici.",
+        unpublish:
+          "Le statut du tournoi est maintenant « {status} » : il ne peut plus être remis en brouillon d'ici.",
+      },
     },
     clubs: {
       title: 'Clubs',

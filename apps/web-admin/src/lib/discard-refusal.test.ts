@@ -67,6 +67,17 @@ describe('applyFailureMessage (ruling 284)', () => {
     expect(applyFailureMessage({ kind: 'aborted' }, t, 'fallback')).toBeNull();
   });
 
+  // Review M7: a Tournament draft refused for its kind or its format reads as the settings screen.
+  it("says a refusal of the Tournament's kind or format as its settings screen says it", () => {
+    const dropsPhase = refused(409, 'CONFLICT', { reason: 'format_drops_phase' });
+    expect(applyFailureMessage(dropsPhase, t, 'fallback')).toBe(
+      'organizer.tournaments.formatCards.refusal.dropsPhase',
+    );
+    expect(applyFailureMessage(refused(409, 'tournament_completed'), t, 'fallback')).toBe(
+      'organizer.tournaments.formatCards.refusal.completed',
+    );
+  });
+
   it('is these words, and the assistant page says them', () => {
     expect(en.organizer.aiAssistant.applyFoughtBouts).toBe(
       'This draft would delete bouts that have already been fought. The assistant never does that. Regenerate on the Pools page or on the bracket page, where the count is shown.',

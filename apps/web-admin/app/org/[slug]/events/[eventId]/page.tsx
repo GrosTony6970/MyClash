@@ -26,6 +26,7 @@ import {
   type AppLocale,
 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
+import { statusToggle } from '@myclash/types';
 import { TournamentQueryPanel } from './TournamentQueryPanel';
 import { useEventStatus } from './_hooks/useEventStatus';
 import { useBusyRows } from './_hooks/useBusyRows';
@@ -230,8 +231,11 @@ export default function EventDetailPage() {
   }
 
   async function toggleTournamentVisibility(tournament: Tournament) {
-    // Cycle draft ↔ published. Other statuses leave the toggle disabled.
-    const mode = tournament.status === 'draft' ? 'publish' : 'unpublish';
+    // The switch's one rule (`statusToggle`): draft ↔ published. Other statuses leave the
+    // toggle disabled.
+    const target = statusToggle(tournament.status);
+    if (!target) return;
+    const mode = target === 'published' ? 'publish' : 'unpublish';
     setBusy(tournament.id, true);
     setTournamentError(null);
     try {
@@ -239,9 +243,13 @@ export default function EventDetailPage() {
         method: 'POST',
       });
       if (!r.ok) {
-        // Publishing is refused by name — an unseeded bracket, a tournament
-        // with no ruleset. That sentence used to be replaced by a generic one.
-        const message = failureMessage(r, t, t('organizer.eventHub.dashboard.visibilityError'));
+        // A Tournament that started since the page read it is refused
+        // (`tournament_status_changed`): said with its status now, in the reader's language.
+        const message = visibilityFailureMessage(
+          r,
+          t,
+          t('organizer.eventHub.dashboard.visibilityError'),
+        );
         if (message) setTournamentError(message);
         return;
       }
@@ -542,8 +550,7 @@ export default function EventDetailPage() {
                 const settingsHref = `/org/${slug}/events/${eventId}/tournaments/${tournament.id}/settings`;
                 const cellLinkClass =
                   'block w-full text-foreground-secondary hover:text-accent hover:underline';
-                const canToggleVisibility =
-                  tournament.status === 'draft' || tournament.status === 'published';
+                const canToggleVisibility = statusToggle(tournament.status) !== null;
                 return (
                   <DataTableRow key={tournament.id}>
                     <DataTableCell className="font-semibold text-foreground">

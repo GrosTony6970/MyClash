@@ -165,8 +165,17 @@ describe('a draft Tournament going live resends its lock messages', () => {
     expect(notificationEvents.lockedDutiesPublished).not.toHaveBeenCalled();
   });
 
+  // Ruling 1059.7: Publish moves only a draft, so a second Publish is refused and sends nothing.
+  it('not publishing it again: refused, and nothing is written', async () => {
+    db = mockSupabase(tables('published', 'published'));
+    await expect(service().publishTournament(SECRET, 'u')).rejects.toMatchObject({
+      response: { code: 'tournament_status_changed', status: 'published', to: 'published' },
+    });
+    expect(writesTo(db, 'tournaments')).toEqual([]);
+    expect(notificationEvents.lockedDutiesPublished).not.toHaveBeenCalled();
+  });
+
   it.each<[string, string, Act]>([
-    ['publishing it again', 'published', (s) => s.publishTournament(SECRET, 'u')],
     ['sending it back to draft', 'published', (s) => s.unpublishTournament(SECRET, 'u')],
     [
       'the edit form setting a completed Tournament to published',

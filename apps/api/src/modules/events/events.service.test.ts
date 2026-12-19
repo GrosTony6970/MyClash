@@ -2953,38 +2953,45 @@ describe('EventsService', () => {
 
   describe('publishTournament', () => {
     it.each([
-      ['publishTournament', 'published'],
-      ['unpublishTournament', 'draft'],
-    ] as const)('%s writes the Tournament status and touches no phase', async (method, status) => {
-      // The Tournament status is the only public switch (operator ruling 91):
-      // there is no phase flag left to keep in step.
-      const tournamentLookup = makeChain({
-        data: { event_id: 'event-1' },
-        error: null,
-      });
-      const eventLookup = makeChain({
-        data: { id: 'event-1', organization_id: 'org-1', status: 'draft' },
-        error: null,
-      });
-      const tournamentUpdate = {
-        update: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        select: vi.fn().mockReturnThis(),
-        single: vi.fn().mockResolvedValue({ data: { id: 'tourn-1', status }, error: null }),
-      };
-      fromMock
-        .mockReturnValueOnce(tournamentLookup)
-        .mockReturnValueOnce(eventLookup)
-        .mockReturnValueOnce(tournamentUpdate);
-      assertOrgRole.mockResolvedValue(undefined);
+      ['publishTournament', 'published', 'draft'],
+      ['unpublishTournament', 'draft', 'published'],
+    ] as const)(
+      '%s writes the Tournament status and touches no phase',
+      async (method, status, from) => {
+        // The Tournament status is the only public switch (operator ruling 91):
+        // there is no phase flag left to keep in step.
+        const tournamentLookup = makeChain({
+          data: { id: 'tourn-1', event_id: 'event-1', status: from },
+          error: null,
+        });
+        const eventLookup = makeChain({
+          data: { id: 'event-1', organization_id: 'org-1', status: 'draft' },
+          error: null,
+        });
+        const tournamentUpdate = {
+          update: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          select: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'tourn-1', status }, error: null }),
+        };
+        fromMock
+          .mockReturnValueOnce(tournamentLookup)
+          .mockReturnValueOnce(eventLookup)
+          .mockReturnValueOnce(tournamentUpdate);
+        assertOrgRole.mockResolvedValue(undefined);
 
-      await service[method]('tourn-1', 'user-1');
+        await service[method]('tourn-1', 'user-1');
 
-      expect(tournamentUpdate.update).toHaveBeenCalledTimes(1);
-      expect(tournamentUpdate.update.mock.calls[0]![0]).toMatchObject({ status });
-      expect(tournamentUpdate.eq).toHaveBeenCalledWith('id', 'tourn-1');
-      expect(fromMock).not.toHaveBeenCalledWith('phases');
-    });
+        expect(tournamentUpdate.update).toHaveBeenCalledTimes(1);
+        expect(tournamentUpdate.update.mock.calls[0]![0]).toMatchObject({ status });
+        // Only from the status the switch moves it from (ruling 1059.7).
+        expect(tournamentUpdate.eq.mock.calls).toEqual([
+          ['id', 'tourn-1'],
+          ['status', from],
+        ]);
+        expect(fromMock).not.toHaveBeenCalledWith('phases');
+      },
+    );
   });
 
   describe('listTournaments aggregates', () => {

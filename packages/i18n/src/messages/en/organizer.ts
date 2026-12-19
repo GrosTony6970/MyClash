@@ -1805,6 +1805,13 @@ export const organizer = {
       setDraft: 'Set tournament to draft',
       statusUpdateError: 'Could not update tournament status.',
       visibilityError: 'Could not change tournament visibility.',
+      // A Tournament's Publish or Unpublish whose status moved since the page read it (ruling 1059.7).
+      tournamentStatusChanged: {
+        publish:
+          "The Tournament's status is now “{status}”: it can no longer be published from here.",
+        unpublish:
+          "The Tournament's status is now “{status}”: it can no longer be set back to draft from here.",
+      },
     },
     clubs: {
       title: 'Clubs',

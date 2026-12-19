@@ -18,7 +18,7 @@ export * from './date';
 export type { EffectiveRules, EffectiveTfRules, RulesStart } from './effective-rules';
 export * from './event-kind';
 export * from './event-slug';
-export * from './event-status-toggle';
+export * from './status-toggle';
 export * from './final-ranking';
 export * from './html';
 export * from './event-photos';

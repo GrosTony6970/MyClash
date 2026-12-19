@@ -12,7 +12,7 @@
  * still reads after a later change of the Event. Apply refuses before it writes when the Event no
  * longer holds a stored `before`, and a status draft also when the announcement it promised changed
  * (the Event's kind, or a publish in between): 409 `event_changed`. The status rule is the Event
- * page's switch (`eventStatusToggle`, review B1): Apply refuses a status draft whose Event has
+ * page's switch (`statusToggle`, review B1): Apply refuses a status draft whose Event has
  * started or ended since it was drafted. Before the claim the draft stays open; after it, at the
  * write, any misfit is the claimed refusal (`EVENT_CHANGED_IN_APPLY`): the draft is closed failed,
  * and nothing was written, because its one action is the one refused.
@@ -28,7 +28,7 @@ import {
   asEventKind,
   countsTowardStats,
   EVENT_KINDS,
-  eventStatusToggle,
+  statusToggle,
   PHOTO_MODES,
   type EventSettingsField,
   type ReadableDraftAction,
@@ -112,7 +112,7 @@ export const ONE_EVENT_ACTION = 'An Event draft holds one action';
 export const eventChanged = (message: string) =>
   new ConflictException({ code: 'event_changed', message });
 
-/** The status rule's words (`eventStatusToggle`): what a status draft may do. */
+/** The status rule's words (`statusToggle`): what a status draft may do. */
 export const EVENT_STATUS_RULE =
   'Only a draft Event can be published, and only a published one put back to draft. Starting, ' +
   'completing or archiving an Event is done in MyClash';
@@ -206,7 +206,7 @@ function statusFaults(action: Action): string[] {
   if (status !== 'published' && status !== 'draft') {
     return ['An Event status draft publishes the Event or puts it back to draft'];
   }
-  if (eventStatusToggle(before) !== status) return [EVENT_STATUS_RULE];
+  if (statusToggle(before) !== status) return [EVENT_STATUS_RULE];
   if (status === 'published' && typeof announces !== 'boolean') {
     return ['An Event publish draft must say whether it announces the Event'];
   }
@@ -238,7 +238,7 @@ export function eventActionMisfit(
   // The stored status is the one the rule allowed (`statusFaults`): an Event that has moved since
   // either started or ended (the rule's words) or was switched in between (not as shown).
   if (now.status !== action['before']) {
-    return eventStatusToggle(now.status) === null ? { rule: EVENT_STATUS_RULE } : { changed: true };
+    return statusToggle(now.status) === null ? { rule: EVENT_STATUS_RULE } : { changed: true };
   }
   if (action['status'] === 'published' && action['announces'] !== announcesNow(now)) {
     return { changed: true };

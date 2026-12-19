@@ -67,6 +67,26 @@ describe('a Publish or Unpublish refused because the status changed', () => {
     );
   });
 
+  // Ruling 1059.7: a Tournament's Publish and Unpublish hold to the same rule, and say it alike.
+  it("says a Tournament's, in English and French, and for a status draft applied late", () => {
+    const tournament = (details: Record<string, unknown>) =>
+      changed(details, 'tournament_status_changed');
+    expect(say('en', tournament({ status: 'running', to: 'published' }))).toBe(
+      "The Tournament's status is now “Running”: it can no longer be published from here.",
+    );
+    expect(say('en', tournament({ status: 'completed', to: 'draft' }))).toBe(
+      "The Tournament's status is now “Completed”: it can no longer be set back to draft from here.",
+    );
+    expect(say('fr', tournament({ status: 'running', to: 'draft' }))).toBe(
+      "Le statut du tournoi est maintenant « En cours » : il ne peut plus être remis en brouillon d'ici.",
+    );
+    expect(say('en', tournament({ status: 'paused', to: 'published' }))).toBe(API_SENTENCE);
+    const t = createTranslator(getMessages('en'));
+    expect(applyFailureMessage(tournament({ status: 'running', to: 'published' }), t, 'x')).toBe(
+      "The Tournament's status is now “Running”: it can no longer be published from here.",
+    );
+  });
+
   /** The pages are too large to mount: each button's failed call is pinned as text. */
   it.each([
     ['the Event page', join('[eventId]', 'page.tsx')],

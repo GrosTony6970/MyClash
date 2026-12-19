@@ -49,7 +49,7 @@ import { sideColorsFromScoringConfig } from './side-colors';
 import { parseSwissConfig } from '../swiss/dto/swiss-config.dto';
 import { END_BEFORE_START } from './date-window';
 import { eventSlugTaken, eventSlugTakenRefusal, eventWriteRefusal } from './event-slug-free';
-import { statusChangedRefusal, statusSwitch, type StatusSwitch } from './event-status-switch';
+import { statusSwitch, writeStatusSwitch, type StatusSwitch } from './event-status-switch';
 import { computeEventReadiness, type ReadinessRows } from './event-readiness';
 import { buildReadinessSnapshot } from './event-readiness-snapshot';
 import { isLive } from '../../common/live-status';
@@ -882,7 +882,7 @@ export class EventsService {
     const event = await this.getEventById(eventId);
     const orgId = (event as { organization_id: string }).organization_id;
     await this.orgs.assertOrgRole(orgId, userId, 'admin');
-    const move = statusSwitch((event as { status?: unknown }).status, 'published');
+    const move = statusSwitch('events', (event as { status?: unknown }).status, 'published');
 
     const { row, firstPublish } = await this.writePublishedEvent(
       eventId,
@@ -920,28 +920,9 @@ export class EventsService {
     if (error) throw await this.writeRefusal(error, updates, orgId);
     if (first) return { row: first, firstPublish: true };
     const row = move
-      ? await this.writeSwitch(eventId, updates, orgId, move)
+      ? await writeStatusSwitch(this.supabase.service, move, eventId, updates)
       : await this.writeEvent(eventId, updates, orgId);
     return { row, firstPublish: false };
-  }
-
-  /** A switch's write: only while the Event holds the status it moves from, else the 409. */
-  private async writeSwitch(
-    eventId: string,
-    updates: EventWrite,
-    orgId: string,
-    move: StatusSwitch,
-  ) {
-    const { data, error } = await this.supabase.service
-      .from('events')
-      .update(updates)
-      .eq('id', eventId)
-      .eq('status', move.from)
-      .select('*')
-      .maybeSingle();
-    if (error) throw await this.writeRefusal(error, updates, orgId);
-    if (!data) throw await statusChangedRefusal(this.supabase.service, eventId, move.to);
-    return data;
   }
 
   private async writeEvent(eventId: string, updates: Record<string, unknown>, orgId: string) {
@@ -1036,10 +1017,10 @@ export class EventsService {
     const event = await this.getEventById(eventId);
     const orgId = (event as { organization_id: string }).organization_id;
     await this.orgs.assertOrgRole(orgId, userId, 'admin');
-    const move = statusSwitch((event as { status?: unknown }).status, 'draft');
+    const move = statusSwitch('events', (event as { status?: unknown }).status, 'draft');
 
     const updates = { status: 'draft', updated_at: new Date().toISOString() };
-    return this.writeSwitch(eventId, updates, orgId, move);
+    return writeStatusSwitch(this.supabase.service, move, eventId, updates);
   }
 
   async getEventDashboardStats(eventId: string, userId: string) {
@@ -4321,12 +4302,18 @@ export class EventsService {
     return this.setTournamentStatus(tournamentId, 'draft', userId);
   }
 
-  private async setTournamentStatus(tournamentId: string, status: string, userId: string) {
-    const { data: row } = await this.supabase.service
+  /**
+   * The Tournament's Publish and Unpublish (ruling 1059.7): only from the status the switch allows
+   * (`event-status-switch.ts`), else 409 `tournament_status_changed`, and nothing is written. A
+   * failed read throws: it is not "no such Tournament".
+   */
+  private async setTournamentStatus(tournamentId: string, to: StatusSwitch['to'], userId: string) {
+    const { data: row, error: readError } = await this.supabase.service
       .from('tournaments')
       .select('id, event_id, status')
       .eq('id', tournamentId)
       .maybeSingle();
+    if (readError) throw databaseFailed('the read of tournaments', readError);
     if (!row) throw new NotFoundException(`Tournament ${tournamentId} not found`);
     const before = row as { id: string; event_id: string; status: string };
     const event = await this.getEventById(before.event_id);
@@ -4335,15 +4322,10 @@ export class EventsService {
       userId,
       'admin',
     );
-    const now = new Date().toISOString();
-    const { data, error } = await this.supabase.service
-      .from('tournaments')
-      .update({ status, updated_at: now })
-      .eq('id', tournamentId)
-      .select('*')
-      .single();
-    if (error) throw databaseFailed('the write of tournaments', error);
-    await this.afterTournamentStatus(before, status);
+    const move = statusSwitch('tournaments', before.status, to);
+    const updates = { status: to, updated_at: new Date().toISOString() };
+    const data = await writeStatusSwitch(this.supabase.service, move, tournamentId, updates);
+    await this.afterTournamentStatus(before, to);
     return data;
   }
 
