@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { READ_PAGE } from '../../../common/postgrest-in-list';
 import { filtersFor, queriedTables, selectsFor } from '../../../common/testing/supabase-chain';
+import { EVENT_PISTES_SELECT } from '../../lices/lice-by-name';
 import {
   draftMatchSchedule,
   type DraftMatchScheduleArgs,
@@ -113,7 +114,7 @@ describe('draft_match_schedule saves one draft', () => {
     ]);
     expect(filtersFor(h.supabase.from, 'tournaments', 'eq').at(-1)).toEqual(['id', TOURNAMENT]);
     // The Event's pistes, read once: another Event's Piste 2 is not one of them.
-    expect(selectsFor(h.supabase.from, 'lices')).toEqual(['id, name']);
+    expect(selectsFor(h.supabase.from, 'lices')).toEqual([EVENT_PISTES_SELECT]);
     expect(filtersFor(h.supabase.from, 'lices', 'eq')).toEqual([['event_id', EVENT]]);
   });
 
@@ -261,6 +262,17 @@ describe('draft_match_schedule refuses', () => {
     world.lices = [...world.lices, { id: id(44), event_id: EVENT, name: 'piste 2' }];
     expect(await refused()).toEqual({
       refusal: 'Several pistes at FAL 2026 are "Piste 2": MyClash cannot tell them apart.',
+    });
+  });
+
+  // Review M3: two pistes of one name, made in MyClash, are told apart by their venue.
+  it('a piste name two venues share, asking which one by venue', async () => {
+    const gym = { name: 'Gymnase Jean Moulin' };
+    world.lices = [...world.lices, { id: id(44), event_id: EVENT, name: 'Piste 2', venues: gym }];
+    expect(await refused()).toEqual({
+      refusal:
+        'Several pistes at FAL 2026 are "Piste 2": say which one, Piste 2 (no venue) or ' +
+        'Piste 2 (Gymnase Jean Moulin).',
     });
   });
 

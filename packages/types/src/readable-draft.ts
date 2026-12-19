@@ -136,6 +136,15 @@ export type ReadableDraftAction =
       kind: 'create_lices';
       pistes: ReadablePiste[];
     }
+  | {
+      /**
+       * Claude's draft of one piste's new name (slice S4), as the draft stored it: the name the
+       * piste had when it was drafted, and the new one. Absent when not plain text.
+       */
+      kind: 'rename_lice';
+      before?: string;
+      after?: string;
+    }
   | { kind: 'unsupported' };
 
 /**

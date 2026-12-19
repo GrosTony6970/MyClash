@@ -1,22 +1,25 @@
 /**
  * lice-drafts.ts — Claude's drafts of an Event's pistes (slice S4; rulings 1049, 1050, 1057).
- * Marie tells Claude "add four pistes: Piste 1 to Piste 4, Piste 1 in red". The tool saves ONE
- * draft and answers it in words with a confirmation (`saveDraft`); her "yes" is `apply_draft`,
- * which adds them through the pistes' owner, and only when no piste of the Event has taken one of
- * the names since (the engine's `lice-actions.ts`).
+ * Marie tells Claude "add four pistes: Piste 1 to Piste 4, Piste 1 in red", then "rename Piste 4
+ * to Finals piste". Each tool saves ONE draft and answers it in words with a confirmation
+ * (`saveDraft`); her "yes" is `apply_draft`, which writes through the pistes' owner, and only
+ * when the Event's pistes still fit what she was shown (the engine's `lice-actions.ts`).
  *
  * The order: the draft gate (maintenance first; the Event by its web address through the public
- * Event gate; an admin or owner of its club; an Event that is over refuses); the engine's checks
- * of what is asked (the names and colours by the piste form's own rules, no name given twice);
- * the Event's pistes as they are now (a name it has refuses); then the save.
+ * Event gate; an admin or owner of its club; an Event that is over refuses); a piste by its name
+ * (`lice-by-name.ts`); the engine's checks of what is asked (the names and colours by the piste
+ * form's own rules, no name given twice); the Event's pistes as they are now (a name another piste
+ * has refuses); then the save.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { readEventPistes } from '../../lices/lice-by-name';
+import { pisteByName, readEventPistes } from '../../lices/lice-by-name';
 import {
   createLicesAction,
   liceActionFaults,
   MAX_PISTES_PER_DRAFT,
+  renameLiceAction,
+  renameMisfit,
   takenPisteNames,
 } from '../../organizer-ai-assistant/lice-actions';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
@@ -34,6 +37,11 @@ export interface DraftPistesArgs {
   pistes: Array<{ name: string; color?: string }>;
 }
 
+/** The refusal of a name the Event's pistes have, then what to do. */
+const takenRefusal = (eventName: string, names: readonly string[], next: string): McpRefusal => ({
+  refusal: `${eventName} already has a piste named ${names.map((name) => `"${name}"`).join(', ')}: ${next}.`,
+});
+
 /** `draft_pistes`: new pistes at the Event, after its last one, as one draft. */
 export async function draftPistes(
   args: DraftPistesArgs,
@@ -47,15 +55,45 @@ export async function draftPistes(
   if (faults.length > 0) {
     return { refusal: `MyClash cannot add these pistes: ${faults.join('; ')}.` };
   }
-  const taken = takenPisteNames(
-    await readEventPistes(deps.supabase.service, gate.event.id),
-    action,
-  );
+  const pistes = await readEventPistes(deps.supabase.service, gate.event.id);
+  const taken = takenPisteNames(pistes, action);
   if (taken.length > 0) {
-    const names = taken.map((name) => `"${name}"`).join(', ');
-    return {
-      refusal: `${gate.event.name} already has a piste named ${names}: give each new piste a name the Event does not have.`,
-    };
+    return takenRefusal(
+      gate.event.name,
+      taken,
+      'give each new piste a name the Event does not have',
+    );
+  }
+  return saveDraft(gate, [action], caller, deps);
+}
+
+export interface DraftPisteRenameArgs {
+  event: string;
+  /** The piste's name now; with its venue in brackets when two pistes share the name. */
+  piste: string;
+  name: string;
+}
+
+/** `draft_piste_rename`: one piste's new name, as one draft. */
+export async function draftPisteRename(
+  args: DraftPisteRenameArgs,
+  caller: McpCaller,
+  deps: McpToolDeps,
+): Promise<DraftAnswer | McpRefusal> {
+  const gate = await draftGate(args.event, caller, deps);
+  if (isRefusal(gate)) return gate;
+  const pistes = await readEventPistes(deps.supabase.service, gate.event.id);
+  const piste = pisteByName(pistes, args.piste, gate.event.name);
+  if (isRefusal(piste)) return piste;
+  const action = renameLiceAction(piste, args.name);
+  const faults = liceActionFaults(action);
+  if (faults.length > 0) {
+    return { refusal: `MyClash cannot rename this piste: ${faults.join('; ')}.` };
+  }
+  // Built from the pistes now, the action is as shown: what can misfit is a name another has.
+  if (renameMisfit(pistes, action)) {
+    const next = 'give the piste a name the Event does not have';
+    return takenRefusal(gate.event.name, [String(action['name'])], next);
   }
   return saveDraft(gate, [action], caller, deps);
 }
@@ -64,6 +102,10 @@ const newPiste = z.object({
   name: z.string().max(200),
   color: z.string().max(20).optional(),
 });
+
+/** A rename or a delete takes one piste: a new draft of its kind replaces the one not applied. */
+const ONE_AT_A_TIME =
+  ' One piste at a time: apply this one before you draft the next, or the next replaces it.';
 
 export function registerLiceDrafts(server: McpServer, caller: McpCaller, deps: McpToolDeps): void {
   server.registerTool(
@@ -86,5 +128,26 @@ export function registerLiceDrafts(server: McpServer, caller: McpCaller, deps: M
       annotations: DRAFT_ANNOTATIONS,
     },
     (input) => answer('draft_pistes', () => draftPistes(input, caller, deps)),
+  );
+  server.registerTool(
+    'draft_piste_rename',
+    {
+      description:
+        "Draft a new name for one of an Event's pistes (`event` is its web address): `piste` is " +
+        'its whole name now (when two pistes share it, as the refusal shows them: the name with ' +
+        'its venue in brackets), `name` the new one (1 to 100 characters). A name another piste ' +
+        'of the Event has refuses (case, accents and spaces ignored). Tell the person that a ' +
+        'piste screen open on the old name stops showing the piste: it must be opened again ' +
+        'under the new name.' +
+        ONE_AT_A_TIME +
+        DRAFT_NEXT,
+      inputSchema: {
+        event: slug,
+        piste: z.string().min(1).max(300),
+        name: z.string().max(200),
+      },
+      annotations: DRAFT_ANNOTATIONS,
+    },
+    (input) => answer('draft_piste_rename', () => draftPisteRename(input, caller, deps)),
   );
 }

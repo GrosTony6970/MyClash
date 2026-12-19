@@ -61,6 +61,14 @@ export const LICE_NAME_TAKEN = 'lice_name_taken';
 
 const quoted = (names: readonly string[]) => names.map((name) => `"${name}"`).join(', ');
 
+/** Names the Event's pistes have taken since the draft was shown: its own code and words. */
+const nameTaken = (names: readonly string[]): LiceMisfit => ({
+  conflict: {
+    code: LICE_NAME_TAKEN,
+    message: `The Event already has a piste named ${quoted(names)}. Ask for a new draft with another name.`,
+  },
+});
+
 /** Why a piste name cannot be used, or null: the DTO's own rule after the trim, and no id. */
 function liceNameFault(name: unknown): string | null {
   if (typeof name !== 'string') return 'A piste needs a name';
@@ -143,9 +151,7 @@ const CREATE_LICES: LiceKind = {
   faults: createLicesFaults,
   async misfit(db, eventId, action) {
     const taken = takenPisteNames(await readEventPistes(db, eventId), action);
-    if (taken.length === 0) return null;
-    const message = `The Event already has a piste named ${quoted(taken)}. Ask for a new draft with another name.`;
-    return { conflict: { code: LICE_NAME_TAKEN, message } };
+    return taken.length === 0 ? null : nameTaken(taken);
   },
   apply: (owners, eventId, actorUserId, action) =>
     owners.lices.createMany(eventId, newPistes(action), actorUserId),
@@ -165,8 +171,71 @@ export function readableCreateLices(action: Action): ReadableDraftAction {
   };
 }
 
+// ── rename_lice: one piste's new name (ruling 1057 choice 2) ────────────────────────────────────
+
+/**
+ * The `rename_lice` action that names `piste` `name`, trimmed. It stores the name the piste has
+ * now (`before`): Apply refuses when the piste no longer has it, and the words read it after the
+ * piste is renamed again or deleted (design §4b).
+ */
+export function renameLiceAction(piste: EventPiste, name: string): Action {
+  return { kind: 'rename_lice', liceId: piste.id, before: piste.name, name: name.trim() };
+}
+
+/** The piste it names (its id is checked by `checkIds`), the name it had, and a new name. */
+function renameLiceFaults(action: Action): string[] {
+  const faults: string[] = [];
+  if (typeof action['liceId'] !== 'string') faults.push('A piste rename names its piste');
+  const { before, name } = action;
+  if (typeof before !== 'string' || before === '') {
+    faults.push('A piste rename must hold the name the piste had when it was made');
+  }
+  const nameFault = liceNameFault(name);
+  if (nameFault) faults.push(nameFault);
+  else if (String(name).trim() === before) faults.push('The piste already has this name');
+  return faults;
+}
+
+/**
+ * Why a checked rename does not fit the Event's pistes as they are now: the piste is gone, is
+ * another Event's or was renamed since (not as shown), or another piste has the new name (case,
+ * accents and spaces ignored). Null: it may run.
+ */
+export function renameMisfit(pistes: readonly EventPiste[], action: Action): LiceMisfit | null {
+  const piste = pistes.find((one) => one.id === action['liceId']);
+  if (!piste || piste.name !== action['before']) return { changed: true };
+  const name = String(action['name']).trim();
+  const key = liceNameKey(name);
+  const taken = pistes.some((other) => other.id !== piste.id && liceNameKey(other.name) === key);
+  return taken ? nameTaken([name]) : null;
+}
+
+/**
+ * The race: a rename of the piste between Apply's last check and this write is the last writer's,
+ * as two organisers saving the piste at once.
+ */
+const RENAME_LICE: LiceKind = {
+  faults: renameLiceFaults,
+  misfit: async (db, eventId, action) => renameMisfit(await readEventPistes(db, eventId), action),
+  apply: (owners, _eventId, actorUserId, action) =>
+    owners.lices.update(String(action['liceId']), { name: String(action['name']) }, actorUserId),
+};
+
+/**
+ * A `rename_lice` action by name: the name the piste had and its new one, as the draft stored
+ * them, so a piste renamed again or deleted since still reads.
+ */
+export function readableRenameLice(action: Action): ReadableDraftAction {
+  return {
+    kind: 'rename_lice',
+    before: plainText(action['before']),
+    after: plainText(typeof action['name'] === 'string' ? action['name'].trim() : undefined),
+  };
+}
+
 const LICE_KINDS: Partial<Record<LiceActionKind, LiceKind>> = {
   create_lices: CREATE_LICES,
+  rename_lice: RENAME_LICE,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */

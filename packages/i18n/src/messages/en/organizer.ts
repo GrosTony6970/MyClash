@@ -2193,6 +2193,8 @@ export const organizer = {
       unpublishEvent: 'Put the Event back to draft: its public pages disappear',
       addPistes: 'Add pistes after the last one:',
       pisteNoName: 'a piste with no name',
+      renamePiste: 'Rename piste {before} to {after}',
+      renamePisteScreen: 'a piste screen open on {before} stops showing it',
       missing: {
         tournament: 'a Tournament removed since',
         match: 'a bout removed since',

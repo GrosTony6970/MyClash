@@ -14,6 +14,7 @@ import { ConflictException, Logger } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { eventZone, unknownZoneWarning } from '../../../common/event-clock';
+import { pisteByName, readEventPistes, type EventPiste } from '../../lices/lice-by-name';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
   DRAFT_ANNOTATIONS,
@@ -22,8 +23,6 @@ import {
   saveDraft,
   type DraftAnswer,
 } from './draft-gate';
-import { liceNames } from './event-schedule';
-import { fold } from '../../../common/fold';
 import { matchByCode, tournamentBouts, type TournamentBouts } from './match-by-code';
 import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
 import { readableTournamentIn, type McpEvent } from './readable-event';
@@ -56,7 +55,7 @@ type ScheduleAction = {
 interface Board {
   event: McpEvent;
   bouts: TournamentBouts;
-  lices: Map<string, string>;
+  pistes: EventPiste[];
   zone: string;
 }
 
@@ -69,25 +68,13 @@ function startInstant(start: string, zone: string): string | null {
   return parts ? zonedToUtcIso(parts[1], parts[2], zone) : null;
 }
 
-/** The piste's id by its name in the Event, case- and accent-blind, or the refusal naming it. */
-function liceByName(board: Board, piste: string): string | McpRefusal {
-  const wanted = fold(piste.trim());
-  const found = [...board.lices].filter(([, name]) => fold(name.trim()) === wanted);
-  if (found.length === 1) return found[0]![0];
-  const { name } = board.event;
-  if (found.length > 1) {
-    return { refusal: `Several pistes at ${name} are "${piste}": MyClash cannot tell them apart.` };
-  }
-  const names = [...board.lices.values()].join(', ') || 'none';
-  return { refusal: `No piste "${piste}" at ${name}; its pistes are: ${names}.` };
-}
-
 /** One placement as its `schedule_match` action, or the refusal naming what cannot be read. */
 function toAction(placement: DraftPlacement, board: Board): ScheduleAction | McpRefusal {
   const match = matchByCode(board.bouts, placement.match);
   if (isRefusal(match)) return match;
-  const liceId = liceByName(board, placement.piste);
-  if (isRefusal(liceId)) return liceId;
+  // The piste by its name in the Event, the one piste-by-name owner's way (review M2).
+  const piste = pisteByName(board.pistes, placement.piste, board.event.name);
+  if (isRefusal(piste)) return piste;
   const scheduledAt = startInstant(placement.start, board.zone);
   if (!scheduledAt) {
     return {
@@ -96,7 +83,7 @@ function toAction(placement: DraftPlacement, board: Board): ScheduleAction | Mcp
         `as YYYY-MM-DD HH:MM on the clock of ${board.event.name}.`,
     };
   }
-  return { kind: 'schedule_match', matchId: match.seat.matchId, liceId, scheduledAt };
+  return { kind: 'schedule_match', matchId: match.seat.matchId, liceId: piste.id, scheduledAt };
 }
 
 /** `draft_match_schedule`: one draft that puts each Match on a piste at a time (call T). */
@@ -113,7 +100,8 @@ export async function draftMatchSchedule(
   const { zone, unknownZone } = eventZone(event.timezone);
   if (unknownZone) logger.warn(unknownZoneWarning(event.id, event.timezone));
   const bouts = await tournamentBouts(deps, found.tournamentId);
-  const board = { event, bouts, lices: await liceNames(event.id, deps), zone };
+  const pistes = await readEventPistes(deps.supabase.service, event.id);
+  const board = { event, bouts, pistes, zone };
   const actions: ScheduleAction[] = [];
   for (const placement of args.placements) {
     const action = toAction(placement, board);

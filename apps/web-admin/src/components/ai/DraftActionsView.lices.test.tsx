@@ -53,4 +53,20 @@ describe("DraftActionsView, Claude's piste drafts", () => {
     ]);
     expect(html).not.toContain('background-color');
   });
+
+  // m1: the public piste screen finds its piste by the name in its address.
+  it('says a rename from the names the draft stored, and the piste screen it ends, in EN and FR', () => {
+    const rename: ReadableDraftAction[] = [
+      { kind: 'rename_lice', before: 'Piste 4', after: 'Finals piste' },
+    ];
+    expect(lines('en', rename)).toContain(
+      'Rename piste Piste 4 to Finals piste — a piste screen open on Piste 4 stops showing it',
+    );
+    expect(lines('fr', rename)).toContain(
+      'Renommer la piste Piste 4 en Finals piste — un écran de piste ouvert sur Piste 4 ne',
+    );
+    expect(lines('en', [{ kind: 'rename_lice', after: 'Finals piste' }])).toContain(
+      'Rename piste a piste with no name to Finals piste',
+    );
+  });
 });

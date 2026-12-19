@@ -157,9 +157,27 @@ function actionParts(action: WordsAction, t: Translator, bcp47: string): string[
     case 'update_event':
     case 'set_event_status':
       return eventParts(action, t, bcp47);
+    case 'rename_lice':
+      return renameParts(action, t);
     case 'unsupported':
       return [t('organizer.aiAssistant.readable.unsupported')];
   }
+}
+
+/**
+ * Claude's rename of one piste (slice S4), from the names the draft stored: a piste screen open on
+ * the old name finds its piste by that name, so it stops showing it.
+ */
+function renameParts(
+  action: Extract<ReadableDraftAction, { kind: 'rename_lice' }>,
+  t: Translator,
+): string[] {
+  const noName = t('organizer.aiAssistant.readable.pisteNoName');
+  const before = action.before ?? noName;
+  return [
+    t('organizer.aiAssistant.readable.renamePiste', { before, after: action.after ?? noName }),
+    t('organizer.aiAssistant.readable.renamePisteScreen', { before }),
+  ];
 }
 
 /** An Event's day (`YYYY-MM-DD`): a calendar day, the same in every zone. */

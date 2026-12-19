@@ -2186,6 +2186,8 @@ export const organizer = {
       unpublishEvent: "Remettre l'événement en brouillon : ses pages publiques disparaissent",
       addPistes: 'Ajouter des pistes après la dernière :',
       pisteNoName: 'une piste sans nom',
+      renamePiste: 'Renommer la piste {before} en {after}',
+      renamePisteScreen: "un écran de piste ouvert sur {before} ne l'affiche plus",
       missing: {
         tournament: 'un tournoi supprimé depuis',
         match: 'un combat supprimé depuis',

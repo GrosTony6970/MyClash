@@ -71,7 +71,8 @@ const phases = { generateBracket: mockGenerateBracket };
 const boutWrites = { generatePools: mockGeneratePools };
 /** The pistes' owner, which Claude's piste drafts apply through (slice S4). */
 export const mockCreateManyLices = vi.fn();
-const lices = { createMany: mockCreateManyLices };
+export const mockUpdateLice = vi.fn();
+const lices = { createMany: mockCreateManyLices, update: mockUpdateLice };
 
 export function chain(
   result: { data?: unknown; error?: unknown } = { data: null, error: null },

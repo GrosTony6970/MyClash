@@ -17,7 +17,7 @@ import { ROUND_CODE_EMBEDS, roundCodeFromMatchRow } from '../matches/round-code.
 import { eventSkills } from '../referees/event-skills';
 import { rosterDisplayName, type RosterPersonName } from '../referees/roster-display-name';
 import { readableEventSettings, readableEventStatus } from './event-actions';
-import { readableCreateLices } from './lice-actions';
+import { readableCreateLices, readableRenameLice } from './lice-actions';
 import { plainText, text } from './plain-text';
 
 /**
@@ -338,6 +338,7 @@ const NAMERS: Record<string, (a: Action, n: Names) => ReadableDraftAction> = {
   set_event_status: readableEventStatus,
   // Claude's piste kinds (slice S4): the names each action stored are its words.
   create_lices: readableCreateLices,
+  rename_lice: readableRenameLice,
 };
 
 function nameAction(action: unknown, names: Names): ReadableDraftAction {
