@@ -12,11 +12,13 @@ import { databaseFailed } from '../../common/database-failed';
 import { eventZone } from '../../common/event-clock';
 import { inListChunks } from '../../common/postgrest-in-list';
 import { readInstant } from '../../common/read-instant';
-import { containsUuidShape, isUuidShape } from '../../common/uuid-shape';
+import { isUuidShape } from '../../common/uuid-shape';
 import { ROUND_CODE_EMBEDS, roundCodeFromMatchRow } from '../matches/round-code.helper';
 import { eventSkills } from '../referees/event-skills';
 import { rosterDisplayName, type RosterPersonName } from '../referees/roster-display-name';
 import { readableEventSettings, readableEventStatus } from './event-actions';
+import { readableCreateLices } from './lice-actions';
+import { plainText, text } from './plain-text';
 
 /**
  * readable-draft.ts — a draft's actions by name (MCP slice 4b, call U). Marie opens a draft and
@@ -53,9 +55,6 @@ interface Names {
 
 const isAction = (value: unknown): value is Action =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const text = (value: unknown): string | undefined =>
-  typeof value === 'string' && value.length > 0 ? value : undefined;
 
 const count = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
@@ -282,13 +281,6 @@ function instant(value: unknown): string | null {
   return parsed === null ? null : new Date(parsed).toISOString();
 }
 
-/**
- * A text value the model wrote, shown as written. One that holds a uuid shape anywhere is
- * absent (`Sabre Open 3f2a…` included): whatever it is, it would put an id in the names.
- */
-const plainText = (value: unknown): string | undefined =>
-  containsUuidShape(value) ? undefined : text(value);
-
 /** The name of an optional id: absent when the action holds none, else the name or missing. */
 function namedIfGiven<T>(names: Map<string, T>, id: unknown): T | ReadableMissing | undefined {
   return id === undefined || id === null ? undefined : named(names, id);
@@ -344,6 +336,8 @@ const NAMERS: Record<string, (a: Action, n: Names) => ReadableDraftAction> = {
   // Claude's own kinds (slice S3) hold no id: their stored values are their words.
   update_event: readableEventSettings,
   set_event_status: readableEventStatus,
+  // Claude's piste kinds (slice S4): the names each action stored are its words.
+  create_lices: readableCreateLices,
 };
 
 function nameAction(action: unknown, names: Names): ReadableDraftAction {

@@ -107,6 +107,20 @@ describe('an Event draft whose Event changed, at Apply', () => {
   });
 });
 
+// S4: Claude drafted "Piste 5"; a piste of the Event was named so before the yes.
+describe('a piste draft whose name the Event took, at Apply', () => {
+  it('says so in words, in the reader’s language', () => {
+    const taken = refused(409, 'lice_name_taken');
+    expect(applyFailureMessage(taken, t, 'fallback')).toBe('organizer.aiAssistant.liceNameTaken');
+    expect(en.organizer.aiAssistant.liceNameTaken).toBe(
+      'A piste of the Event already has a name this draft gives. Nothing was changed: ask for a new draft with another name.',
+    );
+    expect(fr.organizer.aiAssistant.liceNameTaken).toBe(
+      "Une piste de l'événement porte déjà un nom que donne ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon avec un autre nom.",
+    );
+  });
+});
+
 describe('a schedule draft that collides at Apply', () => {
   it('says so in words, not in the API’s sentence, which names a bout by id', () => {
     expect(applyFailureMessage(refused(409, 'schedule_collision'), t, 'fallback')).toBe(

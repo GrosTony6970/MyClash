@@ -3,14 +3,17 @@ import { z } from 'zod';
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
+/** A piste's name and its colour, as every door that writes one takes them (one owner). */
+export const liceNameSchema = z.string().min(1).max(100);
+export const liceColorSchema = z
+  .string()
+  .regex(HEX_COLOR, 'colorHex must be a valid hex color (#rrggbb)');
+
 const createLiceSchema = z
   .object({
-    name: z.string().min(1).max(100),
+    name: liceNameSchema,
     locationLabel: z.string().max(200).optional(),
-    colorHex: z
-      .string()
-      .regex(HEX_COLOR, 'colorHex must be a valid hex color (#rrggbb)')
-      .optional(),
+    colorHex: liceColorSchema.optional(),
     sortOrder: z.number().int().min(0).optional(),
     venueId: z.uuid().optional(),
     // Sub-room of the venue the lice stands in. Only meaningful when
@@ -23,12 +26,9 @@ export class CreateLiceDto extends createZodDto(createLiceSchema) {}
 
 const updateLiceSchema = z
   .object({
-    name: z.string().min(1).max(100).optional(),
+    name: liceNameSchema.optional(),
     locationLabel: z.string().max(200).optional(),
-    colorHex: z
-      .string()
-      .regex(HEX_COLOR, 'colorHex must be a valid hex color (#rrggbb)')
-      .optional(),
+    colorHex: liceColorSchema.optional(),
     sortOrder: z.number().int().min(0).optional(),
     // org-level venue the lice lives inside, or null to detach
     venueId: z.uuid().nullish(),

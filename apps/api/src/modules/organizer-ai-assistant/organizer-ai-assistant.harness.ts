@@ -69,6 +69,9 @@ const phases = { generateBracket: mockGenerateBracket };
  * 1375): the assistant's Pools go through it, never through `PhasesService`.
  */
 const boutWrites = { generatePools: mockGeneratePools };
+/** The pistes' owner, which Claude's piste drafts apply through (slice S4). */
+export const mockCreateManyLices = vi.fn();
+const lices = { createMany: mockCreateManyLices };
 
 export function chain(
   result: { data?: unknown; error?: unknown } = { data: null, error: null },
@@ -115,7 +118,7 @@ export function service(placementOwner: unknown = placement) {
     placementOwner as never,
     refereeBoard as never,
     boutWrites as never,
-    {} as never,
+    lices as never,
     {} as never,
   );
 }

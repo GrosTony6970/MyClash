@@ -67,6 +67,46 @@ export class LicesService {
     return data;
   }
 
+  /**
+   * Several pistes at once (Claude's `create_lices`, ruling 1057 choice 6): each a name and a
+   * colour or none, with no venue, after the Event's last piste in the order given. One insert, so
+   * a refusal writes none of them. The editor bar, as `create`. The caller has checked each name
+   * and colour by the DTO's own rules (`liceNameSchema`, `liceColorSchema`).
+   *
+   * The race: two adds at once each read the same last `sort_order`, so their pistes share sort
+   * orders. Nothing breaks: the list then gives equal ones in no set order between them, and the
+   * piste placement editor orders them by name.
+   */
+  async createMany(
+    eventId: string,
+    lices: ReadonlyArray<{ name: string; colorHex: string | null }>,
+    userId: string,
+  ) {
+    await assertCanManageEvent(this.authz, eventId, userId);
+    const { data: last, error: readError } = await this.supabase.service
+      .from('lices')
+      .select('sort_order')
+      .eq('event_id', eventId)
+      .order('sort_order', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (readError) throw databaseFailed('the read of lices', readError);
+    const first = last ? Number((last as Row)['sort_order']) + 1 : 0;
+    const { data, error } = await this.supabase.service
+      .from('lices')
+      .insert(
+        lices.map((lice, index) => ({
+          event_id: eventId,
+          name: lice.name.trim(),
+          color_hex: lice.colorHex,
+          sort_order: first + index,
+        })),
+      )
+      .select('*');
+    if (error) throw databaseFailed('the write of lices', error);
+    return data ?? [];
+  }
+
   async update(liceId: string, dto: UpdateLiceDto, userId: string) {
     await assertCanManageLice(this.authz, liceId, userId);
     const updates: Row = {};

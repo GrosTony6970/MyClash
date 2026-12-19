@@ -26,12 +26,12 @@ import {
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { databaseFailed } from '../../../common/database-failed';
+import { fold } from '../../../common/fold';
 import { END_BEFORE_START } from '../../events/date-window';
 import { createEventSchema } from '../../events/dto/events.dto';
 import { eventSlugTaken, eventSlugTakenRefusal } from '../../events/event-slug-free';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { DRAFT_ANNOTATIONS } from './draft-gate';
-import { fold } from './match-by-code';
 import { answer, isRefusal, type McpRefusal } from './mcp-answer';
 import { maintenanceRefusal } from './referee-write-gate';
 import { sealConfirmation, type EventConfirmation } from './write-confirmation';

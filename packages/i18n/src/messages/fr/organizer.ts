@@ -2085,6 +2085,8 @@ export const organizer = {
       "Un combat de ce brouillon chevauche un autre combat sur sa piste. Rien n'a été déplacé.",
     eventChanged:
       "L'événement a changé depuis l'affichage de ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon.",
+    liceNameTaken:
+      "Une piste de l'événement porte déjà un nom que donne ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon avec un autre nom.",
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',
@@ -2182,6 +2184,8 @@ export const organizer = {
       announces: 'les abonnés du club sont prévenus',
       announcesNobody: "personne n'est prévenu",
       unpublishEvent: "Remettre l'événement en brouillon : ses pages publiques disparaissent",
+      addPistes: 'Ajouter des pistes après la dernière :',
+      pisteNoName: 'une piste sans nom',
       missing: {
         tournament: 'un tournoi supprimé depuis',
         match: 'un combat supprimé depuis',

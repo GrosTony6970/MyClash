@@ -43,6 +43,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'draft_event_settings',
       'draft_event_status',
       'draft_match_schedule',
+      'draft_pistes',
       'draft_pools',
       'draft_tournament',
       'reject_draft',
@@ -67,6 +68,8 @@ describe('the MCP tools that write, over HTTP', () => {
     // A draft of the Event's settings: a draft row, nothing in the Event until apply_draft.
     expect(annotations('draft_event_settings')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_event_status')).toEqual({ ...writes, destructiveHint: false });
+    // S4: a draft of the Event's pistes, nothing in the Event until apply_draft.
+    expect(annotations('draft_pistes')).toEqual({ ...writes, destructiveHint: false });
   });
 
   it.each(['apply_draft', 'reject_draft'])(
@@ -101,6 +104,7 @@ describe('the MCP tools that write, over HTTP', () => {
     ['draft_pools', { event: 'fal-2026', tournament: 'longsword-open', poolCount: 4 }],
     ['draft_bracket', { event: 'fal-2026', tournament: 'longsword-open', qualifyCount: 16 }],
     ['draft_match_schedule', { event: 'fal-2026', tournament: 'longsword-open', placements }],
+    ['draft_pistes', { event: 'fal-2026', pistes: [{ name: 'Piste 4' }] }],
     ['draft_event', lyonOpen],
     ['draft_event_settings', { event: 'fal-2026', startDate: '2027-02-20' }],
     ['draft_event_status', { event: 'fal-2026', status: 'published' }],
@@ -176,6 +180,20 @@ describe('the MCP tools that write, over HTTP', () => {
     const body = (await res.json()) as ToolResultBody;
     expect(body.result.isError).toBe(true);
     expect(body.result.content[0].text).toContain('At most 50 placements in one draft.');
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('refuses a draft_pistes of 51 pistes, before the tool runs', async () => {
+    const res = await rpc('tools/call', {
+      name: 'draft_pistes',
+      arguments: {
+        event: 'fal-2026',
+        pistes: Array.from({ length: 51 }, (_, i) => ({ name: `Piste ${i}` })),
+      },
+    });
+    const body = (await res.json()) as ToolResultBody;
+    expect(body.result.isError).toBe(true);
+    expect(body.result.content[0].text).toContain('At most 50 pistes in one draft.');
     expect(from).not.toHaveBeenCalled();
   });
 

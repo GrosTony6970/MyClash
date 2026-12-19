@@ -1,20 +1,13 @@
 /**
- * match-by-code.ts — a Tournament's bout by the round code the app shows (`LSW-P2-M04`, call O),
- * and the fold names are compared through. `preview_referee_assignment` asks for one bout;
- * `draft_match_schedule` reads the Tournament's bouts once and asks for each of its codes.
+ * match-by-code.ts — a Tournament's bout by the round code the app shows (`LSW-P2-M04`, call O).
+ * `preview_referee_assignment` asks for one bout; `draft_match_schedule` reads the Tournament's
+ * bouts once and asks for each of its codes.
  */
 import { READ_PAGE } from '../../../common/postgrest-in-list';
 import { readEveryRowById } from '../../../common/read-every-row-by-id';
 import type { McpToolDeps } from '../mcp-server';
 import type { McpRefusal } from './mcp-answer';
 import { MATCH_SELECT, toWriteMatch, type WriteMatch } from './referee-write-gate';
-
-/** Case and accents folded away, so `declarant` finds `Déclarant`. */
-export const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{M}+/gu, '')
-    .toLocaleLowerCase();
 
 /**
  * Every bout of the phases, page after page by id: PostgREST cuts a read at 1000 rows and says

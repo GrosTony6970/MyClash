@@ -2092,6 +2092,8 @@ export const organizer = {
       'A bout in this draft overlaps another bout on its piste. Nothing was moved.',
     eventChanged:
       'The Event changed since this draft was shown. Nothing was changed: ask for a new draft.',
+    liceNameTaken:
+      'A piste of the Event already has a name this draft gives. Nothing was changed: ask for a new draft with another name.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',
@@ -2189,6 +2191,8 @@ export const organizer = {
       announces: "the club's followers are told",
       announcesNobody: 'nobody is told',
       unpublishEvent: 'Put the Event back to draft: its public pages disappear',
+      addPistes: 'Add pistes after the last one:',
+      pisteNoName: 'a piste with no name',
       missing: {
         tournament: 'a Tournament removed since',
         match: 'a bout removed since',

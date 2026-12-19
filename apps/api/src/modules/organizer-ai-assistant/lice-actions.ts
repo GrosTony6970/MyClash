@@ -16,13 +16,21 @@
  * words. After the claim, at the write, any misfit is `event_changed` in Apply's words: the draft
  * is closed failed, and nothing was written, because its one action is the one refused.
  */
+import type { ReadableDraftAction } from '@myclash/types';
 import { ConflictException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { containsUuidShape } from '../../common/uuid-shape';
+import { liceColorSchema, liceNameSchema } from '../lices/dto/lices.dto';
+import { liceNameKey, readEventPistes, type EventPiste } from '../lices/lice-by-name';
 import type { LicesService } from '../lices/lices.service';
 import type { VenuesService } from '../venues/venues.service';
 import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
+import { plainText } from './plain-text';
 
 type Action = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 type LiceActionKind = 'create_lices' | 'rename_lice' | 'delete_lice' | 'link_venue';
 
@@ -48,7 +56,118 @@ interface LiceKind {
   apply(owners: LiceOwners, eventId: string, actorUserId: string, action: Action): Promise<unknown>;
 }
 
-const LICE_KINDS: Partial<Record<LiceActionKind, LiceKind>> = {};
+/** A name the Event's pistes already have: a code the page words, and the names, quoted. */
+export const LICE_NAME_TAKEN = 'lice_name_taken';
+
+const quoted = (names: readonly string[]) => names.map((name) => `"${name}"`).join(', ');
+
+/** Why a piste name cannot be used, or null: the DTO's own rule after the trim, and no id. */
+function liceNameFault(name: unknown): string | null {
+  if (typeof name !== 'string') return 'A piste needs a name';
+  // First, and with no echo: the words go to Claude and to the draft's page.
+  if (containsUuidShape(name)) return 'A piste name cannot be an id';
+  const parsed = liceNameSchema.safeParse(name.trim());
+  return parsed.success ? null : `Piste name "${name.trim()}": ${parsed.error.issues[0]?.message}`;
+}
+
+// ── create_lices: new pistes, after the Event's last one (ruling 1057 choices 2 and 6) ──────────
+
+/** At most this many pistes in one draft. */
+export const MAX_PISTES_PER_DRAFT = 50;
+
+/** A piste a `create_lices` action adds: its name, trimmed, and its colour or none. */
+interface NewPiste {
+  name: string;
+  colorHex: string | null;
+}
+
+/** The `create_lices` action that adds `pistes` in this order, each name trimmed. */
+export function createLicesAction(
+  pistes: ReadonlyArray<{ name: string; color?: string | null }>,
+): Action {
+  const lices: NewPiste[] = pistes.map((piste) => ({
+    name: piste.name.trim(),
+    colorHex: piste.color ?? null,
+  }));
+  return { kind: 'create_lices', lices };
+}
+
+/** The pistes a checked `create_lices` action adds. */
+const newPistes = (action: Action): NewPiste[] =>
+  (action['lices'] as Action[]).map((lice) => ({
+    name: String(lice['name']).trim(),
+    colorHex: (lice['colorHex'] as string | null | undefined) ?? null,
+  }));
+
+/** One piste's faults, or the key of its name when it has none. */
+function newPisteFaults(lice: unknown): { faults: string[] } | { key: string } {
+  if (!isRecord(lice)) return { faults: ['A piste needs a name'] };
+  const nameFault = liceNameFault(lice['name']);
+  if (nameFault) return { faults: [nameFault] };
+  const name = String(lice['name']).trim();
+  const color = lice['colorHex'] ?? null;
+  if (color !== null && !liceColorSchema.safeParse(color).success) {
+    return { faults: [`The colour of piste "${name}" must be #rrggbb`] };
+  }
+  return { key: liceNameKey(name) };
+}
+
+/** 1 to 50 pistes, each name and colour by the DTO's own rules, no name given twice. */
+function createLicesFaults(action: Action): string[] {
+  const lices = action['lices'];
+  if (!Array.isArray(lices) || lices.length === 0) return ['A piste draft adds at least one piste'];
+  if (lices.length > MAX_PISTES_PER_DRAFT) {
+    return [`At most ${MAX_PISTES_PER_DRAFT} pistes in one draft`];
+  }
+  const faults: string[] = [];
+  const keys = new Set<string>();
+  for (const lice of lices) {
+    const checked = newPisteFaults(lice);
+    if ('faults' in checked) faults.push(...checked.faults);
+    else if (keys.has(checked.key)) {
+      faults.push(`The name "${String((lice as Action)['name']).trim()}" is given twice`);
+    } else keys.add(checked.key);
+  }
+  return faults;
+}
+
+/** The names of a checked `create_lices` action that the Event's pistes already have. */
+export function takenPisteNames(pistes: readonly EventPiste[], action: Action): string[] {
+  const keys = new Set(pistes.map((piste) => liceNameKey(piste.name)));
+  return newPistes(action)
+    .map((piste) => piste.name)
+    .filter((name) => keys.has(liceNameKey(name)));
+}
+
+const CREATE_LICES: LiceKind = {
+  faults: createLicesFaults,
+  async misfit(db, eventId, action) {
+    const taken = takenPisteNames(await readEventPistes(db, eventId), action);
+    if (taken.length === 0) return null;
+    const message = `The Event already has a piste named ${quoted(taken)}. Ask for a new draft with another name.`;
+    return { conflict: { code: LICE_NAME_TAKEN, message } };
+  },
+  apply: (owners, eventId, actorUserId, action) =>
+    owners.lices.createMany(eventId, newPistes(action), actorUserId),
+};
+
+/** A `create_lices` action by name: each piste the draft stored, its name and its colour. */
+export function readableCreateLices(action: Action): ReadableDraftAction {
+  const lices = Array.isArray(action['lices']) ? action['lices'].filter(isRecord) : [];
+  return {
+    kind: 'create_lices',
+    pistes: lices.map((lice) => ({
+      name: plainText(lice['name']),
+      color: liceColorSchema.safeParse(lice['colorHex']).success
+        ? (lice['colorHex'] as string)
+        : null,
+    })),
+  };
+}
+
+const LICE_KINDS: Partial<Record<LiceActionKind, LiceKind>> = {
+  create_lices: CREATE_LICES,
+};
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */
 export const isLiceActionKind = (kind: unknown): kind is LiceActionKind =>

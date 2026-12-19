@@ -8,6 +8,7 @@ import type {
   ReadableMissing,
   ReadableName,
   ReadablePhase,
+  ReadablePiste,
   ReadablePool,
 } from '@myclash/types';
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
@@ -32,14 +33,52 @@ export function DraftActionsView({ actions }: { actions: ReadableDraftAction[] }
   return (
     <ul className="space-y-1 text-sm text-foreground">
       {actions.map((action, index) => (
-        <li key={index}>{actionLine(action, t, bcp47)}</li>
+        <li key={index}>
+          {action.kind === 'create_lices' ? (
+            <NewPistesLine pistes={action.pistes} t={t} />
+          ) : (
+            actionLine(action, t, bcp47)
+          )}
+        </li>
       ))}
     </ul>
   );
 }
 
+/** Every action but new pistes, which show their colours (`NewPistesLine`): words only. */
+type WordsAction = Exclude<ReadableDraftAction, { kind: 'create_lices' }>;
+
+/**
+ * Claude's new pistes (slice S4), in the order they are added: each by name, and its colour as a
+ * swatch with its hex beside it, never the colour alone.
+ */
+function NewPistesLine({ pistes, t }: { pistes: ReadablePiste[]; t: Translator }) {
+  return (
+    <>
+      {t('organizer.aiAssistant.readable.addPistes')}{' '}
+      {pistes.map((piste, index) => (
+        <span key={index}>
+          {index > 0 ? ', ' : null}
+          {piste.name ?? t('organizer.aiAssistant.readable.pisteNoName')}
+          {piste.color ? (
+            <>
+              {' '}
+              <span
+                aria-hidden="true"
+                className="inline-block h-3 w-3 rounded-sm border border-border align-middle"
+                style={{ backgroundColor: piste.color }}
+              />{' '}
+              ({piste.color})
+            </>
+          ) : null}
+        </span>
+      ))}
+    </>
+  );
+}
+
 /** The action's main sentence, then its details after a dash. */
-function actionLine(action: ReadableDraftAction, t: Translator, bcp47: string): string {
+function actionLine(action: WordsAction, t: Translator, bcp47: string): string {
   const [main, ...details] = actionParts(action, t, bcp47);
   return details.length > 0 ? `${main} — ${details.join(', ')}` : main!;
 }
@@ -81,7 +120,7 @@ function createParts(
   ];
 }
 
-function actionParts(action: ReadableDraftAction, t: Translator, bcp47: string): string[] {
+function actionParts(action: WordsAction, t: Translator, bcp47: string): string[] {
   switch (action.kind) {
     case 'create_tournament':
       return createParts(action, t);

@@ -23,7 +23,8 @@ import {
   type DraftAnswer,
 } from './draft-gate';
 import { liceNames } from './event-schedule';
-import { fold, matchByCode, tournamentBouts, type TournamentBouts } from './match-by-code';
+import { fold } from '../../../common/fold';
+import { matchByCode, tournamentBouts, type TournamentBouts } from './match-by-code';
 import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
 import { readableTournamentIn, type McpEvent } from './readable-event';
 

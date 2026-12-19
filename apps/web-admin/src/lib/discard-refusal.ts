@@ -46,7 +46,8 @@ export function discardFailureMessage(
  * (`draftFormRefusal`). An Event draft of Claude's whose Event is not as shown
  * is refused with `event_changed`, and nothing is changed. A status draft whose
  * Event started as it was published is refused as the Publish button is
- * (`eventStatusRefusal`).
+ * (`eventStatusRefusal`). A piste draft of Claude's whose name a piste of the
+ * Event took since it was shown is refused with `lice_name_taken`.
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -66,6 +67,9 @@ export function applyFailureMessage(
   }
   if (failureCode(failure) === 'event_changed') {
     return t('organizer.aiAssistant.eventChanged');
+  }
+  if (failureCode(failure) === 'lice_name_taken') {
+    return t('organizer.aiAssistant.liceNameTaken');
   }
   return rejectFailureMessage(failure, t, fallback);
 }

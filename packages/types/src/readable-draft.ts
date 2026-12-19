@@ -131,4 +131,18 @@ export type ReadableDraftAction =
       /** Publishing announces the Event to its club's followers (a first publish of a standard Event). */
       announces: boolean;
     }
+  | {
+      /** Claude's draft of new pistes (slice S4), after the Event's last one, in this order. */
+      kind: 'create_lices';
+      pistes: ReadablePiste[];
+    }
   | { kind: 'unsupported' };
+
+/**
+ * A piste a draft adds, as the draft stored it: its name (absent when it is not plain text) and
+ * its colour as `#rrggbb`, or null for none.
+ */
+export interface ReadablePiste {
+  name?: string;
+  color: string | null;
+}

@@ -6,7 +6,8 @@
 import { winningAssignmentRows } from '../../matches/resolve-match-referees';
 import { namedBest } from '../../tournament-query/tournament-query.names';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
-import { fold, matchByCode, tournamentBouts } from './match-by-code';
+import { fold } from '../../../common/fold';
+import { matchByCode, tournamentBouts } from './match-by-code';
 import { isRefusal, type McpRefusal } from './mcp-answer';
 import { readableTournamentId, type McpEvent } from './readable-event';
 import {
