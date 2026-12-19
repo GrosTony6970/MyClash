@@ -185,6 +185,14 @@ describe("apply_draft with draft_event's confirmation", () => {
     expect(await run('apply_draft', sealEvent())).toEqual({ isError: true, text: GENERIC });
   });
 
+  it('adds no second period to a 400 that already ends with one', async () => {
+    createEvent.mockRejectedValue(new BadRequestException('The city is too long.'));
+    expect(await run('apply_draft', sealEvent())).toEqual({
+      isError: true,
+      text: 'MyClash cannot create this Event: The city is too long.',
+    });
+  });
+
   it('refuses an expired confirmation and one for another person', async () => {
     const expired = sealEvent({}, Date.now() - CONFIRMATION_TTL_MS);
     expect(await run('apply_draft', expired)).toEqual({ isError: true, text: STALE });

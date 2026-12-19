@@ -9,6 +9,11 @@
  * bar of every Claude change, call R) and the one the Event goes to; the web address (the name's,
  * when none is given: `eventSlugFromName`); the create's own schema (`createEventSchema`); the
  * dates' order; the address free in all of MyClash (`eventSlugTaken`, ruling 1052).
+ *
+ * Two clubs of the person may fold to the same name: then the name picks neither, and the tool asks
+ * "Which club?" with their web addresses. The city takes 100 characters through Claude, not the
+ * create's 500 (`CHAT_CITY_MAX`): the sealed confirmation's cap is 4096 bytes, and in its JSON one
+ * character can take six. Do not raise it back to 500.
  */
 import { DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
 import {
@@ -97,9 +102,17 @@ function pickClub(clubs: Club[], named: string | undefined): Club | McpRefusal {
       ? clubs[0]!
       : { refusal: `Which club? You are an admin of ${names}.` };
   }
+  const bySlug = clubs.find((club) => club.slug === named.trim());
+  if (bySlug) return bySlug;
   const wanted = fold(named.trim());
-  const found = clubs.find((club) => club.slug === named.trim() || fold(club.name) === wanted);
-  return found ?? { refusal: `You are not an admin of a club "${named}". Yours: ${names}.` };
+  const found = clubs.filter((club) => fold(club.name) === wanted);
+  if (found.length > 1) {
+    const same = found.map((club) => `${club.name} (${club.slug})`).join(', ');
+    return {
+      refusal: `Which club? Several of yours have that name: ${same}. Give its web address.`,
+    };
+  }
+  return found[0] ?? { refusal: `You are not an admin of a club "${named}". Yours: ${names}.` };
 }
 
 type CreateFields = z.output<typeof createEventSchema>;
@@ -211,7 +224,7 @@ export function registerDraftEvent(server: McpServer, caller: McpCaller, deps: M
       description:
         'Draft a new Event in one of your clubs: its `name`, `startDate` and `endDate` ' +
         '(YYYY-MM-DD), and optionally `city`, `country` (two capital letters, e.g. FR), ' +
-        '`timezone` (an IANA name; default Europe/Paris) and `kind` (standard, club: unrated, or ' +
+        `\`timezone\` (an IANA name; default ${DEFAULT_EVENT_TIMEZONE}) and \`kind\` (standard, club: unrated, or ` +
         'test: hidden and unrated; default standard). `slug` is its web address (lowercase ' +
         'letters, digits and hyphens, unique in all of MyClash); none: made from the name. ' +
         '`club`, by name or web address, is needed when you are an admin of several clubs. ' +

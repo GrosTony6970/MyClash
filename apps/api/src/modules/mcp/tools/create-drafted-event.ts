@@ -13,6 +13,13 @@
  * is of the same club, made by this person, with the same name and dates. Anything else (another
  * club's Event, or one made in between by someone else) is the address refusal with its
  * suggestion, which names no other Event.
+ *
+ * Two races are accepted, and named here so nobody takes them for bugs:
+ * - An `'event'` confirmation is not single-use. If the new Event moves to another web address, or
+ *   is deleted, within the confirmation's ten minutes, a second apply with the same token finds
+ *   the address free and creates a second Event.
+ * - An Event renamed or re-dated between the yes and a replay is no longer "the same create": the
+ *   replay reads "address taken" about the person's own Event.
  */
 import { BadRequestException, ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { insertAuditLog } from '../../../common/audit-log';
@@ -98,7 +105,8 @@ async function createRefusal(
       : { refusal: String(body.message) };
   }
   if (error instanceof BadRequestException && !containsUuidShape(error.message)) {
-    return { refusal: `MyClash cannot create this Event: ${error.message}.` };
+    const end = error.message.endsWith('.') ? '' : '.';
+    return { refusal: `MyClash cannot create this Event: ${error.message}${end}` };
   }
   return null;
 }

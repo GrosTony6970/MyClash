@@ -147,6 +147,21 @@ describe('draft_event', () => {
     );
   });
 
+  it("asks which club when two of the person's clubs fold to the name, and takes the address", async () => {
+    const sud = { ...PARIS_HEMA, organization_id: id(13) };
+    world.members = [PARIS_HEMA, { ...sud, organizations: { name: 'Pâris Hema', slug: 'ph-sud' } }];
+    current = harness();
+    expect(await refusal({ ...LYON_OPEN_ARGS, club: 'paris hema' })).toBe(
+      'Which club? Several of yours have that name: Paris HEMA (paris-hema), Pâris Hema (ph-sud). ' +
+        'Give its web address.',
+    );
+    const { text } = await run({ ...LYON_OPEN_ARGS, club: 'ph-sud' });
+    const body = JSON.parse(text) as { confirmation: string };
+    expect(openConfirmation(key, body.confirmation, caller, Date.now(), 'event')?.orgId).toBe(
+      id(13),
+    );
+  });
+
   it('refuses a club the person is no admin of, and lists theirs', async () => {
     expect(await refusal({ ...LYON_OPEN_ARGS, club: 'Lille AMHE' })).toBe(
       'You are not an admin of a club "Lille AMHE". Yours: Salle Lyon.',
