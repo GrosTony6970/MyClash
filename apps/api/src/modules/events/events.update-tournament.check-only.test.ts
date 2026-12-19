@@ -7,7 +7,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import { restampUnstartedMatches } from '../phases/match-ruleset';
 import { writesTo } from '../../common/testing/supabase-chain';
-import { assertOrgRole, harness, ON_TF_1_0_0, refusal, type Row } from './rules-write.fixtures';
+import {
+  assertOrgRole,
+  expectedOf,
+  harness,
+  ON_TF_1_0_0,
+  refusal,
+  type Row,
+} from './rules-write.fixtures';
 
 vi.mock('../phases/match-ruleset', async (original) => ({
   ...(await original<typeof MatchRuleset>()),
@@ -66,6 +73,21 @@ describe('the settings save with checkOnly', () => {
       max_participants: 64,
       format_json: POOLS_ONLY,
     });
+  });
+
+  it('writes no audited save either: its checks run, its record and its write do not', async () => {
+    const running = stored('running');
+    const audit = {
+      justification: 'The referees asked for a lower cap.',
+      confirm: String(running['name']),
+      expected: expectedOf(running),
+    };
+    const capped = { rulesetConfig: { matchFormat: { pointCap: 9 } }, audit } as never;
+    const h = harness(running);
+
+    expect(await h.svc.updateTournament('t1', capped, 'u1', { checkOnly: true })).toBeNull();
+    expect(h.db.rpc).not.toHaveBeenCalled();
+    expect(writesTo(h.db, 'tournaments')).toEqual([]);
   });
 
   it('refuses an ended Tournament’s format as the save does: 409 tournament_completed', async () => {

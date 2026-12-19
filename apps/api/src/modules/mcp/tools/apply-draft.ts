@@ -42,20 +42,13 @@ const STALE: McpRefusal = {
 };
 
 /**
- * The conflicts that pass in their own words, with no id, at any time: the draft engine's three
- * (`event_changed` is an Event draft whose Event is not as shown, `event-actions.ts`), the
- * Publish button's status changed under a status draft (`event-status-switch.ts`), and a piste
- * name the Event has taken since the draft was shown (`lice_name_taken`, before the claim only,
- * `lice-actions.ts`), and a piste where a bout has been fought (`lice_has_started_bouts`, before
- * the claim or from the pistes' owner after it, `piste-bouts.ts`), and a Tournament's Publish or
- * Unpublish whose Tournament started or ended since (`tournament_status_changed`, before the claim
- * or from the owner after it, `event-status-switch.ts`). A Tournament settings draft (slice S5,
- * `tournament-settings-checks.ts`) passes the settings save's own refusals before the claim, and
- * after it the ones of its one update: a trigger's (`entrant-kind-refusal.ts`), a rules write
- * landing in between (`rules_changed_since_read`), an ended Tournament
- * (`tournament_completed`). Each after the claim refuses before any write. A Tournament delete
- * (`tournament-delete-action.ts`) whose Tournament started or ended (`tournament_started`), or has
- * a bout that started (`tournament_has_results`), before the claim or from the owner's 403 after it.
+ * The conflicts that pass in their own words, with no id, at any time, for any draft: the draft
+ * engine's three (`event_changed` is an Event draft whose Event is not as shown,
+ * `event-actions.ts`), the Publish button's status changed under a status draft
+ * (`event-status-switch.ts`), and a piste name the Event has taken since the draft was shown
+ * (`lice_name_taken`, before the claim only, `lice-actions.ts`), and a piste where a bout has been
+ * fought (`lice_has_started_bouts`, before the claim or from the pistes' owner after it,
+ * `piste-bouts.ts`).
  */
 const OUR_CONFLICTS = new Set([
   'draft_closed',
@@ -64,37 +57,56 @@ const OUR_CONFLICTS = new Set([
   'event_status_changed',
   'lice_name_taken',
   'lice_has_started_bouts',
-  'tournament_status_changed',
-  // A Tournament's settings (S5): the save's own refusals, and the triggers of its write.
-  'tournament_started_ruleset',
-  'tournament_completed',
-  'format_drops_phase',
-  'format_round_drawn',
-  'ranking_card_settled',
-  'rules_changed_since_read',
-  'entrant_kind_field',
-  'team_default_size_outside_rule',
-  'duels_on_individual',
-  'entrant_kind_settled',
-  'kind_locked_by_phase',
-  'format_below_rounds',
-  'swiss_with_pool_rounds',
-  'league_link_blocks_team',
-  // A Tournament's delete (S5): the owner's two rules.
-  'tournament_started',
-  'tournament_has_results',
 ]);
 
 /**
- * An allowed conflict in its own words. Some owners name their refusal `reason`, not `code`
- * (review M1): both are read. Only `message` passes, never the rest of the body.
+ * The conflicts a Tournament draft's own owner says (slice S5), passed only for a draft that holds
+ * that kind: another kind's owner saying the same code is not ours to pass. A Tournament's Publish
+ * or Unpublish whose Tournament started or ended since (`tournament_status_changed`, before the
+ * claim or from the owner after it, `event-status-switch.ts`). A settings draft
+ * (`tournament-settings-checks.ts`): the settings save's own refusals before the claim, and after
+ * it the ones of its one update, a trigger's (`entrant-kind-refusal.ts`), a rules write landing in
+ * between (`rules_changed_since_read`), an ended Tournament (`tournament_completed`); each after
+ * the claim refuses before any write. A delete (`tournament-delete-action.ts`) whose Tournament
+ * started or ended (`tournament_started`), or has a bout that started (`tournament_has_results`),
+ * before the claim or from the owner's 403 after it.
  */
-function ourConflict(error: unknown): McpRefusal | null {
+const TOURNAMENT_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['set_tournament_status', new Set(['tournament_status_changed'])],
+  [
+    'update_tournament',
+    new Set([
+      'tournament_started_ruleset',
+      'tournament_completed',
+      'format_drops_phase',
+      'format_round_drawn',
+      'ranking_card_settled',
+      'rules_changed_since_read',
+      'entrant_kind_field',
+      'team_default_size_outside_rule',
+      'duels_on_individual',
+      'entrant_kind_settled',
+      'kind_locked_by_phase',
+      'format_below_rounds',
+      'swiss_with_pool_rounds',
+      'league_link_blocks_team',
+    ]),
+  ],
+  ['delete_tournament', new Set(['tournament_started', 'tournament_has_results'])],
+]);
+
+/**
+ * An allowed conflict in its own words: one any draft passes, or one of a kind `kinds` holds (the
+ * draft's actions, as shown). Some owners name their refusal `reason`, not `code` (review M1): both
+ * are read. Only `message` passes, never the rest of the body.
+ */
+function ourConflict(error: unknown, kinds: readonly string[] = []): McpRefusal | null {
   if (!(error instanceof ConflictException)) return null;
   const body = error.getResponse() as { code?: unknown; reason?: unknown; message?: unknown };
-  return OUR_CONFLICTS.has(String(body.code ?? body.reason))
-    ? { refusal: String(body.message) }
-    : null;
+  const code = String(body.code ?? body.reason);
+  const ours =
+    OUR_CONFLICTS.has(code) || kinds.some((kind) => TOURNAMENT_CONFLICTS.get(kind)?.has(code));
+  return ours ? { refusal: String(body.message) } : null;
 }
 
 /** The admin bar's 403: the drafts and their Apply and Reject are for org admins and owners. */
@@ -116,12 +128,18 @@ const STOPPED: McpRefusal = {
 /**
  * The words of an Apply's refusal the person may read, or null: the caller then throws, and the
  * person gets the generic failure. `claimed`: the claim had landed when it was thrown (`STOPPED`).
- * Before it, a 400 is mostly one of the draft's own checks, but a schedule draft reaches owner code
- * there too (`assertPlacementsFit`), and an owner's words can name an id (`phases.service.ts`,
+ * `kinds`: the draft's actions as shown, none when its read failed. Before it, a 400 is mostly one
+ * of the draft's own checks, but a schedule draft reaches owner code there too
+ * (`assertPlacementsFit`), and an owner's words can name an id (`phases.service.ts`,
  * `registration-authz.ts`): a 400 passes only when its words hold no id.
  */
-function applyRefusal(error: unknown, event: McpEvent, claimed: boolean): McpRefusal | null {
-  const conflict = ourConflict(error);
+function applyRefusal(
+  error: unknown,
+  event: McpEvent,
+  claimed: boolean,
+  kinds: readonly string[],
+): McpRefusal | null {
+  const conflict = ourConflict(error, kinds);
   if (conflict) return conflict;
   if (claimed) {
     logFailure('apply_draft', error);
@@ -182,10 +200,12 @@ export async function applyDraft(
     const event = await openEvent(token, caller, deps);
     if (isRefusal(event)) return event;
     let claimed = false;
+    let kinds: string[] = [];
     try {
       // The draft's words, read before the Apply: an Apply that wrote is never answered as failed
       // because a read after it failed.
       const shown = await deps.assistant.getDraft(event.id, token.draftId, caller.userId);
+      kinds = shown.readable.map((action) => action.kind);
       await deps.assistant.applyDraft(event.id, token.draftId, caller.userId, {
         expectedUpdatedAt: token.updatedAt,
         auditExtra: { via: 'mcp', clientId: caller.clientId, clientName },
@@ -195,7 +215,7 @@ export async function applyDraft(
       });
       return { result: 'Done' as const, draft: shown.readable };
     } catch (error) {
-      const refusal = applyRefusal(error, event, claimed);
+      const refusal = applyRefusal(error, event, claimed, kinds);
       if (refusal) return refusal;
       throw error;
     }

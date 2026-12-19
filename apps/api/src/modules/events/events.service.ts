@@ -99,6 +99,7 @@ import {
 } from './tournament-config';
 import { deepMergeJson } from '../../common/deep-merge';
 import {
+  moveKeepsRules,
   nextOfMove,
   rulesSeedOf,
   settingsOfSave,
@@ -3336,9 +3337,11 @@ export class EventsService {
 
   /**
    * A Tournament's settings save. `checkOnly` (Claude's settings draft, slice S5, review M2) asks
-   * every check up to the write and stops there: no write, no follow-up, null answered. The
-   * refusals only a trigger makes (a kind settled by its entrants or phases, a format below its
-   * rounds, a League link) stay the write's: the caller asks them through their own reads.
+   * every check up to the write and stops there: no write, no follow-up, null answered. An
+   * audited save asked with it runs its checks too and writes no record (Claude's draft sends no
+   * audit; the stop is there so `checkOnly` never writes, whoever asks). The refusals only a
+   * trigger makes (a kind settled by its entrants or phases, a format below its rounds, a League
+   * link) stay the write's: the caller asks them through their own reads.
    */
   async updateTournament(
     tournamentId: string,
@@ -4096,6 +4099,14 @@ export class EventsService {
     );
     const changes = await scoringChangesOf(this.rulesHash(), row, appliedRow(row, next));
     return { next, diff, changes: changes.map((change) => ({ ...change, locked: true })) };
+  }
+
+  /**
+   * Whether a move of a Tournament's pair keeps its match rules, by the rule the save writes by
+   * (`moveKeepsRules`). Claude's settings draft says it before the save (`rulesReset`).
+   */
+  moveKeepsRules(fromCode: string, toCode: string, toVersion: string): boolean {
+    return moveKeepsRules(this.registry, { fromCode, toCode, toVersion });
   }
 
   /** What the move of a pair reads: the database and the built-in rulesets. */

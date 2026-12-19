@@ -42,7 +42,7 @@ describe("DraftActionsView, Claude's new Tournament with its settings", () => {
     expect(line('en', LONGSWORD)).toContain(
       'Create the Tournament Longsword Open — ruleset TF_v1, version 1.0.0, teams of 3, ' +
         'line-ups entered blind, format: Two pool rounds, then single elimination, Pools of 6, ' +
-        'bracket of 16, at most 48 entrants, a waiting list of 10, colour amber',
+        'bracket of 16, at most 48 entrants, a waiting list of 10, colour Amber',
     );
   });
 
@@ -51,6 +51,7 @@ describe("DraftActionsView, Claude's new Tournament with its settings", () => {
       'équipes de 3, compositions saisies à l&#x27;aveugle, format : Deux tours de poules',
     );
     expect(line('fr', LONGSWORD)).toContain('poules de 6, tableau de 16, 48 inscrits au plus');
+    expect(line('fr', LONGSWORD)).toContain('couleur Ambre');
   });
 
   it('names a format no card has by its parts', () => {

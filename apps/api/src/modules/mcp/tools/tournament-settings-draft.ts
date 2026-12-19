@@ -27,12 +27,12 @@ import {
 } from '@myclash/types/tournament-format';
 import { z } from 'zod';
 import { createTournamentSchema, MAX_TOURNAMENT_CAP } from '../../events/dto/events.dto';
-import { normalizeRulesetVersion } from '../../events/ruleset-row-projection';
 import { sameFormat } from '../../events/tournament-format';
 import { catalogWeaponName } from '../../fighters/weapon-catalog.util';
 import { rowActionFaults } from '../../organizer-ai-assistant/row-actions';
 import {
   readTournamentSettings,
+  settingsDto,
   settingsOf,
   tournamentSettingsAction,
   type SettingsField,
@@ -156,16 +156,13 @@ function changesOf(
 
 /**
  * The match rules go back to the new ruleset's on a move to another code, or to a club ruleset's
- * other version; a built-in's other version keeps them (the save's own rule, `nextOfMove`).
+ * other version; a built-in's other version keeps them (the save's own rule, `moveKeepsRules`).
  */
 function rulesResetOf(changes: Changes, row: SettingsRow, deps: McpToolDeps): boolean {
   if (changes.rulesetCode !== undefined) return true;
   if (changes.rulesetVersion === undefined) return false;
-  const code = row['ruleset_code'];
-  const version = normalizeRulesetVersion(String(changes.rulesetVersion));
-  return !deps.rulesets
-    .builtIns()
-    .some((r) => r.code === code && normalizeRulesetVersion(r.version) === version);
+  const code = String(row['ruleset_code'] ?? 'TF_v1');
+  return !deps.events.moveKeepsRules(code, code, String(changes.rulesetVersion));
 }
 
 /** The draft of `changes`, its words and every refusal; the gate and the Tournament are read. */
@@ -193,7 +190,10 @@ async function draftChanges(
   if (faults.length > 0) {
     return { refusal: `MyClash cannot use this draft: ${faults.join('; ').replace(/\.$/, '')}.` };
   }
-  const misfit = await settingsMisfit(db, deps.events, row, changes, caller.userId);
+  // The changes as Apply sends them, parsed by the save's schema (one shape); the faults above
+  // parsed them already, so the parse answers.
+  const dto = settingsDto(changes) as Record<string, unknown>;
+  const misfit = await settingsMisfit(db, deps.events, row, dto, caller.userId);
   if (misfit && 'conflict' in misfit) {
     return { refusal: `MyClash cannot make this change: ${misfit.conflict.message}` };
   }

@@ -1,6 +1,8 @@
 import { ForbiddenException } from '@nestjs/common';
 import { expect, vi } from 'vitest';
 import { mockSupabase, type SupabaseRow } from '../../../common/testing/supabase-chain';
+import { moveKeepsRules } from '../../events/ruleset-move-config';
+import { createRulesetRegistry } from '../../rulesets/ruleset-registry';
 import type { McpCaller } from '../mcp-server';
 import { confirmationKey, openConfirmation, sealConfirmation } from './write-confirmation';
 
@@ -75,6 +77,8 @@ export const world = {
   /** Longsword Open's Registrations and teams: what a bracket draft counts as still in. */
   registrations: [] as SupabaseRow[],
   teams: [] as SupabaseRow[],
+  /** The League links (`league_tournament_links`): a live one keeps a Tournament individual. */
+  leagueLinks: [] as SupabaseRow[],
   /** The scoring logins' pistes (`event_staff_lice_assignments`): what a piste delete counts. */
   staffLogins: [] as SupabaseRow[],
   /** The clubs' venues, their piste catalogues and the Events they are linked to (`link_venue`). */
@@ -215,6 +219,7 @@ export function resetWorld(): void {
     lices: [...LICES],
     registrations: [],
     teams: [],
+    leagueLinks: [],
     staffLogins: [],
     venues: [],
     venueLices: [],
@@ -266,6 +271,8 @@ const eventRows = () => [
   }),
 ];
 
+const REGISTRY = createRulesetRegistry();
+
 /** The double over `world`, and the deps a draft tool takes. */
 export function harness(confirmKey: Buffer | null = key) {
   const supabase = mockSupabase({
@@ -277,6 +284,7 @@ export function harness(confirmKey: Buffer | null = key) {
     lices: { rows: world.lices },
     registrations: { rows: world.registrations },
     teams: { rows: world.teams },
+    league_tournament_links: { rows: world.leagueLinks },
     event_staff_lice_assignments: { rows: world.staffLogins },
     venues: { rows: world.venues },
     venue_lices: { rows: world.venueLices },
@@ -299,8 +307,13 @@ export function harness(confirmKey: Buffer | null = key) {
       getDraft,
     },
     placement: { placeMatches },
-    events: { usableRulesetVersion, updateTournament },
-    rulesets: { builtIns: () => [{ code: 'TF_v1', version: '1.0.0' }] },
+    events: {
+      usableRulesetVersion,
+      updateTournament,
+      // The save's own rule over the real built-ins (every TF_v1 version, not only the latest).
+      moveKeepsRules: (fromCode: string, toCode: string, toVersion: string) =>
+        moveKeepsRules(REGISTRY, { fromCode, toCode, toVersion }),
+    },
     confirmKey,
   } as never;
   return { supabase, deps };

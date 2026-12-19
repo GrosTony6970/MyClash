@@ -94,7 +94,11 @@ export const ORGANIZER_CHAT_TOOLS: ToolDefinition[] = [
     parameters: obj(
       {
         name: S,
-        slug: S,
+        // Create Tournament's own rule (`createTournamentSchema`): the draft is refused otherwise.
+        slug: {
+          type: 'string',
+          description: 'The web address: lowercase letters, digits and hyphens (e.g. sabre-open).',
+        },
         weapon: S,
         rulesetCode: S,
         format: { type: 'string', enum: [...FORMAT_CARD_IDS] },

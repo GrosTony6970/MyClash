@@ -203,4 +203,21 @@ describe("the chat's new Tournament", () => {
       'Tournament format must be one of',
     );
   });
+
+  it('refuses a slug Create Tournament refuses, in its schema’s words (m-3)', async () => {
+    const db = seeded([]);
+
+    const draft = await service().createDraftFromAction(
+      EVENT,
+      'user-1',
+      [{ kind: 'create_tournament', name: 'Sabre Open', slug: 'Sabre Open' }],
+      { source: 'chat' },
+    );
+
+    expect(draft.status).toBe('failed');
+    expect(writesTo(db, DRAFTS)[0]?.row).toMatchObject({ status: 'failed' });
+    expect((draft.validationState as { errors: string[] }).errors.join('; ')).toContain(
+      'Slug must be lowercase letters, digits, and hyphens',
+    );
+  });
 });

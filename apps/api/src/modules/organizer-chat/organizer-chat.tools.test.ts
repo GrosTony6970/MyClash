@@ -32,6 +32,13 @@ describe('organizer-chat tools registry', () => {
     for (const name of WRITE_TOOL_NAMES) expect(isReadTool(name)).toBe(false);
   });
 
+  it('tells the model the slug rule Create Tournament holds (m-3)', () => {
+    const create = ORGANIZER_CHAT_TOOLS.find((tool) => tool.name === 'create_tournament')!;
+    const { slug } = (create.parameters as { properties: Record<string, { description?: string }> })
+      .properties;
+    expect(slug?.description).toContain('lowercase letters, digits and hyphens');
+  });
+
   it('every tool exposes a JSON-schema object for parameters', () => {
     for (const tool of ORGANIZER_CHAT_TOOLS) {
       expect((tool.parameters as { type?: string }).type).toBe('object');

@@ -6,6 +6,7 @@ import type {
   TournamentSettingsField,
 } from '@myclash/types';
 import type { Translator } from '@myclash/next-i18n/client';
+import { statusLabel } from '@myclash/ui';
 import { formatName } from '@/lib/format-card-words';
 
 type TournamentDraft = Extract<
@@ -123,8 +124,9 @@ const KIND_WORDS: Record<string, string> = {
 };
 
 /**
- * One stored setting's value in words: a format by its parts, a kind, or as stored. No value is a
- * dash; a value the API could not word is "(unknown)", never that dash.
+ * One stored setting's value in words: a format by its parts, a kind, a colour by its name (a
+ * colour the page has no word for as stored), or as stored. No value is a dash; a value the API
+ * could not word is "(unknown)", never that dash.
  */
 function settingValue(
   field: TournamentSettingsField,
@@ -137,6 +139,7 @@ function settingValue(
   }
   if (typeof value === 'object') return formatWords(value, t).join(', ');
   if (field === 'kind' && Object.hasOwn(KIND_WORDS, value)) return t(KIND_WORDS[value as string]!);
+  if (field === 'color') return statusLabel('color', String(value), t);
   return String(value);
 }
 
@@ -222,6 +225,8 @@ export function createSettingsParts(
     ...(maxWaitlist === undefined
       ? []
       : [t('organizer.aiAssistant.readable.maxWaitlist', { count: maxWaitlist })]),
-    ...(color ? [t('organizer.aiAssistant.readable.color', { color })] : []),
+    ...(color
+      ? [t('organizer.aiAssistant.readable.color', { color: statusLabel('color', color, t) })]
+      : []),
   ];
 }

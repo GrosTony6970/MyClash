@@ -216,7 +216,11 @@ async function settingsActionMisfit(
  * (`entrant_kind_settled`, `kind_locked_by_phase`, `format_below_rounds`, a League link's
  * `league_link_blocks_team`): nothing was written, and `apply_draft` passes it in its own words.
  * A Tournament deleted in between is the owner's 404, which `applyRowAction` words as "the Event
- * changed".
+ * changed". THE RACE, named and accepted: a Tournament that starts between Apply's last check and
+ * this update makes the save refuse a ruleset move with its 403 (the audited re-pin's), which
+ * `apply_draft` cannot tell from an owner that stopped part-way: Claude answers "part of it may
+ * have run" though nothing was written. The draft closes failed and the Tournament is as it was.
+ * The window runs from Apply's last read of the clock to the save's own.
  */
 export const UPDATE_TOURNAMENT: RowKind = {
   faults: settingsFaults,

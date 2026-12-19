@@ -67,6 +67,7 @@ const world = (drafts: SupabaseRow[], tournaments: TableSeed, tables = {}) =>
       registrations: { rows: [] },
       teams: { rows: [] },
       phases: { rows: [] },
+      league_tournament_links: { rows: [] },
       ...tables,
     },
     drafts,
@@ -268,6 +269,15 @@ describe('the Apply of a Tournament settings draft', () => {
       'Pools',
       { phases: { rows: [{ id: 'p1', tournament_id: TOURNAMENT_1, type: 'pool', round: 1 }] } },
       'kind_locked_by_phase',
+    ],
+    [
+      'a League link asked for',
+      {
+        league_tournament_links: {
+          rows: [{ id: 'l1', tournament_id: TOURNAMENT_1, status: 'requested' }],
+        },
+      },
+      'league_link_blocks_team',
     ],
   ])(
     'refuses a change of kind once it has %s, as its trigger would',

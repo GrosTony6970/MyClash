@@ -23,6 +23,7 @@ import {
   key,
   ORG,
   resetWorld,
+  savedDraft,
   sealDraft,
   SHOWN,
   world,
@@ -61,6 +62,9 @@ async function said(tool: Tool, token: string): Promise<string> {
 const engine = { apply_draft: engineApply, reject_draft: engineReject };
 
 const conflict = (code: string, message: string) => new ConflictException({ code, message });
+
+/** The draft as shown holds one action of `kind`. */
+const shownAs = (kind: string) => getDraft.mockResolvedValue(savedDraft({ readable: [{ kind }] }));
 
 /** The engine's Apply claims the draft, then an owner throws `error`. */
 function failsAfterClaim(error: unknown) {
@@ -224,6 +228,7 @@ describe('apply_draft refuses', () => {
   // S5: a Tournament's Publish refuses before it writes too, before the claim or at the owner.
   it('a Tournament status draft whose Tournament started, in the owner’s words', async () => {
     const message = 'This Tournament is running now: it cannot be published from here.';
+    shownAs('set_tournament_status');
     failsAfterClaim(conflict('tournament_status_changed', message));
     expect(await said('apply_draft', sealDraft())).toBe(message);
   });
@@ -240,6 +245,7 @@ describe('apply_draft refuses', () => {
   ])(
     'a settings draft whose write %s refused after the claim, in its words',
     async (reason, message) => {
+      shownAs('update_tournament');
       failsAfterClaim(new ConflictException({ reason, message }));
       expect(await said('apply_draft', sealDraft())).toBe(message);
     },
@@ -255,6 +261,7 @@ describe('apply_draft refuses', () => {
     'duels_on_individual',
     'swiss_with_pool_rounds',
   ])('a settings draft the save refuses with %s before the claim, in its words', async (code) => {
+    shownAs('update_tournament');
     engineApply.mockRejectedValue(conflict(code, `Refused: ${code}.`));
     expect(await said('apply_draft', sealDraft())).toBe(`Refused: ${code}.`);
   });
@@ -270,14 +277,30 @@ describe('apply_draft refuses', () => {
   ])(
     'a Tournament delete refused with %s %s the claim, in its words',
     async (code, _when, fail) => {
+      shownAs('delete_tournament');
       fail(conflict(code, `Refused: ${code}.`));
       expect(await said('apply_draft', sealDraft())).toBe(`Refused: ${code}.`);
     },
   );
 
+  // A Tournament code passes only for a draft of the kind whose owner says it.
+  it.each([
+    ['generate_pools', 'format_drops_phase', failsBeforeClaim, GENERIC],
+    ['generate_pools', 'tournament_status_changed', failsBeforeClaim, GENERIC],
+    ['update_tournament', 'tournament_has_results', failsBeforeClaim, GENERIC],
+    ['delete_tournament', 'entrant_kind_settled', failsAfterClaim, STOPPED],
+  ])('a draft of %s whose owner says %s, never in those words', async (kind, code, fail, words) => {
+    const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    shownAs(kind);
+    fail(conflict(code, `Refused: ${code}.`));
+    expect(await said('apply_draft', sealDraft())).toBe(words);
+    logged.mockRestore();
+  });
+
   // Review M1: some owners name their 409 `reason`, not `code`; only its message passes.
   it('an allowed conflict named by its reason, with its message only', async () => {
     const message = 'This Tournament is completed now: it cannot be set back to draft from here.';
+    shownAs('set_tournament_status');
     const body = { reason: 'tournament_status_changed', message, phaseId: id(77) };
     engineApply.mockRejectedValue(new ConflictException(body));
     const words = await said('apply_draft', sealDraft());

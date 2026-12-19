@@ -9348,7 +9348,10 @@ edit of the actions, parses it with `createTournamentSchema` and `assertFitsKind
 passes what that parse answers. Review M6: only a draft whose `source` is `mcp` is read for the
 whole set; a draft of the chat or the form is read for its five fields (name, slug, weapon,
 ruleset, a card), so a stray cap its model wrote is neither applied nor shown, and a whole format
-there is refused. The chat's `ACTION_CONTRACT` is a subset, and says so. The words say every
+there is refused. The chat's `ACTION_CONTRACT` is a subset, and says so. Since S5b the in-app
+chat's drafts are checked against Create Tournament's schema too (a slug "Sabre Open" saves the
+draft failed, in the schema's words); the chat's `create_tournament` tool tells its model the slug
+rule (`organizer-chat.tools.ts`). The words say every
 setting (`tournament-namers.ts`; the format by its parts and sizes, `FormatInfo`), and the page
 says them in EN and FR (`tournament-draft-parts.ts`).
 
@@ -9372,12 +9375,15 @@ of what follows. A setting already as asked is no change (a format by the save's
   (`clockLocks(tournamentClockOf(…))`): 409 `tournament_started_ruleset`, so the save's 403
   never reaches the person (review M3). The refusals only a trigger makes are asked through the
   owner's reads: a change of kind once it holds an entrant (`countTournamentEntrants`) or has a
-  phase, and a format of fewer pool rounds than exist (each the trigger's own 409,
-  `kindTriggerRefusal`). A League link that blocks a switch to team stays the write's.
+  phase, a switch to team while a League link is requested or approved (0288's
+  `league_link_blocks_team`, read by the trigger's own rule), and a format of fewer pool rounds
+  than exist (each the trigger's own 409, `kindTriggerRefusal`).
 - **The owner's refusals keep their code and words (review M1).** A 409 or a coded 400 of the
   save is `{ conflict: { code: code ?? reason, message } }`, never the rest of its body (a
   `phaseId`); an uncoded 400 (a ruleset or a weapon retired since) and a 404 are "not as shown".
-  `apply_draft` passes each by its code (`OUR_CONFLICTS`); the page words them as the settings
+  `apply_draft` passes each by its code, for a draft that holds `update_tournament` only
+  (`TOURNAMENT_CONFLICTS`: each Tournament kind's codes pass for that kind; another kind's owner
+  saying one is the generic failure); the page words them as the settings
   screen does (`kindRefusal`, which also reads the trigger codes by `code`; `rulesChangeRefusal`),
   and `tournament_started_ruleset` with its own words (EN, FR).
 - **Before the claim**, the Tournament gone, another Event's, renamed, or any changed setting
@@ -9389,7 +9395,8 @@ of what follows. A setting already as asked is no change (a format by the save's
   the waiting list and a format a team cannot run; to individual, the team size, line-up, team
   rules, seat weapons and Armoury), that the match rules go back to the new ruleset's on a move
   to another code or to a club ruleset's other version (`rulesReset`; a built-in's other version
-  keeps them, `nextOfMove`), and that a format change may end the Tournament (`mayEnd`: its
+  keeps them, any registered version, by the save's own predicate `moveKeepsRules` through
+  `EventsService.moveKeepsRules`), and that a format change may end the Tournament (`mayEnd`: its
   ending dropped while the phase of its new last part exists, ruling 81; whether that part is
   over is the save's own follow-up). A change that drops a phase the Tournament has is refused
   (`format_drops_phase`).
@@ -9408,7 +9415,7 @@ registrations (every status, the waiting list and the withdrawn too), its teams 
   (`tournamentDeleteRefusal`, `hasRecordedResults`), which the owner, the tool and Apply before its
   claim ask. The tool refuses in words; before the claim Apply refuses with 409s of ours,
   `tournament_started` and `tournament_has_results` (no id), which `apply_draft` passes
-  (`OUR_CONFLICTS`) and the page words in EN and FR (`applyFailureMessage`). The owner's own 403
+  (`TOURNAMENT_CONFLICTS`, for a delete draft only) and the page words in EN and FR (`applyFailureMessage`). The owner's own 403
   would read as the admin bar's "only admins" (`adminRefusal`).
 - **As shown.** Before the claim, the Tournament gone, another Event's, renamed, or any of the
   three counts changed since it was drafted is `event_changed`. After the claim any misfit is

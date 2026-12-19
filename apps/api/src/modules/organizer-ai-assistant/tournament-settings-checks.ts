@@ -9,8 +9,9 @@
  *    409 `tournament_started_ruleset`, which the page words.
  * 2. The refusals only a trigger makes, asked through the owner's reads: a change of kind once the
  *    Tournament holds an entrant (`countTournamentEntrants`) or has Pools or a bracket (its
- *    phases), and a format of fewer pool rounds than exist (its Pool phases). Each is the trigger's
- *    own 409 (`kindTriggerRefusal`). A League link that blocks a switch to team stays the write's.
+ *    phases), a switch to team while a League link is requested or approved (0288's
+ *    `league_link_blocks_team`, read here as its trigger reads it), and a format of fewer pool
+ *    rounds than exist (its Pool phases). Each is the trigger's own 409 (`kindTriggerRefusal`).
  * 3. The settings save itself with `checkOnly` (`updateTournament`): every check up to its write.
  *    Its refusals keep their code (`code`, else `reason`, review M1) and their sentence, nothing
  *    else of the body (a `phaseId` never passes). A Tournament gone is "not as shown"; a refusal
@@ -20,6 +21,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { clockLocks } from '@myclash/rulesets';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TournamentFormat } from '@myclash/types/tournament-format';
+import { databaseFailed } from '../../common/database-failed';
 import { kindTriggerRefusal } from '../../common/entrant-kind-refusal';
 import type { UpdateTournamentDto } from '../events/dto/events.dto';
 import type { EventsService } from '../events/events.service';
@@ -44,6 +46,18 @@ const asMisfit = (refused: ConflictException): RowMisfit => {
   return { conflict: { code: body.reason, message: body.message } };
 };
 
+/** Whether a League link keeps the Tournament individual: requested or approved (0288's rule). */
+async function hasLiveLeagueLink(db: SupabaseClient, tournamentId: string): Promise<boolean> {
+  const { data, error } = await db
+    .from('league_tournament_links')
+    .select('id')
+    .eq('tournament_id', tournamentId)
+    .in('status', ['requested', 'approved'])
+    .limit(1);
+  if (error) throw databaseFailed('the read of league_tournament_links', error);
+  return (data ?? []).length > 0;
+}
+
 /** The refusals only a trigger makes, asked through the owner's reads; null: none. */
 async function triggerMisfit(
   db: SupabaseClient,
@@ -57,6 +71,9 @@ async function triggerMisfit(
     }
     if ((await tournamentPhasesOf(db, row.id)).types.length > 0) {
       return asMisfit(kindTriggerRefusal('kind_locked_by_phase'));
+    }
+    if (kind === 'team' && (await hasLiveLeagueLink(db, row.id))) {
+      return asMisfit(kindTriggerRefusal('league_link_blocks_team'));
     }
   }
   const format = changes['format'] as TournamentFormat | undefined;

@@ -102,6 +102,16 @@ describe('draft_tournament_settings saves one draft', () => {
     );
   });
 
+  it('asks the save in the shape Apply sends: the changes as its schema parses them', async () => {
+    const cut = { goOn: 8, by: 'overall' as const };
+    const twoRounds = { ...POOLS_SINGLE, poolRounds: 2 as const, cuts: [cut] };
+    await run({ format: twoRounds as never }).result;
+    const parsed = { format: { ...twoRounds, cuts: [{ ...cut, tiers: null }] } };
+    expect(updateTournament).toHaveBeenCalledWith(TOURNAMENT, parsed, caller.userId, {
+      checkOnly: true,
+    });
+  });
+
   it('says what a change of kind clears that the Tournament holds', async () => {
     world.tournamentColumns = { max_waitlist: 10 };
     await run({ kind: 'team', teamSize: 3 }).result;
@@ -131,12 +141,23 @@ describe('draft_tournament_settings saves one draft', () => {
       rulesReset: true,
     });
 
+    // TF_v1 1.1.0 back to 1.0.0: a registered built-in version, not the latest, keeps them.
     createDraftFromAction.mockClear();
-    world.tournamentColumns = { ruleset_code: 'TF_v1', ruleset_version: '0.9.0' };
+    world.tournamentColumns = { ruleset_code: 'TF_v1', ruleset_version: '1.1.0' };
     await run({ rulesetVersion: '1.0' }).result;
     expect(savedAction()).toMatchObject({
       changes: { rulesetVersion: '1.0.0' },
       rulesReset: false,
+    });
+
+    // A club ruleset's other version is its content: the rules go back to it.
+    createDraftFromAction.mockClear();
+    usableRulesetVersion.mockResolvedValue('2.0.0');
+    world.tournamentColumns = { ruleset_code: 'custom_fal-1', ruleset_version: '1.0.0' };
+    await run({ rulesetVersion: '2' }).result;
+    expect(savedAction()).toMatchObject({
+      changes: { rulesetVersion: '2.0.0' },
+      rulesReset: true,
     });
   });
 
@@ -182,6 +203,34 @@ describe('draft_tournament_settings refuses, before any draft', () => {
     const answer = (await run({ kind: 'team' }).result) as { refusal: string };
     expect(answer.refusal).toContain(words);
     expect(updateTournament).not.toHaveBeenCalled();
+  });
+
+  it('a switch to team while a League link is asked or approved, as its trigger would (M2)', async () => {
+    world.leagueLinks = [
+      { id: id(60), tournament_id: id(21), status: 'approved' },
+      { id: id(61), tournament_id: TOURNAMENT, status: 'rejected' },
+    ];
+    await run({ kind: 'team' }).result;
+    expect(createDraftFromAction).toHaveBeenCalledTimes(1);
+
+    createDraftFromAction.mockClear();
+    updateTournament.mockClear();
+    world.leagueLinks.push({ id: id(62), tournament_id: TOURNAMENT, status: 'requested' });
+    const { h, result } = run({ kind: 'team' });
+    expect(await result).toEqual({
+      refusal:
+        'MyClash cannot make this change: Remove the League link first: League points belong to persons.',
+    });
+    expect(updateTournament).not.toHaveBeenCalled();
+    expect(createDraftFromAction).not.toHaveBeenCalled();
+    // The trigger's own rule: this Tournament's links, requested or approved.
+    expect(selectsFor(h.supabase.from, 'league_tournament_links')).toEqual(['id']);
+    expect(filtersFor(h.supabase.from, 'league_tournament_links', 'eq')).toEqual([
+      ['tournament_id', TOURNAMENT],
+    ]);
+    expect(filtersFor(h.supabase.from, 'league_tournament_links', 'in')).toEqual([
+      ['status', ['requested', 'approved']],
+    ]);
   });
 
   it('a format of fewer pool rounds than exist, as its trigger would', async () => {

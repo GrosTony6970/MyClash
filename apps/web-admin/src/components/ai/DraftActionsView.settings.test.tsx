@@ -35,6 +35,7 @@ const SETTINGS: ReadableDraftAction = {
       },
       after: { unknown: true },
     },
+    { field: 'color', before: 'teal', after: 'mauve' },
   ],
   clears: ['waitlist'],
   rulesReset: true,
@@ -59,6 +60,8 @@ describe("DraftActionsView, Claude's Tournament settings drafts", () => {
     const words = line('fr', SETTINGS);
     expect(words).toContain('Modifier les réglages de Longsword Open');
     expect(words).toContain('inscrits : combattants individuels → équipes');
+    // A colour by its name; one the page has no word for, as stored.
+    expect(words).toContain('couleur : Bleu canard → mauve');
     expect(words).toContain('cela efface la liste d&#x27;attente');
     expect(words).toContain('si sa dernière partie est terminée, ce changement termine le tournoi');
   });

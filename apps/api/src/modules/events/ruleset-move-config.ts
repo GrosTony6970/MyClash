@@ -170,6 +170,19 @@ function keepsStored(move: Pick<RulesetMove, 'fromCode' | 'toCode' | 'builtIn'>)
 }
 
 /**
+ * Whether a move of a Tournament's pair keeps its match rules (`keepsStored`): the target is a
+ * registered built-in version (any, not only the latest) of the same code. `nextOfMove` writes by
+ * this rule; Claude's settings draft says it before the save (`EventsService.moveKeepsRules`).
+ */
+export function moveKeepsRules(
+  registry: RulesetRegistry,
+  move: Pick<MoveRequest, 'fromCode' | 'toCode' | 'toVersion'>,
+): boolean {
+  const builtIn = isSystemRuleset(registry, move.toCode, move.toVersion);
+  return keepsStored({ ...move, builtIn });
+}
+
+/**
  * The settings a move starts from, before the caller's patch (`settingsOfSeed` puts it on). On a
  * built-in's other version the stored keys win and the defaults fill what the row lacks, except the
  * swap rule: its absence from a stored match format means "no rule" (call 3), so the defaults' rule
