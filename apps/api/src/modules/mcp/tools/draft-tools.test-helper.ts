@@ -57,7 +57,7 @@ export const world = {
   eventStatus: 'published',
   timezone: 'Europe/Paris',
   /** FAL 2026's kind, photo mode and first publish (the Event settings and status drafts, S3). */
-  eventKind: 'real',
+  eventKind: 'standard',
   photoMode: 'off',
   firstPublishedAt: null as string | null,
   /** Longsword Open's `entrant_kind`; the other Event's Tournament is individual. */
@@ -94,7 +94,7 @@ const tournamentRow = (over: SupabaseRow): SupabaseRow => ({
   name: 'Longsword Open',
   status: 'published',
   entrant_kind: 'individual',
-  events: { id: EVENT, status: 'published', organization_id: ORG, event_kind: 'real' },
+  events: { id: EVENT, status: 'published', organization_id: ORG, event_kind: 'standard' },
   ...over,
 });
 
@@ -190,7 +190,7 @@ export function resetWorld(): void {
     readOnly: false,
     eventStatus: 'published',
     timezone: 'Europe/Paris',
-    eventKind: 'real',
+    eventKind: 'standard',
     photoMode: 'off',
     firstPublishedAt: null,
     entrantKind: 'individual',
