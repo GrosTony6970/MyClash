@@ -5,7 +5,7 @@ import { getAllPending, getRejected } from '../offline/outbox';
 import { computeHeartbeatMetrics } from '../offline/heartbeat';
 import { getDeviceId } from '../offline/device-id';
 import { summariseQuarantine } from '../offline/quarantine-report';
-import { shouldKeepBeating } from './heartbeat-continuation';
+import { heardBeat } from './heartbeat-continuation';
 import { noteOtherTablets, onOpenPisteChange, openPisteId } from '../offline/open-piste';
 
 const HEARTBEAT_MS = 20_000;
@@ -36,7 +36,8 @@ async function collectHeartbeatPayload(liceId: string | null): Promise<Record<st
 }
 
 /**
- * One check-in. False on a signed-out answer: the loop stops (`shouldKeepBeating`).
+ * One check-in. False on a signed-out answer: the loop stops (`shouldKeepBeating`). A 401 also
+ * notes the pad's caller refused (`heardBeat`, ruling 1051).
  *
  * The piste is read once, before the send: its answer is filed under it
  * (`noteOtherTablets`), even when the referee opened another meanwhile.
@@ -56,7 +57,7 @@ async function checkIn(cancelled: () => boolean): Promise<boolean> {
     const others = answer?.otherTablets;
     noteOtherTablets(liceId, typeof others === 'number' ? others : 0);
   }
-  return shouldKeepBeating(res.status);
+  return heardBeat(res.status);
 }
 
 /**

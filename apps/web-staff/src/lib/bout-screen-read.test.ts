@@ -7,13 +7,18 @@
  * read "gone", and deleted its copy of the bout, the clock's run, and the blind Order she was
  * entering, which is in no queue. She signs in again: the bout is there, her Order is not.
  *
- * Now a 404 is "gone" only while the server has not refused the tablet's caller, and a read that
- * lands after the screen left acts on nothing.
+ * Now a 404 is "gone" only while the server has not refused the tablet's caller and confirms its
+ * staff session live, and a read that lands after the screen left acts on nothing.
  */
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MatchInfo } from '../components/MatchView';
-import { noteCallerTaken, tellCallerRefusal, tellSessionEnded } from '../offline/caller-refusal';
+import {
+  isCallerRefused,
+  noteCallerTaken,
+  tellCallerRefusal,
+  tellSessionEnded,
+} from '../offline/caller-refusal';
 import { db } from '../offline/db';
 import { keepBout, keptBout } from '../offline/kept-bout';
 import { ordersDraftKey } from '../offline/orders-draft';
@@ -38,8 +43,15 @@ const BOUT: MatchInfo = {
   eventOver: false,
 };
 
-/** The server: a hit is answered `post`; the bout and its summary are unknown (404). */
-function serverAnswering(post: { status: number; body: unknown }) {
+/** What the staff session route (`/staff-auth/me`) answers, or no answer at all. */
+type SessionAnswer = { status: number; body: unknown } | 'no answer';
+const LIVE: SessionAnswer = { status: 200, body: { type: 'staff', account: { role: 'scorer' } } };
+
+/**
+ * The server: a hit is answered `post`; the bout and its summary are unknown (404); the staff
+ * session route answers `session`.
+ */
+function serverAnswering(post: { status: number; body: unknown }, session = LIVE) {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: { method?: string }) => {
@@ -47,6 +59,10 @@ function serverAnswering(post: { status: number; body: unknown }) {
         Promise.resolve(new Response(JSON.stringify(body), { status }));
       if ((init?.method ?? 'GET') !== 'GET') return answer(post.status, post.body);
       if (/\/matches\/m1(\/summary)?$/.test(url)) return answer(404, { detail: 'Not found' });
+      if (url.endsWith('/api/v1/staff-auth/me')) {
+        if (session === 'no answer') return Promise.reject(new TypeError('Failed to fetch'));
+        return answer(session.status, session.body);
+      }
       return answer(200, []);
     }),
   );
@@ -167,6 +183,66 @@ describe('the bout screen reads a 404 with a live session', () => {
     expect(await held()).toEqual(ALL_HELD);
     expect(screen.setShown).not.toHaveBeenCalled();
     expect(screen.setLoading).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Anna's PIN was reset while her tablet sent nothing (between two bouts). She taps Refresh: the
+ * server was never asked to refuse her, so the pad asks whether her session is live first.
+ */
+describe('an idle pad reads a 404', () => {
+  const sessionAsked = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => String(url) === `${API_URL}/api/v1/staff-auth/me`);
+
+  it('keeps the copy, the run and the Orders draft when the session route answers 401', async () => {
+    serverAnswering({ status: 200, body: {} }, { status: 401, body: { detail: 'Unauthorized' } });
+    const screen = screenOf();
+
+    await readBoutOntoScreen(API_URL, 'm1', screen);
+
+    expect(sessionAsked()).toEqual([
+      [`${API_URL}/api/v1/staff-auth/me`, { credentials: 'include' }],
+    ]);
+    expect(await held()).toEqual(ALL_HELD);
+    expect(screen.setShown).toHaveBeenCalledWith(null);
+    // Refused: the next 404 does not ask again.
+    expect(isCallerRefused()).toBe(true);
+  });
+
+  it('keeps them when the account was disabled (403)', async () => {
+    const disabled = { status: 403, body: { detail: 'x', code: 'staff_account_disabled' } };
+    serverAnswering({ status: 200, body: {} }, disabled);
+
+    await readBoutOntoScreen(API_URL, 'm1', screenOf());
+
+    expect(await held()).toEqual(ALL_HELD);
+    expect(isCallerRefused()).toBe(true);
+  });
+
+  it('forgets them when the session route answers 200 with her staff session', async () => {
+    serverAnswering({ status: 200, body: {} });
+
+    await readBoutOntoScreen(API_URL, 'm1', screenOf());
+
+    expect(sessionAsked()).toHaveLength(1);
+    expect(await held()).toEqual(NONE_HELD);
+    expect(isCallerRefused()).toBe(false);
+  });
+
+  it.each([
+    ['the session route gets no answer (the network dropped)', 'no answer' as const],
+    ['the service worker answers for a dead network', { status: 503, body: { code: 'offline' } }],
+    ['the server fails', { status: 500, body: { detail: 'Internal server error' } }],
+    ['a hall’s sign-in page answers 200', { status: 200, body: '<html>wifi</html>' }],
+  ])('keeps them when %s, and notes no refusal', async (_name, session) => {
+    serverAnswering({ status: 200, body: {} }, session);
+
+    await readBoutOntoScreen(API_URL, 'm1', screenOf());
+
+    expect(await held()).toEqual(ALL_HELD);
+    expect(isCallerRefused()).toBe(false);
   });
 });
 

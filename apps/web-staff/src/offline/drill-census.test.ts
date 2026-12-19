@@ -86,6 +86,8 @@ const EXPECTED: Record<string, string> = {
   // open: the reads of a bout and of its lists.
   'src/lib/bout-list-read.ts': 'fetchFn 1',
   'src/lib/bout-read.ts': 'fetchFn 2',
+  // open: is the staff session live, asked before a 404 reads a bout as gone (ruling 1051).
+  'src/lib/staff-session-live.ts': 'fetchFn 1',
   // open: the read of a whole piste, which the tablet keeps for a cut of the network.
   'src/lib/piste-read.ts': 'fetchFn 1',
   // open: the read of the next sequence, from the bout's hits, cards and protests.

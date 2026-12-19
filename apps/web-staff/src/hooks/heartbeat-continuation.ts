@@ -1,3 +1,5 @@
+import { noteCallerRefused } from '../offline/caller-refusal';
+
 /**
  * Should the tablet keep beating after this response?
  *
@@ -32,4 +34,14 @@
  */
 export function shouldKeepBeating(status: number): boolean {
   return status !== 401 && status !== 403;
+}
+
+/**
+ * A beat's answer, heard: a 401 says this tablet's staff session ended (a new PIN, ruling 1051),
+ * so the pad notes its caller refused (`noteCallerRefused`) and reads no 404 as "gone" until the
+ * server takes a send. The answer whether to keep beating is `shouldKeepBeating`'s.
+ */
+export function heardBeat(status: number): boolean {
+  if (status === 401) noteCallerRefused();
+  return shouldKeepBeating(status);
 }

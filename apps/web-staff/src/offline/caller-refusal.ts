@@ -21,10 +21,11 @@ export function callerRefusalOf(code: string | null | undefined): CallerRefusal 
 
 /**
  * The server's last word on this tablet's caller was a refusal: a 401, or a `CallerRefusal`, to a
- * queued hit or to a press sent at once (ruling 1051). The pad's reads are then a stranger's: the
- * public bout read hides a draft Event's bout from a stranger as if it were unknown, so its 404
- * says nothing about the bout (`readBout`). Cleared when the server takes a send; a sign-in loads
- * the pad again.
+ * queued hit or to a press sent at once, a 401 to the heartbeat (`heardBeat`), or a 401 or 403 of
+ * the staff session route (`staffSessionLive`) (ruling 1051). The pad's reads are then a
+ * stranger's: the public bout read hides a draft Event's bout from a stranger as if it were
+ * unknown, so its 404 says nothing about the bout (`readBout`). Cleared when the server takes a
+ * send; a sign-in loads the pad again.
  */
 let callerRefused = false;
 
@@ -33,7 +34,10 @@ export function isCallerRefused(): boolean {
   return callerRefused;
 }
 
-/** The sync engine's drain stopped on an answer about its caller (`waitForCaller`). */
+/**
+ * An answer about this tablet's caller: the sync engine's drain stopped on one (`waitForCaller`),
+ * the heartbeat met a 401, or the staff session route refused it.
+ */
 export function noteCallerRefused(): void {
   callerRefused = true;
 }

@@ -148,6 +148,8 @@ async function openBoutOnline(page: Page, lists: { hits?: unknown[]; cards?: unk
     if (path.endsWith('/protests')) return route.fulfill({ json: [] });
     if (path.endsWith('/clock')) return route.fulfill({ json: CLOCK });
     if (path.endsWith('/api/v1/me')) return route.fulfill({ json: { type: 'anonymous' } });
+    // A live PIN session: the pad asks it before a 404 reads as "gone" (ruling 1051).
+    if (path.endsWith('/staff-auth/me')) return route.fulfill({ json: { type: 'staff' } });
     return route.fulfill({ status: 404, json: {} });
   });
   await page.goto(`${PAD}/matches/${BOUT}`);

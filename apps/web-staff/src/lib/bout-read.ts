@@ -13,12 +13,14 @@
  * read (a hall's sign-in page in place of the API), are the same verdict.
  * Only a 404 says the bout is gone. Any other answer (a 500, a 502 while the
  * API restarts, a 429) is the server failing, and says nothing about the bout.
- * Nor does a 404 to a tablet whose caller the server just refused (ruling
- * 1051): the read is public, and it hides a draft Event's bout from a stranger
- * as if it were unknown. Read as gone, it deleted the tablet's copy and the
- * blind Order draft, which is in no queue.
+ * Nor does a 404 to a tablet whose caller the server refused (ruling 1051):
+ * the read is public, and it hides a draft Event's bout from a stranger as if
+ * it were unknown. Read as gone, it deleted the tablet's copy and the blind
+ * Order draft, which is in no queue. A tablet that sent nothing since its PIN
+ * was reset was never refused, so a 404 is "gone" only once the staff session
+ * is confirmed live (`staffSessionLive`).
  *
- * Pure but for the fetch and the caller's state it is given.
+ * Pure but for the fetches and the caller's state it is given.
  */
 import type { MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
 import type { BoutTeamAnswer, BoutTeamMember, DeclaredOrdersAnswer } from '@myclash/types/lineups';
@@ -26,6 +28,7 @@ import { matchWeaponsOf, seatWeaponsOf } from '@myclash/types/seat-weapons';
 import type { MatchInfo } from '../components/MatchView';
 import { isCallerRefused } from '../offline/caller-refusal';
 import { classifySyncFailure, type FailureBody } from '../offline/failure-kind';
+import { staffSessionLive } from './staff-session-live';
 
 /**
  * The rules a bout scores with, from its own copy of its rules (ruling K, 2026-10-18: the bout
@@ -49,9 +52,9 @@ export interface PadBoutRules {
 export type BoutRead =
   /** `labelled` is false when the summary did not land: the bout has no names. */
   | { kind: 'bout'; match: MatchInfo; labelled: boolean }
-  /** The server says there is no such bout, to a caller it has not refused. */
+  /** The server says there is no such bout, to a caller whose staff session it confirmed. */
   | { kind: 'gone' }
-  /** A fault of the server, or a 404 to a refused caller. Nothing is known about the bout. */
+  /** A fault of the server, or a 404 with no session confirmed. Nothing is known about the bout. */
   | { kind: 'failed' }
   /** No network: nothing is known about the bout. */
   | { kind: 'unreachable' };
@@ -137,8 +140,11 @@ export async function readBout(
     if (!rawRes.ok) {
       const body = (await rawRes.json().catch(() => null)) as FailureBody | null;
       if (classifySyncFailure(rawRes.status, body) === 'offline') return { kind: 'unreachable' };
-      // Asked when the answer lands: a refusal can meet a hit while the bout is read.
-      return { kind: rawRes.status === 404 && !callerRefused() ? 'gone' : 'failed' };
+      if (rawRes.status !== 404) return { kind: 'failed' };
+      // Asked when the answer lands: a refusal can meet a hit while the bout is read. Then the
+      // session is confirmed: a tablet that sent nothing since its PIN was reset was never refused.
+      if (callerRefused()) return { kind: 'failed' };
+      return { kind: (await staffSessionLive(apiUrl, fetchFn)) ? 'gone' : 'failed' };
     }
     const raw = (await rawRes.json()) as BoutRow;
     // Soft requirement: the summary is labels only. It can fail alone (a fault

@@ -1,6 +1,33 @@
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import { shouldKeepBeating } from './heartbeat-continuation';
+import { isCallerRefused, noteCallerTaken } from '../offline/caller-refusal';
+import { heardBeat, shouldKeepBeating } from './heartbeat-continuation';
+
+/**
+ * Anna's PIN was reset between two bouts. Her tablet sends no hit, but it beats every 20 s: the
+ * beat's 401 is the first word that her session ended (ruling 1051). Heard, the pad reads no 404
+ * of a bout as "gone" (`readBout`).
+ */
+describe('heardBeat', () => {
+  beforeEach(() => noteCallerTaken());
+
+  it('notes the caller refused on a 401, and stops the beat', () => {
+    expect(heardBeat(401)).toBe(false);
+    expect(isCallerRefused()).toBe(true);
+  });
+
+  it.each([200, 403, 500, 503])('notes nothing on a %i', (status) => {
+    expect(heardBeat(status)).toBe(shouldKeepBeating(status));
+    expect(isCallerRefused()).toBe(false);
+  });
+
+  it('is what the beat hears (`useHeartbeat`, a hook no test can run)', () => {
+    const hook = readFileSync(join(__dirname, 'useHeartbeat.ts'), 'utf8');
+    expect(hook).toContain('return heardBeat(res.status);');
+  });
+});
 
 describe('shouldKeepBeating', () => {
   // THE REGRESSION. The hook never read the response, so a tablet on /login

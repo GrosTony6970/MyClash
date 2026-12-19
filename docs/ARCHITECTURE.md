@@ -3384,7 +3384,14 @@ bouts is where an official sees that entries still wait.
 > (`staffSessionVerdict`, `common/auth/identity.ts`): the staff routes and the insider reads (an
 > active staff session sees its draft or test Event, `isInsider`) both ask it, each on the one row
 > it reads, so a pad whose PIN was reset loses those reads at once too. A disabled account keeps its own 403
-> (`staff_account_disabled`), which leaves the pad on the bout screen with its bar. The
+> (`staff_account_disabled`), which leaves the pad on the bout screen with its bar. The bout read is
+> public, and to a stranger it hides a draft or test Event's bout with a 404, as for a bout that does
+> not exist. So a 404 is "gone" (the pad forgets its copy of the bout and the blind Order draft) only
+> after the session is confirmed: the pad asks `GET /staff-auth/me` first
+> (`src/lib/staff-session-live.ts`), and only its 200 with a staff session lets the copy go. A 401 or
+> 403 there, or a 401 to a hit, a press or the heartbeat, notes the caller refused
+> (`src/offline/caller-refusal.ts`), and no 404 reads as gone until the server takes a send. No
+> network or a server fault there is a failed read, which forgets nothing (ruling 1051). The
 > drain ends at the first 401 and every hit waits, in order. The pad sends nothing and says so: the
 > bout screen's bar names the ended session (`src/lib/sync-bar.ts`), and the sign-in screen, where
 > such a tablet lands and which has no bar, counts the hits the tablet holds
@@ -4348,7 +4355,8 @@ bouts is where an official sees that entries still wait.
   the day and time of the copy and both scores marked "not confirmed". The
   page asks the server again every 5 seconds. The server's bout replaces the
   copy on a screen mounted again, so the clock, the lists and the neighbours are
-  read as on a first open, and the queue is sent. Only a 404 removes a copy: a
+  read as on a first open, and the queue is sent. Only a 404 to a confirmed staff
+  session removes a copy (the 401 paragraph of §10.2): a
   server fault says nothing about the bout. A bout read without its names is
   not kept over a copy that has them. The lists of hits and cards are kept
   too, at each good read (`lib/bout-list-read.ts`): on a copy the timeline and

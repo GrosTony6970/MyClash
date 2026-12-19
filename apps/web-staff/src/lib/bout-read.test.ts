@@ -45,11 +45,12 @@ const SUMMARY = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-/** A fetch that answers the bout's row and its summary, and writes down what was asked. */
+/** Answers the bout's row, its summary and a live staff session; writes down what was asked. */
 function answering(row: () => Response | Promise<Response>, summary = () => json(SUMMARY)) {
   const asked: Array<{ url: string; credentials: unknown }> = [];
   const fetchFn = ((url: string, init?: RequestInit) => {
     asked.push({ url, credentials: init?.credentials });
+    if (url.endsWith('/staff-auth/me')) return Promise.resolve(json({ type: 'staff' }));
     return Promise.resolve(url.endsWith('/summary') ? summary() : row());
   }) as typeof fetch;
   return { asked, fetchFn };
