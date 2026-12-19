@@ -8990,7 +8990,7 @@ The rules:
   count's sentence and, through its refinement, each `formatIssues` rule in `RULE_MESSAGES`' words.
   With `team`, the team rule adds `TEAM_FORMAT_REFUSAL` (`events/tournament-kind.ts`), the sentence
   a save refuses with. The tool's input (`checkFormatInput`) is the schema's shape without the
-  refinement and without the bounds of its counts (`goOn` and `lower` 2 to 500, `seats` 1 to 500):
+  refinement and without the bounds of its counts (`goOn`, `lower`, `seats`; the save's schema owns their limits):
   a broken rule or a count out of bounds reaches the tool, which says it; a wrong type is the SDK's
   refusal, as for every tool. The schema says a count's bound in zod's own sentence, so the tool
   says it in words, the bound read off the issue ("The number who go on after a round is at least
