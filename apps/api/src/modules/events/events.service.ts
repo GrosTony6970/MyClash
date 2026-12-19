@@ -3339,8 +3339,10 @@ export class EventsService {
   /**
    * A Tournament's settings save. `checkOnly` (Claude's settings draft, slice S5, review M2) asks
    * every check up to the write and stops there: no write, no follow-up, null answered. An
-   * audited save asked with it runs its checks too and writes no record (Claude's draft sends no
-   * audit; the stop is there so `checkOnly` never writes, whoever asks). The refusals only a
+   * audited save asked with it runs its checks up to the record's write and writes no record:
+   * the "changes no rule" 400 and the Fighters' follow check come after the stop, so they are not
+   * asked (Claude's draft sends no audit; the stop is there so `checkOnly` never writes, whoever
+   * asks). The refusals only a
    * trigger makes (a kind settled by its entrants or phases, a format below its rounds, a League
    * link) stay the write's: the caller asks them through their own reads.
    */
@@ -4289,7 +4291,7 @@ export class EventsService {
       .from('tournaments')
       .delete()
       .eq('id', tournamentId)
-      .in('status', PLANNING_STATUSES)
+      .in('status', [...PLANNING_STATUSES])
       .select('id');
     if (error) throw databaseFailed('the write of tournaments', error);
     if ((deleted ?? []).length === 0) throw tournamentDeleteForbidden('tournament_started');

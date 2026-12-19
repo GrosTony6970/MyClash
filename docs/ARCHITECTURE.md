@@ -9024,7 +9024,8 @@ The races, named (`draft-gate.ts:11-18`):
   The fixed fields come last, so an extra field cannot overwrite them. The page passes no extra:
   its rows are as before.
 - **Refusals are an allow-list.** `draft_closed`, `schedule_collision`, `event_changed` (§28.5f),
-  the Publish buttons' `event_status_changed` and `tournament_status_changed` (§5.5), and `lice_name_taken` and `lice_has_started_bouts` (§28.5g) pass in their own words at any time, named by the body's `code` or its `reason` (review M1: only the message passes);
+  the Event Publish button's `event_status_changed` (§5.5), and `lice_name_taken` and `lice_has_started_bouts` (§28.5g) pass in their own words at any time, for any draft, named by the body's `code` or its `reason` (review M1: only the message passes);
+  a Tournament draft's own codes pass only for a draft of that kind (`TOURNAMENT_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, the delete's two rules for a delete (§28.5h);
   after the claim, each refuses before any write. The engine's `onClaimed` hook tells before the claim from after it.
   - Before the claim, a 400 passes ("MyClash cannot apply this draft: …") only when its words hold
     no uuid (`containsUuidShape`, `common/uuid-shape.ts`). It is mostly the draft's own check, but
@@ -9432,7 +9433,9 @@ registrations (every status, the waiting list and the withdrawn too), its teams 
   exchanges; closing it needs a trigger or a database function, not this slice. The race, named:
   a registration, a team or a bout that lands between Apply's count and the owner's delete is
   deleted with the Tournament, without a word; nothing counts again in between. A Tournament
-  deleted in between is the owner's 404, "the Event changed".
+  deleted in between is the owner's 404, "the Event changed"; one deleted between the owner's read
+  and its delete matches no row and answers the 403 `tournament_started` (no second read, by
+  choice).
 - **The words** (`readableDeleteTournament`, `tournament-namers.ts`; the page's
   `tournament-draft-parts.ts`): "Delete Sabre Open", then each count that is not 0, in its one or
   many words ("24 registrations are deleted with it", "1 team is deleted with it"; EN, FR).

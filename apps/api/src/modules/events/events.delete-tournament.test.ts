@@ -84,4 +84,16 @@ describe('the delete of a Tournament', () => {
       response: { code: 'tournament_started' },
     });
   });
+
+  it('refuses by the rule a status outside the planning list, before any write', async () => {
+    // A status the database might gain: the rule and the delete read the one list.
+    const { db, svc } = world('cancelled');
+
+    await expect(svc.deleteTournament('t1', 'u1')).rejects.toMatchObject({
+      status: 403,
+      response: { code: 'tournament_started' },
+    });
+    expect(queriedTables(db.from)).not.toContain('matches');
+    expect(writesTo(db, 'tournaments')).toEqual([]);
+  });
 });

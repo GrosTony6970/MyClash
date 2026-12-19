@@ -143,7 +143,9 @@ function ruleOf(error: unknown): TournamentDeleteRule | null {
  * closing it needs a trigger or a database function, not this slice. A Registration (or a team, or
  * a bout) that lands between Apply's count and the owner's delete is deleted with the Tournament,
  * without a word: the delete is one statement, and nothing counts again in between. A Tournament
- * deleted in between is the owner's 404, which `applyRowAction` words as "the Event changed".
+ * deleted in between is the owner's 404, which `applyRowAction` words as "the Event changed"; one
+ * deleted between the owner's read and its delete matches no row and answers the owner's 403
+ * `tournament_started` (no second read, by choice), said as our 409.
  */
 export const DELETE_TOURNAMENT: RowKind = {
   faults: deleteFaults,

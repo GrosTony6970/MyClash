@@ -14,10 +14,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 /** The rule a Tournament's delete is refused by. */
 export type TournamentDeleteRule = 'tournament_started' | 'tournament_has_results';
 
-const PAST_PLANNING = ['running', 'completed', 'archived'];
-
-/** The statuses a Tournament is deleted from: the owner's delete is conditional on them. */
-export const PLANNING_STATUSES = ['draft', 'published'];
+/**
+ * The statuses a Tournament is deleted from: the ONE list. The rule refuses any other status as
+ * past planning, and the owner's delete is conditional on this list, so no status can pass the
+ * rule and then match no row.
+ */
+export const PLANNING_STATUSES: readonly string[] = ['draft', 'published'] as const;
 
 /** The owner's words of each rule; the Tournaments page shows them. */
 const OWNER_WORDS: Record<TournamentDeleteRule, string> = {
@@ -65,6 +67,6 @@ export async function tournamentDeleteRefusal(
   db: SupabaseClient,
   tournament: { id: string; status: string },
 ): Promise<TournamentDeleteRule | null> {
-  if (PAST_PLANNING.includes(tournament.status)) return 'tournament_started';
+  if (!PLANNING_STATUSES.includes(tournament.status)) return 'tournament_started';
   return (await hasRecordedResults(db, [tournament.id])) ? 'tournament_has_results' : null;
 }
