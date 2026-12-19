@@ -13,13 +13,18 @@
  * read (a hall's sign-in page in place of the API), are the same verdict.
  * Only a 404 says the bout is gone. Any other answer (a 500, a 502 while the
  * API restarts, a 429) is the server failing, and says nothing about the bout.
+ * Nor does a 404 to a tablet whose caller the server just refused (ruling
+ * 1051): the read is public, and it hides a draft Event's bout from a stranger
+ * as if it were unknown. Read as gone, it deleted the tablet's copy and the
+ * blind Order draft, which is in no queue.
  *
- * Pure but for the fetch it is given.
+ * Pure but for the fetch and the caller's state it is given.
  */
 import type { MatchFormatConfig, TournamentScoringConfig } from '@myclash/types';
 import type { BoutTeamAnswer, BoutTeamMember, DeclaredOrdersAnswer } from '@myclash/types/lineups';
 import { matchWeaponsOf, seatWeaponsOf } from '@myclash/types/seat-weapons';
 import type { MatchInfo } from '../components/MatchView';
+import { isCallerRefused } from '../offline/caller-refusal';
 import { classifySyncFailure, type FailureBody } from '../offline/failure-kind';
 
 /**
@@ -44,9 +49,9 @@ export interface PadBoutRules {
 export type BoutRead =
   /** `labelled` is false when the summary did not land: the bout has no names. */
   | { kind: 'bout'; match: MatchInfo; labelled: boolean }
-  /** The server says there is no such bout. */
+  /** The server says there is no such bout, to a caller it has not refused. */
   | { kind: 'gone' }
-  /** The server answered with a fault. Nothing is known about the bout. */
+  /** A fault of the server, or a 404 to a refused caller. Nothing is known about the bout. */
   | { kind: 'failed' }
   /** No network: nothing is known about the bout. */
   | { kind: 'unreachable' };
@@ -122,6 +127,7 @@ export async function readBout(
   apiUrl: string,
   matchId: string,
   fetchFn: typeof fetch = fetch,
+  callerRefused: () => boolean = isCallerRefused,
 ): Promise<BoutRead> {
   try {
     const [rawRes, summaryRes] = await Promise.all([
@@ -131,7 +137,8 @@ export async function readBout(
     if (!rawRes.ok) {
       const body = (await rawRes.json().catch(() => null)) as FailureBody | null;
       if (classifySyncFailure(rawRes.status, body) === 'offline') return { kind: 'unreachable' };
-      return { kind: rawRes.status === 404 ? 'gone' : 'failed' };
+      // Asked when the answer lands: a refusal can meet a hit while the bout is read.
+      return { kind: rawRes.status === 404 && !callerRefused() ? 'gone' : 'failed' };
     }
     const raw = (await rawRes.json()) as BoutRow;
     // Soft requirement: the summary is labels only. It can fail alone (a fault

@@ -778,7 +778,7 @@
     "apps/web-staff/app/lices/[liceId]/_components/PoolsDisclosure.tsx:112",
     "apps/web-staff/app/lices/[liceId]/page.tsx:108",
     "apps/web-staff/app/lices/page.tsx:45",
-    "apps/web-staff/app/matches/[matchId]/page.tsx:38",
+    "apps/web-staff/app/matches/[matchId]/page.tsx:37",
     "apps/web-staff/src/components/ForfeitPanel.tsx:37",
     "apps/web-staff/src/components/MatchClock.tsx:51",
     "apps/web-staff/src/components/MatchCorrectionsDrawer.tsx:90",

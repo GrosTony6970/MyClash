@@ -21,31 +21,44 @@ import { describe, expect, it } from 'vitest';
 
 const read = (...path: string[]) => readFileSync(join(__dirname, '..', ...path), 'utf8');
 const page = read('..', 'app', 'matches', '[matchId]', 'page.tsx');
+/** The page's one read of the bout (ruling 1051 moved it out of the page). */
+const flow = read('lib', 'bout-screen-read.ts');
 const view = read('components', 'MatchView.tsx');
 
 describe('the page’s read of the bout', () => {
   it('marks a read that met no network, and clears no bout for it', () => {
+    expect(flow).toContain("if (answer.kind === 'unreachable') showTabletCopy(screen, held);");
+    expect(flow).toMatch(
+      /screen\.setUnreachable\(true\);\s+if \(held && screen\.noLaterShown\(\)\) \{\s+screen\.setShown\(\(now\) => now \?\? \{ \.\.\.held, rulesChanged: false \}\);\s+\}\s+screen\.setLoading\(false\);\s+\}/,
+    );
+    expect(page).toContain('noLaterShown: () => read >= boutReads.current.shown,');
+  });
+
+  // Ruling 1051: a read still on its way when the screen leaves acts on nothing
+  // (`bout-screen-read.test.ts`). The page says it left at its unmount, not at each new read.
+  it('tells the read when the screen has left', () => {
+    expect(page).toContain('left: () => !mounted.current,');
     expect(page).toMatch(
-      /if \(answer\.kind === 'unreachable'\) \{\s+setUnreachable\(true\);\s+const kept = await keptBout\(matchId\)\.catch\(\(\) => null\);\s+if \(kept && read >= boutReads\.current\.shown\) \{\s+setShown\(\(now\) => now \?\? \{ \.\.\.kept, rulesChanged: false \}\);\s+\}\s+setLoading\(false\);\s+return;\s+\}/,
+      /mounted\.current = true;\s+return \(\) => \{\s+mounted\.current = false;\s+\};\s+\}, \[\]\);/,
     );
   });
 
   it('opens the tablet’s copy only while the screen holds no bout', () => {
     // A server answer that landed first is never replaced by the copy: not the
-    // bout on screen, and not the "gone" of a later read. Its second read is no
-    // screen: the bout a server answer holds back with, its rules while a Start waits and its
-    // members always (slice 2b T2 fix round: a bout opened online keeps the members it holds).
-    expect(page.match(/keptBout\(/g)).toHaveLength(2);
-    expect(page).toContain('setShown((now) => now ?? { ...kept, rulesChanged: false });');
-    expect(page).toMatch(
-      /const copy = \(await keptBout\(matchId\)\.catch\(\(\) => null\)\)\?\.match \?\? null;\s+const kept = startedUnder \? copy : null;/,
+    // bout on screen, and not the "gone" of a later read. The one read of the copy also holds
+    // back a server answer: its rules while a Start waits and its members always (slice 2b T2
+    // fix round: a bout opened online keeps the members it holds).
+    expect(flow.match(/keptBout\(/g)).toHaveLength(1);
+    expect(flow).toContain('const held = await keptBout(matchId).catch(() => null);');
+    expect(flow).toMatch(
+      /const copy = read\.held\?\.match \?\? null;\s+const kept = read\.startedUnder \? copy : null;/,
     );
   });
 
   // The Start leaves the queue only once the server took it: asked after the read, a Start that
   // landed between would read as none, and a `scheduled` answer would take the stamped copy.
   it('asks the queue for a waiting Start before it reads the bout, and survives a store that fails', () => {
-    expect(page).toMatch(
+    expect(flow).toMatch(
       /const waiting = await unsentStarts\(\)\.catch\(\(\) => new Map<string, string>\(\)\);\s+const startedUnder = waiting\.get\(matchId\);\s+const answer = await readBout\(apiUrl, matchId\);/,
     );
   });
@@ -58,19 +71,19 @@ describe('the page’s read of the bout', () => {
   });
 
   it('forgets the mark when the server answers, before the count of the answers is asked', () => {
-    expect(page.match(/setUnreachable\(false\);/g)).toHaveLength(1);
-    expect(page).toMatch(
-      /setUnreachable\(false\);\s+setLoading\(false\);\s+if \(!isNewestAnswer\(\)\) return;/,
+    expect(flow.match(/setUnreachable\(false\);/g)).toHaveLength(1);
+    expect(flow).toMatch(
+      /screen\.setUnreachable\(false\);\s+screen\.setLoading\(false\);\s+if \(!screen\.isNewestAnswer\(\)\) return;/,
     );
   });
 
   it('keeps the bout the server gave, and forgets the one it said is gone', () => {
-    expect(page).toMatch(
-      /if \(answer\.kind !== 'bout'\) \{\s+setShown\(null\);[^}]*if \(answer\.kind === 'gone'\) void forgetBout\(matchId\)\.catch\(\(\) => undefined\);\s+return;\s+\}\s+(\/\/[^\n]*\s+)+setShown\(\(now\) => nextShown\(now, answer\.match, startedUnder, kept, copy\)\);/,
+    expect(flow).toMatch(
+      /if \(answer\.kind !== 'bout'\) \{\s+screen\.setShown\(null\);[^}]*if \(answer\.kind === 'gone'\) void forgetBout\(matchId\)\.catch\(\(\) => undefined\);\s+return;\s+\}\s+(\/\/[^\n]*\s+)+screen\.setShown\(\(now\) => nextShown\(now, answer\.match, read\.startedUnder, kept, copy\)\);/,
     );
     // A bout with no names is shown, and not kept over a copy that has them.
-    expect(page).toMatch(
-      /if \(answer\.labelled\)\s+void keepBout\(answer\.match, askedAt, startedUnder\)\.catch\(\(\) => undefined\);/,
+    expect(flow).toMatch(
+      /if \(answer\.labelled\) \{\s+void keepBout\(answer\.match, read\.askedAt, read\.startedUnder\)\.catch\(\(\) => undefined\);/,
     );
   });
 

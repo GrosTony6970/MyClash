@@ -19,6 +19,30 @@ export function callerRefusalOf(code: string | null | undefined): CallerRefusal 
   return code == null ? undefined : BY_CODE.get(code);
 }
 
+/**
+ * The server's last word on this tablet's caller was a refusal: a 401, or a `CallerRefusal`, to a
+ * queued hit or to a press sent at once (ruling 1051). The pad's reads are then a stranger's: the
+ * public bout read hides a draft Event's bout from a stranger as if it were unknown, so its 404
+ * says nothing about the bout (`readBout`). Cleared when the server takes a send; a sign-in loads
+ * the pad again.
+ */
+let callerRefused = false;
+
+/** Did the server refuse this tablet's caller, and take nothing from it since? */
+export function isCallerRefused(): boolean {
+  return callerRefused;
+}
+
+/** The sync engine's drain stopped on an answer about its caller (`waitForCaller`). */
+export function noteCallerRefused(): void {
+  callerRefused = true;
+}
+
+/** The server took a send of this tablet. */
+export function noteCallerTaken(): void {
+  callerRefused = false;
+}
+
 let listener: ((caller: CallerRefusal) => void) | undefined;
 
 /**
@@ -34,7 +58,9 @@ export function hearCallerRefusals(heard: (caller: CallerRefusal) => void): void
 /** Told by `refusalMessage`, where every refused press of the pad is worded. */
 export function tellCallerRefusal(code: string | null): void {
   const caller = callerRefusalOf(code);
-  if (caller) listener?.(caller);
+  if (!caller) return;
+  callerRefused = true;
+  listener?.(caller);
 }
 
 let sessionEnded: (() => void) | undefined;
@@ -54,5 +80,6 @@ export function hearSessionEnded(heard: () => void): () => void {
 
 /** Told by `refusalMessage`, as `tellCallerRefusal` is. */
 export function tellSessionEnded(): void {
+  callerRefused = true;
   sessionEnded?.();
 }

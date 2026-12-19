@@ -18,9 +18,8 @@ import {
 } from '../../../src/offline/use-sync-state';
 import { useI18n } from '@myclash/next-i18n/client';
 import { getApiUrl } from '../../../src/lib/api-url';
-import { nextShown, readBout, type ShownBout } from '../../../src/lib/bout-read';
-import { forgetBout, keepBout, keptBout } from '../../../src/offline/kept-bout';
-import { unsentStarts } from '../../../src/offline/press-queue';
+import type { ShownBout } from '../../../src/lib/bout-read';
+import { readBoutOntoScreen } from '../../../src/lib/bout-screen-read';
 import { getSyncEngine } from '../../../src/offline/sync';
 import { idFromPath, safeReturnHref, staffRoutePrefix } from '../../../src/lib/nav';
 
@@ -31,7 +30,7 @@ const BOUT_NOT_LOADED_RETRY_MS = 5_000;
  * Per-match scoring route. Lets the admin bracket deep-link straight
  * into the scoring UI for one match — no lice context required.
  *
- * The bout is read by `readBout` (`src/lib/bout-read.ts`). Each good read is
+ * The bout is read by `readBoutOntoScreen` (`src/lib/bout-screen-read.ts`). Each good read is
  * kept on the tablet, and a read that finds no network opens that copy
  * (`src/offline/kept-bout.ts`).
  */
@@ -163,73 +162,31 @@ export default function MatchScoringPage() {
   // Counted, not cancelled: until a later answer lands, an earlier one is the
   // best the screen has (the later read may find no network).
   const boutReads = useRef({ asked: 0, shown: 0 });
+  // A read still on its way when the screen leaves (a session that ended goes to sign-in) must
+  // not act on it (`readBoutOntoScreen`). Per mount, not per read: a later read cancels nothing.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!matchId) return;
     const read = (boutReads.current.asked += 1);
-    const isNewestAnswer = () => {
-      if (read < boutReads.current.shown) return false;
-      boutReads.current.shown = read;
-      return true;
-    };
-    void (async () => {
-      // A copy is as old as its ask: the read of the whole piste keeps this
-      // bout too, and the answer of the later ask stays (`keepBoutsAskedAt`).
-      const askedAt = Date.now();
-      // Before the read: a Start leaves the queue only once the server took it, so a bout whose
-      // Start waits now is answered `scheduled` and keeps the rules it started under
-      // (`withHeldRules`). A store that fails costs that rule, never the bout.
-      const waiting = await unsentStarts().catch(() => new Map<string, string>());
-      const startedUnder = waiting.get(matchId);
-      const answer = await readBout(apiUrl, matchId);
-      // UNREACHABLE is marked, not only skipped, and it does not ask
-      // `isNewestAnswer`: that would drop an earlier good answer still on its
-      // way. With no bout on screen the tablet's copy opens, if it holds one.
-      // The race: the copy is read from the tablet's store, which answers
-      // late, and the server's answer to a LATER read may land first. So the
-      // copy is set only while the screen holds no bout, and never after a
-      // later read's answer was shown: that answer may be "this bout is gone".
-      if (answer.kind === 'unreachable') {
-        setUnreachable(true);
-        const kept = await keptBout(matchId).catch(() => null);
-        if (kept && read >= boutReads.current.shown) {
-          setShown((now) => now ?? { ...kept, rulesChanged: false });
-        }
-        setLoading(false);
-        return;
-      }
-      // A screen that holds no bout yet holds back with the tablet's copy: its members for a side
-      // the answer could not read, and its rules only while a Start waits (a first open races its
-      // own Start), as one that holds the bout does with its own.
-      const copy = (await keptBout(matchId).catch(() => null))?.match ?? null;
-      const kept = startedUnder ? copy : null;
-      // The server answered: whatever the order of the answers, it is in reach.
-      setUnreachable(false);
-      setLoading(false);
-      if (!isNewestAnswer()) return;
-      if (answer.kind !== 'bout') {
-        setShown(null);
-        // Only a bout the server says is GONE loses its copy. A server fault
-        // says nothing about the bout: the hall's wifi may drop next.
-        if (answer.kind === 'gone') void forgetBout(matchId).catch(() => undefined);
-        return;
-      }
-      // An answer without the bout's rules keeps the rules on screen, and so does a `scheduled`
-      // one while its Start waits; another copy than the screen showed raises the notice
-      // (`nextShown`).
-      setShown((now) => nextShown(now, answer.match, startedUnder, kept, copy));
-      // Kept for the next read that finds no network. A store that refuses the
-      // write costs that convenience only. A bout read without its names (the
-      // summary did not land) does not replace a copy that has them.
-      // The race (slice 5): the blind entry's re-read of this bout (`useBlindOrders`, an effect on
-      // the bout `setShown` hands over) sees the pair this answer brings only because this write's
-      // transaction on `reads` opens first, in this same tick: Dexie opens it in a microtask, React
-      // runs the effect in a later task, and IndexedDB runs two `rw` transactions on one store in
-      // the order they opened. An `await` between `setShown` and here lets the re-read see the old
-      // pair: the "already entered" close and the reveal's refresh then lag one read.
-      if (answer.labelled)
-        void keepBout(answer.match, askedAt, startedUnder).catch(() => undefined);
-    })();
+    void readBoutOntoScreen(apiUrl, matchId, {
+      left: () => !mounted.current,
+      noLaterShown: () => read >= boutReads.current.shown,
+      isNewestAnswer: () => {
+        if (read < boutReads.current.shown) return false;
+        boutReads.current.shown = read;
+        return true;
+      },
+      setShown,
+      setUnreachable,
+      setLoading,
+    });
   }, [matchId, apiUrl, refreshKey]);
 
   if (loading) {

@@ -31,6 +31,8 @@ import type { LineupRow } from '@myclash/types/lineups';
 import {
   callerRefusalOf,
   hearCallerRefusals,
+  noteCallerRefused,
+  noteCallerTaken,
   tellSessionEnded,
   type CallerRefusal,
 } from './caller-refusal';
@@ -524,8 +526,15 @@ export class SyncEngine {
    * session cannot be renewed.
    */
   private async waitForCaller(status: 'signed-out' | CallerRefusal): Promise<'stopped'> {
+    noteCallerRefused();
     await this.emit(status);
     return 'stopped';
+  }
+
+  /** The server took a send: its caller is signed in and may score (`noteCallerTaken`). */
+  private callerTaken(): void {
+    this.pressRefused = null;
+    noteCallerTaken();
   }
 
   /**
@@ -559,7 +568,7 @@ export class SyncEngine {
         entry.occurredAt,
         retried.answer,
       );
-      this.pressRefused = null;
+      this.callerTaken();
       return 'sent';
     }
     // Held, never destroyed: a refused exchange is a hit a referee actually
@@ -807,7 +816,7 @@ export class SyncEngine {
           entry.occurredAt,
           data,
         );
-        this.pressRefused = null;
+        this.callerTaken();
         await this.emit('syncing');
         return 'sent';
       }
@@ -870,7 +879,7 @@ export class SyncEngine {
       }
     }
     await dropSentPress(entry.id!);
-    this.pressRefused = null;
+    this.callerTaken();
     await this.emit('syncing');
     return 'sent';
   }
@@ -893,7 +902,7 @@ export class SyncEngine {
       await markFailed(entry.id!, 'the tablet could not keep the answer');
       return 'failed';
     }
-    this.pressRefused = null;
+    this.callerTaken();
     await this.emit('syncing');
     return 'sent';
   }
@@ -913,7 +922,7 @@ export class SyncEngine {
       await markFailed(entry.id!, 'the tablet could not keep the answer');
       return 'failed';
     }
-    this.pressRefused = null;
+    this.callerTaken();
     await this.emit('syncing');
     return 'sent';
   }
