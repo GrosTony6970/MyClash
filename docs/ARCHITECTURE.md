@@ -1666,7 +1666,11 @@ fixed order, review m1), once: only while the Event has none of its Lices yet. O
 a link copies (`venues/venue-copies.ts`, `venueCopies`): the link's write (`seedLices`) copies what
 it answers, and Claude's venue draft shows it (§28.5g). Both writes of a link (`setEventVenues`,
 `ensureEventVenueLinked`) copy the Lices before they write the link: a failed copy leaves no link,
-and the next save copies them (review m2).
+and the next save copies them (review m2). The race the other way, named: a copy that lands, then
+a failed link write, leaves the Lices and no link. Claude's venue draft then closes "Partially
+applied 0/1" although Lices were written. It recovers: `setEventVenues` counts a Venue whose Lices
+are in the Event as one of its Venues, and a new Claude draft shows "copies no piste" and writes
+the link (ruling 1057).
 
 **A Lice where a bout has been fought is never deleted** (slice S4, ruling 1057 choice 3). Deleting
 a Lice sets its bouts' Lice to none (`matches.lice_id` is ON DELETE SET NULL) and removes it from

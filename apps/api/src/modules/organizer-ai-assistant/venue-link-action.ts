@@ -13,7 +13,7 @@ import { databaseFailed } from '../../common/database-failed';
 import { liceNameKey, readEventPistes } from '../lices/lice-by-name';
 import { venueCopies } from '../venues/venue-copies';
 import type { LiceKind, LiceMisfit } from './lice-actions';
-import { plainText } from './plain-text';
+import { plainText } from '../../common/plain-text';
 
 type Action = Record<string, unknown>;
 
@@ -112,7 +112,11 @@ async function linkMisfit(
  * of a copy's name added between Apply's last check and the write makes two pistes of one name,
  * as two organisers saving at once would; the owner counts the Event's pistes of the venue again
  * before it copies. A venue deleted since is the owner's 404, which `applyLiceAction` words as
- * "the Event changed".
+ * "the Event changed". The owner copies the pistes before it writes the link (ruling 1057, review
+ * m2): a copy that lands, then a failed link write, leaves the pistes and no link, and the draft
+ * closes "Partially applied 0/1" although pistes were written. It recovers: the Event's venue
+ * list (`setEventVenues`) counts a venue whose pistes are in the Event, and a new Claude draft
+ * shows "copies no piste" and writes the link.
  */
 export const LINK_VENUE: LiceKind = {
   faults: linkVenueFaults,

@@ -25,7 +25,7 @@ import {
   takenPisteNames,
 } from '../../organizer-ai-assistant/lice-actions';
 import { deleteLiceAction } from '../../organizer-ai-assistant/lice-delete-action';
-import { plainText } from '../../organizer-ai-assistant/plain-text';
+import { plainText } from '../../../common/plain-text';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
   DRAFT_ANNOTATIONS,

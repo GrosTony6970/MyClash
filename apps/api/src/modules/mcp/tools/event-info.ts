@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../../common/database-failed';
-import { plainText } from '../../organizer-ai-assistant/plain-text';
+import { plainText } from '../../../common/plain-text';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import type { McpRefusal } from './mcp-answer';
 import { noEventRefusal, readableEventBySlug } from './readable-event';

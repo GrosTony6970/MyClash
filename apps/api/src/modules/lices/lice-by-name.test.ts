@@ -121,12 +121,24 @@ describe('pisteByName never words an id', () => {
         'No piste of that name at Lyon Open; its pistes are: Piste 1 (Gymnase Jean Moulin), ' +
         'piste 1 (no venue), Piste 2, Arène.',
     });
+    // Two labels that read alike, as shown, tell nothing apart.
     const twins = [ODD, { ...ODD, id: 'odd-2', venue: GYM }];
     const several = pisteByName(twins, `PISTE ${ID}`, 'Lyon Open', BY_VENUE);
     expect(several).toEqual({
-      refusal:
-        'Several pistes at Lyon Open have that name: say which one, a piste with no readable ' +
-        'name or a piste with no readable name.',
+      refusal: 'Several pistes at Lyon Open have that name: MyClash cannot tell them apart.',
+    });
+  });
+
+  // Ruling 1057: two venues whose names hold ids read alike, so the choice would name neither.
+  it('two pistes of a name in two venues that read alike, as the limit', () => {
+    const other: EventPiste = {
+      ...ODD_VENUE,
+      id: 'p1-odd-2',
+      venue: `Hall ${ID.replace('1', '2')}`,
+    };
+    const refusal = pisteByName([ODD_VENUE, other], 'Piste 1', 'Lyon Open', BY_VENUE);
+    expect(refusal).toEqual({
+      refusal: 'Several pistes at Lyon Open are "Piste 1": MyClash cannot tell them apart.',
     });
   });
 

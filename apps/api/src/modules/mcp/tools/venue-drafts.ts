@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { databaseFailed } from '../../../common/database-failed';
 import { fold } from '../../../common/fold';
 import { containsUuidShape } from '../../../common/uuid-shape';
-import { plainText } from '../../organizer-ai-assistant/plain-text';
+import { plainText } from '../../../common/plain-text';
 import {
   CLUB_VENUE_SELECT,
   linkVenueAction,

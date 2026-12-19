@@ -195,12 +195,13 @@ function deleteParts(
   action: Extract<ReadableDraftAction, { kind: 'delete_lice' }>,
   t: Translator,
 ): string[] {
-  const { bouts, staffLogins } = action;
-  const name = action.name ?? t('organizer.aiAssistant.readable.pisteNoName');
+  const { bouts, staffLogins, name } = action;
   const count = (n: number, one: string, many: string) =>
     n === 0 ? [] : [n === 1 ? t(one) : t(many, { count: n })];
   return [
-    t('organizer.aiAssistant.readable.deletePiste', { name }),
+    name === undefined
+      ? t('organizer.aiAssistant.readable.deletePisteNoName')
+      : t('organizer.aiAssistant.readable.deletePiste', { name }),
     ...count(
       bouts,
       'organizer.aiAssistant.readable.deletePisteBoutsOne',
@@ -220,11 +221,13 @@ function linkParts(
   action: Extract<ReadableDraftAction, { kind: 'link_venue' }>,
   t: Translator,
 ): string[] {
-  const venue = action.venue ?? t('organizer.aiAssistant.readable.venueNoName');
+  const { venue } = action;
   const noName = t('organizer.aiAssistant.readable.pisteNoName');
   const pistes = action.copies.map((piste) => piste.name ?? noName).join(', ');
   return [
-    t('organizer.aiAssistant.readable.linkVenue', { venue }),
+    venue === undefined
+      ? t('organizer.aiAssistant.readable.linkVenueNoName')
+      : t('organizer.aiAssistant.readable.linkVenue', { venue }),
     pistes
       ? t('organizer.aiAssistant.readable.linkVenueCopies', { pistes })
       : t('organizer.aiAssistant.readable.linkVenueCopiesNone'),

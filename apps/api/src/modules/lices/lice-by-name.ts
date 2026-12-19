@@ -19,7 +19,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 import { fold } from '../../common/fold';
 import { containsUuidShape } from '../../common/uuid-shape';
-import { plainText } from '../organizer-ai-assistant/plain-text';
+import { plainText } from '../../common/plain-text';
 
 /** The key two piste names are compared by: equal keys are one name. */
 export const liceNameKey = (name: string): string => fold(name.trim());
@@ -110,7 +110,10 @@ function noneRefusal(
   };
 }
 
-/** Several pistes have the name: which one by venue, or the limit when no venue tells them apart. */
+/**
+ * Several pistes have the name: which one by venue, or the limit when their labels as shown do not
+ * tell them apart (one venue, or two venues whose names cannot be shown: ruling 1057).
+ */
 function severalRefusal(
   found: readonly EventPiste[],
   asked: string,
@@ -119,12 +122,11 @@ function severalRefusal(
 ) {
   const shown = echo(asked);
   const several = `Several pistes at ${eventName} ${shown ? `are ${shown}` : 'have that name'}`;
-  const venues = new Set(found.map((piste) => piste.venue));
-  if (!byVenue || venues.size < found.length) {
+  const labels = found.map((piste) => withVenue(piste) ?? NO_READABLE_NAME);
+  if (!byVenue || new Set(labels.map(liceNameKey)).size < labels.length) {
     return { refusal: `${several}: MyClash cannot tell them apart.` };
   }
-  const which = found.map((piste) => withVenue(piste) ?? NO_READABLE_NAME).join(' or ');
-  return { refusal: `${several}: say which one, ${which}.` };
+  return { refusal: `${several}: say which one, ${labels.join(' or ')}.` };
 }
 
 /**

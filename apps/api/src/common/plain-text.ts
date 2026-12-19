@@ -1,4 +1,4 @@
-import { containsUuidShape } from '../../common/uuid-shape';
+import { containsUuidShape } from './uuid-shape';
 
 /** A text value, or undefined for anything else and for an empty one. */
 export const text = (value: unknown): string | undefined =>

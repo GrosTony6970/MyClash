@@ -28,7 +28,7 @@ import type { LicesService } from '../lices/lices.service';
 import type { VenuesService } from '../venues/venues.service';
 import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
 import { DELETE_LICE } from './lice-delete-action';
-import { plainText } from './plain-text';
+import { plainText } from '../../common/plain-text';
 import { LINK_VENUE } from './venue-link-action';
 
 type Action = Record<string, unknown>;

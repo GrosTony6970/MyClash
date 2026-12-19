@@ -20,7 +20,7 @@ import { readableEventSettings, readableEventStatus } from './event-actions';
 import { readableCreateLices, readableRenameLice } from './lice-actions';
 import { readableDeleteLice } from './lice-delete-action';
 import { readableLinkVenue } from './venue-link-action';
-import { plainText, text } from './plain-text';
+import { plainText, text } from '../../common/plain-text';
 
 /**
  * readable-draft.ts — a draft's actions by name (MCP slice 4b, call U). Marie opens a draft and

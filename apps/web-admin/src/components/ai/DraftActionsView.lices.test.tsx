@@ -33,17 +33,17 @@ describe("DraftActionsView, Claude's piste drafts", () => {
     expect(html).toContain('Add pistes after the last one:');
     expect(html).toContain('style="background-color:#c0392b"');
     expect(html).toContain('(#c0392b)');
-    expect(html).toContain('a piste with no name');
+    expect(html).toContain('a piste whose name cannot be shown');
     const text = html.replace(/<[^>]+>/g, '');
     expect(text).toBe(
-      'Add pistes after the last one: Piste 4  (#c0392b), a piste with no name, Piste 5',
+      'Add pistes after the last one: Piste 4  (#c0392b), a piste whose name cannot be shown, Piste 5',
     );
   });
 
   it('words them in FR', () => {
     const text = lines('fr', ADD).replace(/<[^>]+>/g, '');
     expect(text).toBe(
-      'Ajouter des pistes après la dernière : Piste 4  (#c0392b), une piste sans nom, Piste 5',
+      'Ajouter des pistes après la dernière : Piste 4  (#c0392b), une piste dont le nom ne peut pas être affiché, Piste 5',
     );
   });
 
@@ -66,14 +66,14 @@ describe("DraftActionsView, Claude's piste drafts", () => {
       'Renommer Piste 4 en Finals piste — un écran de piste ouvert sur son ancien nom ne',
     );
     expect(lines('en', [{ kind: 'rename_lice', after: 'Finals piste' }])).toContain(
-      'Rename a piste with no name to Finals piste',
+      'Rename a piste whose name cannot be shown to Finals piste',
     );
     expect(lines('fr', [{ kind: 'rename_lice', after: 'Finals piste' }])).toContain(
-      'Renommer une piste sans nom en Finals piste',
+      'Renommer une piste dont le nom ne peut pas être affiché en Finals piste',
     );
   });
 
-  // A new name the API does not show is never worded as a piste ("to a piste with no name").
+  // A new name the API does not show is never worded as a piste ("to a piste whose name cannot be shown").
   it('says a rename whose new name cannot be shown, in EN and FR', () => {
     const hidden: ReadableDraftAction[] = [{ kind: 'rename_lice', before: 'Piste 4' }];
     expect(lines('en', hidden)).toContain('Rename Piste 4: its new name cannot be shown');
@@ -105,8 +105,13 @@ describe("DraftActionsView, Claude's piste drafts", () => {
       'Supprimer la piste Piste 3 — 2 combats perdent leur piste, 1 compte staff de saisie la ' +
         "perd, un écran de piste ouvert sur elle ne l'affiche plus",
     );
-    expect(text('en', [{ kind: 'delete_lice', bouts: 0, staffLogins: 0 }])).toContain(
-      'Delete piste a piste with no name',
+    // A name the API does not show has its own words, never "Delete piste a piste …".
+    const unnamed: ReadableDraftAction[] = [{ kind: 'delete_lice', bouts: 0, staffLogins: 0 }];
+    expect(text('en', unnamed)).toBe(
+      'Delete a piste whose name cannot be shown — a piste screen open on it stops showing it',
+    );
+    expect(text('fr', unnamed)).toContain(
+      'Supprimer une piste dont le nom ne peut pas être affiché — ',
     );
   });
 
@@ -116,17 +121,22 @@ describe("DraftActionsView, Claude's piste drafts", () => {
     ];
     const three = link([{ name: 'Piste A' }, {}, { name: 'Piste C' }]);
     expect(lines('en', three)).toContain(
-      'Use venue Gymnase Jean Moulin — copies its pistes Piste A, a piste with no name, Piste C',
+      'Use venue Gymnase Jean Moulin — copies its pistes Piste A, a piste whose name cannot be shown, Piste C',
     );
     expect(lines('fr', three)).toContain(
-      'Utiliser le lieu Gymnase Jean Moulin — copie ses pistes Piste A, une piste sans nom, Piste C',
+      'Utiliser le lieu Gymnase Jean Moulin — copie ses pistes Piste A, une piste dont le nom ne peut pas être affiché, Piste C',
     );
     expect(lines('en', link([]))).toContain('Use venue Gymnase Jean Moulin — copies no piste');
     expect(lines('fr', link([]))).toContain(
       'Utiliser le lieu Gymnase Jean Moulin — ne copie aucune piste',
     );
-    expect(lines('en', [{ kind: 'link_venue', copies: [] }])).toContain(
-      'Use venue a venue with no name',
+    // A venue name the API does not show has its own words, never "Use venue a venue …".
+    const unnamed: ReadableDraftAction[] = [{ kind: 'link_venue', copies: [] }];
+    expect(lines('en', unnamed)).toContain(
+      'Use a venue whose name cannot be shown — copies no piste',
+    );
+    expect(lines('fr', unnamed)).toContain(
+      'Utiliser un lieu dont le nom ne peut pas être affiché — ne copie aucune piste',
     );
   });
 });

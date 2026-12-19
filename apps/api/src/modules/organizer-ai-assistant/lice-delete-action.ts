@@ -11,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEventPistes, type EventPiste } from '../lices/lice-by-name';
 import { FOUGHT_PISTE, pisteReach, type PisteReach } from '../lices/piste-bouts';
 import type { LiceKind, LiceMisfit } from './lice-actions';
-import { plainText } from './plain-text';
+import { plainText } from '../../common/plain-text';
 
 type Action = Record<string, unknown>;
 
