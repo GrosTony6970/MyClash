@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import, not `import type` — `import type` erases the DI metadata and
 // the dependency arrives undefined at runtime.
@@ -7,8 +12,14 @@ import { assertCanManageEvent, assertCanManageLice } from '../../common/auth/eve
 import { assertCanReadEvent } from '../../common/auth/event-read-gate';
 import type { CreateLiceDto, UpdateLiceDto } from './dto/lices.dto';
 import { databaseFailed } from '../../common/database-failed';
+import { hasFoughtBout } from './piste-bouts';
 
 type Row = Record<string, unknown>;
+
+/** A piste where a bout has been fought: its delete is refused, with this code and words. */
+export const LICE_HAS_STARTED_BOUTS = 'lice_has_started_bouts';
+const FOUGHT_PISTE =
+  'A bout has been fought on this piste: it cannot be deleted, because its results name it.';
 
 @Injectable()
 export class LicesService {
@@ -174,11 +185,20 @@ export class LicesService {
     if (effectiveVenueId === null) updates['area_id'] = null;
   }
 
+  /**
+   * Destructive beyond this row: `matches.lice_id` is ON DELETE SET NULL, so dropping a piste
+   * unschedules every bout on it. A piste where a bout has been fought is refused, at every door
+   * (409 `lice_has_started_bouts`, ruling 1057 choice 3): its results name it. A voided bout
+   * blocks nothing.
+   *
+   * The race: a bout started between the check and the delete loses its piste, as a bout not
+   * started does. The check and the delete are two requests; nothing locks the piste between.
+   */
   async delete(liceId: string, userId: string) {
-    // Destructive beyond this row: `matches.lice_id` is ON DELETE SET NULL, so
-    // dropping a piste silently unschedules every match on it. It had no
-    // caller check of any kind.
     await assertCanManageLice(this.authz, liceId, userId);
+    if (await hasFoughtBout(this.supabase.service, liceId)) {
+      throw new ConflictException({ code: LICE_HAS_STARTED_BOUTS, message: FOUGHT_PISTE });
+    }
     const { error } = await this.supabase.service.from('lices').delete().eq('id', liceId);
 
     if (error) throw databaseFailed('the write of lices', error);
