@@ -108,7 +108,7 @@ before the next starts. Its tasks are planned in detail at its start from this d
   into the API image is a Docker change). The tools answer the guide page's public address for
   "how do I…" questions.
 
-### S3 — The Event (plan: `docs/superpowers/plans/2026-12-19-mcp-event-s3.md`)
+### S3 — The Event (built; ARCHITECTURE §28.5f, §5.4bis, §5.5)
 
 - `draft_event(club?, name, slug?, startDate, endDate, city?, country?, timezone?, kind?)`:
   - The club: the person must be admin or owner there. With one such club it is that one; with
