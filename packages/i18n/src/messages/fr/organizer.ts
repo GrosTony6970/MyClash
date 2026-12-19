@@ -2120,6 +2120,10 @@ export const organizer = {
       referee_assignments: 'Affectations arbitres',
       event_settings: "Réglages de l'événement",
       event_status: "Statut de l'événement",
+      lices_add: 'Nouvelles pistes',
+      lice_rename: 'Renommage de piste',
+      lice_delete: 'Suppression de piste',
+      venue_link: "Association d'un lieu",
     },
     readable: {
       none: 'Ce brouillon ne contient aucune action.',

@@ -2127,6 +2127,10 @@ export const organizer = {
       referee_assignments: 'Referee assignments',
       event_settings: 'Event settings',
       event_status: 'Event status',
+      lices_add: 'New pistes',
+      lice_rename: 'Piste rename',
+      lice_delete: 'Piste deletion',
+      venue_link: 'Venue link',
     },
     readable: {
       none: 'This draft holds no action.',

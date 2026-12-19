@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { AIUsageModule } from '../ai-usage/ai-usage.module';
 import { BoutWritesModule } from '../bout-writes/bout-writes.module';
 import { EventsModule } from '../events/events.module';
+import { LicesModule } from '../lices/lices.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 import { PhasesModule } from '../phases/phases.module';
 import { MatchPlacementModule } from '../matches/match-placement.module';
 import { RefereesModule } from '../referees/referees.module';
 import { SupabaseModule } from '../supabase/supabase.module';
+import { VenuesModule } from '../venues/venues.module';
 import { OrganizerAIAssistantController } from './organizer-ai-assistant.controller';
 import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
 
@@ -26,6 +28,10 @@ import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
     // generate_pools writes through the one caller of the Pool writers, which re-checks the out
     // entrants after the write (ruling 1375).
     BoutWritesModule,
+    // Claude's piste drafts (S4) apply through the owners of an Event's pistes and venues.
+    // Neither module imports this one.
+    LicesModule,
+    VenuesModule,
   ],
   controllers: [OrganizerAIAssistantController],
   providers: [OrganizerAIAssistantService],

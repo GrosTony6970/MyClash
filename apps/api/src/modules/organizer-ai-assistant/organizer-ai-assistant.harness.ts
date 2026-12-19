@@ -115,6 +115,8 @@ export function service(placementOwner: unknown = placement) {
     placementOwner as never,
     refereeBoard as never,
     boutWrites as never,
+    {} as never,
+    {} as never,
   );
 }
 

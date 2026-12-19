@@ -105,8 +105,12 @@ export const EVENT_CHANGED_IN_APPLY =
 /** An Event draft holds one action, so an Apply refused at its write has written nothing. */
 export const ONE_EVENT_ACTION = 'An Event draft holds one action';
 
-/** The Event is not as the draft was shown: `event_changed`, which the page and Claude read. */
-const eventChanged = (message: string) => new ConflictException({ code: 'event_changed', message });
+/**
+ * The Event is not as the draft was shown: `event_changed`, which the page and Claude read. The
+ * piste actions (`lice-actions.ts`) refuse with it too.
+ */
+export const eventChanged = (message: string) =>
+  new ConflictException({ code: 'event_changed', message });
 
 /** The status rule's words (`eventStatusToggle`): what a status draft may do. */
 export const EVENT_STATUS_RULE =

@@ -1,8 +1,8 @@
 import type { ReadableDraftAction } from '@myclash/types';
 
 /**
- * A draft's type: the form's five, and Claude's own two (slice S3), which only the history shows:
- * the form never offers them.
+ * A draft's type: the form's five, and Claude's own (the Event, slice S3; its pistes and venues,
+ * slice S4), which only the history shows: the form never offers them.
  */
 export type DraftType =
   | 'tournament_config'
@@ -11,7 +11,11 @@ export type DraftType =
   | 'schedule_grid'
   | 'referee_assignments'
   | 'event_settings'
-  | 'event_status';
+  | 'event_status'
+  | 'lices_add'
+  | 'lice_rename'
+  | 'lice_delete'
+  | 'venue_link';
 
 /**
  * A draft as the assistant answers it (`mapDraft`, organizer-ai-assistant.service.ts): the

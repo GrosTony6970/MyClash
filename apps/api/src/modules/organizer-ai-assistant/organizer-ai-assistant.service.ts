@@ -8,12 +8,14 @@ import {
 import { AIUsageService } from '../ai-usage/ai-usage.service';
 import { BoutWritesService } from '../bout-writes/bout-writes.service';
 import { EventsService } from '../events/events.service';
+import { LicesService } from '../lices/lices.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { PhasesService } from '../phases/phases.service';
 import { MatchPlacementService } from '../matches/match-placement.service';
 import { AssignmentBoardService } from '../referees/assignment-board.service';
 import { assertRefereeBoardUnlocked } from '../referees/referee-lock';
 import { SupabaseService } from '../supabase/supabase.service';
+import { VenuesService } from '../venues/venues.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { parseModelJson } from '../../common/model-json';
 import { isUuidShape } from '../../common/uuid-shape';
@@ -32,6 +34,12 @@ import {
   isEventActionKind,
   ONE_EVENT_ACTION,
 } from './event-actions';
+import {
+  applyLiceAction,
+  assertLiceDraftFits,
+  isLiceActionKind,
+  liceActionFaults,
+} from './lice-actions';
 import { assertMatchesBelongToEvent, assertTournamentsBelongToEvent } from '../events/in-event';
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import { draftsOfTeamFighters } from './unchecked-fighters';
@@ -115,6 +123,9 @@ const ID_FIELDS: Record<string, readonly string[]> = {
   generate_bracket: ['tournamentId', 'poolPhaseId'],
   schedule_match: ['matchId', 'liceId'],
   assign_referee: ['userId', 'poolId', 'matchId'],
+  rename_lice: ['liceId'],
+  delete_lice: ['liceId'],
+  link_venue: ['venueId'],
 };
 
 /**
@@ -181,7 +192,7 @@ interface DraftRow {
 /**
  * Each action kind and the one draft type that holds it: the one owner of type ↔ kind (the save
  * and the draft check, `validateActions`, both read it). The chat's write tools are the first five;
- * the last two are Claude's own (slice S3).
+ * the rest are Claude's own: the Event (slice S3), its pistes and venues (slice S4).
  */
 const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   create_tournament: 'tournament_config',
@@ -191,6 +202,10 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   assign_referee: 'referee_assignments',
   update_event: 'event_settings',
   set_event_status: 'event_status',
+  create_lices: 'lices_add',
+  rename_lice: 'lice_rename',
+  delete_lice: 'lice_delete',
+  link_venue: 'venue_link',
 };
 
 /**
@@ -212,6 +227,10 @@ const ONLY_KIND: Record<AssistantDraftType, string> = {
   referee_assignments: 'Referee drafts can only assign referees',
   event_settings: "Event settings drafts can only change the Event's settings",
   event_status: "Event status drafts can only change the Event's status",
+  lices_add: 'Piste drafts can only add pistes',
+  lice_rename: 'Piste rename drafts can only rename a piste',
+  lice_delete: 'Piste delete drafts can only delete a piste',
+  venue_link: 'Venue drafts can only link a venue to the Event',
 };
 
 /** How a caller of `createDraftFromAction` names the draft it saves. */
@@ -287,6 +306,9 @@ export class OrganizerAIAssistantService {
     private readonly placement: MatchPlacementService,
     private readonly refereeBoard: AssignmentBoardService,
     private readonly boutWrites: BoutWritesService,
+    // The owners of an Event's pistes and venues: Claude's piste drafts apply through them (S4).
+    private readonly lices: LicesService,
+    private readonly venues: VenuesService,
   ) {}
 
   async createDraft(eventId: string, actorUserId: string, dto: CreateOrganizerAIDraftDto) {
@@ -630,6 +652,7 @@ export class OrganizerAIAssistantService {
     if (!validation.ok) throw new BadRequestException(validation.errors.join('; '));
     await this.assertPlacementsFit(eventId, draft);
     await assertEventDraftFits(this.supabase.service, eventId, draft.proposed_actions_json);
+    await assertLiceDraftFits(this.supabase.service, eventId, draft.proposed_actions_json);
   }
 
   /** The stored kind of one of this Event's Tournaments. It throws when the read finds none. */
@@ -858,6 +881,11 @@ export class OrganizerAIAssistantService {
         result: await applyEventAction(db, this.events, eventId, actorUserId, action),
       };
     }
+    if (isLiceActionKind(kind)) {
+      const owners = { lices: this.lices, venues: this.venues };
+      const db = this.supabase.service;
+      return { kind, result: await applyLiceAction(db, owners, eventId, actorUserId, action) };
+    }
     throw new BadRequestException(`Unsupported draft action: ${String(kind)}`);
   }
 
@@ -1015,6 +1043,8 @@ export class OrganizerAIAssistantService {
       }
     } else if (isEventActionKind(kind)) {
       errors.push(...eventActionFaults(action));
+    } else if (isLiceActionKind(kind)) {
+      errors.push(...liceActionFaults(action));
     } else {
       errors.push(`Unsupported draft action: ${String(kind)}`);
     }

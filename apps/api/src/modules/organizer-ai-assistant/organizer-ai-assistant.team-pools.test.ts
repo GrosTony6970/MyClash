@@ -40,6 +40,8 @@ async function apply(entrantKind: 'team' | 'individual', action: Record<string, 
     {} as never,
     {} as never,
     { generatePools } as never,
+    {} as never,
+    {} as never,
   );
   const applied = await assistant.applyDraft('event-1', 'draft-1', 'user-1');
   return { generatePools, writer, applied, supabase };

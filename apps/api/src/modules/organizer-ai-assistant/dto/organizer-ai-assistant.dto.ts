@@ -12,11 +12,20 @@ export const ORGANIZER_AI_DRAFT_TYPES = [
 export type OrganizerAIDraftType = (typeof ORGANIZER_AI_DRAFT_TYPES)[number];
 
 /**
- * The draft types only Claude makes, through the MCP server (slice S3, design §4b): the Event's
- * settings and its status. They are not the form's (above), so the in-app assistant never drafts
- * them from free text; the draft engine applies them like any other (migration 0331).
+ * The draft types only Claude makes, through the MCP server (design §4b): the Event's settings and
+ * its status (slice S3, migration 0331); its pistes added, renamed or deleted, and a venue linked
+ * (slice S4, migration 0332, one type per kind so a draft never supersedes another kind's). They
+ * are not the form's (above), so the in-app assistant never drafts them from free text; the draft
+ * engine applies them like any other.
  */
-export const CLAUDE_DRAFT_TYPES = ['event_settings', 'event_status'] as const;
+export const CLAUDE_DRAFT_TYPES = [
+  'event_settings',
+  'event_status',
+  'lices_add',
+  'lice_rename',
+  'lice_delete',
+  'venue_link',
+] as const;
 
 export type ClaudeDraftType = (typeof CLAUDE_DRAFT_TYPES)[number];
 
