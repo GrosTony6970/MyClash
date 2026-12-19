@@ -6,7 +6,6 @@ import { expectNoRawIds } from './no-raw-ids.test-helper';
 const caller = { userId: 'user-1', email: 'a@b.c', clientId: 'c' };
 const EVENT_ID = '00000001-aaaa-4bbb-8ccc-000000000001';
 const ORG_ID = '00000003-aaaa-4bbb-8ccc-000000000003';
-const RULESET_ID = '00000004-aaaa-4bbb-8ccc-000000000004';
 
 const EVENT_COLUMNS =
   'id, name, slug, start_date, end_date, status, timezone, city, country, organization_id, event_kind';
@@ -32,7 +31,7 @@ const summary = (code: string, custom: boolean) => ({
   label: `${code} label`,
   rankingChain: ['wins'],
   standingsColumns: [{ key: 'wins', label: 'W' }],
-  metadata: { rulesetId: RULESET_ID },
+  metadata: { hasAfterblow: true, scoreFormula: 'hits - doubles' },
   custom,
 });
 
@@ -107,6 +106,13 @@ describe('list_rulesets', () => {
     expect(d.assertOrgRole).toHaveBeenCalledWith(ORG_ID, 'user-1', 'admin');
     expect(d.rulesets.draftsOfferedTo).toHaveBeenCalledWith('user-1');
     expect(d.rulesets.listForOrganization).toHaveBeenCalledWith(ORG_ID, { withDrafts: false });
+  });
+
+  it('offers the platform drafts when the route offers them to the caller', async () => {
+    const d = depsFor(eventRow());
+    d.rulesets.draftsOfferedTo.mockResolvedValue(true);
+    await listRulesets('lyon-open', caller, d.deps);
+    expect(d.rulesets.listForOrganization).toHaveBeenCalledWith(ORG_ID, { withDrafts: true });
   });
 
   it("refuses below the club's admins, in words, before the list", async () => {

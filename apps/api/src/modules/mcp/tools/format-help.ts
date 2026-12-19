@@ -20,7 +20,15 @@ import {
   type TournamentFormat,
 } from '@myclash/types/tournament-format';
 import { z } from 'zod';
-import { formatChoices, tournamentFormatSchema } from '../../events/tournament-format';
+import {
+  formatChoices,
+  roundCutSchema,
+  roundTiersSchema,
+  tournamentFormatSchema,
+  wayBackSchema,
+  type AssertTrue,
+  type Exact,
+} from '../../events/tournament-format';
 import { TEAM_FORMAT_REFUSAL } from '../../events/tournament-kind';
 import { guideOf } from './guide-address';
 
@@ -60,24 +68,63 @@ export function myclashFormats(domain: string | null) {
   };
 }
 
+/** A count the save bounds, by its type only: a count out of bounds reaches `checkFormat`. */
+const count = z.number().int();
+const [places, common, seats] = wayBackSchema.options;
+
 /**
- * `check_format`'s input: the stored format's fields, without the schema's rules. The SDK refuses
- * a wrong type before the tool runs; a broken rule must reach the tool, which answers it in words.
+ * `check_format`'s input: the stored format's fields, without the schema's rules or the bounds of
+ * its counts (who goes on, a Lower level, its seats back). The SDK refuses a wrong type before the
+ * tool runs; a broken rule or a count out of bounds must reach the tool, which answers it in words.
  */
-export const checkFormatInput = z.strictObject(tournamentFormatSchema.shape);
+export const checkFormatInput = z.strictObject({
+  ...tournamentFormatSchema.shape,
+  cuts: z.array(
+    roundCutSchema.extend({
+      goOn: count.nullable(),
+      tiers: roundTiersSchema
+        .extend({
+          lower: count.nullable(),
+          back: z.discriminatedUnion('way', [places, common, seats.extend({ seats: count })]),
+        })
+        .nullable()
+        .default(null),
+    }),
+  ),
+});
+
+/** The input takes the stored shape exactly: a field or way back the save gains stops the compile. */
+export type CheckFormatInputIsTheContract = AssertTrue<
+  Exact<z.infer<typeof checkFormatInput>, TournamentFormat>
+>;
+
+/** The counts whose bounds the save's schema says in zod's own sentence, by their field. */
+const COUNT_NAMES: Record<string, string> = {
+  goOn: 'number who go on after a round',
+  lower: 'number in a Lower level',
+  seats: 'number of seats back from a Lower level',
+};
+
+/** An issue of the save's schema in words: a count's bound read off the issue, or its sentence. */
+function wordsOf(issue: z.core.$ZodIssue): string {
+  const name = COUNT_NAMES[String(issue.path.at(-1))];
+  if (issue.code === 'too_small' && name) return `The ${name} is at least ${issue.minimum}.`;
+  if (issue.code === 'too_big' && name) return `The ${name} is at most ${issue.maximum}.`;
+  return issue.message;
+}
 
 export interface CheckFormatAnswer {
   /** True when a save of this format would pass. */
   runs: boolean;
   card: FormatCardId | 'custom';
-  /** Each broken rule in the sentence the save refuses with. */
+  /** Each broken rule in the sentence the save refuses with, a count's bound in plain words. */
   issues: string[];
 }
 
-/** The save's own schema (its cut count and `formatIssues`), and the team rule for a team. */
+/** The save's own schema (its counts, cut count and `formatIssues`), and a team's own rule. */
 export function checkFormat(format: TournamentFormat, team = false): CheckFormatAnswer {
   const parsed = tournamentFormatSchema.safeParse(format);
-  const issues = parsed.success ? [] : parsed.error.issues.map((issue) => issue.message);
+  const issues = parsed.success ? [] : parsed.error.issues.map(wordsOf);
   if (team && teamFormatIssue(format)) issues.push(TEAM_FORMAT_REFUSAL);
   return { runs: issues.length === 0, card: cardOf(format), issues };
 }

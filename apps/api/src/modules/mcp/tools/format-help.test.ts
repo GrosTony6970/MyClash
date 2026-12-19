@@ -112,6 +112,30 @@ describe('check_format', () => {
     });
   });
 
+  it.each([
+    ['who go on', [cut(1)], 'The number who go on after a round is at least 2.'],
+    ['who go on', [cut(501)], 'The number who go on after a round is at most 500.'],
+    [
+      'in a Lower level',
+      [cut(16, { lower: 1, back: { way: 'places' } })],
+      'The number in a Lower level is at least 2.',
+    ],
+    [
+      'of seats back',
+      [cut(16, { lower: 8, back: { way: 'seats', seats: 0 } })],
+      'The number of seats back from a Lower level is at least 1.',
+    ],
+  ])('takes a count %s out of bounds and says its bound in words', (_, cuts, sentence) => {
+    const sent = format({ poolRounds: 2, cuts });
+    // The SDK's check lets it through; the save's schema refuses it, in words.
+    expect(checkFormatInput.safeParse(sent).success).toBe(true);
+    expect(checkFormat(sent)).toEqual({
+      runs: false,
+      card: 'two-rounds-single',
+      issues: [sentence],
+    });
+  });
+
   it("refuses Swiss and double elimination for a team, in the save's sentence", () => {
     const swiss = withCard(DEFAULT_FORMAT, 'swiss-single');
     expect(checkFormat(swiss, true)).toEqual({

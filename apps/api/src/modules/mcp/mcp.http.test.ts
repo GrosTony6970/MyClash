@@ -130,6 +130,16 @@ describe('the MCP door, over HTTP', () => {
       card: 'two-rounds-single',
       issues: ['A Tournament of 2 pool rounds has 1 cuts.'],
     });
+    // "Only the top 1 goes on": a count out of bounds is the tool's answer, not the SDK's refusal.
+    const one = await rpc('tools/call', {
+      name: 'check_format',
+      arguments: { format: { ...format, cuts: [{ goOn: 1, by: 'overall' }] } },
+    });
+    expect(JSON.parse(((await one.json()) as ToolResultBody).result.content[0].text)).toEqual({
+      runs: false,
+      card: 'two-rounds-single',
+      issues: ['The number who go on after a round is at least 2.'],
+    });
     const wrong = await rpc('tools/call', {
       name: 'check_format',
       arguments: { format: { ...format, poolRounds: 4 } },

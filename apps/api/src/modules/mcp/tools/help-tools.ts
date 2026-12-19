@@ -30,7 +30,10 @@ export function registerHelpTools(server: McpServer, caller: McpCaller, deps: Mc
     'check_format',
     {
       description:
-        'Whether MyClash can run a Tournament format, by the rules a save of it checks. ' +
+        'Whether MyClash can run a Tournament format, by the rules a save of it checks. It ' +
+        'checks the format itself: saving it on an existing Tournament can still be refused ' +
+        'by what the Tournament already holds (a phase the format would drop, a round already ' +
+        'drawn, a ranking card settled, an ended Tournament). ' +
         '`format` is the stored shape: `start`, `poolRounds` (1 to 3), `cuts` (one per round ' +
         'but the last: `goOn` how many go on, null for everyone; `by`; `tiers`: null, or a Lower ' +
         'level of `lower` Fighters with its way `back`), `ranking`, `ending`, `poolSize` and ' +

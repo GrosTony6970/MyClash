@@ -31,18 +31,18 @@ import { tournamentPhasesOf } from './tournament-phases';
  * still refuses a format below a round that exists. A round drawn between this read and the write
  * takes the new cut: the Pools page then says that the round no longer agrees with the results.
  */
-const wayBackSchema = z.discriminatedUnion('way', [
+export const wayBackSchema = z.discriminatedUnion('way', [
   z.object({ way: z.literal('places') }).strict(),
   z.object({ way: z.literal('common') }).strict(),
   z.object({ way: z.literal('seats'), seats: z.number().int().min(1).max(500) }).strict(),
 ]);
 
 /** The levels after a round (S2 part 3): the Lower level's number (null: everyone else), its way back. */
-const roundTiersSchema = z
+export const roundTiersSchema = z
   .object({ lower: z.number().int().min(2).max(500).nullable(), back: wayBackSchema })
   .strict();
 
-const roundCutSchema = z
+export const roundCutSchema = z
   .object({
     goOn: z.number().int().min(2).max(500).nullable(),
     by: z.enum(['overall', 'by-pool-place']),
@@ -103,8 +103,8 @@ export function formatChoices() {
   };
 }
 
-type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-type AssertTrue<T extends true> = T;
+export type Exact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+export type AssertTrue<T extends true> = T;
 /** The schema and `@myclash/types/tournament-format` describe one shape: a drift stops the compile. */
 export type TournamentFormatSchemaIsTheContract = AssertTrue<
   Exact<z.infer<typeof tournamentFormatSchema>, TournamentFormat>

@@ -25,7 +25,10 @@ export interface ListRulesetsAnswer {
   guide?: { en: string; fr: string };
 }
 
-/** A ruleset by its handle and name; its id (a custom one has one) never leaves. */
+/**
+ * A ruleset by its handle and name: these four named fields leave, nothing else. A summary holds no
+ * id today; a field it gains later (an id included) stays out until it is named here.
+ */
 const listed = ({ code, version, label, custom }: RulesetSummary): ListedRuleset => ({
   code,
   version,

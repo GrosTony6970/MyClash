@@ -8966,16 +8966,25 @@ The rules:
   count's sentence and, through its refinement, each `formatIssues` rule in `RULE_MESSAGES`' words.
   With `team`, the team rule adds `TEAM_FORMAT_REFUSAL` (`events/tournament-kind.ts`), the sentence
   a save refuses with. The tool's input (`checkFormatInput`) is the schema's shape without the
-  refinement: a broken rule reaches the tool, which says it; a wrong type is the SDK's refusal, as
-  for every tool.
+  refinement and without the bounds of its counts (`goOn` and `lower` 2 to 500, `seats` 1 to 500):
+  a broken rule or a count out of bounds reaches the tool, which says it; a wrong type is the SDK's
+  refusal, as for every tool. The schema says a count's bound in zod's own sentence, so the tool
+  says it in words, the bound read off the issue ("The number who go on after a round is at least
+  2."). `CheckFormatInputIsTheContract` pins the input to the stored shape, so a field or a way
+  back the save gains stops the compile.
+- **`check_format` checks the format, not a Tournament.** Saving a format that runs can still be
+  refused by what the Tournament already holds (`formatColumnOfSave`): a phase the format would
+  drop, a round already drawn, a ranking card settled, an ended Tournament. The tool's description
+  says so.
 - **`list_rulesets` without an Event** lists the built-ins, the latest version of each: the one
   owner `builtIns`, which `GET /rulesets` and `listForOrganization` also read. **With an Event**:
   the Event through the public Event gate (a hidden one is unknown), then the bar of
   `GET /rulesets/for-event/:eventId`, an admin of the Event's club (`assertCanManageEvent`, role
   `admin`). Below it, one sentence: "Only the organisation's admins can see the rulesets of
   (Event)." Only a `ForbiddenException` is that refusal; a failed read is the generic failure. Then
-  `listForOrganization`, with the platform drafts `draftsOfferedTo` offers, as the route. No id
-  leaves: a custom ruleset's id is in its metadata, which the tool drops.
+  `listForOrganization`, with the platform drafts `draftsOfferedTo` offers, as the route. Four
+  named fields leave (`code`, `version`, `label`, `custom`), nothing else: a summary holds no id
+  today, and a field it gains later stays out until the tool names it.
 - **The guide is an address, not its text.** The organiser guide lives in the marketing site, so
   the API does not read it. `guideOf` (`tools/guide-address.ts`) answers
   `https://${DOMAIN}/guide/<page>` (French, the site's root) and `https://${DOMAIN}/en/guide/<page>`,
