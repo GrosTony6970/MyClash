@@ -17,6 +17,7 @@ import type { ScheduleGridService } from '../schedule/schedule-grid.service';
 import type { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
 import { registerChatApplyTools } from './tools/apply-draft';
 import { applyRefereeAssignment } from './tools/apply-referee-assignment';
+import { registerDraftEvent } from './tools/draft-event';
 import { registerDraftTools } from './tools/draft-tools';
 import { eventInfo } from './tools/event-info';
 import { eventSchedule } from './tools/event-schedule';
@@ -94,6 +95,7 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
   registerOrganiserTools(server, caller, deps);
   registerRefereeWriteTools(server, caller, deps);
   registerDraftTools(server, caller, deps);
+  registerDraftEvent(server, caller, deps);
   registerChatApplyTools(server, caller, deps);
   registerHelpTools(server, caller, deps);
   return server;

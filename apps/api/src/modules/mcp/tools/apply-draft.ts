@@ -14,6 +14,10 @@
  * Refusals are an allow-list (design §4b). Before the claim, a 400 speaks in its own words when
  * they name no id; after it, any throw but the engine's two conflicts is an Apply that stopped
  * part-way, and says so (ruling 997).
+ *
+ * The one exception is an Event to create (`draft_event`, ruling 1049): no draft is saved, and its
+ * `'event'` confirmation carries the Event itself. After the token, Apply creates it
+ * (`create-drafted-event.ts`) and Reject answers that nothing was saved.
  */
 import type { ReadableDraftAction } from '@myclash/types';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
@@ -22,11 +26,16 @@ import { isOver } from '../../../common/live-status';
 import { containsUuidShape } from '../../../common/uuid-shape';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { appName } from './connector-app-name';
+import { createDraftedEvent, type CreatedEventAnswer } from './create-drafted-event';
 import { answer, confirmation, isRefusal, logFailure, type McpRefusal } from './mcp-answer';
 import { runOnePerEvent } from './one-write-per-event';
 import { readableEventById, type McpEvent } from './readable-event';
 import { maintenanceRefusal } from './referee-write-gate';
-import { openConfirmation, type DraftConfirmation } from './write-confirmation';
+import {
+  openConfirmation,
+  type DraftConfirmation,
+  type EventConfirmation,
+} from './write-confirmation';
 
 const STALE: McpRefusal = {
   refusal: 'This confirmation is not valid any more. Ask for the draft again.',
@@ -77,16 +86,20 @@ function applyRefusal(error: unknown, event: McpEvent, claimed: boolean): McpRef
   return adminRefusal(error, event);
 }
 
-/** The token, or the refusal for it; maintenance first, before it is opened. */
+/**
+ * The token, a draft's or an Event's to create (`draft_event`), or the refusal for it; maintenance
+ * first, before it is opened.
+ */
 async function openDraftToken(
   confirmation: string,
   caller: McpCaller,
   deps: McpToolDeps,
-): Promise<DraftConfirmation | McpRefusal> {
+): Promise<DraftConfirmation | EventConfirmation | McpRefusal> {
   const maintenance = await maintenanceRefusal(deps);
   if (maintenance) return maintenance;
   if (!deps.confirmKey) throw new Error('no confirmation key: SUPABASE_JWT_SECRET is unset');
-  return openConfirmation(deps.confirmKey, confirmation, caller, Date.now(), 'draft') ?? STALE;
+  const kinds = ['draft', 'event'] as const;
+  return openConfirmation(deps.confirmKey, confirmation, caller, Date.now(), kinds) ?? STALE;
 }
 
 /** Inside the per-Event lock: the Event as it is now, refused when it is gone or over. */
@@ -113,9 +126,10 @@ export async function applyDraft(
   confirmation: string,
   caller: McpCaller,
   deps: McpToolDeps,
-): Promise<ApplyDraftAnswer | McpRefusal> {
+): Promise<ApplyDraftAnswer | CreatedEventAnswer | McpRefusal> {
   const token = await openDraftToken(confirmation, caller, deps);
   if (isRefusal(token)) return token;
+  if (token.kind === 'event') return createDraftedEvent(token, caller, deps);
   const clientName = await appName(deps, caller.clientId);
   return runOnePerEvent(token.eventId, async () => {
     const event = await openEvent(token, caller, deps);
@@ -146,9 +160,13 @@ export async function rejectDraft(
   confirmation: string,
   caller: McpCaller,
   deps: McpToolDeps,
-): Promise<{ result: 'Rejected' } | McpRefusal> {
+): Promise<{ result: 'Rejected'; note?: string } | McpRefusal> {
   const token = await openDraftToken(confirmation, caller, deps);
   if (isRefusal(token)) return token;
+  // An Event to create was never saved: there is nothing to mark.
+  if (token.kind === 'event') {
+    return { result: 'Rejected', note: 'Nothing was saved: the Event was not created.' };
+  }
   const clientName = await appName(deps, caller.clientId);
   return runOnePerEvent(token.eventId, async () => {
     const event = await openEvent(token, caller, deps);
@@ -182,7 +200,8 @@ export function registerChatApplyTools(
     'apply_draft',
     {
       description:
-        'Apply the draft a draft tool showed, exactly as it was shown, and nothing else. Call it ' +
+        'Apply the draft a draft tool showed, exactly as it was shown, and nothing else; for ' +
+        "draft_event's confirmation, create that Event, as a draft Event, not public yet. Call it " +
         'only after the person saw what the draft does and said yes. Takes nothing but the ' +
         "draft's `confirmation` (good for ten minutes, for the same person and app). It checks " +
         'everything again, and refuses when the draft changed since it was shown: then ask for ' +
@@ -203,7 +222,8 @@ export function registerChatApplyTools(
       description:
         'Reject the draft a draft tool showed, when the person said no to it. Takes nothing but ' +
         "the draft's `confirmation`. Changes nothing in the Event: the draft is kept in its " +
-        "history, marked rejected. For the organisation's admins.",
+        "history, marked rejected. For draft_event's confirmation, nothing was saved, and no " +
+        "Event is created. For the organisation's admins.",
       inputSchema: { confirmation },
       annotations: {
         readOnlyHint: false,

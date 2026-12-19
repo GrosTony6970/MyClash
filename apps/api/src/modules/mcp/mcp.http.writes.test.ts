@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyDraft,
   createDraftFromAction,
+  createEvent,
   door,
   from,
   rpc,
@@ -23,6 +24,8 @@ const MAINTENANCE = 'MyClash is in maintenance: nothing can change right now.';
 
 const placements = [{ match: 'LSW-P2-M04', piste: 'Piste 2', start: '2026-12-05 14:30' }];
 
+const lyonOpen = { name: 'Lyon Open', startDate: '2027-02-13', endDate: '2027-02-14' };
+
 describe('the MCP tools that write, over HTTP', () => {
   // A new write tool must be named here, and proved below to refuse in maintenance, before it
   // ships.
@@ -36,6 +39,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'apply_draft',
       'apply_referee_assignment',
       'draft_bracket',
+      'draft_event',
       'draft_match_schedule',
       'draft_pools',
       'draft_tournament',
@@ -55,6 +59,9 @@ describe('the MCP tools that write, over HTTP', () => {
     const writes = { readOnlyHint: false, idempotentHint: false, openWorldHint: false };
     expect(annotations('apply_draft')).toEqual({ ...writes, destructiveHint: true });
     expect(annotations('reject_draft')).toEqual({ ...writes, destructiveHint: false });
+    // It writes nothing: the create is apply_draft's. It is no read, so read-only mode hides it
+    // with the apply it leads to.
+    expect(annotations('draft_event')).toEqual({ ...writes, destructiveHint: false });
   });
 
   it.each(['apply_draft', 'reject_draft'])(
@@ -89,6 +96,7 @@ describe('the MCP tools that write, over HTTP', () => {
     ['draft_pools', { event: 'fal-2026', tournament: 'longsword-open', poolCount: 4 }],
     ['draft_bracket', { event: 'fal-2026', tournament: 'longsword-open', qualifyCount: 16 }],
     ['draft_match_schedule', { event: 'fal-2026', tournament: 'longsword-open', placements }],
+    ['draft_event', lyonOpen],
   ])('refuses %s while MyClash is read-only, before any other read', async (name, args) => {
     door.readOnly = true;
     const res = await rpc('tools/call', { name, arguments: args });
@@ -97,6 +105,18 @@ describe('the MCP tools that write, over HTTP', () => {
     expect(body.result.content[0].text).toBe(MAINTENANCE);
     expect(from.mock.calls.map(([table]) => table)).toEqual(['feature_flags']);
     expect(createDraftFromAction).not.toHaveBeenCalled();
+    expect(createEvent).not.toHaveBeenCalled();
+  });
+
+  // The confirmation carries the city: its cap keeps the worst confirmation under 4096.
+  it('refuses a draft_event city over 100 characters, before the tool runs', async () => {
+    const res = await rpc('tools/call', {
+      name: 'draft_event',
+      arguments: { ...lyonOpen, city: 'a'.repeat(101) },
+    });
+    const body = (await res.json()) as { result: { isError?: boolean } };
+    expect(body.result.isError).toBe(true);
+    expect(from).not.toHaveBeenCalled();
   });
 
   // Given both, Generate Pools uses poolCount and ignores the size the draft would show.
@@ -199,5 +219,18 @@ describe('the MCP tools that write, over HTTP', () => {
     expect([...(times.required ?? [])].sort()).toEqual(['event', 'placements', 'tournament']);
     const items = (times.properties?.['placements'] as { items?: typeof times } | undefined)?.items;
     expect([...(items?.required ?? [])].sort()).toEqual(['match', 'piste', 'start']);
+    const event = schema('draft_event');
+    expect(Object.keys(event.properties ?? {}).sort()).toEqual([
+      'city',
+      'club',
+      'country',
+      'endDate',
+      'kind',
+      'name',
+      'slug',
+      'startDate',
+      'timezone',
+    ]);
+    expect([...(event.required ?? [])].sort()).toEqual(['endDate', 'name', 'startDate']);
   });
 });

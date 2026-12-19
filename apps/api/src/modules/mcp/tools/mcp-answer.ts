@@ -61,9 +61,11 @@ export const slug = z.string().min(1).max(200);
 
 /**
  * A sealed confirmation's cap. The token is base64url of a 12-byte IV, a 16-byte tag and the
- * payload's JSON. The largest, a referee swap's, holds five UUIDs, a skill id, at most eleven
- * reason codes and an epoch — under 1 KB of JSON, so about 1.4 KB of text; a draft's holds three
- * ids and two times. 4096 leaves room for a long custom skill id and still refuses a bulk paste
- * before the tool runs.
+ * payload's JSON. A referee swap's holds five UUIDs, a skill id, at most eleven reason codes and
+ * an epoch — under 1 KB of JSON, so about 1.4 KB of text; a draft's holds three ids and two
+ * times. The largest is an Event to create (`draft_event`): its name and city in JSON, where a
+ * character can take six bytes, so `draft_event` caps the city (`CHAT_CITY_MAX`); its worst case
+ * is under 4 KB of text (`draft-event.test.ts`). 4096 still refuses a bulk paste before the tool
+ * runs.
  */
 export const confirmation = z.string().min(1).max(4096);

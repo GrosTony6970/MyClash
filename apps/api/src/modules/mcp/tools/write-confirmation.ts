@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
+import { EVENT_KINDS } from '@myclash/types';
 import { z } from 'zod';
 import type { McpCaller } from '../mcp-server';
 
@@ -49,16 +50,40 @@ const draftSchema = z
   })
   .strict();
 
-const payloadSchema = z.discriminatedUnion('kind', [refereeSchema, draftSchema]);
+/**
+ * An Event to create, as `draft_event` showed it (ruling 1049): there is no Event yet to hold a
+ * draft, so the token carries the create's fields, already validated, and the club's id. Every
+ * field is resolved (the default time zone and kind included): the create gets what was shown.
+ */
+const eventSchema = z
+  .object({
+    ...sealed,
+    kind: z.literal('event'),
+    orgId: z.string(),
+    name: z.string(),
+    slug: z.string(),
+    startDate: z.string(),
+    endDate: z.string(),
+    city: z.string().nullable(),
+    country: z.string().nullable(),
+    timezone: z.string(),
+    eventKind: z.enum(EVENT_KINDS),
+  })
+  .strict();
+
+const payloadSchema = z.discriminatedUnion('kind', [refereeSchema, draftSchema, eventSchema]);
 
 type ConfirmationPayload = z.infer<typeof payloadSchema>;
 type ConfirmationKind = ConfirmationPayload['kind'];
 export type RefereeConfirmation = z.infer<typeof refereeSchema>;
 export type DraftConfirmation = z.infer<typeof draftSchema>;
+export type EventConfirmation = z.infer<typeof eventSchema>;
 
 /** What a tool seals: one kind's fields, without `v` and `exp`. */
 type SealablePayload =
-  Omit<RefereeConfirmation, 'v' | 'exp'> | Omit<DraftConfirmation, 'v' | 'exp'>;
+  | Omit<RefereeConfirmation, 'v' | 'exp'>
+  | Omit<DraftConfirmation, 'v' | 'exp'>
+  | Omit<EventConfirmation, 'v' | 'exp'>;
 
 /** The 32-byte key for sealing, derived once from the server secret. */
 export function confirmationKey(secret: string): Buffer {
@@ -82,14 +107,15 @@ export function sealConfirmation(
 
 /**
  * The payload, or null for anything wrong with the token. Never throws on input. A token of
- * another kind is null too: a referee swap's confirmation never applies a draft, and back.
+ * another kind than `kind` (one, or a list) is null too: a referee swap's confirmation never
+ * applies a draft, and back.
  */
 export function openConfirmation<K extends ConfirmationKind>(
   key: Buffer,
   token: unknown,
   caller: McpCaller,
   now: number,
-  kind: K,
+  kind: K | readonly K[],
 ): Extract<ConfirmationPayload, { kind: K }> | null {
   if (typeof token !== 'string') return null;
   const raw = Buffer.from(token, 'base64url');
@@ -120,6 +146,7 @@ export function openConfirmation<K extends ConfirmationKind>(
   const p = parsed.data;
   if (now >= p.exp) return null;
   if (p.sub !== caller.userId || p.cid !== caller.clientId) return null;
-  if (p.kind !== kind) return null;
+  const kinds: readonly ConfirmationKind[] = typeof kind === 'string' ? [kind] : kind;
+  if (!kinds.includes(p.kind)) return null;
   return p as Extract<ConfirmationPayload, { kind: K }>;
 }

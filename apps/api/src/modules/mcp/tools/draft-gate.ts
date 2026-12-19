@@ -55,7 +55,10 @@ export const TEAM_RULES_NEXT =
   'or miss data (null: MyClash could not check them; absent: the Tournament has no team rule). ' +
   'Name them to the person; they block nothing.';
 
-/** The draft tools write a draft row and nothing in the Event (call Z). */
+/**
+ * The draft tools write a draft row and nothing in the Event (call Z); `draft_event` writes
+ * nothing at all. None is a read: read-only mode hides them with the apply they lead to.
+ */
 export const DRAFT_ANNOTATIONS = {
   readOnlyHint: false,
   destructiveHint: false,

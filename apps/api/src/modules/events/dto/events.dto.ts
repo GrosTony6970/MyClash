@@ -41,7 +41,7 @@ const eventTimezone = z
  */
 export const rulesetCodeSchema = z.string().max(100);
 
-const createEventSchema = z
+export const createEventSchema = z
   .object({
     name: z.string().min(2).max(200),
     slug: z

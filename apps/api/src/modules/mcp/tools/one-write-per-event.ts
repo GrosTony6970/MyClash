@@ -7,6 +7,10 @@
  * the next caller for the same Event starts only once the previous one settled, fulfilled or
  * rejected. Different Events do not wait for each other.
  *
+ * An Event Claude creates has no id yet: its creation is keyed by its web address with the prefix
+ * `event-slug:` (`create-drafted-event.ts`), which no Event id has, so the two kinds of key never
+ * meet.
+ *
  * The lock lives in this process only. Production runs one `api` container; a second API process
  * would need a shared lock (a Postgres advisory lock on the Event id).
  */

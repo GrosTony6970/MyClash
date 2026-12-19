@@ -55,6 +55,8 @@ export const setRefereeRoleAssignment = vi.fn();
 export const createDraftFromAction = vi.fn();
 export const applyDraft = vi.fn();
 export const updateDraft = vi.fn();
+/** The Event create `apply_draft` runs for `draft_event`'s confirmation. */
+export const createEvent = vi.fn();
 /** The read-only (maintenance) switch the real interceptor and the write tools read. */
 export const door = { readOnly: false, url: '' };
 /** `feature_flags.select('enabled').eq('key', …).maybeSingle()`, answering `door.readOnly`. */
@@ -106,7 +108,7 @@ function doorProviders() {
     { provide: StaffJwtService, useValue: refuse },
     { provide: OrganizationsService, useValue: {} },
     { provide: PublicScheduleService, useValue: {} },
-    { provide: EventsService, useValue: {} },
+    { provide: EventsService, useValue: { createEvent } },
     { provide: ScheduleGridService, useValue: {} },
     { provide: PoolStandingsService, useValue: {} },
     { provide: TournamentQueryToolsService, useValue: {} },
@@ -151,6 +153,7 @@ export function useMcpDoor(): void {
     createDraftFromAction.mockReset();
     applyDraft.mockReset();
     updateDraft.mockReset();
+    createEvent.mockReset();
     from.mockClear();
     getUpcoming.mockReset().mockResolvedValue({ items: [], partial: false });
     getMyDashboard.mockReset();

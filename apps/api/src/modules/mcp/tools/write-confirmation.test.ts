@@ -46,6 +46,20 @@ const draft = {
   eventId: '88888888-8888-4888-8888-888888888888',
   updatedAt: '2026-12-18T10:00:00.000Z',
 };
+const event = {
+  kind: 'event' as const,
+  sub: caller.userId,
+  cid: caller.clientId,
+  orgId: '99999999-9999-4999-8999-999999999999',
+  name: 'Lyon Open',
+  slug: 'lyon-open-2027',
+  startDate: '2027-02-13',
+  endDate: '2027-02-14',
+  city: 'Lyon' as string | null,
+  country: null as string | null,
+  timezone: 'Europe/Paris',
+  eventKind: 'standard' as const,
+};
 
 /** Seals an arbitrary plaintext with the real key, to reach the shape checks. */
 function sealRaw(plain: string): string {
@@ -219,6 +233,31 @@ describe('a draft confirmation', () => {
     const short: Record<string, unknown> = { ...good };
     delete short['updatedAt'];
     expect(openConfirmation(key, sealRaw(JSON.stringify(short)), caller, NOW, 'draft')).toBeNull();
+  });
+
+  it('opens for any kind of a list, and for none outside it', () => {
+    const forDraft = sealConfirmation(key, draft, NOW).token;
+    const forEvent = sealConfirmation(key, event, NOW).token;
+    const forSwap = sealConfirmation(key, payload, NOW).token;
+    expect(openConfirmation(key, forDraft, caller, NOW, ['draft', 'event'])?.kind).toBe('draft');
+    expect(openConfirmation(key, forEvent, caller, NOW, ['draft', 'event'])?.kind).toBe('event');
+    expect(openConfirmation(key, forSwap, caller, NOW, ['draft', 'event'])).toBeNull();
+    expect(openConfirmation(key, forEvent, caller, NOW, 'draft')).toBeNull();
+    expect(openConfirmation(key, forEvent, caller, NOW, 'referee')).toBeNull();
+  });
+
+  it('round-trips an Event to create, and refuses one with a field of another kind', () => {
+    const { token } = sealConfirmation(key, event, NOW);
+    expect(openConfirmation(key, token, caller, NOW, 'event')).toEqual({
+      ...event,
+      v: 1,
+      exp: NOW + CONFIRMATION_TTL_MS,
+    });
+    expectNoRawIds({ token });
+    const mixed = JSON.stringify({ ...event, v: 1, exp: NOW + 1000, draftId: draft.draftId });
+    expect(openConfirmation(key, sealRaw(mixed), caller, NOW, 'event')).toBeNull();
+    const badKind = JSON.stringify({ ...event, v: 1, exp: NOW + 1000, eventKind: 'real' });
+    expect(openConfirmation(key, sealRaw(badKind), caller, NOW, 'event')).toBeNull();
   });
 
   it('refuses an expired draft token, another person, another app and a changed byte', () => {
