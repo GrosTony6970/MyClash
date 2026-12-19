@@ -2191,7 +2191,7 @@ export const organizer = {
       renamePiste: 'Renommer {before} en {after}',
       renamePisteHidden: 'Renommer {before} : son nouveau nom ne peut pas être affiché',
       renamePisteScreen: "un écran de piste ouvert sur son ancien nom ne l'affiche plus",
-      deletePiste: 'Supprimer la piste {name}',
+      deletePiste: 'Supprimer {name}',
       deletePisteNoName: 'Supprimer une piste dont le nom ne peut pas être affiché',
       deletePisteBoutsOne: '1 combat perd sa piste',
       deletePisteBouts: '{count} combats perdent leur piste',

@@ -91,18 +91,18 @@ describe("DraftActionsView, Claude's piste drafts", () => {
         .replace(/<[^>]+>/g, '')
         .replace(/&#x27;/g, "'");
     expect(text('en', del(2, 1))).toBe(
-      'Delete piste Piste 3 — 2 bouts lose their piste, 1 scoring login loses it, a piste screen ' +
+      'Delete Piste 3 — 2 bouts lose their piste, 1 scoring login loses it, a piste screen ' +
         'open on it stops showing it',
     );
     expect(text('en', del(1, 3))).toBe(
-      'Delete piste Piste 3 — 1 bout loses its piste, 3 scoring logins lose it, a piste screen ' +
+      'Delete Piste 3 — 1 bout loses its piste, 3 scoring logins lose it, a piste screen ' +
         'open on it stops showing it',
     );
     expect(text('en', del(0, 0))).toBe(
-      'Delete piste Piste 3 — a piste screen open on it stops showing it',
+      'Delete Piste 3 — a piste screen open on it stops showing it',
     );
     expect(text('fr', del(2, 1))).toBe(
-      'Supprimer la piste Piste 3 — 2 combats perdent leur piste, 1 compte staff de saisie la ' +
+      'Supprimer Piste 3 — 2 combats perdent leur piste, 1 compte staff de saisie la ' +
         "perd, un écran de piste ouvert sur elle ne l'affiche plus",
     );
     // A name the API does not show has its own words, never "Delete piste a piste …".

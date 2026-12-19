@@ -2198,7 +2198,7 @@ export const organizer = {
       renamePiste: 'Rename {before} to {after}',
       renamePisteHidden: 'Rename {before}: its new name cannot be shown',
       renamePisteScreen: 'a piste screen open on its old name stops showing it',
-      deletePiste: 'Delete piste {name}',
+      deletePiste: 'Delete {name}',
       deletePisteNoName: 'Delete a piste whose name cannot be shown',
       deletePisteBoutsOne: '1 bout loses its piste',
       deletePisteBouts: '{count} bouts lose their piste',
