@@ -283,7 +283,7 @@ describe('StaffService sign-in payload — assigned pistes', () => {
 describe('StaffService.getMe', () => {
   const request = () =>
     ({ cookies: { [STAFF_COOKIE_NAME]: 'token' }, headers: {} }) as unknown as FastifyRequest;
-  const verify = () => ({ sub: ACCOUNT, event_id: EVENT, type: 'staff' });
+  const verify = () => ({ sub: ACCOUNT, event_id: EVENT, type: 'staff', pca: 'pin-1' });
 
   /**
    * A colleague on the same event. The payload read filters on id alone and ends

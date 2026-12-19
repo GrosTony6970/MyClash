@@ -70,6 +70,7 @@ function database(status: string, caller: Caller) {
         {
           id: 'staff-1',
           event_id: EVENT,
+          pin_changed_at: 'pin-1',
           status: caller === 'disabled pad' ? 'disabled' : 'active',
           role: 'scoring',
         },
@@ -96,7 +97,7 @@ function setup(status: string, caller: Caller) {
     if (!held(role)) throw new ForbiddenException('Not a member of this organization');
     return caller === 'editor' ? 'editor' : 'scorekeeper';
   });
-  const verify = () => ({ sub: 'staff-1', event_id: EVENT, type: 'staff' });
+  const verify = () => ({ sub: 'staff-1', event_id: EVENT, type: 'staff', pca: 'pin-1' });
   const staff = new StaffService(
     db as never,
     { assertOrgRole } as never,

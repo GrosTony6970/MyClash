@@ -74,9 +74,9 @@ function seed(tables: Partial<Record<string, TableSeed>> = {}) {
     },
     event_staff_accounts: {
       rows: [
-        { id: 'staff-e1', event_id: 'e1', status: 'active' },
-        { id: 'staff-off', event_id: 'e1', status: 'disabled' },
-        { id: 'staff-e2', event_id: 'e2', status: 'active' },
+        { id: 'staff-e1', event_id: 'e1', pin_changed_at: 'pin-1', status: 'active' },
+        { id: 'staff-off', event_id: 'e1', pin_changed_at: 'pin-1', status: 'disabled' },
+        { id: 'staff-e2', event_id: 'e2', pin_changed_at: 'pin-1', status: 'active' },
       ],
     },
     ...tables,
@@ -91,7 +91,9 @@ function controller() {
 }
 
 const claimed = (userId: string) => ({ identity: { kind: 'claimed', userId, email: null } });
-const staffOf = (staffId: string, eventId: string) => ({ staffSession: { staffId, eventId } });
+const staffOf = (staffId: string, eventId: string) => ({
+  staffSession: { staffId, eventId, pca: 'pin-1' },
+});
 const bars = async (req: object = {}) =>
   (await controller().listBlocks('e1', req as never)).map((block) => block.id);
 const sheetRows = async (req: object = {}) =>

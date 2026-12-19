@@ -287,8 +287,8 @@ describe('LiveStateService — a bout of an unpublished Tournament', () => {
       },
       event_staff_accounts: {
         rows: [
-          { id: 'staff-here', event_id: EVENT_ID, status: 'active' },
-          { id: 'staff-there', event_id: 'event-2', status: 'active' },
+          { id: 'staff-here', event_id: EVENT_ID, pin_changed_at: 'pin-1', status: 'active' },
+          { id: 'staff-there', event_id: 'event-2', pin_changed_at: 'pin-1', status: 'active' },
         ],
       },
     });
@@ -302,7 +302,7 @@ describe('LiveStateService — a bout of an unpublished Tournament', () => {
     for (const caller of [
       reader(ANONYMOUS_USER_ID),
       reader('u-stranger'),
-      reader(ANONYMOUS_USER_ID, { staffId: 'staff-there', eventId: 'event-2' }),
+      reader(ANONYMOUS_USER_ID, { staffId: 'staff-there', eventId: 'event-2', pca: 'pin-1' }),
     ]) {
       const [piste] = (await board().read(caller)).lices;
       expect(piste?.runningMatch, JSON.stringify(caller)).toBeNull();
@@ -313,7 +313,7 @@ describe('LiveStateService — a bout of an unpublished Tournament', () => {
   it("shows to a club member and to the Event's own staff", async () => {
     for (const caller of [
       reader('u-member'),
-      reader(ANONYMOUS_USER_ID, { staffId: 'staff-here', eventId: EVENT_ID }),
+      reader(ANONYMOUS_USER_ID, { staffId: 'staff-here', eventId: EVENT_ID, pca: 'pin-1' }),
     ]) {
       const [piste] = (await board().read(caller)).lices;
       expect(piste?.runningMatch?.id, JSON.stringify(caller)).toBe('m-draft-t');
@@ -325,7 +325,7 @@ describe('LiveStateService — a bout of an unpublished Tournament', () => {
     // gate and the bouts filter, so each caller is asked about exactly once.
     for (const [caller, members, staff] of [
       [reader('u-member'), 1, 0],
-      [reader(ANONYMOUS_USER_ID, { staffId: 'staff-here', eventId: EVENT_ID }), 0, 1],
+      [reader(ANONYMOUS_USER_ID, { staffId: 'staff-here', eventId: EVENT_ID, pca: 'pin-1' }), 0, 1],
     ] as const) {
       const { read, db } = board('draft');
       const [piste] = (await read(caller)).lices;
@@ -346,7 +346,7 @@ describe('LiveStateService — a bout of an unpublished Tournament', () => {
   it("hides a draft event from a stranger and from another Event's staff", async () => {
     for (const caller of [
       reader('u-stranger'),
-      reader(ANONYMOUS_USER_ID, { staffId: 'staff-there', eventId: 'event-2' }),
+      reader(ANONYMOUS_USER_ID, { staffId: 'staff-there', eventId: 'event-2', pca: 'pin-1' }),
     ]) {
       expect((await board('draft').read(caller)).lices, JSON.stringify(caller)).toEqual([]);
     }
@@ -375,7 +375,7 @@ describe('LiveStateController', () => {
   it('hands the service the caller the AuthGuard resolved', async () => {
     const live = { getLiveState: vi.fn(() => Promise.resolve({})) };
     const controller = new LiveStateController(live as never);
-    const staff = { staffId: 'staff-here', eventId: EVENT_ID };
+    const staff = { staffId: 'staff-here', eventId: EVENT_ID, pca: 'pin-1' };
     const req = {
       headers: {},
       cookies: {},

@@ -26,6 +26,8 @@ import { penaltiesOver } from './fighter-status.fixtures';
  */
 const ORG = 'org-1';
 const EVENT = 'event-1';
+/** The pad's account; its PIN is the one its token carries (ruling 1051). */
+const PAD = { id: 'staff-1', role: 'scoring', pin_changed_at: 'pin-1' };
 const MATCH = 'm1';
 const LICE = 'lice-1';
 const USER = 'a0000000-0000-4000-8000-000000000001';
@@ -98,10 +100,11 @@ function database(status: string, odd: Odd) {
         {
           id: 'staff-1',
           event_id: EVENT,
+          pin_changed_at: 'pin-1',
           status: odd.accountStatus ?? 'active',
           role: odd.accountRole ?? 'scoring',
         },
-        { id: 'staff-1', event_id: 'event-2', status: 'active', role: 'scoring' },
+        { ...PAD, event_id: 'event-2', status: 'active' },
       ],
     },
     event_staff_lice_assignments: {
@@ -121,7 +124,7 @@ function setup(status: string, caller: Caller, odd: Odd = {}) {
   const assertOrgRole = roleCheck(odd);
   const verify = () => {
     if (odd.sessionOver) throw new UnauthorizedException('Staff session expired');
-    return { sub: 'staff-1', event_id: odd.sessionEvent ?? EVENT, type: 'staff' };
+    return { sub: 'staff-1', event_id: odd.sessionEvent ?? EVENT, type: 'staff', pca: 'pin-1' };
   };
   const staff = new StaffService(
     db as never,

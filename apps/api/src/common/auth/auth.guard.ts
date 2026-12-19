@@ -157,7 +157,7 @@ export class AuthGuard implements CanActivate {
       }
     }
 
-    return staff ? { kind: 'staff', ...staff } : ANONYMOUS;
+    return staff ? { kind: 'staff', staffId: staff.staffId, eventId: staff.eventId } : ANONYMOUS;
   }
 
   /** Verified whether or not it wins the identity: a pad can also carry a login. */
@@ -166,7 +166,7 @@ export class AuthGuard implements CanActivate {
     if (!staffToken) return null;
     try {
       const payload = this.staffJwt.verify(staffToken);
-      return { staffId: payload.sub, eventId: payload.event_id };
+      return { staffId: payload.sub, eventId: payload.event_id, pca: payload.pca };
     } catch {
       // Expired or forged staff cookie — no staff session.
       return null;

@@ -48,6 +48,7 @@ const accountRow = (role = 'scoring', status = 'active') => ({
   pin_hash: 'x',
   status,
   role,
+  pin_changed_at: 'pin-1',
 });
 
 /**
@@ -81,7 +82,7 @@ function build(
     listPoolsWithMatches: vi.fn().mockResolvedValue({ pools: [] }),
     getTournamentBracket: vi.fn().mockResolvedValue({ rounds: [] }),
   };
-  const jwt = { verify: () => ({ sub: ACCOUNT, event_id: EVENT, type: 'staff' }) };
+  const jwt = { verify: () => ({ sub: ACCOUNT, event_id: EVENT, type: 'staff', pca: 'pin-1' }) };
   const svc = new StaffService(supabase as never, {} as never, jwt as never, phases as never);
   return { svc, phases, from: supabase.from };
 }

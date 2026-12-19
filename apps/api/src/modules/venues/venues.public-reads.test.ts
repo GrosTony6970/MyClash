@@ -98,10 +98,10 @@ const TABLES = {
   },
   event_staff_accounts: {
     rows: [
-      { id: 'staff-draft', event_id: EVENT_DRAFT, status: 'active' },
-      { id: 'staff-off', event_id: EVENT_DRAFT, status: 'disabled' },
-      { id: 'staff-open', event_id: EVENT_OPEN, status: 'active' },
-      { id: 'staff-b', event_id: EVENT_B, status: 'active' },
+      { id: 'staff-draft', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'active' },
+      { id: 'staff-off', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'disabled' },
+      { id: 'staff-open', event_id: EVENT_OPEN, pin_changed_at: 'pin-1', status: 'active' },
+      { id: 'staff-b', event_id: EVENT_B, pin_changed_at: 'pin-1', status: 'active' },
     ],
   },
 };
@@ -118,7 +118,7 @@ function build(
 
 beforeEach(() => build({ rows: EVENTS }));
 
-type Caller = { user?: string; staff?: { staffId: string; eventId: string } };
+type Caller = { user?: string; staff?: { staffId: string; eventId: string; pca?: string } };
 
 /** A request as the AuthGuard leaves it: the login wins the identity, the staff cookie is kept beside it. */
 function req(caller: Caller = {}) {
@@ -148,10 +148,10 @@ interface Route {
   unknownAnswer: unknown;
   visible: string;
   /** Each hidden ref, with the active staff session of its own Event. */
-  hidden: Array<{ ref: string; staff: { staffId: string; eventId: string } }>;
+  hidden: Array<{ ref: string; staff: { staffId: string; eventId: string; pca?: string } }>;
 }
 
-const DRAFT_EVENT_STAFF = { staffId: 'staff-draft', eventId: EVENT_DRAFT };
+const DRAFT_EVENT_STAFF = { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' };
 const ROUTES: Record<string, Route> = {
   eventVenues: {
     call: (id, r) => controller.listForEvent(id, r),
@@ -177,7 +177,7 @@ const ROUTES: Record<string, Route> = {
     visible: T_OPEN,
     hidden: [
       { ref: T_IN_DRAFT_EVENT, staff: DRAFT_EVENT_STAFF },
-      { ref: T_DRAFT, staff: { staffId: 'staff-b', eventId: EVENT_B } },
+      { ref: T_DRAFT, staff: { staffId: 'staff-b', eventId: EVENT_B, pca: 'pin-1' } },
     ],
   },
 };
@@ -186,9 +186,9 @@ const STRANGERS: Caller[] = [
   {},
   { user: 'u-stranger' },
   { user: 'u-owner-b' },
-  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
-  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT } },
-  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
+  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
+  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT, pca: 'pin-1' } },
+  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
 ];
 
 describe.each(Object.keys(ROUTES))('%s (rulings 81-83, 96)', (name) => {

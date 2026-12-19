@@ -8,9 +8,9 @@ const t = (key: string, values?: Record<string, unknown>) =>
 describe('pinPromptOptions', () => {
   const options = pinPromptOptions({ display_name: 'Ana Roux' }, t);
 
-  it('names whose PIN it is, and states the rule', () => {
+  it('names whose PIN it is, states the rule, and says the tablets signed in are signed out', () => {
     expect(options.title).toBe('organizer.staff.resetPinFor {"name":"Ana Roux"}');
-    expect(options.description).toBe('organizer.staff.pinHint');
+    expect(options.description).toBe('organizer.staff.pinHint organizer.staff.resetPinSignsOut');
     expect(options.fieldLabel).toBe('organizer.staff.newPin');
   });
 

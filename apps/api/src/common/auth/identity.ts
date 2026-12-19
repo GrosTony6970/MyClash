@@ -46,6 +46,24 @@ export interface RequestWithIdentity extends FastifyRequest {
 export interface StaffSession {
   staffId: string;
   eventId: string;
+  /** The token's PIN claim (`pca`, ruling 1051); absent from a token issued before the claim. */
+  pca?: string;
+}
+
+/**
+ * Is this staff session valid now (ruling 1051)? The one owner, for the staff routes
+ * (`requireStaffFromRequest`) and the insider reads (`isInsider`), each on the account row it
+ * reads for the check. `disabled`: the account is not active, or there is no row. `pin_changed`:
+ * the session's PIN claim is not the stored `pin_changed_at` — a PIN reset since the sign-in, or
+ * no claim at all.
+ */
+export function staffSessionVerdict(
+  pca: string | undefined,
+  account: { status?: string | null; pin_changed_at?: string | null } | null,
+): 'valid' | 'disabled' | 'pin_changed' {
+  if (account?.status !== 'active') return 'disabled';
+  if (!pca || pca !== account.pin_changed_at) return 'pin_changed';
+  return 'valid';
 }
 
 export function getIdentity(req: FastifyRequest): Identity {
@@ -95,7 +113,7 @@ export function getConnectorClientId(req: FastifyRequest): string | null {
   return (req as RequestWithIdentity).connectorClientId ?? null;
 }
 
-/** Signature and expiry only: whether the account is still active is the caller's check. */
+/** Signature and expiry only: whether the session is still valid is `staffSessionVerdict`'s. */
 export function getStaffSession(req: FastifyRequest): StaffSession | null {
   return (req as RequestWithIdentity).staffSession ?? null;
 }

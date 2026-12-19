@@ -73,9 +73,9 @@ const SEED: Record<string, TableSeed> = {
   },
   event_staff_accounts: {
     rows: [
-      { id: 'staff-e1', event_id: EVENT, status: 'active' },
-      { id: 'staff-off', event_id: EVENT, status: 'disabled' },
-      { id: 'staff-e2', event_id: 'e2', status: 'active' },
+      { id: 'staff-e1', event_id: EVENT, pin_changed_at: 'pin-1', status: 'active' },
+      { id: 'staff-off', event_id: EVENT, pin_changed_at: 'pin-1', status: 'disabled' },
+      { id: 'staff-e2', event_id: 'e2', pin_changed_at: 'pin-1', status: 'active' },
     ],
   },
 };
@@ -104,7 +104,7 @@ const ANON: PublicReader = { userId: ANONYMOUS_USER_ID, staff: null };
 const asUser = (userId: string): PublicReader => ({ userId, staff: null });
 const asStaff = (staffId: string, eventId: string): PublicReader => ({
   userId: ANONYMOUS_USER_ID,
-  staff: { staffId, eventId } as PublicReader['staff'],
+  staff: { staffId, eventId, pca: 'pin-1' } as PublicReader['staff'],
 });
 const ROUTES = ['header', 'schedule', 'follow'] as const;
 const outcome = (run: Promise<unknown>) =>

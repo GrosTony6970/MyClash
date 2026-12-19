@@ -12,6 +12,9 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { MeController } from './me.controller';
 import { MeEventsService } from './me-events.service';
 
+/** Every staff account's current PIN (`pin_changed_at`, ruling 1051). */
+const STAFF_PIN = '2027-01-01T08:00:00.000Z';
+
 const eventRow = (id: string, slug: string, name: string, status: string, startDate: string) => ({
   id,
   slug,
@@ -129,9 +132,9 @@ export function baseTables(): Tables {
     },
     event_staff_accounts: {
       rows: [
-        { id: 'staff-pub', event_id: 'e-pub', status: 'active' },
-        { id: 'staff-off', event_id: 'e-pub', status: 'disabled' },
-        { id: 'staff-draft', event_id: 'e-draft', status: 'active' },
+        { id: 'staff-pub', event_id: 'e-pub', status: 'active', pin_changed_at: STAFF_PIN },
+        { id: 'staff-off', event_id: 'e-pub', status: 'disabled', pin_changed_at: STAFF_PIN },
+        { id: 'staff-draft', event_id: 'e-draft', status: 'active', pin_changed_at: STAFF_PIN },
       ],
     },
   };
@@ -184,7 +187,8 @@ export function meController(
 }
 
 export const signedIn = { headers: { authorization: 'Bearer token' } };
-export const withStaff = (staffId: string, eventId: string) => ({
+/** A session signed in with another PIN carries another `pca` (ruling 1051). */
+export const withStaff = (staffId: string, eventId: string, pca = STAFF_PIN) => ({
   ...signedIn,
-  staffSession: { staffId, eventId },
+  staffSession: { staffId, eventId, pca },
 });

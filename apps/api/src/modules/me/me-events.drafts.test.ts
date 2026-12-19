@@ -163,6 +163,10 @@ describe('/me/events hides what an outsider may not see (ruling 164)', () => {
     expect(await shape(withStaff('staff-off', 'e-pub'))).toEqual(OUTSIDER_VIEW);
   });
 
+  it('shows a staff session of an older PIN only what an outsider sees (ruling 1051)', async () => {
+    expect(await shape(withStaff('staff-pub', 'e-pub', 'older-pin'))).toEqual(OUTSIDER_VIEW);
+  });
+
   it('keeps an Event her draft entry alone would not show when she has a Workshop there', async () => {
     const tables = baseTables();
     tables['workshop_enrollments'] = {

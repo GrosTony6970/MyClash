@@ -87,9 +87,9 @@ function build(events: Parameters<typeof mockSupabase>[0][string]) {
     },
     event_staff_accounts: {
       rows: [
-        { id: 'staff-draft', event_id: EVENT_DRAFT, status: 'active' },
-        { id: 'staff-off', event_id: EVENT_DRAFT, status: 'disabled' },
-        { id: 'staff-open', event_id: EVENT_OPEN, status: 'active' },
+        { id: 'staff-draft', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'active' },
+        { id: 'staff-off', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'disabled' },
+        { id: 'staff-open', event_id: EVENT_OPEN, pin_changed_at: 'pin-1', status: 'active' },
       ],
     },
   });
@@ -118,7 +118,7 @@ function build(events: Parameters<typeof mockSupabase>[0][string]) {
 
 beforeEach(() => build({ rows: EVENTS }));
 
-type Caller = { user?: string; staff?: { staffId: string; eventId: string } };
+type Caller = { user?: string; staff?: { staffId: string; eventId: string; pca?: string } };
 
 /** A request as the AuthGuard leaves it: the login wins the identity, the staff cookie is kept beside it. */
 function req(caller: Caller = {}) {
@@ -161,15 +161,15 @@ const STRANGERS: Caller[] = [
   {},
   { user: 'u-stranger' },
   { user: 'u-owner-b' },
-  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
-  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT } },
-  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
+  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
+  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT, pca: 'pin-1' } },
+  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
 ];
 const INSIDERS: Caller[] = [
   { user: 'u-member' },
-  { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } },
+  { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' } },
   // The Event's pad, where a stranger once signed in.
-  { user: 'u-stranger', staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } },
+  { user: 'u-stranger', staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' } },
 ];
 
 describe.each(Object.keys(ROUTES) as Array<keyof typeof ROUTES>)('%s (rulings 81-83)', (route) => {

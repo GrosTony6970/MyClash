@@ -48,7 +48,9 @@ function controller() {
 }
 
 const claimed = (userId: string) => ({ identity: { kind: 'claimed', userId, email: null } });
-const staffOf = (staffId: string, eventId: string) => ({ staffSession: { staffId, eventId } });
+const staffOf = (staffId: string, eventId: string) => ({
+  staffSession: { staffId, eventId, pca: 'pin-1' },
+});
 const list = (phaseId: string, req: object = {}) =>
   controller().listByPhase(phaseId, req as never) as Promise<unknown[]>;
 
@@ -69,9 +71,9 @@ beforeEach(() => {
     },
     event_staff_accounts: {
       rows: [
-        { id: 'staff-open', event_id: 'e-open', status: 'active' },
-        { id: 'staff-draft', event_id: 'e-draft', status: 'active' },
-        { id: 'staff-off', event_id: 'e-draft', status: 'disabled' },
+        { id: 'staff-open', event_id: 'e-open', pin_changed_at: 'pin-1', status: 'active' },
+        { id: 'staff-draft', event_id: 'e-draft', pin_changed_at: 'pin-1', status: 'active' },
+        { id: 'staff-off', event_id: 'e-draft', pin_changed_at: 'pin-1', status: 'disabled' },
       ],
     },
   });

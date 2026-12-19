@@ -62,7 +62,7 @@ function tournament(id: string, status: string, eventId: keyof typeof events) {
   };
 }
 
-type Caller = { user?: string; staff?: { staffId: string; eventId: string } };
+type Caller = { user?: string; staff?: { staffId: string; eventId: string; pca?: string } };
 
 let db: ReturnType<typeof mockSupabase>;
 let pool: PoolStandingsController;
@@ -94,10 +94,10 @@ const TABLES = {
   },
   event_staff_accounts: {
     rows: [
-      { id: 'staff-draft', event_id: EVENT_DRAFT, status: 'active' },
-      { id: 'staff-off', event_id: EVENT_DRAFT, status: 'disabled' },
-      { id: 'staff-open', event_id: EVENT_OPEN, status: 'active' },
-      { id: 'staff-b', event_id: EVENT_B, status: 'active' },
+      { id: 'staff-draft', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'active' },
+      { id: 'staff-off', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'disabled' },
+      { id: 'staff-open', event_id: EVENT_OPEN, pin_changed_at: 'pin-1', status: 'active' },
+      { id: 'staff-b', event_id: EVENT_B, pin_changed_at: 'pin-1', status: 'active' },
     ],
   },
 };
@@ -261,16 +261,16 @@ const STRANGERS: Caller[] = [
   {},
   { user: 'u-stranger' },
   { user: 'u-owner-b' },
-  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
-  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT } },
-  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
+  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
+  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT, pca: 'pin-1' } },
+  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
 ];
 
 /** The active staff session of the hidden Tournament's own Event. */
 const staffOf = (id: string) =>
   id === IN_DRAFT_EVENT
-    ? { staffId: 'staff-draft', eventId: EVENT_DRAFT }
-    : { staffId: 'staff-b', eventId: EVENT_B };
+    ? { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' }
+    : { staffId: 'staff-b', eventId: EVENT_B, pca: 'pin-1' };
 
 describe.each(Object.keys(ROUTES) as Array<keyof typeof ROUTES>)('%s (rulings 81-83)', (route) => {
   const call = (id: string, caller?: Caller) => answer(ROUTES[route](id, req(caller)), id);

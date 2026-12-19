@@ -96,6 +96,7 @@ function build(opts: BuildOpts = {}) {
           display_name: 'Marie Dubois',
           username: 'marie',
           pin_hash: 'x',
+          pin_changed_at: 'pin-1',
           status: opts.status ?? 'active',
           role: opts.role ?? 'scoring',
         },
@@ -122,7 +123,7 @@ function build(opts: BuildOpts = {}) {
           : [{ id: 'assignment-1', staff_account_id: ACCOUNT, lice_id: LICE }],
     },
   });
-  const jwt = { verify: () => ({ sub: ACCOUNT, event_id: EVENT, type: 'staff' }) };
+  const jwt = { verify: () => ({ sub: ACCOUNT, event_id: EVENT, type: 'staff', pca: 'pin-1' }) };
   const rulesets = opts.withResolver ? builtInResolver() : undefined;
   const svc = new StaffService(supabase as never, {} as never, jwt as never, {} as never, rulesets);
   return { svc, from: supabase.from };

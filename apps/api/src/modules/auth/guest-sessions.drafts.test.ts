@@ -57,8 +57,8 @@ const SEED: Record<string, TableSeed> = {
   },
   event_staff_accounts: {
     rows: [
-      { id: 'staff-e1', event_id: EVENT, status: 'active' },
-      { id: 'staff-off', event_id: EVENT, status: 'disabled' },
+      { id: 'staff-e1', event_id: EVENT, pin_changed_at: 'pin-1', status: 'active' },
+      { id: 'staff-off', event_id: EVENT, pin_changed_at: 'pin-1', status: 'disabled' },
     ],
   },
   guest_sessions: {
@@ -91,7 +91,9 @@ function mint(overrides: Record<string, TableSeed> = {}) {
 }
 
 const claimed = (userId: string) => ({ identity: { kind: 'claimed', userId, email: null } });
-const staffOf = (staffId: string) => ({ staffSession: { staffId, eventId: EVENT } });
+const staffOf = (staffId: string) => ({
+  staffSession: { staffId, eventId: EVENT, pca: 'pin-1' },
+});
 
 describe('POST /guest-sessions answers a draft-only entrant as an unknown person (ruling 129)', () => {
   it.each([

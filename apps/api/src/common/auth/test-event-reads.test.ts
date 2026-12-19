@@ -41,6 +41,8 @@ const NOBODY = '99999999-9999-4999-8999-999999999999';
 const T_TEST = '33333333-3333-4333-8333-333333333333';
 const PHASE_TEST = '44444444-4444-4444-8444-444444444444';
 const M_TEST = '55555555-5555-4555-8555-555555555555';
+/** Every account's current PIN (`pin_changed_at`); a session signed in with it carries it (1051). */
+const PIN = '2026-10-01T08:00:00.000Z';
 
 const event = (id: string, slug: string, kind: string) => ({
   id,
@@ -101,9 +103,9 @@ const TABLES = {
   },
   event_staff_accounts: {
     rows: [
-      { id: 'staff-test', event_id: EVENT_TEST, status: 'active' },
-      { id: 'staff-off', event_id: EVENT_TEST, status: 'disabled' },
-      { id: 'staff-open', event_id: EVENT_OPEN, status: 'active' },
+      { id: 'staff-test', event_id: EVENT_TEST, status: 'active', pin_changed_at: PIN },
+      { id: 'staff-off', event_id: EVENT_TEST, status: 'disabled', pin_changed_at: PIN },
+      { id: 'staff-open', event_id: EVENT_OPEN, status: 'active', pin_changed_at: PIN },
     ],
   },
   // A RUNNING Tournament, Pool phase and bout of the test Event: only its kind hides them.
@@ -153,13 +155,24 @@ const OUTSIDERS: Array<[string, PublicReader]> = [
   ['a stranger', reader('u-stranger')],
   [
     'a staff login of another Event',
-    reader('anonymous', { staffId: 'staff-open', eventId: EVENT_OPEN }),
+    reader('anonymous', { staffId: 'staff-open', eventId: EVENT_OPEN, pca: PIN }),
   ],
-  ['a disabled staff session', reader('anonymous', { staffId: 'staff-off', eventId: EVENT_TEST })],
+  [
+    'a disabled staff session',
+    reader('anonymous', { staffId: 'staff-off', eventId: EVENT_TEST, pca: PIN }),
+  ],
+  // Ruling 1051: the PIN was reset since this pad signed in.
+  [
+    'a staff session of an older PIN',
+    reader('anonymous', { staffId: 'staff-test', eventId: EVENT_TEST, pca: 'older-pin' }),
+  ],
 ];
 const INSIDERS: Array<[string, PublicReader]> = [
   ['a member of its organization', reader('u-member')],
-  ['its active staff', reader('anonymous', { staffId: 'staff-test', eventId: EVENT_TEST })],
+  [
+    'its active staff',
+    reader('anonymous', { staffId: 'staff-test', eventId: EVENT_TEST, pca: PIN }),
+  ],
 ];
 
 /** The answer, or the refusal's status and body, with the ref blanked so two refs compare. */

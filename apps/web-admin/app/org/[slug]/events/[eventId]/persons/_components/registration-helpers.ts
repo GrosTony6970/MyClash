@@ -64,8 +64,8 @@ export async function tryRegisterInTournament(
 
 /**
  * Take a person out of one tournament (`DELETE /api/v1/registrations/:id`). A Fighter with bouts
- * is refused with the code `registration_has_bouts` (ruling 1051): the screen says to use
- * "Unassign from", which deletes the unplayed bouts, or to withdraw them.
+ * or forfeits is refused with the code `registration_has_bouts` (ruling 1051): the screen says to
+ * use "Unassign from", which deletes the unplayed bouts, or to withdraw them.
  */
 export async function tryUnregister(
   apiUrl: string,

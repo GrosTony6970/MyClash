@@ -18,7 +18,7 @@ import {
 } from './staff.service.public-lice.fixtures';
 
 const MEMBER = { userId: 'u-member', staff: null };
-const STAFF = { userId: 'anonymous', staff: { staffId: 'staff-1', eventId: EVENT } };
+const STAFF = { userId: 'anonymous', staff: { staffId: 'staff-1', eventId: EVENT, pca: 'pin-1' } };
 
 /** A draft Event, its piste and (unless told otherwise) one running bout on it. */
 const draftEvent = (
@@ -144,7 +144,7 @@ describe('the public piste board hides what is not public (rulings 81-83, 89)', 
     expect(selectsFor(supabase.from, 'tournaments')).toEqual(['status']);
     const { service: staffView, supabase: staffDb } = draftEvent();
     await staffView.getPublicLiceCurrent(`slug-${EVENT}`, 'Piste 1', STAFF);
-    expect(selectsFor(staffDb.from, 'event_staff_accounts')).toEqual(['status']);
+    expect(selectsFor(staffDb.from, 'event_staff_accounts')).toEqual(['status, pin_changed_at']);
   });
 });
 

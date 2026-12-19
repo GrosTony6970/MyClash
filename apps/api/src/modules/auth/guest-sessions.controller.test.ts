@@ -58,7 +58,9 @@ function mint(opts: { member?: boolean } = {}) {
     },
     // No Tournament: the draft-only entrant is guest-sessions.drafts.test.ts's case.
     tournaments: { rows: [] },
-    event_staff_accounts: { rows: [{ id: 'staff-draft', event_id: DRAFT, status: 'active' }] },
+    event_staff_accounts: {
+      rows: [{ id: 'staff-draft', event_id: DRAFT, pin_changed_at: 'pin-1', status: 'active' }],
+    },
   });
   const orgs = {
     assertOrgRole: vi.fn(async () => {
@@ -130,7 +132,10 @@ describe('POST /events/:eventId/guest-sessions', () => {
 
   it("lets the draft Event's active staff session pick a person", async () => {
     const t = mint();
-    const staff = { headers: {}, staffSession: { staffId: 'staff-draft', eventId: DRAFT } };
+    const staff = {
+      headers: {},
+      staffSession: { staffId: 'staff-draft', eventId: DRAFT, pca: 'pin-1' },
+    };
     await t.controller.create(DRAFT, { person_id: ANNA }, staff as never, t.reply as never);
     expect(t.setCookie).toHaveBeenCalledTimes(1);
   });

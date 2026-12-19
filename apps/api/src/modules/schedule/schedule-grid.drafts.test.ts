@@ -80,9 +80,9 @@ function grid(tables: Partial<Record<string, TableSeed>> = {}) {
     },
     event_staff_accounts: {
       rows: [
-        { id: 'staff-e1', event_id: 'e1', status: 'active' },
-        { id: 'staff-off', event_id: 'e1', status: 'disabled' },
-        { id: 'staff-e2', event_id: 'e2', status: 'active' },
+        { id: 'staff-e1', event_id: 'e1', pin_changed_at: 'pin-1', status: 'active' },
+        { id: 'staff-off', event_id: 'e1', pin_changed_at: 'pin-1', status: 'disabled' },
+        { id: 'staff-e2', event_id: 'e2', pin_changed_at: 'pin-1', status: 'active' },
       ],
     },
     ...tables,
@@ -95,7 +95,7 @@ const reader = (userId: string, staff: PublicReader['staff'] = null): PublicRead
   staff,
 });
 const staffOf = (staffId: string, eventId: string) =>
-  ({ staffId, eventId }) as PublicReader['staff'];
+  ({ staffId, eventId, pca: 'pin-1' }) as PublicReader['staff'];
 const boutsSeen = async (service: ScheduleGridService, who: PublicReader) =>
   (await service.listEventSchedule('e1', who)).map((row) => [row.id, row.redFighterName]);
 

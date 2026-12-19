@@ -413,7 +413,7 @@ export const admin = {
     toastSavedAssignFailed:
       'Profil enregistré, mais mise à jour des inscriptions impossible pour : {list}.',
     toastUnassignHasBouts:
-      'Toujours inscrit dans {list} : ce combattant y a des combats. Utilisez « Retirer de » dans la liste, qui supprime les combats non joués, ou retirez le combattant.',
+      'Toujours inscrit dans {list} : ce combattant y a des combats ou des forfaits. Utilisez « Retirer de » dans la liste, qui supprime les combats non joués, ou retirez le combattant.',
     toastRegisterFailedFor: 'Inscription impossible : {list}.',
     toastEventOver:
       'Cet événement est terminé : aucune inscription n’a été ajoutée ({list}). Rouvrez l’événement pour en ajouter une.',

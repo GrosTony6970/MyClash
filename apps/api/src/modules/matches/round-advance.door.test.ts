@@ -127,7 +127,15 @@ function database(status: string, piste: string, round: number) {
     events: { rows: [{ id: EVENT, ...ofEvent, end_date: '2026-10-03' }] },
     platform_roles: { rows: [] },
     event_staff_accounts: {
-      rows: [{ id: 'staff-1', event_id: EVENT, status: 'active', role: 'scoring' }],
+      rows: [
+        {
+          id: 'staff-1',
+          event_id: EVENT,
+          pin_changed_at: 'pin-1',
+          status: 'active',
+          role: 'scoring',
+        },
+      ],
     },
     event_staff_lice_assignments: {
       rows: [{ id: 'assignment-1', staff_account_id: 'staff-1', lice_id: piste }],
@@ -140,7 +148,7 @@ function setup(status: string, caller: Caller, { piste = LICE, round = 1 } = {})
   const staff = new StaffService(
     db as never,
     { assertOrgRole: vi.fn().mockResolvedValue('editor') } as never,
-    { verify: () => ({ sub: 'staff-1', event_id: EVENT, type: 'staff' }) } as never,
+    { verify: () => ({ sub: 'staff-1', event_id: EVENT, type: 'staff', pca: 'pin-1' }) } as never,
     {} as never,
   );
   const inner = staff as never as {

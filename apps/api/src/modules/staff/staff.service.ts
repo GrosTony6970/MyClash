@@ -56,7 +56,7 @@ import {
   type PublicReader,
 } from '../../common/auth/competition-visibility';
 import { isPublicEvent } from '../../common/auth/event-read-gate';
-import { getStaffSession } from '../../common/auth/identity';
+import { getStaffSession, staffSessionVerdict } from '../../common/auth/identity';
 import { readPlatformTier } from '../../common/auth/platform-role';
 import { unknownZoneWarning } from '../../common/event-clock';
 import { eventOpenWindow } from '../../common/event-open-window';
@@ -1691,12 +1691,13 @@ export class StaffService {
     if (!token) throw new UnauthorizedException('Staff session required');
     const payload = this.jwt.verify(token);
     const account = await this.getAccountForEvent(payload.event_id, payload.sub);
-    if (account.status !== 'active') throw staffAccountDisabled();
+    const verdict = staffSessionVerdict(payload.pca, account);
+    if (verdict === 'disabled') throw staffAccountDisabled();
     // A token of another PIN than the stored one (ruling 1051), or with no PIN claim (issued
     // before it existed; the column is never null): a 401, so the pad goes to its sign-in screen
     // and keeps its queue (ruling 342). Exact equality, never a time comparison: a sign-in checked
     // against the old PIN in the same second as the reset carries the old value.
-    if (payload.pca !== account.pin_changed_at) {
+    if (verdict === 'pin_changed') {
       throw new UnauthorizedException('Staff session ended: the PIN was changed');
     }
     if (allowedRoles && !allowedRoles.includes(parseStaffRole(account.role))) {

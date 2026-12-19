@@ -89,9 +89,9 @@ function seed(tables: Partial<Record<string, TableSeed>> = {}, rpcFails = false)
     },
     event_staff_accounts: {
       rows: [
-        { id: 'staff-e1', event_id: 'e1', status: 'active' },
-        { id: 'staff-off', event_id: 'e1', status: 'disabled' },
-        { id: 'staff-e2', event_id: 'e2', status: 'active' },
+        { id: 'staff-e1', event_id: 'e1', pin_changed_at: 'pin-1', status: 'active' },
+        { id: 'staff-off', event_id: 'e1', pin_changed_at: 'pin-1', status: 'disabled' },
+        { id: 'staff-e2', event_id: 'e2', pin_changed_at: 'pin-1', status: 'active' },
       ],
     },
     ...tables,
@@ -126,7 +126,9 @@ const families = async (query: { q?: string; limit?: string }, req: object = {})
   (await lookup(query, req)).map((row) => row.family_name);
 
 const claimed = (userId: string) => ({ identity: { kind: 'claimed', userId, email: null } });
-const staffOf = (staffId: string, eventId: string) => ({ staffSession: { staffId, eventId } });
+const staffOf = (staffId: string, eventId: string) => ({
+  staffSession: { staffId, eventId, pca: 'pin-1' },
+});
 
 beforeEach(() => seed());
 

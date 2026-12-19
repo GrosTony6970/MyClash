@@ -4051,6 +4051,8 @@ export const organizer = {
     newPin: 'Nouveau PIN',
     resetPinError: 'Impossible de réinitialiser le PIN.',
     resetPinDone: 'PIN mis à jour.',
+    resetPinSignsOut:
+      'Les tablettes connectées avec ce compte seront déconnectées. Elles gardent les scores en attente d’envoi et demandent le nouveau PIN.',
     pinHint: 'De 6 à 16 chiffres. Évitez les suites et les répétitions.',
     weakPin: {
       repeated_digit: 'Tous les chiffres sont identiques. Choisissez un PIN plus varié.',

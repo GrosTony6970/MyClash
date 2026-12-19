@@ -41,6 +41,7 @@ function accountRow(role: string) {
     pin_hash: 'x',
     status: 'active',
     role,
+    pin_changed_at: 'pin-1',
   };
 }
 
@@ -72,7 +73,7 @@ function makeService(accountRows: Array<Record<string, unknown>>) {
     // future change starts reading a role off the token, these tests keep
     // passing only because the row still says the same thing — so test 3,
     // which desyncs the two, is the one that catches it.
-    verify: () => ({ sub: 'staff-1', event_id: EVENT.id, type: 'staff' }),
+    verify: () => ({ sub: 'staff-1', event_id: EVENT.id, type: 'staff', pca: 'pin-1' }),
   };
   return new StaffService(
     supabase as never,

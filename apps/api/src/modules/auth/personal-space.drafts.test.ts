@@ -72,6 +72,8 @@ const workshop = (id: string, eventId: string, day: number) => ({
   workshop_sessions: { id: `s-${id}`, workshops: { id: `w-${id}`, event_id: eventId } },
 });
 
+/** The staff accounts' current PIN (`pin_changed_at`, ruling 1051). */
+const PIN = '2026-10-01T08:00:00.000Z';
 const CLAIMED = [
   // A live entry in a public Tournament.
   claimed('p-spring', 'e-spring'),
@@ -131,8 +133,8 @@ function baseTables(): Tables {
     },
     event_staff_accounts: {
       rows: [
-        { id: 'staff-autumn', event_id: 'e-autumn', status: 'active' },
-        { id: 'staff-off', event_id: 'e-autumn', status: 'disabled' },
+        { id: 'staff-autumn', event_id: 'e-autumn', status: 'active', pin_changed_at: PIN },
+        { id: 'staff-off', event_id: 'e-autumn', status: 'disabled', pin_changed_at: PIN },
       ],
     },
   };
@@ -156,9 +158,9 @@ function service() {
 }
 
 const signedIn = { headers: { authorization: 'Bearer token' }, cookies: {} };
-const withStaff = (staffId: string, eventId: string) => ({
+const withStaff = (staffId: string, eventId: string, pca = PIN) => ({
   ...signedIn,
-  staffSession: { staffId, eventId },
+  staffSession: { staffId, eventId, pca },
 });
 const space = (req: object = signedIn) => service().getPersonalSpace(req as never);
 const ids = (rows: Record<string, unknown>[]) => rows.map((row) => row['id']);
@@ -230,6 +232,10 @@ describe('the personal-space dashboard hides what the draft bar hides from her (
 
   it('shows a disabled staff session only what an outsider sees', async () => {
     expect(await shown(withStaff('staff-off', 'e-autumn'))).toEqual(await shown());
+  });
+
+  it('shows a staff session of an older PIN only what an outsider sees (ruling 1051)', async () => {
+    expect(await shown(withStaff('staff-autumn', 'e-autumn', 'older-pin'))).toEqual(await shown());
   });
 
   it("reads each duty's Tournament and each row's Event", async () => {

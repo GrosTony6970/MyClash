@@ -407,9 +407,9 @@ export const admin = {
     toastCreatedRegisterFailed: 'Created participant, but failed to register in: {list}.',
     toastSavedAssignFailed:
       'Saved profile, but failed to update tournament assignments for: {list}.',
-    // A Fighter with bouts is not removed by unticking a tournament (ruling 1051).
+    // A Fighter with bouts or forfeits is not removed by unticking a tournament (ruling 1051).
     toastUnassignHasBouts:
-      'Still entered in {list}: this fighter has bouts there. Use “Unassign from” in the list, which deletes the unplayed ones, or withdraw the fighter.',
+      'Still entered in {list}: this fighter has bouts or forfeits there. Use “Unassign from” in the list, which deletes the unplayed bouts, or withdraw the fighter.',
     toastRegisterFailedFor: 'Could not register: {list}.',
     // A completed Event takes no new entry (`event_completed`, ruling 1051).
     toastEventOver:

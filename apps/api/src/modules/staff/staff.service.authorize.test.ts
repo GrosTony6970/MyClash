@@ -143,6 +143,7 @@ function accountRow(role: string, status = 'active', over: Record<string, unknow
     pin_hash: 'x',
     status,
     role,
+    pin_changed_at: 'pin-1',
     ...over,
   };
 }
@@ -248,7 +249,7 @@ function build(opts: BuildOpts = {}) {
     if (!roleAtLeast(held, min)) throw new ForbiddenException('no role');
     return held;
   });
-  const jwt = { verify: () => ({ sub: ACCOUNT, event_id: EVENT, type: 'staff' }) };
+  const jwt = { verify: () => ({ sub: ACCOUNT, event_id: EVENT, type: 'staff', pca: 'pin-1' }) };
 
   const svc = new StaffService(
     supabase as never,
@@ -501,7 +502,10 @@ describe('an organiser’s door asked with no account (ruling 342)', () => {
   ];
   /** As the guard leaves a request whose PIN cookie verified. */
   const livePinRequest = () =>
-    ({ ...staffRequest(), staffSession: { staffId: ACCOUNT, eventId: EVENT } }) as FastifyRequest;
+    ({
+      ...staffRequest(),
+      staffSession: { staffId: ACCOUNT, eventId: EVENT, pca: 'pin-1' },
+    }) as FastifyRequest;
   const refusalOf = (asked: Promise<unknown>) =>
     asked.then(
       () => {

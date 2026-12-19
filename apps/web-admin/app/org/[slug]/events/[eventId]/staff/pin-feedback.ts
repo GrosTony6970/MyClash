@@ -39,7 +39,8 @@ export function pinPromptOptions(
 ): PromptOptions {
   return {
     title: t('organizer.staff.resetPinFor', { name: account.display_name }),
-    description: t('organizer.staff.pinHint'),
+    // Ruling 1051: the rule, then what a new PIN does to the tablets signed in with the old one.
+    description: `${t('organizer.staff.pinHint')} ${t('organizer.staff.resetPinSignsOut')}`,
     fieldLabel: t('organizer.staff.newPin'),
     masked: true,
     revealable: { show: t('organizer.staff.showPin'), hide: t('organizer.staff.hidePin') },

@@ -92,9 +92,9 @@ beforeEach(() => {
     },
     event_staff_accounts: {
       rows: [
-        { id: 'staff-draft', event_id: EVENT_DRAFT, status: 'active' },
-        { id: 'staff-off', event_id: EVENT_DRAFT, status: 'disabled' },
-        { id: 'staff-open', event_id: EVENT_OPEN, status: 'active' },
+        { id: 'staff-draft', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'active' },
+        { id: 'staff-off', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'disabled' },
+        { id: 'staff-open', event_id: EVENT_OPEN, pin_changed_at: 'pin-1', status: 'active' },
       ],
     },
   });
@@ -137,7 +137,7 @@ beforeEach(() => {
   staff = new StaffController(matches as never, supabase as never, orgs);
 });
 
-type Caller = { user?: string; staff?: { staffId: string; eventId: string } };
+type Caller = { user?: string; staff?: { staffId: string; eventId: string; pca?: string } };
 
 /**
  * A request as the AuthGuard leaves it. The login wins the identity, and a
@@ -175,9 +175,9 @@ const STRANGERS: Caller[] = [
   {},
   { user: 'u-stranger' },
   { user: 'u-owner-b' },
-  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
-  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT } },
-  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
+  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
+  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT, pca: 'pin-1' } },
+  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
 ];
 
 describe.each(Object.keys(ROUTES) as Array<keyof typeof ROUTES>)('%s (rulings 81-83)', (route) => {
@@ -211,7 +211,7 @@ describe.each(Object.keys(ROUTES) as Array<keyof typeof ROUTES>)('%s (rulings 81
 
   it("shows a hidden bout to a member of the club and to the same Event's active staff", async () => {
     const unknown = await answer(call(UNKNOWN), UNKNOWN);
-    const staff = { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } };
+    const staff = { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' } };
     expect(await answer(call(IN_DRAFT_EVENT, staff), IN_DRAFT_EVENT)).not.toBe(unknown);
     expect(await answer(call(IN_DRAFT_EVENT, { user: 'u-member' }), IN_DRAFT_EVENT)).not.toBe(
       unknown,
@@ -223,25 +223,33 @@ describe.each(Object.keys(ROUTES) as Array<keyof typeof ROUTES>)('%s (rulings 81
 
   it("shows a hidden bout to the Event's pad even when a stranger once signed in on it", async () => {
     const unknown = await answer(call(UNKNOWN), UNKNOWN);
-    const pad = { user: 'u-stranger', staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } };
+    const pad = {
+      user: 'u-stranger',
+      staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' },
+    };
     expect(await answer(call(IN_DRAFT_EVENT, pad), IN_DRAFT_EVENT)).not.toBe(unknown);
   });
 
   it('reads each deciding column', async () => {
-    await call(IN_DRAFT_EVENT, { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } });
+    await call(IN_DRAFT_EVENT, {
+      staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' },
+    });
     await call(IN_DRAFT_EVENT, { user: 'u-member' });
     // The double hands back the whole row whatever is selected.
     expect(selectsFor(db.from, 'matches')).toContain(
       'phases!inner(tournaments!inner(status, events!inner(id, status, organization_id, event_kind)))',
     );
-    expect(selectsFor(db.from, 'event_staff_accounts')).toEqual(['status']);
+    expect(selectsFor(db.from, 'event_staff_accounts')).toEqual(['status, pin_changed_at']);
     expect(selectsFor(db.from, 'organization_members')).toEqual(['role']);
   });
 });
 
 describe('the display payload', () => {
   it('narrows its NEXT bout for the caller the gate decided on', async () => {
-    const pad = { user: 'u-stranger', staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } };
+    const pad = {
+      user: 'u-stranger',
+      staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' },
+    };
     await staff.publicMatchDisplay(OPEN, req(pad));
     expect(matches['getPublicMatchDisplay']).toHaveBeenCalledWith(OPEN, {
       userId: 'u-stranger',
@@ -262,7 +270,9 @@ describe('the display payload', () => {
     expect(await hidden(IN_DRAFT_EVENT, { user: 'u-member' })).toBe(true);
     expect(await hidden(IN_DRAFT_TOURNAMENT, { user: 'u-member' })).toBe(true);
     expect(
-      await hidden(IN_DRAFT_EVENT, { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } }),
+      await hidden(IN_DRAFT_EVENT, {
+        staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' },
+      }),
     ).toBe(true);
   });
 });
@@ -276,7 +286,7 @@ describe('the bout read', () => {
       expect(await read(id), id).toEqual({ id, hiddenFromPublic: false });
       expect(await read(id, { user: 'u-member' }), id).toEqual({ id, hiddenFromPublic: false });
     }
-    const staffDraft = { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } };
+    const staffDraft = { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' } };
     expect(await read(IN_DRAFT_EVENT, { user: 'u-member' })).toEqual({
       id: IN_DRAFT_EVENT,
       hiddenFromPublic: true,
@@ -288,7 +298,10 @@ describe('the bout read', () => {
 
 describe("the pad's prev/next tiles", () => {
   it('narrow the neighbours for the caller the gate decided on', async () => {
-    const pad = { user: 'u-stranger', staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } };
+    const pad = {
+      user: 'u-stranger',
+      staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' },
+    };
     await staff.matchNeighbors(OPEN, req(pad));
     expect(matches['getMatchNeighbors']).toHaveBeenCalledWith(OPEN, {
       userId: 'u-stranger',

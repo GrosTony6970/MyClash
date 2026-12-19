@@ -1779,10 +1779,12 @@ one, settles after its own write.
 
 A Registration leaves its Tournament by a withdrawal, which keeps its bouts, or by a delete. The
 plain delete (`DELETE registrations/:id`, unticking a Tournament on the person's card) refuses a
-Fighter that a bout names on either side, with a 409 `registration_has_bouts` that names the two ways
-out (ruling 1051): "Unassign from" (`POST registrations/:id/force-delete`), which deletes the unplayed
-bouts and refuses while a played one stands, or a withdrawal. A bout made between that read and the
-delete fails the delete on its key (0237, 23503), and the answer is the same 409. A completed Event
+Fighter that a bout names on either side, or that a forfeit names as the one who forfeited or the
+winner (a no-show replaced by a reserve is no longer in the bout, but her forfeit names her), with a
+409 `registration_has_bouts` that says "bouts or forfeits" and names the two ways out (ruling
+1051): "Unassign from" (`POST registrations/:id/force-delete`), which deletes the unplayed bouts
+and refuses while a played one stands, or a withdrawal. A bout or a forfeit made between that read
+and the delete fails the delete on its key (0237, 23503), and the answer is the same 409. A completed Event
 takes no new Registration (ruling 1051, see the Event lock in §12.5bis).
 
 A no-show's first bracket bout goes to a reserve when one is left. The forfeit is then **closed**
@@ -3367,7 +3369,10 @@ bouts is where an official sees that entries still wait.
 > carries it (`pca`). The per-request staff check (`requireStaffFromRequest`, the read that checks
 > the account's status) answers 401 to a token whose value is not the stored one, or that has
 > none. It compares values, never times: a sign-in checked against the old PIN in the same second
-> as the reset carries the old value. A disabled account keeps its own 403
+> as the reset carries the old value. One owner decides whether a staff session is valid now
+> (`staffSessionVerdict`, `common/auth/identity.ts`): the staff routes and the insider reads (an
+> active staff session sees its draft or test Event, `isInsider`) both ask it, each on the one row
+> it reads, so a pad whose PIN was reset loses those reads at once too. A disabled account keeps its own 403
 > (`staff_account_disabled`), which leaves the pad on the bout screen with its bar. The
 > drain ends at the first 401 and every hit waits, in order. The pad sends nothing and says so: the
 > bout screen's bar names the ended session (`src/lib/sync-bar.ts`), and the sign-in screen, where

@@ -19,7 +19,7 @@ import { ForbiddenException } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { type EventAuthzDeps } from './event-authz';
 import { eventNotFound, isPublicEvent } from './event-read-gate';
-import { getIdentity, getStaffSession, type StaffSession } from './identity';
+import { getIdentity, getStaffSession, staffSessionVerdict, type StaffSession } from './identity';
 import { ANONYMOUS_USER_ID } from './request-user';
 
 /** The Tournament statuses the public slug pages show. */
@@ -30,7 +30,7 @@ export interface PublicReader {
   /** Verified locally by the guard: no GoTrue round-trip, so no outage turns a member away. */
   userId: string;
   /**
-   * The request's verified staff cookie, if any; still checked for `active`.
+   * The request's verified staff cookie, if any; still checked for `active` and its PIN.
    * Read beside the login, not instead of it: a pad where a stranger once
    * signed in still carries its Event's staff session (ruling 81).
    */
@@ -135,19 +135,19 @@ export async function isInsider(
   }
 }
 
-/** Read on every call, like the staff routes do: a disabled account stops at once. */
-async function isActiveStaff(
-  deps: EventAuthzDeps,
-  staff: { staffId: string; eventId: string },
-): Promise<boolean> {
+/**
+ * Read on every call, like the staff routes do: a disabled account, or a PIN reset since the
+ * sign-in (ruling 1051), stops at once. The staff routes' own check decides (`staffSessionVerdict`).
+ */
+async function isActiveStaff(deps: EventAuthzDeps, staff: StaffSession): Promise<boolean> {
   const { data, error } = await deps.supabase.service
     .from('event_staff_accounts')
-    .select('status')
+    .select('status, pin_changed_at')
     .eq('id', staff.staffId)
     .eq('event_id', staff.eventId)
     .maybeSingle();
   if (error) throw new Error(`staff session read failed: ${error.message}`);
-  return (data as { status?: string } | null)?.status === 'active';
+  return staffSessionVerdict(staff.pca, data) === 'valid';
 }
 
 /**

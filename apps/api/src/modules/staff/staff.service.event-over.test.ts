@@ -38,6 +38,7 @@ function service(status: string, role: StaffRole) {
           display_name: 'Léa',
           username: 'lea',
           pin_hash: hash,
+          pin_changed_at: 'pin-1',
           status: 'active',
           role,
         },
@@ -48,7 +49,10 @@ function service(status: string, role: StaffRole) {
     event_staff_lice_assignments: { rows: [] },
     lices: { rows: [] },
   });
-  const jwt = { verify: () => ({ event_id: EVENT, sub: ACCOUNT }), sign: () => 'signed' };
+  const jwt = {
+    verify: () => ({ event_id: EVENT, sub: ACCOUNT, pca: 'pin-1' }),
+    sign: () => 'signed',
+  };
   return new StaffService(db as never, {} as never, jwt as never, {} as never);
 }
 

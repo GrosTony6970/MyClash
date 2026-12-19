@@ -161,14 +161,15 @@ describe('AuthGuard', () => {
     });
   });
 
-  it('resolves a staff cookie', async () => {
-    staffVerify.mockReturnValue({ sub: 's-1', event_id: 'e-1' });
+  it('resolves a staff cookie; the session carries its PIN claim, the identity does not', async () => {
+    staffVerify.mockReturnValue({ sub: 's-1', event_id: 'e-1', pca: 'pin-1' });
     mode = 'enforce';
     const { context, request } = makeContext({ cookies: { mc_staff: 's' } });
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
-    expect(request.identity).toEqual({ kind: 'staff', staffId: 's-1', eventId: 'e-1' });
-    expect(request.staffSession).toEqual({ staffId: 's-1', eventId: 'e-1' });
+    expect(request.identity).toStrictEqual({ kind: 'staff', staffId: 's-1', eventId: 'e-1' });
+    // The insider reads check it against the stored PIN (ruling 1051).
+    expect(request.staffSession).toStrictEqual({ staffId: 's-1', eventId: 'e-1', pca: 'pin-1' });
   });
 
   it('claimed wins over a guest cookie presented at the same time', async () => {

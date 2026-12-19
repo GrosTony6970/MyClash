@@ -4078,6 +4078,9 @@ export const organizer = {
     newPin: 'New PIN',
     resetPinError: 'Could not reset the PIN.',
     resetPinDone: 'PIN updated.',
+    // Ruling 1051: a new PIN ends the sessions signed in with the old one.
+    resetPinSignsOut:
+      'Tablets signed in with this account will be signed out. They keep the scores waiting to be sent and ask for the new PIN.',
     pinHint: '6 to 16 digits. Avoid runs and repeats.',
     weakPin: {
       repeated_digit: 'Every digit is the same. Pick a PIN with some variety.',

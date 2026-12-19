@@ -37,19 +37,19 @@ const T = (slug: string, status: string) => ({
 const VISIBLE = ['running', 'published', 'completed'];
 const HIDDEN = ['draft', 'archived'];
 
-type Caller = { user?: string; staff?: { staffId: string; eventId: string } };
+type Caller = { user?: string; staff?: { staffId: string; eventId: string; pca?: string } };
 
 const STRANGERS: Caller[] = [
   {},
   { user: 'u-stranger' },
   { user: 'u-owner-b' },
-  { staff: { staffId: 'staff-other', eventId: 'other-event' } },
-  { staff: { staffId: 'staff-off', eventId: EVENT_OPEN } },
+  { staff: { staffId: 'staff-other', eventId: 'other-event', pca: 'pin-1' } },
+  { staff: { staffId: 'staff-off', eventId: EVENT_OPEN, pca: 'pin-1' } },
 ];
 const INSIDERS: Caller[] = [
   { user: 'u-member' },
-  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
-  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
+  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
+  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
 ];
 
 const SEED: Parameters<typeof mockSupabase>[0] = {
@@ -78,9 +78,9 @@ const SEED: Parameters<typeof mockSupabase>[0] = {
   },
   event_staff_accounts: {
     rows: [
-      { id: 'staff-open', event_id: EVENT_OPEN, status: 'active' },
-      { id: 'staff-off', event_id: EVENT_OPEN, status: 'disabled' },
-      { id: 'staff-other', event_id: 'other-event', status: 'active' },
+      { id: 'staff-open', event_id: EVENT_OPEN, pin_changed_at: 'pin-1', status: 'active' },
+      { id: 'staff-off', event_id: EVENT_OPEN, pin_changed_at: 'pin-1', status: 'disabled' },
+      { id: 'staff-other', event_id: 'other-event', pin_changed_at: 'pin-1', status: 'active' },
     ],
   },
 };

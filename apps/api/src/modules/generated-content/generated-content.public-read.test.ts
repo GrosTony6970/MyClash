@@ -98,9 +98,9 @@ const TABLES: Record<string, TableSeed> = {
   },
   event_staff_accounts: {
     rows: [
-      { id: 'staff-draft', event_id: EVENT_DRAFT, status: 'active' },
-      { id: 'staff-open', event_id: EVENT_OPEN, status: 'active' },
-      { id: 'staff-off', event_id: EVENT_DRAFT, status: 'disabled' },
+      { id: 'staff-draft', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'active' },
+      { id: 'staff-open', event_id: EVENT_OPEN, pin_changed_at: 'pin-1', status: 'active' },
+      { id: 'staff-off', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'disabled' },
     ],
   },
 };
@@ -129,7 +129,7 @@ function build(overrides: Record<string, TableSeed> = {}) {
 
 beforeEach(() => build());
 
-type Caller = { user?: string; staff?: { staffId: string; eventId: string } };
+type Caller = { user?: string; staff?: { staffId: string; eventId: string; pca?: string } };
 
 /** A request as the AuthGuard leaves it: the login wins the identity, the staff cookie is kept beside it. */
 function req(caller: Caller = {}) {
@@ -147,8 +147,8 @@ const read = (type: string, id: string, caller?: Caller) =>
 const STRANGERS: Caller[] = [
   {},
   { user: 'u-stranger' },
-  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
-  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT } },
+  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
+  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT, pca: 'pin-1' } },
 ];
 
 describe('public generated content: a Tournament recap (rulings 81-83)', () => {
@@ -173,7 +173,7 @@ describe('public generated content: a Tournament recap (rulings 81-83)', () => {
 
   it("shows a hidden recap to a club member and to its own Event's active staff", async () => {
     expect(await read('tournament_recap', T_DRAFT, { user: 'u-member' })).not.toBeNull();
-    const ownStaff = { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } };
+    const ownStaff = { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' } };
     expect(await read('tournament_recap', T_IN_DRAFT_EVENT, ownStaff)).not.toBeNull();
   });
 

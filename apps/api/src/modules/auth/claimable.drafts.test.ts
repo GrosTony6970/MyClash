@@ -17,6 +17,8 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { AuthService } from './auth.service';
 
 const EMAIL = 'lea@example.com';
+/** The staff accounts' current PIN (`pin_changed_at`, ruling 1051). */
+const PIN = '2026-10-01T08:00:00.000Z';
 
 const event = (id: string, status: string) => ({
   id,
@@ -101,8 +103,8 @@ function baseTables(): Tables {
     },
     event_staff_accounts: {
       rows: [
-        { id: 'staff-autumn', event_id: 'e-autumn', status: 'active' },
-        { id: 'staff-off', event_id: 'e-autumn', status: 'disabled' },
+        { id: 'staff-autumn', event_id: 'e-autumn', status: 'active', pin_changed_at: PIN },
+        { id: 'staff-off', event_id: 'e-autumn', status: 'disabled', pin_changed_at: PIN },
       ],
     },
   };
@@ -127,9 +129,9 @@ function service() {
 }
 
 const signedIn = { headers: { authorization: 'Bearer token' }, cookies: {} };
-const withStaff = (staffId: string, eventId: string) => ({
+const withStaff = (staffId: string, eventId: string, pca = PIN) => ({
   ...signedIn,
-  staffSession: { staffId, eventId },
+  staffSession: { staffId, eventId, pca },
 });
 const claimable = async (req: object = signedIn) =>
   (await service().getPersonalSpace(req as never)).claimable;
@@ -192,6 +194,12 @@ describe('the "is this you?" suggestions hide what the draft bar hides from her 
       'p-spring',
       'p-summer',
     ]);
+  });
+
+  it('offers a staff session of an older PIN only what an outsider sees (ruling 1051)', async () => {
+    expect(await claimable(withStaff('staff-autumn', 'e-autumn', 'older-pin'))).toEqual(
+      await claimable(),
+    );
   });
 
   it('keeps a row entered in a public and a draft Tournament, and a referee of the Event (ruling 167); hides a test Event', async () => {

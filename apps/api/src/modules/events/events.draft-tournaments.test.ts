@@ -80,21 +80,21 @@ const TOURNAMENTS = [
 const PUBLIC_IDS = ['t-running', 't-published', 't-completed'];
 const ALL_IDS = ['t-running', 't-draft', 't-published', 't-archived', 't-completed'];
 
-type Caller = { user?: string; staff?: { staffId: string; eventId: string } };
+type Caller = { user?: string; staff?: { staffId: string; eventId: string; pca?: string } };
 
 /** Outsiders of EVENT_OPEN: signed out, a stranger, another club's owner, stale or foreign staff. */
 const STRANGERS: Caller[] = [
   {},
   { user: 'u-stranger' },
   { user: 'u-owner-b' },
-  { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } },
-  { staff: { staffId: 'staff-off', eventId: EVENT_OPEN } },
+  { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' } },
+  { staff: { staffId: 'staff-off', eventId: EVENT_OPEN, pca: 'pin-1' } },
 ];
 const INSIDERS: Caller[] = [
   { user: 'u-member' },
-  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
+  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
   // The Event's pad, where a stranger once signed in.
-  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
+  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
 ];
 
 let db: ReturnType<typeof mockSupabase>;
@@ -181,10 +181,10 @@ const SEED: Parameters<typeof mockSupabase>[0] = {
   },
   event_staff_accounts: {
     rows: [
-      { id: 'staff-open', event_id: EVENT_OPEN, status: 'active' },
-      { id: 'staff-off', event_id: EVENT_OPEN, status: 'disabled' },
-      { id: 'staff-draft', event_id: EVENT_DRAFT, status: 'active' },
-      { id: 'staff-draft-off', event_id: EVENT_DRAFT, status: 'disabled' },
+      { id: 'staff-open', event_id: EVENT_OPEN, pin_changed_at: 'pin-1', status: 'active' },
+      { id: 'staff-off', event_id: EVENT_OPEN, pin_changed_at: 'pin-1', status: 'disabled' },
+      { id: 'staff-draft', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'active' },
+      { id: 'staff-draft-off', event_id: EVENT_DRAFT, pin_changed_at: 'pin-1', status: 'disabled' },
     ],
   },
 };
@@ -244,8 +244,8 @@ describe('GET /events/:eventId/tournaments (the public Event home)', () => {
     const outsiders: Caller[] = [
       {},
       { user: 'u-stranger' },
-      { staff: { staffId: 'staff-draft-off', eventId: EVENT_DRAFT } },
-      { staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
+      { staff: { staffId: 'staff-draft-off', eventId: EVENT_DRAFT, pca: 'pin-1' } },
+      { staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
     ];
     for (const eventId of [EVENT_DRAFT, EVENT_TEST]) {
       for (const caller of outsiders) {
@@ -260,7 +260,7 @@ describe('GET /events/:eventId/tournaments (the public Event home)', () => {
   it('lists a draft or test Event to a club member, and a draft one to its own active staff', async () => {
     expect(idsOf(await list(EVENT_DRAFT, { user: 'u-member' }))).toEqual(['t-in-draft-event']);
     expect(idsOf(await list(EVENT_TEST, { user: 'u-member' }))).toEqual(['t-in-test-event']);
-    const ownStaff = { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT } };
+    const ownStaff = { staff: { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' } };
     expect(idsOf(await list(EVENT_DRAFT, ownStaff))).toEqual(['t-in-draft-event']);
   });
 
@@ -278,7 +278,7 @@ describe('GET /events/:eventId/tournaments (the public Event home)', () => {
     [
       'event_staff_accounts',
       'staff session read failed: connection reset',
-      { staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
+      { staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
     ],
   ] as Array<[string, string, Caller]>)(
     'fails a failed %s read loudly, never as an outsider or an unknown Event',

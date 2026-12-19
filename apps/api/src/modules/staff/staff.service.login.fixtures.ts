@@ -51,6 +51,7 @@ export const accountRow = (hash: string, over: Record<string, unknown> = {}) => 
   pin_hash: hash,
   status: 'active',
   role: 'scoring',
+  pin_changed_at: 'pin-1',
   ...over,
 });
 

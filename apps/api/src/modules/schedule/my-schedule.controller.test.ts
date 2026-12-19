@@ -24,7 +24,9 @@ function door(opts: { member?: boolean } = {}) {
         { id: OPEN, status: 'published', organization_id: 'org-1', event_kind: 'standard' },
       ],
     },
-    event_staff_accounts: { rows: [{ id: 'staff-1', event_id: DRAFT, status: 'active' }] },
+    event_staff_accounts: {
+      rows: [{ id: 'staff-1', event_id: DRAFT, pin_changed_at: 'pin-1', status: 'active' }],
+    },
   });
   const schedule = { getSchedule: vi.fn(async () => ({ personId: LEA, matches: [] })) };
   const identity = { requirePersonId: vi.fn(async () => LEA) };
@@ -75,7 +77,10 @@ describe('GET /events/:eventId/my-schedule', () => {
 
   it("reads a hidden Event for the Event's active staff session", async () => {
     const t = door();
-    const staff = { headers: {}, staffSession: { staffId: 'staff-1', eventId: DRAFT } };
+    const staff = {
+      headers: {},
+      staffSession: { staffId: 'staff-1', eventId: DRAFT, pca: 'pin-1' },
+    };
     await t.controller.getMySchedule(DRAFT, staff as never);
     expect(t.schedule.getSchedule).toHaveBeenCalledWith(DRAFT, LEA, LEA);
   });
@@ -116,7 +121,7 @@ describe('GET /events/:eventId/my-schedule', () => {
       headers: {},
       cookies: { 'sb-access-token': 'ended', mc_staff: 'pin' },
       identity: { kind: 'staff', staffId: 'staff-1', eventId: DRAFT },
-      staffSession: { staffId: 'staff-1', eventId: DRAFT },
+      staffSession: { staffId: 'staff-1', eventId: DRAFT, pca: 'pin-1' },
     };
     await t.controller.getMySchedule(DRAFT, staff as never);
     expect(t.schedule.getSchedule).toHaveBeenCalledWith(DRAFT, LEA, LEA);

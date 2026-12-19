@@ -28,9 +28,13 @@ const annaRow = {
   waitlist_position: null,
 };
 
-function build(bouts: Array<Record<string, unknown>>) {
+function build(
+  bouts: Array<Record<string, unknown>>,
+  forfeits: Array<Record<string, unknown>> = [],
+) {
   const supabase = mockSupabase({
     matches: { rows: bouts },
+    match_forfeits: { rows: forfeits },
     registrations: { rows: [annaRow] },
   });
   const service = new RegistrationsService(
@@ -103,5 +107,65 @@ describe('RegistrationsService.delete — a Fighter with bouts', () => {
       [`red_registration_id.in.(${ANNA}),blue_registration_id.in.(${ANNA})`],
     ]);
     expect(filtersFor(supabase.from, 'matches', 'limit')).toEqual([[1]]);
+  });
+});
+
+/**
+ * Anna did not come. Her first bracket bout went to Cleo, a reserve: the bout names Cleo now, but
+ * the forfeit still names Anna as the one who forfeited (0032). Her delete would meet the forfeit's
+ * key at its commit; MyClash refuses it first, and the sentence says "bouts or forfeits".
+ */
+describe('RegistrationsService.delete — a Fighter a forfeit names', () => {
+  const cleoBout = {
+    id: 'bout-3',
+    red_registration_id: 'reg-cleo',
+    blue_registration_id: 'reg-ben',
+  };
+
+  it.each([
+    [
+      'the one who forfeited',
+      { forfeiting_registration_id: ANNA, winner_registration_id: 'reg-ben' },
+    ],
+    ['the winner', { forfeiting_registration_id: 'reg-ben', winner_registration_id: ANNA }],
+  ])('refuses with the same 409 when she is %s, and deletes nothing', async (_, names) => {
+    const { supabase, service } = build([cleoBout], [{ id: 'forfeit-1', ...names }]);
+
+    const refused = await refusal(service.delete(ANNA));
+
+    expect(refused).toBeInstanceOf(ConflictException);
+    const body = (refused as ConflictException).getResponse() as Record<string, string>;
+    expect(body['code']).toBe('registration_has_bouts');
+    expect(body['message']).toMatch(/bouts or forfeits/);
+    expect(writesTo(supabase, 'registrations')).toEqual([]);
+  });
+
+  it('deletes her when a forfeit names two others', async () => {
+    const { supabase, service } = build(
+      [cleoBout],
+      [
+        {
+          id: 'forfeit-2',
+          forfeiting_registration_id: 'reg-ben',
+          winner_registration_id: 'reg-cleo',
+        },
+      ],
+    );
+
+    await service.delete(ANNA);
+
+    expect(writesTo(supabase, 'registrations').map((write) => write.op)).toEqual(['delete']);
+  });
+
+  it('looks for one forfeit naming the Registration on either side', async () => {
+    const { supabase, service } = build([]);
+
+    await service.delete(ANNA);
+
+    expect(selectsFor(supabase.from, 'match_forfeits')).toEqual(['id']);
+    expect(filtersFor(supabase.from, 'match_forfeits', 'or')).toEqual([
+      [`forfeiting_registration_id.eq.${ANNA},winner_registration_id.eq.${ANNA}`],
+    ]);
+    expect(filtersFor(supabase.from, 'match_forfeits', 'limit')).toEqual([[1]]);
   });
 });

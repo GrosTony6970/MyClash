@@ -71,10 +71,10 @@ const MEMBERS = [
   { organization_id: 'org-b', user_id: 'u-owner-b', role: 'owner' },
 ];
 const STAFF = [
-  { id: 'staff-draft', event_id: EVENT_DRAFT, status: 'active' },
-  { id: 'staff-off', event_id: EVENT_DRAFT, status: 'disabled' },
-  { id: 'staff-open', event_id: EVENT_OPEN, status: 'active' },
-  { id: 'staff-b', event_id: EVENT_B, status: 'active' },
+  { id: 'staff-draft', event_id: EVENT_DRAFT, status: 'active', pin_changed_at: 'pin-1' },
+  { id: 'staff-off', event_id: EVENT_DRAFT, status: 'disabled', pin_changed_at: 'pin-1' },
+  { id: 'staff-open', event_id: EVENT_OPEN, status: 'active', pin_changed_at: 'pin-1' },
+  { id: 'staff-b', event_id: EVENT_B, status: 'active', pin_changed_at: 'pin-1' },
 ];
 
 let db: ReturnType<typeof mockSupabase>;
@@ -124,7 +124,7 @@ beforeEach(() =>
   }),
 );
 
-type Caller = { user?: string; staff?: { staffId: string; eventId: string } };
+type Caller = { user?: string; staff?: { staffId: string; eventId: string; pca?: string } };
 
 /** A request as the AuthGuard leaves it: the login wins the identity, the staff cookie is kept beside it. */
 function req(caller: Caller = {}) {
@@ -154,16 +154,16 @@ const STRANGERS: Caller[] = [
   {},
   { user: 'u-stranger' },
   { user: 'u-owner-b' },
-  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
-  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT } },
-  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN } },
+  { staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
+  { staff: { staffId: 'staff-off', eventId: EVENT_DRAFT, pca: 'pin-1' } },
+  { user: 'u-stranger', staff: { staffId: 'staff-open', eventId: EVENT_OPEN, pca: 'pin-1' } },
 ];
 
 /** The active staff session of the hidden Tournament's own Event. */
 const staffOf = (id: string) =>
   id === IN_DRAFT_EVENT
-    ? { staffId: 'staff-draft', eventId: EVENT_DRAFT }
-    : { staffId: 'staff-b', eventId: EVENT_B };
+    ? { staffId: 'staff-draft', eventId: EVENT_DRAFT, pca: 'pin-1' }
+    : { staffId: 'staff-b', eventId: EVENT_B, pca: 'pin-1' };
 
 describe('GET tournaments/:id/match-config (rulings 81-83, 95)', () => {
   const config = (id: string, caller?: Caller) => controller.getMatchConfig(id, req(caller));

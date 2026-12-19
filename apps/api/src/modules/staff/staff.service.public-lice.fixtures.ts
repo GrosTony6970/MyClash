@@ -126,7 +126,9 @@ export function build(
     organization_members: {
       rows: [{ organization_id: 'org-1', user_id: 'u-member', role: 'read_only' }],
     },
-    event_staff_accounts: { rows: [{ id: 'staff-1', event_id: EVENT, status: 'active' }] },
+    event_staff_accounts: {
+      rows: [{ id: 'staff-1', event_id: EVENT, status: 'active', pin_changed_at: 'pin-1' }],
+    },
   });
   const orgs = new OrganizationsService(supabase as never);
   const service = new StaffService(supabase as never, orgs, {} as never, {} as never);
