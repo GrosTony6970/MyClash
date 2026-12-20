@@ -45,6 +45,26 @@ function chat() {
   return { supabase, service };
 }
 
+/** The assistant over a database and its role bar: none of its other owners is asked here. */
+function assistantOn(supabase: object, organizations: object = {}) {
+  const none = {} as never;
+  return new OrganizerAIAssistantService(
+    supabase as never,
+    none,
+    organizations as never,
+    none,
+    none,
+    none,
+    none,
+    none,
+    none,
+    none,
+    none,
+    none,
+    none,
+  );
+}
+
 /**
  * The chat's proposal card applies a draft on Confirm, so a referee draft of a team Pool or of a
  * bout of a team Tournament carries `uncheckedFighters`, as on the assistant page (CLAUDE.md
@@ -136,20 +156,7 @@ describe('OrganizerChatService.getConversation: the referee proposals of a team 
     const organizations = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
     const none = {} as never;
     // The assistant owns a proposal's answer (call U), the rule-8 flag included.
-    const assistant = new OrganizerAIAssistantService(
-      supabase as never,
-      none,
-      organizations as never,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-    );
+    const assistant = assistantOn(supabase, organizations);
     const service = new OrganizerChatService(
       supabase as never,
       none,
@@ -235,20 +242,7 @@ describe('OrganizerChatService.rejectProposal', () => {
     });
     const organizations = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
     const none = {} as never;
-    const assistant = new OrganizerAIAssistantService(
-      supabase as never,
-      none,
-      organizations as never,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-    );
+    const assistant = assistantOn(supabase, organizations);
     const service = new OrganizerChatService(
       supabase as never,
       none,
@@ -313,20 +307,7 @@ describe('OrganizerChatService.getConversation', () => {
     });
     const organizations = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
     const none = {} as never;
-    const assistant = new OrganizerAIAssistantService(
-      supabase as never,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-      none,
-    );
+    const assistant = assistantOn(supabase);
     const service = new OrganizerChatService(
       supabase as never,
       none,

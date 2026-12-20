@@ -80,6 +80,19 @@ describe('a person by name', () => {
     expect(personWords(people[0]!, 'withdrawn')).toBe('Jean Martin (Lyon AMHE, withdrawn)');
   });
 
+  // The whole roster says whose name is shared; only some of it may be meant.
+  it('looks among some of the roster only, and still says the club of a shared name', () => {
+    const inside = ({ id }: EventPerson) => id === 'jean-2';
+    const { people, problems } = peopleByName(
+      TWO,
+      [{ name: 'Jean Martin' }, { name: 'Léa Roux' }],
+      'in Longsword Open',
+      inside,
+    );
+    expect(people).toEqual([{ id: 'jean-2', name: 'Jean Martin', club: 'Lyon AMHE' }, null]);
+    expect(problems).toEqual([{ kind: 'missing', words: 'Not in Longsword Open: Léa Roux.' }]);
+  });
+
   it('says the kind of each problem, for its caller’s advice', () => {
     const { problems } = find([{ name: 'Nobody' }, { name: 'Jean Martin' }], TWO);
     expect(problems.map(({ kind }) => kind)).toEqual(['missing', 'several']);

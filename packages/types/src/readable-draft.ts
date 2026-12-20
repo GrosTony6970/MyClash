@@ -263,6 +263,17 @@ export type ReadableDraftAction =
       poolsMade: boolean;
       bracketMade: boolean;
     }
+  | {
+      /**
+       * Claude's draft of people taken out of a Tournament (slice S6, ruling 1061), as the draft stored
+       * it: who goes and how many bouts not yet fought go with each, and how many different bouts that
+       * makes (two of them may meet in one). They stay on the Event.
+       */
+      kind: 'unregister';
+      tournament?: string;
+      entrants: Array<ReadablePerson & { bouts: number }>;
+      bouts: number;
+    }
   | { kind: 'unsupported' };
 
 /**

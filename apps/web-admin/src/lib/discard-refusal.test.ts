@@ -222,6 +222,25 @@ describe("a registrations draft of Claude's refused at Apply", () => {
       'This Tournament has too few places left for this draft. Nothing was changed: ask for a new draft with fewer people, or once there are more places.',
       "Ce tournoi n'a pas assez de places libres pour ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon avec moins de personnes, ou quand il y aura plus de places.",
     ],
+    // The same slice: "take Jean Martin out of the Longsword Open".
+    [
+      'registration_has_started_bouts',
+      'organizer.aiAssistant.removalStartedBouts',
+      'Somebody of this draft fights or referees in a bout of the Tournament that has started or ended, so they cannot be taken out. Nothing was changed: withdraw them instead, the results stay.',
+      "Une personne de ce brouillon combat ou arbitre dans un combat du tournoi qui a commencé ou qui est terminé : elle ne peut pas être désinscrite. Rien n'a été modifié : utilisez plutôt « Retirer » dans l'onglet du tournoi, les résultats restent.",
+    ],
+    [
+      'registration_in_forfeit',
+      'organizer.aiAssistant.removalForfeit',
+      'A forfeit of the Tournament names somebody of this draft, and it stays in the results, so they cannot be taken out. Nothing was changed: withdraw them instead.',
+      "Un forfait du tournoi nomme une personne de ce brouillon, et il reste dans les résultats : elle ne peut pas être désinscrite. Rien n'a été modifié : utilisez plutôt « Retirer » dans l'onglet du tournoi.",
+    ],
+    [
+      'referee_board_locked',
+      'organizer.refereeBoard.boardLocked',
+      en.organizer.refereeBoard.boardLocked,
+      fr.organizer.refereeBoard.boardLocked,
+    ],
   ])('words %s in EN and FR, never as the API’s English', (code, key, english, french) => {
     const failure = refused(409, code);
     expect(applyFailureMessage(failure, t, 'fallback')).toBe(key);

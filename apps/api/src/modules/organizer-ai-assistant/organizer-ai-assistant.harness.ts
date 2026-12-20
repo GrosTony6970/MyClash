@@ -94,6 +94,9 @@ const persons = { addPeople: mockAddPeople };
 /** The entries' owner, which Claude's registrations drafts apply through (slice S6). */
 export const mockCreateRegistration = vi.fn();
 const registrations = { create: mockCreateRegistration };
+/** "Unassign from"'s owner, which Claude's removal drafts check and apply through (slice S6). */
+export const mockForceDeleteRegistration = vi.fn();
+const assignments = { forceDeleteRegistration: mockForceDeleteRegistration };
 
 export function chain(
   result: { data?: unknown; error?: unknown } = { data: null, error: null },
@@ -144,6 +147,7 @@ export function service(placementOwner: unknown = placement) {
     venues as never,
     persons as never,
     registrations as never,
+    assignments as never,
   );
 }
 

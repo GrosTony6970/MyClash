@@ -55,10 +55,14 @@ export interface DraftRegistrationsArgs {
   people: AskedEntrant[];
 }
 
-/** The Tournament the people are entered in, or why nobody is registered there from here. */
-async function tournamentToEnter(
+/**
+ * The Tournament people are registered in or taken out of, or why its people are not changed from here:
+ * one of teams, or one that is over (`over`: the refusal's words).
+ */
+export async function individualTournament(
   event: McpEvent,
   tournamentSlug: string,
+  over: string,
   caller: McpCaller,
   deps: McpToolDeps,
 ): Promise<TournamentToEnter | McpRefusal> {
@@ -72,10 +76,11 @@ async function tournamentToEnter(
       refusal: `${titleOf(now)} is a team Tournament: its teams and their people are set in MyClash.`,
     };
   }
-  return isOver(now.status) ? { refusal: TOURNAMENT_OVER.message } : now;
+  return isOver(now.status) ? { refusal: over } : now;
 }
 
-const titleOf = (tournament: TournamentToEnter) => shownName(tournament.name) ?? 'This Tournament';
+export const titleOf = (tournament: TournamentToEnter): string =>
+  shownName(tournament.name) ?? 'This Tournament';
 
 /** What to do about each problem of the names: they are to be registered. */
 const ADVICE: Readonly<Record<PeopleProblemKind, string>> = {
@@ -147,7 +152,8 @@ export async function draftRegistrations(
   const gate = await draftGate(args.event, caller, deps);
   if (isRefusal(gate)) return gate;
   const { event } = gate;
-  const tournament = await tournamentToEnter(event, args.tournament, caller, deps);
+  const over = TOURNAMENT_OVER.message;
+  const tournament = await individualTournament(event, args.tournament, over, caller, deps);
   if (isRefusal(tournament)) return tournament;
   const db = deps.supabase.service;
   const [roster, ground] = await Promise.all([

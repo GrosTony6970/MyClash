@@ -2,15 +2,15 @@
  * row-actions.ts — the frame of Claude's draft kinds that write rows of the Event: its pistes and
  * venues (slice S4; rulings 1049, 1050, 1057), its Tournaments (slice S5; rulings 1058, 1059.3) and
  * its people and their Registrations (slice S6; ruling 1061). Most name the row they change;
- * `create_lices` and `add_people` hold a list of new ones, `register` a list of people to enter. Each
- * draft holds one action (`ONE_EVENT_ACTION`), of one kind and its own draft type, so a draft never
+ * `create_lices` and `add_people` hold a list of new ones, `register` a list of people to enter and
+ * `unregister` one of people to take out. Each draft holds one action (`ONE_EVENT_ACTION`), of one kind and its own draft type, so a draft never
  * supersedes another kind's. The Event's own kinds (`event-actions.ts`, slice S3) change the Event
  * itself and stay apart.
  *
  * Every check of these kinds lives in its kind's entry of `ROW_KINDS`, one file per kind family
  * (`lice-actions.ts`, `lice-delete-action.ts`, `venue-link-action.ts`, the Tournament kinds,
- * `people-add-action.ts`, `registrations-add-action.ts`). The draft engine asks `faults` at the save
- * and at an edit of the draft's actions (the PATCH; a people draft has none, `assertActionsEditable`);
+ * `people-add-action.ts`, `registrations-add-action.ts`, `registrations-remove-action.ts`). The draft
+ * engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has none, `assertActionsEditable`);
  * it asks `misfit` before Apply's claim and again after it, just before Apply's write. The MCP tools
  * build their actions and ask their refusals of the same files. A kind with no entry is no row action
  * yet: the draft check refuses it as unsupported.
@@ -20,14 +20,15 @@
  * words. After the claim, at the write, any misfit is `event_changed` in Apply's words: the draft
  * is closed failed, and nothing was written, because its one action is the one refused. An
  * owner's 404 at the write is the same refusal (`applyRowAction`). `add_people` misfits only when
- * the Event is gone. Whoever it or `register` cannot write is named in its report, and the rest are
- * written.
+ * the Event is gone. Whoever it, `register` or `unregister` cannot write is named in its report, and
+ * the rest are written.
  */
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EventsService } from '../events/events.service';
 import type { LicesService } from '../lices/lices.service';
 import type { PersonsService } from '../persons/persons.service';
+import type { AssignmentsService } from '../registrations/assignments.service';
 import type { RegistrationsService } from '../registrations/registrations.service';
 import type { VenuesService } from '../venues/venues.service';
 import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
@@ -35,6 +36,7 @@ import { CREATE_LICES, RENAME_LICE } from './lice-actions';
 import { DELETE_LICE } from './lice-delete-action';
 import { ADD_PEOPLE } from './people-add-action';
 import { REGISTER } from './registrations-add-action';
+import { UNREGISTER } from './registrations-remove-action';
 import { DELETE_TOURNAMENT } from './tournament-delete-action';
 import { UPDATE_TOURNAMENT } from './tournament-settings-action';
 import { SET_TOURNAMENT_STATUS } from './tournament-status-action';
@@ -56,8 +58,8 @@ type RowActionKind =
 
 /**
  * The owners a row action is checked against and applied through; each asks its own role bar, but
- * the persons' and the Registrations': their bar is the draft's own, org admin (`assertDraftAccess`).
- * The Event's own service owns its Tournaments.
+ * the persons' and the two of the Registrations (`assignments` takes one out): their bar is the draft's
+ * own, org admin (`assertDraftAccess`). The Event's own service owns its Tournaments.
  */
 export interface RowOwners {
   lices: LicesService;
@@ -65,6 +67,7 @@ export interface RowOwners {
   events: EventsService;
   persons: PersonsService;
   registrations: RegistrationsService;
+  assignments: AssignmentsService;
 }
 
 /**
@@ -108,6 +111,7 @@ const ROW_KINDS: Partial<Record<RowActionKind, RowKind>> = {
   delete_tournament: DELETE_TOURNAMENT,
   add_people: ADD_PEOPLE,
   register: REGISTER,
+  unregister: UNREGISTER,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */

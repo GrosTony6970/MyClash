@@ -53,6 +53,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'draft_tournament_delete',
       'draft_tournament_settings',
       'draft_tournament_status',
+      'draft_unregistrations',
       'draft_venue_link',
       'reject_draft',
     ]);
@@ -84,6 +85,7 @@ describe('the MCP tools that write, over HTTP', () => {
     // S6: a draft of people for the Event's roster, nobody on it until apply_draft.
     expect(annotations('draft_people')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_registrations')).toEqual({ ...writes, destructiveHint: false });
+    expect(annotations('draft_unregistrations')).toEqual({ ...writes, destructiveHint: false });
     // S5: a draft of a Tournament's status, nothing in the Event until apply_draft.
     expect(annotations('draft_tournament_status')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_tournament_settings')).toEqual({ ...writes, destructiveHint: false });
@@ -130,6 +132,10 @@ describe('the MCP tools that write, over HTTP', () => {
     ['draft_people', { event: 'fal-2026', people: [{ givenName: 'Léa', familyName: 'Martin' }] }],
     [
       'draft_registrations',
+      { event: 'fal-2026', tournament: 'longsword-open', people: [{ name: 'Léa Martin' }] },
+    ],
+    [
+      'draft_unregistrations',
       { event: 'fal-2026', tournament: 'longsword-open', people: [{ name: 'Léa Martin' }] },
     ],
     [
@@ -233,6 +239,7 @@ describe('the MCP tools that write, over HTTP', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  const people = (n: number) => Array(n).fill({ name: 'Léa Martin' }) as object[];
   it('refuses a draft_people of 301 people, before the tool runs', async () => {
     const res = await rpc('tools/call', {
       name: 'draft_people',
@@ -248,11 +255,12 @@ describe('the MCP tools that write, over HTTP', () => {
   });
 
   it.each([
-    ['301 people', Array(301).fill({ name: 'Léa Martin' }), 'At most 300 people in one draft.'],
-    ['a seed under 1', [{ name: 'Léa Martin', seed: 0 }], 'seed'],
-  ])('refuses draft_registrations of %s, before the tool runs', async (_, people, words) => {
+    ['draft_registrations', '301 people', people(301), 'At most 300 people in one draft.'],
+    ['draft_registrations', 'a seed under 1', [{ name: 'Léa Martin', seed: 0 }], 'seed'],
+    ['draft_unregistrations', '21 people', people(21), 'At most 20 people in one draft.'],
+  ])('refuses %s of %s, before the tool runs', async (name, _, people, words) => {
     const res = await rpc('tools/call', {
-      name: 'draft_registrations',
+      name,
       arguments: { event: 'fal-2026', tournament: 'longsword-open', people },
     });
     const body = (await res.json()) as ToolResultBody;

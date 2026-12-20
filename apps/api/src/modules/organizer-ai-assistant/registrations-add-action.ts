@@ -31,15 +31,9 @@ import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks
 import { isUuidShape } from '../../common/uuid-shape';
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
 import { ELIMINATION_PHASES } from '../format-progress/bracket-over';
-import {
-  clubShown,
-  eventPersonName,
-  readEventPeople,
-  shownName,
-  type ShownPerson,
-} from '../persons/person-by-name';
+import { isShownAs, readEventPeople, shownName, type ShownPerson } from '../persons/person-by-name';
 import { placesOf, type TournamentPlaces } from '../registrations/places-left';
-import { readablePerson, reported, skipOf } from './draft-report';
+import { isRecord, nameFaults, readablePerson, recordsIn, reported, skipOf } from './draft-report';
 import type { RowKind, RowMisfit, RowOwners } from './row-actions';
 
 type Action = Record<string, unknown>;
@@ -106,7 +100,7 @@ type TournamentEntry = {
 };
 
 /** Every entry of the Tournament, the waiting list and the withdrawn too. */
-const entriesIn = (db: SupabaseClient, tournamentId: string): Promise<TournamentEntry[]> =>
+export const entriesIn = (db: SupabaseClient, tournamentId: string): Promise<TournamentEntry[]> =>
   readEveryRowOfListOrFault<TournamentEntry>('the read of registrations', [tournamentId], (piece) =>
     db.from('registrations').select('id, person_id, status, seed').in('tournament_id', piece),
   );
@@ -196,13 +190,6 @@ export function registerAction(
   };
 }
 
-const isRecord = (value: unknown): value is Action =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** A list's entries, whatever the stored action holds. */
-const recordsIn = (value: unknown): Action[] =>
-  Array.isArray(value) ? (value as unknown[]).filter(isRecord) : [];
-
 /** The people a checked `register` action enters, in its order. */
 const entrantsOf = (action: Action) => action['entrants'] as unknown as Entrant[];
 
@@ -221,14 +208,11 @@ export function seedFaults(seeds: readonly unknown[]): string[] {
 /** The people of the draft, by their place in the list: their names are never quoted here. */
 function entrantFaults(entrants: readonly unknown[]): string[] {
   const faults = entrants.flatMap((entrant, index) => {
-    const { personId, name, club } = isRecord(entrant) ? entrant : {};
+    const person = isRecord(entrant) ? entrant : {};
     const where = `Person ${index + 1}`;
     return [
-      ...(isUuidShape(personId) ? [] : [`${where} is nobody of the Event`]),
-      ...(typeof name === 'string' && shownName(name) ? [] : [`${where} has no name to show`]),
-      ...(club === undefined || club === null || shownName(club)
-        ? []
-        : [`${where} has a club that cannot be shown`]),
+      ...(isUuidShape(person['personId']) ? [] : [`${where} is nobody of the Event`]),
+      ...nameFaults(person, where),
     ];
   });
   const people = recordsIn(entrants);
@@ -264,10 +248,9 @@ async function peopleAsShown(
   entrants: readonly Entrant[],
 ): Promise<boolean> {
   const roster = new Map((await readEventPeople(db, eventId)).map((one) => [one.id, one]));
-  return entrants.every(({ personId, name, club }) => {
-    const person = roster.get(personId);
-    if (!person || eventPersonName(person) !== name) return false;
-    return club === undefined || clubShown(person) === club;
+  return entrants.every((entrant) => {
+    const person = roster.get(entrant.personId);
+    return !!person && isShownAs(person, entrant);
   });
 }
 

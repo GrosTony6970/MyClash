@@ -2114,6 +2114,10 @@ export const organizer = {
       'This Tournament has ended or been archived, so nobody can be registered in it. Nothing was changed.',
     tournamentFull:
       'This Tournament has too few places left for this draft. Nothing was changed: ask for a new draft with fewer people, or once there are more places.',
+    removalStartedBouts:
+      'Somebody of this draft fights or referees in a bout of the Tournament that has started or ended, so they cannot be taken out. Nothing was changed: withdraw them instead, the results stay.',
+    removalForfeit:
+      'A forfeit of the Tournament names somebody of this draft, and it stays in the results, so they cannot be taken out. Nothing was changed: withdraw them instead.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',
@@ -2124,6 +2128,11 @@ export const organizer = {
       registeredNone: 'Nobody was registered.',
       registeredOne: '1 person registered.',
       registered: '{count} people registered.',
+      takenOutNone: 'Nobody was taken out.',
+      takenOutOne: '1 person taken out of the Tournament.',
+      takenOut: '{count} people taken out of the Tournament.',
+      notTakenOut:
+        'Not taken out, but a bout of theirs may be deleted already. Check the Tournament, then ask for them again in a new draft: {names}',
       noPlace: 'No place was left for: {names}',
       notSaved: 'Could not be saved, ask for them again in a new draft: {names}',
       withoutProfile: 'Added without a fighter profile: {names}',
@@ -2324,6 +2333,18 @@ export const organizer = {
         'The Pools are made already: these people are in no Pool until you put them in one, on the Pools page. A Pool takes somebody only until its first bout is fought.',
       registerBracketMadeOne: 'The bracket is drawn already: this person is in no bout of it',
       registerBracketMade: 'The bracket is drawn already: these people are in no bout of it',
+      unregisterOne: 'Take 1 person out of {tournament}:',
+      unregister: 'Take {count} people out of {tournament}:',
+      leaverBoutsOne: '1 bout',
+      leaverBouts: '{count} bouts',
+      unregisterLeavesOne:
+        'This person leaves the Tournament, its Pools and its bracket, and stays on the Event',
+      unregisterLeaves:
+        'These people leave the Tournament, its Pools and its bracket, and stay on the Event',
+      unregisterBoutsNone: 'No bout is deleted',
+      unregisterBoutsOne: '1 bout not yet fought is deleted',
+      unregisterBouts: '{count} bouts not yet fought are deleted',
+      unregisterWaitlist: 'Nobody moves up from the waiting list into the Tournament',
       skippedRepeated: 'Given more than once in the list: {names}',
       skippedRegistered: 'Registered already: {names}',
       skippedCheckedIn: 'Checked in already: {names}',

@@ -95,8 +95,12 @@ export interface PeopleProblem {
 const NO_CLUB = 'no club';
 
 /** A person's club as the words show it: null for none, undefined when its name cannot be shown. */
-export const clubShown = ({ clubs }: EventPerson): string | null | undefined =>
+const clubShown = ({ clubs }: EventPerson): string | null | undefined =>
   clubs ? (shownName(clubs.name) ?? undefined) : null;
+
+/** Is a person still as the words showed them: the same name, and the same club when it was said? */
+export const isShownAs = (person: EventPerson, { name, club }: ShownPerson): boolean =>
+  eventPersonName(person) === name && (club === undefined || clubShown(person) === club);
 
 const clubLabel = (person: EventPerson): string => {
   const club = clubShown(person);
@@ -143,12 +147,14 @@ function pick(
 
 /**
  * The people a list names, and every problem it has, grouped. `roster` is the whole Event's, for the
- * names two people share; `where` says where they are looked for ("on FAL 2026").
+ * names two people share; `among` says who of it may be meant, and `where` that in words ("on FAL
+ * 2026", "in Longsword Open").
  */
 export function peopleByName(
   roster: readonly EventPerson[],
   asked: readonly AskedPerson[],
   where: string,
+  among: (person: EventPerson) => boolean = () => true,
 ): PeopleFound {
   const byName = new Map<string | null, EventPerson[]>();
   for (const person of roster) {
@@ -159,7 +165,7 @@ export function peopleByName(
   const people = asked.map(({ name, club }, index) => {
     const key = sameNameKey({ givenName: name, familyName: null });
     const ofTheName = key === null ? [] : (byName.get(key) ?? []);
-    const found = pick(ofTheName, clubOrNone(club), ofTheName.length > 1);
+    const found = pick(ofTheName.filter(among), clubOrNone(club), ofTheName.length > 1);
     if (!found || !('problem' in found)) return found;
     const who = shownName(name.trim()) ?? `person ${index + 1} of the list`;
     const words = found.clubs ? `${who} (${found.clubs.join(' or ')})` : who;

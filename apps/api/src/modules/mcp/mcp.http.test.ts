@@ -62,6 +62,7 @@ describe('the MCP door, over HTTP', () => {
       'draft_tournament_delete',
       'draft_tournament_settings',
       'draft_tournament_status',
+      'draft_unregistrations',
       'draft_venue_link',
       'estimate_pool_completion',
       'event_info',
@@ -128,6 +129,14 @@ describe('the MCP door, over HTTP', () => {
       expect(described('draft_registrations')).toContain(words);
     }
     expect(described('apply_draft')).toContain('(null: no club) shares their name');
+    for (const words of [
+      'Their bouts not yet fought are deleted',
+      'Deleting the last bout not yet fought can end the Tournament',
+      'Nobody moves up from the waiting list',
+      'stay on the Event',
+    ]) {
+      expect(described('draft_unregistrations')).toContain(words);
+    }
   });
 
   it('refuses a limit past the cap before the tool runs', async () => {

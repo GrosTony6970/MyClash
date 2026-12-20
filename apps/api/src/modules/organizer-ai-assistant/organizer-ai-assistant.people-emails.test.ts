@@ -227,8 +227,8 @@ describe('a yes or a no to a people draft MyClash closed itself (rulings 1053, 1
   });
 });
 
-/** Registrations are slice S6b's: until then their kinds have a type and no check of their own. */
-describe('the registration kinds before they are built', () => {
+/** The frame is doubled here with `add_people` alone: the registration kinds have a type and no entry. */
+describe('a kind with a draft type and no check of its own', () => {
   it.each(['register', 'unregister'])('refuses %s as unsupported, saved failed', async (name) => {
     const db = seededWith({ tournaments: { rows: [{ id: TOURNAMENT_1, event_id: EVENT }] } }, []);
     const draft = await save({ kind: name, tournamentId: TOURNAMENT_1 });

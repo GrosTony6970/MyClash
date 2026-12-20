@@ -12,6 +12,7 @@ import type { PublicScheduleService } from '../persons/public-schedule.service';
 import type { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import type { AssignmentBoardService } from '../referees/assignment-board.service';
 import type { QualificationsService } from '../referees/qualifications.service';
+import type { AssignmentsService } from '../registrations/assignments.service';
 import type { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import type { ScheduleGridService } from '../schedule/schedule-grid.service';
 import type { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
@@ -27,6 +28,7 @@ import { registerHelpTools } from './tools/help-tools';
 import { registerLiceDrafts } from './tools/lice-drafts';
 import { registerPeopleDrafts } from './tools/people-drafts';
 import { registerRegistrationDrafts } from './tools/registration-drafts';
+import { registerRemovalDrafts } from './tools/registration-removal-drafts';
 import { registerTournamentDrafts } from './tools/tournament-drafts';
 import { registerVenueDrafts } from './tools/venue-drafts';
 import { answer, confirmation, slug } from './tools/mcp-answer';
@@ -74,6 +76,8 @@ export interface McpToolDeps extends EventAuthzDeps {
   domain: string | null;
   /** The rulesets a Tournament may use, as the ruleset pickers list them (`list_rulesets`). */
   rulesets: SelectableRulesetsService;
+  /** "Unassign from"'s owner: a removal draft asks its checks (`checkOnly`), and never its write. */
+  assignments: AssignmentsService;
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */
@@ -110,6 +114,7 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
   registerTournamentDrafts(server, caller, deps);
   registerPeopleDrafts(server, caller, deps);
   registerRegistrationDrafts(server, caller, deps);
+  registerRemovalDrafts(server, caller, deps);
   registerChatApplyTools(server, caller, deps);
   registerHelpTools(server, caller, deps);
   return server;

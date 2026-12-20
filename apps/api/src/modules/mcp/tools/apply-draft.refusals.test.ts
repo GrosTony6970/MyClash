@@ -294,8 +294,21 @@ describe('apply_draft refuses', () => {
     },
   );
 
+  // S6: somebody a removal draft cannot take out.
+  it.each(['registration_has_started_bouts', 'registration_in_forfeit', 'referee_board_locked'])(
+    'a removal draft refused with %s, in its words',
+    async (code) => {
+      shownAs('unregister');
+      failsBeforeClaim(conflict(code, `Refused: ${code}.`));
+      expect(await said('apply_draft', sealDraft())).toBe(`Refused: ${code}.`);
+    },
+  );
+
   // A kind's code passes only for a draft of the kind whose owner says it.
   it.each([
+    ['register', 'registration_has_started_bouts', failsBeforeClaim, GENERIC],
+    ['assign_referee', 'referee_board_locked', failsAfterClaim, STOPPED],
+    ['unregister', 'tournament_over', failsBeforeClaim, GENERIC],
     ['update_tournament', 'tournament_full', failsBeforeClaim, GENERIC],
     ['add_people', 'tournament_over', failsBeforeClaim, GENERIC],
     ['register', 'tournament_has_results', failsAfterClaim, STOPPED],

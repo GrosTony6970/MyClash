@@ -73,7 +73,9 @@ const OUR_CONFLICTS = new Set([
  * started or ended (`tournament_started`), or has a bout that started (`tournament_has_results`),
  * before the claim or from the owner's 403 after it. A registrations draft
  * (`registrations-add-action.ts`) whose Tournament is over, or has fewer places left than the draft
- * registers people, before the claim only: after it, one person's refusal is in the report.
+ * registers people, before the claim only: after it, one person's refusal is in the report. A removal
+ * draft (`registrations-remove-action.ts`) with somebody who cannot be taken out: a bout started, a
+ * forfeit, a locked referee board, before the claim only too.
  */
 const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
@@ -98,6 +100,10 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ],
   ['delete_tournament', new Set(['tournament_started', 'tournament_has_results'])],
   ['register', new Set(['tournament_over', 'tournament_full'])],
+  [
+    'unregister',
+    new Set(['registration_has_started_bouts', 'registration_in_forfeit', 'referee_board_locked']),
+  ],
 ]);
 
 /**
@@ -266,7 +272,7 @@ export async function rejectDraft(
 
 /** How `apply_draft` tells Claude to read the `report` of a draft of a list of people. */
 const REPORT_NEXT =
-  'A draft of people added or registered answers a `report`: tell the person how many were ' +
+  'A draft of people added, registered or taken out answers a `report`: tell the person how many were ' +
   '(`done`), and by name who was skipped and why, who was not saved, who found no place left ' +
   '(`noPlace`), who will not be recognised at another Event (`unmatchable`: no club, HEMA Ratings ' +
   'id or email), who was added with no Fighter profile (`withoutProfile`: they are on the Event, ' +

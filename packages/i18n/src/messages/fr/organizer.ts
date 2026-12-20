@@ -2107,6 +2107,10 @@ export const organizer = {
       "Ce tournoi est terminé ou archivé : personne ne peut y être inscrit. Rien n'a été modifié.",
     tournamentFull:
       "Ce tournoi n'a pas assez de places libres pour ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon avec moins de personnes, ou quand il y aura plus de places.",
+    removalStartedBouts:
+      "Une personne de ce brouillon combat ou arbitre dans un combat du tournoi qui a commencé ou qui est terminé : elle ne peut pas être désinscrite. Rien n'a été modifié : utilisez plutôt « Retirer » dans l'onglet du tournoi, les résultats restent.",
+    removalForfeit:
+      "Un forfait du tournoi nomme une personne de ce brouillon, et il reste dans les résultats : elle ne peut pas être désinscrite. Rien n'a été modifié : utilisez plutôt « Retirer » dans l'onglet du tournoi.",
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',
@@ -2117,6 +2121,11 @@ export const organizer = {
       registeredNone: "Personne n'a été inscrit.",
       registeredOne: '1 personne inscrite.',
       registered: '{count} personnes inscrites.',
+      takenOutNone: "Personne n'a été désinscrit.",
+      takenOutOne: '1 personne désinscrite du tournoi.',
+      takenOut: '{count} personnes désinscrites du tournoi.',
+      notTakenOut:
+        'Toujours dans le tournoi, mais un de leurs combats est peut-être déjà supprimé. Vérifiez le tournoi, puis redemandez dans un nouveau brouillon : {names}',
       noPlace: "Il n'y avait plus de place pour : {names}",
       notSaved: "Échec de l'enregistrement, à redemander dans un nouveau brouillon : {names}",
       withoutProfile: 'Ajout sans profil de combattant : {names}',
@@ -2164,7 +2173,7 @@ export const organizer = {
       tournament_status: 'Statut du tournoi',
       people_add: 'Nouvelles personnes',
       registrations_add: 'Inscriptions à un tournoi',
-      registrations_remove: "Retraits d'un tournoi",
+      registrations_remove: "Désinscriptions d'un tournoi",
     },
     readable: {
       none: 'Ce brouillon ne contient aucune action.',
@@ -2320,6 +2329,18 @@ export const organizer = {
         "Le tableau est déjà tiré : cette personne n'est dans aucun de ses combats",
       registerBracketMade:
         'Le tableau est déjà tiré : ces personnes ne sont dans aucun de ses combats',
+      unregisterOne: 'Désinscrire 1 personne de {tournament} :',
+      unregister: 'Désinscrire {count} personnes de {tournament} :',
+      leaverBoutsOne: '1 combat',
+      leaverBouts: '{count} combats',
+      unregisterLeavesOne:
+        "Cette personne quitte le tournoi, ses poules et son tableau, et reste dans l'événement",
+      unregisterLeaves:
+        "Ces personnes quittent le tournoi, ses poules et son tableau, et restent dans l'événement",
+      unregisterBoutsNone: "Aucun combat n'est supprimé",
+      unregisterBoutsOne: '1 combat pas encore disputé est supprimé',
+      unregisterBouts: '{count} combats pas encore disputés sont supprimés',
+      unregisterWaitlist: "Personne ne passe de la liste d'attente au tournoi",
       skippedRepeated: 'Plusieurs fois dans la liste : {names}',
       skippedRegistered: 'Inscription déjà faite : {names}',
       skippedCheckedIn: 'Présence déjà pointée : {names}',

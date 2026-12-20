@@ -9,7 +9,7 @@ import { PeopleReportLines } from './PeopleDraftLines';
 /**
  * Claude's draft of people registered in a Tournament (slice S6, ruling 1061), in the organiser's
  * language: who, the places left, the Pools made already, who is left out, and after Apply what it did:
- * "registered", never "added".
+ * "registered", never "added". And her draft of people taken out of one: who, and the bouts that go.
  */
 type Locale = 'en' | 'fr';
 type Register = Omit<Extract<ReadableDraftAction, { kind: 'register' }>, 'kind'>;
@@ -27,8 +27,12 @@ function linesOf(locale: Locale, node: ReactNode): string[] {
 }
 const draft = (locale: Locale, action: Register) =>
   linesOf(locale, <DraftActionsView actions={[{ kind: 'register', ...action }]} />);
-const report = (locale: Locale, did: DraftReport) =>
-  linesOf(locale, <PeopleReportLines report={did} type="registrations_add" />);
+type Unregister = Omit<Extract<ReadableDraftAction, { kind: 'unregister' }>, 'kind'>;
+const removal = (locale: Locale, action: Unregister) =>
+  linesOf(locale, <DraftActionsView actions={[{ kind: 'unregister', ...action }]} />);
+type ReportType = 'registrations_add' | 'registrations_remove';
+const report = (locale: Locale, did: DraftReport, type: ReportType = 'registrations_add') =>
+  linesOf(locale, <PeopleReportLines report={did} type={type} />);
 
 const SEVERAL: Register = {
   tournament: 'Longsword Open',
@@ -128,6 +132,74 @@ describe('the words of a registrations draft', () => {
       "Même tête de série qu'une personne déjà dans le tournoi : Jean Martin (Lyon AMHE)",
       "Sur la liste d'attente, sans changement : Jean Martin (Salle Test)",
     ]);
+  });
+});
+
+describe('the words of a draft of people taken out', () => {
+  const LEAVERS: Unregister = {
+    tournament: 'Longsword Open',
+    entrants: [
+      { name: 'Jean Martin', club: 'Lyon AMHE', bouts: 2 },
+      { name: 'Jean Martin', club: null, bouts: 1 },
+      { name: 'Léa Roux', bouts: 0 },
+    ],
+    bouts: 2,
+  };
+  const one = (bouts: number): Unregister => ({ entrants: [{ name: 'Léa Roux', bouts }], bouts });
+
+  it('of several, in EN and in FR', () => {
+    expect(removal('en', LEAVERS)).toEqual([
+      'Take 3 people out of Longsword Open: Jean Martin (Lyon AMHE, 2 bouts), Jean Martin (no club, 1 bout), Léa Roux',
+      'These people leave the Tournament, its Pools and its bracket, and stay on the Event',
+      '2 bouts not yet fought are deleted',
+      'Nobody moves up from the waiting list into the Tournament',
+    ]);
+    expect(removal('fr', LEAVERS)).toEqual([
+      'Désinscrire 3 personnes de Longsword Open : Jean Martin (Lyon AMHE, 2 combats), Jean Martin (sans club, 1 combat), Léa Roux',
+      "Ces personnes quittent le tournoi, ses poules et son tableau, et restent dans l'événement",
+      '2 combats pas encore disputés sont supprimés',
+      "Personne ne passe de la liste d'attente au tournoi",
+    ]);
+  });
+
+  it('of one person, with one bout or none', () => {
+    expect(removal('en', one(1)).slice(0, 3)).toEqual([
+      'Take 1 person out of a Tournament whose name cannot be shown: Léa Roux (1 bout)',
+      'This person leaves the Tournament, its Pools and its bracket, and stays on the Event',
+      '1 bout not yet fought is deleted',
+    ]);
+    expect(removal('fr', one(1)).slice(1, 3)).toEqual([
+      "Cette personne quitte le tournoi, ses poules et son tableau, et reste dans l'événement",
+      '1 combat pas encore disputé est supprimé',
+    ]);
+    expect(removal('en', one(0))[2]).toBe('No bout is deleted');
+    expect(removal('fr', one(0))[2]).toBe("Aucun combat n'est supprimé");
+  });
+
+  it.each([
+    ['en', [], 'Nobody was taken out.'],
+    ['fr', [], "Personne n'a été désinscrit."],
+    ['en', ['Léa Roux'], '1 person taken out of the Tournament.'],
+    ['fr', ['Léa Roux'], '1 personne désinscrite du tournoi.'],
+    ['en', ['Léa Roux', 'Tom Roux'], '2 people taken out of the Tournament.'],
+    ['fr', ['Léa Roux', 'Tom Roux'], '2 personnes désinscrites du tournoi.'],
+  ] as const)('its report in %s for %o says "taken out"', (locale, done, words) => {
+    const did = { done: [...done], skipped: [], notSaved: [] };
+    expect(report(locale, did, 'registrations_remove')).toEqual([words]);
+  });
+
+  it('its report names who could not be taken out: a bout of theirs may be gone', () => {
+    const did: DraftReport = {
+      done: [],
+      skipped: [],
+      notSaved: [{ name: 'Jean Martin', club: null }],
+    };
+    expect(report('en', did, 'registrations_remove')[1]).toBe(
+      'Not taken out, but a bout of theirs may be deleted already. Check the Tournament, then ask for them again in a new draft: Jean Martin (no club)',
+    );
+    expect(report('fr', did, 'registrations_remove')[1]).toBe(
+      'Toujours dans le tournoi, mais un de leurs combats est peut-être déjà supprimé. Vérifiez le tournoi, puis redemandez dans un nouveau brouillon : Jean Martin (sans club)',
+    );
   });
 });
 

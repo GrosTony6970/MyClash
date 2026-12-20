@@ -58,7 +58,10 @@ export function discardFailureMessage(
  * with `tournament_started_ruleset` (slice S5), and a delete of a Tournament that started, ended
  * or was archived with `tournament_started`, one with a started bout with `tournament_has_results`.
  * A registrations draft of Claude's is refused with `tournament_over` when its Tournament is over, and
- * with `tournament_full` when it has fewer places left than the draft registers people (slice S6).
+ * with `tournament_full` when it has fewer places left than the draft registers people (slice S6). A
+ * draft that takes people out is refused with the code of what holds somebody there: a bout that started
+ * (`registration_has_started_bouts`), a forfeit (`registration_in_forfeit`), or a locked referee board
+ * (`referee_board_locked`, in the board's own words).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -83,6 +86,8 @@ export function applyFailureMessage(
   }
   if (failureCode(failure) === 'tournament_over') return t('organizer.aiAssistant.tournamentOver');
   if (failureCode(failure) === 'tournament_full') return t('organizer.aiAssistant.tournamentFull');
+  const removalRefusal = REMOVAL_REFUSALS.get(failureCode(failure) ?? '');
+  if (removalRefusal) return t(removalRefusal);
   if (failureCode(failure) === 'scored_bouts_would_be_discarded') {
     return t('organizer.aiAssistant.applyFoughtBouts');
   }
@@ -100,6 +105,13 @@ export function applyFailureMessage(
   }
   return rejectFailureMessage(failure, t, fallback);
 }
+
+/** What holds somebody in their Tournament, by code. Whole literal keys, for the i18n sweep. */
+const REMOVAL_REFUSALS: ReadonlyMap<string, string> = new Map([
+  ['registration_has_started_bouts', 'organizer.aiAssistant.removalStartedBouts'],
+  ['registration_in_forfeit', 'organizer.aiAssistant.removalForfeit'],
+  ['referee_board_locked', 'organizer.refereeBoard.boardLocked'],
+]);
 
 /** Per refusal code, the form's sentence and each field it refuses, by the name the API gives it. */
 const DRAFT_FORMS: Readonly<

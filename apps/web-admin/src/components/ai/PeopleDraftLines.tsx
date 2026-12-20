@@ -12,8 +12,9 @@ import type { DraftType } from './assistant-draft';
 
 type AddPeople = Extract<ReadableDraftAction, { kind: 'add_people' }>;
 type Register = Extract<ReadableDraftAction, { kind: 'register' }>;
-/** Claude's drafts of a list of people (slice S6): added to the Event, or registered. */
-export type PeopleDraft = AddPeople | Register;
+type Unregister = Extract<ReadableDraftAction, { kind: 'unregister' }>;
+/** Claude's drafts of a list of people (slice S6): added to the Event, registered, or taken out. */
+export type PeopleDraft = AddPeople | Register | Unregister;
 type Named = { name?: string };
 
 /**
@@ -207,16 +208,58 @@ function RegisterLines({ action, t }: { action: Register; t: Translator }) {
   );
 }
 
+/** A person to take out: their name, their club when it is needed, and their bouts that go. */
+function leaverWords(leaver: Unregister['entrants'][number], t: Translator): string {
+  const bouts = counted(leaver.bouts, t, {
+    one: 'organizer.aiAssistant.readable.leaverBoutsOne',
+    many: 'organizer.aiAssistant.readable.leaverBouts',
+  });
+  return personWords(leaver, [...clubOf(leaver, t), ...(leaver.bouts > 0 ? [bouts] : [])], t);
+}
+
+/**
+ * Claude's draft of people taken out of a Tournament (slice S6, ruling 1061): everybody by name, then
+ * what they leave, the bouts that go, and that nobody of the waiting list takes a place.
+ */
+function UnregisterLines({ action, t }: { action: Unregister; t: Translator }) {
+  const { entrants, bouts } = action;
+  const tournament = action.tournament ?? t('organizer.aiAssistant.readable.tournamentNoName');
+  const one = entrants.length === 1;
+  const details = [
+    one
+      ? t('organizer.aiAssistant.readable.unregisterLeavesOne')
+      : t('organizer.aiAssistant.readable.unregisterLeaves'),
+    bouts === 0
+      ? t('organizer.aiAssistant.readable.unregisterBoutsNone')
+      : counted(bouts, t, {
+          one: 'organizer.aiAssistant.readable.unregisterBoutsOne',
+          many: 'organizer.aiAssistant.readable.unregisterBouts',
+        }),
+    t('organizer.aiAssistant.readable.unregisterWaitlist'),
+  ];
+  return (
+    <>
+      {one
+        ? t('organizer.aiAssistant.readable.unregisterOne', { tournament })
+        : t('organizer.aiAssistant.readable.unregister', {
+            tournament,
+            count: entrants.length,
+          })}{' '}
+      {entrants.map((leaver) => leaverWords(leaver, t)).join(', ')}
+      <DetailList lines={details} />
+    </>
+  );
+}
+
+const PEOPLE_KINDS: ReadonlySet<string> = new Set(['add_people', 'register', 'unregister']);
 export const isPeopleDraft = (action: ReadableDraftAction): action is PeopleDraft =>
-  action.kind === 'add_people' || action.kind === 'register';
+  PEOPLE_KINDS.has(action.kind);
 
 /** A draft of a list of people, in its own words. */
 export function PeopleLines({ action, t }: { action: PeopleDraft; t: Translator }) {
-  return action.kind === 'register' ? (
-    <RegisterLines action={action} t={t} />
-  ) : (
-    <NewPeopleLines action={action} t={t} />
-  );
+  if (action.kind === 'register') return <RegisterLines action={action} t={t} />;
+  if (action.kind === 'unregister') return <UnregisterLines action={action} t={t} />;
+  return <NewPeopleLines action={action} t={t} />;
 }
 
 /** How many were written, by what the draft did with them. Whole literal keys, for the sweep. */
@@ -224,12 +267,23 @@ const ADDED = {
   none: 'organizer.aiAssistant.peopleReport.addedNone',
   one: 'organizer.aiAssistant.peopleReport.addedOne',
   many: 'organizer.aiAssistant.peopleReport.added',
+  notSaved: 'organizer.aiAssistant.peopleReport.notSaved',
 };
 const REGISTERED = {
   none: 'organizer.aiAssistant.peopleReport.registeredNone',
   one: 'organizer.aiAssistant.peopleReport.registeredOne',
   many: 'organizer.aiAssistant.peopleReport.registered',
+  notSaved: 'organizer.aiAssistant.peopleReport.notSaved',
 };
+const TAKEN_OUT = {
+  none: 'organizer.aiAssistant.peopleReport.takenOutNone',
+  one: 'organizer.aiAssistant.peopleReport.takenOutOne',
+  many: 'organizer.aiAssistant.peopleReport.takenOut',
+  notSaved: 'organizer.aiAssistant.peopleReport.notTakenOut',
+};
+/** The words of a draft's type; a draft of people added when the page gives none. */
+const reportWords = (type?: DraftType) =>
+  type === 'registrations_add' ? REGISTERED : type === 'registrations_remove' ? TAKEN_OUT : ADDED;
 
 /**
  * What the Apply of a people draft did (ruling 1061.6), beside "Draft applied.": a list never stops
@@ -239,13 +293,13 @@ export function PeopleReportLines({ report, type }: { report: DraftReport; type?
   const { t } = useI18n();
   const { done, skipped, notSaved, noPlace = [], newClubs = [] } = report;
   const { withoutProfile = [], unmatchable = [] } = report;
-  const words = type === 'registrations_add' ? REGISTERED : ADDED;
+  const words = reportWords(type);
   const named = (people: readonly ReportedPerson[]) =>
     people.map((person) => (typeof person === 'string' ? { name: person } : person));
   const details = [
     ...skipLines(skipped, t),
     ...line('organizer.aiAssistant.peopleReport.noPlace', named(noPlace), t),
-    ...line('organizer.aiAssistant.peopleReport.notSaved', named(notSaved), t),
+    ...line(words.notSaved, named(notSaved), t),
     ...line('organizer.aiAssistant.peopleReport.withoutProfile', named(withoutProfile), t),
     ...line('organizer.aiAssistant.peopleReport.unmatchable', named(unmatchable), t),
     ...newClubLines(named(newClubs), t),

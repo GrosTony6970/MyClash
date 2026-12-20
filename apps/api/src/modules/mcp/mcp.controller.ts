@@ -25,6 +25,7 @@ import { OrganizerAIAssistantService } from '../organizer-ai-assistant/organizer
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { AssignmentBoardService } from '../referees/assignment-board.service';
 import { QualificationsService } from '../referees/qualifications.service';
+import { AssignmentsService } from '../registrations/assignments.service';
 import { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import { ScheduleGridService } from '../schedule/schedule-grid.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -73,6 +74,7 @@ export class McpController {
     private readonly assistant: OrganizerAIAssistantService,
     private readonly placement: MatchPlacementService,
     private readonly rulesets: SelectableRulesetsService,
+    private readonly assignments: AssignmentsService,
     config: ConfigService,
   ) {
     // Derived once: the tools never read the environment. No secret, no key: a write preview
@@ -141,6 +143,7 @@ export class McpController {
       placement: this.placement,
       domain: this.domain,
       rulesets: this.rulesets,
+      assignments: this.assignments,
     };
   }
 

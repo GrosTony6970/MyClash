@@ -185,6 +185,8 @@ export const usableRulesetVersion = vi.fn();
 export const updateTournament = vi.fn();
 export const getClient = vi.fn();
 export const placeMatches = vi.fn();
+/** "Unassign from"'s owner, asked with `checkOnly` by the removal draft (S6). */
+export const forceDeleteRegistration = vi.fn();
 
 /** The draft `createDraftFromAction` answers: every field of the API's draft, ids included. */
 export function savedDraft(over: Record<string, unknown> = {}): Record<string, unknown> {
@@ -241,6 +243,7 @@ export function resetWorld(): void {
   usableRulesetVersion.mockReset().mockResolvedValue('1.1.0');
   updateTournament.mockReset().mockResolvedValue(null);
   placeMatches.mockReset().mockResolvedValue(undefined);
+  forceDeleteRegistration.mockReset().mockResolvedValue([]);
   getClient.mockReset().mockResolvedValue({ data: { client_name: 'Claude' }, error: null });
 }
 
@@ -280,6 +283,15 @@ const eventRows = () => [
 ];
 
 const REGISTRY = createRulesetRegistry();
+
+/** The Events' service as a draft tool asks it. */
+const eventsDouble = {
+  usableRulesetVersion,
+  updateTournament,
+  // The save's own rule over the real built-ins (every TF_v1 version, not only the latest).
+  moveKeepsRules: (fromCode: string, toCode: string, toVersion: string) =>
+    moveKeepsRules(REGISTRY, { fromCode, toCode, toVersion }),
+};
 
 /** The double over `world`, and the deps a draft tool takes. */
 export function harness(confirmKey: Buffer | null = key) {
@@ -321,13 +333,8 @@ export function harness(confirmKey: Buffer | null = key) {
       getDraft,
     },
     placement: { placeMatches },
-    events: {
-      usableRulesetVersion,
-      updateTournament,
-      // The save's own rule over the real built-ins (every TF_v1 version, not only the latest).
-      moveKeepsRules: (fromCode: string, toCode: string, toVersion: string) =>
-        moveKeepsRules(REGISTRY, { fromCode, toCode, toVersion }),
-    },
+    assignments: { forceDeleteRegistration },
+    events: eventsDouble,
     confirmKey,
   } as never;
   return { supabase, deps };
