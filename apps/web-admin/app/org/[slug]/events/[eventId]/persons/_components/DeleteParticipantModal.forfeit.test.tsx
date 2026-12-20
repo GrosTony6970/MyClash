@@ -106,25 +106,54 @@ describe('the refusals of a Fighter’s delete, in the window', () => {
     });
   });
 
-  it('says the bouts in English when "Unassign from" is refused', async () => {
-    const { onDeleted, path } = await pressDelete(
-      { tournamentId: 't-1', locale: 'en', button: 'Force delete and remove from everywhere' },
-      refused(
-        'registration_has_bouts',
-        'This fighter has bouts in this tournament. Use "Unassign from" the tournament in the participant list, which deletes the unplayed bouts, or withdraw the fighter.',
-      ),
-    );
-
-    expect(path).toBe('/api/v1/registrations/reg-1/force-delete');
-    expect(onDeleted).toHaveBeenCalledWith({
-      succeeded: [],
-      skipped: [
+  // Both deletes take the unplayed bouts with them: this 409 says a bout was made or started since
+  // their checks, so the shared words ("Use Unassign from") would send Marc back to what he just did.
+  const UNASSIGN = ['t-1', '/api/v1/registrations/reg-1/force-delete'] as const;
+  const WHOLE_EVENT = [null, `/api/v1/persons/p-1?force=true&eventId=${EVENT_ID}`] as const;
+  it.each([
+    [
+      ...UNASSIGN,
+      'en',
+      'A bout of this fighter was made or started in the meantime, and their other unplayed bouts may be deleted already. Use “Withdraw” on the tournament’s tab instead: the results stay.',
+    ],
+    [
+      ...UNASSIGN,
+      'fr',
+      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses autres combats non joués sont peut-être déjà supprimés. Utilisez plutôt « Retirer » dans l’onglet du tournoi : les résultats restent.',
+    ],
+    [
+      ...WHOLE_EVENT,
+      'en',
+      'A bout of this fighter was made or started in the meantime, and their team places and other unplayed bouts may be gone already. Use “Withdraw” on the tab of each of their tournaments instead: the results stay.',
+    ],
+    [
+      ...WHOLE_EVENT,
+      'fr',
+      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses places en équipe et ses autres combats non joués ont peut-être déjà disparu. Utilisez plutôt « Retirer » dans l’onglet de chacun de ses tournois : les résultats restent.',
+    ],
+  ] as const)(
+    'says Withdraw when a bout met the delete (scope %s, %s, %s)',
+    async (tournamentId, route, locale, reason) => {
+      const { onDeleted, path } = await pressDelete(
         {
-          name: 'Anna Roux',
-          reason:
-            'This fighter has bouts. Use “Unassign from” in the list, which deletes the unplayed bouts, or withdraw the fighter.',
+          tournamentId,
+          locale,
+          button:
+            locale === 'en'
+              ? 'Force delete and remove from everywhere'
+              : 'Supprimer de force, de partout',
         },
-      ],
-    });
-  });
+        refused(
+          'registration_has_bouts',
+          'This fighter has bouts in this tournament. Use "Unassign from" the tournament in the participant list, which deletes the unplayed bouts, or withdraw the fighter.',
+        ),
+      );
+
+      expect(path).toBe(route);
+      expect(onDeleted).toHaveBeenCalledWith({
+        succeeded: [],
+        skipped: [{ name: 'Anna Roux', reason }],
+      });
+    },
+  );
 });

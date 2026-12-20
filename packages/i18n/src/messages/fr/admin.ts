@@ -319,6 +319,10 @@ export const admin = {
     personInTeamUnnamed: 'Dans une équipe.',
     personFoughtForTeam:
       'Cette personne faisait partie d’une équipe quand l’un de ses assauts s’est joué ou était prévu. Une suppression forcée conserve ces assauts et retire son nom.',
+    deleteMetBout:
+      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses autres combats non joués sont peut-être déjà supprimés. Utilisez plutôt « Retirer » dans l’onglet du tournoi : les résultats restent.',
+    deleteMetBoutEvent:
+      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses places en équipe et ses autres combats non joués ont peut-être déjà disparu. Utilisez plutôt « Retirer » dans l’onglet de chacun de ses tournois : les résultats restent.',
     noTournamentsYet: 'Aucun tournoi dans cet événement pour le moment.',
     waitingListHeader: "{name} — Liste d'attente ({count} / {max})",
     noOneWaiting: "Personne sur la liste d'attente.",

@@ -23,6 +23,7 @@ const RULESET_PICK = read(
 );
 const LOGO_CARD = read('_components', 'EventLogoCard.tsx');
 const DELETE_MODAL = read('persons', '_components', 'DeleteParticipantModal.tsx');
+const DELETE_REFUSAL = read('persons', '_components', 'delete-refusal.ts');
 
 function count(text: string, part: string): number {
   return text.split(part).length - 1;
@@ -47,8 +48,9 @@ describe('a write refused on a page opened before the Event archived is said by 
   });
 
   it('the roster delete, at both of its doors', () => {
-    expect(count(DELETE_MODAL, 'failureDetail')).toBe(0);
-    expect(count(DELETE_MODAL, 'throw new Error(backendReason(r, t))')).toBe(2);
-    expect(count(DELETE_MODAL, 'failureMessage(failure, t, ')).toBe(1);
+    expect(count(DELETE_MODAL + DELETE_REFUSAL, 'failureDetail')).toBe(0);
+    expect(count(DELETE_MODAL, "throw new Error(deleteRefusal(r, 'tournament', t))")).toBe(1);
+    expect(count(DELETE_MODAL, "throw new Error(deleteRefusal(r, 'event', t))")).toBe(1);
+    expect(count(DELETE_REFUSAL, 'failureMessage(failure, t, ')).toBe(1);
   });
 });

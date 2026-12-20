@@ -189,7 +189,7 @@ describe('draft_unregistrations refuses, and saves nothing', () => {
         'They fight or referee in a bout of this Tournament that has started or ended: Léa Martin. ' +
         'Withdraw them in MyClash, if they are not out already: the results stay. ' +
         'A forfeit of this Tournament names them: Jean Martin (Lyon AMHE), Ana Costa. It stays in the ' +
-        'results: withdraw them in MyClash. ' +
+        'results. Withdraw them in MyClash, if they are not out already. ' +
         'The referees are locked, and a bout that would be deleted has some: Max Noir. Unlock the referees ' +
         'in MyClash first.',
     );

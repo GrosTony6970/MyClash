@@ -2117,7 +2117,7 @@ export const organizer = {
     removalStartedBouts:
       'Somebody of this draft fights or referees in a bout of the Tournament that has started or ended, so they cannot be taken out. Nothing was changed. Withdraw them in MyClash, if they are not out already: the results stay.',
     removalForfeit:
-      'A forfeit of the Tournament names somebody of this draft, and it stays in the results, so they cannot be taken out. Nothing was changed: withdraw them instead.',
+      'A forfeit of the Tournament names somebody of this draft, and it stays in the results, so they cannot be taken out. Nothing was changed. Withdraw them in MyClash, if they are not out already.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',

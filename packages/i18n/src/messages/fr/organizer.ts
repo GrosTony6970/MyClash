@@ -2110,7 +2110,7 @@ export const organizer = {
     removalStartedBouts:
       "Une personne de ce brouillon combat ou arbitre dans un combat du tournoi qui a commencé ou qui est terminé : elle ne peut pas être désinscrite. Rien n'a été modifié. Utilisez « Retirer » dans l'onglet du tournoi, si la personne n'est pas déjà retirée ou disqualifiée : les résultats restent.",
     removalForfeit:
-      "Un forfait du tournoi nomme une personne de ce brouillon, et il reste dans les résultats : elle ne peut pas être désinscrite. Rien n'a été modifié : utilisez plutôt « Retirer » dans l'onglet du tournoi.",
+      "Un forfait du tournoi nomme une personne de ce brouillon, et il reste dans les résultats : elle ne peut pas être désinscrite. Rien n'a été modifié. Utilisez « Retirer » dans l'onglet du tournoi, si la personne n'est pas déjà retirée ou disqualifiée.",
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',

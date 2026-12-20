@@ -315,6 +315,12 @@ export const admin = {
     personInTeamUnnamed: 'On a team.',
     personFoughtForTeam:
       'This Person was on a team when one of its bouts was played or due. A force delete keeps those bouts and removes her name.',
+    // A bout met the delete half way (`registration_has_bouts`, ruling 1051). “Unassign from”
+    // refuses a started bout, so the words say Withdraw.
+    deleteMetBout:
+      'A bout of this fighter was made or started in the meantime, and their other unplayed bouts may be deleted already. Use “Withdraw” on the tournament’s tab instead: the results stay.',
+    deleteMetBoutEvent:
+      'A bout of this fighter was made or started in the meantime, and their team places and other unplayed bouts may be gone already. Use “Withdraw” on the tab of each of their tournaments instead: the results stay.',
     noTournamentsYet: 'No tournaments in this event yet.',
     waitingListHeader: '{name} — Waiting list ({count} / {max})',
     noOneWaiting: 'No one on the waiting list.',

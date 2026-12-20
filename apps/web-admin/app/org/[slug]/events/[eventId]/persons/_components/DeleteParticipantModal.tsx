@@ -27,8 +27,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { AssignmentReport, TeamSeat } from '@myclash/types/person-assignments';
 import { Modal, boutName, statusLabel } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
-import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
-import { personInTeamMessage } from './person-in-team';
+import { apiRequest, failureMessage } from '@myclash/api-client';
+import { deleteRefusal } from './delete-refusal';
 import { TournamentAfter } from './TournamentAfter';
 
 export interface PersonSummary {
@@ -168,7 +168,7 @@ export function DeleteParticipantModal({
               `/api/v1/registrations/${reg.registrationId}/force-delete`,
               { method: 'POST' },
             );
-            if (!r.ok) throw new Error(backendReason(r, t));
+            if (!r.ok) throw new Error(deleteRefusal(r, 'tournament', t));
           }
         } else {
           const r = await apiRequest(
@@ -176,7 +176,7 @@ export function DeleteParticipantModal({
             `/api/v1/persons/${row.personId}?force=true&eventId=${eventId}`,
             { method: 'DELETE' },
           );
-          if (!r.ok) throw new Error(backendReason(r, t));
+          if (!r.ok) throw new Error(deleteRefusal(r, 'event', t));
         }
         succeeded.push(row.displayName);
       } catch (err) {
@@ -254,25 +254,6 @@ export function DeleteParticipantModal({
         ))}
       </div>
     </Modal>
-  );
-}
-
-/**
- * Why the server refused a deletion, through `failureMessage`: the server's
- * own reason for a 4xx, and the archived-Event refusal in the reader's
- * language. The page greys its delete buttons from a status read when it
- * opened, and an Event archives itself, so this modal can meet that refusal.
- */
-function backendReason(
-  failure: ApiFailure,
-  t: (key: string, vars?: Record<string, string>) => string,
-): string {
-  // The empty string for an aborted request, which has no message: the caller
-  // falls back to its own localized sentence when the message is blank.
-  return (
-    personInTeamMessage(failure, t) ??
-    failureMessage(failure, t, t('admin.common.serverRejectedDeletion')) ??
-    ''
   );
 }
 

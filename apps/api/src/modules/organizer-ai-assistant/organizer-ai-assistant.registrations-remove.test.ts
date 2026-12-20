@@ -209,8 +209,8 @@ describe('the Apply of an unregister draft, before its claim', () => {
     [
       'registration_in_forfeit',
       registrationInForfeit(),
-      'A forfeit of this Tournament names them: Jean Martin (Lyon AMHE). It stays in the results: withdraw ' +
-        'them in MyClash.',
+      'A forfeit of this Tournament names them: Jean Martin (Lyon AMHE). It stays in the results. Withdraw ' +
+        'them in MyClash, if they are not out already.',
     ],
     [
       'referee_board_locked',

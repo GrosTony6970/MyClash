@@ -232,8 +232,8 @@ describe("a registrations draft of Claude's refused at Apply", () => {
     [
       'registration_in_forfeit',
       'organizer.aiAssistant.removalForfeit',
-      'A forfeit of the Tournament names somebody of this draft, and it stays in the results, so they cannot be taken out. Nothing was changed: withdraw them instead.',
-      "Un forfait du tournoi nomme une personne de ce brouillon, et il reste dans les résultats : elle ne peut pas être désinscrite. Rien n'a été modifié : utilisez plutôt « Retirer » dans l'onglet du tournoi.",
+      'A forfeit of the Tournament names somebody of this draft, and it stays in the results, so they cannot be taken out. Nothing was changed. Withdraw them in MyClash, if they are not out already.',
+      "Un forfait du tournoi nomme une personne de ce brouillon, et il reste dans les résultats : elle ne peut pas être désinscrite. Rien n'a été modifié. Utilisez « Retirer » dans l'onglet du tournoi, si la personne n'est pas déjà retirée ou disqualifiée.",
     ],
     [
       'referee_board_locked',

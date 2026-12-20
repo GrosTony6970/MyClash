@@ -55,8 +55,8 @@ const REFUSALS = {
     `They fight or referee in a bout of this Tournament that has started or ended: ${names}. ` +
     'Withdraw them in MyClash, if they are not out already: the results stay.',
   registration_in_forfeit: (names: string) =>
-    `A forfeit of this Tournament names them: ${names}. It stays in the results: withdraw them in ` +
-    'MyClash.',
+    `A forfeit of this Tournament names them: ${names}. It stays in the results. Withdraw them in ` +
+    'MyClash, if they are not out already.',
   referee_board_locked: (names: string) =>
     `The referees are locked, and a bout that would be deleted has some: ${names}. Unlock the ` +
     'referees in MyClash first.',
