@@ -21,6 +21,21 @@ export function assertNoLaterRoundDrawn(phases: readonly PoolPhase[], round: Poo
   }
 }
 
+/**
+ * A prepared round's seats come with its draw, and nobody is in its bouts before it: refused 409
+ * `round_not_drawn`. The one owner of that refusal, so the assistant and the page read the same:
+ * - a seat by hand, or a Remove, would make its bouts again without their pistes and times;
+ * - a bout by hand would stand in its Pool's round robin: the draw would put others in its place;
+ * - a bout voided with nobody in it would reach two Fighters at the draw, voided already.
+ */
+export function refuseUndrawnRound(roundDrawn: boolean): void {
+  if (roundDrawn) return;
+  throw new ConflictException({
+    code: 'round_not_drawn',
+    message: 'This pool round is prepared and not drawn yet: its seats come with the draw.',
+  });
+}
+
 /** A round stands on the round before: a Pool of round 3 is refused while round 2 has none. */
 export function assertRoundBeforeExists(phases: readonly PoolPhase[], round: PoolRound): void {
   if (round > 1 && !phaseOfRound(phases, (round - 1) as PoolRound)) {

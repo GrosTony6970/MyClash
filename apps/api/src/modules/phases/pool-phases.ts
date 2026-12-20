@@ -45,7 +45,8 @@ export async function poolPhasesOf(db: SupabaseClient, tournamentId: string): Pr
 }
 
 /** Round 1 always has its Fighters; a later round has them once it is drawn. */
-export const isDrawn = (phase: PoolPhase): boolean => phase.round === 1 || phase.drawnAt !== null;
+export const isDrawn = (phase: Pick<PoolPhase, 'round' | 'drawnAt'>): boolean =>
+  phase.round === 1 || phase.drawnAt !== null;
 
 /** The round a reader who names none is shown: the last drawn one, else 1. */
 export function shownRound(phases: readonly PoolPhase[]): PoolRound {

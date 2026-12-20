@@ -5019,8 +5019,11 @@ Tournament and round.
 
 - **Prepare** (`prepare_pool_round`, 0315) makes the round's Pools and their bouts with nobody in
   them, sized for the Fighters who will go on: the cut, or everyone of the round before. The bouts
-  carry the pistes, the times and the referees before anybody knows who fights. A seat edit is refused
-  on a round not drawn (`round_not_drawn`). Pools of a prepared round are numbered again after every
+  carry the pistes, the times and the referees before anybody knows who fights. On a round not drawn a
+  seat edit, a bout made by hand and the void of a bout with nobody in it are refused
+  (`round_not_drawn`, one owner: `refuseUndrawnRound`): the draw would put others in the place of the
+  bout made by hand, or give two Fighters a bout already voided. A bout made by hand in a Pool phase names a Pool of that
+  phase (400 `bout_needs_its_pool`). Pools of a prepared round are numbered again after every
   write of the rounds before (`renumber_prepared_rounds`), and not once a later round is drawn
   (`later_round_drawn`).
 - **Who goes on** (`roundCut`, over `whoGoesOn` in `@myclash/rules/results`) reads the ranking after

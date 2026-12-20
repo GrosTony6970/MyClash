@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mockSupabase, selectsFor, writesTo } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  mockSupabase,
+  selectsFor,
+  writesTo,
+} from '../../common/testing/supabase-chain';
 import { MatchesService } from './matches.service';
 
 /**
@@ -165,6 +170,45 @@ describe('MatchesService.voidMatch', () => {
     expect(completion.onMatchVoided.mock.calls).toEqual([[BOUT]]);
     expect(writesWhenAsked).toEqual([1]);
     expect(completion.onMatchCompleted).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A round prepared and not drawn holds bouts with nobody in them. One voided there kept its status
+ * when the draw wrote its two names: Anna and Ben got a bout already voided.
+ */
+describe('MatchesService.voidMatch on a bout with nobody in it', () => {
+  const NOBODY = { ...SCHEDULED, red_registration_id: null, blue_registration_id: null };
+
+  it('in a Pool: 409 round_not_drawn, and nothing is written', async () => {
+    const { db, completion, service } = setup({ ...NOBODY, pool_id: 'pool-5' });
+
+    await expect(service.voidMatch(BOUT)).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'round_not_drawn' },
+    });
+
+    expect(db.writes).toEqual([]);
+    expect(completion.onMatchUncompleted).not.toHaveBeenCalled();
+    expect(selectsFor(db.from, 'matches')).toEqual([
+      'pool_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id',
+    ]);
+    expect(filtersFor(db.from, 'matches', 'eq')).toEqual([['id', BOUT]]);
+  });
+
+  it.each([
+    ['a bracket bout with nobody in it yet', { ...NOBODY, pool_id: null }],
+    ['a Pool bout of two Fighters', { ...SCHEDULED, pool_id: 'pool-5' }],
+    [
+      'a Pool bout of two teams',
+      { ...NOBODY, pool_id: 'pool-5', red_team_id: 'lyon', blue_team_id: 'nice' },
+    ],
+  ])('%s is voided as before', async (_, bout) => {
+    const { db, service } = setup(bout);
+
+    await service.voidMatch(BOUT);
+
+    expect(writesTo(db, 'matches')[0]?.row).toMatchObject({ status: 'voided' });
   });
 });
 

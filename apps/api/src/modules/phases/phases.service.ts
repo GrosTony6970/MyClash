@@ -288,6 +288,7 @@ import {
   assertNoLaterRound,
   assertNoLaterRoundDrawn,
   assertRoundBeforeExists,
+  refuseUndrawnRound,
   thenRenumber,
 } from './pool-rounds/round-locks';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
@@ -3982,17 +3983,4 @@ export class PhasesService {
       winner_team_id: row['winner_team_id'] as string | null,
     }));
   }
-}
-
-/**
- * A prepared round's seats come with its draw: a seat by hand, or a Remove, would make its bouts
- * again without their pistes and times (S2 part 2). The writer's own refusal, so the assistant and
- * the page read the same.
- */
-function refuseUndrawnRound(roundDrawn: boolean): void {
-  if (roundDrawn) return;
-  throw new ConflictException({
-    code: 'round_not_drawn',
-    message: 'This pool round is prepared and not drawn yet: its seats come with the draw.',
-  });
 }

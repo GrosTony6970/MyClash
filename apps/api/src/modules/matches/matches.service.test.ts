@@ -1558,7 +1558,7 @@ describe('MatchesService', () => {
       expect(writesTo(supabase, 'matches')[0]?.row).toMatchObject({ lice_id: 'lice-1' });
       expect(selectsFor(supabase.from, 'phases')).toEqual([
         // Its Tournament's kind: a team Tournament is refused first (call 8).
-        'id, tournaments!inner(entrant_kind)',
+        'id, type, round, drawn_at, tournaments!inner(entrant_kind), pools(id)',
         'id, tournaments!inner(event_id)',
         // The Tournament whose rules are stamped on the bout.
         'tournament_id',

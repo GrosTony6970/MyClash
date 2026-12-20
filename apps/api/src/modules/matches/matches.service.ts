@@ -34,8 +34,9 @@ import { checkedStamps, insertKeepingWho, type HitStamps, type StampBout } from 
 import type { LateRoundPress } from './round-advance';
 import type { DuelLoss } from './round-end';
 import { matchLocked } from './match-locked';
-import { assertIndividualPhase } from './manual-bout-kind';
+import { assertTakesBoutByHand } from './manual-bout-kind';
 import { statusWinnerColumns } from './status-winner';
+import { assertVoidable } from './unnamed-pool-bout';
 import { unplayedMatchColumns } from './unplayed-match-columns';
 import { BOUT_RULES, afterblowModeOf, boutEngineOf, boutRulesOf } from './bout-rules';
 import { rescoreAfterSave } from './rescore-after-save';
@@ -185,7 +186,7 @@ export class MatchesService {
   }
 
   async createMatch(dto: CreateMatchDto) {
-    await assertIndividualPhase(this.supabase.service, dto.phaseId);
+    await assertTakesBoutByHand(this.supabase.service, dto);
     // A new bout goes through the same door as a moved one. It used to write
     // `lice_id` and `scheduled_at` with no occupancy check at all, so a bout
     // could be created straight onto a busy strip — `checkOnly` because there
@@ -287,6 +288,7 @@ export class MatchesService {
    * token could reach it. One door, one gate.
    */
   async voidMatch(matchId: string, context?: MatchActor, discardDependents = false) {
+    await assertVoidable(this.supabase.service, matchId);
     // UN-COMPLETION FIRST. A void takes a bout out of the bracket it fed, and
     // that is owned before the write so a refusal leaves the row alone. There
     // is no transaction, so ordering is the guarantee.

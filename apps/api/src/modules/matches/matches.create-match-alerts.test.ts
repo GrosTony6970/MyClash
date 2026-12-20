@@ -25,7 +25,17 @@ function makeService(matches: TableSeed) {
   const [seed, { stamp_match_rules: stamp }] = withStampedRules({
     matches,
     phases: {
-      rows: [{ id: 'phase-1', tournament_id: 't-1', tournaments: { entrant_kind: 'individual' } }],
+      rows: [
+        {
+          id: 'phase-1',
+          tournament_id: 't-1',
+          type: 'pool',
+          round: 1,
+          drawn_at: null,
+          tournaments: { entrant_kind: 'individual' },
+          pools: [{ id: 'pool-1' }],
+        },
+      ],
     },
     tournaments: { rows: [{ id: 't-1', ruleset_code: 'TF_v1', ruleset_version: '1.0.0' }] },
   });
