@@ -7,10 +7,12 @@
  *
  * A club tells two people of one name apart. It is compared whole too (`clubNameKey`), with the club
  * as the words show it: "no club" is the one who has none. Two of one name in one club cannot be told
- * apart from here, so the person does it in MyClash.
+ * apart from here. Whoever is found, when another person of the Event has their name, is shown with
+ * their club: the words that follow then say which of the two.
  *
- * Every problem of a list is said at once, by kind, so that one corrected list is enough. The person's
- * own text is echoed only when it holds no id and no at sign; else by its place in the list.
+ * Every problem of a list is said at once, by kind, so that one corrected list is enough. This file says
+ * what is wrong; its caller says what to do about it. The person's own text is echoed only when it holds
+ * no id and no at sign; else by its place in the list.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { pagedReadOrFault } from '../../common/database-failed';
@@ -63,14 +65,43 @@ export interface AskedPerson {
   club?: string;
 }
 
-/** Who each entry of a list names, in its order (null: nobody it may go on with), and why not. */
-export interface PeopleFound {
-  people: (EventPerson | null)[];
-  problems: string[];
+/**
+ * A person as the words show them: their name, and their club (null: none) when another person of the
+ * Event has that name.
+ */
+export interface ShownPerson {
+  name: string;
+  club?: string | null;
 }
 
-const clubLabel = ({ clubs }: EventPerson): string =>
-  clubs ? (shownName(clubs.name) ?? 'a club whose name cannot be shown') : 'no club';
+/** "Jean Martin", "Jean Martin (Lyon AMHE)", and `more` inside the brackets. For Claude, in English. */
+export function personWords({ name, club }: ShownPerson, ...more: string[]): string {
+  const details = [...(club === undefined ? [] : [club ?? NO_CLUB]), ...more];
+  return details.length > 0 ? `${name} (${details.join(', ')})` : name;
+}
+
+/** Who each entry of a list names, in its order (null: nobody it may go on with), and why not. */
+export interface PeopleFound {
+  people: ((ShownPerson & { id: string }) | null)[];
+  problems: PeopleProblem[];
+}
+
+/** One kind of problem of a list, with the people who have it. */
+export interface PeopleProblem {
+  kind: PeopleProblemKind;
+  words: string;
+}
+
+const NO_CLUB = 'no club';
+
+/** A person's club as the words show it: null for none, undefined when its name cannot be shown. */
+export const clubShown = ({ clubs }: EventPerson): string | null | undefined =>
+  clubs ? (shownName(clubs.name) ?? undefined) : null;
+
+const clubLabel = (person: EventPerson): string => {
+  const club = clubShown(person);
+  return club === undefined ? 'a club whose name cannot be shown' : (club ?? NO_CLUB);
+};
 
 /** The clubs of people of one name, each once as `pick` compares them: "Lyon AMHE", "no club". */
 const clubsOf = (people: readonly EventPerson[]): string[] => [
@@ -79,25 +110,21 @@ const clubsOf = (people: readonly EventPerson[]): string[] => [
 
 /** The problems by kind, in the order they are said; each names its people once. */
 const PROBLEMS = {
-  missing: (names: string, event: string) =>
-    `Not on ${event}: ${names}. Add them first with draft_people, or correct the name.`,
-  otherClub: (names: string, event: string) =>
-    `On ${event} with another club: ${names}. Ask again with that club, or with none.`,
-  several: (names: string, event: string) =>
-    `Several people of one name on ${event}: ${names}. Say which one with \`club\`.`,
-  twins: (names: string, event: string) =>
-    `Several people of one name in one club on ${event}, whom MyClash cannot tell apart: ${names}. ` +
-    'Register them in MyClash.',
-  hidden: (names: string) =>
-    `MyClash cannot show the name it has for ${names}. Register them in MyClash.`,
+  missing: (names: string, where: string) => `Not ${where}: ${names}.`,
+  otherClub: (names: string, where: string) => `With another club ${where}: ${names}.`,
+  several: (names: string, where: string) => `Several people of one name ${where}: ${names}.`,
+  twins: (names: string, where: string) =>
+    `Several people of one name in one club ${where}, whom MyClash cannot tell apart: ${names}.`,
+  hidden: (names: string) => `MyClash cannot show the name or the club it has for ${names}.`,
 } as const;
-type Problem = keyof typeof PROBLEMS;
+export type PeopleProblemKind = keyof typeof PROBLEMS;
 
 /** The one person an entry names among those of that name, or the problem with it. */
 function pick(
   named: readonly EventPerson[],
   club: string | undefined,
-): EventPerson | { problem: Problem; clubs?: string[] } {
+  nameShared: boolean,
+): PeopleFound['people'][number] | { problem: PeopleProblemKind; clubs?: string[] } {
   if (named.length === 0) return { problem: 'missing' };
   const key = club && clubNameKey(club);
   const wanted = key ? named.filter((person) => clubNameKey(clubLabel(person)) === key) : named;
@@ -107,33 +134,41 @@ function pick(
     const clubs = clubsOf(wanted);
     return { problem: clubs.length > 1 ? 'several' : 'twins', clubs };
   }
-  return shownName(eventPersonName(person!)) ? person! : { problem: 'hidden' };
+  const name = shownName(eventPersonName(person!));
+  const itsClub = clubShown(person!);
+  // Two of one name that the words cannot tell apart are as bad as a name they cannot show.
+  if (!name || (nameShared && itsClub === undefined)) return { problem: 'hidden' };
+  return { id: person!.id, name, ...(nameShared ? { club: itsClub } : {}) };
 }
 
-/** The people of the Event a list names, and every problem it has, grouped. */
+/**
+ * The people a list names, and every problem it has, grouped. `roster` is the whole Event's, for the
+ * names two people share; `where` says where they are looked for ("on FAL 2026").
+ */
 export function peopleByName(
   roster: readonly EventPerson[],
   asked: readonly AskedPerson[],
-  eventName: string,
+  where: string,
 ): PeopleFound {
   const byName = new Map<string | null, EventPerson[]>();
   for (const person of roster) {
     const key = sameNameKey({ givenName: person.given_name, familyName: person.family_name });
     byName.set(key, [...(byName.get(key) ?? []), person]);
   }
-  const said = new Map<Problem, Set<string>>();
+  const said = new Map<PeopleProblemKind, Set<string>>();
   const people = asked.map(({ name, club }, index) => {
     const key = sameNameKey({ givenName: name, familyName: null });
-    const found = pick(key === null ? [] : (byName.get(key) ?? []), clubOrNone(club));
-    if (!('problem' in found)) return found;
+    const ofTheName = key === null ? [] : (byName.get(key) ?? []);
+    const found = pick(ofTheName, clubOrNone(club), ofTheName.length > 1);
+    if (!found || !('problem' in found)) return found;
     const who = shownName(name.trim()) ?? `person ${index + 1} of the list`;
     const words = found.clubs ? `${who} (${found.clubs.join(' or ')})` : who;
     said.set(found.problem, (said.get(found.problem) ?? new Set()).add(words));
     return null;
   });
-  const problems = (Object.keys(PROBLEMS) as Problem[]).flatMap((problem) => {
-    const names = said.get(problem);
-    return names ? [PROBLEMS[problem]([...names].join(', '), eventName)] : [];
+  const problems = (Object.keys(PROBLEMS) as PeopleProblemKind[]).flatMap((kind) => {
+    const names = said.get(kind);
+    return names ? [{ kind, words: PROBLEMS[kind]([...names].join(', '), where) }] : [];
   });
   return { people, problems };
 }

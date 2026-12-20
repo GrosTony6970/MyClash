@@ -250,18 +250,29 @@ export type ReadableDraftAction =
   | {
       /**
        * Claude's draft of people registered in a Tournament (slice S6, ruling 1061), as the draft
-       * stored it: the Tournament's name, who is entered and with which seed, who is left out and how
-       * they stand there already, the places left before them (null: no cap), and whether its Pools
-       * are made, for these people are then in none. A name is absent when it cannot be shown.
+       * stored it: the Tournament's name, who is entered and with which seed (`seedTaken`: somebody
+       * there has it already), who is left out and how they stand there already, the places left before
+       * them (null: no cap), and whether its Pools are made and its bracket drawn, for these people are
+       * then in none of them. A name is absent when it cannot be shown.
        */
       kind: 'register';
       tournament?: string;
-      entrants: Array<{ name?: string; seed?: number }>;
-      skipped: Array<{ name?: string; reason: DraftSkipReason }>;
+      entrants: Array<ReadablePerson & { seed?: number; seedTaken?: true }>;
+      skipped: Array<ReadablePerson & { reason: DraftSkipReason }>;
       placesLeft: number | null;
       poolsMade: boolean;
+      bracketMade: boolean;
     }
   | { kind: 'unsupported' };
+
+/**
+ * A person of the Event by name; with their club (null: none) when another person of the Event has that
+ * name.
+ */
+export interface ReadablePerson {
+  name?: string;
+  club?: string | null;
+}
 
 /** A person a draft adds. An address is never here: only that they have one (ruling 1053). */
 export interface ReadablePersonToAdd {

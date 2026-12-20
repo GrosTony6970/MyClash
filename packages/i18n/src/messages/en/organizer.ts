@@ -2113,7 +2113,7 @@ export const organizer = {
     tournamentOver:
       'This Tournament has ended or been archived, so nobody can be registered in it. Nothing was changed.',
     tournamentFull:
-      'This Tournament has fewer places left than this draft registers people. Nothing was changed: ask for a new draft with fewer.',
+      'This Tournament has too few places left for this draft. Nothing was changed: ask for a new draft with fewer people, or once there are more places.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',
@@ -2313,11 +2313,17 @@ export const organizer = {
       clubIs: '{club} is {known}',
       registerOne: 'Register 1 person in {tournament}:',
       register: 'Register {count} people in {tournament}:',
-      entrantSeed: '{name} (seed {seed})',
-      placesLeftOne: '1 place left before this registration',
-      placesLeft: '{count} places left before these registrations',
+      entrantSeed: 'seed {seed}',
+      personNoClub: 'no club',
+      placesLeftOne: '1 place left before this draft',
+      placesLeft: '{count} places left before this draft',
+      seedTaken: 'Same seed as somebody already in the Tournament: {names}',
+      registerPoolsMadeOne:
+        'The Pools are made already: this person is in no Pool until you put them in one, on the Pools page. A Pool takes somebody only until its first bout is fought.',
       registerPoolsMade:
-        'The Pools are made already: these people are in no Pool until you put them in one, on the Pools page',
+        'The Pools are made already: these people are in no Pool until you put them in one, on the Pools page. A Pool takes somebody only until its first bout is fought.',
+      registerBracketMadeOne: 'The bracket is drawn already: this person is in no bout of it',
+      registerBracketMade: 'The bracket is drawn already: these people are in no bout of it',
       skippedRepeated: 'Given more than once in the list: {names}',
       skippedRegistered: 'Registered already: {names}',
       skippedCheckedIn: 'Checked in already: {names}',

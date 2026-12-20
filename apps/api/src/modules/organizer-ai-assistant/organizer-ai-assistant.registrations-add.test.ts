@@ -6,7 +6,6 @@ import {
   filtersFor,
   selectsFor,
   writesTo,
-  type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
 import { expectNoRawIds } from '../mcp/tools/no-raw-ids.test-helper';
@@ -18,8 +17,20 @@ import {
   TOURNAMENT_1,
 } from './organizer-ai-assistant.harness';
 import {
+  ACTION,
+  ANA,
+  entry,
+  LEA,
+  person,
+  ROSTER,
+  seats,
+  tables,
+  TOM,
+  tournament,
+  yesTo,
+} from './organizer-ai-assistant.registrations.fixtures';
+import {
   DRAFTS,
-  draftRow,
   EVENT,
   savedErrors,
   seededWith,
@@ -27,66 +38,10 @@ import {
 
 /**
  * `register` in the draft engine (slice S6, ruling 1061): Marie's draft registers Léa, Tom and Ana in
- * the Longsword Open, at the Lyon Open. Before her yes, the Tournament and the roster can change.
+ * the Longsword Open, at the Lyon Open. Before her yes, the Tournament and the roster can change. Two
+ * people of one name: `organizer-ai-assistant.registrations-same-name.test.ts`.
  */
-const pid = (n: number) => `d0000000-0000-4000-8000-00000000000${n}`;
-const [LEA, TOM, ANA] = [pid(1), pid(2), pid(3)] as [string, string, string];
-const ACTION = {
-  kind: 'register',
-  tournamentId: TOURNAMENT_1,
-  name: 'Longsword Open',
-  entrants: [
-    { personId: LEA, name: 'Léa Roux', seed: 1 },
-    { personId: TOM, name: 'Tom Berger' },
-    { personId: ANA, name: 'Ana Costa' },
-  ],
-  skipped: [{ name: 'Paul Petit', reason: 'withdrawn' }],
-  placesLeft: 5,
-  poolsMade: false,
-};
-
-const person = (id: string, given: string, family: string, event_id = EVENT): SupabaseRow => ({
-  id,
-  event_id,
-  given_name: given,
-  family_name: family,
-  clubs: null,
-});
-const ROSTER = [
-  person(LEA, 'Léa', 'Roux'),
-  person(TOM, 'Tom', 'Berger'),
-  person(ANA, 'Ana', 'Costa'),
-];
-const tournament = (over: SupabaseRow = {}): SupabaseRow => ({
-  id: TOURNAMENT_1,
-  event_id: EVENT,
-  name: 'Longsword Open',
-  status: 'published',
-  entrant_kind: 'individual',
-  max_participants: 8,
-  ...over,
-});
-const entry = (n: number, person_id: string, status = 'registered'): SupabaseRow => ({
-  id: `r-${n}`,
-  tournament_id: TOURNAMENT_1,
-  person_id,
-  status,
-});
-/** Canned: the read of the seats filters on its embed, which a seeded table does not model. */
-const seats = (made: boolean): TableSeed => ({ data: made ? [{ id: 's-1' }] : [], error: null });
-
-const tables = (over: Record<string, TableSeed> = {}): Record<string, TableSeed> => ({
-  tournaments: { rows: [tournament()] },
-  persons: { rows: ROSTER },
-  registrations: { rows: [] },
-  pool_members: seats(false),
-  ...over,
-});
-/** The Lyon Open with the draft waiting, and Marie's yes to it. */
-function yes(over: Record<string, TableSeed> = {}, action: object = ACTION) {
-  const db = seededWith(tables(over), [draftRow('registrations_add', [action])]);
-  return { db, apply: () => service().applyDraft(EVENT, 'draft-1', 'user-1') };
-}
+const yes = (over: Record<string, TableSeed> = {}, action: object = ACTION) => yesTo(action, over);
 
 beforeEach(() => {
   resetHarness();
@@ -110,6 +65,7 @@ describe('the save of a register draft', () => {
         skipped: [{ name: 'Paul Petit', reason: 'withdrawn' }],
         placesLeft: 5,
         poolsMade: false,
+        bracketMade: false,
       },
     ]);
     expectNoRawIds(draft.readable);
@@ -123,6 +79,7 @@ describe('the save of a register draft', () => {
       skipped: [{ name: 'lea@example.com', reason: 'waitlist' }],
       placesLeft: null,
       poolsMade: true,
+      bracketMade: true,
     };
     const draft = await service().createDraftFromAction(EVENT, 'user-1', [action], {
       source: 'mcp',
@@ -133,6 +90,7 @@ describe('the save of a register draft', () => {
         skipped: [{ name: undefined, reason: 'waitlist' }],
         placesLeft: null,
         poolsMade: true,
+        bracketMade: true,
       }),
     ]);
     expect(JSON.stringify(draft.readable)).not.toContain('@');
@@ -146,6 +104,7 @@ describe('the save of a register draft', () => {
     ['a person by name', of({ ...one, personId: 'Tom Berger' }), 'Person 1 is nobody of the Event'],
     ['a person with no name', of(one, { personId: LEA }), 'Person 2 has no name to show'],
     ['an address as a name', of({ ...one, name: 'tom@example.com' }), 'Person 1 has no name'],
+    ['an address as a club', of({ ...one, club: 'tom@example.com' }), 'Person 1 has a club that'],
     ['one person twice', of(one, one), 'Nobody is registered twice in one draft'],
     ['a seed of 0', of({ ...one, seed: 0 }), 'A seed is a whole number, 1 or more'],
     [
@@ -198,6 +157,11 @@ describe('the Apply of a register draft, before its claim', () => {
       changed,
     ],
     ['its Pools were made since', { pool_members: seats(true) }, changed],
+    [
+      'its bracket was drawn since',
+      { phases: { rows: [{ id: 'ph-2', tournament_id: TOURNAMENT_1, type: 'double_elim' }] } },
+      changed,
+    ],
     ...(['completed', 'archived'] as const).map(
       (status): [string, Record<string, TableSeed>, object] => [
         `it is ${status}`,
@@ -214,7 +178,7 @@ describe('the Apply of a register draft, before its claim', () => {
       {
         code: 'tournament_full',
         message:
-          'This Tournament has fewer places left (2) than this draft registers people (3). Ask for a new draft with fewer.',
+          'This Tournament has too few places left for this draft: 2 left, 3 to register. Ask for a new draft with fewer people, or once there are more places.',
       },
     ],
   ])('refuses when %s: the draft stays open, and nobody is registered', async (_w, over, body) => {
@@ -240,7 +204,11 @@ describe('the Apply of a register draft, before its claim', () => {
   });
 
   it('reads the Tournament by its Event, the roster by its Event and the entries by the Tournament', async () => {
-    const { db, apply } = yes({ pool_members: seats(true) }, { ...ACTION, poolsMade: true });
+    const phases = { rows: [{ id: 'ph-2', tournament_id: TOURNAMENT_1, type: 'single_elim' }] };
+    const { db, apply } = yes(
+      { pool_members: seats(true), phases },
+      { ...ACTION, poolsMade: true, bracketMade: true },
+    );
     await apply();
 
     // Twice: before the claim, and again at the write.
@@ -250,7 +218,7 @@ describe('the Apply of a register draft, before its claim', () => {
     expect(filtersFor(db.from, 'tournaments', 'eq')).toContainEqual(['event_id', EVENT]);
     expect(filtersFor(db.from, 'tournaments', 'eq')).toContainEqual(['id', TOURNAMENT_1]);
     expect(filtersFor(db.from, 'persons', 'eq')[0]).toEqual(['event_id', EVENT]);
-    expect(selectsFor(db.from, 'registrations')).toContain('id, person_id, status');
+    expect(selectsFor(db.from, 'registrations')).toContain('id, person_id, status, seed');
     expect(filtersFor(db.from, 'registrations', 'in')).toContainEqual([
       'tournament_id',
       [TOURNAMENT_1],
@@ -263,9 +231,15 @@ describe('the Apply of a register draft, before its claim', () => {
       TOURNAMENT_1,
     ]);
     expect(filtersFor(db.from, 'pool_members', 'limit')[0]).toEqual([1]);
+    expect(selectsFor(db.from, 'phases')).toEqual(Array(2).fill('id'));
+    expect(filtersFor(db.from, 'phases', 'eq')[0]).toEqual(['tournament_id', TOURNAMENT_1]);
+    expect(filtersFor(db.from, 'phases', 'in')[0]).toEqual([
+      'type',
+      ['single_elim', 'double_elim'],
+    ]);
   });
 
-  it.each(['tournaments', 'persons', 'registrations', 'pool_members'])(
+  it.each(['tournaments', 'persons', 'registrations', 'pool_members', 'phases'])(
     'a failed read of %s is a fault, and nobody is registered',
     async (table) => {
       quietFailedCalls();

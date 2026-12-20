@@ -6,19 +6,25 @@
  */
 export interface DraftReport {
   /** Who was written, in the order of the draft. */
-  done: string[];
+  done: ReportedPerson[];
   skipped: DraftSkip[];
   /** Who could not be written: a new draft may try them again. */
-  notSaved: string[];
+  notSaved: ReportedPerson[];
   /** Who found no place left in the Tournament when their turn came. */
-  noPlace?: string[];
+  noPlace?: ReportedPerson[];
   /** Of `done`: saved, with no link to their MyClash profile. */
   withoutProfile?: string[];
   /** Of `done`: nothing tells them from another person of their name at another Event. */
-  unmatchable?: string[];
+  unmatchable?: ReportedPerson[];
   /** The clubs the Apply made, for an organiser to review. */
   newClubs?: string[];
 }
+
+/**
+ * Somebody of a report, by name; with their club (null: none) when the draft showed it, because
+ * another person of the Event has that name.
+ */
+export type ReportedPerson = string | { name: string; club: string | null };
 
 /**
  * Why a person of the list is not written: on the Event already, or given twice in the list. For a
@@ -36,5 +42,7 @@ export type DraftSkipReason =
 /** A person a draft or its Apply leaves out, and why. */
 export interface DraftSkip {
   name: string;
+  /** When another person of the Event has that name: their club, null for none. */
+  club?: string | null;
   reason: DraftSkipReason;
 }

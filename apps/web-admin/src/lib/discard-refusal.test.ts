@@ -219,8 +219,8 @@ describe("a registrations draft of Claude's refused at Apply", () => {
     [
       'tournament_full',
       'organizer.aiAssistant.tournamentFull',
-      'This Tournament has fewer places left than this draft registers people. Nothing was changed: ask for a new draft with fewer.',
-      "Ce tournoi a moins de places libres que ce brouillon n'inscrit de personnes. Rien n'a été modifié : demandez un nouveau brouillon avec moins de personnes.",
+      'This Tournament has too few places left for this draft. Nothing was changed: ask for a new draft with fewer people, or once there are more places.',
+      "Ce tournoi n'a pas assez de places libres pour ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon avec moins de personnes, ou quand il y aura plus de places.",
     ],
   ])('words %s in EN and FR, never as the API’s English', (code, key, english, french) => {
     const failure = refused(409, code);

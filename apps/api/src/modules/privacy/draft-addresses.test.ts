@@ -115,8 +115,8 @@ describe('the drafts an erasure closes', () => {
     ]);
     expect(selectsFor(from, 'global_persons')).toEqual(['email']);
     expect(selectsFor(from, 'persons')).toEqual(['email']);
-    expect(filtersFor(from, 'global_persons', 'eq')).toEqual([['id', 'gp-lea']]);
-    expect(filtersFor(from, 'persons', 'eq')).toEqual([['global_person_id', 'gp-lea']]);
+    expect(filtersFor(from, 'global_persons', 'in')).toEqual([['id', ['gp-lea']]]);
+    expect(filtersFor(from, 'persons', 'in')).toEqual([['global_person_id', ['gp-lea']]]);
   });
 
   it('of an account: the address it proved, those of the rows it claims and of its profiles', async () => {
@@ -141,12 +141,10 @@ describe('the drafts an erasure closes', () => {
     expect([...held]).toEqual([...all, 'lea.old@example.com']);
     expect(writes.map((write) => write.filters)).toEqual([...held].map(openAndHolding));
     expect(selectsFor(from, 'persons')).toEqual(['email']);
-    expect(filtersFor(from, 'persons', 'eq')).toEqual([['claimed_by_user_id', 'u-lea']]);
-    expect(selectsFor(from, 'global_persons')).toEqual(['email', 'email']);
-    expect(filtersFor(from, 'global_persons', 'eq')).toEqual([
-      ['id', 'gp-lea'],
-      ['id', 'gp-duplicate'],
-    ]);
+    expect(filtersFor(from, 'persons', 'in')).toEqual([['claimed_by_user_id', ['u-lea']]]);
+    // Its profiles in one read.
+    expect(selectsFor(from, 'global_persons')).toEqual(['email']);
+    expect(filtersFor(from, 'global_persons', 'in')).toEqual([['id', ['gp-lea', 'gp-duplicate']]]);
   });
 
   it.each(['global_persons', 'persons'])('a failed read of %s closes none', async (table) => {

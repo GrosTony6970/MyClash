@@ -9517,8 +9517,8 @@ raised `MCP_SERVER_VERSION` to `1.15.0`.
 
 `draft_registrations` (S6b; `event` and `tournament` are slugs, `people` is 1 to 300 of
 `{ name, club?, seed? }`) saves one `register` (type `registrations_add`): the people to enter in one
-Tournament, who is left out and how they stand there already, the places left, and whether its Pools
-are made. Its rules are at the end of this list.
+Tournament, who is left out and how they stand there already, the places left, whether its Pools are
+made and whether its bracket is drawn. Its rules are at the end of this list.
 
 - **An address goes in and never comes out** (ruling 1053). The action says `hasEmail`; the address
   is in a column of its own (`people_emails`, §26.4). No answer, draft, audit row, log line or
@@ -9556,19 +9556,23 @@ are made. Its rules are at the end of this list.
 - **A person is named whole** (ruling 1061.5; `persons/person-by-name.ts`, the one owner): any order,
   case, accents and spaces (`sameNameKey`), never a part of a name. `club` tells two people of one name
   apart ("no club" for the one who has none); two of one name in one club are registered in MyClash.
-  Every problem of the list is one refusal, grouped, with the seeds given twice and the places
-  missing, so Claude corrects it once. A text that holds an id or an at sign is said by its place in
-  the list.
+  Somebody whose name another person of the Event has is shown with their club everywhere, or with "no
+  club" (`club: null`): in the draft, its skips, the page and the report. Every problem of the list is
+  one refusal, grouped, with the seeds given twice, so Claude corrects it once; the places are counted
+  once every name is one person. The owner says what is wrong, and the tool what to do about it. A text
+  that holds an id or an at sign is said by its place in the list.
 - **Registering enters nobody twice and moves nobody.** Somebody in the Tournament already is skipped
   and said as they stand (registered, checked in, waiting list, withdrawn, disqualified). A team
-  Tournament and one that is over refuse. More people than places left (`placesOf`,
-  `registrations/places-left.ts`, the one owner) refuse with both numbers: nobody is put on the waiting
-  list. When the Pools are made already the words say that these people are in no Pool: the Pools
-  page lists them as "Unassigned", and a Pool takes one until its first bout is fought.
+  Tournament and one that is over refuse. A seed that somebody in the Tournament has (withdrawn and
+  disqualified people apart) is said (`seedTaken`) and taken, as MyClash's own door does. More people
+  than places left (`placesOf`, `registrations/places-left.ts`, the one owner) refuse with both numbers:
+  nobody is put on the waiting list. When the Pools are made already the words say that these people are in no Pool: the Pools
+  page lists them as "Unassigned", and a Pool takes one until its first bout is fought. When the
+  bracket is drawn already (its phase exists) the words say that they are in no bout of it.
 - **Apply of a registrations draft** reads the Tournament by its Event and the people by theirs. The
-  Tournament gone, renamed or of teams now, somebody gone or renamed, or the Pools made since, is
-  `event_changed`. A Tournament over is `tournament_over`, and fewer places left than people still to
-  enter `tournament_full`: both 409s of ours, before the claim, which the page words in EN and FR. It
+  Tournament gone, renamed or of teams now, somebody gone or renamed, or with another club than the
+  one shown, the Pools made or the bracket drawn since, is `event_changed`. A Tournament over is
+  `tournament_over`, and fewer places left than people still to enter `tournament_full`: both 409s of ours, before the claim, which the page words in EN and FR. It
   then writes through `RegistrationsService.create`, one by one in the order given. Somebody entered
   since is skipped. Whatever stops one person is in the report by name (`notSaved`; `noPlace` when the
   last place went in between), and the rest go on.

@@ -65,14 +65,14 @@ export async function closeDraftsHolding(
   return closed;
 }
 
-/** The addresses on the rows of `table` whose `column` is `id`. */
+/** The addresses on the rows of `table` whose `column` is one of `ids`: a person's, so a few. */
 async function addressesOn(
   db: Db,
   table: 'global_persons' | 'persons',
   column: string,
-  id: string,
+  ids: readonly string[],
 ): Promise<string[]> {
-  const { data, error } = await db.from(table).select('email').eq(column, id);
+  const { data, error } = await db.from(table).select('email').in(column, ids);
   if (error) throw databaseFailed(`the read of ${table}`, error);
   return ((data ?? []) as { email: string | null }[]).flatMap(({ email }) => email ?? []);
 }
@@ -89,9 +89,10 @@ export async function closeDraftsOfAccount(
   globalPersonIds: readonly string[],
   held: Set<string>,
 ): Promise<number> {
-  const own = await addressesOn(db, 'persons', 'claimed_by_user_id', uid);
-  for (const id of globalPersonIds)
-    own.push(...(await addressesOn(db, 'global_persons', 'id', id)));
+  const own = [
+    ...(await addressesOn(db, 'persons', 'claimed_by_user_id', [uid])),
+    ...(await addressesOn(db, 'global_persons', 'id', globalPersonIds)),
+  ];
   for (const address of own) held.add(address);
   return closeDraftsHolding(db, [...held]);
 }
@@ -106,8 +107,8 @@ export async function closeDraftsOfProfile(
   held: Set<string>,
 ): Promise<number> {
   const own = [
-    ...(await addressesOn(db, 'global_persons', 'id', globalPersonId)),
-    ...(await addressesOn(db, 'persons', 'global_person_id', globalPersonId)),
+    ...(await addressesOn(db, 'global_persons', 'id', [globalPersonId])),
+    ...(await addressesOn(db, 'persons', 'global_person_id', [globalPersonId])),
   ];
   for (const address of own) held.add(address);
   return closeDraftsHolding(db, own);

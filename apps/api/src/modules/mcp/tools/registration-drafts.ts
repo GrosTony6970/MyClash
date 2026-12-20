@@ -5,10 +5,12 @@
  * `report` says who was registered, skipped or not.
  *
  * The order: the draft gate; the Tournament by its web address; a team Tournament and one that is over
- * refuse; then the people by name (`persons/person-by-name.ts`). Every problem of the list is said in
- * one refusal, so Claude corrects it once. Somebody entered already is skipped and said as they stand.
+ * refuse; then the people by name (`persons/person-by-name.ts`, which says what is wrong; the advice is
+ * here). Every problem of the list is said in one refusal, so Claude corrects it once; the places are
+ * counted once every name is one person. Somebody entered already is skipped and said as they stand.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { DraftSkipReason } from '@myclash/types';
 import { z } from 'zod';
 import { isOver } from '../../../common/live-status';
 import {
@@ -23,13 +25,15 @@ import {
   type Standing,
   type TournamentToEnter,
 } from '../../organizer-ai-assistant/registrations-add-action';
+import { skipOf } from '../../organizer-ai-assistant/draft-report';
 import {
-  eventPersonName,
   peopleByName,
+  personWords,
   readEventPeople,
   shownName,
   type AskedPerson,
-  type EventPerson,
+  type PeopleFound,
+  type PeopleProblemKind,
 } from '../../persons/person-by-name';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
@@ -73,28 +77,46 @@ async function tournamentToEnter(
 
 const titleOf = (tournament: TournamentToEnter) => shownName(tournament.name) ?? 'This Tournament';
 
+/** What to do about each problem of the names: they are to be registered. */
+const ADVICE: Readonly<Record<PeopleProblemKind, string>> = {
+  missing: 'Add them first with draft_people, or correct the name.',
+  otherClub: 'Ask again with that club, or give no club.',
+  several: 'Say which one with `club`.',
+  twins: 'Register them in MyClash.',
+  hidden: 'Register them in MyClash.',
+};
+
 /**
  * Who of the people found is entered, and who is left out: somebody in the Tournament already, as they
- * stand there, and somebody the list names twice.
+ * stand there, and somebody the list names twice. `seeds`: those of the entrants and of whoever was not
+ * found, so a seed given twice is said in the first refusal.
  */
 function sortOut(
-  people: readonly (EventPerson | null)[],
+  people: PeopleFound['people'],
   asked: readonly AskedEntrant[],
   standings: EntryGround['standings'],
 ) {
   const entrants: Entrant[] = [];
-  const skipped: { name: string; reason: Standing | 'repeated_in_list' }[] = [];
+  const skipped: ReturnType<typeof skipOf>[] = [];
+  const seeds: (number | undefined)[] = [];
   const seen = new Set<string>();
   for (const [index, person] of people.entries()) {
-    if (!person) continue;
-    const name = eventPersonName(person);
-    const reason = seen.has(person.id) ? 'repeated_in_list' : standings.get(person.id);
-    seen.add(person.id);
     const seed = asked[index]?.seed;
-    if (reason) skipped.push({ name, reason });
-    else entrants.push({ personId: person.id, name, ...(seed === undefined ? {} : { seed }) });
+    if (!person) {
+      seeds.push(seed);
+      continue;
+    }
+    const { id, ...shown } = person;
+    const reason = seen.has(id) ? 'repeated_in_list' : standings.get(id);
+    seen.add(id);
+    if (reason) {
+      skipped.push(skipOf(shown, reason));
+      continue;
+    }
+    seeds.push(seed);
+    entrants.push({ personId: id, ...shown, ...(seed === undefined ? {} : { seed }) });
   }
-  return { entrants, skipped };
+  return { entrants, skipped, seeds };
 }
 
 /** More people to register than places left, or nothing. */
@@ -103,12 +125,12 @@ function placesFault({ places }: EntryGround, people: number, title: string): st
   const { left, maxParticipants } = places;
   return [
     `${title} has ${left} ${left === 1 ? 'place' : 'places'} left of ${maxParticipants}, and this ` +
-      `list registers ${people}. Nobody is put on the waiting list from here: draft fewer people.`,
+      `list registers ${people}. Nobody is put on the waiting list from here: draft fewer people, or ` +
+      'make room in MyClash first.',
   ];
 }
 
-const STANDS: Readonly<Record<Standing | 'repeated_in_list', string>> = {
-  repeated_in_list: 'given twice',
+const STANDS: Readonly<Record<Standing, string>> = {
   registered: 'registered',
   checked_in: 'checked in',
   waitlist: 'on the waiting list',
@@ -132,17 +154,24 @@ export async function draftRegistrations(
     readEventPeople(db, event.id),
     readEntryGround(db, tournament.id),
   ]);
-  const { people, problems } = peopleByName(roster, args.people, event.name);
-  const { entrants, skipped } = sortOut(people, args.people, ground.standings);
+  const { people, problems } = peopleByName(roster, args.people, `on ${event.name}`);
+  const { entrants, skipped, seeds } = sortOut(people, args.people, ground.standings);
   const all = [
-    ...problems,
-    ...seedFaults(entrants.map(({ seed }) => seed)).map((fault) => `${fault}.`),
-    ...placesFault(ground, entrants.length, titleOf(tournament)),
+    ...problems.map(({ kind, words }) => `${words} ${ADVICE[kind]}`),
+    ...seedFaults(seeds).map((fault) => `${fault}.`),
+    // While a name is open, how many are to register is not known.
+    ...(problems.length > 0 ? [] : placesFault(ground, entrants.length, titleOf(tournament))),
   ];
   if (all.length > 0) return { refusal: all.join(' ') };
   if (entrants.length === 0) {
-    const names = skipped.map(({ name, reason }) => `${name} (${STANDS[reason]})`).join(', ');
-    return { refusal: `Nobody to register: ${titleOf(tournament)} already has ${names}.` };
+    const stands = (reason: DraftSkipReason) => STANDS[reason as Standing];
+    // Whoever is given twice is said once, as they stand.
+    const names = skipped
+      .filter(({ reason }) => reason !== 'repeated_in_list')
+      .map((skip) => personWords(skip, stands(skip.reason)));
+    return {
+      refusal: `Nobody to register: ${titleOf(tournament)} already has ${names.join(', ')}.`,
+    };
   }
   return saveDraft(gate, [registerAction(tournament, entrants, skipped, ground)], caller, deps);
 }
@@ -171,10 +200,15 @@ export function registerRegistrationDrafts(
         'draft_people. Not for a team Tournament, nor for one that has ended. Tell the person who ' +
         'is registered, and who is left out and how they stand there already (`skipped`: ' +
         'registered, checked_in, waitlist, withdrawn or disqualified; this tool moves none of ' +
-        'them, that is done in MyClash). Say `placesLeft`, the places there were before these ' +
-        'people (null: no limit); a list longer than that is refused, and nobody is put on the ' +
-        'waiting list. When `poolsMade` is true, say that the Pools are made already: these people ' +
-        'are in no Pool until somebody puts them in one, on the Pools page of MyClash.' +
+        'them, that is done in MyClash). Somebody given with a `club` (null: no club) shares their ' +
+        'name with another person of the Event: say the club. Say `placesLeft`, the places there ' +
+        'were before this draft (null: no limit); a list longer than that is refused, and nobody is ' +
+        'put on the waiting list. `seedTaken`: somebody in the Tournament has that seed already; ' +
+        'say it, it is allowed. When `poolsMade` is true, say that the Pools are made already: ' +
+        'whoever is registered now is in no Pool until somebody puts them in one, on the Pools page ' +
+        'of MyClash, and a Pool takes somebody only until its first bout is fought. When ' +
+        '`bracketMade` is true, say that the bracket is drawn already, and that they are in no bout ' +
+        'of it.' +
         TOURNAMENT_DRAFT_NEXT,
       inputSchema: {
         event: slug,

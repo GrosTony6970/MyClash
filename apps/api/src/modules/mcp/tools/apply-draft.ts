@@ -264,6 +264,16 @@ export async function rejectDraft(
   });
 }
 
+/** How `apply_draft` tells Claude to read the `report` of a draft of a list of people. */
+const REPORT_NEXT =
+  'A draft of people added or registered answers a `report`: tell the person how many were ' +
+  '(`done`), and by name who was skipped and why, who was not saved, who found no place left ' +
+  '(`noPlace`), who will not be recognised at another Event (`unmatchable`: no club, HEMA Ratings ' +
+  'id or email), who was added with no Fighter profile (`withoutProfile`: they are on the Event, ' +
+  'so never add them again; entering them in an individual Tournament links one), and the new ' +
+  'clubs. Somebody given with a `club` (null: no club) shares their name with another person of the ' +
+  'Event: say the club.';
+
 export function registerChatApplyTools(
   server: McpServer,
   caller: McpCaller,
@@ -278,12 +288,7 @@ export function registerChatApplyTools(
         'only after the person saw what the draft does and said yes. Takes nothing but the ' +
         "draft's `confirmation` (good for ten minutes, for the same person and app). It checks " +
         'everything again, and refuses when the draft changed since it was shown: then ask for ' +
-        'the draft again. A draft of people added or registered answers a `report`: tell the person ' +
-        'how many were (`done`), and by name who was skipped and why, who was not saved, who ' +
-        'found no place left (`noPlace`), who will not be recognised at another Event ' +
-        '(`unmatchable`: no club, HEMA Ratings id or email), who was added with no Fighter ' +
-        'profile (`withoutProfile`: they are on the Event, so never add them again; entering them ' +
-        "in an individual Tournament links one), and the new clubs. For the organisation's admins.",
+        `the draft again. ${REPORT_NEXT} For the organisation's admins.`,
       inputSchema: { confirmation },
       annotations: {
         readOnlyHint: false,

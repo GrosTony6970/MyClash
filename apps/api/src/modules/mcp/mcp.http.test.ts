@@ -118,8 +118,16 @@ describe('the MCP door, over HTTP', () => {
     expect(described('draft_people')).toContain('(`knownClubs`)');
     expect(described('apply_draft')).toContain('(`withoutProfile`: they are on the Event');
     expect(described('apply_draft')).toContain('who found no place left (`noPlace`)');
-    expect(described('draft_registrations')).toContain('nobody is put on the waiting list');
-    expect(described('draft_registrations')).toContain('are in no Pool until somebody puts them');
+    for (const words of [
+      'nobody is put on the waiting list',
+      'is in no Pool until somebody puts them',
+      'a Pool takes somebody only until its first bout is fought',
+      'they are in no bout of it',
+      'shares their name with another person of the Event: say the club',
+    ]) {
+      expect(described('draft_registrations')).toContain(words);
+    }
+    expect(described('apply_draft')).toContain('(null: no club) shares their name');
   });
 
   it('refuses a limit past the cap before the tool runs', async () => {

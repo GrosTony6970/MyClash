@@ -10,6 +10,7 @@ import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supab
 import { expectNoRawIds } from '../mcp/tools/no-raw-ids.test-helper';
 import {
   peopleByName,
+  personWords,
   readEventPeople,
   type AskedPerson,
   type EventPerson,
@@ -27,10 +28,11 @@ const DUPONT = person('dupont', 'Jean', 'Martin-Dupont');
 const LEA = person('lea', 'Léa', 'Roux', 'Lyon AMHE');
 const ROSTER = [JEAN, DUPONT, LEA];
 
-const find = (asked: AskedPerson[], roster = ROSTER) => peopleByName(roster, asked, 'Lyon Open');
-/** The ids found, null for nobody, and the problems. */
+const find = (asked: AskedPerson[], roster = ROSTER) => peopleByName(roster, asked, 'on Lyon Open');
+/** The ids found, null for nobody, and the problems in words. */
 const found = (asked: AskedPerson[], roster = ROSTER) => {
-  const { people, problems } = find(asked, roster);
+  const { people, problems: said } = find(asked, roster);
+  const problems = said.map(({ words }) => words);
   expectNoRawIds(problems);
   expect(problems.join()).not.toContain('@');
   return { ids: people.map((one) => one?.id ?? null), problems };
@@ -46,7 +48,7 @@ describe('a person by name', () => {
   it('matches a name whole, never as a part of another', () => {
     expect(found([{ name: 'Jean Martin' }]).ids).toEqual(['jean']);
     expect(found([{ name: 'Jean' }, { name: 'Martin Dupont' }]).problems).toEqual([
-      'Not on Lyon Open: Jean, Martin Dupont. Add them first with draft_people, or correct the name.',
+      'Not on Lyon Open: Jean, Martin Dupont.',
     ]);
   });
 
@@ -55,25 +57,45 @@ describe('a person by name', () => {
     expect(found([{ name: 'Jean Martin', club: 'LYON amhe' }], TWO).ids).toEqual(['jean-2']);
     expect(found([{ name: 'Jean Martin' }], TWO)).toEqual({
       ids: [null],
-      problems: [
-        'Several people of one name on Lyon Open: Jean Martin (Salle Test or Lyon AMHE). Say which one with `club`.',
-      ],
+      problems: ['Several people of one name on Lyon Open: Jean Martin (Salle Test or Lyon AMHE).'],
     });
     const noClub = [...ROSTER, person('jean-3', 'Jean', 'Martin')];
     expect(found([{ name: 'Jean Martin', club: 'no club' }], noClub).ids).toEqual(['jean-3']);
+  });
+
+  it('shows the club of somebody whose name another person of the Event has, and of nobody else', () => {
+    const roster = [...TWO, person('jean-3', 'MARTIN', 'jean')];
+    const asked = ['Lyon AMHE', 'no club'].map((club) => ({ name: 'Jean Martin', club }));
+    const { people } = find([...asked, { name: 'Léa Roux' }], roster);
+    expect(people).toEqual([
+      { id: 'jean-2', name: 'Jean Martin', club: 'Lyon AMHE' },
+      { id: 'jean-3', name: 'MARTIN jean', club: null },
+      { id: 'lea', name: 'Léa Roux' },
+    ]);
+    expect(people.map((one) => personWords(one!))).toEqual([
+      'Jean Martin (Lyon AMHE)',
+      'MARTIN jean (no club)',
+      'Léa Roux',
+    ]);
+    expect(personWords(people[0]!, 'withdrawn')).toBe('Jean Martin (Lyon AMHE, withdrawn)');
+  });
+
+  it('says the kind of each problem, for its caller’s advice', () => {
+    const { problems } = find([{ name: 'Nobody' }, { name: 'Jean Martin' }], TWO);
+    expect(problems.map(({ kind }) => kind)).toEqual(['missing', 'several']);
   });
 
   it('cannot tell two of one name in one club apart: that is done in MyClash', () => {
     const twins = [...TWO, person('jean-4', 'Jean', 'Martin', 'Salle  Test')];
     expect(found([{ name: 'Jean Martin', club: 'Salle Test' }], twins).problems).toEqual([
       'Several people of one name in one club on Lyon Open, whom MyClash cannot tell apart: ' +
-        'Jean Martin (Salle  Test). Register them in MyClash.',
+        'Jean Martin (Salle  Test).',
     ]);
   });
 
   it('says the club somebody has when the list names another', () => {
     expect(found([{ name: 'Léa Roux', club: 'Salle Test' }]).problems).toEqual([
-      'On Lyon Open with another club: Léa Roux (Lyon AMHE). Ask again with that club, or with none.',
+      'With another club on Lyon Open: Léa Roux (Lyon AMHE).',
     ]);
     // A dash is how a sheet writes "no club": it names none.
     expect(found([{ name: 'Léa Roux', club: '-' }]).ids).toEqual(['lea']);
@@ -94,10 +116,22 @@ describe('a person by name', () => {
     expect(found(asked, hidden)).toEqual({
       ids: [null, null, null, null, null],
       problems: [
-        'Not on Lyon Open: person 2 of the list, person 3 of the list, .... Add them first with draft_people, or correct the name.',
-        'On Lyon Open with another club: Ana Costa (a club whose name cannot be shown). Ask again with that club, or with none.',
-        'MyClash cannot show the name it has for tom tom example com. Register them in MyClash.',
+        'Not on Lyon Open: person 2 of the list, person 3 of the list, ....',
+        'With another club on Lyon Open: Ana Costa (a club whose name cannot be shown).',
+        'MyClash cannot show the name or the club it has for tom tom example com.',
       ],
+    });
+  });
+
+  // Alone of their name they are named without it; beside another, the words could not say which.
+  it('cannot show a club that tells two of one name apart: a problem, and only then', () => {
+    const ana = person('a-1', 'Ana', 'Costa', 'club@example.com');
+    expect(found([{ name: 'Ana Costa' }], [ana]).ids).toEqual(['a-1']);
+    const two = [ana, person('a-2', 'Ana', 'Costa', 'Salle Test')];
+    const club = 'a club whose name cannot be shown';
+    expect(found([{ name: 'Ana Costa', club }], two)).toEqual({
+      ids: [null],
+      problems: ['MyClash cannot show the name or the club it has for Ana Costa.'],
     });
   });
 });

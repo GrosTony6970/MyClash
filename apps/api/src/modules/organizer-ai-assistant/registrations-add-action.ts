@@ -2,20 +2,27 @@
  * registrations-add-action.ts — `register`, Claude's draft that enters a list of the Event's people in
  * one Tournament (slice S6; rulings 1049, 1050, 1061). Marie says "register them in the Longsword
  * Open". The draft stores the Tournament's name, who would be entered and with which seed, who is
- * left out and how they stand there already, the places left and whether its Pools are made, all as
- * read then. Its entry is plugged into `ROW_KINDS`.
+ * left out and how they stand there already, the places left, whether its Pools are made and its bracket
+ * drawn, all as read then. Its entry is plugged into `ROW_KINDS`.
  *
  * Apply refuses when the Tournament is gone, renamed or now of teams, when somebody of the list is
- * gone or renamed, and when its Pools were made since: the words she said yes to said nothing of it
- * (not as shown). It refuses with its own 409 when the Tournament is over, and when it has fewer
- * places left than people still to enter: nobody is put on the waiting list. Somebody entered since is
- * skipped and reported.
+ * gone or renamed, or has another club than the one shown, and when its Pools were made or its bracket
+ * drawn since: the words she said yes to said nothing of it (not as shown). It refuses with its own 409
+ * when the Tournament is over, and when it has fewer places left than people still to enter: nobody is
+ * put on the waiting list. Somebody entered since is skipped and reported. A seed that somebody there
+ * has already is said and not refused: MyClash's own door takes it.
  *
  * The ids of the people come from the engine's own save only: nobody edits the actions of this draft
  * (`assertActionsEditable`). The Tournament is still read by its Event, and the people by theirs.
  */
 import { ConflictException, Logger } from '@nestjs/common';
-import type { DraftReport, DraftSkip, DraftSkipReason, ReadableDraftAction } from '@myclash/types';
+import type {
+  DraftReport,
+  DraftSkip,
+  DraftSkipReason,
+  ReadableDraftAction,
+  ReportedPerson,
+} from '@myclash/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 import { isOver } from '../../common/live-status';
@@ -23,8 +30,16 @@ import { logReason } from '../../common/log-reason';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { isUuidShape } from '../../common/uuid-shape';
 import { storedKind, type EntrantKind } from '../events/tournament-kind';
-import { eventPersonName, readEventPeople, shownName } from '../persons/person-by-name';
+import { ELIMINATION_PHASES } from '../format-progress/bracket-over';
+import {
+  clubShown,
+  eventPersonName,
+  readEventPeople,
+  shownName,
+  type ShownPerson,
+} from '../persons/person-by-name';
 import { placesOf, type TournamentPlaces } from '../registrations/places-left';
+import { readablePerson, reported, skipOf } from './draft-report';
 import type { RowKind, RowMisfit, RowOwners } from './row-actions';
 
 type Action = Record<string, unknown>;
@@ -35,10 +50,11 @@ const logger = new Logger('RegistrationsDraft');
 export const MAX_ENTRANTS_PER_DRAFT = 300;
 
 /** A person the draft enters: named as the roster names them. */
-export interface Entrant {
+export interface Entrant extends ShownPerson {
   personId: string;
-  name: string;
   seed?: number;
+  /** Somebody in the Tournament had that seed when the draft was made. */
+  seedTaken?: true;
 }
 
 /** A Tournament as an entry needs it: its kind and its status. */
@@ -81,20 +97,31 @@ export async function readTournamentToEnter(
 /** How somebody entered in a Tournament stands there: the status of their Registration. */
 export type Standing = Exclude<DraftSkipReason, 'already_on_roster' | 'repeated_in_list'>;
 
-/** How each person entered in the Tournament stands there, by the person's id. */
-async function standingsIn(
-  db: SupabaseClient,
-  tournamentId: string,
-): Promise<Map<string, Standing>> {
-  const rows = await readEveryRowOfListOrFault<{
-    id: string;
-    person_id: string;
-    status: Standing;
-  }>('the read of registrations', [tournamentId], (piece) =>
-    db.from('registrations').select('id, person_id, status').in('tournament_id', piece),
+/** An entry of the Tournament, whatever its status. */
+type TournamentEntry = {
+  id: string;
+  person_id: string;
+  status: Standing;
+  seed: number | null;
+};
+
+/** Every entry of the Tournament, the waiting list and the withdrawn too. */
+const entriesIn = (db: SupabaseClient, tournamentId: string): Promise<TournamentEntry[]> =>
+  readEveryRowOfListOrFault<TournamentEntry>('the read of registrations', [tournamentId], (piece) =>
+    db.from('registrations').select('id, person_id, status, seed').in('tournament_id', piece),
   );
-  return new Map(rows.map(({ person_id, status }) => [person_id, status]));
-}
+
+/** How each person entered in the Tournament stands there, by the person's id. */
+const standingsOf = (entries: readonly TournamentEntry[]): Map<string, Standing> =>
+  new Map(entries.map(({ person_id, status }) => [person_id, status]));
+
+/** The seeds of the people who are in the Tournament, or wait for a place there. */
+const seedsOf = (entries: readonly TournamentEntry[]): Set<number> =>
+  new Set(
+    entries.flatMap(({ status, seed }) =>
+      seed === null || status === 'withdrawn' || status === 'disqualified' ? [] : [seed],
+    ),
+  );
 
 /** Is somebody seated in a Pool of the Tournament? Then whoever is entered now is in none. */
 async function poolsAreMade(db: SupabaseClient, tournamentId: string): Promise<boolean> {
@@ -107,23 +134,43 @@ async function poolsAreMade(db: SupabaseClient, tournamentId: string): Promise<b
   return (data ?? []).length > 0;
 }
 
-/** The Tournament as an entry finds it: who is in it, the places left (null: no cap), its Pools. */
-export interface EntryGround {
-  standings: ReadonlyMap<string, Standing>;
-  places: TournamentPlaces | null;
+/** Is the bracket of the Tournament drawn? Its draw makes its phase: whoever is entered now is in none. */
+async function bracketIsDrawn(db: SupabaseClient, tournamentId: string): Promise<boolean> {
+  const { data, error } = await db
+    .from('phases')
+    .select('id')
+    .eq('tournament_id', tournamentId)
+    .in('type', ELIMINATION_PHASES)
+    .limit(1);
+  if (error) throw databaseFailed('the read of phases', error);
+  return (data ?? []).length > 0;
+}
+
+/** What is made already in a Tournament, and so without whoever is entered now. */
+interface Drawn {
   poolsMade: boolean;
+  bracketMade: boolean;
+}
+
+/** The Tournament as an entry finds it: who is in it, the places left (null: no cap), what is made. */
+export interface EntryGround extends Drawn {
+  standings: ReadonlyMap<string, Standing>;
+  seeds: ReadonlySet<number>;
+  places: TournamentPlaces | null;
 }
 
 export async function readEntryGround(
   db: SupabaseClient,
   tournamentId: string,
 ): Promise<EntryGround> {
-  const [standings, places, poolsMade] = await Promise.all([
-    standingsIn(db, tournamentId),
+  const [entries, places, poolsMade, bracketMade] = await Promise.all([
+    entriesIn(db, tournamentId),
     placesOf(db, tournamentId),
     poolsAreMade(db, tournamentId),
+    bracketIsDrawn(db, tournamentId),
   ]);
-  return { standings, places, poolsMade };
+  const standings = standingsOf(entries);
+  return { standings, seeds: seedsOf(entries), places, poolsMade, bracketMade };
 }
 
 /** The `register` action into `tournament`, as its ground was read. */
@@ -131,16 +178,21 @@ export function registerAction(
   tournament: TournamentToEnter,
   entrants: readonly Entrant[],
   skipped: readonly DraftSkip[],
-  { places, poolsMade }: EntryGround,
+  { seeds, places, poolsMade, bracketMade }: EntryGround,
 ): Action {
   return {
     kind: 'register',
     tournamentId: tournament.id,
     name: tournament.name,
-    entrants,
+    entrants: entrants.map((entrant) =>
+      entrant.seed !== undefined && seeds.has(entrant.seed)
+        ? { ...entrant, seedTaken: true }
+        : entrant,
+    ),
     skipped,
     placesLeft: places?.left ?? null,
     poolsMade,
+    bracketMade,
   };
 }
 
@@ -169,11 +221,14 @@ export function seedFaults(seeds: readonly unknown[]): string[] {
 /** The people of the draft, by their place in the list: their names are never quoted here. */
 function entrantFaults(entrants: readonly unknown[]): string[] {
   const faults = entrants.flatMap((entrant, index) => {
-    const { personId, name } = isRecord(entrant) ? entrant : {};
+    const { personId, name, club } = isRecord(entrant) ? entrant : {};
     const where = `Person ${index + 1}`;
     return [
       ...(isUuidShape(personId) ? [] : [`${where} is nobody of the Event`]),
       ...(typeof name === 'string' && shownName(name) ? [] : [`${where} has no name to show`]),
+      ...(club === undefined || club === null || shownName(club)
+        ? []
+        : [`${where} has a club that cannot be shown`]),
     ];
   });
   const people = recordsIn(entrants);
@@ -202,19 +257,26 @@ function registerFaults(action: Action): string[] {
   return [...faults, ...entrantFaults(entrants)];
 }
 
-/** Is everybody of the list still on the Event, under the name the draft shows? */
-async function peopleAsShown(db: SupabaseClient, eventId: string, entrants: readonly Entrant[]) {
-  const roster = await readEventPeople(db, eventId);
-  const names = new Map(roster.map((person) => [person.id, eventPersonName(person)]));
-  return entrants.every(({ personId, name }) => names.get(personId) === name);
+/** Is everybody of the list still on the Event, under the name, and the club if any, the draft shows? */
+async function peopleAsShown(
+  db: SupabaseClient,
+  eventId: string,
+  entrants: readonly Entrant[],
+): Promise<boolean> {
+  const roster = new Map((await readEventPeople(db, eventId)).map((one) => [one.id, one]));
+  return entrants.every(({ personId, name, club }) => {
+    const person = roster.get(personId);
+    if (!person || eventPersonName(person) !== name) return false;
+    return club === undefined || clubShown(person) === club;
+  });
 }
 
 /** The refusal of a draft that enters more people than there are places now. */
 const tooFewPlaces = (left: number, people: number) => ({
   code: 'tournament_full',
   message:
-    `This Tournament has fewer places left (${left}) than this draft registers people (${people}). ` +
-    'Ask for a new draft with fewer.',
+    `This Tournament has too few places left for this draft: ${left} left, ${people} to register. ` +
+    'Ask for a new draft with fewer people, or once there are more places.',
 });
 
 /**
@@ -232,8 +294,9 @@ async function registerMisfit(
   if (isOver(now.status)) return { conflict: { ...TOURNAMENT_OVER } };
   const entrants = entrantsOf(action);
   if (!(await peopleAsShown(db, eventId, entrants))) return { changed: true };
-  const { standings, places, poolsMade } = await readEntryGround(db, now.id);
-  if (poolsMade && action['poolsMade'] !== true) return { changed: true };
+  const { standings, places, ...drawn } = await readEntryGround(db, now.id);
+  if (drawn.poolsMade && action['poolsMade'] !== true) return { changed: true };
+  if (drawn.bracketMade && action['bracketMade'] !== true) return { changed: true };
   const toEnter = entrants.filter(({ personId }) => !standings.has(personId)).length;
   if (places && places.left < toEnter) return { conflict: tooFewPlaces(places.left, toEnter) };
   return null;
@@ -257,23 +320,24 @@ async function registerAll(
   action: Action,
 ): Promise<DraftReport> {
   const tournamentId = String(action['tournamentId']);
-  const standings = await standingsIn(db, tournamentId);
+  const standings = standingsOf(await entriesIn(db, tournamentId));
   const report = { done: [], skipped: [], notSaved: [] } as DraftReport;
-  const noPlace: string[] = [];
-  const unmatchable: string[] = [];
-  for (const [index, { personId, name, seed }] of entrantsOf(action).entries()) {
+  const noPlace: ReportedPerson[] = [];
+  const unmatchable: ReportedPerson[] = [];
+  for (const [index, { personId, seed, ...shown }] of entrantsOf(action).entries()) {
     const reason = standings.get(personId);
     if (reason) {
-      report.skipped.push({ name, reason });
+      report.skipped.push(skipOf(shown, reason));
       continue;
     }
+    const who = reported(shown);
     try {
       const entry = await registrations.create(tournamentId, { personId, seed });
-      report.done.push(name);
-      if (entry.mintedIdentity === 'unmatchable') unmatchable.push(name);
+      report.done.push(who);
+      if (entry.mintedIdentity === 'unmatchable') unmatchable.push(who);
     } catch (cause) {
       logger.warn(`person ${index + 1} of the list not registered: ${logReason(cause)}`);
-      (isFull(cause) ? noPlace : report.notSaved).push(name);
+      (isFull(cause) ? noPlace : report.notSaved).push(who);
     }
   }
   return {
@@ -289,24 +353,23 @@ export const REGISTER: RowKind = {
   apply: (owners, _eventId, _actorUserId, action, db) => registerAll(owners, db, action),
 };
 
-/** A name as the words take it: absent when it cannot be shown. */
-const named = (value: unknown) => ({ name: shownName(value) ?? undefined });
-
 /** A `register` action in words, as the draft stored it. */
 export function readableRegister(action: Action): ReadableDraftAction {
   const { placesLeft } = action;
   return {
     kind: 'register',
     tournament: shownName(action['name']) ?? undefined,
-    entrants: recordsIn(action['entrants']).map(({ name, seed }) => ({
-      ...named(name),
-      ...(isSeed(seed) ? { seed } : {}),
+    entrants: recordsIn(action['entrants']).map((entrant) => ({
+      ...readablePerson(entrant),
+      ...(isSeed(entrant['seed']) ? { seed: entrant['seed'] } : {}),
+      ...(entrant['seedTaken'] === true ? { seedTaken: true as const } : {}),
     })),
-    skipped: recordsIn(action['skipped']).map(({ name, reason }) => ({
-      ...named(name),
-      reason: reason as DraftSkipReason,
+    skipped: recordsIn(action['skipped']).map((skip) => ({
+      ...readablePerson(skip),
+      reason: skip['reason'] as DraftSkipReason,
     })),
     placesLeft: typeof placesLeft === 'number' ? placesLeft : null,
     poolsMade: action['poolsMade'] === true,
+    bracketMade: action['bracketMade'] === true,
   };
 }

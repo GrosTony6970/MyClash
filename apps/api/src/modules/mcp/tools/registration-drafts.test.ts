@@ -43,11 +43,12 @@ const ROSTER = [
   onRoster(PAUL, 'Paul', 'Petit'),
   onRoster(ANA, 'Ana', 'Costa'),
 ];
-const entry = (n: number, person_id: string, status: string): SupabaseRow => ({
+const entry = (n: number, person_id: string, status: string, seed: number | null = null) => ({
   id: id(n),
   tournament_id: TOURNAMENT,
   person_id,
   status,
+  seed,
 });
 const named = (...names: string[]) => names.map((name) => ({ name }));
 
@@ -81,6 +82,7 @@ describe('draft_registrations saves one draft', () => {
   it('of who is registered, who is left out and the places left, with its confirmation', async () => {
     world.registrations = [entry(301, PAUL, 'withdrawn'), entry(302, ANA, 'checked_in')];
     world.poolSeats = [{ id: id(310) }];
+    // The world's own decoys hold a bracket of this Tournament.
     const readable = [{ kind: 'register', entrants: [], skipped: [] }];
     createDraftFromAction.mockResolvedValue(
       savedDraft({ draftType: 'registrations_add', readable }),
@@ -114,6 +116,7 @@ describe('draft_registrations saves one draft', () => {
           ],
           placesLeft: 7,
           poolsMade: true,
+          bracketMade: true,
         },
       ],
       {
@@ -126,13 +129,71 @@ describe('draft_registrations saves one draft', () => {
     expect(sealedIn(answer)).toMatchObject({ eventId: EVENT });
     expect(filtersFor(h.supabase.from, 'persons', 'eq')[0]).toEqual(['event_id', EVENT]);
     expect(selectsFor(h.supabase.from, 'tournaments')).toContain('id, name, status, entrant_kind');
+    expect(filtersFor(h.supabase.from, 'phases', 'eq')).toEqual([['tournament_id', TOURNAMENT]]);
+    expect(filtersFor(h.supabase.from, 'phases', 'in')).toEqual([
+      ['type', ['single_elim', 'double_elim']],
+    ]);
+  });
+
+  // Another person of the Event has the name: the club is what says which one. One of them is in.
+  it('of two people of one name, each with their club', async () => {
+    world.persons = [
+      ...ROSTER,
+      onRoster(id(206), 'Jean', 'Martin', 'Lyon AMHE'),
+      onRoster(id(207), 'Martin', 'Jean'),
+      onRoster(id(208), 'Jean', 'Martin', 'Salle Test'),
+    ];
+    world.registrations = [entry(301, id(208), 'waitlist')];
+    await run([
+      { name: 'Jean Martin', club: 'lyon amhe' },
+      { name: 'Jean Martin', club: 'no club' },
+      { name: 'Jean Martin', club: 'Salle Test' },
+      { name: 'Tom Roux' },
+    ]).result;
+
+    expect(createDraftFromAction.mock.calls[0]?.[2]).toMatchObject([
+      {
+        entrants: [
+          { personId: id(206), name: 'Jean Martin', club: 'Lyon AMHE' },
+          { personId: id(207), name: 'Martin Jean', club: null },
+          { personId: TOM, name: 'Tom Roux' },
+        ],
+        skipped: [{ name: 'Jean Martin', club: 'Salle Test', reason: 'waitlist' }],
+      },
+    ]);
+    const [action] = createDraftFromAction.mock.calls[0]![2] as { entrants: object[] }[];
+    expect(action!.entrants[2]).not.toHaveProperty('club');
+  });
+
+  it('says a seed somebody in the Tournament has, and takes it', async () => {
+    world.registrations = [
+      entry(301, PAUL, 'registered', 2),
+      entry(302, ANA, 'withdrawn', 3),
+    ] as SupabaseRow[];
+    const { h, result } = run([
+      { name: 'Tom Roux', seed: 2 },
+      { name: 'Léa Martin', seed: 3 },
+    ]);
+    await result;
+    expect(createDraftFromAction.mock.calls[0]?.[2]).toMatchObject([
+      {
+        entrants: [
+          { personId: TOM, name: 'Tom Roux', seed: 2, seedTaken: true },
+          { personId: LEA, name: 'Léa Martin', seed: 3 },
+        ],
+      },
+    ]);
+    const [action] = createDraftFromAction.mock.calls[0]![2] as { entrants: object[] }[];
+    expect(action!.entrants[1]).not.toHaveProperty('seedTaken');
+    expect(selectsFor(h.supabase.from, 'registrations')).toContain('id, person_id, status, seed');
   });
 
   it('says no limit when the Tournament has none', async () => {
     world.tournamentColumns = { max_participants: null };
+    world.decoys = [{ id: id(6), tournament_id: TOURNAMENT, type: 'pool' }];
     await run(named('Tom Roux')).result;
     expect(createDraftFromAction.mock.calls[0]?.[2]).toMatchObject([
-      { placesLeft: null, poolsMade: false },
+      { placesLeft: null, poolsMade: false, bracketMade: false },
     ]);
   });
 
@@ -184,7 +245,7 @@ describe('draft_registrations refuses, and saves nothing', () => {
   });
 
   // One refusal, so Claude corrects the list once.
-  it('every problem of the list at once: names, clubs, seeds and places', async () => {
+  it('every problem of the list at once: names, clubs and seeds, whoever has them', async () => {
     world.tournamentColumns = { max_participants: 1 };
     world.persons = [
       ...ROSTER,
@@ -195,8 +256,8 @@ describe('draft_registrations refuses, and saves nothing', () => {
     ];
     const refusal = await refused([
       { name: 'Tom Roux', seed: 1 },
-      { name: 'Paul Petit', seed: 1 },
-      { name: 'Nils Berg' },
+      { name: 'Paul Petit' },
+      { name: 'Nils Berg', seed: 1 },
       { name: 'someone@example.com' },
       { name: 'Léa Martin', club: 'Salle Test' },
       { name: 'Eva Blanc' },
@@ -204,13 +265,20 @@ describe('draft_registrations refuses, and saves nothing', () => {
     ]);
     expect(refusal).toBe(
       'Not on FAL 2026: Nils Berg, person 4 of the list. Add them first with draft_people, or correct the name. ' +
-        'On FAL 2026 with another club: Léa Martin (Lyon AMHE). Ask again with that club, or with none. ' +
+        'With another club on FAL 2026: Léa Martin (Lyon AMHE). Ask again with that club, or give no club. ' +
         'Several people of one name on FAL 2026: Eva Blanc (Salle Test or Lyon AMHE). Say which one with `club`. ' +
         'Several people of one name in one club on FAL 2026, whom MyClash cannot tell apart: Max Noir (no club). ' +
         'Register them in MyClash. ' +
-        'Seed 1 is given to more than one person. ' +
-        'Longsword Open has 1 place left of 1, and this list registers 2. Nobody is put on the waiting list ' +
-        'from here: draft fewer people.',
+        'Seed 1 is given to more than one person.',
+    );
+  });
+
+  // Counted once every name is one person: before that, how many are to register is not known.
+  it('more people than places left, with both numbers', async () => {
+    world.tournamentColumns = { max_participants: 1 };
+    expect(await refused(named('Tom Roux', 'Paul Petit'))).toBe(
+      'Longsword Open has 1 place left of 1, and this list registers 2. Nobody is put on the waiting list ' +
+        'from here: draft fewer people, or make room in MyClash first.',
     );
   });
 
@@ -221,8 +289,13 @@ describe('draft_registrations refuses, and saves nothing', () => {
       entry(303, PAUL, 'withdrawn'),
       entry(304, ANA, 'disqualified'),
     ];
-    expect(await refused(named('Léa Martin', 'Tom Roux', 'Paul Petit', 'Ana Costa'))).toBe(
-      'Nobody to register: Longsword Open already has Léa Martin (registered), Tom Roux (on the waiting ' +
+    world.persons = [...ROSTER, onRoster(id(206), 'Léa', 'Martin', 'Salle Test')];
+    const asked = [
+      { name: 'Léa Martin', club: 'Lyon AMHE' },
+      ...named('Tom Roux', 'Paul Petit', 'Ana Costa', 'Roux Tom'),
+    ];
+    expect(await refused(asked)).toBe(
+      'Nobody to register: Longsword Open already has Léa Martin (Lyon AMHE, registered), Tom Roux (on the waiting ' +
         'list), Paul Petit (withdrawn), Ana Costa (disqualified).',
     );
   });

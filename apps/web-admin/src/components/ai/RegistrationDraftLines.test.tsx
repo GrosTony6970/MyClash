@@ -44,20 +44,35 @@ const SEVERAL: Register = {
   ],
   placesLeft: 12,
   poolsMade: true,
+  bracketMade: true,
 };
 const ONE: Register = {
   entrants: [{ name: 'Léa Martin' }],
   skipped: [],
   placesLeft: null,
   poolsMade: false,
+  bracketMade: false,
+};
+/** Two people of one name: the club of each says which one, in the draft, the skips and the report. */
+const TWO_OF_A_NAME: Register = {
+  tournament: 'Longsword Open',
+  entrants: [
+    { name: 'Jean Martin', club: 'Lyon AMHE', seed: 3, seedTaken: true },
+    { name: 'Jean Martin', club: null },
+  ],
+  skipped: [{ name: 'Jean Martin', club: 'Salle Test', reason: 'waitlist' }],
+  placesLeft: null,
+  poolsMade: false,
+  bracketMade: false,
 };
 
 describe('the words of a registrations draft', () => {
   it('in EN', () => {
     expect(draft('en', SEVERAL)).toEqual([
       'Register 3 people in Longsword Open: Léa Martin (seed 3), Tom Roux, a person whose name cannot be shown',
-      '12 places left before these registrations',
-      'The Pools are made already: these people are in no Pool until you put them in one, on the Pools page',
+      '12 places left before this draft',
+      'The Pools are made already: these people are in no Pool until you put them in one, on the Pools page. A Pool takes somebody only until its first bout is fought.',
+      'The bracket is drawn already: these people are in no bout of it',
       'Given more than once in the list: Tom Roux',
       'Registered already: Ana Costa, Nils Berg',
       'Checked in already: Eva Blanc',
@@ -70,8 +85,9 @@ describe('the words of a registrations draft', () => {
   it('in FR', () => {
     expect(draft('fr', SEVERAL)).toEqual([
       'Inscrire 3 personnes dans Longsword Open : Léa Martin (tête de série 3), Tom Roux, une personne dont le nom ne peut pas être affiché',
-      '12 places libres avant ces inscriptions',
-      'Les poules sont déjà faites : ces personnes ne sont dans aucune poule tant que vous ne les y mettez pas, sur la page des poules',
+      '12 places libres avant ce brouillon',
+      "Les poules sont déjà faites : ces personnes ne sont dans aucune poule tant que vous ne les y mettez pas, sur la page des poules. Une poule n'accepte plus personne après son premier combat.",
+      'Le tableau est déjà tiré : ces personnes ne sont dans aucun de ses combats',
       'Plusieurs fois dans la liste : Tom Roux',
       'Inscription déjà faite : Ana Costa, Nils Berg',
       'Présence déjà pointée : Eva Blanc',
@@ -85,8 +101,33 @@ describe('the words of a registrations draft', () => {
     expect(draft('en', ONE)).toEqual([
       'Register 1 person in a Tournament whose name cannot be shown: Léa Martin',
     ]);
-    expect(draft('fr', { ...ONE, placesLeft: 1 })[1]).toBe('1 place libre avant cette inscription');
-    expect(draft('en', { ...ONE, placesLeft: 1 })[1]).toBe('1 place left before this registration');
+    expect(draft('fr', { ...ONE, placesLeft: 1 })[1]).toBe('1 place libre avant ce brouillon');
+    expect(draft('en', { ...ONE, placesLeft: 1 })[1]).toBe('1 place left before this draft');
+  });
+
+  it('for one person, when the Pools are made and the bracket is drawn', () => {
+    const made = { ...ONE, poolsMade: true, bracketMade: true };
+    expect(draft('en', made).slice(1)).toEqual([
+      'The Pools are made already: this person is in no Pool until you put them in one, on the Pools page. A Pool takes somebody only until its first bout is fought.',
+      'The bracket is drawn already: this person is in no bout of it',
+    ]);
+    expect(draft('fr', made).slice(1)).toEqual([
+      "Les poules sont déjà faites : cette personne n'est dans aucune poule tant que vous ne l'y mettez pas, sur la page des poules. Une poule n'accepte plus personne après son premier combat.",
+      "Le tableau est déjà tiré : cette personne n'est dans aucun de ses combats",
+    ]);
+  });
+
+  it('of two people of one name: each with their club, and whose seed is taken', () => {
+    expect(draft('en', TWO_OF_A_NAME)).toEqual([
+      'Register 2 people in Longsword Open: Jean Martin (Lyon AMHE, seed 3), Jean Martin (no club)',
+      'Same seed as somebody already in the Tournament: Jean Martin (Lyon AMHE)',
+      'On the waiting list, not moved: Jean Martin (Salle Test)',
+    ]);
+    expect(draft('fr', TWO_OF_A_NAME)).toEqual([
+      'Inscrire 2 personnes dans Longsword Open : Jean Martin (Lyon AMHE, tête de série 3), Jean Martin (sans club)',
+      "Même tête de série qu'une personne déjà dans le tournoi : Jean Martin (Lyon AMHE)",
+      "Sur la liste d'attente, sans changement : Jean Martin (Salle Test)",
+    ]);
   });
 });
 
@@ -111,6 +152,21 @@ describe('the report of an applied registrations draft', () => {
       "Il n'y avait plus de place pour : Eva Blanc",
       "Échec de l'enregistrement, à redemander dans un nouveau brouillon : Paul Petit",
     ]);
+  });
+
+  it('of two people of one name: each with their club', () => {
+    const did: DraftReport = {
+      done: ['Léa Martin'],
+      skipped: [{ name: 'Jean Martin', club: 'Lyon AMHE', reason: 'registered' }],
+      notSaved: [{ name: 'Jean Martin', club: null }],
+    };
+    expect(report('en', did).slice(1)).toEqual([
+      'Registered already: Jean Martin (Lyon AMHE)',
+      'Could not be saved, ask for them again in a new draft: Jean Martin (no club)',
+    ]);
+    expect(report('fr', did).at(-1)).toBe(
+      "Échec de l'enregistrement, à redemander dans un nouveau brouillon : Jean Martin (sans club)",
+    );
   });
 
   it.each([

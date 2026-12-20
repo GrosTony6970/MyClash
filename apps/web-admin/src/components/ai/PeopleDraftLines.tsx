@@ -1,6 +1,12 @@
 'use client';
 
-import type { DraftReport, DraftSkipReason, ReadableDraftAction } from '@myclash/types';
+import type {
+  DraftReport,
+  DraftSkipReason,
+  ReadableDraftAction,
+  ReadablePerson,
+  ReportedPerson,
+} from '@myclash/types';
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import type { DraftType } from './assistant-draft';
 
@@ -11,14 +17,26 @@ export type PeopleDraft = AddPeople | Register;
 type Named = { name?: string };
 
 /**
- * "Jean Martin, Léa Roux"; a name the API does not show (it held an id) is said to be hidden. Two
- * people of one name are named twice: they are two.
+ * A person's name, with what is known of them in brackets. A name the API does not show (it held an id)
+ * is said to be hidden.
  */
-const namesOf = (people: readonly Named[], t: Translator) =>
-  people.map(({ name }) => name ?? t('organizer.aiAssistant.readable.personNoName')).join(', ');
+function personWords({ name }: Named, details: readonly string[], t: Translator): string {
+  const shown = name ?? t('organizer.aiAssistant.readable.personNoName');
+  return details.length > 0 ? `${shown} (${details.join(', ')})` : shown;
+}
+
+/** Their club, when it is what tells them from another person of their name; null is no club. */
+const clubOf = ({ club }: ReadablePerson, t: Translator): string[] =>
+  club === undefined ? [] : [club ?? t('organizer.aiAssistant.readable.personNoClub')];
+
+/**
+ * "Jean Martin (Lyon AMHE), Léa Roux". Two people of one name are named twice: they are two.
+ */
+const namesOf = (people: readonly ReadablePerson[], t: Translator) =>
+  people.map((person) => personWords(person, clubOf(person, t), t)).join(', ');
 
 /** One line when the list names somebody, none otherwise. */
-const line = (key: string, people: readonly Named[], t: Translator) =>
+const line = (key: string, people: readonly ReadablePerson[], t: Translator) =>
   people.length === 0 ? [] : [t(key, { names: namesOf(people, t) })];
 
 /**
@@ -37,7 +55,7 @@ const SKIP_WORDS: Readonly<Record<DraftSkipReason, string>> = {
 
 /** Who is left out, by reason: the draft's words and its report's are the same. */
 function skipLines(
-  skipped: ReadonlyArray<Named & { reason: DraftSkipReason }>,
+  skipped: ReadonlyArray<ReadablePerson & { reason: DraftSkipReason }>,
   t: Translator,
   words = SKIP_WORDS,
 ): string[] {
@@ -77,8 +95,8 @@ function knownClubLines(clubs: AddPeople['knownClubs'], t: Translator): string[]
   return [t('organizer.aiAssistant.readable.knownClubs', { clubs: words.join(', ') })];
 }
 
-/** A person of the draft: their name, then their club and HEMA Ratings number in brackets. */
-function personWords(person: AddPeople['people'][number], t: Translator): string {
+/** A person to add: their name, then their club and HEMA Ratings number in brackets. */
+function newPersonWords(person: AddPeople['people'][number], t: Translator): string {
   const { club, hemaRatingsId } = person;
   const details = [
     ...(club ? [club] : []),
@@ -86,8 +104,7 @@ function personWords(person: AddPeople['people'][number], t: Translator): string
       ? [t('organizer.aiAssistant.readable.personHemaRatings', { id: hemaRatingsId })]
       : []),
   ];
-  const name = namesOf([person], t);
-  return details.length > 0 ? `${name} (${details.join(', ')})` : name;
+  return personWords(person, details, t);
 }
 
 /** The sentence of a count: none, one or several. */
@@ -102,7 +119,8 @@ const counted = (n: number, t: Translator, words: { one: string; many: string })
 function NewPeopleLines({ action, t }: { action: AddPeople; t: Translator }) {
   const { people, skipped, newClubs, knownClubs } = action;
   const withEmail = people.filter((person) => person.hasEmail).length;
-  const sameName = people.filter((person) => person.sameName);
+  // By name alone: their clubs are in the list above.
+  const sameName = people.filter((person) => person.sameName).map(({ name }) => ({ name }));
   const details = [
     ...(withEmail > 0
       ? [t('organizer.aiAssistant.readable.peopleWithEmail', { count: withEmail })]
@@ -118,28 +136,49 @@ function NewPeopleLines({ action, t }: { action: AddPeople; t: Translator }) {
         one: 'organizer.aiAssistant.readable.addPeopleOne',
         many: 'organizer.aiAssistant.readable.addPeople',
       })}{' '}
-      {people.map((person) => personWords(person, t)).join(', ')}
+      {people.map((person) => newPersonWords(person, t)).join(', ')}
       <DetailList lines={details} />
     </>
   );
 }
 
-/** A person to register: their name, and their seed when they have one. */
+/** A person to register: their name, their club when it is needed, and their seed when they have one. */
 function entrantWords(entrant: Register['entrants'][number], t: Translator): string {
-  const name = namesOf([entrant], t);
   const { seed } = entrant;
-  return seed === undefined
-    ? name
-    : t('organizer.aiAssistant.readable.entrantSeed', { name, seed });
+  const seeded =
+    seed === undefined ? [] : [t('organizer.aiAssistant.readable.entrantSeed', { seed })];
+  return personWords(entrant, [...clubOf(entrant, t), ...seeded], t);
+}
+
+/** What was made without the `n` people of the draft: the Pools, the bracket. */
+function drawnLines({ poolsMade, bracketMade }: Register, n: number, t: Translator): string[] {
+  const one = n === 1;
+  return [
+    ...(poolsMade
+      ? [
+          one
+            ? t('organizer.aiAssistant.readable.registerPoolsMadeOne')
+            : t('organizer.aiAssistant.readable.registerPoolsMade'),
+        ]
+      : []),
+    ...(bracketMade
+      ? [
+          one
+            ? t('organizer.aiAssistant.readable.registerBracketMadeOne')
+            : t('organizer.aiAssistant.readable.registerBracketMade'),
+        ]
+      : []),
+  ];
 }
 
 /**
  * Claude's draft of people registered in a Tournament (slice S6, ruling 1061): everybody by name, then
- * the places there were before them, that its Pools are made already, and who is left out and how they
- * stand there.
+ * the places there were before them, whose seed is taken, that its Pools or its bracket are made
+ * already, and who is left out and how they stand there.
  */
 function RegisterLines({ action, t }: { action: Register; t: Translator }) {
-  const { entrants, skipped, placesLeft, poolsMade } = action;
+  const { entrants, skipped, placesLeft } = action;
+  const seedTaken = entrants.filter((entrant) => entrant.seedTaken);
   const tournament = action.tournament ?? t('organizer.aiAssistant.readable.tournamentNoName');
   const details = [
     ...(placesLeft === null
@@ -150,7 +189,8 @@ function RegisterLines({ action, t }: { action: Register; t: Translator }) {
             many: 'organizer.aiAssistant.readable.placesLeft',
           }),
         ]),
-    ...(poolsMade ? [t('organizer.aiAssistant.readable.registerPoolsMade')] : []),
+    ...line('organizer.aiAssistant.readable.seedTaken', seedTaken, t),
+    ...drawnLines(action, entrants.length, t),
     ...skipLines(skipped, t, {
       ...SKIP_WORDS,
       repeated_in_list: 'organizer.aiAssistant.readable.skippedRepeated',
@@ -200,7 +240,8 @@ export function PeopleReportLines({ report, type }: { report: DraftReport; type?
   const { done, skipped, notSaved, noPlace = [], newClubs = [] } = report;
   const { withoutProfile = [], unmatchable = [] } = report;
   const words = type === 'registrations_add' ? REGISTERED : ADDED;
-  const named = (names: readonly string[]) => names.map((name) => ({ name }));
+  const named = (people: readonly ReportedPerson[]) =>
+    people.map((person) => (typeof person === 'string' ? { name: person } : person));
   const details = [
     ...skipLines(skipped, t),
     ...line('organizer.aiAssistant.peopleReport.noPlace', named(noPlace), t),

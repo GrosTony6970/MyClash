@@ -2106,7 +2106,7 @@ export const organizer = {
     tournamentOver:
       "Ce tournoi est terminé ou archivé : personne ne peut y être inscrit. Rien n'a été modifié.",
     tournamentFull:
-      "Ce tournoi a moins de places libres que ce brouillon n'inscrit de personnes. Rien n'a été modifié : demandez un nouveau brouillon avec moins de personnes.",
+      "Ce tournoi n'a pas assez de places libres pour ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon avec moins de personnes, ou quand il y aura plus de places.",
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',
@@ -2307,11 +2307,19 @@ export const organizer = {
       clubIs: '{club} est {known}',
       registerOne: 'Inscrire 1 personne dans {tournament} :',
       register: 'Inscrire {count} personnes dans {tournament} :',
-      entrantSeed: '{name} (tête de série {seed})',
-      placesLeftOne: '1 place libre avant cette inscription',
-      placesLeft: '{count} places libres avant ces inscriptions',
+      entrantSeed: 'tête de série {seed}',
+      personNoClub: 'sans club',
+      placesLeftOne: '1 place libre avant ce brouillon',
+      placesLeft: '{count} places libres avant ce brouillon',
+      seedTaken: "Même tête de série qu'une personne déjà dans le tournoi : {names}",
+      registerPoolsMadeOne:
+        "Les poules sont déjà faites : cette personne n'est dans aucune poule tant que vous ne l'y mettez pas, sur la page des poules. Une poule n'accepte plus personne après son premier combat.",
       registerPoolsMade:
-        'Les poules sont déjà faites : ces personnes ne sont dans aucune poule tant que vous ne les y mettez pas, sur la page des poules',
+        "Les poules sont déjà faites : ces personnes ne sont dans aucune poule tant que vous ne les y mettez pas, sur la page des poules. Une poule n'accepte plus personne après son premier combat.",
+      registerBracketMadeOne:
+        "Le tableau est déjà tiré : cette personne n'est dans aucun de ses combats",
+      registerBracketMade:
+        'Le tableau est déjà tiré : ces personnes ne sont dans aucun de ses combats',
       skippedRepeated: 'Plusieurs fois dans la liste : {names}',
       skippedRegistered: 'Inscription déjà faite : {names}',
       skippedCheckedIn: 'Présence déjà pointée : {names}',

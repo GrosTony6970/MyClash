@@ -98,6 +98,7 @@ describe('the report of an applied people draft', () => {
       entrants: [{ name: 'Léa Martin' }],
       skipped: [],
       placesLeft: null,
+      bracketMade: false,
       poolsMade: false,
     };
     page = await opened(
