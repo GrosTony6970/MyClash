@@ -1842,6 +1842,11 @@ two live cards it answered, "disqualify after N", and the organiser's hand
 start of the current spell out. Every door that adds, voids or answers a cause, and every retry of
 one, settles after its own write.
 
+An entry and a place on the waiting list take a person of the Tournament's own Event: a person on
+another Event's roster and an id of nobody get one answer, a 400, before a Fighter profile is made
+(`assertOnEventRoster`, the first line of `RegistrationsService.create` and `addToWaitlist`, so every
+caller asks it).
+
 A new entry gets the Tournament's next bib, its highest plus one (`nextBibNumber`). An entry of the
 waiting list has none, because a number given to somebody who never enters is lost: it gets the next
 one when it is seated, by hand or by the promote a withdrawal makes (`giveBib`). The seat is done

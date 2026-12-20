@@ -54,6 +54,12 @@ function makeAwaitableChain(result: unknown) {
   return chain;
 }
 
+/** The first two reads of both doors: the Tournament's Event, and the person's, the same one. */
+function onTheRoster() {
+  for (let read = 0; read < 2; read += 1)
+    fromMock.mockReturnValueOnce(makeChain({ data: { event_id: 'event-1' }, error: null }));
+}
+
 /** Slice 2 added a capacity guard to create(); these fighter-linking tests
  *  don't exercise it, so they queue a tournament chain with null
  *  max_participants so the guard short-circuits. */
@@ -104,6 +110,7 @@ describe('RegistrationsService fighter linking', () => {
       error: null,
     });
 
+    onTheRoster();
     fromMock
       .mockReturnValueOnce(personChain) // persons.select
       .mockReturnValueOnce(personUpdateChain) // persons.update global_person_id
@@ -136,8 +143,8 @@ describe('RegistrationsService fighter linking', () => {
     mockResolver.resolveOrCreateGlobalPerson.mockResolvedValue({ id: 'fighter-1', created: true });
     const down = { data: null, error: { code: '57014', message: 'x' } };
     const db = seededSupabase({
-      persons: [{ data: personRow() }, down],
-      tournaments: { rows: [{ id: 'tournament-1', max_participants: null }] },
+      persons: [{ data: { event_id: 'event-1' } }, { data: personRow() }, down],
+      tournaments: { rows: [{ id: 'tournament-1', event_id: 'event-1', max_participants: null }] },
       registrations: { rows: [], returning: { id: 'reg-1' } },
     });
     const registrations = new RegistrationsService(
@@ -172,6 +179,7 @@ describe('RegistrationsService fighter linking', () => {
       error: null,
     });
 
+    onTheRoster();
     fromMock
       .mockReturnValueOnce(personChain)
       .mockReturnValueOnce(personUpdateChain)
@@ -198,6 +206,7 @@ describe('RegistrationsService fighter linking', () => {
       error: null,
     });
 
+    onTheRoster();
     fromMock
       .mockReturnValueOnce(personChain)
       .mockReturnValueOnce(personUpdateChain)
@@ -257,6 +266,7 @@ describe('RegistrationsService fighter linking', () => {
     const regChain = makeChain({ data: null, error: null });
     regChain.single.mockResolvedValue({ data: { id: 'reg-1' }, error: null });
 
+    onTheRoster();
     fromMock
       .mockReturnValueOnce(personChain)
       .mockReturnValueOnce(makeChain({ data: null, error: null }))

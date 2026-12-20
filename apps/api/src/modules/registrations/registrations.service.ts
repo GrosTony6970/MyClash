@@ -14,6 +14,7 @@ import {
   type SettleInput,
 } from '../matches/fighter-status.service';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
+import { assertOnEventRoster } from '../../common/auth/registration-authz';
 import { entrantKindRefusal } from '../../common/entrant-kind-refusal';
 import { ownBoutsFilter } from '../persons/own-bout-side';
 import {
@@ -163,6 +164,7 @@ export class RegistrationsService {
     tournamentId: string,
     dto: CreateRegistrationDto,
   ): Promise<RegistrationWithMintNotice> {
+    await assertOnEventRoster(this.supabase, tournamentId, dto.personId);
     // Ensures persons.global_person_id is populated (mints a global_persons row
     // if needed). Identity now flows via person_id → persons.global_person_id;
     // registrations.fighter_id is being retired. The mint, when there is one, is
@@ -233,6 +235,7 @@ export class RegistrationsService {
     tournamentId: string,
     dto: CreateRegistrationDto,
   ): Promise<RegistrationWithMintNotice> {
+    await assertOnEventRoster(this.supabase, tournamentId, dto.personId);
     // Same call as create() — populates the canonical persons.global_person_id
     // link; we no longer write fighter_id.
     const { mintedIdentity } = await this.resolveFighterForRegistration(dto);

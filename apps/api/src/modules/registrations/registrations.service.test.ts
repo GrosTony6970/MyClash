@@ -73,6 +73,12 @@ function makeAwaitableChain(result: unknown) {
   return chain;
 }
 
+/** The first two reads of both doors: the Tournament's Event, and the person's, the same one. */
+function onTheRoster() {
+  for (let read = 0; read < 2; read += 1)
+    fromMock.mockReturnValueOnce(makeChain({ data: { event_id: 'event-1' }, error: null }));
+}
+
 // ── Tests ──────────────────────────────────────────────────────────────────
 
 describe('RegistrationsService', () => {
@@ -121,6 +127,7 @@ describe('RegistrationsService', () => {
         error: null,
       });
 
+      onTheRoster();
       fromMock
         .mockReturnValueOnce(personChain)
         .mockReturnValueOnce(noCapTournamentChain()) // Slice 2: capacity guard tournament fetch
@@ -148,6 +155,7 @@ describe('RegistrationsService', () => {
         data: { id: 'reg-new', bib_number: 42, status: 'registered' },
         error: null,
       });
+      onTheRoster();
       fromMock
         .mockReturnValueOnce(personChain)
         .mockReturnValueOnce(noCapTournamentChain()) // Slice 2: capacity guard tournament fetch
@@ -190,6 +198,7 @@ describe('RegistrationsService', () => {
         error: null,
       });
 
+      onTheRoster();
       fromMock
         .mockReturnValueOnce(personChain) // resolveFighter
         .mockReturnValueOnce(tournamentChain) // tournament fetch
@@ -218,6 +227,7 @@ describe('RegistrationsService', () => {
         error: null,
       });
 
+      onTheRoster();
       fromMock
         .mockReturnValueOnce(personChain)
         .mockReturnValueOnce(tournamentChain)
@@ -261,6 +271,7 @@ describe('RegistrationsService', () => {
         error: null,
       });
 
+      onTheRoster();
       fromMock
         .mockReturnValueOnce(personChain)
         .mockReturnValueOnce(tournamentChain)
@@ -292,6 +303,7 @@ describe('RegistrationsService', () => {
         error: null,
       });
 
+      onTheRoster();
       fromMock
         .mockReturnValueOnce(personChain)
         .mockReturnValueOnce(tournamentChain)
@@ -317,6 +329,7 @@ describe('RegistrationsService', () => {
         error: null,
       });
 
+      onTheRoster();
       fromMock
         .mockReturnValueOnce(personChain)
         .mockReturnValueOnce(tournamentChain)

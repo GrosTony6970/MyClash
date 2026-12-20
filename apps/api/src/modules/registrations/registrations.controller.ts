@@ -21,7 +21,6 @@ import { assertCanManagePerson } from '../../common/auth/person-authz';
 import {
   assertCanManageRegistration,
   assertCanManageTournament,
-  assertCanRegister,
 } from '../../common/auth/registration-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
 import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-completed.decorator';
@@ -121,7 +120,7 @@ export class RegistrationsController {
     @Req() req: FastifyRequest,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
-    await assertCanRegister(this.authz, tournamentId, dto.personId, userId);
+    await assertCanManageTournament(this.authz, tournamentId, userId);
     return this.registrations.create(tournamentId, dto);
   }
 
@@ -144,7 +143,7 @@ export class RegistrationsController {
     @Req() req: FastifyRequest,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
-    await assertCanRegister(this.authz, tournamentId, dto.personId, userId);
+    await assertCanManageTournament(this.authz, tournamentId, userId);
     return this.registrations.addToWaitlist(tournamentId, dto);
   }
 

@@ -5,7 +5,7 @@
  * production default) a caller with no token listed every entrant with their
  * email, registered, withdrew, promoted and deleted entrants, and force-deleted
  * a registration with its unplayed bouts. Registering also took a person id from
- * ANY Event's roster.
+ * ANY Event's roster: the service refuses that one (`registrations.roster.test.ts`).
  *
  * The persons routes' two bars: reading needs membership of the Event's
  * organisation at any role; changing needs `editor`. A route addressed by a
@@ -31,8 +31,6 @@ const ANNA = '33333333-3333-4333-8333-333333333333';
 const BRUNO = '44444444-4444-4444-8444-444444444444';
 const ENTRY_A = '77777777-7777-4777-8777-777777777777';
 const ENTRY_B = '88888888-8888-4888-8888-888888888888';
-/** On no Event's roster. */
-const NOBODY = '99999999-9999-4999-8999-999999999999';
 
 let db: ReturnType<typeof mockSupabase>;
 let registrations: Record<string, Mock>;
@@ -73,9 +71,6 @@ beforeEach(() => {
         // organisation would let this account change Event A's entries.
         { organization_id: 'org-b', user_id: 'u-reader-a', role: 'owner' },
         { organization_id: 'org-a', user_id: 'u-reader-a', role: 'read_only' },
-        // Editor of both: only the same-Event rule can refuse this account.
-        { organization_id: 'org-a', user_id: 'u-editor-ab', role: 'editor' },
-        { organization_id: 'org-b', user_id: 'u-editor-ab', role: 'editor' },
       ],
     },
   });
@@ -274,25 +269,6 @@ describe('RegistrationsController authorization', () => {
     expect(registrations.list).not.toHaveBeenCalled();
   });
 
-  it.each(['create', 'addToWaitlist'] as const)(
-    '%s refuses a person who is not on the Event, with one answer whoever asks',
-    async (name) => {
-      // Event A's editor, an editor of both Events, and an id on no roster at
-      // all: the same 400 each time, so the answer tells no one which ids exist.
-      const tries = [
-        ['u-editor-a', BRUNO],
-        ['u-editor-ab', BRUNO],
-        ['u-editor-a', NOBODY],
-      ] as const;
-      for (const [caller, personId] of tries) {
-        await expect(
-          controller[name](TOURNAMENT_A, { personId } as never, req(caller) as never),
-        ).rejects.toBeInstanceOf(BadRequestException);
-      }
-      expect(registrations[name]).not.toHaveBeenCalled();
-    },
-  );
-
   it("reads a person's assignments only under the person's own Event", async () => {
     // Bruno is Event B's; this account owns Event B's organisation, and names
     // Event A in the path, where it may read. The referee half of the report
@@ -318,7 +294,6 @@ describe('RegistrationsController authorization', () => {
     // alone would stay green with the column dropped from the read.
     expect(selectsFor(db.from, 'registrations')).toEqual(['tournament_id']);
     expect(new Set(selectsFor(db.from, 'tournaments'))).toEqual(new Set(['event_id']));
-    expect(selectsFor(db.from, 'persons')).toEqual(['event_id']);
   });
 
   it('knows the caller by the session cookie, which is all the admin pages send', async () => {

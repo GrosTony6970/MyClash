@@ -1,13 +1,11 @@
 /**
  * The Event-role checks for routes addressed by tournament or by registration,
- * the phase → tournament hop, and the check that the fighters a body names are
- * entered in a tournament.
+ * the phase → tournament hop, the check that a person is on the roster of a
+ * tournament's Event, and the check that the fighters a body names are entered
+ * in a tournament.
  *
  * The Event is read from the ROW — tournament → Event, registration →
- * tournament → Event — never taken from the caller. The two `assertCanManage*`
- * here return THAT EVENT's id, as `assertCanManagePerson` does and unlike the
- * `event-authz` family, which returns the organisation's: registering a person
- * must hold the person's Event to the tournament's. Beside `event-authz.ts`
+ * tournament → Event — never taken from the caller. Beside `event-authz.ts`
  * rather than in it only because that file is at its line budget; the
  * tournament hop is its own.
  */
@@ -42,25 +40,24 @@ export async function tournamentIdForPhase(
   return String((data as { tournament_id: string }).tournament_id);
 }
 
-/** Assert the caller holds `minRole` on the tournament's Event; return the Event id. */
+/** Assert the caller holds `minRole` on the tournament's Event. */
 export async function assertCanManageTournament(
   deps: EventAuthzDeps,
   tournamentId: string,
   userId: string,
   minRole: OrgRole = MANAGE_EVENT_ROLE,
-): Promise<string> {
+): Promise<void> {
   const eventId = await eventIdForTournament(deps.supabase, tournamentId);
   await assertCanManageEvent(deps, eventId, userId, minRole);
-  return eventId;
 }
 
-/** Assert the caller holds `minRole` on the registration's Event; return the Event id. */
+/** Assert the caller holds `minRole` on the registration's Event. */
 export async function assertCanManageRegistration(
   deps: EventAuthzDeps,
   registrationId: string,
   userId: string,
   minRole: OrgRole = MANAGE_EVENT_ROLE,
-): Promise<string> {
+): Promise<void> {
   const { data, error } = await deps.supabase.service
     .from('registrations')
     .select('tournament_id')
@@ -69,27 +66,27 @@ export async function assertCanManageRegistration(
   if (error) throw databaseFailed('the read of registrations', error);
   if (!data) throw new NotFoundException(`Registration ${registrationId} not found`);
   const tournamentId = String((data as { tournament_id: string }).tournament_id);
-  return assertCanManageTournament(deps, tournamentId, userId, minRole);
+  await assertCanManageTournament(deps, tournamentId, userId, minRole);
 }
 
 /**
- * Assert the caller may enter `personId` in the tournament: `editor` on its
- * Event, and the person on that Event's roster. A person id is the caller's to
- * send, and a person from another Event's roster would carry that roster's
- * details — email included — into this tournament's list.
+ * Assert `personId` is on the roster of the tournament's Event: the first line of
+ * both doors that enter a person (`RegistrationsService.create`, `addToWaitlist`).
+ * A person id is the caller's to send, and a person from another Event's roster
+ * would carry that roster's details — email included — into this tournament's list.
  *
  * The same 400 for a person on another Event and for no such person: once the
- * two Events must be one, the tournament's check is the whole role check, and a
- * 403 or a 404 would tell the caller which ids exist elsewhere.
+ * two Events must be one, the role check on the tournament's Event, which a route
+ * makes before it, is the whole role check, and a 403 or a 404 would tell the
+ * caller which ids exist elsewhere.
  */
-export async function assertCanRegister(
-  deps: EventAuthzDeps,
+export async function assertOnEventRoster(
+  supabase: EventAuthzDeps['supabase'],
   tournamentId: string,
   personId: string,
-  userId: string,
 ): Promise<void> {
-  const eventId = await assertCanManageTournament(deps, tournamentId, userId);
-  if ((await eventIdForPerson(deps.supabase, personId)) !== eventId) {
+  const eventId = await eventIdForTournament(supabase, tournamentId);
+  if ((await eventIdForPerson(supabase, personId)) !== eventId) {
     throw new BadRequestException(`Person ${personId} is not on the roster of this Event`);
   }
 }

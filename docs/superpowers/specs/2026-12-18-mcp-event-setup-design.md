@@ -219,8 +219,8 @@ when.
   Claude's kinds live in their own list, so the in-app AI cannot draft "delete Tournament" from
   free text (`ACTION_CONTRACT` is exhaustive over the form list only).
 - **Every pre-check also runs at Apply,** inside `applyAction` or the owning service: a piste with
-  a started bout (S4), the person on the Event roster (`assertCanRegister`, today only in the
-  controller) (S6).
+  a started bout (S4), the person on the Event roster (the first line of the owner's
+  `create` and `addToWaitlist`, `assertOnEventRoster`) (S6).
 - **Bulk kinds never stop half-way:** `register` skips people already entered and reports them,
   as the import skips duplicates; a full Tournament is checked once before any insert (the owner's
   count-then-insert race is accepted and named). `referee_roster` carries an op per row and the
