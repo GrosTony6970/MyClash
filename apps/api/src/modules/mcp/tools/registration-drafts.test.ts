@@ -1,0 +1,229 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  filtersFor,
+  queriedTables,
+  selectsFor,
+  type SupabaseRow,
+} from '../../../common/testing/supabase-chain';
+import {
+  assertOrgRole,
+  caller,
+  CONFIRMED,
+  createDraftFromAction,
+  EVENT,
+  forbidden,
+  harness,
+  id,
+  OTHER_EVENT,
+  resetWorld,
+  savedDraft,
+  sealedIn,
+  TOURNAMENT,
+  world,
+} from './draft-tools.test-helper';
+import { expectNoRawIds } from './no-raw-ids.test-helper';
+import { draftRegistrations, type DraftRegistrationsArgs } from './registration-drafts';
+
+/**
+ * `draft_registrations` (slice S6; rulings 1049, 1050, 1061). Marie asks Claude to register three
+ * people of FAL 2026 in the Longsword Open. The tool saves ONE draft and answers it in words; nobody is
+ * registered before her "yes".
+ */
+const [LEA, TOM, PAUL, ANA] = [201, 202, 203, 204].map(id) as [string, string, string, string];
+const onRoster = (pid: string, given: string, family: string, club?: string): SupabaseRow => ({
+  id: pid,
+  event_id: EVENT,
+  given_name: given,
+  family_name: family,
+  clubs: club ? { name: club } : null,
+});
+const ROSTER = [
+  onRoster(LEA, 'Léa', 'Martin', 'Lyon AMHE'),
+  onRoster(TOM, 'Tom', 'Roux'),
+  onRoster(PAUL, 'Paul', 'Petit'),
+  onRoster(ANA, 'Ana', 'Costa'),
+];
+const entry = (n: number, person_id: string, status: string): SupabaseRow => ({
+  id: id(n),
+  tournament_id: TOURNAMENT,
+  person_id,
+  status,
+});
+const named = (...names: string[]) => names.map((name) => ({ name }));
+
+function run(people: DraftRegistrationsArgs['people'], over: object = {}) {
+  const h = harness();
+  const args = { event: 'fal-2026', tournament: 'longsword-open', people, ...over };
+  return { h, result: draftRegistrations(args, caller, h.deps) };
+}
+
+/** The tool's refusal, checked to hold neither an id nor an address, with nothing saved. */
+async function refused(people: DraftRegistrationsArgs['people'], over: object = {}) {
+  const { h, result } = run(people, over);
+  const answer = (await result) as { refusal: string };
+  expect(createDraftFromAction).not.toHaveBeenCalled();
+  expect(h.supabase.writes).toEqual([]);
+  expectNoRawIds(answer);
+  expect(answer.refusal).not.toContain('@');
+  return answer.refusal;
+}
+
+beforeEach(() => {
+  resetWorld();
+  world.persons = [
+    ...ROSTER,
+    { ...onRoster(id(205), 'Nils', 'Berg'), event_id: OTHER_EVENT },
+  ] as SupabaseRow[];
+  world.tournamentColumns = { max_participants: 8 };
+});
+
+describe('draft_registrations saves one draft', () => {
+  it('of who is registered, who is left out and the places left, with its confirmation', async () => {
+    world.registrations = [entry(301, PAUL, 'withdrawn'), entry(302, ANA, 'checked_in')];
+    world.poolSeats = [{ id: id(310) }];
+    const readable = [{ kind: 'register', entrants: [], skipped: [] }];
+    createDraftFromAction.mockResolvedValue(
+      savedDraft({ draftType: 'registrations_add', readable }),
+    );
+
+    const { h, result } = run([
+      { name: 'martin lea', seed: 3 },
+      { name: 'Tom Roux' },
+      { name: 'Paul Petit' },
+      { name: 'Ana Costa' },
+      { name: 'Roux Tom' },
+    ]);
+    const answer = await result;
+
+    expect(createDraftFromAction).toHaveBeenCalledExactlyOnceWith(
+      EVENT,
+      caller.userId,
+      [
+        {
+          kind: 'register',
+          tournamentId: TOURNAMENT,
+          name: 'Longsword Open',
+          entrants: [
+            { personId: LEA, name: 'Léa Martin', seed: 3 },
+            { personId: TOM, name: 'Tom Roux' },
+          ],
+          skipped: [
+            { name: 'Paul Petit', reason: 'withdrawn' },
+            { name: 'Ana Costa', reason: 'checked_in' },
+            { name: 'Tom Roux', reason: 'repeated_in_list' },
+          ],
+          placesLeft: 7,
+          poolsMade: true,
+        },
+      ],
+      {
+        source: 'mcp',
+        auditExtra: { via: 'mcp', clientId: caller.clientId, clientName: 'Claude' },
+      },
+    );
+    expect(answer).toEqual({ draft: readable, status: 'ready', ...CONFIRMED });
+    expectNoRawIds(answer);
+    expect(sealedIn(answer)).toMatchObject({ eventId: EVENT });
+    expect(filtersFor(h.supabase.from, 'persons', 'eq')[0]).toEqual(['event_id', EVENT]);
+    expect(selectsFor(h.supabase.from, 'tournaments')).toContain('id, name, status, entrant_kind');
+  });
+
+  it('says no limit when the Tournament has none', async () => {
+    world.tournamentColumns = { max_participants: null };
+    await run(named('Tom Roux')).result;
+    expect(createDraftFromAction.mock.calls[0]?.[2]).toMatchObject([
+      { placesLeft: null, poolsMade: false },
+    ]);
+  });
+
+  it('takes a list that fills the Tournament exactly', async () => {
+    world.tournamentColumns = { max_participants: 2 };
+    await run(named('Tom Roux', 'Léa Martin')).result;
+    expect(createDraftFromAction).toHaveBeenCalledOnce();
+  });
+});
+
+describe('draft_registrations refuses, and saves nothing', () => {
+  it('in maintenance, before any other read', async () => {
+    world.readOnly = true;
+    const { h, result } = run(named('Tom Roux'));
+    expect(await result).toEqual({
+      refusal: 'MyClash is in maintenance: nothing can change right now.',
+    });
+    expect(queriedTables(h.supabase.from)).toEqual(['feature_flags']);
+  });
+
+  it('a caller who is no admin, an Event that is over, and a Tournament it cannot find', async () => {
+    assertOrgRole.mockRejectedValueOnce(forbidden());
+    expect(await refused(named('Tom Roux'))).toBe(
+      "Only the organisation's admins can make drafts at FAL 2026.",
+    );
+    expect(await refused(named('Tom Roux'), { tournament: 'sabre-open' })).toBe(
+      'No Tournament "sabre-open" at FAL 2026 that you can see.',
+    );
+    world.eventStatus = 'completed';
+    expect(await refused(named('Tom Roux'))).toBe(
+      'FAL 2026 is over: nothing there can change now.',
+    );
+  });
+
+  it('a team Tournament, and one that is over, before it reads anybody', async () => {
+    world.entrantKind = 'team';
+    expect(await refused(named('Tom Roux'))).toBe(
+      'Longsword Open is a team Tournament: its teams and their people are set in MyClash.',
+    );
+    world.entrantKind = 'individual';
+    for (const status of ['completed', 'archived']) {
+      world.tournamentStatus = status;
+      const { h, result } = run(named('Tom Roux'));
+      expect(await result).toEqual({
+        refusal: 'This Tournament has ended or been archived: nobody can be registered in it.',
+      });
+      expect(queriedTables(h.supabase.from)).not.toContain('persons');
+    }
+  });
+
+  // One refusal, so Claude corrects the list once.
+  it('every problem of the list at once: names, clubs, seeds and places', async () => {
+    world.tournamentColumns = { max_participants: 1 };
+    world.persons = [
+      ...ROSTER,
+      onRoster(id(206), 'Eva', 'Blanc', 'Salle Test'),
+      onRoster(id(207), 'Eva', 'Blanc', 'Lyon AMHE'),
+      onRoster(id(208), 'Max', 'Noir'),
+      onRoster(id(209), 'Max', 'Noir'),
+    ];
+    const refusal = await refused([
+      { name: 'Tom Roux', seed: 1 },
+      { name: 'Paul Petit', seed: 1 },
+      { name: 'Nils Berg' },
+      { name: 'someone@example.com' },
+      { name: 'Léa Martin', club: 'Salle Test' },
+      { name: 'Eva Blanc' },
+      { name: 'Max Noir' },
+    ]);
+    expect(refusal).toBe(
+      'Not on FAL 2026: Nils Berg, person 4 of the list. Add them first with draft_people, or correct the name. ' +
+        'On FAL 2026 with another club: Léa Martin (Lyon AMHE). Ask again with that club, or with none. ' +
+        'Several people of one name on FAL 2026: Eva Blanc (Salle Test or Lyon AMHE). Say which one with `club`. ' +
+        'Several people of one name in one club on FAL 2026, whom MyClash cannot tell apart: Max Noir (no club). ' +
+        'Register them in MyClash. ' +
+        'Seed 1 is given to more than one person. ' +
+        'Longsword Open has 1 place left of 1, and this list registers 2. Nobody is put on the waiting list ' +
+        'from here: draft fewer people.',
+    );
+  });
+
+  it('a list of people who are all in already, each as they stand', async () => {
+    world.registrations = [
+      entry(301, LEA, 'registered'),
+      entry(302, TOM, 'waitlist'),
+      entry(303, PAUL, 'withdrawn'),
+      entry(304, ANA, 'disqualified'),
+    ];
+    expect(await refused(named('Léa Martin', 'Tom Roux', 'Paul Petit', 'Ana Costa'))).toBe(
+      'Nobody to register: Longsword Open already has Léa Martin (registered), Tom Roux (on the waiting ' +
+        'list), Paul Petit (withdrawn), Ana Costa (disqualified).',
+    );
+  });
+});

@@ -11,6 +11,7 @@ import { EventsService } from '../events/events.service';
 import { LicesService } from '../lices/lices.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { PersonsService } from '../persons/persons.service';
+import { RegistrationsService } from '../registrations/registrations.service';
 import { PhasesService } from '../phases/phases.service';
 import { MatchPlacementService } from '../matches/match-placement.service';
 import { AssignmentBoardService } from '../referees/assignment-board.service';
@@ -351,14 +352,16 @@ export class OrganizerAIAssistantService {
     // The owners of an Event's pistes and venues: Claude's piste drafts apply through them (S4).
     private readonly lices: LicesService,
     private readonly venues: VenuesService,
-    // The owner of an Event's roster: Claude's people drafts apply through it (S6).
+    // The owners of an Event's roster and of its Tournaments' entries: Claude's people drafts
+    // apply through them (S6).
     private readonly persons: PersonsService,
+    private readonly registrations: RegistrationsService,
   ) {}
 
   /** The owners Claude's row drafts are checked against and applied through (S4, S5, S6). */
   private rowOwners(): RowOwners {
-    const { lices, venues, events, persons } = this;
-    return { lices, venues, events, persons };
+    const { lices, venues, events, persons, registrations } = this;
+    return { lices, venues, events, persons, registrations };
   }
 
   async createDraft(eventId: string, actorUserId: string, dto: CreateOrganizerAIDraftDto) {

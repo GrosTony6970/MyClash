@@ -10,6 +10,8 @@ export interface DraftReport {
   skipped: DraftSkip[];
   /** Who could not be written: a new draft may try them again. */
   notSaved: string[];
+  /** Who found no place left in the Tournament when their turn came. */
+  noPlace?: string[];
   /** Of `done`: saved, with no link to their MyClash profile. */
   withoutProfile?: string[];
   /** Of `done`: nothing tells them from another person of their name at another Event. */
@@ -18,8 +20,18 @@ export interface DraftReport {
   newClubs?: string[];
 }
 
-/** Why a person of the list is not written: on the Event already, or given twice in the list. */
-export type DraftSkipReason = 'already_on_roster' | 'repeated_in_list';
+/**
+ * Why a person of the list is not written: on the Event already, or given twice in the list. For a
+ * list of people to register, how they stand in the Tournament already: the status of their entry.
+ */
+export type DraftSkipReason =
+  | 'already_on_roster'
+  | 'repeated_in_list'
+  | 'registered'
+  | 'checked_in'
+  | 'waitlist'
+  | 'withdrawn'
+  | 'disqualified';
 
 /** A person a draft or its Apply leaves out, and why. */
 export interface DraftSkip {

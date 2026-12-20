@@ -57,6 +57,8 @@ export function discardFailureMessage(
  * draft of Claude's that moves the ruleset of a Tournament that started is refused
  * with `tournament_started_ruleset` (slice S5), and a delete of a Tournament that started, ended
  * or was archived with `tournament_started`, one with a started bout with `tournament_has_results`.
+ * A registrations draft of Claude's is refused with `tournament_over` when its Tournament is over, and
+ * with `tournament_full` when it has fewer places left than the draft registers people (slice S6).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -79,6 +81,8 @@ export function applyFailureMessage(
   if (failureCode(failure) === 'tournament_has_results') {
     return t('organizer.aiAssistant.tournamentHasResults');
   }
+  if (failureCode(failure) === 'tournament_over') return t('organizer.aiAssistant.tournamentOver');
+  if (failureCode(failure) === 'tournament_full') return t('organizer.aiAssistant.tournamentFull');
   if (failureCode(failure) === 'scored_bouts_would_be_discarded') {
     return t('organizer.aiAssistant.applyFoughtBouts');
   }

@@ -207,6 +207,30 @@ describe("a Tournament settings draft of Claude's refused at Apply", () => {
   });
 });
 
+// S6: Claude drafted "register these 24 in the Longsword Open".
+describe("a registrations draft of Claude's refused at Apply", () => {
+  it.each([
+    [
+      'tournament_over',
+      'organizer.aiAssistant.tournamentOver',
+      'This Tournament has ended or been archived, so nobody can be registered in it. Nothing was changed.',
+      "Ce tournoi est terminé ou archivé : personne ne peut y être inscrit. Rien n'a été modifié.",
+    ],
+    [
+      'tournament_full',
+      'organizer.aiAssistant.tournamentFull',
+      'This Tournament has fewer places left than this draft registers people. Nothing was changed: ask for a new draft with fewer.',
+      "Ce tournoi a moins de places libres que ce brouillon n'inscrit de personnes. Rien n'a été modifié : demandez un nouveau brouillon avec moins de personnes.",
+    ],
+  ])('words %s in EN and FR, never as the API’s English', (code, key, english, french) => {
+    const failure = refused(409, code);
+    expect(applyFailureMessage(failure, t, 'fallback')).toBe(key);
+    const say = (locale: 'en' | 'fr') => createTranslator(getMessages(locale));
+    expect(applyFailureMessage(failure, say('en'), 'x')).toBe(english);
+    expect(applyFailureMessage(failure, say('fr'), 'x')).toBe(french);
+  });
+});
+
 describe('a schedule draft that collides at Apply', () => {
   it('says so in words, not in the API’s sentence, which names a bout by id', () => {
     expect(applyFailureMessage(refused(409, 'schedule_collision'), t, 'fallback')).toBe(

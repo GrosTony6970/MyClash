@@ -77,6 +77,8 @@ export const world = {
   /** Longsword Open's Registrations and teams: what a bracket draft counts as still in. */
   registrations: [] as SupabaseRow[],
   teams: [] as SupabaseRow[],
+  /** Its Pools' seats, canned: the read filters on its embed, which a seeded table does not model. */
+  poolSeats: [] as SupabaseRow[],
   /** The League links (`league_tournament_links`): a live one keeps a Tournament individual. */
   leagueLinks: [] as SupabaseRow[],
   /** The scoring logins' pistes (`event_staff_lice_assignments`): what a piste delete counts. */
@@ -222,6 +224,7 @@ export function resetWorld(): void {
     lices: [...LICES],
     registrations: [],
     teams: [],
+    poolSeats: [],
     leagueLinks: [],
     staffLogins: [],
     venues: [],
@@ -289,6 +292,7 @@ export function harness(confirmKey: Buffer | null = key) {
     lices: { rows: world.lices },
     registrations: { rows: world.registrations },
     teams: { rows: world.teams },
+    pool_members: { data: world.poolSeats, error: null },
     league_tournament_links: { rows: world.leagueLinks },
     event_staff_lice_assignments: { rows: world.staffLogins },
     venues: { rows: world.venues },

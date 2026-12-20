@@ -56,7 +56,7 @@ const press = async (name: string) =>
   );
 
 /** The page with the people draft open, whose Apply answers `body`. */
-const opened = (body: unknown) =>
+const opened = (body: unknown, draft = draftOf([PEOPLE], { draftType: 'people_add' })) =>
   openEventPage(
     <EventAIAssistantPage />,
     {
@@ -64,7 +64,7 @@ const opened = (body: unknown) =>
       '/api/v1/organizations/org-1/ai-settings': { provider: 'anthropic' },
       '/api/v1/events/ev1/tournaments': [],
       [DRAFTS_READ]: [draftOf([POOLS], { id: OLDER_DRAFT_ID })],
-      [DRAFT_READ]: draftOf([PEOPLE], { draftType: 'people_add' }),
+      [DRAFT_READ]: draft,
     },
     { [`POST ${DRAFT_READ}/apply`]: body },
   );
@@ -89,6 +89,25 @@ describe('the report of an applied people draft', () => {
     await press('Pool planReady');
     expect(text()).not.toContain(ADDED);
     expect(text()).not.toContain('Draft applied.');
+  });
+
+  it('says "registered", never "added", for people registered in a Tournament', async () => {
+    const register: ReadableDraftAction = {
+      kind: 'register',
+      tournament: 'Longsword Open',
+      entrants: [{ name: 'Léa Martin' }],
+      skipped: [],
+      placesLeft: null,
+      poolsMade: false,
+    };
+    page = await opened(
+      { id: DRAFT_ID, status: 'applied', report: REPORT },
+      draftOf([register], { draftType: 'registrations_add' }),
+    );
+    await press('Apply');
+    await page.settle();
+    expect(text()).toContain('1 person registered.');
+    expect(text()).not.toContain('added.');
   });
 
   it('shows nothing for a draft of another kind, which answers no report', async () => {

@@ -62,7 +62,7 @@ const OUR_CONFLICTS = new Set([
 ]);
 
 /**
- * The conflicts a Tournament draft's own owner says (slice S5), passed only for a draft that holds
+ * The conflicts one kind of draft says (slices S5, S6), passed only for a draft that holds
  * that kind: another kind's owner saying the same code is not ours to pass. A Tournament's Publish
  * or Unpublish whose Tournament started or ended since (`tournament_status_changed`, before the
  * claim or from the owner after it, `event-status-switch.ts`). A settings draft
@@ -71,9 +71,11 @@ const OUR_CONFLICTS = new Set([
  * between (`rules_changed_since_read`), an ended Tournament (`tournament_completed`); each after
  * the claim refuses before any write. A delete (`tournament-delete-action.ts`) whose Tournament
  * started or ended (`tournament_started`), or has a bout that started (`tournament_has_results`),
- * before the claim or from the owner's 403 after it.
+ * before the claim or from the owner's 403 after it. A registrations draft
+ * (`registrations-add-action.ts`) whose Tournament is over, or has fewer places left than the draft
+ * registers people, before the claim only: after it, one person's refusal is in the report.
  */
-const TOURNAMENT_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
   [
     'update_tournament',
@@ -95,6 +97,7 @@ const TOURNAMENT_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
     ]),
   ],
   ['delete_tournament', new Set(['tournament_started', 'tournament_has_results'])],
+  ['register', new Set(['tournament_over', 'tournament_full'])],
 ]);
 
 /**
@@ -106,8 +109,7 @@ function ourConflict(error: unknown, kinds: readonly string[] = []): McpRefusal 
   if (!(error instanceof ConflictException)) return null;
   const body = error.getResponse() as { code?: unknown; reason?: unknown; message?: unknown };
   const code = String(body.code ?? body.reason);
-  const ours =
-    OUR_CONFLICTS.has(code) || kinds.some((kind) => TOURNAMENT_CONFLICTS.get(kind)?.has(code));
+  const ours = OUR_CONFLICTS.has(code) || kinds.some((kind) => KIND_CONFLICTS.get(kind)?.has(code));
   return ours ? { refusal: String(body.message) } : null;
 }
 
@@ -276,12 +278,12 @@ export function registerChatApplyTools(
         'only after the person saw what the draft does and said yes. Takes nothing but the ' +
         "draft's `confirmation` (good for ten minutes, for the same person and app). It checks " +
         'everything again, and refuses when the draft changed since it was shown: then ask for ' +
-        'the draft again. A people draft adds a `report`: tell the person how many were added, ' +
-        'and by name who was skipped or not saved, who will not be recognised at another Event ' +
+        'the draft again. A draft of people added or registered answers a `report`: tell the person ' +
+        'how many were (`done`), and by name who was skipped and why, who was not saved, who ' +
+        'found no place left (`noPlace`), who will not be recognised at another Event ' +
         '(`unmatchable`: no club, HEMA Ratings id or email), who was added with no Fighter ' +
         'profile (`withoutProfile`: they are on the Event, so never add them again; entering them ' +
-        'in an individual Tournament links one), and the new clubs. For the ' +
-        "organisation's admins.",
+        "in an individual Tournament links one), and the new clubs. For the organisation's admins.",
       inputSchema: { confirmation },
       annotations: {
         readOnlyHint: false,

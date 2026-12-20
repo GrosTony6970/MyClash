@@ -19,6 +19,7 @@ import { readableEventSettings, readableEventStatus } from './event-actions';
 import { readableCreateLices, readableRenameLice } from './lice-actions';
 import { readableDeleteLice } from './lice-delete-action';
 import { readableAddPeople } from './people-add-action';
+import { readableRegister } from './registrations-add-action';
 import type { DraftSource } from './tournament-create-action';
 import {
   readableCreateTournament,
@@ -347,8 +348,9 @@ const NAMERS: Record<string, (a: Action, n: Names, source: DraftSource) => Reada
   set_tournament_status: readableTournamentStatus,
   update_tournament: readableUpdateTournament,
   delete_tournament: readableDeleteTournament,
-  // Claude's people kind (slice S6): the names the action stored, never an address.
+  // Claude's people kinds (slice S6): the names the action stored, never an address.
   add_people: readableAddPeople,
+  register: readableRegister,
 };
 
 function nameAction(action: unknown, names: Names, source: DraftSource): ReadableDraftAction {

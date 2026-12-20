@@ -284,8 +284,21 @@ describe('apply_draft refuses', () => {
     },
   );
 
-  // A Tournament code passes only for a draft of the kind whose owner says it.
+  // S6: a registrations draft's own two, before the claim only.
+  it.each(['tournament_over', 'tournament_full'])(
+    'a registrations draft refused with %s, in its words',
+    async (code) => {
+      shownAs('register');
+      failsBeforeClaim(conflict(code, `Refused: ${code}.`));
+      expect(await said('apply_draft', sealDraft())).toBe(`Refused: ${code}.`);
+    },
+  );
+
+  // A kind's code passes only for a draft of the kind whose owner says it.
   it.each([
+    ['update_tournament', 'tournament_full', failsBeforeClaim, GENERIC],
+    ['add_people', 'tournament_over', failsBeforeClaim, GENERIC],
+    ['register', 'tournament_has_results', failsAfterClaim, STOPPED],
     ['generate_pools', 'format_drops_phase', failsBeforeClaim, GENERIC],
     ['generate_pools', 'tournament_status_changed', failsBeforeClaim, GENERIC],
     ['update_tournament', 'tournament_has_results', failsBeforeClaim, GENERIC],

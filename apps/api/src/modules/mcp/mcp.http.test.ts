@@ -57,6 +57,7 @@ describe('the MCP door, over HTTP', () => {
       'draft_piste_rename',
       'draft_pistes',
       'draft_pools',
+      'draft_registrations',
       'draft_tournament',
       'draft_tournament_delete',
       'draft_tournament_settings',
@@ -116,6 +117,9 @@ describe('the MCP door, over HTTP', () => {
     expect(described('draft_people')).toContain('Ask about each of them before you take a yes');
     expect(described('draft_people')).toContain('(`knownClubs`)');
     expect(described('apply_draft')).toContain('(`withoutProfile`: they are on the Event');
+    expect(described('apply_draft')).toContain('who found no place left (`noPlace`)');
+    expect(described('draft_registrations')).toContain('nobody is put on the waiting list');
+    expect(described('draft_registrations')).toContain('are in no Pool until somebody puts them');
   });
 
   it('refuses a limit past the cap before the tool runs', async () => {

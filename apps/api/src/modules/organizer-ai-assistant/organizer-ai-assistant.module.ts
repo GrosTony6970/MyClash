@@ -8,6 +8,7 @@ import { PersonsModule } from '../persons/persons.module';
 import { PhasesModule } from '../phases/phases.module';
 import { MatchPlacementModule } from '../matches/match-placement.module';
 import { RefereesModule } from '../referees/referees.module';
+import { RegistrationsModule } from '../registrations/registrations.module';
 import { SupabaseModule } from '../supabase/supabase.module';
 import { VenuesModule } from '../venues/venues.module';
 import { OrganizerAIAssistantController } from './organizer-ai-assistant.controller';
@@ -33,8 +34,10 @@ import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
     // Neither module imports this one.
     LicesModule,
     VenuesModule,
-    // Claude's people drafts (S6) apply through the roster's owner, which does not import this one.
+    // Claude's people drafts (S6) apply through the owners of the roster and of the entries.
+    // Neither module imports this one.
     PersonsModule,
+    RegistrationsModule,
   ],
   controllers: [OrganizerAIAssistantController],
   providers: [OrganizerAIAssistantService],

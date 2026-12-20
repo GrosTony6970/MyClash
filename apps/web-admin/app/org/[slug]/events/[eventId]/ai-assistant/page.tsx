@@ -344,7 +344,12 @@ export default function EventAIAssistantPage() {
             </button>
           </div>
 
-          <DecisionLines message={message} report={report} error={error} />
+          <DecisionLines
+            message={message}
+            report={report}
+            type={selectedDraft?.draftType}
+            error={error}
+          />
 
           {selectedDraft && (
             <DraftPanel

@@ -2110,6 +2110,10 @@ export const organizer = {
       'This Tournament has started, ended or been archived, so it cannot be deleted. Nothing was changed.',
     tournamentHasResults:
       'A bout of this Tournament has started, so it cannot be deleted: its results would go with it. Nothing was changed.',
+    tournamentOver:
+      'This Tournament has ended or been archived, so nobody can be registered in it. Nothing was changed.',
+    tournamentFull:
+      'This Tournament has fewer places left than this draft registers people. Nothing was changed: ask for a new draft with fewer.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',
@@ -2117,6 +2121,10 @@ export const organizer = {
       addedNone: 'Nobody was added.',
       addedOne: '1 person added.',
       added: '{count} people added.',
+      registeredNone: 'Nobody was registered.',
+      registeredOne: '1 person registered.',
+      registered: '{count} people registered.',
+      noPlace: 'No place was left for: {names}',
       notSaved: 'Could not be saved, ask for them again in a new draft: {names}',
       withoutProfile: 'Added without a fighter profile: {names}',
       unmatchable:
@@ -2303,6 +2311,19 @@ export const organizer = {
       clubLike: '{club} (looks like {like})',
       knownClubs: 'Known by their abbreviation: {clubs}',
       clubIs: '{club} is {known}',
+      registerOne: 'Register 1 person in {tournament}:',
+      register: 'Register {count} people in {tournament}:',
+      entrantSeed: '{name} (seed {seed})',
+      placesLeftOne: '1 place left before this registration',
+      placesLeft: '{count} places left before these registrations',
+      registerPoolsMade:
+        'The Pools are made already: these people are in no Pool until you put them in one, on the Pools page',
+      skippedRepeated: 'Given more than once in the list: {names}',
+      skippedRegistered: 'Registered already: {names}',
+      skippedCheckedIn: 'Checked in already: {names}',
+      skippedWaitlist: 'On the waiting list, not moved: {names}',
+      skippedWithdrawn: 'Withdrawn, not put back: {names}',
+      skippedDisqualified: 'Disqualified, not put back: {names}',
       missing: {
         tournament: 'a Tournament removed since',
         match: 'a bout removed since',

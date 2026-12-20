@@ -2,8 +2,12 @@
 
 import type { DraftReport, DraftSkipReason, ReadableDraftAction } from '@myclash/types';
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
+import type { DraftType } from './assistant-draft';
 
 type AddPeople = Extract<ReadableDraftAction, { kind: 'add_people' }>;
+type Register = Extract<ReadableDraftAction, { kind: 'register' }>;
+/** Claude's drafts of a list of people (slice S6): added to the Event, or registered. */
+export type PeopleDraft = AddPeople | Register;
 type Named = { name?: string };
 
 /**
@@ -17,16 +21,33 @@ const namesOf = (people: readonly Named[], t: Translator) =>
 const line = (key: string, people: readonly Named[], t: Translator) =>
   people.length === 0 ? [] : [t(key, { names: namesOf(people, t) })];
 
+/**
+ * Each reason's words, in the order they are said: the two of people to add, then how somebody to
+ * register stands in the Tournament already. Whole literal keys (the i18n sweep reads them as text).
+ */
+const SKIP_WORDS: Readonly<Record<DraftSkipReason, string>> = {
+  already_on_roster: 'organizer.aiAssistant.readable.peopleOnEvent',
+  repeated_in_list: 'organizer.aiAssistant.readable.peopleRepeated',
+  registered: 'organizer.aiAssistant.readable.skippedRegistered',
+  checked_in: 'organizer.aiAssistant.readable.skippedCheckedIn',
+  waitlist: 'organizer.aiAssistant.readable.skippedWaitlist',
+  withdrawn: 'organizer.aiAssistant.readable.skippedWithdrawn',
+  disqualified: 'organizer.aiAssistant.readable.skippedDisqualified',
+};
+
 /** Who is left out, by reason: the draft's words and its report's are the same. */
 function skipLines(
   skipped: ReadonlyArray<Named & { reason: DraftSkipReason }>,
   t: Translator,
+  words = SKIP_WORDS,
 ): string[] {
-  const by = (reason: DraftSkipReason) => skipped.filter((skip) => skip.reason === reason);
-  return [
-    ...line('organizer.aiAssistant.readable.peopleOnEvent', by('already_on_roster'), t),
-    ...line('organizer.aiAssistant.readable.peopleRepeated', by('repeated_in_list'), t),
-  ];
+  return (Object.keys(words) as DraftSkipReason[]).flatMap((reason) =>
+    line(
+      words[reason],
+      skipped.filter((skip) => skip.reason === reason),
+      t,
+    ),
+  );
 }
 
 /** The clubs made for the people, each with the known club it looks like when there is one. */
@@ -78,7 +99,7 @@ const counted = (n: number, t: Translator, words: { one: string; many: string })
  * then how many have an address, who may be there already, who is left out and why, the clubs it
  * makes and the ones it knows by their abbreviation. Never an address: the API does not answer one.
  */
-export function NewPeopleLines({ action, t }: { action: AddPeople; t: Translator }) {
+function NewPeopleLines({ action, t }: { action: AddPeople; t: Translator }) {
   const { people, skipped, newClubs, knownClubs } = action;
   const withEmail = people.filter((person) => person.hasEmail).length;
   const sameName = people.filter((person) => person.sameName);
@@ -103,16 +124,86 @@ export function NewPeopleLines({ action, t }: { action: AddPeople; t: Translator
   );
 }
 
+/** A person to register: their name, and their seed when they have one. */
+function entrantWords(entrant: Register['entrants'][number], t: Translator): string {
+  const name = namesOf([entrant], t);
+  const { seed } = entrant;
+  return seed === undefined
+    ? name
+    : t('organizer.aiAssistant.readable.entrantSeed', { name, seed });
+}
+
+/**
+ * Claude's draft of people registered in a Tournament (slice S6, ruling 1061): everybody by name, then
+ * the places there were before them, that its Pools are made already, and who is left out and how they
+ * stand there.
+ */
+function RegisterLines({ action, t }: { action: Register; t: Translator }) {
+  const { entrants, skipped, placesLeft, poolsMade } = action;
+  const tournament = action.tournament ?? t('organizer.aiAssistant.readable.tournamentNoName');
+  const details = [
+    ...(placesLeft === null
+      ? []
+      : [
+          counted(placesLeft, t, {
+            one: 'organizer.aiAssistant.readable.placesLeftOne',
+            many: 'organizer.aiAssistant.readable.placesLeft',
+          }),
+        ]),
+    ...(poolsMade ? [t('organizer.aiAssistant.readable.registerPoolsMade')] : []),
+    ...skipLines(skipped, t, {
+      ...SKIP_WORDS,
+      repeated_in_list: 'organizer.aiAssistant.readable.skippedRepeated',
+    }),
+  ];
+  return (
+    <>
+      {entrants.length === 1
+        ? t('organizer.aiAssistant.readable.registerOne', { tournament })
+        : t('organizer.aiAssistant.readable.register', { tournament, count: entrants.length })}{' '}
+      {entrants.map((entrant) => entrantWords(entrant, t)).join(', ')}
+      <DetailList lines={details} />
+    </>
+  );
+}
+
+export const isPeopleDraft = (action: ReadableDraftAction): action is PeopleDraft =>
+  action.kind === 'add_people' || action.kind === 'register';
+
+/** A draft of a list of people, in its own words. */
+export function PeopleLines({ action, t }: { action: PeopleDraft; t: Translator }) {
+  return action.kind === 'register' ? (
+    <RegisterLines action={action} t={t} />
+  ) : (
+    <NewPeopleLines action={action} t={t} />
+  );
+}
+
+/** How many were written, by what the draft did with them. Whole literal keys, for the sweep. */
+const ADDED = {
+  none: 'organizer.aiAssistant.peopleReport.addedNone',
+  one: 'organizer.aiAssistant.peopleReport.addedOne',
+  many: 'organizer.aiAssistant.peopleReport.added',
+};
+const REGISTERED = {
+  none: 'organizer.aiAssistant.peopleReport.registeredNone',
+  one: 'organizer.aiAssistant.peopleReport.registeredOne',
+  many: 'organizer.aiAssistant.peopleReport.registered',
+};
+
 /**
  * What the Apply of a people draft did (ruling 1061.6), beside "Draft applied.": a list never stops
  * half-way, so whoever was left out is named here. It is said aloud as it appears.
  */
-export function PeopleReportLines({ report }: { report: DraftReport }) {
+export function PeopleReportLines({ report, type }: { report: DraftReport; type?: DraftType }) {
   const { t } = useI18n();
-  const { done, skipped, notSaved, withoutProfile = [], unmatchable = [], newClubs = [] } = report;
+  const { done, skipped, notSaved, noPlace = [], newClubs = [] } = report;
+  const { withoutProfile = [], unmatchable = [] } = report;
+  const words = type === 'registrations_add' ? REGISTERED : ADDED;
   const named = (names: readonly string[]) => names.map((name) => ({ name }));
   const details = [
     ...skipLines(skipped, t),
+    ...line('organizer.aiAssistant.peopleReport.noPlace', named(noPlace), t),
     ...line('organizer.aiAssistant.peopleReport.notSaved', named(notSaved), t),
     ...line('organizer.aiAssistant.peopleReport.withoutProfile', named(withoutProfile), t),
     ...line('organizer.aiAssistant.peopleReport.unmatchable', named(unmatchable), t),
@@ -120,12 +211,7 @@ export function PeopleReportLines({ report }: { report: DraftReport }) {
   ];
   return (
     <div role="status" className="text-sm text-foreground">
-      {done.length === 0
-        ? t('organizer.aiAssistant.peopleReport.addedNone')
-        : counted(done.length, t, {
-            one: 'organizer.aiAssistant.peopleReport.addedOne',
-            many: 'organizer.aiAssistant.peopleReport.added',
-          })}
+      {done.length === 0 ? t(words.none) : counted(done.length, t, words)}
       <DetailList lines={details} />
     </div>
   );

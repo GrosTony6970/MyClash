@@ -148,6 +148,7 @@ describe('OrganizerChatService.getConversation: the referee proposals of a team 
       none,
       none,
       none,
+      none,
     );
     const service = new OrganizerChatService(
       supabase as never,
@@ -246,6 +247,7 @@ describe('OrganizerChatService.rejectProposal', () => {
       none,
       none,
       none,
+      none,
     );
     const service = new OrganizerChatService(
       supabase as never,
@@ -313,6 +315,7 @@ describe('OrganizerChatService.getConversation', () => {
     const none = {} as never;
     const assistant = new OrganizerAIAssistantService(
       supabase as never,
+      none,
       none,
       none,
       none,

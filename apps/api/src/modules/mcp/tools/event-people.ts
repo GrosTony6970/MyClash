@@ -16,12 +16,15 @@ import { ForbiddenException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { assertEventMember } from '../../../common/auth/event-authz';
-import { databaseFailed, pagedReadOrFault } from '../../../common/database-failed';
+import { databaseFailed } from '../../../common/database-failed';
 import { fold } from '../../../common/fold';
-import { plainText } from '../../../common/plain-text';
-import { READ_PAGE } from '../../../common/postgrest-in-list';
-import { readEveryRowById } from '../../../common/read-every-row-by-id';
 import { readEveryRowOfListOrFault } from '../../../common/read-every-row-in-chunks';
+import {
+  eventPersonName,
+  readEventPeople,
+  shownName,
+  type EventPerson,
+} from '../../persons/person-by-name';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { answer, slug, type McpRefusal } from './mcp-answer';
 import { noEventRefusal, noTournamentRefusal, readableEventBySlug } from './readable-event';
@@ -54,39 +57,8 @@ export interface EventPeopleAnswer {
   }[];
 }
 
-type PersonRow = {
-  id: string;
-  given_name: string;
-  family_name: string;
-  clubs: { name: string } | null;
-};
 type TournamentRow = { id: string; name: string; slug: string };
 type EntryRow = { id: string; person_id: string; tournament_id: string };
-
-/**
- * A stored name as Claude may read it: null when it holds an id, or an at sign. Somebody's address
- * typed in a name field is still their address.
- */
-const shown = (value: unknown): string | null => {
-  const name = plainText(value);
-  return name && !name.includes('@') ? name : null;
-};
-
-async function everyPerson(db: SupabaseClient, eventId: string): Promise<PersonRow[]> {
-  const { rows } = await pagedReadOrFault('the read of persons', () =>
-    readEveryRowById<PersonRow>((after) => {
-      const query = db
-        .from('persons')
-        .select('id, given_name, family_name, clubs ( name )')
-        .eq('event_id', eventId)
-        .order('id');
-      return (after === undefined ? query : query.gt('id', after))
-        .limit(READ_PAGE)
-        .returns<PersonRow[]>();
-    }),
-  );
-  return rows;
-}
 
 async function tournamentsOf(db: SupabaseClient, eventId: string): Promise<TournamentRow[]> {
   const { data, error } = await db
@@ -133,13 +105,13 @@ async function entriesByPerson(
   for (const row of registrations) enter(row, { status: row.status });
   for (const { teams: team, ...row } of seats) {
     const out = team?.out_status;
-    enter(row, { team: shown(team?.name), ...(out ? { status: out } : {}) });
+    enter(row, { team: shownName(team?.name), ...(out ? { status: out } : {}) });
   }
   return entries;
 }
 
 /** Does a part of the name, in either order, or of the club read as `search`? */
-function matches(person: PersonRow, search: string | undefined): boolean {
+function matches(person: EventPerson, search: string | undefined): boolean {
   if (!search) return true;
   const { given_name: given, family_name: family, clubs } = person;
   const part = fold(search.trim());
@@ -152,7 +124,7 @@ function matches(person: PersonRow, search: string | undefined): boolean {
  * By family name, then given name. Two people of one name stay in the order of their ids, as they
  * were read (the sort is stable), so two pages never hold one of them twice.
  */
-function byName(a: PersonRow, b: PersonRow): number {
+function byName(a: EventPerson, b: EventPerson): number {
   return (
     a.family_name.localeCompare(b.family_name, 'en', { sensitivity: 'base' }) ||
     a.given_name.localeCompare(b.given_name, 'en', { sensitivity: 'base' })
@@ -190,7 +162,7 @@ export async function eventPeople(
   if (args.tournament && !asked) return noTournamentRefusal(args.tournament, event);
 
   const [persons, entries] = await Promise.all([
-    everyPerson(db, event.id),
+    readEventPeople(db, event.id),
     entriesByPerson(db, tournaments),
   ]);
   const matched = persons
@@ -202,11 +174,11 @@ export async function eventPeople(
     event: event.name,
     total: matched.length,
     people: matched.slice(from, from + (args.limit ?? DEFAULT_LIMIT)).map((person) => ({
-      name: shown(`${person.given_name} ${person.family_name}`.trim()),
-      club: shown(person.clubs?.name),
+      name: shownName(eventPersonName(person)),
+      club: shownName(person.clubs?.name),
       tournaments: tournaments.flatMap(({ id, name, slug: address }) => {
         const entry = entries.get(person.id)?.get(id);
-        return entry ? [{ name: shown(name), slug: address, ...entry }] : [];
+        return entry ? [{ name: shownName(name), slug: address, ...entry }] : [];
       }),
     })),
   };

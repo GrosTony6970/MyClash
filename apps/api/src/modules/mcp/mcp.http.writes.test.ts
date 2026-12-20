@@ -48,6 +48,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'draft_piste_rename',
       'draft_pistes',
       'draft_pools',
+      'draft_registrations',
       'draft_tournament',
       'draft_tournament_delete',
       'draft_tournament_settings',
@@ -82,6 +83,7 @@ describe('the MCP tools that write, over HTTP', () => {
     expect(annotations('draft_venue_link')).toEqual({ ...writes, destructiveHint: false });
     // S6: a draft of people for the Event's roster, nobody on it until apply_draft.
     expect(annotations('draft_people')).toEqual({ ...writes, destructiveHint: false });
+    expect(annotations('draft_registrations')).toEqual({ ...writes, destructiveHint: false });
     // S5: a draft of a Tournament's status, nothing in the Event until apply_draft.
     expect(annotations('draft_tournament_status')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_tournament_settings')).toEqual({ ...writes, destructiveHint: false });
@@ -126,6 +128,10 @@ describe('the MCP tools that write, over HTTP', () => {
     ['draft_piste_delete', { event: 'fal-2026', piste: 'Piste 2' }],
     ['draft_venue_link', { event: 'fal-2026', venue: 'Gymnase Jean Moulin' }],
     ['draft_people', { event: 'fal-2026', people: [{ givenName: 'Léa', familyName: 'Martin' }] }],
+    [
+      'draft_registrations',
+      { event: 'fal-2026', tournament: 'longsword-open', people: [{ name: 'Léa Martin' }] },
+    ],
     [
       'draft_tournament_status',
       { event: 'fal-2026', tournament: 'longsword-open', status: 'published' },
@@ -238,6 +244,20 @@ describe('the MCP tools that write, over HTTP', () => {
     const body = (await res.json()) as ToolResultBody;
     expect(body.result.isError).toBe(true);
     expect(body.result.content[0].text).toContain('At most 300 people in one draft.');
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['301 people', Array(301).fill({ name: 'Léa Martin' }), 'At most 300 people in one draft.'],
+    ['a seed under 1', [{ name: 'Léa Martin', seed: 0 }], 'seed'],
+  ])('refuses draft_registrations of %s, before the tool runs', async (_, people, words) => {
+    const res = await rpc('tools/call', {
+      name: 'draft_registrations',
+      arguments: { event: 'fal-2026', tournament: 'longsword-open', people },
+    });
+    const body = (await res.json()) as ToolResultBody;
+    expect(body.result.isError).toBe(true);
+    expect(body.result.content[0].text).toContain(words);
     expect(from).not.toHaveBeenCalled();
   });
 

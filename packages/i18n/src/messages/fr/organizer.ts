@@ -2103,6 +2103,10 @@ export const organizer = {
       "Ce tournoi a commencé, est terminé ou est archivé : il ne peut pas être supprimé. Rien n'a été modifié.",
     tournamentHasResults:
       "Un combat de ce tournoi a commencé : le tournoi ne peut pas être supprimé, car ses résultats partiraient avec lui. Rien n'a été modifié.",
+    tournamentOver:
+      "Ce tournoi est terminé ou archivé : personne ne peut y être inscrit. Rien n'a été modifié.",
+    tournamentFull:
+      "Ce tournoi a moins de places libres que ce brouillon n'inscrit de personnes. Rien n'a été modifié : demandez un nouveau brouillon avec moins de personnes.",
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',
@@ -2110,6 +2114,10 @@ export const organizer = {
       addedNone: "Personne n'a été ajouté.",
       addedOne: '1 personne ajoutée.',
       added: '{count} personnes ajoutées.',
+      registeredNone: "Personne n'a été inscrit.",
+      registeredOne: '1 personne inscrite.',
+      registered: '{count} personnes inscrites.',
+      noPlace: "Il n'y avait plus de place pour : {names}",
       notSaved: "Échec de l'enregistrement, à redemander dans un nouveau brouillon : {names}",
       withoutProfile: 'Ajout sans profil de combattant : {names}',
       unmatchable:
@@ -2297,6 +2305,19 @@ export const organizer = {
       clubLike: '{club} (ressemble à {like})',
       knownClubs: 'Reconnus par leur abréviation : {clubs}',
       clubIs: '{club} est {known}',
+      registerOne: 'Inscrire 1 personne dans {tournament} :',
+      register: 'Inscrire {count} personnes dans {tournament} :',
+      entrantSeed: '{name} (tête de série {seed})',
+      placesLeftOne: '1 place libre avant cette inscription',
+      placesLeft: '{count} places libres avant ces inscriptions',
+      registerPoolsMade:
+        'Les poules sont déjà faites : ces personnes ne sont dans aucune poule tant que vous ne les y mettez pas, sur la page des poules',
+      skippedRepeated: 'Plusieurs fois dans la liste : {names}',
+      skippedRegistered: 'Inscription déjà faite : {names}',
+      skippedCheckedIn: 'Présence déjà pointée : {names}',
+      skippedWaitlist: "Sur la liste d'attente, sans changement : {names}",
+      skippedWithdrawn: 'Retrait du tournoi, sans changement : {names}',
+      skippedDisqualified: 'Disqualification, sans changement : {names}',
       missing: {
         tournament: 'un tournoi supprimé depuis',
         match: 'un combat supprimé depuis',
