@@ -57,6 +57,9 @@ export interface RoundWrites {
 
 const NUMBERED = /^Pool \d+$/;
 
+/** A Pool of fewer than 2 has no bout, so it would never count as finished: it is not made. */
+export const holdsABout = (size: number): boolean => size >= 2;
+
 /**
  * The plan from `now` (the round's Pools by sort order) to `target`. `firstNumber` is the number
  * of the round's first Pool: the Pools before it, plus one (decision 30).
@@ -67,7 +70,7 @@ export function planRoundWrites(
   firstNumber: number,
 ): RoundWrites {
   const sorted = [...now].sort((a, b) => a.sortOrder - b.sortOrder);
-  const wanted = target.filter((pool) => pool.size >= 2);
+  const wanted = target.filter((pool) => holdsABout(pool.size));
   const pools = wanted.map((pool, i) => {
     const number = firstNumber + i;
     const kept = sorted[i];

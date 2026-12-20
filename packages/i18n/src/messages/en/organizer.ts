@@ -3977,6 +3977,8 @@ export const organizer = {
         move_up_not_tiers: 'The levels of these seats changed meanwhile. Read the round again.',
         round_tiers_not_prepared:
           'The levels of this round changed since it was prepared: prepare the round again, then draw.',
+        draw_leaves_no_pool:
+          'This round would have no Pool: a Pool needs at least 2. Check who is still in, and how many go on in the format.',
         round_has_tiers:
           'This round has levels: prepare it again with another number of Pools instead of adding one.',
       },

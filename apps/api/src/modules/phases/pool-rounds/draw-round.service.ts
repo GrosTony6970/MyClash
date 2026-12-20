@@ -19,7 +19,7 @@ import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset'
 import { outSinceByEntrantOf } from '../out-entrants';
 import { isDrawn, phaseOfRound, poolPhasesOf, poolsBefore, type PoolPhase } from '../pool-phases';
 import { clubsOf, metPairsIn } from './draw-round-reads';
-import { drawInto, type DrawAsk, type DrawRecord } from './draw-into';
+import { assertLeavesAPool, drawInto, type DrawAsk, type DrawRecord } from './draw-into';
 import type { DrawRoundDto } from './pool-rounds.dto';
 import { roundPoolsOf, writePoolRound, type RoundWriteAnswer } from './pool-round-writes';
 import { PrepareRoundService } from './prepare-round.service';
@@ -69,6 +69,7 @@ export class DrawRoundService {
     const discard = dto.again?.discardScoredResults ?? 0;
     if (discard > 0) await assertOwnerDiscards(this.orgs, organizationId, userId);
     const field = await this.field({ tournamentId, round, format, kind }, dto.tiePicks);
+    assertLeavesAPool(field, round, kind);
     if (!phase) await this.prepare.prepareRound(tournamentId, round, dto);
     const earlier = phases.filter((p) => p.round < round).map((p) => p.id);
     // A team Tournament's round reads its teams' bouts and keeps no club apart (ruling 1427).

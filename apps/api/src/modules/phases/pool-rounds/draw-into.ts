@@ -1,8 +1,11 @@
 import { randomInt } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { drawRound, roundPoolSizes } from '@myclash/rules/scheduling';
-import type { PoolTier } from '@myclash/types/tournament-format';
+import type { StepField } from '@myclash/rules/results';
+import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
+import type { EntrantKind } from '../../events/tournament-kind';
 import {
+  holdsABout,
   planTierWrites,
   type RoundPool,
   type RoundTarget,
@@ -110,9 +113,26 @@ function drawTier(
   return { targets, repeatedBouts: draw.repeatedBouts };
 }
 
+/**
+ * Refused 409 `draw_leaves_no_pool`: no level of the field fills a Pool, so the round would be drawn
+ * with no bout and never be over, and the step after it would never open. A level of 0 or 1 beside
+ * one that fills a Pool is drawn. Asked before any write, the preparing a draw does first included.
+ */
+export function assertLeavesAPool(
+  field: Pick<StepField, 'upper' | 'lower'>,
+  round: PoolRound,
+  kind: EntrantKind,
+): void {
+  if (holdsABout(field.upper.length) || holdsABout(field.lower.length)) return;
+  throw new ConflictException({
+    code: 'draw_leaves_no_pool',
+    message: `Pool round ${round} would have no Pool: a Pool needs at least 2 ${kind === 'team' ? 'teams' : 'Fighters'}.`,
+  });
+}
+
 function assertPreparedForTiers(now: readonly RoundPool[], ask: DrawAsk): void {
   const hasLower = now.some((pool) => pool.tier === 'lower');
-  const lowerUnseated = ask.tiered && ask.lower.length >= 2 && !hasLower;
+  const lowerUnseated = ask.tiered && holdsABout(ask.lower.length) && !hasLower;
   if (lowerUnseated || (!ask.tiered && hasLower)) {
     throw new ConflictException({
       code: 'round_tiers_not_prepared',
