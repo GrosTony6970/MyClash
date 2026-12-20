@@ -322,11 +322,11 @@ export const admin = {
     deleteStartedBout:
       'Un combat où cette personne combat ou arbitre a commencé ou est terminé : rien n’a été supprimé pour elle. Utilisez plutôt « Retirer » dans l’onglet du tournoi, si elle n’est pas déjà retirée ou disqualifiée : les résultats restent.',
     deleteStartedBoutEvent:
-      'Un combat où cette personne combat ou arbitre a commencé ou est terminé : rien n’a été supprimé pour elle. Utilisez plutôt « Retirer » dans l’onglet de chaque tournoi où elle combat, si elle n’est pas déjà retirée ou disqualifiée : les résultats restent.',
+      'Un combat où cette personne combat ou arbitre a commencé ou est terminé, ou un combat de son équipe est en cours : rien n’a été supprimé pour elle. Si c’est un combat de son équipe, supprimez-la une fois qu’il est terminé. Dans un tournoi où elle est inscrite à titre individuel, utilisez « Retirer » dans l’onglet du tournoi, si elle n’est pas déjà retirée ou disqualifiée : les résultats restent.',
     deleteMetBout:
-      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses autres combats non joués sont peut-être déjà supprimés. Utilisez plutôt « Retirer » dans l’onglet du tournoi : les résultats restent.',
+      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses autres combats non joués sont peut-être déjà supprimés. Utilisez plutôt « Retirer » dans l’onglet du tournoi, s’il n’est pas déjà retiré ou disqualifié : les résultats restent.',
     deleteMetBoutEvent:
-      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses places en équipe et ses autres combats non joués ont peut-être déjà disparu. Utilisez plutôt « Retirer » dans l’onglet de chacun de ses tournois : les résultats restent.',
+      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses places en équipe et ses autres combats non joués ont peut-être déjà disparu. Utilisez plutôt « Retirer » dans l’onglet de chaque tournoi où il est inscrit à titre individuel, s’il n’est pas déjà retiré ou disqualifié : les résultats restent.',
     noTournamentsYet: 'Aucun tournoi dans cet événement pour le moment.',
     waitingListHeader: "{name} — Liste d'attente ({count} / {max})",
     noOneWaiting: "Personne sur la liste d'attente.",

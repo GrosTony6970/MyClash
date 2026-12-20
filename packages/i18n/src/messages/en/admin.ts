@@ -316,17 +316,19 @@ export const admin = {
     personFoughtForTeam:
       'This Person was on a team when one of its bouts was played or due. A force delete keeps those bouts and removes her name.',
     // A bout had started when the delete was asked (`registration_has_started_bouts`): nothing of
-    // theirs is deleted. They may fight in it or referee it.
+    // theirs is deleted. They may fight in it or referee it. From the whole Event it may also be a
+    // running bout of their team: no Withdraw then, it would take the whole team out, and they can
+    // be deleted once that bout has ended (ruling 1107).
     deleteStartedBout:
       'A bout this person fights or referees in has started or ended, so nothing of theirs was deleted. Use “Withdraw” on the tournament’s tab instead, if they are not out already: the results stay.',
     deleteStartedBoutEvent:
-      'A bout this person fights or referees in has started or ended, so nothing of theirs was deleted. Use “Withdraw” on the tab of each tournament they fight in instead, if they are not out already: the results stay.',
+      'A bout this person fights or referees in has started or ended, or a bout of their team is running, so nothing of theirs was deleted. If it is their team’s bout, delete them once it has ended. In a tournament they entered on their own, use “Withdraw” on its tab, if they are not out already: the results stay.',
     // A bout met the delete half way (`registration_has_bouts`, ruling 1051). “Unassign from”
     // refuses a started bout, so the words say Withdraw.
     deleteMetBout:
-      'A bout of this fighter was made or started in the meantime, and their other unplayed bouts may be deleted already. Use “Withdraw” on the tournament’s tab instead: the results stay.',
+      'A bout of this fighter was made or started in the meantime, and their other unplayed bouts may be deleted already. Use “Withdraw” on the tournament’s tab instead, if they are not out already: the results stay.',
     deleteMetBoutEvent:
-      'A bout of this fighter was made or started in the meantime, and their team places and other unplayed bouts may be gone already. Use “Withdraw” on the tab of each of their tournaments instead: the results stay.',
+      'A bout of this fighter was made or started in the meantime, and their team places and other unplayed bouts may be gone already. Use “Withdraw” on the tab of each tournament they entered on their own instead, if they are not out already: the results stay.',
     noTournamentsYet: 'No tournaments in this event yet.',
     waitingListHeader: '{name} — Waiting list ({count} / {max})',
     noOneWaiting: 'No one on the waiting list.',

@@ -121,12 +121,12 @@ describe('the refusals of a Fighter’s delete, in the window', () => {
     [
       null,
       'en',
-      'A bout this person fights or referees in has started or ended, so nothing of theirs was deleted. Use “Withdraw” on the tab of each tournament they fight in instead, if they are not out already: the results stay.',
+      'A bout this person fights or referees in has started or ended, or a bout of their team is running, so nothing of theirs was deleted. If it is their team’s bout, delete them once it has ended. In a tournament they entered on their own, use “Withdraw” on its tab, if they are not out already: the results stay.',
     ],
     [
       null,
       'fr',
-      'Un combat où cette personne combat ou arbitre a commencé ou est terminé : rien n’a été supprimé pour elle. Utilisez plutôt « Retirer » dans l’onglet de chaque tournoi où elle combat, si elle n’est pas déjà retirée ou disqualifiée : les résultats restent.',
+      'Un combat où cette personne combat ou arbitre a commencé ou est terminé, ou un combat de son équipe est en cours : rien n’a été supprimé pour elle. Si c’est un combat de son équipe, supprimez-la une fois qu’il est terminé. Dans un tournoi où elle est inscrite à titre individuel, utilisez « Retirer » dans l’onglet du tournoi, si elle n’est pas déjà retirée ou disqualifiée : les résultats restent.',
     ],
   ] as const)(
     'says a bout started, never the sentence with an id (scope %s, %s)',
@@ -157,22 +157,22 @@ describe('the refusals of a Fighter’s delete, in the window', () => {
     [
       ...UNASSIGN,
       'en',
-      'A bout of this fighter was made or started in the meantime, and their other unplayed bouts may be deleted already. Use “Withdraw” on the tournament’s tab instead: the results stay.',
+      'A bout of this fighter was made or started in the meantime, and their other unplayed bouts may be deleted already. Use “Withdraw” on the tournament’s tab instead, if they are not out already: the results stay.',
     ],
     [
       ...UNASSIGN,
       'fr',
-      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses autres combats non joués sont peut-être déjà supprimés. Utilisez plutôt « Retirer » dans l’onglet du tournoi : les résultats restent.',
+      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses autres combats non joués sont peut-être déjà supprimés. Utilisez plutôt « Retirer » dans l’onglet du tournoi, s’il n’est pas déjà retiré ou disqualifié : les résultats restent.',
     ],
     [
       ...WHOLE_EVENT,
       'en',
-      'A bout of this fighter was made or started in the meantime, and their team places and other unplayed bouts may be gone already. Use “Withdraw” on the tab of each of their tournaments instead: the results stay.',
+      'A bout of this fighter was made or started in the meantime, and their team places and other unplayed bouts may be gone already. Use “Withdraw” on the tab of each tournament they entered on their own instead, if they are not out already: the results stay.',
     ],
     [
       ...WHOLE_EVENT,
       'fr',
-      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses places en équipe et ses autres combats non joués ont peut-être déjà disparu. Utilisez plutôt « Retirer » dans l’onglet de chacun de ses tournois : les résultats restent.',
+      'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses places en équipe et ses autres combats non joués ont peut-être déjà disparu. Utilisez plutôt « Retirer » dans l’onglet de chaque tournoi où il est inscrit à titre individuel, s’il n’est pas déjà retiré ou disqualifié : les résultats restent.',
     ],
   ] as const)(
     'says Withdraw when a bout met the delete (scope %s, %s, %s)',

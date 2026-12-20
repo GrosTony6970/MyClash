@@ -9,7 +9,9 @@ import { personInTeamMessage } from './person-in-team';
  *
  * Two codes have words of this window's own. `registration_has_started_bouts`: a bout they fight or
  * referee started after the window opened, and the delete's first check met it, before it deleted
- * anything (`assignments.service.ts`); the API's own sentence names the person by an id.
+ * anything (`assignments.service.ts`); the API's own sentence names the person by an id. The
+ * answer does not tell a bout of their own from a running bout of their team, so the whole Event's
+ * words say both.
  * `registration_has_bouts`: both force deletes take the unplayed bouts with them, so they answer it
  * only in a race, a bout made or started after their checks (`keyRefusal`, the API's
  * `registration-forfeits.ts`). The shared words send the organiser to "Unassign from", which is what
