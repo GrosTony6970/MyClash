@@ -13,8 +13,7 @@ export interface TeamsUnderCap {
 
 /**
  * The cap's count of "how many places are taken" (ruling 1366), for Add team and Bring back: an
- * out team frees its place, as a withdrawn Fighter does (`registrations.service.ts`,
- * `assertCapacityForCreate`). One read gives both the slugs a new team must avoid and the count.
+ * out team frees its place, as a withdrawn Fighter does (`registrations/places-left.ts`). One read gives both the slugs a new team must avoid and the count.
  * The Event overview counts its teams in its own batched read (`getTeamsOfTeamTournaments`,
  * `events.service.ts`), on the same rule: `out_status` null.
  */

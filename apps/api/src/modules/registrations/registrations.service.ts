@@ -23,6 +23,7 @@ import {
 } from './dto/registrations.dto';
 import { databaseFailed, isFailedRead, isUniqueViolation } from '../../common/database-failed';
 import { captureApiException } from '../../common/observability/sentry';
+import { placesOf } from './places-left';
 import { assertNotInForfeit, registrationHasBouts } from './registration-forfeits';
 
 /**
@@ -199,30 +200,10 @@ export class RegistrationsService {
   }
 
   private async assertCapacityForCreate(tournamentId: string): Promise<void> {
-    // A cap that cannot be read is not "no cap", nor a count "nobody entered".
-    const { data: tournament, error: capError } = await this.supabase.service
-      .from('tournaments')
-      .select('max_participants')
-      .eq('id', tournamentId)
-      .maybeSingle();
-    if (capError) throw databaseFailed('the read of tournaments', capError);
-    const max =
-      (tournament as { max_participants: number | null } | null)?.max_participants ?? null;
-    if (max == null) return;
-    const { data: countRows, error: countError } = await this.supabase.service
-      .from('registrations')
-      .select('id')
-      .eq('tournament_id', tournamentId)
-      .in('status', ['registered', 'checked_in']);
-    if (countError) throw databaseFailed('the read of registrations', countError);
-    const registeredCount = (countRows ?? []).length;
-    if (registeredCount >= max) {
-      throw new ConflictException({
-        reason: 'tournament_full',
-        registeredCount,
-        maxParticipants: max,
-      });
-    }
+    const places = await placesOf(this.supabase.service, tournamentId);
+    if (!places || places.left > 0) return;
+    const { registeredCount, maxParticipants } = places;
+    throw new ConflictException({ reason: 'tournament_full', registeredCount, maxParticipants });
   }
 
   /**
