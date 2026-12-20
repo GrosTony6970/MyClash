@@ -23,7 +23,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { databaseReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
-import { deleteInstructorPhotoFolder } from '../workshops/workshop-instructor-photo';
 import { redactAuditAbout, redactAuditPayloads } from './erasure-audit';
 import { eraseFightBookFlags, eraseFightBookRows } from './erasure-fightbook';
 import { erasePersonRows } from './erasure-person-rows';
@@ -48,9 +47,9 @@ import {
   nulls,
   pseudonymFor,
   slugFor,
-  WORKSHOP_INSTRUCTOR_NULLED,
   type RedactionCounts,
 } from './erasure-redaction';
+import { redactWorkshopLines } from './erasure-workshop-lines';
 
 export interface AnonymiseResult {
   counts: RedactionCounts;
@@ -131,7 +130,7 @@ export class ErasureService {
     const db = this.supabase.service;
     const { globalPersonIds, personIds, addresses } = reach;
     const aimed = await this.deleteRowsAimedAt(globalPersonIds);
-    const workshopLines = await this.redactWorkshopLines(globalPersonIds);
+    const workshopLines = await redactWorkshopLines(db, globalPersonIds);
     // Not in deleteRowsAimedAt: the anonymisation runs that list, and keeps these.
     const fightBook = addCounts(
       await eraseFightBookRows(db, globalPersonIds),
@@ -245,6 +244,7 @@ export class ErasureService {
    * already gone; its slug rotates so that a revert of the merge does not bring the name back.
    */
   async anonymiseGlobalPerson(globalPersonId: string): Promise<AnonymiseResult> {
+    const db = this.supabase.service;
     const counts: RedactionCounts = { global_persons: 0 };
     const pseudonym = pseudonymFor(globalPersonId);
 
@@ -252,7 +252,7 @@ export class ErasureService {
     // answer 410 Gone. Only its hash is kept — the slug embeds the name.
     // Returned rather than stashed on the instance: this is a singleton, and a
     // field would race between concurrent anonymisations.
-    const { data: existing, error } = await this.supabase.service
+    const { data: existing, error } = await db
       .from('global_persons')
       .select('slug, claimed_by_user_id')
       .eq('id', globalPersonId)
@@ -275,12 +275,12 @@ export class ErasureService {
         personIds.push(...written.rows);
       }
       globalPersonIds.push(...fresh);
-      const reached = await withMergedAway(this.supabase.service, globalPersonIds);
+      const reached = await withMergedAway(db, globalPersonIds);
       fresh = reached.filter((id) => !globalPersonIds.includes(id));
     }
     counts['persons'] = personIds.length;
-    Object.assign(counts, await erasePersonRows(this.supabase.service, personIds));
-    counts['workshop_instructors'] = await this.redactWorkshopLines(globalPersonIds, pseudonym);
+    Object.assign(counts, await erasePersonRows(db, personIds));
+    counts['workshop_instructors'] = await redactWorkshopLines(db, globalPersonIds, pseudonym);
     Object.assign(counts, await this.deleteRowsAimedAt(globalPersonIds));
     // Her personal-space photos carry the old name (ruling 462). The account link survives the
     // update above, so they are still found by it.
@@ -289,7 +289,7 @@ export class ErasureService {
       counts['event_photos'] = await this.deleteWhere('event_photos', 'uploader_user_id', account);
     // The account stays in use: what it only wrote is about other people (ruling 1268).
     const subject = { uid: account ?? null, scrubAsActor: false, globalPersonIds, personIds };
-    Object.assign(counts, await redactAuditPayloads(this.supabase.service, subject));
+    Object.assign(counts, await redactAuditPayloads(db, subject));
 
     return { counts, previousSlugHash: previousSlug ? hashSlug(previousSlug) : null };
   }
@@ -327,35 +327,6 @@ export class ErasureService {
       .limit(1);
     if (error) return false;
     return (data ?? []).length > 0;
-  }
-
-  /**
-   * What a Workshop says about the person, over their profile (rulings 556, 560): a bio, a club
-   * line and a photo written for one Workshop, the photo's files included. Found by the profile
-   * ids (a retry finds the same lines: they stay), so `redactSubject` runs
-   * it before the profile update clears the column those ids come from: a failure stays
-   * retryable. `rename` (an anonymisation's pseudonym) replaces the name the lines show on the
-   * public Workshop pages, in the same write (578); an account's deletion keeps the name.
-   */
-  private async redactWorkshopLines(globalPersonIds: string[], rename?: string): Promise<number> {
-    if (globalPersonIds.length === 0) return 0;
-    // The columns first, then the files: a photo uploaded between the two may set its link again,
-    // but its file goes with the folder, so no photo of the person survives. A storage failure
-    // throws; the lines stay, found again by a retry.
-    const { data, error } = await this.supabase.service
-      .from('workshop_instructors')
-      .update({
-        ...nulls(WORKSHOP_INSTRUCTOR_NULLED),
-        ...(rename ? { display_name: rename } : {}),
-      })
-      .in('global_person_id', globalPersonIds)
-      .select('id');
-    if (error) throw new Error(`redact workshop_instructors: ${error.message}`);
-    const lines = (data ?? []) as { id: string }[];
-    for (const { id } of lines) {
-      await deleteInstructorPhotoFolder(this.supabase.service.storage, id);
-    }
-    return lines.length;
   }
 
   // ── Supabase helpers ────────────────────────────────────────────────────────
