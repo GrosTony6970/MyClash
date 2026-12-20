@@ -73,7 +73,7 @@ function makeService(boutsThatGo: string[], matches: TableSeed = BOUTS) {
 type Door = (service: AssignmentsService) => Promise<void>;
 const DOORS: Array<[string, Door]> = [
   ['a person', (service) => service.forceDeletePersonInEvent('person-1', 'event-1')],
-  ['one registration', (service) => service.forceDeleteRegistration('reg-1')],
+  ['one registration', async (service) => void (await service.forceDeleteRegistration('reg-1'))],
 ];
 
 describe("force-deleting a Fighter: the referees' alerts of their Pools follow (ruling 221)", () => {

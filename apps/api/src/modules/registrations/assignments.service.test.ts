@@ -395,7 +395,7 @@ describe('AssignmentsService.forceDeleteRegistration', () => {
       return awaitableChain({ data: null, error: null });
     });
 
-    await expect(service.forceDeleteRegistration('reg-1')).resolves.toBeUndefined();
+    await expect(service.forceDeleteRegistration('reg-1')).resolves.toEqual(['m-scheduled']);
   });
 
   it('throws ConflictException with blockingMatches when the registration has a completed match', async () => {
@@ -445,11 +445,20 @@ describe('AssignmentsService.forceDeleteRegistration', () => {
       return awaitableChain({ data: null, error: null });
     });
 
-    await expect(service.forceDeleteRegistration('reg-1')).rejects.toMatchObject({
-      response: expect.objectContaining({
-        message: expect.stringContaining('completed'),
-      }),
-    });
+    // The page reads the message and the bouts; Claude reads the code.
+    const refusal = {
+      code: 'registration_has_started_bouts',
+      message:
+        'Cannot force-delete registration reg-1: blocking matches in status L1-PA-M5 (completed).',
+      blockingMatches: [
+        { matchId: 'm-done', label: 'L1-PA-M5', status: 'completed', reason: 'fighter' },
+      ],
+    };
+    for (const options of [undefined, { checkOnly: true }]) {
+      const refused = service.forceDeleteRegistration('reg-1', options);
+      await expect(refused).rejects.toMatchObject({ status: 409 });
+      await expect(refused).rejects.toHaveProperty('response', refusal);
+    }
   });
 });
 

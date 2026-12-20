@@ -1867,7 +1867,9 @@ the results, so only a withdrawal is left. Asked first, so the bouts' sentence n
 door that refuses her too. Otherwise a bout that names her on either side gives
 `registration_has_bouts`, which names the two ways out: "Unassign from"
 (`POST registrations/:id/force-delete`), which deletes the unplayed bouts and refuses while a
-played one stands, or a withdrawal. A bout or a forfeit made between that read and the delete fails
+played one stands (409 `registration_has_started_bouts`, with the bouts in `blockingMatches`), or a
+withdrawal. `forceDeleteRegistration(id, { checkOnly: true })` asks every check of that door, writes
+nothing and answers the bouts it would delete. A bout or a forfeit made between that read and the delete fails
 the delete on its key (0237, 23503), and the answer is `registration_has_bouts`. "Unassign from"
 asks the same forfeit read (`registrations/registration-forfeits.ts`, its one owner) before it
 deletes anything, and refuses with `registration_in_forfeit`. A 23503 at its own last delete is a

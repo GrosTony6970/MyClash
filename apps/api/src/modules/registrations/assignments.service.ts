@@ -425,8 +425,32 @@ export class AssignmentsService {
    * forfeit's key refused the last delete, after the bouts were gone. A forfeit or a bout made
    * since that read meets a key at the last delete: its own 409 (`keyRefusal`), never the
    * database's generic refusal.
+   *
+   * The ids of the unplayed bouts it deleted. With `checkOnly` it asks every check and writes
+   * nothing: the ids are of the bouts it would delete. Claude says them before anybody answers.
    */
-  async forceDeleteRegistration(registrationId: string): Promise<void> {
+  async forceDeleteRegistration(
+    registrationId: string,
+    { checkOnly = false }: { checkOnly?: boolean } = {},
+  ): Promise<string[]> {
+    const { reg, unplayedMatchIds } = await this.checkForceDelete(registrationId);
+    if (checkOnly) return unplayedMatchIds;
+    await this.deleteUnplayedBouts(unplayedMatchIds);
+
+    const { error } = await this.supabase.service
+      .from('registrations')
+      .delete()
+      .eq('id', registrationId);
+    if (error?.code === FOREIGN_KEY_VIOLATION) {
+      throw await keyRefusal(this.supabase.service, [registrationId]);
+    }
+    if (error) throw databaseFailed('the write of registrations', error);
+    await closeWaitlistGap(this.supabase.service, reg.tournament_id, reg.waitlist_position);
+    return unplayedMatchIds;
+  }
+
+  /** Every check of `forceDeleteRegistration`, with no write: the entry, and the bouts that go. */
+  private async checkForceDelete(registrationId: string) {
     await assertNotInForfeit(this.supabase.service, registrationId);
     const { data: reg, error: regErr } = await this.supabase.service
       .from('registrations')
@@ -448,6 +472,7 @@ export class AssignmentsService {
     const report = await this.getEventAssignments(eventId, r.person_id, r.tournament_id);
     if (report.hasBlockingMatch) {
       throw new ConflictException({
+        code: 'registration_has_started_bouts',
         message: `Cannot force-delete registration ${registrationId}: blocking matches in status ${report.blockingMatches
           .map((m) => `${m.label || m.matchId} (${m.status})`)
           .join(', ')}.`,
@@ -463,17 +488,7 @@ export class AssignmentsService {
       .filter(Boolean) as string[];
     // Its bouts take their crews with them (0179): the same wait for an unlock.
     await this.assertNoLockedDutyGoes(eventId, 0, unplayedMatchIds);
-    await this.deleteUnplayedBouts(unplayedMatchIds);
-
-    const { error: delRegErr } = await this.supabase.service
-      .from('registrations')
-      .delete()
-      .eq('id', registrationId);
-    if (delRegErr?.code === FOREIGN_KEY_VIOLATION) {
-      throw await keyRefusal(this.supabase.service, [registrationId]);
-    }
-    if (delRegErr) throw databaseFailed('the write of registrations', delRegErr);
-    await closeWaitlistGap(this.supabase.service, r.tournament_id, r.waitlist_position);
+    return { reg: r, unplayedMatchIds };
   }
 
   /**
