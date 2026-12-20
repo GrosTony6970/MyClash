@@ -5043,9 +5043,11 @@ Tournament and round.
   bouts in one transaction, or nothing. Pools, pistes, times and referees stay. With nothing
   prepared it prepares first; a field that changed since adds or removes seats and bouts, the last
   Pools first, and never makes a Pool of one: a field smaller than the Pools prepared fills fewer
-  of them, so every Fighter who goes on has a seat. A draw that would leave no Pool at all (no level
-  with 2) is refused before any write (`draw_leaves_no_pool`): a round with no bout is never over, so
-  the step after it would never open. The new Pools are made **balanced** (the ranking snaked over the Pools) or **by
+  of them, so every Fighter who goes on has a seat, but one alone in the Lower level: she keeps her
+  place and has no Pool. A draw that would leave the round, or its Upper level, without a Pool is
+  refused before any write (`draw_leaves_no_pool`): a round with no bout is never over, so the step
+  after it would never open, and a Fighter alone in the Upper level would be out with no word of it.
+  The new Pools are made **balanced** (the ranking snaked over the Pools) or **by
   strength** (filled from the top), then Fighters are swapped to part clubs and pairs that already
   met (`drawRound`, `packages/rules/src/scheduling/round-draw.ts`: `localSearch` with a cost for a
   pair that met and for a Fighter away from her home row, then every swap that still lowers the

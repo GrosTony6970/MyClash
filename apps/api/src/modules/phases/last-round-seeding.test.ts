@@ -227,6 +227,17 @@ describe('the bracket after a round with levels', () => {
     expect(openPool({ way: 'common' }, 'pool-6')).toBe('not_finished');
   });
 
+  it('places only, and no Upper Pool is left: no pool data, not a bracket filled with nobody', () => {
+    const withoutUpper = (back: object) => {
+      const after = tieredAfter(back);
+      return lastRoundGate({ ...after, byPool: after.byPool.filter((p) => p.tier === 'lower') });
+    };
+    expect(withoutUpper({ way: 'places' })).toBe('no_pool_data');
+    // Seats and one common table take the Lower Fighters: their Pools are enough.
+    expect(withoutUpper({ way: 'seats', seats: 2 })).toBe('ready');
+    expect(withoutUpper({ way: 'common' })).toBe('ready');
+  });
+
   it('refuses seats that fill the bracket, and seats seeded by Pool place (400, by code)', () => {
     const codeOf = (
       back: object,

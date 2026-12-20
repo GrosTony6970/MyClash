@@ -162,17 +162,9 @@ export class DrawRoundService {
     if (discard > 0) await assertOwnerDiscards(this.orgs, organizationId, userId);
     const at = { tournamentId, round, format, kind };
     const { field, after } = await this.field(at, dto.tiePicks);
-    assertLeavesAPool(field, round, kind);
-    return {
-      phases,
-      phase,
-      kind,
-      seen,
-      discard,
-      tiered: roundHasTiers(format, round),
-      field,
-      after,
-    };
+    const tiered = roundHasTiers(format, round);
+    assertLeavesAPool({ tiered, upper: field.upper }, round, kind);
+    return { phases, phase, kind, seen, discard, tiered, field, after };
   }
 
   /**

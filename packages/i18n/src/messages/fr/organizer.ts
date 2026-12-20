@@ -3944,7 +3944,7 @@ export const organizer = {
         round_tiers_not_prepared:
           'Les niveaux de ce tour ont changé depuis sa préparation : préparez le tour à nouveau, puis tirez-le.',
         draw_leaves_no_pool:
-          "Ce tour n'aurait aucune poule : il faut être au moins 2 dans une poule. Vérifiez qui est encore en lice, et combien passent dans la formule.",
+          "Ce tour, ou son niveau supérieur, n'aurait aucune poule : il faut être au moins 2 dans une poule. Vérifiez qui est encore en lice, et combien passent dans la formule.",
         round_has_tiers:
           "Ce tour a des niveaux : préparez-le à nouveau avec un autre nombre de poules au lieu d'en ajouter une.",
       },

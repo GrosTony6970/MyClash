@@ -35,15 +35,16 @@ const ranked = (ids: readonly string[]): RankedEntrant[] =>
 /**
  * Whether the last round can seed: missing or not drawn is "not finished", as open Pools are. With
  * levels and places only, the bracket takes nobody from the Lower Pools, so it waits for the Upper
- * Pools alone (ruling 62); seats and one common table wait for every Pool.
+ * Pools alone (ruling 62); seats and one common table wait for every Pool. No Pool to seed from is
+ * "no pool data", never "every Pool is done": a last round left without an Upper Pool would fill the
+ * bracket with nobody.
  */
 export function lastRoundGate(after: RankingAfter): 'ready' | 'no_pool_data' | 'not_finished' {
   const phase = phaseOfRound(after.phases, after.round);
   if (!phase || !isDrawn(phase)) return 'not_finished';
-  if (after.byPool.length === 0) return 'no_pool_data';
-  return seedingPools(after).every((pool) => pool.status === 'completed')
-    ? 'ready'
-    : 'not_finished';
+  const pools = seedingPools(after);
+  if (pools.length === 0) return 'no_pool_data';
+  return pools.every((pool) => pool.status === 'completed') ? 'ready' : 'not_finished';
 }
 
 /** The last round's Pools the bracket seeds from: after places only, its Upper Pools alone. */

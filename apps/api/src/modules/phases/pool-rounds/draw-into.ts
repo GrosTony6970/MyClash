@@ -1,7 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import { drawRound, roundPoolSizes } from '@myclash/rules/scheduling';
-import type { StepField } from '@myclash/rules/results';
 import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import type { EntrantKind } from '../../events/tournament-kind';
 import {
@@ -130,19 +129,22 @@ function drawTier(
 }
 
 /**
- * Refused 409 `draw_leaves_no_pool`: no level of the field fills a Pool, so the round would be drawn
- * with no bout and never be over, and the step after it would never open. A level of 0 or 1 beside
- * one that fills a Pool is drawn. Asked before any write, the preparing a draw does first included.
+ * Refused 409 `draw_leaves_no_pool`: the round, or its Upper level, would have no Pool. A round with
+ * no bout is never over, and the step after it would never open. A Fighter alone in the Upper level
+ * would be out with no word of it: after "places only" the step after takes the Upper Pools' Fighters
+ * alone. A Lower level of 0 or 1 is drawn. Asked before any write, the preparing a draw does first
+ * included.
  */
 export function assertLeavesAPool(
-  field: Pick<StepField, 'upper' | 'lower'>,
+  field: { tiered: boolean; upper: readonly unknown[] },
   round: PoolRound,
   kind: EntrantKind,
 ): void {
-  if (holdsABout(field.upper.length) || holdsABout(field.lower.length)) return;
+  if (holdsABout(field.upper.length)) return;
+  const what = field.tiered ? `The Upper level of pool round ${round}` : `Pool round ${round}`;
   throw new ConflictException({
     code: 'draw_leaves_no_pool',
-    message: `Pool round ${round} would have no Pool: a Pool needs at least 2 ${kind === 'team' ? 'teams' : 'Fighters'}.`,
+    message: `${what} would have no Pool: a Pool needs at least 2 ${kind === 'team' ? 'teams' : 'Fighters'}.`,
   });
 }
 
