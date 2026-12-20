@@ -21,11 +21,16 @@ import {
   REGISTRATION_STATUS_TRANSITIONS,
   type CreateRegistrationDto,
 } from './dto/registrations.dto';
-import { databaseFailed, isFailedRead, isUniqueViolation } from '../../common/database-failed';
+import {
+  databaseFailed,
+  isFailedRead,
+  isUniqueViolation,
+  reportDatabaseFault,
+} from '../../common/database-failed';
 import { captureApiException } from '../../common/observability/sentry';
 import { placesOf } from './places-left';
 import { assertNotInForfeit, registrationHasBouts } from './registration-forfeits';
-import { closeWaitlistGap } from './waitlist-gap';
+import { closeWaitlistGap, WAITLIST_GAP_DOOR, writeWaitlistOrder } from './waitlist-gap';
 
 /**
  * A written registration row plus the identity notice for THIS write. The row
@@ -383,19 +388,23 @@ export class RegistrationsService {
   /**
    * Slice 3a: flip position 1 to registered and shift positions 2..N up by
    * one. No-op when the waitlist is empty, or when another promote seated
-   * position 1 first (it closed the queue itself).
+   * position 1 first (it closed the queue itself). The withdrawal is done: a queue
+   * that cannot be read is reported, never thrown, and nobody is seated.
    */
   private async autoPromoteFirstWaitlist(
     tournamentId: string,
     userId: string | undefined,
   ): Promise<void> {
-    const { data: rows } = await this.supabase.service
+    const { data: rows, error: readError } = await this.supabase.service
       .from('registrations')
       .select('id, tournament_id, entry_status, waitlist_position')
       .eq('tournament_id', tournamentId)
       .eq('status', 'waitlist')
       .order('waitlist_position', { ascending: true })
       .limit(1);
+    if (readError) {
+      return reportDatabaseFault('the read of registrations', readError, WAITLIST_GAP_DOOR);
+    }
     const first = ((rows ?? []) as EntryRow[])[0];
     if (!first) return;
     try {
@@ -437,16 +446,18 @@ export class RegistrationsService {
 
   /**
    * Slice 3c: bulk reorder. Validates every id belongs to this tournament's
-   * waitlist, then rewrites positions 1..N in the supplied order via a
-   * two-pass write to dodge the partial unique-index collision.
+   * waitlist, then rewrites positions 1..N in the supplied order
+   * (`writeWaitlistOrder`).
    */
   async reorderWaitlist(tournamentId: string, orderedRegistrationIds: string[]) {
-    const { data: rows } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('registrations')
-      .select('id')
+      .select('id, waitlist_position')
       .eq('tournament_id', tournamentId)
       .eq('status', 'waitlist');
-    const validIds = new Set(((rows ?? []) as Array<{ id: string }>).map((r) => r.id));
+    if (error) throw databaseFailed('the read of registrations', error);
+    const queue = (data ?? []) as Array<{ id: string; waitlist_position: number }>;
+    const validIds = new Set(queue.map((r) => r.id));
     for (const id of orderedRegistrationIds) {
       if (!validIds.has(id)) {
         throw new BadRequestException(
@@ -454,25 +465,14 @@ export class RegistrationsService {
         );
       }
     }
-    if (orderedRegistrationIds.length !== validIds.size) {
+    const once = new Set(orderedRegistrationIds).size === orderedRegistrationIds.length;
+    if (!once || orderedRegistrationIds.length !== validIds.size) {
       throw new BadRequestException(
         `Reorder payload must list every waitlist entry exactly once (got ${orderedRegistrationIds.length}, expected ${validIds.size})`,
       );
     }
-    // Pass 1: move every row to a negative slot to break the unique index
-    // before reassigning the new positive positions.
-    for (let i = 0; i < orderedRegistrationIds.length; i++) {
-      await this.supabase.service
-        .from('registrations')
-        .update({ waitlist_position: -(i + 1) })
-        .eq('id', orderedRegistrationIds[i]);
-    }
-    for (let i = 0; i < orderedRegistrationIds.length; i++) {
-      await this.supabase.service
-        .from('registrations')
-        .update({ waitlist_position: i + 1 })
-        .eq('id', orderedRegistrationIds[i]);
-    }
+    const highest = Math.max(0, ...queue.map((r) => r.waitlist_position));
+    await writeWaitlistOrder(this.supabase.service, orderedRegistrationIds, highest);
   }
 
   // ── Delete ───────────────────────────────────────────────────────────────────
@@ -488,11 +488,13 @@ export class RegistrationsService {
     await this.assertNoBoutsOrForfeits(registrationId);
 
     // Slice 3d: the place it leaves on the waiting list, read before it goes.
-    const { data: existing } = await this.supabase.service
+    // Unread, the delete goes on and the place stays empty: reported, as the gap's own faults are.
+    const { data: existing, error: readError } = await this.supabase.service
       .from('registrations')
       .select('tournament_id, waitlist_position')
       .eq('id', registrationId)
       .maybeSingle();
+    if (readError) reportDatabaseFault('the read of registrations', readError, WAITLIST_GAP_DOOR);
 
     const { error } = await this.supabase.service
       .from('registrations')

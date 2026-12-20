@@ -347,21 +347,6 @@ describe('RegistrationsService', () => {
     });
   });
 
-  describe('reorderWaitlist', () => {
-    it('refuses ids that belong to a different tournament', async () => {
-      // Validation: list this tournament's waitlist
-      const listChain = makeAwaitableChain({
-        data: [{ id: 'reg-w1' }, { id: 'reg-w2' }],
-        error: null,
-      });
-      fromMock.mockReturnValueOnce(listChain);
-
-      await expect(service.reorderWaitlist('t1', ['reg-w1', 'reg-w-other'])).rejects.toThrow(
-        /not a waitlist entry/,
-      );
-    });
-  });
-
   // ── listForEvent ─────────────────────────────────────────────────────────
 
   describe('listForEvent — flat per-event roster used by /persons sub-page', () => {

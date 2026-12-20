@@ -14,6 +14,7 @@ import {
   writesTo,
   type SupabaseRow,
 } from '../../common/testing/supabase-chain';
+import { fighterStatusDouble } from '../matches/fighter-status.fixtures';
 import { AssignmentsService } from './assignments.service';
 import { RegistrationsService } from './registrations.service';
 import { closeWaitlistGap } from './waitlist-gap';
@@ -67,6 +68,10 @@ describe('the gap somebody leaves', () => {
 
     expect(moves(db)).toEqual(BEHIND_THE_SECOND);
     expect(selectsFor(db.from, 'registrations')).toEqual(['id, waitlist_position']);
+    expect(filtersFor(db.from, 'registrations', 'eq').slice(0, 2)).toEqual([
+      ['tournament_id', 't-1'],
+      ['status', 'waitlist'],
+    ]);
     expect(filtersFor(db.from, 'registrations', 'gt')).toEqual([['waitlist_position', 2]]);
     expect(filtersFor(db.from, 'registrations', 'order')).toEqual([
       ['waitlist_position', { ascending: true }],
@@ -100,8 +105,9 @@ describe('the gap somebody leaves', () => {
   );
 });
 
+const none = {} as never;
+
 describe('both doors that take one person out of a Tournament close it', () => {
-  const none = {} as never;
   function forceDoor(db: ReturnType<typeof world>) {
     const service = new AssignmentsService(db as never, { refreshPools: vi.fn() } as never);
     vi.spyOn(service, 'getEventAssignments').mockResolvedValue({
@@ -139,6 +145,71 @@ describe('both doors that take one person out of a Tournament close it', () => {
     await takeOut(registered, 'r-in');
     expect(moves(registered)).toEqual([]);
   });
+
+  // Unread, their place is unknown: they leave all the same, and the gap is not a secret.
+  it('the delete, when their place cannot be read: they are out, and it is reported', async () => {
+    quietFailedCalls();
+    const db = world();
+    const columns = 'tournament_id, waitlist_position';
+    const asked = failCall(db.from, { table: 'registrations', verb: 'select', columns });
+    await new RegistrationsService(db as never, none, none, none).delete('r-2');
+
+    expect(asked()).toBe(true);
+    expect(writesTo(db, 'registrations').map((write) => write.op)).toEqual(['delete']);
+    expect(captureApiException).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: lostOf('the read of registrations') }),
+      { door: 'registrations/waitlist-gap' },
+    );
+  });
+});
+
+describe('both doors that seat somebody from it close it', () => {
+  const hand = (row: SupabaseRow): SupabaseRow => ({ ...row, entry_status: row['status'] });
+  const READ = 'id, tournament_id, entry_status, waitlist_position';
+  function doors() {
+    const db = mockSupabase({ registrations: { rows: QUEUE.map(hand) } });
+    const guard = { assertTournamentResultsOpen: vi.fn() };
+    const status = fighterStatusDouble(undefined, () => db.writes);
+    const service = new RegistrationsService(db as never, {} as never, status, guard as never);
+    return { db, service, status };
+  }
+  /** The bib of whoever is seated is no move (registrations.next-bib.test.ts). */
+  const places = (db: ReturnType<typeof world>) =>
+    moves(db).filter(([, row]) => 'waitlist_position' in (row as object));
+
+  it('a promote of the second: those behind it move up, the first stays', async () => {
+    const { db, service } = doors();
+    await service.promoteFromWaitlist('r-2', true, 'org-1');
+    expect(places(db)).toEqual(BEHIND_THE_SECOND);
+  });
+
+  it('a withdrawal: the first is seated, and everybody else moves up', async () => {
+    const { db, service, status } = doors();
+    await service.updateStatus('r-in', 'withdrawn', 'org-1');
+    expect(status.calls.map(({ input }) => input.registrationId)).toEqual(['r-in', 'r-1']);
+    expect(places(db)).toEqual([to('r-2', 1), to('r-3', 2), to('r-4', 3)]);
+  });
+
+  it('a withdrawal whose queue cannot be read: it stands, nobody is seated, and it is reported', async () => {
+    quietFailedCalls();
+    const { db, service, status } = doors();
+    // The first read of these columns is the withdrawn entry itself.
+    const asked = failCall(db.from, {
+      table: 'registrations',
+      verb: 'select',
+      columns: READ,
+      nth: 2,
+    });
+    await service.updateStatus('r-in', 'withdrawn', 'org-1');
+
+    expect(asked()).toBe(true);
+    expect(status.calls.map(({ input }) => input.registrationId)).toEqual(['r-in']);
+    expect(db.writes).toEqual([]);
+    expect(captureApiException).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: lostOf('the read of registrations') }),
+      { door: 'registrations/waitlist-gap' },
+    );
+  });
 });
 
 describe('the delete of a person from the whole Event', () => {
@@ -172,6 +243,7 @@ describe('the delete of a person from the whole Event', () => {
       'id, tournament_id, waitlist_position, tournaments!inner(id, name, event_id)',
       'id, waitlist_position',
     ]);
+    expect(filtersFor(db.from, 'registrations', 'eq')).toContainEqual(['tournament_id', 't-1']);
     expect(filtersFor(db.from, 'registrations', 'gt')).toEqual([['waitlist_position', 2]]);
     expect(moves(db as never)).toEqual([to('r-3', 2)]);
   });

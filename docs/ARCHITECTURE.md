@@ -1857,6 +1857,10 @@ The waiting list has no gap: when somebody leaves it (a promote, the plain delet
 the person's delete from the whole Event), everybody behind moves up by one (`closeWaitlistGap`,
 `registrations/waitlist-gap.ts`, the one owner). The next place is the highest plus one, so a gap made
 a list with a maximum read as full too early. A delete seats nobody; only a withdrawal and a promote do.
+The organiser's own order (`PATCH tournaments/:id/waitlist/reorder`) has the same owner
+(`writeWaitlistOrder`): everybody goes to free places above the highest, then to 1..N, because the
+database refuses a place below 1 and a place taken twice (0078). A write that fails stops it and is
+answered; everybody is still on the list, and the same reorder sent again repairs it.
 
 A Registration leaves its Tournament by a withdrawal, which keeps its bouts, or by a delete. The
 plain delete (`DELETE registrations/:id`, unticking a Tournament on the person's card) refuses a
