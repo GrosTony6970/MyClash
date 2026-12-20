@@ -146,8 +146,8 @@ export function WaitingListPanel({
     if (!r.ok) {
       const message = failureMessage(r, translate, translate('admin.common.reorderFailed'));
       if (message) toast.error(message);
-      return;
     }
+    // A refused reorder too: the server writes the places one by one, and may have stopped half-way.
     onChange();
   }
 
