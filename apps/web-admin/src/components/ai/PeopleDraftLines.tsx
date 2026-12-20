@@ -6,11 +6,12 @@ import { useI18n, type Translator } from '@myclash/next-i18n/client';
 type AddPeople = Extract<ReadableDraftAction, { kind: 'add_people' }>;
 type Named = { name?: string };
 
-/** "Jean Martin, Léa Roux"; a name the API does not show (it held an id) is said to be hidden. */
+/**
+ * "Jean Martin, Léa Roux"; a name the API does not show (it held an id) is said to be hidden. Two
+ * people of one name are named twice: they are two.
+ */
 const namesOf = (people: readonly Named[], t: Translator) =>
-  [
-    ...new Set(people.map(({ name }) => name ?? t('organizer.aiAssistant.readable.personNoName'))),
-  ].join(', ');
+  people.map(({ name }) => name ?? t('organizer.aiAssistant.readable.personNoName')).join(', ');
 
 /** One line when the list names somebody, none otherwise. */
 const line = (key: string, people: readonly Named[], t: Translator) =>
@@ -45,6 +46,16 @@ function newClubLines(clubs: ReadonlyArray<Named & { like?: string }>, t: Transl
   ];
 }
 
+/** "ACL is Amicale du Club Test": the known clubs the list names by their abbreviation. */
+function knownClubLines(clubs: AddPeople['knownClubs'], t: Translator): string[] {
+  if (clubs.length === 0) return [];
+  const hidden = t('organizer.aiAssistant.readable.clubNoName');
+  const words = clubs.map(({ name, is }) =>
+    t('organizer.aiAssistant.readable.clubIs', { club: name ?? hidden, known: is ?? hidden }),
+  );
+  return [t('organizer.aiAssistant.readable.knownClubs', { clubs: words.join(', ') })];
+}
+
 /** A person of the draft: their name, then their club and HEMA Ratings number in brackets. */
 function personWords(person: AddPeople['people'][number], t: Translator): string {
   const { club, hemaRatingsId } = person;
@@ -64,11 +75,11 @@ const counted = (n: number, t: Translator, words: { one: string; many: string })
 
 /**
  * Claude's draft of people added to the Event (slice S6, ruling 1061): everybody it adds by name,
- * then how many have an address, who is left out and why, and the clubs it makes. Never an address:
- * the API does not answer one.
+ * then how many have an address, who may be there already, who is left out and why, the clubs it
+ * makes and the ones it knows by their abbreviation. Never an address: the API does not answer one.
  */
 export function NewPeopleLines({ action, t }: { action: AddPeople; t: Translator }) {
-  const { people, skipped, newClubs } = action;
+  const { people, skipped, newClubs, knownClubs } = action;
   const withEmail = people.filter((person) => person.hasEmail).length;
   const sameName = people.filter((person) => person.sameName);
   const details = [
@@ -78,6 +89,7 @@ export function NewPeopleLines({ action, t }: { action: AddPeople; t: Translator
     ...line('organizer.aiAssistant.readable.peopleSameName', sameName, t),
     ...skipLines(skipped, t),
     ...newClubLines(newClubs, t),
+    ...knownClubLines(knownClubs, t),
   ];
   return (
     <>

@@ -86,14 +86,18 @@ export function registerPeopleDrafts(
         '`givenName` and a `familyName`, and when known a `club`, a `hemaRatingsId` and an ' +
         '`email`. It puts nobody in a Tournament. Pass an email only when the person you talk to ' +
         'gave it to you, in `email` and nowhere else, and never repeat one. On yes, the address ' +
-        "goes on the Event's roster. The draft's copy is wiped at the answer, or within two days " +
+        "goes on the Event's roster, and for somebody new to MyClash on their Fighter profile. " +
+        "The draft's copy is wiped at the answer, or within two days " +
         'without one; MyClash never shows an address back (`hasEmail` says there is one). ' +
         'Somebody already on the Event, or given twice, is skipped: matched by email when the ' +
         'list gives one, else by name. A club is the one of that name or exact abbreviation; any ' +
-        'other name makes a new club. Tell the person who is skipped (`skipped`), who has the ' +
-        'name of somebody else on the Event (`sameName`: both stay), and each new club with the ' +
-        'known one it looks like (`newClubs`): if they meant the known one, draft again with its ' +
-        'name. A longer list goes in several drafts, each applied before the next.' +
+        'other name makes a new club, and one with no letter or digit ("-") is none. Tell the ' +
+        'person who is skipped (`skipped`), each new club with the known one it looks like ' +
+        '(`newClubs`: if they meant the known one, draft again with its name), and which club each ' +
+        'abbreviation is (`knownClubs`). `sameName` marks a person whose name somebody on the ' +
+        'Event, or earlier in the list, has already: it may be the same person, who would then be ' +
+        'added twice. Ask about each of them before you take a yes, and draft again without the ' +
+        'ones who are. A longer list goes in several drafts, each applied before the next.' +
         DRAFT_NEXT,
       inputSchema: {
         event: slug,

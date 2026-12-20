@@ -1,8 +1,8 @@
 /**
  * people-add-action.ts — `add_people`, Claude's draft that adds a list of people to the Event (slice
  * S6; rulings 1049, 1050, 1053, 1061). Marie pastes 24 fighters into Claude, some with an address.
- * The draft stores who would be added, who is skipped and why, and the new clubs, as previewed then
- * (`people-preview.ts`). The addresses are in the action only in memory: the save takes them out
+ * The draft stores who would be added, who is skipped and why, and the clubs to say, as previewed
+ * then (`people-preview.ts`). The addresses are in the action only in memory: the save takes them out
  * (`draft-emails.ts`) and Apply gets them back. Its entry is plugged into `ROW_KINDS`.
  *
  * Nothing but the Event gone makes the draft misfit: somebody added by hand since is skipped at
@@ -54,8 +54,9 @@ export function addPeopleAction({
   people,
   skipped = [],
   newClubs = [],
+  knownClubs = [],
 }: { people: readonly PersonPreviewed[] } & Partial<PeoplePreview>): Action {
-  return { kind: 'add_people', people: people.map(personEntry), skipped, newClubs };
+  return { kind: 'add_people', people: people.map(personEntry), skipped, newClubs, knownClubs };
 }
 
 /** The people a checked `add_people` action adds, each with their address when they have one. */
@@ -146,6 +147,10 @@ export function readableAddPeople(action: Action): ReadableDraftAction {
     newClubs: recordsIn(action['newClubs']).map((club) => ({
       name: plainText(club['name']),
       like: plainText(club['like']),
+    })),
+    knownClubs: recordsIn(action['knownClubs']).map((club) => ({
+      name: plainText(club['name']),
+      is: plainText(club['is']),
     })),
   };
 }

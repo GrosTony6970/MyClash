@@ -20,6 +20,15 @@ export interface ClubLook {
 }
 
 /**
+ * The Club a list writes for a person, or none. A text with no letter and no digit names none: a
+ * sheet writes "-" for "no club".
+ */
+export function clubOrNone(written: string | undefined): string | undefined {
+  const club = written?.trim();
+  return club && /[\p{L}\p{N}]/u.test(club) ? club : undefined;
+}
+
+/**
  * The Club of that SAME name (ruling 1329). The same name is the name trimmed, its inner white
  * space one space, without case or accents (`clubNameKey`, rulings 1329, 1330); a look-alike is
  * another Club, so "Lille AMHE" is never "Lyon AMHE". A Club whose abbreviation is exactly the

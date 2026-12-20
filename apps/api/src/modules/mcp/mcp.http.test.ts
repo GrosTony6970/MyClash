@@ -103,6 +103,21 @@ describe('the MCP door, over HTTP', () => {
     expect(described('my_upcoming')).toContain('say "your team"');
   });
 
+  // S6: what the person must hear before and after the yes to a list of people.
+  it('tells the model what to say of a list of people', async () => {
+    const res = await rpc('tools/list');
+    const body = (await res.json()) as {
+      result: { tools: { name: string; description: string }[] };
+    };
+    const described = (name: string) => body.result.tools.find((t) => t.name === name)?.description;
+    expect(described('draft_people')).toContain(
+      'for somebody new to MyClash on their Fighter profile',
+    );
+    expect(described('draft_people')).toContain('Ask about each of them before you take a yes');
+    expect(described('draft_people')).toContain('(`knownClubs`)');
+    expect(described('apply_draft')).toContain('(`withoutProfile`: they are on the Event');
+  });
+
   it('refuses a limit past the cap before the tool runs', async () => {
     const res = await rpc('tools/call', { name: 'my_upcoming', arguments: { limit: 51 } });
     expect(res.status).toBe(200);

@@ -276,7 +276,9 @@ export function registerChatApplyTools(
         'everything again, and refuses when the draft changed since it was shown: then ask for ' +
         'the draft again. A people draft adds a `report`: tell the person how many were added, ' +
         'and by name who was skipped or not saved, who will not be recognised at another Event ' +
-        '(`unmatchable`: no club, HEMA Ratings id or email), and the new clubs. For the ' +
+        '(`unmatchable`: no club, HEMA Ratings id or email), who was added with no Fighter ' +
+        'profile (`withoutProfile`: they are on the Event, so never add them again; entering them ' +
+        'in an individual Tournament links one), and the new clubs. For the ' +
         "organisation's admins.",
       inputSchema: { confirmation },
       annotations: {

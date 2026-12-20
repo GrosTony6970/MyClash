@@ -594,7 +594,7 @@ export class OrganizerAIAssistantService {
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (dto.summary !== undefined) updates['summary'] = dto.summary;
     if (dto.proposedActions !== undefined) {
-      assertActionsEditable(draft.draft_type);
+      assertActionsEditable(draft.draft_type, dto.proposedActions);
       const validation = this.validateActions(draft.draft_type, dto.proposedActions, draft.source);
       updates['proposed_actions_json'] = dto.proposedActions;
       updates['validation_state'] = validation;

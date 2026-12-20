@@ -41,11 +41,13 @@ const SEVERAL: Omit<AddPeople, 'kind'> = {
     { name: 'Tom Roux', reason: 'repeated_in_list' },
   ],
   newClubs: [{ name: 'AMHE Lyon', like: 'Lyon AMHE' }, { name: 'Salle Test' }],
+  knownClubs: [{ name: 'ACT', is: 'Amicale du Club Test' }, { name: 'XYZ' }],
 };
 const ONE: Omit<AddPeople, 'kind'> = {
   people: [{ name: 'Léa Martin', hasEmail: false }],
   skipped: [],
   newClubs: [],
+  knownClubs: [],
 };
 
 describe('the words of a people draft', () => {
@@ -53,10 +55,11 @@ describe('the words of a people draft', () => {
     expect(draft('en', SEVERAL)).toEqual([
       'Add 3 people to the Event: Léa Martin (AMHE Lyon, HEMA Ratings 1234), Tom Roux, a person whose name cannot be shown',
       '2 with an email address',
-      'The Event already has somebody else of the same name, and both stay: Tom Roux',
+      'Somebody of this name is already on the Event or in this list. If it is the same person, this adds them twice: Tom Roux',
       'Already on the Event, by email address or by name, not added again: Paul Petit, Anna Blanc',
       'The same as another person of the list, not added again: Tom Roux',
       'New clubs to review: AMHE Lyon (looks like Lyon AMHE), Salle Test',
+      'Known by their abbreviation: ACT is Amicale du Club Test, XYZ is a club whose name cannot be shown',
     ]);
   });
 
@@ -64,10 +67,11 @@ describe('the words of a people draft', () => {
     expect(draft('fr', SEVERAL)).toEqual([
       "Ajouter 3 personnes à l'événement : Léa Martin (AMHE Lyon, HEMA Ratings 1234), Tom Roux, une personne dont le nom ne peut pas être affiché",
       '2 avec une adresse e-mail',
-      "L'événement a déjà quelqu'un d'autre du même nom, et les deux restent : Tom Roux",
+      "Quelqu'un de ce nom est déjà à l'événement ou dans cette liste. Si c'est la même personne, elle sera ajoutée deux fois : Tom Roux",
       "Déjà à l'événement, par l'adresse e-mail ou par le nom, pas de nouvel ajout : Paul Petit, Anna Blanc",
       'Comme une autre personne de la liste, pas de nouvel ajout : Tom Roux',
       'Nouveaux clubs à vérifier : AMHE Lyon (ressemble à Lyon AMHE), Salle Test',
+      'Reconnus par leur abréviation : ACT est Amicale du Club Test, XYZ est un club dont le nom ne peut pas être affiché',
     ]);
   });
 
@@ -110,6 +114,13 @@ describe('the report of an applied people draft', () => {
       "Sans club, numéro HEMA Ratings ni adresse e-mail, donc rien ne relie les résultats d'un événement au suivant : Tom Roux",
       'Nouveau club à vérifier : Salle Test',
     ]);
+  });
+
+  it('names two people of one name twice: they are two', () => {
+    const notSaved = ['Tom Roux', 'Tom Roux'];
+    expect(report('en', { done: [], skipped: [], notSaved })[1]).toBe(
+      'Could not be saved, ask for them again in a new draft: Tom Roux, Tom Roux',
+    );
   });
 
   it.each([

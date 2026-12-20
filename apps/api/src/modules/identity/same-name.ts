@@ -9,15 +9,20 @@ export interface NameParts {
   familyName: string | null | undefined;
 }
 
-/** A name as its words: lower case, no accents, cut on what is not a letter or a digit, sorted. */
-function nameWords({ givenName, familyName }: NameParts): string[] {
-  return `${givenName ?? ''} ${familyName ?? ''}`
+/**
+ * A name as one key, the same for every spelling `sameName` calls one name; null for no name. Its
+ * words: lower case, no accents, cut on what is not a letter or a digit, sorted. For a caller that
+ * asks of many names at once: a list of people against a whole roster.
+ */
+export function sameNameKey({ givenName, familyName }: NameParts): string | null {
+  const words = `${givenName ?? ''} ${familyName ?? ''}`
     .normalize('NFD')
     .replace(/\p{M}+/gu, '')
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
     .sort();
+  return words.join(' ') || null;
 }
 
 /**
@@ -31,6 +36,6 @@ function nameWords({ givenName, familyName }: NameParts): string[] {
  * name, an initial or `Strauß` for `Strauss` is another name, and gets another profile.
  */
 export function sameName(a: NameParts, b: NameParts): boolean {
-  const words = nameWords(a);
-  return words.length > 0 && words.join(' ') === nameWords(b).join(' ');
+  const key = sameNameKey(a);
+  return key !== null && key === sameNameKey(b);
 }

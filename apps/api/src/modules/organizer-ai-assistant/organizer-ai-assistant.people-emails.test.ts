@@ -172,6 +172,20 @@ describe('a no to a people draft, and an edit of it', () => {
     },
   );
 
+  it('refuses people put in a draft of another type: no row holds their address', async () => {
+    const db = seededWith({}, [draftRow('tournament_config', [{ kind: 'create_tournament' }])]);
+    await expect(
+      service().updateDraft(EVENT, 'draft-1', 'user-1', {
+        proposedActions: [{ kind: 'create_tournament' }, GIVEN],
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: 'The people of this draft cannot be edited: ask for a new draft.',
+    });
+    expectNoAddress(db.writes);
+    expect(db.writes).toEqual([]);
+  });
+
   it('answers the history and the open draft with no address', async () => {
     seededWith({}, [waiting()]);
     const assistant = service();

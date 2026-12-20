@@ -53,7 +53,7 @@ describe('assertActionsEditable', () => {
   it('refuses the three people types, and no other', () => {
     const refused = [...ORGANIZER_AI_DRAFT_TYPES, ...CLAUDE_DRAFT_TYPES].filter((type) => {
       try {
-        assertActionsEditable(type);
+        assertActionsEditable(type, [{ kind: 'create_tournament' }]);
         return false;
       } catch {
         return true;

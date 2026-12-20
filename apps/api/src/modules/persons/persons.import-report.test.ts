@@ -248,7 +248,7 @@ describe('the import log', () => {
 
     await service(ROSTER).importCsv(EVENT, FILE, 'u-claire');
 
-    expect(warned(warn)).toContain('import: no profile for person p-paul');
+    expect(warned(warn)).toContain('import: row on line 3: no profile for person p-paul');
     expect(warned(warn)).toContain('BadRequestException');
     expect(warned(warn)).not.toContain('Marker-1990');
     warn.mockRestore();

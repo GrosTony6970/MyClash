@@ -237,13 +237,15 @@ export type ReadableDraftAction =
   | {
       /**
        * Claude's draft of people added to the Event (slice S6, ruling 1061), as the draft stored it:
-       * who is added, who is left out and why, and the clubs it makes, each with the known one it
-       * looks like. A name is absent when not plain text.
+       * who is added, who is left out and why, the clubs it makes, each with the known one it
+       * looks like, and the known clubs the list names by their abbreviation ("ACL" `is` "Amicale du
+       * Club Test"). A name is absent when not plain text.
        */
       kind: 'add_people';
       people: ReadablePersonToAdd[];
       skipped: Array<{ name?: string; reason: DraftSkipReason }>;
       newClubs: Array<{ name?: string; like?: string }>;
+      knownClubs: Array<{ name?: string; is?: string }>;
     }
   | { kind: 'unsupported' };
 
@@ -253,7 +255,10 @@ export interface ReadablePersonToAdd {
   club?: string;
   hemaRatingsId?: string;
   hasEmail: boolean;
-  /** Somebody else on the Event already has this name; the address tells them apart. */
+  /**
+   * Somebody on the Event, or earlier in the list, has this name, in any order, case or accents. It
+   * may be the same person, who would then be added twice: only the organiser knows.
+   */
   sameName?: true;
 }
 

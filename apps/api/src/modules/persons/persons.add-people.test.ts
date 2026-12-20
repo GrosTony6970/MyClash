@@ -157,6 +157,10 @@ describe('the people of a list', () => {
       withoutProfile: ['Léa Martin'],
       unmatchable: ['Tom Roux'],
     });
+    // The log says the list it came from, as it does for a person not saved.
+    expect(warned).toHaveBeenCalledWith(
+      'people draft: person 1 of the list: no profile for person p-Léa: NotFoundException',
+    );
   });
 });
 
@@ -185,6 +189,18 @@ describe('the Club of a person of a list (ruling 1061.4)', () => {
     expect(inserted(db)).toMatchObject([{ club_id: 'club-lyon' }]);
     expect(writesTo(db, 'clubs')).toEqual([]);
     expect(report).not.toHaveProperty('newClubs');
+  });
+});
+
+describe('a club with no letter and no digit', () => {
+  it('is no Club: the person has none, and none is made', async () => {
+    const { db, add } = atEvent();
+    const report = await add({ ...TOM, club: ' - ' });
+
+    expect(inserted(db)).toMatchObject([{ club_id: null }]);
+    expect(db.rpc).not.toHaveBeenCalled();
+    expect(writesTo(db, 'clubs')).toEqual([]);
+    expect(report).toEqual({ done: ['Tom Roux'], skipped: [], notSaved: [] });
   });
 });
 

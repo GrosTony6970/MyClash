@@ -8110,7 +8110,7 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 
 **Claude's Tournament draft types** (slice S5, rulings 1058, 1059.2; migration `0333`). `CLAUDE_DRAFT_TYPES` gains `tournament_settings` (action `update_tournament`), `tournament_delete` (`delete_tournament`) and `tournament_status` (`set_tournament_status`), each action naming its Tournament (`tournamentId`, checked as an id). Each kind has its entry in the frame: S5a built `set_tournament_status` (`tournament-status-action.ts`), S5b `update_tournament` (`tournament-settings-action.ts`), S5c `delete_tournament` (`tournament-delete-action.ts`). A new draft of these types supersedes the older one of its own Tournament only (review M4). §28.5h has the kind.
 
-**Claude's people draft types** (slice S6, rulings 1049, 1053, 1060, 1061; migration `0334`). `CLAUDE_DRAFT_TYPES` gains `people_add` (action `add_people`), `registrations_add` (`register`) and `registrations_remove` (`unregister`). S6a built `add_people` (`people-add-action.ts`, an entry of `ROW_KINDS`); the other two have a type and no check yet, so a draft of one saves `failed`. Nobody edits the actions of these three types (400, "ask for a new draft"): an edit would give the addresses, stored by place, to other people. Their Apply answers a `report` (`DraftReport`: who was done, skipped, not saved, by name), which the page and `apply_draft` show.
+**Claude's people draft types** (slice S6, rulings 1049, 1053, 1060, 1061; migration `0334`). `CLAUDE_DRAFT_TYPES` gains `people_add` (action `add_people`), `registrations_add` (`register`) and `registrations_remove` (`unregister`). S6a built `add_people` (`people-add-action.ts`, an entry of `ROW_KINDS`); the other two have a type and no check yet, so a draft of one saves `failed`. Nobody edits the actions of these three types (400, "ask for a new draft"): an edit would give the addresses, stored by place, to other people. An edit of another type's draft that carries an `add_people` action is refused the same way: it would store the addresses in the actions. Their Apply answers a `report` (`DraftReport`: who was done, skipped, not saved, by name), which the page and `apply_draft` show.
 
 **The addresses of a people draft are apart from its actions** (`draft-emails.ts`, ruling 1061.1). `people_emails` (jsonb, nullable) holds one entry per person of the action, in order, null for none; NULL when nobody has one. The save takes the addresses out of the action and stores `hasEmail` in their place; Apply puts them back in memory only. Every write that closes a draft sets `people_emails: null`: the claim, the reject, the supersede, and MyClash's own close (§12.1). The CHECK `organizer_ai_assistant_drafts_people_emails_open` makes it a rule of the database: addresses only on a `people_add` draft that is open (`draft`, `ready` or `failed`, with no `applied_at`), so a close that forgets them is refused. A draft its check refused is saved without them.
 
@@ -9488,7 +9488,7 @@ added or skipped in `persons/people-preview.ts` (§12.8). S6a raised `MCP_SERVER
 
 | Tool           | Input (`event`, `tournament` are slugs)                                                       | Does                                                                                                            |
 | -------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `draft_people` | `event`, `people`: 1 to 300 of `{ givenName, familyName, club?, hemaRatingsId?, email? }`     | saves one `add_people` (type `people_add`): the people to add, who is skipped and why, the new clubs            |
+| `draft_people` | `event`, `people`: 1 to 300 of `{ givenName, familyName, club?, hemaRatingsId?, email? }`     | saves one `add_people` (type `people_add`): the people to add, who is skipped and why, the clubs to say         |
 | `event_people` | `event`, and when wanted `tournament`, `search`, `limit` (1 to 300, default 100) and `offset` | reads the roster: each person by name and club, with each Tournament they are in and their status or team there |
 
 - **An address goes in and never comes out** (ruling 1053). The action says `hasEmail`; the address
@@ -9496,16 +9496,21 @@ added or skipped in `persons/people-preview.ts` (§12.8). S6a raised `MCP_SERVER
   refusal holds one. The tool asks the draft's checks before it saves, because a refused draft is
   stored whole: a name, a club or an id that holds an at sign is refused by the person's place in
   the list ("person 3"), never quoted.
-- **On yes, the address goes on the Event's roster**, as a hand add's does. The draft's copy is
+- **On yes, the address goes on the Event's roster**, as a hand add's does, and on the Fighter
+  profile made for somebody new to MyClash. The tool says both. The draft's copy is
   wiped by the yes, a no, a newer list, an erasure, or the daily clean-up after a day with no answer
   (§12.1, "Addresses in a people draft"): two days at most.
 - **Who is added** is the import's rule (`importDuplicateReason`): the address decides when there is
   one, else the name. Somebody on the Event already, or given twice, is skipped and named with the
-  reason. A person whose name somebody else on the Event has, with another address, is added, and the
-  words say so (`sameName`).
+  reason. That rule lets one person in twice: on the roster with no address, in the list with one.
+  So a person who is added, but whose name somebody on the Event or earlier in the list has (in any
+  order, case or accents, `identity/same-name.ts`), is marked `sameName`. The words say that it may be
+  the same person, and the tool tells Claude to ask about each one before the yes.
 - **Clubs by the manual add's rule** (ruling 1061.4; `persons/club-by-name.ts`): the same name or the
   exact abbreviation, else a new Club to review. The words name each new Club with the known one it
-  looks like, because nobody confirms a Club row by row here.
+  looks like, because nobody confirms a Club row by row here. They also name each Club found by its
+  abbreviation ("ACL is Amicale du Club Test", `knownClubs`). A club with no letter and no digit ("-")
+  is no club (`clubOrNone`), at the preview and at Apply.
 - **Apply skips and reports** (ruling 1061.6). It reads the Event again: somebody added by hand since
   is skipped, not refused, and only the Event gone makes the draft misfit. One person's failure at
   the write is reported by name and the rest go on. The answer's `report` (`DraftReport`) is names

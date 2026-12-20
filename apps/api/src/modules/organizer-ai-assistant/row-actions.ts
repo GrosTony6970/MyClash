@@ -1,14 +1,16 @@
 /**
- * row-actions.ts — the frame of Claude's draft kinds that each name a row of the Event: its pistes
- * and venues (slice S4; rulings 1049, 1050, 1057), its Tournaments (slice S5; rulings 1058,
- * 1059.3) and its people (slice S6; ruling 1061). Each draft holds one action (`ONE_EVENT_ACTION`), of one kind and its own draft type, so
- * a draft never supersedes another kind's. The Event's own kinds (`event-actions.ts`, slice S3)
- * name no row and stay apart.
+ * row-actions.ts — the frame of Claude's draft kinds that write rows of the Event: its pistes and
+ * venues (slice S4; rulings 1049, 1050, 1057), its Tournaments (slice S5; rulings 1058, 1059.3) and
+ * its people (slice S6; ruling 1061). Most name the row they change; `create_lices` and
+ * `add_people` hold a list of new ones. Each draft holds one action (`ONE_EVENT_ACTION`), of one
+ * kind and its own draft type, so a draft never supersedes another kind's. The Event's own kinds
+ * (`event-actions.ts`, slice S3) change the Event itself and stay apart.
  *
  * Every check of these kinds lives in its kind's entry of `ROW_KINDS`, one file per kind family
- * (`lice-actions.ts`, `lice-delete-action.ts`, `venue-link-action.ts`, the Tournament kinds). The
- * draft engine asks `faults` at the save and at an edit of the draft's actions (the PATCH); it asks
- * `misfit` before Apply's claim and again after it, just before Apply's write. The MCP tools build
+ * (`lice-actions.ts`, `lice-delete-action.ts`, `venue-link-action.ts`, the Tournament kinds,
+ * `people-add-action.ts`). The draft engine asks `faults` at the save and at an edit of the draft's
+ * actions (the PATCH; a people draft has none, `assertActionsEditable`); it asks `misfit` before
+ * Apply's claim and again after it, just before Apply's write. The MCP tools build
  * their actions and ask their refusals of the same files. A kind with no entry is no row action
  * yet: the draft check refuses it as unsupported.
  *
@@ -16,7 +18,8 @@
  * `event_changed` when the Event is not as shown, else the kind's own 409 code, which the page
  * words. After the claim, at the write, any misfit is `event_changed` in Apply's words: the draft
  * is closed failed, and nothing was written, because its one action is the one refused. An
- * owner's 404 at the write is the same refusal (`applyRowAction`).
+ * owner's 404 at the write is the same refusal (`applyRowAction`). `add_people` misfits only when
+ * the Event is gone: whoever it cannot add is named in its report, and the rest are written.
  */
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';

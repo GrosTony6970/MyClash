@@ -572,7 +572,7 @@ export class PersonsService {
     }
 
     const personId = (newPerson as { id: string }).id;
-    return { kind: 'saved', minted: await this.giveProfile(personId, row, pick, clubs) };
+    return { kind: 'saved', minted: await this.giveProfile(personId, row, pick, clubs, source) };
   }
 
   // ── Private helpers ──────────────────────────────────────────────────────────
@@ -968,15 +968,17 @@ export class PersonsService {
    */
   private async giveProfile(
     personId: string,
-    row: CsvRow,
+    row: RosterLine,
     pick: RowPick,
     clubs: { clubId: string | null; profileClubId: string | null },
+    source: RowSource,
   ): Promise<IdentityMintReason | 'failed' | null> {
     if (pick === 'failed') return 'failed';
     try {
       return await this.applyGlobalPersonDecision(personId, row, pick.linkTo, clubs);
     } catch (cause) {
-      this.logger.warn(`import: no profile for person ${personId}: ${logReason(cause)}`);
+      const where = `${source.place(row)}: no profile for person ${personId}`;
+      this.logger.warn(`${where}: ${logReason(cause)}`);
       return 'failed';
     }
   }

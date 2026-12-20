@@ -1,6 +1,6 @@
 /**
  * What a list of people would do at an Event, before Marie's yes (slice S6, ruling 1061): who is
- * added, who is skipped and why, who has the name of somebody else, and which clubs are new.
+ * added, who is skipped and why, whose name is there already, and what to say of the clubs.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOST, lostOf } from '../../common/testing/failing-call';
@@ -61,6 +61,7 @@ describe('who is added, and who is skipped', () => {
         { name: 'PAUL Petit', reason: 'repeated_in_list' },
       ],
       newClubs: [],
+      knownClubs: [],
     });
     expect(new Set(selectsFor(db.from, 'persons'))).toEqual(
       new Set(['id, email, given_name, family_name']),
@@ -69,13 +70,40 @@ describe('who is added, and who is skipped', () => {
     expect(db.writes).toEqual([]);
   });
 
-  it('adds a person whose address is new, though somebody else has the name, and says so', async () => {
-    const { preview } = atEvent([onRoster('p-1', 'Léa', 'Martin', 'other@example.org')]);
-    expect(await preview(LEA)).toEqual({
-      people: [{ ...LEA, sameName: true }],
-      skipped: [],
-      newClubs: [],
-    });
+  // Léa is on the Event with no address. The list gives hers, so the rule adds her a second time.
+  it.each([
+    ['with no address', 'Léa', 'Martin', null],
+    ['with another address', 'Léa', 'Martin', 'other@example.org'],
+    ['family name first', 'MARTIN', 'Léa', null],
+    ['without its accent', 'Lea', 'Martin', null],
+  ])('says that the name is on the Event already, %s', async (_, given, family, email) => {
+    const { preview } = atEvent([onRoster('p-1', given, family, email)]);
+    expect(await preview(LEA)).toMatchObject({ people: [{ ...LEA, sameName: true }], skipped: [] });
+  });
+
+  it('says it of a person with no address too, whom a double space hides from the skip rule', async () => {
+    const jean: PersonToAdd = { givenName: 'Jean  Paul', familyName: 'Petit' };
+    const { preview } = atEvent([onRoster('p-1', 'Jean Paul', 'Petit')]);
+    expect((await preview(jean)).people).toEqual([{ ...jean, sameName: true }]);
+  });
+
+  it('says that a name is in the list twice, on the second one', async () => {
+    const withAddress = { ...TOM, email: 'tom@example.org' };
+    expect((await atEvent().preview(TOM, withAddress)).people).toEqual([
+      TOM,
+      { ...withAddress, sameName: true },
+    ]);
+  });
+
+  it('says it of nobody else: a brother, a longer name, a name of no word', async () => {
+    const noWord: PersonToAdd = { givenName: '-', familyName: '.', email: 'dash@example.com' };
+    const { preview } = atEvent([
+      onRoster('p-1', 'Léo', 'Martin'),
+      onRoster('p-2', 'Léa', 'Martin-Roux'),
+      onRoster('p-3', '.', '-'),
+      { ...onRoster('p-4', 'Léa', 'Martin'), event_id: 'ev-other' },
+    ]);
+    expect((await preview(LEA, noWord, TOM)).people).toEqual([LEA, noWord, TOM]);
   });
 
   it('sees the people past the cut of one read', async () => {
@@ -109,6 +137,34 @@ describe('the clubs', () => {
     expect(limit.mock.calls).toEqual([[5], [5], [5]]);
   });
 
+  it('says which Club an abbreviation is, once, and nothing of one given by its own name', async () => {
+    const { preview } = atEvent([], {
+      LAMHE: found({ ...LYON, confidence: 'exact_abv' }),
+      'lyon  amhé': found({ ...LYON, confidence: 'exact_abv' }),
+    });
+    const { newClubs, knownClubs } = await preview(inClub(LEA, 'LAMHE'), inClub(TOM, 'lamhe'), {
+      givenName: 'Paul',
+      familyName: 'Petit',
+      club: 'lyon  amhé',
+    });
+    expect(newClubs).toEqual([]);
+    expect(knownClubs).toEqual([{ name: 'LAMHE', is: 'Lyon AMHE' }]);
+  });
+
+  it.each(['-', ' — ', '?', '...'])(
+    'reads "%s" as no Club: none looked for, none said',
+    async (dash) => {
+      const { db, preview } = atEvent();
+      const { people, newClubs, knownClubs } = await preview(inClub(TOM, dash));
+      expect({ people, newClubs, knownClubs }).toEqual({
+        people: [TOM],
+        newClubs: [],
+        knownClubs: [],
+      });
+      expect(db.rpc).not.toHaveBeenCalled();
+    },
+  );
+
   it('never looks for the Club of a person who is skipped', async () => {
     const { db, preview } = atEvent([onRoster('p-1', 'Tom', 'Roux')]);
     await preview(inClub(TOM, 'Salle Test'));
@@ -116,10 +172,13 @@ describe('the clubs', () => {
   });
 
   it.each(['club@example.com', 'Club 3f2a0000-0000-4000-8000-000000000001'])(
-    'never shows a look-alike named "%s"',
+    'never shows a known Club named "%s"',
     async (name) => {
       const { preview } = atEvent([], { 'Salle Test': found({ ...LYON, name }) });
       expect((await preview(inClub(TOM, 'Salle Test'))).newClubs).toEqual([{ name: 'Salle Test' }]);
+      const known = { ST: found({ ...LYON, name, confidence: 'exact_abv' }) };
+      const { knownClubs } = await atEvent([], known).preview(inClub(TOM, 'ST'));
+      expect(knownClubs).toEqual([{ name: 'ST' }]);
     },
   );
 

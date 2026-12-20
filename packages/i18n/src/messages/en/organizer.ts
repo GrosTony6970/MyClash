@@ -2294,13 +2294,15 @@ export const organizer = {
       personHemaRatings: 'HEMA Ratings {id}',
       peopleWithEmail: '{count} with an email address',
       peopleSameName:
-        'The Event already has somebody else of the same name, and both stay: {names}',
+        'Somebody of this name is already on the Event or in this list. If it is the same person, this adds them twice: {names}',
       peopleOnEvent: 'Already on the Event, by email address or by name, not added again: {names}',
       peopleRepeated: 'The same as another person of the list, not added again: {names}',
       newClubsOne: 'New club to review: {clubs}',
       newClubs: 'New clubs to review: {clubs}',
       clubNoName: 'a club whose name cannot be shown',
       clubLike: '{club} (looks like {like})',
+      knownClubs: 'Known by their abbreviation: {clubs}',
+      clubIs: '{club} is {known}',
       missing: {
         tournament: 'a Tournament removed since',
         match: 'a bout removed since',

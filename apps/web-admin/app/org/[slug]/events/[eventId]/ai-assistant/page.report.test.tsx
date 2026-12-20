@@ -43,6 +43,7 @@ const PEOPLE: ReadableDraftAction = {
   ],
   skipped: [],
   newClubs: [],
+  knownClubs: [],
 };
 const REPORT: DraftReport = { done: ['Léa Martin'], skipped: [], notSaved: ['Tom Roux'] };
 const ADDED = '1 person added.';

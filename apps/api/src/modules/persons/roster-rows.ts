@@ -5,6 +5,7 @@
  */
 import type { CsvImportReport, DraftReport, DraftSkip, IdentityMintReason } from '@myclash/types';
 import type { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
+import { clubOrNone } from './club-by-name';
 import type { CsvRow, InvalidCsvRow, RowPlace } from './csv-import.service';
 
 /** A row to write, and its place: its line in the file, or its place in a list (from 1). */
@@ -98,7 +99,7 @@ export const rowsOfPeople = (people: readonly PersonToAdd[]): RosterLine[] =>
     given_name: person.givenName.trim(),
     family_name: person.familyName.trim(),
     email: person.email?.trim().toLowerCase() || undefined,
-    club: person.club?.trim() || undefined,
+    club: clubOrNone(person.club),
     hema_ratings_id: person.hemaRatingsId?.trim() || undefined,
   }));
 

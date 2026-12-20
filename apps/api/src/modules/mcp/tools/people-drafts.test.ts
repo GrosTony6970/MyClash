@@ -71,7 +71,9 @@ describe('draft_people saves one draft', () => {
     world.clubsFound = {
       'AMHE Lyon': [{ id: id(110), name: 'Lyon AMHE', confidence: 'medium' }],
     };
-    const readable = [{ kind: 'add_people', people: [], skipped: [], newClubs: [] }];
+    const readable = [
+      { kind: 'add_people', people: [], skipped: [], newClubs: [], knownClubs: [] },
+    ];
     createDraftFromAction.mockResolvedValue(savedDraft({ draftType: 'people_add', readable }));
 
     const { h, result } = run([LEA, TOM, PAUL]);
@@ -96,6 +98,7 @@ describe('draft_people saves one draft', () => {
           ],
           skipped: [{ name: 'Paul Petit', reason: 'already_on_roster' }],
           newClubs: [{ name: 'AMHE Lyon', like: 'Lyon AMHE' }],
+          knownClubs: [],
         },
       ],
       {

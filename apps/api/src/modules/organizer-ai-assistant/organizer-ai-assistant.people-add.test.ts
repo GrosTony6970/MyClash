@@ -32,6 +32,7 @@ const ACTION = addPeopleAction({
   people: [LEA, TOM],
   skipped: [{ name: 'Paul Petit', reason: 'already_on_roster' }],
   newClubs: [{ name: 'AMHE Lyon', like: 'Lyon AMHE' }],
+  knownClubs: [{ name: 'ACT', is: 'Amicale du Club Test' }],
 });
 const REPORT = { done: ['Léa Martin', 'Tom Roux'], skipped: [], notSaved: [] };
 
@@ -66,6 +67,7 @@ describe('the save of an add_people draft', () => {
         ],
         skipped: [{ name: 'Paul Petit', reason: 'already_on_roster' }],
         newClubs: [{ name: 'AMHE Lyon', like: 'Lyon AMHE' }],
+        knownClubs: [{ name: 'ACT', is: 'Amicale du Club Test' }],
       },
     ]);
     expectNoRawIds(draft.readable);

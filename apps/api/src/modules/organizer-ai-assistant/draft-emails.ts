@@ -78,10 +78,15 @@ export const isPeopleDraft = (draftType: unknown): boolean =>
 
 /**
  * The actions of a people draft are never edited (ruling 1061.3, review M2): an edit would give the
- * addresses, which are stored by place, to other people, or name people of another Event.
+ * addresses, which are stored by place, to other people, or name people of another Event. And no
+ * edit puts people in a draft of another type: it would store them, addresses and all, in actions
+ * that every answer shows.
  */
-export function assertActionsEditable(draftType: AssistantDraftType): void {
-  if (isPeopleDraft(draftType)) {
+export function assertActionsEditable(
+  draftType: AssistantDraftType,
+  edited: readonly Action[],
+): void {
+  if (isPeopleDraft(draftType) || edited.some((action) => action['kind'] === 'add_people')) {
     throw new BadRequestException(
       'The people of this draft cannot be edited: ask for a new draft.',
     );

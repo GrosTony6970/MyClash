@@ -144,6 +144,7 @@ describe("Léa's address", () => {
           ],
           skipped: [{ name: 'Anna Blanc', reason: 'already_on_roster' }],
           newClubs: [{ name: 'Salle Test' }],
+          knownClubs: [],
         },
       ],
     });
