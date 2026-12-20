@@ -4,7 +4,7 @@
  * the people draft's (`peopleReportOf`, slice S6, ruling 1061.6). Pure: no read, no write.
  */
 import type { CsvImportReport, DraftReport, DraftSkip, IdentityMintReason } from '@myclash/types';
-import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
+import type { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import type { CsvRow, InvalidCsvRow, RowPlace } from './csv-import.service';
 
 /** A row to write, and its place: its line in the file, or its place in a list (from 1). */
