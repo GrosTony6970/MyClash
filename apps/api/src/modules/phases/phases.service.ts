@@ -283,6 +283,7 @@ import {
   poolsBefore,
   type PoolPhase,
 } from './pool-phases';
+import { assertNotLastUpperPool } from './pool-rounds/last-upper-pool';
 import { roundHasTiers } from './pool-rounds/round-field';
 import {
   assertNoLaterRound,
@@ -3399,10 +3400,12 @@ export class PhasesService {
     const ctx = await this.assertPoolEditAuth(poolId, userId);
     await this.assertPoolEditable(poolId);
     const phases = await poolPhasesOf(this.supabase.service, ctx.tournamentId);
-    const round = phases.find((phase) => phase.id === ctx.phaseId)?.round ?? 1;
+    const phase = phases.find(({ id }) => id === ctx.phaseId);
+    const round = phase?.round ?? 1;
     assertNoLaterRoundDrawn(phases, round);
     // Its last Pool takes the phase with it (`deletePoolRows`): a later round would stand on none.
     if ((await this.poolCountOf(ctx.phaseId)) === 1) assertNoLaterRound(phases, round);
+    await assertNotLastUpperPool(this.supabase.service, phase, poolId);
     await thenRenumber(this.renumberDeps(), ctx.tournamentId, phases, () =>
       this.deletePoolRows(poolId, ctx.phaseId),
     );

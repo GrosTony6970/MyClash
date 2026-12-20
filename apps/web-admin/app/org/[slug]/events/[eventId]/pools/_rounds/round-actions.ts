@@ -129,6 +129,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
   move_up_not_tiers: 'organizer.pools.rounds.refusal.move_up_not_tiers',
   round_tiers_not_prepared: 'organizer.pools.rounds.refusal.round_tiers_not_prepared',
   draw_leaves_no_pool: 'organizer.pools.rounds.refusal.draw_leaves_no_pool',
+  // Delete one Pool (`last-upper-pool.ts`).
+  last_upper_pool: 'organizer.pools.rounds.refusal.last_upper_pool',
   // Add Pool (`phases.service.ts`, read by the page's Add Pool through `refusalSentence`).
   round_has_tiers: 'organizer.pools.rounds.refusal.round_has_tiers',
 };

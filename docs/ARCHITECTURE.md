@@ -5071,7 +5071,9 @@ Tournament and round.
 - **One lock per Tournament.** `write_pool_round` and `renumber_prepared_rounds` take an advisory
   lock of the Tournament's pool rounds before any row (0318), so two round writes queue and never
   deadlock. A round stands on the round before: a Pool of round 3 is refused while round 2 has none,
-  and a round's last Pool is not deleted while a later round exists (`round-locks.ts`).
+  and a round's last Pool is not deleted while a later round exists (`round-locks.ts`). The only
+  Upper Pool of a drawn round is not deleted while a Lower Pool stays (`last_upper_pool`,
+  `last-upper-pool.ts`): the round is drawn again, or deleted whole.
 
 See `berger.ts` for the round construction and the pool match labels.
 

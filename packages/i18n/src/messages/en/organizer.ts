@@ -4039,6 +4039,8 @@ export const organizer = {
           'The levels of this round changed since it was prepared: prepare the round again, then draw.',
         draw_leaves_no_pool:
           'This round, or its Upper level, would have no Pool: a Pool needs at least 2. Check who is still in, and how many go on in the format.',
+        last_upper_pool:
+          "This is the round's only Upper Pool: it cannot be deleted alone. Draw the round again, or delete the whole round.",
         round_has_tiers:
           'This round has levels: prepare it again with another number of Pools instead of adding one.',
       },
