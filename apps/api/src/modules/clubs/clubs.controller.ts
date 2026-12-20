@@ -198,7 +198,7 @@ export class ClubsController {
    * Two organiser doors to a club row stay open, both creating it UNVERIFIED:
    * `POST /events/:eventId/club-requests` (`events.controller.ts`, org admin)
    * queues one for review, and the add-participant form's `newClubName` reaches
-   * `resolveOrCreateClubByName` (`persons.service.ts`) at `editor`, with no
+   * `resolveOrCreateClubByName` (`persons/club-by-name.ts`) at `editor`, with no
    * review request at all. Operator ruling 38 moved only this route.
    */
   @Post()

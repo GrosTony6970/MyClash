@@ -11,6 +11,7 @@ import type { GenderCategory } from '@myclash/types/gender';
 import type {
   ClubResolution,
   CsvImportReport,
+  DraftReport,
   GlobalPersonCandidate,
   ImportDecision,
   IdentityMintReason,
@@ -32,8 +33,20 @@ import { PERSON_SELECT, PERSON_SELECT_WITHOUT_CONTACT } from './person-select';
 import { CsvImportService } from './csv-import.service';
 import { EVENT_IMPORT_COLUMNS } from './csv-columns';
 import type { CsvRow } from './csv-import.service';
+import { resolveOrCreateClubByName } from './club-by-name';
 import { detectDuplicate, importDuplicateReason, personNameKey } from './duplicate-guard';
 import { readEventRoster, type RosterRow } from './event-roster';
+import {
+  importReportOf,
+  peopleReportOf,
+  rowsOfPeople,
+  type PersonToAdd,
+  type RosterLine,
+  type RowDone,
+  type RowOutcome,
+  type RowPick,
+  type RowSource,
+} from './roster-rows';
 import type { CreatePersonDto, UpdatePersonDto } from './dto/persons.dto';
 import { databaseFailed } from '../../common/database-failed';
 
@@ -188,7 +201,8 @@ export class PersonsService {
     // new Club; a retry finds it by name and uses it, so no second is made.
     let resolvedClubId = dto.clubId ?? null;
     if (!resolvedClubId && dto.newClubName) {
-      resolvedClubId = await this.resolveOrCreateClubByName(dto.newClubName);
+      const club = await resolveOrCreateClubByName(this.supabase.service, dto.newClubName);
+      resolvedClubId = club?.id ?? null;
     }
 
     // Resolve a global_persons row for every participant. Either the
@@ -419,113 +433,137 @@ export class PersonsService {
     decisions: ImportDecision[] = [],
   ): Promise<CsvImportReport> {
     const { rows, invalid } = this.csv.parse(buffer, EVENT_IMPORT_COLUMNS);
+    // Index decisions by row index for O(1) lookup
+    const decisionByIndex = new Map(decisions.map((d) => [d.rowIndex, d]));
+    const newClubs: string[] = [];
+    const done = await this.saveRows(eventId, rows, createdByUserId, {
+      place: (row) => `import: row on line ${row.line}`,
+      pick: (row) => this.pickedFor(row, decisionByIndex.get(row.index)),
+      clubOf: async (row) =>
+        row.club || row.club_abv
+          ? this.resolveOrCreateClub(row.club, row.club_abv, row.club_city, newClubs)
+          : null,
+    });
+    return importReportOf(invalid, done, newClubs, (email) => this.csv.maskEmail(email));
+  }
 
-    const report: CsvImportReport = {
-      created: 0,
-      duplicates: [],
-      invalid: invalid.map(({ index: _index, ...problem }) => problem),
-      withoutProfile: [],
-      newClubsForReview: [],
-      unmatchableIdentities: [],
-    };
+  /**
+   * People given as a list, not a file: the people Claude adds (slice S6, ruling 1061). Each goes
+   * the import's way, row by row: one already on the Event, or given twice, is skipped, and one
+   * that cannot be saved never stops the rest. Two things differ. A Club is the manual add's: the
+   * one of that name, else a new one to review, never a look-alike (ruling 1061.4). And the report
+   * names people only: never an address.
+   *
+   * It asks no role: the caller has (the draft engine's admin bar, `assertDraftAccess`).
+   */
+  async addPeople(
+    eventId: string,
+    people: readonly PersonToAdd[],
+    actorUserId: string,
+  ): Promise<DraftReport> {
+    const newClubs: string[] = [];
+    const done = await this.saveRows(eventId, rowsOfPeople(people), actorUserId, {
+      place: (row) => `people draft: person ${row.line} of the list`,
+      pick: async () => ({ linkTo: null }),
+      clubOf: async (row) => {
+        if (!row.club) return null;
+        const club = await resolveOrCreateClubByName(this.supabase.service, row.club);
+        if (club?.created) newClubs.push(row.club);
+        return club?.id ?? null;
+      },
+    });
+    return peopleReportOf(done, newClubs);
+  }
 
+  // ── The one row loop ─────────────────────────────────────────────────────────
+
+  /**
+   * Writes `rows` on the Event's roster, one by one, and says what it did with each. A person the
+   * roster or an earlier row holds is skipped (`importDuplicateReason`). Once the roster is read,
+   * nothing thrown leaves this loop: whatever stops one row, a database fault or a 404, makes it
+   * "not saved", logged by its place and never its name, and the next row goes on. A new import or
+   * a new draft then offers that person again.
+   */
+  private async saveRows(
+    eventId: string,
+    rows: readonly RosterLine[],
+    actorUserId: string,
+    source: RowSource,
+  ): Promise<RowDone[]> {
     const existingPersons = await readEventRoster(this.supabase.service, eventId);
     const existingByEmail = this.indexByEmail(existingPersons);
     const existingByName = this.indexByName(existingPersons);
     const roster = { emails: existingByEmail, names: existingByName };
-    // The rows of this file saved so far: a repeat of one is skipped too.
+    // The rows saved so far: a repeat of one is skipped too.
     const earlierRows = { emails: new Set<string>(), names: new Set<string>() };
 
-    // Index decisions by row index for O(1) lookup
-    const decisionByIndex = new Map<number, ImportDecision>();
-    for (const d of decisions) {
-      decisionByIndex.set(d.rowIndex, d);
-    }
-
+    const done: RowDone[] = [];
     for (const row of rows) {
       const emailKey = row.email?.toLowerCase();
       const nameKey = personNameKey(row.given_name, row.family_name);
-
       const reason = importDuplicateReason(emailKey, nameKey, roster, earlierRows);
       if (reason) {
         const ep = emailKey ? existingByEmail.get(emailKey) : existingByName.get(nameKey);
-        report.duplicates.push({
-          line: row.line,
-          name: `${row.given_name} ${row.family_name}`,
-          reason,
-          existingEmail: ep?.email ? this.csv.maskEmail(ep.email) : null,
-        });
+        const existingEmail = ep?.email ?? null;
+        done.push({ row, outcome: { kind: 'duplicate', reason, existingEmail } });
         continue;
       }
-
-      const raw = `${row.given_name},${row.family_name},${emailKey ?? ''}`;
-      // The profile picked for it is gone: not saved, so that a new import offers the row again.
-      const pick = await this.pickedFor(row, decisionByIndex.get(row.index));
-      if (pick === 'gone') {
-        report.invalid.push({ line: row.line, reason: PROFILE_NOT_LIVE_CODE, raw });
-        continue;
+      const outcome = await this.saveRow(eventId, row, actorUserId, source).catch(
+        (cause: unknown): RowOutcome => {
+          this.logger.warn(`${source.place(row)} not saved: ${logReason(cause)}`);
+          return { kind: 'refused', reason: 'not_saved' };
+        },
+      );
+      if (outcome.kind === 'saved') {
+        if (emailKey) earlierRows.emails.add(emailKey);
+        earlierRows.names.add(nameKey);
       }
+      done.push({ row, outcome });
+    }
+    return done;
+  }
 
-      // A failed look for a Club: not saved, so that a new import offers the row again.
-      const linkTo = pick === 'failed' ? null : pick.linkTo;
-      const clubs = await this.clubsOfRow(row, linkTo, report).catch((cause: unknown) => {
-        this.logger.warn(`import: row on line ${row.line} not saved: ${logReason(cause)}`);
-        return null;
-      });
-      if (clubs === null) {
-        report.invalid.push({ line: row.line, reason: 'not_saved', raw });
-        continue;
-      }
-      const { clubId, profileClubId } = clubs;
+  /** One row of `saveRows`: its profile picked and its Club found, then saved, then linked. */
+  private async saveRow(
+    eventId: string,
+    row: RosterLine,
+    actorUserId: string,
+    source: RowSource,
+  ): Promise<RowOutcome> {
+    // The profile picked for it is gone: not saved, so that a new import offers the row again.
+    const pick = await source.pick(row);
+    if (pick === 'gone') return { kind: 'refused', reason: PROFILE_NOT_LIVE_CODE };
 
-      // Insert person
-      const { data: newPerson, error } = await this.supabase.service
-        .from('persons')
-        .insert({
-          event_id: eventId,
-          given_name: row.given_name,
-          family_name: row.family_name,
-          email: emailKey ?? null,
-          club_id: clubId,
-          hema_ratings_id: row.hema_ratings_id ?? null,
-          date_of_birth: row.date_of_birth ?? null,
-          gender_category: row.gender_category ?? null,
-          notes: row.notes ?? null,
-          claim_status: 'unclaimed',
-          created_by_user_id: createdByUserId,
-        })
-        .select('id')
-        .single();
+    // A failed look for a Club throws: not saved, so that a new import offers the row again.
+    const clubs = await this.clubsOfRow(row, pick === 'failed' ? null : pick.linkTo, source);
 
-      if (error) {
-        // The organiser reads "not saved" on the row; the log keeps the database's code. Its
-        // words can quote the value it refused, a birth date among them (the ops agent reads logs).
-        this.logger.warn(`import: row on line ${row.line} not saved: ${databaseReason(error)}`);
-        report.invalid.push({ line: row.line, reason: 'not_saved', raw });
-        continue;
-      }
+    const { data: newPerson, error } = await this.supabase.service
+      .from('persons')
+      .insert({
+        event_id: eventId,
+        given_name: row.given_name,
+        family_name: row.family_name,
+        email: row.email?.toLowerCase() ?? null,
+        club_id: clubs.clubId,
+        hema_ratings_id: row.hema_ratings_id ?? null,
+        date_of_birth: row.date_of_birth ?? null,
+        gender_category: row.gender_category ?? null,
+        notes: row.notes ?? null,
+        claim_status: 'unclaimed',
+        created_by_user_id: actorUserId,
+      })
+      .select('id')
+      .single();
 
-      const personId = (newPerson as { id: string }).id;
-
-      const minted = await this.giveProfile(personId, row, pick, { clubId, profileClubId });
-      if (minted === 'failed') {
-        const name = `${row.given_name} ${row.family_name}`.trim();
-        report.withoutProfile.push({ line: row.line, name, reason: 'saved_without_profile' });
-      }
-      // Only the unmatchable kind is worth an organizer's attention: a first
-      // sighting links on its own next time, this one never will.
-      if (minted === 'unmatchable') {
-        report.unmatchableIdentities.push(`${row.given_name} ${row.family_name}`.trim());
-      }
-
-      // Track for intra-batch dedup
-      if (emailKey) earlierRows.emails.add(emailKey);
-      earlierRows.names.add(nameKey);
-
-      report.created++;
+    if (error) {
+      // The organiser reads "not saved" on the row; the log keeps the database's code. Its
+      // words can quote the value it refused, a birth date among them (the ops agent reads logs).
+      this.logger.warn(`${source.place(row)} not saved: ${databaseReason(error)}`);
+      return { kind: 'refused', reason: 'not_saved' };
     }
 
-    return report;
+    const personId = (newPerson as { id: string }).id;
+    return { kind: 'saved', minted: await this.giveProfile(personId, row, pick, clubs) };
   }
 
   // ── Private helpers ──────────────────────────────────────────────────────────
@@ -694,78 +732,16 @@ export class PersonsService {
   }
 
   /**
-   * The Club an organiser named with the add's "+ Create new club X" row: the Club of that SAME
-   * name when one exists, else a new unverified Club (ruling 1329). The same name is the name
-   * trimmed, its inner white space one space, without case or accents (`clubNameKey`, rulings
-   * 1329, 1330); a look-alike is another Club, so "Lille AMHE"
-   * is created beside "Lyon AMHE", never saved in it. A Club whose abbreviation is exactly the
-   * typed text (no case) is that Club too, as before 1329: "LAMHE" is Lyon AMHE's (ruling 1331);
-   * the same name wins over it. The CSV import, where nobody chose, keeps its fuzzy match
-   * (`resolveOrCreateClub` below).
-   *
-   * The look is the `find_club_by_name` RPC (unaccent + trigram, threshold 0.4), read whole (its
-   * five best): a Club of the same name scores 1 and is among them, whatever the look-alikes
-   * beside it; an abbreviation match scores 1 too and comes back as `confidence: 'exact_abv'`. A failed lookup or a failed insert is thrown: read as "no Club", the add saved the
-   * person with none. Null only for a name of blanks.
-   */
-  private async resolveOrCreateClubByName(name: string): Promise<string | null> {
-    const trimmed = name.trim();
-    if (!trimmed) return null;
-
-    const { data: matches, error: lookError } = await this.supabase.service
-      .rpc('find_club_by_name', { search_name: trimmed, threshold: 0.4 })
-      .limit(5);
-    // Read as "no such Club", a failed look made a second one.
-    if (lookError) throw databaseFailed('the call of find_club_by_name', lookError);
-
-    const key = clubNameKey(trimmed);
-    const rows = (matches as Array<{ id: string; name: string; confidence: string }> | null) ?? [];
-    const same =
-      rows.find((club) => clubNameKey(club.name) === key) ??
-      rows.find((club) => club.confidence === 'exact_abv');
-    if (same) return same.id;
-
-    const slug = trimmed
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 50);
-
-    const uniqueSlug = `${slug}-${Date.now().toString(36)}`;
-
-    const { data: newClub, error } = await this.supabase.service
-      .from('clubs')
-      .insert({
-        name: trimmed,
-        slug: uniqueSlug,
-        abbreviation: null,
-        city: null,
-        unverified: 'true',
-      })
-      .select('id')
-      .single();
-
-    if (error) throw databaseFailed('the insert of clubs', error);
-
-    return (newClub as { id: string }).id;
-  }
-
-  /**
    * A row's Club, then, for a row linked to a profile and naming no Club, the profile's Club (it
    * goes on the row with the link). Asked before the row is saved. A look that failed throws: read
    * as "no Club", the import made a second one, or saved the row without the profile's.
    */
   private async clubsOfRow(
-    row: CsvRow,
+    row: RosterLine,
     linkTo: string | null,
-    report: CsvImportReport,
+    source: RowSource,
   ): Promise<{ clubId: string | null; profileClubId: string | null }> {
-    const clubId =
-      row.club || row.club_abv
-        ? await this.resolveOrCreateClub(row.club, row.club_abv, row.club_city, report)
-        : null;
+    const clubId = await source.clubOf(row);
     if (clubId || !linkTo) return { clubId, profileClubId: null };
     const { data, error } = await this.supabase.service
       .from('global_persons')
@@ -785,7 +761,7 @@ export class PersonsService {
     clubName: string | undefined,
     clubAbv: string | undefined,
     clubCity: string | undefined,
-    report: CsvImportReport,
+    newClubs: string[],
   ): Promise<string | null> {
     const searchTerm = clubAbv ?? clubName ?? '';
 
@@ -832,9 +808,7 @@ export class PersonsService {
     // Read as "no Club", the row was saved with none and counted as created: it fails instead.
     if (error) throw databaseFailed('the insert of clubs', error);
 
-    if (!report.newClubsForReview.includes(name)) {
-      report.newClubsForReview.push(name);
-    }
+    if (!newClubs.includes(name)) newClubs.push(name);
 
     return (newClub as { id: string }).id;
   }
@@ -986,7 +960,7 @@ export class PersonsService {
   private async giveProfile(
     personId: string,
     row: CsvRow,
-    pick: { linkTo: string | null } | 'failed',
+    pick: RowPick,
     clubs: { clubId: string | null; profileClubId: string | null },
   ): Promise<IdentityMintReason | 'failed' | null> {
     if (pick === 'failed') return 'failed';
@@ -1006,9 +980,9 @@ export class PersonsService {
    * row is refused (ruling 1272). `'failed'`: a read failed, so the row is saved with none (ruling 1273).
    */
   private async pickedFor(
-    row: CsvRow & { line: number },
+    row: RosterLine,
     decision: ImportDecision | undefined,
-  ): Promise<{ linkTo: string | null } | 'gone' | 'failed'> {
+  ): Promise<RowPick | 'gone'> {
     const picked = decision?.action === 'link' ? decision.globalPersonId : undefined;
     if (!picked) return { linkTo: null };
     try {
@@ -1114,20 +1088,4 @@ export class PersonsService {
       updatedAt: p['updated_at'] as string,
     };
   }
-}
-
-/**
- * A Club's name as one key: trimmed, each run of white space inside it one space (a tab, a
- * no-break space, every Unicode space), lower case, accents dropped, as `find_club_by_name` folds
- * them (rulings 1329, 1330). " lyon amhe ", "Lyon  AMHE" and "Lyon AMHE" are one name; "Lille
- * AMHE" is another, and so is "Lyon-AMHE". A ligature is not unfolded: "Cœur" and "Coeur" are two
- * names.
- */
-function clubNameKey(name: string): string {
-  return name
-    .trim()
-    .replace(/\s+/gu, ' ')
-    .normalize('NFD')
-    .replace(/\p{M}+/gu, '')
-    .toLowerCase();
 }
