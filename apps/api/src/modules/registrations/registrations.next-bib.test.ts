@@ -102,7 +102,7 @@ describe('the bib of an entry seated from the waiting list', () => {
   const QUEUE = [seated, waiting('r-w1', 1), waiting('r-w2', 2)];
   const BIB = { op: 'update', row: { bib_number: 21 } };
   /** The place behind, closed up. */
-  const CLOSED = [-1, 1].map((place) => ({ op: 'update', row: { waitlist_position: place } }));
+  const CLOSED = [{ op: 'update', row: { waitlist_position: 1 } }];
 
   type Press = (service: RegistrationsService) => Promise<unknown>;
   const DOORS: [string, Press][] = [

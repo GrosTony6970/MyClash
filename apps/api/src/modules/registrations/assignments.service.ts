@@ -22,6 +22,7 @@ import { isRefereeBoardLocked, refereeBoardLocked } from '../referees/referee-lo
 import { deletePersonSlots, personDeleteRefusal, reportTeamPart } from '../teams/person-team-seats';
 import { databaseFailed } from '../../common/database-failed';
 import { assertNotInForfeit, keyRefusal } from './registration-forfeits';
+import { closeWaitlistGap } from './waitlist-gap';
 
 /** A key refused a Registration delete: a bout or a forfeit made since the checks (`keyRefusal`). */
 const FOREIGN_KEY_VIOLATION = '23503';
@@ -414,7 +415,8 @@ export class AssignmentsService {
    * tournament. Otherwise: hard-delete the unplayed matches that
    * reference this registration (else the matches keys refuse it),
    * then delete the registration (pool_members cascade, bracket_slots
-   * null out).
+   * null out), and close the gap it leaves on the waiting list, as the
+   * plain delete does.
    *
    * Does NOT touch the person row or referee assignments — those are
    * person-scoped and handled by `forceDeletePersonInEvent`.
@@ -428,7 +430,7 @@ export class AssignmentsService {
     await assertNotInForfeit(this.supabase.service, registrationId);
     const { data: reg, error: regErr } = await this.supabase.service
       .from('registrations')
-      .select('id, person_id, tournament_id, tournaments(id, name, event_id)')
+      .select('id, person_id, tournament_id, waitlist_position, tournaments(id, name, event_id)')
       .eq('id', registrationId)
       .maybeSingle();
     if (regErr) throw databaseFailed('the read of registrations', regErr);
@@ -437,6 +439,7 @@ export class AssignmentsService {
       id: string;
       person_id: string;
       tournament_id: string;
+      waitlist_position: number | null;
       tournaments: Embed<{ id: string; name: string; event_id: string }>;
     };
     const eventId = firstEmbed(r.tournaments)?.event_id;
@@ -470,6 +473,7 @@ export class AssignmentsService {
       throw await keyRefusal(this.supabase.service, [registrationId]);
     }
     if (delRegErr) throw databaseFailed('the write of registrations', delRegErr);
+    await closeWaitlistGap(this.supabase.service, r.tournament_id, r.waitlist_position);
   }
 
   /**
@@ -576,14 +580,17 @@ export class AssignmentsService {
     // so we can derive the registration ids from the assignment graph.
     const { data: regRows, error: regErr } = await this.supabase.service
       .from('registrations')
-      .select('id, tournament_id, tournaments!inner(id, name, event_id)')
+      .select('id, tournament_id, waitlist_position, tournaments!inner(id, name, event_id)')
       .eq('person_id', personId)
       .eq('tournaments.event_id', eventId);
     if (regErr) throw databaseFailed('the read of registrations', regErr);
 
-    const regIds = (regRows ?? [])
-      .map((r) => (r as { id: string }).id)
-      .filter((id) => typeof id === 'string');
+    const entries = (regRows ?? []) as Array<{
+      id: string;
+      tournament_id: string;
+      waitlist_position: number | null;
+    }>;
+    const regIds = entries.map((entry) => entry.id);
     // A forfeit naming any of them refuses the whole delete, before anything goes (ruling 1051).
     for (const regId of regIds) await assertNotInForfeit(this.supabase.service, regId);
 
@@ -601,6 +608,8 @@ export class AssignmentsService {
         throw await keyRefusal(this.supabase.service, regIds);
       }
       if (delRegsErr) throw databaseFailed('the write of registrations', delRegsErr);
+      for (const entry of entries)
+        await closeWaitlistGap(this.supabase.service, entry.tournament_id, entry.waitlist_position);
     }
 
     // Step 3 — referee cleanup: the person's referee_assignments rows in this

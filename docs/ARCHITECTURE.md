@@ -1853,6 +1853,11 @@ one when it is seated, by hand or by the promote a withdrawal makes (`giveBib`).
 before, so a bib that cannot be written is reported and does not undo it. Two entries at once may take
 one number: the bib is a label and the fallback seed of a Pool draw, never a key.
 
+The waiting list has no gap: when somebody leaves it (a promote, the plain delete, "Unassign from", or
+the person's delete from the whole Event), everybody behind moves up by one (`closeWaitlistGap`,
+`registrations/waitlist-gap.ts`, the one owner). The next place is the highest plus one, so a gap made
+a list with a maximum read as full too early. A delete seats nobody; only a withdrawal and a promote do.
+
 A Registration leaves its Tournament by a withdrawal, which keeps its bouts, or by a delete. The
 plain delete (`DELETE registrations/:id`, unticking a Tournament on the person's card) refuses a
 Fighter in two cases, each with its own 409 and a sentence with no id (ruling 1051). A forfeit that

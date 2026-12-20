@@ -25,6 +25,7 @@ import { databaseFailed, isFailedRead, isUniqueViolation } from '../../common/da
 import { captureApiException } from '../../common/observability/sentry';
 import { placesOf } from './places-left';
 import { assertNotInForfeit, registrationHasBouts } from './registration-forfeits';
+import { closeWaitlistGap } from './waitlist-gap';
 
 /**
  * A written registration row plus the identity notice for THIS write. The row
@@ -393,9 +394,9 @@ export class RegistrationsService {
       .select('id, tournament_id, entry_status, waitlist_position')
       .eq('tournament_id', tournamentId)
       .eq('status', 'waitlist')
-      .order('waitlist_position', { ascending: true });
-    const waitlist = (rows ?? []) as EntryRow[];
-    const first = waitlist[0];
+      .order('waitlist_position', { ascending: true })
+      .limit(1);
+    const first = ((rows ?? []) as EntryRow[])[0];
     if (!first) return;
     try {
       await this.seat(first, userId);
@@ -403,9 +404,7 @@ export class RegistrationsService {
       if (isEntryStatusChanged(error)) return;
       throw error;
     }
-    await this.shiftWaitlistPositionsDown(
-      waitlist.slice(1) as Array<{ id: string; waitlist_position: number }>,
-    );
+    await closeWaitlistGap(this.supabase.service, tournamentId, first.waitlist_position);
   }
 
   /**
@@ -433,18 +432,7 @@ export class RegistrationsService {
     // Two promotes of one entry at once: the second is refused (`entry_status_changed`), and
     // only the first closes the queue.
     await this.seat(row, userId);
-
-    // Compact everyone with a position higher than the promoted row's.
-    const { data: tail } = await this.supabase.service
-      .from('registrations')
-      .select('id, waitlist_position')
-      .eq('tournament_id', row.tournament_id)
-      .eq('status', 'waitlist')
-      .order('waitlist_position', { ascending: true });
-    const tailRows = ((tail ?? []) as Array<{ id: string; waitlist_position: number }>).filter(
-      (r) => r.waitlist_position > row.waitlist_position!,
-    );
-    await this.shiftWaitlistPositionsDown(tailRows);
+    await closeWaitlistGap(this.supabase.service, row.tournament_id, row.waitlist_position);
   }
 
   /**
@@ -487,25 +475,6 @@ export class RegistrationsService {
     }
   }
 
-  /** Shared helper: shift the given rows' positions DOWN by 1 via the
-   *  same two-pass write the reorder path uses. */
-  private async shiftWaitlistPositionsDown(
-    rows: Array<{ id: string; waitlist_position: number }>,
-  ): Promise<void> {
-    for (const row of rows) {
-      await this.supabase.service
-        .from('registrations')
-        .update({ waitlist_position: -(row.waitlist_position - 1) })
-        .eq('id', row.id);
-    }
-    for (const row of rows) {
-      await this.supabase.service
-        .from('registrations')
-        .update({ waitlist_position: row.waitlist_position - 1 })
-        .eq('id', row.id);
-    }
-  }
-
   // ── Delete ───────────────────────────────────────────────────────────────────
 
   /**
@@ -518,12 +487,10 @@ export class RegistrationsService {
   async delete(registrationId: string) {
     await this.assertNoBoutsOrForfeits(registrationId);
 
-    // Slice 3d: when the row being deleted was on the waitlist, compact
-    // the positions of every row behind it. Already-registered deletions
-    // don't touch the queue.
+    // Slice 3d: the place it leaves on the waiting list, read before it goes.
     const { data: existing } = await this.supabase.service
       .from('registrations')
-      .select('id, tournament_id, status, waitlist_position')
+      .select('tournament_id, waitlist_position')
       .eq('id', registrationId)
       .maybeSingle();
 
@@ -535,24 +502,9 @@ export class RegistrationsService {
     if (error?.code === FOREIGN_KEY_VIOLATION) throw registrationHasBouts();
     if (error) throw databaseFailed('the write of registrations', error);
 
-    if (existing) {
-      const row = existing as {
-        tournament_id: string;
-        status: string;
-        waitlist_position: number | null;
-      };
-      if (row.status === 'waitlist' && row.waitlist_position != null) {
-        const { data: tail } = await this.supabase.service
-          .from('registrations')
-          .select('id, waitlist_position')
-          .eq('tournament_id', row.tournament_id)
-          .eq('status', 'waitlist')
-          .order('waitlist_position', { ascending: true });
-        const tailRows = ((tail ?? []) as Array<{ id: string; waitlist_position: number }>).filter(
-          (r) => r.waitlist_position > row.waitlist_position!,
-        );
-        await this.shiftWaitlistPositionsDown(tailRows);
-      }
+    const left = existing as { tournament_id: string; waitlist_position: number | null } | null;
+    if (left) {
+      await closeWaitlistGap(this.supabase.service, left.tournament_id, left.waitlist_position);
     }
   }
 
