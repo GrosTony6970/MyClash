@@ -165,11 +165,11 @@ async function fillNote(
   const last = format.poolRounds === 1 ? 'Pool bout' : `bout of pool round ${format.poolRounds}`;
   if (await boutsLeft(deps, tournamentId, format.poolRounds)) {
     // Places only: the bracket waits for the Upper Pools alone, and any bout of the round ending
-    // after them fills it, a Lower one too (`lastRoundGate`).
+    // after them fills it, a Lower one too (`lastRoundGate`). No noun: Fighters or teams (1427).
     if (bracketTakesUpperOnly(format)) {
       return (
-        `${empty} It takes the Upper Fighters alone: MyClash fills it by itself at the end of a ` +
-        `${last}, once every bout of the Upper Pools has ended.`
+        `${empty} It seeds from the Upper Pools alone: MyClash fills it by itself at the end of a ` +
+        `${last}, once every one of their bouts has ended.`
       );
     }
     return `${empty} MyClash fills it by itself at the end of the last ${last}.`;
@@ -268,14 +268,15 @@ export function registerDraftBracket(
         'for those still in. A size of the format that does not fit is left out, and `note` says ' +
         'why; then, as with no size in the format, every fighter or team still in goes through. ' +
         'Refuses a bracket the format has not. Its `note` also says what fills the bracket, which ' +
-        'is made empty, and when: MyClash by itself at the end of the last Pool or Swiss bout, or ' +
-        'the "Auto-populate bracket" button on the Bracket page when that bout has ended already ' +
-        'or the Tournament has no Pools. ' +
+        'is made empty, and when: MyClash by itself once the bouts it seeds from have ended (with ' +
+        'levels and places only, those of the Upper Pools), or the "Auto-populate bracket" button ' +
+        'on the Bracket page when they have ended already or the Tournament has no Pools. ' +
         'A team Tournament takes single_elim only. ' +
         'Refuses a Tournament that already has a bracket. ' +
         'Refuses fewer than 2 fighters or teams still in, and a `qualifyCount` above them. ' +
         'Refuses a `bracketSize` in single elimination above twice the field, where two byes ' +
-        'would meet in the first round, and in double elimination above those still in.' +
+        'would meet in the first round, and in double elimination above the field or below half ' +
+        'of it.' +
         TEAM_RULES_NEXT +
         DRAFT_NEXT,
       inputSchema: {

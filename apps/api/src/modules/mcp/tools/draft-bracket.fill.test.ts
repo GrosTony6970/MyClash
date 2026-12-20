@@ -106,19 +106,40 @@ describe("draft_bracket's note on what fills the bracket", () => {
 
   // n2: the bracket waits for the Upper Pools alone (`lastRoundGate`), and any bout of the round
   // that ends after them fills it, a Lower one too.
-  it('round 2 with levels, places only, its Lower Pool still fought: filled once the Upper Pools are over', async () => {
-    world.formatJson = {
-      ...TWO_ROUNDS,
-      cuts: [{ goOn: 8, by: 'overall', tiers: { lower: 8, back: { way: 'places' } } }],
-    };
+  const PLACES_ONLY = {
+    ...TWO_ROUNDS,
+    cuts: [{ goOn: 8, by: 'overall', tiers: { lower: 8, back: { way: 'places' } } }],
+  };
+  const UPPER_ONLY =
+    `${EMPTY} It seeds from the Upper Pools alone: MyClash fills it by itself at the end of a ` +
+    'bout of pool round 2, once every one of their bouts has ended.';
+  const lowerStillFought = () => {
+    world.formatJson = PLACES_ONLY;
     world.phases = [phase(PHASE, 1), phase(R2, 2)];
     world.matches = [...fought(PHASE, 'completed'), ...fought(R2, 'completed', 'running')].map(
       (row, i) => ({ ...row, id: id(600 + i) }),
     );
-    expect((await noteOf()).note).toBe(
-      `${EMPTY} It takes the Upper Fighters alone: MyClash fills it by itself at the end of a ` +
-        'bout of pool round 2, once every bout of the Upper Pools has ended.',
-    );
+  };
+
+  it('round 2 with levels, places only, its Lower Pool still fought: filled once the Upper Pools are over', async () => {
+    lowerStillFought();
+    expect((await noteOf()).note).toBe(UPPER_ONLY);
+  });
+
+  // NIT-4: a team Tournament seeds teams (ruling 1427): the sentence names no Fighter.
+  it('the same in a team Tournament: the same words, no Fighter in them', async () => {
+    lowerStillFought();
+    world.entrantKind = 'team';
+    world.teams = Array.from({ length: 8 }, (_, i) => ({
+      id: id(310 + i),
+      tournament_id: TOURNAMENT,
+      seed: i + 1,
+      created_at: '2026-03-01T08:00:00.000Z',
+      out_status: null,
+    }));
+    const { h, note } = await noteOf();
+    expect(note).toBe(UPPER_ONLY);
+    expect(queriedTables(h.supabase.from)).toContain('teams');
   });
 
   it('two pool rounds, round 2 not made yet: filled at the end of its last bout', async () => {

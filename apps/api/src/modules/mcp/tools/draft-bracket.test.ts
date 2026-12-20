@@ -41,7 +41,7 @@ const BASE_READS = [
 ];
 
 /**
- * What fills the bracket, said after the save (`fillNote`): the base's bouts have no status, so none
+ * What fills the bracket, worked out before the save (`fillNote`): the base's bouts have no status, so none
  * is still to fight (`draft-bracket.fill.test.ts` has the other cases).
  */
 const FILL =
