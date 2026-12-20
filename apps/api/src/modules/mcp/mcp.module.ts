@@ -25,7 +25,6 @@ import { ProtectedResourceController } from './protected-resource.controller';
 /** The MCP door: Claude's connector into MyClash, and the consent page's API that opens it. */
 @Module({
   imports: [
-    BoutWritesModule,
     EventsModule,
     FightersModule,
     MatchesModule,
@@ -40,6 +39,8 @@ import { ProtectedResourceController } from './protected-resource.controller';
     RulesetsModule,
     ScheduleModule,
     TournamentQueryModule,
+    // Last: first, it would load the API's routes, and so the generated client, in another order.
+    BoutWritesModule,
   ],
   controllers: [
     ProtectedResourceController,
