@@ -157,7 +157,13 @@ triggers stay final; a delete asks the admin bar first and deletes only from a p
 - Draft kind `delete_tournament`: refused once running or a bout is past scheduled (the owner's
   rule, asked first).
 
-### S6 — People and registrations
+### S6 — People and registrations (built; ARCHITECTURE §28.5i, §26.4, §12.1; rulings 1053, 1060, 1061)
+
+As built: the addresses of an `add_people` draft live in a column of their own, never in the
+actions, and the database refuses them on a closed draft; a draft nobody answered for a day is closed
+(ruling 1060), and an erasure closes any open draft that holds the person's address. Clubs follow the
+manual add's rule, not the import's look-alike (rulings 1329-1331). Names are matched whole, and two
+people of one name are shown with their Club. Every bulk kind skips, goes on and reports by name.
 
 - Draft kind `add_people`: up to 300 people, each a name (given + family), optional club, optional
   HEMA Ratings id, optional email. Applied through the import's commit core (`importCsv`'s row
