@@ -2,8 +2,8 @@
  * person-by-name.ts — an Event's people by name, the one owner of how Claude's tools find somebody
  * on a roster (slice S6, ruling 1061.5; the model is `lices/lice-by-name.ts`). Marie says "register
  * Jean Martin". A name is matched whole, never as a part of another: in a list of 24 nobody sees that
- * "Jean Martin" became "Jean Martin-Dupont". Two names are one name by `sameNameKey`: any order, case,
- * accents and spaces.
+ * "Jean Martin" became "Jean Martin-Dupont". Two names are one name by `sameNameKey`, whatever their
+ * order, case, accents and spaces.
  *
  * A club tells two people of one name apart. It is compared whole too (`clubNameKey`), with the club
  * as the words show it: "no club" is the one who has none. Two of one name in one club cannot be told

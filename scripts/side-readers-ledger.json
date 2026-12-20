@@ -449,7 +449,7 @@
     },
     "apps/api/src/modules/registrations/assignments.service.ts": {
       "verdict": "side-key",
-      "hits": 25,
+      "hits": 27,
       "why": "deleting a Person reads a Fighter's bouts and bracket slots by Registration, and their team seats and running team bouts through `teams/person-team-seats.ts`, which keys a team bout's sides with `sideKey`; team bouts never enter `matchesAsFighter`, the bouts a force delete deletes (ruling 1107). The force delete of one Registration, and the delete of a Person from the Event for each of her Registrations, ask `registration-forfeits.ts` first, by Registration id, and again on a key's refusal (`keyRefusal`, ruling 1051)"
     },
     "apps/api/src/modules/registrations/registration-forfeits.ts": {
