@@ -67,12 +67,23 @@ describe('draft_pools saves one draft', () => {
     expect(((await run().result) as { note: string }).note).not.toContain('Upper');
   });
 
-  // Ruling 84: a damaged format only costs the note. The draft is saved before the format is read.
-  it('a damaged format: the draft answered, with no note and no error', async () => {
+  // Ruling 84: Generate Pools refuses a format it cannot read, so the draft does, before the save.
+  it("a damaged format: refused in its owner's words, and nothing saved", async () => {
     world.formatJson = { poolRounds: 7 };
     const answer = await run().result;
-    expect(answer).not.toHaveProperty('note');
-    expect(answer).toHaveProperty('draft');
+    expect(answer).toEqual({
+      refusal: "This tournament's format cannot be read. Repair it on its Format tab.",
+    });
+    expectNoRawIds(answer);
+    expect(createDraftFromAction).not.toHaveBeenCalled();
+  });
+
+  it("a format with no Pools: refused in Generate's words, and nothing saved", async () => {
+    world.formatJson = { start: 'swiss', poolRounds: 1, cuts: [], ranking: 'last-round' };
+    expect(await run().result).toEqual({
+      refusal: "This Tournament's format has no Pools: add them to the format first.",
+    });
+    expect(createDraftFromAction).not.toHaveBeenCalled();
   });
 
   it('one pool round: no note', async () => {

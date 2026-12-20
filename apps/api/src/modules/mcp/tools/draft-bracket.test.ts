@@ -216,10 +216,6 @@ describe('draft_bracket refuses', () => {
 
   it.each([
     [{ qualifyCount: 16, bracketSize: 8 }, 'bracketSize (8) must be ≥ fighterCount (16)'],
-    [
-      { qualifyCount: 8, bracketSize: 12, phaseType: 'double_elim' as const },
-      'bracketSize must be a power of 2 (got 12)',
-    ],
     // No count: the builder is given the sixteen still in, as at Apply.
     [{ qualifyCount: undefined, bracketSize: 12 }, 'bracketSize must be a power of 2 (got 12)'],
   ])('a bracket Generate Bracket cannot build: %o', async (shape, words) => {

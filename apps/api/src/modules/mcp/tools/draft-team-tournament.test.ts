@@ -122,6 +122,8 @@ describe('an individual Tournament', () => {
 
   it('still saves its Pools with a club spread, and its double elimination', async () => {
     await pools({ schoolSeparation: true }).result;
+    // Its format ends in double elimination: a team's could not (0327).
+    world.formatJson = { poolRounds: 1, cuts: [], ranking: 'last-round', ending: 'double_elim' };
     await bracket({ phaseType: 'double_elim' }).result;
     expect(createDraftFromAction).toHaveBeenCalledTimes(2);
   });

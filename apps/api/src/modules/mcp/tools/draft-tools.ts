@@ -11,8 +11,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { EntrantKind } from '../../events/tournament-kind';
 import { generatePoolsSchema } from '../../phases/dto/phases.dto';
-import { poolPhasesOf, formatOfTournament } from '../../phases/pool-phases';
-import { isFormatDamaged } from '../../phases/format-damaged';
+import { poolPhasesOf } from '../../phases/pool-phases';
 import type { TournamentFormat } from '@myclash/types/tournament-format';
 import { teamDrawOf, type TeamSpread } from '../../phases/team-pool-draw';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
@@ -28,7 +27,7 @@ import { registerDraftBracket } from './draft-bracket';
 import { registerDraftMatchSchedule } from './draft-match-schedule';
 import { registerDraftTournament } from './draft-tournament';
 import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
-import { tournamentKind } from './draft-tournament-reads';
+import { formatFor, tournamentKind } from './draft-tournament-reads';
 import { readableTournamentIn } from './readable-event';
 
 export interface DraftPoolsArgs {
@@ -82,6 +81,8 @@ export async function draftPools(
   }
   const kindRefused = poolsKindRefusal(await tournamentKind(deps, found.tournamentId), args);
   if (kindRefused) return kindRefused;
+  const format = await formatFor(deps, found.tournamentId, () => 'pool');
+  if (isRefusal(format)) return format;
   const action = {
     kind: 'generate_pools',
     tournamentId: found.tournamentId,
@@ -95,14 +96,7 @@ export async function draftPools(
   };
   const saved = await saveDraft(gate, [action], caller, deps);
   // Generate Pools makes round 1 (S2 part 2): the later rounds are the organiser's to draw.
-  // A damaged format (ruling 84) only costs the note: the draft is saved already.
-  const format = await formatOfTournament(deps.supabase.service, found.tournamentId).catch(
-    (error: unknown) => {
-      if (isFormatDamaged(error)) return null;
-      throw error;
-    },
-  );
-  if (isRefusal(saved) || !format || format.poolRounds === 1) return saved;
+  if (isRefusal(saved) || format.poolRounds === 1) return saved;
   return {
     ...saved,
     note: `This draft makes pool round 1. The format has later pool rounds: the organiser prepares and draws them on the Pools page; no tool does.${levelsNote(format)}`,

@@ -70,15 +70,32 @@ describe("draft_bracket judges the bracket of the format's ending", () => {
     ]);
   });
 
-  it('a type Claude gives wins over the ending', async () => {
-    world.formatJson = { ...DOUBLE, ending: 'single_elim' };
-    expect(await run({ bracketSize: 16 }).result).toMatchObject({ status: 'ready' });
-    createDraftFromAction.mockClear();
-    const answer = await run({ bracketSize: 16, phaseType: 'double_elim' }).result;
-    expect(answer).toMatchObject({
-      refusal: expect.stringContaining('bracketSize (16) must be <='),
+  it("double elimination, a qualify count of 8 and a size of 12: in the builder's words", async () => {
+    expect(await run({ qualifyCount: 8, bracketSize: 12 }).result).toEqual({
+      refusal: 'MyClash cannot build this bracket: bracketSize must be a power of 2 (got 12).',
     });
+    expect(createDraftFromAction).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['no bracket', { ending: 'none' }, {}, 'single elimination bracket'],
+    [
+      'a single one, asked double',
+      { ending: 'single_elim' },
+      { phaseType: 'double_elim' },
+      'double elimination bracket',
+    ],
+  ] as const)(
+    "a format with %s: refused in Generate's words, nothing saved",
+    async (_what, format, over, missing) => {
+      world.formatJson = { ...DOUBLE, ...format };
+      const answer = await run(over).result;
+      expect(answer).toEqual({
+        refusal: `This Tournament's format has no ${missing}: add it to the format first.`,
+      });
+      expect(createDraftFromAction).not.toHaveBeenCalled();
+    },
+  );
 
   it("a format MyClash cannot read: refused in its owner's words, with no id", async () => {
     world.formatJson = { poolRounds: 'two' };

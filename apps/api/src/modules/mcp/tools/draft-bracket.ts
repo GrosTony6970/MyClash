@@ -4,14 +4,12 @@
  */
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { bracketTypeOf } from '@myclash/types/tournament-format';
+import { bracketTypeOf, type TournamentFormat } from '@myclash/types/tournament-format';
 import type { EntrantKind } from '../../events/tournament-kind';
 import { generateBracketSchema } from '../../phases/dto/phases.dto';
 import { buildBracketShape, refuseBracketAboveEntrants } from '../../phases/bracket-shape';
 import { countBracketEntrants } from '../../phases/entrant-reads';
 import { existingPhase } from '../../phases/existing-phase';
-import { formatOfTournament } from '../../phases/pool-phases';
-import { isFormatDamaged } from '../../phases/format-damaged';
 import { assertTeamBracketType } from '../../phases/team-bracket-ranking';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
@@ -22,7 +20,7 @@ import {
   TEAM_RULES_NEXT,
   type DraftAnswer,
 } from './draft-gate';
-import { tournamentKind } from './draft-tournament-reads';
+import { formatFor, tournamentKind } from './draft-tournament-reads';
 import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
 import { readableTournamentIn } from './readable-event';
 
@@ -107,18 +105,14 @@ export async function draftBracket(
     };
   }
   // Every check asks with the type Generate takes: the one given, else the format's ending.
-  const format = await formatOfTournament(deps.supabase.service, found.tournamentId).catch(
-    (error: unknown) => {
-      if (isFormatDamaged(error)) return error as ConflictException;
-      throw error;
-    },
-  );
-  // A format MyClash cannot read (ruling 84), in its owner's words: Generate would refuse it.
-  if (format instanceof ConflictException) return { refusal: format.message };
-  const asked = { ...args, phaseType: args.phaseType ?? bracketTypeOf(format) };
+  const phaseType = (format: TournamentFormat) => args.phaseType ?? bracketTypeOf(format);
   const kind = await tournamentKind(deps, found.tournamentId);
-  const kindRefused = bracketKindRefusal(kind, asked);
+  // The kind first, then the format, as Generate asks them.
+  const kindRefused = bracketKindRefusal(kind, args);
   if (kindRefused) return kindRefused;
+  const format = await formatFor(deps, found.tournamentId, phaseType);
+  if (isRefusal(format)) return format;
+  const asked = { ...args, phaseType: phaseType(format) };
   // The entrants still in, read only when Claude names a count or a size.
   const entrantsIn =
     args.qualifyCount === undefined && args.bracketSize === undefined
