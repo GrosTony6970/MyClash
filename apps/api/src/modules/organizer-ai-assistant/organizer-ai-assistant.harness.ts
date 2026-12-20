@@ -75,11 +75,18 @@ const events = {
   unpublishTournament: mockUnpublishTournament,
 };
 const phases = { generateBracket: mockGenerateBracket };
+/** The pool rounds' checks and writes, which Claude's pool round drafts go through (slice S7). */
+export const mockCheckPrepareRound = vi.fn();
+export const mockPrepareRound = vi.fn();
 /**
  * The one caller of the Pool writers, which re-checks the out entrants after the write (ruling
  * 1375): the assistant's Pools go through it, never through `PhasesService`.
  */
-const boutWrites = { generatePools: mockGeneratePools };
+const boutWrites = {
+  generatePools: mockGeneratePools,
+  checkPrepareRound: mockCheckPrepareRound,
+  prepareRound: mockPrepareRound,
+};
 /** The pistes' owner, which Claude's piste drafts apply through (slice S4). */
 export const mockCreateManyLices = vi.fn();
 export const mockUpdateLice = vi.fn();

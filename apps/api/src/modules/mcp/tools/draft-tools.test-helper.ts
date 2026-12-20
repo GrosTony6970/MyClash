@@ -187,6 +187,8 @@ export const getClient = vi.fn();
 export const placeMatches = vi.fn();
 /** "Unassign from"'s owner, asked with `checkOnly` by the removal draft (S6). */
 export const forceDeleteRegistration = vi.fn();
+/** The pool rounds' owner, asked what it would do by the pool round drafts (S7). Never its writes. */
+export const checkPrepareRound = vi.fn();
 
 /** The draft `createDraftFromAction` answers: every field of the API's draft, ids included. */
 export function savedDraft(over: Record<string, unknown> = {}): Record<string, unknown> {
@@ -244,6 +246,7 @@ export function resetWorld(): void {
   updateTournament.mockReset().mockResolvedValue(null);
   placeMatches.mockReset().mockResolvedValue(undefined);
   forceDeleteRegistration.mockReset().mockResolvedValue([]);
+  checkPrepareRound.mockReset();
   getClient.mockReset().mockResolvedValue({ data: { client_name: 'Claude' }, error: null });
 }
 
@@ -334,6 +337,7 @@ export function harness(confirmKey: Buffer | null = key) {
     },
     placement: { placeMatches },
     assignments: { forceDeleteRegistration },
+    boutWrites: { checkPrepareRound },
     events: eventsDouble,
     confirmKey,
   } as never;

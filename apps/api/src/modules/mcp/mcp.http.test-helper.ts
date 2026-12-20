@@ -17,6 +17,7 @@ import { configureHttpApp } from '../../common/http-bootstrap';
 import { ReadOnlyInterceptor } from '../../common/interceptors/read-only.interceptor';
 import { AdminFeatureFlagsService } from '../admin/admin-feature-flags.service';
 import { GuestJwtService } from '../auth/guest-jwt.service';
+import { BoutWritesService } from '../bout-writes/bout-writes.service';
 import { EventsService } from '../events/events.service';
 import { FightersService } from '../fighters/fighters.service';
 import { MatchPlacementService } from '../matches/match-placement.service';
@@ -76,6 +77,21 @@ export const connector = jwt.sign(
   },
 );
 
+/** The services no test of the door reaches: an empty double each. */
+const UNUSED = [
+  OrganizationsService,
+  PublicScheduleService,
+  ScheduleGridService,
+  PoolStandingsService,
+  TournamentQueryToolsService,
+  AssignmentBoardService,
+  QualificationsService,
+  MatchPlacementService,
+  SelectableRulesetsService,
+  AssignmentsService,
+  BoutWritesService,
+];
+
 /** The real guard and interceptor, and a double for every service the controller takes. */
 function doorProviders() {
   return [
@@ -107,22 +123,13 @@ function doorProviders() {
     },
     { provide: GuestJwtService, useValue: refuse },
     { provide: StaffJwtService, useValue: refuse },
-    { provide: OrganizationsService, useValue: {} },
-    { provide: PublicScheduleService, useValue: {} },
+    ...UNUSED.map((provide) => ({ provide, useValue: {} })),
     { provide: EventsService, useValue: { createEvent } },
-    { provide: ScheduleGridService, useValue: {} },
-    { provide: PoolStandingsService, useValue: {} },
-    { provide: TournamentQueryToolsService, useValue: {} },
     { provide: MatchesService, useValue: { setRefereeRoleAssignment } },
-    { provide: AssignmentBoardService, useValue: {} },
-    { provide: QualificationsService, useValue: {} },
     {
       provide: OrganizerAIAssistantService,
       useValue: { createDraftFromAction, applyDraft, updateDraft },
     },
-    { provide: MatchPlacementService, useValue: {} },
-    { provide: SelectableRulesetsService, useValue: {} },
-    { provide: AssignmentsService, useValue: {} },
     { provide: FightersService, useValue: { getMyDashboard } },
     { provide: MeEventsService, useValue: { listMyEvents, listOrganisedEvents, getUpcoming } },
   ];

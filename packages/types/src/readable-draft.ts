@@ -6,7 +6,7 @@
  */
 import type { DraftSkipReason } from './draft-report';
 import type { FormatCardId } from './format-cards';
-import type { FormatEnding, FormatStart, PoolRound } from './tournament-format';
+import type { FormatEnding, FormatStart, PoolRound, PoolTier } from './tournament-format';
 
 /**
  * A Tournament's format in words (slice S5): its card's name ("Custom" for a mix no card has), its
@@ -274,7 +274,50 @@ export type ReadableDraftAction =
       entrants: Array<ReadablePerson & { bouts: number }>;
       bouts: number;
     }
+  | ({
+      /**
+       * Claude's draft of pool round 2 or 3 prepared (slice S7, ruling 1062), as the draft stored it: its
+       * Pools and their bouts, with nobody in them. `fighters`: how many go on (its teams in a team
+       * Tournament); one alone in the Lower level is counted, and has no seat in `pools`.
+       * `preparedPools`: how many Pools the round has already, null when it is not prepared.
+       */
+      kind: 'prepare_pool_round';
+      fighters: number;
+      preparedPools: number | null;
+    } & ReadablePoolRound)
   | { kind: 'unsupported' };
+
+/** A Pool of a later pool round: its number, its name ("Pool 6", or "Gold"), its seats, its level. */
+export interface ReadableRoundPool {
+  number: number;
+  /** Absent when it cannot be shown. */
+  name?: string;
+  size: number;
+  /** Null: a round without levels. */
+  tier: PoolTier | null;
+}
+
+/** What Claude's two drafts of a later pool round say alike (slice S7, ruling 1062). */
+export interface ReadablePoolRound {
+  /** Absent when it cannot be shown. */
+  tournament?: string;
+  round: number;
+  /** A team Tournament: its teams go on. */
+  teams: boolean;
+  /** The round's Pools once this is applied, the Upper ones first. */
+  pools: ReadableRoundPool[];
+  /**
+   * The Pools that go, named as they are BEFORE this is applied. One that stays may take that name:
+   * Upper Pool 6 goes, and Lower Pool 7 becomes Pool 6.
+   */
+  poolsGone: Array<{ name?: string; tier: PoolTier | null }>;
+  /** The bouts that go and had a time or a piste. */
+  placedBoutsGone: number;
+  /** The bouts it adds: none has a time or a piste. Every bout, when the round was not prepared. */
+  newBoutsWithoutTime: number;
+  /** The round after it is prepared, and its Pools take new numbers. */
+  renumbers: boolean;
+}
 
 /**
  * A person of the Event by name; with their club (null: none) when another person of the Event has that

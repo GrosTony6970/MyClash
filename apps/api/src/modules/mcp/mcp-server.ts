@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { PoolRound } from '@myclash/types/tournament-format';
 import type { EventAuthzDeps } from '../../common/auth/event-authz';
+import type { BoutWritesService } from '../bout-writes/bout-writes.service';
 import type { EventsService } from '../events/events.service';
 import type { FightersService } from '../fighters/fighters.service';
 import type { MatchPlacementService } from '../matches/match-placement.service';
@@ -27,6 +28,7 @@ import { eventSchedule } from './tools/event-schedule';
 import { registerHelpTools } from './tools/help-tools';
 import { registerLiceDrafts } from './tools/lice-drafts';
 import { registerPeopleDrafts } from './tools/people-drafts';
+import { registerPoolRoundDrafts } from './tools/pool-round-drafts';
 import { registerRegistrationDrafts } from './tools/registration-drafts';
 import { registerRemovalDrafts } from './tools/registration-removal-drafts';
 import { registerTournamentDrafts } from './tools/tournament-drafts';
@@ -78,6 +80,8 @@ export interface McpToolDeps extends EventAuthzDeps {
   rulesets: SelectableRulesetsService;
   /** "Unassign from"'s owner: a removal draft asks its checks (`checkOnly`), and never its write. */
   assignments: AssignmentsService;
+  /** The pool rounds' owner: a round's draft asks its checks, and never its writes. */
+  boutWrites: BoutWritesService;
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */
@@ -115,6 +119,7 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
   registerPeopleDrafts(server, caller, deps);
   registerRegistrationDrafts(server, caller, deps);
   registerRemovalDrafts(server, caller, deps);
+  registerPoolRoundDrafts(server, caller, deps);
   registerChatApplyTools(server, caller, deps);
   registerHelpTools(server, caller, deps);
   return server;

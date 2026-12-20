@@ -51,6 +51,8 @@ export type {
   ReadablePhase,
   ReadablePiste,
   ReadablePool,
+  ReadablePoolRound,
+  ReadableRoundPool,
   ReadableTournamentChange,
   ReadableUnknown,
   TournamentClear,

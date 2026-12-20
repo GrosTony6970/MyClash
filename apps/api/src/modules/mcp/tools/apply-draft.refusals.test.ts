@@ -304,6 +304,17 @@ describe('apply_draft refuses', () => {
     },
   );
 
+  // S7: a pool round drawn since, before the claim or at the write, and one that moved under it.
+  it.each([
+    ['prepare_pool_round', 'round_already_drawn', failsBeforeClaim],
+    ['prepare_pool_round', 'round_already_drawn', failsAfterClaim],
+    ['prepare_pool_round', 'round_changed_meanwhile', failsAfterClaim],
+  ])('a draft of %s refused with %s, in its words', async (kind, code, fail) => {
+    shownAs(kind);
+    fail(conflict(code, `Refused: ${code}.`));
+    expect(await said('apply_draft', sealDraft())).toBe(`Refused: ${code}.`);
+  });
+
   // A kind's code passes only for a draft of the kind whose owner says it.
   it.each([
     ['register', 'registration_has_started_bouts', failsBeforeClaim, GENERIC],
@@ -316,6 +327,7 @@ describe('apply_draft refuses', () => {
     ['generate_pools', 'tournament_status_changed', failsBeforeClaim, GENERIC],
     ['update_tournament', 'tournament_has_results', failsBeforeClaim, GENERIC],
     ['delete_tournament', 'entrant_kind_settled', failsAfterClaim, STOPPED],
+    ['generate_pools', 'round_already_drawn', failsBeforeClaim, GENERIC],
   ])('a draft of %s whose owner says %s, never in those words', async (kind, code, fail, words) => {
     const logged = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     shownAs(kind);

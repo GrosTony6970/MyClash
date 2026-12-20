@@ -16,7 +16,7 @@ import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { nameOrUnknown } from '@myclash/ui';
 import { FORMAT_CARD_WORDS } from '@/lib/format-card-words';
 import { photoModeLabel } from '@/components/photos/photo-mode-label';
-import { isPeopleDraft, PeopleLines, type PeopleDraft } from './PeopleDraftLines';
+import { isListDraft, ListLines, type ListDraft } from './DraftListLines';
 import { createSettingsParts, isTournamentDraft, tournamentParts } from './tournament-draft-parts';
 
 /**
@@ -38,8 +38,8 @@ export function DraftActionsView({ actions }: { actions: ReadableDraftAction[] }
         <li key={index}>
           {action.kind === 'create_lices' ? (
             <NewPistesLine pistes={action.pistes} t={t} />
-          ) : isPeopleDraft(action) ? (
-            <PeopleLines action={action} t={t} />
+          ) : isListDraft(action) ? (
+            <ListLines action={action} t={t} />
           ) : (
             actionLine(action, t, bcp47)
           )}
@@ -49,8 +49,8 @@ export function DraftActionsView({ actions }: { actions: ReadableDraftAction[] }
   );
 }
 
-/** Every action but new pistes (`NewPistesLine`) and lists of people (`PeopleLines`): one line. */
-type WordsAction = Exclude<ReadableDraftAction, { kind: 'create_lices' } | PeopleDraft>;
+/** Every action but new pistes (`NewPistesLine`) and those said as a list (`ListLines`): one line. */
+type WordsAction = Exclude<ReadableDraftAction, { kind: 'create_lices' } | ListDraft>;
 
 /**
  * Claude's new pistes (slice S4), in the order they are added: each by name, and its colour as a

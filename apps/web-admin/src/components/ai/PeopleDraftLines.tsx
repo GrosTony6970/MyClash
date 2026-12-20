@@ -33,7 +33,7 @@ const clubOf = ({ club }: ReadablePerson, t: Translator): string[] =>
 /**
  * "Jean Martin (Lyon AMHE), Léa Roux". Two people of one name are named twice: they are two.
  */
-const namesOf = (people: readonly ReadablePerson[], t: Translator) =>
+export const namesOf = (people: readonly ReadablePerson[], t: Translator) =>
   people.map((person) => personWords(person, clubOf(person, t), t)).join(', ');
 
 /** One line when the list names somebody, none otherwise. */
@@ -109,7 +109,7 @@ function newPersonWords(person: AddPeople['people'][number], t: Translator): str
 }
 
 /** The sentence of a count: none, one or several. */
-const counted = (n: number, t: Translator, words: { one: string; many: string }) =>
+export const counted = (n: number, t: Translator, words: { one: string; many: string }) =>
   n === 1 ? t(words.one) : t(words.many, { count: n });
 
 /**
@@ -312,7 +312,8 @@ export function PeopleReportLines({ report, type }: { report: DraftReport; type?
   );
 }
 
-function DetailList({ lines }: { lines: string[] }) {
+/** What follows a draft's main sentence, or its report's: one line each. */
+export function DetailList({ lines }: { lines: string[] }) {
   if (lines.length === 0) return null;
   return (
     <ul className="mt-1 list-disc space-y-1 pl-5 text-foreground-secondary">

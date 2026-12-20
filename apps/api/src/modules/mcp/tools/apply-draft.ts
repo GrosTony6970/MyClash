@@ -75,7 +75,10 @@ const OUR_CONFLICTS = new Set([
  * (`registrations-add-action.ts`) whose Tournament is over, or has fewer places left than the draft
  * registers people, before the claim only: after it, one person's refusal is in the report. A removal
  * draft (`registrations-remove-action.ts`) with somebody who cannot be taken out: a bout started, a
- * forfeit, a locked referee board, before the claim only too.
+ * forfeit, a locked referee board, before the claim only too. A pool round (`pool-round-action.ts`), in
+ * its draft's own words: a round drawn since, before the claim or from its owner after it
+ * (`round_already_drawn`), and one that moved under the write (`round_changed_meanwhile`). None says that
+ * nothing was changed.
  */
 const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
@@ -104,6 +107,7 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
     'unregister',
     new Set(['registration_has_started_bouts', 'registration_in_forfeit', 'referee_board_locked']),
   ],
+  ['prepare_pool_round', new Set(['round_already_drawn', 'round_changed_meanwhile'])],
 ]);
 
 /**

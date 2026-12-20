@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BoutWritesModule } from '../bout-writes/bout-writes.module';
 import { EventsModule } from '../events/events.module';
 import { FightersModule } from '../fighters/fighters.module';
 import { MatchPlacementModule } from '../matches/match-placement.module';
@@ -24,6 +25,7 @@ import { ProtectedResourceController } from './protected-resource.controller';
 /** The MCP door: Claude's connector into MyClash, and the consent page's API that opens it. */
 @Module({
   imports: [
+    BoutWritesModule,
     EventsModule,
     FightersModule,
     MatchesModule,

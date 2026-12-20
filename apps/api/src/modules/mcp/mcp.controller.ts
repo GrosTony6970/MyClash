@@ -14,6 +14,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { BoutWritesService } from '../bout-writes/bout-writes.service';
 import { EventsService } from '../events/events.service';
 import { FightersService } from '../fighters/fighters.service';
 import { MatchPlacementService } from '../matches/match-placement.service';
@@ -75,6 +76,7 @@ export class McpController {
     private readonly placement: MatchPlacementService,
     private readonly rulesets: SelectableRulesetsService,
     private readonly assignments: AssignmentsService,
+    private readonly boutWrites: BoutWritesService,
     config: ConfigService,
   ) {
     // Derived once: the tools never read the environment. No secret, no key: a write preview
@@ -144,6 +146,7 @@ export class McpController {
       domain: this.domain,
       rulesets: this.rulesets,
       assignments: this.assignments,
+      boutWrites: this.boutWrites,
     };
   }
 
