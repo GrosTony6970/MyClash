@@ -1,17 +1,32 @@
 /**
- * pool-round-gate.ts — what Claude's two drafts of a later pool round ask first, and how they word an
- * owner's refusal (slice S7; rulings 1049, 1050, 1062).
+ * pool-round-gate.ts — what Claude's two drafts of a later pool round take and ask first, and how they
+ * word an owner's refusal (slice S7; rulings 1049, 1050, 1062).
  */
+import { z } from 'zod';
 import { isOver } from '../../../common/live-status';
 import {
   ownerRefusal,
   readRoundTournament,
   type RoundTournament,
 } from '../../organizer-ai-assistant/pool-round-action';
+import { prepareRoundSchema } from '../../phases/pool-rounds/pool-rounds.dto';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { draftGate, type DraftGate } from './draft-gate';
-import { isRefusal, type McpRefusal } from './mcp-answer';
+import { isRefusal, slug, type McpRefusal } from './mcp-answer';
 import { noTournamentRefusal, readableTournamentIn } from './readable-event';
+
+/** The round and its sizes, as both tools take them. At most one of a number of Pools and a size. */
+export const roundInput = {
+  event: slug,
+  tournament: slug,
+  round: z.number().int().min(2).max(3),
+  poolCount: prepareRoundSchema.shape.poolCount,
+  targetSize: prepareRoundSchema.shape.targetSize,
+  lower: prepareRoundSchema.shape.lower,
+};
+export const ONE_SIZE = { message: 'A number of Pools or a Pool size, not both' };
+export const oneSize = (a: { poolCount?: number; targetSize?: number }) =>
+  a.poolCount === undefined || a.targetSize === undefined;
 
 /**
  * The draft gate, then the Tournament by its web address: one that is over refuses (ruling 1062.8). A
@@ -45,6 +60,8 @@ const OWN_WORDS: ReadonlySet<string> = new Set([
   'format_damaged',
   'pool_size_below_two',
   'round_has_no_tiers',
+  'round_not_over',
+  'later_round_drawn',
 ]);
 
 /**

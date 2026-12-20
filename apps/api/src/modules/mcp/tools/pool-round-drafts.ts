@@ -8,7 +8,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { PoolRound } from '@myclash/types/tournament-format';
 import { z } from 'zod';
 import { prepareRoundAction } from '../../organizer-ai-assistant/pool-round-prepare-action';
-import { prepareRoundSchema, type PrepareRoundDto } from '../../phases/pool-rounds/pool-rounds.dto';
+import type { PrepareRoundDto } from '../../phases/pool-rounds/pool-rounds.dto';
 import type { PrepareCheck } from '../../phases/pool-rounds/round-checks';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
@@ -17,8 +17,8 @@ import {
   TOURNAMENT_DRAFT_NEXT,
   type DraftAnswer,
 } from './draft-gate';
-import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
-import { roundGate, roundRefusal } from './pool-round-gate';
+import { answer, isRefusal, type McpRefusal } from './mcp-answer';
+import { ONE_SIZE, oneSize, roundGate, roundInput, roundRefusal } from './pool-round-gate';
 
 export interface DraftRoundPrepareArgs extends PrepareRoundDto {
   event: string;
@@ -44,24 +44,12 @@ export async function draftPoolRoundPrepare(
     return roundRefusal(error, {
       round_already_drawn:
         `Pool round ${round} is drawn already, so it is not prepared again. To draw it anew into its ` +
-        'Pools, or to make other Pools, go to the Pools page of MyClash.',
+        'Pools, call draft_pool_round_draw with `again`: true. To make other Pools, delete the round ' +
+        'on the Pools page of MyClash first.',
     });
   }
   return saveDraft(gate, [prepareRoundAction(tournament, round, ask, check)], caller, deps);
 }
-
-/** The round and its sizes, as both tools take them. At most one of a number of Pools and a size. */
-export const roundInput = {
-  event: slug,
-  tournament: slug,
-  round: z.number().int().min(2).max(3),
-  poolCount: prepareRoundSchema.shape.poolCount,
-  targetSize: prepareRoundSchema.shape.targetSize,
-  lower: prepareRoundSchema.shape.lower,
-};
-export const ONE_SIZE = { message: 'A number of Pools or a Pool size, not both' };
-export const oneSize = (a: { poolCount?: number; targetSize?: number }) =>
-  a.poolCount === undefined || a.targetSize === undefined;
 
 export function registerPoolRoundDrafts(
   server: McpServer,

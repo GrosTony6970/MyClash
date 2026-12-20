@@ -141,11 +141,12 @@ describe('draft_pool_round_prepare refuses, and saves nothing', () => {
     expect(checkPrepareRound).not.toHaveBeenCalled();
   });
 
-  it('a round that is drawn: to the Pools page', async () => {
+  it('a round that is drawn: drawn again, or deleted first', async () => {
     checkPrepareRound.mockRejectedValue(conflict('round_already_drawn'));
     expect(await refused()).toBe(
-      'Pool round 2 is drawn already, so it is not prepared again. To draw it anew into its Pools, or ' +
-        'to make other Pools, go to the Pools page of MyClash.',
+      'Pool round 2 is drawn already, so it is not prepared again. To draw it anew into its Pools, call ' +
+        'draft_pool_round_draw with `again`: true. To make other Pools, delete the round on the Pools ' +
+        'page of MyClash first.',
     );
   });
 

@@ -19,6 +19,7 @@ import { readableEventSettings, readableEventStatus } from './event-actions';
 import { readableCreateLices, readableRenameLice } from './lice-actions';
 import { readableDeleteLice } from './lice-delete-action';
 import { readableAddPeople } from './people-add-action';
+import { readableDrawRound } from './pool-round-draw-action';
 import { readablePrepareRound } from './pool-round-prepare-action';
 import { readableRegister } from './registrations-add-action';
 import { readableUnregister } from './registrations-remove-action';
@@ -356,6 +357,7 @@ const NAMERS: Record<string, (a: Action, n: Names, source: DraftSource) => Reada
   unregister: readableUnregister,
   // Claude's pool round kinds (slice S7): what the owner answered it would do.
   prepare_pool_round: readablePrepareRound,
+  draw_pool_round: readableDrawRound,
 };
 
 function nameAction(action: unknown, names: Names, source: DraftSource): ReadableDraftAction {

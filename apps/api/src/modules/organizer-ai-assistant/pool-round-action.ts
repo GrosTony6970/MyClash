@@ -1,6 +1,7 @@
 /**
  * pool-round-action.ts — what Claude's two drafts of a later pool round share (slice S7; rulings 1049,
- * 1050, 1062): `prepare_pool_round` (`pool-round-prepare-action.ts`) and `draw_pool_round`.
+ * 1050, 1062): `prepare_pool_round` (`pool-round-prepare-action.ts`) and `draw_pool_round`
+ * (`pool-round-draw-action.ts`).
  *
  * The owner is its own pre-check (ruling 1062.1): the draft holds what `BoutWritesService` answered when
  * it was asked what it would do, and Apply asks it again. One builder makes the action, for the tool and
@@ -70,6 +71,13 @@ const LOOK = 'Look at the round on the Pools page of MyClash, then ask for a new
 
 /** The owners' refusals the person may read at Apply, in our words: they name no id. */
 export const ROUND_REFUSALS = {
+  round_not_over:
+    'The pool round before is not over any more, and every bout of it is finished before a draw. ' +
+    LOOK,
+  later_round_drawn: 'A later pool round is drawn, so this one can no longer change.',
+  scored_bouts_would_be_discarded:
+    'A bout of this pool round has started, ended or been forfeited, and a draft never draws over it. ' +
+    'Draw the round again on the Pools page of MyClash, where their number is shown.',
   round_already_drawn: `This pool round was drawn since this draft was shown. ${LOOK}`,
   round_changed_meanwhile:
     'This pool round, or what it is made from, changed while this draft was applied. ' + LOOK,

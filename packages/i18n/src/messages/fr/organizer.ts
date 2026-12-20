@@ -2115,6 +2115,9 @@ export const organizer = {
       "Ce tour de poules a été tiré depuis l'affichage de ce brouillon. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
     roundChangedMeanwhile:
       "Ce tour de poules, ou ce dont il est fait, a changé pendant l'application de ce brouillon. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
+    roundNotOver:
+      "Le tour de poules précédent n'est plus terminé, et tous ses combats doivent l'être avant un tirage. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
+    laterRoundDrawn: 'Un tour de poules suivant est tiré : celui-ci ne peut plus changer.',
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',
@@ -2138,7 +2141,7 @@ export const organizer = {
     },
     applyError: "Impossible d'appliquer le brouillon.",
     applyFoughtBouts:
-      'Ce brouillon supprimerait des assauts déjà disputés. L’assistant ne le fait jamais. Régénérez depuis la page des poules ou celle du tableau, où leur nombre est affiché.',
+      'Ce brouillon supprimerait des assauts commencés, terminés ou déclarés forfaits. L’assistant ne le fait jamais. Faites-le depuis la page des poules ou celle du tableau, où leur nombre est affiché.',
     bracketDraftInvalid:
       "Ce brouillon ne respecte pas le formulaire du tableau : vérifiez {field}. Rien n'a été appliqué, et le brouillon reste ouvert.",
     bracketDraftField: {
@@ -2372,6 +2375,35 @@ export const organizer = {
       roundNewBoutsOne: "1 combat est nouveau et n'a ni horaire ni piste",
       roundNewBouts: "{count} combats sont nouveaux et n'ont ni horaire ni piste",
       roundRenumbers: 'Le tour {next} est préparé aussi : ses poules prennent de nouveaux numéros',
+      drawRound: 'Tirer le tour {round} de {tournament} : {entrants} passent, en {pools}',
+      drawRoundAgain:
+        'Tirer à nouveau le tour {round} de {tournament} : {entrants} passent, en {pools}',
+      roundTeamNoName: 'une équipe dont le nom ne peut pas être affiché',
+      roundGoOn: "Passent, dans l'ordre du classement : {names}",
+      roundGoOnUpper: "Au niveau supérieur, dans l'ordre du classement : {names}",
+      roundGoOnLower: "Au niveau inférieur, dans l'ordre du classement : {names}",
+      roundGoOnAlone: 'Au niveau inférieur, sans poule ni combat : {name}',
+      roundBalanced: 'Poules équilibrées : le classement est réparti entre elles',
+      roundByStrength: 'Poules par niveau : les meilleurs ensemble dans la première',
+      roundRandom: 'Poules faites au hasard',
+      roundMetApart: 'Les combattants qui se sont déjà affrontés sont séparés, autant que possible',
+      roundMetApartTeams:
+        'Les équipes qui se sont déjà affrontées sont séparées, autant que possible',
+      roundClubsApart: 'Les clubs sont séparés, autant que possible',
+      roundWhoSitsWhere:
+        "La place de chacun dans les poules est tirée à l'application du brouillon",
+      roundSeatsLost: 'Les places changées à la main depuis le dernier tirage sont perdues',
+      roundTold:
+        'Chaque combattant encore en lice qui a un compte reçoit un message : sa poule, ou son classement',
+      roundToldTeams:
+        "Chaque membre d'une équipe encore en lice qui a un compte reçoit un message : sa poule, ou son classement",
+      roundToldAgain:
+        'Seuls les combattants déplacés par ce tirage reçoivent un message, quand ils ont un compte',
+      roundToldAgainTeams:
+        'Seuls les membres des équipes déplacées par ce tirage reçoivent un message, quand ils ont un compte',
+      roundToldNobody: "Personne ne reçoit de message : le tournoi n'est pas public",
+      roundReferees:
+        "Si une personne qui combat maintenant devait arbitrer à ce moment-là, MyClash lui retire cet arbitrage en quelques secondes, met à sa place le meilleur arbitre libre, ou personne s'il n'y en a pas, et prévient les administrateurs de l'événement. Pour un combat qui n'a pas encore d'horaire, un tel conflit s'affiche seulement en rouge sur la page Arbitres.",
       skippedRepeated: 'Plusieurs fois dans la liste : {names}',
       skippedRegistered: 'Inscription déjà faite : {names}',
       skippedCheckedIn: 'Présence déjà pointée : {names}',

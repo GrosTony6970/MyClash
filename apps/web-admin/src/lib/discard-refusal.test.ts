@@ -80,10 +80,10 @@ describe('applyFailureMessage (ruling 284)', () => {
 
   it('is these words, and the assistant page says them', () => {
     expect(en.organizer.aiAssistant.applyFoughtBouts).toBe(
-      'This draft would delete bouts that have already been fought. The assistant never does that. Regenerate on the Pools page or on the bracket page, where the count is shown.',
+      'This draft would delete bouts that have started, ended or been forfeited. The assistant never does that. Do it on the Pools page or on the bracket page, where their number is shown.',
     );
     expect(fr.organizer.aiAssistant.applyFoughtBouts).toBe(
-      'Ce brouillon supprimerait des assauts déjà disputés. L’assistant ne le fait jamais. Régénérez depuis la page des poules ou celle du tableau, où leur nombre est affiché.',
+      'Ce brouillon supprimerait des assauts commencés, terminés ou déclarés forfaits. L’assistant ne le fait jamais. Faites-le depuis la page des poules ou celle du tableau, où leur nombre est affiché.',
     );
     const page = readFileSync(
       join(__dirname, '..', '..', 'app/org/[slug]/events/[eventId]/ai-assistant/page.tsx'),

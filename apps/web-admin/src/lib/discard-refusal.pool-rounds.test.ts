@@ -30,6 +30,16 @@ const REFUSALS = [
     'This pool round, or what it is made from, changed while this draft was applied. Look at the round on the Pools page, then ask for a new draft.',
     "Ce tour de poules, ou ce dont il est fait, a changé pendant l'application de ce brouillon. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
   ],
+  [
+    'round_not_over',
+    'The pool round before is not over any more, and every bout of it is finished before a draw. Look at the round on the Pools page, then ask for a new draft.',
+    "Le tour de poules précédent n'est plus terminé, et tous ses combats doivent l'être avant un tirage. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
+  ],
+  [
+    'later_round_drawn',
+    'A later pool round is drawn, so this one can no longer change.',
+    'Un tour de poules suivant est tiré : celui-ci ne peut plus changer.',
+  ],
 ] as const;
 
 describe('a draft of a pool round refused at Apply', () => {

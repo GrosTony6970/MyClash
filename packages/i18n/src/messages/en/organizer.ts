@@ -2122,6 +2122,9 @@ export const organizer = {
       'This pool round was drawn since this draft was shown. Look at the round on the Pools page, then ask for a new draft.',
     roundChangedMeanwhile:
       'This pool round, or what it is made from, changed while this draft was applied. Look at the round on the Pools page, then ask for a new draft.',
+    roundNotOver:
+      'The pool round before is not over any more, and every bout of it is finished before a draw. Look at the round on the Pools page, then ask for a new draft.',
+    laterRoundDrawn: 'A later pool round is drawn, so this one can no longer change.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',
@@ -2145,7 +2148,7 @@ export const organizer = {
     },
     applyError: 'Could not apply draft.',
     applyFoughtBouts:
-      'This draft would delete bouts that have already been fought. The assistant never does that. Regenerate on the Pools page or on the bracket page, where the count is shown.',
+      'This draft would delete bouts that have started, ended or been forfeited. The assistant never does that. Do it on the Pools page or on the bracket page, where their number is shown.',
     bracketDraftInvalid:
       'This draft does not fit the bracket form: check {field}. Nothing was applied, and the draft stays open.',
     bracketDraftField: {
@@ -2376,6 +2379,32 @@ export const organizer = {
       roundNewBoutsOne: '1 bout is new and has no time and no piste',
       roundNewBouts: '{count} bouts are new and have no time and no piste',
       roundRenumbers: 'Round {next} is prepared too: its Pools take new numbers',
+      drawRound: 'Draw pool round {round} of {tournament}: {entrants} go on, into {pools}',
+      drawRoundAgain:
+        'Draw pool round {round} of {tournament} again: {entrants} go on, into {pools}',
+      roundTeamNoName: 'a team whose name cannot be shown',
+      roundGoOn: 'Who goes on, best first: {names}',
+      roundGoOnUpper: 'Into the Upper level, best first: {names}',
+      roundGoOnLower: 'Into the Lower level, best first: {names}',
+      roundGoOnAlone: '{name} is alone in the Lower level: no Pool and no bout',
+      roundBalanced: 'Balanced Pools: the ranking is spread over them',
+      roundByStrength: 'Pools by strength: the best are together in the first one',
+      roundRandom: 'Pools made at random',
+      roundMetApart: 'Fighters who already met are kept apart, as far as it can be done',
+      roundMetApartTeams: 'Teams that already met are kept apart, as far as it can be done',
+      roundClubsApart: 'Clubs are kept apart, as far as it can be done',
+      roundWhoSitsWhere: 'Who sits in which Pool is drawn when this is applied',
+      roundSeatsLost: 'Seats changed by hand since the last draw are lost',
+      roundTold:
+        'Each Fighter still in who has an account gets a message: their Pool, or their place',
+      roundToldTeams:
+        'Each member of a team still in who has an account gets a message: their Pool, or their place',
+      roundToldAgain: 'Only the Fighters this moves get a message, when they have an account',
+      roundToldAgainTeams:
+        'Only the members of the teams this moves get a message, when they have an account',
+      roundToldNobody: 'Nobody gets a message: the Tournament is not public',
+      roundReferees:
+        "If somebody who now fights was to referee at that time, MyClash takes them off that duty within seconds, puts the best free referee in, or nobody when none is free, and tells the Event's admins. For a bout that has no time yet, such a clash only shows in red on the Referees page.",
       skippedRepeated: 'Given more than once in the list: {names}',
       skippedRegistered: 'Registered already: {names}',
       skippedCheckedIn: 'Checked in already: {names}',

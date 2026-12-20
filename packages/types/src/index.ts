@@ -51,13 +51,12 @@ export type {
   ReadablePhase,
   ReadablePiste,
   ReadablePool,
-  ReadablePoolRound,
-  ReadableRoundPool,
   ReadableTournamentChange,
   ReadableUnknown,
   TournamentClear,
   TournamentSettingsField,
 } from './readable-draft';
+export type { ReadablePoolRound, ReadableRoundPool } from './readable-pool-round';
 export * from './persons';
 export * from './platform-role';
 export * from './referee-availability';

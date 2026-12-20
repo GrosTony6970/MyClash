@@ -306,6 +306,9 @@ describe('apply_draft refuses', () => {
 
   // S7: a pool round drawn since, before the claim or at the write, and one that moved under it.
   it.each([
+    ['draw_pool_round', 'round_not_over', failsAfterClaim],
+    ['draw_pool_round', 'later_round_drawn', failsBeforeClaim],
+    ['draw_pool_round', 'scored_bouts_would_be_discarded', failsAfterClaim],
     ['prepare_pool_round', 'round_already_drawn', failsBeforeClaim],
     ['prepare_pool_round', 'round_already_drawn', failsAfterClaim],
     ['prepare_pool_round', 'round_changed_meanwhile', failsAfterClaim],

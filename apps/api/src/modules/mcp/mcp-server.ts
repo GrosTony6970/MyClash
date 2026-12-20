@@ -28,6 +28,7 @@ import { eventSchedule } from './tools/event-schedule';
 import { registerHelpTools } from './tools/help-tools';
 import { registerLiceDrafts } from './tools/lice-drafts';
 import { registerPeopleDrafts } from './tools/people-drafts';
+import { registerPoolRoundDraw } from './tools/pool-round-draw-draft';
 import { registerPoolRoundDrafts } from './tools/pool-round-drafts';
 import { registerRegistrationDrafts } from './tools/registration-drafts';
 import { registerRemovalDrafts } from './tools/registration-removal-drafts';
@@ -120,6 +121,7 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
   registerRegistrationDrafts(server, caller, deps);
   registerRemovalDrafts(server, caller, deps);
   registerPoolRoundDrafts(server, caller, deps);
+  registerPoolRoundDraw(server, caller, deps);
   registerChatApplyTools(server, caller, deps);
   registerHelpTools(server, caller, deps);
   return server;

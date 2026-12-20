@@ -1,10 +1,18 @@
-import type { ReadableDraftAction, ReadablePoolRound, ReadableRoundPool } from '@myclash/types';
+import type {
+  ReadableDraftAction,
+  ReadablePerson,
+  ReadablePoolRound,
+  ReadableRoundPool,
+} from '@myclash/types';
 import type { Translator } from '@myclash/next-i18n/client';
-import { counted, DetailList } from './PeopleDraftLines';
+import { counted, DetailList, namesOf } from './PeopleDraftLines';
 
 type PrepareRound = Extract<ReadableDraftAction, { kind: 'prepare_pool_round' }>;
-/** Claude's drafts of a later pool round (slice S7, ruling 1062). */
-export type PoolRoundDraft = PrepareRound;
+type DrawRound = Extract<ReadableDraftAction, { kind: 'draw_pool_round' }>;
+/** Claude's drafts of a later pool round (slice S7, ruling 1062): prepared, or drawn. */
+export type PoolRoundDraft = PrepareRound | DrawRound;
+export const isPoolRoundDraft = (action: ReadableDraftAction): action is PoolRoundDraft =>
+  action.kind === 'prepare_pool_round' || action.kind === 'draw_pool_round';
 
 const tournamentOf = ({ tournament }: ReadablePoolRound, t: Translator) =>
   tournament ?? t('organizer.aiAssistant.readable.tournamentNoName');
@@ -121,6 +129,95 @@ function PrepareRoundLines({ action, t }: { action: PrepareRound; t: Translator 
   );
 }
 
+/** Who goes on, best first, by level when the round has some, and whoever is alone in the Lower one. */
+function goOnLines({ goOn, goOnLower, pools, teams }: DrawRound, t: Translator): string[] {
+  const hidden = t('organizer.aiAssistant.readable.roundTeamNoName');
+  const names = (people: readonly ReadablePerson[]) =>
+    namesOf(teams ? people.map(({ name }) => ({ name: name ?? hidden })) : people, t);
+  if (pools.every((pool) => pool.tier === null)) {
+    return [t('organizer.aiAssistant.readable.roundGoOn', { names: names(goOn) })];
+  }
+  return [
+    t('organizer.aiAssistant.readable.roundGoOnUpper', { names: names(goOn) }),
+    ...(goOnLower.length === 0
+      ? []
+      : [
+          goOnLower.length === 1
+            ? t('organizer.aiAssistant.readable.roundGoOnAlone', { name: names(goOnLower) })
+            : t('organizer.aiAssistant.readable.roundGoOnLower', { names: names(goOnLower) }),
+        ]),
+  ];
+}
+
+/** Whole literal keys, for the i18n sweep. */
+const HOW: Readonly<Record<DrawRound['how'], string>> = {
+  balanced: 'organizer.aiAssistant.readable.roundBalanced',
+  'by-strength': 'organizer.aiAssistant.readable.roundByStrength',
+  random: 'organizer.aiAssistant.readable.roundRandom',
+};
+
+/** How the Pools are made, and who is kept apart. */
+function howLines({ how, keepMetApart, keepClubsApart, teams }: DrawRound, t: Translator) {
+  const met = teams
+    ? 'organizer.aiAssistant.readable.roundMetApartTeams'
+    : 'organizer.aiAssistant.readable.roundMetApart';
+  return [
+    t(HOW[how]),
+    ...(keepMetApart ? [t(met)] : []),
+    ...(keepClubsApart ? [t('organizer.aiAssistant.readable.roundClubsApart')] : []),
+  ];
+}
+
+/** Who gets a message at the draw; on a draw again, only those it moves. */
+function toldLine({ told, again, teams }: DrawRound, t: Translator): string {
+  if (!told) return t('organizer.aiAssistant.readable.roundToldNobody');
+  if (again) {
+    return teams
+      ? t('organizer.aiAssistant.readable.roundToldAgainTeams')
+      : t('organizer.aiAssistant.readable.roundToldAgain');
+  }
+  return teams
+    ? t('organizer.aiAssistant.readable.roundToldTeams')
+    : t('organizer.aiAssistant.readable.roundTold');
+}
+
+/**
+ * Claude's draft of the draw of a later pool round (ruling 1062.4): who goes on and into which Pools, how
+ * they are made, what it costs, who is told, and what MyClash does with the referees.
+ */
+function DrawRoundLines({ action, t }: { action: DrawRound; t: Translator }) {
+  const { again, goOn, goOnLower, pools, prepared, teams, round } = action;
+  const values = {
+    round,
+    tournament: tournamentOf(action, t),
+    entrants: entrantsOf(goOn.length + goOnLower.length, teams, t),
+    pools: poolCount(pools.length, t),
+  };
+  return (
+    <>
+      {again
+        ? t('organizer.aiAssistant.readable.drawRoundAgain', values)
+        : t('organizer.aiAssistant.readable.drawRound', values)}
+      <DetailList
+        lines={[
+          ...goOnLines(action, t),
+          ...poolLines(pools, t),
+          ...howLines(action, t),
+          t('organizer.aiAssistant.readable.roundWhoSitsWhere'),
+          ...lossLines(action, prepared, t),
+          ...(again ? [t('organizer.aiAssistant.readable.roundSeatsLost')] : []),
+          toldLine(action, t),
+          ...(action.mayMoveReferees ? [t('organizer.aiAssistant.readable.roundReferees')] : []),
+        ]}
+      />
+    </>
+  );
+}
+
 export function PoolRoundLines({ action, t }: { action: PoolRoundDraft; t: Translator }) {
-  return <PrepareRoundLines action={action} t={t} />;
+  return action.kind === 'draw_pool_round' ? (
+    <DrawRoundLines action={action} t={t} />
+  ) : (
+    <PrepareRoundLines action={action} t={t} />
+  );
 }

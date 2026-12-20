@@ -47,6 +47,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'draft_piste_delete',
       'draft_piste_rename',
       'draft_pistes',
+      'draft_pool_round_draw',
       'draft_pool_round_prepare',
       'draft_pools',
       'draft_registrations',
@@ -89,6 +90,7 @@ describe('the MCP tools that write, over HTTP', () => {
     expect(annotations('draft_unregistrations')).toEqual({ ...writes, destructiveHint: false });
     // S7: a draft of a later pool round, no Pool until apply_draft.
     expect(annotations('draft_pool_round_prepare')).toEqual({ ...writes, destructiveHint: false });
+    expect(annotations('draft_pool_round_draw')).toEqual({ ...writes, destructiveHint: false });
     // S5: a draft of a Tournament's status, nothing in the Event until apply_draft.
     expect(annotations('draft_tournament_status')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_tournament_settings')).toEqual({ ...writes, destructiveHint: false });
@@ -128,6 +130,7 @@ describe('the MCP tools that write, over HTTP', () => {
     ['draft_pools', { event: 'fal-2026', tournament: 'longsword-open', poolCount: 4 }],
     ['draft_bracket', { event: 'fal-2026', tournament: 'longsword-open', qualifyCount: 16 }],
     ['draft_pool_round_prepare', { event: 'fal-2026', tournament: 'longsword-open', round: 2 }],
+    ['draft_pool_round_draw', { event: 'fal-2026', tournament: 'longsword-open', round: 2 }],
     ['draft_match_schedule', { event: 'fal-2026', tournament: 'longsword-open', placements }],
     ['draft_pistes', { event: 'fal-2026', pistes: [{ name: 'Piste 4' }] }],
     ['draft_piste_rename', { event: 'fal-2026', piste: 'Piste 2', name: 'Finals piste' }],

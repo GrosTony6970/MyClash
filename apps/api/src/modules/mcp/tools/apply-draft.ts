@@ -25,6 +25,7 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { isOver } from '../../../common/live-status';
 import { containsUuidShape } from '../../../common/uuid-shape';
+import { ROUND_REFUSALS } from '../../organizer-ai-assistant/pool-round-action';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { appName } from './connector-app-name';
 import { createDraftedEvent, type CreatedEventAnswer } from './create-drafted-event';
@@ -77,8 +78,9 @@ const OUR_CONFLICTS = new Set([
  * draft (`registrations-remove-action.ts`) with somebody who cannot be taken out: a bout started, a
  * forfeit, a locked referee board, before the claim only too. A pool round (`pool-round-action.ts`), in
  * its draft's own words: a round drawn since, before the claim or from its owner after it
- * (`round_already_drawn`), and one that moved under the write (`round_changed_meanwhile`). None says that
- * nothing was changed.
+ * (`round_already_drawn`), and one that moved under the write (`round_changed_meanwhile`); a draw also
+ * whose round before is open again, whose later round is drawn, or over a bout that started. None says
+ * that nothing was changed: a draw may have prepared the round before it refused.
  */
 const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
@@ -108,6 +110,7 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
     new Set(['registration_has_started_bouts', 'registration_in_forfeit', 'referee_board_locked']),
   ],
   ['prepare_pool_round', new Set(['round_already_drawn', 'round_changed_meanwhile'])],
+  ['draw_pool_round', new Set(Object.keys(ROUND_REFUSALS))],
 ]);
 
 /**

@@ -6,7 +6,8 @@
  */
 import type { DraftSkipReason } from './draft-report';
 import type { FormatCardId } from './format-cards';
-import type { FormatEnding, FormatStart, PoolRound, PoolTier } from './tournament-format';
+import type { ReadablePoolRound } from './readable-pool-round';
+import type { FormatEnding, FormatStart, PoolRound } from './tournament-format';
 
 /**
  * A Tournament's format in words (slice S5): its card's name ("Custom" for a mix no card has), its
@@ -285,39 +286,29 @@ export type ReadableDraftAction =
       fighters: number;
       preparedPools: number | null;
     } & ReadablePoolRound)
+  | ({
+      /**
+       * Claude's draft of the draw of pool round 2 or 3 (slice S7, ruling 1062), as the draft stored it:
+       * who goes on, best first, into the Upper level or the round (`goOn`), and into the Lower level
+       * (`goOnLower`; one alone there has no Pool). They are Fighters, or teams (`teams`), each with their
+       * club when another of the round before has that name. Who sits in which Pool is drawn at the yes.
+       */
+      kind: 'draw_pool_round';
+      goOn: ReadablePerson[];
+      goOnLower: ReadablePerson[];
+      how: 'balanced' | 'by-strength' | 'random';
+      keepMetApart: boolean;
+      keepClubsApart: boolean;
+      /** The round has its Pools already; false: the draw makes them. */
+      prepared: boolean;
+      /** A draw of a round drawn already: the seats changed by hand since are lost. */
+      again: boolean;
+      /** The public may open the Tournament: its Fighters get a message. */
+      told: boolean;
+      /** Some bouts stood before the draw, and may have a time: a name in one may move a referee. */
+      mayMoveReferees: boolean;
+    } & ReadablePoolRound)
   | { kind: 'unsupported' };
-
-/** A Pool of a later pool round: its number, its name ("Pool 6", or "Gold"), its seats, its level. */
-export interface ReadableRoundPool {
-  number: number;
-  /** Absent when it cannot be shown. */
-  name?: string;
-  size: number;
-  /** Null: a round without levels. */
-  tier: PoolTier | null;
-}
-
-/** What Claude's two drafts of a later pool round say alike (slice S7, ruling 1062). */
-export interface ReadablePoolRound {
-  /** Absent when it cannot be shown. */
-  tournament?: string;
-  round: number;
-  /** A team Tournament: its teams go on. */
-  teams: boolean;
-  /** The round's Pools once this is applied, the Upper ones first. */
-  pools: ReadableRoundPool[];
-  /**
-   * The Pools that go, named as they are BEFORE this is applied. One that stays may take that name:
-   * Upper Pool 6 goes, and Lower Pool 7 becomes Pool 6.
-   */
-  poolsGone: Array<{ name?: string; tier: PoolTier | null }>;
-  /** The bouts that go and had a time or a piste. */
-  placedBoutsGone: number;
-  /** The bouts it adds: none has a time or a piste. Every bout, when the round was not prepared. */
-  newBoutsWithoutTime: number;
-  /** The round after it is prepared, and its Pools take new numbers. */
-  renumbers: boolean;
-}
 
 /**
  * A person of the Event by name; with their club (null: none) when another person of the Event has that

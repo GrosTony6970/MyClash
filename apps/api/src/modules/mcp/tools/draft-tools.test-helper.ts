@@ -189,6 +189,7 @@ export const placeMatches = vi.fn();
 export const forceDeleteRegistration = vi.fn();
 /** The pool rounds' owner, asked what it would do by the pool round drafts (S7). Never its writes. */
 export const checkPrepareRound = vi.fn();
+export const checkDrawRound = vi.fn();
 
 /** The draft `createDraftFromAction` answers: every field of the API's draft, ids included. */
 export function savedDraft(over: Record<string, unknown> = {}): Record<string, unknown> {
@@ -247,6 +248,7 @@ export function resetWorld(): void {
   placeMatches.mockReset().mockResolvedValue(undefined);
   forceDeleteRegistration.mockReset().mockResolvedValue([]);
   checkPrepareRound.mockReset();
+  checkDrawRound.mockReset();
   getClient.mockReset().mockResolvedValue({ data: { client_name: 'Claude' }, error: null });
 }
 
@@ -337,7 +339,7 @@ export function harness(confirmKey: Buffer | null = key) {
     },
     placement: { placeMatches },
     assignments: { forceDeleteRegistration },
-    boutWrites: { checkPrepareRound },
+    boutWrites: { checkPrepareRound, checkDrawRound },
     events: eventsDouble,
     confirmKey,
   } as never;

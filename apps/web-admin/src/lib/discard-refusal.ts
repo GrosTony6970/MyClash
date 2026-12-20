@@ -63,7 +63,8 @@ export function discardFailureMessage(
  * (`registration_has_started_bouts`), a forfeit (`registration_in_forfeit`), or a locked referee board
  * (`referee_board_locked`, in the board's own words). A draft of a later pool round is refused with
  * `round_already_drawn` when the round was drawn since, and `round_changed_meanwhile` when it moved
- * under the write (slice S7): neither says that nothing was changed.
+ * under the write (slice S7); a draw also with `round_not_over` when the round before is open again, and
+ * `later_round_drawn`. None says that nothing was changed: a draw may have prepared the round first.
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -118,6 +119,8 @@ const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['referee_board_locked', 'organizer.refereeBoard.boardLocked'],
   ['round_already_drawn', 'organizer.aiAssistant.roundAlreadyDrawn'],
   ['round_changed_meanwhile', 'organizer.aiAssistant.roundChangedMeanwhile'],
+  ['round_not_over', 'organizer.aiAssistant.roundNotOver'],
+  ['later_round_drawn', 'organizer.aiAssistant.laterRoundDrawn'],
 ]);
 
 /** Per refusal code, the form's sentence and each field it refuses, by the name the API gives it. */

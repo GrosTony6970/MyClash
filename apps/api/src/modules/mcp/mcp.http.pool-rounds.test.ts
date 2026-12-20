@@ -22,6 +22,15 @@ describe('the pool round drafts over HTTP', () => {
       ONE_SIZE,
     ],
     ['draft_pool_round_prepare', 'a Pool size of 2', { round: 2, targetSize: 2 }, 'targetSize'],
+    ['draft_pool_round_draw', 'both sizes', { round: 2, poolCount: 4, targetSize: 6 }, ONE_SIZE],
+    ['draft_pool_round_draw', 'a way that is none', { round: 2, how: 'by-name' }, 'how'],
+    ['draft_pool_round_draw', 'nobody who goes on', { round: 2, goesOn: [] }, 'goesOn'],
+    [
+      'draft_pool_round_draw',
+      '501 names',
+      { round: 2, goesOnLower: Array(501).fill({ name: 'Léa Roux' }) },
+      'goesOnLower',
+    ],
   ])('refuses %s of %s, before the tool runs', async (name, _, args, words) => {
     const res = await rpc('tools/call', {
       name,
@@ -70,6 +79,35 @@ describe('the pool round drafts over HTTP', () => {
       'one for another Tournament does not',
     ]) {
       expect(prepare.description).toContain(words);
+    }
+    const draw = tool('draft_pool_round_draw');
+    expect(Object.keys(draw.inputSchema.properties ?? {}).sort()).toEqual([
+      'again',
+      'event',
+      'goesOn',
+      'goesOnLower',
+      'how',
+      'keepClubsApart',
+      'keepMetApart',
+      'lower',
+      'poolCount',
+      'round',
+      'targetSize',
+      'tournament',
+    ]);
+    expect([...(draw.inputSchema.required ?? [])].sort()).toEqual(['event', 'round', 'tournament']);
+    for (const words of [
+      'ask the person who goes on, never choose',
+      'one alone there has no Pool and no bout',
+      'a Pool that stays may take that name',
+      'seats changed by hand since the last draw are lost',
+      'nobody does, the Tournament is not public',
+      '`note` on the referees',
+      'Who sits in which Pool is drawn at the yes',
+      'tell the person to look at the referees in MyClash',
+      'one for another Tournament does not',
+    ]) {
+      expect(draw.description).toContain(words);
     }
   });
 });
