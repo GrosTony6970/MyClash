@@ -8938,7 +8938,7 @@ runs the same Apply as the button in MyClash. On "no" it calls `reject_draft` (r
 1045b, "Apply and reject in the chat" below). There is no link: before ruling 1045 the tool
 answered a link to the assistant page, where Marie pressed Apply (ruling 989). Code:
 `modules/mcp/tools/draft-gate.ts` (what every draft tool asks, and its answer), `draft-tools.ts`
-(the Pools and the bracket), `draft-tournament.ts`, `draft-match-schedule.ts` and
+(the Pools), `draft-bracket.ts`, `draft-tournament.ts`, `draft-match-schedule.ts` and
 `apply-draft.ts`. The tools save through the
 assistant's own `createDraftFromAction`, and Apply and Reject are the assistant's.
 

@@ -8,12 +8,8 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { filtersFor, selectsFor } from '../../../common/testing/supabase-chain';
-import {
-  draftBracket,
-  draftPools,
-  type DraftBracketArgs,
-  type DraftPoolsArgs,
-} from './draft-tools';
+import { draftBracket, type DraftBracketArgs } from './draft-bracket';
+import { draftPools, type DraftPoolsArgs } from './draft-tools';
 import {
   caller,
   createDraftFromAction,
