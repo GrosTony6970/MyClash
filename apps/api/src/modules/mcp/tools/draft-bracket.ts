@@ -12,7 +12,7 @@ import { bracketTypeOf, type TournamentFormat } from '@myclash/types/tournament-
 import type { EntrantKind } from '../../events/tournament-kind';
 import { generateBracketSchema } from '../../phases/dto/phases.dto';
 import { buildBracketShape, refuseBracketAboveEntrants } from '../../phases/bracket-shape';
-import { countBracketEntrants } from '../../phases/entrant-reads';
+import { bracketTakesUpperOnly, countBracketEntrants } from '../../phases/entrant-reads';
 import { existingPhase } from '../../phases/existing-phase';
 import { phaseOfRound, poolPhasesOf } from '../../phases/pool-phases';
 import { databaseFailed } from '../../../common/database-failed';
@@ -164,6 +164,14 @@ async function fillNote(
   }
   const last = format.poolRounds === 1 ? 'Pool bout' : `bout of pool round ${format.poolRounds}`;
   if (await boutsLeft(deps, tournamentId, format.poolRounds)) {
+    // Places only: the bracket waits for the Upper Pools alone, and any bout of the round ending
+    // after them fills it, a Lower one too (`lastRoundGate`).
+    if (bracketTakesUpperOnly(format)) {
+      return (
+        `${empty} It takes the Upper Fighters alone: MyClash fills it by itself at the end of a ` +
+        `${last}, once every bout of the Upper Pools has ended.`
+      );
+    }
     return `${empty} MyClash fills it by itself at the end of the last ${last}.`;
   }
   return `${empty} The last ${last} has ended already, so it stays empty until ${PRESS}.`;

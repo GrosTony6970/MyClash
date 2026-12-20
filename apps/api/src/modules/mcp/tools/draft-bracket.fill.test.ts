@@ -104,6 +104,23 @@ describe("draft_bracket's note on what fills the bracket", () => {
     );
   });
 
+  // n2: the bracket waits for the Upper Pools alone (`lastRoundGate`), and any bout of the round
+  // that ends after them fills it, a Lower one too.
+  it('round 2 with levels, places only, its Lower Pool still fought: filled once the Upper Pools are over', async () => {
+    world.formatJson = {
+      ...TWO_ROUNDS,
+      cuts: [{ goOn: 8, by: 'overall', tiers: { lower: 8, back: { way: 'places' } } }],
+    };
+    world.phases = [phase(PHASE, 1), phase(R2, 2)];
+    world.matches = [...fought(PHASE, 'completed'), ...fought(R2, 'completed', 'running')].map(
+      (row, i) => ({ ...row, id: id(600 + i) }),
+    );
+    expect((await noteOf()).note).toBe(
+      `${EMPTY} It takes the Upper Fighters alone: MyClash fills it by itself at the end of a ` +
+        'bout of pool round 2, once every bout of the Upper Pools has ended.',
+    );
+  });
+
   it('two pool rounds, round 2 not made yet: filled at the end of its last bout', async () => {
     world.formatJson = TWO_ROUNDS;
     world.phases = [phase(PHASE, 1)];

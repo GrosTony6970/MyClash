@@ -200,7 +200,7 @@ async function entrantsAfterRounds(
   stillIn: readonly string[],
 ): Promise<number> {
   const last = phaseOfRound(await poolPhasesOf(db, tournamentId), format.poolRounds);
-  const upperOnly = format.cuts[format.poolRounds - 2]?.tiers?.back.way === 'places';
+  const upperOnly = bracketTakesUpperOnly(format);
   if (last && isDrawn(last)) {
     // One round's Pools: a few dozen rows, each with its seats.
     const { data, error } = await db
@@ -231,9 +231,16 @@ async function entrantsAfterRounds(
  */
 export function plannedBracketEntrants(format: TournamentFormat, stillIn: number): number {
   if (format.poolRounds === 1) return stillIn;
-  const upperOnly = format.cuts[format.poolRounds - 2]?.tiers?.back.way === 'places';
   const planned = plannedTiers(format, stillIn, format.poolRounds);
-  return upperOnly ? planned.upper : planned.upper + planned.lower;
+  return bracketTakesUpperOnly(format) ? planned.upper : planned.upper + planned.lower;
+}
+
+/**
+ * The last pool round has levels that go back by places: the bracket takes its Upper Fighters
+ * alone, and fills once its Upper Pools are over (`lastRoundGate`). Claude's bracket draft says so.
+ */
+export function bracketTakesUpperOnly(format: TournamentFormat): boolean {
+  return format.cuts[format.poolRounds - 2]?.tiers?.back.way === 'places';
 }
 
 /**

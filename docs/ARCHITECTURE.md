@@ -9073,7 +9073,10 @@ The calls made (the operator may overrule):
   - `draft_bracket`'s `note` (S7) says what fills the bracket, which Generate makes empty, and
     when, for the Tournament now (`fillNote`): MyClash at the end of the last bout of the last pool
     round (`maybePopulateBracket`), or of the last Swiss bout; "Auto-populate bracket" on the
-    Bracket page when that bout has ended already, or when the format has no Pools.
+    Bracket page when that bout has ended already, or when the format has no Pools. A last round
+    with levels and places only: the bracket takes the Upper Fighters alone, and the end of any bout
+    of the round fills it once every bout of the Upper Pools has ended, a Lower bout too
+    (`lastRoundGate`, `bracketTakesUpperOnly`).
   - `draft_bracket`, with or without a count or a size: the tool reads the entrants still
     in (`countBracketEntrants`), then asks Generate Bracket's own check
     (`refuseBracketAboveEntrants`, `phases/bracket-shape.ts`, ruling 1373): fewer than 2 to seat,
