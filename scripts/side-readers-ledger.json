@@ -179,7 +179,7 @@
     "apps/api/src/modules/matches/matches.service.ts": {
       "verdict": "side-key",
       "hits": 10,
-      "why": "the manual completion writes its winner by side through `status-winner.ts` (`:311`); `swapFighterColor` reads no side of its own: one call of 0294's `swap_exchange_sides` moves each side whole (`:1019`-`:1040`). The manual create names its sides by Registration and refuses a team Tournament first (`assertIndividualPhase` of `manual-bout-kind.ts`, call 8). The hit door and the lock read take both kinds of each side and judge them by `sidesOf` (`:737`-`:755`, `:1331`)"
+      "why": "the manual completion writes its winner by side through `status-winner.ts` (`:311`); `swapFighterColor` reads no side of its own: one call of 0294's `swap_exchange_sides` moves each side whole (`:1019`-`:1040`). The manual create names its sides by Registration and refuses a team Tournament first (`assertTakesBoutByHand` of `manual-bout-kind.ts`, call 8). The hit door and the lock read take both kinds of each side and judge them by `sidesOf` (`:737`-`:755`, `:1331`)"
     },
     "apps/api/src/modules/matches/named-side.ts": {
       "verdict": "side-key",
@@ -215,6 +215,11 @@
       "verdict": "side-key",
       "hits": 1,
       "why": "`boardOf` feeds the engine each side by `sidesOf` and the recorded winner by `sideKey` (`:52`-`:65`); the leader is written through `winnerColumns` (`:151`-`:160`)"
+    },
+    "apps/api/src/modules/matches/unnamed-pool-bout.ts": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "asks whether a Pool bout has nobody in it before its void: reads the four side columns and judges them by `sidesOf` (`sideKey`)"
     },
     "apps/api/src/modules/matches/unplayed-match-columns.ts": {
       "verdict": "no-side-read",
