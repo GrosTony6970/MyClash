@@ -58,17 +58,7 @@ export function DraftPanel({ draft, busy, isReadOnly, onApply, onReject, t }: Pr
 
       <DraftActionsView actions={draft.readable} />
 
-      {partlyApplied(draft) && (
-        <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
-          {t('organizer.aiAssistant.partlyApplied')}
-        </p>
-      )}
-
-      {closedByMyClash(draft) && (
-        <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
-          {t('organizer.aiAssistant.closedByMyClash')}
-        </p>
-      )}
+      <ClosedNote draft={draft} t={t} />
 
       {!draft.applyStarted && (
         <DraftDecision
@@ -80,6 +70,21 @@ export function DraftPanel({ draft, busy, isReadOnly, onApply, onReject, t }: Pr
         />
       )}
     </div>
+  );
+}
+
+/** Why a draft takes no answer, when its status alone does not say it. */
+function ClosedNote({ draft, t }: Pick<Props, 'draft' | 't'>) {
+  const words = partlyApplied(draft)
+    ? t('organizer.aiAssistant.partlyApplied')
+    : closedByMyClash(draft)
+      ? t('organizer.aiAssistant.closedByMyClash')
+      : null;
+  if (!words) return null;
+  return (
+    <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+      {words}
+    </p>
   );
 }
 
