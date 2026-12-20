@@ -187,7 +187,7 @@ describe('draft_unregistrations refuses, and saves nothing', () => {
         'entered there. ' +
         'With another club in Longsword Open: Tom Roux (no club). Ask again with that club, or give no club. ' +
         'They fight or referee in a bout of this Tournament that has started or ended: Léa Martin. ' +
-        'Withdraw them in MyClash: the results stay. ' +
+        'Withdraw them in MyClash, if they are not out already: the results stay. ' +
         'A forfeit of this Tournament names them: Jean Martin (Lyon AMHE), Ana Costa. It stays in the ' +
         'results: withdraw them in MyClash. ' +
         'The referees are locked, and a bout that would be deleted has some: Max Noir. Unlock the referees ' +

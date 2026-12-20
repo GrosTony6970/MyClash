@@ -226,8 +226,8 @@ describe("a registrations draft of Claude's refused at Apply", () => {
     [
       'registration_has_started_bouts',
       'organizer.aiAssistant.removalStartedBouts',
-      'Somebody of this draft fights or referees in a bout of the Tournament that has started or ended, so they cannot be taken out. Nothing was changed: withdraw them instead, the results stay.',
-      "Une personne de ce brouillon combat ou arbitre dans un combat du tournoi qui a commencé ou qui est terminé : elle ne peut pas être désinscrite. Rien n'a été modifié : utilisez plutôt « Retirer » dans l'onglet du tournoi, les résultats restent.",
+      'Somebody of this draft fights or referees in a bout of the Tournament that has started or ended, so they cannot be taken out. Nothing was changed. Withdraw them in MyClash, if they are not out already: the results stay.',
+      "Une personne de ce brouillon combat ou arbitre dans un combat du tournoi qui a commencé ou qui est terminé : elle ne peut pas être désinscrite. Rien n'a été modifié. Utilisez « Retirer » dans l'onglet du tournoi, si la personne n'est pas déjà retirée ou disqualifiée : les résultats restent.",
     ],
     [
       'registration_in_forfeit',

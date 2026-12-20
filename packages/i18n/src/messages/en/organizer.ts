@@ -2115,7 +2115,7 @@ export const organizer = {
     tournamentFull:
       'This Tournament has too few places left for this draft. Nothing was changed: ask for a new draft with fewer people, or once there are more places.',
     removalStartedBouts:
-      'Somebody of this draft fights or referees in a bout of the Tournament that has started or ended, so they cannot be taken out. Nothing was changed: withdraw them instead, the results stay.',
+      'Somebody of this draft fights or referees in a bout of the Tournament that has started or ended, so they cannot be taken out. Nothing was changed. Withdraw them in MyClash, if they are not out already: the results stay.',
     removalForfeit:
       'A forfeit of the Tournament names somebody of this draft, and it stays in the results, so they cannot be taken out. Nothing was changed: withdraw them instead.',
     partlyApplied:
@@ -2132,7 +2132,7 @@ export const organizer = {
       takenOutOne: '1 person taken out of the Tournament.',
       takenOut: '{count} people taken out of the Tournament.',
       notTakenOut:
-        'Not taken out, but a bout of theirs may be deleted already. Check the Tournament, then ask for them again in a new draft: {names}',
+        'Not taken out by this draft, but a bout of theirs may be deleted already. Check the Tournament, then ask for them again in a new draft: {names}',
       noPlace: 'No place was left for: {names}',
       notSaved: 'Could not be saved, ask for them again in a new draft: {names}',
       withoutProfile: 'Added without a fighter profile: {names}',

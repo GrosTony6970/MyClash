@@ -8506,10 +8506,11 @@ Every refusal logs the host it would have sent the person to.
 - **`GET` answers 405** (`Allow: POST`): a GET would open a stream for server-initiated messages, and a
   stateless server sends none.
 - **No `DELETE` route.** A client sends it only to end a session, and none exists.
-- **`McpDoorGuard`** runs after AuthGuard. It lets through one caller: a Bearer that AuthGuard verified as
-  a connector token (`claimed`, with a `client_id`). A cookie never opens the door, so another
-  site cannot drive a browser into it. Everyone else gets 401 with the challenge of §28.2; a Bearer that is not a
-  live connector token adds `error="invalid_token"` (RFC 6750), so Claude renews or asks again.
+- **`McpDoorGuard`** runs after AuthGuard. It lets through one caller: a Bearer that AuthGuard
+  verified as a connector token (`claimed`, with a `client_id`). A cookie never opens the door, so
+  another site cannot drive a browser into it. Everyone else gets 401 with the challenge of §28.2; a
+  Bearer that is not a live connector token adds `error="invalid_token"` (RFC 6750), so Claude renews
+  or asks again.
 - **`@McpDoor()`** is `Public()` (the door writes its own 401 and challenge), `ConnectorDoor()` (past
   the wall), the guard, the global per-IP throttle off, and `ThrottleMcp()`. They never appear
   apart. The route scanner gives these routes the verdict `mcp-door`.
@@ -8535,11 +8536,11 @@ Every refusal logs the host it would have sent the person to.
   `draft_tournament_delete` (§28.5h), `draft_people`, `draft_registrations` and
   `draft_unregistrations` (§28.5i). Each calls `assertNotReadOnly` first, as the sign-up doors under
   `auth/` do. It does so before it reads anything: apply before it opens its confirmation, a draft
-  tool before it reads the Event. In maintenance it answers the maintenance refusal: "MyClash is in maintenance: nothing can change
-  right now." (`maintenanceRefusal`, `tools/referee-write-gate.ts:31-47`).
-  `mcp.http.writes.test.ts` fails when any other listed tool is not marked `readOnlyHint`. It
-  proves that each of the twenty refuses in maintenance and writes nothing, and that a draft tool,
-  `apply_draft` and `reject_draft` read nothing but the switch.
+  tool before it reads the Event. In maintenance it answers the maintenance refusal: "MyClash is in
+  maintenance: nothing can change right now." (`maintenanceRefusal`,
+  `tools/referee-write-gate.ts:31-47`). `mcp.http.writes.test.ts` fails when any other listed tool is
+  not marked `readOnlyHint`. It proves that each of the twenty refuses in maintenance and writes
+  nothing, and that a draft tool, `apply_draft` and `reject_draft` read nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
   `me/events`), plus the Events they organise (role "organiser", ruling 1044; §28.5a). It gives
@@ -9581,40 +9582,43 @@ list.
   Tournament and one that is over refuse. A seed that somebody in the Tournament has (withdrawn and
   disqualified people apart) is said (`seedTaken`) and taken, as MyClash's own door does. More people
   than places left (`placesOf`, `registrations/places-left.ts`, the one owner) refuse with both numbers:
-  nobody is put on the waiting list. When the Pools are made already the words say that these people are in no Pool: the Pools
-  page lists them as "Unassigned", and a Pool takes one until its first bout is fought. When the
-  bracket is drawn already (its phase exists) the words say that they are in no bout of it.
+  nobody is put on the waiting list. When the Pools are made already the words say that these people
+  are in no Pool: the Pools page lists them as "Unassigned", and a Pool takes one until its first bout
+  is fought. When the bracket is drawn already (its phase exists) the words say that they are in no
+  bout of it.
 - **Apply of a registrations draft** reads the Tournament by its Event and the people by theirs. The
   Tournament gone, renamed or of teams now, somebody gone or renamed, or with another club than the
   one shown, the Pools made or the bracket drawn since, is `event_changed`. A Tournament over is
-  `tournament_over`, and fewer places left than people still to enter `tournament_full`: both 409s of ours, before the claim, which the page words in EN and FR. It
-  then writes through `RegistrationsService.create`, one by one in the order given. Somebody entered
-  since is skipped. Whatever stops one person is in the report by name (`notSaved`; `noPlace` when the
-  last place went in between), and the rest go on.
+  `tournament_over`, and fewer places left than people still to enter `tournament_full`: both 409s of
+  ours, before the claim, which the page words in EN and FR. It then writes through
+  `RegistrationsService.create`, one by one in the order given. Somebody entered since is skipped.
+  Whatever stops one person is in the report by name (`notSaved`; `noPlace` when the last place went
+  in between), and the rest go on.
 - **Taking people out** is "Unassign from" (`AssignmentsService.forceDeleteRegistration`), asked first
-  with `checkOnly` for everybody of the list at once: by the tool, before Apply's claim and at its write.
-  People are found by name among those entered in the Tournament, the waiting list and the withdrawn
-  included. The action holds how many bouts go with each and in all: a bout two of them share is
-  counted once in all. The words say that they leave the Tournament, its Pools and its bracket, that
-  those bouts are deleted, that they stay on the Event, and that nobody moves up from the waiting list
-  into the Tournament. The tool's text adds that deleting the last unfought bout can end the
-  Tournament.
+  with `checkOnly` for everybody of the list at once: by the tool, before Apply's claim and at its
+  write. People are found by name among those entered in the Tournament, the waiting list and the
+  withdrawn included. The action holds how many bouts go with each and in all: a bout two of them
+  share is counted once in all. The words say that they leave the Tournament, its Pools and its
+  bracket, that those bouts are deleted, that they stay on the Event, and that nobody moves up from
+  the waiting list into the Tournament. The tool's text adds that deleting the last unfought bout can
+  end the Tournament.
 - **Who cannot be taken out** is refused by name, in our words and with no id: somebody who fights or
   referees there in a bout that has started or ended (`registration_has_started_bouts`), whom a forfeit
-  names (`registration_in_forfeit`), or one of whose bouts has referees while the referee board is locked
-  (`referee_board_locked`). The first two are withdrawn in MyClash instead, and the results stay. At
-  Apply the three are 409s before the claim, which the page words in EN and FR. A team Tournament and
-  one that has ended refuse at the tool.
-- **Apply of a removal draft** reads the Tournament by its Event and the entries by the Tournament before
-  it asks the owner anything, because the owner's 404 names the id. The Tournament gone, renamed, of
-  teams or over now, somebody who left it or is renamed (or has another club than the one shown), or
-  another number of bouts, is `event_changed`. It then takes them out one by one. Whoever could not be
-  taken out is `notSaved` in the report; a bout of theirs may be deleted already, and the page says so.
+  names (`registration_in_forfeit`), or one of whose bouts has referees while the referee board is
+  locked (`referee_board_locked`). The first two are withdrawn in MyClash instead, and the results
+  stay. At Apply the three are 409s before the claim, which the page words in EN and FR. A team
+  Tournament and one that has ended refuse at the tool.
+- **Apply of a removal draft** reads the Tournament by its Event and the entries by the Tournament
+  before it asks the owner anything, because the owner's 404 names the id. The Tournament gone,
+  renamed, of teams or over now, somebody who left it or is renamed (or has another club than the one
+  shown), or another number of bouts, is `event_changed`. It then takes them out one by one. Whoever
+  could not be taken out is `notSaved` in the report; a bout of theirs may be deleted already, and the
+  page and `apply_draft` say so.
 - **The races, named.** A bout made between the check of a removal and somebody's turn goes with them,
-  though the words did not count it. Somebody added by hand after Apply read the roster is added a second time, as
-  two imports at once would. Two new people of one new Club in two Applies at once can make it
-  twice. An address an Apply already holds when an erasure lands is written after it, as an import's
-  is.
+  though the words did not count it. Somebody added by hand after Apply read the roster is added a
+  second time, as two imports at once would. Two new people of one new Club in two Applies at once can
+  make it twice. An address an Apply already holds when an erasure lands is written after it, as an
+  import's is.
 
 ### 28.6 Connected apps
 

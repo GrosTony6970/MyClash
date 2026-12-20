@@ -3,17 +3,17 @@
  * venues (slice S4; rulings 1049, 1050, 1057), its Tournaments (slice S5; rulings 1058, 1059.3) and
  * its people and their Registrations (slice S6; ruling 1061). Most name the row they change;
  * `create_lices` and `add_people` hold a list of new ones, `register` a list of people to enter and
- * `unregister` one of people to take out. Each draft holds one action (`ONE_EVENT_ACTION`), of one kind and its own draft type, so a draft never
- * supersedes another kind's. The Event's own kinds (`event-actions.ts`, slice S3) change the Event
- * itself and stay apart.
+ * `unregister` one of people to take out. Each draft holds one action (`ONE_EVENT_ACTION`), of one
+ * kind and its own draft type, so a draft never supersedes another kind's. The Event's own kinds
+ * (`event-actions.ts`, slice S3) change the Event itself and stay apart.
  *
  * Every check of these kinds lives in its kind's entry of `ROW_KINDS`, one file per kind family
  * (`lice-actions.ts`, `lice-delete-action.ts`, `venue-link-action.ts`, the Tournament kinds,
  * `people-add-action.ts`, `registrations-add-action.ts`, `registrations-remove-action.ts`). The draft
- * engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has none, `assertActionsEditable`);
- * it asks `misfit` before Apply's claim and again after it, just before Apply's write. The MCP tools
- * build their actions and ask their refusals of the same files. A kind with no entry is no row action
- * yet: the draft check refuses it as unsupported.
+ * engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has
+ * none, `assertActionsEditable`); it asks `misfit` before Apply's claim and again after it, just before
+ * Apply's write. The MCP tools build their actions and ask their refusals of the same files. A kind with
+ * no entry is no row action yet: the draft check refuses it as unsupported.
  *
  * Before the claim, an action that no longer fits the Event refuses and the draft stays open: 409
  * `event_changed` when the Event is not as shown, else the kind's own 409 code, which the page

@@ -195,10 +195,10 @@ describe('the words of a draft of people taken out', () => {
       notSaved: [{ name: 'Jean Martin', club: null }],
     };
     expect(report('en', did, 'registrations_remove')[1]).toBe(
-      'Not taken out, but a bout of theirs may be deleted already. Check the Tournament, then ask for them again in a new draft: Jean Martin (no club)',
+      'Not taken out by this draft, but a bout of theirs may be deleted already. Check the Tournament, then ask for them again in a new draft: Jean Martin (no club)',
     );
     expect(report('fr', did, 'registrations_remove')[1]).toBe(
-      'Toujours dans le tournoi, mais un de leurs combats est peut-être déjà supprimé. Vérifiez le tournoi, puis redemandez dans un nouveau brouillon : Jean Martin (sans club)',
+      'Pas de désinscription par ce brouillon, mais un combat à venir est peut-être déjà supprimé. Vérifiez le tournoi, puis redemandez dans un nouveau brouillon : Jean Martin (sans club)',
     );
   });
 });

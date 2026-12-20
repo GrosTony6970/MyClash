@@ -119,6 +119,9 @@ describe('the MCP door, over HTTP', () => {
     expect(described('draft_people')).toContain('(`knownClubs`)');
     expect(described('apply_draft')).toContain('(`withoutProfile`: they are on the Event');
     expect(described('apply_draft')).toContain('who found no place left (`noPlace`)');
+    expect(described('apply_draft')).toContain(
+      'For people taken out, `notSaved` means not taken out by this draft, and a bout of theirs may be deleted already: check it in MyClash.',
+    );
     for (const words of [
       'nobody is put on the waiting list',
       'is in no Pool until somebody puts them',

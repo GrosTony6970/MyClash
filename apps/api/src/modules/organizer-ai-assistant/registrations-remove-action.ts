@@ -13,6 +13,9 @@
  * Apply refuses as "not as shown" when the Tournament is gone, renamed, now of teams or over, when
  * somebody has left it or is renamed, and when another number of bouts would go. The entries are read by
  * the Tournament, and the Tournament by its Event, before any check of the owner's: its 404 names the id.
+ *
+ * Accepted: a voided bout is deleted and counted with the unplayed ones (no page voids a bout today), and
+ * the people who would have met whoever leaves lose a bout.
  */
 import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import type { DraftReport, ReadableDraftAction } from '@myclash/types';
@@ -50,7 +53,7 @@ export interface Leaver extends ShownPerson {
 const REFUSALS = {
   registration_has_started_bouts: (names: string) =>
     `They fight or referee in a bout of this Tournament that has started or ended: ${names}. ` +
-    'Withdraw them in MyClash: the results stay.',
+    'Withdraw them in MyClash, if they are not out already: the results stay.',
   registration_in_forfeit: (names: string) =>
     `A forfeit of this Tournament names them: ${names}. It stays in the results: withdraw them in ` +
     'MyClash.',

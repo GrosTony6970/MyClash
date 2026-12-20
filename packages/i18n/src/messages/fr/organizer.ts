@@ -2108,7 +2108,7 @@ export const organizer = {
     tournamentFull:
       "Ce tournoi n'a pas assez de places libres pour ce brouillon. Rien n'a été modifié : demandez un nouveau brouillon avec moins de personnes, ou quand il y aura plus de places.",
     removalStartedBouts:
-      "Une personne de ce brouillon combat ou arbitre dans un combat du tournoi qui a commencé ou qui est terminé : elle ne peut pas être désinscrite. Rien n'a été modifié : utilisez plutôt « Retirer » dans l'onglet du tournoi, les résultats restent.",
+      "Une personne de ce brouillon combat ou arbitre dans un combat du tournoi qui a commencé ou qui est terminé : elle ne peut pas être désinscrite. Rien n'a été modifié. Utilisez « Retirer » dans l'onglet du tournoi, si la personne n'est pas déjà retirée ou disqualifiée : les résultats restent.",
     removalForfeit:
       "Un forfait du tournoi nomme une personne de ce brouillon, et il reste dans les résultats : elle ne peut pas être désinscrite. Rien n'a été modifié : utilisez plutôt « Retirer » dans l'onglet du tournoi.",
     partlyApplied:
@@ -2125,7 +2125,7 @@ export const organizer = {
       takenOutOne: '1 personne désinscrite du tournoi.',
       takenOut: '{count} personnes désinscrites du tournoi.',
       notTakenOut:
-        'Toujours dans le tournoi, mais un de leurs combats est peut-être déjà supprimé. Vérifiez le tournoi, puis redemandez dans un nouveau brouillon : {names}',
+        'Pas de désinscription par ce brouillon, mais un combat à venir est peut-être déjà supprimé. Vérifiez le tournoi, puis redemandez dans un nouveau brouillon : {names}',
       noPlace: "Il n'y avait plus de place pour : {names}",
       notSaved: "Échec de l'enregistrement, à redemander dans un nouveau brouillon : {names}",
       withoutProfile: 'Ajout sans profil de combattant : {names}',

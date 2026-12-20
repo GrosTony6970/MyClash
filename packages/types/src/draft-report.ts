@@ -8,7 +8,7 @@ export interface DraftReport {
   /** Who was written, in the order of the draft. */
   done: ReportedPerson[];
   skipped: DraftSkip[];
-  /** Who could not be written: a new draft may try them again. */
+  /** Who could not be written (for a removal, taken out by this draft): a new draft may try again. */
   notSaved: ReportedPerson[];
   /** Who found no place left in the Tournament when their turn came. */
   noPlace?: ReportedPerson[];

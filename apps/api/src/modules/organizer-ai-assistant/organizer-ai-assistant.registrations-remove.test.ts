@@ -65,7 +65,7 @@ const REST = ENTRIES.slice(1);
 const BOUTS: Record<string, string[]> = { [LEA]: ['m-1', 'm-2'], [TOM]: ['m-2', 'm-3'], [ANA]: [] };
 const CHECK = { checkOnly: true };
 type Answer = (id: string) => Promise<string[]>;
-/** The owner: what it answers with \`checkOnly\`, and what its delete does. */
+/** The owner: what it answers with `checkOnly`, and what its delete does. */
 function owner({ check, take }: { check?: Answer; take?: Answer } = {}) {
   const found: Answer = async (id) => BOUTS[id]!;
   mockForceDeleteRegistration.mockImplementation((id: string, options?: { checkOnly?: boolean }) =>
@@ -204,7 +204,7 @@ describe('the Apply of an unregister draft, before its claim', () => {
       'registration_has_started_bouts',
       started(),
       'They fight or referee in a bout of this Tournament that has started or ended: Jean Martin (Lyon AMHE). ' +
-        'Withdraw them in MyClash: the results stay.',
+        'Withdraw them in MyClash, if they are not out already: the results stay.',
     ],
     [
       'registration_in_forfeit',

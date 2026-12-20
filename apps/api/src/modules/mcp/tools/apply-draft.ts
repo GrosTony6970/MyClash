@@ -277,8 +277,9 @@ const REPORT_NEXT =
   '(`noPlace`), who will not be recognised at another Event (`unmatchable`: no club, HEMA Ratings ' +
   'id or email), who was added with no Fighter profile (`withoutProfile`: they are on the Event, ' +
   'so never add them again; entering them in an individual Tournament links one), and the new ' +
-  'clubs. Somebody given with a `club` (null: no club) shares their name with another person of the ' +
-  'Event: say the club.';
+  'clubs. For people taken out, `notSaved` means not taken out by this draft, and a bout of theirs ' +
+  'may be deleted already: check it in MyClash. Somebody given with a `club` (null: no club) ' +
+  'shares their name with another person of the Event: say the club.';
 
 export function registerChatApplyTools(
   server: McpServer,
