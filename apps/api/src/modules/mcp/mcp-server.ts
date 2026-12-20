@@ -21,6 +21,7 @@ import { registerDraftEvent } from './tools/draft-event';
 import { registerDraftTools } from './tools/draft-tools';
 import { registerEventDrafts } from './tools/event-drafts';
 import { eventInfo } from './tools/event-info';
+import { registerEventPeople } from './tools/event-people';
 import { eventSchedule } from './tools/event-schedule';
 import { registerHelpTools } from './tools/help-tools';
 import { registerLiceDrafts } from './tools/lice-drafts';
@@ -75,7 +76,7 @@ export interface McpToolDeps extends EventAuthzDeps {
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */
-const MCP_SERVER_VERSION = '1.14.0';
+const MCP_SERVER_VERSION = '1.15.0';
 
 /**
  * One MCP server for one request (the door is stateless), with the caller already fixed: no tool
@@ -97,6 +98,7 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
   registerMyTools(server, caller, deps);
   registerMyRecordTools(server, caller, deps);
   registerEventTools(server, caller, deps);
+  registerEventPeople(server, caller, deps);
   registerOrganiserTools(server, caller, deps);
   registerRefereeWriteTools(server, caller, deps);
   registerDraftTools(server, caller, deps);

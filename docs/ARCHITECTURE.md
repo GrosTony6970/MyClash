@@ -1842,6 +1842,12 @@ two live cards it answered, "disqualify after N", and the organiser's hand
 start of the current spell out. Every door that adds, voids or answers a cause, and every retry of
 one, settles after its own write.
 
+A new entry gets the Tournament's next bib, its highest plus one (`nextBibNumber`). An entry of the
+waiting list has none, because a number given to somebody who never enters is lost: it gets the next
+one when it is seated, by hand or by the promote a withdrawal makes (`giveBib`). The seat is done
+before, so a bib that cannot be written is reported and does not undo it. Two entries at once may take
+one number: the bib is a label and the fallback seed of a Pool draw, never a key.
+
 A Registration leaves its Tournament by a withdrawal, which keeps its bouts, or by a delete. The
 plain delete (`DELETE registrations/:id`, unticking a Tournament on the person's card) refuses a
 Fighter in two cases, each with its own 409 and a sentence with no id (ruling 1051). A forfeit that
@@ -6389,6 +6395,21 @@ Five details that matter:
   linked to a reached profile and carry its confirmed address: the rows themselves and what hangs on
   them (Registrations, team seats and their bouts, guest-pass device data, results). A row linked to the profile by a name and a Club alone may be a namesake's, and is
   left out. An account server that does not answer fails the download; it is never a smaller file.
+- **Addresses in a people draft** (slice S6, rulings 1053, 1060; `privacy/draft-addresses.ts`, the one
+  owner of "an open draft that holds this address", `people_emails @> '["…"]'`, as stored: trimmed,
+  lower case). An account's deletion closes every open draft that holds its confirmed address, as its
+  first write; an anonymisation closes those of every address it clears, profile by profile and before
+  it clears them, so a merged profile is covered and a retry finds them. The whole draft is closed
+  (ruling 1061.10), in one conditional write with no read before it: an Apply at the same time wins or
+  loses whole. The receipt counts the drafts and holds no address. The daily sweep
+  (`RetentionService.runSweep`, 05:00 UTC) closes the same way every `people_add` draft created more
+  than a day ago and still open. It does so before it reads the retention settings, so the switch
+  cannot stop it, and a failure is reported and does not stop the sweep. The draft keeps one neutral
+  code for both causes (§26.4): Marie must not learn from a draft of one person that this person left.
+- **A people draft in "Download my data"**. A person whose confirmed address an open draft holds gets
+  their own entry in `events.csv` (name, club, HEMA Ratings id, address, Event, date), and nobody else
+  of the list. The organiser who wrote a draft of the three people types gets it without every column
+  that names its people (`subject-export.scrub.ts`; Art. 15(4)).
 
 `AUTH_GUARD_MODE` defaults to `shadow`: the guard logs what it _would_ have rejected instead of
 rejecting, so the enforcement flip can be made once the would-401 log is clean.
@@ -6889,6 +6910,16 @@ When a row has `globalPersonMatch`, the organizer can override `defaultAction` (
 The import only creates: a row whose person is already on the roster (`already_on_roster`) or repeats an earlier row of the file (`repeated_in_file`) is skipped and listed, never updated. A row whose picked profile is not live any more is not saved (`profile_not_live`): a new import offers it again. A row whose profile step failed (a read or a write) is saved, counted, and named in `withoutProfile` (operator ruling 1273). The same import again skips that person, and an edit of the row links nothing: a delete of the row and a new import gives one, or a Registration in an individual Tournament.
 
 Manual creation uses the same form, single-row, in `/org/[orgSlug]/events/[eventId]/persons/new`.
+
+**A list of people with no file** (`PersonsService.addPeople`, slice S6; Claude's `draft_people`,
+§28.5i). It writes through the import's own row loop (`saveRows`; `persons/roster-rows.ts` makes both
+reports), so the duplicate rule, the profile step and "one row's failure does not stop the others" are the import's. Two things differ:
+a Club is found by the manual add's rule (`persons/club-by-name.ts`, the same name or the exact
+abbreviation, else a new one), not by the import's look-alike, because nobody confirms a row; and the
+answer is a `DraftReport` of names, never an address, not even a masked one. `previewPeople`
+(`persons/people-preview.ts`) says the same with no write. The import, `addPeople` and the preview
+read the Event's roster whole (`persons/event-roster.ts`): one read stops at 1000 people, and the next
+import would add the rest a second time.
 
 ---
 
@@ -8078,11 +8109,15 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 
 **Claude's Tournament draft types** (slice S5, rulings 1058, 1059.2; migration `0333`). `CLAUDE_DRAFT_TYPES` gains `tournament_settings` (action `update_tournament`), `tournament_delete` (`delete_tournament`) and `tournament_status` (`set_tournament_status`), each action naming its Tournament (`tournamentId`, checked as an id). Each kind has its entry in the frame: S5a built `set_tournament_status` (`tournament-status-action.ts`), S5b `update_tournament` (`tournament-settings-action.ts`), S5c `delete_tournament` (`tournament-delete-action.ts`). A new draft of these types supersedes the older one of its own Tournament only (review M4). §28.5h has the kind.
 
+**Claude's people draft types** (slice S6, rulings 1049, 1053, 1060, 1061; migration `0334`). `CLAUDE_DRAFT_TYPES` gains `people_add` (action `add_people`), `registrations_add` (`register`) and `registrations_remove` (`unregister`). S6a built `add_people` (`people-add-action.ts`, an entry of `ROW_KINDS`); the other two have a type and no check yet, so a draft of one saves `failed`. Nobody edits the actions of these three types (400, "ask for a new draft"): an edit would give the addresses, stored by place, to other people. Their Apply answers a `report` (`DraftReport`: who was done, skipped, not saved, by name), which the page and `apply_draft` show.
+
+**The addresses of a people draft are apart from its actions** (`draft-emails.ts`, ruling 1061.1). `people_emails` (jsonb, nullable) holds one entry per person of the action, in order, null for none; NULL when nobody has one. The save takes the addresses out of the action and stores `hasEmail` in their place; Apply puts them back in memory only. Every write that closes a draft sets `people_emails: null`: the claim, the reject, the supersede, and MyClash's own close (§12.1). The CHECK `organizer_ai_assistant_drafts_people_emails_open` makes it a rule of the database: addresses only on a `people_add` draft that is open (`draft`, `ready` or `failed`, with no `applied_at`), so a close that forgets them is refused. A draft its check refused is saved without them.
+
 **A draft in words** (rulings 993, 995). Every draft the API answers (the list, `GET …/drafts/:draftId`, a create, an edit, and the chat conversation's proposals) carries `readable` beside the raw `proposedActions`. `readableDraftActions` (`organizer-ai-assistant/readable-draft.ts`) names each id: the Tournament's name, the Match's round code, the Lice's name, the start with the Event's zone, the Pool's number, the phase's type, the referee's and the role's names. It makes one read per kind of id for all the drafts of an answer, each scoped to the Event. An id the Event does not have (a Match deleted since, another Event's Tournament) reads as `{ missing: true }`, never as the id. A value that is not uuid-shaped (a model that passed `"matchId": "LSW-P2-M04"`) is never sent to the database, and reads as missing too: one such value in an `.in()` list fails the whole read (22P02), and the list would answer 500. The draft check (`validateActionShape`, through `checkIds`) refuses such a value in any id field, so the draft saves `failed` with a sentence that names the field, not the value; Apply checks again, so an older draft that holds one is refused before any read. The ids the check keeps are stored lower-cased, as the database answers them. A failed read throws; it never reads as missing. The type is `ReadableDraftAction` in `@myclash/types`, so the API, web-admin and Claude read one shape. Each draft also answers `applyStarted`: whether an Apply of it started.
 
 **The teams that break a team rule** (slice 7a, Calls 25 and 44; §5.2, "Team rules"). An open draft that generates the Pools or the bracket of a team Tournament with team rules carries `teamsBreakingRules`: the names of the teams that break a rule or miss data. `[]` means every team meets the rules. `null` means MyClash could not check them: the stored list cannot be read, or a read failed. A Tournament with no rule carries no key: an absent key is never read as "every team meets". A closed draft is not judged and carries no key. The flag blocks nothing. The assistant page and the chat's proposal card show it as one line (`organizer-ai-assistant/broken-teams.ts`).
 
-**A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed`. A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row; Generate Pools inserts the phase, then fails). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
+**A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed`. A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row; Generate Pools inserts the phase, then fails). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. A people draft MyClash closed itself reads `rejected` with `error: 'people_draft_closed'` (`PEOPLE_DRAFT_CLOSED_CODE`, `@myclash/types`) and no `rejected_by_user_id`: the page words the code in EN and FR, a later yes or no hears "MyClash closed this draft and removed its addresses. Ask for a new one.", and the Platform log words it and names nobody. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
 
 **A draft applies once** (`claimDraft`, ruling 996). Marie presses Apply in two tabs a second apart, and both reads find the draft `ready`. So Apply claims the draft before it runs any action, in one conditional update: `status: 'applied'`, `applied_at` and `applied_by_user_id`, on the row that still reads `status = 'ready'` AND still has the `updated_at` this Apply read. Only one Apply finds that row; the other answers 409 `draft_closed` and runs nothing. An edit between the read and the claim (4 Pools made 6) empties the claim the same way, so Apply never runs actions older than the row. The window, named: from the claim until the last action ends, the row reads `applied` while its actions run. A failed action turns it `failed` ("Partially applied n/m action(s) before failing: …"); a crash leaves it `applied`. It stays closed either way.
 
@@ -8324,12 +8359,12 @@ delete photos it knows nothing of.
 
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
-This section describes what slices 1 to 4, S1 to S4 and S5 built: sign-in, and a door with
-forty-three tools. Twenty-six read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
-of §28.5c and the three help tools of §28.5e), and seventeen write: the apply of §28.5c, the four
-draft tools with `apply_draft` and `reject_draft` of §28.5d, the three Event tools of §28.5f, the
-four piste and venue tools of §28.5g and the Tournament status, settings and delete tools of
-§28.5h.
+This section describes what slices 1 to 4, S1 to S5 and S6a built: sign-in, and a door with
+forty-five tools. Twenty-seven read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
+of §28.5c, the three help tools of §28.5e and `event_people` of §28.5i), and eighteen write: the
+apply of §28.5c, the four draft tools with `apply_draft` and `reject_draft` of §28.5d, the three
+Event tools of §28.5f, the four piste and venue tools of §28.5g, the Tournament status, settings and
+delete tools of §28.5h and `draft_people` of §28.5i.
 
 ### 28.1 Addresses
 
@@ -8459,17 +8494,17 @@ Every refusal logs the host it would have sent the person to.
 - **Read-only (maintenance) mode lets the door through** (operator ruling 985). Every MCP call is a
   `POST`, a question included, so `read-only.interceptor.ts` passes the door's exact path
   (`/api/v1/mcp`, nothing beside it) without reading the switch. So the door itself never refuses
-  in maintenance, and each tool that writes asks the switch itself. Seventeen tools write:
+  in maintenance, and each tool that writes asks the switch itself. Eighteen tools write:
   `apply_referee_assignment` (§28.5c), the four draft tools with `apply_draft` and `reject_draft`
   (§28.5d), `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), the four
-  piste and venue tools (§28.5g), and `draft_tournament_status`, `draft_tournament_settings` and
-  `draft_tournament_delete` (§28.5h). Each calls
+  piste and venue tools (§28.5g), `draft_tournament_status`, `draft_tournament_settings` and
+  `draft_tournament_delete` (§28.5h), and `draft_people` (§28.5i). Each calls
   `assertNotReadOnly` first, as the sign-up doors under `auth/` do. It does so before it reads
   anything: apply before it opens its confirmation, a draft tool before it reads the Event. In
   maintenance it answers the maintenance refusal: "MyClash is in maintenance: nothing can change
   right now." (`maintenanceRefusal`, `tools/referee-write-gate.ts:31-47`).
   `mcp.http.writes.test.ts` fails when any other listed tool is not marked `readOnlyHint`. It
-  proves that each of the seventeen refuses in maintenance and writes nothing, and that a draft tool,
+  proves that each of the eighteen refuses in maintenance and writes nothing, and that a draft tool,
   `apply_draft` and `reject_draft` read nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
@@ -8981,12 +9016,12 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the seventeen writing
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the eighteen writing
   tools (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`,
   `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), `draft_pistes`,
-  `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g), and
-  `draft_tournament_status`, `draft_tournament_settings` and `draft_tournament_delete` (§28.5h);
-  the last ten are `DRAFT_ANNOTATIONS` too (a delete draft deletes nothing: Apply does).
+  `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g),
+  `draft_tournament_status`, `draft_tournament_settings` and `draft_tournament_delete` (§28.5h), and
+  `draft_people` (§28.5i); the last eleven are `DRAFT_ANNOTATIONS` too (a delete draft deletes nothing: Apply does).
 
 The races, named (`draft-gate.ts:11-18`):
 
@@ -9438,6 +9473,54 @@ registrations (every status, the waiting list and the withdrawn too), its teams 
 - **The words** (`readableDeleteTournament`, `tournament-namers.ts`; the page's
   `tournament-draft-parts.ts`): "Delete Sabre Open", then each count that is not 0, in its one or
   many words ("24 registrations are deleted with it", "1 team is deleted with it"; EN, FR).
+
+### 28.5i People from Claude (S6a)
+
+Marie pastes 24 fighters into Claude, some with an email address, and says "add them to the Lyon
+Open". It is a draft in words with a confirmation (§28.5d), and nothing changes before her "yes"
+(rulings 1049, 1050, 1053, 1060, 1061; design
+`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S6). Later she asks "who is on the
+Event but in no Tournament?". Code: `modules/mcp/tools/people-drafts.ts` and `event-people.ts`; the
+checks live in the draft engine (§26.4), `organizer-ai-assistant/people-add-action.ts`, and who is
+added or skipped in `persons/people-preview.ts` (§12.8). S6a raised `MCP_SERVER_VERSION` to
+`1.15.0`.
+
+| Tool           | Input (`event`, `tournament` are slugs)                                                       | Does                                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `draft_people` | `event`, `people`: 1 to 300 of `{ givenName, familyName, club?, hemaRatingsId?, email? }`     | saves one `add_people` (type `people_add`): the people to add, who is skipped and why, the new clubs            |
+| `event_people` | `event`, and when wanted `tournament`, `search`, `limit` (1 to 300, default 100) and `offset` | reads the roster: each person by name and club, with each Tournament they are in and their status or team there |
+
+- **An address goes in and never comes out** (ruling 1053). The action says `hasEmail`; the address
+  is in a column of its own (`people_emails`, §26.4). No answer, draft, audit row, log line or
+  refusal holds one. The tool asks the draft's checks before it saves, because a refused draft is
+  stored whole: a name, a club or an id that holds an at sign is refused by the person's place in
+  the list ("person 3"), never quoted.
+- **On yes, the address goes on the Event's roster**, as a hand add's does. The draft's copy is
+  wiped by the yes, a no, a newer list, an erasure, or the daily clean-up after a day with no answer
+  (§12.1, "Addresses in a people draft"): two days at most.
+- **Who is added** is the import's rule (`importDuplicateReason`): the address decides when there is
+  one, else the name. Somebody on the Event already, or given twice, is skipped and named with the
+  reason. A person whose name somebody else on the Event has, with another address, is added, and the
+  words say so (`sameName`).
+- **Clubs by the manual add's rule** (ruling 1061.4; `persons/club-by-name.ts`): the same name or the
+  exact abbreviation, else a new Club to review. The words name each new Club with the known one it
+  looks like, because nobody confirms a Club row by row here.
+- **Apply skips and reports** (ruling 1061.6). It reads the Event again: somebody added by hand since
+  is skipped, not refused, and only the Event gone makes the draft misfit. One person's failure at
+  the write is reported by name and the rest go on. The answer's `report` (`DraftReport`) is names
+  only; Claude reads it out, and the draft page shows it after its own Apply.
+- **`event_people` asks the roster page's own bar** (`assertEventMember`: any member of the Event's
+  club), after the public Event gate. The public Tournament gate (`isInsider`) asks the same role, so
+  a member reads the hidden Tournaments too. A person in a team Tournament has their `team` there; a
+  Registration has its `status` (registered, checked_in, waitlist, withdrawn, disqualified). An empty
+  list means "in no Tournament". The roster, the Registrations and the team slots are each read
+  whole, page after page by id: cut at 1000 rows, a registered person would read as in none.
+  `total` counts before `limit` and `offset`. No address, birth date or id is even read into the
+  answer, and a stored name that holds an id or an at sign is null.
+- **The races, named.** Somebody added by hand after Apply read the roster is added a second time, as
+  two imports at once would. Two new people of one new Club in two Applies at once can make it
+  twice. An address an Apply already holds when an erasure lands is written after it, as an import's
+  is.
 
 ### 28.6 Connected apps
 

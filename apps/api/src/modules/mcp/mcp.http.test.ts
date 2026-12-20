@@ -35,7 +35,7 @@ describe('the MCP door, over HTTP', () => {
       result: { serverInfo: { name: string; version: string } };
     };
     expect(body.result.serverInfo.name).toBe('myclash');
-    expect(body.result.serverInfo.version).toBe('1.14.0');
+    expect(body.result.serverInfo.version).toBe('1.15.0');
   });
 
   it('lists every tool, sorted', async () => {
@@ -64,6 +64,7 @@ describe('the MCP door, over HTTP', () => {
       'draft_venue_link',
       'estimate_pool_completion',
       'event_info',
+      'event_people',
       'event_schedule',
       'find_fighters',
       'find_lagging_pools',
