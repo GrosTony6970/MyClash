@@ -1847,6 +1847,12 @@ another Event's roster and an id of nobody get one answer, a 400, before a Fight
 (`assertOnEventRoster`, the first line of `RegistrationsService.create` and `addToWaitlist`, so every
 caller asks it).
 
+How many places a Tournament of individuals has left has one owner (`placesOf`,
+`registrations/places-left.ts`): its cap less the Fighters registered or checked in, null with no cap.
+Every door that seats somebody reads it (`tournament_full` when none is left), and so do Claude's drafts
+(§28.5i). The waiting list takes no place, and a withdrawal or a disqualification gives one back. Two
+entries at once can both read the last place and go one over the cap.
+
 A new entry gets the Tournament's next bib, its highest plus one (`nextBibNumber`). An entry of the
 waiting list has none, because a number given to somebody who never enters is lost: it gets the next
 one when it is seated, by hand or by the promote a withdrawal makes (`giveBib`). The seat is done
@@ -1873,8 +1879,9 @@ door that refuses her too. Otherwise a bout that names her on either side gives
 (`POST registrations/:id/force-delete`), which deletes the unplayed bouts and refuses while a
 played one stands (409 `registration_has_started_bouts`, with the bouts in `blockingMatches`), or a
 withdrawal. `forceDeleteRegistration(id, { checkOnly: true })` asks every check of that door, writes
-nothing and answers the bouts it would delete. A bout or a forfeit made between that read and the delete fails
-the delete on its key (0237, 23503), and the answer is `registration_has_bouts`. "Unassign from"
+nothing and answers the bouts it would delete: Claude says their number before anybody answers
+(§28.5i). A bout or a forfeit made between that read and the delete fails the delete on its key (0237,
+23503), and the answer is `registration_has_bouts`. "Unassign from"
 asks the same forfeit read (`registrations/registration-forfeits.ts`, its one owner) before it
 deletes anything, and refuses with `registration_in_forfeit`. A 23503 at its own last delete is a
 forfeit or a bout made since: the forfeit read is asked again (`keyRefusal`), and the answer is
@@ -8133,7 +8140,7 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 
 **Claude's Tournament draft types** (slice S5, rulings 1058, 1059.2; migration `0333`). `CLAUDE_DRAFT_TYPES` gains `tournament_settings` (action `update_tournament`), `tournament_delete` (`delete_tournament`) and `tournament_status` (`set_tournament_status`), each action naming its Tournament (`tournamentId`, checked as an id). Each kind has its entry in the frame: S5a built `set_tournament_status` (`tournament-status-action.ts`), S5b `update_tournament` (`tournament-settings-action.ts`), S5c `delete_tournament` (`tournament-delete-action.ts`). A new draft of these types supersedes the older one of its own Tournament only (review M4). §28.5h has the kind.
 
-**Claude's people draft types** (slice S6, rulings 1049, 1053, 1060, 1061; migration `0334`). `CLAUDE_DRAFT_TYPES` gains `people_add` (action `add_people`), `registrations_add` (`register`) and `registrations_remove` (`unregister`). S6a built `add_people` (`people-add-action.ts`, an entry of `ROW_KINDS`) and S6b `register` (`registrations-add-action.ts`, the same frame); `unregister` has a type and no check yet, so a draft of it saves `failed`. Nobody edits the actions of these three types (400, "ask for a new draft"): an edit would give the addresses, stored by place, to other people. An edit of another type's draft that carries an `add_people` action is refused the same way: it would store the addresses in the actions. Their Apply answers a `report` (`DraftReport`: who was done, skipped, not saved, or found no place left, by name), which the page and `apply_draft` show; the page says "added" or "registered" by the draft's type.
+**Claude's people draft types** (slice S6, rulings 1049, 1053, 1060, 1061; migration `0334`). `CLAUDE_DRAFT_TYPES` gains `people_add` (action `add_people`), `registrations_add` (`register`) and `registrations_remove` (`unregister`). S6a built `add_people` (`people-add-action.ts`, an entry of `ROW_KINDS`) and S6b `register` (`registrations-add-action.ts`) and `unregister` (`registrations-remove-action.ts`), in the same frame. Nobody edits the actions of these three types (400, "ask for a new draft"): an edit would give the addresses, stored by place, to other people. An edit of another type's draft that carries an `add_people` action is refused the same way: it would store the addresses in the actions. Their Apply answers a `report` (`DraftReport`: who was done, skipped, not saved, or found no place left, by name, with the club when another person of the Event has that name), which the page and `apply_draft` show; the page says "added", "registered" or "taken out" by the draft's type.
 
 **The addresses of a people draft are apart from its actions** (`draft-emails.ts`, ruling 1061.1). `people_emails` (jsonb, nullable) holds one entry per person of the action, in order, null for none; NULL when nobody has one. The save takes the addresses out of the action and stores `hasEmail` in their place; Apply puts them back in memory only. Every write that closes a draft sets `people_emails: null`: the claim, the reject, the supersede, and MyClash's own close (§12.1). The CHECK `organizer_ai_assistant_drafts_people_emails_open` makes it a rule of the database: addresses only on a `people_add` draft that is open (`draft`, `ready` or `failed`, with no `applied_at`), so a close that forgets them is refused. A draft its check refused is saved without them.
 
@@ -8383,12 +8390,13 @@ delete photos it knows nothing of.
 
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
-This section describes what slices 1 to 4, S1 to S5 and S6 so far built: sign-in, and a door with
-forty-six tools. Twenty-seven read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
-of §28.5c, the three help tools of §28.5e and `event_people` of §28.5i), and nineteen write: the
+This section describes what slices 1 to 4 and S1 to S6 built: sign-in, and a door with
+forty-seven tools. Twenty-seven read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
+of §28.5c, the three help tools of §28.5e and `event_people` of §28.5i), and twenty write: the
 apply of §28.5c, the four draft tools with `apply_draft` and `reject_draft` of §28.5d, the three
 Event tools of §28.5f, the four piste and venue tools of §28.5g, the Tournament status, settings and
-delete tools of §28.5h, and `draft_people` and `draft_registrations` of §28.5i.
+delete tools of §28.5h, and `draft_people`, `draft_registrations` and `draft_unregistrations` of
+§28.5i.
 
 ### 28.1 Addresses
 
@@ -8518,17 +8526,17 @@ Every refusal logs the host it would have sent the person to.
 - **Read-only (maintenance) mode lets the door through** (operator ruling 985). Every MCP call is a
   `POST`, a question included, so `read-only.interceptor.ts` passes the door's exact path
   (`/api/v1/mcp`, nothing beside it) without reading the switch. So the door itself never refuses
-  in maintenance, and each tool that writes asks the switch itself. Nineteen tools write:
+  in maintenance, and each tool that writes asks the switch itself. Twenty tools write:
   `apply_referee_assignment` (§28.5c), the four draft tools with `apply_draft` and `reject_draft`
   (§28.5d), `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), the four
   piste and venue tools (§28.5g), `draft_tournament_status`, `draft_tournament_settings` and
-  `draft_tournament_delete` (§28.5h), `draft_people` and `draft_registrations` (§28.5i). Each calls
-  `assertNotReadOnly` first, as the sign-up doors under `auth/` do. It does so before it reads
-  anything: apply before it opens its confirmation, a draft tool before it reads the Event. In
-  maintenance it answers the maintenance refusal: "MyClash is in maintenance: nothing can change
+  `draft_tournament_delete` (§28.5h), `draft_people`, `draft_registrations` and
+  `draft_unregistrations` (§28.5i). Each calls `assertNotReadOnly` first, as the sign-up doors under
+  `auth/` do. It does so before it reads anything: apply before it opens its confirmation, a draft
+  tool before it reads the Event. In maintenance it answers the maintenance refusal: "MyClash is in maintenance: nothing can change
   right now." (`maintenanceRefusal`, `tools/referee-write-gate.ts:31-47`).
   `mcp.http.writes.test.ts` fails when any other listed tool is not marked `readOnlyHint`. It
-  proves that each of the nineteen refuses in maintenance and writes nothing, and that a draft tool,
+  proves that each of the twenty refuses in maintenance and writes nothing, and that a draft tool,
   `apply_draft` and `reject_draft` read nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
@@ -9040,12 +9048,13 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the nineteen writing
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the twenty writing
   tools (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`,
   `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), `draft_pistes`,
   `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g),
   `draft_tournament_status`, `draft_tournament_settings` and `draft_tournament_delete` (§28.5h), and
-  `draft_people` and `draft_registrations` (§28.5i); the last twelve are `DRAFT_ANNOTATIONS` too (a delete draft deletes nothing: Apply does).
+  `draft_people`, `draft_registrations` and `draft_unregistrations` (§28.5i); the last thirteen are
+  `DRAFT_ANNOTATIONS` too (a delete draft deletes nothing: Apply does).
 
 The races, named (`draft-gate.ts:11-18`):
 
@@ -9084,7 +9093,7 @@ The races, named (`draft-gate.ts:11-18`):
   its rows are as before.
 - **Refusals are an allow-list.** `draft_closed`, `schedule_collision`, `event_changed` (§28.5f),
   the Event Publish button's `event_status_changed` (§5.5), and `lice_name_taken` and `lice_has_started_bouts` (§28.5g) pass in their own words at any time, for any draft, named by the body's `code` or its `reason` (review M1: only the message passes);
-  a kind's own codes pass only for a draft of that kind (`KIND_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, the delete's two rules for a delete (§28.5h), a registrations draft's two for it (§28.5i);
+  a kind's own codes pass only for a draft of that kind (`KIND_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, the delete's two rules for a delete (§28.5h), a registrations draft's two for it and a removal draft's three for it (§28.5i);
   after the claim, each refuses before any write. The engine's `onClaimed` hook tells before the claim from after it.
   - Before the claim, a 400 passes ("MyClash cannot apply this draft: …") only when its words hold
     no uuid (`containsUuidShape`, `common/uuid-shape.ts`). It is mostly the draft's own check, but
@@ -9504,11 +9513,12 @@ Marie pastes 24 fighters into Claude, some with an email address, and says "add 
 Open". It is a draft in words with a confirmation (§28.5d), and nothing changes before her "yes"
 (rulings 1049, 1050, 1053, 1060, 1061; design
 `docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S6). Later she asks "who is on the
-Event but in no Tournament?", and says "register them in the Longsword Open". Code:
-`modules/mcp/tools/people-drafts.ts`, `registration-drafts.ts` and `event-people.ts`; the checks live
-in the draft engine (§26.4), `organizer-ai-assistant/people-add-action.ts` and
-`registrations-add-action.ts`, and who is added or skipped in `persons/people-preview.ts` (§12.8). S6a
-raised `MCP_SERVER_VERSION` to `1.15.0`.
+Event but in no Tournament?", and says "register them in the Longsword Open", or "take Jean Martin out
+of it". Code: `modules/mcp/tools/people-drafts.ts`, `registration-drafts.ts`,
+`registration-removal-drafts.ts` and `event-people.ts`; the checks live in the draft engine (§26.4),
+`organizer-ai-assistant/people-add-action.ts`, `registrations-add-action.ts` and
+`registrations-remove-action.ts`, and who is added or skipped in `persons/people-preview.ts` (§12.8).
+S6a raised `MCP_SERVER_VERSION` to `1.15.0`, S6b to `1.16.0`.
 
 | Tool           | Input (`event`, `tournament` are slugs)                                                       | Does                                                                                                            |
 | -------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -9518,7 +9528,10 @@ raised `MCP_SERVER_VERSION` to `1.15.0`.
 `draft_registrations` (S6b; `event` and `tournament` are slugs, `people` is 1 to 300 of
 `{ name, club?, seed? }`) saves one `register` (type `registrations_add`): the people to enter in one
 Tournament, who is left out and how they stand there already, the places left, whether its Pools are
-made and whether its bracket is drawn. Its rules are at the end of this list.
+made and whether its bracket is drawn. `draft_unregistrations` (S6b; the same arguments, `people` is 1
+to 20 of `{ name, club? }`) saves one `unregister` (type `registrations_remove`): the people to take out
+of one Tournament, and the bouts not yet fought that go with them. Their rules are at the end of this
+list.
 
 - **An address goes in and never comes out** (ruling 1053). The action says `hasEmail`; the address
   is in a column of its own (`people_emails`, §26.4). No answer, draft, audit row, log line or
@@ -9576,7 +9589,27 @@ made and whether its bracket is drawn. Its rules are at the end of this list.
   then writes through `RegistrationsService.create`, one by one in the order given. Somebody entered
   since is skipped. Whatever stops one person is in the report by name (`notSaved`; `noPlace` when the
   last place went in between), and the rest go on.
-- **The races, named.** Somebody added by hand after Apply read the roster is added a second time, as
+- **Taking people out** is "Unassign from" (`AssignmentsService.forceDeleteRegistration`), asked first
+  with `checkOnly` for everybody of the list at once: by the tool, before Apply's claim and at its write.
+  People are found by name among those entered in the Tournament, the waiting list and the withdrawn
+  included. The action holds how many bouts go with each and in all: a bout two of them share is
+  counted once in all. The words say that they leave the Tournament, its Pools and its bracket, that
+  those bouts are deleted, that they stay on the Event, and that nobody moves up from the waiting list
+  into the Tournament. The tool's text adds that deleting the last unfought bout can end the
+  Tournament.
+- **Who cannot be taken out** is refused by name, in our words and with no id: somebody who fights or
+  referees there in a bout that has started or ended (`registration_has_started_bouts`), whom a forfeit
+  names (`registration_in_forfeit`), or one of whose bouts has referees while the referee board is locked
+  (`referee_board_locked`). The first two are withdrawn in MyClash instead, and the results stay. At
+  Apply the three are 409s before the claim, which the page words in EN and FR. A team Tournament and
+  one that has ended refuse at the tool.
+- **Apply of a removal draft** reads the Tournament by its Event and the entries by the Tournament before
+  it asks the owner anything, because the owner's 404 names the id. The Tournament gone, renamed, of
+  teams or over now, somebody who left it or is renamed (or has another club than the one shown), or
+  another number of bouts, is `event_changed`. It then takes them out one by one. Whoever could not be
+  taken out is `notSaved` in the report; a bout of theirs may be deleted already, and the page says so.
+- **The races, named.** A bout made between the check of a removal and somebody's turn goes with them,
+  though the words did not count it. Somebody added by hand after Apply read the roster is added a second time, as
   two imports at once would. Two new people of one new Club in two Applies at once can make it
   twice. An address an Apply already holds when an erasure lands is written after it, as an import's
   is.
