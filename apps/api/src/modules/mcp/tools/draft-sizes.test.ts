@@ -83,7 +83,8 @@ describe("draft_bracket with neither a count nor a size: the format's bracket si
     expect(saved()).toEqual({ kind: 'generate_bracket', tournamentId: TOURNAMENT });
     expect((answer as { note: string }).note).toMatch(
       new RegExp(
-        "^The format's bracket size of 16 is left out: with 6 still in, two byes would meet in its " +
+        "^With no type given, the bracket is single elimination: the ending of the Tournament's " +
+          "format\\. The format's bracket size of 16 is left out: with 6 still in, two byes would meet in its " +
           'first round\\. The bracket is made for the 6 still in\\. Once applied',
       ),
     );
@@ -128,12 +129,26 @@ describe("draft_bracket with neither a count nor a size: the format's bracket si
     });
   });
 
-  it('a format with no bracket size: nothing added, and no count read', async () => {
+  it('a format with no bracket size: nothing added, the count still read (m5)', async () => {
     world.formatJson = { ...FORMAT, bracketSize: null };
+    world.registrations = registrationsOf(6);
     const { h, result } = bracket();
     await result;
     expect(saved()).toEqual({ kind: 'generate_bracket', tournamentId: TOURNAMENT });
-    expect(queriedTables(h.supabase.from)).not.toContain('registrations');
+    expect(queriedTables(h.supabase.from)).toContain('registrations');
+  });
+
+  it.each<[string, number | null]>([
+    ['a format size of 2', 2],
+    ['a format size of 16', 16],
+    ['no format size', null],
+  ])('%s with one still in: refused before the save (m5)', async (_what, bracketSize) => {
+    world.formatJson = { ...FORMAT, bracketSize };
+    world.registrations = registrationsOf(1);
+    expect(await bracket().result).toEqual({
+      refusal: 'MyClash cannot build this bracket: Need at least 2 fighters to generate a bracket.',
+    });
+    expect(createDraftFromAction).not.toHaveBeenCalled();
   });
 
   it('a team Tournament counts its teams still in', async () => {

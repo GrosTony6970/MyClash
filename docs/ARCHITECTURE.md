@@ -9071,7 +9071,7 @@ The calls made (the operator may overrule):
     when, for the Tournament now (`fillNote`): MyClash at the end of the last bout of the last pool
     round (`maybePopulateBracket`), or of the last Swiss bout; "Auto-populate bracket" on the
     Bracket page when that bout has ended already, or when the format has no Pools.
-  - `draft_bracket` with a count or a size, given or from the format: the tool reads the entrants still
+  - `draft_bracket`, with or without a count or a size: the tool reads the entrants still
     in (`countBracketEntrants`), then asks Generate Bracket's own check
     (`refuseBracketAboveEntrants`, `phases/bracket-shape.ts`, ruling 1373): fewer than 2 to seat,
     a qualify count above the entrants still in, or a size where two byes would meet (§11sexies.2).
@@ -9079,8 +9079,14 @@ The calls made (the operator may overrule):
     else the entrants still in: a shape it cannot build (16 fighters in a bracket of 8, a size that
     is not a power of 2, Auto with a size of 4 and six in). Each 400 becomes "MyClash cannot build
     this bracket: (the 400's words)." The count is the one at draft time; Apply reads it again and
-    asks again. With neither a count nor a size, from Claude or the format, nothing is checked
-    here: Apply counts the entrants still in. Slice 9 raised `MCP_SERVER_VERSION` to `1.7.0` for it (`mcp-server.ts:63`).
+    asks again. With neither a count nor a size, from Claude or the format, fewer than 2 still in
+    refuses all the same (S7 review, m5). Slice 9 raised `MCP_SERVER_VERSION` to `1.7.0` for it (`mcp-server.ts:63`).
+  - `draft_bracket` with no `phaseType` stores none: Apply's Generate takes the format's ending at
+    the yes. The `note` names the type judged at draft time ("With no type given, the bracket is
+    single elimination: …"; S7 review, m4). The race (named): the format's ending changes between
+    the draft and the yes, so the yes builds the other type, and a refusal of that type comes after
+    the claim. Every read of the draft, the note's included, runs before the save: a failed read
+    answers a failure and leaves no draft (m1).
   - `draft_match_schedule`: each Match by its round code (call O, `match-by-code.ts`; the
     Tournament's bouts are read once); each piste by its name in the Event, case- and accent-blind
     (`liceNames`), where an unknown name refuses and lists the Event's pistes, and a name two

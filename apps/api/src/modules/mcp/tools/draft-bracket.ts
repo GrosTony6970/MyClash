@@ -1,6 +1,10 @@
 /**
  * draft-bracket.ts — `draft_bracket`, Claude's draft of a Tournament's bracket (MCP slice 4b): moved
  * out of `draft-tools.ts`, whose header says what every draft tool does.
+ *
+ * With no `phaseType` the draft stores none, and Apply's Generate takes the format's ending then;
+ * the note says the type judged now. The race: the format's ending changes between the draft and
+ * the yes, so the yes builds the other type, and a refusal of that type comes after the claim.
  */
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -66,7 +70,8 @@ function bracketKindRefusal(kind: EntrantKind, args: DraftBracketArgs): McpRefus
 
 /**
  * Ruling 1373, in Generate Bracket's words (`refuseBracketAboveEntrants`, the check Generate runs):
- * a qualify count above the entrants still in, or a size where two byes would meet. The count is
+ * fewer than 2 to seat, a qualify count above the entrants still in, or a size where two byes
+ * would meet. The count is
  * the one at draft time: Apply reads it again and asks again. The 400's own period is dropped, so
  * the refusal ends with one.
  */
@@ -120,11 +125,19 @@ export async function draftBracket(
     ...(qualifyCount === undefined ? {} : { qualifyCount }),
     ...(bracketSize === undefined ? {} : { bracketSize }),
   };
+  // Every read is before the save: a read that fails after it would answer a failure for a draft
+  // that is saved and ready.
+  const fill = await fillNote(deps, found.tournamentId, format);
+  const judged = args.phaseType === undefined ? judgedType(asked.phaseType) : undefined;
   const saved = await saveDraft(gate, [action], caller, deps);
   if (isRefusal(saved)) return saved;
-  const fill = await fillNote(deps, found.tournamentId, format);
-  return { ...saved, note: sized.note ? `${sized.note} ${fill}` : fill };
+  return { ...saved, note: [judged, sized.note, fill].filter(Boolean).join(' ') };
 }
+
+/** The type a draft with no `phaseType` was judged as: the format's ending now (not stored). */
+const judgedType = (phaseType: 'single_elim' | 'double_elim') =>
+  `With no type given, the bracket is ${phaseType === 'double_elim' ? 'double' : 'single'} ` +
+  "elimination: the ending of the Tournament's format.";
 
 const PRESS = 'somebody presses "Auto-populate bracket" on the Bracket page of MyClash';
 
@@ -175,19 +188,20 @@ type BracketSize = Pick<DraftBracketArgs, 'qualifyCount' | 'bracketSize'>;
 
 /**
  * The count and the size of the bracket, checked as Generate checks them, or the refusal. The
- * entrants still in are read when there is a count or a size to judge.
+ * entrants still in are always read: with neither a count nor a size, fewer than 2 still refuses.
  */
 async function sizedBracket(
   deps: McpToolDeps,
   of: { tournamentId: string; kind: EntrantKind; format: TournamentFormat },
   asked: DraftBracketArgs & { phaseType: 'single_elim' | 'double_elim' },
 ): Promise<{ size: BracketSize; note?: string } | McpRefusal> {
-  const given = asked.qualifyCount !== undefined || asked.bracketSize !== undefined;
-  if (!given && of.format.bracketSize === null) return { size: {} };
   const entrantsIn = await countBracketEntrants(deps.supabase.service, of.tournamentId, of.kind);
-  const sized = given
+  const given = asked.qualifyCount !== undefined || asked.bracketSize !== undefined;
+  const sized: { size: BracketSize; note?: string } = given
     ? { size: { qualifyCount: asked.qualifyCount, bracketSize: asked.bracketSize } }
-    : formatSize(of.format.bracketSize!, asked.phaseType, entrantsIn);
+    : of.format.bracketSize === null
+      ? { size: {} }
+      : formatSize(of.format.bracketSize, asked.phaseType, entrantsIn);
   const judged = { ...asked, ...sized.size };
   const refused =
     bracketEntrantsRefusal(of.kind, judged, entrantsIn) ??
@@ -238,21 +252,22 @@ export function registerDraftBracket(
       description:
         "Draft a Tournament's bracket: the Event slug (`event`), the Tournament slug " +
         '(`tournament`), `phaseType` single_elim or double_elim (default: the ending of the ' +
-        'Tournament format), `qualifyCount` ' +
-        '(the top fighters who go through, 2 or more) and ' +
+        'Tournament format, which `note` then names), `qualifyCount` ' +
+        '(the top fighters or teams who go through, 2 or more) and ' +
         '`bracketSize` (a power of 2, up to 128). With neither, the bracket size of the format, ' +
         'when it has one: single elimination, the best that many when more are still in, else a ' +
         'bracket of that size with byes; double elimination, that size when MyClash can build it ' +
         'for those still in. A size of the format that does not fit is left out, and `note` says ' +
-        'why; then, as with no size in the format, every fighter still in goes through. ' +
+        'why; then, as with no size in the format, every fighter or team still in goes through. ' +
         'Refuses a bracket the format has not. Its `note` also says what fills the bracket, which ' +
         'is made empty, and when: MyClash by itself at the end of the last Pool or Swiss bout, or ' +
         'the "Auto-populate bracket" button on the Bracket page when that bout has ended already ' +
         'or the Tournament has no Pools. ' +
         'A team Tournament takes single_elim only. ' +
         'Refuses a Tournament that already has a bracket. ' +
-        'Refuses a `qualifyCount` above the fighters or teams still in, and a `bracketSize` ' +
-        'above twice the field, where two byes would meet in the first round.' +
+        'Refuses fewer than 2 fighters or teams still in, and a `qualifyCount` above them. ' +
+        'Refuses a `bracketSize` in single elimination above twice the field, where two byes ' +
+        'would meet in the first round, and in double elimination above those still in.' +
         TEAM_RULES_NEXT +
         DRAFT_NEXT,
       inputSchema: {

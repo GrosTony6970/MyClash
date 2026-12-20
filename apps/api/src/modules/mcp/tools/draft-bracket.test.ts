@@ -49,6 +49,11 @@ const FILL =
   'until somebody presses "Auto-populate bracket" on the Bracket page of MyClash.';
 /** Its reads: the Pool phases, then the bouts of the last round still to fight. */
 const FILL_READS = ['phases', 'matches'];
+/** With no `phaseType`, the note names the type judged first: the format's ending (m4). */
+const JUDGED =
+  "With no type given, the bracket is single elimination: the ending of the Tournament's format.";
+/** The count of the Registrations still in: its first page, the format beside it, the empty page. */
+const COUNT_READS = ['registrations', 'tournaments', 'registrations'];
 
 function run(over: Partial<DraftBracketArgs> = {}) {
   const h = harness();
@@ -115,25 +120,19 @@ describe('draft_bracket saves one draft', () => {
     ]);
   });
 
-  it('naming no setting Claude did not give, and reading no count', async () => {
+  it('naming no setting Claude did not give, the count still read', async () => {
     const { h, result } = run({ qualifyCount: undefined });
-    await result;
+    expect(await result).toMatchObject({ note: `${JUDGED} ${FILL}` });
     const [, , actions] = createDraftFromAction.mock.calls[0]!;
     expect(actions).toEqual([{ kind: 'generate_bracket', tournamentId: TOURNAMENT }]);
-    // The base's reads: no count without a count or a size.
-    expect(queriedTables(h.supabase.from)).toEqual([...BASE_READS, ...FILL_READS]);
+    // The count is read without a count or a size too (m5): fewer than 2 refuses.
+    expect(queriedTables(h.supabase.from)).toEqual([...BASE_READS, ...COUNT_READS, ...FILL_READS]);
   });
 
   it('with a qualify count: the count of the Registrations still in, read once', async () => {
     const { h, result } = run();
     await result;
-    expect(queriedTables(h.supabase.from)).toEqual([
-      ...BASE_READS,
-      'registrations', // its first page, the format beside it, then the empty page
-      'tournaments',
-      'registrations',
-      ...FILL_READS,
-    ]);
+    expect(queriedTables(h.supabase.from)).toEqual([...BASE_READS, ...COUNT_READS, ...FILL_READS]);
     expect(selectsFor(h.supabase.from, 'registrations')).toEqual(['id', 'id']);
     expect(filtersFor(h.supabase.from, 'registrations', 'eq')).toEqual([
       ['tournament_id', TOURNAMENT],
@@ -149,7 +148,12 @@ describe('draft_bracket saves one draft', () => {
   // builder is given it, as Generate gives it the entrants still in.
   it('with a size but no count: the count is read, and the draft is saved', async () => {
     const { h, result } = run({ qualifyCount: undefined, bracketSize: 16 });
-    expect(await result).toEqual({ draft: READABLE, ...CONFIRMED, status: 'ready', note: FILL });
+    expect(await result).toEqual({
+      draft: READABLE,
+      ...CONFIRMED,
+      status: 'ready',
+      note: `${JUDGED} ${FILL}`,
+    });
     const [, , actions] = createDraftFromAction.mock.calls[0]!;
     expect(actions).toEqual([
       { kind: 'generate_bracket', tournamentId: TOURNAMENT, bracketSize: 16 },
@@ -308,6 +312,33 @@ describe('draft_bracket refuses', () => {
         ['out_status', null],
         ['out_status', null],
       ]);
+      expect(createDraftFromAction).not.toHaveBeenCalled();
+    });
+  });
+
+  // m5: the count still in is read with or without a count or a size, so fewer than 2 refuses
+  // before the save, as Generate refuses it.
+  describe('fewer than 2 still in, with or without a size: no draft', () => {
+    it.each<[string, Partial<DraftBracketArgs>]>([
+      ['nothing given', { qualifyCount: undefined }],
+      ['a size given', { qualifyCount: undefined, bracketSize: 4 }],
+    ])('%s', async (_what, over) => {
+      world.registrations = registrationsOf(1);
+      const { result } = run(over);
+      expect(await result).toEqual({
+        refusal:
+          'MyClash cannot build this bracket: Need at least 2 fighters to generate a bracket.',
+      });
+      expect(createDraftFromAction).not.toHaveBeenCalled();
+    });
+
+    it('a team Tournament with no team still in', async () => {
+      world.entrantKind = 'team';
+      world.teams = [];
+      const { result } = run({ qualifyCount: undefined, phaseType: 'single_elim' });
+      expect(await result).toEqual({
+        refusal: 'MyClash cannot build this bracket: Need at least 2 teams to generate a bracket.',
+      });
       expect(createDraftFromAction).not.toHaveBeenCalled();
     });
   });

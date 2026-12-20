@@ -14,6 +14,8 @@ import {
   caller,
   createDraftFromAction,
   harness,
+  id,
+  registrationsOf,
   resetWorld,
   TOURNAMENT,
   world,
@@ -29,6 +31,15 @@ function pools(over: Partial<DraftPoolsArgs> = {}) {
 function bracket(over: Partial<DraftBracketArgs> = {}) {
   // The helper's decoys hold a bracket of this Tournament: here it has none yet.
   world.decoys = [];
+  // Four still in of either kind: the draft counts them before it saves (fewer than 2 refuses).
+  world.registrations = registrationsOf(4);
+  world.teams = Array.from({ length: 4 }, (_, i) => ({
+    id: id(310 + i),
+    tournament_id: TOURNAMENT,
+    seed: i + 1,
+    created_at: '2026-03-01T08:00:00.000Z',
+    out_status: null,
+  }));
   const h = harness();
   return { h, result: draftBracket({ ...at, ...over }, caller, h.deps) };
 }

@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { filtersFor, selectsFor, type SupabaseRow } from '../../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  queriedTables,
+  selectsFor,
+  supabaseChain,
+  type SupabaseRow,
+} from '../../../common/testing/supabase-chain';
 import { draftBracket } from './draft-bracket';
+import { answer } from './mcp-answer';
 import {
   bout,
   caller,
@@ -8,6 +15,7 @@ import {
   harness,
   id,
   PHASE,
+  registrationsOf,
   resetWorld,
   savedDraft,
   TOURNAMENT,
@@ -28,7 +36,10 @@ const ONE_ROUND = {
   ending: 'single_elim',
 };
 const TWO_ROUNDS = { ...ONE_ROUND, poolRounds: 2, cuts: [{ goOn: 8, by: 'overall' }] };
-const EMPTY = 'Once applied, the bracket is empty.';
+/** No `phaseType`: the note names the type judged, the format's ending, first. */
+const JUDGED =
+  "With no type given, the bracket is single elimination: the ending of the Tournament's format.";
+const EMPTY = `${JUDGED} Once applied, the bracket is empty.`;
 const PRESS = 'somebody presses "Auto-populate bracket" on the Bracket page of MyClash.';
 
 const phase = (phaseId: string, round: number): SupabaseRow => ({
@@ -56,6 +67,7 @@ beforeEach(() => {
   resetWorld();
   world.decoys = [];
   world.formatJson = ONE_ROUND;
+  world.registrations = registrationsOf(8);
   createDraftFromAction.mockResolvedValue(savedDraft({ readable: [] }));
 });
 
@@ -108,11 +120,51 @@ describe("draft_bracket's note on what fills the bracket", () => {
     );
   });
 
+  it('a format ending in double elimination: the note names that type', async () => {
+    world.formatJson = { ...ONE_ROUND, ending: 'double_elim' };
+    expect((await noteOf()).note).toMatch(
+      /^With no type given, the bracket is double elimination: the ending of the Tournament's format\. Once applied/,
+    );
+  });
+
+  it('a type Claude gives: the note does not name it', async () => {
+    const answer = (await draftBracket(
+      { event: 'fal-2026', tournament: 'longsword-open', phaseType: 'single_elim' },
+      caller,
+      harness().deps,
+    )) as { note: string };
+    expect(answer.note).toMatch(/^Once applied, the bracket is empty\./);
+  });
+
   it('a Swiss phase: at the end of the last Swiss bout, else the button', async () => {
     world.formatJson = { ...ONE_ROUND, start: 'swiss' };
     expect((await noteOf()).note).toBe(
       `${EMPTY} MyClash fills it by itself when the last Swiss bout ends; if the Swiss phase is ` +
         `over already, it stays empty until ${PRESS}`,
     );
+  });
+});
+
+// The note is worked out before the save: a read that failed after it would answer a failure for
+// a draft that is saved and ready.
+describe("draft_bracket's note, before the save", () => {
+  it("a failed read of the last round's bouts: no draft saved, and the failure answered", async () => {
+    world.phases = [phase(PHASE, 1)];
+    const h = harness();
+    const real = h.supabase.from.getMockImplementation()!;
+    h.supabase.from.mockImplementation((table: string) =>
+      table === 'matches'
+        ? supabaseChain({ data: null, count: null, error: { message: 'down', code: 'XX000' } })
+        : real(table),
+    );
+    const answered = await answer('draft_bracket', () =>
+      draftBracket({ event: 'fal-2026', tournament: 'longsword-open' }, caller, h.deps),
+    );
+    expect(answered).toEqual({
+      isError: true,
+      content: [{ type: 'text', text: 'MyClash could not answer this. Try again later.' }],
+    });
+    expect(queriedTables(h.supabase.from)).toContain('matches');
+    expect(createDraftFromAction).not.toHaveBeenCalled();
   });
 });
