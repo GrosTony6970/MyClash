@@ -7,6 +7,7 @@ import {
 } from '@myclash/rules/results';
 import type { WayBack } from '@myclash/types/tournament-format';
 import type { RankingAfter } from '../pool-standings/pool-rounds.service';
+import { bracketTakesUpperOnly } from './entrant-reads';
 import { seatByPoolPlace, seatRankingInTiers, type OutTiers } from './out-entrants';
 import { isDrawn, phaseOfRound } from './pool-phases';
 
@@ -47,9 +48,13 @@ export function lastRoundGate(after: RankingAfter): 'ready' | 'no_pool_data' | '
   return pools.every((pool) => pool.status === 'completed') ? 'ready' : 'not_finished';
 }
 
-/** The last round's Pools the bracket seeds from: after places only, its Upper Pools alone. */
+/**
+ * The last round's Pools the bracket seeds from: after places only, its Upper Pools alone. The
+ * rule is `bracketTakesUpperOnly`'s, which Claude's bracket draft reads too: `after` is always
+ * the ranking after the format's last round (`rankingAfter(t, 'last')`).
+ */
 function seedingPools(after: RankingAfter): RankingAfter['byPool'] {
-  const upperOnly = backOf(after)?.way === 'places';
+  const upperOnly = bracketTakesUpperOnly(after.format);
   return after.byPool.filter((pool) => !upperOnly || pool.tier === 'upper');
 }
 
