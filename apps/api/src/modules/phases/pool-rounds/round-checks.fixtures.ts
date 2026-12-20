@@ -13,6 +13,7 @@ import { oneRoundAfter } from '../ranking-after.fixtures';
 import { DrawRoundService } from './draw-round.service';
 import { PrepareRoundService } from './prepare-round.service';
 import type { RoundWrites } from './plan-round-writes';
+import { sameDrawnAt } from './round-checks';
 
 export const T = 't-1';
 
@@ -20,6 +21,8 @@ export const T = 't-1';
 export interface PoolSeed {
   number: number;
   size: number;
+  /** Renamed on the Pools page; left out: "Pool 5". */
+  name?: string;
   tier?: PoolTier;
   placed?: number;
 }
@@ -53,13 +56,14 @@ export const entrantIds = (count: number): string[] =>
   Array.from({ length: count }, (_, i) => `e-${String(i + 1).padStart(2, '0')}`);
 
 /** A Pool's row with its bouts: the odd placed ones have a time, the even ones a piste. */
-function poolRow(phaseId: string, { number, size, tier, placed = 0 }: PoolSeed): SupabaseRow {
+function poolRow(phaseId: string, pool: PoolSeed): SupabaseRow {
+  const { number, size, tier, placed = 0 } = pool;
   const bouts = bergerSchedule(size, { liceLabel: '1', poolLabel: String(number) });
   return {
     id: `pool-${number}`,
     phase_id: phaseId,
     sort_order: number - 1,
-    name: `Pool ${number}`,
+    name: pool.name ?? `Pool ${number}`,
     tier: tier ?? null,
     matches: bouts.map((bout, i) => ({
       id: `p${number}-b${i + 1}`,
@@ -140,12 +144,14 @@ export interface Sent {
 }
 
 /**
- * What `write_pool_round` asks under its lock before it writes (0327): the `drawn_at` seen, then the
- * count of bouts started, ended or forfeited.
+ * Two of the four questions `write_pool_round` asks under its lock before it writes (0327): the
+ * `drawn_at` seen, then the count of bouts started, ended or forfeited. The round before is over and
+ * no Pool changes here, so its `not_over` and `stale` are never the answer.
  */
 function writerAnswer(tables: ReturnType<typeof checkTables>, args: Record<string, unknown>) {
   const phase = tables.phases.find((row) => row['id'] === args['p_phase'])!;
-  if (phase['drawn_at'] !== args['p_seen_drawn_at']) return 'already_drawn';
+  const [stored, seen] = [phase['drawn_at'], args['p_seen_drawn_at']] as Array<string | null>;
+  if (!sameDrawnAt(stored!, seen!)) return 'already_drawn';
   const fought = tables.matches.filter(
     (bout) =>
       bout['phase_id'] === args['p_phase'] &&

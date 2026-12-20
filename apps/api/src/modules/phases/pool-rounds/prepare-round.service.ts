@@ -63,7 +63,7 @@ export class PrepareRoundService {
     return {
       kind,
       fighters,
-      targets: checkedPools(targets, first),
+      targets: checkedPools(targets, first, writes),
       was: phase ? { pools: now.length } : null,
       ...losses,
     };

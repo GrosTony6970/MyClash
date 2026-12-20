@@ -53,6 +53,7 @@ async function checkThenDraw(w: CheckWorld, dto: DrawRoundDto = ASK) {
   expect(
     writes.pools.map((pool) => ({
       number: pool.sortOrder + 1,
+      name: pool.name,
       size: pool.members!.length,
       tier: pool.tier,
     })),
@@ -63,7 +64,7 @@ async function checkThenDraw(w: CheckWorld, dto: DrawRoundDto = ASK) {
   expect(answer.fighters).toBe(check.upper.length + check.lower.length);
   expect(world.sent.seen.at(-1)).toBe(check.drawnAt);
   if (w.round2) {
-    expect(writes.removePools).toHaveLength(check.poolsGone);
+    expect(writes.removePools).toHaveLength(check.poolsGone.length);
     expect(placedBoutsDeleted(world.tables, writes)).toBe(check.placedBoutsGone);
     const added = writes.pools.flatMap((pool) => pool.bouts.filter((b) => b.boutId === null));
     expect(added).toHaveLength(check.newBoutsWithoutTime);
@@ -73,7 +74,7 @@ async function checkThenDraw(w: CheckWorld, dto: DrawRoundDto = ASK) {
   return { ...world, check, writes };
 }
 
-const NO_LOSS = { placedBoutsGone: 0, poolsGone: 0, newBoutsWithoutTime: 0, renumbers: false };
+const NO_LOSS = { placedBoutsGone: 0, poolsGone: [], newBoutsWithoutTime: 0, renumbers: false };
 
 describe('a prepared round', () => {
   it('as many as it was prepared for: who goes on by name and club, nothing lost', async () => {
@@ -91,8 +92,8 @@ describe('a prepared round', () => {
       })),
       lower: [],
       pools: [
-        { number: 5, size: 4, tier: null },
-        { number: 6, size: 4, tier: null },
+        { number: 5, name: 'Pool 5', size: 4, tier: null },
+        { number: 6, name: 'Pool 6', size: 4, tier: null },
       ],
       prepared: true,
       drawnAt: null,
@@ -128,8 +129,27 @@ describe('a prepared round', () => {
       [6, 2],
     ]);
     // Two whole Pools of 15 bouts; 12 of Pool 5's and 14 of Pool 6's.
-    expect(check).toMatchObject({ ...NO_LOSS, poolsGone: 2, placedBoutsGone: 56 });
+    expect(check).toMatchObject({
+      ...NO_LOSS,
+      poolsGone: ['Pool 7', 'Pool 8'],
+      placedBoutsGone: 56,
+    });
     expect(writes.removePools).toEqual(['pool-7', 'pool-8']);
+  });
+
+  it('a renamed Pool keeps its name, and one that goes is named by it', async () => {
+    const [five, six, seven] = pools(3, 4) as [PoolSeed, PoolSeed, PoolSeed];
+    const { check } = await checkThenDraw({
+      entrants: 12,
+      cuts: EVERYONE,
+      out: entrantIds(12).slice(4),
+      round2: { pools: [{ ...five, name: 'Gold' }, six, { ...seven, name: 'Bronze' }] },
+    });
+    expect(check.pools.map((pool) => [pool.number, pool.name])).toEqual([
+      [5, 'Gold'],
+      [6, 'Pool 6'],
+    ]);
+    expect(check.poolsGone).toEqual(['Bronze']);
   });
 
   it('fewer seats than the field: the Pools grow, with bouts that have no time', async () => {
@@ -167,9 +187,9 @@ describe('a round with levels', () => {
     expect(check.upper.map((e) => e.entrantId)).toEqual(entrantIds(8));
     expect(check.lower.map((e) => e.entrantId)).toEqual(entrantIds(12).slice(8));
     expect(check.pools).toEqual([
-      { number: 5, size: 4, tier: 'upper' },
-      { number: 6, size: 4, tier: 'upper' },
-      { number: 7, size: 4, tier: 'lower' },
+      { number: 5, name: 'Pool 5', size: 4, tier: 'upper' },
+      { number: 6, name: 'Pool 6', size: 4, tier: 'upper' },
+      { number: 7, name: 'Pool 7', size: 4, tier: 'lower' },
     ]);
     expect(check).toMatchObject(NO_LOSS);
   });
@@ -183,7 +203,7 @@ describe('a round with levels', () => {
     });
     expect(check.lower.map((e) => e.entrantId)).toEqual(['e-12']);
     expect(check.pools.map((pool) => pool.tier)).toEqual(['upper', 'upper']);
-    expect(check).toMatchObject({ ...NO_LOSS, poolsGone: 1, placedBoutsGone: 6 });
+    expect(check).toMatchObject({ ...NO_LOSS, poolsGone: ['Pool 7'], placedBoutsGone: 6 });
   });
 });
 
@@ -214,9 +234,9 @@ describe('a round with nothing prepared', () => {
       { ...ASK, poolCount: 2, lower: { poolCount: 1 } },
     );
     expect(check.pools).toEqual([
-      { number: 5, size: 4, tier: 'upper' },
-      { number: 6, size: 4, tier: 'upper' },
-      { number: 7, size: 6, tier: 'lower' },
+      { number: 5, name: 'Pool 5', size: 4, tier: 'upper' },
+      { number: 6, name: 'Pool 6', size: 4, tier: 'upper' },
+      { number: 7, name: 'Pool 7', size: 6, tier: 'lower' },
     ]);
   });
 });

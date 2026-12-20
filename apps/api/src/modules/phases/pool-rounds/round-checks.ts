@@ -11,9 +11,13 @@ import { roundPoolsOf, type StandingPool } from './pool-round-writes';
  * words an organiser says yes to and what the write does cannot disagree.
  */
 
-/** A Pool the round will hold: its number, its seats, its level (null: a round without levels). */
+/**
+ * A Pool the round will hold: its number, its name as the write leaves it (a renamed Pool keeps
+ * its own: "Gold"), its seats, its level (null: a round without levels).
+ */
 export interface CheckedPool {
   number: number;
+  name: string;
   size: number;
   tier: PoolTier | null;
 }
@@ -22,8 +26,8 @@ export interface CheckedPool {
 export interface RoundLosses {
   /** The bouts that go and had a time or a piste. */
   placedBoutsGone: number;
-  /** The Pools that go. */
-  poolsGone: number;
+  /** The Pools that go, by name, in the round's order. */
+  poolsGone: string[];
   /** The bouts the write adds: none has a time or a piste. All of them when nothing is prepared. */
   newBoutsWithoutTime: number;
   /** A later round is prepared, and its Pools take new numbers. */
@@ -33,7 +37,10 @@ export interface RoundLosses {
 /** `checkPrepare`'s answer. */
 export interface PrepareCheck extends RoundLosses {
   kind: EntrantKind;
-  /** How many entrants the round is sized for, both levels: those still in that the cuts let on. */
+  /**
+   * How many entrants the round is sized for, both levels: those still in that the cuts let on. One
+   * alone in the Lower level is counted, and has no Pool in `targets`.
+   */
   fighters: number;
   targets: CheckedPool[];
   /** The round as it is prepared now; null when it is not. */
@@ -50,9 +57,12 @@ export interface CheckedEntrant {
 /** `checkDraw`'s answer. */
 export interface DrawCheck extends RoundLosses {
   kind: EntrantKind;
-  /** Who goes on, best first: into the Upper level, or into the round when it has no levels. */
+  /**
+   * Who goes on, best first: into the Upper level, or into the round when it has no levels. Each of
+   * them has a seat in `pools`.
+   */
   upper: CheckedEntrant[];
-  /** Into the Lower level; none without levels. One alone is here and fills no Pool. */
+  /** Into the Lower level; none without levels. One alone is here and has no seat in `pools`. */
   lower: CheckedEntrant[];
   pools: CheckedPool[];
   /** The round has its Pools already, drawn or not; false: the draw prepares it first. */
@@ -61,9 +71,31 @@ export interface DrawCheck extends RoundLosses {
   drawnAt: string | null;
 }
 
-/** The Pools of a plan's target as a check says them, numbered as `planTierWrites` numbers them. */
-export const checkedPools = (targets: readonly RoundTarget[], first: number): CheckedPool[] =>
-  numberedPools(targets, first).map(({ number, size, tier }) => ({ number, size, tier }));
+/**
+ * The Pools of a plan's target as a check says them: numbered as `planTierWrites` numbers them, and
+ * named by `writes`, that plan, which holds them in the same order.
+ */
+export const checkedPools = (
+  targets: readonly RoundTarget[],
+  first: number,
+  writes: RoundWrites,
+): CheckedPool[] =>
+  numberedPools(targets, first).map(({ number, size, tier }, i) => ({
+    number,
+    name: writes.pools[i]!.name,
+    size,
+    tier,
+  }));
+
+/** An instant in microseconds, the database's own precision: a `Date` drops the last three digits. */
+const microsecondsOf = (at: string): number => {
+  const fraction = (/\.(\d+)/.exec(at)?.[1] ?? '').padEnd(6, '0');
+  return Date.parse(at) * 1000 + Number(fraction.slice(3, 6));
+};
+
+/** Two `drawn_at`s as `write_pool_round` compares them: `Z` and `+00:00` are one instant. */
+export const sameDrawnAt = (a: string | null, b: string | null): boolean =>
+  a === b || (a !== null && b !== null && microsecondsOf(a) === microsecondsOf(b));
 
 /** What `writes` (the plan over `now`) loses, for a preparation and for a draw. */
 export async function roundLosses(
@@ -88,7 +120,7 @@ export async function roundLosses(
   const added = writes.pools.flatMap((pool) => pool.bouts.filter((bout) => bout.boutId === null));
   return {
     placedBoutsGone: placedBoutsGone.length,
-    poolsGone: poolsGone.size,
+    poolsGone: now.filter((pool) => poolsGone.has(pool.poolId)).map((pool) => pool.name),
     newBoutsWithoutTime: added.length,
     renumbers: await laterRoundMoves(db, at.phases, at.round, at.first - 1 + writes.pools.length),
   };

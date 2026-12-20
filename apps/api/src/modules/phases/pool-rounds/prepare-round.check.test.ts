@@ -44,10 +44,15 @@ describe('the check of a round not prepared', () => {
     expect(check).toEqual({
       kind: 'individual',
       fighters: 24,
-      targets: [5, 6, 7, 8].map((number) => ({ number, size: 6, tier: null })),
+      targets: [5, 6, 7, 8].map((number) => ({
+        number,
+        name: `Pool ${number}`,
+        size: 6,
+        tier: null,
+      })),
       was: null,
       placedBoutsGone: 0,
-      poolsGone: 0,
+      poolsGone: [],
       newBoutsWithoutTime: 60,
       renumbers: false,
     });
@@ -55,16 +60,11 @@ describe('the check of a round not prepared', () => {
     expect(
       sent.prepared.map((pool) => ({
         number: pool.sort_order + 1,
+        name: pool.name,
         size: seatsFor(pool.labels.length),
         tier: pool.tier,
       })),
     ).toEqual(check.targets);
-    expect(sent.prepared.map((pool) => pool.name)).toEqual([
-      'Pool 5',
-      'Pool 6',
-      'Pool 7',
-      'Pool 8',
-    ]);
     expect(sent.prepared.flatMap((pool) => pool.labels)).toHaveLength(check.newBoutsWithoutTime);
   });
 
@@ -75,9 +75,9 @@ describe('the check of a round not prepared', () => {
     );
     expect(check).toMatchObject({ fighters: 16, was: null });
     expect(check.targets).toEqual([
-      { number: 5, size: 4, tier: 'upper' },
-      { number: 6, size: 4, tier: 'upper' },
-      { number: 7, size: 8, tier: 'lower' },
+      { number: 5, name: 'Pool 5', size: 4, tier: 'upper' },
+      { number: 6, name: 'Pool 6', size: 4, tier: 'upper' },
+      { number: 7, name: 'Pool 7', size: 8, tier: 'lower' },
     ]);
     expect(
       sent.prepared.map((pool) => [pool.sort_order + 1, seatsFor(pool.labels.length), pool.tier]),
@@ -93,8 +93,8 @@ describe('the check of a round not prepared', () => {
       kind: 'team',
       fighters: 7,
       targets: [
-        { number: 5, size: 4, tier: null },
-        { number: 6, size: 3, tier: null },
+        { number: 5, name: 'Pool 5', size: 4, tier: null },
+        { number: 6, name: 'Pool 6', size: 3, tier: null },
       ],
     });
     expect(selectsFor(db.from, 'registrations')).toEqual([]);
@@ -111,7 +111,7 @@ describe('the check of a round prepared already', () => {
     // Pool 8 goes with its 15 bouts; Pools 5 to 7 take 8 seats: 28 bouts each, 13 more than before.
     expect(check).toMatchObject({
       was: { pools: 4 },
-      poolsGone: 1,
+      poolsGone: ['Pool 8'],
       placedBoutsGone: 15,
       newBoutsWithoutTime: 39,
       renumbers: false,
@@ -134,7 +134,7 @@ describe('the check of a round prepared already', () => {
     // Pools 5 to 7 fall from 28 to 15 bouts; Pool 8 is new with 15.
     expect(check).toMatchObject({
       was: { pools: 3 },
-      poolsGone: 0,
+      poolsGone: [],
       placedBoutsGone: 39,
       newBoutsWithoutTime: 15,
     });
@@ -162,18 +162,22 @@ describe('the check of a round prepared already', () => {
         round2: {
           pools: [
             { number: 5, size: 4, tier: 'upper', placed: 999 },
-            { number: 6, size: 4, tier: 'upper', placed: 999 },
-            { number: 7, size: 8, tier: 'lower', placed: 999 },
+            { number: 6, name: 'Silver', size: 4, tier: 'upper', placed: 999 },
+            { number: 7, name: 'Gold', size: 8, tier: 'lower', placed: 999 },
           ],
         },
       },
       { poolCount: 1, lower: { poolCount: 1 } },
     );
     expect(check.targets).toEqual([
-      { number: 5, size: 8, tier: 'upper' },
-      { number: 6, size: 8, tier: 'lower' },
+      { number: 5, name: 'Pool 5', size: 8, tier: 'upper' },
+      { number: 6, name: 'Gold', size: 8, tier: 'lower' },
     ]);
-    expect(check).toMatchObject({ was: { pools: 3 }, poolsGone: 1, placedBoutsGone: 6 });
+    expect(check).toMatchObject({
+      was: { pools: 3 },
+      poolsGone: ['Silver'],
+      placedBoutsGone: 6,
+    });
     expect(sent.writes[0]!.removePools).toEqual(['pool-6']);
     expect(sent.writes[0]!.pools.map((pool) => [pool.poolId, pool.sortOrder + 1])).toEqual([
       ['pool-5', 5],

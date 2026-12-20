@@ -1,7 +1,8 @@
 /**
  * A draw's check refuses as its draw does (`DrawRoundService.checkDraw`; slice S7, ruling 1062): the
  * same status, code, words and ties, each world asked on two databases of its own, and the check
- * sends nothing. The writer's two questions under its lock are the fixture's, as 0327 asks them.
+ * sends nothing. Of the four questions the writer asks under its lock (0327), the fixture asks the two
+ * a check asks early: the time of the draw and the count of fought bouts.
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { DrawRoundDto } from './pool-rounds.dto';
@@ -76,6 +77,29 @@ describe('a check refuses as its draw does', () => {
   it('the round was drawn again since it was read: round_already_drawn', async () => {
     const earlier = again({ drawnAt: '2026-12-19T12:00:00+00:00' });
     expect((await refusedBoth(DRAWN, earlier)).code).toBe('round_already_drawn');
+  });
+
+  it('drawn already: the refusal names the draw, so a new one can be asked from it', async () => {
+    expect(await refusedBoth(DRAWN, ASK)).toMatchObject({ drawnAt: DRAWN_AT });
+  });
+
+  it('the round was drawn again a microsecond later: round_already_drawn', async () => {
+    const before = again({ drawnAt: DRAWN_AT.replace('123456', '123455') });
+    expect((await refusedBoth(DRAWN, before)).code).toBe('round_already_drawn');
+  });
+
+  it('the same instant written with a Z is the same draw, as the database compares it', async () => {
+    const { draw, sent } = drawDb(DRAWN);
+    const asZ = again({ drawnAt: '2026-12-19T13:00:00.123456Z' });
+    expect((await draw.checkDraw(T, 2, asZ, 'u-1')).drawnAt).toBe(DRAWN_AT);
+    await draw.drawRound(T, 2, asZ, 'u-1');
+    expect(sent.draws).toHaveLength(1);
+  });
+
+  it('a bout of a round prepared and not drawn was fought: the count, as for a draw again', async () => {
+    expect(await refusedBoth({ ...PREPARED, fought: { 'p5-b1': 'completed' } }, ASK)).toMatchObject(
+      { code: 'scored_bouts_would_be_discarded', scoredMatches: 1 },
+    );
   });
 
   it('a tie at the cut names each tied Fighter and the club in full', async () => {

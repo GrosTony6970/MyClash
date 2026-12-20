@@ -30,7 +30,7 @@ import { planTierWrites } from './plan-round-writes';
 import type { DrawRoundDto } from './pool-rounds.dto';
 import { roundPoolsOf, writePoolRound, type RoundWriteAnswer } from './pool-round-writes';
 import { PrepareRoundService } from './prepare-round.service';
-import { checkedPools, roundLosses, type DrawCheck } from './round-checks';
+import { checkedPools, roundLosses, sameDrawnAt, type DrawCheck } from './round-checks';
 import { roundCut, tieWords } from './round-cut';
 import { roundHasTiers } from './round-field';
 import { assertNoLaterRoundDrawn } from './round-locks';
@@ -139,7 +139,7 @@ export class DrawRoundService {
       kind,
       upper: named(field.upper),
       lower: named(field.lower),
-      pools: checkedPools(targets, first),
+      pools: checkedPools(targets, first, writes),
       prepared: phase !== undefined,
       drawnAt: phase?.drawnAt ?? null,
       ...(await roundLosses(db, { phases, round, first, now, writes })),
@@ -168,15 +168,18 @@ export class DrawRoundService {
   }
 
   /**
-   * What `write_pool_round` asks under its lock, asked early for a check: the `drawn_at` sent is
-   * the round's, as the string the read gave, and the count of fought bouts sent is the real one.
+   * Two of the four questions `write_pool_round` asks under its lock, asked early for a check: the
+   * `drawn_at` sent is the round's, and the count of fought bouts sent is the real one. Of the other
+   * two, `field` asked whether the round before is over, and a plan made from Pools that changed
+   * since (`stale`) is a race: the write plans again.
    */
   private async assertWriterAgrees(
     phase: PoolPhase,
     round: PoolRound,
     sent: { seen: string | null; discard: number },
   ): Promise<void> {
-    if (phase.drawnAt !== sent.seen) throw await this.refusal('already_drawn', round, phase);
+    if (!sameDrawnAt(phase.drawnAt, sent.seen))
+      throw await this.refusal('already_drawn', round, phase);
     const fought = await this.foughtIn(phase, round);
     if (fought !== sent.discard) throw foughtWouldGo(phase, round, fought);
   }
@@ -317,13 +320,18 @@ const foughtWouldGo = (phase: PoolPhase, round: PoolRound, fought: number) =>
     scoredMatches: fought,
   });
 
-/** The `drawn_at` the write expects: none for a first draw, the page's for a new one. */
+/**
+ * The `drawn_at` the write expects: none for a first draw, the page's for a new one. A round drawn
+ * already is refused with its `drawnAt`, so a caller can ask for a new draw from it; the Pools page
+ * reads the round again instead.
+ */
 function seenDrawnAt(phase: PoolPhase | undefined, dto: DrawRoundDto, round: PoolRound) {
   const drawn = phase !== undefined && isDrawn(phase);
   if (drawn && !dto.again) {
     throw new ConflictException({
       code: 'round_already_drawn',
       message: `Pool round ${round} is drawn: draw it again to change its Pools.`,
+      drawnAt: phase.drawnAt,
     });
   }
   if (!drawn && dto.again) {
