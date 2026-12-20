@@ -31,17 +31,31 @@ export function scrubRows(rows: Row[]): Row[] {
   );
 }
 
-/** The columns of a people draft that name its people, or quote them (slice S6, review M7). */
-const NAMES_PEOPLE = new Set([
-  'people_emails',
-  'proposed_actions_json',
-  'validation_state',
-  'error',
-  'summary',
+/**
+ * What an organiser's draft of people keeps (slice S6, review M7): its type, its dates and what became
+ * of it. A list of what stays, so a new column of the table is left out until it is named. Left out
+ * for naming or quoting its people: `people_emails`, `proposed_actions_json`, `validation_state`,
+ * `error`, `summary`, and `prompt`, which the save fills with the summary when there is one.
+ */
+const KEPT_OF_PEOPLE_DRAFT = new Set([
+  'id',
+  'event_id',
+  'tournament_id',
+  'actor_user_id',
+  'draft_type',
+  'source',
+  'conversation_id',
+  'ai_usage_feature',
+  'status',
+  'applied_at',
+  'applied_by_user_id',
+  'rejected_at',
+  'rejected_by_user_id',
+  'created_at',
+  'updated_at',
 ]);
 
-/** An organiser's draft of people keeps its type, its dates and what became of it. */
 const withoutItsPeople = (row: Row): Row =>
   isPeopleDraft(row['draft_type'])
-    ? Object.fromEntries(Object.entries(row).filter(([column]) => !NAMES_PEOPLE.has(column)))
+    ? Object.fromEntries(Object.entries(row).filter(([column]) => KEPT_OF_PEOPLE_DRAFT.has(column)))
     : row;

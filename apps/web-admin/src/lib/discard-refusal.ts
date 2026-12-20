@@ -1,3 +1,4 @@
+import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 import { failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { bracketSizeRefusal } from './bracket-size-refusal';
 import { statusRefusal } from './event-status-refusal';
@@ -137,14 +138,17 @@ function draftFormRefusal(failure: ApiFailure, t: Translate): string | null {
  * What the assistant says when a draft is not rejected, and the last word of an Apply too. A
  * draft already applied, partly applied or rejected is closed (rulings 994, 997): another tab
  * closed it, or a second Apply came after the first. The API refuses with the code
- * `draft_closed`; its own sentence is English.
+ * `draft_closed`; its own sentence is English. A people draft MyClash closed itself has its own code
+ * (rulings 1053, 1060), and the words its page says once it is read again.
  */
 export function rejectFailureMessage(
   failure: ApiFailure,
   t: (key: string) => string,
   fallback: string,
 ): string | null {
-  if (failureCode(failure) === 'draft_closed') return t('organizer.aiAssistant.draftClosed');
+  const code = failureCode(failure);
+  if (code === 'draft_closed') return t('organizer.aiAssistant.draftClosed');
+  if (code === PEOPLE_DRAFT_CLOSED_CODE) return t('organizer.aiAssistant.closedByMyClash');
   return failureMessage(failure, t, fallback);
 }
 

@@ -212,7 +212,7 @@ describe('a yes or a no to a people draft MyClash closed itself (rulings 1053, 1
     await expect(press()).rejects.toMatchObject({
       status: 409,
       response: {
-        code: 'draft_closed',
+        code: 'people_draft_closed',
         message: 'MyClash closed this draft and removed its addresses. Ask for a new one.',
       },
     });

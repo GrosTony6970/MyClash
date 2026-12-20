@@ -163,8 +163,9 @@ describe.each(['apply_draft', 'reject_draft'] as const)('%s refuses', (tool) => 
   it.each([
     ['closed', 'This draft is already applied.'],
     ['changed since it was shown', 'This draft changed since it was shown. Show it again.'],
-  ])('a draft %s, in the engine’s words', async (_case, message) => {
-    engine[tool].mockRejectedValue(conflict('draft_closed', message));
+    ['MyClash closed itself', 'MyClash closed this draft.', 'people_draft_closed'],
+  ])('a draft %s, in the engine’s words', async (_case, message, code = 'draft_closed') => {
+    engine[tool].mockRejectedValue(conflict(code, message));
     expect(await said(tool, sealDraft())).toBe(message);
   });
 

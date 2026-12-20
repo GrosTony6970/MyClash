@@ -6397,19 +6397,24 @@ Five details that matter:
   left out. An account server that does not answer fails the download; it is never a smaller file.
 - **Addresses in a people draft** (slice S6, rulings 1053, 1060; `privacy/draft-addresses.ts`, the one
   owner of "an open draft that holds this address", `people_emails @> '["…"]'`, as stored: trimmed,
-  lower case). An account's deletion closes every open draft that holds its confirmed address, as its
-  first write; an anonymisation closes those of every address it clears, profile by profile and before
-  it clears them, so a merged profile is covered and a retry finds them. The whole draft is closed
+  lower case, `storedAddress`). An account's deletion closes every open draft that holds its confirmed
+  address, or the address of a roster row it claims; an anonymisation closes those of every address it
+  clears, profile by profile, so a merged profile is covered. Each does it before it clears the
+  addresses, so a retry finds them, and once more when its passes are done, for a draft saved
+  meanwhile. A draft saved after that waits for its answer, or for the daily clean-up. The whole draft is closed
   (ruling 1061.10), in one conditional write with no read before it: an Apply at the same time wins or
   loses whole. The receipt counts the drafts and holds no address. The daily sweep
   (`RetentionService.runSweep`, 05:00 UTC) closes the same way every `people_add` draft created more
   than a day ago and still open. It does so before it reads the retention settings, so the switch
   cannot stop it, and a failure is reported and does not stop the sweep. The draft keeps one neutral
-  code for both causes (§26.4): Marie must not learn from a draft of one person that this person left.
+  code for both causes (§26.4), so the words never say why. Marie can still guess: a draft of one
+  person, closed before the day is over, was closed because this person left. An anonymisation does not
+  change the history of Claude's drafts: the stored actions keep the name, and the club's admins read it
+  there.
 - **A people draft in "Download my data"**. A person whose confirmed address an open draft holds gets
   their own entry in `events.csv` (name, club, HEMA Ratings id, address, Event, date), and nobody else
-  of the list. The organiser who wrote a draft of the three people types gets it without every column
-  that names its people (`subject-export.scrub.ts`; Art. 15(4)).
+  of the list. The organiser who wrote a draft of the three people types gets its type, its dates and
+  what became of it, from a list of the columns that stay (`subject-export.scrub.ts`; Art. 15(4)).
 
 `AUTH_GUARD_MODE` defaults to `shadow`: the guard logs what it _would_ have rejected instead of
 rejecting, so the enforcement flip can be made once the would-401 log is clean.
@@ -8118,7 +8123,7 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 
 **The teams that break a team rule** (slice 7a, Calls 25 and 44; §5.2, "Team rules"). An open draft that generates the Pools or the bracket of a team Tournament with team rules carries `teamsBreakingRules`: the names of the teams that break a rule or miss data. `[]` means every team meets the rules. `null` means MyClash could not check them: the stored list cannot be read, or a read failed. A Tournament with no rule carries no key: an absent key is never read as "every team meets". A closed draft is not judged and carries no key. The flag blocks nothing. The assistant page and the chat's proposal card show it as one line (`organizer-ai-assistant/broken-teams.ts`).
 
-**A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed`. A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row; Generate Pools inserts the phase, then fails). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. A people draft MyClash closed itself reads `rejected` with `error: 'people_draft_closed'` (`PEOPLE_DRAFT_CLOSED_CODE`, `@myclash/types`) and no `rejected_by_user_id`: the page words the code in EN and FR, a later yes or no hears "MyClash closed this draft and removed its addresses. Ask for a new one.", and the Platform log words it and names nobody. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
+**A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed` (`people_draft_closed` for a people draft MyClash closed itself). A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row; Generate Pools inserts the phase, then fails). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. A people draft MyClash closed itself reads `rejected` with `error: 'people_draft_closed'` (`PEOPLE_DRAFT_CLOSED_CODE`, `@myclash/types`) and no `rejected_by_user_id`: the page words the code in EN and FR, a later yes or no hears "MyClash closed this draft and removed its addresses. Ask for a new one." (in a page that still shows the draft open too), and the Platform log words it as `info` and names nobody. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
 
 **A draft applies once** (`claimDraft`, ruling 996). Marie presses Apply in two tabs a second apart, and both reads find the draft `ready`. So Apply claims the draft before it runs any action, in one conditional update: `status: 'applied'`, `applied_at` and `applied_by_user_id`, on the row that still reads `status = 'ready'` AND still has the `updated_at` this Apply read. Only one Apply finds that row; the other answers 409 `draft_closed` and runs nothing. An edit between the read and the claim (4 Pools made 6) empties the claim the same way, so Apply never runs actions older than the row. The window, named: from the claim until the last action ends, the row reads `applied` while its actions run. A failed action turns it `failed` ("Partially applied n/m action(s) before failing: …"); a crash leaves it `applied`. It stays closed either way.
 

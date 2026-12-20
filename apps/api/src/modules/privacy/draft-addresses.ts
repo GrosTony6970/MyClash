@@ -7,23 +7,23 @@
  * Either closes the WHOLE draft (ruling 1061.10), in one conditional write and with no read before
  * it. Her later yes then answers "ask for a new one". Race: an Apply landing at the same time wins or
  * loses whole. Its claim wipes the addresses, so the write finds no row; or the write comes first, and
- * the claim finds no ready draft. A draft saved after the write keeps its addresses until it is
- * answered, or until the daily clean-up.
+ * the claim finds no ready draft. An erasure writes twice for each address: before it clears it, and
+ * once more when its passes are done, for a draft saved meanwhile. What is left: a draft saved after
+ * that second write, or before one that failed in an anonymisation (the addresses are cleared by
+ * then, so a retry does not find it): it keeps its addresses until it is answered, or until the daily
+ * clean-up.
  */
 
 import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 import { databaseFailed } from '../../common/database-failed';
 import { OPEN_STATUSES } from '../organizer-ai-assistant/draft-closed';
-import { withDraftEmails } from '../organizer-ai-assistant/draft-emails';
+import { storedAddress, withDraftEmails } from '../organizer-ai-assistant/draft-emails';
 import type { SupabaseService } from '../supabase/supabase.service';
 
 type Db = SupabaseService['service'];
 type Action = Record<string, unknown>;
 
 const DRAFTS = 'organizer_ai_assistant_drafts';
-
-/** An address as a people draft stores it (`people-add-action.ts`). */
-const asStored = (address: string) => address.trim().toLowerCase();
 
 /** Drafts whose addresses hold this one: jsonb, so the value is JSON text, not a Postgres array. */
 const holding = (address: string) => ['people_emails', JSON.stringify([address])] as const;
@@ -51,7 +51,7 @@ export async function closeDraftsHolding(
   db: Db,
   addresses: readonly (string | null)[],
 ): Promise<number> {
-  const held = new Set(addresses.map((address) => asStored(address ?? '')));
+  const held = new Set(addresses.map((address) => storedAddress(address ?? '')));
   held.delete('');
   let closed = 0;
   for (const address of held) {
@@ -64,21 +64,48 @@ export async function closeDraftsHolding(
   return closed;
 }
 
+/** The addresses on the rows of `table` whose `column` is `id`. */
+async function addressesOn(
+  db: Db,
+  table: 'global_persons' | 'persons',
+  column: string,
+  id: string,
+): Promise<string[]> {
+  const { data, error } = await db.from(table).select('email').eq(column, id);
+  if (error) throw databaseFailed(`the read of ${table}`, error);
+  return ((data ?? []) as { email: string | null }[]).flatMap(({ email }) => email ?? []);
+}
+
 /**
- * The same for the addresses of one profile and of the roster rows linked to it. An anonymisation
- * clears both, so it asks this first: a retry could not find them after.
+ * The same for an account that is deleted: the addresses in `held` (its confirmed one), and those of
+ * the roster rows it claims, which its deletion clears as its own. They are added to `held`, for the
+ * erasure's second write. Asked before a pass clears them: a retry could not find them after.
  */
-export async function closeDraftsOfProfile(db: Db, globalPersonId: string): Promise<number> {
-  const addresses: (string | null)[] = [];
-  for (const [table, column] of [
-    ['global_persons', 'id'],
-    ['persons', 'global_person_id'],
-  ] as const) {
-    const { data, error } = await db.from(table).select('email').eq(column, globalPersonId);
-    if (error) throw databaseFailed(`the read of ${table}`, error);
-    addresses.push(...((data ?? []) as { email: string | null }[]).map((row) => row.email));
-  }
-  return closeDraftsHolding(db, addresses);
+export async function closeDraftsOfAccount(
+  db: Db,
+  uid: string,
+  held: Set<string>,
+): Promise<number> {
+  for (const address of await addressesOn(db, 'persons', 'claimed_by_user_id', uid))
+    held.add(address);
+  return closeDraftsHolding(db, [...held]);
+}
+
+/**
+ * The same for the addresses of one profile and of the roster rows linked to it, added to `held` too.
+ * An anonymisation clears both, so it asks this first.
+ */
+export async function closeDraftsOfProfile(
+  db: Db,
+  globalPersonId: string,
+  held: Set<string>,
+): Promise<number> {
+  const own = [
+    ...(await addressesOn(db, 'global_persons', 'id', globalPersonId)),
+    ...(await addressesOn(db, 'persons', 'global_person_id', globalPersonId)),
+  ];
+  for (const address of own) held.add(address);
+  return closeDraftsHolding(db, own);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -108,7 +135,7 @@ interface HoldingDraft {
  */
 export async function draftEntriesOf(db: Db, address: string | null): Promise<Action[]> {
   if (!address) return [];
-  const own = asStored(address);
+  const own = storedAddress(address);
   const { data, error } = await db
     .from(DRAFTS)
     .select('proposed_actions_json, people_emails, created_at, events(name)')

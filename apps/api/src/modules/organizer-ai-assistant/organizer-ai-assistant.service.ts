@@ -68,7 +68,7 @@ import {
 } from './tournament-create-action';
 
 /**
- * Why a draft is closed, or null while it is open. A draft whose Apply started is closed too,
+ * Why a draft is closed, as `draftClosed` takes it, or null while it is open. A draft whose Apply started is closed too,
  * even when an action then failed: the claim set `applied_at`, the failure keeps it, and the
  * row reads `failed` ("Partially applied 1/2…"). Part of it may have run, the first action's own
  * writes too (Generate Pools inserts the phase, then fails), so an edit back to `ready` and a
@@ -76,15 +76,21 @@ import {
  * either (ruling 997): it stays `failed`, and the page says Apply stopped before it finished. A
  * draft that failed the shape check never ran: it has no `applied_at` and stays open.
  *
- * A people draft MyClash closed itself says so, and never why (`draft-addresses.ts`).
+ * A people draft MyClash closed itself says so, and never why (`draft-addresses.ts`), with its own
+ * code: a page still showing it open says the same.
  */
-function closedReason(draft: Pick<DraftRow, 'status' | 'applied_at' | 'error'>): string | null {
+function closedReason(
+  draft: Pick<DraftRow, 'status' | 'applied_at' | 'error'>,
+): Parameters<typeof draftClosed> | null {
   if (draft.status === 'rejected' && draft.error === PEOPLE_DRAFT_CLOSED_CODE) {
-    return 'MyClash closed this draft and removed its addresses. Ask for a new one.';
+    const words = 'MyClash closed this draft and removed its addresses. Ask for a new one.';
+    return [words, PEOPLE_DRAFT_CLOSED_CODE];
   }
-  if (!OPEN_STATUSES.includes(draft.status)) return `This draft is already ${draft.status}.`;
+  if (!OPEN_STATUSES.includes(draft.status)) return [`This draft is already ${draft.status}.`];
   if (applyStarted(draft)) {
-    return 'An Apply of this draft stopped before it finished. It cannot be changed, applied again or rejected.';
+    return [
+      'An Apply of this draft stopped before it finished. It cannot be changed, applied again or rejected.',
+    ];
   }
   return null;
 }
@@ -588,7 +594,7 @@ export class OrganizerAIAssistantService {
     const draft = await this.getDraftRow(eventId, draftId);
     await this.assertDraftAccess(draft, actorUserId);
     const closed = closedReason(draft);
-    if (closed) throw draftClosed(closed);
+    if (closed) throw draftClosed(...closed);
     assertAsShown(draft, expectedUpdatedAt);
 
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -700,7 +706,7 @@ export class OrganizerAIAssistantService {
     expectedUpdatedAt?: string,
   ) {
     const closed = closedReason(draft);
-    if (closed) throw draftClosed(closed);
+    if (closed) throw draftClosed(...closed);
     assertAsShown(draft, expectedUpdatedAt);
     if (draft.status !== 'ready') throw new BadRequestException('Only ready drafts can be applied');
 

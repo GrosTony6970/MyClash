@@ -20,6 +20,7 @@
  * (`create-drafted-event.ts`) and Reject answers that nothing was saved.
  */
 import type { DraftReport, ReadableDraftAction } from '@myclash/types';
+import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { isOver } from '../../../common/live-status';
@@ -43,8 +44,8 @@ const STALE: McpRefusal = {
 
 /**
  * The conflicts that pass in their own words, with no id, at any time, for any draft: the draft
- * engine's three (`event_changed` is an Event draft whose Event is not as shown,
- * `event-actions.ts`), the Publish button's status changed under a status draft
+ * engine's four (`event_changed` is an Event draft whose Event is not as shown,
+ * `event-actions.ts`; `PEOPLE_DRAFT_CLOSED_CODE` a people draft MyClash closed itself), the Publish button's status changed under a status draft
  * (`event-status-switch.ts`), and a piste name the Event has taken since the draft was shown
  * (`lice_name_taken`, before the claim only, `lice-actions.ts`), and a piste where a bout has been
  * fought (`lice_has_started_bouts`, before the claim or from the pistes' owner after it,
@@ -52,6 +53,7 @@ const STALE: McpRefusal = {
  */
 const OUR_CONFLICTS = new Set([
   'draft_closed',
+  PEOPLE_DRAFT_CLOSED_CODE,
   'schedule_collision',
   'event_changed',
   'event_status_changed',

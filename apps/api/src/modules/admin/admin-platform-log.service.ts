@@ -447,13 +447,14 @@ export class AdminPlatformLogService {
 
     return ((data ?? []) as Array<Record<string, unknown>>).map((r) => {
       const rejected = r['status'] === 'rejected';
-      // MyClash closed it itself: nobody rejected it, so nobody is named. The page words the code.
+      // MyClash closed it itself, as it does every day: nobody rejected it, so nobody is named, and
+      // nothing is wrong. The page words the code.
       const byNobody = rejected && r['error'] === PEOPLE_DRAFT_CLOSED_CODE;
       const actor = (r['actor_user_id'] as string | null) ?? null;
       return {
         id: `ai_draft:${r['id'] as string}`,
         category: 'ai_draft',
-        severity: rejected ? 'warning' : 'error',
+        severity: byNobody ? 'info' : rejected ? 'warning' : 'error',
         occurredAt: (r['updated_at'] as string | null) ?? (r['created_at'] as string),
         title: (r['draft_type'] as string | null) ?? null,
         detail: (r['error'] as string | null) ?? null,

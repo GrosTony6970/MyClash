@@ -23,7 +23,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { databaseReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
-import { closeDraftsHolding, closeDraftsOfProfile } from './draft-addresses';
+import { closeDraftsHolding, closeDraftsOfAccount, closeDraftsOfProfile } from './draft-addresses';
 import { redactAuditAbout, redactAuditPayloads } from './erasure-audit';
 import { eraseFightBookFlags, eraseFightBookRows } from './erasure-fightbook';
 import { erasePersonRows } from './erasure-person-rows';
@@ -85,19 +85,22 @@ export class ErasureService {
     const account = { uid, address: await verifiedAddress(this.supabase, uid) };
     const read: ErasureReach = { globalPersonIds: [], personIds: [] };
     const wrote: ErasureReach = { globalPersonIds: [], personIds: [] };
+    // The addresses its people drafts are closed by: each pass adds those it clears.
+    const held = new Set(account.address ? [account.address] : []);
     let fresh = await findReach(db, account, read);
-    // The first write: it needs nothing but the address, so a retry finds the same drafts.
-    const drafts = await closeDraftsHolding(db, [account.address]);
-    let counts: RedactionCounts = { organizer_ai_assistant_drafts: drafts };
+    let counts: RedactionCounts = {};
     // Once even for an account that reaches nothing: the flags it is the subject of.
     for (let pass = 1; pass === 1 || !reachesNothing(fresh); pass += 1) {
       assertPassLeft(pass);
-      const done = await this.redactReach(uid, fresh);
+      const done = await this.redactReach(uid, fresh, held);
       counts = addCounts(counts, done.counts);
       addReach(read, fresh);
       addReach(wrote, done.wrote);
       fresh = await findReach(db, account, read);
     }
+    // For a draft saved meanwhile. Before the claims go, so a failure here can be tried again.
+    const again = await closeDraftsHolding(db, [...held]);
+    counts = addCounts(counts, { organizer_ai_assistant_drafts: again });
     counts = addCounts(counts, await this.deleteOwnedRows(uid));
     // Governance trail: keep the row, scrub the personal values. The Event rows' went with their pass.
     const ofAccount = { uid, scrubAsActor: true, ...wrote, personIds: [] };
@@ -127,10 +130,12 @@ export class ErasureService {
 
   /**
    * One read's worth of `redactSubject`, the claims apart. A linked row is found by its address, so the
-   * address goes last, after what goes by the row: a retry after a failure finds the row again.
+   * address goes last, after what goes by the row: a retry after a failure finds the row again. The
+   * people drafts that hold an address of the account go first (`held`, `closeDraftsOfAccount`).
    */
-  private async redactReach(uid: string, reach: FreshReach) {
+  private async redactReach(uid: string, reach: FreshReach, held: Set<string>) {
     const db = this.supabase.service;
+    const drafts = { organizer_ai_assistant_drafts: await closeDraftsOfAccount(db, uid, held) };
     const { globalPersonIds, personIds, addresses } = reach;
     const aimed = await this.deleteRowsAimedAt(globalPersonIds);
     const workshopLines = await redactWorkshopLines(db, globalPersonIds);
@@ -156,7 +161,7 @@ export class ErasureService {
       uid,
       erased,
     );
-    const own = { workshop_instructors: workshopLines, ...personRows, ...audit };
+    const own = { ...drafts, workshop_instructors: workshopLines, ...personRows, ...audit };
     return {
       counts: addCounts(addCounts(own, aimed), fightBook),
       wrote: { globalPersonIds: profiles, personIds: rows },
@@ -248,7 +253,6 @@ export class ErasureService {
    */
   async anonymiseGlobalPerson(globalPersonId: string): Promise<AnonymiseResult> {
     const db = this.supabase.service;
-    let counts: RedactionCounts = {};
     const pseudonym = pseudonymFor(globalPersonId);
 
     // Capture the outgoing slug BEFORE the update, so the old public URL can
@@ -266,21 +270,10 @@ export class ErasureService {
     const profile = existing as { slug?: string; claimed_by_user_id?: string | null } | null;
     const previousSlug = profile?.slug ?? null;
 
-    // Race: a merge into it can land while this runs, so it reads again until nothing is new.
-    const globalPersonIds: string[] = [];
-    const personIds: string[] = [];
-    let fresh = [globalPersonId];
-    for (let pass = 1; fresh.length > 0; pass += 1) {
-      assertPassLeft(pass);
-      for (const id of fresh) {
-        const written = await this.anonymiseProfile(id, pseudonym);
-        counts = addCounts(counts, written.counts);
-        personIds.push(...written.rows);
-      }
-      globalPersonIds.push(...fresh);
-      const reached = await withMergedAway(db, globalPersonIds);
-      fresh = reached.filter((id) => !globalPersonIds.includes(id));
-    }
+    const { counts, globalPersonIds, personIds } = await this.anonymiseProfiles(
+      globalPersonId,
+      pseudonym,
+    );
     counts['persons'] = personIds.length;
     Object.assign(counts, await erasePersonRows(db, personIds));
     counts['workshop_instructors'] = await redactWorkshopLines(db, globalPersonIds, pseudonym);
@@ -298,11 +291,38 @@ export class ErasureService {
   }
 
   /**
-   * One profile and the roster rows linked to it, cleared and renamed, and the people drafts that hold
-   * one of their addresses closed first. The ids of the rows it wrote, and the receipt's counts.
+   * The profile and those merged into it, each with its roster rows. Race: a merge into it can land
+   * while this runs, so it reads again until nothing is new.
    */
-  private async anonymiseProfile(id: string, pseudonym: string) {
-    const drafts = await closeDraftsOfProfile(this.supabase.service, id);
+  private async anonymiseProfiles(globalPersonId: string, pseudonym: string) {
+    let counts: RedactionCounts = {};
+    const globalPersonIds: string[] = [];
+    const personIds: string[] = [];
+    const held = new Set<string>();
+    let fresh = [globalPersonId];
+    for (let pass = 1; fresh.length > 0; pass += 1) {
+      assertPassLeft(pass);
+      for (const id of fresh) {
+        const written = await this.anonymiseProfile(id, pseudonym, held);
+        counts = addCounts(counts, written.counts);
+        personIds.push(...written.rows);
+      }
+      globalPersonIds.push(...fresh);
+      const reached = await withMergedAway(this.supabase.service, globalPersonIds);
+      fresh = reached.filter((id) => !globalPersonIds.includes(id));
+    }
+    const again = await closeDraftsHolding(this.supabase.service, [...held]);
+    counts = addCounts(counts, { organizer_ai_assistant_drafts: again });
+    return { counts, globalPersonIds, personIds };
+  }
+
+  /**
+   * One profile and the roster rows linked to it, cleared and renamed, and the people drafts that hold
+   * one of their addresses closed first (`held` keeps them). The ids of the rows it wrote, and the
+   * receipt's counts.
+   */
+  private async anonymiseProfile(id: string, pseudonym: string, held: Set<string>) {
+    const drafts = await closeDraftsOfProfile(this.supabase.service, id, held);
     const profiles = await this.update('global_persons', 'id', id, {
       ...erasedProfile(),
       display_name: pseudonym,

@@ -104,6 +104,16 @@ describe('a closed draft (rulings 994, 997)', () => {
   });
 });
 
+/** Rulings 1053, 1060: MyClash closed it, so "already applied or rejected" is not true. */
+describe('a people draft MyClash closed, answered in a tab that still shows it open', () => {
+  it('says that MyClash closed it, on Apply and on Reject', () => {
+    const closed = refused(409, 'people_draft_closed');
+    const key = 'organizer.aiAssistant.closedByMyClash';
+    expect(applyFailureMessage(closed, t, 'fallback')).toBe(key);
+    expect(rejectFailureMessage(closed, t, 'fallback')).toBe(key);
+  });
+});
+
 /** An Event draft of Claude's whose Event changed since it was shown: its own code, not closed. */
 describe('an Event draft whose Event changed, at Apply', () => {
   it('says so in words, never "already applied"', () => {

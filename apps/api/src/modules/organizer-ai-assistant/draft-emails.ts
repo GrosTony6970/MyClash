@@ -15,6 +15,9 @@ import type { AssistantDraftType } from './dto/organizer-ai-assistant.dto';
 
 type Action = Record<string, unknown>;
 
+/** An address as a people draft stores it, and so as it is looked for (`draft-addresses.ts`). */
+export const storedAddress = (address: string): string => address.trim().toLowerCase();
+
 /** One entry per person of the action, in order: their address, or null for none. */
 export type PeopleEmails = Array<string | null>;
 
@@ -38,7 +41,7 @@ export function splitDraftEmails(actions: readonly Action[]): {
     const people = peopleOf(action);
     if (!people) return action;
     const without = people.map(({ email, ...person }) => {
-      emails.push(typeof email === 'string' ? email : null);
+      emails.push(typeof email === 'string' ? storedAddress(email) : null);
       return person;
     });
     return { ...action, people: without };

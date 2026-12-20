@@ -1902,7 +1902,7 @@ export const admin = {
     runError: 'Impossible de lancer le balayage.',
     enabled: 'Balayage activé',
     enabledHint:
-      'Désactivé, rien n’est supprimé automatiquement, à une exception près : une liste de personnes donnée à Claude et restée un jour sans réponse est toujours fermée, et ses adresses e-mail sont retirées.',
+      'Désactivé, ce balayage ne supprime rien. Il ferme quand même une liste de personnes donnée à Claude et restée un jour sans réponse.',
     horizonsTitle: 'Durées',
     horizonsHint: 'En jours. 0 signifie conservation illimitée.',
     keepForever: 'Conservation illimitée',

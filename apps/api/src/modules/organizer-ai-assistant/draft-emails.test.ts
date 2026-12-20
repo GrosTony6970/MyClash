@@ -25,6 +25,12 @@ describe('splitDraftEmails', () => {
     expect(given).toEqual(WHOLE);
   });
 
+  // The form an erasure and the export look for (`draft-addresses.ts`).
+  it('stores an address trimmed, in lower case', () => {
+    const given = [add({ ...LEA, email: ' Lea@Example.com ' })];
+    expect(splitDraftEmails(given).emails).toEqual(['lea@example.com']);
+  });
+
   it('answers null, not a list of nulls, when nobody has an address', () => {
     expect(splitDraftEmails([add(TOM)])).toEqual({ actions: [add(TOM)], emails: null });
   });

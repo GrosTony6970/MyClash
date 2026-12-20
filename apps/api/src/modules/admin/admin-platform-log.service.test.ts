@@ -124,9 +124,10 @@ describe('AdminPlatformLogService', () => {
 
   // Rulings 1053, 1060: nobody rejected it, so the person who wrote the draft is not named.
   it.each([
-    ['people_draft_closed', null, null],
-    [null, 'actor-1', 'Marie Blanc'],
-  ])('a rejected draft whose error is %s names %s', async (error, actorUserId, actorName) => {
+    ['people_draft_closed', 'info', null, null],
+    [null, 'warning', 'actor-1', 'Marie Blanc'],
+  ])('a rejected draft whose error is %s is %s and names %s', async (...expected) => {
+    const [error, severity, actorUserId, actorName] = expected;
     resolveUsers.mockResolvedValue(
       new Map([['actor-1', { name: 'Marie Blanc', email: 'marie@example.com' }]]),
     );
@@ -150,7 +151,13 @@ describe('AdminPlatformLogService', () => {
 
     const { items } = await service.list({ category: 'ai_draft' });
     expect(items).toEqual([
-      expect.objectContaining({ title: 'people_add', detail: error, actorUserId, actorName }),
+      expect.objectContaining({
+        title: 'people_add',
+        detail: error,
+        severity,
+        actorUserId,
+        actorName,
+      }),
     ]);
   });
 

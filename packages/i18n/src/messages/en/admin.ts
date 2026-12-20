@@ -1899,7 +1899,7 @@ export const admin = {
     runError: 'Could not run the retention sweep.',
     enabled: 'Retention sweep enabled',
     enabledHint:
-      'When off, nothing is deleted automatically, with one exception: a list of people given to Claude and not answered for a day is always closed, and its email addresses are removed.',
+      'When off, this clean-up deletes nothing. It still closes a list of people given to Claude that nobody answered for a day.',
     horizonsTitle: 'Horizons',
     horizonsHint: 'In days. 0 means keep forever.',
     keepForever: 'Keep forever',

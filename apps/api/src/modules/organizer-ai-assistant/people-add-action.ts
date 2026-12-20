@@ -17,6 +17,7 @@ import { isImportEmail } from '../persons/csv-import.service';
 import { createPersonSchema } from '../persons/dto/persons.dto';
 import type { PeoplePreview, PersonPreviewed } from '../persons/people-preview';
 import type { PersonToAdd } from '../persons/roster-rows';
+import { storedAddress } from './draft-emails';
 import type { RowKind } from './row-actions';
 
 type Action = Record<string, unknown>;
@@ -34,17 +35,17 @@ export const MAX_PEOPLE_PER_DRAFT = 300;
 /** A value as the import reads a cell: trimmed, and an empty one is none. */
 const cell = (value: string | undefined) => value?.trim() || undefined;
 
-/** One person as the action holds them: only what was given, the address in lower case. */
+/** One person as the action holds them: only what was given, the address as it is stored. */
 function personEntry(person: PersonPreviewed): Action {
   const club = cell(person.club);
   const hemaRatingsId = cell(person.hemaRatingsId);
-  const email = cell(person.email)?.toLowerCase();
+  const email = cell(person.email);
   return {
     givenName: person.givenName.trim(),
     familyName: person.familyName.trim(),
     ...(club ? { club } : {}),
     ...(hemaRatingsId ? { hemaRatingsId } : {}),
-    ...(email ? { hasEmail: true, email } : {}),
+    ...(email ? { hasEmail: true, email: storedAddress(email) } : {}),
     ...(person.sameName ? { sameName: true } : {}),
   };
 }

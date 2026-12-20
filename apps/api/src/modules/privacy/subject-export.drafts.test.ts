@@ -91,6 +91,8 @@ describe('the export of the organiser who wrote the draft', () => {
     validation_state: { ok: false, errors: ['The email of Léa Roux is not an address'] },
     proposed_actions_json: [{ kind: 'add_people', people: [{ givenName: 'Léa' }] }],
     people_emails: ['lea@example.com'],
+    // A column the table gains one day: left out until somebody names it.
+    people_notes: ['Léa is left-handed'],
   });
 
   it.each(['people_add', 'registrations_add', 'registrations_remove'])(
@@ -105,7 +107,6 @@ describe('the export of the organiser who wrote the draft', () => {
           draft_type: type,
           status: 'ready',
           created_at: '2026-12-20T09:00:00Z',
-          prompt: 'Claude proposed: add_people',
         },
       ]);
     },

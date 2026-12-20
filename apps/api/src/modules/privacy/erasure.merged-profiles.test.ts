@@ -119,7 +119,8 @@ describe('the merged-away profiles an erasure reaches (ruling 1262)', () => {
     const counts = await service.redactSubject(LEA);
 
     expect(new Set(selectsFor(db.from, 'global_persons'))).toEqual(new Set(['id']));
-    expect(new Set(selectsFor(db.from, 'persons'))).toEqual(new Set(['id', 'id, email']));
+    // `email` alone: the claimed rows', for the people drafts that hold one.
+    expect(new Set(selectsFor(db.from, 'persons'))).toEqual(new Set(['id', 'id, email', 'email']));
     expect(counts['global_persons']).toBe(3);
     expect(counts['persons']).toBe(3);
   });
