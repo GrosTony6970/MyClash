@@ -1881,8 +1881,10 @@ played one stands (409 `registration_has_started_bouts`, with the bouts in `bloc
 withdrawal. `forceDeleteRegistration(id, { checkOnly: true })` asks every check of that door, writes
 nothing and answers the bouts it would delete: Claude says their number before anybody answers
 (§28.5i). A bout or a forfeit made between that read and the delete fails the delete on its key (0237,
-23503), and the answer is `registration_has_bouts`. "Unassign from"
-asks the same forfeit read (`registrations/registration-forfeits.ts`, its one owner) before it
+23503), and the answer is `registration_has_bouts`. A bout that starts in between is never deleted:
+the delete of the unplayed bouts carries the condition on their status, so that bout stays and its key
+refuses the Registration's delete the same way (the other, unplayed bouts are gone already). "Unassign
+from" asks the same forfeit read (`registrations/registration-forfeits.ts`, its one owner) before it
 deletes anything, and refuses with `registration_in_forfeit`. A 23503 at its own last delete is a
 forfeit or a bout made since: the forfeit read is asked again (`keyRefusal`), and the answer is
 `registration_in_forfeit` or `registration_has_bouts`. The person's delete from the whole Event

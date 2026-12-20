@@ -213,10 +213,11 @@ async function unregisterMisfit(
 /**
  * Apply's deletes, through the owner, one by one. Nothing thrown leaves the loop (review M6): whatever
  * stops one person is logged by their place and never their name, and reported by name, and the next
- * one goes on. The owner asks its checks again for each, so a bout started in between keeps its person.
- * The race, named: a bout made between Apply's check and one's turn goes with them, though the words
- * did not count it. Somebody whose delete fails after their bouts went is "not saved": their page words
- * say that a bout may be gone.
+ * one goes on. The owner asks its checks again for each, and its delete spares a bout that starts after
+ * them: that bout stays with its person, who is "not saved". The races, named: a bout made between
+ * Apply's check and one's turn goes with them, though the words did not count it. Whoever is "not
+ * saved" because their own delete was refused may have lost their other, unplayed bouts already: the
+ * report's words say that a bout may be gone.
  */
 async function takeAllOut({ assignments }: RowOwners, action: Action): Promise<DraftReport> {
   const report = { done: [], skipped: [], notSaved: [] } as DraftReport;

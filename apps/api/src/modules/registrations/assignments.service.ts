@@ -31,7 +31,8 @@ const FOREIGN_KEY_VIOLATION = '23503';
  * Operational blocking set for force-delete: a match in any of these
  * statuses prevents a participant from being purged. Matches that
  * haven't been played yet (scheduled / ready / pending) are fine —
- * the force-delete flow voids them.
+ * the force-delete flow deletes them, and its delete spares these statuses
+ * (`deleteUnplayedBouts`).
  *
  * Mirrored verbatim by the FE modal's red-banner rendering. If you
  * change this set, the FE copy needs the same update.
@@ -424,7 +425,9 @@ export class AssignmentsService {
    * A Registration a forfeit names is refused FIRST, before any delete (ruling 1051): the
    * forfeit's key refused the last delete, after the bouts were gone. A forfeit or a bout made
    * since that read meets a key at the last delete: its own 409 (`keyRefusal`), never the
-   * database's generic refusal.
+   * database's generic refusal. A bout that starts after the checks is never deleted with its
+   * exchanges: it stays, and its key refuses the last delete the same way. What is left then: the
+   * Registration and that bout; the other, unplayed bouts are gone already.
    *
    * The ids of the unplayed bouts it deleted. With `checkOnly` it asks every check and writes
    * nothing: the ids are of the bouts it would delete. Claude says them before anybody answers.
@@ -492,8 +495,13 @@ export class AssignmentsService {
   }
 
   /**
-   * Delete a Fighter's unplayed bouts, then bring the alerts of their Pools' referees in line. A
-   * locked duty on a Pool starts at the Pool's earliest placed bout, and that bout can be one
+   * Delete a Fighter's unplayed bouts, then bring the alerts of their Pools' referees in line.
+   *
+   * The delete itself spares a bout that started or ended since the statuses were read
+   * (`BLOCKING_MATCH_STATUSES`): its exchanges would go with it (ON DELETE CASCADE). The key of a
+   * bout it spares then refuses the Registration's delete (`keyRefusal`); the others stay deleted.
+   *
+   * A locked duty on a Pool starts at the Pool's earliest placed bout, and that bout can be one
    * of these: its "your duty starts soon" would ring at the old minute (operator ruling 221).
    * The Pools come back from the delete itself: afterwards the bouts cannot be read.
    *
@@ -506,6 +514,7 @@ export class AssignmentsService {
       .from('matches')
       .delete()
       .in('id', matchIds)
+      .not('status', 'in', `(${BLOCKING_MATCH_STATUSES.join(',')})`)
       .select('pool_id, phases(tournament_id)');
     if (error) throw databaseFailed('the write of matches', error);
     const bouts = (data ?? []) as Array<{
@@ -572,6 +581,10 @@ export class AssignmentsService {
    *   4. Delete the person row.
    *
    * The person's other events (if any) are not touched.
+   *
+   * THE RACE: a bout of theirs that starts after step 1 stays, and its key refuses step 2's
+   * delete (409). That leaves it half done: their team seats are empty and their other, unplayed
+   * bouts are gone, while their registrations, their referee duties and the person all stay.
    */
   async forceDeletePersonInEvent(personId: string, eventId: string): Promise<void> {
     const report = await this.getEventAssignments(eventId, personId);

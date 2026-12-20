@@ -386,6 +386,7 @@ describe('AssignmentsService.forceDeleteRegistration', () => {
         chain.delete = vi.fn().mockReturnValue(
           Object.assign(Promise.resolve({ data: null, error: null }), {
             in: vi.fn().mockReturnThis(),
+            not: vi.fn().mockReturnThis(),
             select: vi.fn().mockReturnThis(),
           }),
         );

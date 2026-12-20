@@ -20,12 +20,13 @@ import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { AssignmentsService } from './assignments.service';
 
 const REG_EVENT = { id: 't-1', name: 'LS', event_id: 'event-1' };
+const status = 'scheduled';
 const BOUTS = {
   rows: [
-    { id: 'm-1', pool_id: 'pool-a', phases: { tournament_id: 't-1' } },
-    { id: 'm-2', pool_id: 'pool-a', phases: { tournament_id: 't-1' } },
-    { id: 'm-3', pool_id: null, phases: { tournament_id: 't-2' } },
-    { id: 'm-9', pool_id: 'pool-z', phases: { tournament_id: 't-9' } },
+    { id: 'm-1', status, pool_id: 'pool-a', phases: { tournament_id: 't-1' } },
+    { id: 'm-2', status, pool_id: 'pool-a', phases: { tournament_id: 't-1' } },
+    { id: 'm-3', status, pool_id: null, phases: { tournament_id: 't-2' } },
+    { id: 'm-9', status, pool_id: 'pool-z', phases: { tournament_id: 't-9' } },
   ],
 };
 
