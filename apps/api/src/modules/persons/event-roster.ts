@@ -1,8 +1,9 @@
 /**
  * event-roster.ts — who is on an Event's roster, as the duplicate rule reads it: for the import and
  * the people Claude adds (`PersonsService.saveRows`), the preview of each (`previewImport`,
- * `people-preview.ts`) and the manual add's name check. Read whole, page after page by id: PostgREST cuts one read at 1000 rows
- * and says nothing, and a person past the cut was added a second time by the next import.
+ * `people-preview.ts`) and the manual add's name check. Read whole, page after page by id: PostgREST
+ * cuts one read at 1000 rows and says nothing, and a person past the cut was added a second time by
+ * the next import.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { pagedReadOrFault } from '../../common/database-failed';

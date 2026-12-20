@@ -56,7 +56,8 @@ beforeEach(() => {
 
 /**
  * The join over `roster` (one answer per page it reads: a look that finds somebody reads the empty
- * page after them too), and the real add whose insert answers `insert`. Every read of the add before its insert finds nothing.
+ * page after them too), and the real add whose insert answers `insert`. Every read of the add before
+ * its insert finds nothing.
  */
 function joinWith(roster: ChainResult[], insert: ChainResult) {
   const joinDb = mockSupabase({

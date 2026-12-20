@@ -62,8 +62,10 @@ describe('an account deletion', () => {
     const counts = await service.redactSubject(LEA);
 
     expect(db.writes[0]).toMatchObject({ table: DRAFTS, row: { people_emails: null } });
-    expect(closedFor(db.writes)).toEqual(['["lea@example.test"]', '["lea@example.test"]']);
-    expect(counts[DRAFTS]).toBe(2);
+    // Her address, and the one of the profile merged into hers: both read before they are cleared.
+    const hers = ['["lea@example.test"]', '["lea.old@example.test"]'];
+    expect(closedFor(db.writes)).toEqual([...hers, ...hers]);
+    expect(counts[DRAFTS]).toBe(4);
     expect(JSON.stringify(counts)).not.toContain('@');
     expect(Object.values(counts).every((count) => typeof count === 'number')).toBe(true);
   });
@@ -73,7 +75,7 @@ describe('an account deletion', () => {
     const { service, db } = world(VERIFIED, claimed);
     await service.redactSubject(LEA);
 
-    const hers = ['["lea@example.test"]', '["l.roux@example.test"]'];
+    const hers = ['["lea@example.test"]', '["l.roux@example.test"]', '["lea.old@example.test"]'];
     expect(closedFor(db.writes)).toEqual([...hers, ...hers]);
   });
 
@@ -93,13 +95,13 @@ describe('an account deletion', () => {
     expect(at(clears('claimed_by_user_id'))).toBeGreaterThan(again);
   });
 
-  it('an address the account never confirmed closes none', async () => {
-    const unproven = { email: 'lea@example.test', email_confirmed_at: null };
+  it('an address the account never confirmed closes none: only those its deletion clears do', async () => {
+    const unproven = { email: 'typed@example.test', email_confirmed_at: null };
     const { service, db } = world({ ...VERIFIED, data: unproven });
-    const counts = await service.redactSubject(LEA);
+    await service.redactSubject(LEA);
 
-    expect(closedFor(db.writes)).toEqual([]);
-    expect(counts[DRAFTS]).toBe(0);
+    const cleared = ['["lea@example.test"]', '["lea.old@example.test"]'];
+    expect(closedFor(db.writes)).toEqual([...cleared, ...cleared]);
   });
 
   it('a close that fails stops it with nothing written: it can be tried again', async () => {

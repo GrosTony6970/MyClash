@@ -68,9 +68,9 @@ import {
 } from './tournament-create-action';
 
 /**
- * Why a draft is closed, as `draftClosed` takes it, or null while it is open. A draft whose Apply started is closed too,
- * even when an action then failed: the claim set `applied_at`, the failure keeps it, and the
- * row reads `failed` ("Partially applied 1/2…"). Part of it may have run, the first action's own
+ * Why a draft is closed, as `draftClosed` takes it, or null while it is open. A draft whose Apply
+ * started is closed too, even when an action then failed: the claim set `applied_at`, the failure
+ * keeps it, and the row reads `failed` ("Partially applied 1/2…"). Part of it may have run, the first action's own
  * writes too (Generate Pools inserts the phase, then fails), so an edit back to `ready` and a
  * second Apply could run that again (the Tournament created twice). It cannot be rejected
  * either (ruling 997): it stays `failed`, and the page says Apply stopped before it finished. A

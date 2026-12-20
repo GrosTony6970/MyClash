@@ -98,7 +98,7 @@ export class ErasureService {
       addReach(wrote, done.wrote);
       fresh = await findReach(db, account, read);
     }
-    // For a draft saved meanwhile. Before the claims go, so a failure here can be tried again.
+    // For a draft saved meanwhile. Before the claims go: a retry finds the confirmed address only.
     const again = await closeDraftsHolding(db, [...held]);
     counts = addCounts(counts, { organizer_ai_assistant_drafts: again });
     counts = addCounts(counts, await this.deleteOwnedRows(uid));
@@ -135,8 +135,8 @@ export class ErasureService {
    */
   private async redactReach(uid: string, reach: FreshReach, held: Set<string>) {
     const db = this.supabase.service;
-    const drafts = { organizer_ai_assistant_drafts: await closeDraftsOfAccount(db, uid, held) };
     const { globalPersonIds, personIds, addresses } = reach;
+    const closed = await closeDraftsOfAccount(db, uid, globalPersonIds, held);
     const aimed = await this.deleteRowsAimedAt(globalPersonIds);
     const workshopLines = await redactWorkshopLines(db, globalPersonIds);
     // Not in deleteRowsAimedAt: the anonymisation runs that list, and keeps these.
@@ -161,6 +161,7 @@ export class ErasureService {
       uid,
       erased,
     );
+    const drafts = { organizer_ai_assistant_drafts: closed };
     const own = { ...drafts, workshop_instructors: workshopLines, ...personRows, ...audit };
     return {
       counts: addCounts(addCounts(own, aimed), fightBook),

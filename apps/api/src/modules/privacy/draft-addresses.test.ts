@@ -1,7 +1,8 @@
 /**
  * The open people drafts that hold an address (slice S6, ruling 1053): closed by an erasure, read for
- * the person's own export. The ones nobody answered for a day: closed by the clean-up (ruling 1060). The value of `contains` is JSON text: given as an array, supabase-js sends
- * a Postgres array, which a jsonb column refuses.
+ * the person's own export. The ones nobody answered for a day: closed by the clean-up (ruling 1060).
+ * The value of `contains` is JSON text: given as an array, supabase-js sends a Postgres array, which a
+ * jsonb column refuses.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { failCall, lostOf } from '../../common/testing/failing-call';
@@ -118,8 +119,13 @@ describe('the drafts an erasure closes', () => {
     expect(filtersFor(from, 'persons', 'eq')).toEqual([['global_person_id', 'gp-lea']]);
   });
 
-  it('of an account: the address it proved, and those of the roster rows it claims', async () => {
+  it('of an account: the address it proved, those of the rows it claims and of its profiles', async () => {
     const { db, from, writes } = world([{ id: 'd-1' }], {
+      global_persons: [
+        { id: 'gp-lea', email: 'lea.roux@example.com' },
+        { id: 'gp-duplicate', email: 'lea.old@example.com' },
+        { id: 'gp-other', email: 'other@example.com' },
+      ],
       persons: [
         { id: 'p-1', claimed_by_user_id: 'u-lea', email: 'l.roux@example.org' },
         { id: 'p-2', claimed_by_user_id: 'u-lea', email: null },
@@ -129,34 +135,32 @@ describe('the drafts an erasure closes', () => {
     });
     const held = new Set(['lea@example.com']);
 
-    expect(await closeDraftsOfAccount(db, 'u-lea', held)).toBe(2);
+    expect(await closeDraftsOfAccount(db, 'u-lea', ['gp-lea', 'gp-duplicate'], held)).toBe(4);
 
-    expect([...held]).toEqual(['lea@example.com', 'l.roux@example.org']);
-    expect(writes.map((write) => write.filters)).toEqual([
-      openAndHolding('lea@example.com'),
-      openAndHolding('l.roux@example.org'),
-    ]);
+    const all = ['lea@example.com', 'l.roux@example.org', 'lea.roux@example.com'];
+    expect([...held]).toEqual([...all, 'lea.old@example.com']);
+    expect(writes.map((write) => write.filters)).toEqual([...held].map(openAndHolding));
     expect(selectsFor(from, 'persons')).toEqual(['email']);
     expect(filtersFor(from, 'persons', 'eq')).toEqual([['claimed_by_user_id', 'u-lea']]);
-  });
-
-  it('of an account, with a failed read of its rows: none', async () => {
-    quietFailedCalls();
-    const { db, from, writes } = world();
-    failCall(from, { table: 'persons', verb: 'select' });
-    const closing = closeDraftsOfAccount(db, 'u-lea', new Set(['lea@example.com']));
-    await expect(closing).rejects.toThrow(lostOf('the read of persons'));
-    expect(writes).toEqual([]);
+    expect(selectsFor(from, 'global_persons')).toEqual(['email', 'email']);
+    expect(filtersFor(from, 'global_persons', 'eq')).toEqual([
+      ['id', 'gp-lea'],
+      ['id', 'gp-duplicate'],
+    ]);
   });
 
   it.each(['global_persons', 'persons'])('a failed read of %s closes none', async (table) => {
     quietFailedCalls();
-    const { db, from, writes } = world();
-    failCall(from, { table, verb: 'select' });
-    await expect(closeDraftsOfProfile(db, 'gp-lea', new Set())).rejects.toThrow(
-      lostOf(`the read of ${table}`),
-    );
-    expect(writes).toEqual([]);
+    const held = () => new Set(['lea@example.com']);
+    for (const close of [
+      (db: never) => closeDraftsOfProfile(db, 'gp-lea', held()),
+      (db: never) => closeDraftsOfAccount(db, 'u-lea', ['gp-lea'], held()),
+    ]) {
+      const { db, from, writes } = world();
+      failCall(from, { table, verb: 'select' });
+      await expect(close(db)).rejects.toThrow(lostOf(`the read of ${table}`));
+      expect(writes).toEqual([]);
+    }
   });
 });
 

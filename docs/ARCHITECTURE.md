@@ -6398,12 +6398,14 @@ Five details that matter:
 - **Addresses in a people draft** (slice S6, rulings 1053, 1060; `privacy/draft-addresses.ts`, the one
   owner of "an open draft that holds this address", `people_emails @> '["…"]'`, as stored: trimmed,
   lower case, `storedAddress`). An account's deletion closes every open draft that holds its confirmed
-  address, or the address of a roster row it claims; an anonymisation closes those of every address it
-  clears, profile by profile, so a merged profile is covered. Each does it before it clears the
-  addresses, so a retry finds them, and once more when its passes are done, for a draft saved
-  meanwhile. A draft saved after that waits for its answer, or for the daily clean-up. The whole draft is closed
-  (ruling 1061.10), in one conditional write with no read before it: an Apply at the same time wins or
-  loses whole. The receipt counts the drafts and holds no address. The daily sweep
+  address, or the address of a roster row it claims, of the profile it claims or of a profile merged
+  into that one; an anonymisation closes those of every address it clears, profile by profile, so a
+  merged profile is covered. Each does it before it clears the addresses, so a retry finds them, and
+  once more when its passes are done, for a draft saved meanwhile. When that second write fails, a
+  retry of a deletion finds only the address the account confirmed, and a retry of an anonymisation
+  finds none. A draft missed that way, or saved later, waits for its answer, or for the daily
+  clean-up. The whole draft is closed (ruling 1061.10), in one conditional write with no read before
+  it: an Apply at the same time wins or loses whole. The receipt counts the drafts and holds no address. The daily sweep
   (`RetentionService.runSweep`, 05:00 UTC) closes the same way every `people_add` draft created more
   than a day ago and still open. It does so before it reads the retention settings, so the switch
   cannot stop it, and a failure is reported and does not stop the sweep. The draft keeps one neutral

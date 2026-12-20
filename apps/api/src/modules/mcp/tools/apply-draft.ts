@@ -45,11 +45,11 @@ const STALE: McpRefusal = {
 /**
  * The conflicts that pass in their own words, with no id, at any time, for any draft: the draft
  * engine's four (`event_changed` is an Event draft whose Event is not as shown,
- * `event-actions.ts`; `PEOPLE_DRAFT_CLOSED_CODE` a people draft MyClash closed itself), the Publish button's status changed under a status draft
- * (`event-status-switch.ts`), and a piste name the Event has taken since the draft was shown
- * (`lice_name_taken`, before the claim only, `lice-actions.ts`), and a piste where a bout has been
- * fought (`lice_has_started_bouts`, before the claim or from the pistes' owner after it,
- * `piste-bouts.ts`).
+ * `event-actions.ts`; `PEOPLE_DRAFT_CLOSED_CODE` a people draft MyClash closed itself), the Publish
+ * button's status changed under a status draft (`event-status-switch.ts`), and a piste name the Event
+ * has taken since the draft was shown (`lice_name_taken`, before the claim only, `lice-actions.ts`),
+ * and a piste where a bout has been fought (`lice_has_started_bouts`, before the claim or from the
+ * pistes' owner after it, `piste-bouts.ts`).
  */
 const OUR_CONFLICTS = new Set([
   'draft_closed',

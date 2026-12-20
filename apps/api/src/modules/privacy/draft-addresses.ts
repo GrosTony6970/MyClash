@@ -9,8 +9,9 @@
  * loses whole. Its claim wipes the addresses, so the write finds no row; or the write comes first, and
  * the claim finds no ready draft. An erasure writes twice for each address: before it clears it, and
  * once more when its passes are done, for a draft saved meanwhile. What is left: a draft saved after
- * that second write, or before one that failed in an anonymisation (the addresses are cleared by
- * then, so a retry does not find it): it keeps its addresses until it is answered, or until the daily
+ * that second write; and a draft saved meanwhile when that second write fails, for a retry no longer
+ * finds the addresses the passes cleared (a deletion's finds one, the address the account confirmed;
+ * an anonymisation's none). Such a draft keeps its addresses until it is answered, or until the daily
  * clean-up.
  */
 
@@ -77,17 +78,21 @@ async function addressesOn(
 }
 
 /**
- * The same for an account that is deleted: the addresses in `held` (its confirmed one), and those of
- * the roster rows it claims, which its deletion clears as its own. They are added to `held`, for the
- * erasure's second write. Asked before a pass clears them: a retry could not find them after.
+ * The same for an account that is deleted: the addresses in `held` (its confirmed one), those of the
+ * roster rows it claims, and those of its profiles (`globalPersonIds`: the one it claims and the ones
+ * merged into it). Its deletion clears them all. They are added to `held`, for the erasure's second
+ * write. Asked before a pass clears them: a retry could not find them after.
  */
 export async function closeDraftsOfAccount(
   db: Db,
   uid: string,
+  globalPersonIds: readonly string[],
   held: Set<string>,
 ): Promise<number> {
-  for (const address of await addressesOn(db, 'persons', 'claimed_by_user_id', uid))
-    held.add(address);
+  const own = await addressesOn(db, 'persons', 'claimed_by_user_id', uid);
+  for (const id of globalPersonIds)
+    own.push(...(await addressesOn(db, 'global_persons', 'id', id)));
+  for (const address of own) held.add(address);
   return closeDraftsHolding(db, [...held]);
 }
 
