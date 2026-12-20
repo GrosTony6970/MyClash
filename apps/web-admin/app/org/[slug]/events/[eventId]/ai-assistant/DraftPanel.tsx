@@ -5,7 +5,11 @@ import type { Translator } from '@myclash/next-i18n/client';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { DraftActionsView } from '@/components/ai/DraftActionsView';
 import { DraftTeamRulesLine } from '@/components/ai/DraftTeamRulesLine';
-import { partlyApplied, type AssistantDraft } from '@/components/ai/assistant-draft';
+import {
+  closedByMyClash,
+  partlyApplied,
+  type AssistantDraft,
+} from '@/components/ai/assistant-draft';
 
 interface Props {
   draft: AssistantDraft;
@@ -19,7 +23,8 @@ interface Props {
 /**
  * The open draft: its state, its checks, its actions in words (ruling 993) and its Apply and
  * Reject. A draft whose Apply started has neither: an applied one is done, and one whose Apply
- * stopped before it finished says so and stays as it is (ruling 997).
+ * stopped before it finished says so and stays as it is (ruling 997). A people draft MyClash closed
+ * itself says so too.
  */
 export function DraftPanel({ draft, busy, isReadOnly, onApply, onReject, t }: Props) {
   return (
@@ -56,6 +61,12 @@ export function DraftPanel({ draft, busy, isReadOnly, onApply, onReject, t }: Pr
       {partlyApplied(draft) && (
         <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
           {t('organizer.aiAssistant.partlyApplied')}
+        </p>
+      )}
+
+      {closedByMyClash(draft) && (
+        <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
+          {t('organizer.aiAssistant.closedByMyClash')}
         </p>
       )}
 

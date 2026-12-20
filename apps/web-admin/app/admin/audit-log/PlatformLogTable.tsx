@@ -5,7 +5,12 @@ import { localeToBcp47 } from '@myclash/time';
 import { DataTable, DataTableCell, DataTableHead } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { EntryRow } from './EntryRow';
-import { type PlatformLogEntry, SEVERITY_PILL, USAGE_STATUS_KEYS } from './platform-entry';
+import {
+  detailWords,
+  type PlatformLogEntry,
+  SEVERITY_PILL,
+  USAGE_STATUS_KEYS,
+} from './platform-entry';
 import { QueryErrorDetail } from './QueryErrorDetail';
 
 /**
@@ -87,7 +92,7 @@ function PlatformCells({
       </DataTableCell>
       <DataTableCell>
         <pre className="max-w-xl whitespace-pre-wrap break-words text-xs text-foreground-secondary">
-          {entry.detail ?? '—'}
+          {detailWords(entry, t) ?? '—'}
         </pre>
         <UsageStatus entry={entry} />
         <QueryErrorDetail

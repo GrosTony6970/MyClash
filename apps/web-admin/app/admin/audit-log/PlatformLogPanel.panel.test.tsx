@@ -63,6 +63,16 @@ const USAGE = {
   href: null,
 };
 
+/** A people draft MyClash closed itself: the API sends the code, and names nobody. */
+const CLOSED_DRAFT = {
+  ...FINDING,
+  id: 'ai_draft:d1',
+  category: 'ai_draft',
+  title: 'people_add',
+  detail: 'people_draft_closed',
+  href: null,
+};
+
 function feed(items: unknown[]) {
   return {
     ok: true,
@@ -131,10 +141,19 @@ describe('the Platform tab', () => {
   });
 
   it.each([
-    ['pending', 'Not finished: the cost is an estimate.'],
-    ['failed', 'The call failed.'],
-  ])('a paid AI call that is %s says so in its row and in the panel', async (status, words) => {
-    feedItems = [{ ...USAGE, usageStatus: status }, USAGE];
+    [
+      'a paid AI call that is pending',
+      { ...USAGE, usageStatus: 'pending' },
+      'Not finished: the cost is an estimate.',
+    ],
+    ['a paid AI call that failed', { ...USAGE, usageStatus: 'failed' }, 'The call failed.'],
+    [
+      'a people draft MyClash closed',
+      CLOSED_DRAFT,
+      'MyClash closed this draft and removed its addresses.',
+    ],
+  ])('%s says so in its row and in the panel', async (_, entry, words) => {
+    feedItems = [entry, USAGE];
     act(() => root.unmount());
     root = createRoot(host);
     await act(async () => {
@@ -149,6 +168,7 @@ describe('the Platform tab', () => {
     expect(rows()[1]?.textContent).not.toContain(words);
     await click(rows()[0]?.cells[1]);
     expect(dialog()?.textContent).toContain(words);
+    expect(document.body.textContent).not.toContain('people_draft_closed');
   });
 
   it('a click on the event link does not open the panel', async () => {

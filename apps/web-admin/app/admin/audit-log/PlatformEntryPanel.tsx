@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { EntryPanelFrame, PanelField } from './EntryPanelFrame';
-import type { PlatformLogEntry } from './platform-entry';
+import { detailWords, type PlatformLogEntry } from './platform-entry';
 import { ActorLines, SeverityPill, UsageStatus } from './PlatformLogTable';
 import { QueryErrorDetail } from './QueryErrorDetail';
 import type { EntrySelectionState } from './use-entry-selection';
@@ -107,7 +107,7 @@ function DetailText({
     <>
       {entry.detail ? (
         <pre className="whitespace-pre-wrap break-words rounded-md bg-background p-3 font-mono text-xs text-foreground">
-          {entry.detail}
+          {detailWords(entry, t)}
         </pre>
       ) : (
         <span className="text-muted">{t('admin.platformLog.panel.noDetail')}</span>

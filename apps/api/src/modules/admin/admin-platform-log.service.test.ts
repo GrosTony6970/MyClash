@@ -122,6 +122,38 @@ describe('AdminPlatformLogService', () => {
     expect(draft.actorName).toBe('Mod One'); // resolved from rejected_by_user_id
   });
 
+  // Rulings 1053, 1060: nobody rejected it, so the person who wrote the draft is not named.
+  it.each([
+    ['people_draft_closed', null, null],
+    [null, 'actor-1', 'Marie Blanc'],
+  ])('a rejected draft whose error is %s names %s', async (error, actorUserId, actorName) => {
+    resolveUsers.mockResolvedValue(
+      new Map([['actor-1', { name: 'Marie Blanc', email: 'marie@example.com' }]]),
+    );
+    wireTables({
+      organizer_ai_assistant_drafts: {
+        data: [
+          {
+            id: 'draft-1',
+            draft_type: 'people_add',
+            status: 'rejected',
+            error,
+            actor_user_id: 'actor-1',
+            rejected_by_user_id: null,
+            created_at: '2026-12-19T08:00:00.000Z',
+            updated_at: '2026-12-20T05:00:00.000Z',
+          },
+        ],
+        error: null,
+      },
+    });
+
+    const { items } = await service.list({ category: 'ai_draft' });
+    expect(items).toEqual([
+      expect.objectContaining({ title: 'people_add', detail: error, actorUserId, actorName }),
+    ]);
+  });
+
   it('with a category filter, queries only that source', async () => {
     wireTables({
       ai_data_quality_scans: {

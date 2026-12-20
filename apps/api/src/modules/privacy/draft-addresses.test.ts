@@ -1,9 +1,9 @@
 /**
  * The open people drafts that hold an address (slice S6, ruling 1053): closed by an erasure, read for
- * the person's own export. The value of `contains` is JSON text: given as an array, supabase-js sends
+ * the person's own export. The ones nobody answered for a day: closed by the clean-up (ruling 1060). The value of `contains` is JSON text: given as an array, supabase-js sends
  * a Postgres array, which a jsonb column refuses.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { failCall, lostOf } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
@@ -12,7 +12,12 @@ import {
   selectsFor,
   type SupabaseRow,
 } from '../../common/testing/supabase-chain';
-import { closeDraftsHolding, closeDraftsOfProfile, draftEntriesOf } from './draft-addresses';
+import {
+  closeDraftsHolding,
+  closeDraftsOfProfile,
+  closeUnansweredDrafts,
+  draftEntriesOf,
+} from './draft-addresses';
 
 const DRAFTS = 'organizer_ai_assistant_drafts';
 
@@ -25,11 +30,14 @@ function world(drafts: SupabaseRow[] = [], people: Record<string, SupabaseRow[]>
   return { ...mock, db: mock.service as never };
 }
 
-/** The whole scope of one closing write: open people drafts that hold the address. */
-const openAndHolding = (address: string) => [
+/** What every closing write asks of a row: a people draft, still open. */
+const OPEN = [
   { method: 'eq', args: ['draft_type', 'people_add'] },
   { method: 'in', args: ['status', ['draft', 'ready', 'failed']] },
   { method: 'is', args: ['applied_at', null] },
+];
+const openAndHolding = (address: string) => [
+  ...OPEN,
   { method: 'contains', args: ['people_emails', JSON.stringify([address])] },
 ];
 
@@ -114,6 +122,35 @@ describe('the drafts an erasure closes', () => {
       lostOf(`the read of ${table}`),
     );
     expect(writes).toEqual([]);
+  });
+});
+
+describe('the drafts nobody answered (ruling 1060)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('every open one created more than a day ago, with addresses or without', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-20T05:00:00.000Z'));
+    const { db, writes, from } = world([{ id: 'd-1' }, { id: 'd-2' }, { id: 'd-3' }]);
+
+    expect(await closeUnansweredDrafts(db)).toBe(3);
+
+    expect(writes).toEqual([
+      {
+        table: DRAFTS,
+        op: 'update',
+        row: {
+          status: 'rejected',
+          rejected_at: '2026-12-20T05:00:00.000Z',
+          rejected_by_user_id: null,
+          people_emails: null,
+          error: 'people_draft_closed',
+          updated_at: '2026-12-20T05:00:00.000Z',
+        },
+        filters: [...OPEN, { method: 'lt', args: ['created_at', '2026-12-19T05:00:00.000Z'] }],
+      },
+    ]);
+    expect(selectsFor(from, DRAFTS)).toEqual(['id']);
   });
 });
 

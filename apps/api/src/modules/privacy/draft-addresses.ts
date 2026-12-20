@@ -2,17 +2,18 @@
  * draft-addresses.ts — the one owner of "an open people draft that holds this address" (slice S6,
  * ruling 1053). Marie gives Claude 24 fighters; their addresses wait in `people_emails` for her
  * answer. One of the fighters erases their account, or asks what MyClash holds about them: this file
- * finds the draft.
+ * finds the draft. Or Marie never answers: the daily clean-up closes it after a day (ruling 1060).
  *
- * An erasure closes the WHOLE draft (ruling 1061.10), in one conditional write and with no read before
+ * Either closes the WHOLE draft (ruling 1061.10), in one conditional write and with no read before
  * it. Her later yes then answers "ask for a new one". Race: an Apply landing at the same time wins or
  * loses whole. Its claim wipes the addresses, so the write finds no row; or the write comes first, and
  * the claim finds no ready draft. A draft saved after the write keeps its addresses until it is
  * answered, or until the daily clean-up.
  */
 
+import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 import { databaseFailed } from '../../common/database-failed';
-import { OPEN_STATUSES, PEOPLE_DRAFT_CLOSED } from '../organizer-ai-assistant/draft-closed';
+import { OPEN_STATUSES } from '../organizer-ai-assistant/draft-closed';
 import { withDraftEmails } from '../organizer-ai-assistant/draft-emails';
 import type { SupabaseService } from '../supabase/supabase.service';
 
@@ -37,7 +38,7 @@ function closing(db: Db) {
       rejected_at: now,
       rejected_by_user_id: null,
       people_emails: null,
-      error: PEOPLE_DRAFT_CLOSED,
+      error: PEOPLE_DRAFT_CLOSED_CODE,
       updated_at: now,
     })
     .eq('draft_type', 'people_add')
@@ -78,6 +79,20 @@ export async function closeDraftsOfProfile(db: Db, globalPersonId: string): Prom
     addresses.push(...((data ?? []) as { email: string | null }[]).map((row) => row.email));
   }
   return closeDraftsHolding(db, addresses);
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Closes every people draft nobody answered for a day, with addresses or without (ruling 1060). How
+ * many it closed. The job is daily, so an address waits two days at most.
+ */
+export async function closeUnansweredDrafts(db: Db): Promise<number> {
+  const { data, error } = await closing(db)
+    .lt('created_at', new Date(Date.now() - DAY_MS).toISOString())
+    .select('id');
+  if (error) throw databaseFailed(`the write of ${DRAFTS}`, error);
+  return (data ?? []).length;
 }
 
 interface HoldingDraft {

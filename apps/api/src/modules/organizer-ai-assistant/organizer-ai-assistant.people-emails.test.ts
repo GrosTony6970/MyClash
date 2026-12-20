@@ -183,6 +183,36 @@ describe('a no to a people draft, and an edit of it', () => {
   });
 });
 
+describe('a yes or a no to a people draft MyClash closed itself (rulings 1053, 1060)', () => {
+  const closed = (error: string | null) => ({ ...waiting(), status: 'rejected', error });
+  const assistant = () => service();
+
+  it.each([
+    ['a yes', () => assistant().applyDraft(EVENT, 'draft-1', 'user-1')],
+    [
+      'a no',
+      () => assistant().updateDraft(EVENT, 'draft-1', 'user-1', { status: 'rejected' as const }),
+    ],
+  ])('%s hears that MyClash closed it, never why', async (_, press) => {
+    const db = seededWith({}, [closed('people_draft_closed')]);
+    await expect(press()).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: 'draft_closed',
+        message: 'MyClash closed this draft and removed its addresses. Ask for a new one.',
+      },
+    });
+    expect(db.writes).toEqual([]);
+  });
+
+  it('a draft somebody rejected says so, as before', async () => {
+    seededWith({}, [closed(null)]);
+    await expect(assistant().applyDraft(EVENT, 'draft-1', 'user-1')).rejects.toMatchObject({
+      response: { code: 'draft_closed', message: 'This draft is already rejected.' },
+    });
+  });
+});
+
 /** Registrations are slice S6b's: until then their kinds have a type and no check of their own. */
 describe('the registration kinds before they are built', () => {
   it.each(['register', 'unregister'])('refuses %s as unsupported, saved failed', async (name) => {

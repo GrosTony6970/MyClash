@@ -59,6 +59,7 @@ import { poolsDraftFault, poolsDraftNumbers } from './pools-draft-request';
 import { readableDraftActions } from './readable-draft';
 import { databaseFailed } from '../../common/database-failed';
 import { storedReason } from '../../common/log-reason';
+import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 import { FORMAT_CARD_IDS } from '@myclash/types/tournament-format';
 import {
   createTournamentDto,
@@ -74,8 +75,13 @@ import {
  * second Apply could run that again (the Tournament created twice). It cannot be rejected
  * either (ruling 997): it stays `failed`, and the page says Apply stopped before it finished. A
  * draft that failed the shape check never ran: it has no `applied_at` and stays open.
+ *
+ * A people draft MyClash closed itself says so, and never why (`draft-addresses.ts`).
  */
-function closedReason(draft: Pick<DraftRow, 'status' | 'applied_at'>): string | null {
+function closedReason(draft: Pick<DraftRow, 'status' | 'applied_at' | 'error'>): string | null {
+  if (draft.status === 'rejected' && draft.error === PEOPLE_DRAFT_CLOSED_CODE) {
+    return 'MyClash closed this draft and removed its addresses. Ask for a new one.';
+  }
   if (!OPEN_STATUSES.includes(draft.status)) return `This draft is already ${draft.status}.`;
   if (applyStarted(draft)) {
     return 'An Apply of this draft stopped before it finished. It cannot be changed, applied again or rejected.';

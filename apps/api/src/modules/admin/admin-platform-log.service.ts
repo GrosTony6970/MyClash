@@ -22,6 +22,7 @@
  */
 
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 import { SupabaseService } from '../supabase/supabase.service';
 import { UserDirectoryService } from '../user-directory/user-directory.service';
 import type { ListPlatformLogQueryDto } from './dto/admin-platform-log.dto';
@@ -446,6 +447,9 @@ export class AdminPlatformLogService {
 
     return ((data ?? []) as Array<Record<string, unknown>>).map((r) => {
       const rejected = r['status'] === 'rejected';
+      // MyClash closed it itself: nobody rejected it, so nobody is named. The page words the code.
+      const byNobody = rejected && r['error'] === PEOPLE_DRAFT_CLOSED_CODE;
+      const actor = (r['actor_user_id'] as string | null) ?? null;
       return {
         id: `ai_draft:${r['id'] as string}`,
         category: 'ai_draft',
@@ -453,9 +457,11 @@ export class AdminPlatformLogService {
         occurredAt: (r['updated_at'] as string | null) ?? (r['created_at'] as string),
         title: (r['draft_type'] as string | null) ?? null,
         detail: (r['error'] as string | null) ?? null,
-        actorUserId: rejected
-          ? ((r['rejected_by_user_id'] as string | null) ?? (r['actor_user_id'] as string | null))
-          : ((r['actor_user_id'] as string | null) ?? null),
+        actorUserId: byNobody
+          ? null
+          : rejected
+            ? ((r['rejected_by_user_id'] as string | null) ?? actor)
+            : actor,
         href: null,
       };
     });

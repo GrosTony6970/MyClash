@@ -1898,7 +1898,8 @@ export const admin = {
     saveError: 'Could not save the retention policy.',
     runError: 'Could not run the retention sweep.',
     enabled: 'Retention sweep enabled',
-    enabledHint: 'When off, nothing is ever deleted automatically.',
+    enabledHint:
+      'When off, nothing is deleted automatically, with one exception: a list of people given to Claude and not answered for a day is always closed, and its email addresses are removed.',
     horizonsTitle: 'Horizons',
     horizonsHint: 'In days. 0 means keep forever.',
     keepForever: 'Keep forever',
@@ -2532,6 +2533,7 @@ export const admin = {
       pending: 'Not finished: the cost is an estimate.',
       failed: 'The call failed.',
     },
+    draftClosedByMyClash: 'MyClash closed this draft and removed its addresses.',
     resolve: 'Mark handled',
     resolveError: 'Could not mark this as handled.',
     panel: {

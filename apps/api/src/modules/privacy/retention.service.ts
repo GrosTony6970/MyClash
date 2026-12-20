@@ -6,12 +6,16 @@
  * useful life measured in months; competition results do not age out at all and
  * are absent from this file entirely.
  *
- * Horizons are operator-editable and 0 always means "keep forever".
+ * Horizons are operator-editable and 0 always means "keep forever". One rule has no horizon and no
+ * switch: a people draft nobody answered is closed after a day, its addresses wiped (ruling 1060).
  */
 
 import { Injectable, Logger } from '@nestjs/common';
+import { isFailedRead } from '../../common/database-failed';
 import { databaseReason } from '../../common/log-reason';
+import { captureApiException } from '../../common/observability/sentry';
 import { SupabaseService } from '../supabase/supabase.service';
+import { closeUnansweredDrafts } from './draft-addresses';
 
 export interface RetentionSettings {
   enabled: boolean;
@@ -131,12 +135,18 @@ export class RetentionService {
    * Expired claim tokens are swept unconditionally: they are single-use
    * credentials with no value once expired, so they have no configurable
    * horizon to get wrong.
+   *
+   * The people drafts nobody answered come first, before the settings are read: the switch is about
+   * how long telemetry is kept, and Claude tells the organiser that an address waits two days at most.
+   * Their count says `closed`: the rows stay.
    */
   async runSweep(): Promise<Record<string, number>> {
+    const removed: Record<string, number> = {
+      'organizer_ai_assistant_drafts.closed': await this.closeUnanswered(),
+    };
     const settings = await this.getSettings();
-    const removed: Record<string, number> = {};
     if (!settings.enabled) {
-      this.logger.log('retention sweep disabled by settings');
+      this.logger.log(`retention sweep disabled by settings; it did ${JSON.stringify(removed)}`);
       return removed;
     }
 
@@ -159,6 +169,17 @@ export class RetentionService {
 
     this.logger.log(`retention sweep removed ${JSON.stringify(removed)}`);
     return removed;
+  }
+
+  /** A failure is logged and reported, and the rest of the sweep runs: tomorrow's tries again. */
+  private async closeUnanswered(): Promise<number> {
+    try {
+      return await closeUnansweredDrafts(this.supabase.service);
+    } catch (fault) {
+      if (!isFailedRead(fault)) throw fault;
+      captureApiException(fault, { door: 'data-retention' });
+      return 0;
+    }
   }
 
   private async deleteOlderThan(table: string, column: string, days: number): Promise<number> {

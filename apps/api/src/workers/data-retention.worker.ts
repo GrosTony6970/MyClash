@@ -3,7 +3,8 @@
  *
  * Daily sweep that ages out personal telemetry past its configured horizon:
  * guest-session device data (IP + user-agent), AI call logs, broadcast recipient
- * rows, and expired claim tokens. Storage limitation, GDPR Art. 5(1)(e).
+ * rows, and expired claim tokens. Storage limitation, GDPR Art. 5(1)(e). It also closes the people
+ * drafts nobody answered for a day, whatever the settings say (ruling 1060).
  *
  * Competition results are NOT swept and never will be — they are a public record
  * (Art. 17(3)), which is why RetentionService has no horizon for them.

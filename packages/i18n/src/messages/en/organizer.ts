@@ -2095,6 +2095,7 @@ export const organizer = {
     draftNotFound: 'This draft is not at this Event.',
     draftClosed:
       'This draft is already applied, partly applied or rejected, perhaps in another tab. It cannot change any more.',
+    closedByMyClash: 'MyClash closed this draft and removed its addresses. Ask for a new one.',
     scheduleCollision:
       'A bout in this draft overlaps another bout on its piste. Nothing was moved.',
     eventChanged:

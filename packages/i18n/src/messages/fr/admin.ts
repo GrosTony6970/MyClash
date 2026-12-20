@@ -1901,7 +1901,8 @@ export const admin = {
     saveError: 'Impossible d’enregistrer la politique de conservation.',
     runError: 'Impossible de lancer le balayage.',
     enabled: 'Balayage activé',
-    enabledHint: 'Désactivé, rien n’est jamais supprimé automatiquement.',
+    enabledHint:
+      'Désactivé, rien n’est supprimé automatiquement, à une exception près : une liste de personnes donnée à Claude et restée un jour sans réponse est toujours fermée, et ses adresses e-mail sont retirées.',
     horizonsTitle: 'Durées',
     horizonsHint: 'En jours. 0 signifie conservation illimitée.',
     keepForever: 'Conservation illimitée',
@@ -2539,6 +2540,7 @@ export const admin = {
       pending: 'Pas terminé : le coût est une estimation.',
       failed: "L'appel a échoué.",
     },
+    draftClosedByMyClash: 'MyClash a fermé ce brouillon et retiré ses adresses e-mail.',
     resolve: 'Marquer comme traité',
     resolveError: 'Impossible de marquer cette entrée comme traitée.',
     panel: {

@@ -1,3 +1,5 @@
+import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
+
 /** One Platform log row as the API lists it (`admin-platform-log.service.ts`). */
 export type PlatformLogCategory =
   | 'ai_scan'
@@ -32,6 +34,13 @@ export interface PlatformLogEntry {
   /** `ai_usage` only: a paid call that is not done, so its cost is an estimate, or 0. */
   usageStatus?: 'pending' | 'failed';
 }
+
+/** The detail of an entry: the one code the API sends there is worded, any other text is as stored. */
+export const detailWords = (
+  { detail }: Pick<PlatformLogEntry, 'detail'>,
+  t: (key: string) => string,
+): string | null =>
+  detail === PEOPLE_DRAFT_CLOSED_CODE ? t('admin.platformLog.draftClosedByMyClash') : detail;
 
 /** What a paid call that is not done says under its detail. */
 export const USAGE_STATUS_KEYS = {

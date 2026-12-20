@@ -20,6 +20,10 @@ function makeSupabase(
         eq: () => chain,
         maybeSingle: () => Promise.resolve({ data: settings, error: null }),
         update: () => chain,
+        // The filters of the people drafts' close (retention.drafts.test.ts): it closes none here.
+        in: () => chain,
+        is: () => chain,
+        lt: () => chain,
         delete: () => {
           const deleteChain: Record<string, unknown> = {
             lt: (column: string, cutoff: string) => {
@@ -103,11 +107,11 @@ describe('RetentionService.runSweep', () => {
     expect(deletions.some((d) => d.table === 'global_person_claim_tokens')).toBe(true);
   });
 
-  it('does nothing at all when disabled', async () => {
+  it('deletes nothing at all when disabled', async () => {
     const { supabase, deletions } = makeSupabase({ ...BASE, enabled: false });
     const removed = await new RetentionService(supabase).runSweep();
     expect(deletions).toEqual([]);
-    expect(removed).toEqual({});
+    expect(removed).toEqual({ 'organizer_ai_assistant_drafts.closed': 0 });
   });
 
   it('computes the cutoff from the horizon in days', async () => {

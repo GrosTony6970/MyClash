@@ -1,4 +1,5 @@
 import type { ReadableDraftAction } from '@myclash/types';
+import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 
 /**
  * A draft's type: the form's five, and Claude's own (the Event, slice S3; its pistes and venues,
@@ -49,6 +50,11 @@ export interface AssistantDraft {
    * miss data, `[]` for none, null when MyClash could not check them (`DraftTeamRulesLine`).
    */
   teamsBreakingRules?: string[] | null;
+}
+
+/** A people draft MyClash closed itself: nobody answered it for a day, or somebody in it left. */
+export function closedByMyClash(draft: Pick<AssistantDraft, 'status' | 'error'>): boolean {
+  return draft.status === 'rejected' && draft.error === PEOPLE_DRAFT_CLOSED_CODE;
 }
 
 /** A `failed` draft whose Apply started: part of it may have run, and it stays as it is. */
