@@ -127,6 +127,32 @@ describe('the bib of an entry seated from the waiting list', () => {
     expect(captureApiException).not.toHaveBeenCalled();
   });
 
+  // The first send seated the entry and stopped before its bib.
+  it.each([
+    ['registered', [BIB]],
+    ['checked_in', [BIB]],
+    ['withdrawn', []],
+    ['disqualified', []],
+  ])(
+    'a promote pressed again gives the missing bib, but to nobody who is out: %s',
+    async (status, writes) => {
+      const missed = entry('r-w1', { entry_status: status, bib_number: null });
+      const { db, service } = deskOn([seated, missed]);
+      const again = service.promoteFromWaitlist('r-w1', false, 'org-1');
+
+      await expect(again).rejects.toThrow('Registration is not on the waitlist');
+      const written = writesTo(db, 'registrations');
+      expect(written).toMatchObject(writes);
+      // Only when it has none: an entry that has its bib keeps it.
+      for (const write of written) {
+        expect(write.filters).toEqual([
+          { method: 'eq', args: ['id', 'r-w1'] },
+          { method: 'is', args: ['bib_number', null] },
+        ]);
+      }
+    },
+  );
+
   // The seat is taken: a failure here is reported, and the queue behind still closes.
   it.each(
     DOORS.flatMap(([door, press]) => [

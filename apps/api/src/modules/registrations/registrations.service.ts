@@ -375,7 +375,8 @@ export class RegistrationsService {
   /**
    * The next bib, for an entry that has none. The seat is taken and cannot be undone here: a bib that
    * cannot be read or written is logged and reported, never thrown, so the queue still closes and a
-   * withdrawal is never answered as failed. The entry then stays with no bib.
+   * withdrawal is never answered as failed. The entry then stays with no bib, until a retry of its
+   * promote gives it one. An entry that has one keeps it, so this is safe to repeat.
    *
    * Race: two entries at once may take one number, as two of `create` may. The bib is a label and a
    * fallback order, never a key.
@@ -432,8 +433,10 @@ export class RegistrationsService {
   async promoteFromWaitlist(registrationId: string, force = false, userId?: string) {
     const row = await this.readEntry(registrationId);
     if (row.entry_status !== 'waitlist' || row.waitlist_position == null) {
-      // A retry of a promote that took: its first send may have stopped before the settle.
+      // A retry of a promote that took: its first send may have stopped before the settle, or
+      // before the bib. An entry that is out gets none.
       await this.settle(row, undefined, userId);
+      if (['registered', 'checked_in'].includes(row.entry_status)) await this.giveBib(row);
       throw new BadRequestException('Registration is not on the waitlist');
     }
     // A seated Fighter is drawn into the bouts: a result change, refused on an Event that is over.
