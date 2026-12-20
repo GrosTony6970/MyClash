@@ -12,7 +12,7 @@ import { z } from 'zod';
 import type { EntrantKind } from '../../events/tournament-kind';
 import { generatePoolsSchema } from '../../phases/dto/phases.dto';
 import { poolPhasesOf } from '../../phases/pool-phases';
-import type { TournamentFormat } from '@myclash/types/tournament-format';
+import { POOL_TARGET_DEFAULT, type TournamentFormat } from '@myclash/types/tournament-format';
 import { teamDrawOf, type TeamSpread } from '../../phases/team-pool-draw';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
@@ -83,11 +83,14 @@ export async function draftPools(
   if (kindRefused) return kindRefused;
   const format = await formatFor(deps, found.tournamentId, () => 'pool');
   if (isRefusal(format)) return format;
+  // Neither number: the format's Pool size, else the Pools page's (ruling 1062.11).
+  const unsized = args.poolCount === undefined && args.targetSize === undefined;
+  const targetSize = unsized ? (format.poolSize ?? POOL_TARGET_DEFAULT) : args.targetSize;
   const action = {
     kind: 'generate_pools',
     tournamentId: found.tournamentId,
     ...(args.poolCount === undefined ? {} : { poolCount: args.poolCount }),
-    ...(args.targetSize === undefined ? {} : { targetSize: args.targetSize }),
+    ...(targetSize === undefined ? {} : { targetSize }),
     ...(args.schoolSeparation === undefined
       ? {}
       : { enforceSchoolSeparation: args.schoolSeparation }),
@@ -121,8 +124,8 @@ const poolsInput = z
     skillBalance: generatePoolsSchema.shape.enforceSkillBalance,
     teamSpread: generatePoolsSchema.shape.teamSpread,
   })
-  // Exactly one: given both, Generate Pools uses poolCount and ignores the size the draft shows.
-  .refine((a) => (a.poolCount === undefined) !== (a.targetSize === undefined), {
+  // Not both: Generate Pools would use poolCount and ignore the size the draft shows.
+  .refine((a) => a.poolCount === undefined || a.targetSize === undefined, {
     message: 'Give poolCount or targetSize, not both.',
   });
 
@@ -133,7 +136,8 @@ export function registerDraftTools(server: McpServer, caller: McpCaller, deps: M
     {
       description:
         "Draft a Tournament's Pools: the Event slug (`event`), the Tournament slug " +
-        '(`tournament`), and one of `poolCount` or `targetSize` (fighters per Pool, 3 to 12); ' +
+        '(`tournament`), and `poolCount` or `targetSize` (fighters per Pool, 3 to 12), not both; ' +
+        "with neither, the Pool size of the Tournament's format, else 8. " +
         '`schoolSeparation` keeps clubs apart, `skillBalance` spreads the ratings. A team ' +
         'Tournament instead needs `teamSpread`: seed, rating (the average rating of its named ' +
         'seat-holders) or random, and takes neither of those two. ' +

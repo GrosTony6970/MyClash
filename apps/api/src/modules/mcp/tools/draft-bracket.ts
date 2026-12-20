@@ -35,14 +35,9 @@ export interface DraftBracketArgs {
 /**
  * A bracket Generate Bracket cannot build refuses in the builder's words ("bracketSize (8) must
  * be ≥ fighterCount (16)"). The builder is given the count Generate gives it: the qualify count,
- * else the entrants still in (Auto with a size of 4 and six in is refused here, as at Apply). With
- * neither a count nor a size there is nothing to check: Apply builds for the entrants it reads.
+ * else the entrants still in (Auto with a size of 4 and six in is refused here, as at Apply).
  */
-function bracketShapeRefusal(
-  fighterCount: number | undefined,
-  args: DraftBracketArgs,
-): McpRefusal | null {
-  if (fighterCount === undefined) return null;
+function bracketShapeRefusal(fighterCount: number, args: DraftBracketArgs): McpRefusal | null {
   try {
     buildBracketShape(fighterCount, args);
     return null;
@@ -113,25 +108,75 @@ export async function draftBracket(
   const format = await formatFor(deps, found.tournamentId, phaseType);
   if (isRefusal(format)) return format;
   const asked = { ...args, phaseType: phaseType(format) };
-  // The entrants still in, read only when Claude names a count or a size.
-  const entrantsIn =
-    args.qualifyCount === undefined && args.bracketSize === undefined
-      ? undefined
-      : await countBracketEntrants(deps.supabase.service, found.tournamentId, kind);
-  if (entrantsIn !== undefined) {
-    const entrantsRefused = bracketEntrantsRefusal(kind, asked, entrantsIn);
-    if (entrantsRefused) return entrantsRefused;
-  }
-  const shape = bracketShapeRefusal(args.qualifyCount ?? entrantsIn, asked);
-  if (shape) return shape;
+  const sized = await sizedBracket(deps, { tournamentId: found.tournamentId, kind, format }, asked);
+  if (isRefusal(sized)) return sized;
+  const { qualifyCount, bracketSize } = sized.size;
   const action = {
     kind: 'generate_bracket',
     tournamentId: found.tournamentId,
     ...(args.phaseType === undefined ? {} : { phaseType: args.phaseType }),
-    ...(args.qualifyCount === undefined ? {} : { qualifyCount: args.qualifyCount }),
-    ...(args.bracketSize === undefined ? {} : { bracketSize: args.bracketSize }),
+    ...(qualifyCount === undefined ? {} : { qualifyCount }),
+    ...(bracketSize === undefined ? {} : { bracketSize }),
   };
-  return saveDraft(gate, [action], caller, deps);
+  const saved = await saveDraft(gate, [action], caller, deps);
+  return isRefusal(saved) || !sized.note ? saved : { ...saved, note: sized.note };
+}
+
+/** The count and the size a draft sends: what Claude gave, else the format's (`formatSize`). */
+type BracketSize = Pick<DraftBracketArgs, 'qualifyCount' | 'bracketSize'>;
+
+/**
+ * The count and the size of the bracket, checked as Generate checks them, or the refusal. The
+ * entrants still in are read when there is a count or a size to judge.
+ */
+async function sizedBracket(
+  deps: McpToolDeps,
+  of: { tournamentId: string; kind: EntrantKind; format: TournamentFormat },
+  asked: DraftBracketArgs & { phaseType: 'single_elim' | 'double_elim' },
+): Promise<{ size: BracketSize; note?: string } | McpRefusal> {
+  const given = asked.qualifyCount !== undefined || asked.bracketSize !== undefined;
+  if (!given && of.format.bracketSize === null) return { size: {} };
+  const entrantsIn = await countBracketEntrants(deps.supabase.service, of.tournamentId, of.kind);
+  const sized = given
+    ? { size: { qualifyCount: asked.qualifyCount, bracketSize: asked.bracketSize } }
+    : formatSize(of.format.bracketSize!, asked.phaseType, entrantsIn);
+  const judged = { ...asked, ...sized.size };
+  const refused =
+    bracketEntrantsRefusal(of.kind, judged, entrantsIn) ??
+    bracketShapeRefusal(judged.qualifyCount ?? entrantsIn, judged);
+  return refused ?? sized;
+}
+
+/**
+ * The format's bracket size, when Claude gives neither a count nor a size (ruling 1062.11, M5).
+ * Single elimination: more still in than the size, that many qualify ("top 16" = the best 16);
+ * fewer, the size with byes, when two byes never meet (at most twice the field). Double
+ * elimination: the size, when Generate builds it for this field (its play-ins keep their meaning).
+ * A size that does not fit is left out, and the note says why: the bracket is made for them all.
+ */
+function formatSize(
+  size: number,
+  phaseType: 'single_elim' | 'double_elim',
+  entrantsIn: number,
+): { size: BracketSize; note?: string } {
+  const leftOut = (why: string) => ({
+    size: {},
+    note:
+      `The format's bracket size of ${size} is left out: ${why}. The bracket is made for the ` +
+      `${entrantsIn} still in.`,
+  });
+  if (phaseType === 'single_elim') {
+    if (entrantsIn > size) return { size: { qualifyCount: size } };
+    if (size <= 2 * entrantsIn) return { size: { bracketSize: size } };
+    return leftOut(`with ${entrantsIn} still in, two byes would meet in its first round`);
+  }
+  try {
+    buildBracketShape(entrantsIn, { phaseType, bracketSize: size });
+    return { size: { bracketSize: size } };
+  } catch (refused) {
+    if (!(refused instanceof BadRequestException)) throw refused;
+    return leftOut(`MyClash cannot build it for them (${refused.message})`);
+  }
 }
 
 export function registerDraftBracket(
@@ -146,8 +191,13 @@ export function registerDraftBracket(
         "Draft a Tournament's bracket: the Event slug (`event`), the Tournament slug " +
         '(`tournament`), `phaseType` single_elim or double_elim (default: the ending of the ' +
         'Tournament format), `qualifyCount` ' +
-        '(the top fighters who go through, 2 or more; default every registered fighter) and ' +
-        '`bracketSize` (a power of 2, up to 128). A team Tournament takes single_elim only. ' +
+        '(the top fighters who go through, 2 or more) and ' +
+        '`bracketSize` (a power of 2, up to 128). With neither, the bracket size of the format, ' +
+        'when it has one: single elimination, the best that many when more are still in, else a ' +
+        'bracket of that size with byes; double elimination, that size when MyClash can build it ' +
+        'for those still in. A size of the format that does not fit is left out, and `note` says ' +
+        'why; then, as with no size in the format, every fighter still in goes through. ' +
+        'A team Tournament takes single_elim only. ' +
         'Refuses a Tournament that already has a bracket. ' +
         'Refuses a `qualifyCount` above the fighters or teams still in, and a `bracketSize` ' +
         'above twice the field, where two byes would meet in the first round.' +

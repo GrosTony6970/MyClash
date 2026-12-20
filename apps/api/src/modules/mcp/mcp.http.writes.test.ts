@@ -179,20 +179,21 @@ describe('the MCP tools that write, over HTTP', () => {
     expect(from).not.toHaveBeenCalled();
   });
 
-  // Given both, Generate Pools uses poolCount and ignores the size the draft would show.
-  it.each([
-    ['neither poolCount nor targetSize', { schoolSeparation: true }],
-    ['both poolCount and targetSize', { poolCount: 4, targetSize: 6 }],
-  ])('refuses draft_pools with %s, before the tool runs', async (_case, counts) => {
-    const res = await rpc('tools/call', {
-      name: 'draft_pools',
-      arguments: { event: 'fal-2026', tournament: 'longsword-open', ...counts },
-    });
-    const body = (await res.json()) as ToolResultBody;
-    expect(body.result.isError).toBe(true);
-    expect(body.result.content[0].text).toContain('Give poolCount or targetSize, not both.');
-    expect(from).not.toHaveBeenCalled();
-  });
+  // Given both, Generate Pools uses poolCount and ignores the size the draft would show. Neither is
+  // the format's Pool size (ruling 1062.11, `draft-sizes.test.ts`).
+  it.each([['both poolCount and targetSize', { poolCount: 4, targetSize: 6 }]])(
+    'refuses draft_pools with %s, before the tool runs',
+    async (_case, counts) => {
+      const res = await rpc('tools/call', {
+        name: 'draft_pools',
+        arguments: { event: 'fal-2026', tournament: 'longsword-open', ...counts },
+      });
+      const body = (await res.json()) as ToolResultBody;
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toContain('Give poolCount or targetSize, not both.');
+      expect(from).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses a draft_tournament name of spaces, before the tool runs', async () => {
     const res = await rpc('tools/call', {
