@@ -40,6 +40,16 @@ const BASE_READS = [
   'tournaments', // its kind
 ];
 
+/**
+ * What fills the bracket, said after the save (`fillNote`): the base's bouts have no status, so none
+ * is still to fight (`draft-bracket.fill.test.ts` has the other cases).
+ */
+const FILL =
+  'Once applied, the bracket is empty. The last Pool bout has ended already, so it stays empty ' +
+  'until somebody presses "Auto-populate bracket" on the Bracket page of MyClash.';
+/** Its reads: the Pool phases, then the bouts of the last round still to fight. */
+const FILL_READS = ['phases', 'matches'];
+
 function run(over: Partial<DraftBracketArgs> = {}) {
   const h = harness();
   const args = { event: 'fal-2026', tournament: 'longsword-open', qualifyCount: 16, ...over };
@@ -87,11 +97,19 @@ describe('draft_bracket saves one draft', () => {
         auditExtra: { via: 'mcp', clientId: caller.clientId, clientName: 'Claude' },
       },
     );
-    expect(answer).toEqual({ draft: READABLE, ...CONFIRMED, status: 'ready' });
+    expect(answer).toEqual({ draft: READABLE, ...CONFIRMED, status: 'ready', note: FILL });
     expectNoRawIds(answer);
     // This Tournament's bracket of either type only: its Pools and another's bracket are not.
-    expect(selectsFor(h.supabase.from, 'phases')).toEqual(['id']);
-    expect(filtersFor(h.supabase.from, 'phases', 'eq')).toEqual([['tournament_id', TOURNAMENT]]);
+    // Then, for the note, its Pool phases (`poolPhasesOf`, its own tests).
+    expect(selectsFor(h.supabase.from, 'phases')).toEqual([
+      'id',
+      'id, round, drawn_at, config_json',
+    ]);
+    expect(filtersFor(h.supabase.from, 'phases', 'eq')).toEqual([
+      ['tournament_id', TOURNAMENT],
+      ['tournament_id', TOURNAMENT],
+      ['type', 'pool'],
+    ]);
     expect(filtersFor(h.supabase.from, 'phases', 'in')).toEqual([
       ['type', ['single_elim', 'double_elim']],
     ]);
@@ -103,7 +121,7 @@ describe('draft_bracket saves one draft', () => {
     const [, , actions] = createDraftFromAction.mock.calls[0]!;
     expect(actions).toEqual([{ kind: 'generate_bracket', tournamentId: TOURNAMENT }]);
     // The base's reads: no count without a count or a size.
-    expect(queriedTables(h.supabase.from)).toEqual(BASE_READS);
+    expect(queriedTables(h.supabase.from)).toEqual([...BASE_READS, ...FILL_READS]);
   });
 
   it('with a qualify count: the count of the Registrations still in, read once', async () => {
@@ -114,6 +132,7 @@ describe('draft_bracket saves one draft', () => {
       'registrations', // its first page, the format beside it, then the empty page
       'tournaments',
       'registrations',
+      ...FILL_READS,
     ]);
     expect(selectsFor(h.supabase.from, 'registrations')).toEqual(['id', 'id']);
     expect(filtersFor(h.supabase.from, 'registrations', 'eq')).toEqual([
@@ -130,7 +149,7 @@ describe('draft_bracket saves one draft', () => {
   // builder is given it, as Generate gives it the entrants still in.
   it('with a size but no count: the count is read, and the draft is saved', async () => {
     const { h, result } = run({ qualifyCount: undefined, bracketSize: 16 });
-    expect(await result).toEqual({ draft: READABLE, ...CONFIRMED, status: 'ready' });
+    expect(await result).toEqual({ draft: READABLE, ...CONFIRMED, status: 'ready', note: FILL });
     const [, , actions] = createDraftFromAction.mock.calls[0]!;
     expect(actions).toEqual([
       { kind: 'generate_bracket', tournamentId: TOURNAMENT, bracketSize: 16 },
@@ -158,6 +177,7 @@ describe('draft_bracket saves one draft', () => {
       ...CONFIRMED,
       status: 'ready',
       teamsBreakingRules: ['Lyon'],
+      note: FILL,
     });
     expectNoRawIds(answer);
   });

@@ -1,0 +1,118 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { filtersFor, selectsFor, type SupabaseRow } from '../../../common/testing/supabase-chain';
+import { draftBracket } from './draft-bracket';
+import {
+  bout,
+  caller,
+  createDraftFromAction,
+  harness,
+  id,
+  PHASE,
+  resetWorld,
+  savedDraft,
+  TOURNAMENT,
+  world,
+} from './draft-tools.test-helper';
+
+/**
+ * What `draft_bracket`'s note says fills the bracket, and when, for the Tournament as it is now
+ * (`fillNote`). Generate makes the bracket empty. The end of a bout of the last pool round fills it
+ * (`maybePopulateBracket`); a bracket made after that bout stays empty until "Auto-populate bracket".
+ */
+const R2 = id(60);
+const ONE_ROUND = {
+  start: 'pools',
+  poolRounds: 1,
+  cuts: [],
+  ranking: 'last-round',
+  ending: 'single_elim',
+};
+const TWO_ROUNDS = { ...ONE_ROUND, poolRounds: 2, cuts: [{ goOn: 8, by: 'overall' }] };
+const EMPTY = 'Once applied, the bracket is empty.';
+const PRESS = 'somebody presses "Auto-populate bracket" on the Bracket page of MyClash.';
+
+const phase = (phaseId: string, round: number): SupabaseRow => ({
+  id: phaseId,
+  tournament_id: TOURNAMENT,
+  type: 'pool',
+  round,
+  drawn_at: null,
+  config_json: {},
+});
+const fought = (phaseId: string, ...statuses: string[]) =>
+  statuses.map((status, i) => bout({ id: id(500 + i), phase_id: phaseId, status }));
+
+async function noteOf() {
+  const h = harness();
+  const answer = (await draftBracket(
+    { event: 'fal-2026', tournament: 'longsword-open' },
+    caller,
+    h.deps,
+  )) as { note?: string };
+  return { h, note: answer.note };
+}
+
+beforeEach(() => {
+  resetWorld();
+  world.decoys = [];
+  world.formatJson = ONE_ROUND;
+  createDraftFromAction.mockResolvedValue(savedDraft({ readable: [] }));
+});
+
+describe("draft_bracket's note on what fills the bracket", () => {
+  it('a Pool bout still to come: MyClash fills it at its end', async () => {
+    world.phases = [phase(PHASE, 1)];
+    world.matches = fought(PHASE, 'completed', 'scheduled');
+    const { h, note } = await noteOf();
+    expect(note).toBe(`${EMPTY} MyClash fills it by itself at the end of the last Pool bout.`);
+    expect(selectsFor(h.supabase.from, 'matches')).toEqual(['id']);
+    expect(filtersFor(h.supabase.from, 'matches', 'eq')).toEqual([['phase_id', PHASE]]);
+    expect(filtersFor(h.supabase.from, 'matches', 'not')).toEqual([
+      ['status', 'in', '(completed,voided)'],
+    ]);
+  });
+
+  it('every Pool bout ended or voided: the button', async () => {
+    world.phases = [phase(PHASE, 1)];
+    world.matches = fought(PHASE, 'completed', 'voided');
+    expect((await noteOf()).note).toBe(
+      `${EMPTY} The last Pool bout has ended already, so it stays empty until ${PRESS}`,
+    );
+  });
+
+  it('two pool rounds: the bouts of round 2, not those of round 1', async () => {
+    world.formatJson = TWO_ROUNDS;
+    world.phases = [phase(PHASE, 1), phase(R2, 2)];
+    world.matches = [...fought(PHASE, 'scheduled'), ...fought(R2, 'completed')].map((row, i) => ({
+      ...row,
+      id: id(600 + i),
+    }));
+    expect((await noteOf()).note).toBe(
+      `${EMPTY} The last bout of pool round 2 has ended already, so it stays empty until ${PRESS}`,
+    );
+  });
+
+  it('two pool rounds, round 2 not made yet: filled at the end of its last bout', async () => {
+    world.formatJson = TWO_ROUNDS;
+    world.phases = [phase(PHASE, 1)];
+    world.matches = fought(PHASE, 'completed');
+    expect((await noteOf()).note).toBe(
+      `${EMPTY} MyClash fills it by itself at the end of the last bout of pool round 2.`,
+    );
+  });
+
+  it('no Pools in the format: filled from the Registrations by the button', async () => {
+    world.formatJson = { ...ONE_ROUND, start: 'none' };
+    expect((await noteOf()).note).toBe(
+      `${EMPTY} With no Pools, it is filled from the Registrations when ${PRESS.replace(/\.$/, '')}.`,
+    );
+  });
+
+  it('a Swiss phase: at the end of the last Swiss bout, else the button', async () => {
+    world.formatJson = { ...ONE_ROUND, start: 'swiss' };
+    expect((await noteOf()).note).toBe(
+      `${EMPTY} MyClash fills it by itself when the last Swiss bout ends; if the Swiss phase is ` +
+        `over already, it stays empty until ${PRESS}`,
+    );
+  });
+});

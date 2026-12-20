@@ -10,6 +10,8 @@ import { generateBracketSchema } from '../../phases/dto/phases.dto';
 import { buildBracketShape, refuseBracketAboveEntrants } from '../../phases/bracket-shape';
 import { countBracketEntrants } from '../../phases/entrant-reads';
 import { existingPhase } from '../../phases/existing-phase';
+import { phaseOfRound, poolPhasesOf } from '../../phases/pool-phases';
+import { databaseFailed } from '../../../common/database-failed';
 import { assertTeamBracketType } from '../../phases/team-bracket-ranking';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
@@ -119,7 +121,53 @@ export async function draftBracket(
     ...(bracketSize === undefined ? {} : { bracketSize }),
   };
   const saved = await saveDraft(gate, [action], caller, deps);
-  return isRefusal(saved) || !sized.note ? saved : { ...saved, note: sized.note };
+  if (isRefusal(saved)) return saved;
+  const fill = await fillNote(deps, found.tournamentId, format);
+  return { ...saved, note: sized.note ? `${sized.note} ${fill}` : fill };
+}
+
+const PRESS = 'somebody presses "Auto-populate bracket" on the Bracket page of MyClash';
+
+/**
+ * What fills the bracket, and when, for this Tournament now. Generate makes it empty. The end of a
+ * bout of the last pool round, or of a Swiss bout, fills it (`maybePopulateBracket`, by
+ * `populateBracket`) once every bout it seeds from has ended. One made after that bout stays empty
+ * until the button; so does one with no Pools nor Swiss phase, filled from the Registrations.
+ */
+async function fillNote(
+  deps: McpToolDeps,
+  tournamentId: string,
+  format: TournamentFormat,
+): Promise<string> {
+  const empty = 'Once applied, the bracket is empty.';
+  if (format.start === 'none') {
+    return `${empty} With no Pools, it is filled from the Registrations when ${PRESS}.`;
+  }
+  if (format.start !== 'pools') {
+    return (
+      `${empty} MyClash fills it by itself when the last Swiss bout ends; if the Swiss phase ` +
+      `is over already, it stays empty until ${PRESS}.`
+    );
+  }
+  const last = format.poolRounds === 1 ? 'Pool bout' : `bout of pool round ${format.poolRounds}`;
+  if (await boutsLeft(deps, tournamentId, format.poolRounds)) {
+    return `${empty} MyClash fills it by itself at the end of the last ${last}.`;
+  }
+  return `${empty} The last ${last} has ended already, so it stays empty until ${PRESS}.`;
+}
+
+/** Whether the last pool round has a bout to end: it is not made yet, or a bout is not over. */
+async function boutsLeft(deps: McpToolDeps, tournamentId: string, round: 1 | 2 | 3) {
+  const db = deps.supabase.service;
+  const phase = phaseOfRound(await poolPhasesOf(db, tournamentId), round);
+  if (!phase) return true;
+  const { count, error } = await db
+    .from('matches')
+    .select('id', { count: 'exact', head: true })
+    .eq('phase_id', phase.id)
+    .not('status', 'in', '(completed,voided)');
+  if (error) throw databaseFailed('the read of matches', error);
+  return (count ?? 0) > 0;
 }
 
 /** The count and the size a draft sends: what Claude gave, else the format's (`formatSize`). */
@@ -197,6 +245,10 @@ export function registerDraftBracket(
         'bracket of that size with byes; double elimination, that size when MyClash can build it ' +
         'for those still in. A size of the format that does not fit is left out, and `note` says ' +
         'why; then, as with no size in the format, every fighter still in goes through. ' +
+        'Refuses a bracket the format has not. Its `note` also says what fills the bracket, which ' +
+        'is made empty, and when: MyClash by itself at the end of the last Pool or Swiss bout, or ' +
+        'the "Auto-populate bracket" button on the Bracket page when that bout has ended already ' +
+        'or the Tournament has no Pools. ' +
         'A team Tournament takes single_elim only. ' +
         'Refuses a Tournament that already has a bracket. ' +
         'Refuses a `qualifyCount` above the fighters or teams still in, and a `bracketSize` ' +

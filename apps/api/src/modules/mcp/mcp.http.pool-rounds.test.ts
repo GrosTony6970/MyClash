@@ -56,6 +56,15 @@ describe('the pool round drafts over HTTP', () => {
       };
     };
     const tool = (name: string) => body.result.tools.find((t) => t.name === name)!;
+    // Since S7 a tool prepares and draws the later rounds: no description says that none does.
+    expect(body.result.tools.filter((t) => /no tool/i.test(t.description))).toEqual([]);
+    expect(tool('draft_pools').description).toContain(
+      'with draft_pool_round_prepare and draft_pool_round_draw',
+    );
+    expect(tool('draft_bracket').description).toContain('what fills the bracket');
+    expect(tool('draft_match_schedule').description).toContain(
+      'A bout of a pool round prepared and not drawn yet, with nobody in it, is placed too',
+    );
     const prepare = tool('draft_pool_round_prepare');
     expect(Object.keys(prepare.inputSchema.properties ?? {}).sort()).toEqual([
       'event',

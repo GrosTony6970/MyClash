@@ -26,12 +26,15 @@ function run(over: Partial<DraftPoolsArgs> = {}) {
 beforeEach(() => resetWorld());
 
 describe('draft_pools saves one draft', () => {
-  it("of pool round 1, and says the later rounds are the organiser's to draw (S2 part 2)", async () => {
+  it('of pool round 1, and names the two drafts of the later rounds (S7)', async () => {
     world.formatJson = { poolRounds: 2, cuts: [{ goOn: 8, by: 'overall' }], ranking: 'last-round' };
     const answer = await run().result;
     expect(answer).toMatchObject({
       status: 'ready',
-      note: expect.stringContaining('This draft makes pool round 1.'),
+      note:
+        'This draft makes pool round 1. The format has later pool rounds: prepare each with ' +
+        'draft_pool_round_prepare, even before the round before ends, and draw it with ' +
+        'draft_pool_round_draw once that round is over; or do both on the Pools page of MyClash.',
     });
   });
 

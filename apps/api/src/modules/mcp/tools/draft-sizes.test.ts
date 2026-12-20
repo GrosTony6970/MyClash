@@ -74,18 +74,19 @@ describe("draft_bracket with neither a count nor a size: the format's bracket si
     world.registrations = registrationsOf(count);
     const answer = await bracket().result;
     expect(saved()).toEqual({ kind: 'generate_bracket', tournamentId: TOURNAMENT, ...size });
-    expect(answer).not.toHaveProperty('note');
+    expect((answer as { note: string }).note).not.toContain('left out');
   });
 
   it('single elimination, six still in: left out, as two byes would meet, and the note says why', async () => {
     world.registrations = registrationsOf(6);
     const answer = await bracket().result;
     expect(saved()).toEqual({ kind: 'generate_bracket', tournamentId: TOURNAMENT });
-    expect(answer).toMatchObject({
-      note:
-        "The format's bracket size of 16 is left out: with 6 still in, two byes would meet in its " +
-        'first round. The bracket is made for the 6 still in.',
-    });
+    expect((answer as { note: string }).note).toMatch(
+      new RegExp(
+        "^The format's bracket size of 16 is left out: with 6 still in, two byes would meet in its " +
+          'first round\\. The bracket is made for the 6 still in\\. Once applied',
+      ),
+    );
     expectNoRawIds(answer);
   });
 
@@ -102,11 +103,12 @@ describe("draft_bracket with neither a count nor a size: the format's bracket si
     const answer = await bracket().result;
     expect(saved()).toEqual({ kind: 'generate_bracket', tournamentId: TOURNAMENT });
     expect(answer).toMatchObject({
-      note:
+      note: expect.stringContaining(
         "The format's bracket size of 8 is left out: MyClash cannot build it for them (bracketSize " +
-        '(8) must be <= fighterCount (6) — double elimination requires a full bracket, because byes ' +
-        'in the winners bracket leave the losers bracket unfillable). The bracket is made for the 6 ' +
-        'still in.',
+          '(8) must be <= fighterCount (6) — double elimination requires a full bracket, because byes ' +
+          'in the winners bracket leave the losers bracket unfillable). The bracket is made for the 6 ' +
+          'still in.',
+      ),
     });
   });
 

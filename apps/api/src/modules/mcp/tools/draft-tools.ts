@@ -98,11 +98,15 @@ export async function draftPools(
     ...(args.teamSpread === undefined ? {} : { teamSpread: args.teamSpread }),
   };
   const saved = await saveDraft(gate, [action], caller, deps);
-  // Generate Pools makes round 1 (S2 part 2): the later rounds are the organiser's to draw.
+  // Generate Pools makes round 1 (S2 part 2): the later rounds have their own two drafts (S7).
   if (isRefusal(saved) || format.poolRounds === 1) return saved;
   return {
     ...saved,
-    note: `This draft makes pool round 1. The format has later pool rounds: the organiser prepares and draws them on the Pools page; no tool does.${levelsNote(format)}`,
+    note:
+      'This draft makes pool round 1. The format has later pool rounds: prepare each with ' +
+      'draft_pool_round_prepare, even before the round before ends, and draw it with ' +
+      'draft_pool_round_draw once that round is over; or do both on the Pools page of MyClash.' +
+      levelsNote(format),
   };
 }
 
@@ -141,9 +145,10 @@ export function registerDraftTools(server: McpServer, caller: McpCaller, deps: M
         '`schoolSeparation` keeps clubs apart, `skillBalance` spreads the ratings. A team ' +
         'Tournament instead needs `teamSpread`: seed, rating (the average rating of its named ' +
         'seat-holders) or random, and takes neither of those two. ' +
-        'Refuses a Tournament that already has Pools. It makes pool round 1: a Tournament of ' +
-        'two or three pool rounds prepares and draws the later ones on its Pools page, and no ' +
-        'tool does; the answer says so in `note`.' +
+        'Refuses a Tournament that already has Pools, and one whose format has none. It makes ' +
+        'pool round 1: a Tournament of two or three pool rounds prepares and draws the later ' +
+        'ones with draft_pool_round_prepare and draft_pool_round_draw, or on its Pools page; the ' +
+        'answer says so in `note`.' +
         TEAM_RULES_NEXT +
         DRAFT_NEXT,
       inputSchema: poolsInput,

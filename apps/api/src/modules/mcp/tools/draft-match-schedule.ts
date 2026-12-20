@@ -166,7 +166,9 @@ export function registerDraftMatchSchedule(
         'Tournament slug (`tournament`) and `placements`, 1 to 50, each a Match by its round ' +
         'code (`match`, as LSW-P2-M04), a piste by its name (`piste`) and a `start` on the ' +
         "Event's own clock as YYYY-MM-DD HH:MM (never UTC). One draft holds them all. Refuses a " +
-        'piste that another bout holds at that time, in the draft or in the schedule.' +
+        'piste that another bout holds at that time, in the draft or in the schedule. A bout of a ' +
+        'pool round prepared and not drawn yet, with nobody in it, is placed too: find_matches ' +
+        "with the Pool's name in `pool` gives its codes (50 unless you set its `limit`, up to 200)." +
         DRAFT_NEXT,
       inputSchema: {
         event: slug,
