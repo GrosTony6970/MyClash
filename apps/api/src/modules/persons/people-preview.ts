@@ -19,7 +19,7 @@ import { listSkipReason, type PersonToAdd } from './roster-rows';
 
 /**
  * A person who would be added. `sameName`: somebody of the Event, or earlier in the list, has the
- * same name (`identity/same-name.ts`: any order, case or accents), and the skip rule did not call
+ * same name (`identity/same-name.ts`, in any order, case or accents), and the skip rule did not call
  * them one person. They may still be: an address beside none, or two addresses, proves nothing.
  */
 export type PersonPreviewed = PersonToAdd & { sameName?: true };
