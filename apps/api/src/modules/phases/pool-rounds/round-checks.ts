@@ -11,8 +11,9 @@ import { roundPoolsOf, type StandingPool } from './pool-round-writes';
 
 /**
  * What the owners of a pool round answer before they write (slice S7, ruling 1062):
- * `PrepareRoundService.checkPrepare` and `DrawRoundService.checkDraw`. A check runs the write's own plan and sends nothing, so the
- * words an organiser says yes to and what the write does cannot disagree.
+ * `PrepareRoundService.checkPrepare` and `DrawRoundService.checkDraw`. A check runs the write's own
+ * plan and sends nothing, so the words an organiser says yes to and what the write does cannot
+ * disagree.
  */
 
 /**
@@ -43,8 +44,8 @@ export interface RoundLosses {
    */
   poolsGone: GonePool[];
   /**
-   * The referee duties that stand on the Pools and the bouts that go, and go with them (0179). One on a
-   * bout that stays, or whose names a new draw changes, moves with it: not counted.
+   * The referee duties that stand on the Pools and the bouts that go, and go with them (0179). One
+   * on a bout that stays, or whose names a new draw changes, moves with it: not counted.
    */
   dutiesGone: number;
   /** The bouts the write adds: none has a time or a piste. All of them when nothing is prepared. */

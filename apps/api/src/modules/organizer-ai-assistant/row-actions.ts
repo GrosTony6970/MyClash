@@ -3,8 +3,9 @@
  * venues (slice S4; rulings 1049, 1050, 1057), its Tournaments (slice S5; rulings 1058, 1059.3) and
  * its people and their Registrations (slice S6; ruling 1061), and a Tournament's later pool rounds
  * (slice S7; ruling 1062). Most name the row they change; `create_lices` and `add_people` hold a list
- * of new ones, `register` a list of people to enter and `unregister` one of people to take out. Each draft holds one action (`ONE_EVENT_ACTION`), of one
- * kind and its own draft type, so a draft never supersedes another kind's. The Event's own kinds
+ * of new ones, `register` a list of people to enter and `unregister` one of people to take out.
+ * Each draft holds one action (`ONE_EVENT_ACTION`), of one kind and its own draft type, so a draft
+ * never supersedes another kind's. The Event's own kinds
  * (`event-actions.ts`, slice S3) change the Event itself and stay apart.
  *
  * Every check of these kinds lives in its kind's entry of `ROW_KINDS`, one file per kind family

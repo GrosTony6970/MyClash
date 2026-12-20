@@ -14,7 +14,8 @@
  * bouts to discard is ever sent, whatever the action holds (`requestOf`), and the save refuses one.
  *
  * Accepted: a result corrected in the milliseconds between Apply's last check and the write draws the new
- * field, as on the Pools page.
+ * field, as on the Pools page. So does a colleague who prepares the round again in that window: the draw
+ * fills its Pools as they are then.
  */
 import type { ReadableDraftAction } from '@myclash/types';
 import type { PoolRound } from '@myclash/types/tournament-format';

@@ -2371,6 +2371,9 @@ export const organizer = {
       roundPoolsGone: "Ces poules disparaissent, sous leurs noms d'aujourd'hui : {pools}",
       roundPlacedGoneOne: '1 combat qui a un horaire ou une piste disparaît',
       roundPlacedGone: '{count} combats qui ont un horaire ou une piste disparaissent',
+      roundDutiesGoneOne: "1 affectation d'arbitre disparaît avec une poule ou un combat supprimé",
+      roundDutiesGone:
+        "{count} affectations d'arbitre disparaissent avec les poules et les combats supprimés",
       roundNoTimes: "Aucun combat n'a encore d'horaire ni de piste",
       roundNewBoutsOne: "1 combat est nouveau et n'a ni horaire ni piste",
       roundNewBouts: "{count} combats sont nouveaux et n'ont ni horaire ni piste",
@@ -2394,16 +2397,18 @@ export const organizer = {
         "La place de chacun dans les poules est tirée à l'application du brouillon",
       roundSeatsLost: 'Les places changées à la main depuis le dernier tirage sont perdues',
       roundTold:
-        'Chaque combattant encore en lice qui a un compte reçoit un message : sa poule, ou son classement',
+        'Chaque combattant du tour {before} encore en lice qui a un compte reçoit un message : sa poule, ou son classement',
       roundToldTeams:
-        "Chaque membre d'une équipe encore en lice qui a un compte reçoit un message : sa poule, ou son classement",
+        "Chaque membre d'une équipe du tour {before} encore en lice qui a un compte reçoit un message : sa poule, ou son classement",
       roundToldAgain:
         'Seuls les combattants déplacés par ce tirage reçoivent un message, quand ils ont un compte',
       roundToldAgainTeams:
         'Seuls les membres des équipes déplacées par ce tirage reçoivent un message, quand ils ont un compte',
-      roundToldNobody: "Personne ne reçoit de message : le tournoi n'est pas public",
+      roundToldNobody: "Aucun combattant ne reçoit de message : le tournoi n'est pas public",
+      roundToldNobodyTeams:
+        "Aucun membre d'une équipe ne reçoit de message : le tournoi n'est pas public",
       roundReferees:
-        "Si une personne qui combat maintenant devait arbitrer à ce moment-là, MyClash lui retire cet arbitrage en quelques secondes, met à sa place le meilleur arbitre libre, ou personne s'il n'y en a pas, et prévient les administrateurs de l'événement. Pour un combat qui n'a pas encore d'horaire, un tel conflit s'affiche seulement en rouge sur la page Arbitres.",
+        "Si une personne qui combat maintenant devait arbitrer à ce moment-là, MyClash lui retire cet arbitrage en quelques secondes, met à sa place le meilleur arbitre libre, ou personne s'il n'y en a pas, et prévient les administrateurs de l'événement. Pour un combat qui n'a pas encore d'horaire, un tel conflit s'affiche seulement en rouge sur la page Arbitres. Un arbitrage déjà commencé reste tel quel, et les administrateurs sont prévenus.",
       skippedRepeated: 'Plusieurs fois dans la liste : {names}',
       skippedRegistered: 'Inscription déjà faite : {names}',
       skippedCheckedIn: 'Présence déjà pointée : {names}',

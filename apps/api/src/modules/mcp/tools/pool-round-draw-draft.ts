@@ -124,7 +124,8 @@ function requestOf(
 const REFEREES =
   'If somebody who now fights was to referee at that time, MyClash takes them off that duty within ' +
   "seconds, puts the best free referee in, or nobody when none is free, and tells the Event's admins. " +
-  'For a bout that has no time yet, such a clash only shows in red on the Referees page.';
+  'For a bout that has no time yet, such a clash only shows in red on the Referees page. A duty that ' +
+  'has already started stays as it is, and the admins are told.';
 
 /** Asks the owner, with the names given for the ties: its answer and the whole request, or why not. */
 async function checked(
@@ -199,14 +200,18 @@ const DESCRIPTION =
   'anew. Refused once a bout of the round has started, ended or been forfeited. Tell the person who ' +
   'goes on, in order (`goOn`, and `goOnLower` into the Lower level; one alone there has no Pool and ' +
   'no bout; somebody given with a `club`, null for no club, shares their name with another: say it), ' +
-  'the Pools by `name` with `size` (seats) and `tier`, and how they are made. Then, each only when it ' +
+  'the Pools by `name` with `size` (seats) and `tier`, and how they are made. Somebody there with no ' +
+  '`name`, two entries alike, or a Pool with no `name`: MyClash cannot show them or tell them apart ' +
+  'here; say so, and tell the person to look on the Pools page. Then, each only when it ' +
   'is so: `prepared` false: no bout has a time or a piste yet; the Pools that go (`poolsGone`, by ' +
   'the name and level they have today: a Pool that stays may take that name); the bouts that go and ' +
-  'had a time or a piste (`placedBoutsGone`); the new bouts, which have none ' +
+  'had a time or a piste (`placedBoutsGone`); the referee duties that go with those Pools and bouts ' +
+  '(`dutiesGone`); the new bouts, which have none ' +
   '(`newBoutsWithoutTime`); `renumbers`: the round after it is prepared, and its Pools take new ' +
-  'numbers; `again`: seats changed by hand since the last draw are lost; `told`: each Fighter still ' +
-  'in (each member of a team) who has an account gets a message, their Pool or their place, and on a ' +
-  'draw again only those it moves; `told` false: nobody does, the Tournament is not public; and the ' +
+  'numbers; `again`: seats changed by hand since the last draw are lost; `told`: each Fighter of the ' +
+  'round before who is still in (each member of such a team) and has an account gets a message, their ' +
+  'Pool or their place, and on a draw again only those it moves; `told` false: no Fighter does (no ' +
+  'member of a team), the Tournament is not public; and the ' +
   '`note` on the referees. Who sits in which Pool is drawn at the yes: then read the Pools with ' +
   'tournament_standings (`round`), and tell the person to look at the referees in MyClash.';
 

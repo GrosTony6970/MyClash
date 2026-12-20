@@ -135,12 +135,18 @@ const levelWords = (into: PoolTier, levels: boolean): string =>
 const whoIsLevel = ({ teams }: RoundKind) =>
   `${teams ? 'Teams' : 'Fighters'} are level for the last places`;
 
+/** Every name answered a tie of a part before: the next call must hold them all again. */
+const giveAgain = ({ levels }: RoundKind): string =>
+  levels
+    ? 'Give again the names you gave before, too, in `goesOn` and in `goesOnLower`.'
+    : 'Give again the names you gave before, too.';
+
 /** The refusal of a part whose ties are not answered: who is level where, and whom to ask. */
 function unanswered(
   ties: readonly TieWords[],
   level: readonly Level[][],
   { missing, faults }: ReturnType<typeof readNames>,
-  list: AskedList,
+  given: boolean,
   round: RoundKind,
 ): McpRefusal {
   const { into } = ties[0]!;
@@ -153,8 +159,9 @@ function unanswered(
     refusal: [
       `${whoIsLevel(round)}${levelWords(into, round.levels)}: ${lines.join('; ')}.`,
       `Ask the person who goes on: never choose yourself, nor go by the order of these names. Then call ` +
-        `again with \`${LIST[into]}\`, the names that take the places.`,
-      ...(list.used.size > 0 ? ['Give again the names you gave before, too.'] : []),
+        `again with \`${LIST[into]}\`, one entry for each who takes a place: the \`name\` alone, and the ` +
+        'club shown beside it, if any, in `club`.',
+      ...(given ? [giveAgain(round)] : []),
       ...(missing.length > 0 ? [`Not level there: ${missing.join(', ')}.`] : []),
       ...faults,
     ].join(' '),
@@ -164,9 +171,11 @@ function unanswered(
 /** The pick that answers every tie of a part, or the refusal that asks for it. */
 function answerTies(
   ties: readonly TieWords[],
-  list: AskedList,
+  lists: Readonly<Record<PoolTier, AskedList>>,
   round: RoundKind,
 ): string[] | McpRefusal {
+  const list = lists[ties[0]!.into];
+  const given = lists.upper.used.size + lists.lower.used.size > 0;
   const level = levelIn(ties, round.teams);
   if (!level) {
     return {
@@ -179,7 +188,7 @@ function answerTies(
   const answered = ties.every(
     ({ places }, i) => level[i]!.filter(({ id }) => read.picked.has(id)).length === places,
   );
-  if (!answered || read.faults.length > 0) return unanswered(ties, level, read, list, round);
+  if (!answered || read.faults.length > 0) return unanswered(ties, level, read, given, round);
   for (const index of read.used) list.used.add(index);
   // In the ties' order, whatever the order of the list.
   return level.flat().flatMap(({ id }) => (read.picked.has(id) ? [id] : []));
@@ -227,8 +236,8 @@ export async function checkWithPicks<Check>(
       // A part answered already asked again: the owner does not take its pick, so never ask for ever.
       if (!ties || ties[0]!.part < picks.length) throw error;
     }
-    const { part, into } = ties[0]!;
-    const answer = answerTies(ties, lists[into], round);
+    const { part } = ties[0]!;
+    const answer = answerTies(ties, lists, round);
     if (!Array.isArray(answer)) return answer;
     picks = [...Array.from({ length: part }, (_, i) => picks[i] ?? []), answer];
   }

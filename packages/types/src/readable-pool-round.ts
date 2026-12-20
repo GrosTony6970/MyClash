@@ -30,6 +30,8 @@ export interface ReadablePoolRound {
   poolsGone: Array<{ name?: string; tier: PoolTier | null }>;
   /** The bouts that go and had a time or a piste. */
   placedBoutsGone: number;
+  /** The referee duties that go with the Pools and bouts that go. */
+  dutiesGone: number;
   /** The bouts it adds: none has a time or a piste. Every bout, when the round was not prepared. */
   newBoutsWithoutTime: number;
   /** The round after it is prepared, and its Pools take new numbers. */

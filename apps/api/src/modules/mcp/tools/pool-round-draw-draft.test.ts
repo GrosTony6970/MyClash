@@ -158,7 +158,9 @@ describe('draft_pool_round_draw saves one draft', () => {
       draft: readable,
       status: 'ready',
       ...CONFIRMED,
-      note: expect.stringContaining('MyClash takes them off that duty within seconds'),
+      note: expect.stringMatching(
+        /off that duty within seconds.* A duty that has already started stays as it is, and the admins are told\.$/,
+      ),
     });
     expectNoRawIds(answer);
     expect(sealedIn(answer)).toMatchObject({ eventId: EVENT });

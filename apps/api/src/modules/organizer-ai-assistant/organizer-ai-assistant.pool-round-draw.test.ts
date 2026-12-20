@@ -136,6 +136,7 @@ describe('the save of a drawn pool round', () => {
         pools: CHECK.pools,
         poolsGone: [{ name: 'Pool 6', tier: 'lower' }],
         placedBoutsGone: 6,
+        dutiesGone: 2,
         newBoutsWithoutTime: 1,
         renumbers: false,
       },

@@ -2375,6 +2375,8 @@ export const organizer = {
       roundPoolsGone: 'These Pools go, by the names they have today: {pools}',
       roundPlacedGoneOne: '1 bout that has a time or a piste goes',
       roundPlacedGone: '{count} bouts that have a time or a piste go',
+      roundDutiesGoneOne: '1 referee duty goes with a Pool or a bout that goes',
+      roundDutiesGone: '{count} referee duties go with the Pools and bouts that go',
       roundNoTimes: 'No bout has a time or a piste yet',
       roundNewBoutsOne: '1 bout is new and has no time and no piste',
       roundNewBouts: '{count} bouts are new and have no time and no piste',
@@ -2396,15 +2398,16 @@ export const organizer = {
       roundWhoSitsWhere: 'Who sits in which Pool is drawn when this is applied',
       roundSeatsLost: 'Seats changed by hand since the last draw are lost',
       roundTold:
-        'Each Fighter still in who has an account gets a message: their Pool, or their place',
+        'Each Fighter of round {before} still in who has an account gets a message: their Pool, or their place',
       roundToldTeams:
-        'Each member of a team still in who has an account gets a message: their Pool, or their place',
+        'Each member of a team of round {before} still in who has an account gets a message: their Pool, or their place',
       roundToldAgain: 'Only the Fighters this moves get a message, when they have an account',
       roundToldAgainTeams:
         'Only the members of the teams this moves get a message, when they have an account',
-      roundToldNobody: 'Nobody gets a message: the Tournament is not public',
+      roundToldNobody: 'No Fighter gets a message: the Tournament is not public',
+      roundToldNobodyTeams: 'No member of a team gets a message: the Tournament is not public',
       roundReferees:
-        "If somebody who now fights was to referee at that time, MyClash takes them off that duty within seconds, puts the best free referee in, or nobody when none is free, and tells the Event's admins. For a bout that has no time yet, such a clash only shows in red on the Referees page.",
+        "If somebody who now fights was to referee at that time, MyClash takes them off that duty within seconds, puts the best free referee in, or nobody when none is free, and tells the Event's admins. For a bout that has no time yet, such a clash only shows in red on the Referees page. A duty that has already started stays as it is, and the admins are told.",
       skippedRepeated: 'Given more than once in the list: {names}',
       skippedRegistered: 'Registered already: {names}',
       skippedCheckedIn: 'Checked in already: {names}',

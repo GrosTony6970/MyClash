@@ -34,7 +34,13 @@ const pool = (number: number, size: number, tier: 'upper' | 'lower' | null = nul
   size,
   tier,
 });
-const NO_LOSS = { poolsGone: [], placedBoutsGone: 0, newBoutsWithoutTime: 0, renumbers: false };
+const NO_LOSS = {
+  poolsGone: [],
+  placedBoutsGone: 0,
+  dutiesGone: 0,
+  newBoutsWithoutTime: 0,
+  renumbers: false,
+};
 
 describe('the words of a pool round prepared', () => {
   const FIRST: Prepare = {
@@ -131,6 +137,24 @@ describe('the words of a pool round prepared', () => {
     ]);
   });
 
+  it('the referee duties that go, after the bouts that go, in the singular too', () => {
+    const duties = (dutiesGone: number, locale: Locale) =>
+      linesOf(locale, { ...AGAIN, dutiesGone }).filter((line) => /referee|arbitre/.test(line));
+    expect(duties(3, 'en')).toEqual(['3 referee duties go with the Pools and bouts that go']);
+    expect(duties(1, 'en')).toEqual(['1 referee duty goes with a Pool or a bout that goes']);
+    expect(duties(3, 'fr')).toEqual([
+      "3 affectations d'arbitre disparaissent avec les poules et les combats supprimés",
+    ]);
+    expect(duties(1, 'fr')).toEqual([
+      "1 affectation d'arbitre disparaît avec une poule ou un combat supprimé",
+    ]);
+    expect(duties(0, 'en')).toEqual([]);
+    const lines = linesOf('en', { ...AGAIN, dutiesGone: 3 });
+    expect(lines.indexOf('3 referee duties go with the Pools and bouts that go')).toBe(
+      lines.indexOf('6 bouts that have a time or a piste go') + 1,
+    );
+  });
+
   it('on a round prepared already that loses nothing: no line of a loss', () => {
     const same: Prepare = { ...FIRST, ...NO_LOSS, preparedPools: 2 };
     expect(linesOf('en', same)).toHaveLength(3);
@@ -187,7 +211,7 @@ describe('the words of a pool round drawn', () => {
       'Clubs are kept apart, as far as it can be done',
       'Who sits in which Pool is drawn when this is applied',
       'No bout has a time or a piste yet',
-      'Each Fighter still in who has an account gets a message: their Pool, or their place',
+      'Each Fighter of round 1 still in who has an account gets a message: their Pool, or their place',
     ]);
     expect(linesOf('fr', FIRST)).toEqual([
       'Tirer le tour 2 de Longsword Open : 3 combattants passent, en 1 poule',
@@ -198,7 +222,7 @@ describe('the words of a pool round drawn', () => {
       'Les clubs sont séparés, autant que possible',
       "La place de chacun dans les poules est tirée à l'application du brouillon",
       "Aucun combat n'a encore d'horaire ni de piste",
-      'Chaque combattant encore en lice qui a un compte reçoit un message : sa poule, ou son classement',
+      'Chaque combattant du tour 1 encore en lice qui a un compte reçoit un message : sa poule, ou son classement',
     ]);
   });
 
@@ -215,7 +239,7 @@ describe('the words of a pool round drawn', () => {
       '4 bouts that have a time or a piste go',
       'Seats changed by hand since the last draw are lost',
       'Only the Fighters this moves get a message, when they have an account',
-      "If somebody who now fights was to referee at that time, MyClash takes them off that duty within seconds, puts the best free referee in, or nobody when none is free, and tells the Event's admins. For a bout that has no time yet, such a clash only shows in red on the Referees page.",
+      "If somebody who now fights was to referee at that time, MyClash takes them off that duty within seconds, puts the best free referee in, or nobody when none is free, and tells the Event's admins. For a bout that has no time yet, such a clash only shows in red on the Referees page. A duty that has already started stays as it is, and the admins are told.",
     ]);
     expect(linesOf('fr', AGAIN)).toEqual([
       'Tirer à nouveau le tour 2 de Longsword Open : 5 combattants passent, en 2 poules',
@@ -229,7 +253,7 @@ describe('the words of a pool round drawn', () => {
       '4 combats qui ont un horaire ou une piste disparaissent',
       'Les places changées à la main depuis le dernier tirage sont perdues',
       'Seuls les combattants déplacés par ce tirage reçoivent un message, quand ils ont un compte',
-      "Si une personne qui combat maintenant devait arbitrer à ce moment-là, MyClash lui retire cet arbitrage en quelques secondes, met à sa place le meilleur arbitre libre, ou personne s'il n'y en a pas, et prévient les administrateurs de l'événement. Pour un combat qui n'a pas encore d'horaire, un tel conflit s'affiche seulement en rouge sur la page Arbitres.",
+      "Si une personne qui combat maintenant devait arbitrer à ce moment-là, MyClash lui retire cet arbitrage en quelques secondes, met à sa place le meilleur arbitre libre, ou personne s'il n'y en a pas, et prévient les administrateurs de l'événement. Pour un combat qui n'a pas encore d'horaire, un tel conflit s'affiche seulement en rouge sur la page Arbitres. Un arbitrage déjà commencé reste tel quel, et les administrateurs sont prévenus.",
     ]);
   });
 
@@ -261,22 +285,28 @@ describe('the words of a pool round drawn', () => {
       'Teams that already met are kept apart, as far as it can be done',
       'Who sits in which Pool is drawn when this is applied',
       'No bout has a time or a piste yet',
-      'Each member of a team still in who has an account gets a message: their Pool, or their place',
+      'Each member of a team of round 1 still in who has an account gets a message: their Pool, or their place',
     ]);
     expect(linesOf('fr', teams).filter((line) => /équipe/i.test(line))).toEqual([
       'Tirer le tour 2 de Longsword Open : 2 équipes passent, en 1 poule',
       "Passent, dans l'ordre du classement : Les Épées, une équipe dont le nom ne peut pas être affiché",
       'Les équipes qui se sont déjà affrontées sont séparées, autant que possible',
-      "Chaque membre d'une équipe encore en lice qui a un compte reçoit un message : sa poule, ou son classement",
+      "Chaque membre d'une équipe du tour 1 encore en lice qui a un compte reçoit un message : sa poule, ou son classement",
     ]);
     expect(linesOf('en', { ...teams, again: true }).at(-1)).toBe(
       'Only the members of the teams this moves get a message, when they have an account',
     );
     expect(linesOf('en', { ...teams, told: false }).at(-1)).toBe(
-      'Nobody gets a message: the Tournament is not public',
+      'No member of a team gets a message: the Tournament is not public',
     );
     expect(linesOf('fr', { ...teams, told: false }).at(-1)).toBe(
-      "Personne ne reçoit de message : le tournoi n'est pas public",
+      "Aucun membre d'une équipe ne reçoit de message : le tournoi n'est pas public",
+    );
+    expect(linesOf('en', { ...FIRST, told: false }).at(-1)).toBe(
+      'No Fighter gets a message: the Tournament is not public',
+    );
+    expect(linesOf('fr', { ...FIRST, told: false }).at(-1)).toBe(
+      "Aucun combattant ne reçoit de message : le tournoi n'est pas public",
     );
   });
 });

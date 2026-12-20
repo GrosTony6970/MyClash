@@ -204,6 +204,7 @@ export function readableRound(action: RoundAction): ReadablePoolRound {
     pools: action.pools.map(named),
     poolsGone: action.poolsGone.map(named),
     placedBoutsGone: action.placedBoutsGone,
+    dutiesGone: action.dutiesGone,
     newBoutsWithoutTime: action.newBoutsWithoutTime,
     renumbers: action.renumbers,
   };

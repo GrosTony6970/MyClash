@@ -45,7 +45,10 @@ export interface DraftAnswer {
    * could not check them. Absent for a Tournament with no team rule (Call 44). It blocks nothing.
    */
   teamsBreakingRules?: string[] | null;
-  /** What the draft leaves to the organiser: a Pools draft of a format of several pool rounds. */
+  /**
+   * What Claude tells the person beside the draft: what a Pools draft of a format of several pool rounds
+   * leaves to the organiser, or what MyClash does with the referees after a draw of a later round.
+   */
   note?: string;
 }
 

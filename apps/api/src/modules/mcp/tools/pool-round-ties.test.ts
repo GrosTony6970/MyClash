@@ -74,7 +74,7 @@ describe('a tie', () => {
     expect(await refused(owner([tie({}, LEA, TOM)]), {})).toBe(
       'Fighters are level for the last places: 1 place for Léa Roux, Tom Berger. Ask the person who ' +
         'goes on: never choose yourself, nor go by the order of these names. Then call again with ' +
-        '`goesOn`, the names that take the places.',
+        '`goesOn`, one entry for each who takes a place: the `name` alone, and the club shown beside it, if any, in `club`.',
     );
   });
 
@@ -193,7 +193,7 @@ describe('ties line by line', () => {
     expect(await refused(owner(...parts), { goesOn: names('Léa Roux') })).toBe(
       'Fighters are level for the last places: 1 place for Ana Costa, Jean Martin (Lyon AMHE). Ask ' +
         'the person who goes on: never choose yourself, nor go by the order of these names. Then call again with ' +
-        '`goesOn`, the names that take the places. Give again the names you gave before, too.',
+        '`goesOn`, one entry for each who takes a place: the `name` alone, and the club shown beside it, if any, in `club`. Give again the names you gave before, too.',
     );
     const goesOn = names('Ana Costa', 'Léa Roux');
     expect(await run(owner(...parts), { goesOn })).toMatchObject({
@@ -212,6 +212,12 @@ describe('ties line by line', () => {
     const words = await refused(owner(...parts), { goesOn: names('Tom Berger') }, { levels: true });
     expect(words).toContain('1 place for Léa Roux, Ana Costa');
     expect(words).not.toContain('Not level there');
+    // Tom answered the Upper tie: without him again, the Upper tie would be asked once more.
+    expect(words).toContain(
+      'Then call again with `goesOnLower`, one entry for each who takes a place: the `name` alone, ' +
+        'and the club shown beside it, if any, in `club`. Give again the names you gave before, ' +
+        'too, in `goesOn` and in `goesOnLower`.',
+    );
   });
 
   it('a list for a level with no tie refuses', async () => {

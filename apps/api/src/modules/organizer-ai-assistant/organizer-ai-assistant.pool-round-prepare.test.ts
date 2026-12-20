@@ -109,6 +109,7 @@ describe('the save of a prepared pool round', () => {
         pools: CHECK.targets,
         poolsGone: [{ name: 'Pool 7', tier: 'upper' }],
         placedBoutsGone: 6,
+        dutiesGone: 4,
         newBoutsWithoutTime: 3,
         renumbers: true,
       },

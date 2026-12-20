@@ -72,7 +72,7 @@ function goneLine(gone: ReadablePoolRound['poolsGone'], t: Translator): string[]
 
 /** What the write costs, each said only when there is some. `prepared`: the round has its Pools. */
 function lossLines(action: ReadablePoolRound, prepared: boolean, t: Translator): string[] {
-  const { placedBoutsGone, newBoutsWithoutTime } = action;
+  const { placedBoutsGone, dutiesGone, newBoutsWithoutTime } = action;
   const some = (count: number, words: { one: string; many: string }) =>
     count === 0 ? [] : [counted(count, t, words)];
   return [
@@ -80,6 +80,10 @@ function lossLines(action: ReadablePoolRound, prepared: boolean, t: Translator):
     ...some(placedBoutsGone, {
       one: 'organizer.aiAssistant.readable.roundPlacedGoneOne',
       many: 'organizer.aiAssistant.readable.roundPlacedGone',
+    }),
+    ...some(dutiesGone, {
+      one: 'organizer.aiAssistant.readable.roundDutiesGoneOne',
+      many: 'organizer.aiAssistant.readable.roundDutiesGone',
     }),
     ...(prepared
       ? some(newBoutsWithoutTime, {
@@ -168,17 +172,24 @@ function howLines({ how, keepMetApart, keepClubsApart, teams }: DrawRound, t: Tr
   ];
 }
 
-/** Who gets a message at the draw; on a draw again, only those it moves. */
-function toldLine({ told, again, teams }: DrawRound, t: Translator): string {
-  if (!told) return t('organizer.aiAssistant.readable.roundToldNobody');
+/**
+ * Who gets a message at the draw: those of the round before still in; on a draw again, only those it
+ * moves.
+ */
+function toldLine({ told, again, teams, round }: DrawRound, t: Translator): string {
+  if (!told) {
+    return teams
+      ? t('organizer.aiAssistant.readable.roundToldNobodyTeams')
+      : t('organizer.aiAssistant.readable.roundToldNobody');
+  }
   if (again) {
     return teams
       ? t('organizer.aiAssistant.readable.roundToldAgainTeams')
       : t('organizer.aiAssistant.readable.roundToldAgain');
   }
   return teams
-    ? t('organizer.aiAssistant.readable.roundToldTeams')
-    : t('organizer.aiAssistant.readable.roundTold');
+    ? t('organizer.aiAssistant.readable.roundToldTeams', { before: round - 1 })
+    : t('organizer.aiAssistant.readable.roundTold', { before: round - 1 });
 }
 
 /**
