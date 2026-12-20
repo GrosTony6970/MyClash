@@ -86,6 +86,11 @@ export class BoutWritesService {
     return { ...written, outFollowFailed };
   }
 
+  /** What `drawRound` would do with the same request, or its refusal; nothing is written. */
+  async checkDrawRound(tournamentId: string, round: PoolRound, dto: DrawRoundDto, userId: string) {
+    return this.draws.checkDraw(tournamentId, round, dto, userId);
+  }
+
   /**
    * A pool round prepared (S2 part 2): its Pools and bouts with nobody in them, so no out entrant
    * is followed: no bout has a side to forfeit.

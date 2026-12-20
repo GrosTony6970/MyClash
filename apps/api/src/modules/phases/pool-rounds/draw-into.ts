@@ -61,19 +61,13 @@ export function drawInto(
   now: readonly RoundPool[],
   ask: DrawAsk,
 ): { writes: RoundWrites; record: DrawRecord } {
-  assertPreparedForTiers(now, ask);
+  const levels = drawnLevels(now, ask);
   const seed = ask.kept?.seed ?? randomInt(2 ** 31);
-  const levels: Array<[PoolTier | null, Entrant[], RoundPool[]]> = ask.tiered
-    ? [
-        ['upper', ask.upper, now.filter((pool) => pool.tier !== 'lower')],
-        ['lower', ask.lower, now.filter((pool) => pool.tier === 'lower')],
-      ]
-    : [[null, ask.upper, [...now]]];
-  const drawn = levels.map(([tier, entrants, pools], k) =>
-    drawTier(tier, entrants, pools.length, {
+  const drawn = levels.map((level, k) =>
+    drawTier(level, {
       ...ask,
       seed: seed + k,
-      previous: ask.kept?.previous[tier === 'lower' ? 'lower' : 'upper'],
+      previous: ask.kept?.previous[level.tier === 'lower' ? 'lower' : 'upper'],
     }),
   );
   const ids = (entrants: Entrant[]) => entrants.map((e) => e.entrantId);
@@ -91,15 +85,37 @@ export function drawInto(
   return { writes: planTierWrites(now, targets, ask.first), record };
 }
 
-/** One level drawn into at most `prepared` Pools; a Pool of 0 or 1 is dropped by `planRoundWrites`. */
+/** A level of a draw: its entrants, and the sizes of the Pools they fill. */
+interface DrawnLevel<E> {
+  tier: PoolTier | null;
+  entrants: E[];
+  sizes: number[];
+}
+
+/**
+ * The levels of a field into the Pools prepared, each into its own: what the draw fills and what its
+ * check says (`checkDraw`). A level fills at most the Pools prepared for it, of 2 at least; a Pool
+ * of 0 or 1 is dropped by `numberedPools`. Refused 409 `round_tiers_not_prepared` as above.
+ */
+export function drawnLevels<E>(
+  prepared: ReadonlyArray<{ tier: PoolTier | null }>,
+  field: { tiered: boolean; upper: E[]; lower: E[] },
+): Array<DrawnLevel<E>> {
+  assertPreparedForTiers(prepared, field);
+  const level = (tier: PoolTier | null, entrants: E[], pools: number): DrawnLevel<E> => {
+    const filled = Math.max(1, Math.min(pools, Math.floor(entrants.length / 2)));
+    return { tier, entrants, sizes: roundPoolSizes(entrants.length, filled) };
+  };
+  if (!field.tiered) return [level(null, field.upper, prepared.length)];
+  const lower = prepared.filter((pool) => pool.tier === 'lower').length;
+  return [level('upper', field.upper, prepared.length - lower), level('lower', field.lower, lower)];
+}
+
+/** One level drawn into its Pools. */
 function drawTier(
-  tier: PoolTier | null,
-  entrants: Entrant[],
-  prepared: number,
+  { tier, entrants, sizes }: DrawnLevel<Entrant>,
   ask: DrawAsk & { seed: number; previous: readonly string[] | undefined },
 ): { targets: RoundTarget[]; repeatedBouts: number } {
-  const pools = Math.max(1, Math.min(prepared, Math.floor(entrants.length / 2)));
-  const sizes = roundPoolSizes(entrants.length, pools);
   const draw = drawRound({
     entrants,
     sizes,
@@ -130,10 +146,13 @@ export function assertLeavesAPool(
   });
 }
 
-function assertPreparedForTiers(now: readonly RoundPool[], ask: DrawAsk): void {
-  const hasLower = now.some((pool) => pool.tier === 'lower');
-  const lowerUnseated = ask.tiered && holdsABout(ask.lower.length) && !hasLower;
-  if (lowerUnseated || (!ask.tiered && hasLower)) {
+function assertPreparedForTiers(
+  prepared: ReadonlyArray<{ tier: PoolTier | null }>,
+  field: { tiered: boolean; lower: readonly unknown[] },
+): void {
+  const hasLower = prepared.some((pool) => pool.tier === 'lower');
+  const lowerUnseated = field.tiered && holdsABout(field.lower.length) && !hasLower;
+  if (lowerUnseated || (!field.tiered && hasLower)) {
     throw new ConflictException({
       code: 'round_tiers_not_prepared',
       message:

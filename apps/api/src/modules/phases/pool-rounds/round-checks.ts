@@ -7,7 +7,7 @@ import { roundPoolsOf, type StandingPool } from './pool-round-writes';
 
 /**
  * What the owners of a pool round answer before they write (slice S7, ruling 1062):
- * `PrepareRoundService.checkPrepare`. A check runs the write's own plan and sends nothing, so the
+ * `PrepareRoundService.checkPrepare` and `DrawRoundService.checkDraw`. A check runs the write's own plan and sends nothing, so the
  * words an organiser says yes to and what the write does cannot disagree.
  */
 
@@ -38,6 +38,27 @@ export interface PrepareCheck extends RoundLosses {
   targets: CheckedPool[];
   /** The round as it is prepared now; null when it is not. */
   was: { pools: number } | null;
+}
+
+/** One who goes on: the name as the ranking has it, and the club's full name (a team has none). */
+export interface CheckedEntrant {
+  entrantId: string;
+  name: string;
+  club: string | null;
+}
+
+/** `checkDraw`'s answer. */
+export interface DrawCheck extends RoundLosses {
+  kind: EntrantKind;
+  /** Who goes on, best first: into the Upper level, or into the round when it has no levels. */
+  upper: CheckedEntrant[];
+  /** Into the Lower level; none without levels. One alone is here and fills no Pool. */
+  lower: CheckedEntrant[];
+  pools: CheckedPool[];
+  /** The round has its Pools already, drawn or not; false: the draw prepares it first. */
+  prepared: boolean;
+  /** When the round was drawn, as the database says it; null when it is not. */
+  drawnAt: string | null;
 }
 
 /** The Pools of a plan's target as a check says them, numbered as `planTierWrites` numbers them. */

@@ -11,6 +11,7 @@ function world(check: () => Promise<unknown>) {
   const db = mockSupabase({});
   const follow = { followOutTeams: vi.fn(), followOutFighters: vi.fn() };
   const rounds = { checkPrepare: vi.fn(check) };
+  const draws = { checkDraw: vi.fn(check) };
   const boutWrites = new BoutWritesService(
     db as never,
     {} as never,
@@ -18,7 +19,7 @@ function world(check: () => Promise<unknown>) {
     follow as never,
     follow as never,
     rounds as never,
-    {} as never,
+    draws as never,
     {} as never,
   );
   const expectNothingFollowed = () => {
@@ -26,7 +27,7 @@ function world(check: () => Promise<unknown>) {
     expect(follow.followOutTeams).not.toHaveBeenCalled();
     expect(db.from).not.toHaveBeenCalled();
   };
-  return { boutWrites, rounds, expectNothingFollowed };
+  return { boutWrites, rounds, draws, expectNothingFollowed };
 }
 
 describe('the check of a preparation', () => {
@@ -44,5 +45,26 @@ describe('the check of a preparation', () => {
       throw refused;
     });
     await expect(boutWrites.checkPrepareRound('t-1', 2, {})).rejects.toBe(refused);
+  });
+});
+
+describe('the check of a draw', () => {
+  const ASK = { how: 'balanced' as const, keepMetApart: true, keepClubsApart: true };
+
+  it("hands the request and the person on, and answers the owner's words", async () => {
+    const answer = { upper: [] };
+    const { boutWrites, draws, expectNothingFollowed } = world(async () => answer);
+    expect(await boutWrites.checkDrawRound('t-1', 2, ASK, 'u-1')).toBe(answer);
+    expect(draws.checkDraw.mock.calls).toEqual([['t-1', 2, ASK, 'u-1']]);
+    expectNothingFollowed();
+  });
+
+  it('passes a refusal on', async () => {
+    const refused = new ConflictException({ code: 'round_not_over' });
+    const { boutWrites, expectNothingFollowed } = world(async () => {
+      throw refused;
+    });
+    await expect(boutWrites.checkDrawRound('t-1', 2, ASK, 'u-1')).rejects.toBe(refused);
+    expectNothingFollowed();
   });
 });

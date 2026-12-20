@@ -23,6 +23,7 @@ const WRITERS = [
   'prepareRound',
   'checkPrepare',
   'drawRound',
+  'checkDraw',
   'replaceSeat',
 ];
 const CALL = new RegExp(`([\\w$.]*)\\.(${WRITERS.join('|')})\\(`, 'g');
@@ -35,6 +36,8 @@ const RECEIVERS = new Set(['boutWrites', 'this.boutWrites']);
 const INSIDE: Readonly<Record<string, string>> = {
   'modules/phases/pool-rounds/draw-round.service.ts this.prepare.prepareRound(':
     'the draw prepares its round first, inside the draw BoutWritesService wraps',
+  'modules/phases/pool-rounds/draw-round.service.ts this.prepare.checkPrepare(':
+    "the draw's check asks what that preparation would make, inside the check BoutWritesService wraps",
 };
 
 /** The API's source files: tests and their doubles (fixtures, harnesses, `testing/`) left out. */

@@ -1,5 +1,5 @@
 import { stepField, type StepField } from '@myclash/rules/results';
-import type { PoolRound, TournamentFormat } from '@myclash/types/tournament-format';
+import type { PoolRound, PoolRoundTie, TournamentFormat } from '@myclash/types/tournament-format';
 import type { RankingAfter } from '../../pool-standings/pool-rounds.service';
 
 /**
@@ -39,12 +39,22 @@ export function roundCut(
   });
 }
 
+/** A tie that waits for a pick, in words: its Pool's name, and each entrant's name and club. */
+export interface TieWords extends PoolRoundTie {
+  poolName: string | null;
+  /** In the order of `entrantIds`. */
+  names: string[];
+  /** In the order of `entrantIds`: the club's full name; null for a Fighter with none, and a team. */
+  clubs: Array<string | null>;
+}
+
 /**
  * The ties that wait, as the Pools page names them: its Pool's name, its Fighters' names, its
- * places, and its line: the level it goes into and the part whose pick it is.
+ * places, and its line: the level it goes into and the part whose pick it is. Two Fighters of one
+ * name are told apart by their clubs (slice S7); the Pools page does not read them.
  */
-export function tieWords(after: RankingAfter, field: StepField) {
-  const name = new Map(after.rows.map((row) => [row.entrantId, row.displayName]));
+export function tieWords(after: RankingAfter, field: StepField): TieWords[] {
+  const row = new Map(after.rows.map((r) => [r.entrantId, r]));
   const pool = new Map(after.byPool.map((p) => [p.poolId, p.poolName]));
   const waiting = field.waiting;
   if (waiting === null) return [];
@@ -55,6 +65,7 @@ export function tieWords(after: RankingAfter, field: StepField) {
     poolName: tie.poolId === null ? null : (pool.get(tie.poolId) ?? null),
     places: tie.places,
     entrantIds: tie.entrantIds,
-    names: tie.entrantIds.map((id) => name.get(id) ?? ''),
+    names: tie.entrantIds.map((id) => row.get(id)?.displayName ?? ''),
+    clubs: tie.entrantIds.map((id) => row.get(id)?.club?.name ?? null),
   }));
 }

@@ -3,11 +3,14 @@
  * S7): the same tables for both, so a test compares what the check says with what the write sends.
  * Round 1 is over, its entrants `e-01`, `e-02`, … best first in Pools 1 to 4. Made-up entrants.
  */
-import { HttpException } from '@nestjs/common';
-import { expect } from 'vitest';
+import { ForbiddenException, HttpException } from '@nestjs/common';
+import { expect, vi } from 'vitest';
 import { bergerSchedule } from '@myclash/rules/scheduling';
 import type { PoolTier } from '@myclash/types/tournament-format';
 import { mockSupabase, type SupabaseRow } from '../../../common/testing/supabase-chain';
+import type { RankingAfter } from '../../pool-standings/pool-rounds.service';
+import { oneRoundAfter } from '../ranking-after.fixtures';
+import { DrawRoundService } from './draw-round.service';
 import { PrepareRoundService } from './prepare-round.service';
 import type { RoundWrites } from './plan-round-writes';
 
@@ -30,8 +33,17 @@ export interface CheckWorld {
   out?: string[];
   /** Round 2, prepared or drawn; left out: missing. */
   round2?: { pools: PoolSeed[]; drawnAt?: string; stored?: Record<string, unknown> };
-  /** Round 3, prepared. */
+  /** Round 3, prepared, or drawn at `round3DrawnAt`. */
   round3?: PoolSeed[];
+  round3DrawnAt?: string;
+  /** Registered since round 1: in no Pool of it, so not in its ranking. */
+  late?: string[];
+  /** Those level with the one above them in the ranking after round 1. */
+  level?: string[];
+  /** Round 1 still has a bout to fight. */
+  round1Open?: boolean;
+  /** The status of round 2's bouts that are not scheduled. */
+  fought?: Record<string, string>;
   /** Round 1 has no Pools yet. */
   noRound1?: boolean;
 }
@@ -67,14 +79,14 @@ const phaseRow = (round: number, drawnAt: string | null, config = {}): SupabaseR
   config_json: config,
 });
 
-/** An entrant's row: a Registration with its Fighter's club, or a team. */
+/** An entrant's row: a Registration, or a team. */
 const entrantRow = (id: string, out: boolean): SupabaseRow => ({
   id,
   tournament_id: T,
   status: out ? 'withdrawn' : 'registered',
   out_status: out ? 'withdrawn' : null,
   out_since: out ? '2026-12-18T20:00:00Z' : null,
-  persons: { club_id: `c-${id}`, clubs: { name: `Club of ${id}` } },
+  persons: { club_id: `c-${id}` },
 });
 
 /** The tables of `w`. The rows are live: `prepare_pool_round` adds the round it makes to them. */
@@ -85,7 +97,7 @@ export function checkTables(w: CheckWorld) {
     ...(round2
       ? [phaseRow(2, round2.drawnAt ?? null, round2.stored ? { draw: round2.stored } : {})]
       : []),
-    ...(w.round3 ? [phaseRow(3, null)] : []),
+    ...(w.round3 ? [phaseRow(3, w.round3DrawnAt ?? null)] : []),
   ];
   const round1 = [1, 2, 3, 4].map((number) => poolRow('r1', { number, size: 2 }));
   const pools = [
@@ -97,7 +109,7 @@ export function checkTables(w: CheckWorld) {
     (pool['matches'] as SupabaseRow[]).map((bout) => ({
       ...bout,
       phase_id: pool['phase_id'],
-      status: 'scheduled',
+      status: w.fought?.[String(bout['id'])] ?? 'scheduled',
     })),
   );
   return {
@@ -112,7 +124,9 @@ export function checkTables(w: CheckWorld) {
     phases,
     pools,
     matches: bouts as SupabaseRow[],
-    entrants: entrantIds(w.entrants).map((id) => entrantRow(id, (w.out ?? []).includes(id))),
+    entrants: [...entrantIds(w.entrants), ...(w.late ?? [])].map((id) =>
+      entrantRow(id, (w.out ?? []).includes(id)),
+    ),
   };
 }
 
@@ -121,12 +135,29 @@ export interface Sent {
   prepared: Array<{ name: string; sort_order: number; labels: string[]; tier: PoolTier | null }>;
   writes: RoundWrites[];
   draws: Array<{ field: string[]; tiers?: { upper: string[]; lower: string[] } }>;
+  /** The `drawn_at` each write expects. */
+  seen: unknown[];
+}
+
+/**
+ * What `write_pool_round` asks under its lock before it writes (0327): the `drawn_at` seen, then the
+ * count of bouts started, ended or forfeited.
+ */
+function writerAnswer(tables: ReturnType<typeof checkTables>, args: Record<string, unknown>) {
+  const phase = tables.phases.find((row) => row['id'] === args['p_phase'])!;
+  if (phase['drawn_at'] !== args['p_seen_drawn_at']) return 'already_drawn';
+  const fought = tables.matches.filter(
+    (bout) =>
+      bout['phase_id'] === args['p_phase'] &&
+      ['running', 'paused', 'completed'].includes(String(bout['status'])),
+  );
+  return fought.length === (args['p_discard'] ?? 0) ? 'done' : 'count_changed';
 }
 
 /** The database of `w`, what it was sent, and the real `PrepareRoundService` over it. */
 export function checkDb(w: CheckWorld) {
   const tables = checkTables(w);
-  const sent: Sent = { prepared: [], writes: [], draws: [] };
+  const sent: Sent = { prepared: [], writes: [], draws: [], seen: [] };
   const seed = (rows: SupabaseRow[]) => ({ rows });
   const db = mockSupabase(
     {
@@ -156,13 +187,53 @@ export function checkDb(w: CheckWorld) {
         return { data: { phaseId: `r${args['p_round']}`, poolIds: [] }, error: null };
       },
       write_pool_round: (args) => {
+        const answer = writerAnswer(tables, args);
+        if (answer !== 'done') return { data: answer, error: null };
         sent.writes.push(args['p_writes'] as RoundWrites);
+        sent.seen.push(args['p_seen_drawn_at']);
         if (args['p_draw']) sent.draws.push(args['p_draw'] as Sent['draws'][number]);
         return { data: 'done', error: null };
       },
     },
   );
   return { db, tables, sent, prepare: new PrepareRoundService(db as never) };
+}
+
+/** The ranking after round 1 of `w`: every entrant of round 1 best first, with a name to show. */
+function rankingOf(w: CheckWorld): RankingAfter {
+  const ids = entrantIds(w.entrants);
+  const after = oneRoundAfter(ids, [{ poolId: 'pool-1', ids }]);
+  const rows = after.rows.map((row) => ({
+    ...row,
+    displayName: nameOf(row.entrantId),
+    club:
+      w.kind === 'team'
+        ? null
+        : { id: `c-${row.entrantId}`, name: `Club of ${row.entrantId}`, abbreviation: 'CLB' },
+    levelWithAbove: (w.level ?? []).includes(row.entrantId),
+  }));
+  return { ...after, rows, commonRows: rows, roundOver: !w.round1Open };
+}
+
+/** An entrant as the ranking shows it. */
+export const nameOf = (id: string): string => `Entrant ${id.slice(2)}`;
+
+/** `checkDb` with the real draw over it. `u-owner` owns the club; anybody else does not. */
+export function drawDb(w: CheckWorld) {
+  const world = checkDb(w);
+  const orgs = {
+    assertOrgRole: vi.fn(async (_org: string, userId: string) => {
+      if (userId !== 'u-owner') throw new ForbiddenException();
+    }),
+  };
+  const rankingAfter = vi.fn(async () => rankingOf(w));
+  const draw = new DrawRoundService(
+    world.db as never,
+    { rankingAfter } as never,
+    world.prepare,
+    orgs as never,
+  );
+  return { ...world, draw, rankingAfter };
 }
 
 /** A check wrote nothing: no database function (the rules' stamp is one), no row. */
