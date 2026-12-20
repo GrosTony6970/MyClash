@@ -65,7 +65,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('a read that failed saves nobody', () => {
   it.each([
     ['the address', { email: 'marc@example.com' }, 'id, email'],
-    ['the name', {}, 'given_name, family_name'],
+    ['the name', {}, 'id, email, given_name, family_name'],
     ['the profile', { email: 'marc@example.com', globalPersonId: 'gp-marc' }, 'id'],
   ])('%s', async (_, dto, columns) => {
     quietFailedCalls();
@@ -82,7 +82,7 @@ describe('an add that saves nobody makes no Club, and looks for none', () => {
   const MARC = { given_name: 'Marc', family_name: 'Roux' };
   it.each([
     ['the address', { email: 'marc@example.com' }, { email: 'marc@example.com' }, 'id, email'],
-    ['the name', {}, MARC, 'given_name, family_name'],
+    ['the name', {}, MARC, 'id, email, given_name, family_name'],
     ['the profile', { globalPersonId: 'gp-marc' }, { global_person_id: 'gp-marc' }, 'id'],
   ])('%s is on the roster, or its read failed', async (_, dto, row, columns) => {
     quietFailedCalls();

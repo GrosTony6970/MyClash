@@ -33,6 +33,7 @@ import { CsvImportService } from './csv-import.service';
 import { EVENT_IMPORT_COLUMNS } from './csv-columns';
 import type { CsvRow } from './csv-import.service';
 import { detectDuplicate, importDuplicateReason, personNameKey } from './duplicate-guard';
+import { readEventRoster, type RosterRow } from './event-roster';
 import type { CreatePersonDto, UpdatePersonDto } from './dto/persons.dto';
 import { databaseFailed } from '../../common/database-failed';
 
@@ -319,7 +320,7 @@ export class PersonsService {
   async previewImport(eventId: string, buffer: Buffer): Promise<ImportPreviewResponse> {
     const { rows, invalid, unknownColumns } = this.csv.parse(buffer, EVENT_IMPORT_COLUMNS);
 
-    const existingPersons = await this.fetchExistingPersons(eventId);
+    const existingPersons = await readEventRoster(this.supabase.service, eventId);
     const existingByEmail = this.indexByEmail(existingPersons);
     const existingByName = this.indexByName(existingPersons);
 
@@ -428,7 +429,7 @@ export class PersonsService {
       unmatchableIdentities: [],
     };
 
-    const existingPersons = await this.fetchExistingPersons(eventId);
+    const existingPersons = await readEventRoster(this.supabase.service, eventId);
     const existingByEmail = this.indexByEmail(existingPersons);
     const existingByName = this.indexByName(existingPersons);
     const roster = { emails: existingByEmail, names: existingByName };
@@ -564,26 +565,12 @@ export class PersonsService {
     await this.claimForProfileHolder(updates.global_person_id);
   }
 
-  private async fetchExistingPersons(eventId: string) {
-    const { data, error } = await this.supabase.service
-      .from('persons')
-      .select('id, email, given_name, family_name')
-      .eq('event_id', eventId);
-    // Read as an empty roster, a failed read would import everybody on it a second time.
-    if (error) throw databaseFailed('the read of persons', error);
-    return (data ?? []) as Array<{
-      id: string;
-      email: string | null;
-      given_name: string;
-      family_name: string;
-    }>;
-  }
-
   /**
    * Is this email already on the event's roster?
    *
    * The address is a pattern to the database: an `_` in it matches any character, so the rows it brings
-   * back are compared here. A list, not `.maybeSingle()`, and no limit: it could cut the one row off.
+   * back are compared here. A list, not `.maybeSingle()`, and no limit: it could cut the one row off. One
+   * read is enough: the pattern leaves a handful of rows, never the 1000 a read is cut at.
    */
   private async rosterMatchesEmail(eventId: string, email: string): Promise<boolean> {
     const { data, error } = await this.supabase.service
@@ -609,19 +596,11 @@ export class PersonsService {
     familyName: string,
   ): Promise<boolean> {
     const key = personNameKey(givenName, familyName);
-    const { data, error } = await this.supabase.service
-      .from('persons')
-      .select('given_name, family_name')
-      .eq('event_id', eventId);
-    if (error) throw databaseFailed('the read of persons', error);
-    return (data ?? []).some(
-      (p) => personNameKey(p.given_name as string, p.family_name as string) === key,
-    );
+    const roster = await readEventRoster(this.supabase.service, eventId);
+    return roster.some((p) => personNameKey(p.given_name, p.family_name) === key);
   }
 
-  private indexByEmail(
-    persons: Array<{ id: string; email: string | null; given_name: string; family_name: string }>,
-  ) {
+  private indexByEmail(persons: readonly RosterRow[]) {
     const map = new Map<
       string,
       { id: string; email: string | null; givenName: string; familyName: string }
@@ -638,9 +617,7 @@ export class PersonsService {
     return map;
   }
 
-  private indexByName(
-    persons: Array<{ id: string; email: string | null; given_name: string; family_name: string }>,
-  ) {
+  private indexByName(persons: readonly RosterRow[]) {
     const map = new Map<
       string,
       { id: string; email: string | null; givenName: string; familyName: string }
