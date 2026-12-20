@@ -7,8 +7,9 @@
  * Tournament gate shows that same member every Tournament of the Event, a hidden one too
  * (`isInsider` asks the same role), so none is left out here.
  *
- * Names and words only: no address, no birth date and no id is read into the answer. Each list is read
- * whole, page after page: cut at 1000 rows, somebody registered would read as in no Tournament.
+ * Names and words only: no address, no birth date and no id is read into the answer. The roster, the
+ * Registrations and the team places are read whole, page after page: cut at 1000 rows, somebody
+ * registered would read as in no Tournament. The Event's Tournaments, a few, are one plain read.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ForbiddenException } from '@nestjs/common';
@@ -36,8 +37,11 @@ export interface EventPeopleArgs {
   offset?: number;
 }
 
-/** How a person is in a Tournament: the status of their own entry, or the team they are on. */
-type Entry = { status: string } | { team: string | null };
+/**
+ * How a person is in a Tournament: the status of their own entry, or the team they are on, with the
+ * team's `status` when it is out (withdrawn or disqualified).
+ */
+type Entry = { status: string } | { team: string | null; status?: string };
 
 export interface EventPeopleAnswer {
   event: string;
@@ -110,16 +114,15 @@ async function entriesByPerson(
           .select('id, person_id, tournament_id, status')
           .in('tournament_id', piece),
     ),
-    readEveryRowOfListOrFault<EntryRow & { teams: { name: string } | null }>(
-      'the read of team_slots',
-      ids,
-      (piece) =>
-        db
-          .from('team_slots')
-          .select('id, person_id, tournament_id, teams ( name )')
-          .in('tournament_id', piece)
-          .is('retired_at', null)
-          .not('person_id', 'is', null),
+    readEveryRowOfListOrFault<
+      EntryRow & { teams: { name: string; out_status: string | null } | null }
+    >('the read of team_slots', ids, (piece) =>
+      db
+        .from('team_slots')
+        .select('id, person_id, tournament_id, teams ( name, out_status )')
+        .in('tournament_id', piece)
+        .is('retired_at', null)
+        .not('person_id', 'is', null),
     ),
   ]);
   const entries = new Map<string, Map<string, Entry>>();
@@ -128,7 +131,10 @@ async function entriesByPerson(
     entries.set(person_id, own.set(tournament_id, entry));
   };
   for (const row of registrations) enter(row, { status: row.status });
-  for (const row of seats) enter(row, { team: shown(row.teams?.name) });
+  for (const { teams: team, ...row } of seats) {
+    const out = team?.out_status;
+    enter(row, { team: shown(team?.name), ...(out ? { status: out } : {}) });
+  }
   return entries;
 }
 
@@ -214,7 +220,8 @@ export function registerEventPeople(server: McpServer, caller: McpCaller, deps: 
         "Who is on an Event's roster, by family name, named by the Event's slug (`event`, from " +
         'my_events): each person with their `club` and the Tournaments they are in. A Tournament ' +
         'has a `status` (registered, checked_in, waitlist, withdrawn or disqualified), or, for a ' +
-        'team Tournament, the `team` the person is on. An empty `tournaments` means they are on ' +
+        'team Tournament, the `team` the person is on, with a `status` only when that team is out ' +
+        '(withdrawn or disqualified). An empty `tournaments` means they are on ' +
         'the Event and in no Tournament. Filter by `tournament` (slug: who is in it, whatever ' +
         'their status) and by `search` (a part of a name or of a club). `limit` is 1 to 300 ' +
         '(default 100); `total` counts the people before it, and `offset` skips the ones already ' +

@@ -9517,7 +9517,8 @@ added or skipped in `persons/people-preview.ts` (§12.8). S6a raised `MCP_SERVER
   only; Claude reads it out, and the draft page shows it after its own Apply.
 - **`event_people` asks the roster page's own bar** (`assertEventMember`: any member of the Event's
   club), after the public Event gate. The public Tournament gate (`isInsider`) asks the same role, so
-  a member reads the hidden Tournaments too. A person in a team Tournament has their `team` there; a
+  a member reads the hidden Tournaments too. A person in a team Tournament has their `team` there,
+  and the team's `status` when it is out (`teams.out_status`: withdrawn, disqualified); a
   Registration has its `status` (registered, checked_in, waitlist, withdrawn, disqualified). An empty
   list means "in no Tournament". The roster, the Registrations and the team slots are each read
   whole, page after page by id: cut at 1000 rows, a registered person would read as in none.

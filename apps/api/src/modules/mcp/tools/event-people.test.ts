@@ -51,12 +51,17 @@ const entry = (person_id: string, tournament_id: string, status: string) => ({
   tournament_id,
   status,
 });
-const seat = (person_id: string | null, team: string, retired_at: string | null = null) => ({
+const seat = (
+  person_id: string | null,
+  team: string,
+  retired_at: string | null = null,
+  out_status: string | null = null,
+) => ({
   id: id(next++),
   person_id,
   tournament_id: TEAMS,
   retired_at,
-  teams: { name: team },
+  teams: { name: team, out_status },
 });
 
 const LYON_OPEN: Record<string, SupabaseRow[]> = {
@@ -146,7 +151,9 @@ describe('event_people', () => {
     expect(selectsFor(from, 'persons')[0]).toBe('id, given_name, family_name, clubs ( name )');
     expect(selectsFor(from, 'tournaments')).toEqual(['id, name, slug']);
     expect(selectsFor(from, 'registrations')[0]).toBe('id, person_id, tournament_id, status');
-    expect(selectsFor(from, 'team_slots')[0]).toBe('id, person_id, tournament_id, teams ( name )');
+    expect(selectsFor(from, 'team_slots')[0]).toBe(
+      'id, person_id, tournament_id, teams ( name, out_status )',
+    );
     expect(filtersFor(from, 'persons', 'eq')[0]).toEqual(['event_id', EVENT]);
     expect(filtersFor(from, 'tournaments', 'eq')).toEqual([['event_id', EVENT]]);
     const ids = ['tournament_id', [LONGSWORD, SABRE, TEAMS]];
@@ -192,6 +199,21 @@ describe('event_people', () => {
       refusal: 'No Event "nowhere" that you can see.',
     });
   });
+
+  it.each(['withdrawn', 'disqualified'])(
+    'says that the team of a person is out: %s',
+    async (out) => {
+      const { deps } = world({ team_slots: [seat(ANA, 'Rennes', null, out)] });
+      const { people } = await ask(deps, { tournament: 'team-open' });
+      expect(people).toEqual([
+        {
+          name: 'Ana Costa',
+          club: null,
+          tournaments: [{ name: 'Team Open', slug: 'team-open', team: 'Rennes', status: out }],
+        },
+      ]);
+    },
+  );
 
   it('a Tournament of no such slug is refused, never an empty list', async () => {
     expect(await ask(world().deps, { tournament: 'rapier-open' })).toEqual({
