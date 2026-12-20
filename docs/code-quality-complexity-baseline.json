@@ -383,7 +383,7 @@
     "apps/api/src/modules/registrations/assignments.service.ts:156",
     "apps/api/src/modules/registrations/assignments.service.ts:557",
     "apps/api/src/modules/registrations/registrations.service.ts:231",
-    "apps/api/src/modules/registrations/registrations.service.ts:582",
+    "apps/api/src/modules/registrations/registrations.service.ts:588",
     "apps/api/src/modules/registrations/registrations.service.ts:96",
     "apps/api/src/modules/schedule/live-state.service.ts:135",
     "apps/api/src/modules/schedule/match-scheduler.ts:146",

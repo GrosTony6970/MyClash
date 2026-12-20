@@ -559,13 +559,19 @@ export class RegistrationsService {
     if ((bouts ?? []).length > 0) throw registrationHasBouts();
   }
 
+  /**
+   * The highest bib of the Tournament, plus one. An entry of the waiting list has no bib, and the
+   * database puts those first on a descending order: without `nullsFirst: false`, one person
+   * waiting gave bib 1 to every new entry. A failed read is thrown: read as "no bib yet", it did too.
+   */
   private async nextBibNumber(tournamentId: string): Promise<number> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('registrations')
       .select('bib_number')
       .eq('tournament_id', tournamentId)
-      .order('bib_number', { ascending: false })
+      .order('bib_number', { ascending: false, nullsFirst: false })
       .limit(1);
+    if (error) throw databaseFailed('the read of registrations', error);
 
     const rows = (data ?? []) as Array<{ bib_number: number | null }>;
     const max = rows[0]?.bib_number ?? 0;
