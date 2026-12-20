@@ -274,7 +274,10 @@ export function registerChatApplyTools(
         'only after the person saw what the draft does and said yes. Takes nothing but the ' +
         "draft's `confirmation` (good for ten minutes, for the same person and app). It checks " +
         'everything again, and refuses when the draft changed since it was shown: then ask for ' +
-        "the draft again. For the organisation's admins.",
+        'the draft again. A people draft adds a `report`: tell the person how many were added, ' +
+        'and by name who was skipped or not saved, who will not be recognised at another Event ' +
+        '(`unmatchable`: no club, HEMA Ratings id or email), and the new clubs. For the ' +
+        "organisation's admins.",
       inputSchema: { confirmation },
       annotations: {
         readOnlyHint: false,

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { DraftReport } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { statusLabel } from '@myclash/ui';
 import { apiRequest, failureMessage, type ApiResult } from '@myclash/api-client';
@@ -11,6 +12,7 @@ import { useEventStatus } from '../_hooks/useEventStatus';
 import { applyFailureMessage, rejectFailureMessage } from '@/lib/discard-refusal';
 import { BackLink } from '@/components/BackLink';
 import type { AssistantDraft, DraftType } from '@/components/ai/assistant-draft';
+import { DecisionLines } from './DecisionLines';
 import { DraftPanel } from './DraftPanel';
 
 interface Tournament {
@@ -21,6 +23,8 @@ interface Tournament {
 /** What an Apply or a Reject says: shown only while the address still names its draft. */
 interface DecisionWords {
   message?: string;
+  /** What the Apply of a people draft did, person by person (slice S6). */
+  report?: DraftReport;
   error?: string | null;
 }
 
@@ -60,6 +64,7 @@ export default function EventAIAssistantPage() {
   const [selectedDraft, setSelectedDraft] = useState<AssistantDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [report, setReport] = useState<DraftReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The draft the address names, for a read that lands after the address moved on. */
   const addressedDraft = useRef<string | null>(null);
@@ -153,6 +158,7 @@ export default function EventAIAssistantPage() {
     // A word about the draft shown before (a bad link, an Apply) is not about this one.
     setError(null);
     setMessage(null);
+    setReport(null);
     setSelectedDraft(draft);
     const next = new URLSearchParams(search.toString());
     next.set('draft', draft.id);
@@ -163,6 +169,7 @@ export default function EventAIAssistantPage() {
     setBusy(true);
     setError(null);
     setMessage(null);
+    setReport(null);
     try {
       const r = await apiRequest<AssistantDraft>(
         apiUrl,
@@ -190,8 +197,12 @@ export default function EventAIAssistantPage() {
   }
 
   async function applyDraft(id: string): Promise<DecisionWords> {
-    const r = await apiRequest(apiUrl, `${draftsPath}/${id}/apply`, { method: 'POST' });
-    if (r.ok) return { message: t('organizer.aiAssistant.applySuccess') };
+    const r = await apiRequest<{ report?: DraftReport }>(apiUrl, `${draftsPath}/${id}/apply`, {
+      method: 'POST',
+    });
+    if (r.ok) {
+      return { message: t('organizer.aiAssistant.applySuccess'), report: r.data?.report };
+    }
     // Applying a draft writes real tournament configuration. When it is
     // refused, which action collided is the only thing worth saying.
     return { error: applyFailureMessage(r, t, t('organizer.aiAssistant.applyError')) };
@@ -219,11 +230,13 @@ export default function EventAIAssistantPage() {
     setBusy(true);
     setError(null);
     setMessage(null);
+    setReport(null);
     try {
       const words = await decision(id);
       const [read] = await Promise.all([readDraft(id), refreshDrafts()]);
       if (addressedDraft.current !== id) return;
       if (words.message) setMessage(words.message);
+      if (words.report) setReport(words.report);
       if (words.error) setError(words.error);
       showDraft(read);
     } finally {
@@ -331,16 +344,7 @@ export default function EventAIAssistantPage() {
             </button>
           </div>
 
-          {message && (
-            <p role="status" className="text-sm text-success">
-              {message}
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
+          <DecisionLines message={message} report={report} error={error} />
 
           {selectedDraft && (
             <DraftPanel

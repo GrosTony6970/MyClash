@@ -2112,6 +2112,15 @@ export const organizer = {
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',
+    peopleReport: {
+      addedNone: 'Nobody was added.',
+      addedOne: '1 person added.',
+      added: '{count} people added.',
+      notSaved: 'Could not be saved, ask for them again in a new draft: {names}',
+      withoutProfile: 'Added without a fighter profile: {names}',
+      unmatchable:
+        'No club, HEMA Ratings number or email address, so nothing links the results of one Event to the next: {names}',
+    },
     applyError: 'Could not apply draft.',
     applyFoughtBouts:
       'This draft would delete bouts that have already been fought. The assistant never does that. Regenerate on the Pools page or on the bracket page, where the count is shown.',
@@ -2278,6 +2287,19 @@ export const organizer = {
       },
       rulesReset: "the match rules go back to the new ruleset's",
       mayEnd: 'if its last part is over, this change ends the Tournament',
+      addPeopleOne: 'Add 1 person to the Event:',
+      addPeople: 'Add {count} people to the Event:',
+      personNoName: 'a person whose name cannot be shown',
+      personHemaRatings: 'HEMA Ratings {id}',
+      peopleWithEmail: '{count} with an email address',
+      peopleSameName:
+        'The Event already has somebody else of the same name, and both stay: {names}',
+      peopleOnEvent: 'Already on the Event, by email address or by name, not added again: {names}',
+      peopleRepeated: 'The same as another person of the list, not added again: {names}',
+      newClubsOne: 'New club to review: {clubs}',
+      newClubs: 'New clubs to review: {clubs}',
+      clubNoName: 'a club whose name cannot be shown',
+      clubLike: '{club} (looks like {like})',
       missing: {
         tournament: 'a Tournament removed since',
         match: 'a bout removed since',

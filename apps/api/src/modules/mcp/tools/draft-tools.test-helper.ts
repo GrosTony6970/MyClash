@@ -85,6 +85,9 @@ export const world = {
   venues: [] as SupabaseRow[],
   venueLices: [] as SupabaseRow[],
   eventVenues: [] as SupabaseRow[],
+  /** The Events' rosters, and what `find_club_by_name` finds for a name (the people draft, S6). */
+  persons: [] as SupabaseRow[],
+  clubsFound: {} as Record<string, Array<{ id: string; name: string; confidence: string }>>,
 };
 
 /** `n` Registrations of Longsword Open, each of `status`. */
@@ -224,6 +227,8 @@ export function resetWorld(): void {
     venues: [],
     venueLices: [],
     eventVenues: [],
+    persons: [],
+    clubsFound: {},
   });
   assertOrgRole.mockReset().mockResolvedValue('admin');
   createDraftFromAction.mockReset().mockResolvedValue(savedDraft());
@@ -289,6 +294,7 @@ export function harness(confirmKey: Buffer | null = key) {
     venues: { rows: world.venues },
     venue_lices: { rows: world.venueLices },
     event_venues: { rows: world.eventVenues },
+    persons: { rows: world.persons },
     organizations: { rows: [{ id: ORG, name: 'Salle Lyon' }] },
     weapon_catalog: {
       rows: [
@@ -297,6 +303,10 @@ export function harness(confirmKey: Buffer | null = key) {
       ],
     },
   });
+  // Called with a `.limit()` after it, which the shared rpc double does not chain.
+  supabase.rpc.mockImplementation(((_name: string, args: { search_name: string }) => ({
+    limit: async () => ({ data: world.clubsFound[args.search_name] ?? [], error: null }),
+  })) as never);
   const deps = {
     supabase: { service: { ...supabase.service, auth: { admin: { oauth: { getClient } } } } },
     orgs: { assertOrgRole },

@@ -4,6 +4,7 @@
  * EN and FR, and Claude reads the same names. No id at any depth: Marie sees "LSW-P2-M04 on
  * Piste 2", never `matchId`. Types only, so no app ships code for them.
  */
+import type { DraftSkipReason } from './draft-report';
 import type { FormatCardId } from './format-cards';
 import type { FormatEnding, FormatStart, PoolRound } from './tournament-format';
 
@@ -233,7 +234,28 @@ export type ReadableDraftAction =
       teams: number;
       bouts: number;
     }
+  | {
+      /**
+       * Claude's draft of people added to the Event (slice S6, ruling 1061), as the draft stored it:
+       * who is added, who is left out and why, and the clubs it makes, each with the known one it
+       * looks like. A name is absent when not plain text.
+       */
+      kind: 'add_people';
+      people: ReadablePersonToAdd[];
+      skipped: Array<{ name?: string; reason: DraftSkipReason }>;
+      newClubs: Array<{ name?: string; like?: string }>;
+    }
   | { kind: 'unsupported' };
+
+/** A person a draft adds. An address is never here: only that they have one (ruling 1053). */
+export interface ReadablePersonToAdd {
+  name?: string;
+  club?: string;
+  hemaRatingsId?: string;
+  hasEmail: boolean;
+  /** Somebody else on the Event already has this name; the address tells them apart. */
+  sameName?: true;
+}
 
 /** A Tournament setting a draft of Claude's may change (ruling 1059.4), by `event_info`'s names. */
 export type TournamentSettingsField =

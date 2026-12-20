@@ -4,6 +4,7 @@ import { BoutWritesModule } from '../bout-writes/bout-writes.module';
 import { EventsModule } from '../events/events.module';
 import { LicesModule } from '../lices/lices.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
+import { PersonsModule } from '../persons/persons.module';
 import { PhasesModule } from '../phases/phases.module';
 import { MatchPlacementModule } from '../matches/match-placement.module';
 import { RefereesModule } from '../referees/referees.module';
@@ -32,6 +33,8 @@ import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
     // Neither module imports this one.
     LicesModule,
     VenuesModule,
+    // Claude's people drafts (S6) apply through the roster's owner, which does not import this one.
+    PersonsModule,
   ],
   controllers: [OrganizerAIAssistantController],
   providers: [OrganizerAIAssistantService],

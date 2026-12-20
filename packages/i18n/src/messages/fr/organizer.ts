@@ -2104,6 +2104,15 @@ export const organizer = {
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',
+    peopleReport: {
+      addedNone: "Personne n'a été ajouté.",
+      addedOne: '1 personne ajoutée.',
+      added: '{count} personnes ajoutées.',
+      notSaved: "Échec de l'enregistrement, à redemander dans un nouveau brouillon : {names}",
+      withoutProfile: 'Ajout sans profil de combattant : {names}',
+      unmatchable:
+        "Sans club, numéro HEMA Ratings ni adresse e-mail, donc rien ne relie les résultats d'un événement au suivant : {names}",
+    },
     applyError: "Impossible d'appliquer le brouillon.",
     applyFoughtBouts:
       'Ce brouillon supprimerait des assauts déjà disputés. L’assistant ne le fait jamais. Régénérez depuis la page des poules ou celle du tableau, où leur nombre est affiché.',
@@ -2270,6 +2279,20 @@ export const organizer = {
       },
       rulesReset: 'les règles de match reviennent à celles du nouveau règlement',
       mayEnd: 'si sa dernière partie est terminée, ce changement termine le tournoi',
+      addPeopleOne: "Ajouter 1 personne à l'événement :",
+      addPeople: "Ajouter {count} personnes à l'événement :",
+      personNoName: 'une personne dont le nom ne peut pas être affiché',
+      personHemaRatings: 'HEMA Ratings {id}',
+      peopleWithEmail: '{count} avec une adresse e-mail',
+      peopleSameName:
+        "L'événement a déjà quelqu'un d'autre du même nom, et les deux restent : {names}",
+      peopleOnEvent:
+        "Déjà à l'événement, par l'adresse e-mail ou par le nom, pas de nouvel ajout : {names}",
+      peopleRepeated: 'Comme une autre personne de la liste, pas de nouvel ajout : {names}',
+      newClubsOne: 'Nouveau club à vérifier : {clubs}',
+      newClubs: 'Nouveaux clubs à vérifier : {clubs}',
+      clubNoName: 'un club dont le nom ne peut pas être affiché',
+      clubLike: '{club} (ressemble à {like})',
       missing: {
         tournament: 'un tournoi supprimé depuis',
         match: 'un combat supprimé depuis',

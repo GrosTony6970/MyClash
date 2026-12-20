@@ -22,10 +22,12 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EventsService } from '../events/events.service';
 import type { LicesService } from '../lices/lices.service';
+import type { PersonsService } from '../persons/persons.service';
 import type { VenuesService } from '../venues/venues.service';
 import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
 import { CREATE_LICES, RENAME_LICE } from './lice-actions';
 import { DELETE_LICE } from './lice-delete-action';
+import { ADD_PEOPLE } from './people-add-action';
 import { DELETE_TOURNAMENT } from './tournament-delete-action';
 import { UPDATE_TOURNAMENT } from './tournament-settings-action';
 import { SET_TOURNAMENT_STATUS } from './tournament-status-action';
@@ -46,13 +48,15 @@ type RowActionKind =
   | 'unregister';
 
 /**
- * The owners a row action is checked against and applied through; each asks its own role bar.
- * The Event's own service owns its Tournaments.
+ * The owners a row action is checked against and applied through; each asks its own role bar, but
+ * the persons' owner: its bar is the draft's own, org admin (`assertDraftAccess`). The Event's own
+ * service owns its Tournaments.
  */
 export interface RowOwners {
   lices: LicesService;
   venues: VenuesService;
   events: EventsService;
+  persons: PersonsService;
 }
 
 /**
@@ -88,6 +92,7 @@ const ROW_KINDS: Partial<Record<RowActionKind, RowKind>> = {
   set_tournament_status: SET_TOURNAMENT_STATUS,
   update_tournament: UPDATE_TOURNAMENT,
   delete_tournament: DELETE_TOURNAMENT,
+  add_people: ADD_PEOPLE,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */

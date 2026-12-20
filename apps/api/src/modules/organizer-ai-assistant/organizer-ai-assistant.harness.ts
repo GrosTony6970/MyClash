@@ -88,6 +88,9 @@ const lices = { createMany: mockCreateManyLices, update: mockUpdateLice, delete:
 /** The venues' owner, which Claude's venue drafts apply through (slice S4). */
 export const mockEnsureEventVenueLinked = vi.fn();
 const venues = { ensureEventVenueLinked: mockEnsureEventVenueLinked };
+/** The roster's owner, which Claude's people drafts apply through (slice S6). */
+export const mockAddPeople = vi.fn();
+const persons = { addPeople: mockAddPeople };
 
 export function chain(
   result: { data?: unknown; error?: unknown } = { data: null, error: null },
@@ -136,6 +139,7 @@ export function service(placementOwner: unknown = placement) {
     boutWrites as never,
     lices as never,
     venues as never,
+    persons as never,
   );
 }
 

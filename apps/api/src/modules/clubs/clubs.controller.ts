@@ -195,11 +195,12 @@ export class ClubsController {
    * Platform admin (so `platform_admin` or `super_admin`): this creates a
    * VERIFIED club, which is a catalogue entry every event shares.
    *
-   * Two organiser doors to a club row stay open, both creating it UNVERIFIED:
+   * Three organiser doors to a club row stay open, each creating it UNVERIFIED:
    * `POST /events/:eventId/club-requests` (`events.controller.ts`, org admin)
-   * queues one for review, and the add-participant form's `newClubName` reaches
-   * `resolveOrCreateClubByName` (`persons/club-by-name.ts`) at `editor`, with no
-   * review request at all. Operator ruling 38 moved only this route.
+   * queues one for review, and the add-participant form's `newClubName` (at
+   * `editor`) and the people Claude adds (org admin, `PersonsService.addPeople`)
+   * reach `resolveOrCreateClubByName` (`persons/club-by-name.ts`), with no review
+   * request at all. Operator ruling 38 moved only this route.
    */
   @Post()
   @HttpCode(HttpStatus.CREATED)

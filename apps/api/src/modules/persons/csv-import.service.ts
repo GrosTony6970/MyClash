@@ -127,6 +127,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** The longest address mail takes (RFC 5321). The pattern is quadratic: a longer cell never meets it. */
 const EMAIL_MAX = 254;
 
+/** An address as the import takes one; a list of people (slice S6) goes by the same rule. */
+export const isImportEmail = (email: string): boolean =>
+  email.length <= EMAIL_MAX && EMAIL_RE.test(email);
+
 /** A record's cells keyed by column (`csv-columns.ts`), or why the record is refused. */
 function checkRecord(cells: Record<string, string>): CsvRow | ImportRowProblem {
   const cell = (key: string) => (cells[key] ?? '').trim();
@@ -136,7 +140,7 @@ function checkRecord(cells: Record<string, string>): CsvRow | ImportRowProblem {
   if (!givenName) return { reason: 'missing_given_name' };
   if (!familyName) return { reason: 'missing_family_name' };
   // Email is optional — validate format only when present
-  if (email && (email.length > EMAIL_MAX || !EMAIL_RE.test(email))) {
+  if (email && !isImportEmail(email)) {
     return { reason: 'invalid_email', value: email };
   }
   // date_of_birth is optional — accept DD/MM/YYYY (preferred, French convention)

@@ -43,6 +43,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'draft_event_settings',
       'draft_event_status',
       'draft_match_schedule',
+      'draft_people',
       'draft_piste_delete',
       'draft_piste_rename',
       'draft_pistes',
@@ -79,6 +80,8 @@ describe('the MCP tools that write, over HTTP', () => {
     expect(annotations('draft_piste_rename')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_piste_delete')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_venue_link')).toEqual({ ...writes, destructiveHint: false });
+    // S6: a draft of people for the Event's roster, nobody on it until apply_draft.
+    expect(annotations('draft_people')).toEqual({ ...writes, destructiveHint: false });
     // S5: a draft of a Tournament's status, nothing in the Event until apply_draft.
     expect(annotations('draft_tournament_status')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_tournament_settings')).toEqual({ ...writes, destructiveHint: false });
@@ -122,6 +125,7 @@ describe('the MCP tools that write, over HTTP', () => {
     ['draft_piste_rename', { event: 'fal-2026', piste: 'Piste 2', name: 'Finals piste' }],
     ['draft_piste_delete', { event: 'fal-2026', piste: 'Piste 2' }],
     ['draft_venue_link', { event: 'fal-2026', venue: 'Gymnase Jean Moulin' }],
+    ['draft_people', { event: 'fal-2026', people: [{ givenName: 'Léa', familyName: 'Martin' }] }],
     [
       'draft_tournament_status',
       { event: 'fal-2026', tournament: 'longsword-open', status: 'published' },
@@ -220,6 +224,36 @@ describe('the MCP tools that write, over HTTP', () => {
     const body = (await res.json()) as ToolResultBody;
     expect(body.result.isError).toBe(true);
     expect(body.result.content[0].text).toContain('At most 50 pistes in one draft.');
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('refuses a draft_people of 301 people, before the tool runs', async () => {
+    const res = await rpc('tools/call', {
+      name: 'draft_people',
+      arguments: {
+        event: 'fal-2026',
+        people: Array(301).fill({ givenName: 'Léa', familyName: 'Martin' }),
+      },
+    });
+    const body = (await res.json()) as ToolResultBody;
+    expect(body.result.isError).toBe(true);
+    expect(body.result.content[0].text).toContain('At most 300 people in one draft.');
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  // The SDK words a refusal of its own: it must not quote the address it refused.
+  it('refuses a draft_people email over 500 characters without quoting it', async () => {
+    const email = `${'x'.repeat(500)}@example.com`;
+    const res = await rpc('tools/call', {
+      name: 'draft_people',
+      arguments: {
+        event: 'fal-2026',
+        people: [{ givenName: 'Léa', familyName: 'Martin', email }],
+      },
+    });
+    const body = (await res.json()) as ToolResultBody;
+    expect(body.result.isError).toBe(true);
+    expect(body.result.content[0].text).not.toContain('@');
     expect(from).not.toHaveBeenCalled();
   });
 
