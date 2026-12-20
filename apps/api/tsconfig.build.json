@@ -86,6 +86,9 @@
     // imports vitest.
     "src/modules/phases/pool-rounds/draw-round.fixtures.ts",
     "src/modules/phases/pool-rounds/reserve.service.fixtures.ts",
+    // One Tournament a pool round's check reads and its write writes, shared by the checks' three
+    // test files (slice S7). It imports vitest.
+    "src/modules/phases/pool-rounds/round-checks.fixtures.ts",
     // The organizer AI assistant's shared test doubles, split out when its
     // service test reached the 400-line cap. It imports vitest.
     "src/modules/organizer-ai-assistant/organizer-ai-assistant.harness.ts",
