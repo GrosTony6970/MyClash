@@ -1,9 +1,11 @@
 /**
  * The bib of a new entry: one above the Tournament's highest. An entry of the waiting list has none,
  * and Postgres puts NULLs first on a descending order, as the seeded double does: with one person
- * waiting, every new entry got bib 1. The bib is the fallback seed of a Pool draw.
+ * waiting, every new entry got bib 1. The bib is the fallback seed of a Pool draw. An entry seated
+ * from the waiting list takes the next bib then.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { captureApiException } from '../../common/observability/sentry';
 import { failCall, lostOf } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import {
@@ -14,6 +16,8 @@ import {
 } from '../../common/testing/supabase-chain';
 import { fighterStatusDouble } from '../matches/fighter-status.fixtures';
 import { RegistrationsService } from './registrations.service';
+
+vi.mock('../../common/observability/sentry', () => ({ captureApiException: vi.fn() }));
 
 const T = 't-1';
 const entry = (id: string, over: SupabaseRow): SupabaseRow => ({
@@ -29,7 +33,7 @@ const TWENTY = [
 ];
 const WAITING = entry('r-w', { bib_number: null, status: 'waitlist', waitlist_position: 1 });
 
-function entering(rows: SupabaseRow[]) {
+function deskOn(rows: SupabaseRow[]) {
   const db = mockSupabase({
     persons: { rows: [{ id: 'anna', global_person_id: 'g-anna' }] },
     tournaments: { rows: [{ id: T, max_participants: null }] },
@@ -41,10 +45,18 @@ function entering(rows: SupabaseRow[]) {
     fighterStatusDouble(),
     { assertTournamentResultsOpen: vi.fn() } as never,
   );
+  return { db, service };
+}
+
+function entering(rows: SupabaseRow[]) {
+  const { db, service } = deskOn(rows);
   return { db, enter: () => service.create(T, { personId: 'anna' }) };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.mocked(captureApiException).mockClear();
+});
 
 describe('the bib of a new entry', () => {
   it.each([
@@ -75,5 +87,63 @@ describe('the bib of a new entry', () => {
     await expect(enter()).rejects.toThrow(lostOf('the read of registrations'));
     expect(asked()).toBe(true);
     expect(db.writes).toEqual([]);
+  });
+});
+
+describe('the bib of an entry seated from the waiting list', () => {
+  const seated = entry('r-1', { entry_status: 'registered', bib_number: 20 });
+  const waiting = (id: string, place: number) =>
+    entry(id, {
+      bib_number: null,
+      status: 'waitlist',
+      entry_status: 'waitlist',
+      waitlist_position: place,
+    });
+  const QUEUE = [seated, waiting('r-w1', 1), waiting('r-w2', 2)];
+  const BIB = { op: 'update', row: { bib_number: 21 } };
+  /** The place behind, closed up. */
+  const CLOSED = [-1, 1].map((place) => ({ op: 'update', row: { waitlist_position: place } }));
+
+  type Press = (service: RegistrationsService) => Promise<unknown>;
+  const DOORS: [string, Press][] = [
+    ['promoted by hand', (service) => service.promoteFromWaitlist('r-w1', false, 'org-1')],
+    ['a withdrawal freed the seat', (service) => service.updateStatus('r-1', 'withdrawn', 'org-1')],
+  ];
+
+  it.each(DOORS)('%s: the next one, only when it has none', async (_, press) => {
+    const { db, service } = deskOn(QUEUE);
+    await press(service);
+
+    const writes = writesTo(db, 'registrations');
+    expect(writes).toMatchObject([BIB, ...CLOSED]);
+    expect(writes[0]?.filters).toEqual([
+      { method: 'eq', args: ['id', 'r-w1'] },
+      { method: 'is', args: ['bib_number', null] },
+    ]);
+    expect(filtersFor(db.from, 'registrations', 'order')).toContainEqual([
+      'bib_number',
+      { ascending: false, nullsFirst: false },
+    ]);
+    expect(captureApiException).not.toHaveBeenCalled();
+  });
+
+  // The seat is taken: a failure here is reported, and the queue behind still closes.
+  it.each(
+    DOORS.flatMap(([door, press]) => [
+      [door, 'read', { verb: 'select', columns: 'bib_number' }, press] as const,
+      [door, 'write', { verb: 'update' }, press] as const,
+    ]),
+  )('%s, and the %s of the bib fails: the seat stands', async (_, what, call, press) => {
+    quietFailedCalls();
+    const { db, service } = deskOn(QUEUE);
+    const asked = failCall(db.from, { table: 'registrations', ...call });
+    await press(service);
+
+    expect(asked()).toBe(true);
+    expect(writesTo(db, 'registrations')).toMatchObject(CLOSED);
+    expect(captureApiException).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: lostOf(`the ${what} of registrations`) }),
+      { door: 'registrations/promote' },
+    );
   });
 });

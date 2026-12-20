@@ -36,6 +36,10 @@ function doors(rows: Record<string, unknown>[], maxParticipants: number | null =
   return { db, status, guard, service, changes };
 }
 
+/** The queue's own writes: the bib of the seated entry apart (registrations.next-bib.test.ts). */
+const queueWrites = (db: ReturnType<typeof doors>['db']) =>
+  writesTo(db, 'registrations').filter(({ row }) => 'waitlist_position' in (row as object));
+
 const entryChanged = () =>
   new ConflictException({ message: 'changed', code: 'entry_status_changed' });
 
@@ -71,7 +75,7 @@ describe('a withdrawal by hand (ruling 110)', () => {
     ]);
     // The queue behind closes up only once the seat is taken.
     expect(status.calls[1]?.writesBefore).toEqual([]);
-    expect(writesTo(db, 'registrations').length).toBeGreaterThan(0);
+    expect(queueWrites(db).length).toBeGreaterThan(0);
   });
 
   it('with nobody waiting, seats nobody', async () => {
@@ -223,7 +227,7 @@ describe('the promote of a waitlisted entry', () => {
       ['reg-w1', { status: 'registered', expected: 'waitlist', clearWaitlist: true }],
     ]);
     expect(status.calls[0]?.writesBefore).toEqual([]);
-    expect(writesTo(db, 'registrations').length).toBeGreaterThan(0);
+    expect(queueWrites(db).length).toBeGreaterThan(0);
   });
 
   it('two promotes of one entry: the second is refused and closes no queue', async () => {

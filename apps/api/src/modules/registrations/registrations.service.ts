@@ -20,7 +20,8 @@ import {
   REGISTRATION_STATUS_TRANSITIONS,
   type CreateRegistrationDto,
 } from './dto/registrations.dto';
-import { databaseFailed, isUniqueViolation } from '../../common/database-failed';
+import { databaseFailed, isFailedRead, isUniqueViolation } from '../../common/database-failed';
+import { captureApiException } from '../../common/observability/sentry';
 import { assertNotInForfeit, registrationHasBouts } from './registration-forfeits';
 
 /**
@@ -272,7 +273,7 @@ export class RegistrationsService {
         tournament_id: tournamentId,
         person_id: dto.personId,
         seed: dto.seed ?? null,
-        // Waitlist entries don't get a bib until promoted; auto-assigning at
+        // Waitlist entries don't get a bib until promoted (`seat`); auto-assigning at
         // queue time would burn numbers that may never be used.
         bib_number: null,
         status: 'waitlist',
@@ -362,14 +363,34 @@ export class RegistrationsService {
     });
   }
 
-  /** A waitlisted entry seated: false when another promote seated it first. */
-  private async seat(reg: EntryRow, userId: string | undefined): Promise<boolean> {
+  /**
+   * A waitlisted entry seated, then given its bib. Refused (`entry_status_changed`) when another
+   * promote seated it first: that one gives the bib.
+   */
+  private async seat(reg: EntryRow, userId: string | undefined): Promise<void> {
+    await this.settle(reg, SEATED, userId);
+    await this.giveBib(reg);
+  }
+
+  /**
+   * The next bib, for an entry that has none. The seat is taken and cannot be undone here: a bib that
+   * cannot be read or written is logged and reported, never thrown, so the queue still closes and a
+   * withdrawal is never answered as failed. The entry then stays with no bib.
+   *
+   * Race: two entries at once may take one number, as two of `create` may. The bib is a label and a
+   * fallback order, never a key.
+   */
+  private async giveBib(reg: EntryRow): Promise<void> {
     try {
-      await this.settle(reg, SEATED, userId);
-      return true;
-    } catch (error) {
-      if (isEntryStatusChanged(error)) return false;
-      throw error;
+      const { error } = await this.supabase.service
+        .from('registrations')
+        .update({ bib_number: await this.nextBibNumber(reg.tournament_id) })
+        .eq('id', reg.id)
+        .is('bib_number', null);
+      if (error) throw databaseFailed('the write of registrations', error);
+    } catch (fault) {
+      if (!isFailedRead(fault)) throw fault;
+      captureApiException(fault, { door: 'registrations/promote' });
     }
   }
 
@@ -390,7 +411,13 @@ export class RegistrationsService {
       .order('waitlist_position', { ascending: true });
     const waitlist = (rows ?? []) as EntryRow[];
     const first = waitlist[0];
-    if (!first || !(await this.seat(first, userId))) return;
+    if (!first) return;
+    try {
+      await this.seat(first, userId);
+    } catch (error) {
+      if (isEntryStatusChanged(error)) return;
+      throw error;
+    }
     await this.shiftWaitlistPositionsDown(
       waitlist.slice(1) as Array<{ id: string; waitlist_position: number }>,
     );
@@ -418,7 +445,7 @@ export class RegistrationsService {
 
     // Two promotes of one entry at once: the second is refused (`entry_status_changed`), and
     // only the first closes the queue.
-    await this.settle(row, SEATED, userId);
+    await this.seat(row, userId);
 
     // Compact everyone with a position higher than the promoted row's.
     const { data: tail } = await this.supabase.service
