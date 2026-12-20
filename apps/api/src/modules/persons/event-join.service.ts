@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { canReadEvent, type PublicReader } from '../../common/auth/competition-visibility';
 import { eventNotFound } from '../../common/auth/event-read-gate';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { AuthService } from '../auth/auth.service';
 import { personEmailMatchesUser } from '../auth/person-email-match';
 import { isReachable, type ReachableRow } from '../fighters/directory-predicate';
@@ -32,14 +33,14 @@ interface Profile extends Names {
   id: string;
 }
 
-interface RosterRow {
+type RosterRow = {
   id: string;
   email: string | null;
   given_name: string;
   family_name: string;
   claimed_by_user_id: string | null;
   global_person_id: string | null;
-}
+};
 
 const ROSTER_SELECT = 'id, email, given_name, family_name, claimed_by_user_id, global_person_id';
 
@@ -168,13 +169,11 @@ export class EventJoinService {
     return live ? { id: live.id, givenName: live.given_name, familyName: live.family_name } : null;
   }
 
-  private async roster(eventId: string): Promise<RosterRow[]> {
-    const { data, error } = await this.supabase.service
-      .from('persons')
-      .select(ROSTER_SELECT)
-      .eq('event_id', eventId);
-    if (error) throw new Error(`roster read failed: ${error.message}`);
-    return (data ?? []) as RosterRow[];
+  /** Read whole: somebody past the 1000 rows of one read would be added a second time. */
+  private roster(eventId: string): Promise<RosterRow[]> {
+    return readEveryRowOfListOrFault<RosterRow>('the read of persons', [eventId], (ids) =>
+      this.supabase.service.from('persons').select(ROSTER_SELECT).in('event_id', ids),
+    );
   }
 
   /** The account's row already (`already`), or an unclaimed one with its address (`claimed`). */

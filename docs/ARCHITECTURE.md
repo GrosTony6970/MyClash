@@ -6919,7 +6919,8 @@ abbreviation, else a new one), not by the import's look-alike, because nobody co
 answer is a `DraftReport` of names, never an address, not even a masked one. `previewPeople`
 (`persons/people-preview.ts`) says the same with no write. The import, `addPeople` and the preview
 read the Event's roster whole (`persons/event-roster.ts`): one read stops at 1000 people, and the next
-import would add the rest a second time.
+import would add the rest a second time. The roster page's list (`listPersons`) and a person who joins
+by themselves (`event-join.service.ts`) read it whole too.
 
 ---
 

@@ -49,6 +49,10 @@ import {
 } from './roster-rows';
 import type { CreatePersonDto, UpdatePersonDto } from './dto/persons.dto';
 import { databaseFailed } from '../../common/database-failed';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
+
+/** The database sorts text under ICU `fr-FR` (`infra/docker-compose.prod.yml`): so does the list. */
+const NAME_ORDER = new Intl.Collator('fr-FR');
 
 /** A profile as the import's matcher reads it. */
 type GlobalPersonRow = {
@@ -72,17 +76,22 @@ export class PersonsService {
 
   // ── List ────────────────────────────────────────────────────────────────────
 
-  /** `contact`: whether the caller may read the contact fields (`mayReadContactFields`). */
+  /**
+   * Everybody on the Event, by family name, then given name. Read whole, by id: one read stops at
+   * 1000 people. `contact`: whether the caller may read the contact fields (`mayReadContactFields`).
+   */
   async listPersons(eventId: string, contact: boolean): Promise<Person[]> {
-    const { data, error } = await this.supabase.service
-      .from('persons')
-      .select(contact ? PERSON_SELECT : PERSON_SELECT_WITHOUT_CONTACT)
-      .eq('event_id', eventId)
-      .order('family_name', { ascending: true })
-      .order('given_name', { ascending: true });
-
-    if (error) throw databaseFailed('the read of persons', error);
-    return (data ?? []).map((p) => this.mapPerson(p as unknown as Record<string, unknown>));
+    const columns = contact ? PERSON_SELECT : PERSON_SELECT_WITHOUT_CONTACT;
+    const rows = await readEveryRowOfListOrFault('the read of persons', [eventId], (ids) =>
+      this.supabase.service.from('persons').select(columns).in('event_id', ids),
+    );
+    return rows
+      .map((row) => this.mapPerson(row))
+      .sort(
+        (a, b) =>
+          NAME_ORDER.compare(a.familyName, b.familyName) ||
+          NAME_ORDER.compare(a.givenName, b.givenName),
+      );
   }
 
   // ── Get one ─────────────────────────────────────────────────────────────────

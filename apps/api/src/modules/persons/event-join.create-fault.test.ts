@@ -55,8 +55,8 @@ beforeEach(() => {
 });
 
 /**
- * The join over `roster` (one answer per look at the list), and the real add whose insert answers
- * `insert`. Every read of the add before its insert finds nothing.
+ * The join over `roster` (one answer per page it reads: a look that finds somebody reads the empty
+ * page after them too), and the real add whose insert answers `insert`. Every read of the add before its insert finds nothing.
  */
 function joinWith(roster: ChainResult[], insert: ChainResult) {
   const joinDb = mockSupabase({
@@ -72,15 +72,16 @@ function joinWith(roster: ChainResult[], insert: ChainResult) {
   const joins = new EventJoinService(joinDb as never, { claimOwnRow } as never, persons, {
     assertOrgRole: vi.fn().mockRejectedValue(new ForbiddenException('not a member')),
   } as never);
-  const looks = () => queriedTables(joinDb.from).filter((table) => table === 'persons').length;
-  return { joins, addDb, looks };
+  const pages = () => queriedTables(joinDb.from).filter((table) => table === 'persons').length;
+  return { joins, addDb, pages };
 }
 
 const empty: ChainResult = { data: [], error: null };
 
 describe('EventJoinService — the add fails inside the real createPerson (call 10)', () => {
   it('a lost insert race (23505) is looked at once more, and the row found is the answer', async () => {
-    const { joins, addDb, looks } = joinWith([empty, empty, { data: [BOBS_ROW], error: null }], {
+    const roster = [empty, empty, { data: [BOBS_ROW], error: null }, empty];
+    const { joins, addDb, pages } = joinWith(roster, {
       data: null,
       error: { message: 'duplicate key value violates unique constraint', code: '23505' },
     });
@@ -89,11 +90,12 @@ describe('EventJoinService — the add fails inside the real createPerson (call 
       joined: 'already',
     });
     expect(writesTo(addDb, 'persons').map((write) => write.op)).toEqual(['insert']);
-    expect(looks()).toBe(3);
+    // Three looks, the last one of two pages.
+    expect(pages()).toBe(4);
   });
 
   it('a refusal with nothing found keeps its own 400, never "ask the organiser"', async () => {
-    const { joins, looks } = joinWith([empty], {
+    const { joins, pages } = joinWith([empty], {
       data: null,
       error: { message: 'new row violates check constraint', code: '23514' },
     });
@@ -101,11 +103,11 @@ describe('EventJoinService — the add fails inside the real createPerson (call 
       status: 400,
       response: { code: 'database_refused', message: 'The database refused this request.' },
     });
-    expect(looks()).toBe(4);
+    expect(pages()).toBe(4);
   });
 
   it('a database fault is passed on at once, in our words, with no second look', async () => {
-    const { joins, looks } = joinWith([empty], { data: null, error: { message: 'fetch failed' } });
+    const { joins, pages } = joinWith([empty], { data: null, error: { message: 'fetch failed' } });
     const failure = await joins.join('ev-1', ACCOUNT, READER, {}).then(
       () => null,
       (error: unknown) => error,
@@ -113,7 +115,7 @@ describe('EventJoinService — the add fails inside the real createPerson (call 
     expect(failure).toBeInstanceOf(OwnWordsError);
     expect((failure as Error).message).toBe('the write of persons: no code');
     // The two looks before the add, and none after it.
-    expect(looks()).toBe(2);
+    expect(pages()).toBe(2);
     expect(claimOwnRow).not.toHaveBeenCalled();
   });
 });

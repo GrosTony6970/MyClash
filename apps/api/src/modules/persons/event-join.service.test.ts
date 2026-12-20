@@ -6,10 +6,12 @@ type Answer = { data: unknown; error: { message: string } | null };
 
 /**
  * A double that answers each table from its own queue and RECORDS every read: its select string
- * and its `.eq` filters, so a test proves which rows a step looked at.
+ * and its `.eq` and `.in` filters, so a test proves which rows a step looked at. A queued roster
+ * is one page: the page after it (`.gt`) is empty, and is not recorded as another look.
  */
 function recordingDb(answers: Record<string, Answer[]>) {
   const reads: Array<{ table: string; select?: string; eq: Array<[string, unknown]> }> = [];
+  const emptyPage = { limit: () => Promise.resolve({ data: [], error: null }) };
   const next = (table: string): Answer => {
     const answer = answers[table]?.shift();
     if (!answer) throw new Error(`unexpected read of ${table}`);
@@ -27,6 +29,16 @@ function recordingDb(answers: Record<string, Answer[]>) {
         eq(column: string, value: unknown) {
           read.eq.push([column, value]);
           return chain;
+        },
+        in(column: string, values: unknown) {
+          read.eq.push([column, values]);
+          return chain;
+        },
+        order: () => chain,
+        limit: () => chain,
+        gt() {
+          reads.splice(reads.indexOf(read), 1);
+          return emptyPage;
         },
         maybeSingle: () => Promise.resolve(next(table)),
         then: (resolve: (a: Answer) => unknown, reject?: (e: unknown) => unknown) =>
@@ -112,7 +124,7 @@ describe('EventJoinService — an account joins an Event by itself (rulings 516,
       {
         table: 'persons',
         select: 'id, email, given_name, family_name, claimed_by_user_id, global_person_id',
-        eq: [['event_id', 'ev-1']],
+        eq: [['event_id', ['ev-1']]],
       },
     ]);
   });

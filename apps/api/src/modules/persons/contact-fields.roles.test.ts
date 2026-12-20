@@ -131,7 +131,8 @@ describe("an Event's people, by club role", () => {
     const { db, persons, req } = world(role);
     const [anna] = await persons.list(EVENT, req);
 
-    expect(selectsFor(db.from, 'persons')).toEqual([WITHOUT_CONTACT]);
+    // The page with Anna, then the empty one that ends the list.
+    expect(selectsFor(db.from, 'persons')).toEqual([WITHOUT_CONTACT, WITHOUT_CONTACT]);
     expect(anna).toMatchObject({ id: ANNA, givenName: 'Anna', clubLabel: 'Lyon' });
     // The fields stay on the wire, empty: a screen reads a person with no address.
     expect(anna).toMatchObject({
@@ -163,7 +164,9 @@ describe("an Event's people, by club role", () => {
     await persons.getOne(ANNA, req);
     await registrations.list(TOURNAMENT, req);
 
+    // The list's two pages, then the one person.
     expect(selectsFor(db.from, 'persons')).toEqual([
+      '*, clubs ( name )',
       '*, clubs ( name )',
       'event_id',
       '*, clubs ( name )',
