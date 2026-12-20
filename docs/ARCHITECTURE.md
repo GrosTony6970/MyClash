@@ -5087,7 +5087,10 @@ Tournament and round.
   deadlock. A round stands on the round before: a Pool of round 3 is refused while round 2 has none,
   and a round's last Pool is not deleted while a later round exists (`round-locks.ts`). The only
   Upper Pool of a drawn round is not deleted while a Lower Pool stays (`last_upper_pool`,
-  `last-upper-pool.ts`): the round is drawn again, or deleted whole.
+  `last-upper-pool.ts`): the round is drawn again, or deleted whole. Its words say what shuts once
+  a bout of the round has started (a Lower one; this Pool's own lock refuses first): the round is
+  not deleted (`assertPoolPhaseEditable`), and only the organisation's owner draws it again, losing
+  the fought bouts (`assertOwnerDiscards`).
 
 See `berger.ts` for the round construction and the pool match labels.
 

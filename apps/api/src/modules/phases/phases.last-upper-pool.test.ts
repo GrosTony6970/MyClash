@@ -24,6 +24,8 @@ interface World {
   tiers: Tier[];
   drawnAt?: string | null;
   fought?: string[];
+  /** The status of the bouts of `fought`: completed unless said. */
+  status?: string;
   round?: number;
 }
 
@@ -48,7 +50,7 @@ const poolRows = (tiers: Tier[], phase: { id: string }) => [
   })),
 ];
 
-function world({ tiers, drawnAt = DRAWN, fought = [], round = 2 }: World) {
+function world({ tiers, drawnAt = DRAWN, fought = [], status = 'completed', round = 2 }: World) {
   const phase = {
     id: 'r2',
     tournament_id: T,
@@ -70,7 +72,7 @@ function world({ tiers, drawnAt = DRAWN, fought = [], round = 2 }: World) {
           id: `bout-of-${poolId}`,
           pool_id: poolId,
           phase_id: 'r2',
-          status: 'completed',
+          status,
         })),
       },
     },
@@ -80,6 +82,12 @@ function world({ tiers, drawnAt = DRAWN, fought = [], round = 2 }: World) {
   const service = new PhasesService(supabase as never, {} as never, undefined, orgs as never);
   return { service, supabase, orgs };
 }
+
+/** The refusal's words: each way out, and what shuts once a bout of the round has started. */
+const LAST_UPPER =
+  'This is the only Upper Pool of pool round 2: draw the round again, or delete the whole round. ' +
+  "Once a bout of the round has started, the round can no longer be deleted, and only the organisation's " +
+  'owner can draw it again: the results of its fought bouts are then lost.';
 
 const refusalOf = async (promise: Promise<unknown>) => {
   const error = await promise.catch((e: unknown) => e);
@@ -94,8 +102,7 @@ describe('deletePool — the only Upper Pool of a drawn round with levels', () =
     const { service, supabase } = world({ tiers: ['upper', 'lower'] });
     expect(await refusalOf(service.deletePool('pool-2', 'u-1'))).toEqual({
       code: 'last_upper_pool',
-      message:
-        'This is the only Upper Pool of pool round 2: draw the round again, or delete the whole round.',
+      message: LAST_UPPER,
     });
     expect(supabase.writes).toEqual([]);
   });
@@ -156,6 +163,28 @@ describe('the ways out the refusal names', () => {
       ['id', 'r2'],
     ]);
   });
+
+  // The words' second half (S7 review, m2): a Lower bout has started, this Pool's have not. The
+  // draw again is then the owner's alone, naming the count (`draw-round.check-refusals.test.ts`).
+  it.each(['running', 'paused', 'completed'])(
+    'a Lower bout %s: the Pool is still refused, and the whole round is refused too',
+    async (status) => {
+      const { service, supabase } = world({
+        tiers: ['upper', 'lower'],
+        fought: ['pool-3'],
+        status,
+      });
+      expect(await refusalOf(service.deletePool('pool-2', 'u-1'))).toEqual({
+        code: 'last_upper_pool',
+        message: LAST_UPPER,
+      });
+      const whole = await refusalOf(service.deleteAllPools(T, 'u-1', 2));
+      expect(whole.message).toBe(
+        'Pools are locked because scoring has started in at least one match.',
+      );
+      expect(supabase.writes).toEqual([]);
+    },
+  );
 
   it('a draw with no Upper Pool left makes the one it needs: a round not drawn loses nothing', () => {
     const lower: RoundPool = {

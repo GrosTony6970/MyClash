@@ -4043,7 +4043,7 @@ export const organizer = {
         draw_leaves_no_pool:
           'This round, or its Upper level, would have no Pool: a Pool needs at least 2. Check who is still in, and how many go on in the format.',
         last_upper_pool:
-          "This is the round's only Upper Pool: it cannot be deleted alone. Draw the round again, or delete the whole round.",
+          "This is the round's only Upper Pool: it cannot be deleted alone. Draw the round again, or delete the whole round. Once a bout of the round has started, the round can no longer be deleted, and only the organisation's owner can draw it again: the results of its fought bouts are then lost.",
         round_has_tiers:
           'This round has levels: prepare it again with another number of Pools instead of adding one.',
       },

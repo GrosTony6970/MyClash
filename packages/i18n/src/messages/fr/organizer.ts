@@ -4014,7 +4014,7 @@ export const organizer = {
         draw_leaves_no_pool:
           "Ce tour, ou son niveau supérieur, n'aurait aucune poule : il faut être au moins 2 dans une poule. Vérifiez qui est encore en lice, et combien passent dans la formule.",
         last_upper_pool:
-          "C'est la seule poule de niveau supérieur de ce tour : elle ne peut pas être supprimée seule. Tirez le tour à nouveau, ou supprimez le tour entier.",
+          "C'est la seule poule de niveau supérieur de ce tour : elle ne peut pas être supprimée seule. Tirez le tour à nouveau, ou supprimez le tour entier. Dès qu'un assaut du tour a commencé, le tour ne peut plus être supprimé, et seul le propriétaire de l'organisation peut le tirer à nouveau : les résultats des assauts disputés sont alors perdus.",
         round_has_tiers:
           "Ce tour a des niveaux : préparez-le à nouveau avec un autre nombre de poules au lieu d'en ajouter une.",
       },
