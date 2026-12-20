@@ -49,6 +49,8 @@ export interface CheckWorld {
   round1Open?: boolean;
   /** The status of round 2's bouts that are not scheduled. */
   fought?: Record<string, string>;
+  /** The referee duties on round 2, each on a Pool (`pool-5`) or on a bout (`p5-b1`). */
+  duties?: Array<{ pool_id: string; status?: string } | { match_id: string; status?: string }>;
   /** Round 1 has no Pools yet. */
   noRound1?: boolean;
 }
@@ -130,6 +132,13 @@ export function checkTables(w: CheckWorld) {
     phases,
     pools,
     matches: bouts as SupabaseRow[],
+    duties: (w.duties ?? []).map((duty, i): SupabaseRow => ({
+      id: `duty-${i}`,
+      pool_id: null,
+      match_id: null,
+      status: 'assigned',
+      ...duty,
+    })),
     entrants: [...entrantIds(w.entrants), ...(w.late ?? [])].map((id) =>
       entrantRow(id, (w.out ?? []).includes(id)),
     ),
@@ -173,6 +182,7 @@ export function checkDb(w: CheckWorld) {
       phases: seed(tables.phases),
       pools: seed(tables.pools),
       matches: seed(tables.matches),
+      referee_assignments: seed(tables.duties),
       [w.kind === 'team' ? 'teams' : 'registrations']: seed(tables.entrants),
       audit_log: seed([]),
     },

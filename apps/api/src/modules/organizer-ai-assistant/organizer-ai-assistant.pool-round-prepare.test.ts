@@ -43,6 +43,7 @@ const CHECK: PrepareCheck = {
   was: { pools: 4 },
   placedBoutsGone: 6,
   poolsGone: [{ name: 'Pool 7', tier: 'upper' }],
+  dutiesGone: 4,
   newBoutsWithoutTime: 3,
   renumbers: true,
 };
@@ -59,6 +60,7 @@ const ACTION = {
   pools: CHECK.targets,
   placedBoutsGone: 6,
   poolsGone: CHECK.poolsGone,
+  dutiesGone: 4,
   newBoutsWithoutTime: 3,
   renumbers: true,
 };
@@ -212,6 +214,7 @@ describe('the Apply of a prepared pool round, before its claim', () => {
     ['the Pools it has', { was: { pools: 5 } }],
     ['the bouts that go', { placedBoutsGone: 7 }],
     ['the Pools that go', { poolsGone: [{ name: 'Pool 7', tier: 'lower' }] }],
+    ['a referee put on a Pool that goes', { dutiesGone: 5 }],
     ['the new bouts', { newBoutsWithoutTime: 4 }],
     ['the round after it', { renumbers: false }],
   ])('refuses when the answer changed: %s', async (_what, over) => {

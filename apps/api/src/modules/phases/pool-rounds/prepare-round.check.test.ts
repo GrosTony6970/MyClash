@@ -53,6 +53,7 @@ describe('the check of a round not prepared', () => {
       was: null,
       placedBoutsGone: 0,
       poolsGone: [],
+      dutiesGone: 0,
       newBoutsWithoutTime: 60,
       renumbers: false,
     });

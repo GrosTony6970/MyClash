@@ -36,6 +36,7 @@ const CHECK: PrepareCheck = {
   was: null,
   placedBoutsGone: 0,
   poolsGone: [],
+  dutiesGone: 0,
   newBoutsWithoutTime: 30,
   renumbers: false,
 };
@@ -92,6 +93,7 @@ describe('draft_pool_round_prepare saves one draft', () => {
           pools: CHECK.targets,
           placedBoutsGone: 0,
           poolsGone: [],
+          dutiesGone: 0,
           newBoutsWithoutTime: 30,
           renumbers: false,
         },

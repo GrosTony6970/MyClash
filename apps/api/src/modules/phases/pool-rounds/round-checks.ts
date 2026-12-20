@@ -1,7 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import type { EntrantKind } from '../../events/tournament-kind';
+import { databaseFailed } from '../../../common/database-failed';
+import { inListChunks } from '../../../common/postgrest-in-list';
 import { sameNameKey } from '../../identity/same-name';
+import { ACTIVE_STATUSES } from '../../matches/referee-assignment-index';
 import type { PoolPhase } from '../pool-phases';
 import { numberedPools, type RoundTarget, type RoundWrites } from './plan-round-writes';
 import { roundPoolsOf, type StandingPool } from './pool-round-writes';
@@ -39,6 +42,11 @@ export interface RoundLosses {
    * apart.
    */
   poolsGone: GonePool[];
+  /**
+   * The referee duties that stand on the Pools and the bouts that go, and go with them (0179). One on a
+   * bout that stays, or whose names a new draw changes, moves with it: not counted.
+   */
+  dutiesGone: number;
   /** The bouts the write adds: none has a time or a piste. All of them when nothing is prepared. */
   newBoutsWithoutTime: number;
   /** A later round is prepared, and its Pools take new numbers. */
@@ -154,20 +162,49 @@ export async function roundLosses(
   const { now, writes } = at;
   const poolsGone = new Set(writes.removePools);
   const boutsGone = new Set(writes.pools.flatMap((pool) => pool.removeBouts));
-  const placedBoutsGone = now.flatMap((pool) =>
-    pool.bouts.filter(
-      (bout) => bout.placed && (poolsGone.has(pool.poolId) || boutsGone.has(bout.boutId)),
-    ),
+  const gone = now.flatMap((pool) =>
+    pool.bouts.filter((bout) => poolsGone.has(pool.poolId) || boutsGone.has(bout.boutId)),
   );
   const added = writes.pools.flatMap((pool) => pool.bouts.filter((bout) => bout.boutId === null));
   return {
-    placedBoutsGone: placedBoutsGone.length,
+    placedBoutsGone: gone.filter((bout) => bout.placed).length,
     poolsGone: now
       .filter((pool) => poolsGone.has(pool.poolId))
       .map(({ name, tier }) => ({ name, tier })),
+    dutiesGone: await dutiesOn(
+      db,
+      writes.removePools,
+      gone.map((bout) => bout.boutId),
+    ),
     newBoutsWithoutTime: added.length,
     renumbers: await laterRoundMoves(db, at.phases, at.round, at.first - 1 + writes.pools.length),
   };
+}
+
+/**
+ * The referee duties that stand on these Pools and bouts. A duty names one of the two, never both
+ * (`referee_assignments_scope_check`). Counted by the database, so never cut at a page; nothing goes,
+ * nothing is read.
+ */
+async function dutiesOn(
+  db: SupabaseClient,
+  poolIds: readonly string[],
+  boutIds: readonly string[],
+): Promise<number> {
+  const countOn = async (column: 'pool_id' | 'match_id', ids: string[]) => {
+    const { count, error } = await db
+      .from('referee_assignments')
+      .select('id', { count: 'exact', head: true })
+      .in(column, ids)
+      .in('status', [...ACTIVE_STATUSES]);
+    if (error) throw databaseFailed('the read of referee_assignments', error);
+    return count ?? 0;
+  };
+  const counts = await Promise.all([
+    ...inListChunks(poolIds).map((ids) => countOn('pool_id', ids)),
+    ...inListChunks(boutIds).map((ids) => countOn('match_id', ids)),
+  ]);
+  return counts.reduce((sum, n) => sum + n, 0);
 }
 
 /**

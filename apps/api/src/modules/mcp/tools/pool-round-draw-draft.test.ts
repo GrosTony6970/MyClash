@@ -78,6 +78,7 @@ const CHECK: DrawCheck = {
   drawnAt: null,
   placedBoutsGone: 0,
   poolsGone: [],
+  dutiesGone: 0,
   newBoutsWithoutTime: 0,
   renumbers: false,
 };
@@ -143,6 +144,7 @@ describe('draft_pool_round_draw saves one draft', () => {
           isPublic: true,
           placedBoutsGone: 0,
           poolsGone: [],
+          dutiesGone: 0,
           newBoutsWithoutTime: 0,
           renumbers: false,
         },

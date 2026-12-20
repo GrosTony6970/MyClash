@@ -48,6 +48,7 @@ const CHECK: DrawCheck = {
   drawnAt: DRAWN_AT,
   placedBoutsGone: 6,
   poolsGone: [{ name: 'Pool 6', tier: 'lower' }],
+  dutiesGone: 2,
   newBoutsWithoutTime: 1,
   renumbers: false,
 };
@@ -77,6 +78,7 @@ const ACTION = {
   isPublic: true,
   placedBoutsGone: 6,
   poolsGone: CHECK.poolsGone,
+  dutiesGone: 2,
   newBoutsWithoutTime: 1,
   renumbers: false,
 };
@@ -246,6 +248,7 @@ describe('the Apply of a drawn pool round, before its claim', () => {
     ['when it was drawn', { drawnAt: '2026-12-19T13:00:00.123457+00:00' }],
     ['the bouts that go', { placedBoutsGone: 7 }],
     ['the Pools that go', { poolsGone: [] }],
+    ['a referee put on a Pool that goes', { dutiesGone: 3 }],
     ['the new bouts', { newBoutsWithoutTime: 2 }],
     ['the round after it', { renumbers: true }],
   ])('refuses when the answer changed: %s', async (_what, over) => {

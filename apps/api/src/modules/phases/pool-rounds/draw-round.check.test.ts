@@ -74,7 +74,13 @@ async function checkThenDraw(w: CheckWorld, dto: DrawRoundDto = ASK) {
   return { ...world, check, writes };
 }
 
-const NO_LOSS = { placedBoutsGone: 0, poolsGone: [], newBoutsWithoutTime: 0, renumbers: false };
+const NO_LOSS = {
+  placedBoutsGone: 0,
+  poolsGone: [],
+  dutiesGone: 0,
+  newBoutsWithoutTime: 0,
+  renumbers: false,
+};
 
 describe('a prepared round', () => {
   it('as many as it was prepared for: who goes on by name and club, nothing lost', async () => {

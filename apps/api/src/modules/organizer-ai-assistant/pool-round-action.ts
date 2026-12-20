@@ -164,6 +164,7 @@ export const ROUND_SHAPE = {
     .max(ROUND_LIST_MAX),
   placedBoutsGone: count,
   poolsGone: z.array(z.strictObject({ name: z.string(), tier })).max(ROUND_LIST_MAX),
+  dutiesGone: count,
   newBoutsWithoutTime: count,
   renumbers: z.boolean(),
 };
@@ -185,6 +186,7 @@ export function shapeFaults(schema: z.ZodType, action: Action): string[] {
 export const lossesOf = (check: RoundLosses): RoundLosses => ({
   placedBoutsGone: check.placedBoutsGone,
   poolsGone: check.poolsGone,
+  dutiesGone: check.dutiesGone,
   newBoutsWithoutTime: check.newBoutsWithoutTime,
   renumbers: check.renumbers,
 });
