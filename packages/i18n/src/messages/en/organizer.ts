@@ -2151,6 +2151,9 @@ export const organizer = {
       tournament_settings: 'Tournament settings',
       tournament_delete: 'Tournament deletion',
       tournament_status: 'Tournament status',
+      people_add: 'New people',
+      registrations_add: 'Tournament registrations',
+      registrations_remove: 'Registrations removed',
     },
     readable: {
       none: 'This draft holds no action.',

@@ -51,6 +51,7 @@ const SUPERSEDED = {
   status: 'rejected',
   rejected_at: NOW,
   rejected_by_user_id: 'user-1',
+  people_emails: null,
   updated_at: NOW,
 };
 beforeEach(() => {
@@ -104,6 +105,7 @@ describe('createDraftFromAction, by source', () => {
           prompt: 'Four pools.',
           summary: 'Four pools.',
           proposed_actions_json: [pools],
+          people_emails: null,
           validation_state: { ok: true, warnings: [], errors: [] },
           status: 'ready',
           error: null,
@@ -151,6 +153,7 @@ describe('createDraftFromAction, by source', () => {
           prompt: 'Claude proposed: schedule_match',
           summary: null,
           proposed_actions_json: placements,
+          people_emails: null,
           validation_state: { ok: true, warnings: [], errors: [] },
           status: 'ready',
           error: null,

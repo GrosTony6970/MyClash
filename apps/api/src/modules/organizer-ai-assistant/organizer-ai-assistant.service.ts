@@ -28,6 +28,13 @@ import {
 } from './dto/organizer-ai-assistant.dto';
 import { draftClosed } from './draft-closed';
 import {
+  assertActionsEditable,
+  splitDraftEmails,
+  withDraftEmails,
+  type PeopleEmails,
+} from './draft-emails';
+import { draftReportOf } from './draft-report';
+import {
   applyEventAction,
   assertEventDraftFits,
   eventActionFaults,
@@ -130,6 +137,9 @@ const ID_FIELDS: Record<string, readonly string[]> = {
   update_tournament: ['tournamentId'],
   delete_tournament: ['tournamentId'],
   set_tournament_status: ['tournamentId'],
+  // The ids inside their lists of people are their kind's own check (slice S6).
+  register: ['tournamentId'],
+  unregister: ['tournamentId'],
 };
 
 /**
@@ -181,6 +191,8 @@ interface DraftRow {
   prompt: string;
   summary?: string | null;
   proposed_actions_json: Array<Record<string, unknown>>;
+  /** The addresses of a people draft (`draft-emails.ts`): never answered, null once closed. */
+  people_emails?: PeopleEmails | null;
   validation_state: Record<string, unknown>;
   status: DraftStatus;
   error?: string | null;
@@ -197,7 +209,7 @@ interface DraftRow {
  * Each action kind and the one draft type that holds it: the one owner of type ↔ kind (the save
  * and the draft check, `validateActions`, both read it). The chat's write tools are the first five;
  * the rest are Claude's own: the Event (slice S3), its pistes and venues (slice S4), a Tournament's
- * settings, delete and status (slice S5).
+ * settings, delete and status (slice S5), people and their Registrations (slice S6).
  */
 const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   create_tournament: 'tournament_config',
@@ -214,6 +226,9 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   update_tournament: 'tournament_settings',
   delete_tournament: 'tournament_delete',
   set_tournament_status: 'tournament_status',
+  add_people: 'people_add',
+  register: 'registrations_add',
+  unregister: 'registrations_remove',
 };
 
 /**
@@ -242,6 +257,9 @@ const ONLY_KIND: Record<AssistantDraftType, string> = {
   tournament_settings: "Tournament settings drafts can only change a Tournament's settings",
   tournament_delete: 'Tournament delete drafts can only delete a Tournament',
   tournament_status: "Tournament status drafts can only change a Tournament's status",
+  people_add: 'People drafts can only add people to the Event',
+  registrations_add: 'Registration drafts can only register people in a Tournament',
+  registrations_remove: 'Registration removal drafts can only take people out of a Tournament',
 };
 
 /** The types whose new draft supersedes the older drafts of its own Tournament only (review M4). */
@@ -249,6 +267,8 @@ const PER_TOURNAMENT_TYPES: readonly AssistantDraftType[] = [
   'tournament_settings',
   'tournament_delete',
   'tournament_status',
+  'registrations_add',
+  'registrations_remove',
 ];
 
 /** How a caller of `createDraftFromAction` names the draft it saves. */
@@ -372,6 +392,18 @@ export class OrganizerAIAssistantService {
       ai_usage_feature: FEATURE,
     };
 
+    const data = await this.insertDraft(row);
+
+    await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_created', data.id, {
+      draftType: dto.draftType,
+      status,
+      tournamentId: dto.tournamentId ?? null,
+    });
+
+    return this.draftView(eventId, data);
+  }
+
+  private async insertDraft(row: Record<string, unknown>): Promise<DraftRow> {
     const { data, error } = await this.supabase.service
       .from('organizer_ai_assistant_drafts')
       .insert(row)
@@ -379,14 +411,7 @@ export class OrganizerAIAssistantService {
       .single();
     if (error || !data)
       throw databaseFailed('the write of organizer_ai_assistant_drafts', error ?? {});
-
-    await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_created', data['id'], {
-      draftType: dto.draftType,
-      status,
-      tournamentId: dto.tournamentId ?? null,
-    });
-
-    return this.draftView(eventId, data as DraftRow);
+    return data as DraftRow;
   }
 
   /**
@@ -410,6 +435,7 @@ export class OrganizerAIAssistantService {
     const validation = this.validateActions(draftType, actions, opts.source);
     const status: DraftStatus = validation.ok ? 'ready' : 'failed';
     const tournamentId = await this.draftTournament(eventId, actions, opts.tournamentId);
+    const stored = splitDraftEmails(actions);
 
     const chat = opts.source === 'chat';
     const row = {
@@ -419,7 +445,9 @@ export class OrganizerAIAssistantService {
       draft_type: draftType,
       prompt: opts.prompt ?? opts.summary ?? `${chat ? 'Chatbot' : 'Claude'} proposed: ${kind}`,
       summary: opts.summary ?? null,
-      proposed_actions_json: actions,
+      proposed_actions_json: stored.actions,
+      // A draft its check refused can never be applied: it keeps no address (ruling 1061.2).
+      people_emails: validation.ok ? stored.emails : null,
       validation_state: validation,
       status,
       error: status === 'failed' ? validation.errors.join('; ') : null,
@@ -428,24 +456,18 @@ export class OrganizerAIAssistantService {
       source: opts.source,
       conversation_id: opts.conversationId ?? null,
     };
-    const { data, error } = await this.supabase.service
-      .from('organizer_ai_assistant_drafts')
-      .insert(row)
-      .select('*')
-      .single();
-    if (error || !data)
-      throw databaseFailed('the write of organizer_ai_assistant_drafts', error ?? {});
+    const data = await this.insertDraft(row);
 
-    await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_created', data['id'], {
+    await this.audit(actorUserId, eventId, 'event.ai_assistant_draft_created', data.id, {
       ...opts.auditExtra,
       draftType,
       status,
       source: opts.source,
       conversationId: opts.conversationId ?? null,
     });
-    await this.supersedeClaudeDrafts(data as DraftRow, actorUserId, opts.auditExtra);
+    await this.supersedeClaudeDrafts(data, actorUserId, opts.auditExtra);
 
-    return this.draftView(eventId, data as DraftRow);
+    return this.draftView(eventId, data);
   }
 
   /**
@@ -476,6 +498,7 @@ export class OrganizerAIAssistantService {
         status: 'rejected',
         rejected_at: now,
         rejected_by_user_id: actorUserId,
+        people_emails: null,
         updated_at: now,
       })
       .eq('event_id', saved.event_id)
@@ -570,6 +593,7 @@ export class OrganizerAIAssistantService {
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (dto.summary !== undefined) updates['summary'] = dto.summary;
     if (dto.proposedActions !== undefined) {
+      assertActionsEditable(draft.draft_type);
       const validation = this.validateActions(draft.draft_type, dto.proposedActions, draft.source);
       updates['proposed_actions_json'] = dto.proposedActions;
       updates['validation_state'] = validation;
@@ -581,6 +605,7 @@ export class OrganizerAIAssistantService {
       updates['status'] = 'rejected';
       updates['rejected_at'] = new Date().toISOString();
       updates['rejected_by_user_id'] = actorUserId;
+      updates['people_emails'] = null;
     }
 
     const data = await this.writeOpenDraft(eventId, draftId, updates, expectedUpdatedAt);
@@ -626,7 +651,8 @@ export class OrganizerAIAssistantService {
     actorUserId: string,
     opts: ShownDraftOptions = {},
   ) {
-    const draft = await this.getDraftRow(eventId, draftId);
+    // The addresses, read before the claim wipes them (ruling 1053).
+    const draft = withDraftEmails(await this.getDraftRow(eventId, draftId));
     await this.assertDraftAccess(draft, actorUserId);
     await this.assertAppliable(eventId, draft, actorUserId, opts.expectedUpdatedAt);
     await this.claimDraft(draft, actorUserId);
@@ -661,7 +687,8 @@ export class OrganizerAIAssistantService {
       conversationId: draft.conversation_id ?? null,
     });
 
-    return { id: draftId, status: 'applied', appliedResults };
+    const report = draftReportOf(appliedResults);
+    return { id: draftId, status: 'applied', appliedResults, ...(report ? { report } : {}) };
   }
 
   /** Every refusal of an Apply before its claim: the draft then stays as it was. */
@@ -824,6 +851,7 @@ export class OrganizerAIAssistantService {
         status: 'applied',
         applied_at: now,
         applied_by_user_id: actorUserId,
+        people_emails: null,
         updated_at: now,
       })
       .eq('id', draft.id)

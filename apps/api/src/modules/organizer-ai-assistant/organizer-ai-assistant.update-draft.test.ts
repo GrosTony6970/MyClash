@@ -109,6 +109,7 @@ describe('OrganizerAIAssistantService.updateDraft', () => {
       status: 'rejected',
       rejected_at: NOW,
       rejected_by_user_id: 'user-1',
+      people_emails: null,
     });
     expect(update?.filters).toEqual([
       { method: 'eq', args: ['id', 'draft-1'] },

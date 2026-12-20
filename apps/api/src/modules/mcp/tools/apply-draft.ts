@@ -19,7 +19,7 @@
  * `'event'` confirmation carries the Event itself. After the token, Apply creates it
  * (`create-drafted-event.ts`) and Reject answers that nothing was saved.
  */
-import type { ReadableDraftAction } from '@myclash/types';
+import type { DraftReport, ReadableDraftAction } from '@myclash/types';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { isOver } from '../../../common/live-status';
@@ -184,6 +184,8 @@ async function openEvent(
 export interface ApplyDraftAnswer {
   result: 'Done';
   draft: ReadableDraftAction[];
+  /** A people draft's: who was written, skipped or not saved, by name (ruling 1061.6). */
+  report?: DraftReport;
 }
 
 /** `apply_draft`: the draft as it was shown, applied as the Apply button of MyClash applies it. */
@@ -206,14 +208,14 @@ export async function applyDraft(
       // because a read after it failed.
       const shown = await deps.assistant.getDraft(event.id, token.draftId, caller.userId);
       kinds = shown.readable.map((action) => action.kind);
-      await deps.assistant.applyDraft(event.id, token.draftId, caller.userId, {
+      const { report } = await deps.assistant.applyDraft(event.id, token.draftId, caller.userId, {
         expectedUpdatedAt: token.updatedAt,
         auditExtra: { via: 'mcp', clientId: caller.clientId, clientName },
         onClaimed: () => {
           claimed = true;
         },
       });
-      return { result: 'Done' as const, draft: shown.readable };
+      return { result: 'Done' as const, draft: shown.readable, ...(report ? { report } : {}) };
     } catch (error) {
       const refusal = applyRefusal(error, event, claimed, kinds);
       if (refusal) return refusal;

@@ -2143,6 +2143,9 @@ export const organizer = {
       tournament_settings: 'Paramètres du tournoi',
       tournament_delete: 'Suppression de tournoi',
       tournament_status: 'Statut du tournoi',
+      people_add: 'Nouvelles personnes',
+      registrations_add: 'Inscriptions à un tournoi',
+      registrations_remove: "Retraits d'un tournoi",
     },
     readable: {
       none: 'Ce brouillon ne contient aucune action.',

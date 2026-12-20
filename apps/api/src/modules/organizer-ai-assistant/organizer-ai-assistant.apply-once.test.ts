@@ -138,6 +138,7 @@ describe('OrganizerAIAssistantService.applyDraft, twice at once', () => {
           status: 'applied',
           applied_at: expect.any(String),
           applied_by_user_id: 'user-1',
+          people_emails: null,
           updated_at: expect.any(String),
         },
       ],

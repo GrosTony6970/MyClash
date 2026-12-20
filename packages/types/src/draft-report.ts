@@ -1,0 +1,28 @@
+/**
+ * What the Apply of one of Claude's people drafts did, person by person (slice S6, ruling 1061.6).
+ * A list of 300 never stops half-way: whoever cannot be written is named here and the rest go on.
+ * Claude tells it in the chat, and the draft page shows it after Apply. Names only: never an
+ * address, an id, or a database's words. Types only, so no app ships code for them.
+ */
+export interface DraftReport {
+  /** Who was written, in the order of the draft. */
+  done: string[];
+  skipped: DraftSkip[];
+  /** Who could not be written: a new draft may try them again. */
+  notSaved: string[];
+  /** Of `done`: saved, with no link to their MyClash profile. */
+  withoutProfile?: string[];
+  /** Of `done`: nothing tells them from another person of their name at another Event. */
+  unmatchable?: string[];
+  /** The clubs the Apply made, for an organiser to review. */
+  newClubs?: string[];
+}
+
+/** Why a person of the list is not written: on the Event already, or given twice in the list. */
+export type DraftSkipReason = 'already_on_roster' | 'repeated_in_list';
+
+/** A person a draft or its Apply leaves out, and why. */
+export interface DraftSkip {
+  name: string;
+  reason: DraftSkipReason;
+}

@@ -186,6 +186,7 @@ describe("Claude's Reject of a draft as it was shown", () => {
       status: 'rejected',
       rejected_at: NOW,
       rejected_by_user_id: 'user-1',
+      people_emails: null,
     });
     expect(write?.filters).toEqual([
       { method: 'eq', args: ['id', 'draft-1'] },

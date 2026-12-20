@@ -56,6 +56,17 @@ describe('apply_draft', () => {
     });
   });
 
+  // Slice S6: a people draft writes a list one by one, so its yes says who was left out.
+  it('answers the report of a people draft, and no other result of the Apply', async () => {
+    const report = { done: ['Léa Martin'], skipped: [], notSaved: ['Tom Roux'] };
+    const appliedResults = [{ kind: 'add_people', result: report }];
+    engineApply.mockResolvedValue({ id: DRAFT, status: 'applied', appliedResults, report });
+    const answer = await applyDraft(sealDraft(), caller, harness().deps);
+
+    expect(answer).toEqual({ result: 'Done', draft: READABLE, report });
+    expectNoRawIds(answer);
+  });
+
   it('reads the Event by the id the confirmation seals, through the public Event gate', async () => {
     const h = harness();
     await applyDraft(sealDraft(), caller, h.deps);

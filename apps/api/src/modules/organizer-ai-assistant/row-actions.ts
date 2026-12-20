@@ -1,7 +1,7 @@
 /**
  * row-actions.ts — the frame of Claude's draft kinds that each name a row of the Event: its pistes
- * and venues (slice S4; rulings 1049, 1050, 1057) and its Tournaments (slice S5; rulings 1058,
- * 1059.3). Each draft holds one action (`ONE_EVENT_ACTION`), of one kind and its own draft type, so
+ * and venues (slice S4; rulings 1049, 1050, 1057), its Tournaments (slice S5; rulings 1058,
+ * 1059.3) and its people (slice S6; ruling 1061). Each draft holds one action (`ONE_EVENT_ACTION`), of one kind and its own draft type, so
  * a draft never supersedes another kind's. The Event's own kinds (`event-actions.ts`, slice S3)
  * name no row and stay apart.
  *
@@ -40,7 +40,10 @@ type RowActionKind =
   | 'link_venue'
   | 'set_tournament_status'
   | 'update_tournament'
-  | 'delete_tournament';
+  | 'delete_tournament'
+  | 'add_people'
+  | 'register'
+  | 'unregister';
 
 /**
  * The owners a row action is checked against and applied through; each asks its own role bar.

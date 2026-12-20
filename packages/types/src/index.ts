@@ -36,6 +36,8 @@ export * from './password';
 export * from './penalties';
 export * from './pin-strength';
 export * from './programme';
+// Types only: what the Apply of a people draft did, answered by the API (slice S6).
+export type { DraftReport, DraftSkip, DraftSkipReason } from './draft-report';
 // Types only: a draft's actions by name, answered by the API (MCP slice 4b, call U).
 export type {
   EventSettingsField,
