@@ -8271,7 +8271,7 @@ model is told it (`entrant_kind`). The teams come from the one roster reader (`t
 Captain); a club or a country answers empty with a note, since a team has none. The status
 `eliminated` lists only the teams out of the Tournament, `active` only the others; an out team stays
 listed, its team cell marked "Lyon Blades (withdrawn)" (slice 8, Call 96; ruling 1343). Slice 8
-raised `MCP_SERVER_VERSION` to `1.6.0` (`mcp-server.ts:63`). `get_fighter_stats` counts a team's
+raised `MCP_SERVER_VERSION` to `1.6.0` (`mcp-server.ts`). `get_fighter_stats` counts a team's
 bouts; a member's name gives no card and a note naming her team, because a team Match gives no
 personal stats. `find_matches` finds a team's Matches, or a member's team's with a note.
 `rank_fighters` ranks the teams (`teamRanking`); `compare_clubs` answers empty with a note; the
@@ -8712,7 +8712,7 @@ The rules:
   answers with its teams (ruling 1110, §26.6). `tournament_standings` keeps the ruleset's own
   column labels: it reads the public Pool tables, not the panel's words. Slice 1c-2b of team
   Tournaments changed these tools, `my_schedule`, `my_upcoming` and `draft_pools`, and raised
-  `MCP_SERVER_VERSION` to `1.4.0` (`mcp-server.ts:63`).
+  `MCP_SERVER_VERSION` to `1.4.0` (`mcp-server.ts`).
 - **A refusal is one sentence:** "The organiser of (Tournament) lets (who) ask about it, and you
   are not one of them." The "who" follows the setting: organisers; organisers and the Event's
   referees; or organisers, the Event's referees and the people on the Event's roster. Only a
@@ -8741,7 +8741,7 @@ removal and the app's name in the audit row. Code: `modules/mcp/tools/preview-re
 `apply-referee-assignment.ts`, and `referee-write-gate.ts`, which holds the questions both ask, so
 each rule has one owner. The calls G–Q below were made when slice 4a was planned. That plan is
 deleted, so this section is their record, corrected to the code. Adding the two tools raised
-`MCP_SERVER_VERSION` to `1.2.0`; slice 4b raised it to `1.3.0` (`mcp-server.ts:63`).
+`MCP_SERVER_VERSION` to `1.2.0`; slice 4b raised it to `1.3.0` (`mcp-server.ts`).
 
 | Tool                         | Input                                                                                                                                  | Annotations                                                                                     | Answer                                                                                                                                                                                                            |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -8984,7 +8984,7 @@ Tournament with team rules adds `teamsBreakingRules` (slice 7a, Calls 25 and 44)
 the teams that break a team rule or miss data, `[]` for none, `null` when MyClash could not check
 them (`organizer-ai-assistant/broken-teams.ts`, the line the assistant page and the chat's proposal
 card show). A Tournament with no rule has no such key. It blocks nothing. Slice 7a raised `MCP_SERVER_VERSION` to `1.5.0` for it
-(`mcp-server.ts:63`). Every description ends with the same words (`DRAFT_NEXT`): the tool
+(`mcp-server.ts`). Every description ends with the same words (`DRAFT_NEXT`): the tool
 changes nothing in the Event; Claude tells the person what the draft does and asks; on yes it
 calls `apply_draft`, on no `reject_draft`, never either without their answer; a new draft of the
 same kind replaces this one; the tools are for the organisation's admins.
@@ -9083,7 +9083,7 @@ The calls made (the operator may overrule):
     is not a power of 2, Auto with a size of 4 and six in). Each 400 becomes "MyClash cannot build
     this bracket: (the 400's words)." The count is the one at draft time; Apply reads it again and
     asks again. With neither a count nor a size, from Claude or the format, fewer than 2 still in
-    refuses all the same (S7 review, m5). Slice 9 raised `MCP_SERVER_VERSION` to `1.7.0` for it (`mcp-server.ts:63`).
+    refuses all the same (S7 review, m5). Slice 9 raised `MCP_SERVER_VERSION` to `1.7.0` for it (`mcp-server.ts`).
   - `draft_bracket` with no `phaseType` stores none: Apply's Generate takes the format's ending at
     the yes. The `note` names the type judged at draft time ("With no type given, the bracket is
     single elimination: …"; S7 review, m4). The race (named): the format's ending changes between
@@ -9099,7 +9099,7 @@ The calls made (the operator may overrule):
     (`MatchPlacementService.placeMatches`, which writes nothing). A piste two bouts would hold at
     once, in the draft or on the board, refuses: "A piste in this draft is busy at that time: …".
     A bout of a pool round prepared and not drawn, with nobody in it, is placed like any other
-    (S7): `find_matches` with the Pool's name gives its codes, 50 unless its `limit` is set.
+    (S7; the owner reads nobody in a bout, `match-placement.empty-bout.test.ts`): `find_matches` with the Pool's name gives its codes, 50 unless its `limit` is set.
     The owner's own 409 names a Match by id, so the tool never forwards it. Apply moves the
     bouts as the schedule board does: their referees are not judged again, so a move can leave
     a referee somewhere else at that time, as on the board (ADR-016, "Refuse schedule moves that
@@ -9696,7 +9696,7 @@ changes before her "yes" (rulings 1049, 1050, 1062; design
 `modules/mcp/tools/pool-round-drafts.ts`, `pool-round-draw-draft.ts`, `pool-round-ties.ts` and
 `pool-round-gate.ts`; the kinds live in the draft engine (§26.4), `organizer-ai-assistant/
 pool-round-action.ts`, `pool-round-prepare-action.ts` and `pool-round-draw-action.ts`; the owners'
-checks in `phases/pool-rounds/` (§5.2, "The checks"). S7 raised `MCP_SERVER_VERSION` to `1.17.0`.
+checks in `phases/pool-rounds/` (§11quater.1, "Pool rounds 2 and 3", "The checks"). S7 raised `MCP_SERVER_VERSION` to `1.17.0`.
 
 | Tool                       | Input (`event`, `tournament` are slugs)                                                                                                                              | Saves                                                |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |

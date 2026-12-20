@@ -56,7 +56,8 @@ describe('the duties that go with a round prepared again', () => {
     expect(check).toMatchObject({ poolsGone: [], placedBoutsGone: 0, dutiesGone: 1 });
   });
 
-  it('counts a duty that stands, locked or not, and never one that does not', async () => {
+  // A locked duty is a `confirmed` one (the referee board's lock, `assignment-board.service.ts`).
+  it('counts a duty that stands, locked (confirmed) or not, and never one that does not', async () => {
     const duties = [...ACTIVE, 'declined', 'removed'].map((status) => ({
       pool_id: 'pool-8',
       status,

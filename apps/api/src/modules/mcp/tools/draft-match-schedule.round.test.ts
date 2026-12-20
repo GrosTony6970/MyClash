@@ -61,7 +61,8 @@ describe('draft_match_schedule and a prepared round', () => {
     expect(createDraftFromAction.mock.calls[0]![2]).toEqual([
       { kind: 'schedule_match', ...placed },
     ]);
-    // The placement owner checks it as any other bout, and writes nothing.
+    // The placement owner checks it as any other bout, and writes nothing: the real owner's half is
+    // `match-placement.empty-bout.test.ts`.
     expect(placeMatches).toHaveBeenCalledWith(EVENT, [placed], { checkOnly: true });
   });
 });

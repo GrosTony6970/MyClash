@@ -179,7 +179,7 @@ reports by name.
 - An Event roster read by name (`event_people`, read-only): who is on the Event and in which
   Tournament, by name and club, so Claude can check a list against it.
 
-### S7 — Pools, rounds, bracket, schedule (built; ARCHITECTURE §28.5j, §28.5d, §26.4, §5.2; ruling 1062)
+### S7 — Pools, rounds, bracket, schedule (built; ARCHITECTURE §28.5j, §28.5d, §26.4, §11quater.1 "Pool rounds 2 and 3"; ruling 1062)
 
 As built: the owners are their own pre-check: `checkPrepareRound` and `checkDrawRound` run the
 write's plan and send nothing, and a draft stores what they answered, by name and by id; Apply asks
