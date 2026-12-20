@@ -319,6 +319,10 @@ export const admin = {
     personInTeamUnnamed: 'Dans une équipe.',
     personFoughtForTeam:
       'Cette personne faisait partie d’une équipe quand l’un de ses assauts s’est joué ou était prévu. Une suppression forcée conserve ces assauts et retire son nom.',
+    deleteStartedBout:
+      'Un combat où cette personne combat ou arbitre a commencé ou est terminé : rien n’a été supprimé pour elle. Utilisez plutôt « Retirer » dans l’onglet du tournoi, si elle n’est pas déjà retirée ou disqualifiée : les résultats restent.',
+    deleteStartedBoutEvent:
+      'Un combat où cette personne combat ou arbitre a commencé ou est terminé : rien n’a été supprimé pour elle. Utilisez plutôt « Retirer » dans l’onglet de chaque tournoi où elle combat, si elle n’est pas déjà retirée ou disqualifiée : les résultats restent.',
     deleteMetBout:
       'Un combat de ce combattant a été créé ou a commencé entre-temps, et ses autres combats non joués sont peut-être déjà supprimés. Utilisez plutôt « Retirer » dans l’onglet du tournoi : les résultats restent.',
     deleteMetBoutEvent:
@@ -419,7 +423,7 @@ export const admin = {
     toastUnassignHasBouts:
       'Toujours inscrit dans {list} : ce combattant y a des combats. Utilisez « Retirer de » dans la liste, qui supprime les combats non joués, ou retirez le combattant.',
     toastUnassignInForfeit:
-      'Toujours inscrit dans {list} : ce combattant y est nommé dans un forfait, qui reste dans les résultats. Utilisez plutôt « Retirer » dans l’onglet du tournoi.',
+      'Toujours inscrit dans {list} : ce combattant y est nommé dans un forfait, qui reste dans les résultats. Utilisez plutôt « Retirer » dans l’onglet du tournoi, s’il n’est pas déjà retiré ou disqualifié.',
     toastRegisterFailedFor: 'Inscription impossible : {list}.',
     toastEventOver:
       'Cet événement est terminé : aucune inscription n’a été ajoutée ({list}). Rouvrez l’événement pour en ajouter une.',

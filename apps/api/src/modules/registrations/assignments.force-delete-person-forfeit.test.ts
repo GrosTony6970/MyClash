@@ -22,7 +22,7 @@ const SABRE = 'reg-anna-sabre';
 const IN_FORFEIT = {
   code: 'registration_in_forfeit',
   message:
-    'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead.',
+    'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead, if they are not out already.',
 };
 const HAS_BOUTS = {
   code: 'registration_has_bouts',
@@ -94,6 +94,26 @@ describe('deleting a person from the Event when a forfeit names one of her Regis
     expect((refused as ConflictException).getResponse()).toEqual(IN_FORFEIT);
     expect(supabase.writes).toEqual([]);
     // Her seats empty through a database function: not called either.
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+
+  it('refuses 409 a bout of hers that started, before it empties a seat or deletes anything', async () => {
+    const { service, supabase } = makeService([]);
+    vi.mocked(service.getEventAssignments).mockResolvedValue({
+      hasBlockingMatch: true,
+      blockingMatches: [
+        { matchId: 'm-1', label: 'SB-P1-M01', status: 'running', reason: 'fighter' },
+      ],
+      matchesAsFighter: [{ matchId: 'm-1' }, { matchId: 'm-2' }],
+      refereeAssignments: [],
+    } as never);
+
+    const refused = await refusal(service.forceDeletePersonInEvent('person-anna', 'event-1'));
+
+    expect((refused as ConflictException).getResponse()).toMatchObject({
+      code: 'registration_has_started_bouts',
+    });
+    expect(supabase.writes).toEqual([]);
     expect(supabase.rpc).not.toHaveBeenCalled();
   });
 

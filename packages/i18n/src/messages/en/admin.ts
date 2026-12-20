@@ -315,6 +315,12 @@ export const admin = {
     personInTeamUnnamed: 'On a team.',
     personFoughtForTeam:
       'This Person was on a team when one of its bouts was played or due. A force delete keeps those bouts and removes her name.',
+    // A bout had started when the delete was asked (`registration_has_started_bouts`): nothing of
+    // theirs is deleted. They may fight in it or referee it.
+    deleteStartedBout:
+      'A bout this person fights or referees in has started or ended, so nothing of theirs was deleted. Use “Withdraw” on the tournament’s tab instead, if they are not out already: the results stay.',
+    deleteStartedBoutEvent:
+      'A bout this person fights or referees in has started or ended, so nothing of theirs was deleted. Use “Withdraw” on the tab of each tournament they fight in instead, if they are not out already: the results stay.',
     // A bout met the delete half way (`registration_has_bouts`, ruling 1051). “Unassign from”
     // refuses a started bout, so the words say Withdraw.
     deleteMetBout:
@@ -418,7 +424,7 @@ export const admin = {
       'Still entered in {list}: this fighter has bouts there. Use “Unassign from” in the list, which deletes the unplayed bouts, or withdraw the fighter.',
     // A forfeit stays in the results: “Unassign from” refuses her too, only Withdraw is left.
     toastUnassignInForfeit:
-      'Still entered in {list}: this fighter is named in a forfeit there, which stays in the results. Use “Withdraw” on the tournament’s tab instead.',
+      'Still entered in {list}: this fighter is named in a forfeit there, which stays in the results. Use “Withdraw” on the tournament’s tab instead, if they are not out already.',
     toastRegisterFailedFor: 'Could not register: {list}.',
     // A completed Event takes no new entry (`event_completed`, ruling 1051).
     toastEventOver:

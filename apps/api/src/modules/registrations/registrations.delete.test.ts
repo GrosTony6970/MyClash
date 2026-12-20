@@ -138,7 +138,7 @@ describe('RegistrationsService.delete — a Fighter a forfeit names', () => {
     const body = (refused as ConflictException).getResponse() as Record<string, string>;
     expect(body['code']).toBe('registration_in_forfeit');
     expect(body['message']).toBe(
-      'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead.',
+      'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead, if they are not out already.',
     );
     expect(writesTo(supabase, 'registrations')).toEqual([]);
   });

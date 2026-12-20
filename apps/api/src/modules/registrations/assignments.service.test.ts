@@ -507,11 +507,18 @@ describe('AssignmentsService.forceDeletePersonInEvent', () => {
       return awaitableChain({ data: null, error: null });
     });
 
-    await expect(service.forceDeletePersonInEvent('person-1', 'event-1')).rejects.toMatchObject({
-      response: expect.objectContaining({
-        message: expect.stringContaining('completed'),
-      }),
-    });
+    // The window reads the code: the message names the person by an id.
+    await expect(service.forceDeletePersonInEvent('person-1', 'event-1')).rejects.toHaveProperty(
+      'response',
+      {
+        code: 'registration_has_started_bouts',
+        message:
+          'Cannot force-delete person person-1 from event event-1: blocking matches in status L1-PA-M5 (completed).',
+        blockingMatches: [
+          { matchId: 'm-done', label: 'L1-PA-M5', status: 'completed', reason: 'fighter' },
+        ],
+      },
+    );
   });
 
   it("also clears the person's referee duties, and touches no matches.referee_id (0209)", async () => {

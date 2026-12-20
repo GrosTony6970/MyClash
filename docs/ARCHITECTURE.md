@@ -1889,9 +1889,10 @@ deletes anything, and refuses with `registration_in_forfeit`. A 23503 at its own
 forfeit or a bout made since: the forfeit read is asked again (`keyRefusal`), and the answer is
 `registration_in_forfeit` or `registration_has_bouts`. The person's delete from the whole Event
 (`DELETE persons/:id?force=true&eventId=…`) asks the same forfeit read for each of her
-Registrations before it empties a team seat or deletes a bout, and answers a 23503 at its
-Registrations' delete the same way. The delete window says both refusals in the reader's language
-(`failureMessage`, `common.apiFailure.*`). A completed Event takes no new
+Registrations before it empties a team seat or deletes a bout, refuses a started bout with the same
+`registration_has_started_bouts`, and answers a 23503 at its Registrations' delete the same way. The
+delete window says each refusal in the reader's language (`delete-refusal.ts`, then `failureMessage`,
+`common.apiFailure.*`). A completed Event takes no new
 Registration (ruling 1051, see the Event lock in §12.5bis).
 
 A no-show's first bracket bout goes to a reserve when one is left. The forfeit is then **closed**

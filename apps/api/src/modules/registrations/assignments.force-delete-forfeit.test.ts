@@ -25,7 +25,7 @@ const ANNA = 'reg-anna';
 const IN_FORFEIT = {
   code: 'registration_in_forfeit',
   message:
-    'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead.',
+    'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead, if they are not out already.',
 };
 const HAS_BOUTS = {
   code: 'registration_has_bouts',

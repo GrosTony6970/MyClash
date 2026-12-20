@@ -85,7 +85,7 @@ export const common = {
     // A Fighter's delete refused by a forfeit or a bout that names her, by its code
     // (`registration_in_forfeit`, `registration_has_bouts`, ruling 1051): the delete window says it.
     registrationInForfeit:
-      'This fighter is named in a forfeit, which stays in the results. Use “Withdraw” on the tournament’s tab instead.',
+      'This fighter is named in a forfeit, which stays in the results. Use “Withdraw” on the tournament’s tab instead, if they are not out already.',
     registrationHasBouts:
       'This fighter has bouts. Use “Unassign from” in the list, which deletes the unplayed bouts, or withdraw the fighter.',
     // An AI spending limit refused a call, by its code `ai_budget_exceeded`, said by which limit

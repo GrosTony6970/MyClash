@@ -569,7 +569,8 @@ export class AssignmentsService {
    * Force-delete a person from a specific event:
    *
    *   1. Probe the event-scoped assignment graph; refuse with 409 if
-   *      any blocking match exists (fighter, team member or referee), or
+   *      any blocking match exists (fighter, team member or referee;
+   *      `registration_has_started_bouts`, as one Registration's door), or
    *      if a forfeit names one of the person's registrations (ruling 1051).
    *      A key's refusal at the registrations' delete is `keyRefusal`'s 409.
    *   2. Take the person off their teams: their seats empty (rulings 1107, 1181).
@@ -590,6 +591,7 @@ export class AssignmentsService {
     const report = await this.getEventAssignments(eventId, personId);
     if (report.hasBlockingMatch) {
       throw new ConflictException({
+        code: 'registration_has_started_bouts',
         message: `Cannot force-delete person ${personId} from event ${eventId}: blocking matches in status ${report.blockingMatches
           .map((m) => `${m.label || m.matchId} (${m.status})`)
           .join(', ')}.`,

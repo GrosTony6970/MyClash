@@ -16,7 +16,7 @@ function answered409(code: string, detail: string): ApiFailure {
 
 const IN_FORFEIT = answered409(
   'registration_in_forfeit',
-  'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead.',
+  'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead, if they are not out already.',
 );
 const HAS_BOUTS = answered409(
   'registration_has_bouts',
@@ -32,10 +32,10 @@ const HAS_BOUTS = answered409(
 describe('the refusals of a Fighter’s delete', () => {
   it('say the forfeit in the reader’s language, over the screen’s sentence', () => {
     expect(failureMessage(IN_FORFEIT, fr, 'Suppression refusée')).toBe(
-      'Ce combattant est nommé dans un forfait, qui reste dans les résultats. Utilisez plutôt « Retirer » dans l’onglet du tournoi.',
+      'Ce combattant est nommé dans un forfait, qui reste dans les résultats. Utilisez plutôt « Retirer » dans l’onglet du tournoi, s’il n’est pas déjà retiré ou disqualifié.',
     );
     expect(failureMessage(IN_FORFEIT, en)).toBe(
-      'This fighter is named in a forfeit, which stays in the results. Use “Withdraw” on the tournament’s tab instead.',
+      'This fighter is named in a forfeit, which stays in the results. Use “Withdraw” on the tournament’s tab instead, if they are not out already.',
     );
   });
 

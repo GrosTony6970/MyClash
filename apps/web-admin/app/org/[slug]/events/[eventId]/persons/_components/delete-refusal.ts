@@ -7,18 +7,27 @@ import { personInTeamMessage } from './person-in-team';
  * language. The page greys its delete buttons from a status read when it
  * opened, and an Event archives itself, so this modal can meet that refusal.
  *
- * One code has words of this window's own. Both force deletes take the unplayed bouts with them, so
- * they answer `registration_has_bouts` only in a race: a bout was made or started after their checks
- * (`keyRefusal`, the API's `registration-forfeits.ts`). The shared words send the organiser to
- * "Unassign from", which is what they just did, and which refuses a started bout. The whole-Event
- * delete has emptied the team seats by then, and leaves every Registration of the Person.
+ * Two codes have words of this window's own. `registration_has_started_bouts`: a bout they fight or
+ * referee started after the window opened, and the delete's first check met it, before it deleted
+ * anything (`assignments.service.ts`); the API's own sentence names the person by an id.
+ * `registration_has_bouts`: both force deletes take the unplayed bouts with them, so they answer it
+ * only in a race, a bout made or started after their checks (`keyRefusal`, the API's
+ * `registration-forfeits.ts`). The shared words send the organiser to "Unassign from", which is what
+ * they just did, and which refuses a started bout. The whole-Event delete has emptied the team seats
+ * by then, and leaves every Registration of the Person.
  */
 export function deleteRefusal(
   failure: ApiFailure,
   scope: 'tournament' | 'event',
   t: (key: string, vars?: Record<string, string>) => string,
 ): string {
-  if (failureCode(failure) === 'registration_has_bouts') {
+  const code = failureCode(failure);
+  if (code === 'registration_has_started_bouts') {
+    return scope === 'tournament'
+      ? t('admin.orgPersons.deleteStartedBout')
+      : t('admin.orgPersons.deleteStartedBoutEvent');
+  }
+  if (code === 'registration_has_bouts') {
     return scope === 'tournament'
       ? t('admin.orgPersons.deleteMetBout')
       : t('admin.orgPersons.deleteMetBoutEvent');

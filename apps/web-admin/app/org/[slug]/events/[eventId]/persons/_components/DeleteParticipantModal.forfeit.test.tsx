@@ -7,7 +7,7 @@ import { API, EVENT_ID, openEventPage, type OpenedPage } from '../../archived-pa
 import { DeleteParticipantModal } from './DeleteParticipantModal';
 
 /**
- * The two refusals of a Fighter's delete in the remove-a-participant window (ruling 1051).
+ * The refusals of a Fighter's delete in the remove-a-participant window (ruling 1051).
  *
  * Anna is named in a forfeit of the Sabre Open. Camille, a French organiser, deletes her from the
  * Event: the window listed her under "not deleted" with the API's English sentence. Marc, in
@@ -89,7 +89,7 @@ describe('the refusals of a Fighter’s delete, in the window', () => {
       { tournamentId: null, locale: 'fr', button: 'Supprimer de force, de partout' },
       refused(
         'registration_in_forfeit',
-        'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead.',
+        'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead, if they are not out already.',
       ),
     );
 
@@ -100,11 +100,54 @@ describe('the refusals of a Fighter’s delete, in the window', () => {
         {
           name: 'Anna Roux',
           reason:
-            'Ce combattant est nommé dans un forfait, qui reste dans les résultats. Utilisez plutôt « Retirer » dans l’onglet du tournoi.',
+            'Ce combattant est nommé dans un forfait, qui reste dans les résultats. Utilisez plutôt « Retirer » dans l’onglet du tournoi, s’il n’est pas déjà retiré ou disqualifié.',
         },
       ],
     });
   });
+
+  // Marc opens the window, a pad starts Anna's bout, he presses Delete: the API's first check refuses.
+  it.each([
+    [
+      't-1',
+      'en',
+      'A bout this person fights or referees in has started or ended, so nothing of theirs was deleted. Use “Withdraw” on the tournament’s tab instead, if they are not out already: the results stay.',
+    ],
+    [
+      't-1',
+      'fr',
+      'Un combat où cette personne combat ou arbitre a commencé ou est terminé : rien n’a été supprimé pour elle. Utilisez plutôt « Retirer » dans l’onglet du tournoi, si elle n’est pas déjà retirée ou disqualifiée : les résultats restent.',
+    ],
+    [
+      null,
+      'en',
+      'A bout this person fights or referees in has started or ended, so nothing of theirs was deleted. Use “Withdraw” on the tab of each tournament they fight in instead, if they are not out already: the results stay.',
+    ],
+    [
+      null,
+      'fr',
+      'Un combat où cette personne combat ou arbitre a commencé ou est terminé : rien n’a été supprimé pour elle. Utilisez plutôt « Retirer » dans l’onglet de chaque tournoi où elle combat, si elle n’est pas déjà retirée ou disqualifiée : les résultats restent.',
+    ],
+  ] as const)(
+    'says a bout started, never the sentence with an id (scope %s, %s)',
+    async (tournamentId, locale, reason) => {
+      const button =
+        locale === 'en'
+          ? 'Force delete and remove from everywhere'
+          : 'Supprimer de force, de partout';
+      const { onDeleted } = await pressDelete(
+        { tournamentId, locale, button },
+        refused(
+          'registration_has_started_bouts',
+          'Cannot force-delete person p-1 from event ev1: blocking matches in status SB-P1-M01 (running).',
+        ),
+      );
+      expect(onDeleted).toHaveBeenCalledWith({
+        succeeded: [],
+        skipped: [{ name: 'Anna Roux', reason }],
+      });
+    },
+  );
 
   // Both deletes take the unplayed bouts with them: this 409 says a bout was made or started since
   // their checks, so the shared words ("Use Unassign from") would send Marc back to what he just did.

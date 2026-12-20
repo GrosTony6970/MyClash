@@ -10,7 +10,7 @@ export const registrationInForfeit = () =>
   new ConflictException({
     code: 'registration_in_forfeit',
     message:
-      'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead.',
+      'This fighter is named in a forfeit in this tournament, which stays in the results. Withdraw them instead, if they are not out already.',
   });
 
 /**

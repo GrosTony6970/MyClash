@@ -52,7 +52,7 @@ export const common = {
       'La base de données a refusé cette demande. Rechargez la page, puis réessayez.',
     storageRefused: 'Le stockage des fichiers a refusé ce fichier. Essayez un autre fichier.',
     registrationInForfeit:
-      'Ce combattant est nommé dans un forfait, qui reste dans les résultats. Utilisez plutôt « Retirer » dans l’onglet du tournoi.',
+      'Ce combattant est nommé dans un forfait, qui reste dans les résultats. Utilisez plutôt « Retirer » dans l’onglet du tournoi, s’il n’est pas déjà retiré ou disqualifié.',
     registrationHasBouts:
       'Ce combattant a des combats. Utilisez « Retirer de » dans la liste, qui supprime les combats non joués, ou retirez le combattant.',
     aiBudgetExceeded: {
