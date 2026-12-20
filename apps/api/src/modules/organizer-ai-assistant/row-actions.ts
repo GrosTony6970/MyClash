@@ -1,9 +1,9 @@
 /**
  * row-actions.ts — the frame of Claude's draft kinds that write rows of the Event: its pistes and
  * venues (slice S4; rulings 1049, 1050, 1057), its Tournaments (slice S5; rulings 1058, 1059.3) and
- * its people and their Registrations (slice S6; ruling 1061). Most name the row they change;
- * `create_lices` and `add_people` hold a list of new ones, `register` a list of people to enter and
- * `unregister` one of people to take out. Each draft holds one action (`ONE_EVENT_ACTION`), of one
+ * its people and their Registrations (slice S6; ruling 1061), and a Tournament's later pool rounds
+ * (slice S7; ruling 1062). Most name the row they change; `create_lices` and `add_people` hold a list
+ * of new ones, `register` a list of people to enter and `unregister` one of people to take out. Each draft holds one action (`ONE_EVENT_ACTION`), of one
  * kind and its own draft type, so a draft never supersedes another kind's. The Event's own kinds
  * (`event-actions.ts`, slice S3) change the Event itself and stay apart.
  *
@@ -25,6 +25,7 @@
  */
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { BoutWritesService } from '../bout-writes/bout-writes.service';
 import type { EventsService } from '../events/events.service';
 import type { LicesService } from '../lices/lices.service';
 import type { PersonsService } from '../persons/persons.service';
@@ -54,12 +55,15 @@ type RowActionKind =
   | 'delete_tournament'
   | 'add_people'
   | 'register'
-  | 'unregister';
+  | 'unregister'
+  | 'prepare_pool_round'
+  | 'draw_pool_round';
 
 /**
  * The owners a row action is checked against and applied through; each asks its own role bar, but
- * the persons' and the two of the Registrations (`assignments` takes one out): their bar is the draft's
- * own, org admin (`assertDraftAccess`). The Event's own service owns its Tournaments.
+ * the persons', the two of the Registrations (`assignments` takes one out) and the pool rounds'
+ * (`boutWrites`): their bar is the draft's own, org admin (`assertDraftAccess`). The Event's own
+ * service owns its Tournaments.
  */
 export interface RowOwners {
   lices: LicesService;
@@ -68,6 +72,7 @@ export interface RowOwners {
   persons: PersonsService;
   registrations: RegistrationsService;
   assignments: AssignmentsService;
+  boutWrites: BoutWritesService;
 }
 
 /**

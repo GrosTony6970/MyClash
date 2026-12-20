@@ -146,6 +146,9 @@ const ID_FIELDS: Record<string, readonly string[]> = {
   // The ids inside their lists of people are their kind's own check (slice S6).
   register: ['tournamentId'],
   unregister: ['tournamentId'],
+  // The ids of who goes on are the kind's own check too (slice S7).
+  prepare_pool_round: ['tournamentId'],
+  draw_pool_round: ['tournamentId'],
 };
 
 /**
@@ -215,7 +218,8 @@ interface DraftRow {
  * Each action kind and the one draft type that holds it: the one owner of type ↔ kind (the save
  * and the draft check, `validateActions`, both read it). The chat's write tools are the first five;
  * the rest are Claude's own: the Event (slice S3), its pistes and venues (slice S4), a Tournament's
- * settings, delete and status (slice S5), people and their Registrations (slice S6).
+ * settings, delete and status (slice S5), people and their Registrations (slice S6), a later pool
+ * round (slice S7).
  */
 const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   create_tournament: 'tournament_config',
@@ -235,6 +239,8 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   add_people: 'people_add',
   register: 'registrations_add',
   unregister: 'registrations_remove',
+  prepare_pool_round: 'pool_round_prepare',
+  draw_pool_round: 'pool_round_draw',
 };
 
 /**
@@ -266,6 +272,8 @@ const ONLY_KIND: Record<AssistantDraftType, string> = {
   people_add: 'People drafts can only add people to the Event',
   registrations_add: 'Registration drafts can only register people in a Tournament',
   registrations_remove: 'Registration removal drafts can only take people out of a Tournament',
+  pool_round_prepare: 'Pool round drafts can only prepare a pool round',
+  pool_round_draw: 'Draw drafts can only draw a pool round',
 };
 
 /** The types whose new draft supersedes the older drafts of its own Tournament only (review M4). */
@@ -275,6 +283,8 @@ const PER_TOURNAMENT_TYPES: readonly AssistantDraftType[] = [
   'tournament_status',
   'registrations_add',
   'registrations_remove',
+  'pool_round_prepare',
+  'pool_round_draw',
 ];
 
 /** How a caller of `createDraftFromAction` names the draft it saves. */
@@ -360,10 +370,10 @@ export class OrganizerAIAssistantService {
     private readonly assignments: AssignmentsService,
   ) {}
 
-  /** The owners Claude's row drafts are checked against and applied through (S4, S5, S6). */
+  /** The owners Claude's row drafts are checked against and applied through (S4 to S7). */
   private rowOwners(): RowOwners {
-    const { lices, venues, events, persons, registrations, assignments } = this;
-    return { lices, venues, events, persons, registrations, assignments };
+    const { lices, venues, events, persons, registrations, assignments, boutWrites } = this;
+    return { lices, venues, events, persons, registrations, assignments, boutWrites };
   }
 
   async createDraft(eventId: string, actorUserId: string, dto: CreateOrganizerAIDraftDto) {

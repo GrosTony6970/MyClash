@@ -95,7 +95,7 @@ describe('the export of the organiser who wrote the draft', () => {
     people_notes: ['Léa is left-handed'],
   });
 
-  it.each(['people_add', 'registrations_add', 'registrations_remove'])(
+  it.each(['people_add', 'registrations_add', 'registrations_remove', 'pool_round_draw'])(
     'a %s draft keeps its type, dates and outcome, and loses its people',
     async (type) => {
       const files = await bundle(null, [row(type)], []);

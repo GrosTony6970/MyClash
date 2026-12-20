@@ -16,9 +16,9 @@ export type OrganizerAIDraftType = (typeof ORGANIZER_AI_DRAFT_TYPES)[number];
  * its status (slice S3, migration 0331); its pistes added, renamed or deleted, and a venue linked
  * (slice S4, migration 0332, one type per kind so a draft never supersedes another kind's); a
  * Tournament's settings, its delete and its status (slice S5, migration 0333); people added to the
- * Event, registered in a Tournament or taken out of one (slice S6, migration 0334). They are not
- * the form's (above), so the in-app assistant never drafts them from free text; the draft engine
- * applies them like any other.
+ * Event, registered in a Tournament or taken out of one (slice S6, migration 0334); a later pool
+ * round prepared or drawn (slice S7, migration 0335). They are not the form's (above), so the in-app
+ * assistant never drafts them from free text; the draft engine applies them like any other.
  */
 export const CLAUDE_DRAFT_TYPES = [
   'event_settings',
@@ -33,6 +33,8 @@ export const CLAUDE_DRAFT_TYPES = [
   'people_add',
   'registrations_add',
   'registrations_remove',
+  'pool_round_prepare',
+  'pool_round_draw',
 ] as const;
 
 export type ClaudeDraftType = (typeof CLAUDE_DRAFT_TYPES)[number];

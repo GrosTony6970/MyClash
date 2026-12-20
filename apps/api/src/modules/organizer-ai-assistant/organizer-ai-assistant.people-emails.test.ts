@@ -158,7 +158,7 @@ describe('a no to a people draft, and an edit of it', () => {
     expectNoAddress([draft, db.writes]);
   });
 
-  it.each(['people_add', 'registrations_add', 'registrations_remove'])(
+  it.each(['people_add', 'registrations_add', 'registrations_remove', 'pool_round_draw'])(
     'refuses new actions in a %s draft: nothing is written',
     async (type) => {
       const db = seededWith({}, [{ ...waiting(), draft_type: type }]);

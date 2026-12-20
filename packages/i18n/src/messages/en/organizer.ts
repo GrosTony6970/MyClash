@@ -2181,6 +2181,8 @@ export const organizer = {
       people_add: 'New people',
       registrations_add: 'Tournament registrations',
       registrations_remove: 'Registrations removed',
+      pool_round_prepare: 'Pool round prepared',
+      pool_round_draw: 'Pool round drawn',
     },
     readable: {
       none: 'This draft holds no action.',

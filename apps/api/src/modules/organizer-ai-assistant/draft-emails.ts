@@ -73,9 +73,10 @@ const PEOPLE_TYPES: readonly AssistantDraftType[] = [
   'people_add',
   'registrations_add',
   'registrations_remove',
+  'pool_round_draw',
 ];
 
-/** Does a draft of this type hold a list of people, by name? */
+/** Does a draft of this type hold a list of people, by name? A drawn round's: who goes on. */
 export const isPeopleDraft = (draftType: unknown): boolean =>
   PEOPLE_TYPES.some((type) => type === draftType);
 

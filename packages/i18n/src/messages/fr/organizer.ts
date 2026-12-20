@@ -2174,6 +2174,8 @@ export const organizer = {
       people_add: 'Nouvelles personnes',
       registrations_add: 'Inscriptions à un tournoi',
       registrations_remove: "Désinscriptions d'un tournoi",
+      pool_round_prepare: "Préparation d'un tour de poules",
+      pool_round_draw: "Tirage d'un tour de poules",
     },
     readable: {
       none: 'Ce brouillon ne contient aucune action.',
