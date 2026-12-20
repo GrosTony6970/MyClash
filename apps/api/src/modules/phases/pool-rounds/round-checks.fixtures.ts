@@ -43,6 +43,8 @@ export interface CheckWorld {
   late?: string[];
   /** Those level with the one above them in the ranking after round 1. */
   level?: string[];
+  /** Entrants whose name is not the one their id gives them (`nameOf`). */
+  names?: Record<string, string>;
   /** Round 1 still has a bout to fight. */
   round1Open?: boolean;
   /** The status of round 2's bouts that are not scheduled. */
@@ -211,7 +213,7 @@ function rankingOf(w: CheckWorld): RankingAfter {
   const after = oneRoundAfter(ids, [{ poolId: 'pool-1', ids }]);
   const rows = after.rows.map((row) => ({
     ...row,
-    displayName: nameOf(row.entrantId),
+    displayName: w.names?.[row.entrantId] ?? nameOf(row.entrantId),
     club:
       w.kind === 'team'
         ? null

@@ -103,7 +103,8 @@ export async function poolRoundStates(
 
 /**
  * The draw a round stores (`config_json.draw`, 0315): who was drawn, the picks (one per part), the
- * pairs met, and how and with which seed (a draw again at random keeps the seed, ruling 1436).
+ * pairs met, how, what was kept apart (null: a record without it), and with which seed (a draw again at
+ * random keeps the seed, ruling 1436).
  */
 export function drawRecordOf(phase: PoolPhase | undefined) {
   const draw = (phase?.config['draw'] ?? {}) as {
@@ -112,6 +113,8 @@ export function drawRecordOf(phase: PoolPhase | undefined) {
     repeatedBouts?: number;
     tiers?: { upper: string[]; lower: string[] };
     how?: string;
+    keepMetApart?: boolean;
+    keepClubsApart?: boolean;
     seed?: number;
   };
   return {
@@ -120,6 +123,8 @@ export function drawRecordOf(phase: PoolPhase | undefined) {
     repeatedBouts: draw.repeatedBouts ?? 0,
     tiers: draw.tiers ?? null,
     how: draw.how ?? null,
+    keepMetApart: draw.keepMetApart ?? null,
+    keepClubsApart: draw.keepClubsApart ?? null,
     seed: typeof draw.seed === 'number' ? draw.seed : null,
   };
 }

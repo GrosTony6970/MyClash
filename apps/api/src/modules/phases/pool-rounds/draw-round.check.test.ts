@@ -89,6 +89,7 @@ describe('a prepared round', () => {
         entrantId: id,
         name: nameOf(id),
         club: `Club of ${id}`,
+        nameShared: false,
       })),
       lower: [],
       pools: [
@@ -103,6 +104,16 @@ describe('a prepared round', () => {
     expect(selectsFor(db.from, 'pools')).toContain(
       'id, name, sort_order, tier, matches(id, match_number_label, scheduled_at, lice_id)',
     );
+  });
+
+  it('says whose name another of the round before has, though that one does not go on', async () => {
+    const { check } = await checkThenDraw({
+      entrants: 12,
+      cuts: [{ goOn: 8, by: 'overall' }],
+      names: { 'e-02': 'Jean Martin', 'e-11': 'MARTIN Jéan' },
+      round2: { pools: pools(2, 4) },
+    });
+    expect(check.upper.filter((e) => e.nameShared).map((e) => e.entrantId)).toEqual(['e-02']);
   });
 
   it('five withdrew since: the placed bouts they leave go', async () => {
@@ -282,7 +293,7 @@ describe('a team Tournament', () => {
     });
     expect(check.kind).toBe('team');
     expect(check.upper).toHaveLength(7);
-    expect(check.upper[0]).toEqual({ entrantId: 'e-01', name: 'Entrant 01', club: null });
+    expect(check.upper[0]).toMatchObject({ entrantId: 'e-01', name: 'Entrant 01', club: null });
     expect(check).toMatchObject({ ...NO_LOSS, placedBoutsGone: 3 });
     expect(selectsFor(db.from, 'registrations')).toEqual([]);
   });

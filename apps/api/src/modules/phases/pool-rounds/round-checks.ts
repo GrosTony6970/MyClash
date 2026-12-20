@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PoolRound, PoolTier } from '@myclash/types/tournament-format';
 import type { EntrantKind } from '../../events/tournament-kind';
+import { sameNameKey } from '../../identity/same-name';
 import type { PoolPhase } from '../pool-phases';
 import { numberedPools, type RoundTarget, type RoundWrites } from './plan-round-writes';
 import { roundPoolsOf, type StandingPool } from './pool-round-writes';
@@ -62,6 +63,37 @@ export interface CheckedEntrant {
   entrantId: string;
   name: string;
   club: string | null;
+  /**
+   * Another entrant of the ranking after the round before has that name, whether they go on or not: the
+   * name alone does not say who goes on.
+   */
+  nameShared: boolean;
+}
+
+/** Each of `ids` as the ranking `rows` name them, in that order. */
+export function checkedEntrants(
+  rows: ReadonlyArray<{
+    entrantId: string;
+    displayName: string;
+    club?: { name: string } | null;
+  }>,
+  ids: readonly string[],
+): CheckedEntrant[] {
+  const keyOf = (name: string) => sameNameKey({ givenName: name, familyName: null });
+  const byId = new Map(rows.map((row) => [row.entrantId, row]));
+  const named = new Map<string | null, number>();
+  for (const { displayName } of rows) {
+    named.set(keyOf(displayName), (named.get(keyOf(displayName)) ?? 0) + 1);
+  }
+  return ids.map((entrantId) => {
+    const row = byId.get(entrantId)!;
+    return {
+      entrantId,
+      name: row.displayName,
+      club: row.club?.name ?? null,
+      nameShared: named.get(keyOf(row.displayName))! > 1,
+    };
+  });
 }
 
 /** `checkDraw`'s answer. */

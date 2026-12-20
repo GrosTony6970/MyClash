@@ -30,7 +30,13 @@ import { planTierWrites } from './plan-round-writes';
 import type { DrawRoundDto } from './pool-rounds.dto';
 import { roundPoolsOf, writePoolRound, type RoundWriteAnswer } from './pool-round-writes';
 import { PrepareRoundService } from './prepare-round.service';
-import { checkedPools, roundLosses, sameDrawnAt, type DrawCheck } from './round-checks';
+import {
+  checkedEntrants,
+  checkedPools,
+  roundLosses,
+  sameDrawnAt,
+  type DrawCheck,
+} from './round-checks';
 import { roundCut, tieWords } from './round-cut';
 import { roundHasTiers } from './round-field';
 import { assertNoLaterRoundDrawn } from './round-locks';
@@ -129,16 +135,10 @@ export class DrawRoundService {
       sizes.map((size) => ({ size, entrantIds: null, tier })),
     );
     const writes = planTierWrites(now, targets, first);
-    const rows = new Map(after.rows.map((row) => [row.entrantId, row]));
-    const named = (ids: readonly string[]) =>
-      ids.map((entrantId) => {
-        const row = rows.get(entrantId)!;
-        return { entrantId, name: row.displayName, club: row.club?.name ?? null };
-      });
     return {
       kind,
-      upper: named(field.upper),
-      lower: named(field.lower),
+      upper: checkedEntrants(after.rows, field.upper),
+      lower: checkedEntrants(after.rows, field.lower),
       pools: checkedPools(targets, first, writes),
       prepared: phase !== undefined,
       drawnAt: phase?.drawnAt ?? null,
