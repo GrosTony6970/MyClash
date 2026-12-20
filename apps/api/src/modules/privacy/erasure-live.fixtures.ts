@@ -56,6 +56,8 @@ type Seed = {
   global_persons: SupabaseRow[];
   persons: SupabaseRow[];
   others?: Record<string, SupabaseRow[]>;
+  /** What each write that closes people drafts answers: the drafts it closed. */
+  draftsClosed?: SupabaseRow[];
 };
 
 const tablesOf = (seed: Seed) =>
@@ -64,8 +66,9 @@ const tablesOf = (seed: Seed) =>
       ...Object.fromEntries(OTHERS.map((table) => [table, { rows: seed.others?.[table] ?? [] }])),
       global_persons: { rows: seed.global_persons },
       persons: { rows: seed.persons },
-      // Canned: its read filters with `contains`, which the seeded double does not model.
+      // Canned: both filter with `contains`, which the seeded double does not model.
       audit_log: { data: [], error: null },
+      organizer_ai_assistant_drafts: { data: seed.draftsClosed ?? [], error: null },
     },
     { fightbook_flags_erase: () => ({ data: { deleted: 0, cleared: 0 }, error: null }) },
   );

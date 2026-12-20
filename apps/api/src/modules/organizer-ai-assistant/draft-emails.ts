@@ -72,12 +72,16 @@ const PEOPLE_TYPES: readonly AssistantDraftType[] = [
   'registrations_remove',
 ];
 
+/** Does a draft of this type hold a list of people, by name? */
+export const isPeopleDraft = (draftType: unknown): boolean =>
+  PEOPLE_TYPES.some((type) => type === draftType);
+
 /**
  * The actions of a people draft are never edited (ruling 1061.3, review M2): an edit would give the
  * addresses, which are stored by place, to other people, or name people of another Event.
  */
 export function assertActionsEditable(draftType: AssistantDraftType): void {
-  if (PEOPLE_TYPES.includes(draftType)) {
+  if (isPeopleDraft(draftType)) {
     throw new BadRequestException(
       'The people of this draft cannot be edited: ask for a new draft.',
     );

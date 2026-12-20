@@ -27,7 +27,7 @@ import {
   type OrganizerAIDraftType,
   type UpdateOrganizerAIDraftDto,
 } from './dto/organizer-ai-assistant.dto';
-import { draftClosed } from './draft-closed';
+import { draftClosed, OPEN_STATUSES, type DraftStatus } from './draft-closed';
 import {
   assertActionsEditable,
   splitDraftEmails,
@@ -65,15 +65,6 @@ import {
   createTournamentFaults,
   type DraftSource,
 } from './tournament-create-action';
-
-type DraftStatus = 'draft' | 'ready' | 'failed' | 'applied' | 'rejected';
-
-/**
- * The statuses a draft may still change from. An applied draft's actions ran and a rejected
- * one was refused: both are closed (ruling 994). Marie applies a draft that generates 4 Pools;
- * an edit that made it `ready` again would let a second Apply generate them again.
- */
-const OPEN_STATUSES: DraftStatus[] = ['draft', 'ready', 'failed'];
 
 /**
  * Why a draft is closed, or null while it is open. A draft whose Apply started is closed too,

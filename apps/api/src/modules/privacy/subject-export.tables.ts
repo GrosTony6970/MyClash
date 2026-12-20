@@ -361,6 +361,7 @@ export const SUBJECT_EXPORT_TABLES: Readonly<Record<string, SubjectTableSpec>> =
   organizer_ai_assistant_drafts: {
     reaches: [{ column: 'actor_user_id', reach: 'uid' }],
     file: 'ai.csv',
+    note: 'A people draft without its people (scrubExported). The subject’s own entry in an open one is in events.csv, by address.',
   },
   ai_generated_content: {
     reaches: [{ column: 'generated_by_user_id', reach: 'uid' }],

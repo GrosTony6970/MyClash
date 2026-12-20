@@ -21,8 +21,9 @@ import {
   type SubjectReach,
   type SubjectTableSpec,
 } from './subject-export.tables';
-import { scrubPii } from './erasure-redaction';
+import { draftEntriesOf } from './draft-addresses';
 import { type ErasureReach, findReach, verifiedAddress } from './erasure-reach';
+import { scrubExported } from './subject-export.scrub';
 
 /** PostgREST refuses absurd `in` lists; chunk anchor ids well under any limit. */
 const ID_CHUNK = 200;
@@ -39,6 +40,8 @@ const NOTHING: ErasureReach = { globalPersonIds: [], personIds: [] };
  */
 export interface SubjectAnchors {
   uid: string;
+  /** The account's own address, when it is proven. */
+  address: string | null;
   globalPersonIds: string[];
   personIds: string[];
   /** Registrations belonging to the subject — the bridge to their own matches. */
@@ -66,7 +69,7 @@ export class SubjectExportService {
 
     for (const [table, spec] of Object.entries(SUBJECT_EXPORT_TABLES)) {
       const rows = await this.fetchDirect(table, spec, anchors);
-      this.addRows(files, spec.file, table, table === 'audit_log' ? scrubRows(rows) : rows);
+      this.addRows(files, spec.file, table, scrubExported(table, rows));
     }
 
     // Rows that reach the subject through a match or registration rather than
@@ -76,6 +79,10 @@ export class SubjectExportService {
     for (const [table, file] of Object.entries(FILE_OF_MATCH_TABLE)) {
       this.addRows(files, file, table, await this.fetchByMatch(table, anchors));
     }
+
+    // A people draft that waits for an organiser's answer and holds the subject's address.
+    const drafted = await draftEntriesOf(this.supabase.service, anchors.address);
+    this.addRows(files, 'events.csv', 'organizer_ai_assistant_drafts', drafted);
 
     return this.pack(uid, anchors, files);
   }
@@ -106,6 +113,7 @@ export class SubjectExportService {
 
     return {
       uid,
+      address,
       globalPersonIds: [...new Set(globalPersonIds)],
       personIds: uniquePersonIds,
       registrationIds,
@@ -345,23 +353,6 @@ export function rowsToCsv(rows: Record<string, unknown>[]): string {
     lines.push(header.map((key) => csvCell(row[key])).join(','));
   }
   return `${lines.join('\n')}\n`;
-}
-
-/**
- * Scrub personal fields out of exported audit payloads.
- *
- * These rows are the actions the SUBJECT took, but an organiser's payload can
- * embed a third party's contact details — the whole roster row they edited.
- * Art. 15(4): the right to a copy must not adversely affect the rights of
- * others. The action, entity and timestamp survive, so the subject still gets a
- * complete record of what they did.
- */
-export function scrubRows(rows: Record<string, unknown>[]): Record<string, unknown>[] {
-  return rows.map((row) =>
-    row['payload_json'] === null || row['payload_json'] === undefined
-      ? row
-      : { ...row, payload_json: scrubPii(row['payload_json'], 0) },
-  );
 }
 
 /**

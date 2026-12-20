@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
-import { SubjectExportService, rowsToCsv, scrubRows } from './subject-export.service';
+import { SubjectExportService, rowsToCsv } from './subject-export.service';
+import { scrubRows } from './subject-export.scrub';
 import { HEADER_ROW } from '../exports/hema-ratings-format';
 import { SUBJECT_EXPORT_TABLES, SUBJECT_EXPORT_EXCLUDED_TABLES } from './subject-export.tables';
 

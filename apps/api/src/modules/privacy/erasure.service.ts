@@ -23,6 +23,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { databaseReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
+import { closeDraftsHolding, closeDraftsOfProfile } from './draft-addresses';
 import { redactAuditAbout, redactAuditPayloads } from './erasure-audit';
 import { eraseFightBookFlags, eraseFightBookRows } from './erasure-fightbook';
 import { erasePersonRows } from './erasure-person-rows';
@@ -84,8 +85,10 @@ export class ErasureService {
     const account = { uid, address: await verifiedAddress(this.supabase, uid) };
     const read: ErasureReach = { globalPersonIds: [], personIds: [] };
     const wrote: ErasureReach = { globalPersonIds: [], personIds: [] };
-    let counts: RedactionCounts = {};
     let fresh = await findReach(db, account, read);
+    // The first write: it needs nothing but the address, so a retry finds the same drafts.
+    const drafts = await closeDraftsHolding(db, [account.address]);
+    let counts: RedactionCounts = { organizer_ai_assistant_drafts: drafts };
     // Once even for an account that reaches nothing: the flags it is the subject of.
     for (let pass = 1; pass === 1 || !reachesNothing(fresh); pass += 1) {
       assertPassLeft(pass);
@@ -245,7 +248,7 @@ export class ErasureService {
    */
   async anonymiseGlobalPerson(globalPersonId: string): Promise<AnonymiseResult> {
     const db = this.supabase.service;
-    const counts: RedactionCounts = { global_persons: 0 };
+    let counts: RedactionCounts = {};
     const pseudonym = pseudonymFor(globalPersonId);
 
     // Capture the outgoing slug BEFORE the update, so the old public URL can
@@ -271,7 +274,7 @@ export class ErasureService {
       assertPassLeft(pass);
       for (const id of fresh) {
         const written = await this.anonymiseProfile(id, pseudonym);
-        counts['global_persons']! += written.profiles.length;
+        counts = addCounts(counts, written.counts);
         personIds.push(...written.rows);
       }
       globalPersonIds.push(...fresh);
@@ -294,8 +297,12 @@ export class ErasureService {
     return { counts, previousSlugHash: previousSlug ? hashSlug(previousSlug) : null };
   }
 
-  /** One profile and the roster rows linked to it, cleared and renamed. The ids it wrote. */
+  /**
+   * One profile and the roster rows linked to it, cleared and renamed, and the people drafts that hold
+   * one of their addresses closed first. The ids of the rows it wrote, and the receipt's counts.
+   */
   private async anonymiseProfile(id: string, pseudonym: string) {
+    const drafts = await closeDraftsOfProfile(this.supabase.service, id);
     const profiles = await this.update('global_persons', 'id', id, {
       ...erasedProfile(),
       display_name: pseudonym,
@@ -308,7 +315,8 @@ export class ErasureService {
       given_name: pseudonym,
       family_name: '',
     });
-    return { profiles, rows };
+    const counts = { global_persons: profiles.length, organizer_ai_assistant_drafts: drafts };
+    return { rows, counts };
   }
 
   /**
