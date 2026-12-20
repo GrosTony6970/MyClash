@@ -15,7 +15,7 @@ import { countBracketEntrants } from '../../phases/entrant-reads';
 import { existingPhase } from '../../phases/existing-phase';
 import { poolPhasesOf, formatOfTournament } from '../../phases/pool-phases';
 import { isFormatDamaged } from '../../phases/format-damaged';
-import type { TournamentFormat } from '@myclash/types/tournament-format';
+import { bracketTypeOf, type TournamentFormat } from '@myclash/types/tournament-format';
 import { assertTeamBracketType } from '../../phases/team-bracket-ranking';
 import { teamDrawOf, type TeamSpread } from '../../phases/team-pool-draw';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
@@ -159,7 +159,7 @@ function bracketShapeRefusal(
 
 /**
  * A bracket a team Tournament refuses, in Generate Bracket's words (`assertTeamBracketType`, the
- * check Apply runs): double elimination. Generate Bracket's default type is single elimination.
+ * check Apply runs): double elimination.
  */
 function bracketKindRefusal(kind: EntrantKind, args: DraftBracketArgs): McpRefusal | null {
   if (kind !== 'team') return null;
@@ -209,8 +209,18 @@ export async function draftBracket(
       refusal: `The Tournament "${args.tournament}" already has a bracket. Change it in MyClash.`,
     };
   }
+  // Every check asks with the type Generate takes: the one given, else the format's ending.
+  const format = await formatOfTournament(deps.supabase.service, found.tournamentId).catch(
+    (error: unknown) => {
+      if (isFormatDamaged(error)) return error as ConflictException;
+      throw error;
+    },
+  );
+  // A format MyClash cannot read (ruling 84), in its owner's words: Generate would refuse it.
+  if (format instanceof ConflictException) return { refusal: format.message };
+  const asked = { ...args, phaseType: args.phaseType ?? bracketTypeOf(format) };
   const kind = await tournamentKind(deps, found.tournamentId);
-  const kindRefused = bracketKindRefusal(kind, args);
+  const kindRefused = bracketKindRefusal(kind, asked);
   if (kindRefused) return kindRefused;
   // The entrants still in, read only when Claude names a count or a size.
   const entrantsIn =
@@ -218,10 +228,10 @@ export async function draftBracket(
       ? undefined
       : await countBracketEntrants(deps.supabase.service, found.tournamentId, kind);
   if (entrantsIn !== undefined) {
-    const entrantsRefused = bracketEntrantsRefusal(kind, args, entrantsIn);
+    const entrantsRefused = bracketEntrantsRefusal(kind, asked, entrantsIn);
     if (entrantsRefused) return entrantsRefused;
   }
-  const shape = bracketShapeRefusal(args.qualifyCount ?? entrantsIn, args);
+  const shape = bracketShapeRefusal(args.qualifyCount ?? entrantsIn, asked);
   if (shape) return shape;
   const action = {
     kind: 'generate_bracket',

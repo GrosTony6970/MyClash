@@ -20,8 +20,9 @@ import { T } from './phases.seeding-out.fixtures';
 import { PhasesService } from './phases.service';
 
 const TF = { ruleset_code: 'TF_v1', ruleset_version: '1.1.0' };
-const tournament = (kind: 'individual' | 'team'): SupabaseRow => ({
+const tournament = (kind: 'individual' | 'team', ending?: 'double_elim'): SupabaseRow => ({
   id: T,
+  format_json: ending ? { poolRounds: 1, cuts: [], ranking: 'last-round', ending } : null,
   weapon: null,
   event_id: 'event-1',
   entrant_kind: kind,
@@ -44,12 +45,12 @@ const team = (id: string, seed: number, out: string | null = null): SupabaseRow 
 });
 const TEAMS = [team('lyon', 1, 'withdrawn'), team('paris', 2), team('nice', 3), team('metz', 4)];
 
-function makeService(kind: 'individual' | 'team') {
+function makeService(kind: 'individual' | 'team', ending?: 'double_elim') {
   const entrants: Record<string, TableSeed> =
     kind === 'team' ? { teams: { rows: TEAMS } } : { registrations: { rows: REGISTRATIONS } };
   const supabase = mockSupabase(
     ...withStampedRules({
-      tournaments: { rows: [tournament(kind)] },
+      tournaments: { rows: [tournament(kind, ending)] },
       ...entrants,
       phases: { rows: [], returning: { id: 'phase-new' } },
       bracket_slots: { rows: [], returning: (_row, i) => ({ id: `slot-${i}` }) },
@@ -151,6 +152,20 @@ describe('a bracket size where two byes meet', () => {
       bracketSize: 16,
       fighterCount: 6,
       largestSize: 8,
+    });
+    expectNoWrite(supabase);
+  });
+
+  // A double elimination bracket has no byes: the size is the builder's to refuse, in its words.
+  it('six registered, size 16, a format that ends in double elimination: no word of byes', async () => {
+    const { service, supabase } = makeService('individual', 'double_elim');
+    // Base: "Pick a bracket size of 8 or less", and 8 is refused too.
+    expect(await refusalOf(service.generateBracket(T, { bracketSize: 16 }, false, 'u-1'))).toEqual({
+      statusCode: 400,
+      error: 'Bad Request',
+      message:
+        'bracketSize (16) must be <= fighterCount (6) — double elimination requires a full ' +
+        'bracket, because byes in the winners bracket leave the losers bracket unfillable',
     });
     expectNoWrite(supabase);
   });

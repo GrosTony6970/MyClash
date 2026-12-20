@@ -691,7 +691,11 @@ export class PhasesService {
 
     // Ruling 1373: no qualify count above the entrants still in, no size where two byes meet.
     const entrantsIn = await countBracketEntrants(this.supabase.service, tournamentId, kind);
-    refuseBracketAboveEntrants(dto, entrantsIn, kind === 'team' ? 'teams' : 'fighters');
+    refuseBracketAboveEntrants(
+      { ...dto, phaseType },
+      entrantsIn,
+      kind === 'team' ? 'teams' : 'fighters',
+    );
     const qualifyCount = dto.qualifyCount ?? entrantsIn;
 
     // R1 registration seeding is intentionally NOT applied here.

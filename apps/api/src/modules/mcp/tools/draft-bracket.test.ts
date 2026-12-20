@@ -36,6 +36,7 @@ const BASE_READS = [
   'tournaments', // the Tournament by slug, then whether the caller can read it
   'tournaments',
   'phases', // a bracket already?
+  'tournaments', // its format
   'tournaments', // its kind
 ];
 
