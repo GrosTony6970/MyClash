@@ -179,7 +179,18 @@ reports by name.
 - An Event roster read by name (`event_people`, read-only): who is on the Event and in which
   Tournament, by name and club, so Claude can check a list against it.
 
-### S7 — Pools, rounds, bracket, schedule
+### S7 — Pools, rounds, bracket, schedule (built; ARCHITECTURE §28.5j, §28.5d, §26.4, §5.2; ruling 1062)
+
+As built: the owners are their own pre-check: `checkPrepareRound` and `checkDrawRound` run the
+write's plan and send nothing, and a draft stores what they answered, by name and by id; Apply asks
+again and compares the two whole, so whatever moved in between is "changed". A tie is the person's to
+answer, by name and per level: Claude never picks. A drawn round is drawn again only with `again`,
+never over a bout that started, ended or was forfeited, and no count of bouts to discard is ever
+sent. The words say what goes (Pools, placed bouts, referee duties), who is told, and what MyClash does
+with a referee who now fights. `draft_pools` and `draft_bracket` start from the sizes of the format
+and refuse a phase it has not, before the save; `draft_bracket` judges the type Generate builds
+(live bug L1). Two live bugs on the way: a draw that left no Pool (L2) and the only Upper Pool deleted
+alone are refused.
 
 - `draft_pools` exists (round 1). Draft kinds `prepare_pool_round` and `draw_pool_round` for
   rounds 2-3 (the bout-writes doors), refusing what they refuse (round not ready, cut unsettled).

@@ -5000,7 +5000,9 @@ with `details.reason` `entrant_kind_mismatch`. `DELETE pools/:poolId/members/:en
 seat back by its side key: the Registration id, or the team id. The screens say each refusal in
 the reader's language (`apps/web-admin/src/lib/named-refusal.ts`). Both routes are in
 `BoutWritesController`, and `POST phases/:phaseId/matches` (a bout made by hand) is in
-`BoutWritesMatchesController`. Each follows the out entrants of the Tournament after its write,
+`BoutWritesMatchesController`. A bout made by hand in a pool round not drawn yet is refused 409
+`round_not_drawn`, one in a Pool phase with no `poolId` 400 `bout_needs_its_pool`, and the void of
+a Pool bout with nobody in it 409 `round_not_drawn` too (below, "Pool rounds 2 and 3"). Each follows the out entrants of the Tournament after its write,
 as Generate Pools does, and answers `outFollowFailed`.
 
 Generate Pools refuses a Tournament that already has a Pool phase, unless `?force=true`. Generate
@@ -5068,6 +5070,18 @@ Tournament and round.
   the best Lower Fighter if none of her Lower bouts has started, and her Lower seat to the best
   Fighter who went home: two seats in one click (`move_up_pool_seat`, 0321, which rolls both back
   if the second fails; audit `pool.seat_moved_up`; decision 59).
+- **The checks** (slice S7, ruling 1062.1). `BoutWritesService.checkPrepareRound` and
+  `checkDrawRound` answer what a prepare or a draw would do, or its refusal, with no write and no
+  database function (`PrepareRoundService.checkPrepare`, `DrawRoundService.checkDraw`, types in
+  `round-checks.ts`): the write runs the same plan, so the two cannot disagree. Each says the
+  Pools as the write leaves them (number, name, seats, level) and what it costs
+  (`RoundLosses`): the Pools that go, named as they are before the write and with their level; the
+  bouts that go and had a time or a piste; the referee duties still standing on the Pools and bouts
+  that go (`dutiesGone`, one count by the database in pieces of 200 ids; a duty on a bout whose
+  names a new draw changes moves with it); the new bouts, which have none; and whether a prepared
+  later round takes new numbers. A draw's check also names who goes on, per level, as the ranking
+  has them, and whether another of the round before has that name. Claude's two drafts of §28.5j
+  are built on them.
 - **One lock per Tournament.** `write_pool_round` and `renumber_prepared_rounds` take an advisory
   lock of the Tournament's pool rounds before any row (0318), so two round writes queue and never
   deadlock. A round stands on the round before: a Pool of round 3 is refused while round 2 has none,
@@ -8154,6 +8168,14 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 
 **Claude's people draft types** (slice S6, rulings 1049, 1053, 1060, 1061; migration `0334`). `CLAUDE_DRAFT_TYPES` gains `people_add` (action `add_people`), `registrations_add` (`register`) and `registrations_remove` (`unregister`). S6a built `add_people` (`people-add-action.ts`, an entry of `ROW_KINDS`) and S6b `register` (`registrations-add-action.ts`) and `unregister` (`registrations-remove-action.ts`), in the same frame. Nobody edits the actions of these three types (400, "ask for a new draft"): an edit would give the addresses, stored by place, to other people. An edit of another type's draft that carries an `add_people` action is refused the same way: it would store the addresses in the actions. Their Apply answers a `report` (`DraftReport`: who was done, skipped, not saved, or found no place left, by name, with the club when another person of the Event has that name), which the page and `apply_draft` show; the page says "added", "registered" or "taken out" by the draft's type.
 
+**Claude's pool round draft types** (slice S7, rulings 1049, 1050, 1062; migration `0335`).
+`CLAUDE_DRAFT_TYPES` gains `pool_round_prepare` (action `prepare_pool_round`,
+`pool-round-prepare-action.ts`) and `pool_round_draw` (`draw_pool_round`,
+`pool-round-draw-action.ts`), each an entry of `ROW_KINDS` whose owner is `BoutWritesService`
+(`RowOwners.boutWrites`). A new one supersedes the older one of its own Tournament only. The draw is a
+people draft (`PEOPLE_TYPES`): it holds who goes on by name, so nobody edits its actions and the
+organiser's data export leaves them out (ruling 1061, M7); it holds no address. §28.5j has the kinds.
+
 **The addresses of a people draft are apart from its actions** (`draft-emails.ts`, ruling 1061.1). `people_emails` (jsonb, nullable) holds one entry per person of the action, in order, null for none; NULL when nobody has one. The save takes the addresses out of the action and stores `hasEmail` in their place; Apply puts them back in memory only. Every write that closes a draft sets `people_emails: null`: the claim, the reject, the supersede, and MyClash's own close (§12.1). The CHECK `organizer_ai_assistant_drafts_people_emails_open` makes it a rule of the database: addresses only on a `people_add` draft that is open (`draft`, `ready` or `failed`, with no `applied_at`), so a close that forgets them is refused. A draft its check refused is saved without them.
 
 **A draft in words** (rulings 993, 995). Every draft the API answers (the list, `GET …/drafts/:draftId`, a create, an edit, and the chat conversation's proposals) carries `readable` beside the raw `proposedActions`. `readableDraftActions` (`organizer-ai-assistant/readable-draft.ts`) names each id: the Tournament's name, the Match's round code, the Lice's name, the start with the Event's zone, the Pool's number, the phase's type, the referee's and the role's names. It makes one read per kind of id for all the drafts of an answer, each scoped to the Event. An id the Event does not have (a Match deleted since, another Event's Tournament) reads as `{ missing: true }`, never as the id. A value that is not uuid-shaped (a model that passed `"matchId": "LSW-P2-M04"`) is never sent to the database, and reads as missing too: one such value in an `.in()` list fails the whole read (22P02), and the list would answer 500. The draft check (`validateActionShape`, through `checkIds`) refuses such a value in any id field, so the draft saves `failed` with a sentence that names the field, not the value; Apply checks again, so an older draft that holds one is refused before any read. The ids the check keeps are stored lower-cased, as the database answers them. A failed read throws; it never reads as missing. The type is `ReadableDraftAction` in `@myclash/types`, so the API, web-admin and Claude read one shape. Each draft also answers `applyStarted`: whether an Apply of it started.
@@ -8402,13 +8424,13 @@ delete photos it knows nothing of.
 
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
-This section describes what slices 1 to 4 and S1 to S6 built: sign-in, and a door with
-forty-seven tools. Twenty-seven read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
-of §28.5c, the three help tools of §28.5e and `event_people` of §28.5i), and twenty write: the
+This section describes what slices 1 to 4 and S1 to S7 built: sign-in, and a door with
+forty-nine tools. Twenty-seven read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
+of §28.5c, the three help tools of §28.5e and `event_people` of §28.5i), and twenty-two write: the
 apply of §28.5c, the four draft tools with `apply_draft` and `reject_draft` of §28.5d, the three
 Event tools of §28.5f, the four piste and venue tools of §28.5g, the Tournament status, settings and
-delete tools of §28.5h, and `draft_people`, `draft_registrations` and `draft_unregistrations` of
-§28.5i.
+delete tools of §28.5h, `draft_people`, `draft_registrations` and `draft_unregistrations` of
+§28.5i, and `draft_pool_round_prepare` and `draft_pool_round_draw` of §28.5j.
 
 ### 28.1 Addresses
 
@@ -8539,17 +8561,18 @@ Every refusal logs the host it would have sent the person to.
 - **Read-only (maintenance) mode lets the door through** (operator ruling 985). Every MCP call is a
   `POST`, a question included, so `read-only.interceptor.ts` passes the door's exact path
   (`/api/v1/mcp`, nothing beside it) without reading the switch. So the door itself never refuses
-  in maintenance, and each tool that writes asks the switch itself. Twenty tools write:
+  in maintenance, and each tool that writes asks the switch itself. Twenty-two tools write:
   `apply_referee_assignment` (§28.5c), the four draft tools with `apply_draft` and `reject_draft`
   (§28.5d), `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), the four
   piste and venue tools (§28.5g), `draft_tournament_status`, `draft_tournament_settings` and
   `draft_tournament_delete` (§28.5h), `draft_people`, `draft_registrations` and
-  `draft_unregistrations` (§28.5i). Each calls `assertNotReadOnly` first, as the sign-up doors under
+  `draft_unregistrations` (§28.5i), `draft_pool_round_prepare` and `draft_pool_round_draw`
+  (§28.5j). Each calls `assertNotReadOnly` first, as the sign-up doors under
   `auth/` do. It does so before it reads anything: apply before it opens its confirmation, a draft
   tool before it reads the Event. In maintenance it answers the maintenance refusal: "MyClash is in
   maintenance: nothing can change right now." (`maintenanceRefusal`,
   `tools/referee-write-gate.ts:31-47`). `mcp.http.writes.test.ts` fails when any other listed tool is
-  not marked `readOnlyHint`. It proves that each of the twenty refuses in maintenance and writes
+  not marked `readOnlyHint`. It proves that each of the twenty-two refuses in maintenance and writes
   nothing, and that a draft tool, `apply_draft` and `reject_draft` read nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
@@ -8945,8 +8968,8 @@ assistant's own `createDraftFromAction`, and Apply and Reject are the assistant'
 | Tool                   | Input (`event` and `tournament` are slugs)                                                                                                                                                                                                    | The draft holds                    |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | `draft_tournament`     | `event`, `name` (trimmed, then 2 to 200 characters), `slug` (2 to 100, lowercase letters, digits and hyphens), `weapon` (the catalogue's name, optional), `ruleset` (a code, default `TF_v1`); since S5 every setting Claude may set (§28.5h) | one `create_tournament`            |
-| `draft_pools`          | `event`, `tournament`, exactly one of `poolCount` (1 or more) or `targetSize` (2 to 20), `schoolSeparation`, `skillBalance`, `teamSpread` (`seed`, `rating` or `random`; a team Tournament's, required there)                                 | one `generate_pools`               |
-| `draft_bracket`        | `event`, `tournament`, `phaseType` (`single_elim` or `double_elim`), `qualifyCount` (2 or more), `bracketSize` (2 to 128); a team Tournament takes `single_elim` only (`double_elim` is refused, as Apply refuses it)                         | one `generate_bracket`             |
+| `draft_pools`          | `event`, `tournament`, at most one of `poolCount` (1 or more) or `targetSize` (3 to 12; neither: the format's Pool size, else 8), `schoolSeparation`, `skillBalance`, `teamSpread` (`seed`, `rating` or `random`; required for teams)         | one `generate_pools`               |
+| `draft_bracket`        | `event`, `tournament`, `phaseType` (`single_elim` or `double_elim`; default the format's ending), `qualifyCount` (2 or more), `bracketSize` (2 to 128; neither: the format's bracket size, below); a team Tournament takes `single_elim` only | one `generate_bracket`             |
 | `draft_match_schedule` | `event`, `tournament`, `placements`: 1 to 50 of `{ match, piste, start }`                                                                                                                                                                     | one `schedule_match` per placement |
 
 The bounds are the app's own schemas (`createTournamentSchema`, `generatePoolsSchema`,
@@ -9028,7 +9051,27 @@ The calls made (the operator may overrule):
     refuses, though Apply would drop them; an individual one takes no `teamSpread`. `draft_bracket` asks `assertTeamBracketType`: a team
     Tournament takes no `double_elim`. Each refuses in Apply's words, "MyClash cannot draft these
     Pools: …" or "MyClash cannot draft this bracket: …".
-  - `draft_bracket` with a `qualifyCount` or a `bracketSize`: the tool reads the entrants still
+  - `draft_pools` and `draft_bracket` (S7): the Tournament's format, in its owners' words
+    (`formatFor`, `tools/draft-tournament-reads.ts`): a format MyClash cannot read
+    (`format_damaged`, "Repair it on its Format tab", ruling 84), and a phase it has not
+    (`phaseNotInFormat`: "This Tournament's format has no Pools: add them to the format first.").
+    Generate refuses both after the claim, as "part of it may have run". `draft_bracket` asks every
+    check below with the type Generate takes, the one given else the format's ending
+    (`bracketTypeOf`): a double elimination format of 12 with a size of 16 refuses before the save
+    (live bug L1). Generate hands that type to `refuseBracketAboveEntrants` too.
+  - The sizes of the format (S7, ruling 1062.11, M5). `draft_pools` with neither number stores
+    the format's Pool size, else 8 (`POOL_TARGET_DEFAULT`), so its words show it. `draft_bracket`
+    with neither a count nor a size takes the format's bracket size: in single elimination that many
+    qualify when more are still in ("top 16" = the best 16), else a bracket of that size with byes
+    when two byes never meet; in double elimination the size, when the builder takes it for this
+    field. A size that does not fit is left out and `note` says why; then everybody still in goes
+    through, as with no size. The count still in is `countBracketEntrants`'s, so it is the last
+    pool round's field. What Claude gives keeps its meaning.
+  - `draft_bracket`'s `note` (S7) says what fills the bracket, which Generate makes empty, and
+    when, for the Tournament now (`fillNote`): MyClash at the end of the last bout of the last pool
+    round (`maybePopulateBracket`), or of the last Swiss bout; "Auto-populate bracket" on the
+    Bracket page when that bout has ended already, or when the format has no Pools.
+  - `draft_bracket` with a count or a size, given or from the format: the tool reads the entrants still
     in (`countBracketEntrants`), then asks Generate Bracket's own check
     (`refuseBracketAboveEntrants`, `phases/bracket-shape.ts`, ruling 1373): fewer than 2 to seat,
     a qualify count above the entrants still in, or a size where two byes would meet (§11sexies.2).
@@ -9036,8 +9079,8 @@ The calls made (the operator may overrule):
     else the entrants still in: a shape it cannot build (16 fighters in a bracket of 8, a size that
     is not a power of 2, Auto with a size of 4 and six in). Each 400 becomes "MyClash cannot build
     this bracket: (the 400's words)." The count is the one at draft time; Apply reads it again and
-    asks again. With neither a count nor a size nothing is checked here: Apply counts the entrants
-    still in. Slice 9 raised `MCP_SERVER_VERSION` to `1.7.0` for it (`mcp-server.ts:63`).
+    asks again. With neither a count nor a size, from Claude or the format, nothing is checked
+    here: Apply counts the entrants still in. Slice 9 raised `MCP_SERVER_VERSION` to `1.7.0` for it (`mcp-server.ts:63`).
   - `draft_match_schedule`: each Match by its round code (call O, `match-by-code.ts`; the
     Tournament's bouts are read once); each piste by its name in the Event, case- and accent-blind
     (`liceNames`), where an unknown name refuses and lists the Event's pistes, and a name two
@@ -9046,6 +9089,8 @@ The calls made (the operator may overrule):
     every placement together goes to the placement owner with `checkOnly`
     (`MatchPlacementService.placeMatches`, which writes nothing). A piste two bouts would hold at
     once, in the draft or on the board, refuses: "A piste in this draft is busy at that time: …".
+    A bout of a pool round prepared and not drawn, with nobody in it, is placed like any other
+    (S7): `find_matches` with the Pool's name gives its codes, 50 unless its `limit` is set.
     The owner's own 409 names a Match by id, so the tool never forwards it. Apply moves the
     bouts as the schedule board does: their referees are not judged again, so a move can leave
     a referee somewhere else at that time, as on the board (ADR-016, "Refuse schedule moves that
@@ -9061,12 +9106,13 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the twenty writing
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the twenty-two writing
   tools (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`,
   `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), `draft_pistes`,
   `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g),
   `draft_tournament_status`, `draft_tournament_settings` and `draft_tournament_delete` (§28.5h), and
-  `draft_people`, `draft_registrations` and `draft_unregistrations` (§28.5i); the last thirteen are
+  `draft_people`, `draft_registrations` and `draft_unregistrations` (§28.5i), and
+  `draft_pool_round_prepare` and `draft_pool_round_draw` (§28.5j); the last fifteen are
   `DRAFT_ANNOTATIONS` too (a delete draft deletes nothing: Apply does).
 
 The races, named (`draft-gate.ts:11-18`):
@@ -9106,7 +9152,9 @@ The races, named (`draft-gate.ts:11-18`):
   its rows are as before.
 - **Refusals are an allow-list.** `draft_closed`, `schedule_collision`, `event_changed` (§28.5f),
   the Event Publish button's `event_status_changed` (§5.5), and `lice_name_taken` and `lice_has_started_bouts` (§28.5g) pass in their own words at any time, for any draft, named by the body's `code` or its `reason` (review M1: only the message passes);
-  a kind's own codes pass only for a draft of that kind (`KIND_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, the delete's two rules for a delete (§28.5h), a registrations draft's two for it and a removal draft's three for it (§28.5i);
+  a kind's own codes pass only for a draft of that kind (`KIND_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, the delete's two rules for a delete (§28.5h), a registrations draft's two for it and a removal draft's three for it (§28.5i), and a pool round's
+  codes for its two drafts (§28.5j: `round_already_drawn` and `round_changed_meanwhile` for a
+  prepare; the five of ruling 1062.9 for a draw);
   after the claim, each refuses before any write. The engine's `onClaimed` hook tells before the claim from after it.
   - Before the claim, a 400 passes ("MyClash cannot apply this draft: …") only when its words hold
     no uuid (`containsUuidShape`, `common/uuid-shape.ts`). It is mostly the draft's own check, but
@@ -9629,6 +9677,64 @@ list.
   second time, as two imports at once would. Two new people of one new Club in two Applies at once can
   make it twice. An address an Apply already holds when an erasure lands is written after it, as an
   import's is.
+
+### 28.5j Pool rounds from Claude (S7)
+
+On Friday Marie tells Claude "prepare round 2 of the Longsword Open in four Pools"; on Saturday, once
+round 1 is over, "draw round 2". Each is a draft in words with a confirmation (§28.5d), and nothing
+changes before her "yes" (rulings 1049, 1050, 1062; design
+`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S7). Code:
+`modules/mcp/tools/pool-round-drafts.ts`, `pool-round-draw-draft.ts`, `pool-round-ties.ts` and
+`pool-round-gate.ts`; the kinds live in the draft engine (§26.4), `organizer-ai-assistant/
+pool-round-action.ts`, `pool-round-prepare-action.ts` and `pool-round-draw-action.ts`; the owners'
+checks in `phases/pool-rounds/` (§5.2, "The checks"). S7 raised `MCP_SERVER_VERSION` to `1.17.0`.
+
+| Tool                       | Input (`event`, `tournament` are slugs)                                                                                                                              | Saves                                                |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `draft_pool_round_prepare` | `event`, `tournament`, `round` (2 or 3), at most one of `poolCount` or `targetSize`, `lower` (the Lower Pools' own pair)                                             | one `prepare_pool_round` (type `pool_round_prepare`) |
+| `draft_pool_round_draw`    | the same, and `how`, `keepMetApart`, `keepClubsApart`, `goesOn` and `goesOnLower` (1 to 500 of `{ name, club? }`), `again`; a size only for a round not prepared yet | one `draw_pool_round` (type `pool_round_draw`)       |
+
+- **The owner is its own pre-check** (ruling 1062.1). The tool asks `checkPrepareRound` or
+  `checkDrawRound` (no write, no database function) and stores what it answered: the Pools by number,
+  name, seats and level, who goes on by name and id, and the losses (Pools that go, placed bouts that
+  go, referee duties that go with them, new bouts with no time, a later round numbered again). Apply
+  reads the Tournament by its Event first (gone, another Event's, renamed or over: "changed", and the
+  owner is not asked: the owners ask no role), asks the check again, builds the action with the same
+  builder, and compares the two whole, through JSON and whatever the key order (`sameAction`). A
+  corrected result, a withdrawal, a tie, another number of Pools, a renamed Fighter, a referee put on a
+  Pool that goes, or a Tournament published since refuses as "changed"; the draft stays open.
+- **A tie is the person's** (rulings 1062.5, M1, M7). The owner refuses `tie_at_cut` part by part;
+  the tool answers with everybody level, the places, the level and the Pool, and tells Claude to ask
+  and call again with `goesOn` (the only or Upper level) or `goesOnLower`, the `name` alone and the
+  club shown beside it in `club`. Every tie of a part is said in one refusal; a name in no tie refuses;
+  two of one name need their club; two that no club tells apart, or a name that cannot be shown, are
+  picked in MyClash. The picks are indexed by the tie's own part, as the Pools page's
+  (`useTiePicks.ts`). A part answered and the next asked says to give again the names of both lists.
+- **A draw again** only with `again` (ruling 1062.6), with the round's `drawnAt` as read, and from the
+  choices of the last draw (`drawRecordOf`; at random, only those a correction moves change Pool,
+  ruling 1436). A bout of the round started, ended or forfeited refuses at the tool and at Apply: no
+  count of bouts to discard is ever sent, and the save refuses an action that holds one. The words say
+  that seats changed by hand since are lost. A size is refused for a round that has its Pools.
+- **The words** say what is so, and only then: who goes on, per level, in order (a club for a name
+  another has; one alone in the Lower level by name, with no Pool); the Pools and their seats; how
+  and what is kept apart; the losses; who gets a message (each Fighter of the round before still in
+  with an account, a team's members; on a draw again only those it moves; nobody for a Tournament
+  the public cannot open, which the action holds); and, when a standing bout may get a name, what
+  MyClash does with a referee who now fights at that time (ADR-016, 2026-12-13): taken off within
+  seconds, the best free referee put in, the admins told; a duty already started stays and the
+  admins are told; a bout with no time only shows in red. The tool's `note` says the same.
+- **Refusals in our words** (ruling 1062.9). At the tool, the owner's codes are worded by the tool
+  (`roundRefusal`); a few that name no id pass in the owner's words; any other is a failure. At
+  Apply, `round_not_over`, `round_already_drawn`, `later_round_drawn`,
+  `scored_bouts_would_be_discarded` and `round_changed_meanwhile` pass in our words
+  (`ROUND_REFUSALS`, `KIND_CONFLICTS`); every other refusal before the claim is "changed". After the
+  claim the write's refusal is reworded the same way (`roundWritten`), and no words say that nothing
+  was changed: a draw prepares the round before it can refuse.
+- **The races, named.** A result corrected in the milliseconds between Apply's last check and the
+  write draws the new field, as on the Pools page; a colleague who prepares the round again in that
+  window has the draw fill the Pools as they are then. Who sits in which Pool is drawn at the yes,
+  as Generate Pools does: the draft says who goes on, not where. The bouts between people who met
+  already, and bouts past their programme block, are said by the Pools page after the draw.
 
 ### 28.6 Connected apps
 
