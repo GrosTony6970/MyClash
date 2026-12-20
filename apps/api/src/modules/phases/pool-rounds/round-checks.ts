@@ -22,12 +22,22 @@ export interface CheckedPool {
   tier: PoolTier | null;
 }
 
+/** A Pool that goes: its name as it stands today, and its level (null: one without). */
+export interface GonePool {
+  name: string;
+  tier: PoolTier | null;
+}
+
 /** What a write takes from, or leaves to do on, a round that has its pistes and times. */
 export interface RoundLosses {
   /** The bouts that go and had a time or a piste. */
   placedBoutsGone: number;
-  /** The Pools that go, by name, in the round's order. */
-  poolsGone: string[];
+  /**
+   * The Pools that go, in the round's order, named as they are BEFORE the write. A Pool that stays
+   * may take that name: Upper Pool 6 goes, and Lower Pool 7 becomes Pool 6. Its level tells the two
+   * apart.
+   */
+  poolsGone: GonePool[];
   /** The bouts the write adds: none has a time or a piste. All of them when nothing is prepared. */
   newBoutsWithoutTime: number;
   /** A later round is prepared, and its Pools take new numbers. */
@@ -120,7 +130,9 @@ export async function roundLosses(
   const added = writes.pools.flatMap((pool) => pool.bouts.filter((bout) => bout.boutId === null));
   return {
     placedBoutsGone: placedBoutsGone.length,
-    poolsGone: now.filter((pool) => poolsGone.has(pool.poolId)).map((pool) => pool.name),
+    poolsGone: now
+      .filter((pool) => poolsGone.has(pool.poolId))
+      .map(({ name, tier }) => ({ name, tier })),
     newBoutsWithoutTime: added.length,
     renumbers: await laterRoundMoves(db, at.phases, at.round, at.first - 1 + writes.pools.length),
   };

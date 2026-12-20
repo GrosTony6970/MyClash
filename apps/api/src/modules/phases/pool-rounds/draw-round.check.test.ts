@@ -131,7 +131,10 @@ describe('a prepared round', () => {
     // Two whole Pools of 15 bouts; 12 of Pool 5's and 14 of Pool 6's.
     expect(check).toMatchObject({
       ...NO_LOSS,
-      poolsGone: ['Pool 7', 'Pool 8'],
+      poolsGone: [
+        { name: 'Pool 7', tier: null },
+        { name: 'Pool 8', tier: null },
+      ],
       placedBoutsGone: 56,
     });
     expect(writes.removePools).toEqual(['pool-7', 'pool-8']);
@@ -149,7 +152,7 @@ describe('a prepared round', () => {
       [5, 'Gold'],
       [6, 'Pool 6'],
     ]);
-    expect(check.poolsGone).toEqual(['Bronze']);
+    expect(check.poolsGone).toEqual([{ name: 'Bronze', tier: null }]);
   });
 
   it('fewer seats than the field: the Pools grow, with bouts that have no time', async () => {
@@ -203,7 +206,11 @@ describe('a round with levels', () => {
     });
     expect(check.lower.map((e) => e.entrantId)).toEqual(['e-12']);
     expect(check.pools.map((pool) => pool.tier)).toEqual(['upper', 'upper']);
-    expect(check).toMatchObject({ ...NO_LOSS, poolsGone: ['Pool 7'], placedBoutsGone: 6 });
+    expect(check).toMatchObject({
+      ...NO_LOSS,
+      poolsGone: [{ name: 'Pool 7', tier: 'lower' }],
+      placedBoutsGone: 6,
+    });
   });
 });
 
