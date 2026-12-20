@@ -5,7 +5,7 @@
  * asserted here.
  */
 import { describe, expect, it } from 'vitest';
-import { mockSupabase, selectsFor } from '../../../common/testing/supabase-chain';
+import { filtersFor, mockSupabase, selectsFor } from '../../../common/testing/supabase-chain';
 import { planRoundWrites } from './plan-round-writes';
 import { preparePoolRound, roundPoolsOf, writePoolRound } from './pool-round-writes';
 
@@ -61,7 +61,18 @@ describe('a Pool level through the database calls', () => {
     const db = mockSupabase({
       pools: {
         rows: [
-          { id: 'p5', phase_id: 'r2', name: 'Pool 5', sort_order: 4, tier: 'upper', matches: [] },
+          {
+            id: 'p5',
+            phase_id: 'r2',
+            name: 'Pool 5',
+            sort_order: 4,
+            tier: 'upper',
+            matches: [
+              { id: 'b1', match_number_label: 'M1', scheduled_at: '2026-12-19T13:00:00Z' },
+              { id: 'b2', match_number_label: 'M2', lice_id: 'piste-1' },
+              { id: 'b3', match_number_label: 'M3', scheduled_at: null, lice_id: null },
+            ],
+          },
           { id: 'p6', phase_id: 'r2', name: 'Pool 6', sort_order: 5, tier: null, matches: [] },
         ],
       },
@@ -70,11 +81,18 @@ describe('a Pool level through the database calls', () => {
     const pools = await roundPoolsOf(db as never, 'r2');
 
     expect(selectsFor(db.from, 'pools')).toEqual([
-      'id, name, sort_order, tier, matches(id, match_number_label)',
+      'id, name, sort_order, tier, matches(id, match_number_label, scheduled_at, lice_id)',
     ]);
+    expect(filtersFor(db.from, 'pools', 'eq')).toEqual([['phase_id', 'r2']]);
     expect(pools.map((pool) => [pool.poolId, pool.tier])).toEqual([
       ['p5', 'upper'],
       ['p6', null],
+    ]);
+    // A time or a piste: what the words of a check say is lost.
+    expect(pools[0]!.bouts).toEqual([
+      { boutId: 'b1', label: 'M1', placed: true },
+      { boutId: 'b2', label: 'M2', placed: true },
+      { boutId: 'b3', label: 'M3', placed: false },
     ]);
   });
 });

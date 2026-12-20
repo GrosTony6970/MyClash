@@ -61,6 +61,19 @@ const NUMBERED = /^Pool \d+$/;
 export const holdsABout = (size: number): boolean => size >= 2;
 
 /**
+ * The Pools a target makes, numbered on from `firstNumber`: one that would hold no bout is not
+ * made. With levels the target names the Upper Pools first (decision 30), as `planTierWrites`.
+ */
+export function numberedPools<T extends { size: number }>(
+  target: readonly T[],
+  firstNumber: number,
+): Array<T & { number: number }> {
+  return target
+    .filter((pool) => holdsABout(pool.size))
+    .map((pool, i) => ({ ...pool, number: firstNumber + i }));
+}
+
+/**
  * The plan from `now` (the round's Pools by sort order) to `target`. `firstNumber` is the number
  * of the round's first Pool: the Pools before it, plus one (decision 30).
  */
@@ -70,9 +83,9 @@ export function planRoundWrites(
   firstNumber: number,
 ): RoundWrites {
   const sorted = [...now].sort((a, b) => a.sortOrder - b.sortOrder);
-  const wanted = target.filter((pool) => holdsABout(pool.size));
+  const wanted = numberedPools(target, firstNumber);
   const pools = wanted.map((pool, i) => {
-    const number = firstNumber + i;
+    const number = pool.number;
     const kept = sorted[i];
     const berger = bergerSchedule(pool.size, { liceLabel: '1', poolLabel: String(number) });
     const seats = pool.entrantIds;

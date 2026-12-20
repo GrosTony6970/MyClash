@@ -94,6 +94,11 @@ export class BoutWritesService {
     return this.rounds.prepareRound(tournamentId, round, dto);
   }
 
+  /** What `prepareRound` would do with the same request, or its refusal; nothing is written. */
+  async checkPrepareRound(tournamentId: string, round: PoolRound, dto: PrepareRoundDto) {
+    return this.rounds.checkPrepare(tournamentId, round, dto);
+  }
+
   /** "Generate Pools", by hand or by the assistant, then the out entrants' follow. */
   async generatePools(tournamentId: string, dto: GeneratePoolsDto, force: boolean, userId: string) {
     const written = await this.phases.generatePools(tournamentId, dto, force, userId);

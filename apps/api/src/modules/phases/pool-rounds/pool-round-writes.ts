@@ -84,14 +84,24 @@ interface PoolRow {
   name: string;
   sort_order: number | null;
   tier: PoolTier | null;
-  matches: Array<{ id: string; match_number_label: string | null }> | null;
+  matches: Array<{
+    id: string;
+    match_number_label: string | null;
+    scheduled_at: string | null;
+    lice_id: string | null;
+  }> | null;
+}
+
+/** A Pool of the round as the database holds it: each bout also says if it has a time or a piste. */
+export interface StandingPool extends RoundPool {
+  bouts: ReadonlyArray<{ boutId: string; label: string; placed: boolean }>;
 }
 
 /** A round's Pools, each with its bouts: what a plan is made from. One round's few Pools. */
-export async function roundPoolsOf(db: SupabaseClient, phaseId: string): Promise<RoundPool[]> {
+export async function roundPoolsOf(db: SupabaseClient, phaseId: string): Promise<StandingPool[]> {
   const { data, error } = await db
     .from('pools')
-    .select('id, name, sort_order, tier, matches(id, match_number_label)')
+    .select('id, name, sort_order, tier, matches(id, match_number_label, scheduled_at, lice_id)')
     .eq('phase_id', phaseId)
     .order('sort_order', { ascending: true });
   if (error) throw databaseFailed('the read of pools', error);
@@ -103,6 +113,7 @@ export async function roundPoolsOf(db: SupabaseClient, phaseId: string): Promise
     bouts: (row.matches ?? []).map((bout) => ({
       boutId: bout.id,
       label: bout.match_number_label ?? '',
+      placed: (bout.scheduled_at ?? null) !== null || (bout.lice_id ?? null) !== null,
     })),
   }));
 }

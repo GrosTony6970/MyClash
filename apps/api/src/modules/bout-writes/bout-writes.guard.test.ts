@@ -6,9 +6,10 @@ import { describe, expect, it } from 'vitest';
  * Every write of Pool bouts goes through `BoutWritesService` (slice 9, ruling 1375; Call 17): it
  * re-checks the out entrants after the write, and a caller of the writer itself would skip that.
  * This scan reads every source file of the API (no test, no test double) for a call of one of the
- * five writers. A call is allowed in `bout-writes.service.ts`, which owns them, and on
+ * writers. A call is allowed in `bout-writes.service.ts`, which owns them, and on
  * `boutWrites`, which is that service. A new writer method is not seen here: it gets its wrapper
- * and its name in `WRITERS` by hand.
+ * and its name in `WRITERS` by hand. A round's check (slice S7) is in the list too: it writes
+ * nothing, but whoever asks it then writes through `BoutWritesService`, the one door of both.
  */
 
 const SRC = join(__dirname, '..', '..');
@@ -20,6 +21,7 @@ const WRITERS = [
   'removePoolMember',
   'createMatch',
   'prepareRound',
+  'checkPrepare',
   'drawRound',
   'replaceSeat',
 ];
@@ -64,7 +66,7 @@ function callsIn(file: string): Array<{ at: string; receiver: string; writer: st
 
 const calls = sources(SRC).flatMap(callsIn);
 
-describe('the five writers of Pool bouts have one caller (Call 17)', () => {
+describe('the writers of Pool bouts have one caller (Call 17)', () => {
   it('finds each call allowed inside another writer, so the list cannot rot', () => {
     const found = new Set(
       calls.map((call) => `${call.at.replace(/:\d+$/, '')} ${call.receiver}.${call.writer}(`),

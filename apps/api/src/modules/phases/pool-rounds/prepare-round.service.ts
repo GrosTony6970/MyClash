@@ -1,13 +1,18 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
-import { bergerSchedule } from '@myclash/rules/scheduling';
 import type { PoolRound } from '@myclash/types/tournament-format';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { countStillIn } from '../entrant-reads';
 import { matchRulesetForTournament, restampAfterInsert } from '../match-ruleset';
-import { isDrawn, phaseOfRound, poolPhasesOf, poolsBefore } from '../pool-phases';
+import { isDrawn, phaseOfRound, poolPhasesOf, poolsBefore, type PoolPhase } from '../pool-phases';
 import { planTierWrites, type RoundTarget } from './plan-round-writes';
 import type { PrepareRoundDto } from './pool-rounds.dto';
-import { preparePoolRound, roundPoolsOf, writePoolRound } from './pool-round-writes';
+import {
+  preparePoolRound,
+  roundPoolsOf,
+  writePoolRound,
+  type StandingPool,
+} from './pool-round-writes';
+import { checkedPools, roundLosses, type PrepareCheck } from './round-checks';
 import { roundContext } from './round-context';
 import { plannedTargets, plannedTiers } from './round-field';
 
@@ -34,16 +39,52 @@ export class PrepareRoundService {
     dto: PrepareRoundDto,
   ): Promise<{ phaseId: string; pools: number; fighters: number }> {
     const db = this.supabase.service;
-    const { format, kind } = await roundContext(db, tournamentId, round);
+    const { targets, first, fighters } = await this.plan(tournamentId, round, dto);
+    const { match_rules_id: matchRulesId } = await matchRulesetForTournament(db, tournamentId);
+    const phaseId = await this.write(tournamentId, round, targets, first, matchRulesId);
+    await restampAfterInsert(db, { tournamentId }, this.logger);
+    return { phaseId, pools: targets.length, fighters };
+  }
+
+  /**
+   * What `prepareRound` would do with the same request, or its refusal (slice S7, ruling 1062):
+   * the same plan, read and never written. It sends no database function: the rules' stamp writes.
+   */
+  async checkPrepare(
+    tournamentId: string,
+    round: PoolRound,
+    dto: PrepareRoundDto,
+  ): Promise<PrepareCheck> {
+    const { kind, phases, targets, first, fighters } = await this.plan(tournamentId, round, dto);
+    const phase = phaseOfRound(phases, round);
+    const now = phase ? await this.standing(phase, round) : [];
+    const writes = planTierWrites(now, targets, first);
+    const losses = await roundLosses(this.supabase.service, { phases, round, first, now, writes });
+    return {
+      kind,
+      fighters,
+      targets: checkedPools(targets, first),
+      was: phase ? { pools: now.length } : null,
+      ...losses,
+    };
+  }
+
+  /** The Pools a preparation makes and the number of the first: what the write and the check read. */
+  private async plan(tournamentId: string, round: PoolRound, dto: PrepareRoundDto) {
+    const db = this.supabase.service;
+    const { format, kind, phases } = await roundContext(db, tournamentId, round);
     // The teams still in, or the active Registrations (ruling 1427).
     const stillIn = await countStillIn(db, tournamentId, kind);
     const planned = plannedTiers(format, stillIn, round);
     const targets = plannedTargets(format, round, planned, dto, kind);
     const first = (await poolsBefore(db, tournamentId, round)) + 1;
-    const { match_rules_id: matchRulesId } = await matchRulesetForTournament(db, tournamentId);
-    const phaseId = await this.write(tournamentId, round, targets, first, matchRulesId);
-    await restampAfterInsert(db, { tournamentId }, this.logger);
-    return { phaseId, pools: targets.length, fighters: planned.upper + planned.lower };
+    return { kind, phases, targets, first, fighters: planned.upper + planned.lower };
+  }
+
+  /** The Pools of a round that exists, to plan from. A drawn round is not prepared again. */
+  private async standing(phase: PoolPhase, round: PoolRound): Promise<StandingPool[]> {
+    if (isDrawn(phase)) throw roundAlreadyDrawn(round);
+    return roundPoolsOf(this.supabase.service, phase.id);
   }
 
   /** Makes the round, or changes the Pools of a round prepared already; its phase. */
@@ -58,18 +99,15 @@ export class PrepareRoundService {
     for (let tries = 0; tries < TRIES; tries++) {
       const phase = phaseOfRound(await poolPhasesOf(db, tournamentId), round);
       if (!phase) {
-        const pools = targets.map(({ size, tier }, i) => ({
-          name: `Pool ${first + i}`,
-          sort_order: first - 1 + i,
-          tier,
-          labels: bergerSchedule(size, { liceLabel: '1', poolLabel: String(first + i) }).map(
-            (bout) => bout.label,
-          ),
+        const pools = planTierWrites([], targets, first).pools.map((pool) => ({
+          name: pool.name,
+          sort_order: pool.sortOrder,
+          tier: pool.tier,
+          labels: pool.bouts.map((bout) => bout.label),
         }));
         return (await preparePoolRound(db, { tournamentId, round, pools, matchRulesId })).phaseId;
       }
-      if (isDrawn(phase)) throw roundAlreadyDrawn(round);
-      const writes = planTierWrites(await roundPoolsOf(db, phase.id), targets, first);
+      const writes = planTierWrites(await this.standing(phase, round), targets, first);
       const answer = await writePoolRound(db, {
         phaseId: phase.id,
         seenDrawnAt: null,
