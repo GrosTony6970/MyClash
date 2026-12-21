@@ -109,7 +109,10 @@ describe('draft_referee_lock', () => {
   });
 
   it('refuses "send anyway" with nothing to send over', async () => {
-    expect(await refused('lock', true)).toContain('there is nothing to send anyway');
+    expect(await refused('lock', true)).toBe(
+      'No assignment breaks a rule that has no exception, so there is nothing to send anyway: ask ' +
+        'again without `sendAnyway`.',
+    );
   });
 
   it('refuses with nothing to lock, and says when it is locked already', async () => {

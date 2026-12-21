@@ -128,8 +128,8 @@ export async function lockAction(
   if (impossible.length === 0 && sendAnyway) {
     return {
       refusal:
-        'No assignment breaks a rule now, so there is nothing to send anyway: ask again without ' +
-        '`sendAnyway`.',
+        'No assignment breaks a rule that has no exception, so there is nothing to send anyway: ask ' +
+        'again without `sendAnyway`.',
     };
   }
   return { action: lockOf(ground, check, impossible) };
