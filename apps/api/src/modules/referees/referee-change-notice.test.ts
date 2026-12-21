@@ -127,7 +127,11 @@ function world(changes: SupabaseRow[], over: Over = {}) {
   };
   const d = {
     supabase: db,
-    notifications: { sendImmediate, scheduleRefereeAssignmentStarting: called('own') },
+    notifications: {
+      sendImmediate,
+      scheduleRefereeAssignmentMoved: called('moved'),
+      scheduleRefereeAssignmentStarting: called('own'),
+    },
     followNotifications: { scheduleRefereeStarting: called('followers') },
     notificationEvents: { assignmentChanged: called('duty') },
     logger: { warn: log, error: log },
@@ -172,7 +176,7 @@ describe('tellRefereeChanges', () => {
       }),
     ]);
     // The three calls the lock makes, on each new row.
-    expect(lockCalls).toEqual(['own new-c1', 'followers new-c1', 'duty new-c1']);
+    expect(lockCalls).toEqual(['moved new-c1', 'own new-c1', 'followers new-c1', 'duty new-c1']);
     const [told] = writesTo(db, 'referee_duty_changes');
     expect(told).toMatchObject({ op: 'update', row: { told_at: expect.any(String) } });
     expect(told!.filters).toContainEqual({ method: 'in', args: ['id', ['c1']] });
@@ -200,9 +204,11 @@ describe('tellRefereeChanges', () => {
     );
     await tellRefereeChanges(d, 'e1');
     expect(lockCalls).toEqual([
+      'moved new-a',
       'own new-a',
       'followers new-a',
       'duty new-a (new-a,new-b,new-c)',
+      'moved new-role',
       'own new-role',
       'followers new-role',
       'duty new-role',
@@ -226,7 +232,7 @@ describe('tellRefereeChanges', () => {
     });
     await tellRefereeChanges(d, 'e1');
     // Not told: he had been told the duty. A duty on a whole Pool went whole, or not at all.
-    expect(lockCalls).toEqual(['own new-kept-1', 'followers new-kept-1']);
+    expect(lockCalls).toEqual(['moved new-kept-1', 'own new-kept-1', 'followers new-kept-1']);
     expect(filtersFor(db.from, 'referee_assignments', 'eq').slice(0, 2)).toEqual([
       ['event_id', 'e1'],
       ['status', 'confirmed'],
@@ -340,7 +346,7 @@ describe('tellRefereeChanges', () => {
     });
     await tellRefereeChanges(d, 'e1');
     expect(sent().map((job) => job.userId)).toEqual(['u-marie', 'u-omar', 'u-paul']);
-    expect(lockCalls).toHaveLength(3);
+    expect(lockCalls).toHaveLength(4);
     expect(lines).toEqual(['The referee change notice was not sent to 1 of 2 organisers: Error']);
     expect(writesTo(db, 'referee_duty_changes')).toHaveLength(1);
   });

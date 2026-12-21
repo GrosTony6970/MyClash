@@ -41,7 +41,7 @@ export interface RefereeNoticeDeps {
   supabase: SupabaseService;
   notifications: Pick<
     NotificationSchedulerService,
-    'sendImmediate' | 'scheduleRefereeAssignmentStarting'
+    'sendImmediate' | 'scheduleRefereeAssignmentStarting' | 'scheduleRefereeAssignmentMoved'
   >;
   followNotifications: Pick<FollowNotificationSchedulerService, 'scheduleRefereeStarting'>;
   notificationEvents: Pick<NotificationEventsService, 'assignmentChanged'>;
@@ -189,8 +189,13 @@ async function tellTakenOff(
 
 const DUTY_COLUMNS = `id, person_id, role, pool_id, match_id, matches ( ${DUTY_BOUT_COLUMNS} )`;
 
-/** The two "your duty starts soon" of the duty this row is of: the referee's and his followers'. */
+/**
+ * The two "your duty starts soon" of the duty this row is of: the referee's and his followers'. The message
+ * that its bouts moved is asked first, as the seam and the lock ask it: it reads what the referee was told from
+ * the alert that the next step sets again (review n3).
+ */
 async function remind(d: RefereeNoticeDeps, what: string, rowId: string): Promise<void> {
+  await trySend(d, what, () => d.notifications.scheduleRefereeAssignmentMoved(rowId));
   await trySend(d, what, () => d.notifications.scheduleRefereeAssignmentStarting(rowId));
   await trySend(d, what, () => d.followNotifications.scheduleRefereeStarting(rowId));
 }
