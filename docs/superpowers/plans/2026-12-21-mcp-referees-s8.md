@@ -289,6 +289,21 @@ would be told nine times.
 **Named, not built:** `for share` on a Pool's bouts can meet the programme's own update in another order. Postgres then
 ends one of the two with an error and nothing is half written.
 
+## Decisions after the review of group 1b (2026-12-21) — they override everything above
+
+Group 1b is built (`2242abca7` to `5c31235fb`, migrations 0338 and 0339). Its review: 0 BLOCKER, 2 MAJOR, 6 MINOR, 5 NIT.
+
+- **The lock refuses over every Impossible duty that is not over.** A duty under way counts: Eve has refereed bout 1 of her Pool,
+  and her own fight moves onto bout 4. A duty that is over never refuses.
+- **Who is told at the lock:** whoever holds at least one bout that still waits. The id of the message follows the live bouts of the duty,
+  so a duty that grew is told again, and one that did not change is not.
+- A duty left on a voided bout counts nowhere: not for auto-assign's places either, and no message names that bout.
+- The bout count of the referee list reads the same helper as the statistics and the pay (1069).
+- These fixes are the first commits of group 2.
+
+**Named, not built:** a lock and an Apply in the same instant (the lock does not take the `referee-duties:<event>` lock, ADR-019). The Referees
+page can show an older read after two quick take-offs. Saving the Staffing of a very large Tournament sends a long address.
+
 ## Every task
 
 S1's draft gate; `saveDraft`; `expectNoRawIds`, and no `@`; names through `shownName`, two of one name with
