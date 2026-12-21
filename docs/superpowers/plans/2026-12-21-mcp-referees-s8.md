@@ -319,6 +319,15 @@ Group 2 is built (`556b04505` to `8a6cec830`, migration 0340). Its review: 0 BLO
 **Named, not built:** a swap of two people inside one Pool shows "holds two roles", which is true only between the two writes (the tool's
 description says so); a holder who changes in the instant between Apply's last check and the write is replaced unseen.
 
+## Ruling 1073 (the operator, 2026-12-21) — a referee is told when their bouts move
+
+Paul has refereed five bouts of his Pool, and the last five move from 11:30 to 15:00. Zoé's Pool has not started, and moves from 14:00 to
+16:00. Both get a message, and both get the reminder before the new time. Only while the referee plan is locked. Only a move of 15 minutes or
+more sends the message, once, ten minutes after the last move, as a Workshop's does. The reminder always follows the new time.
+
+**Task 12**, after group 3: the reminder of a duty under way whose next bout moved, then the message, at the one seam of every retime
+(`match-alert-refresher.service.ts`). Not to followers, not in a TEST Event, and not for a change of ring alone.
+
 ## Every task
 
 S1's draft gate; `saveDraft`; `expectNoRawIds`, and no `@`; names through `shownName`, two of one name with
