@@ -200,6 +200,21 @@ describe('draft_pool_crew saves one draft', () => {
         'If a referee fights for one of them, MyClash cannot see it. This notice blocks nothing.',
     });
   });
+
+  it('lets a clear name a role of the Event whose place was taken out in Staffing (K5)', async () => {
+    const roles = [
+      { id: 'director', displayName: 'Déclarant' },
+      { id: 'assessor', displayName: 'Assesseur' },
+    ];
+    getPoolMatchRoleConfig.mockResolvedValue({ roles, places: [['director', 'assessor']] });
+    answers([place('table', null, { leaving: [{ personId: JEAN, bouts: 2 }] })]);
+    createDraftFromAction.mockResolvedValue(savedDraft({ draftType: 'pool_crew', readable: [] }));
+    await run([{ role: 'Table', referee: null }]).result;
+    expect(checkPoolCrew).toHaveBeenCalledExactlyOnceWith(EVENT, POOL_2, [
+      { role: 'table', personId: null },
+    ]);
+    expect(createDraftFromAction).toHaveBeenCalledOnce();
+  });
 });
 
 describe('draft_pool_crew refuses, and saves nothing', () => {
@@ -314,8 +329,12 @@ describe('draft_pool_crew refuses, and saves nothing', () => {
     expect(await refused([{ role: 'Assesseur', referee: null }, PAUL_DIRECTS])).toBe(
       'One place of Pool 2 takes Assesseur or Déclarant: give one of them.',
     );
-    expect(await refused([{ role: 'Table', referee: null }])).toBe(
+    // Somebody given a role no place takes; a role the Event does not have, even to clear.
+    expect(await refused([{ role: 'Table', referee: { name: 'Paul Petit' } }])).toBe(
       'No place for Table in the Pools of this Tournament. They have: Déclarant or Assesseur.',
+    );
+    expect(await refused([{ role: 'Arbitre', referee: null }])).toBe(
+      'No place for Arbitre in the Pools of this Tournament. They have: Déclarant or Assesseur.',
     );
   });
 

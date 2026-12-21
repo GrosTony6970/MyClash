@@ -88,6 +88,7 @@ describe('draft_pool_crew over HTTP', () => {
       'it blocks nothing',
       'One Pool at a time: draft the next one after their yes.',
       'one for another Tournament does not',
+      'whose place was taken out of the Pools in Staffing: whoever was left in it is taken off',
     ]) {
       expect(description).toContain(words);
     }

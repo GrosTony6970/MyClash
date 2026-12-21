@@ -9925,7 +9925,9 @@ to `1.18.0`.
   before it leave it. The words say who comes, who goes and from how many bouts, the bouts somebody is left
   out of because they fight there and who keeps those, the bouts with nobody, and each Discouraged reason: the
   yes goes over exactly those. Refused: an Impossible place, in the checker's words; two roles of one place
-  ("One place of Pool 3 takes Déclarant or Assesseur: give one of them."); a role in no place; a Pool that
+  ("One place of Pool 3 takes Déclarant or Assesseur: give one of them."); somebody given a role in no
+  place (a clear of such a role passes, and takes off whoever a place taken out in Staffing left in it:
+  controller ruling K5, as `setPoolRole`); a Pool that
   has started, or two places that take the same role: those are set in MyClash. When the first place is
   refused at the write, nothing was written; a later one stops there, and `report.crew` says which places
   stand.

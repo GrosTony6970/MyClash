@@ -110,6 +110,17 @@ function roleNamed(roles: readonly RefereeSkill[], asked: string): RefereeSkill 
   return named.length === 1 ? named[0]! : null;
 }
 
+/**
+ * The role of an asked place: one a place of the Pools takes; for a clear, any role of the Event too, whose
+ * place may have been taken out in Staffing with somebody left in it (controller ruling K5).
+ */
+const roleAsked = (
+  roles: readonly RefereeSkill[],
+  skills: readonly RefereeSkill[],
+  place: AskedPlace,
+): RefereeSkill | null =>
+  roleNamed(roles, place.role) ?? (place.referee === null ? roleNamed(skills, place.role) : null);
+
 /** The places as the board takes them, and everything wrong with how they are named. */
 function placesOf(
   ground: RosterGround,
@@ -127,7 +138,7 @@ function placesOf(
   const unknown: string[] = [];
   const unskilled: string[] = [];
   places.forEach((place, index) => {
-    const role = roleNamed(roles, place.role);
+    const role = roleAsked(roles, ground.skills, place);
     if (!role) unknown.push(shownName(place.role.trim()) ?? 'a role that cannot be shown');
     const person = people[index] ?? null;
     if (!role || (place.referee && !person)) return;
@@ -243,7 +254,9 @@ export function registerPoolCrewDraft(
         'to 6 of `{ role, referee }`, each role and each person once: `role` the name of a place of its ' +
         'Pools (event_referees gives the names; a place that takes "Déclarant or Assesseur" is one ' +
         'place: give one of its roles), `referee` `{ name, club? }` of somebody on the referee ' +
-        'list who has that role, or null to leave the place with nobody. A place you do not name stays as ' +
+        'list who has that role, or null to leave the place with nobody. With null, `role` may also be a ' +
+        'role of the Event whose place was taken out of the Pools in Staffing: whoever was left in it is ' +
+        'taken off. A place you do not name stays as ' +
         'it is. Tell the person, place by place, in the order given: who takes it (`referee`), who goes ' +
         'and from how many bouts (`leaving`); `own`, the bouts the referee is left out of because they ' +
         'fight there, and who keeps the place on each (`keeps`; empty: nobody); `nobodyOn`, the bouts ' +

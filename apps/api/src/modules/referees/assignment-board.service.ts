@@ -1147,7 +1147,8 @@ export class AssignmentBoardService {
    * What setting these places of one Pool would do, with no write (`pool-crew-check.ts`): each is judged
    * and compared on the Pool as the ones before it leave it, as `setPoolRole` writes them one after the
    * other. Whoever is not on the referee list, or has not the role, is `judgeWrite`'s 400; a role no
-   * place of the Pool takes is `setPoolRole`'s 409, cleared too: there is no place to leave empty.
+   * place of the Pool takes is `setPoolRole`'s 409 when somebody is given it. A clear of one passes, as
+   * there: a place taken out in Staffing may have left somebody in it (controller ruling K5).
    */
   async checkPoolCrew(
     eventId: string,
@@ -1159,7 +1160,7 @@ export class AssignmentBoardService {
     if (!pool) throw new NotFoundException(`Pool ${poolId} not found for event ${eventId}`);
     const checks: PlaceCheck[] = [];
     for (const { role, personId } of places) {
-      assertPlaceFor(context, pool, role);
+      if (personId !== null) assertPlaceFor(context, pool, role);
       const roles = rolesOfPlace(context, pool, role);
       const bouts = crewBouts(pool, personId === null ? new Set() : fightsOf(context, personId));
       const verdict =

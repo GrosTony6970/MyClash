@@ -187,14 +187,23 @@ describe('what setting the places of a Pool would do', () => {
     expect(apart.onePlace).toEqual([]);
   });
 
-  it('refuses a role that no place of the Pool takes: a place taken out in Staffing', async () => {
+  it('refuses somebody given a role that no place of the Pool takes: a place taken out in Staffing', async () => {
     const slotConfigByTournament = staffing(['table']);
-    for (const personId of ['marc', null]) {
-      const asked = check([take('table', 'anna'), take('director', personId)], {
-        slotConfigByTournament,
-      });
-      expect(await refusal(asked)).toMatchObject({ code: 'referee_no_place' });
-    }
+    const asked = check([take('table', 'anna'), take('director', 'marc')], {
+      slotConfigByTournament,
+    });
+    expect(await refusal(asked)).toMatchObject({ code: 'referee_no_place' });
+  });
+
+  it('lets a clear of such a role pass, as setPoolRole does (K5)', async () => {
+    const slotConfigByTournament = staffing(['table']);
+    const asked = await check([take('table', 'anna'), take('director', null)], {
+      slotConfigByTournament,
+    });
+    expect(asked.places.map(({ role, personId }) => [role, personId])).toEqual([
+      ['table', 'anna'],
+      ['director', null],
+    ]);
   });
 
   it('refuses a Pool that is not on the board, and somebody without the role', async () => {
