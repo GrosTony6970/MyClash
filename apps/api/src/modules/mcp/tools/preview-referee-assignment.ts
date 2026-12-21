@@ -160,7 +160,7 @@ async function judge(
 
 /**
  * The crew before and after (call M2): the write replaces the Match's own rows of the role
- * (`replace_match_referee_role`), and the first Match row hides the Pool's whole crew.
+ * (`replace_match_referee_role`), and every other role keeps who holds it.
  */
 function crews(
   rows: CrewRow[],

@@ -128,7 +128,7 @@ describe('StaffService.getAssignedLiceMatches', () => {
     expect(result.liceName).toBe('Lice 4');
   });
 
-  it('attaches referees by scope precedence, match beating pool', async () => {
+  it('attaches referees role by role: the bout’s own in its role, the Pool’s in the others (1064)', async () => {
     const { service } = buildService(
       [mk({ id: 'm1', pool_id: 'p1' }), mk({ id: 'm2', pool_id: 'p1' })],
       [
@@ -142,6 +142,17 @@ describe('StaffService.getAssignedLiceMatches', () => {
           person_id: 'gp1',
           role: 'arbitre_assesseur',
           global_persons: { given_name: 'Pool', family_name: 'Referee' },
+        },
+        {
+          event_id: 'ev1',
+          status: 'assigned',
+          scope_type: 'pool',
+          match_id: null,
+          pool_id: 'p1',
+          lice_id: null,
+          person_id: 'gp3',
+          role: 'arbitre_declarant',
+          global_persons: { given_name: 'Pool', family_name: 'Director' },
         },
         {
           event_id: 'ev1',
@@ -171,8 +182,22 @@ describe('StaffService.getAssignedLiceMatches', () => {
         roleColor: 'blue',
         status: 'assigned',
       },
+      {
+        name: 'Pool Director',
+        role: 'arbitre_declarant',
+        roleLabel: 'Déclarant',
+        roleColor: 'orange',
+        status: 'assigned',
+      },
     ]);
     expect(result.matches.find((m) => m.id === 'm2')?.referees).toEqual([
+      {
+        name: 'Pool Referee',
+        role: 'arbitre_assesseur',
+        roleLabel: 'Assesseur',
+        roleColor: 'blue',
+        status: 'assigned',
+      },
       {
         name: 'Match Referee',
         role: 'arbitre_declarant',

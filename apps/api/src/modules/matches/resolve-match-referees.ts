@@ -1,8 +1,8 @@
 /**
  * Resolve which referees officiate a given match from the event's
- * `referee_assignments`, by scope precedence: a match-scope assignment wins;
- * otherwise the match's pool-scope assignment; otherwise its lice-scope one.
- * Returns the (deduped, non-empty) referees for the winning tier.
+ * `referee_assignments`, by scope precedence, ROLE BY ROLE (ruling 1064): a
+ * match-scope assignment of the role wins; otherwise the match's pool-scope
+ * one; otherwise its lice-scope one. Returns the (deduped, non-empty) referees.
  *
  * Pure: the caller fetches the rows (+ resolves person_id → name and
  * role → skill) and feeds them in. No I/O here.
@@ -88,28 +88,36 @@ export function refereeNamesOnly(referees: readonly ResolvedReferee[]): string[]
   return Array.from(new Set(referees.map((r) => r.name)));
 }
 
+type ScopedRow = Pick<RefereeAssignmentRow, 'scopeType' | 'matchId' | 'poolId' | 'liceId' | 'role'>;
+
+/** How near the row is to the bout: its own (0), its Pool's (1), its Lice's (2); null: not on it. */
+function tierOf(row: ScopedRow, target: MatchRefereeTarget): number | null {
+  if (row.scopeType === 'match') return row.matchId === target.matchId ? 0 : null;
+  if (row.scopeType === 'pool') return target.poolId && row.poolId === target.poolId ? 1 : null;
+  if (row.scopeType === 'lice') return target.liceId && row.liceId === target.liceId ? 2 : null;
+  return null;
+}
+
 /**
- * The scope precedence, once: the rows of the first tier (match, then pool, then lice) that
- * has ANY row for the target — the whole tier wins across roles, not role by role. Generic
- * so a caller whose rows carry more (a person id) keeps it.
+ * The scope precedence, once, role by role (ruling 1064): for each role, the rows of its nearest
+ * tier (match, then pool, then lice). A row on the bout replaces the Pool's crew in its own role
+ * and in no other. Two people in one role of one tier both stay. Generic so a caller whose rows
+ * carry more (a person id) keeps it.
  */
-export function winningAssignmentRows<
-  R extends Pick<RefereeAssignmentRow, 'scopeType' | 'matchId' | 'poolId' | 'liceId'>,
->(rows: readonly R[], target: MatchRefereeTarget): R[] {
-  const matchScope = rows.filter((r) => r.scopeType === 'match' && r.matchId === target.matchId);
-  if (matchScope.length > 0) return matchScope;
-
-  if (target.poolId) {
-    const poolScope = rows.filter((r) => r.scopeType === 'pool' && r.poolId === target.poolId);
-    if (poolScope.length > 0) return poolScope;
+export function winningAssignmentRows<R extends ScopedRow>(
+  rows: readonly R[],
+  target: MatchRefereeTarget,
+): R[] {
+  const nearest = new Map<string | null, number>();
+  for (const row of rows) {
+    const tier = tierOf(row, target);
+    if (tier === null) continue;
+    nearest.set(row.role, Math.min(tier, nearest.get(row.role) ?? tier));
   }
-
-  if (target.liceId) {
-    const liceScope = rows.filter((r) => r.scopeType === 'lice' && r.liceId === target.liceId);
-    if (liceScope.length > 0) return liceScope;
-  }
-
-  return [];
+  return rows.filter((row) => {
+    const tier = tierOf(row, target);
+    return tier !== null && tier === nearest.get(row.role);
+  });
 }
 
 export function resolveMatchReferees(

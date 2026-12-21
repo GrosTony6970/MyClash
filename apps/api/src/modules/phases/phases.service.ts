@@ -121,11 +121,9 @@ import {
   SCORED_BOUTS_WOULD_BE_DISCARDED,
 } from './discard-fought-bouts';
 import { bracketCodeConfig, buildRoundCode } from '../matches/round-code.helper';
-import {
-  fetchRefereeAssignmentIndex,
-  fetchRefereeSkillIndex,
-} from '../matches/referee-assignment-index';
+import { fetchRefereeAssignmentIndex } from '../matches/referee-assignment-index';
 import { resolveMatchReferees } from '../matches/resolve-match-referees';
+import { crewOfBout, crewOfWholePool, readPoolCrews } from './pool-crews';
 import {
   matchRulesetForPhase,
   matchRulesetForTournament,
@@ -3701,110 +3699,12 @@ export class PhasesService {
       .order('match_number_label', { ascending: true });
     if (viewErr) throw databaseFailed('the read of vw_tournament_query_matches', viewErr);
 
-    // 4. Per-role match referee assignments (scope_type='match').
-    // The pool tab renders one column per role with the referee's NAME.
-    //
-    // Post-0063: referee_assignments.person_id → global_persons(id).
-    // The legacy `persons(...)` embed silently 400'd because there is
-    // no FK from referee_assignments to the per-event persons table;
-    // matching shape is at conflict-check.controller.ts:80.
-    type GlobalPersonEmbed = {
-      display_name: string | null;
-      given_name: string | null;
-      family_name: string | null;
-    };
-    // Referee assignments live in two row shapes:
-    //   - scope_type='pool', pool_id=X, match_id=null
-    //       Written by the Referees → Assignments tab. Acts as the
-    //       DEFAULT for every match in pool X.
-    //   - scope_type='match', match_id=Y, pool_id=null
-    //       Written by the Matches tab (per-row picker + pool-header
-    //       strip). Acts as an OVERRIDE for one specific match.
-    // The Matches tab read merges them: pool defaults flow onto every
-    // match, per-match rows replace the role for that one match.
-    type RefereeAssignmentRow = {
-      match_id: string | null;
-      pool_id: string | null;
-      role: string;
-      person_id: string;
-      // PostgREST returns embedded relations as either a single row or
-      // an array depending on the resolved FK cardinality; tolerate both.
-      global_persons: GlobalPersonEmbed | GlobalPersonEmbed[] | null;
-    };
-    // roleLabel/roleColor ride along so a consumer can render the role as a
-    // human chip. `role` is a `referee_skills.id` (possibly a `custom-…` one),
-    // never an enum — without the join every surface prints the raw id.
-    type RoleAssignment = {
-      refereeId: string;
-      refereeName: string;
-      roleLabel: string;
-      roleColor: string;
-    };
-
+    // 4. Each bout's crew, by name, role by role (`pool-crews.ts`).
     const matchIds = ((viewMatches ?? []) as Array<{ match_id: string }>).map((m) => m.match_id);
     // Each bout's duel flag, from its own copy: the view holds none (slice 6, call 36).
     const duelFlags = await duelFlagsOf(this.supabase.service, matchIds);
-    const poolDefaults = new Map<string, Map<string, RoleAssignment>>();
-    const perMatchAssignments = new Map<string, Map<string, RoleAssignment>>();
-    let assignmentRows: RefereeAssignmentRow[] = [];
-    if (matchIds.length > 0 && eventId) {
-      const { data, error: assignErr } = await this.supabase.service
-        .from('referee_assignments')
-        .select(
-          'match_id, pool_id, role, person_id, global_persons(display_name, given_name, family_name)',
-        )
-        .eq('event_id', eventId)
-        .in('scope_type', ['pool', 'match']);
-      if (assignErr) throw databaseFailed('the read of referee_assignments', assignErr);
-      assignmentRows = (data ?? []) as unknown as RefereeAssignmentRow[];
-    }
-    // One skills query for the whole tournament, however many assignments it
-    // holds — same helper the lice payload uses, so a role renders identically
-    // on the piste screen and in the admin table.
-    const skillById = await fetchRefereeSkillIndex(
-      this.supabase.service,
-      assignmentRows.map((row) => row.role).filter((role): role is string => !!role),
-    );
-    for (const row of assignmentRows) {
-      const person: GlobalPersonEmbed | null = Array.isArray(row.global_persons)
-        ? (row.global_persons[0] ?? null)
-        : row.global_persons;
-      const display =
-        person?.display_name ?? [person?.given_name, person?.family_name].filter(Boolean).join(' ');
-      const skill = skillById.get(row.role);
-      const entry: RoleAssignment = {
-        refereeId: row.person_id,
-        // Blank when no name is known: the page words it (`nameOrUnknown`), never the id.
-        refereeName: display.trim(),
-        // A deleted or event-scoped-elsewhere skill still has to render: the raw
-        // id beats a blank chip.
-        roleLabel: skill?.name ?? row.role,
-        roleColor: skill?.color ?? 'slate',
-      };
-      if (row.match_id) {
-        const byRole = perMatchAssignments.get(row.match_id) ?? new Map<string, RoleAssignment>();
-        byRole.set(row.role, entry);
-        perMatchAssignments.set(row.match_id, byRole);
-      } else if (row.pool_id) {
-        const byRole = poolDefaults.get(row.pool_id) ?? new Map<string, RoleAssignment>();
-        byRole.set(row.role, entry);
-        poolDefaults.set(row.pool_id, byRole);
-      }
-    }
-
-    function resolveReferees(
-      matchId: string,
-      poolId: string | null,
-    ): Array<{ role: string } & RoleAssignment> {
-      const merged = new Map<string, RoleAssignment>();
-      if (poolId) {
-        const defaults = poolDefaults.get(poolId);
-        if (defaults) for (const [role, val] of defaults) merged.set(role, val);
-      }
-      const overrides = perMatchAssignments.get(matchId);
-      if (overrides) for (const [role, val] of overrides) merged.set(role, val);
-      return Array.from(merged, ([role, val]) => ({ role, ...val }));
-    }
+    const crews =
+      matchIds.length > 0 && eventId ? await readPoolCrews(this.supabase.service, eventId) : [];
 
     // 5. Group matches by pool
     type ViewMatch = {
@@ -3881,11 +3781,11 @@ export class PhasesService {
         // Pool-scope defaults only. The per-match merge belongs on the rows:
         // projecting it here would put one match's override in a header that
         // does not describe every match under it.
-        referees: Array.from(poolDefaults.get(pool.id) ?? [], ([role, val]) => ({
-          role,
-          roleLabel: val.roleLabel,
-          roleColor: val.roleColor,
-          name: val.refereeName,
+        referees: crewOfWholePool(crews, pool.id).map((member) => ({
+          role: member.role,
+          roleLabel: member.roleLabel,
+          roleColor: member.roleColor,
+          name: member.refereeName,
         })),
         // An array, not a field: `pools` has no lice_id, a pool's piste is
         // derived from its matches, and nothing in the schema stops a pool
@@ -3922,7 +3822,7 @@ export class PhasesService {
           lice_number: m.lice_number ?? null,
           scheduled_at: m.scheduled_at,
           match_number_label: m.match_number_label,
-          referees: resolveReferees(m.match_id, m.pool_id),
+          referees: crewOfBout(crews, m.match_id, m.pool_id),
           roundCode: buildRoundCode({
             weapon,
             poolNumber,

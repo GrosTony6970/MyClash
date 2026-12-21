@@ -155,9 +155,9 @@ export async function readCrewRows(
 }
 
 /**
- * Who holds `role` on the bout: the winning tier's row for it (match > Pool > Lice, the whole
- * tier across roles, as the crew screens resolve it), or null. Two rows of one role in a tier
- * take the lowest person id, so preview and apply name the same holder.
+ * Who holds `role` on the bout: the row of the role's nearest tier (match > Pool > Lice, role by
+ * role, as the crew screens resolve it), or null. Two rows of one role in a tier take the lowest
+ * person id, so preview and apply name the same holder.
  */
 export function holderOf(
   rows: readonly CrewRow[],

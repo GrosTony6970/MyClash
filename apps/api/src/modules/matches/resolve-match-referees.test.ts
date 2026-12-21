@@ -112,6 +112,27 @@ describe('resolveMatchReferees', () => {
     ]);
   });
 
+  it('picks the tier role by role: one bout row leaves the rest of the Pool crew (1064)', () => {
+    // Paul (director), Anna and Léo are on Pool p1; Marc takes the director's place on bout m1.
+    const rows = [
+      row({ scopeType: 'pool', poolId: 'p1', name: 'Paul', role: 'arbitre_declarant' }),
+      row({ scopeType: 'pool', poolId: 'p1', name: 'Anna', role: 'arbitre_assesseur' }),
+      row({ scopeType: 'pool', poolId: 'p1', name: 'Léo', role: 'arbitre_table' }),
+      row({ scopeType: 'match', matchId: 'm1', name: 'Marc', role: 'arbitre_declarant' }),
+    ];
+    expect(names(rows)).toEqual(['Anna', 'Léo', 'Marc']);
+    expect(names(rows, { ...target, matchId: 'm2' })).toEqual(['Paul', 'Anna', 'Léo']);
+  });
+
+  it('keeps two people who hold one role in one tier: two assessors are two referees', () => {
+    const two = (scope: Partial<RefereeAssignmentRow>) => [
+      row({ ...scope, name: 'Anna', role: 'arbitre_assesseur' }),
+      row({ ...scope, name: 'Léo', role: 'arbitre_assesseur' }),
+    ];
+    expect(names(two({ scopeType: 'pool', poolId: 'p1' }))).toEqual(['Anna', 'Léo']);
+    expect(names(two({ scopeType: 'match', matchId: 'm1' }))).toEqual(['Anna', 'Léo']);
+  });
+
   it('skips pool/lice tiers when the target has no pool/lice', () => {
     const rows = [
       row({ scopeType: 'pool', poolId: 'p1', name: 'Pool Ref' }),
@@ -127,14 +148,15 @@ describe('winningAssignmentRows', () => {
   const people = (rows: Held[], t: MatchRefereeTarget = target) =>
     winningAssignmentRows(rows, t).map((r) => r.personId);
 
-  it('match tier wins across roles and keeps the extra field', () => {
+  it('each role takes its own nearest tier, and the extra field is kept', () => {
     const rows = [
-      held({ scopeType: 'lice', liceId: 'l1', personId: 'lice' }),
-      held({ scopeType: 'pool', poolId: 'p1', personId: 'pool' }),
-      held({ scopeType: 'match', matchId: 'm1', role: 'a', personId: 'head' }),
-      held({ scopeType: 'match', matchId: 'm1', role: 'b', personId: 'table' }),
+      held({ scopeType: 'lice', liceId: 'l1', role: 'c', personId: 'lice-c' }),
+      held({ scopeType: 'lice', liceId: 'l1', role: 'b', personId: 'lice-b' }),
+      held({ scopeType: 'pool', poolId: 'p1', role: 'a', personId: 'pool-a' }),
+      held({ scopeType: 'pool', poolId: 'p1', role: 'b', personId: 'pool-b' }),
+      held({ scopeType: 'match', matchId: 'm1', role: 'a', personId: 'bout-a' }),
     ];
-    expect(people(rows)).toEqual(['head', 'table']);
+    expect(people(rows)).toEqual(['lice-c', 'pool-b', 'bout-a']);
   });
 
   it('pool tier when no match row', () => {

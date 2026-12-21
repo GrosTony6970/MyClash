@@ -8772,9 +8772,9 @@ confirmation is sealed, and everything else is a name or a code.
    `referee_assignments` row of the Match, its Pool and its Lice, all roles, with `person_id`. This
    read throws on an error. `fetchRefereeAssignmentIndex` answers `[]` on an error, which here would
    read as "nobody holds the role" and pass the holder check.
-8. The holder (`holderOf`, `referee-write-gate.ts:162-171`): the winning tier's row for the role
-   (`winningAssignmentRows`, `matches/resolve-match-referees.ts:96-113`), or none. Two rows of one
-   role in one tier take the lowest person id, so preview and apply name the same holder.
+8. The holder (`holderOf`, `referee-write-gate.ts`): the row of the role's nearest tier, role by
+   role (`winningAssignmentRows`, `matches/resolve-match-referees.ts`, ruling 1064), or none. Two
+   rows of one role in one tier take the lowest person id, so preview and apply name the same holder.
 9. A swap: the same person as the holder refuses. Else the checker judges it (`judgeSwap`,
    `referee-write-gate.ts:248-273`, through `AssignmentBoardService.judgeVerdict`). Impossible
    refuses, with every Impossible reason in words. Discouraged and Fine answer. A removal is not
@@ -8864,11 +8864,10 @@ The calls made (the operator may overrule):
   (piste), not this Match alone. Change it in MyClash, or name someone for this Match." No holder
   refuses: "Nobody holds (role) on this Match." A removal is not judged: taking someone off a slot
   breaks no referee rule, and `setRefereeRoleAssignment` skips the checker for it too.
-- **M2. The preview shows the Match's whole crew before and after.** The crew screens resolve one
-  tier for all roles together (Match, then Pool, then Lice). So the first Match-level row of any
-  role hides the Pool crew's other roles on that Match. The app's own per-Match write does the
-  same. The preview computes both crews with the same resolver (`rowsAfterWrite`, then
-  `winningAssignmentRows`), so the person sees that side effect before saying yes. `to` names who
+- **M2. The preview shows the Match's whole crew before and after.** Every screen resolves a crew
+  role by role (ruling 1064): the Match's row of the role, then the Pool's, then the Lice's. So a
+  swap changes its own role and the other roles stay as they were. The preview computes both crews
+  with the same resolver (`rowsAfterWrite`, then `winningAssignmentRows`). `to` names who
   holds the role once written. After a removal the Pool's or the Lice's holder of the role can take
   the Match back, and `to` names them. It is `null` only when nobody holds the role after the write.
 - **N. The reason words have one owner.** `refereeReasonText` and `refereeReasonsText` live in

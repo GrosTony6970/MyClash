@@ -193,14 +193,17 @@ describe('preview_referee_assignment answers', () => {
     });
   });
 
-  it('previews a removal unjudged, and shows the Pool crew that comes back', async () => {
+  it('previews a removal unjudged, and shows that the other roles stay', async () => {
     world.crew = [crewRow(JEAN, DECLARANT, 'match'), crewRow(MARIE, TABLE, 'pool')];
     const answer = await answered({ referee: null });
     expect(answer).toMatchObject({
       role: 'Déclarant',
       from: 'Jean Dupont',
       to: null,
-      crewBefore: [{ role: 'Déclarant', name: 'Jean Dupont' }],
+      crewBefore: [
+        { role: 'Déclarant', name: 'Jean Dupont' },
+        { role: 'Table', name: 'Marie Curie' },
+      ],
       crewAfter: [{ role: 'Table', name: 'Marie Curie' }],
       level: 'fine',
       warnings: [],
@@ -232,7 +235,7 @@ describe('preview_referee_assignment answers', () => {
     });
   });
 
-  it('shows the crew after a swap over a Pool-crew holder: the Match row hides the rest', async () => {
+  it('shows the crew after a swap over a Pool-crew holder: the other roles stay (1064)', async () => {
     world.crew = [crewRow(JEAN, DECLARANT, 'pool'), crewRow(MARIE, TABLE, 'pool')];
     const answer = await answered();
     expect(answer).toMatchObject({
@@ -242,7 +245,10 @@ describe('preview_referee_assignment answers', () => {
         { role: 'Déclarant', name: 'Jean Dupont' },
         { role: 'Table', name: 'Marie Curie' },
       ],
-      crewAfter: [{ role: 'Déclarant', name: 'Paul Martin' }],
+      crewAfter: [
+        { role: 'Table', name: 'Marie Curie' },
+        { role: 'Déclarant', name: 'Paul Martin' },
+      ],
     });
     expect(payloadOf(answer.confirmation)).toMatchObject({ prev: JEAN, next: PAUL });
   });
