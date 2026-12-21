@@ -13,7 +13,7 @@ import { photoToken } from '../photos/photo-token';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { readWorkshopTotals } from './workshop-totals';
-import { selectsFor } from '../../common/testing/supabase-chain';
+import { selectsFor, supabaseFrom } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
@@ -3053,16 +3053,13 @@ describe('EventsService', () => {
       });
       // Matches across all phases, bucketed pool vs bracket by phase type:
       // pool → 2 completed / 3 total; bracket → 1 completed / 2 total.
-      const matchesChain = makeAwaitableChain({
-        data: [
-          { phase_id: 'phase-pool-1', status: 'completed' },
-          { phase_id: 'phase-pool-1', status: 'completed' },
-          { phase_id: 'phase-pool-1', status: 'scheduled' },
-          { phase_id: 'phase-bracket-1', status: 'completed' },
-          { phase_id: 'phase-bracket-1', status: 'running' },
-        ],
-        error: null,
-      });
+      const matches = [
+        { id: 'm1', phase_id: 'phase-pool-1', pool_id: 'pool-a', status: 'completed' },
+        { id: 'm2', phase_id: 'phase-pool-1', pool_id: 'pool-a', status: 'completed' },
+        { id: 'm3', phase_id: 'phase-pool-1', pool_id: 'pool-b', status: 'scheduled' },
+        { id: 'm4', phase_id: 'phase-bracket-1', pool_id: null, status: 'completed' },
+        { id: 'm5', phase_id: 'phase-bracket-1', pool_id: null, status: 'running' },
+      ];
       // Pools per phase (poolCount + pool→tournament for referee count).
       const poolsChain = makeAwaitableChain({
         data: [
@@ -3073,14 +3070,30 @@ describe('EventsService', () => {
         ],
         error: null,
       });
-      // Referee assignments (pool-scoped) — distinct persons = {ref-1, ref-2}.
-      const refereeChain = makeAwaitableChain({
-        data: [
-          { pool_id: 'pool-a', person_id: 'ref-1' },
-          { pool_id: 'pool-a', person_id: 'ref-2' },
-          { pool_id: 'pool-b', person_id: 'ref-1' },
-        ],
-        error: null,
+      // Duties — distinct persons on the Pools = {ref-1, ref-2, ref-3}: ref-3 holds one bout of
+      // pool-a (ruling 1064), ref-4 a bracket bout.
+      const duty = (id: string, person: string, on: { pool_id?: string; match_id?: string }) => ({
+        id,
+        event_id: 'event-1',
+        scope_type: on.pool_id ? 'pool' : 'match',
+        role: person,
+        status: 'assigned',
+        person_id: person,
+        pool_id: null,
+        match_id: null,
+        ...on,
+      });
+      const boutsAndDuties = supabaseFrom({
+        matches: { rows: matches },
+        referee_assignments: {
+          rows: [
+            duty('d1', 'ref-1', { pool_id: 'pool-a' }),
+            duty('d2', 'ref-2', { pool_id: 'pool-a' }),
+            duty('d3', 'ref-1', { pool_id: 'pool-b' }),
+            duty('d4', 'ref-3', { match_id: 'm1' }),
+            duty('d5', 'ref-4', { match_id: 'm4' }),
+          ],
+        },
       });
 
       // Per-phase venues: round 2's Pools @ Hall C, round 1's @ Hall A, bracket @ Hall B (0314).
@@ -3117,9 +3130,9 @@ describe('EventsService', () => {
         if (table === 'tournaments') return tournamentsChain;
         if (table === 'registrations') return regCalls.shift() ?? waitlistChain;
         if (table === 'phases') return phasesChain;
-        if (table === 'matches') return matchesChain;
+        if (table === 'matches') return boutsAndDuties(table);
         if (table === 'pools') return poolsChain;
-        if (table === 'referee_assignments') return refereeChain;
+        if (table === 'referee_assignments') return boutsAndDuties(table);
         if (table === 'tournament_phase_venues') return phaseVenuesChain;
         throw new Error(`unexpected table ${table}`);
       });
@@ -3155,7 +3168,7 @@ describe('EventsService', () => {
         poolFightsCompleted: 2,
         bracketFightsTotal: 2,
         bracketFightsCompleted: 1,
-        refereeCount: 2,
+        refereeCount: 3,
         phaseVenues: {
           pools: [
             { round: 1, venue: { id: 'v-1', name: 'Hall A' } },

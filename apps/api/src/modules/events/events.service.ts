@@ -42,6 +42,7 @@ import { buildRoundCode } from '../matches/round-code.helper';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { plannedEndIso, plannedLengthOf } from '../schedule/planned-length';
 import { derivePoolSchedule, type PoolMatchTimeRow } from './pool-schedule';
+import { publishedPoolCrews } from './published-pool-crews';
 import { addTeamSeats, readTeamSeats, type ParticipantRow } from './participant-team-seats';
 import { sideColorsFromScoringConfig } from './side-colors';
 // A zod schema, not a provider — a plain file import, so no module edge to the
@@ -2151,28 +2152,16 @@ export class EventsService {
       }
     }
 
-    // Distinct referees per tournament — pool-assigned (referee_assignments via
-    // pool → tournament). Mirrors the pool-list footer's referee source.
+    // Distinct referees per tournament: the people the public Pools page shows.
     const refereeSets = new Map<string, Set<string>>();
-    const allPoolIds = Array.from(poolIdToTournament.keys());
-    if (allPoolIds.length > 0) {
-      const { data: refRows } = await this.supabase.service
-        .from('referee_assignments')
-        .select('pool_id, person_id')
-        .in('pool_id', allPoolIds)
-        .eq('event_id', eventId)
-        .in('status', ['assigned', 'confirmed', 'pending']);
-      for (const row of (refRows ?? []) as Array<{
-        pool_id: string | null;
-        person_id: string | null;
-      }>) {
-        if (!row.pool_id || !row.person_id) continue;
-        const tournamentId = poolIdToTournament.get(row.pool_id);
-        if (!tournamentId) continue;
-        const set = refereeSets.get(tournamentId) ?? new Set<string>();
-        set.add(row.person_id);
-        refereeSets.set(tournamentId, set);
-      }
+    const poolCrews = await publishedPoolCrews(this.supabase.service, eventId, [
+      ...poolIdToTournament.keys(),
+    ]);
+    for (const [poolId, crew] of poolCrews) {
+      const tournamentId = poolIdToTournament.get(poolId)!;
+      const set = refereeSets.get(tournamentId) ?? new Set<string>();
+      for (const { person_id: personId } of crew) if (personId) set.add(personId);
+      refereeSets.set(tournamentId, set);
     }
 
     // Per-phase venue assignment (pools / swiss / bracket) → drives the
@@ -2836,8 +2825,8 @@ export class EventsService {
   }
 
   /**
-   * For each pool, return the confirmed + pending referee slots projected
-   * for public consumption. Never exposes auto_assigned / conflicts_jsonb /
+   * For each pool, its referees projected for public consumption, a crew held bout by bout
+   * included (`published-pool-crews.ts`). Never exposes auto_assigned / conflicts_jsonb /
    * candidate suggestions — those are admin-only signals.
    */
   private async getPublishedRefereesByPool(
@@ -2845,35 +2834,23 @@ export class EventsService {
     poolIds: string[],
   ): Promise<Map<string, PublicRefereeChip[]>> {
     const byPool = new Map<string, PublicRefereeChip[]>();
-    if (poolIds.length === 0) return byPool;
+    const crews = await publishedPoolCrews(this.supabase.service, eventId, poolIds);
+    if (crews.size === 0) return byPool;
 
-    const { data: assignments, error } = await this.supabase.service
-      .from('referee_assignments')
-      .select('pool_id, role, status, person_id')
-      .eq('event_id', eventId)
-      .eq('scope_type', 'pool')
-      .in('pool_id', poolIds)
-      .in('status', ['assigned', 'confirmed', 'pending']);
-    if (error) throw databaseFailed('the read of referee_assignments', error);
-
-    const rows = (assignments ?? []) as Array<{
-      pool_id: string | null;
-      role: string | null;
-      status: string;
-      person_id: string | null;
-    }>;
-    if (rows.length === 0) return byPool;
-
-    const { nameById, colorById, skillNameById } = await this.resolveRefereeChipMaps(rows);
-
-    for (const r of rows) {
-      if (!r.pool_id) continue;
-      const displayName = r.person_id ? (nameById.get(r.person_id) ?? '—') : '—';
-      const skillColor = r.role ? (colorById.get(r.role) ?? 'slate') : 'slate';
-      const list = byPool.get(r.pool_id) ?? [];
-      const roleLabel = r.role ? (skillNameById.get(r.role) ?? null) : null;
-      list.push({ role: r.role, roleLabel, displayName, status: r.status, skillColor });
-      byPool.set(r.pool_id, list);
+    const { nameById, colorById, skillNameById } = await this.resolveRefereeChipMaps(
+      [...crews.values()].flat(),
+    );
+    for (const [poolId, crew] of crews) {
+      byPool.set(
+        poolId,
+        crew.map((r) => ({
+          role: r.role,
+          roleLabel: r.role ? (skillNameById.get(r.role) ?? null) : null,
+          displayName: r.person_id ? (nameById.get(r.person_id) ?? '—') : '—',
+          status: r.status,
+          skillColor: r.role ? (colorById.get(r.role) ?? 'slate') : 'slate',
+        })),
+      );
     }
     return byPool;
   }
