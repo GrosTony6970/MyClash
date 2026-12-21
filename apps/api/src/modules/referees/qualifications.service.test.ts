@@ -22,13 +22,6 @@ import {
 } from '@nestjs/common';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { READ_PAGE } from '../../common/postgrest-in-list';
-import {
-  filtersFor,
-  mockSupabase as seededSupabase,
-  selectsFor,
-  type SupabaseRow,
-} from '../../common/testing/supabase-chain';
 import { QualificationsService } from './qualifications.service';
 
 // ── Mock helpers ──────────────────────────────────────────────────────────────
@@ -657,8 +650,8 @@ describe('QualificationsService — referees list', () => {
         },
       ];
 
-      // For countAssignmentsByReferee: tournaments → empty (no assignments)
-      const tournamentsRows: unknown[] = [];
+      // No duty in the Event
+      const dutyRows: unknown[] = [];
 
       const eventChain = makeChain({ data: eventRow, error: null });
       eventChain.maybeSingle.mockResolvedValue({ data: eventRow, error: null });
@@ -666,8 +659,8 @@ describe('QualificationsService — referees list', () => {
       const refChain = makeResolvedChain({ data: refRows, error: null });
       const qualChain = makeResolvedChain({ data: qualRows, error: null });
       const gpChain = makeResolvedChain({ data: gpRows, error: null });
-      // tournaments query — returns empty
-      const tournChain = makeResolvedChain({ data: tournamentsRows, error: null });
+      // No duty
+      const dutiesChain = makeResolvedChain({ data: dutyRows, error: null });
 
       const erTournChain = makeResolvedChain({ data: [], error: null });
       const erDayChain = makeResolvedChain({ data: [], error: null });
@@ -677,7 +670,7 @@ describe('QualificationsService — referees list', () => {
         .mockReturnValueOnce(refChain) // event_referees
         .mockReturnValueOnce(qualChain) // referee_qualifications
         .mockReturnValueOnce(gpChain) // global_persons
-        .mockReturnValueOnce(tournChain) // tournaments (in countAssignmentsByReferee)
+        .mockReturnValueOnce(dutiesChain) // referee_assignments (boutCountsByReferee)
         .mockReturnValueOnce(erTournChain) // Slice 8: event_referee_tournaments
         .mockReturnValueOnce(erDayChain); // Slice 8: event_referee_days
 
@@ -766,8 +759,8 @@ describe('QualificationsService — referees list', () => {
       // clubs batch lookup
       const clubsRows = [{ id: 'club-42', name: 'Club Épée de Paris' }];
 
-      // tournaments → empty (no assignments)
-      const tournamentsRows: unknown[] = [];
+      // No duty in the Event
+      const dutyRows: unknown[] = [];
 
       const eventChain = makeChain({ data: eventRow, error: null });
       eventChain.maybeSingle.mockResolvedValue({ data: eventRow, error: null });
@@ -776,7 +769,7 @@ describe('QualificationsService — referees list', () => {
       const qualChain = makeResolvedChain({ data: qualRows, error: null });
       const gpChain = makeResolvedChain({ data: gpRows, error: null });
       const clubsChain = makeResolvedChain({ data: clubsRows, error: null });
-      const tournChain = makeResolvedChain({ data: tournamentsRows, error: null });
+      const dutiesChain = makeResolvedChain({ data: dutyRows, error: null });
 
       const erTournChain = makeResolvedChain({ data: [], error: null });
       const erDayChain = makeResolvedChain({ data: [], error: null });
@@ -787,7 +780,7 @@ describe('QualificationsService — referees list', () => {
         .mockReturnValueOnce(qualChain) // referee_qualifications
         .mockReturnValueOnce(gpChain) // global_persons
         .mockReturnValueOnce(clubsChain) // clubs batch lookup
-        .mockReturnValueOnce(tournChain) // tournaments (in countAssignmentsByReferee)
+        .mockReturnValueOnce(dutiesChain) // referee_assignments (boutCountsByReferee)
         .mockReturnValueOnce(erTournChain) // Slice 8: event_referee_tournaments
         .mockReturnValueOnce(erDayChain); // Slice 8: event_referee_days
 
@@ -816,7 +809,7 @@ describe('QualificationsService — referees list', () => {
         },
       ];
 
-      const tournamentsRows: unknown[] = [];
+      const dutyRows: unknown[] = [];
 
       const eventChain = makeChain({ data: eventRow, error: null });
       eventChain.maybeSingle.mockResolvedValue({ data: eventRow, error: null });
@@ -825,7 +818,7 @@ describe('QualificationsService — referees list', () => {
       const qualChain = makeResolvedChain({ data: qualRows, error: null });
       const gpChain = makeResolvedChain({ data: gpRows, error: null });
       // No clubs query expected (club_ids is empty)
-      const tournChain = makeResolvedChain({ data: tournamentsRows, error: null });
+      const dutiesChain = makeResolvedChain({ data: dutyRows, error: null });
 
       const erTournChain = makeResolvedChain({ data: [], error: null });
       const erDayChain = makeResolvedChain({ data: [], error: null });
@@ -835,7 +828,7 @@ describe('QualificationsService — referees list', () => {
         .mockReturnValueOnce(refChain)
         .mockReturnValueOnce(qualChain)
         .mockReturnValueOnce(gpChain)
-        .mockReturnValueOnce(tournChain)
+        .mockReturnValueOnce(dutiesChain)
         .mockReturnValueOnce(erTournChain)
         .mockReturnValueOnce(erDayChain);
 
@@ -866,7 +859,7 @@ describe('QualificationsService — referees list', () => {
         ],
         error: null,
       });
-      const tournChain = makeResolvedChain({ data: [], error: null });
+      const dutiesChain = makeResolvedChain({ data: [], error: null });
       const erTournChain = makeResolvedChain({
         data: [
           { person_id: 'gp-tony', tournament_id: 't-longsword' },
@@ -884,7 +877,7 @@ describe('QualificationsService — referees list', () => {
         .mockReturnValueOnce(refChain)
         .mockReturnValueOnce(qualChain)
         .mockReturnValueOnce(gpChain)
-        .mockReturnValueOnce(tournChain)
+        .mockReturnValueOnce(dutiesChain)
         .mockReturnValueOnce(erTournChain)
         .mockReturnValueOnce(erDayChain);
 
@@ -1145,126 +1138,6 @@ describe('QualificationsService — referees list', () => {
 
       const upsertCall = (upsertChain as unknown as { upsert: ReturnType<typeof vi.fn> }).upsert;
       expect(upsertCall).toHaveBeenCalled();
-    });
-  });
-
-  // ── countAssignmentsByReferee — dedup invariant ───────────────────────────────
-
-  describe('countAssignmentsByReferee (via listEventReferees)', () => {
-    it("counts each bout once per referee: a Pool duty's bouts and a bout duty on one of them", async () => {
-      // Scenario:
-      //   - 1 tournament "T1", 1 phase "ph1", 1 pool "pool1" with bouts m1 and m2
-      //   - 1 global_person "gp-1", who holds pool1's crew AND a bout duty on m1
-      //   Expected: m1 and m2 counted once each → totalMatchCount = 2 (ruling 141: per
-      //   Tournament over the Event, from the duties only — matches.referee_id is gone, 0209)
-
-      const eventRow = { id: 'event-1', organization_id: 'org-1' };
-
-      // event_referees: one row keyed on gp-1
-      const refRows = [{ person_id: 'gp-1' }];
-
-      // referee_qualifications: none
-      const qualRows: unknown[] = [];
-
-      // global_persons: gp-1 claimed by u1 (claim irrelevant to dedup)
-      const gpRows = [
-        {
-          id: 'gp-1',
-          claimed_by_user_id: 'u1',
-          given_name: 'User',
-          family_name: 'One',
-          display_name: 'User One',
-          club_id: null,
-        },
-      ];
-
-      // countAssignmentsByReferee internals:
-      const tournamentsRows = [{ id: 't1', name: 'T1' }];
-      const phaseRows = [{ id: 'ph1', tournament_id: 't1' }];
-      const poolRows = [{ id: 'pool1', phase_id: 'ph1' }];
-      const duty = (id: string, over: SupabaseRow): SupabaseRow => ({
-        id,
-        event_id: 'event-1',
-        person_id: 'gp-1',
-        pool_id: null,
-        match_id: null,
-        ...over,
-      });
-      // Past PostgREST's cut of 1000 rows on each: another referee's, in a Pool without a bout.
-      const others = Array.from({ length: READ_PAGE }, (_, n) =>
-        duty(`a${String(n).padStart(4, '0')}`, {
-          person_id: 'gp-9',
-          scope_type: 'pool',
-          pool_id: 'pool9',
-        }),
-      );
-      const paged = seededSupabase({
-        matches: {
-          rows: [
-            { id: 'm1', phase_id: 'ph1', pool_id: 'pool1' },
-            { id: 'm2', phase_id: 'ph1', pool_id: 'pool1' },
-            { id: 'm9', phase_id: 'ph9', pool_id: 'pool1' },
-          ],
-          maxRows: 1,
-        },
-        referee_assignments: {
-          rows: [
-            ...others,
-            duty('b1', { scope_type: 'pool', pool_id: 'pool1' }),
-            duty('b2', { scope_type: 'match', match_id: 'm1' }),
-            duty('b3', { scope_type: 'match', match_id: 'm1', event_id: 'event-9' }),
-          ],
-          maxRows: READ_PAGE,
-        },
-      });
-
-      const eventChain = makeChain({ data: eventRow, error: null });
-      eventChain.maybeSingle.mockResolvedValue({ data: eventRow, error: null });
-
-      const refChain = makeResolvedChain({ data: refRows, error: null });
-      const qualChain = makeResolvedChain({ data: qualRows, error: null });
-      const gpChain = makeResolvedChain({ data: gpRows, error: null });
-      // No clubs query (no club_id)
-      const tournChain = makeResolvedChain({ data: tournamentsRows, error: null });
-      const phaseChain = makeResolvedChain({ data: phaseRows, error: null });
-      const poolChain = makeResolvedChain({ data: poolRows, error: null });
-
-      const erTournChain = makeResolvedChain({ data: [], error: null });
-      const erDayChain = makeResolvedChain({ data: [], error: null });
-
-      const chains: Record<string, unknown> = {
-        events: eventChain,
-        event_referees: refChain,
-        referee_qualifications: qualChain,
-        global_persons: gpChain,
-        tournaments: tournChain,
-        phases: phaseChain,
-        pools: poolChain,
-        event_referee_tournaments: erTournChain,
-        event_referee_days: erDayChain,
-      };
-      fromMock.mockImplementation((table: string) => chains[table] ?? paged.from(table));
-
-      const result = await service.listEventReferees('event-1', 'actor-user');
-
-      expect(result).toHaveLength(1);
-      const row = result[0]!;
-      // m1 once despite two duties on it, m2 once: two bouts, one Tournament.
-      expect(row.totalMatchCount).toBe(2);
-      expect(row.assignments).toEqual([
-        { tournamentId: 't1', tournamentName: 'T1', matchCount: 2 },
-      ]);
-      // The bouts are read without the dropped column (0209).
-      expect(new Set(selectsFor(paged.from, 'matches'))).toEqual(
-        new Set(['id, phase_id, pool_id']),
-      );
-      expect(new Set(selectsFor(paged.from, 'referee_assignments'))).toEqual(
-        new Set(['id, person_id, scope_type, pool_id, match_id']),
-      );
-      expect(filtersFor(paged.from, 'referee_assignments', 'in')[0]).toEqual([
-        'scope_type',
-        ['pool', 'match'],
-      ]);
     });
   });
 });

@@ -4782,7 +4782,7 @@ export const organizer = {
     },
     tabIntros: {
       referees:
-        "The people registered to officiate at this event. Each row shows their qualifications, availability, and how many matches they're currently scheduled to ref.",
+        'The people registered to officiate at this event. Each row shows their qualifications, availability, and how many matches they referee at this event, the fought ones included.',
       qualifications:
         'Decide which skills exist for this event, and which referees have which skill — Déclarant, Assesseur, Table, or any custom skill you add.',
       staffing:

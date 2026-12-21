@@ -193,8 +193,8 @@ describe('QualificationsService.listEventReferees: the ticks as stored', () => {
           },
         ],
       },
-      tournaments: { rows: [{ id: 't-ls', event_id: 'event-1', name: 'Longsword' }] },
-      phases: { rows: [] },
+
+      referee_assignments: { rows: [] },
       event_referee_tournaments: { rows: [] },
       event_referee_days: {
         rows: [

@@ -4758,7 +4758,7 @@ export const organizer = {
     },
     tabIntros: {
       referees:
-        'Les personnes inscrites pour arbitrer cet événement. Chaque ligne montre leurs qualifications, disponibilités et le nombre de matchs déjà programmés à arbitrer.',
+        'Les personnes inscrites pour arbitrer cet événement. Chaque ligne montre leurs qualifications, leurs disponibilités et le nombre de matchs qu’elles arbitrent dans cet événement, ceux déjà disputés compris.',
       qualifications:
         'Définissez les compétences disponibles pour cet événement et qui possède chaque compétence — Déclarant, Assesseur, Table, ou toute compétence personnalisée.',
       staffing:

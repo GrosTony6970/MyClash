@@ -35,7 +35,7 @@ import {
 import { checkRemoval, removeFromList } from './off-the-list';
 import { rosterDisplayName } from './roster-display-name';
 import { databaseFailed } from '../../common/database-failed';
-import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
+import { type BoutCount, boutCountsByReferee } from './referee-bout-counts';
 
 // ── Referee Skill types ───────────────────────────────────────────────────────
 
@@ -111,7 +111,8 @@ export interface EventRefereeRow {
   tournamentIds: string[];
   /** Ticked days with their windows, as stored; empty = available every day. */
   days: AvailabilityDay[];
-  assignments: Array<{ tournamentId: string; tournamentName: string; matchCount: number }>;
+  /** The bouts they referee in the Event, fought or to come (`referee-bout-counts.ts`). */
+  assignments: BoutCount[];
   totalMatchCount: number;
 }
 
@@ -756,8 +757,8 @@ export class QualificationsService {
       );
     }
 
-    // 5. Assignment counts per person per tournament.
-    const assignmentMap = await this.countAssignmentsByReferee(eventId);
+    // 5. Bout counts per person per Tournament.
+    const boutCounts = await boutCountsByReferee(this.supabase.service, eventId);
 
     // 6. What each referee ticked, as the board reads it (ruling 145).
     const declared = await loadDeclaredAvailability(this.supabase.service, eventId);
@@ -767,25 +768,8 @@ export class QualificationsService {
       // Blank when no name is known: the page words it (`nameOrUnknown`), never the id.
       const displayName = rosterDisplayName(gp);
       const qualifications = qualsByPerson.get(r.person_id) ?? [];
-      const personAssignments = assignmentMap.get(r.person_id);
-
-      const assignments: Array<{
-        tournamentId: string;
-        tournamentName: string;
-        matchCount: number;
-      }> = [];
-      let totalMatchCount = 0;
-
-      if (personAssignments) {
-        for (const [tournamentId, info] of personAssignments.byTournament) {
-          assignments.push({
-            tournamentId,
-            tournamentName: info.tournamentName,
-            matchCount: info.count,
-          });
-          totalMatchCount += info.count;
-        }
-      }
+      const assignments = boutCounts.get(r.person_id) ?? [];
+      const totalMatchCount = assignments.reduce((sum, { matchCount }) => sum + matchCount, 0);
 
       const clubId = gp?.club_id ?? null;
       const claimedUserId = gp?.claimed_by_user_id ?? null;
@@ -816,152 +800,6 @@ export class QualificationsService {
     if (error) throw databaseFailed('the read of events', error);
     if (!data) throw new NotFoundException(`Event ${eventId} not found`);
     return data as { id: string; organization_id: string };
-  }
-
-  /**
-   * Per-referee, per-Tournament bout counts over the whole Event, from the referee duties
-   * (`referee_assignments`, scope_type = 'match' | 'pool'):
-   *   - 'match' → its one bout; tournament resolved via match → phase → tournament
-   *   - 'pool'  → every bout of that pool; tournament resolved via pool → phase → tournament
-   * A (bout, person) pair counts once. Bouts with no time yet count too: the roster answers
-   * "how much in total", the daily cap "how much that day" (ruling 141, ADR-019).
-   */
-  private async countAssignmentsByReferee(
-    eventId: string,
-  ): Promise<
-    Map<
-      string,
-      { byTournament: Map<string, { tournamentName: string; count: number }>; totalMatches: number }
-    >
-  > {
-    const result = new Map<
-      string,
-      { byTournament: Map<string, { tournamentName: string; count: number }>; totalMatches: number }
-    >();
-
-    // ── Step 1: resolve phases → tournaments for this event ───────────────────
-    const { data: tournamentRows, error: tErr } = await this.supabase.service
-      .from('tournaments')
-      .select('id, name')
-      .eq('event_id', eventId);
-
-    if (tErr) throw databaseFailed('the read of tournaments', tErr);
-    const tournaments = (tournamentRows ?? []) as Array<{ id: string; name: string }>;
-    if (tournaments.length === 0) return result;
-
-    const tournamentIds = tournaments.map((t) => t.id);
-    const tournamentNameById = new Map(tournaments.map((t) => [t.id, t.name]));
-
-    const { data: phaseRows, error: phErr } = await this.supabase.service
-      .from('phases')
-      .select('id, tournament_id')
-      .in('tournament_id', tournamentIds);
-
-    if (phErr) throw databaseFailed('the read of phases', phErr);
-    const phases = (phaseRows ?? []) as Array<{ id: string; tournament_id: string }>;
-    const phaseToTournament = new Map(phases.map((p) => [p.id, p.tournament_id]));
-    const phaseIds = phases.map((p) => p.id);
-
-    if (phaseIds.length === 0) return result;
-
-    // ── Step 2: load pools → resolve pool → tournament ────────────────────────
-    const { data: poolRows, error: plErr } = await this.supabase.service
-      .from('pools')
-      .select('id, phase_id')
-      .in('phase_id', phaseIds);
-
-    if (plErr) throw databaseFailed('the read of pools', plErr);
-    const pools = (poolRows ?? []) as Array<{ id: string; phase_id: string }>;
-    const poolToTournament = new Map<string, string>();
-    for (const pool of pools) {
-      const tid = phaseToTournament.get(pool.phase_id);
-      if (tid) poolToTournament.set(pool.id, tid);
-    }
-
-    // ── Step 3: load matches (bout → tournament, pool → bouts) ───────────────
-    // This read and the duties' below are paged (ruling 1138): PostgREST cuts a read at 1000 rows
-    // and says nothing, and the roster would show a referee fewer bouts than they have.
-    const matches = await readEveryRowOfListOrFault<{
-      id: string;
-      phase_id: string;
-      pool_id: string | null;
-    }>('the read of matches', phaseIds, (ids) =>
-      this.supabase.service.from('matches').select('id, phase_id, pool_id').in('phase_id', ids),
-    );
-
-    const matchToTournament = new Map<string, string>();
-    for (const m of matches) {
-      const tid = phaseToTournament.get(m.phase_id);
-      if (tid) matchToTournament.set(m.id, tid);
-    }
-
-    // ── Step 4: load referee_assignments for this event ───────────────────────
-    // 'lice' scope assignments are intentionally excluded: they cover a full session/day,
-    // not a determinate match list, so they don't contribute to per-tournament match counts.
-    const assignments = await readEveryRowOfListOrFault<{
-      id: string;
-      person_id: string;
-      scope_type: string;
-      pool_id: string | null;
-      match_id: string | null;
-    }>('the read of referee_assignments', ['pool', 'match'], (scopes) =>
-      this.supabase.service
-        .from('referee_assignments')
-        .select('id, person_id, scope_type, pool_id, match_id')
-        .eq('event_id', eventId)
-        .in('scope_type', scopes),
-    );
-
-    // ── Step 5: matches per pool (for pool-scoped assignments) ────────────────
-    const matchesPerPool = new Map<string, string[]>();
-    for (const m of matches) {
-      if (m.pool_id) {
-        const list = matchesPerPool.get(m.pool_id) ?? [];
-        list.push(m.id);
-        matchesPerPool.set(m.pool_id, list);
-      }
-    }
-
-    // ── Step 6: accumulate counts with deduplication ──────────────────────────
-    // Key: `${matchId}:${personId}` — counts each match at most once per referee.
-    const seen = new Set<string>();
-
-    const addCount = (personId: string, matchId: string, tournamentId: string) => {
-      const key = `${matchId}:${personId}`;
-      if (seen.has(key)) return;
-      seen.add(key);
-
-      let entry = result.get(personId);
-      if (!entry) {
-        entry = { byTournament: new Map(), totalMatches: 0 };
-        result.set(personId, entry);
-      }
-      const tName = tournamentNameById.get(tournamentId) ?? tournamentId;
-      const tEntry = entry.byTournament.get(tournamentId) ?? {
-        tournamentName: tName,
-        count: 0,
-      };
-      tEntry.count += 1;
-      entry.byTournament.set(tournamentId, tEntry);
-      entry.totalMatches += 1;
-    };
-
-    // person_id is a global_persons.id (post-0063).
-    for (const a of assignments) {
-      if (a.scope_type === 'match' && a.match_id) {
-        const tid = matchToTournament.get(a.match_id);
-        if (tid) addCount(a.person_id, a.match_id, tid);
-      } else if (a.scope_type === 'pool' && a.pool_id) {
-        const tid = poolToTournament.get(a.pool_id);
-        if (!tid) continue;
-        const poolMatchIds = matchesPerPool.get(a.pool_id) ?? [];
-        for (const matchId of poolMatchIds) {
-          addCount(a.person_id, matchId, tid);
-        }
-      }
-    }
-
-    return result;
   }
 
   private map(r: Record<string, unknown>): RefereeQualification {
