@@ -207,6 +207,8 @@ const refusal = (level: 'discouraged' | 'impossible') => ({
   },
 });
 const D1 = 'Lead referee, bout LSW-S2-M1';
+const D2 = 'Lead referee, bout LSW-S2-M2';
+const rowOf = (label: string) => choice(label).closest('li')!;
 
 describe('the bouts of a round', () => {
   it('a fought round is open: each live bout with its code, piste, Fighters, status and choices', async () => {
@@ -287,6 +289,44 @@ describe('one bout corrected', () => {
     expect(writes()[1]).toEqual([PATH, { role: DIRECTOR, refereeId: 'gp-Marc', confirm: true }]);
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(shown(D1)).toBe('Marc');
+  });
+
+  it('the answer stands in the row it is about, and a change on another row leaves it there', async () => {
+    await draw();
+    answers = [refusal('discouraged'), refusal('impossible')];
+    await pick(D1, 'gp-Marc');
+    const asked = rowOf(D1).querySelector('[role="alert"]');
+    expect(asked?.textContent).toContain('This referee needs your confirmation:');
+    expect(rowOf(D2).querySelector('[role="alert"]')).toBeNull();
+
+    await pick(D2, 'gp-Marc');
+    expect(rowOf(D2).querySelector('[role="alert"]')?.textContent).toContain(
+      'This referee cannot take it:',
+    );
+    expect(rowOf(D1).querySelector('[role="alert"]')).toBe(asked);
+    expect(shown(D1)).toBe('Marc');
+    await act(async () => button('Assign anyway')!.click());
+    expect(writes().at(-1)).toEqual([
+      PATH,
+      { role: DIRECTOR, refereeId: 'gp-Marc', confirm: true },
+    ]);
+  });
+
+  it('two choices in a row: the first answer does not put back the second choice', async () => {
+    await draw();
+    const landed: Array<(answer: unknown) => void> = [];
+    answers = [0, 1].map(() => new Promise((resolve) => landed.push(resolve)));
+    await pick(D1, 'gp-Marc');
+    await pick(D1, '');
+    await act(async () => landed[0]!({ ok: true, data: {} }));
+    // The board still says Paul: the second choice is not settled.
+    expect(shown(D1)).toBe('None');
+    served = board([]);
+    await act(async () => landed[1]!({ ok: true, data: {} }));
+    expect(shown(D1)).toBe('None');
+    served = board([[DIRECTOR, 'Paul']]);
+    await pick(D1, 'gp-Paul');
+    expect(shown(D1)).toBe('Paul');
   });
 
   it('cancelled, the choice goes back to who was there', async () => {

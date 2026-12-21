@@ -26,23 +26,22 @@ import type { SwissAdminMatch, SwissAdminRound } from '../useSwissAdmin';
 
 type Crew = NonNullable<AssignmentBoardPool['boutCrews']>[number];
 
-/** A choice the server has not settled: it stays on the screen while the organiser confirms it. */
-interface Choice {
-  matchId: string;
-  role: string;
-  refereeId: string | null;
-}
-
-/** One choice sent to the bout door, then the board read again. */
-function useBoutChoice(reload: () => Promise<void>) {
+/**
+ * One choice sent to the bout door, then the board read again. Each role of each bout has its own:
+ * what the server says stands beside the choice it is about, and a change on another bout leaves one
+ * that waits for the organiser as it is.
+ */
+function useBoutChoice(matchId: string, role: string, reload: () => Promise<void>) {
   const write = useRefereeWrite();
-  const [choice, setChoice] = useState<Choice | null>(null);
+  // A choice the server has not settled: it stays on the screen while the organiser confirms it.
+  const [choice, setChoice] = useState<{ refereeId: string | null } | null>(null);
 
-  function choose(next: Choice) {
+  function choose(refereeId: string | null) {
+    const next = { refereeId };
     setChoice(next);
     // Another choice may have been made since: only this one is put back.
     const settled = () => setChoice((now) => (now === next ? null : now));
-    void putBoutRole(write, next.matchId, next.role, next.refereeId, (answer) => {
+    void putBoutRole(write, matchId, role, refereeId, (answer) => {
       if (answer) void reload().finally(settled);
       else settled();
     });
@@ -133,7 +132,6 @@ function BoutList({
   reload,
 }: RoundBoutsProps & { bouts: ReturnType<typeof boutsOf> }) {
   const { t } = useI18n();
-  const { write, choice, choose } = useBoutChoice(reload);
   const roles = rolesOf(units, candidates, (id) => refereeRoleName(id, t, skillNameById));
   return (
     <>
@@ -144,18 +142,16 @@ function BoutList({
             : t('organizer.swiss.referees.boutsExplainer')}
         </p>
       )}
-      <RefereeWriteNotice write={write} />
       <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
         {bouts.map(({ match, crew }) => (
           <BoutRow
             key={match.id}
             match={match}
             crew={crew}
-            choice={choice?.matchId === match.id ? choice : null}
             fighters={`${nameOf(match.redRegistrationId)} – ${nameOf(match.blueRegistrationId)}`}
             roles={roles}
             disabled={isReadOnly || locked}
-            onPick={(role, refereeId) => choose({ matchId: match.id, role, refereeId })}
+            reload={reload}
           />
         ))}
       </ul>
@@ -166,18 +162,13 @@ function BoutList({
 interface BoutRowProps {
   match: SwissAdminMatch;
   crew: Crew;
-  choice: Choice | null;
   fighters: string;
   roles: readonly Role[];
   disabled: boolean;
-  onPick: (role: string, refereeId: string | null) => void;
+  reload: () => Promise<void>;
 }
 
-/** Who holds the role on the bout; the referee just chosen for it, until the server has settled. */
-const heldBy = (role: string, crew: Crew, choice: Choice | null): RoleHolders =>
-  choice?.role === role ? { value: choice.refereeId ?? '', names: [] } : holdersOfRole(crew, role);
-
-function BoutRow({ match, crew, choice, fighters, roles, disabled, onPick }: BoutRowProps) {
+function BoutRow({ match, crew, fighters, roles, disabled, reload }: BoutRowProps) {
   const { t } = useI18n();
   return (
     <li className="space-y-2 px-4 py-3 text-sm">
@@ -191,23 +182,50 @@ function BoutRow({ match, crew, choice, fighters, roles, disabled, onPick }: Bou
       </p>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {roles.map((role) => (
-          <div key={role.id}>
-            <span aria-hidden="true" className="mb-1 block text-xs text-muted">
-              {role.name}
-            </span>
-            <RoleRefereeSelect
-              label={t('organizer.refereeBoard.boutRoleLabel', {
-                role: role.name,
-                bout: match.roundCode,
-              })}
-              held={heldBy(role.id, crew, choice)}
-              options={role.offered}
-              disabled={disabled}
-              onPick={(refereeId) => onPick(role.id, refereeId)}
-            />
-          </div>
+          <BoutRole
+            key={role.id}
+            match={match}
+            crew={crew}
+            role={role}
+            disabled={disabled}
+            reload={reload}
+          />
         ))}
       </div>
     </li>
+  );
+}
+
+/** One role of one bout: the choice, and under it what the server says of it. */
+function BoutRole({
+  match,
+  crew,
+  role,
+  disabled,
+  reload,
+}: Pick<BoutRowProps, 'match' | 'crew' | 'disabled' | 'reload'> & { role: Role }) {
+  const { t } = useI18n();
+  const { write, choice, choose } = useBoutChoice(match.id, role.id, reload);
+  // The referee just chosen, until the server has settled.
+  const held: RoleHolders = choice
+    ? { value: choice.refereeId ?? '', names: [] }
+    : holdersOfRole(crew, role.id);
+  return (
+    <div className="space-y-1">
+      <span aria-hidden="true" className="block text-xs text-muted">
+        {role.name}
+      </span>
+      <RoleRefereeSelect
+        label={t('organizer.refereeBoard.boutRoleLabel', {
+          role: role.name,
+          bout: match.roundCode,
+        })}
+        held={held}
+        options={role.offered}
+        disabled={disabled}
+        onPick={choose}
+      />
+      <RefereeWriteNotice write={write} />
+    </div>
   );
 }
