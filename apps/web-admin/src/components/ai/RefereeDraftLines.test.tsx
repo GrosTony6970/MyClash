@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type {
   DraftReport,
+  ReadableAutoAssignDraft,
   ReadableDraftAction,
   ReadablePoolCrewDraft,
   ReadableRosterDraft,
@@ -178,6 +179,102 @@ describe('the words of a draft of the referees of a Pool', () => {
       'Table: nobody',
       'Table: who goes: a person whose name cannot be shown (2 bouts)',
     ]);
+  });
+});
+
+const PLAN: ReadableAutoAssignDraft = {
+  kind: 'auto_assign_referees',
+  timezone: 'America/New_York',
+  units: [
+    {
+      unit: 'Longsword Open · Pool 1',
+      start: '2026-03-14T14:00:00.000Z',
+      places: [
+        {
+          roles: ['Déclarant', 'Assesseur'],
+          takes: [
+            {
+              name: 'Jean Martin',
+              club: 'Lyon AMHE',
+              role: 'Assesseur',
+              bouts: ['LSW-P1-M01', 'LSW-P1-M02'],
+            },
+          ],
+          leaves: [{ name: 'Paul Petit' }, { name: 'Anna Costa' }],
+        },
+        {
+          roles: ['Table'],
+          takes: [],
+          leaves: [],
+          empty: { bouts: 'some', reasons: [] },
+        },
+      ],
+    },
+    {
+      start: null,
+      uncheckedFighters: true,
+      places: [
+        {
+          place: 'Centre',
+          roles: ['Déclarant'],
+          takes: [],
+          leaves: [],
+          empty: {
+            bouts: 'all',
+            reasons: [
+              { code: 'fights_overlap', words: 'as Claude reads it' },
+              { code: 'rest', words: 'as Claude reads it' },
+            ],
+          },
+        },
+        { roles: [], takes: [{ name: 'Marc Roux' }], leaves: [] },
+      ],
+    },
+  ],
+  unitsAsTheyAre: 12,
+  keptByHand: 1,
+  startedUnits: 2,
+};
+
+describe('the words of a plan of auto-assign', () => {
+  it('in EN, each Pool with its start on the clock of the Event', () => {
+    expect(draft('en', PLAN)).toEqual([
+      'Fill the referees of the Event. What changes, and what stays empty:',
+      'Longsword Open · Pool 1, Sat 14 Mar, 10:00',
+      'Déclarant / Assesseur: Jean Martin (Lyon AMHE) as Assesseur on LSW-P1-M01, LSW-P1-M02',
+      'Déclarant / Assesseur: who goes: Paul Petit, Anna Costa',
+      'Table: nobody found for some of the bouts.',
+      'a Pool or a bout whose name cannot be shown, no time yet',
+      'Centre: nobody found. Fights at the same time, Needs rest after another duty',
+      'a role whose name cannot be shown: Marc Roux',
+      'MyClash cannot check these Fighters: a seat may have no name, or a member no MyClash profile',
+      '12 other Pools, rounds and bouts stay as they are',
+      '1 assignment made by hand stays',
+      '2 Pools, rounds and bouts have started and are left alone',
+    ]);
+  });
+
+  it('in FR', () => {
+    const words = draft('fr', PLAN);
+    expect(words.slice(0, 7)).toEqual([
+      'Affecter les arbitres de l’événement. Ce qui change, et ce qui reste vide :',
+      'Longsword Open · Pool 1, sam. 14 mars, 10:00',
+      'Déclarant / Assesseur : Jean Martin (Lyon AMHE) en Assesseur sur LSW-P1-M01, LSW-P1-M02',
+      'Déclarant / Assesseur : qui part : Paul Petit, Anna Costa',
+      'Table : personne n’a été trouvé pour une partie des assauts.',
+      'une poule ou un assaut dont le nom ne peut pas être affiché, pas encore d’horaire',
+      'Centre : personne n’a été trouvé. Combat au même moment, A besoin de repos après un autre arbitrage',
+    ]);
+    expect(words.slice(-3)).toEqual([
+      '12 autres poules, rondes et assauts restent sans changement',
+      '1 affectation faite à la main reste',
+      '2 poules, rondes et assauts ont commencé et ne changent pas',
+    ]);
+  });
+
+  it('says nothing of what there is none of', () => {
+    const only = { ...PLAN, units: [], unitsAsTheyAre: 0, keptByHand: 0, startedUnits: 0 };
+    expect(draft('en', only)).toHaveLength(1);
   });
 });
 

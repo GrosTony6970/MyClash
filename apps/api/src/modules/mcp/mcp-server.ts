@@ -19,6 +19,7 @@ import type { ScheduleGridService } from '../schedule/schedule-grid.service';
 import type { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
 import { registerChatApplyTools } from './tools/apply-draft';
 import { applyRefereeAssignment } from './tools/apply-referee-assignment';
+import { registerAutoAssignDraft } from './tools/auto-assign-draft';
 import { registerDraftEvent } from './tools/draft-event';
 import { registerDraftTools } from './tools/draft-tools';
 import { registerEventDrafts } from './tools/event-drafts';
@@ -128,6 +129,7 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
   registerPoolRoundDraw(server, caller, deps);
   registerRefereeRosterDraft(server, caller, deps);
   registerPoolCrewDraft(server, caller, deps);
+  registerAutoAssignDraft(server, caller, deps);
   registerChatApplyTools(server, caller, deps);
   registerHelpTools(server, caller, deps);
   return server;

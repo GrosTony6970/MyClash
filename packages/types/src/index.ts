@@ -64,7 +64,9 @@ export type {
 } from './readable-draft';
 export type { ReadablePoolRound, ReadableRoundPool } from './readable-pool-round';
 export type {
+  ReadableAutoAssignDraft,
   ReadableCrewPlace,
+  ReadablePlannedPlace,
   ReadablePoolCrewDraft,
   ReadableRefereeChange,
   ReadableRefereeDay,

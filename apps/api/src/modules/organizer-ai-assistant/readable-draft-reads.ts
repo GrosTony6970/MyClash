@@ -194,7 +194,10 @@ async function readSkills(db: SupabaseClient, eventId: string, needed: boolean) 
   return new Map((await eventSkills(db, eventId)).map((skill) => [skill.id, skill.name]));
 }
 
-/** The Event's zone, read only when a draft places a Match. */
+/** The kinds whose words hold a start. */
+const TIMED_KINDS: ReadonlySet<unknown> = new Set(['schedule_match', 'auto_assign_referees']);
+
+/** The Event's zone, read only when a draft's words hold a start. */
 async function readZone(db: SupabaseClient, eventId: string, needed: boolean): Promise<string> {
   if (!needed) return eventZone(null).zone;
   const { data, error } = await db
@@ -228,7 +231,7 @@ export async function readNames(
     readZone(
       db,
       eventId,
-      actions.some((action) => action['kind'] === 'schedule_match'),
+      actions.some((action) => TIMED_KINDS.has(action['kind'])),
     ),
   ]);
   const names = new Map(tournaments.map((row) => [row.id, row.name]));

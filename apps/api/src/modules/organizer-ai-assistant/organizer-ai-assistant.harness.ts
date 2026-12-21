@@ -11,7 +11,13 @@
  */
 import { vi, type Mock } from 'vitest';
 import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
-import { checkPoolCrew, dutiesOutsideDays, qualifications } from './referee-drafts.fixtures';
+import {
+  applyPreview,
+  checkAutoAssign,
+  checkPoolCrew,
+  dutiesOutsideDays,
+  qualifications,
+} from './referee-drafts.fixtures';
 
 /**
  * The ids the service tests name, uuid-shaped: the draft check refuses any other value in an
@@ -145,6 +151,8 @@ export const refereeBoard = {
   setPoolRole: vi.fn().mockResolvedValue({ skippedMatchIds: [], startedMatchIds: [] }),
   dutiesOutsideDays,
   checkPoolCrew,
+  checkAutoAssign,
+  applyPreview,
 };
 
 /** The service on the doubles; `placementOwner` replaces the placement double (the real one). */

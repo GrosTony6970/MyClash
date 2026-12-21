@@ -47,6 +47,7 @@ describe('the MCP door, over HTTP', () => {
       'apply_referee_assignment',
       'check_format',
       'compare_clubs',
+      'draft_auto_assign_referees',
       'draft_bracket',
       'draft_event',
       'draft_event_settings',

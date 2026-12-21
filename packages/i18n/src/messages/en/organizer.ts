@@ -2201,6 +2201,7 @@ export const organizer = {
       pool_round_draw: 'Pool round drawn',
       referee_roster: 'Referee list',
       pool_crew: 'Referees of a Pool',
+      referee_auto_assign: 'Auto-assigned referees',
     },
     readable: {
       none: 'This draft holds no action.',
@@ -2396,6 +2397,22 @@ export const organizer = {
       crewNobodyEvery: '{role}: nobody is left on any bout of this Pool',
       crewWarning: '{role}: to confirm for {referee}: {reason}. Applying this draft confirms it.',
       crewAsAsked: 'So already: {places}',
+      // A plan of auto-assign: each Pool, Swiss round or bracket bout where something changes.
+      plan: 'Fill the referees of the Event. What changes, and what stays empty:',
+      planUnit: '{unit}, {time}',
+      planUnitNoTime: '{unit}, no time yet',
+      planUnitNoName: 'a Pool or a bout whose name cannot be shown',
+      planTakesRole: '{name} as {role}',
+      planTakesBouts: '{name} on {bouts}',
+      // The reasons follow, each in the words of the Referees page.
+      planEmpty: '{role}: nobody found.',
+      planEmptySome: '{role}: nobody found for some of the bouts.',
+      planSameOne: '1 other Pool, round or bout stays as it is',
+      planSame: '{count} other Pools, rounds and bouts stay as they are',
+      planByHandOne: '1 assignment made by hand stays',
+      planByHand: '{count} assignments made by hand stay',
+      planStartedOne: '1 Pool, round or bout has started and is left alone',
+      planStarted: '{count} Pools, rounds and bouts have started and are left alone',
       prepareRound: 'Prepare pool round {round} of {tournament}: {entrants}, in {pools}',
       prepareRoundAgain:
         'Prepare pool round {round} of {tournament} again: {entrants}, in {pools} (it has {before} now)',

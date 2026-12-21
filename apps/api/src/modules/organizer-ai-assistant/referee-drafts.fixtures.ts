@@ -124,6 +124,9 @@ export const qualifications = {
 export const dutiesOutsideDays = vi.fn();
 /** And what setting the referees of a Pool would do. */
 export const checkPoolCrew = vi.fn();
+/** The plan of auto-assign, and its write. */
+export const checkAutoAssign = vi.fn();
+export const applyPreview = vi.fn();
 /** The roles of a Tournament's Pools: the three the Event shows, one place each. */
 export const getPoolMatchRoleConfig = vi.fn();
 
@@ -137,6 +140,8 @@ export function resetReferees(): void {
   }));
   dutiesOutsideDays.mockReset().mockResolvedValue(new Map());
   checkPoolCrew.mockReset();
+  checkAutoAssign.mockReset();
+  applyPreview.mockReset().mockResolvedValue(undefined);
   getPoolMatchRoleConfig.mockReset().mockResolvedValue({
     roles: SKILLS.filter((one) => !one.isHidden).map(({ id, name }) => ({ id, displayName: name })),
     places: [['director'], ['assessor'], ['table']],

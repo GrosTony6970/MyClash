@@ -83,6 +83,25 @@ describe('the write of a plan', () => {
     await expect(service.checkAutoAssign('event-1')).resolves.toMatchObject({ changes: false });
   });
 
+  it('says of a place that somebody holds some of its bouts, and of a Pool with an unchecked team', async () => {
+    // Bob has bout 1 by hand, and nobody has the role for the others.
+    const { service } = run({
+      pools: [{ ...POOL_A(), uncheckedFighters: true }, OTHERS[0]!],
+      candidates: [],
+      assignments: [duty('d-hand', 'bob', { match: 'm-1' }, false)],
+    });
+    const { plan } = await service.checkAutoAssign('event-1');
+    expect(
+      plan.units.map(({ uncheckedFighters, places }) => [
+        uncheckedFighters,
+        places.map(({ empty, isPartly }) => [empty, isPartly]),
+      ]),
+    ).toEqual([
+      [true, [[['no_qualified_users'], true]]],
+      [false, [[['no_qualified_users'], false]]],
+    ]);
+  });
+
   it('takes off an automatic referee nobody can replace', async () => {
     // Pool B is at the same time, and Bob, its referee by hand, was on both.
     const assignments = [...byBob, duty('d-hand', 'bob', { pool: 'pool-b' }, false)];

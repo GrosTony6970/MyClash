@@ -94,6 +94,28 @@ describe('draft_pool_crew over HTTP', () => {
   });
 });
 
+describe('draft_auto_assign_referees over HTTP', () => {
+  it('takes the Event alone, and says what to tell the person', async () => {
+    const { inputSchema, description } = await tool('draft_auto_assign_referees');
+    expect(Object.keys(inputSchema.properties ?? {})).toEqual(['event']);
+    expect(inputSchema.required).toEqual(['event']);
+    for (const words of [
+      'who takes it (`takes`;',
+      'who goes (`leaves`)',
+      'each `empty` place',
+      '`unitsAsTheyAre`',
+      '`keptByHand`',
+      '`startedUnits`',
+      'never cut it in silence',
+      'a plan of more than 500 places',
+      'writes this plan whole, or nothing',
+      'A new draft of the same kind replaces this one.',
+    ]) {
+      expect(description).toContain(words);
+    }
+  });
+});
+
 describe('event_referees over HTTP', () => {
   it('takes the Event alone, and says that it gives no rating', async () => {
     const { inputSchema, description } = await tool('event_referees');

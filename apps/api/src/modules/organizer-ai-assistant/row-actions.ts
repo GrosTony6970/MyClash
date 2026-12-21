@@ -12,8 +12,8 @@
  * Every check of these kinds lives in its kind's entry of `ROW_KINDS`, one file per kind family
  * (`lice-actions.ts`, `lice-delete-action.ts`, `venue-link-action.ts`, the Tournament kinds,
  * `people-add-action.ts`, `registrations-add-action.ts`, `registrations-remove-action.ts`,
- * `pool-round-prepare-action.ts`, `pool-round-draw-action.ts`, `referee-roster-action.ts`, `pool-crew-action.ts`). The draft
- * engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has
+ * `pool-round-prepare-action.ts`, `pool-round-draw-action.ts`, `referee-roster-action.ts`, `pool-crew-action.ts`,
+ * `auto-assign-action.ts`). The draft engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has
  * none, `assertActionsEditable`); it asks `misfit` before Apply's claim and again after it, just before
  * Apply's write. The MCP tools build their actions and ask their refusals of the same files. A kind with
  * no entry is no row action yet: the draft check refuses it as unsupported.
@@ -37,6 +37,7 @@ import type { QualificationsService } from '../referees/qualifications.service';
 import type { AssignmentsService } from '../registrations/assignments.service';
 import type { RegistrationsService } from '../registrations/registrations.service';
 import type { VenuesService } from '../venues/venues.service';
+import { AUTO_ASSIGN_REFEREES } from './auto-assign-action';
 import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
 import { CREATE_LICES, RENAME_LICE } from './lice-actions';
 import { DELETE_LICE } from './lice-delete-action';
@@ -68,7 +69,8 @@ type RowActionKind =
   | 'prepare_pool_round'
   | 'draw_pool_round'
   | 'update_referees'
-  | 'set_pool_crew';
+  | 'set_pool_crew'
+  | 'auto_assign_referees';
 
 /**
  * The owners a row action is checked against and applied through; each asks its own role bar, but
@@ -136,6 +138,7 @@ const ROW_KINDS: Partial<Record<RowActionKind, RowKind>> = {
   draw_pool_round: DRAW_POOL_ROUND,
   update_referees: UPDATE_REFEREES,
   set_pool_crew: SET_POOL_CREW,
+  auto_assign_referees: AUTO_ASSIGN_REFEREES,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */

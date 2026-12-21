@@ -64,6 +64,49 @@ export interface ReadablePoolCrewDraft {
   unchanged: Array<Pick<ReadableCrewPlace, 'role' | 'referee'>>;
 }
 
+/** One place of a Pool, a Swiss round or a bracket bout in a plan of auto-assign (slice S8). */
+export interface ReadablePlannedPlace {
+  /** The name Staffing gives the place; absent: it has none, or none that can be shown. */
+  place?: string;
+  /** The roles it takes, by name: one of them. */
+  roles: string[];
+  /**
+   * Who comes. `role`: in which role, when the place takes several. `bouts`: on which bouts, by code, when
+   * not on all of them.
+   */
+  takes: Array<ReadablePerson & { role?: string; bouts?: string[] }>;
+  /** Who goes. */
+  leaves: ReadablePerson[];
+  /**
+   * Nobody was found for it, or for `some` of its bouts: each reason by its code, and in English `words`.
+   * Absent: the place is full.
+   */
+  empty?: { bouts: 'all' | 'some'; reasons: Array<{ code: string; words: string }> };
+}
+
+/** Claude's draft of a plan of auto-assign, as the draft stored it: what changes, and what stays empty. */
+export interface ReadableAutoAssignDraft {
+  kind: 'auto_assign_referees';
+  /** The Event's zone: the starts show on its wall clock. */
+  timezone: string;
+  /** The Pools, Swiss rounds and bracket bouts where a place changes or stays empty, by their start. */
+  units: Array<{
+    /** Its Tournament and its name; absent when they cannot be shown. */
+    unit?: string | undefined;
+    /** The start as an ISO instant, null when it has no time yet. */
+    start: string | null;
+    /** MyClash cannot check every Fighter of a team there (ruling 1126). */
+    uncheckedFighters?: true;
+    places: ReadablePlannedPlace[];
+  }>;
+  /** How many others stay as they are, every place of them full. */
+  unitsAsTheyAre: number;
+  /** How many assignments made by hand stay. */
+  keptByHand: number;
+  /** How many have started, or are over, and are left alone. */
+  startedUnits: number;
+}
+
 /** Claude's draft of the Event's referee list, as the draft stored it. */
 export interface ReadableRosterDraft {
   kind: 'update_referees';

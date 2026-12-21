@@ -58,6 +58,8 @@ export interface PlannedPlace {
   leaves: PlannedPerson[];
   /** Why nobody was found, by code, for a place that stays empty or incomplete; null for a full one. */
   empty: string[] | null;
+  /** With `empty`: somebody holds it on some of its bouts, and nobody was found for the others. */
+  isPartly: boolean;
 }
 
 export interface PlannedUnit {
@@ -65,6 +67,8 @@ export interface PlannedUnit {
   /** The Tournament and the unit, as the board names it. */
   unitName: string;
   start: string | null;
+  /** The unit holds a team MyClash cannot fully check (ruling 1126). */
+  uncheckedFighters: boolean;
   places: PlannedPlace[];
 }
 
@@ -214,6 +218,7 @@ function plannedPlaces(
       takes,
       leaves: [],
       empty: isOpen ? (reasons.splice(at, 1)[0]?.rejectionReasons ?? []) : null,
+      isPartly: isOpen && place.length > 0,
     };
   });
   for (const { role, personId } of leavers) {
@@ -226,6 +231,14 @@ function plannedPlaces(
   }
   return places;
 }
+
+const plannedUnit = (unit: AssignmentBoardPool, places: PlannedPlace[]): PlannedUnit => ({
+  unitId: unit.id,
+  unitName: unitLabel(unit),
+  start: unit.scheduledStart,
+  uncheckedFighters: unit.uncheckedFighters === true,
+  places,
+});
 
 /** The key of a plan: what it promises, without the names, which may be corrected meanwhile. */
 function keyOf(units: readonly PlannedUnit[]): string {
@@ -262,7 +275,7 @@ export function autoAssignChanges(board: PlanBoard, result: AssignmentResult): A
       unit,
       change,
       byHand: new Set(byHand.map((row) => holderKey(row.role, row.person_id))).size,
-      planned: { unitId: unit.id, unitName: unitLabel(unit), start: unit.scheduledStart, places },
+      planned: plannedUnit(unit, places),
     };
   });
   const ids = new Set(staffed.map(({ unit }) => unit.id));

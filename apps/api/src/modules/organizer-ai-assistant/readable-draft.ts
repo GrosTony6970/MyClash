@@ -2,6 +2,7 @@ import type { ReadableDraftAction, ReadableMissing, ReadableName } from '@myclas
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readInstant } from '../../common/read-instant';
 import { isUuidShape } from '../../common/uuid-shape';
+import { readableAutoAssign } from './auto-assign-draft';
 import { readableEventSettings, readableEventStatus } from './event-actions';
 import { readableCreateLices, readableRenameLice } from './lice-actions';
 import { readableDeleteLice } from './lice-delete-action';
@@ -128,6 +129,7 @@ const NAMERS: Record<string, (a: Action, n: Names, source: DraftSource) => Reada
   // Claude's referee kinds (slice S8): the names the action stored, never a rating.
   update_referees: readableRoster,
   set_pool_crew: readableCrew,
+  auto_assign_referees: (a, n) => readableAutoAssign(a, n.zone),
 };
 
 function nameAction(action: unknown, names: Names, source: DraftSource): ReadableDraftAction {

@@ -102,6 +102,7 @@ describe('the export of the organiser who wrote the draft', () => {
     'pool_round_draw',
     'referee_roster',
     'pool_crew',
+    'referee_auto_assign',
   ])('a %s draft keeps its type, dates and outcome, and loses its people', async (type) => {
     const files = await bundle(null, [row(type)], []);
     expect(files.get('ai.csv')?.rows).toEqual([

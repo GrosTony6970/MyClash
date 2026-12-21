@@ -28,6 +28,8 @@ export interface RosterGround {
   withoutProfile: ReadonlySet<string>;
   /** The roles the Event shows (ruling 1063.4), by the order of its list. */
   skills: RefereeSkill[];
+  /** Every role of the Event by its id, the hidden ones too. */
+  roleNames: ReadonlyMap<string, string>;
   /** The roles each person has, on the list or not, the hidden ones too, with their names. */
   held: ReadonlyMap<string, RefereeSkill[]>;
   days: ReadonlyMap<string, AvailabilityDay[]>;
@@ -133,6 +135,7 @@ export async function readRosterGround(
       people.flatMap(({ id, global_person_id }) => (global_person_id ? [] : [id])),
     ),
     skills: all.filter((skill) => !skill.isHidden).map(({ id, name }) => ({ id, name })),
+    roleNames: new Map(named.map(({ id, name }) => [id, name])),
     held,
     days: new Map([...declared].map(([id, { days }]) => [id, days])),
   };

@@ -84,7 +84,9 @@ const OUR_CONFLICTS = new Set([
  * (`referee-roster-action.ts`) with somebody to take off who cannot leave the list: they have refereed, or
  * the referees are locked; before the claim only, for after it one person's refusal is in the report. A
  * draft of a Pool's referees (`pool-crew-action.ts`): the referees locked since, or a bout or a referee of
- * the Pool that moved under its first write, which wrote nothing.
+ * the Pool that moved under its first write, which wrote nothing. A plan of auto-assign
+ * (`auto-assign-action.ts`): the referees locked since, before the claim or in the write itself, which then
+ * wrote nothing.
  */
 const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
@@ -117,6 +119,7 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['draw_pool_round', new Set(Object.keys(ROUND_REFUSALS))],
   ['update_referees', new Set(['referee_has_refereed', 'referee_board_locked'])],
   ['set_pool_crew', new Set(['referee_board_locked', 'referee_pool_changed'])],
+  ['auto_assign_referees', new Set(['referee_board_locked'])],
 ]);
 
 /**

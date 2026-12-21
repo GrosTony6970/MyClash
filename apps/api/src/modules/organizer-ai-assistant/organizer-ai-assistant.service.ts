@@ -221,7 +221,7 @@ interface DraftRow {
  * and the draft check, `validateActions`, both read it). The chat's write tools are the first five;
  * the rest are Claude's own: the Event (slice S3), its pistes and venues (slice S4), a Tournament's
  * settings, delete and status (slice S5), people and their Registrations (slice S6), a later pool
- * round (slice S7), the referee list and the referees of a Pool (slice S8).
+ * round (slice S7), the referee list, the referees of a Pool and the plan of auto-assign (slice S8).
  */
 const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   create_tournament: 'tournament_config',
@@ -245,6 +245,7 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   draw_pool_round: 'pool_round_draw',
   update_referees: 'referee_roster',
   set_pool_crew: 'pool_crew',
+  auto_assign_referees: 'referee_auto_assign',
 };
 
 /**
@@ -280,6 +281,7 @@ const ONLY_KIND: Record<AssistantDraftType, string> = {
   pool_round_draw: 'Draw drafts can only draw a pool round',
   referee_roster: "Referee list drafts can only change the Event's referee list",
   pool_crew: 'Pool referee drafts can only set the referees of a Pool',
+  referee_auto_assign: 'Auto-assign drafts can only apply the plan of auto-assign',
 };
 
 /** The types whose new draft supersedes the older drafts of its own Tournament only (review M4). */

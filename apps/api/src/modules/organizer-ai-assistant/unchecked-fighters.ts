@@ -40,6 +40,15 @@ interface KindRow {
 /** The kinds that put a referee on a Pool or on a bout: the in-app draft, and Claude's (slice S8). */
 const REFEREE_KINDS: ReadonlySet<unknown> = new Set(['assign_referee', 'set_pool_crew']);
 
+/**
+ * A plan of auto-assign names no id: each of its Pools, rounds and bouts says whether it holds such a team,
+ * as the referee board answered when the plan was made (`auto-assign-draft.ts`).
+ */
+const isUncheckedPlan = ({ kind, units }: Record<string, unknown>): boolean =>
+  kind === 'auto_assign_referees' &&
+  Array.isArray(units) &&
+  units.some((unit: { uncheckedFighters?: unknown } | null) => unit?.uncheckedFighters === true);
+
 /** The Pool and bout ids the referee actions of `actions` name. */
 function targetsOf(actions: ReadonlyArray<Record<string, unknown>>, key: 'poolId' | 'matchId') {
   return actions
@@ -110,7 +119,8 @@ async function uncheckedAmong(db: SupabaseClient, teamIds: string[]): Promise<Se
 
 /**
  * The ids of the drafts in `drafts` that assign a referee to a Pool with an unchecked team seat,
- * or to a bout with an unchecked team side, in `eventId`, the Event the drafts are read under.
+ * or to a bout with an unchecked team side, in `eventId`, the Event the drafts are read under; and of
+ * those that hold a plan of auto-assign with such a team in it.
  */
 export async function draftsOfTeamFighters(
   db: SupabaseClient,
@@ -141,6 +151,7 @@ export async function draftsOfTeamFighters(
     drafts
       .filter(
         (draft) =>
+          actionsOf(draft).some(isUncheckedPlan) ||
           targetsOf(actionsOf(draft), 'poolId').some((id) => isUnchecked(pools, id)) ||
           targetsOf(actionsOf(draft), 'matchId').some((id) => isUnchecked(matches, id)),
       )

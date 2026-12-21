@@ -2,6 +2,7 @@
 
 import type {
   DraftReport,
+  ReadableAutoAssignDraft,
   ReadableCrewPlace,
   ReadableDraftAction,
   ReadablePerson,
@@ -18,11 +19,20 @@ import {
 } from '@myclash/rulesets/scheduling/referee-reason-text';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { counted, DetailList, namesOf } from './PeopleDraftLines';
+import { AutoAssignLines } from './RefereePlanDraftLines';
 
-/** Claude's drafts of the Event's referees (slice S8): the referee list, and the referees of a Pool. */
-export type RefereeDraft = ReadableRosterDraft | ReadablePoolCrewDraft;
+/**
+ * Claude's drafts of the Event's referees (slice S8): the referee list, the referees of a Pool, and the
+ * plan of auto-assign.
+ */
+export type RefereeDraft = ReadableRosterDraft | ReadablePoolCrewDraft | ReadableAutoAssignDraft;
+const REFEREE_KINDS: ReadonlySet<string> = new Set<RefereeDraft['kind']>([
+  'update_referees',
+  'set_pool_crew',
+  'auto_assign_referees',
+]);
 export const isRefereeDraft = (action: ReadableDraftAction): action is RefereeDraft =>
-  action.kind === 'update_referees' || action.kind === 'set_pool_crew';
+  REFEREE_KINDS.has(action.kind);
 
 /** A day of the Event: a calendar day, the same in every zone. */
 const DAY: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' };
@@ -222,11 +232,14 @@ function CrewLines({ action }: { action: ReadablePoolCrewDraft }) {
 
 /** A draft of the referees, in its own words. */
 export function RefereeLines({ action }: { action: RefereeDraft }) {
-  return action.kind === 'set_pool_crew' ? (
-    <CrewLines action={action} />
-  ) : (
-    <RosterLines action={action} />
-  );
+  switch (action.kind) {
+    case 'update_referees':
+      return <RosterLines action={action} />;
+    case 'set_pool_crew':
+      return <CrewLines action={action} />;
+    case 'auto_assign_referees':
+      return <AutoAssignLines action={action} />;
+  }
 }
 
 /** What the Apply of a Pool's referees did: the places that stand, and those that do not. */

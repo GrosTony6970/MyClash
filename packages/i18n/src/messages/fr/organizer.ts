@@ -2194,6 +2194,7 @@ export const organizer = {
       pool_round_draw: "Tirage d'un tour de poules",
       referee_roster: 'Liste des arbitres',
       pool_crew: "Arbitres d'une poule",
+      referee_auto_assign: 'Affectation automatique des arbitres',
     },
     readable: {
       none: 'Ce brouillon ne contient aucune action.',
@@ -2393,6 +2394,20 @@ export const organizer = {
       crewWarning:
         '{role} : à confirmer pour {referee} : {reason}. Appliquer ce brouillon le confirme.',
       crewAsAsked: 'Déjà ainsi : {places}',
+      plan: 'Affecter les arbitres de l’événement. Ce qui change, et ce qui reste vide :',
+      planUnit: '{unit}, {time}',
+      planUnitNoTime: '{unit}, pas encore d’horaire',
+      planUnitNoName: 'une poule ou un assaut dont le nom ne peut pas être affiché',
+      planTakesRole: '{name} en {role}',
+      planTakesBouts: '{name} sur {bouts}',
+      planEmpty: '{role} : personne n’a été trouvé.',
+      planEmptySome: '{role} : personne n’a été trouvé pour une partie des assauts.',
+      planSameOne: '1 autre poule, ronde ou assaut reste sans changement',
+      planSame: '{count} autres poules, rondes et assauts restent sans changement',
+      planByHandOne: '1 affectation faite à la main reste',
+      planByHand: '{count} affectations faites à la main restent',
+      planStartedOne: '1 poule, ronde ou assaut a commencé et ne change pas',
+      planStarted: '{count} poules, rondes et assauts ont commencé et ne changent pas',
       prepareRound: 'Préparer le tour {round} de {tournament} : {entrants}, en {pools}',
       prepareRoundAgain:
         "Préparer à nouveau le tour {round} de {tournament} : {entrants}, en {pools} (aujourd'hui : {before})",

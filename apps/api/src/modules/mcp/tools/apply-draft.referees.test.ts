@@ -47,6 +47,7 @@ describe('apply_draft of the referees refuses', () => {
     ['update_referees', 'referee_has_refereed'],
     ['update_referees', 'referee_board_locked'],
     ['set_pool_crew', 'referee_board_locked'],
+    ['auto_assign_referees', 'referee_board_locked'],
   ])('a draft of %s with %s, in its words', async (kind, code) => {
     expect(await said(kind, code, false)).toBe(`Refused: ${code}.`);
   });
@@ -59,11 +60,17 @@ describe('apply_draft of the referees refuses', () => {
     },
   );
 
+  it('a plan of auto-assign whose write finds the board locked, in its words', async () => {
+    const code = 'referee_board_locked';
+    expect(await said('auto_assign_referees', code, true)).toBe(`Refused: ${code}.`);
+  });
+
   it.each([
     ['register', 'referee_has_refereed'],
     ['generate_pools', 'referee_board_locked'],
     ['set_pool_crew', 'referee_has_refereed'],
     ['update_referees', 'referee_pool_changed'],
+    ['auto_assign_referees', 'referee_plan_changed'],
   ])('a draft of %s whose owner says %s, never in those words', async (kind, code) => {
     expect(await said(kind, code, false)).toBe(GENERIC);
   });

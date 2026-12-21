@@ -7,7 +7,11 @@
 import type { DraftSkipReason } from './draft-report';
 import type { FormatCardId } from './format-cards';
 import type { ReadablePoolRound } from './readable-pool-round';
-import type { ReadablePoolCrewDraft, ReadableRosterDraft } from './readable-referees';
+import type {
+  ReadableAutoAssignDraft,
+  ReadablePoolCrewDraft,
+  ReadableRosterDraft,
+} from './readable-referees';
 import type { FormatEnding, FormatStart, PoolRound } from './tournament-format';
 
 /**
@@ -311,6 +315,7 @@ export type ReadableDraftAction =
     } & ReadablePoolRound)
   | ReadableRosterDraft
   | ReadablePoolCrewDraft
+  | ReadableAutoAssignDraft
   | { kind: 'unsupported' };
 
 /**

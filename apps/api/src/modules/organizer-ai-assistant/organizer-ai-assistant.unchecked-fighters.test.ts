@@ -96,7 +96,21 @@ const crewDraft = (id: string, poolId: string) => ({
   proposed_actions_json: [{ kind: 'set_pool_crew', poolId }],
 });
 
+/** Claude's draft of a plan of auto-assign: the plan says which Pools hold such a team. */
+const planDraft = (id: string, ...unchecked: boolean[]) => ({
+  ...refereeDraft(id, {}),
+  draft_type: 'referee_auto_assign',
+  proposed_actions_json: [
+    {
+      kind: 'auto_assign_referees',
+      units: unchecked.map((uncheckedFighters) => ({ uncheckedFighters })),
+    },
+  ],
+});
+
 const DRAFTS = [
+  planDraft('d-unchecked-plan', false, true),
+  planDraft('d-checked-plan', false, false),
   crewDraft('d-unchecked-crew', UNCHECKED_POOL),
   crewDraft('d-checked-crew', CHECKED_POOL),
   refereeDraft('d-unchecked-pool', { poolId: UNCHECKED_POOL }),
@@ -154,6 +168,8 @@ describe('the referee drafts of the AI assistant', () => {
     expect(flagOf(drafts, 'd-unchecked-pool')?.['uncheckedFighters']).toBe(true);
     expect(flagOf(drafts, 'd-unchecked-crew')?.['uncheckedFighters']).toBe(true);
     expect(flagOf(drafts, 'd-checked-crew')).not.toHaveProperty('uncheckedFighters');
+    expect(flagOf(drafts, 'd-unchecked-plan')?.['uncheckedFighters']).toBe(true);
+    expect(flagOf(drafts, 'd-checked-plan')).not.toHaveProperty('uncheckedFighters');
     expect(flagOf(drafts, 'd-unchecked-bout')?.['uncheckedFighters']).toBe(true);
     // A team Pool or bout whose teams are all named and linked: no notice.
     for (const id of ['d-checked-pool', 'd-checked-bout', 'd-solo-pool', 'd-solo-bout']) {

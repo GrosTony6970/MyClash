@@ -20,7 +20,7 @@ const english = createTranslator(messages.en);
 
 const role = z.strictObject({ id: z.string().min(1), name: z.string() });
 /** Somebody of the referee list, or who was on it: no name when it cannot be shown. */
-const person = z.strictObject({
+export const storedReferee = z.strictObject({
   personId: z.uuid(),
   name: z.string().optional(),
   club: z.string().nullable().optional(),
@@ -39,23 +39,23 @@ const CREW = z.strictObject({
     z.strictObject({
       role,
       /** Who takes it; null: nobody. */
-      referee: person.nullable(),
-      leaving: z.array(person.extend({ bouts: count })),
+      referee: storedReferee.nullable(),
+      leaving: z.array(storedReferee.extend({ bouts: count })),
       /** The bouts left out, where they fight, each with who keeps the place there. */
-      own: z.array(z.strictObject({ bout: z.string(), keeps: z.array(person) })),
+      own: z.array(z.strictObject({ bout: z.string(), keeps: z.array(storedReferee) })),
       nobodyOn: z.array(z.string()),
       /** The Discouraged reasons the yes goes over (ADR-016), and no other. */
       warnings: z.array(z.strictObject({ code: z.string(), label: z.string() })),
     }),
   ),
   /** The places that are so already, asked again at Apply. */
-  unchanged: z.array(z.strictObject({ role, referee: person.nullable() })),
+  unchanged: z.array(z.strictObject({ role, referee: storedReferee.nullable() })),
   /** A team of the Pool cannot be fully checked (ruling 1126): the draft's notice says it. */
   uncheckedFighters: z.boolean(),
 });
 export type CrewDraft = z.infer<typeof CREW>;
 export type CrewPlace = CrewDraft['places'][number];
-export type CrewPerson = z.infer<typeof person>;
+export type CrewPerson = z.infer<typeof storedReferee>;
 
 /** Something changes, nobody and no role is twice, and not too many. Nothing stored is quoted. */
 export function crewFaults(action: Action): string[] {

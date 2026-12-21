@@ -52,7 +52,8 @@ export interface CrewRefusal {
   message: string;
 }
 
-const LOCKED: CrewRefusal = {
+/** Nothing is written while the referees are locked (ADR-019): they were told. */
+export const LOCKED: CrewRefusal = {
   code: 'referee_board_locked',
   message: 'Referee assignments are locked at this Event. Unlock them in MyClash first.',
 };
@@ -70,7 +71,7 @@ async function readPool(db: SupabaseClient, tournamentId: string, poolId: string
 }
 
 /** Somebody by their profile, as the words show them; no name when it cannot be shown. */
-const personOf = ({ roster }: RosterGround, personId: string): CrewPerson => ({
+export const refereeShown = ({ roster }: RosterGround, personId: string): CrewPerson => ({
   personId,
   ...(shownOf(roster, personId) ?? {}),
 });
@@ -91,11 +92,14 @@ function placeOf(
 ): CrewPlace {
   return {
     role,
-    referee: check.personId === null ? null : personOf(ground, check.personId),
-    leaving: check.leaving.map(({ personId, bouts }) => ({ ...personOf(ground, personId), bouts })),
+    referee: check.personId === null ? null : refereeShown(ground, check.personId),
+    leaving: check.leaving.map(({ personId, bouts }) => ({
+      ...refereeShown(ground, personId),
+      bouts,
+    })),
     own: check.own.map(({ matchId, keeps }) => ({
       bout: codeOf(matchId),
-      keeps: keeps.map((id) => personOf(ground, id)),
+      keeps: keeps.map((id) => refereeShown(ground, id)),
     })),
     nobodyOn: check.nobodyOn.map(codeOf),
     warnings: (check.verdict?.reasons ?? [])
@@ -137,7 +141,7 @@ function refusalsOf(
   return check.places.flatMap(({ verdict, personId, unchanged }, index) => {
     // A place that is so already is not written: what the board says of it is the board's to show.
     if (unchanged || verdict?.level !== 'impossible' || personId === null) return [];
-    const { name = 'This referee', club } = personOf(ground, personId);
+    const { name = 'This referee', club } = refereeShown(ground, personId);
     const who = personWords(club === undefined ? { name } : { name, club });
     const why = refereeReasonsText(
       english,
@@ -209,7 +213,7 @@ export async function crewAction(
         .filter(({ place }) => place.unchanged)
         .map(({ place, role }) => ({
           role,
-          referee: place.personId === null ? null : personOf(ground, place.personId),
+          referee: place.personId === null ? null : refereeShown(ground, place.personId),
         })),
       uncheckedFighters: check.uncheckedFighters,
     },
