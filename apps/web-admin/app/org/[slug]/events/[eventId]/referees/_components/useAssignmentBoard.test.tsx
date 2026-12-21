@@ -157,6 +157,26 @@ describe('useAssignmentBoard.manualAssign', () => {
   });
 });
 
+describe('useAssignmentBoard.reload', () => {
+  it('two reads at once: the newest one is shown, whichever lands last', async () => {
+    const lands: Array<(board: unknown) => void> = [];
+    vi.mocked(apiRequest).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          lands.push((data) => resolve({ ok: true, data } as never));
+        }),
+    );
+    await act(async () => {
+      void hook.reload();
+      void hook.reload();
+    });
+    await act(async () => lands[1]!({ ...BOARD, locked: true }));
+    await act(async () => lands[0]!({ ...BOARD, locked: false }));
+    expect(hook.board?.locked).toBe(true);
+    expect(hook.loading).toBe(false);
+  });
+});
+
 describe('useAssignmentBoard.unassign', () => {
   const answerDelete = (answer: unknown) => {
     const served = vi.mocked(apiRequest).getMockImplementation()!;

@@ -2927,6 +2927,8 @@ export const organizer = {
       clearConfirm: 'Vider la ronde',
       cleared: 'Ronde vidée.',
       clearFailed: 'Impossible de vider la ronde.',
+      boutsTitle: 'Arbitres match par match ({count})',
+      boutsExplainer: 'Changez ici l’arbitre d’un seul match, même déjà combattu.',
     },
     tiebreakHint: {
       buchholz:
@@ -3016,6 +3018,8 @@ export const organizer = {
     startedKept: 'Les matchs commencés gardent leur arbitre. Affectations gardées : {count}',
     boutsHeld: '{held} matchs sur {total}',
     boutsHeldOne: '1 match sur {total}',
+    boutRoleLabel: '{role}, match {bout}',
+    poolRoleLabel: '{role}, tous les matchs de {pool}',
     pickerReplaces: 'Remplace : {names}. Les matchs commencés gardent leur arbitre.',
   },
   poolsPage: {

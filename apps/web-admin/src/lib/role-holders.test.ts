@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holdersOfPoolRole, holdersOfRole } from './role-holders';
+import { holdersOfPoolRole, holdersOfRole, offeredFor } from './role-holders';
 
 const referee = (refereeId: string, role = 'assessor') => ({
   role,
@@ -21,6 +21,17 @@ describe('who holds a role, for the Pools page dropdowns', () => {
     const both = { value: 'anna,leo', names: ['ANNA', 'LEO'] };
     expect(holdersOfRole(bout(referee('anna'), referee('leo')), 'assessor')).toEqual(both);
     expect(holdersOfRole(bout(referee('leo'), referee('anna')), 'assessor')).toEqual(both);
+  });
+
+  it('offers who has the role, and everybody while nobody has it', () => {
+    const people = [
+      { id: 'anna', roles: ['assessor', 'table'] },
+      { id: 'leo', roles: ['table'] },
+    ];
+    const offered = (role: string) => offeredFor(role, people, (p) => p.roles).map((p) => p.id);
+    expect(offered('assessor')).toEqual(['anna']);
+    expect(offered('table')).toEqual(['anna', 'leo']);
+    expect(offered('director')).toEqual(['anna', 'leo']);
   });
 
   it('a Pool shows who holds the role on every bout, else "mixed"', () => {

@@ -193,6 +193,12 @@ describe('the Pools page referee dropdowns', () => {
     }
   });
 
+  it('each dropdown says its role and what it is about, for a screen reader', () => {
+    const { pool, bout } = refereeSelects();
+    expect(pool.getAttribute('aria-label')).toBe('Déclarant, every bout of Pool A');
+    expect(bout.getAttribute('aria-label')).toBe('Déclarant, bout LSW-P1-M1');
+  });
+
   it('shows both assessors of a bout, and a pick replaces them both', async () => {
     const both = () =>
       [...container.querySelectorAll('select')].filter(

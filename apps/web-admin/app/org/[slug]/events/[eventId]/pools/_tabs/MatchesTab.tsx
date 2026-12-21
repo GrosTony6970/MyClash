@@ -24,9 +24,9 @@ import { buildMatchScoringHref, STAFF_APP_PREFIX } from './build-scoring-href';
 import { apiRequest, failureDetail } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { refereeRoleName } from '@/lib/referee-role-name';
-import { useRefereeWrite } from '@/hooks/useRefereeWrite';
-import { RoleRefereeSelect } from './RoleRefereeSelect';
-import { holdersOfPoolRole, holdersOfRole } from './role-holders';
+import { putBoutRole, useRefereeWrite } from '@/hooks/useRefereeWrite';
+import { RoleRefereeSelect } from '@/components/RoleRefereeSelect';
+import { holdersOfPoolRole, holdersOfRole, offeredFor } from '@/lib/role-holders';
 import { RefereeWriteNotice } from '@/components/RefereeRefusalNotice';
 import { matchVisible } from './match-filter';
 import { MatchListFilterBar } from './MatchListFilterBar';
@@ -157,9 +157,6 @@ export function MatchesTab({
   const [roleConfig, setRoleConfig] = useState<RoleConfig[]>([]);
   // The roles' read failed: the referee columns are hidden, and the tab says why.
   const [rolesUnread, setRolesUnread] = useState(false);
-  const [qualifiedRefereesByRole, setQualifiedRefereesByRole] = useState<Map<string, Set<string>>>(
-    () => new Map(),
-  );
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -198,22 +195,9 @@ export function MatchesTab({
       setPools(poolsRes.ok ? poolsRes.data.filter((pool) => (pool.round ?? 1) === round) : []);
       setSideColors(parseSideColors(tournamentRes.ok ? tournamentRes.data : null));
       setLices(licesRes.ok ? licesRes.data : []);
-      const refs = refereesRes.ok ? refereesRes.data : [];
-      setReferees(refs);
+      setReferees(refereesRes.ok ? refereesRes.data : []);
       setRoleConfig(roleConfigRes.ok ? (roleConfigRes.data.roles ?? []) : []);
       setRolesUnread(!roleConfigRes.ok);
-      // Build role → Set<personId> map for fast filtering when
-      // populating each role-column's dropdown options. Source of truth
-      // is the qualifications array embedded on each EventRefereeRow.
-      const qualByRole = new Map<string, Set<string>>();
-      for (const ref of refs) {
-        for (const q of ref.qualifications) {
-          const set = qualByRole.get(q.skillId) ?? new Set<string>();
-          set.add(ref.personId);
-          qualByRole.set(q.skillId, set);
-        }
-      }
-      setQualifiedRefereesByRole(qualByRole);
       setLoading(false);
     });
   }, [tournamentId, eventId, poolPhaseId, round, refreshKey]);
@@ -298,13 +282,9 @@ export function MatchesTab({
         }),
       })),
     );
-    await refereeWrite.put(
-      `/api/v1/matches/${matchId}/referee-role-assignments`,
-      { role, refereeId },
-      (answer) => {
-        if (!answer) refresh();
-      },
-    );
+    await putBoutRole(refereeWrite, matchId, role, refereeId, (answer) => {
+      if (!answer) refresh();
+    });
   }
 
   // ── Pool-wide assignments ───────────────────────────────────────────────
@@ -360,6 +340,10 @@ export function MatchesTab({
       },
     );
   }
+
+  const roleName = (role: RoleConfig) => role.displayName || refereeRoleName(role.id, t);
+  const offered = (role: RoleConfig) =>
+    offeredFor(role.id, referees, (r) => r.qualifications.map((q) => q.skillId));
 
   // The strip displays a value in its picker only when every match in
   // the pool shares the same assignment for that field — otherwise we
@@ -494,25 +478,22 @@ export function MatchesTab({
                             ))}
                           </select>
                         </th>
-                        {roleConfig.map((role) => {
-                          const qualifiedSet = qualifiedRefereesByRole.get(role.id);
-                          const options =
-                            qualifiedSet && qualifiedSet.size > 0
-                              ? referees.filter((r) => qualifiedSet.has(r.personId))
-                              : referees;
-                          return (
-                            <th key={role.id} className={`w-32 px-4 py-2 ${APPLY_ROW_TH}`}>
-                              <RoleRefereeSelect
-                                held={holdersOfPoolRole(pool.matches, role.id)}
-                                options={options}
-                                disabled={isReadOnly}
-                                onPick={(refereeId) =>
-                                  void applyPoolReferee(pool.poolId, role.id, refereeId)
-                                }
-                              />
-                            </th>
-                          );
-                        })}
+                        {roleConfig.map((role) => (
+                          <th key={role.id} className={`w-32 px-4 py-2 ${APPLY_ROW_TH}`}>
+                            <RoleRefereeSelect
+                              label={t('organizer.refereeBoard.poolRoleLabel', {
+                                role: roleName(role),
+                                pool: poolWithTier(pool.poolName, pool.tier, t),
+                              })}
+                              held={holdersOfPoolRole(pool.matches, role.id)}
+                              options={offered(role)}
+                              disabled={isReadOnly}
+                              onPick={(refereeId) =>
+                                void applyPoolReferee(pool.poolId, role.id, refereeId)
+                              }
+                            />
+                          </th>
+                        ))}
                         <th className={`w-10 px-4 py-2 ${APPLY_ROW_TH}`} />
                       </tr>
                       <tr>
@@ -543,7 +524,7 @@ export function MatchesTab({
                             referees QUALIFIED for that role. */}
                         {roleConfig.map((role) => (
                           <th key={role.id} className={`w-32 px-4 py-2 ${HEAD_ROW_TH}`}>
-                            {role.displayName || refereeRoleName(role.id, t)}
+                            {roleName(role)}
                           </th>
                         ))}
                         <th className={`w-10 px-4 py-2 ${HEAD_ROW_TH}`} />
@@ -719,35 +700,26 @@ export function MatchesTab({
                                 ))}
                               </select>
                             </td>
-                            {roleConfig.map((role) => {
-                              const qualifiedSet = qualifiedRefereesByRole.get(role.id);
-                              // Filter referees by qualification. If no
-                              // one is qualified for this role yet, fall
-                              // back to the full referee list so the
-                              // operator can still assign someone — and
-                              // we don't render a dropdown that's stuck
-                              // on "Unassigned" with no options.
-                              const options =
-                                qualifiedSet && qualifiedSet.size > 0
-                                  ? referees.filter((r) => qualifiedSet.has(r.personId))
-                                  : referees;
-                              return (
-                                <td
-                                  key={role.id}
-                                  className="px-4 py-2"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <RoleRefereeSelect
-                                    held={holdersOfRole(m, role.id)}
-                                    options={options}
-                                    disabled={isReadOnly}
-                                    onPick={(refereeId) =>
-                                      void updateMatchRoleAssignment(m.id, role.id, refereeId)
-                                    }
-                                  />
-                                </td>
-                              );
-                            })}
+                            {roleConfig.map((role) => (
+                              <td
+                                key={role.id}
+                                className="px-4 py-2"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <RoleRefereeSelect
+                                  label={t('organizer.refereeBoard.boutRoleLabel', {
+                                    role: roleName(role),
+                                    bout: m.roundCode,
+                                  })}
+                                  held={holdersOfRole(m, role.id)}
+                                  options={offered(role)}
+                                  disabled={isReadOnly}
+                                  onPick={(refereeId) =>
+                                    void updateMatchRoleAssignment(m.id, role.id, refereeId)
+                                  }
+                                />
+                              </td>
+                            ))}
                             <td className="px-4 py-2" onClick={(e) => e.stopPropagation()}>
                               <Link
                                 href={auditHref}

@@ -17,7 +17,7 @@
  * loading problem.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import type { AssignmentBoardMember } from '@myclash/types/pool-standings';
@@ -100,6 +100,13 @@ export interface AssignmentBoardPool {
   boutCount: number;
   /** Every bout has started: its card offers no change (ruling 1068). */
   everyBoutStarted?: true;
+  /** Swiss units only: who referees each live bout, role by role (ruling 1070). */
+  boutCrews?: Array<{
+    matchId: string;
+    status: string;
+    started: boolean;
+    referees: Array<{ role: string; refereeId: string; refereeName: string }>;
+  }>;
   roleSlots: AssignmentBoardRoleSlot[];
 }
 
@@ -197,8 +204,12 @@ export function useAssignmentBoard(
     [skills],
   );
 
+  // Two reads may be out at once, one per write that asked for it: only the newest is shown, or an
+  // older answer landing last would hide the second write.
+  const newest = useRef(0);
   const load = useCallback(
     async (signal?: AbortSignal) => {
+      const read = ++newest.current;
       setLoading(true);
       setError(null);
       const r = await apiRequest<AssignmentBoard>(
@@ -209,6 +220,7 @@ export function useAssignmentBoard(
       // The workspace unmounted, or moved to another event. A newer load owns
       // the spinner now.
       if (!r.ok && r.kind === 'aborted') return;
+      if (read !== newest.current) return;
       setLoading(false);
       if (!r.ok) {
         // Was one fixed sentence for every refusal alike, including the 403

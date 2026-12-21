@@ -3,7 +3,14 @@
  * by bout is one place with two people, two assessors are two places, and nobody is hidden.
  */
 import { describe, expect, it } from 'vitest';
-import { boutsOfUnit, otherRolesHeld, placesOf, rowsOfPlace, type DutyRow } from './unit-places';
+import {
+  boutsOfUnit,
+  crewByBout,
+  otherRolesHeld,
+  placesOf,
+  rowsOfPlace,
+  type DutyRow,
+} from './unit-places';
 
 const BOUTS = ['m1', 'm2', 'm3', 'm4', 'm5'];
 const unit = (
@@ -156,6 +163,39 @@ describe('the places of a unit', () => {
     expect(boutsOfUnit(unit('pool', { m5: 'voided' }))).toEqual(['m1', 'm2', 'm3', 'm4']);
     const duties = on('Marc', 'director', BOUTS);
     expect(shown(unit('swiss', { m5: 'voided' }), DIRECTOR, duties)).toEqual({ 1: ['Marc: 4'] });
+  });
+});
+
+describe('who referees each bout', () => {
+  const said = (...args: Parameters<typeof crewByBout>) =>
+    crewByBout(...args).map(({ matchId, status, started, referees }) => [
+      matchId,
+      status,
+      started,
+      referees.map(({ role, refereeId }) => `${role}: ${refereeId}`),
+    ]);
+
+  it('role by role, a fought bout too, and never a voided one', () => {
+    const duties = [
+      ...on('Paul', 'director', ['m1', 'm3']),
+      ...on('Anna', 'assessor', ['m1']),
+      ...on('Léo', 'assessor', ['m1', 'm1']),
+      ...on('Marc', 'director', ['m2']),
+      { ...duty('Zoé', 'x', { match: 'm3' }), role: null },
+    ];
+    const swiss = unit('swiss', { m1: 'completed', m2: 'voided' }, ['m1', 'm2', 'm3']);
+    expect(said(swiss, duties)).toEqual([
+      ['m1', 'completed', true, ['director: Paul', 'assessor: Anna', 'assessor: Léo']],
+      ['m3', 'scheduled', false, ['director: Paul']],
+    ]);
+  });
+
+  it("a Pool's own row is on each of its bouts but where a bout has one of the role", () => {
+    const duties = [duty('Paul', 'director', { pool: true }), ...on('Marc', 'director', ['m2'])];
+    expect(said(unit('pool', {}, ['m1', 'm2']), duties)).toEqual([
+      ['m1', 'scheduled', false, ['director: Paul']],
+      ['m2', 'scheduled', false, ['director: Marc']],
+    ]);
   });
 });
 

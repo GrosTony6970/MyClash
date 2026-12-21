@@ -2933,6 +2933,9 @@ export const organizer = {
       clearConfirm: 'Clear round',
       cleared: 'Round cleared.',
       clearFailed: 'Could not clear the round.',
+      // The bouts of a round, one by one: where a fought one is corrected (ruling 1070).
+      boutsTitle: 'Referees bout by bout ({count})',
+      boutsExplainer: 'Change the referee of one bout here, a fought one too.',
     },
     // What each tiebreak does, one sentence each (ruling 1071). True of `swiss-tiebreaks.ts`.
     tiebreakHint: {
@@ -3032,6 +3035,9 @@ export const organizer = {
     // On a place that somebody holds on some of the bouts.
     boutsHeld: '{held} of {total} bouts',
     boutsHeldOne: '1 of {total} bouts',
+    // What a screen reader says of one choice of referee.
+    boutRoleLabel: '{role}, bout {bout}',
+    poolRoleLabel: '{role}, every bout of {pool}',
     pickerReplaces: 'Replaces: {names}. Bouts that have started keep their referee.',
   },
   poolsPage: {

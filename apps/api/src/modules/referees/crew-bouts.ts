@@ -29,7 +29,8 @@ export const holdsWholeUnit = (
   held: ReadonlySet<string>,
 ): boolean => unit.matches.every((bout) => bout.status === 'voided' || held.has(bout.id));
 
-const hasStarted = (bout: { status?: string }): boolean =>
+/** Running, paused or completed (`FOUGHT_STATUSES`). Never asked of a voided bout. */
+export const hasStarted = (bout: { status?: string }): boolean =>
   hasBeenFought(bout.status ?? 'scheduled', null);
 
 /**

@@ -1,4 +1,4 @@
-/** Who holds one role on a bout, as the Pools page's dropdowns show it. Pure. */
+/** Who holds one role on a bout, as the dropdowns of the Pools and Swiss pages show it. Pure. */
 
 interface Crewed {
   referees: ReadonlyArray<{ role: string; refereeId: string; refereeName: string }>;
@@ -16,6 +16,16 @@ export function holdersOfRole(bout: Crewed, role: string): RoleHolders {
     .filter((r) => r.role === role)
     .sort((a, b) => (a.refereeId < b.refereeId ? -1 : 1));
   return { value: held.map((r) => r.refereeId).join(','), names: held.map((r) => r.refereeName) };
+}
+
+/** Whom a dropdown offers for a role: the referees who have it, or everybody while nobody has. */
+export function offeredFor<R>(
+  role: string,
+  referees: readonly R[],
+  rolesOf: (referee: R) => readonly string[],
+): readonly R[] {
+  const having = referees.filter((referee) => rolesOf(referee).includes(role));
+  return having.length > 0 ? having : referees;
 }
 
 /** Who holds the role on every bout of the Pool; 'mixed' when that differs from bout to bout. */

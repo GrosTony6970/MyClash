@@ -2,7 +2,7 @@
 
 /**
  * useRefereeWrite — a PUT to a referee write door (ADR-016) on a screen with no picker:
- * the Pools page's per-bout and Pool-strip dropdowns.
+ * the Pools page's per-bout and Pool-strip dropdowns, and the Swiss page's per-bout ones.
  *
  * A refusal of the one checker is kept to show (`RefereeWriteNotice`); an amber one can be
  * confirmed, which sends the same body again with `confirm: true`. Any other failure is
@@ -40,6 +40,16 @@ export interface RefereeWrite {
   error: string | null;
   busy: boolean;
 }
+
+/** One referee, or nobody, in one role of one bout, fought or not: the bout door (`setBoutRole`). */
+export const putBoutRole = (
+  write: RefereeWrite,
+  matchId: string,
+  role: string,
+  refereeId: string | null,
+  after: After<unknown>,
+): Promise<void> =>
+  write.put(`/api/v1/matches/${matchId}/referee-role-assignments`, { role, refereeId }, after);
 
 export function useRefereeWrite(): RefereeWrite {
   const { t } = useI18n();

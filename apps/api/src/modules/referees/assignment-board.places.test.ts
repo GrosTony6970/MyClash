@@ -122,6 +122,29 @@ describe('the places the board sends', () => {
     expect(pool.roleSlots[0]).toMatchObject({ holders: [holder('marc', 1)], boutsHeld: 1 });
   });
 
+  it('names the referee of each bout of a Swiss round, and leaves a Pool to the Pools page', async () => {
+    const swiss = {
+      ...POOL,
+      kind: 'swiss',
+      matches: [bout('m1', 'completed'), bout('m2', 'voided')],
+    } as never;
+    const duties = [duty('paul', 'director', 'm1'), duty('gone', 'assessor', 'm1')];
+    const [round] = (await boardWith(duties, [swiss])).pools;
+    expect(round!.boutCrews).toEqual([
+      {
+        matchId: 'm1',
+        status: 'completed',
+        started: true,
+        referees: [
+          { role: 'director', refereeId: 'paul', refereeName: 'PAUL' },
+          // Off the referee list: blank, and the page words it.
+          { role: 'assessor', refereeId: 'gone', refereeName: '' },
+        ],
+      },
+    ]);
+    expect((await placesWith([])).boutCrews).toBeUndefined();
+  });
+
   it('says when every live bout has started, and such an empty place is no dead end', async () => {
     const at = (kind: string, ...statuses: string[]) =>
       ({ ...POOL, kind, matches: statuses.map((status, n) => bout(`m${n + 1}`, status)) }) as never;

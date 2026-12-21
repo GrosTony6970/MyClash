@@ -17,6 +17,7 @@
  */
 import { winningAssignmentRows } from '../matches/resolve-match-referees';
 import type { AssignmentBoardPool } from './assignment-board.service';
+import { hasStarted } from './crew-bouts';
 
 /** One persisted duty of the unit, as the board reads it. */
 export interface DutyRow {
@@ -47,9 +48,9 @@ export function boutsOfUnit(unit: Unit): string[] {
   return (live.length > 0 ? live : unit.matches).map((bout) => bout.id);
 }
 
-/** Who holds which role on the unit, most bouts first. `duties` are the unit's own rows. */
-function holdersOf(unit: Unit, duties: readonly DutyRow[]): PlaceHolder[] {
-  const rows = duties.map((duty) => ({
+/** The unit's rows as `winningAssignmentRows` reads them. */
+const scoped = (duties: readonly DutyRow[]) =>
+  duties.map((duty) => ({
     scopeType: duty.pool_id ? 'pool' : 'match',
     matchId: duty.match_id,
     poolId: duty.pool_id,
@@ -57,6 +58,46 @@ function holdersOf(unit: Unit, duties: readonly DutyRow[]): PlaceHolder[] {
     role: duty.role,
     duty,
   }));
+
+/** One live bout, and who referees it: two people in one role are two, one person in two roles too. */
+export interface BoutCrew {
+  matchId: string;
+  status: string;
+  started: boolean;
+  referees: Array<{ role: string; refereeId: string }>;
+}
+
+/** Who referees each live bout of the unit, role by role, a fought one included (ruling 1070). */
+export function crewByBout(unit: Unit, duties: readonly DutyRow[]): BoutCrew[] {
+  const rows = scoped(duties);
+  const poolId = (unit.kind ?? 'pool') === 'pool' ? unit.id : null;
+  return unit.matches
+    .filter((bout) => bout.status !== 'voided')
+    .map((bout) => {
+      const crew = new Map<string, BoutCrew['referees'][number]>();
+      for (const { duty } of winningAssignmentRows(rows, {
+        matchId: bout.id,
+        poolId,
+        liceId: null,
+      })) {
+        if (!duty.role) continue;
+        crew.set(`${duty.role}\x00${duty.person_id}`, {
+          role: duty.role,
+          refereeId: duty.person_id,
+        });
+      }
+      return {
+        matchId: bout.id,
+        status: bout.status ?? 'scheduled',
+        started: hasStarted(bout),
+        referees: [...crew.values()],
+      };
+    });
+}
+
+/** Who holds which role on the unit, most bouts first. `duties` are the unit's own rows. */
+function holdersOf(unit: Unit, duties: readonly DutyRow[]): PlaceHolder[] {
+  const rows = scoped(duties);
   const holders = new Map<string, PlaceHolder>();
   const add = ({ duty }: { duty: DutyRow }, matchId: string | null) => {
     if (!duty.role) return;

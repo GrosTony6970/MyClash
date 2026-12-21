@@ -78,7 +78,14 @@ import {
   writeRefereeRole,
   type TakenOff,
 } from './referee-role-writes';
-import { boutsOfUnit, otherRolesHeld, placesOf, rowsOfPlace } from './unit-places';
+import {
+  boutsOfUnit,
+  crewByBout,
+  otherRolesHeld,
+  placesOf,
+  rowsOfPlace,
+  type BoutCrew,
+} from './unit-places';
 import { qualifiedCandidate, refuseUnlessFine } from './write-verdict';
 import { SupabaseService } from '../supabase/supabase.service';
 import { SettingsService } from './settings.service';
@@ -191,6 +198,16 @@ export interface AssignmentBoardPool {
    * place is no place to fill any more (ruling 1068). Absent otherwise.
    */
   everyBoutStarted?: true;
+  /**
+   * Swiss units only, set by `buildBoard`: who referees each live bout, for the Swiss page's list of
+   * bouts, where one bout is corrected (ruling 1070). A Pool's are read by the Pools page.
+   */
+  boutCrews?: Array<
+    Omit<BoutCrew, 'referees'> & {
+      /** `refereeName`: blank for somebody off the referee list; the page words it. */
+      referees: Array<BoutCrew['referees'][number] & { refereeName: string }>;
+    }
+  >;
   matches: Array<{
     id: string;
     scheduledAt: string | null;
@@ -2189,12 +2206,16 @@ export class AssignmentBoardService {
       const slotConfig = context.slotConfigByTournament.get(pool.tournamentId);
       const kind = pool.kind ?? 'pool';
       const slots = slotsForKind(slotConfig, kind);
-      const places = placesOf(pool, slots, dutiesByUnit.get(pool.id) ?? []);
+      const duties = dutiesByUnit.get(pool.id) ?? [];
+      const places = placesOf(pool, slots, duties);
 
       return {
         ...pool,
         boutCount: boutsOfUnit(pool).length,
         ...(everyBoutStarted(pool) ? { everyBoutStarted: true as const } : {}),
+        ...(kind === 'swiss'
+          ? { boutCrews: namedCrews(crewByBout(pool, duties), candidateByPersonId) }
+          : {}),
         roleSlots: slots.map((slot) => {
           const allowed = slot.allowedSkillIds;
           const primaryRole = allowed[0]!;
@@ -2438,6 +2459,19 @@ const dutiesOn = (context: BoardContext, unit: AssignmentBoardPool): RefereeAssi
 /** A real Pool of the board, never a bracket bout or a Swiss round; null when it holds no such one. */
 const realPool = (context: BoardContext, poolId: string): AssignmentBoardPool | null =>
   context.pools.find((unit) => unit.id === poolId && (unit.kind ?? 'pool') === 'pool') ?? null;
+
+/** Each bout's crew with the names of the referee list; blank for somebody who is not on it. */
+const namedCrews = (
+  crews: readonly BoutCrew[],
+  candidateByPersonId: ReadonlyMap<string, AssignmentBoardCandidate>,
+): NonNullable<AssignmentBoardPool['boutCrews']> =>
+  crews.map((crew) => ({
+    ...crew,
+    referees: crew.referees.map((referee) => ({
+      ...referee,
+      refereeName: candidateByPersonId.get(referee.refereeId)?.displayName ?? '',
+    })),
+  }));
 
 /**
  * The candidates as the engine reads them. R3: every qualification flows through, custom skill IDs

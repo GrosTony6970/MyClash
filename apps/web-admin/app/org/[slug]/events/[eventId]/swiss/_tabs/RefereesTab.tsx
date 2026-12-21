@@ -12,6 +12,9 @@
  * Bulk clear is per ROUND, not per unit: an organiser redoing a round's crew
  * means the whole round, and clearing one piste at a time invites leaving half
  * of it staffed.
+ *
+ * Under each round, its bouts one by one (`RoundBouts`): the place where the
+ * referee of one bout is corrected, once it was fought.
  */
 
 import { useI18n } from '@myclash/next-i18n/client';
@@ -27,14 +30,19 @@ import {
 import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { assignFailureText, takenOffNote, type TakenOff } from '@/lib/referee-reasons';
+import { RoundBouts } from '../_components/RoundBouts';
+import type { UseSwissAdmin } from '../useSwissAdmin';
 
 export function RefereesTab({
   eventId,
   tournamentId,
+  swiss,
   isReadOnly,
 }: {
   eventId: string;
   tournamentId: string;
+  /** The page's own read of the phase: what each bout is. */
+  swiss: Pick<UseSwissAdmin, 'view' | 'nameOf'>;
   isReadOnly: boolean;
 }) {
   const { t } = useI18n();
@@ -158,6 +166,21 @@ export function RefereesTab({
               />
             ))}
           </div>
+          {swiss.view?.rounds
+            .filter((round) => round.roundNumber === number)
+            .map((round) => (
+              <RoundBouts
+                key={round.id}
+                round={round}
+                units={group.units}
+                nameOf={swiss.nameOf}
+                candidates={board.candidates}
+                skillNameById={skillNameById}
+                isReadOnly={isReadOnly}
+                locked={board.locked}
+                reload={reload}
+              />
+            ))}
         </section>
       ))}
 

@@ -239,7 +239,12 @@ export default function SwissPage() {
         <StandingsTab tournamentId={selectedTournament} />
       )}
       {selectedTournament && activeTab === 'referees' && hasPhase && (
-        <RefereesTab eventId={eventId} tournamentId={selectedTournament} isReadOnly={isReadOnly} />
+        <RefereesTab
+          eventId={eventId}
+          tournamentId={selectedTournament}
+          swiss={swiss}
+          isReadOnly={isReadOnly}
+        />
       )}
     </main>
   );
