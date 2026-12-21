@@ -79,7 +79,8 @@ export async function refereeWriteRefusal(
 
 /** The referee board's lock, asked here and again inside the write (`referee_board_locked`). */
 export const LOCKED_REFUSAL: McpRefusal = {
-  refusal: 'Referee assignments are locked at this Event. Unlock them in MyClash first.',
+  refusal:
+    'Referee assignments are locked at this Event. Unlock them first, with draft_referee_unlock or in MyClash.',
 };
 
 /** A `matches` select that names the bout (its round code), its piste, start, Pool and Lice. */

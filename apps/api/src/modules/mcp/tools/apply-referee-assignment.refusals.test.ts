@@ -30,7 +30,8 @@ import { confirmationKey, sealConfirmation } from './write-confirmation';
 
 const STALE = 'This confirmation is not valid any more. Preview the change again.';
 const CHANGED = 'The referees of LSW-P2-M04 changed since the preview. Preview the change again.';
-const LOCKED = 'Referee assignments are locked at this Event. Unlock them in MyClash first.';
+const LOCKED =
+  'Referee assignments are locked at this Event. Unlock them first, with draft_referee_unlock or in MyClash.';
 const IMPOSSIBLE =
   'Paul Martin cannot take Déclarant on LSW-P2-M04: fights in this bout (LSW-P2-M04); ' +
   'outside their declared availability.';

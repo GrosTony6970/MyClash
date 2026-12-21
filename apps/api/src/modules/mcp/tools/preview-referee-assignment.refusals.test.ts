@@ -52,7 +52,7 @@ describe('preview_referee_assignment refuses', () => {
   it('while the referee board is locked', async () => {
     world.locked = true;
     expect(await refused()).toBe(
-      'Referee assignments are locked at this Event. Unlock them in MyClash first.',
+      'Referee assignments are locked at this Event. Unlock them first, with draft_referee_unlock or in MyClash.',
     );
   });
 

@@ -216,7 +216,7 @@ describe('the Apply of an unregister draft, before its claim', () => {
       'referee_board_locked',
       refereeBoardLocked(),
       'The referees are locked, and a bout that would be deleted has some: Jean Martin (Lyon AMHE). Unlock ' +
-        'the referees in MyClash first.',
+        'the referees first, with draft_referee_unlock or in MyClash.',
     ],
   ])('refuses with %s in our words, by name and with no id', async (code, cause, message) => {
     owner({ check: but(TOM, cause) });

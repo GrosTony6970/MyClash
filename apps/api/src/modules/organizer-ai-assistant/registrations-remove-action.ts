@@ -59,7 +59,7 @@ const REFUSALS = {
     'MyClash, if they are not out already.',
   referee_board_locked: (names: string) =>
     `The referees are locked, and a bout that would be deleted has some: ${names}. Unlock the ` +
-    'referees in MyClash first.',
+    'referees first, with draft_referee_unlock or in MyClash.',
 } as const;
 type RemovalCode = keyof typeof REFUSALS;
 

@@ -191,7 +191,7 @@ describe('draft_unregistrations refuses, and saves nothing', () => {
         'A forfeit of this Tournament names them: Jean Martin (Lyon AMHE), Ana Costa. It stays in the ' +
         'results. Withdraw them in MyClash, if they are not out already. ' +
         'The referees are locked, and a bout that would be deleted has some: Max Noir. Unlock the referees ' +
-        'in MyClash first.',
+        'first, with draft_referee_unlock or in MyClash.',
     );
   });
 
