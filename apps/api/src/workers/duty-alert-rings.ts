@@ -24,14 +24,15 @@
  * that has passed rings for nobody: a delay cannot be negative, so its alert would be sent at once, as
  * "starting soon". A second lock at midday is quiet for the morning's duties.
  *
- * One ring, not two (controller ruling K2). A duty under way is set no alert whose minute has passed: Paul at
- * work, his Pool late, bouts 4 to 10 shifted at 11:20 by 16 minutes to 11:22, reads the message that it moved
- * and nothing else; so is a lock, or a bout given, with the next bout that near: the lock message tells. A duty
- * that has not started still rings at once when its minute has passed (a final placed at 13:55 for 14:00),
- * unless the message that it moved goes with it: then the message goes alone (`inPlaceOfTheReminder`). What the
- * reader was told is the alert that rang, or a message sent since in its place, at its minute (`toldOf`): a
- * message that went at 11:10 for 15:00 takes no reminder's place, and the reminder rings at 14:50. The followers
- * get no message: their alert reads only its own record.
+ * One ring, not two (controller ruling K2), and ONE rule for it, under way or not: the reminder gives way only
+ * to the message that its duty moved, when that message reached the referee and is due with it, for the same
+ * start (`inPlaceOfTheReminder`, the worker). Paul at work, his Pool late, bouts 4 to 10 shifted at 11:20 by
+ * 16 minutes to 11:22, reads the message alone. With "Schedule changes" switched off the message reaches nobody,
+ * and the reminder rings. Zoé, given a Pool under way three minutes before her bout, has no message: the
+ * reminder rings at once, as a final placed at 13:55 for 14:00 does. What the reader was told is the alert that
+ * rang, or a message sent since in its place, at its minute, or what such a message told when one was queued
+ * again since (`toldOf`, `toldByMessage`): a message that went at 11:10 for 15:00 takes no reminder's place, and
+ * the reminder rings at 14:50. The followers get no message: their alert reads only its own record.
  *
  * The queue holds ONE alert per duty and reader (`dutyAlertKey`: the unit, the role, the person). So a
  * swap, a bout given away or a Pool written again bout by bout finds the alert of before, waiting or
@@ -161,10 +162,7 @@ export function dutyAlertStep(
 ): DutyAlertStep {
   const start = duty.next === null ? NaN : Date.parse(duty.next);
   if (!(start > now.getTime())) return 'remove';
-  const step = stepAfter(duty, start, toldOf(held, at));
-  // At work, nobody is called to a bout whose minute has passed: the message that it moved tells him.
-  const minutePassed = start - at.leadMinutes * 60_000 <= now.getTime();
-  return step === 'set' && duty.underWay && minutePassed ? 'remove' : step;
+  return stepAfter(duty, start, toldOf(held, at));
 }
 
 /** The step, once `rang` says what the reader was told. */

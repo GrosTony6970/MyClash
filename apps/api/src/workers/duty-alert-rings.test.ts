@@ -179,18 +179,13 @@ describe('a minute that has passed', () => {
   const TEN = { leadMinutes: 10 };
   const was = { b1: at('09:30'), b2: at('09:39'), b3: at('09:51') };
 
-  it('calls nobody at work: Paul, his Pool late, told by the message that it moved', () => {
-    expect(step(pool(START, true), NOW, fired(ALERT_SENT, at('09:30'), was), TEN)).toBe('remove');
-    expect(step(pool(START, true), NOW, waiting(at('10:40')), TEN)).toBe('remove');
-    expect(step(pool(START, true), NOW, null, TEN)).toBe('remove');
-  });
-
-  it('still rings at once for a duty that has not started: a final placed at 09:55 for 10:00', () => {
+  // The message that it moved takes its place only when it reached the referee: that is the worker's to
+  // say (`inPlaceOfTheReminder`), not the rule's (review m1, m2).
+  it('rings at once, under way or not: nothing here knows whether a message reaches the referee', () => {
+    expect(step(pool(START, true), NOW, fired(ALERT_SENT, at('09:30'), was), TEN)).toBe('set');
+    expect(step(pool(START, true), NOW, waiting(at('10:40')), TEN)).toBe('set');
+    expect(step(pool(START, true), NOW, null, TEN)).toBe('set');
     expect(step(DUTY, NOW, null, TEN)).toBe('set');
-  });
-
-  it('is not passed a second before it: the duty under way rings then', () => {
-    expect(step(pool(START, true), new Date(at('09:49')), null, TEN)).toBe('set');
   });
 });
 

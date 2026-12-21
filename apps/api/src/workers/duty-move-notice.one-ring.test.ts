@@ -5,7 +5,7 @@
  */
 import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { at, from, refereeDay } from './duty-move-notice.fixtures';
+import { at, dutyRow, from, poolOf, refereeDay } from './duty-move-notice.fixtures';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -61,6 +61,31 @@ describe('a referee at work', () => {
     await day.move('11:23', from('b5', 6, '11:37'));
     await day.until('13:00');
     expect(day.read).toEqual([['11:20', 'Paul', `Your duty in ${POOL_3} now continues at 11:22.`]]);
+  });
+});
+
+/** One rule, under way or not: the reminder gives way only to a message that reached the referee (m1, m2). */
+describe('the reminder gives way only to a message that reached the referee', () => {
+  it('Paul at work, "Schedule changes" switched off, hears the reminder of the 16-minute shift', async () => {
+    const day = await lockedUntil('11:20');
+    day.switches.push({ user_id: 'u-paul', enabled: true, schedule_changes: false });
+    for (const id of ['b1', 'b2']) day.bout(id)['status'] = 'completed';
+    day.bout('b3')['status'] = 'running';
+    await day.move('11:20', from('b4', 7, '11:22'));
+    await day.until('13:00');
+    expect(day.read).toEqual([['11:20', 'Paul', REMINDER]]);
+  });
+
+  it('Zoé, given Pool 3 under way at a lock three minutes before her bout, hears the reminder', async () => {
+    const day = refereeDay([
+      dutyRow('zoe-3', 'gp-zoe', { pool_id: 'pool-3', pools: poolOf('Pool 3') }),
+    ]);
+    for (const id of ['b1', 'b2', 'b3']) day.bout(id)['status'] = 'completed';
+    day.bout('b4')['status'] = 'running';
+    // Bout 5 is at 11:18.
+    await day.lock('11:15');
+    await day.until('13:00');
+    expect(day.read).toEqual([['11:15', 'Zoé', REMINDER]]);
   });
 });
 
