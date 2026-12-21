@@ -2127,7 +2127,7 @@ export const organizer = {
     laterRoundDrawn: 'A later pool round is drawn, so this one can no longer change.',
     // A referee draft whose role no place of the Pool, round or bout takes under the Staffing settings.
     refereeNoPlace:
-      'No place of that Pool, round or bout takes this role under the Staffing settings. Nothing was changed: ask for a new draft with a role it takes, or change the Staffing settings first.',
+      'No place of that Pool, round or bout takes this role under the Staffing settings. Nothing was changed: ask for a new draft with a role that one of its places takes, or change the Staffing settings first.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',

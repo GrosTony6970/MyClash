@@ -24,15 +24,34 @@ describe('a referee draft refused at Apply', () => {
 
   // A draft has no page to reload: a role no place takes is said in the draft's own words.
   it.each([
-    ['en', 'No place of that Pool, round or bout takes this role', 'reload'],
-    ['fr', 'Aucun poste de cette poule, de cette ronde ou de ce match', 'rechargez'],
-  ] as const)('words a referee draft whose role no place takes (%s)', (locale, words, page) => {
-    const code = 'referee_no_place';
-    const failure = { ok: false, kind: 'http', status: 409, code, detail: 'API', details: null };
-    const said = applyFailureMessage(failure as never, createTranslator(getMessages(locale)), 'x');
-    expect(said).toContain(words);
-    expect(said).not.toContain(page);
-  });
+    [
+      'en',
+      'No place of that Pool, round or bout takes this role',
+      'reload',
+      'that one of its places takes',
+    ],
+    [
+      'fr',
+      'Aucun poste de cette poule, de cette ronde ou de ce match',
+      'rechargez',
+      'que prend l’un de ses postes',
+    ],
+  ] as const)(
+    'words a referee draft whose role no place takes (%s)',
+    (locale, words, page, role) => {
+      const code = 'referee_no_place';
+      const failure = { ok: false, kind: 'http', status: 409, code, detail: 'API', details: null };
+      const said = applyFailureMessage(
+        failure as never,
+        createTranslator(getMessages(locale)),
+        'x',
+      );
+      expect(said).toContain(words);
+      // The role is one its places take, not one "it", the draft, takes (review n4).
+      expect(said).toContain(role);
+      expect(said).not.toContain(page);
+    },
+  );
 
   // Claude's draft of the referee list (slice S8): the draft may name several people, so it has its own words.
   it.each([

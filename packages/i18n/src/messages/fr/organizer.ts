@@ -2119,7 +2119,7 @@ export const organizer = {
       "Le tour de poules précédent n'est plus terminé, et tous ses combats doivent l'être avant un tirage. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
     laterRoundDrawn: 'Un tour de poules suivant est tiré : celui-ci ne peut plus changer.',
     refereeNoPlace:
-      'Aucun poste de cette poule, de cette ronde ou de ce match ne prend ce rôle dans les réglages Effectif. Rien n’a été changé : demandez un nouveau brouillon avec un rôle qu’il prend, ou modifiez d’abord les réglages Effectif.',
+      'Aucun poste de cette poule, de cette ronde ou de ce match ne prend ce rôle dans les réglages Effectif. Rien n’a été changé : demandez un nouveau brouillon avec un rôle que prend l’un de ses postes, ou modifiez d’abord les réglages Effectif.',
     partlyApplied:
       "L'application s'est arrêtée avant la fin. Une partie a pu s'exécuter, donc ce brouillon ne peut plus être appliqué — vérifiez l'événement, puis créez un nouveau brouillon.",
     applySuccess: 'Brouillon appliqué.',
