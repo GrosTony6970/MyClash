@@ -6,7 +6,7 @@ import { logReason } from '../../common/log-reason';
 import { storedKind } from '../events/tournament-kind';
 import { compositionFor, compositionsOf } from '../teams/composition/composition-read';
 import { teamRostersOf } from '../teams/team-roster-read';
-import { generatedTournamentIdsOf, type DraftTournament } from './readable-draft';
+import { generatedTournamentIdsOf, type DraftTournament } from './readable-draft-reads';
 import type { DraftTargets } from './unchecked-fighters';
 
 /**
