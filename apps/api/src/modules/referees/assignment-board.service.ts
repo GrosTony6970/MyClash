@@ -32,7 +32,7 @@ import {
 import { DEFAULT_EVENT_TIMEZONE, zonedDay } from '@myclash/time';
 import type { AssignmentBoardMember } from '@myclash/types/pool-standings';
 import type { Arrival } from './clashing-duties';
-import { isPlanned, replacedBy } from './auto-assign-plan';
+import { boutsWritten, isPlanned, openPlaces, replacedBy } from './auto-assign-plan';
 import { firstClash, type BoardDuty, type ClashPlan } from './next-clash';
 import { priorAssignmentsFromRows } from './prior-assignments';
 import {
@@ -2065,37 +2065,34 @@ export class AssignmentBoardService {
   private async previewFromContext(
     context: Awaited<ReturnType<AssignmentBoardService['loadContext']>>,
   ) {
-    // R3 + R4: feed the engine each unit's resolved slot list, the slice of its
-    // kind (`slotsForKind`, the owner every screen reads). A unit whose
-    // tournament has no Staffing config gets `slotDefinitions: undefined`,
-    // which makes the engine fall back to LEGACY_DEFAULT_SLOTS.
-    // A unit that has started is out of the plan (ruling 1065): no proposal, no "empty place".
-    const poolSlots: RefereePoolSlot[] = context.pools.filter(isPlanned).map((pool) => {
-      const config = context.slotConfigByTournament.get(pool.tournamentId);
-      const kind = pool.kind ?? 'pool';
-      const slotDefinitions =
-        config &&
-        slotsForKind(config, kind).map((s) => ({
-          index: s.index,
-          displayName: s.displayName,
-          allowedSkillIds: s.allowedSkillIds,
-        }));
-      return {
-        poolId: pool.id,
-        poolName: pool.name,
-        label: unitLabel(pool),
-        // The unit as the picker and Assign judge it; the engine adds each candidate's role.
-        target: unitTarget(pool, '', context.clock),
-        ...(slotDefinitions ? { slotDefinitions } : {}),
-        ...(kind === 'finals' ? { isFinals: true } : {}),
-      };
-    });
+    // The duties the run keeps are FIXED: their places are not proposed again (`openPlaces`),
+    // and they reach the checker with every other commitment. Those it replaces
+    // (`replacedBy`) are neither. Both preview (dry-run) and apply flow through here, so
+    // they stay consistent.
+    const kept = this.keptRows(context);
+    const priorAssignments = priorAssignmentsFromRows(kept, context.pools);
 
-    // The duties the run keeps are FIXED: the engine won't re-fill their slot, and they
-    // reach the checker with every other commitment. Those it replaces (`replacedBy`)
-    // are neither. Both preview (dry-run) and apply flow through here, so they stay
-    // consistent.
-    const priorAssignments = priorAssignmentsFromRows(this.keptRows(context), context.pools);
+    // R3 + R4: feed the engine the places to fill of each unit, from the slice of its
+    // kind (`slotsForKind`, the owner every screen reads).
+    // A unit that has started is out of the plan (ruling 1065): no proposal, no "empty place".
+    const poolSlots: RefereePoolSlot[] = context.pools.filter(isPlanned).map((pool) => ({
+      poolId: pool.id,
+      poolName: pool.name,
+      label: unitLabel(pool),
+      // The unit as the picker and Assign judge it; the engine adds each candidate's role.
+      target: unitTarget(pool, '', context.clock),
+      slotDefinitions: openPlaces(
+        pool,
+        slotsOf(context, pool),
+        kept.filter((row) => context.unitOf(row)?.id === pool.id),
+      ).map(({ slot, matchIds }) => ({
+        ...slot,
+        ...(matchIds
+          ? { bouts: matchIds.map((id) => boutTarget(pool, id, '', context.clock)!) }
+          : {}),
+      })),
+      ...(pool.kind === 'finals' ? { isFinals: true } : {}),
+    }));
 
     return assignRefereesWithPools(
       poolSlots,
@@ -2146,14 +2143,20 @@ export class AssignmentBoardService {
     proposals: readonly RefereeAssignment[],
   ): void {
     const unitById = new Map(context.pools.map((u) => [u.id, u]));
-    const rows = proposals.map((proposal, id) => {
-      const unit = unitById.get(proposal.poolId);
-      if (!unit)
-        throw new Error(`Auto-assign proposed ${proposal.poolId}, which is not on the board`);
-      const target = unitTarget(unit, proposal.role, context.clock);
-      return { id, personId: proposal.personId, unit, target };
+    const judged = proposals.flatMap(({ poolId, personId, role, matchIds }) => {
+      const unit = unitById.get(poolId);
+      if (!unit) throw new Error(`Auto-assign proposed ${poolId}, which is not on the board`);
+      // As the engine judged it: the whole unit, or each of the bouts to fill.
+      return (matchIds ?? [null]).map((matchId) => {
+        const target = matchId
+          ? boutTarget(unit, matchId, role, context.clock)
+          : unitTarget(unit, role, context.clock);
+        if (!target) throw new Error(`Auto-assign proposed a bout ${unit.id} does not have`);
+        return { personId, unit, target, matchId };
+      });
     });
-    const proposed = rows.map((r) => dutyOn(r.target, r.personId, unitLabel(r.unit)));
+    const rows = judged.map((row, id) => ({ ...row, id }));
+    const proposed = rows.map((r) => dutyOn(r.target, r.personId, unitLabel(r.unit), r.matchId));
     const verdicts = checkAssignments(
       rows,
       [...this.keptCommitments(context), ...proposed],
@@ -2433,11 +2436,13 @@ export class AssignmentBoardService {
     // match, or a Swiss round × piste). scope_type + pool_id/match_id mirror
     // that distinction.
     //
-    // A synthetic unit fans out to ONE ROW PER MATCH, a voided one left out. `scope_type='lice'` is
+    // A synthetic unit fans out to ONE ROW PER MATCH, a voided one left out, and so does a role
+    // of a Pool held bout by bout (`boutsWritten`). `scope_type='lice'` is
     // not an option even though a Swiss round-piste looks session-shaped:
     // qualifications.service.ts deliberately excludes lice-scoped rows from
     // workload counts ("a full session, not a determinate match list"), so
     // every Swiss duty would vanish from referee stats and compensation.
+    const kept = this.keptRows(context);
     const rows = assignments.flatMap<RefereeAssignmentInsert>((assignment) => {
       const candidate = candidateByPersonId.get(assignment.personId);
       const pool = context.pools.find((p) => p.id === assignment.poolId);
@@ -2457,10 +2462,14 @@ export class AssignmentBoardService {
         status: 'assigned',
         conflicts_jsonb: [],
       } satisfies Omit<RefereeAssignmentInsert, 'scope_type' | 'pool_id' | 'match_id'>;
-      if (!isMatchScopedKind(pool.kind ?? 'pool')) {
+      const bouts = boutsWritten(pool, assignment, {
+        kept: kept.filter((row) => context.unitOf(row)?.id === pool.id),
+        proposals: assignments.filter((other) => other.poolId === pool.id),
+      });
+      if (!bouts) {
         return [{ ...base, scope_type: 'pool', pool_id: assignment.poolId, match_id: null }];
       }
-      return boutsOfUnit(pool).map((matchId) => ({
+      return bouts.map((matchId) => ({
         ...base,
         scope_type: 'match',
         pool_id: null,

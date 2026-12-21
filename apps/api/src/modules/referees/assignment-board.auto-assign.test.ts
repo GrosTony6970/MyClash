@@ -117,6 +117,112 @@ describe('a duty the worker put on one bout of a Pool', () => {
   });
 });
 
+/** By hand on some bouts of Pool A, in these roles. */
+const byHand = (personId: string, role: string, ...matches: string[]) =>
+  matches.map((match) => ({ ...row(personId, { match }, false, `h-${personId}-${match}`), role }));
+const written = async (rows: World) => {
+  const { service, db } = run(rows);
+  await service.applyPreview('event-1');
+  const inserted = writesTo(db, 'referee_assignments').filter((write) => write.op === 'insert');
+  return inserted
+    .flatMap((write) => write.row as Array<Record<string, unknown>>)
+    .map(
+      (r) =>
+        `${r['person_id'] as string} ${r['role'] as string}: ${(r['pool_id'] ?? r['match_id']) as string}`,
+    );
+};
+
+describe('a place held bout by bout is a held place', () => {
+  const pools = [POOL_A()];
+  const TWO = staffing(['table'], ['table']);
+
+  it('two people who share one place hold one place: the second is still to fill', async () => {
+    const rows = {
+      pools,
+      slotConfigByTournament: TWO,
+      assignments: [
+        ...byHand('paul', 'table', 'm-1', 'm-2'),
+        ...byHand('marc', 'table', 'm-3', 'm-4'),
+      ],
+    };
+    // Bout by bout, as the first place is: a row on the whole Pool would show on no bout.
+    await expect(written(rows)).resolves.toEqual([
+      'ref table: m-1',
+      'ref table: m-2',
+      'ref table: m-3',
+      'ref table: m-4',
+    ]);
+  });
+
+  it('an incomplete place is filled on its empty bouts only, and nobody by hand goes', async () => {
+    const assignments = byHand('marc', 'table', 'm-2', 'm-4');
+    await expect(planOf({ pools, assignments })).resolves.toEqual({
+      takes: ['pool-a: ref'],
+      empty: [],
+    });
+    await expect(written({ pools, assignments })).resolves.toEqual([
+      'ref table: m-1',
+      'ref table: m-3',
+    ]);
+  });
+
+  it('the empty bouts are judged one by one: busy between them is free', async () => {
+    // Pool C runs at 10:05, while Marc has bout 2 of Pool A; Ref referees it by hand.
+    const at = (time: string) =>
+      ({
+        ...unit('pool-c', 'pool', [{ ...POOL_B.matches[0]!, id: 'c-1' } as never]),
+        scheduledStart: `2026-05-21T${time}:00.000Z`,
+        matches: [{ ...POOL_B.matches[0]!, id: 'c-1', scheduledAt: `2026-05-21T${time}:00.000Z` }],
+      }) as never;
+    const rows = (time: string) => ({
+      pools: [POOL_A(), at(time)],
+      assignments: [
+        ...byHand('marc', 'table', 'm-2', 'm-4'),
+        row('ref', { pool: 'pool-c' }, false),
+      ],
+    });
+    expect((await planOf(rows('10:05'))).takes).toEqual(['pool-a: ref']);
+    expect(await planOf(rows('10:10'))).toEqual({
+      takes: [],
+      empty: ['pool-a: referees_overlap'],
+    });
+  });
+
+  it('a place that is complete is not filled again, whoever shares it', async () => {
+    const assignments = [
+      ...byHand('paul', 'table', 'm-1'),
+      ...byHand('marc', 'table', 'm-2', 'm-3', 'm-4'),
+    ];
+    await expect(planOf({ pools, assignments })).resolves.toEqual({ takes: [], empty: [] });
+  });
+
+  it('two proposals of one role on a Pool are written the same way', async () => {
+    const rows = {
+      pools,
+      slotConfigByTournament: TWO,
+      candidates: ['ref', 'zed'].map(candidate),
+      assignments: byHand('marc', 'table', 'm-1', 'm-2', 'm-3'),
+    };
+    await expect(written(rows)).resolves.toEqual([
+      'ref table: m-4',
+      ...['m-1', 'm-2', 'm-3', 'm-4'].map((match) => `zed table: ${match}`),
+    ]);
+  });
+
+  it('another role held bout by bout changes nothing: one row on the Pool', async () => {
+    const rows = {
+      pools,
+      slotConfigByTournament: staffing(['director'], ['table']),
+      assignments: byHand('marc', 'director', 'm-1', 'm-2', 'm-3', 'm-4'),
+    };
+    await expect(written(rows)).resolves.toEqual(['ref table: pool-a']);
+  });
+
+  it('a voided bout of a round gets no referee', async () => {
+    await expect(written({ pools: [SWISS(['voided'])] })).resolves.toEqual(['ref table: s-2']);
+  });
+});
+
 describe('what an Apply writes over', () => {
   it('is the automatic duties of the units that wait, and nothing of the others', async () => {
     const { service, db } = run({

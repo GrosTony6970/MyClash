@@ -41,19 +41,13 @@ export interface SlotDefinition {
   displayName: string | null;
   /** At least one skill id. */
   allowedSkillIds: string[];
+  /**
+   * The bouts to fill, each as its own target, when somebody keeps the others of
+   * the unit: a proposal is about these alone, judged one by one. Absent: the
+   * whole unit, judged as one duty.
+   */
+  bouts?: ReadonlyArray<Omit<RefereeTarget, 'role'>>;
 }
-
-/**
- * Legacy default — exactly mirrors `StaffingService.HARD_CODED_DEFAULT_SLOTS`.
- * Engine + service share this shape so a tournament with no Staffing
- * config still gets the same 3 slots (Décl/Asses/Table) auto-filled
- * exactly as before R3.
- */
-export const LEGACY_DEFAULT_SLOTS: readonly SlotDefinition[] = [
-  { index: 1, displayName: null, allowedSkillIds: ['arbitre_declarant'] },
-  { index: 2, displayName: null, allowedSkillIds: ['arbitre_assesseur'] },
-  { index: 3, displayName: null, allowedSkillIds: ['arbitre_table'] },
-] as const;
 
 export interface RefereeCandidate {
   personId: string;
@@ -71,10 +65,11 @@ export interface PoolSlot {
   /** The data name a proposal's duty carries (`unitLabel`). */
   label: string;
   /**
-   * Slot definitions for this pool (typically from `StaffingService`).
-   * Optional — when absent the engine uses `LEGACY_DEFAULT_SLOTS`.
+   * The slots to fill (typically from `StaffingService`, which has the default
+   * ones): the caller leaves out one that somebody keeps, so every slot here is
+   * proposed or missing.
    */
-  slotDefinitions?: SlotDefinition[];
+  slotDefinitions: SlotDefinition[];
   /**
    * R4 metadata flag — marks bracket "pools" that represent medal-set matches.
    * The engine doesn't dispatch on this; it surfaces back through
@@ -110,6 +105,8 @@ export interface RefereeAssignment {
   personId: string;
   personName: string;
   autoAssigned: true;
+  /** The bouts it is about (`SlotDefinition.bouts`); absent: the whole unit. */
+  matchIds?: string[];
   /** R4: mirrors PoolSlot.isFinals so callers can group output by phase. */
   isFinals?: boolean;
 }
@@ -135,10 +132,10 @@ export interface AssignmentResult {
 }
 
 /**
- * An assignment that already exists on the board (typically a human's
- * manual pick): the engine won't propose into the same `(poolId, role)` slot,
- * and it counts toward the person's workload. Its clashes reach the checker
- * through `EngineRules.commitmentsByPerson`.
+ * An assignment the run keeps (typically a human's manual pick): its person is
+ * not proposed again in that role on that unit, and it counts toward their
+ * workload. Its clashes reach the checker through
+ * `EngineRules.commitmentsByPerson`; the slot it fills is not in `PoolSlot`.
  */
 export interface PriorAssignment {
   poolId: string;

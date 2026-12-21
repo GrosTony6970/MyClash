@@ -9,8 +9,6 @@
  *   - Each `PoolSlot` carries `slotDefinitions[]` describing the slots to fill;
  *     a slot can list several `allowedSkillIds`, and a candidate is scored
  *     against their best matching qualification.
- *   - When `slotDefinitions` is omitted, the engine falls back to
- *     `LEGACY_DEFAULT_SLOTS` (the three hard-coded roles).
  *
  * Who may take a slot is not decided here. Every candidate is put to the one
  * referee checker (`referee-checker.ts`, ADR-016) — the same question the picker,
@@ -39,7 +37,6 @@ import {
   type RefereeTarget,
 } from './referee-checker';
 import {
-  LEGACY_DEFAULT_SLOTS,
   type AssignmentResult,
   type AssignmentSettings,
   type EmptySlotReason,
@@ -84,36 +81,15 @@ export function assignReferees(
     seat(state, prior.poolId, prior.personId, prior.role);
   }
 
-  // Consumable per-pool list of prior roles, used to SKIP a slot a human
-  // already filled (matched by role within the pool — the DB slot key is
-  // (pool, role), there is no slot_index).
-  const remainingPriorRolesByPool = new Map<string, string[]>();
-  for (const prior of priorAssignments) {
-    const arr = remainingPriorRolesByPool.get(prior.poolId) ?? [];
-    arr.push(prior.role);
-    remainingPriorRolesByPool.set(prior.poolId, arr);
-  }
-
   for (const pool of pools) {
-    const slots = pool.slotDefinitions ?? LEGACY_DEFAULT_SLOTS;
-    for (const slot of slots) {
-      // A manually-filled slot is left untouched: not proposed, not missing.
-      const priorRoles = remainingPriorRolesByPool.get(pool.poolId);
-      if (priorRoles && priorRoles.length > 0) {
-        const idx = priorRoles.findIndex((r) => slot.allowedSkillIds.includes(r));
-        if (idx !== -1) {
-          priorRoles.splice(idx, 1); // consume this prior — slot is taken
-          continue;
-        }
-      }
-
+    for (const slot of pool.slotDefinitions) {
       const result = assignSlot(pool, slot, candidates, settings, rules, state);
       if (result.assigned) {
         const stamped: RefereeAssignment = pool.isFinals
           ? { ...result.assigned, isFinals: true }
           : result.assigned;
         assignments.push(stamped);
-        propose(state, pool, stamped);
+        propose(state, pool, slot, stamped);
       } else {
         missing.push({
           poolId: pool.poolId,
@@ -138,23 +114,43 @@ function seat(state: RunState, poolId: string, personId: string, role: string): 
 }
 
 /** A proposal is a duty from now on: the next candidate is judged against it. */
-function propose(state: RunState, pool: PoolSlot, assignment: RefereeAssignment): void {
-  seat(state, pool.poolId, assignment.personId, assignment.role);
-  const list = state.proposals.get(assignment.personId) ?? [];
-  list.push({
+function propose(
+  state: RunState,
+  pool: PoolSlot,
+  slot: SlotDefinition,
+  { personId, role }: RefereeAssignment,
+): void {
+  seat(state, pool.poolId, personId, role);
+  state.proposals.set(personId, [
+    ...(state.proposals.get(personId) ?? []),
+    ...dutiesOf(pool, slot, personId, role),
+  ]);
+}
+
+/** What the slot is for the checker: the whole unit, or each of its bouts to fill. */
+const targetsOf = (pool: PoolSlot, slot: SlotDefinition): ReadonlyArray<PoolSlot['target']> =>
+  slot.bouts ?? [pool.target];
+
+/** The duties this person would hold in the slot: one over the whole unit, or one per bout. */
+function dutiesOf(
+  pool: PoolSlot,
+  slot: SlotDefinition,
+  personId: string,
+  role: string,
+): RefereeCommitment[] {
+  return targetsOf(pool, slot).map((target) => ({
     kind: 'referee',
-    personId: assignment.personId,
-    unitId: pool.target.unitId,
-    poolId: pool.target.poolId,
-    matchId: null,
-    role: assignment.role,
-    matchIds: pool.target.matchIds,
-    slot: pool.target.slot,
-    day: pool.target.day,
-    window: pool.target.window,
+    personId,
+    unitId: target.unitId,
+    poolId: target.poolId,
+    matchId: slot.bouts ? (target.matchIds[0] ?? null) : null,
+    role,
+    matchIds: target.matchIds,
+    slot: target.slot,
+    day: target.day,
+    window: target.window,
     label: pool.label,
-  });
-  state.proposals.set(assignment.personId, list);
+  }));
 }
 
 /**
@@ -200,13 +196,14 @@ function fightsIn(
 }
 
 /**
- * Why the engine may not propose this person in this role on this unit — the checker's
- * reasons over their commitments and the run's proposals so far — or none when Fine.
+ * Why the engine may not propose this person in this role on this slot — the checker's
+ * reasons over their commitments and the run's proposals so far — or none when Fine. Bouts
+ * are judged one by one, each with the others as duties: the day's cap counts them all.
  */
 function refusals(
   personId: string,
   role: string,
-  pool: PoolSlot,
+  { pool, slot }: { pool: PoolSlot; slot: SlotDefinition },
   rules: EngineRules,
   state: RunState,
 ): RefereeReasonCode[] {
@@ -214,14 +211,21 @@ function refusals(
   // Ruling 140: never proposed for a group one fights in, whatever the own-Pool switch —
   // that switch lets an organiser do it by hand, not the engine on its own.
   if (fightsIn(mine, pool.target)) return ['own_pool'];
-  const verdict = checkReferee({
-    personId,
-    target: { ...pool.target, role },
-    commitments: [...mine, ...(state.proposals.get(personId) ?? [])],
-    availability: rules.availabilityOf(personId),
-    switches: rules.switches,
+  const others = [
+    ...mine,
+    ...(state.proposals.get(personId) ?? []),
+    ...(slot.bouts ? dutiesOf(pool, slot, personId, role) : []),
+  ];
+  return targetsOf(pool, slot).flatMap((target) => {
+    const verdict = checkReferee({
+      personId,
+      target: { ...target, role },
+      commitments: others,
+      availability: rules.availabilityOf(personId),
+      switches: rules.switches,
+    });
+    return verdict.level === 'fine' ? [] : verdict.reasons.map((r) => r.code);
   });
-  return verdict.level === 'fine' ? [] : verdict.reasons.map((r) => r.code);
 }
 
 interface SlotAssignmentResult {
@@ -255,7 +259,7 @@ function assignSlot(
 
   const refused = new Set<RefereeReasonCode>();
   const fine = free.filter(({ candidate, matchedQual }) => {
-    const reasons = refusals(candidate.personId, matchedQual.role, pool, rules, state);
+    const reasons = refusals(candidate.personId, matchedQual.role, { pool, slot }, rules, state);
     for (const code of reasons) refused.add(code);
     return reasons.length === 0;
   });
@@ -281,6 +285,7 @@ function assignSlot(
       personId: best.candidate.personId,
       personName: best.candidate.personName,
       autoAssigned: true,
+      ...(slot.bouts ? { matchIds: slot.bouts.flatMap((target) => target.matchIds) } : {}),
     },
     rejectionReasons: [],
   };

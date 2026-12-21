@@ -246,6 +246,60 @@ describe("the run's own proposals are duties", () => {
   });
 });
 
+describe('a slot of some bouts only', () => {
+  /** Pool A runs 0 to 60; two of its bouts are to fill, at 0 and at 50. */
+  const unit = pool('A', 0, 0, 60);
+  const at = (id: string, from: number) => ({
+    ...unit.target,
+    scope: 'match' as const,
+    matchIds: [id],
+    window: pool('x', 0, from, from + 10).target.window,
+  });
+  const partial = {
+    ...unit,
+    slotDefinitions: [
+      {
+        index: 1,
+        displayName: null,
+        allowedSkillIds: ['decl'],
+        bouts: [at('a-1', 0), at('a-6', 50)],
+      },
+    ],
+  };
+
+  it('is judged bout by bout: busy between them is free, busy on one is not', () => {
+    const between = pool('B', 0, 20, 30);
+    const r = assignReferees([between, partial], [ref('ann')], RANKED, rules());
+    expect(picked(r)).toEqual(['B:ann', 'A:ann']);
+    expect(r.assignments[1]!.matchIds).toEqual(['a-1', 'a-6']);
+    // The whole Pool is one duty: she cannot leave in the middle of it.
+    expect(reasonsOf(assignReferees([between, unit], [ref('ann')], RANKED, rules()))).toEqual([
+      'A:referees_overlap',
+    ]);
+    const onTheLast = assignReferees(
+      [pool('B', 0, 55, 65), partial],
+      [ref('ann')],
+      RANKED,
+      rules(),
+    );
+    expect(reasonsOf(onTheLast)).toEqual(['A:referees_overlap']);
+  });
+
+  it('books its person on those bouts and no longer', () => {
+    const r = assignReferees([partial, pool('B', 0, 20, 30)], [ref('ann')], RANKED, rules());
+    expect(picked(r)).toEqual(['A:ann', 'B:ann']);
+    const clash = assignReferees([partial, pool('B', 0, 55, 65)], [ref('ann')], RANKED, rules());
+    expect(reasonsOf(clash)).toEqual(['B:referees_overlap']);
+  });
+
+  it('counts all its bouts against the day’s cap', () => {
+    const capped = (most: number) =>
+      picked(assignReferees([partial], [ref('ann')], RANKED, rules([], { maxBoutsPerDay: most })));
+    expect(capped(2)).toEqual(['A:ann']);
+    expect(capped(1)).toEqual([]);
+  });
+});
+
 describe('ranking and priors', () => {
   it('prefers the higher rating, then the less loaded', () => {
     const day = [pool('A', 0, 0, 60), pool('B', 2, 240, 300)];
@@ -260,13 +314,23 @@ describe('ranking and priors', () => {
     ]);
   });
 
-  it('leaves a manually filled slot alone and counts it toward workload', () => {
+  it('counts a kept duty toward workload, and never proposes its person twice in one role', () => {
+    // Ann is kept as Pool A's first declarant: the caller hands over the second place only.
     const day = [pool('A', 0, 0, 60), pool('B', 2, 240, 300)];
     const prior = [{ poolId: 'A', role: 'decl', personId: 'ann' }];
     const balanced = { ratingBasedOrdering: false, workloadBalance: true };
     const r = assignReferees(day, [ref('ann'), ref('bob')], balanced, rules(), prior);
-    expect(picked(r)).toEqual(['B:bob']);
-    expect(r.missing).toEqual([]);
+    expect(picked(r)).toEqual(['A:bob', 'B:ann']);
+    const alone = assignReferees([day[0]!], [ref('ann')], balanced, rules(), prior);
+    expect(reasonsOf(alone)).toEqual(['A:all_qualified_already_seated']);
+    // A unit whose every place is kept: nothing proposed, nothing missing.
+    const full = assignReferees(
+      [{ ...day[0]!, slotDefinitions: [] }],
+      [ref('bob')],
+      RANKED,
+      rules(),
+    );
+    expect(full).toEqual({ assignments: [], missing: [] });
   });
 
   it('takes the first role of the slot when two are rated the same, however they are listed', () => {

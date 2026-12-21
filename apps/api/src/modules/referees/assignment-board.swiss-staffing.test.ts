@@ -114,9 +114,4 @@ describe('auto-assign and the places of each kind of unit', () => {
     expect(seats).toEqual(['arbitre_declarant:dana', 'arbitre_assesseur:asa']);
     expect(missing).toEqual([]);
   });
-
-  it('keeps the three default places for a Tournament with no staffing', async () => {
-    const { seats } = await preview([unit('pool-1', 't-none', 'pool')], new Map());
-    expect(seats).toEqual(['arbitre_declarant:dana', 'arbitre_assesseur:asa', 'arbitre_table:tom']);
-  });
 });
