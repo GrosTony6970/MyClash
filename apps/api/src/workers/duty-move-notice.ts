@@ -38,7 +38,7 @@ import {
 } from '../modules/referees/duty-units';
 import { type BoutStarts, dutyMoved, startOf } from '../modules/schedule/duty-moves';
 import { readDutyStarts } from '../modules/schedule/duty-starts';
-import { type HeldAlert, hasFired, ringOf } from './duty-alert-rings';
+import { ALERT_SENT, type HeldAlert, hasFired, ringOf } from './duty-alert-rings';
 import { WORKSHOP_MOVE_SETTLE_MS } from './workshop-move-notice';
 
 /** Where the bouts of a duty were before the first move, and where the last retime left them. */
@@ -59,8 +59,10 @@ const sameStarts = (a: BoutStarts, b: BoutStarts): boolean => {
 
 /**
  * The move the message is to hold now that the bouts are at `now`, or null when nothing changed or nobody knows
- * where they were. A message that waits, or that reached nobody, keeps its first "before". Once one was
- * sent, or dropped, its reader's plan is what it found, unless the alert was set since: at a lock.
+ * where they were. A message that waits keeps its first "before". Once one was sent, its reader's plan is what it
+ * found, unless the alert was set since: at a lock. One the worker dropped, or that failed, told nobody: its
+ * "before" stands, so small moves that add up to 15 minutes are told (Zoé's Pool goes 14:00, 14:12, 14:24: she is
+ * told of 14:24).
  */
 export function moveOf(
   now: BoutStarts,
@@ -69,7 +71,7 @@ export function moveOf(
 ): DutyMove | null {
   const move = held?.data?.dutyMove;
   if (move && !hasFired(held)) return sameStarts(move.to, now) ? null : { ...move, to: now };
-  const told = held?.returnvalue ? move?.to : move?.from;
+  const told = held?.returnvalue === ALERT_SENT ? move?.to : move?.from;
   const set = alert?.data?.boutStarts;
   const setSince = (alert?.timestamp ?? 0) > (held?.finishedOn ?? 0);
   const from = set && (setSince || !told) ? set : told;

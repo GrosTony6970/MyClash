@@ -4924,8 +4924,9 @@ fighter, drops it (§11septies.10).
   knows. The queue holds one message per duty and referee (`dutyAlertKey`), ten minutes after the
   last move and never later than ten minutes before the new start, with where the bouts were before
   the first move and where the last retime left them. "Before" is read from the queue: the message
-  that waits, else the last one, kept a day, else the duty's own "starting soon" alert, newer when a
-  lock set it since. Nothing held, nothing is told: the first time a Pool is placed is no move. When
+  that waits, else where the last one, kept a day, told the bouts were (one dropped or failed told
+  nobody: its own "before" stands, so small moves that add up to 15 minutes are told), else the
+  duty's own "starting soon" alert, newer when a lock set it since. Nothing held, nothing is told: the first time a Pool is placed is no move. When
   it fires, the duty is read again (`dutyAsItStands`), and what it found stays with the job: only the
   bouts still to come count, by the rule of the reminder (`schedule/duty-moves.ts`, 15 minutes or
   more, earlier or later), and a start ten minutes gone is no news. It goes to the account that holds

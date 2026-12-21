@@ -117,13 +117,33 @@ describe('from how big a move', () => {
     expect(day.read.at(-1)?.[2]).toBe(REMINDER);
   });
 
-  it('a ring ten minutes late sends nothing, to whoever is at work too, nor the next ten later on', async () => {
+  it('a ring ten minutes late sends nothing, to whoever is at work too', async () => {
+    const day = await atEleven();
+    await day.move('11:00', { ...lastFive('11:40'), ...POOL_5_AT('14:10') });
+    await day.until('13:00');
+    expect(day.read).toEqual([]);
+  });
+
+  it('small moves that add up to 15 minutes are told: a message dropped told nobody', async () => {
     const day = await atEleven();
     await day.move('11:00', { ...lastFive('11:40'), ...POOL_5_AT('14:10') });
     await day.move('11:20', { ...lastFive('11:50'), ...POOL_5_AT('14:20') });
     await day.until('13:00');
     // 20 minutes after the alert that rang, Paul is called again: that is the reminder's own rule.
-    expect(day.read).toEqual([['11:40', 'Paul', REMINDER]]);
+    expect(day.read).toEqual([
+      ['11:30', 'Paul', `Your duty in ${POOL_3} now continues at 11:50.`],
+      ['11:30', 'Zoé', `Your duty in ${POOL_5} now starts at 14:20.`],
+      ['11:40', 'Paul', REMINDER],
+    ]);
+  });
+
+  it('Zoé’s Pool goes 14:00, 14:12, 14:24, 14:36: she is told once, of 14:24', async () => {
+    const day = await atEleven();
+    await day.move('11:00', POOL_5_AT('14:12'));
+    await day.move('11:30', POOL_5_AT('14:24'));
+    await day.move('12:00', POOL_5_AT('14:36'));
+    await day.until('13:00');
+    expect(day.read).toEqual([['11:40', 'Zoé', `Your duty in ${POOL_5} now starts at 14:24.`]]);
   });
 });
 
