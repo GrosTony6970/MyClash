@@ -158,7 +158,9 @@ describe('locking the referee board (ADR-019)', () => {
     expect(error.getResponse()).toEqual({
       code: 'referee_lock_impossible',
       message: '1 referee assignment(s) break a rule that has no override',
-      conflicts: [{ ...entry('impossible', 'Marc'), key: MARC_KEY, progress: 'waiting' }],
+      conflicts: [
+        { ...entry('impossible', 'Marc'), key: MARC_KEY, progress: 'waiting', toCome: true },
+      ],
     });
     expect(writesTo(supabase, 'referee_assignments')).toEqual([]);
   });
