@@ -186,9 +186,8 @@ The lock has one owner (`RefereeLockService`), for the button and for Claude's d
   change it.
 - **One message per duty**, however many rows hold it: one person, one role, one Pool, Swiss round or bracket
   bout. A duty is told again when the rows that hold it are not those of its last message: it grew, it shrank,
-  it was given back. A duty that only got another time or piste is not: no message says that it moved. Its
-  "starting soon" follows the new time, but not once the duty is under way (`duty-alert-rings.ts`). That is
-  less than "start, piste, person or role" above.
+  it was given back. A duty that only got another time or piste is not: that is less than "start, piste,
+  person or role" above. Its move is told by its own message since ruling 1073, below.
 - **The lock says how many duties it could not send**, and is never an error once the duties are locked. A lock
   that another one overtook tells nobody.
 - **Beforehand, it says who would be told and who not:** nobody without an account, nobody for a Tournament that
@@ -198,3 +197,21 @@ The lock has one owner (`RefereeLockService`), for the button and for Claude's d
 Named, not closed: the lock does not take the database lock that the doors take on the Event's duties
 (migration 0312). A duty written between its check and its update is locked and its referee is not told; the
 answer counts it.
+
+## 2026-12-21 — a referee is told when the bouts move (ruling 1073)
+
+Paul has refereed five bouts of his Pool. At 11:00 Marie moves the last five from 11:30 to 15:00. Zoé's Pool
+has not started, and Marie moves it from 14:00 to 16:00. Until now Zoé got only her reminder, before 16:00,
+and Paul nothing: his reminder had rung in the morning. The operator ruled that both are told at once.
+
+- **Both get a message, and both the reminder** before the new time, while the plan is locked. "Re-notify on
+  every material change" was rejected above because a board under repair would send a message per drag: this
+  message goes once, ten minutes after the last move, as a moved Workshop's does, and says where the bouts are
+  then. A move undone in between sends nothing.
+- **Only a move of 15 minutes or more** of the bouts still to come, earlier or later: a ring often runs a few
+  minutes late. A bout that ended is no move. The reminder of a duty under way follows the same rule
+  (`schedule/duty-moves.ts`, the one owner); one that has not started follows any new start, as before.
+- **Confirm is no longer the only sender** for a locked duty: a retime sends this message. A change of piste,
+  person or role still waits for the next lock.
+- Not to the followers, not in a TEST Event, not for a draft Tournament. ARCHITECTURE §11ter.3 holds the
+  rules of the queue and what is named, not closed.

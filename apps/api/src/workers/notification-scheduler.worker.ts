@@ -1040,9 +1040,8 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
   }
 
   /**
-   * A moved duty's message, to the account's own address when no phone rings. Where the bouts are now
-   * stays with the
-   * job, sent or not: it is where the next move starts from.
+   * A moved duty's message, to the account's own address when no phone rings. Where the bouts are
+   * now stays with the job, sent or not: it is where the next move starts from.
    */
   private async movedDutyNow(
     queued: Job<ScheduledNotificationJob>,

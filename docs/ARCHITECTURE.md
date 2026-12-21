@@ -4860,6 +4860,7 @@ Web Push (VAPID), no native app. Users opt in from their profile screen. Prefere
 | Your exchange correction refused      | immediate         | yes        |
 | Workshop you enrolled in cancelled    | immediate         | main only  |
 | Workshop you enrolled in moved        | 10 min after      | yes        |
+| Your referee duty moved (15 min+)     | 10 min after      | yes        |
 | Promoted from waitlist to confirmed   | immediate         | main only  |
 | Final results published               | immediate         | yes        |
 | Next Swiss round paired               | immediate         | yes        |
@@ -4874,7 +4875,7 @@ Web Push (VAPID), no native app. Users opt in from their profile screen. Prefere
 | A bracket could not fill itself       | immediate         | none       |
 | A referee was replaced: he fights     | immediate         | none       |
 
-"yes" = its own switch (`PREFERENCE_TOGGLE_COLUMNS`; the rows about a referee's assignment and a moved Workshop share "Schedule changes", the five FightBook rows share "FightBook")
+"yes" = its own switch (`PREFERENCE_TOGGLE_COLUMNS`; the rows about a referee's assignment, a moved duty and a moved Workshop share "Schedule changes", the five FightBook rows share "FightBook")
 and the main switch (`enabled`); "main only" = the main switch alone, the lead time being a setting,
 not a switch; "push only" = the main switch stops the push, and the broadcast then goes by email.
 "none" = the safety report goes to the club's admins, or to the super admins, like any notice: a push
@@ -4913,6 +4914,27 @@ fighter, drops it (§11septies.10).
   account (a confirmed seat or a place on the waitlist), ten minutes out, keeping where the session
   was before the first move; when it fires, it says where the session is then, or sends nothing if
   it is back where it was. It follows the "Schedule changes" switch.
+- A referee whose bouts move is told once, after the moves stop (operator ruling 1073;
+  `apps/api/src/workers/duty-move-notice.ts`). Paul has refereed five bouts of Pool 3, and the last five
+  go from 11:30 to 15:00; Zoé's Pool 5 goes from 14:00 to 16:00. At 11:10 Paul reads "Your duty in
+  Longsword Open · Pool 3 (Table) now continues at 15:00." and Zoé "… now starts at 16:00.", French
+  first; with the day when it is not today's or not the old one's, and "was moved. Its new time is not
+  set yet." when no bout of it has a time. The retime's seam asks it for the locked duties of the moved
+  bouts, BEFORE it sets their alerts again (`MatchAlertRefresherService.refreshDuties`): no caller
+  knows. The queue holds one message per duty and referee (`dutyAlertKey`), ten minutes after the
+  last move and never later than ten minutes before the new start, with where the bouts were before
+  the first move and where the last retime left them. "Before" is read from the queue: the message
+  that waits, else the last one, kept a day, else the duty's own "starting soon" alert, newer when a
+  lock set it since. Nothing held, nothing is told: the first time a Pool is placed is no move. When
+  it fires, the duty is read again (`dutyAsItStands`), and what it found stays with the job: only the
+  bouts still to come count, by the rule of the reminder (`schedule/duty-moves.ts`, 15 minutes or
+  more, earlier or later), and a start ten minutes gone is no news. It goes to the account that holds
+  the referee's profile, under "Schedule changes", push first, else the account's own address; not to
+  the followers; only while the duty is locked, in a public Tournament of an Event that is not a TEST
+  Event (as a moved Workshop's). Named, not closed: a plan unlocked when it fires sends nothing, and
+  the next lock does not send it; a referee with no alert held (main switch off, a lock after the
+  start, a memory older than a day) is not told; a retime at the instant it is being sent cannot
+  replace it, and the next one tells the new time.
 - A moved or cancelled Workshop session tells nobody when the Workshop is a draft, or its Event
   is a draft or a TEST Event (operator rulings, 2026-11-09; `isWorkshopNews` in
   `apps/api/src/modules/workshops/workshop-visibility.ts`). Unlike "starting soon" (ruling 185),
@@ -4958,7 +4980,9 @@ fighter, drops it (§11septies.10).
   lock, a retime, a change of a follow, a swap) one rule decides. An alert rings before the duty's
   earliest bout that still waits; one whose time has passed is not set. One that fired for this same
   start keeps that record and gets none. So does a duty under way whose bouts that record knows: the
-  referee is at work. Any other is set, a duty under way that holds a new bout too, and rings at once
+  referee is at work. The record holds when each of them was: when the bouts still to come moved by 15
+  minutes or more since, earlier or later, it rings again before the new time (ruling 1073,
+  `schedule/duty-moves.ts`); a bout that simply ended is no move. Any other is set, a duty under way that holds a new bout too, and rings at once
   when its minute has passed. A dropped alert rang for nobody, so the next door sets it again. So did a failed one
   (operator ruling 237): a job fails before any phone rings, or when no phone could be reached.
 
