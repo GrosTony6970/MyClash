@@ -13,6 +13,7 @@
  * The translator is a parameter: this package takes no i18n dependency. Types only from
  * the checker: nothing here ships its logic to a bundle.
  */
+import type { EmptySlotReason } from './referee-assigner-types';
 import type { RefereeReasonCode } from './referee-checker';
 
 /** A checker code, or the picker's own: no skill this slot allows, or in another place already. */
@@ -55,6 +56,45 @@ export function refereeReasonText(
       return t('organizer.refereeBoard.reasons.missing_qualification');
     case 'other_place':
       return t('organizer.refereeBoard.reasons.other_place');
+  }
+}
+
+/**
+ * Why auto-assign left a place empty. The engine answers with its two seat rules or with the checker's
+ * codes, each of which refused at least one qualified referee: so nobody is named, and nothing it is
+ * against. A code it does not know is given back as it is, so that a new one shows up in QA rather than as
+ * nothing.
+ */
+export function emptyPlaceText(t: Translate, code: string): string {
+  switch (code as EmptySlotReason) {
+    case 'no_qualified_users':
+      return t('organizer.refereesPage.unassignedReasons.no_qualified_users');
+    case 'all_qualified_already_seated':
+      return t('organizer.refereesPage.unassignedReasons.all_qualified_already_seated');
+    case 'own_match':
+      return t('organizer.refereesPage.unassignedReasons.own_match');
+    case 'fights_overlap':
+      return t('organizer.refereesPage.unassignedReasons.fights_overlap');
+    case 'referees_overlap':
+      return t('organizer.refereesPage.unassignedReasons.referees_overlap');
+    case 'teaches_overlap':
+      return t('organizer.refereesPage.unassignedReasons.teaches_overlap');
+    case 'outside_availability':
+      return t('organizer.refereesPage.unassignedReasons.outside_availability');
+    case 'own_pool':
+      return t('organizer.refereesPage.unassignedReasons.own_pool');
+    case 'own_pool_span':
+      return t('organizer.refereesPage.unassignedReasons.own_pool_span');
+    case 'two_roles':
+      return t('organizer.refereesPage.unassignedReasons.two_roles');
+    case 'attends_overlap':
+      return t('organizer.refereesPage.unassignedReasons.attends_overlap');
+    case 'rest':
+      return t('organizer.refereesPage.unassignedReasons.rest');
+    case 'cap':
+      return t('organizer.refereesPage.unassignedReasons.cap');
+    default:
+      return code;
   }
 }
 

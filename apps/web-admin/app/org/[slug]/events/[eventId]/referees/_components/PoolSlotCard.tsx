@@ -17,12 +17,12 @@ import { poolWithRound } from '@/lib/pool-round-label';
 import { slotRoleName } from '@/lib/referee-role-name';
 import { nameOrUnknown } from '@myclash/ui';
 import type { RefereeReason, RefereeVerdict } from '@myclash/rulesets/scheduling/referee-checker';
+import { emptyPlaceText } from '@myclash/rulesets/scheduling/referee-reason-text';
 import type { AssignmentBoardMember } from '@myclash/types/pool-standings';
 import type { PoolTier } from '@myclash/types/tournament-format';
 import { RefereeReasons } from '@/components/RefereeReasons';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { assignmentChipClasses } from './assignment-chip-classes';
-import { formatUnassignedReason } from './format-unassigned-reason';
 import { isIncomplete, isPlanned, type Place, type PlaceHolder } from './place-holders';
 
 export interface PoolCardRoleSlot extends Place {
@@ -223,7 +223,7 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
               )}
               {missing.length > 0 && (
                 <p className="mt-1 text-[10px] text-danger">
-                  {missing.map((r) => formatUnassignedReason(r, t)).join(', ')}
+                  {missing.map((r) => emptyPlaceText(t, r)).join(', ')}
                 </p>
               )}
             </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { localeToBcp47, type AppLocale } from '@myclash/time';
+import { emptyPlaceText } from '@myclash/rulesets/scheduling/referee-reason-text';
 import type { CapacityWarning } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { nameOrUnknown } from '@myclash/ui';
@@ -9,7 +10,6 @@ import type { RefereeConflictEntry } from '@/lib/referee-reasons';
 import { refereeRoleName } from '@/lib/referee-role-name';
 import { boardHealthStatus, summariseBoard, summariseRosterHealth } from './board-diagnostics';
 import type { BoardLike, HealthStatus } from './board-diagnostics';
-import { formatUnassignedReason } from './format-unassigned-reason';
 import { RefereeRulesFooter, type RuleChange, type RuleSettings } from './RefereeRulesFooter';
 
 interface DiagnosticsBoard extends BoardLike {
@@ -195,7 +195,7 @@ export function AssignmentDiagnosticsPanel({
                 >
                   {count}
                 </span>
-                {formatUnassignedReason(code, t)}
+                {emptyPlaceText(t, code)}
               </li>
             ))}
           </ul>
@@ -215,7 +215,7 @@ export function AssignmentDiagnosticsPanel({
                   <span className="font-medium">{m.poolName}</span> — {label(m.role)}
                   {primaryReason && (
                     <span className={`block text-xs ${theme.sublabel}`}>
-                      ↳ {formatUnassignedReason(primaryReason, t)}
+                      ↳ {emptyPlaceText(t, primaryReason)}
                     </span>
                   )}
                 </li>
