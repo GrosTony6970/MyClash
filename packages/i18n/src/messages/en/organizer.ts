@@ -2782,6 +2782,11 @@ export const organizer = {
         fold: 'Fold - top half against bottom half',
         adjacent: 'Adjacent - 1v2, 3v4',
       },
+      pairingHint: {
+        fold: 'In a group of 8 who have never met, the 1st meets the 5th, the 2nd meets the 6th, and so on.',
+        adjacent:
+          'In a group of 8 who have never met, the 1st meets the 2nd, the 3rd meets the 4th, and so on. The leaders meet early.',
+      },
       frozenAfterRound2:
         'Frozen from round 2 on: changing this would rewrite what the rounds already played were worth.',
       groupingTitle: 'Pairing groups on',
@@ -2816,11 +2821,20 @@ export const organizer = {
         loss: 'Loss',
         bye: 'Bye',
       },
+      pointsHint: {
+        win: 'For each bout won.',
+        draw: 'For each bout that nobody won.',
+        loss: 'For each bout lost. A bout stopped by too many doubles is a loss for both.',
+        bye: 'For a round without an opponent, when the number of fighters is odd.',
+      },
       tiebreakTitle: 'Tiebreak chain',
       tiebreakExplainer:
         'Applied in order, to separate fighters level on the primary ranking. "Ruleset chain" splices in whatever this ruleset normally does.',
       tiebreakEmpty: 'No tiebreaks: fighters level on the primary ranking stay in draw order.',
       removeTiebreak: 'Remove',
+      tiebreakOthers: 'You can also add',
+      addTiebreak: 'Add',
+      addTiebreakNamed: 'Add {key}',
       moveUp: 'Move {key} earlier',
       moveDown: 'Move {key} later',
       lifecycleTitle: 'Phase',
@@ -2919,6 +2933,28 @@ export const organizer = {
       clearConfirm: 'Clear round',
       cleared: 'Round cleared.',
       clearFailed: 'Could not clear the round.',
+    },
+    // What each tiebreak does, one sentence each (ruling 1071). True of `swiss-tiebreaks.ts`.
+    tiebreakHint: {
+      buchholz:
+        'Adds up the Swiss points of everybody this fighter met. Stronger opponents, higher place. A bye adds nothing.',
+      buchholzCut1:
+        'The same sum as Buchholz, without the opponent who has the fewest points. One weak opponent then costs nothing.',
+      sonnebornBerger:
+        'Adds up the Swiss points of everybody this fighter beat, and half the points of everybody they drew with. A loss or a bye adds nothing.',
+      opponentWinPct:
+        'Of all the bouts this fighter’s opponents fought, the share those opponents won. A higher share, a higher place.',
+      headToHead:
+        'Counts only the bouts between the fighters who are still level at this step: one more for a win, one less for a loss. Fighters who never met stay level.',
+      score:
+        'The score the ruleset gives this fighter over all their bouts. A higher score, a higher place.',
+      wins: 'How many bouts this fighter won. More wins, higher place. A bye is not a win.',
+      diff: 'Points scored minus points received, over all the bouts: 20 scored and 12 received make +8. The higher, the better.',
+      ptsScored: 'All the points this fighter scored in their bouts. More points, higher place.',
+      doubles: 'How many doubles there were in this fighter’s bouts. Fewer doubles, higher place.',
+      hitsReceived:
+        'How many clean hits and afterblows this fighter took. Doubles do not count. Fewer hits, higher place.',
+      rulesetChain: 'Ranks here by the ruleset’s own list of tiebreaks, in its own order.',
     },
     tiebreak: {
       buchholz: 'Buchholz',

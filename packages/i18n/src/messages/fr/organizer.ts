@@ -2778,6 +2778,11 @@ export const organizer = {
         fold: 'Plié - moitié haute contre moitié basse',
         adjacent: 'Adjacent - 1c2, 3c4',
       },
+      pairingHint: {
+        fold: 'Dans un groupe de 8 qui ne se sont jamais rencontrés, le 1er rencontre le 5e, le 2e rencontre le 6e, et ainsi de suite.',
+        adjacent:
+          'Dans un groupe de 8 qui ne se sont jamais rencontrés, le 1er rencontre le 2e, le 3e rencontre le 4e, et ainsi de suite. Les premiers se rencontrent tôt.',
+      },
       frozenAfterRound2:
         'Figé à partir de la ronde 2 : le modifier réécrirait la valeur des rondes déjà disputées.',
       groupingTitle: "L'appariement groupe sur",
@@ -2812,11 +2817,20 @@ export const organizer = {
         loss: 'Défaite',
         bye: 'Exempt',
       },
+      pointsHint: {
+        win: 'Pour chaque combat gagné.',
+        draw: 'Pour chaque combat sans vainqueur.',
+        loss: 'Pour chaque combat perdu. Un combat arrêté pour trop de doubles est une défaite pour les deux.',
+        bye: 'Pour une ronde sans adversaire, quand le nombre de combattants est impair.',
+      },
       tiebreakTitle: 'Chaîne de départages',
       tiebreakExplainer:
         "Appliquée dans l'ordre pour départager les ex aequo. « Chaîne du règlement » insère ce que ce règlement fait normalement.",
       tiebreakEmpty: "Aucun départage : les ex aequo restent dans l'ordre du tirage.",
       removeTiebreak: 'Retirer',
+      tiebreakOthers: 'Vous pouvez aussi ajouter',
+      addTiebreak: 'Ajouter',
+      addTiebreakNamed: 'Ajouter {key}',
       moveUp: 'Déplacer {key} plus tôt',
       moveDown: 'Déplacer {key} plus tard',
       lifecycleTitle: 'Phase',
@@ -2913,6 +2927,28 @@ export const organizer = {
       clearConfirm: 'Vider la ronde',
       cleared: 'Ronde vidée.',
       clearFailed: 'Impossible de vider la ronde.',
+    },
+    tiebreakHint: {
+      buchholz:
+        'Additionne les points suisses de tous les adversaires rencontrés. Plus ils sont forts, meilleure est la place. Une ronde d’exempt n’ajoute rien.',
+      buchholzCut1:
+        'La même somme que le Buchholz, sans l’adversaire qui a le moins de points. Un seul adversaire faible ne coûte alors plus rien.',
+      sonnebornBerger:
+        'Additionne les points suisses des adversaires battus, et la moitié des points de ceux avec qui il y a eu un nul. Une défaite ou une ronde d’exempt n’ajoute rien.',
+      opponentWinPct:
+        'De tous les combats disputés par ses adversaires, la part qu’ils ont gagnée. Plus elle est grande, meilleure est la place.',
+      headToHead:
+        'Ne compte que les combats entre les combattants encore à égalité à cette étape : un de plus par victoire, un de moins par défaite. Ceux qui ne se sont jamais rencontrés restent à égalité.',
+      score:
+        'Le score que le règlement donne au combattant sur tous ses combats. Plus il est haut, meilleure est la place.',
+      wins: 'Le nombre de combats gagnés. Plus il y en a, meilleure est la place. Une ronde d’exempt n’est pas une victoire.',
+      diff: 'Les points marqués moins les points reçus, sur tous les combats : 20 marqués et 12 reçus font +8. Plus c’est haut, mieux c’est.',
+      ptsScored:
+        'Tous les points marqués dans ses combats. Plus il y en a, meilleure est la place.',
+      doubles: 'Le nombre de doubles dans ses combats. Moins il y en a, meilleure est la place.',
+      hitsReceived:
+        'Le nombre de touches nettes et de contre-frappes reçues. Les doubles ne comptent pas. Moins il y en a, meilleure est la place.',
+      rulesetChain: 'Départage ici selon la liste propre au règlement, dans son ordre.',
     },
     tiebreak: {
       buchholz: 'Buchholz',

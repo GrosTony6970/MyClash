@@ -19,7 +19,27 @@ import { useI18n } from '@myclash/next-i18n/client';
 // here under a comment saying it mirrored the API's; the copy is now the one in
 // `@myclash/rules`, which the API's DTO validates against too.
 export { SWISS_TIEBREAK_KEYS } from '@myclash/rules';
-import { SWISS_TIEBREAK_KEYS } from '@myclash/rules';
+import { SWISS_TIEBREAK_KEYS, type SwissTiebreakKey } from '@myclash/rules';
+
+/**
+ * What each tiebreak does, in one sentence (ruling 1071). A new key without its sentence does not
+ * compile. The sentences follow `packages/rules/src/results/swiss-tiebreaks.ts` and the Swiss
+ * standings, not chess in general: a bye adds nothing to an opponents' sum.
+ */
+export const TIEBREAK_HINT: Record<SwissTiebreakKey, string> = {
+  buchholz: 'organizer.swiss.tiebreakHint.buchholz',
+  buchholzCut1: 'organizer.swiss.tiebreakHint.buchholzCut1',
+  sonnebornBerger: 'organizer.swiss.tiebreakHint.sonnebornBerger',
+  opponentWinPct: 'organizer.swiss.tiebreakHint.opponentWinPct',
+  headToHead: 'organizer.swiss.tiebreakHint.headToHead',
+  score: 'organizer.swiss.tiebreakHint.score',
+  wins: 'organizer.swiss.tiebreakHint.wins',
+  diff: 'organizer.swiss.tiebreakHint.diff',
+  ptsScored: 'organizer.swiss.tiebreakHint.ptsScored',
+  doubles: 'organizer.swiss.tiebreakHint.doubles',
+  hitsReceived: 'organizer.swiss.tiebreakHint.hitsReceived',
+  rulesetChain: 'organizer.swiss.tiebreakHint.rulesetChain',
+};
 
 export function TiebreakChainField({
   chain,
@@ -56,15 +76,13 @@ export function TiebreakChainField({
         {chain.map((key, index) => (
           <li
             key={key}
-            className="flex items-center justify-between gap-2 rounded border border-border bg-background px-3 py-1.5 text-sm"
+            className="flex items-start justify-between gap-2 rounded border border-border bg-background px-3 py-1.5 text-sm"
           >
-            <span className="flex items-center gap-2">
+            <span className="flex min-w-0 items-baseline gap-2">
               <span className="text-xs font-semibold text-muted">{index + 1}.</span>
-              <span className="font-medium text-foreground">
-                {t(`organizer.swiss.tiebreak.${key}`)}
-              </span>
+              <TiebreakText tiebreak={key as SwissTiebreakKey} />
             </span>
-            <span className="flex items-center gap-1">
+            <span className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 disabled={disabled || index === 0}
@@ -106,20 +124,46 @@ export function TiebreakChainField({
       </ol>
 
       {available.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {available.map((key) => (
-            <button
-              key={key}
-              type="button"
-              disabled={disabled}
-              onClick={() => onChange([...chain, key])}
-              className="rounded-full border border-border px-2.5 py-1 text-xs text-foreground-secondary hover:border-accent hover:text-accent disabled:opacity-40"
-            >
-              + {t(`organizer.swiss.tiebreak.${key}`)}
-            </button>
-          ))}
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-foreground-secondary">
+            {t('organizer.swiss.configure.tiebreakOthers')}
+          </p>
+          <ul className="space-y-1">
+            {available.map((key) => (
+              <li
+                key={key}
+                className="flex items-start justify-between gap-2 rounded border border-border px-3 py-1.5 text-sm"
+              >
+                <TiebreakText tiebreak={key} />
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onChange([...chain, key])}
+                  aria-label={t('organizer.swiss.configure.addTiebreakNamed', {
+                    key: t(`organizer.swiss.tiebreak.${key}`),
+                  })}
+                  className="shrink-0 rounded border border-border px-2 py-0.5 text-xs text-foreground-secondary hover:border-accent hover:text-accent disabled:opacity-40"
+                >
+                  {t('organizer.swiss.configure.addTiebreak')}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </fieldset>
+  );
+}
+
+/** A tiebreak's name and what it does, in words a tablet shows: no hover. */
+function TiebreakText({ tiebreak }: { tiebreak: SwissTiebreakKey }) {
+  const { t } = useI18n();
+  return (
+    <span className="min-w-0">
+      <span className="font-medium text-foreground">
+        {t(`organizer.swiss.tiebreak.${tiebreak}`)}
+      </span>
+      <span className="block text-xs text-muted">{t(TIEBREAK_HINT[tiebreak])}</span>
+    </span>
   );
 }

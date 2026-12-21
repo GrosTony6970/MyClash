@@ -132,6 +132,9 @@ export function FormatSection({
             </option>
           ))}
         </select>
+        <span className="mt-1 block text-xs text-muted">
+          {t(`organizer.swiss.configure.pairingHint.${draft.pairingMethod}`)}
+        </span>
         {frozenReason && <span className="mt-1 block text-xs text-warning">{frozenReason}</span>}
       </label>
     </section>

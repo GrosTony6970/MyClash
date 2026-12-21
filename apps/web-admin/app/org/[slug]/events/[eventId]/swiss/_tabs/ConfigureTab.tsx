@@ -243,7 +243,7 @@ export function ConfigureTab({
             </label>
           ))}
 
-          <div className="grid grid-cols-4 gap-2 pt-2">
+          <div className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-4">
             {(['win', 'draw', 'loss', 'bye'] as const).map((key) => (
               <label key={key} className="block text-xs">
                 <span className="font-medium text-foreground-secondary">
@@ -261,6 +261,9 @@ export function ConfigureTab({
                   }
                   className="mt-1 w-full rounded-md border border-border px-2 py-1.5 text-sm disabled:opacity-60"
                 />
+                <span className="mt-1 block text-muted">
+                  {t(`organizer.swiss.configure.pointsHint.${key}`)}
+                </span>
               </label>
             ))}
           </div>
