@@ -79,6 +79,7 @@ export const CHECK: PoolCrewCheck = {
   locked: false,
   started: false,
   sharesARole: false,
+  onePlace: [],
   uncheckedFighters: false,
   bouts: 2,
   places: [JEAN_DIRECTS, NO_TABLE, MARC_ASSESSES],

@@ -74,6 +74,13 @@ const personOf = ({ roster }: RosterGround, personId: string): CrewPerson => ({
   ...(shownOf(roster, personId) ?? {}),
 });
 
+/** A place by the roles it takes: "Déclarant or Assesseur". */
+export const placeWords = (roles: readonly string[], nameOf: ReadonlyMap<string, string>): string =>
+  roles
+    .map((id) => shownName(nameOf.get(id) ?? ''))
+    .filter((name) => name !== null)
+    .join(' or ');
+
 /** One place that changes, its bouts by their codes. */
 function placeOf(
   ground: RosterGround,
@@ -118,6 +125,13 @@ function refusalsOf(
           'Set its referees on the Referees page of MyClash.',
       },
     ];
+  }
+  if (check.onePlace.length > 0) {
+    // Written one after the other, the second would take the first one's referee off.
+    const nameOf = new Map(places.map(({ role }) => [role.id, role.name]));
+    return check.onePlace.map((roles) => ({
+      message: `One place of ${where} takes ${placeWords(roles, nameOf)}: give one of them.`,
+    }));
   }
   return check.places.flatMap(({ verdict, personId, unchanged }, index) => {
     // A place that is so already is not written: what the board says of it is the board's to show.

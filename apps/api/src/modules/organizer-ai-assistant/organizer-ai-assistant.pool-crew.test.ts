@@ -122,6 +122,7 @@ describe('the Apply of a draft of the referees of a Pool, before its claim', () 
       ),
     ],
     ['a bout of the Pool has started', { ...CHECK, started: true }],
+    ['two of its places are one now', { ...CHECK, onePlace: [['director', 'table']] }],
     ['a team of the Pool cannot be checked any more', { ...CHECK, uncheckedFighters: true }],
   ])('refuses when %s', async (_what, check) => {
     checkPoolCrew.mockResolvedValue(check);

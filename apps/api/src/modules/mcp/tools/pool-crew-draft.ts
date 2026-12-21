@@ -13,7 +13,11 @@ import { z } from 'zod';
 import { databaseFailed } from '../../../common/database-failed';
 import { fold } from '../../../common/fold';
 import { isOver } from '../../../common/live-status';
-import { crewAction, type CrewAsk } from '../../organizer-ai-assistant/pool-crew-action';
+import {
+  crewAction,
+  placeWords,
+  type CrewAsk,
+} from '../../organizer-ai-assistant/pool-crew-action';
 import { MAX_PLACES_PER_DRAFT } from '../../organizer-ai-assistant/pool-crew-draft';
 import {
   readRosterGround,
@@ -109,7 +113,7 @@ function roleNamed(roles: readonly RefereeSkill[], asked: string): RefereeSkill 
 /** The places as the board takes them, and everything wrong with how they are named. */
 function placesOf(
   ground: RosterGround,
-  roles: readonly RefereeSkill[],
+  { roles, slots }: { roles: readonly RefereeSkill[]; slots: readonly string[][] },
   { places }: DraftPoolCrewArgs,
   eventName: string,
 ): { asked: CrewAsk['places']; faults: string[] } {
@@ -131,7 +135,8 @@ function placesOf(
     if (person && !has) unskilled.push(`${personWords(person)} (${role.name})`);
     asked.push({ role, personId: person?.id ?? null });
   });
-  const names = roles.map(({ name }) => shownName(name)).filter(Boolean);
+  const nameOf = new Map(roles.map(({ id, name }) => [id, name]));
+  const whole = [...new Set(slots.map((slot) => placeWords(slot, nameOf)))].filter(Boolean);
   const rolesTwice = twiceIn(asked.map(({ role }) => role.name));
   const peopleTwice = twiceIn(people.flatMap((one) => (one ? [personWords(one)] : [])));
   return {
@@ -140,7 +145,7 @@ function placesOf(
       ...say(
         unknown,
         (all) =>
-          `No place for ${all} in the Pools of this Tournament. They have: ${names.join(', ')}.`,
+          `No place for ${all} in the Pools of this Tournament. They have: ${whole.join(', ')}.`,
       ),
       ...problems.map(({ kind, words }) => `${words} ${ADVICE[kind]}`),
       ...say(
@@ -191,12 +196,15 @@ export async function draftPoolCrew(
   if (isRefusal(pool)) return pool;
   const { refereeBoard, qualifications } = deps;
   const db = deps.supabase.service;
-  const [ground, { roles }] = await Promise.all([
+  const [ground, { roles, places }] = await Promise.all([
     readRosterGround(db, { qualifications }, event.id),
     refereeBoard.getPoolMatchRoleConfig(tournament.id),
   ]);
-  const named = roles.map(({ id, displayName }) => ({ id, name: displayName }));
-  const { asked, faults } = placesOf(ground, named, args, event.name);
+  const pools = {
+    roles: roles.map(({ id, displayName }) => ({ id, name: displayName })),
+    slots: places,
+  };
+  const { asked, faults } = placesOf(ground, pools, args, event.name);
   if (faults.length > 0) return { refusal: faults.join(' ') };
   const built = await crewAction({ db, owners: { refereeBoard }, eventId: event.id }, ground, {
     tournamentId: tournament.id,
@@ -233,7 +241,8 @@ export function registerPoolCrewDraft(
         "Draft the referees of ONE Pool of a Tournament. `event` is the Event's web address and " +
         "`tournament` the Tournament's (event_info); `pool` the Pool's name (find_matches). `places` is 1 " +
         'to 6 of `{ role, referee }`, each role and each person once: `role` the name of a place of its ' +
-        'Pools (event_referees gives the names), `referee` `{ name, club? }` of somebody on the referee ' +
+        'Pools (event_referees gives the names; a place that takes "Déclarant or Assesseur" is one ' +
+        'place: give one of its roles), `referee` `{ name, club? }` of somebody on the referee ' +
         'list who has that role, or null to leave the place with nobody. A place you do not name stays as ' +
         'it is. Tell the person, place by place, in the order given: who takes it (`referee`), who goes ' +
         'and from how many bouts (`leaving`); `own`, the bouts the referee is left out of because they ' +

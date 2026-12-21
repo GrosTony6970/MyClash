@@ -36,6 +36,7 @@ import { firstClash, type BoardDuty, type ClashPlan } from './next-clash';
 import {
   crewAfterWrite,
   placeChange,
+  rolesOfOnePlace,
   sharesARole,
   type PlaceAsked,
   type PlaceCheck,
@@ -952,12 +953,14 @@ export class AssignmentBoardService {
    * (arbitre_declarant / assesseur / table) and any custom skills
    * the event configured. We dedupe across slots, then look up
    * `referee_skills.name` for the human-readable column header.
-   * Roles preserve the slot order they appeared in.
+   * Roles preserve the slot order they appeared in. `places`: the same roles by the place that
+   * takes them, for a caller that must say which ones are one place.
    */
   async getPoolMatchRoleConfig(
     tournamentId: string,
-  ): Promise<{ roles: Array<{ id: string; displayName: string }> }> {
+  ): Promise<{ roles: Array<{ id: string; displayName: string }>; places: string[][] }> {
     const config = await this.staffing.getResolvedConfigForAssignmentBoard(tournamentId);
+    const places = config.pool.map((slot) => slot.allowedSkillIds);
 
     const orderedDistinct: string[] = [];
     const seen = new Set<string>();
@@ -969,7 +972,7 @@ export class AssignmentBoardService {
       }
     }
 
-    if (orderedDistinct.length === 0) return { roles: [] };
+    if (orderedDistinct.length === 0) return { roles: [], places };
 
     const { data: skills, error } = await this.supabase.service
       .from('referee_skills')
@@ -984,6 +987,7 @@ export class AssignmentBoardService {
     // A skill deleted since has no name: the page words it ("Role removed"), never the id.
     return {
       roles: orderedDistinct.map((id) => ({ id, displayName: nameById.get(id) ?? '' })),
+      places,
     };
   }
 
@@ -1157,6 +1161,10 @@ export class AssignmentBoardService {
       locked: context.locked,
       started: pool.matches.some((bout) => bout.status !== 'voided' && hasStarted(bout)),
       sharesARole: sharesARole(slotsOf(context, pool)),
+      onePlace: rolesOfOnePlace(
+        slotsOf(context, pool),
+        places.map(({ role }) => role),
+      ),
       uncheckedFighters: pool.uncheckedFighters === true,
       bouts: pool.matches.filter((bout) => bout.status !== 'voided').length,
       places: checks,

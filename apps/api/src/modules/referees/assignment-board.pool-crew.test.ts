@@ -58,6 +58,7 @@ describe('what setting the places of a Pool would do', () => {
       locked: false,
       started: false,
       sharesARole: false,
+      onePlace: [],
       uncheckedFighters: false,
       bouts: 4,
     });
@@ -171,6 +172,19 @@ describe('what setting the places of a Pool would do', () => {
     ],
   ])('says that the Pool is %s', async (_what, over, said) => {
     expect(await check([take('director', 'anna')], over)).toMatchObject(said);
+  });
+
+  it('says which of the roles asked are one place: the second would take the first off', async () => {
+    const slotConfigByTournament = staffing(['director', 'assessor'], ['table']);
+    const candidates = ['marc', 'anna'].map((name) => skilled(name, ['director', 'assessor']));
+    const over = { slotConfigByTournament, candidates };
+    const both = await check([take('assessor', 'anna'), take('director', 'marc')], over);
+    expect(both.onePlace).toEqual([['assessor', 'director']]);
+    // Paul has it, asked again as he is: it is still one place.
+    const cleared = await check([take('director', null), take('assessor', 'anna')], over);
+    expect(cleared.onePlace).toEqual([['director', 'assessor']]);
+    const apart = await check([take('director', 'marc'), take('table', null)], over);
+    expect(apart.onePlace).toEqual([]);
   });
 
   it('refuses a Pool that is not on the board, and somebody without the role', async () => {

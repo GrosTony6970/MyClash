@@ -124,7 +124,7 @@ export const qualifications = {
 export const dutiesOutsideDays = vi.fn();
 /** And what setting the referees of a Pool would do. */
 export const checkPoolCrew = vi.fn();
-/** The roles of a Tournament's Pools: the three the Event shows. */
+/** The roles of a Tournament's Pools: the three the Event shows, one place each. */
 export const getPoolMatchRoleConfig = vi.fn();
 
 export function resetReferees(): void {
@@ -139,5 +139,6 @@ export function resetReferees(): void {
   checkPoolCrew.mockReset();
   getPoolMatchRoleConfig.mockReset().mockResolvedValue({
     roles: SKILLS.filter((one) => !one.isHidden).map(({ id, name }) => ({ id, displayName: name })),
+    places: [['director'], ['assessor'], ['table']],
   });
 }

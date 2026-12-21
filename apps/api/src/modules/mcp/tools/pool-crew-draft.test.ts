@@ -69,6 +69,7 @@ const answers = (places: PlaceCheck[], over: Partial<PoolCrewCheck> = {}) =>
     locked: false,
     started: false,
     sharesARole: false,
+    onePlace: [],
     uncheckedFighters: false,
     bouts: 2,
     places,
@@ -297,6 +298,25 @@ describe('draft_pool_crew refuses, and saves nothing', () => {
   ])('%s', async (_what, over, words) => {
     answers([place('director', PAUL)], over);
     expect(await refused([PAUL_DIRECTS])).toContain(words);
+  });
+
+  it('two roles of one place, and the places it lists say which roles are one', async () => {
+    const roles = [
+      { id: 'director', displayName: 'Déclarant' },
+      { id: 'assessor', displayName: 'Assesseur' },
+      { id: 'gone', displayName: '' },
+    ];
+    const places = [['director', 'assessor'], ['gone']];
+    getPoolMatchRoleConfig.mockResolvedValue({ roles, places });
+    answers([place('assessor', null), place('director', PAUL)], {
+      onePlace: [['assessor', 'director']],
+    });
+    expect(await refused([{ role: 'Assesseur', referee: null }, PAUL_DIRECTS])).toBe(
+      'One place of Pool 2 takes Assesseur or Déclarant: give one of them.',
+    );
+    expect(await refused([{ role: 'Table', referee: null }])).toBe(
+      'No place for Table in the Pools of this Tournament. They have: Déclarant or Assesseur.',
+    );
   });
 
   it('what is so already', async () => {

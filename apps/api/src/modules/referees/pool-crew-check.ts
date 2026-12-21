@@ -44,6 +44,8 @@ export interface PoolCrewCheck {
   started: boolean;
   /** A role is in two of its places: which of the two is meant cannot be said. */
   sharesARole: boolean;
+  /** The roles asked that one place of it takes, two or more by place: only one of them can be set. */
+  onePlace: string[][];
   /** The Pool holds a team MyClash cannot fully check (ruling 1126). */
   uncheckedFighters: boolean;
   /** How many live bouts the Pool has. */
@@ -149,6 +151,15 @@ export function placeChange(
     unchanged: leaving.size === 0 && written.length > 0 && written.every(isThere),
   };
 }
+
+/** The roles asked that belong to one place, for each place that is asked twice or more. */
+export const rolesOfOnePlace = (
+  slots: readonly { allowedSkillIds: readonly string[] }[],
+  asked: readonly string[],
+): string[][] =>
+  slots
+    .map(({ allowedSkillIds }) => asked.filter((role) => allowedSkillIds.includes(role)))
+    .filter((roles) => roles.length > 1);
 
 /** Whether two places of a Pool accept one role. */
 export const sharesARole = (slots: readonly { allowedSkillIds: readonly string[] }[]): boolean => {

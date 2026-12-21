@@ -1118,7 +1118,11 @@ describe('AssignmentBoardService', () => {
         pool: [
           { index: 1, displayName: null, allowedSkillIds: ['arbitre_declarant'] },
           { index: 2, displayName: null, allowedSkillIds: ['arbitre_assesseur'] },
-          { index: 3, displayName: 'Custom', allowedSkillIds: ['custom_skill_1'] },
+          {
+            index: 3,
+            displayName: 'Custom',
+            allowedSkillIds: ['custom_skill_1', 'arbitre_assesseur'],
+          },
         ],
         bracket: [],
         finals: [],
@@ -1143,6 +1147,12 @@ describe('AssignmentBoardService', () => {
         { id: 'arbitre_declarant', displayName: 'Déclarant' },
         { id: 'arbitre_assesseur', displayName: 'Assesseur' },
         { id: 'custom_skill_1', displayName: 'Chronométreur' },
+      ]);
+      // And by the place that takes them.
+      expect(result.places).toEqual([
+        ['arbitre_declarant'],
+        ['arbitre_assesseur'],
+        ['custom_skill_1', 'arbitre_assesseur'],
       ]);
     });
 
