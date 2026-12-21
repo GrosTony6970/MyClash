@@ -122,7 +122,7 @@ async function readLices(db: SupabaseClient, eventId: string, ids: string[]) {
 const DRAFT_MATCH_SELECT = `id, match_number_label, phases(config_json,tournaments(weapon,name,event_id)),${ROUND_CODE_EMBEDS}`;
 
 /** A Match has no `event_id`: its Event is its phase's Tournament's, compared per row. */
-async function readMatches(db: SupabaseClient, eventId: string, ids: string[]) {
+export async function readMatches(db: SupabaseClient, eventId: string, ids: string[]) {
   const rows = await readByIds(ids, 'the read of matches', (chunk) =>
     db.from('matches').select(DRAFT_MATCH_SELECT).in('id', chunk),
   );

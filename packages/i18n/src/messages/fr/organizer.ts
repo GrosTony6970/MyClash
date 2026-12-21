@@ -2138,6 +2138,9 @@ export const organizer = {
       referees: '{count} personnes modifiées dans la liste des arbitres.',
       refereesNotSaved:
         'Non enregistré, ou seulement en partie. Vérifiez sur la page Arbitres, puis redemandez dans un nouveau brouillon : {names}',
+      crewSet: 'Arbitres désignés : {places}',
+      crewNotSet:
+        'Non désigné, car un arbitre ou un assaut a changé entre-temps. Redemandez dans un nouveau brouillon : {places}',
       noPlace: "Il n'y avait plus de place pour : {names}",
       notSaved: "Échec de l'enregistrement, à redemander dans un nouveau brouillon : {names}",
       withoutProfile: 'Ajout sans profil de combattant : {names}',
@@ -2376,6 +2379,21 @@ export const organizer = {
       refereeOffDuties: '{name} quitte la liste des arbitres, avec {count} affectations',
       refereeMarked: 'Le profil MyClash de chaque personne ajoutée est marqué comme arbitre',
       refereeAsAsked: 'Déjà dans la liste des arbitres, comme demandé : {names}',
+      crew: 'Désigner les arbitres de {pool} dans {tournament} :',
+      crewPlace: '{role} : {referee}',
+      crewNobody: 'personne',
+      crewRoleNoName: 'un rôle dont le nom ne peut pas être affiché',
+      crewBoutNoName: 'un assaut dont le code ne peut pas être affiché',
+      crewLeaving: '{role} : qui part : {names}',
+      crewLeavingBoutsOne: '{name} (1 assaut)',
+      crewLeavingBouts: '{name} ({count} assauts)',
+      crewOwn: '{role} : {referee} combat dans {bout}, qui reste à {names}',
+      crewOwnNobody: '{role} : {referee} combat dans {bout}, qui n’a personne dans ce rôle',
+      crewNobodyOn: '{role} : plus personne sur {bouts}',
+      crewNobodyEvery: '{role} : plus personne sur aucun assaut de cette poule',
+      crewWarning:
+        '{role} : à confirmer pour {referee} : {reason}. Appliquer ce brouillon le confirme.',
+      crewAsAsked: 'Déjà ainsi : {places}',
       prepareRound: 'Préparer le tour {round} de {tournament} : {entrants}, en {pools}',
       prepareRoundAgain:
         "Préparer à nouveau le tour {round} de {tournament} : {entrants}, en {pools} (aujourd'hui : {before})",

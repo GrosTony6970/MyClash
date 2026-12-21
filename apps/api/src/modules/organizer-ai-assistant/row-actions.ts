@@ -12,7 +12,7 @@
  * Every check of these kinds lives in its kind's entry of `ROW_KINDS`, one file per kind family
  * (`lice-actions.ts`, `lice-delete-action.ts`, `venue-link-action.ts`, the Tournament kinds,
  * `people-add-action.ts`, `registrations-add-action.ts`, `registrations-remove-action.ts`,
- * `pool-round-prepare-action.ts`, `pool-round-draw-action.ts`, `referee-roster-action.ts`). The draft
+ * `pool-round-prepare-action.ts`, `pool-round-draw-action.ts`, `referee-roster-action.ts`, `pool-crew-action.ts`). The draft
  * engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has
  * none, `assertActionsEditable`); it asks `misfit` before Apply's claim and again after it, just before
  * Apply's write. The MCP tools build their actions and ask their refusals of the same files. A kind with
@@ -41,6 +41,7 @@ import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-act
 import { CREATE_LICES, RENAME_LICE } from './lice-actions';
 import { DELETE_LICE } from './lice-delete-action';
 import { ADD_PEOPLE } from './people-add-action';
+import { SET_POOL_CREW } from './pool-crew-action';
 import { DRAW_POOL_ROUND } from './pool-round-draw-action';
 import { PREPARE_POOL_ROUND } from './pool-round-prepare-action';
 import { UPDATE_REFEREES } from './referee-roster-action';
@@ -134,6 +135,7 @@ const ROW_KINDS: Partial<Record<RowActionKind, RowKind>> = {
   prepare_pool_round: PREPARE_POOL_ROUND,
   draw_pool_round: DRAW_POOL_ROUND,
   update_referees: UPDATE_REFEREES,
+  set_pool_crew: SET_POOL_CREW,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */

@@ -7,7 +7,9 @@ import {
 } from '../../../common/testing/supabase-chain';
 import { moveKeepsRules } from '../../events/ruleset-move-config';
 import {
+  checkPoolCrew,
   dutiesOutsideDays,
+  getPoolMatchRoleConfig,
   qualifications,
   resetReferees,
 } from '../../organizer-ai-assistant/referee-drafts.fixtures';
@@ -355,7 +357,7 @@ export function harness(confirmKey: Buffer | null = key) {
     assignments: { forceDeleteRegistration },
     boutWrites: { checkPrepareRound, checkDrawRound },
     qualifications,
-    refereeBoard: { dutiesOutsideDays },
+    refereeBoard: { dutiesOutsideDays, checkPoolCrew, getPoolMatchRoleConfig },
     events: eventsDouble,
     confirmKey,
   } as never;

@@ -89,7 +89,16 @@ const refereeDraft = (id: string, target: Record<string, unknown>) => ({
   events: { organization_id: 'org-1' },
 });
 
+/** Claude's draft of the referees of a Pool (slice S8). */
+const crewDraft = (id: string, poolId: string) => ({
+  ...refereeDraft(id, {}),
+  draft_type: 'pool_crew',
+  proposed_actions_json: [{ kind: 'set_pool_crew', poolId }],
+});
+
 const DRAFTS = [
+  crewDraft('d-unchecked-crew', UNCHECKED_POOL),
+  crewDraft('d-checked-crew', CHECKED_POOL),
   refereeDraft('d-unchecked-pool', { poolId: UNCHECKED_POOL }),
   refereeDraft('d-checked-pool', { poolId: CHECKED_POOL }),
   refereeDraft('d-solo-pool', { poolId: SOLO_POOL }),
@@ -143,6 +152,8 @@ describe('the referee drafts of the AI assistant', () => {
     const drafts = (await service().listDrafts(EVENT, 'user-1')) as Array<Record<string, unknown>>;
 
     expect(flagOf(drafts, 'd-unchecked-pool')?.['uncheckedFighters']).toBe(true);
+    expect(flagOf(drafts, 'd-unchecked-crew')?.['uncheckedFighters']).toBe(true);
+    expect(flagOf(drafts, 'd-checked-crew')).not.toHaveProperty('uncheckedFighters');
     expect(flagOf(drafts, 'd-unchecked-bout')?.['uncheckedFighters']).toBe(true);
     // A team Pool or bout whose teams are all named and linked: no notice.
     for (const id of ['d-checked-pool', 'd-checked-bout', 'd-solo-pool', 'd-solo-bout']) {

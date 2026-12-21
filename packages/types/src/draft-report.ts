@@ -19,6 +19,17 @@ export interface DraftReport {
   unmatchable?: ReportedPerson[];
   /** The clubs the Apply made, for an organiser to review. */
   newClubs?: string[];
+  /**
+   * A draft of a Pool's referees (slice S8), whose lists above are empty: the places as they stand. When
+   * one could not be set, neither were those after it.
+   */
+  crew?: { set: ReportedPlace[]; notSet: ReportedPlace[] };
+}
+
+/** One place of a Pool by its role, and who was to take it; null: nobody. A name is absent when it cannot be shown. */
+export interface ReportedPlace {
+  role?: string | undefined;
+  referee: { name?: string | undefined; club?: string | null | undefined } | null;
 }
 
 /**

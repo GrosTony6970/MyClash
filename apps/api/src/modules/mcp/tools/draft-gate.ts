@@ -23,7 +23,7 @@ import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { appName } from './connector-app-name';
 import { isRefusal, type McpRefusal } from './mcp-answer';
 import { noEventRefusal, readableEventBySlug, type McpEvent } from './readable-event';
-import { maintenanceRefusal } from './referee-write-gate';
+import { maintenanceRefusal, uncheckedFightersWords } from './referee-write-gate';
 import { sealConfirmation } from './write-confirmation';
 
 /** The Event a draft is made at, and its organisation's id for checks. */
@@ -45,6 +45,11 @@ export interface DraftAnswer {
    * could not check them. Absent for a Tournament with no team rule (Call 44). It blocks nothing.
    */
   teamsBreakingRules?: string[] | null;
+  /**
+   * A draft that puts a referee on a Pool with a team MyClash cannot fully check (ruling 1126; ADR-016):
+   * the referee screens' notice, in words. It blocks nothing. Absent on any other draft.
+   */
+  notice?: string;
   /**
    * What Claude tells the person beside the draft: what a Pools draft of a format of several pool rounds
    * leaves to the organiser, or what MyClash does with the referees after a draw of a later round.
@@ -84,6 +89,11 @@ export const DRAFT_NEXT = `${DRAFT_ASK} A new draft of the same kind replaces th
 export const TOURNAMENT_DRAFT_NEXT =
   `${DRAFT_ASK} A new draft of the same kind for the same Tournament replaces this one; one for ` +
   `another Tournament does not.${FOR_ADMINS}`;
+
+/** The notice of a draft whose Pool holds a team MyClash cannot fully check: a person's is a swap's. */
+const UNCHECKED_NOTICE =
+  `${uncheckedFightersWords()}. If a referee fights for one of them, MyClash cannot see it. This notice ` +
+  'blocks nothing.';
 
 /** The Event's organisation, for the admin bar. */
 async function eventOrganisation(deps: McpToolDeps, eventId: string): Promise<string> {
@@ -179,5 +189,6 @@ export async function saveDraft(
     ...(draft.teamsBreakingRules === undefined
       ? {}
       : { teamsBreakingRules: draft.teamsBreakingRules }),
+    ...(draft.uncheckedFighters ? { notice: UNCHECKED_NOTICE } : {}),
   };
 }

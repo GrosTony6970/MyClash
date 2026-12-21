@@ -35,6 +35,35 @@ export interface ReadableRefereeChange extends ReadablePerson {
   };
 }
 
+/** One place of a Pool by its role, and who takes it, as Claude's draft stored it (slice S8). */
+export interface ReadableCrewPlace {
+  role?: string | undefined;
+  /** Null: the place is cleared. */
+  referee: ReadablePerson | null;
+  /** Who goes from the place, and from how many bouts of the Pool. */
+  leaving: Array<ReadablePerson & { bouts: number }>;
+  /** The bouts the referee fights, by code: they are left out, and whoever has the place there keeps it. */
+  own: Array<{ bout?: string | undefined; keeps: ReadablePerson[] }>;
+  /** The bouts where nobody holds the place once this is applied, by code, or every one of the Pool. */
+  nobodyOn: string[] | 'every bout';
+  /**
+   * Why the referee checker asks for a confirmation (ADR-016): its code and what it is against, and the
+   * same in English `words`. The yes goes over these, and no other.
+   */
+  warnings: Array<{ code: string; label: string; words: string }>;
+}
+
+/** Claude's draft of the referees of one Pool, as the draft stored it. */
+export interface ReadablePoolCrewDraft {
+  kind: 'set_pool_crew';
+  tournament?: string | undefined;
+  pool?: string | undefined;
+  /** In the order they are written. */
+  places: ReadableCrewPlace[];
+  /** Asked, and so already: nothing is written for them. */
+  unchanged: Array<Pick<ReadableCrewPlace, 'role' | 'referee'>>;
+}
+
 /** Claude's draft of the Event's referee list, as the draft stored it. */
 export interface ReadableRosterDraft {
   kind: 'update_referees';

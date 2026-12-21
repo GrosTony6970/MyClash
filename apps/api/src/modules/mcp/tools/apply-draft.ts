@@ -82,7 +82,9 @@ const OUR_CONFLICTS = new Set([
  * whose round before is open again, whose later round is drawn, or over a bout that started. None says
  * that nothing was changed: a draw may have prepared the round before it refused. A referee list draft
  * (`referee-roster-action.ts`) with somebody to take off who cannot leave the list: they have refereed, or
- * the referees are locked; before the claim only, for after it one person's refusal is in the report.
+ * the referees are locked; before the claim only, for after it one person's refusal is in the report. A
+ * draft of a Pool's referees (`pool-crew-action.ts`): the referees locked since, or a bout or a referee of
+ * the Pool that moved under its first write, which wrote nothing.
  */
 const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
@@ -114,6 +116,7 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['prepare_pool_round', new Set(['round_already_drawn', 'round_changed_meanwhile'])],
   ['draw_pool_round', new Set(Object.keys(ROUND_REFUSALS))],
   ['update_referees', new Set(['referee_has_refereed', 'referee_board_locked'])],
+  ['set_pool_crew', new Set(['referee_board_locked', 'referee_pool_changed'])],
 ]);
 
 /**
@@ -282,7 +285,7 @@ export async function rejectDraft(
 
 /** How `apply_draft` tells Claude to read the `report` of a draft of a list of people. */
 const REPORT_NEXT =
-  'A draft of people added, registered or taken out, or of the referee list, answers a `report`: tell ' +
+  'A draft of people added, registered or taken out, of the referee list or of the referees of a Pool, answers a `report`: tell ' +
   'the person how many were ' +
   '(`done`), and by name who was skipped and why, who was not saved, who found no place left ' +
   '(`noPlace`), who will not be recognised at another Event (`unmatchable`: no club, HEMA Ratings ' +
@@ -291,7 +294,9 @@ const REPORT_NEXT =
   'clubs. For people taken out, `notSaved` means not taken out by this draft, and a bout of theirs ' +
   'may be deleted already: check it in MyClash. For the referee list, `done` counts the people put on ' +
   'it, changed or taken off, `already_as_asked` means that nothing was to change for them, and ' +
-  '`notSaved` that their change was not saved, or only in part: they look at the Referees page. ' +
+  '`notSaved` that their change was not saved, or only in part: they look at the Referees page. For the ' +
+  'referees of a Pool, `report.crew` has the places: `set` ones stand, `notSet` ones do not. Name ' +
+  'both, and offer a new draft for the ones that do not. ' +
   'Somebody given with a `club` (null: no club) ' +
   'shares their name with another person of the Event: say the club.';
 

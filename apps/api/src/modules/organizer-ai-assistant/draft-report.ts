@@ -13,7 +13,7 @@ import type {
 import { shownName, type ShownPerson } from '../persons/person-by-name';
 
 /**
- * The kinds that write a list of people one by one and skip or miss some of them (ruling 1061.6).
+ * The kinds that write a list of people, or of places, one by one and may miss some of them (ruling 1061.6).
  * Their `apply` answers a `DraftReport`; the result of any other kind stays unread.
  */
 const REPORTING_KINDS: ReadonlySet<unknown> = new Set([
@@ -21,6 +21,7 @@ const REPORTING_KINDS: ReadonlySet<unknown> = new Set([
   'register',
   'unregister',
   'update_referees',
+  'set_pool_crew',
 ]);
 
 type Action = Record<string, unknown>;

@@ -46,13 +46,24 @@ describe('apply_draft of the referees refuses', () => {
   it.each([
     ['update_referees', 'referee_has_refereed'],
     ['update_referees', 'referee_board_locked'],
+    ['set_pool_crew', 'referee_board_locked'],
   ])('a draft of %s with %s, in its words', async (kind, code) => {
     expect(await said(kind, code, false)).toBe(`Refused: ${code}.`);
   });
 
+  // After the claim too: the first place refused, so nothing was written.
+  it.each(['referee_board_locked', 'referee_pool_changed'])(
+    'a Pool whose first place its owner refuses with %s, in its words',
+    async (code) => {
+      expect(await said('set_pool_crew', code, true)).toBe(`Refused: ${code}.`);
+    },
+  );
+
   it.each([
     ['register', 'referee_has_refereed'],
     ['generate_pools', 'referee_board_locked'],
+    ['set_pool_crew', 'referee_has_refereed'],
+    ['update_referees', 'referee_pool_changed'],
   ])('a draft of %s whose owner says %s, never in those words', async (kind, code) => {
     expect(await said(kind, code, false)).toBe(GENERIC);
   });

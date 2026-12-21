@@ -37,10 +37,13 @@ interface KindRow {
   blue_team_id?: string | null;
 }
 
-/** The Pool and bout ids the `assign_referee` actions of `actions` name. */
+/** The kinds that put a referee on a Pool or on a bout: the in-app draft, and Claude's (slice S8). */
+const REFEREE_KINDS: ReadonlySet<unknown> = new Set(['assign_referee', 'set_pool_crew']);
+
+/** The Pool and bout ids the referee actions of `actions` name. */
 function targetsOf(actions: ReadonlyArray<Record<string, unknown>>, key: 'poolId' | 'matchId') {
   return actions
-    .filter((action) => action['kind'] === 'assign_referee')
+    .filter((action) => REFEREE_KINDS.has(action['kind']))
     .map((action) => action[key])
     .filter((id): id is string => typeof id === 'string' && ROW_ID.test(id));
 }

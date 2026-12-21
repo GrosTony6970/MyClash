@@ -33,6 +33,14 @@ import {
   type AutoAssignPlan,
 } from './auto-assign-changes';
 import { firstClash, type BoardDuty, type ClashPlan } from './next-clash';
+import {
+  crewAfterWrite,
+  placeChange,
+  sharesARole,
+  type PlaceAsked,
+  type PlaceCheck,
+  type PoolCrewCheck,
+} from './pool-crew-check';
 import { priorAssignmentsFromRows } from './prior-assignments';
 import {
   availabilityOf,
@@ -73,6 +81,7 @@ import { instructorBusy } from './instructor-busy';
 import {
   crewBouts,
   everyBoutStarted,
+  hasStarted,
   holdsWholeUnit,
   isOnVoidedBout,
   progressOf,
@@ -486,6 +495,11 @@ export interface PoolRoleWrite {
   only?: ReadonlySet<string>;
   /** The duties read on the unit: one that came since refuses the write (`p_seen_row_ids`, 0336). */
   seenRowIds?: readonly string[];
+  /**
+   * The write is about the place that accepts `role`, not the role alone: whoever holds it in another role
+   * it accepts leaves too. As `checkPoolCrew` asked it.
+   */
+  wholePlace?: true;
 }
 
 /** The bouts of the Pool a write left as they were (`crew-bouts.ts`). */
@@ -1107,7 +1121,46 @@ export class AssignmentBoardService {
     if (context.locked) throw refereeBoardLocked();
     const pool = realPool(context, write.poolId);
     if (!pool) throw new NotFoundException(`Pool ${write.poolId} not found for event ${eventId}`);
-    return this.writeCrew(context, pool, write);
+    const place = write.wholePlace ? wholePlace(context, pool, write.role) : {};
+    return this.writeCrew(context, pool, { ...write, ...place });
+  }
+
+  /**
+   * What setting these places of one Pool would do, with no write (`pool-crew-check.ts`): each is judged
+   * and compared on the Pool as the ones before it leave it, as `setPoolRole` writes them one after the
+   * other. Whoever is not on the referee list, or has not the role, is `judgeWrite`'s 400.
+   */
+  async checkPoolCrew(
+    eventId: string,
+    poolId: string,
+    places: readonly PlaceAsked[],
+  ): Promise<PoolCrewCheck> {
+    let context = await this.loadContext(eventId);
+    const pool = realPool(context, poolId);
+    if (!pool) throw new NotFoundException(`Pool ${poolId} not found for event ${eventId}`);
+    const checks: PlaceCheck[] = [];
+    for (const { role, personId } of places) {
+      const roles = rolesOfPlace(context, pool, role);
+      const bouts = crewBouts(pool, personId === null ? new Set() : fightsOf(context, personId));
+      const verdict =
+        personId === null ? null : this.judgeUnit(context, pool, { personId, role }).verdict;
+      const duties = dutiesOn(context, pool);
+      checks.push({ ...placeChange(pool, duties, { role, personId }, roles, bouts), verdict });
+      const next = crewAfterWrite(pool, duties, { role, personId }, roles, bouts);
+      const elsewhere = context.assignments.filter((row) => context.unitOf(row)?.id !== pool.id);
+      context = withAssignments(context, [
+        ...elsewhere,
+        ...next.map((row) => ({ conflicts_jsonb: null, ...row })),
+      ]);
+    }
+    return {
+      locked: context.locked,
+      started: pool.matches.some((bout) => bout.status !== 'voided' && hasStarted(bout)),
+      sharesARole: sharesARole(slotsOf(context, pool)),
+      uncheckedFighters: pool.uncheckedFighters === true,
+      bouts: pool.matches.filter((bout) => bout.status !== 'voided').length,
+      places: checks,
+    };
   }
 
   /**
@@ -2178,15 +2231,7 @@ export class AssignmentBoardService {
    * them, a re-run would find each referee on top of their own last proposal.
    */
   private keptCommitments(context: BoardContext): RefereeCommitment[] {
-    return buildCommitments({
-      units: context.pools,
-      clock: context.clock,
-      personIdByRegistration: context.personIdByRegistration,
-      personIdsByTeam: context.personIdsByTeam,
-      assignments: this.keptRows(context),
-      sessions: context.sessions,
-      poolBars: context.poolBars,
-    });
+    return withAssignments(context, this.keptRows(context)).commitments;
   }
 
   /**
@@ -2535,6 +2580,51 @@ function seatRefusal(
 ): PickerReason | null {
   if (!skill) return { code: 'missing_qualification', label: '' };
   return heldElsewhere(others, personId, skill, bouts) ? { code: 'other_place', label: '' } : null;
+}
+
+/** The board with other duties, as if they were stored: nothing is written. */
+function withAssignments(
+  context: BoardContext,
+  assignments: BoardContext['assignments'],
+): BoardContext {
+  const commitments = buildCommitments({
+    units: context.pools,
+    clock: context.clock,
+    personIdByRegistration: context.personIdByRegistration,
+    personIdsByTeam: context.personIdsByTeam,
+    assignments,
+    sessions: context.sessions,
+    poolBars: context.poolBars,
+  });
+  return { ...context, assignments, commitments, commitmentsByPerson: byPerson(commitments) };
+}
+
+/** Every role the place that accepts `role` accepts, that one first. */
+function rolesOfPlace(context: BoardContext, unit: AssignmentBoardPool, role: string): string[] {
+  const place = slotsOf(context, unit).find((slot) => slot.allowedSkillIds.includes(role));
+  return [role, ...(place?.allowedSkillIds ?? []).filter((id) => id !== role)];
+}
+
+/**
+ * What a write of a whole place replaces: whoever holds it, in any role it accepts. A duty that comes in
+ * one of them between this read and the write refuses it.
+ */
+function wholePlace(
+  context: BoardContext,
+  unit: AssignmentBoardPool,
+  role: string,
+): Pick<PoolRoleWrite, 'replaces' | 'otherRoles' | 'seenRowIds'> {
+  const roles = rolesOfPlace(context, unit, role);
+  const duties = dutiesOn(context, unit);
+  const seenRowIds = duties.map((duty) => duty.id);
+  // One role: every holder of it goes, named or not, and a whole Pool stays one row.
+  if (roles.length === 1) return { seenRowIds };
+  const holders = duties.filter((duty) => duty.role !== null && roles.includes(duty.role));
+  return {
+    replaces: [...new Set(holders.map((duty) => duty.person_id))],
+    otherRoles: roles.slice(1),
+    seenRowIds,
+  };
 }
 
 /** What an Assign on a whole place writes: whom it replaces, and the other roles they leave there. */

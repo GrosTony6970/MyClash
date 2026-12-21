@@ -57,6 +57,43 @@ describe('draft_referee_roster over HTTP', () => {
   });
 });
 
+describe('draft_pool_crew over HTTP', () => {
+  const TABLE = { role: 'Table', referee: PAUL };
+  it.each<[string, object[], string]>([
+    ['no place', [], 'places'],
+    ['seven places', Array(7).fill(TABLE) as object[], 'At most 6 places in one draft.'],
+    // Nobody is said, never understood: a place left out of the words would be cleared.
+    ['a place that says no referee', [{ role: 'Table' }], 'referee'],
+  ])('refuses %s, before the tool runs', async (_, places, words) => {
+    const res = await rpc('tools/call', {
+      name: 'draft_pool_crew',
+      arguments: { event: 'fal-2026', tournament: 'longsword-open', pool: 'Pool 2', places },
+    });
+    const body = (await res.json()) as ToolResultBody;
+    expect(body.result.isError).toBe(true);
+    expect(body.result.content[0].text).toContain(words);
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('lists its arguments, and says what to tell the person', async () => {
+    const { inputSchema, description } = await tool('draft_pool_crew');
+    const all = ['event', 'places', 'pool', 'tournament'];
+    expect(Object.keys(inputSchema.properties ?? {}).sort()).toEqual(all);
+    expect(inputSchema.required?.sort()).toEqual(all);
+    for (const words of [
+      'from how many bouts (`leaving`)',
+      'who keeps the place on each (`keeps`; empty: nobody)',
+      '`nobodyOn`',
+      'their yes goes over exactly those',
+      'it blocks nothing',
+      'One Pool at a time: draft the next one after their yes.',
+      'one for another Tournament does not',
+    ]) {
+      expect(description).toContain(words);
+    }
+  });
+});
+
 describe('event_referees over HTTP', () => {
   it('takes the Event alone, and says that it gives no rating', async () => {
     const { inputSchema, description } = await tool('event_referees');

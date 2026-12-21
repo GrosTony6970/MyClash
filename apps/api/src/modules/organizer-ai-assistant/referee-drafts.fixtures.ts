@@ -122,6 +122,10 @@ export const qualifications = {
 };
 /** The referee board, asked how many assignments new days leave outside: none, unless a test says so. */
 export const dutiesOutsideDays = vi.fn();
+/** And what setting the referees of a Pool would do. */
+export const checkPoolCrew = vi.fn();
+/** The roles of a Tournament's Pools: the three the Event shows. */
+export const getPoolMatchRoleConfig = vi.fn();
 
 export function resetReferees(): void {
   for (const call of Object.values(qualifications)) call.mockReset().mockResolvedValue(undefined);
@@ -132,4 +136,8 @@ export function resetReferees(): void {
     duties: duties[id] ?? 0,
   }));
   dutiesOutsideDays.mockReset().mockResolvedValue(new Map());
+  checkPoolCrew.mockReset();
+  getPoolMatchRoleConfig.mockReset().mockResolvedValue({
+    roles: SKILLS.filter((one) => !one.isHidden).map(({ id, name }) => ({ id, displayName: name })),
+  });
 }

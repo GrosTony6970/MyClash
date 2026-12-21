@@ -6,6 +6,7 @@ import { readableEventSettings, readableEventStatus } from './event-actions';
 import { readableCreateLices, readableRenameLice } from './lice-actions';
 import { readableDeleteLice } from './lice-delete-action';
 import { readableAddPeople } from './people-add-action';
+import { readableCrew } from './pool-crew-draft';
 import { readableDrawRound } from './pool-round-draw-action';
 import { readablePrepareRound } from './pool-round-prepare-action';
 import { isAction, readNames, type DraftTournament, type Names } from './readable-draft-reads';
@@ -126,6 +127,7 @@ const NAMERS: Record<string, (a: Action, n: Names, source: DraftSource) => Reada
   draw_pool_round: readableDrawRound,
   // Claude's referee kinds (slice S8): the names the action stored, never a rating.
   update_referees: readableRoster,
+  set_pool_crew: readableCrew,
 };
 
 function nameAction(action: unknown, names: Names, source: DraftSource): ReadableDraftAction {

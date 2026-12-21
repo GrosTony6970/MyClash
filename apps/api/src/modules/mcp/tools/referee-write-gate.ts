@@ -248,6 +248,10 @@ export interface SwapVerdict {
   uncheckedFighters: boolean;
 }
 
+/** What the referee screens say of a team MyClash cannot fully check, in English. */
+export const uncheckedFightersWords = (): string =>
+  english('organizer.refereesPage.uncheckedFighters');
+
 /**
  * The cannot-check notice of a swap (ruling 1126; ADR-016): the referee screens' notice, said to
  * the model. It blocks nothing, and it is not a warning to confirm: apply never refuses on it.
@@ -255,7 +259,7 @@ export interface SwapVerdict {
 export function uncheckedFightersNotice(match: WriteMatch, person: WritePerson): string {
   const where = match.poolNumber === null ? `on ${match.code}` : `in Pool ${match.poolNumber}`;
   return (
-    `${english('organizer.refereesPage.uncheckedFighters')} (teams ${where}). If ` +
+    `${uncheckedFightersWords()} (teams ${where}). If ` +
     `${person.displayName} fights for one of them, MyClash cannot see it. This notice blocks ` +
     'nothing.'
   );

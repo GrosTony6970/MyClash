@@ -1,10 +1,16 @@
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { DraftReport, ReadableDraftAction, ReadableRosterDraft } from '@myclash/types';
+import type {
+  DraftReport,
+  ReadableDraftAction,
+  ReadablePoolCrewDraft,
+  ReadableRosterDraft,
+} from '@myclash/types';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import { DraftActionsView } from './DraftActionsView';
 import { PeopleReportLines } from './PeopleDraftLines';
+import { CrewReportLines } from './RefereeDraftLines';
 
 /**
  * Claude's drafts of the Event's referees (slice S8, ruling 1063), in the organiser's language: person by
@@ -94,6 +100,105 @@ describe('the words of a referee list draft', () => {
       "Change 1 person on the Event's referee list:",
       'Paul Petit gets the roles: Table',
     ]);
+  });
+});
+
+const CREW: ReadablePoolCrewDraft = {
+  kind: 'set_pool_crew',
+  tournament: 'Longsword Open',
+  pool: 'Pool 3',
+  places: [
+    {
+      role: 'Déclarant',
+      referee: { name: 'Jean Martin', club: 'Lyon AMHE' },
+      leaving: [
+        { name: 'Paul Petit', bouts: 7 },
+        { name: 'Léo Blanc', bouts: 1 },
+      ],
+      own: [
+        { bout: 'LSW-P3-M01', keeps: [{ name: 'Paul Petit' }] },
+        { bout: 'LSW-P3-M02', keeps: [] },
+      ],
+      nobodyOn: ['LSW-P3-M02', 'LSW-P3-M04'],
+      warnings: [{ code: 'rest', label: 'Sabre · Pool 1', words: 'no rest since another duty' }],
+    },
+    {
+      role: 'Table',
+      referee: null,
+      leaving: [{ name: 'Marc Roux', bouts: 0 }],
+      own: [],
+      nobodyOn: 'every bout',
+      warnings: [],
+    },
+  ],
+  unchanged: [{ role: 'Assesseur', referee: { name: 'Anna Costa' } }],
+};
+
+describe('the words of a draft of the referees of a Pool', () => {
+  it('in EN', () => {
+    expect(draft('en', CREW)).toEqual([
+      'Set the referees of Pool 3 in Longsword Open:',
+      'Déclarant: Jean Martin (Lyon AMHE)',
+      'Déclarant: who goes: Paul Petit (7 bouts), Léo Blanc (1 bout)',
+      'Déclarant: Jean Martin (Lyon AMHE) fights in LSW-P3-M01, which stays with Paul Petit',
+      'Déclarant: Jean Martin (Lyon AMHE) fights in LSW-P3-M02, which has nobody in this role',
+      'Déclarant: nobody is left on LSW-P3-M04',
+      'Déclarant: to confirm for Jean Martin (Lyon AMHE): no rest since another duty (Sabre · Pool 1). Applying this draft confirms it.',
+      'Table: nobody',
+      'Table: who goes: Marc Roux',
+      'Table: nobody is left on any bout of this Pool',
+      'So already: Assesseur: Anna Costa',
+    ]);
+  });
+
+  it('in FR', () => {
+    expect(draft('fr', CREW)).toEqual([
+      'Désigner les arbitres de Pool 3 dans Longsword Open :',
+      'Déclarant : Jean Martin (Lyon AMHE)',
+      'Déclarant : qui part : Paul Petit (7 assauts), Léo Blanc (1 assaut)',
+      'Déclarant : Jean Martin (Lyon AMHE) combat dans LSW-P3-M01, qui reste à Paul Petit',
+      'Déclarant : Jean Martin (Lyon AMHE) combat dans LSW-P3-M02, qui n’a personne dans ce rôle',
+      'Déclarant : plus personne sur LSW-P3-M04',
+      'Déclarant : à confirmer pour Jean Martin (Lyon AMHE) : sans repos depuis un autre arbitrage (Sabre · Pool 1). Appliquer ce brouillon le confirme.',
+      'Table : personne',
+      'Table : qui part : Marc Roux',
+      'Table : plus personne sur aucun assaut de cette poule',
+      'Déjà ainsi : Assesseur : Anna Costa',
+    ]);
+  });
+
+  it('a name that cannot be shown is said to be hidden', () => {
+    const hidden: ReadablePoolCrewDraft = {
+      kind: 'set_pool_crew',
+      places: [{ ...CREW.places[1]!, leaving: [{ bouts: 2 }], nobodyOn: [] }],
+      unchanged: [],
+    };
+    expect(draft('en', hidden)).toEqual([
+      'Set the referees of a Pool whose name cannot be shown in a Tournament whose name cannot be shown:',
+      'Table: nobody',
+      'Table: who goes: a person whose name cannot be shown (2 bouts)',
+    ]);
+  });
+});
+
+describe('the report of an applied draft of the referees of a Pool', () => {
+  const crew = {
+    set: [{ role: 'Déclarant', referee: { name: 'Jean Martin', club: 'Lyon AMHE' } }],
+    notSet: [{ role: 'Table', referee: null }],
+  };
+  const report = (locale: Locale, did: typeof crew) =>
+    linesOf(locale, <CrewReportLines crew={did} />);
+
+  it('says which places stand, and which do not', () => {
+    expect(report('en', crew)).toEqual([
+      'Referees set: Déclarant: Jean Martin (Lyon AMHE)',
+      'Not set, because a referee or a bout changed meanwhile. Ask for them again in a new draft: Table: nobody',
+    ]);
+    expect(report('fr', crew)).toEqual([
+      'Arbitres désignés : Déclarant : Jean Martin (Lyon AMHE)',
+      'Non désigné, car un arbitre ou un assaut a changé entre-temps. Redemandez dans un nouveau brouillon : Table : personne',
+    ]);
+    expect(report('en', { ...crew, notSet: [] })).toHaveLength(1);
   });
 });
 

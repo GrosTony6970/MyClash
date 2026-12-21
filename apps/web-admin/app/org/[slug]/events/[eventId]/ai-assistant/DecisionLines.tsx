@@ -3,6 +3,7 @@
 import type { DraftReport } from '@myclash/types';
 import type { DraftType } from '@/components/ai/assistant-draft';
 import { PeopleReportLines } from '@/components/ai/PeopleDraftLines';
+import { CrewReportLines } from '@/components/ai/RefereeDraftLines';
 
 interface Props {
   message: string | null;
@@ -22,7 +23,11 @@ export function DecisionLines({ message, report, type, error }: Props) {
           {message}
         </p>
       )}
-      {report && <PeopleReportLines report={report} type={type} />}
+      {report?.crew ? (
+        <CrewReportLines crew={report.crew} />
+      ) : (
+        report && <PeopleReportLines report={report} type={type} />
+      )}
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
