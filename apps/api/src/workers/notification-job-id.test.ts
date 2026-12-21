@@ -21,6 +21,7 @@ import {
   buildFollowWorkshopJobId,
 } from './follow-notification-scheduler.worker';
 import { buildNotificationJobId, type NotificationKind } from './notification-scheduler.worker';
+import { dutyAlertKey } from '../modules/referees/duty-units';
 
 /** Runs BullMQ's real option validation for a custom job id. Throws when invalid. */
 function validateWithBullmq(jobId: string): void {
@@ -67,7 +68,10 @@ describe('BullMQ job ids', () => {
 
   it('accepts every follow-notification job id', () => {
     expect(() => validateWithBullmq(buildFollowNotificationJobId(ENTITY, USER))).not.toThrow();
-    expect(() => validateWithBullmq(buildFollowRefereeJobId(ENTITY, USER))).not.toThrow();
+    const duty = { id: ENTITY, person_id: USER, role: 'table', pool_id: ENTITY, match_id: null };
+    expect(() =>
+      validateWithBullmq(buildFollowRefereeJobId(dutyAlertKey(duty), USER)),
+    ).not.toThrow();
     expect(() => validateWithBullmq(buildFollowWorkshopJobId(ENTITY, USER))).not.toThrow();
   });
 

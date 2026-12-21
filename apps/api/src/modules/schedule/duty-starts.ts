@@ -1,0 +1,46 @@
+/**
+ * duty-starts.ts — when a referee duty starts, or goes on, for the two "starting soon" about it
+ * (`workers/duty-alert-rings.ts`). The duty's window, for a page, is `duty-windows.ts`: the same
+ * Matches, whole.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { hasBeenFought } from '../matches/fought-match';
+import {
+  type DutyMatch,
+  type DutyRef,
+  earliestStartIso,
+  MATCH_COLUMNS,
+  readDutyMatches,
+} from './duty-windows';
+
+/** What a reminder asks of a duty's Matches; a voided one is none of them. */
+export interface DutyStart {
+  /** The earliest placed Match that still waits; null when none is placed or none waits. */
+  next: string | null;
+  /** Some Match has started or ended: the referee is at work, or was. */
+  underWay: boolean;
+  matchIds: string[];
+}
+
+/**
+ * When each duty starts, or goes on, keyed by duty id. Needs no length, so a reminder can be timed even
+ * when the Event's sheet cannot be read. One read per 200 Matches and per 200 Pools, not per duty; a
+ * failed read throws.
+ */
+export async function readDutyStarts(
+  db: SupabaseClient,
+  duties: readonly DutyRef[],
+): Promise<Map<string, DutyStart>> {
+  const matches = await readDutyMatches(db, duties, `${MATCH_COLUMNS}, status`);
+  const started = (match: DutyMatch) => hasBeenFought(match.status ?? 'scheduled', null);
+  return new Map(
+    duties.map((duty) => {
+      const live = (matches.get(duty.id) ?? []).filter((match) => match.status !== 'voided');
+      const next = earliestStartIso(live.filter((match) => !started(match)));
+      return [
+        duty.id,
+        { next, underWay: live.some(started), matchIds: live.map((match) => match.id) },
+      ];
+    }),
+  );
+}

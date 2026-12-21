@@ -9,8 +9,9 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { filtersFor, queriedTables, selectsFor } from '../common/testing/supabase-chain';
-import { BOOM, NOW, setup } from './follow-notification-scheduler.apply.fixtures';
+import { at, BOOM, NOW, setup } from './follow-notification-scheduler.apply.fixtures';
 
+/** Each duty is on a bout of its own, at 11:00. */
 const duty = (
   id: string,
   profile: string,
@@ -21,7 +22,7 @@ const duty = (
   id,
   person_id: profile,
   event_id: eventId,
-  match_id: 'bout-of-zoe',
+  match_id: `bout-${id}`,
   status,
   events,
 });
@@ -47,6 +48,13 @@ const world = (hub = [hubFollow('marc', true), hubFollow('nina', false)]) => ({
       duty('paul-rehearsal', 'gp-paul', 'event-test', { status: 'published' }),
     ],
   },
+  matches: {
+    rows: ['paul-open', 'paul-planned', 'lea-open', 'paul-rehearsal'].map((id) => ({
+      id: `bout-${id}`,
+      pool_id: null,
+      scheduled_at: at('11:00'),
+    })),
+  },
   directory_follows: { rows: hub },
   events: {
     rows: [
@@ -59,7 +67,10 @@ const world = (hub = [hubFollow('marc', true), hubFollow('nina', false)]) => ({
   global_persons: { rows: [{ id: 'gp-paul', display_name: 'Paul Blanc' }] },
 });
 
-const HIS = 'follow.referee_starting.paul-open.marc';
+/** The alert of a duty above, for this follower. */
+const alertOf = (duty: string, follower: string) =>
+  `follow.referee_starting.bout-${duty}__gp-${duty.split('-')[0]}.${follower}`;
+const HIS = alertOf('paul-open', 'marc');
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -88,7 +99,7 @@ describe('the lock of a duty of a referee with no roster row', () => {
 
     await service.scheduleRefereeStarting('paul-rehearsal', NOW);
 
-    expect(set()).toEqual(['follow.referee_starting.paul-rehearsal.nina']);
+    expect(set()).toEqual([alertOf('paul-rehearsal', 'nina')]);
   });
 
   it('still sets the Event followers’ alerts when the hub follows cannot be read, and the log says who is not told', async () => {
@@ -98,10 +109,7 @@ describe('the lock of a duty of a referee with no roster row', () => {
 
     await service.scheduleRefereeStarting('lea-open', NOW);
 
-    expect(set()).toEqual([
-      'follow.referee_starting.lea-open.marc',
-      'follow.referee_starting.lea-open.nina',
-    ]);
+    expect(set()).toEqual([alertOf('lea-open', 'marc'), alertOf('lea-open', 'nina')]);
     expect(warn.mock.calls).toEqual([
       ['Hub followers of a referee unreadable; the hub followers get no reminder: boom'],
     ]);
@@ -129,11 +137,11 @@ describe('a change of the hub follow acts at once: remove, then set from the sav
     // Not the completed Event, not the archived one, not Léa's duty.
     expect(gone()).toEqual([
       HIS,
-      'follow.referee_starting.paul-open.nina',
-      'follow.referee_starting.paul-planned.marc',
-      'follow.referee_starting.paul-planned.nina',
-      'follow.referee_starting.paul-rehearsal.marc',
-      'follow.referee_starting.paul-rehearsal.nina',
+      alertOf('paul-open', 'nina'),
+      alertOf('paul-planned', 'marc'),
+      alertOf('paul-planned', 'nina'),
+      alertOf('paul-rehearsal', 'marc'),
+      alertOf('paul-rehearsal', 'nina'),
     ]);
     expect(set()).toEqual([HIS]);
   });

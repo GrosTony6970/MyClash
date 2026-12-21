@@ -55,6 +55,17 @@ function unitKey(duty: DutyOfUnit, bout: BoutUnit | null): string {
 const dutyKey = (duty: DutyOfUnit, bout: BoutUnit | null): string =>
   `${unitKey(duty, bout)}|${duty.role ?? ''}|${duty.person_id ?? ''}`;
 
+/**
+ * The duty as its "starting soon" is held in the queue, whatever rows hold it: the unit, the role and the
+ * person. A Swiss round is one unit here, all its pistes together: a bout that moves to another piste
+ * must find the alert that was set for it.
+ */
+export function dutyAlertKey(duty: DutyWithBout): string {
+  const bout = boutOf(duty);
+  const unit = duty.pool_id ?? bout?.pool_id ?? bout?.swiss_round_id ?? duty.match_id ?? duty.id;
+  return `${unit}_${duty.role ?? ''}_${duty.person_id ?? ''}`;
+}
+
 function grouped<Row>(rows: readonly Row[], keyOf: (row: Row) => string): Row[][] {
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
@@ -67,7 +78,7 @@ function grouped<Row>(rows: readonly Row[], keyOf: (row: Row) => string): Row[][
 /** One duty, with every row of it that was read. */
 export interface DutyGroup<Row> {
   /**
-   * The row that names it: its message and its alert carry this id, and the message its bout. The lowest
+   * The row that names it: its message carries this id and its bout. The lowest
    * id among those on a bout that is not voided, so that every door picks the same one whatever it read
    * first, and nobody is sent to a bout that does not exist any more.
    */
@@ -77,17 +88,25 @@ export interface DutyGroup<Row> {
   live: Row[];
 }
 
+function toDuty<Row extends DutyWithBout>(rows: Row[]): DutyGroup<Row> {
+  const live = rows.filter((row) => boutOf(row)?.status !== 'voided');
+  const lead = (live.length > 0 ? live : rows).reduce((a, b) => (b.id < a.id ? b : a));
+  return { lead, rows, live };
+}
+
 /** The rows as duties, in the order of their first row. Each row carries its bout, if it has one. */
 export const groupDuties = <Row extends DutyWithBout>(rows: readonly Row[]): DutyGroup<Row>[] =>
-  grouped(rows, (row) => dutyKey(row, boutOf(row))).map((group) => {
-    const live = group.filter((row) => boutOf(row)?.status !== 'voided');
-    const lead = (live.length > 0 ? live : group).reduce((a, b) => (b.id < a.id ? b : a));
-    return { lead, rows: group, live };
-  });
+  grouped(rows, (row) => dutyKey(row, boutOf(row))).map(toDuty);
+
+/** The same, one per alert (`dutyAlertKey`). */
+export const groupAlertDuties = <Row extends DutyWithBout>(
+  rows: readonly Row[],
+): DutyGroup<Row>[] => grouped(rows, dutyAlertKey).map(toDuty);
 
 /**
- * The other locked rows of this one's duty, this one with them: same person, role and unit. `select`
- * is the read that gave the row. A Pool's own row and a bracket bout's are alone. A failed read throws.
+ * The other locked rows of this one's duty, this one with them: every row its alert is about
+ * (`dutyAlertKey`). `select` is the read that gave the row. A Pool's own row and a bracket bout's are
+ * alone. A failed read throws.
  */
 export async function lockedRowsOfDuty<Row extends DutyWithBout>(
   db: Db,
@@ -118,8 +137,8 @@ export async function lockedRowsOfDuty<Row extends DutyWithBout>(
         .eq('status', 'confirmed')
         .in('match_id', ids),
   );
-  const mine = dutyKey(row, bout);
-  return [row, ...rows.filter((r) => r.id !== row.id && dutyKey(r, boutOf(r)) === mine)];
+  const mine = dutyAlertKey(row);
+  return [row, ...rows.filter((r) => r.id !== row.id && dutyAlertKey(r) === mine)];
 }
 
 /** The rows as duties, their bouts read here. A row on a voided or a gone bout is in none. */

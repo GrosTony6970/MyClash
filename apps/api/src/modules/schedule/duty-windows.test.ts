@@ -2,12 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
 import { PROGRAMME_CONFIG_DEFAULTS } from '../programme/dto/programme.dto';
-import {
-  readDutyStarts,
-  resolveDutyWindows,
-  resolvePhaseBouts,
-  resolvePoolBouts,
-} from './duty-windows';
+import { readDutyStarts } from './duty-starts';
+import { resolveDutyWindows, resolvePhaseBouts, resolvePoolBouts } from './duty-windows';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
 // This file drives failed reads on purpose: their Database log lines are not news.
@@ -85,9 +81,9 @@ function db(over: { sheets?: unknown[]; matches?: unknown } = {}) {
 
 const logger = () => ({ warn: vi.fn() });
 
-/** One duty's start, as the many-duty read answers it. */
+/** One duty's next bout, as the many-duty read answers it. */
 async function startOf(client: SupabaseClient, duty: Parameters<typeof readDutyStarts>[1][number]) {
-  return (await readDutyStarts(client, [duty])).get(duty.id);
+  return (await readDutyStarts(client, [duty])).get(duty.id)?.next;
 }
 
 describe('readDutyStarts', () => {
@@ -97,8 +93,28 @@ describe('readDutyStarts', () => {
     const start = await startOf(client, { id: 'd1', matchId: null, poolId: 'pool-a' });
 
     expect(start).toBe('2026-06-01T10:00:00.000Z');
-    expect(selectsFor(supabase.from, 'matches')).toEqual([MATCH_COLUMNS]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual([`${MATCH_COLUMNS}, status`]);
     expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([['pool_id', ['pool-a']]]);
+  });
+
+  it('goes on at the earliest Match that waits, once some have started, and forgets a voided one', async () => {
+    const played = (id: string, hour: number, status: string) => ({
+      ...match(id, 'pool-a', `2026-06-01T${hour}:00:00+00:00`),
+      status,
+    });
+    const rows = [played('m-1', 10, 'completed'), played('m-2', 11, 'voided')];
+    const pool = { id: 'd1', matchId: null, poolId: 'pool-a' };
+    const read = async (...more: typeof rows) =>
+      (await readDutyStarts(db({ matches: { rows: [...rows, ...more] } }).client, [pool])).get(
+        'd1',
+      );
+
+    expect(await read(played('m-3', 13, 'scheduled'), played('m-4', 12, 'scheduled'))).toEqual({
+      next: '2026-06-01T12:00:00.000Z',
+      underWay: true,
+      matchIds: ['m-1', 'm-3', 'm-4'],
+    });
+    expect(await read(played('m-3', 13, 'running'))).toMatchObject({ next: null, underWay: true });
   });
 
   it('starts a Match duty at its own Match, even when a Pool is named too', async () => {
@@ -141,7 +157,7 @@ describe('readDutyStarts', () => {
       { id: 'other-pool', matchId: null, poolId: 'pool-b' },
     ]);
 
-    expect(Object.fromEntries(starts)).toEqual({
+    expect(Object.fromEntries([...starts].map(([id, { next }]) => [id, next]))).toEqual({
       pool: '2026-06-01T10:00:00.000Z',
       'bout-of-the-pool': '2026-06-01T14:00:00.000Z',
       'same-bout': '2026-06-01T14:00:00.000Z',

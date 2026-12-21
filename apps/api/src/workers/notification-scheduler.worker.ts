@@ -1,7 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { fetchRefereeSkillIndex } from '../modules/matches/referee-assignment-index';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../modules/matches/round-code.helper';
-import { DUTY_BOUT_COLUMNS, groupDuties, lockedRowsOfDuty } from '../modules/referees/duty-units';
+import {
+  dutyAlertKey,
+  DUTY_BOUT_COLUMNS,
+  type DutyGroup,
+  groupAlertDuties,
+  lockedRowsOfDuty,
+} from '../modules/referees/duty-units';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue, Processor } from '@nestjs/bullmq';
 import type { Job, Queue } from 'bullmq';
@@ -14,7 +20,7 @@ import {
   workshopStarting,
   type NoticeText,
 } from '../modules/notifications/notice-texts/notice-texts';
-import { readDutyStarts } from '../modules/schedule/duty-windows';
+import { readDutyStarts, type DutyStart } from '../modules/schedule/duty-starts';
 import { SupabaseService } from '../modules/supabase/supabase.service';
 import { isStillWanted } from './alert-still-wanted';
 import { isPublicAlert } from './alert-visibility';
@@ -23,10 +29,11 @@ import {
   ALERT_SENT,
   DUTY_ALERT_KEPT,
   dutyAlertStep,
-  earliestStart,
   hasFired,
   namedDuties,
+  ringOf,
   type AlertOutcome,
+  type DutyRing,
 } from './duty-alert-rings';
 import { ringPhones } from './push-delivery';
 import { databaseReason } from '../common/log-reason';
@@ -154,6 +161,8 @@ export interface ScheduledNotificationJob {
    * duty): the queue sends one job per id, so another subject is another notice.
    */
   subject?: string;
+  /** The bouts of the duty a duty alert is about, as it was set: what it told (`duty-alert-rings.ts`). */
+  matchIds?: string[];
 }
 
 export interface ReminderInput extends ScheduledNotificationJob {
@@ -317,7 +326,7 @@ export class NotificationSchedulerService {
   ) {}
 
   async scheduleReminder(input: ReminderInput): Promise<void> {
-    const jobId = buildNotificationJobId(input.kind, input.entityId, input.userId);
+    const jobId = jobIdOf(input);
     const existing = await this.queue.getJob(jobId);
     await existing?.remove();
 
@@ -727,12 +736,11 @@ export class NotificationSchedulerService {
    * and the bouts are read in sets, not per duty.
    *
    * ONE alert per duty, however many rows hold it: the caller hands every row of each
-   * (`groupDuties`). It rings before the earliest bout of the duty, under the id of its first row, and
-   * one that still waits under another row's id is removed.
+   * (`groupAlertDuties`). It rings before the next bout of the duty that waits.
    *
-   * Each alert follows ruling 221 (`duty-alert-rings.ts`): set at its start, the record of one
-   * that rang kept for the same start, one that still waits removed when the duty has started,
-   * has no bout placed, or its account's main switch is off. The holders or the bouts
+   * Each alert follows ruling 221 (`duty-alert-rings.ts`): set at that start, the record of one that
+   * rang kept when there is nothing new to say, one that still waits removed when no bout is left to
+   * ring for, or its account's main switch is off. The holders or the bouts
    * unreadable say nothing about the duties: their alerts stay as they were, with a warning. The
    * switches unreadable count as never saved, and nothing says so.
    */
@@ -741,7 +749,7 @@ export class NotificationSchedulerService {
     now = new Date(),
   ): Promise<void> {
     const holders = await this.holdersOf(duties);
-    const told = groupDuties(duties).flatMap((duty) => {
+    const told = groupAlertDuties(duties).flatMap((duty) => {
       const userId = duty.lead.person_id ? holders.get(duty.lead.person_id) : undefined;
       return userId ? [{ duty, userId }] : [];
     });
@@ -755,53 +763,56 @@ export class NotificationSchedulerService {
     const roles = told.map((one) => one.duty.lead.role ?? '');
     const skills = await fetchRefereeSkillIndex(this.supabase.service, roles);
     await Promise.all(
-      told.map(async ({ duty, userId }) => {
-        const { lead, rows, live } = duty;
+      told.map(({ duty, userId }) => {
         const text = refereeStarting(
-          skills.get(lead.role ?? '')?.name,
-          live.length > 1 ? null : roundCodeOrNull(lead.matches),
+          skills.get(duty.lead.role ?? '')?.name,
+          duty.live.length > 1 ? null : roundCodeOrNull(duty.lead.matches),
         );
-        for (const row of rows) if (row !== lead) await this.removeOwnDutyAlert(row.id, userId);
-        const at = earliestStart(live, starts);
-        await this.setOwnDutyAlert(lead.id, text, userId, preferences.get(userId), at, now);
+        return this.setOwnDutyAlert(duty, userId, {
+          ring: ringOf(duty.live, starts),
+          text,
+          preference: preferences.get(userId),
+          now,
+        });
       }),
     );
   }
 
   /** One duty's own alert: set it, keep the record of one that rang, or remove one that waits. */
   private async setOwnDutyAlert(
-    dutyId: string,
-    text: NoticeText,
+    { lead }: DutyGroup<RefereeAssignmentRow>,
     userId: string,
-    preference: Partial<NotificationPreferenceRow> | undefined,
-    startsAt: string | null,
-    now: Date,
+    at: {
+      ring: DutyRing<RefereeAssignmentRow> | null;
+      text: NoticeText;
+      preference: Partial<NotificationPreferenceRow> | undefined;
+      now: Date;
+    },
   ): Promise<void> {
+    const { ring, preference, now } = at;
+    const subject = dutyAlertKey(lead);
     const held = await this.queue.getJob(
-      buildNotificationJobId('referee_starting', dutyId, userId),
+      buildNotificationJobId('referee_starting', subject, userId),
     );
-    const rings = startsAt !== null && preference?.enabled !== false;
-    const step = rings ? dutyAlertStep(startsAt, now, held) : 'remove';
+    const step = ring && preference?.enabled !== false ? dutyAlertStep(ring, now, held) : 'remove';
     if (step === 'keep') return;
-    if (step === 'remove') return this.removeOwnDutyAlert(dutyId, userId);
+    // One that fired is kept: it is the memory of what rang.
+    if (step === 'remove' || !ring) {
+      if (held && !hasFired(held)) await held.remove();
+      return;
+    }
     await this.scheduleReminder({
       kind: 'referee_starting',
-      entityId: dutyId,
+      entityId: ring.row.id,
+      subject,
       userId,
-      startsAt,
+      startsAt: ring.next,
+      matchIds: ring.matchIds,
       leadMinutes: readLeadMinutes(preference, 'referee_starting_minutes_before', 10),
-      ...text,
+      ...at.text,
       url: '/notifications',
       now,
     });
-  }
-
-  /** Removes an alert that still waits. One that fired is kept: it is the memory of what rang. */
-  private async removeOwnDutyAlert(dutyId: string, userId: string): Promise<void> {
-    const held = await this.queue.getJob(
-      buildNotificationJobId('referee_starting', dutyId, userId),
-    );
-    if (held && !hasFired(held)) await held.remove();
   }
 
   /**
@@ -843,12 +854,12 @@ export class NotificationSchedulerService {
   }
 
   /**
-   * Each duty's start: its earliest placed Match, null when none is placed. The Matches
-   * unreadable is a different answer, `null` for the whole set, logged once.
+   * Each duty's next bout that waits (`DutyStart`). The Matches unreadable is a different answer,
+   * `null` for the whole set, logged once.
    */
   private async refereeDutyStarts(
     duties: readonly RefereeAssignmentRow[],
-  ): Promise<Map<string, string | null> | null> {
+  ): Promise<Map<string, DutyStart> | null> {
     try {
       return await readDutyStarts(
         this.supabase.service,
@@ -893,6 +904,7 @@ export class NotificationSchedulerService {
       url: input.url,
       startsAt: input.startsAt,
       ...(input.preference ? { preference: input.preference } : {}),
+      ...(input.matchIds ? { matchIds: input.matchIds } : {}),
     };
   }
 }

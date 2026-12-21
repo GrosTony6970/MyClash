@@ -9,21 +9,23 @@ import {
 } from '../modules/notifications/notice-texts/notice-texts';
 import { LOCKED_DUTY_COLUMNS } from '../modules/notifications/duties-of-bouts';
 import {
+  dutyAlertKey,
   DUTY_BOUT_COLUMNS,
-  groupDuties,
+  groupAlertDuties,
   lockedRowsOfDuty,
   type DutyGroup,
   type DutyOfUnit,
 } from '../modules/referees/duty-units';
 import { isOver } from '../common/live-status';
-import { readDutyStarts } from '../modules/schedule/duty-windows';
+import { readDutyStarts, type DutyStart } from '../modules/schedule/duty-starts';
 import { SupabaseService } from '../modules/supabase/supabase.service';
 import {
   DUTY_ALERT_KEPT,
   dutyAlertStep,
-  earliestStart,
   hasFired,
   namedDuties,
+  ringOf,
+  type DutyRing,
 } from './duty-alert-rings';
 import {
   computeNotificationDelayMs,
@@ -130,8 +132,9 @@ export function buildFollowNotificationJobId(matchId: string, followerUserId: st
   return `follow.match_starting.${matchId}.${followerUserId}`;
 }
 
-export function buildFollowRefereeJobId(assignmentId: string, followerUserId: string): string {
-  return `follow.referee_starting.${assignmentId}.${followerUserId}`;
+/** `duty`: the duty, not one row of it (`dutyAlertKey`). */
+export function buildFollowRefereeJobId(duty: string, followerUserId: string): string {
+  return `follow.referee_starting.${duty}.${followerUserId}`;
 }
 
 export function buildFollowWorkshopJobId(sessionId: string, followerUserId: string): string {
@@ -455,7 +458,7 @@ export class FollowNotificationSchedulerService {
   ): Promise<void> {
     const jobId =
       job.kind === 'follow_referee_starting'
-        ? buildFollowRefereeJobId(job.entityId, job.userId)
+        ? buildFollowRefereeJobId(job.subject ?? job.entityId, job.userId)
         : job.kind === 'follow_workshop_starting'
           ? buildFollowWorkshopJobId(job.entityId, job.userId)
           : buildFollowNotificationJobId(job.entityId, job.userId);
@@ -604,11 +607,11 @@ export class FollowNotificationSchedulerService {
    * sets, not per duty.
    *
    * ONE alert per duty and follower, however many rows hold the duty, as the referee's own: the caller
-   * hands every row of each duty (`groupDuties`).
+   * hands every row of each duty (`groupAlertDuties`).
    *
-   * Each alert follows ruling 221 (`duty-alert-rings.ts`): set at its start, the record of one
-   * that rang kept for the same start, one that still waits removed when the duty has started,
-   * has no bout placed, or its follower's main switch is off. Delivery reuses the same
+   * Each alert follows ruling 221 (`duty-alert-rings.ts`), as the referee's own: before the next bout
+   * that waits, the record of one that rang kept when there is nothing new to say, one that still waits
+   * removed when no bout is left to ring for, or its follower's main switch is off. Delivery reuses the same
    * NOTIFICATION_QUEUE → push/email pipeline.
    */
   async scheduleRefereeDutiesStarting(
@@ -618,14 +621,14 @@ export class FollowNotificationSchedulerService {
   ): Promise<void> {
     const strict = onlyFollower !== undefined;
     const followersOf = await this.followersOfReferees(duties, strict, onlyFollower);
-    const followed = groupDuties(duties).flatMap((duty) => {
+    const followed = groupAlertDuties(duties).flatMap((duty) => {
       const followers = followersOf.get(refereeKey(duty.lead)) ?? [];
       const profileId = duty.lead.person_id;
       return profileId && followers.length > 0 ? [{ duty, profileId, followers }] : [];
     });
     if (followed.length === 0) return;
 
-    // Read only once someone is waiting for it. A duty starts at its earliest placed Match.
+    // Read only once someone is waiting for it.
     const starts = await this.refereeDutyStarts(
       followed.flatMap((one) => one.duty.rows),
       strict,
@@ -640,7 +643,7 @@ export class FollowNotificationSchedulerService {
       followed.flatMap(({ duty, profileId, followers }) =>
         followers.map((followerUserId) =>
           this.setRefereeAlert(duty, followerUserId, {
-            startsAt: earliestStart(duty.live, starts),
+            ring: ringOf(duty.live, starts),
             preference: preferences.get(followerUserId),
             referee: names.get(profileId) ?? '',
             now,
@@ -677,51 +680,53 @@ export class FollowNotificationSchedulerService {
 
   /** One follower's alert for one duty: set it, keep the record of one that rang, or remove one that waits. */
   private async setRefereeAlert(
-    { lead: duty, rows, live }: DutyGroup<RefereeAssignmentRow>,
+    { lead, live }: DutyGroup<RefereeAssignmentRow>,
     followerUserId: string,
     at: {
-      startsAt: string | null;
+      ring: DutyRing<RefereeAssignmentRow> | null;
       preference: NotificationPreferenceRow | undefined;
       referee: string;
       now: Date;
     },
   ): Promise<void> {
-    for (const row of rows) {
-      if (row !== duty) await this.cancelRefereeStarting(row.id, followerUserId);
-    }
-    const held = await this.queue.getJob(buildFollowRefereeJobId(duty.id, followerUserId));
-    const { startsAt } = at;
-    if (startsAt === null || at.preference?.enabled === false) {
-      return this.cancelRefereeStarting(duty.id, followerUserId);
-    }
-    const step = dutyAlertStep(startsAt, at.now, held);
+    const { ring } = at;
+    const subject = dutyAlertKey(lead);
+    const held = await this.queue.getJob(buildFollowRefereeJobId(subject, followerUserId));
+    const step =
+      ring && at.preference?.enabled !== false ? dutyAlertStep(ring, at.now, held) : 'remove';
     if (step === 'keep') return;
-    if (step === 'remove') return this.cancelRefereeStarting(duty.id, followerUserId);
+    if (step === 'remove' || !ring?.next) return this.cancelRefereeStarting(lead, followerUserId);
 
     const leadMinutes = readRefereeLeadMinutes(at.preference);
     const job: ScheduledNotificationJob = {
       kind: 'follow_referee_starting',
-      entityId: duty.id,
+      entityId: ring.row.id,
+      subject,
       userId: followerUserId,
-      startsAt,
+      startsAt: ring.next,
+      matchIds: ring.matchIds,
       ...followReferee(
         at.referee,
         leadMinutes,
-        live.length > 1 ? null : roundCodeOrNull(duty.matches),
+        live.length > 1 ? null : roundCodeOrNull(lead.matches),
         onePisteOf(live),
       ),
       url: '/notifications',
     };
-    return this.replaceJob(job, startsAt, leadMinutes, at.now);
+    return this.replaceJob(job, ring.next, leadMinutes, at.now);
   }
 
   /**
-   * Remove a follower's alert that still WAITS. One that fired is kept: it is inert, and it is
+   * Remove a follower's alert about a duty that still WAITS. One that fired is kept: it is inert, and it is
    * the memory of what rang (ruling 221), so a follow changed inside the lead time does not ring
    * a second time for the same start.
    */
-  async cancelRefereeStarting(assignmentId: string, followerUserId: string): Promise<void> {
-    const existing = await this.queue.getJob(buildFollowRefereeJobId(assignmentId, followerUserId));
+  private async cancelRefereeStarting(
+    row: DutyOfUnit & { matches?: unknown },
+    followerUserId: string,
+  ): Promise<void> {
+    const jobId = buildFollowRefereeJobId(dutyAlertKey(row), followerUserId);
+    const existing = await this.queue.getJob(jobId);
     if (existing && !hasFired(existing)) await existing.remove();
   }
 
@@ -776,11 +781,13 @@ export class FollowNotificationSchedulerService {
     followerUserId: string,
     now: Date,
   ): Promise<void> {
-    await Promise.all(rows.map((row) => this.cancelRefereeStarting(row.id, followerUserId)));
+    await Promise.all(
+      groupAlertDuties(rows).map(({ lead }) => this.cancelRefereeStarting(lead, followerUserId)),
+    );
     // A duty still being planned is not one of them (`getLockedDuty`): it would hide a locked row.
     const locked = rows.filter((row) => row.status === 'confirmed');
     await Promise.all(
-      groupDuties(locked).map(({ lead }) =>
+      groupAlertDuties(locked).map(({ lead }) =>
         this.scheduleRefereeStarting(lead.id, now, followerUserId),
       ),
     );
@@ -805,13 +812,13 @@ export class FollowNotificationSchedulerService {
   }
 
   /**
-   * Each duty's start, null where no Match is placed. The Matches unreadable at a retime is a
-   * different answer: `null` for the whole set, logged once, and nothing is touched.
+   * Each duty's next bout that waits (`DutyStart`). The Matches unreadable at a retime is a different
+   * answer: `null` for the whole set, logged once, and nothing is touched.
    */
   private async refereeDutyStarts(
     duties: readonly RefereeAssignmentRow[],
     strict: boolean,
-  ): Promise<Map<string, string | null> | null> {
+  ): Promise<Map<string, DutyStart> | null> {
     try {
       return await readDutyStarts(
         this.supabase.service,

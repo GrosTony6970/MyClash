@@ -15,13 +15,22 @@
  * a job fails before any phone rings, or when none could be reached (`push-delivery.ts`; a dead
  * address fails nothing). No job at all is no memory: the alert is set.
  *
- * A duty that has started rings for nobody: a delay cannot be negative, so its alert would be
- * sent at once, as "starting soon". A second lock at midday is quiet for the morning's duties.
+ * A duty rings before its next bout that waits: its first one, or, once it is under way, the earliest
+ * of those left. Marc refereed bout 2 in the morning and is given bouts 8 to 10: his phone rings before
+ * bout 8. But whoever is at work is not called to the bout that follows: once an alert rang, a duty
+ * under way rings again only when it holds a bout that alert did not know. A start that has passed
+ * rings for nobody: a delay cannot be negative, so its alert would be sent at once, as "starting
+ * soon". A second lock at midday is quiet for the morning's duties.
+ *
+ * The queue holds ONE alert per duty and reader (`dutyAlertKey`: the unit, the role, the person). So a
+ * swap, a bout given away or a Pool written again bout by bout finds the alert of before, waiting or
+ * rung, whatever rows hold the duty now.
  *
  * Named, not closed. Move and undo: a duty moved from 10:00 to 10:20 after its alert rang has
  * its record replaced by the 10:10 alert; moved back, it rings again for 10:00. A record older
- * than a day is gone.
+ * than a day is gone. A duty under way whose bouts left move by hours stays quiet: its bouts are known.
  */
+import type { DutyStart } from '../modules/schedule/duty-starts';
 
 /** What the worker answers for a job: BullMQ keeps it as the job's `returnvalue`. */
 export const ALERT_SENT = 'sent';
@@ -36,23 +45,37 @@ export interface HeldAlert {
   /** Set once the job fired, whatever came of it. */
   finishedOn?: number;
   returnvalue?: unknown;
-  data?: { startsAt?: string | null };
+  data?: { startsAt?: string | null; matchIds?: readonly string[] };
 }
 
 /** Some duties, named for a log line: the first, and how many more. */
 export const namedDuties = (duties: ReadonlyArray<{ id: string }>): string =>
   `${duties[0]?.id}${duties.length > 1 ? ` and ${duties.length - 1} more` : ''}`;
 
-/** When a duty of these rows starts: at the earliest of its placed bouts, null when none is placed. */
-export function earliestStart(
-  rows: ReadonlyArray<{ id: string }>,
-  startOf: ReadonlyMap<string, string | null>,
-): string | null {
-  const starts = rows.map((row) => startOf.get(row.id) ?? null).filter((at) => at !== null);
-  return starts.reduce<string | null>(
-    (first, at) => (first === null || Date.parse(at) < Date.parse(first) ? at : first),
-    null,
-  );
+/** One duty as its alert reads it, over the rows that hold it. */
+export interface DutyRing<Row> extends DutyStart {
+  /** The row of the bout it rings before: the alert is about this one, checked again as it fires. */
+  row: Row;
+}
+
+/** `rows`: the live rows of one duty; null when there is none. */
+export function ringOf<Row extends { id: string }>(
+  rows: readonly Row[],
+  startOf: ReadonlyMap<string, DutyStart>,
+): DutyRing<Row> | null {
+  const starts = rows.flatMap((row) => {
+    const start = startOf.get(row.id);
+    return start ? [{ row, ...start }] : [];
+  });
+  const at = ({ next }: DutyStart) => (next === null ? Infinity : Date.parse(next));
+  const [first] = [...starts].sort((a, b) => at(a) - at(b) || (a.row.id < b.row.id ? -1 : 1));
+  if (!first) return null;
+  return {
+    row: first.row,
+    next: first.next,
+    underWay: starts.some((one) => one.underWay),
+    matchIds: [...new Set(starts.flatMap((one) => one.matchIds))],
+  };
 }
 
 /** Set the alert, keep what is held, or remove one that still waits. */
@@ -61,19 +84,17 @@ export type DutyAlertStep = 'set' | 'keep' | 'remove';
 /** Has this job fired? One that has not still waits for its minute. */
 export const hasFired = (held: HeldAlert | null | undefined): boolean => Boolean(held?.finishedOn);
 
-/** The start an alert rang for, as an instant; null unless the worker answered that it was sent. */
-function rangFor(held: HeldAlert | null | undefined): number | null {
-  if (held?.returnvalue !== ALERT_SENT) return null;
-  const startsAt = held?.data?.startsAt;
-  return startsAt ? new Date(startsAt).getTime() : null;
-}
-
 export function dutyAlertStep(
-  startsAt: string,
+  { next, underWay, matchIds }: DutyStart,
   now: Date,
   held: HeldAlert | null | undefined,
 ): DutyAlertStep {
-  const start = new Date(startsAt).getTime();
-  if (start <= now.getTime()) return 'remove';
-  return rangFor(held) === start ? 'keep' : 'set';
+  const start = next === null ? NaN : Date.parse(next);
+  if (!(start > now.getTime())) return 'remove';
+  // Only an alert the worker answered it had sent rang for somebody.
+  const rang = held?.returnvalue === ALERT_SENT ? held.data : undefined;
+  if (!rang?.startsAt) return 'set';
+  const known = new Set(rang.matchIds);
+  const saysNothingNew = underWay && matchIds.every((id) => known.has(id));
+  return Date.parse(rang.startsAt) === start || saysNothingNew ? 'keep' : 'set';
 }

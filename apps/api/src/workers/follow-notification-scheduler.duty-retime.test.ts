@@ -23,7 +23,7 @@ import { quietFailedCalls } from '../common/testing/quiet-failed-calls';
 // This file drives failed reads on purpose: their Database log lines are not news.
 beforeEach(quietFailedCalls);
 
-const HERS = 'follow.referee_starting.duty-1.nina';
+const HERS = 'follow.referee_starting.bout-of-zoe__gp-lea.nina';
 const MINUTE = 60_000;
 
 const waiting = (startsAt: string): HeldAlert => ({ data: { startsAt } });
@@ -200,18 +200,22 @@ describe('a duty held bout by bout', () => {
     matches: { ...round, match_number_label: '7', lices: { name: piste } },
   });
   const ROWS = [row('d-2', 'bout-ahead'), row('d-1', 'bout-of-zoe')];
-  const LEADS = ['follow.referee_starting.d-1.marc', 'follow.referee_starting.d-1.nina'];
-  const OLD = 'follow.referee_starting.d-2.marc';
+  const ROUND = 'follow.referee_starting.round-1_table_gp-lea';
+  const [MARCS, NINAS] = [`${ROUND}.marc`, `${ROUND}.nina`];
 
   it('sets one alert per follower, at the earliest bout, and names the piste, not a bout', async () => {
-    const { service, queue, set, gone, bodyOf } = setup({}, { [OLD]: waiting(at('10:30')) });
+    const { service, queue, set, gone, bodyOf } = setup({}, { [MARCS]: waiting(at('10:50')) });
 
     await service.scheduleRefereeDutiesStarting(ROWS, NOW);
 
-    expect(set()).toEqual(LEADS);
-    expect(gone()).toEqual([OLD]);
-    expect(queue.jobs.get(LEADS[0]!)?.data).toMatchObject({ startsAt: at('10:30') });
-    expect(bodyOf(LEADS[0]!)).toContain('Léa Roux referees in 10 min on Lice 1.');
+    expect(set()).toEqual([MARCS, NINAS]);
+    expect(gone()).toEqual([MARCS]);
+    expect(queue.jobs.get(MARCS)?.data).toMatchObject({
+      entityId: 'd-2',
+      startsAt: at('10:30'),
+      matchIds: ['bout-ahead', 'bout-of-zoe'],
+    });
+    expect(bodyOf(MARCS)).toContain('Léa Roux referees in 10 min on Lice 1.');
   });
 
   it('names no piste when its bouts are on two', async () => {
@@ -220,19 +224,21 @@ describe('a duty held bout by bout', () => {
       [ROWS[0]!, row('d-1', 'bout-of-zoe', 'Lice 2')],
       NOW,
     );
-    expect(bodyOf(LEADS[0]!)).toContain('Léa Roux referees in 10 min.');
+    expect(bodyOf(MARCS)).toContain('Léa Roux referees in 10 min.');
   });
 
   it('a change of a follow sets it once, whatever rows hold it, and a planned row hides none', async () => {
     // A row still being planned has the lowest id: it is not the duty's.
     const planned = { ...row('d-0', 'bout-ahead'), status: 'assigned' };
     const table = { referee_assignments: { rows: [planned, ...ROWS] } };
-    const { service, set, gone } = setup(table, { [OLD]: waiting(at('10:30')) });
+    const { service, queue, set, gone } = setup(table, { [MARCS]: waiting(at('10:50')) });
 
     await service.applyFollow('lea', 'marc', NOW);
 
-    expect(gone()).toContain(OLD);
-    expect(set().filter((id) => id.startsWith('follow.referee_starting'))).toEqual([LEADS[0]]);
+    expect(gone()).toContain(MARCS);
+    expect(set().filter((id) => id.startsWith('follow.referee_starting'))).toEqual([MARCS]);
+    // Never about the row still being planned.
+    expect(queue.jobs.get(MARCS)?.data).toMatchObject({ entityId: 'd-1' });
   });
 });
 
@@ -284,16 +290,18 @@ describe('many duties at once', () => {
     );
 
     // Each duty rings for the followers of ITS referee in ITS Event, and names its own referee.
+    const TOMS = 'follow.referee_starting.bout-of-zoe__gp-tom.marc';
+    const OMARS = 'follow.referee_starting.bout-of-zoe_elsewhere_gp-lea.omar';
     expect(set()).toEqual([
-      'follow.referee_starting.duty-1.marc',
-      'follow.referee_starting.duty-1.nina',
-      'follow.referee_starting.duty-2.marc',
-      'follow.referee_starting.duty-2.nina',
-      'follow.referee_starting.duty-elsewhere.omar',
-      'follow.referee_starting.duty-of-tom.marc',
+      'follow.referee_starting.bout-ahead__gp-lea.marc',
+      'follow.referee_starting.bout-ahead__gp-lea.nina',
+      'follow.referee_starting.bout-of-zoe__gp-lea.marc',
+      'follow.referee_starting.bout-of-zoe__gp-lea.nina',
+      TOMS,
+      OMARS,
     ]);
-    expect(bodyOf('follow.referee_starting.duty-of-tom.marc')).toContain('Tom Roux referees');
-    expect(bodyOf('follow.referee_starting.duty-elsewhere.omar')).toContain('Léa Roux referees');
+    expect(bodyOf(TOMS)).toContain('Tom Roux referees');
+    expect(bodyOf(OMARS)).toContain('Léa Roux referees');
     const reads = queriedTables(db.from);
     const count = (table: string) => reads.filter((name) => name === table).length;
     // Léa at the Open, Léa elsewhere, Tom: roster rows, Event follows and hub follows, three times.

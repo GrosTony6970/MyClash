@@ -5,7 +5,7 @@ import {
   newSideKey,
   NotificationSchedulerService,
 } from '../../workers/notification-scheduler.worker';
-import { groupDuties } from '../referees/duty-units';
+import { groupAlertDuties } from '../referees/duty-units';
 import { SupabaseService } from '../supabase/supabase.service';
 import { lockedDutiesOfBouts, lockedDutiesOfPools, type LockedDuty } from './duties-of-bouts';
 
@@ -134,7 +134,7 @@ export class MatchAlertRefresherService {
 
   /**
    * The duty family: the alerts of the locked duties these bouts or Pools start, each duty once. A
-   * duty held bout by bout is handed whole: a piece never cuts one in two (`groupDuties`).
+   * duty held bout by bout is handed whole: a piece never cuts one in two (`groupAlertDuties`).
    *
    * Nothing here fails the write that changed the bouts. A failed read of the duties is warned,
    * and their alerts stay as they were. A scheduler that throws (the queue down, or a job being
@@ -145,7 +145,7 @@ export class MatchAlertRefresherService {
   private async refreshDuties(ids: readonly string[], read: DutyRead): Promise<void> {
     const duties = await this.dutiesOf(ids, read);
     const now = new Date();
-    for (const groups of inListChunks(groupDuties(duties))) {
+    for (const groups of inListChunks(groupAlertDuties(duties))) {
       const piece = groups.flatMap((duty) => duty.rows);
       await Promise.all([
         this.bestEffort("the referees' own", () =>

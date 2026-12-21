@@ -4938,11 +4938,14 @@ fighter, drops it (§11septies.10).
   through the seam again when they arrive (`referees/name-arrivals.service.ts`).
 - A duty alert that has rung does not ring again for the same start (operator ruling 221,
   `apps/api/src/workers/duty-alert-rings.ts`). The two duty kinds stay in the queue for a day
-  after they complete, with the start they were set for and what the worker answered (`sent`, or
-  `dropped` by the fire-time check). At every door (the lock, a retime, a change of a follow) one
-  rule decides: a duty that has started gets no alert; one whose alert fired for this same start
-  keeps that record and gets none; any other is set, and rings at once when its minute has
-  passed. A dropped alert rang for nobody, so the next door sets it again. So did a failed one
+  after they complete, with the start and the bouts they were set for and what the worker answered
+  (`sent`, or `dropped` by the fire-time check). The queue holds one alert per duty and reader, under
+  the unit, the role and the person (`dutyAlertKey`), whatever rows hold the duty. At every door (the
+  lock, a retime, a change of a follow, a swap) one rule decides. An alert rings before the duty's
+  earliest bout that still waits; one whose time has passed is not set. One that fired for this same
+  start keeps that record and gets none. So does a duty under way whose bouts that record knows: the
+  referee is at work. Any other is set, a duty under way that holds a new bout too, and rings at once
+  when its minute has passed. A dropped alert rang for nobody, so the next door sets it again. So did a failed one
   (operator ruling 237): a job fails before any phone rings, or when no phone could be reached.
 
 ---

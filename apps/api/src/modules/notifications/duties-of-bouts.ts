@@ -1,7 +1,7 @@
 /**
  * duties-of-bouts.ts — the LOCKED referee duties whose start a write of these bouts can move.
  *
- * A duty starts at the earliest placed bout it covers (`schedule/duty-windows.ts`): its own bout,
+ * A duty starts at the earliest placed bout it covers (`schedule/duty-starts.ts`): its own bout,
  * or every bout of its own Pool. So a bout that gets another time or piste touches the duties on
  * that bout, and the duties on its Pool. A row holds exactly one of piste, Pool and bout
  * (`referee_assignments_scope_check`), so a row with a `pool_id` is a Pool duty. A bout that is

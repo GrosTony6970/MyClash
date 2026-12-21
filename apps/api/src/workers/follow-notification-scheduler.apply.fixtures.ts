@@ -49,13 +49,13 @@ export const follow = (
   ...ALL_ON,
   ...switches,
 });
-const duty = (id: string, profile: string, eventId: string, status = 'confirmed') => ({
-  id,
-  person_id: profile,
-  event_id: eventId,
-  match_id: 'bout-of-zoe',
-  status,
-});
+/** On Zoé's bout, or on `boutId`. */
+const duty = (
+  id: string,
+  profile: string,
+  eventId: string,
+  { status = 'confirmed', boutId = 'bout-of-zoe' } = {},
+) => ({ id, person_id: profile, event_id: eventId, match_id: boutId, status });
 const session = (id: string, workshopId: string, eventId: string) => ({
   id,
   workshop_id: workshopId,
@@ -74,7 +74,7 @@ export const HER_WORKSHOPS = [
 
 /**
  * Léa's bouts: one still ahead (against Tom), one fought an hour ago, one with no time. Zoé's bout
- * is not hers. Léa referees Zoé's bout (locked), has one duty still being planned, and one in
+ * is not hers. Léa referees Zoé's bout (locked), has one duty still being planned on Tom's, and one in
  * another Event; Tom has a duty in this Event. Léa teaches one Workshop here and one in another
  * Event; Zoé's Workshop here is not hers. Nina follows Léa too: nothing here is about her.
  */
@@ -107,7 +107,7 @@ const TABLES = {
   referee_assignments: {
     rows: [
       duty('duty-1', 'gp-lea', 'event-1'),
-      duty('duty-planned', 'gp-lea', 'event-1', 'assigned'),
+      duty('duty-planned', 'gp-lea', 'event-1', { status: 'assigned', boutId: 'bout-of-tom' }),
       duty('duty-elsewhere', 'gp-lea', 'event-2'),
       duty('duty-of-tom', 'gp-tom', 'event-1'),
     ],
@@ -186,14 +186,15 @@ export function setup(tables: Record<string, unknown> = {}, held?: Record<string
 }
 
 export const HIS_BOUT = 'follow.match_starting.bout-ahead.marc';
-export const HIS_DUTY = 'follow.referee_starting.duty-1.marc';
+/** One alert per duty and follower: the bout, the role (none here) and the referee. */
+export const HIS_DUTY = 'follow.referee_starting.bout-of-zoe__gp-lea.marc';
 export const HIS_SESSION = 'follow.workshop_starting.session-1.marc';
 /** Every alert of his about her that is removed: what has no time or is not locked too. */
 export const HIS_ALERTS = [
   HIS_BOUT,
   'follow.match_starting.bout-fought.marc',
   'follow.match_starting.bout-untimed.marc',
+  'follow.referee_starting.bout-of-tom__gp-lea.marc',
   HIS_DUTY,
-  'follow.referee_starting.duty-planned.marc',
   HIS_SESSION,
 ];

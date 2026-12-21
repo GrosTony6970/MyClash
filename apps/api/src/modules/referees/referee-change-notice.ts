@@ -216,8 +216,9 @@ async function tellNewReferees(d: RefereeNoticeDeps, changes: readonly ChangeRow
 }
 
 /**
- * Whoever was taken off one bout may keep the others of the same Pool. His alert carried the id of one
- * row of the duty (`groupDuties`), which may be the row that went: it is set again for those he keeps.
+ * Whoever was taken off one bout may keep the others of the same Pool. His alert may be about the bout
+ * that went: it is set again for those he keeps, and one that rang already for them does not ring again
+ * (`duty-alert-rings.ts`).
  */
 async function remindWhoStays(
   d: RefereeNoticeDeps,

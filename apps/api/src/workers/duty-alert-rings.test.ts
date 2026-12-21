@@ -2,8 +2,9 @@
  * Is a referee duty's "starting soon" set? (operator ruling 221)
  *
  * Paul referees Pool 3, which starts at 10:00. An alert that rang does not ring again for the same
- * start; a start that moved rings at the new time; a duty that has started rings for nobody. The
- * memory is the alert that fired, kept in the queue with the start it was set for.
+ * start; a start that moved rings at the new time; a start that has passed rings for nobody. Under way,
+ * the duty rings before its next bout only when it holds a bout the alert that rang did not know. The
+ * memory is the alert that fired, kept in the queue with the start and the bouts it was set for.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,6 +12,7 @@ import {
   ALERT_SENT,
   dutyAlertStep,
   hasFired,
+  ringOf,
   type HeldAlert,
 } from './duty-alert-rings';
 
@@ -19,19 +21,26 @@ const START = at('10:00');
 const NOW = new Date(at('09:55'));
 
 const waiting = (startsAt = START): HeldAlert => ({ data: { startsAt } });
-const fired = (returnvalue: unknown, startsAt: string | null = START): HeldAlert => ({
-  finishedOn: 1,
-  returnvalue,
-  data: { startsAt },
+const fired = (
+  returnvalue: unknown,
+  startsAt: string | null = START,
+  matchIds?: string[],
+): HeldAlert => ({ finishedOn: 1, returnvalue, data: { startsAt, ...(matchIds && { matchIds }) } });
+/** Bouts 1 to 3, the first of them at `next`. */
+const pool = (next: string | null, underWay = false, matchIds = ['b1', 'b2', 'b3']) => ({
+  next,
+  underWay,
+  matchIds,
 });
+const DUTY = pool(START);
 
 describe('an alert that rang does not ring again for the same start', () => {
   it('keeps the record of an alert that was sent', () => {
-    expect(dutyAlertStep(START, NOW, fired(ALERT_SENT))).toBe('keep');
+    expect(dutyAlertStep(DUTY, NOW, fired(ALERT_SENT))).toBe('keep');
   });
 
   it('reads the start as an instant, however it is written', () => {
-    expect(dutyAlertStep(START, NOW, fired(ALERT_SENT, '2026-05-02T12:00:00+02:00'))).toBe('keep');
+    expect(dutyAlertStep(DUTY, NOW, fired(ALERT_SENT, '2026-05-02T12:00:00+02:00'))).toBe('keep');
   });
 });
 
@@ -45,26 +54,82 @@ describe('an alert is set when nobody was told of this start', () => {
     ['it rang for another start: the duty moved', fired(ALERT_SENT, at('09:58'))],
     ['it failed for another start', fired(null, at('09:58'))],
     ['it fired with no start in its data: no memory', fired(ALERT_SENT, null)],
+    // Its bouts are known, but none has started: nobody is at work yet, and the start moved.
+    ['it rang for its bouts at another start', fired(ALERT_SENT, at('09:58'), ['b1', 'b2', 'b3'])],
   ])('when %s', (_, held) => {
-    expect(dutyAlertStep(START, NOW, held)).toBe('set');
+    expect(dutyAlertStep(DUTY, NOW, held)).toBe('set');
   });
 });
 
-describe('a duty that has started rings for nobody', () => {
+/** Bout 1 is over, and bout 2 is at 10:00. */
+describe('a duty under way', () => {
+  const rang = (matchIds?: string[]) => fired(ALERT_SENT, at('09:30'), matchIds);
+
+  it('is quiet for whoever was called and is at work, with fewer bouts too', () => {
+    expect(dutyAlertStep(pool(START, true), NOW, rang(['b3', 'b2', 'b1']))).toBe('keep');
+    expect(dutyAlertStep(pool(START, true, ['b1', 'b3']), NOW, rang(['b1', 'b2', 'b3']))).toBe(
+      'keep',
+    );
+  });
+
+  it.each<[string, HeldAlert | null]>([
+    ['nobody was told of it', null],
+    ['it holds a bout the alert did not know', rang(['b1', 'b2'])],
+    ['the alert says no bout', rang()],
+    ['the alert that knew them was dropped', fired(ALERT_DROPPED, at('09:30'), ['b1', 'b2', 'b3'])],
+    ['the alert still waits for a bout of before', waiting(at('09:58'))],
+  ])('rings before its next bout when %s', (_, held) => {
+    expect(dutyAlertStep(pool(START, true), NOW, held)).toBe('set');
+  });
+
+  it('rings once for what is new: the same bout is not said twice', () => {
+    expect(dutyAlertStep(pool(START, true), NOW, fired(ALERT_SENT, START, ['b1']))).toBe('keep');
+  });
+
+  it('loses the alert that waits when no bout is left to ring for', () => {
+    expect(dutyAlertStep(pool(null, true), NOW, waiting())).toBe('remove');
+  });
+});
+
+describe('the duty of several rows', () => {
+  const startOf = new Map([
+    ['r-1', pool(at('10:40'), false, ['b3'])],
+    ['r-2', pool(null, true, ['b1'])],
+    ['r-3', pool(at('10:20'), false, ['b2'])],
+    ['r-0', pool(null, false, ['unplaced'])],
+  ]);
+  const rows = (...ids: string[]) => ids.map((id) => ({ id }));
+
+  it('rings before the earliest bout that waits, and knows every bout', () => {
+    expect(ringOf(rows('r-0', 'r-1', 'r-2', 'r-3'), startOf)).toEqual({
+      row: { id: 'r-3' },
+      next: at('10:20'),
+      underWay: true,
+      matchIds: ['unplaced', 'b3', 'b1', 'b2'],
+    });
+  });
+
+  it('rings for nothing when nothing waits, and is nothing with no row', () => {
+    expect(ringOf(rows('r-2', 'r-0'), startOf)).toMatchObject({ next: null, underWay: true });
+    expect(ringOf([], startOf)).toBeNull();
+  });
+});
+
+describe('a start that has passed rings for nobody', () => {
   it.each<[string, HeldAlert | null]>([
     ['nothing is held', null],
     ['an alert still waits', waiting()],
     ['an alert rang for it', fired(ALERT_SENT)],
   ])('an hour after its start, when %s', (_, held) => {
-    expect(dutyAlertStep(START, new Date(at('11:00')), held)).toBe('remove');
+    expect(dutyAlertStep(DUTY, new Date(at('11:00')), held)).toBe('remove');
   });
 
   it('nor at the second it starts', () => {
-    expect(dutyAlertStep(START, new Date(START), null)).toBe('remove');
+    expect(dutyAlertStep(DUTY, new Date(START), null)).toBe('remove');
   });
 
   it('is still set a second before', () => {
-    expect(dutyAlertStep(START, new Date('2026-05-02T09:59:59.000Z'), null)).toBe('set');
+    expect(dutyAlertStep(DUTY, new Date('2026-05-02T09:59:59.000Z'), null)).toBe('set');
   });
 });
 

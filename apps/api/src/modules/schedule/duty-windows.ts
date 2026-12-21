@@ -42,7 +42,7 @@ export interface DutyWindow {
   endsAt: string | null;
 }
 
-interface DutyMatch {
+export interface DutyMatch {
   id: string;
   poolId: string | null;
   /** The piste, for the next-bout fallback when no length can be read. */
@@ -50,7 +50,7 @@ interface DutyMatch {
   phaseId: string;
   scheduledAt: string | null;
   plannedDurationOverrideMinutes: number | null;
-  /** Read for a fighter's block only, whose span skips a `voided` row (a replayed slot keeps one). */
+  /** Read for a duty's next bout, and for a fighter's block, whose span skips a `voided` row. */
   status?: string;
   /** Read for a fighter's block only, with `status`: whether her team is out (ruling 1275). */
   teams?: BoutTeams;
@@ -64,14 +64,14 @@ export interface BoutTeams {
   endReason: string | null;
 }
 
-const MATCH_COLUMNS =
+export const MATCH_COLUMNS =
   'id, pool_id, lice_id, phase_id, scheduled_at, planned_duration_override_minutes';
 
 /**
  * A fighter's block (a Pool, a bracket or Swiss phase) also reads each Match's status: a `voided`
  * row sits beside the live one; and its teams and result: a member is out of a bracket when her
- * team is (ruling 1275). A duty keeps `MATCH_COLUMNS` and today's hull, voided rows included: a
- * referee's duty is not a person busy as a Fighter.
+ * team is (ruling 1275). A duty's window keeps `MATCH_COLUMNS` and today's hull, voided rows
+ * included: a referee's duty is not a person busy as a Fighter.
  */
 const PHASE_MATCH_COLUMNS = `${MATCH_COLUMNS}, status, red_team_id, blue_team_id, winner_team_id, end_reason`;
 
@@ -136,17 +136,18 @@ async function readMatches(
  * one, else every Match of its own Pool. A duty with neither (a Lice-scoped row,
  * which nothing writes) covers none. Two reads at most, run together.
  */
-async function readDutyMatches(
+export async function readDutyMatches(
   db: SupabaseClient,
   duties: readonly DutyRef[],
+  columns: string = MATCH_COLUMNS,
 ): Promise<Map<string, DutyMatch[]>> {
   const matchIds = [...new Set(duties.flatMap((duty) => (duty.matchId ? [duty.matchId] : [])))];
   const poolIds = [
     ...new Set(duties.flatMap((duty) => (!duty.matchId && duty.poolId ? [duty.poolId] : []))),
   ];
   const [byId, byPool] = await Promise.all([
-    readMatches(db, 'id', matchIds),
-    readMatches(db, 'pool_id', poolIds),
+    readMatches(db, 'id', matchIds, columns),
+    readMatches(db, 'pool_id', poolIds, columns),
   ]);
   return new Map(
     duties.map((duty) => [
@@ -159,7 +160,7 @@ async function readDutyMatches(
 }
 
 /** The earliest placed Match's start, compared as an instant. Null when none is placed. */
-function earliestStartIso(matches: readonly DutyMatch[]): string | null {
+export function earliestStartIso(matches: readonly DutyMatch[]): string | null {
   let earliest: number | null = null;
   for (const match of matches) {
     if (match.scheduledAt === null) continue;
@@ -167,19 +168,6 @@ function earliestStartIso(matches: readonly DutyMatch[]): string | null {
     if (earliest === null || ms < earliest) earliest = ms;
   }
   return earliest === null ? null : new Date(earliest).toISOString();
-}
-
-/**
- * When each duty starts, keyed by duty id: the earliest placed Match it covers, null when none
- * is placed. Needs no length, so a reminder can be timed even when the Event's sheet cannot be
- * read. One read per 200 Matches and per 200 Pools, not per duty; a failed read throws.
- */
-export async function readDutyStarts(
-  db: SupabaseClient,
-  duties: readonly DutyRef[],
-): Promise<Map<string, string | null>> {
-  const matches = await readDutyMatches(db, duties);
-  return new Map(duties.map((duty) => [duty.id, earliestStartIso(matches.get(duty.id) ?? [])]));
 }
 
 /** How one Event's placed Matches end: by planned length, or at their next bout. */
