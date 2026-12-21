@@ -1,0 +1,142 @@
+/**
+ * What the referee board sends for each place (rulings 1064 and 1068): everybody who holds it, on the
+ * whole Pool or bout by bout, and on how many of its bouts. A Pool staffed bout by bout on the Pools
+ * page used to show as empty. Only the board's row read is stubbed; how the places are filled is
+ * `unit-places.test.ts`'s.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mockSupabase } from '../../common/testing/supabase-chain';
+import { AssignmentBoardService, type AssignmentBoardPool } from './assignment-board.service';
+
+const bout = (id: string, status = 'scheduled') => ({
+  id,
+  scheduledAt: '2026-05-21T10:00:00.000Z',
+  durationMinutes: 5,
+  liceId: 'lice-1',
+  redRegistrationId: null,
+  blueRegistrationId: null,
+  status,
+});
+const IDS = ['m1', 'm2', 'm3', 'm4'];
+const POOL = {
+  id: 'pool-a',
+  name: 'Pool A',
+  tournamentId: 't-1',
+  tournamentName: 'Longsword',
+  liceId: 'lice-1',
+  scheduledStart: '2026-05-21T10:00:00.000Z',
+  scheduledEnd: null,
+  kind: 'pool',
+  members: [],
+  matches: [...IDS.map((id) => bout(id)), bout('gone', 'voided')],
+  roleSlots: [],
+} as unknown as AssignmentBoardPool;
+
+const candidate = (personId: string) => ({
+  personId,
+  userId: null,
+  displayName: personId.toUpperCase(),
+  clubLabel: null,
+  qualifications: [],
+});
+const place = (index: number, role: string) => ({
+  index,
+  displayName: null,
+  allowedSkillIds: [role],
+});
+const PLACES = [place(1, 'director'), place(2, 'assessor'), place(3, 'assessor')];
+
+let next = 0;
+const duty = (person: string, role: string, match: string | null) => ({
+  id: `d-${next++}`,
+  person_id: person,
+  pool_id: match ? null : 'pool-a',
+  match_id: match,
+  role,
+  status: 'assigned',
+  auto_assigned: match === null,
+  conflicts_jsonb: [],
+});
+
+async function placesWith(assignments: ReturnType<typeof duty>[]) {
+  const db = mockSupabase({
+    workshops: { rows: [] },
+    events: { rows: [{ id: 'event-1', start_date: '2026-05-21', timezone: 'UTC' }] },
+    event_programme_blocks: { rows: [] },
+  });
+  const service = new AssignmentBoardService(db as never, {} as never, {} as never);
+  vi.spyOn(
+    service as unknown as { loadBoardRows: () => Promise<unknown> },
+    'loadBoardRows',
+  ).mockResolvedValue({
+    eventId: 'event-1',
+    eventTimezone: 'UTC',
+    declaredAvailability: new Map(),
+    ruleSettings: { enableCapacityRule: false },
+    pools: [POOL],
+    candidates: ['paul', 'marc', 'anna', 'leo'].map(candidate),
+    assignments,
+    fighterRegistrationIdsByPerson: new Map(),
+    slotConfigByTournament: new Map([['t-1', { pool: PLACES }]]),
+    locked: false,
+  });
+  const [pool] = (await service.getBoard('event-1')).pools;
+  return pool!;
+}
+
+const holder = (personId: string, bouts: number) => ({
+  personId,
+  displayName: personId.toUpperCase(),
+  bouts,
+});
+
+describe('the places the board sends', () => {
+  beforeEach(() => {
+    next = 0;
+  });
+
+  it('a place held bout by bout names everybody, with how many bouts, voided ones left out', async () => {
+    const pool = await placesWith([
+      duty('paul', 'director', 'm1'),
+      duty('marc', 'director', 'm2'),
+      duty('marc', 'director', 'm3'),
+      duty('marc', 'director', 'm4'),
+    ]);
+    expect(pool.boutCount).toBe(4);
+    expect(pool.roleSlots[0]).toMatchObject({
+      holders: [holder('marc', 3), holder('paul', 1)],
+      boutsHeld: 4,
+      assignment: {
+        id: 'd-1',
+        personId: 'marc',
+        displayName: 'MARC',
+        isProposal: false,
+        autoAssigned: false,
+      },
+    });
+  });
+
+  it('an incomplete place says so: fewer bouts held than the Pool has', async () => {
+    const pool = await placesWith([duty('marc', 'director', 'm2')]);
+    expect(pool.roleSlots[0]).toMatchObject({ holders: [holder('marc', 1)], boutsHeld: 1 });
+  });
+
+  it('two assessors fill two places, and an empty place holds nobody', async () => {
+    const pool = await placesWith([duty('anna', 'assessor', null), duty('leo', 'assessor', null)]);
+    expect(pool.roleSlots.map((slot) => [slot.holders, slot.boutsHeld])).toEqual([
+      [[], 0],
+      [[holder('anna', 4)], 4],
+      [[holder('leo', 4)], 4],
+    ]);
+    expect(pool.roleSlots[0]!.assignment).toBeNull();
+    expect(pool.roleSlots[1]!.assignment).toMatchObject({ autoAssigned: true });
+  });
+
+  it('somebody who is off the referee list still shows, with no name', async () => {
+    const pool = await placesWith([duty('zoe', 'director', null)]);
+    expect(pool.roleSlots[0]).toMatchObject({
+      holders: [{ personId: 'zoe', displayName: '', bouts: 4 }],
+      assignment: { personId: 'zoe', displayName: '', userId: null },
+    });
+  });
+});

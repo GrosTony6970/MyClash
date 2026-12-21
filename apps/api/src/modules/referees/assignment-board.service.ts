@@ -77,7 +77,7 @@ import {
   writeRefereeRole,
   type TakenOff,
 } from './referee-role-writes';
-import { rowsOfPlace } from './unit-places';
+import { boutsOfUnit, placesOf, rowsOfPlace } from './unit-places';
 import { qualifiedCandidate, refuseUnlessFine } from './write-verdict';
 import { SupabaseService } from '../supabase/supabase.service';
 import { SettingsService } from './settings.service';
@@ -183,6 +183,8 @@ export interface AssignmentBoardPool {
    * here would cross two unrelated UUID spaces and silently never match the candidates.
    */
   members: AssignmentBoardMember[];
+  /** The unit's bouts a crew stands on, voided ones left out (`boutsOfUnit`). Set by `buildBoard`. */
+  boutCount?: number;
   matches: Array<{
     id: string;
     scheduledAt: string | null;
@@ -238,6 +240,14 @@ export interface AssignmentBoardPool {
        */
       isProposal: boolean;
     } | null;
+    /**
+     * Everybody who holds the place, most bouts first, each with how many of the unit's bouts
+     * (`boutCount`): one person on the whole unit, or several who share its bouts (ruling 1064).
+     * Empty for an empty place and for a proposal. `assignment` is the first of them.
+     */
+    holders: Array<{ personId: string; displayName: string; bouts: number }>;
+    /** How many of the unit's bouts somebody holds: fewer than `boutCount` is an incomplete place. */
+    boutsHeld: number;
     missingReasons: string[];
     candidates: {
       recommended: PickerCandidate[];
@@ -2103,30 +2113,13 @@ export class AssignmentBoardService {
     for (const candidate of context.candidates) {
       candidateByPersonId.set(candidate.personId, candidate);
     }
-    // R4: assignments can be either pool-scoped or match-scoped. We key
-    // the lookup with a uniform `${unitId}:${role}` string so the per-pool
-    // roleSlot matcher doesn't care which scope produced it.
-    //
-    // The unit id for a match-scoped row is resolved through the loaded units
-    // rather than rebuilt as `match-${match_id}`. That shortcut held only
-    // while every match-scoped unit wrapped exactly one match; a Swiss unit
-    // wraps a whole (round × piste), so the string would never match and
-    // every Swiss slot would render empty however many rows were persisted.
-    const unitIdByMatchId = new Map<string, string>();
-    for (const pool of context.pools) {
-      for (const matchId of pool.matchIds ?? []) unitIdByMatchId.set(matchId, pool.id);
-    }
-    const assignmentByPoolRole = new Map<string, RefereeAssignmentRow>();
-    for (const assignment of context.assignments) {
-      if (!assignment.role) continue;
-      if (assignment.pool_id) {
-        assignmentByPoolRole.set(`${assignment.pool_id}:${assignment.role}`, assignment);
-      } else if (assignment.match_id) {
-        const unitId = unitIdByMatchId.get(assignment.match_id);
-        // A Swiss unit's N rows all resolve to the same key. They are written
-        // and deleted together, so the first one wins and reads the same.
-        if (unitId) assignmentByPoolRole.set(`${unitId}:${assignment.role}`, assignment);
-      }
+    const dutiesByUnit = new Map<string, RefereeAssignmentRow[]>();
+    for (const duty of context.assignments) {
+      const unitId = context.unitOf(duty)?.id;
+      if (!unitId) continue;
+      const duties = dutiesByUnit.get(unitId) ?? [];
+      duties.push(duty);
+      dutiesByUnit.set(unitId, duties);
     }
     // R3: the engine's RefereeAssignment now carries `slotIndex`, so key
     // preview lookups by `${poolId}:${slotIndex}` instead of `:role`. A
@@ -2149,35 +2142,24 @@ export class AssignmentBoardService {
       const slotConfig = context.slotConfigByTournament.get(pool.tournamentId);
       const kind = pool.kind ?? 'pool';
       const slots = slotsForKind(slotConfig, kind);
+      const places = placesOf(pool, slots, dutiesByUnit.get(pool.id) ?? []);
 
       return {
         ...pool,
+        boutCount: boutsOfUnit(pool).length,
         roleSlots: slots.map((slot) => {
           const allowed = slot.allowedSkillIds;
           const primaryRole = allowed[0]!;
 
-          // Match an existing assignment when its `role` is in the
-          // slot's allowed set. Slots that share the same primary skill
-          // would race for the same persisted row — we de-conflict by
-          // slot_index when needed, but in practice slot configs use
-          // distinct primary skills per slot.
-          let persisted: RefereeAssignmentRow | undefined;
-          for (const sid of allowed) {
-            const found = assignmentByPoolRole.get(`${pool.id}:${sid}`);
-            if (found) {
-              persisted = found;
-              break;
-            }
-          }
+          // Who holds the place, on the whole unit or bout by bout (`unit-places.ts`).
+          const place = places.get(slot.index) ?? [];
+          const persisted = place[0]?.rows[0];
           // R3: preview lookup is now slot-indexed (not role-indexed) so
           // multi-skill slots resolve correctly even when several slots
           // share a primary role.
           const previewAssignment = previewAssignmentByPoolSlot.get(`${pool.id}:${slot.index}`);
-          const assignedCandidate = persisted
-            ? candidateByPersonId.get(persisted.person_id)
-            : previewAssignment
-              ? candidateByPersonId.get(previewAssignment.personId)
-              : undefined;
+          const personId = persisted?.person_id ?? previewAssignment?.personId;
+          const assignedCandidate = personId ? candidateByPersonId.get(personId) : undefined;
 
           return {
             slotIndex: slot.index,
@@ -2185,12 +2167,13 @@ export class AssignmentBoardService {
             allowedSkillIds: allowed,
             role: primaryRole,
             assignment:
-              assignedCandidate && (persisted || previewAssignment)
+              personId && (persisted || assignedCandidate)
                 ? {
                     id: persisted?.id ?? `${pool.id}:${primaryRole}:preview`,
-                    userId: assignedCandidate.userId,
-                    personId: assignedCandidate.personId,
-                    displayName: assignedCandidate.displayName,
+                    userId: assignedCandidate?.userId ?? null,
+                    personId,
+                    // Blank for somebody off the referee list: the page words it.
+                    displayName: assignedCandidate?.displayName ?? '',
                     status: persisted?.status ?? 'preview',
                     autoAssigned: persisted?.auto_assigned ?? true,
                     // Proposal = engine output with no matching
@@ -2199,6 +2182,12 @@ export class AssignmentBoardService {
                     isProposal: !persisted,
                   }
                 : null,
+            holders: place.map((holder) => ({
+              personId: holder.personId,
+              displayName: candidateByPersonId.get(holder.personId)?.displayName ?? '',
+              bouts: holder.matchIds.length,
+            })),
+            boutsHeld: new Set(place.flatMap((holder) => holder.matchIds)).size,
             missingReasons: missingByPoolSlot.get(`${pool.id}:${slot.index}`) ?? [],
             candidates: this.pickerGroups(context, pool, allowed),
           };
