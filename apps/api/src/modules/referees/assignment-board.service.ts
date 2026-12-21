@@ -823,7 +823,8 @@ export class AssignmentBoardService {
   /**
    * The same judging as `judgeWrite`, answered instead of refused: the verdict with its
    * reasons, for a door that previews (the MCP connector). Throws what `judgeWrite` throws
-   * before the verdict: a roster or skill 400, a bout the board does not hold.
+   * before the verdict: a roster or skill 400, a bout the board does not hold, a role no place of
+   * the bout's unit takes (409 `referee_no_place`).
    */
   async judgeVerdict(eventId: string, write: RefereeWrite): Promise<JudgedVerdict> {
     const context = await this.loadContext(eventId);
@@ -893,6 +894,8 @@ export class AssignmentBoardService {
       if (!unit || !target) {
         throw new Error(`Match ${matchId} is not on the referee board of ${context.eventId}`);
       }
+      // A role no place of the bout's unit takes: the duty would be on no card, and book him (K4).
+      assertPlaceFor(context, unit, role);
       return { unit, target, duty: dutyOn(target, personId, unitLabel(unit), matchId) };
     });
     const written = bouts.map((bout) => bout.duty);
@@ -1188,7 +1191,9 @@ export class AssignmentBoardService {
    * One person takes one role on one bout, or the role is cleared there: the one owner of the bout
    * doors, the Pools page's per-bout crew, the bracket override, the assistant and Claude's swap. The
    * Pool's other bouts keep who holds the role on them (`write_referee_role`). A bout that has
-   * started may be corrected.
+   * started may be corrected. A role no place of the bout's unit takes is 409 `referee_no_place` when a
+   * person is written, as the judging says it to a preview (`judgeBouts`); a clear of one passes, as
+   * `setPoolRole`'s (controller ruling K4).
    */
   async setBoutRole(
     eventId: string,

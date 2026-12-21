@@ -5196,7 +5196,9 @@ use). So a bout given to somebody else changes one role of one bout.
 - **A bout that has started or ended keeps the referee it had** when a whole Pool or round is given to
   somebody else, cleared, or taken off with its person. When that is all there is, 409
   `referee_duty_started`. One bout is corrected on its own (`setBoutRole`), fought or not: on the Pools and
-  bracket pages, and in the list of bouts of the Swiss page (ruling 1070).
+  bracket pages, and in the list of bouts of the Swiss page (ruling 1070). It refuses a role that no place
+  of the bout's unit takes (409 `referee_no_place`, controller ruling K4), as the judging of a bout does
+  for Claude's preview of a swap; a clear passes.
 - **Three doors give a role on a whole Pool**, and `AssignmentBoardService.setPoolRole` owns them: the
   Pools page, "Assign" and the assistant. It leaves out the bouts the person fights (hard rule 8) and those
   that have started, judges what is written, and refuses a role that no place of the Pool takes (409

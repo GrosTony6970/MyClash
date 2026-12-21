@@ -330,4 +330,6 @@ exactly those reasons. The audit row is the draft's.
 
 **A duty needs a place.** A role that no place of the Pool takes under the Staffing settings is refused at
 every door that gives a role on a whole Pool: no card would show such a duty, and it would book its referee.
-The doors that write one bout do not ask this. Named, not built.
+The doors that write one bout refuse it too (controller ruling K4, `setBoutRole`, through the bout judging that
+Claude's preview of a swap asks first): the Pools and bracket pages, the assistant's `assign_referee` on a
+Match, and Claude's swap, which says why in words. Taking somebody off such a role passes.

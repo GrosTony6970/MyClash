@@ -12,7 +12,7 @@ import {
   refereeReasonText,
   refereeReasonsText,
 } from '@myclash/rulesets/scheduling/referee-reason-text';
-import { ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { assertCanManageEvent } from '../../../common/auth/event-authz';
 import { isOver } from '../../../common/live-status';
 import { OperationalUnavailableException } from '../../../common/operational-exception';
@@ -266,7 +266,26 @@ export function uncheckedFightersNotice(match: WriteMatch, person: WritePerson):
   );
 }
 
-/** The one referee checker, through the board (`judgeVerdict`): Impossible refuses. */
+/**
+ * No place of the Match's Pool or unit takes the role under the Tournament's Staffing (the board's 409
+ * `referee_no_place`, controller ruling K4): Marc as Déclarant on LSW-P3-M04, when Pool 3 has no such place.
+ */
+export function noPlaceRefusal(skill: RefereeSkill, match: WriteMatch): McpRefusal {
+  const where = match.poolNumber === null ? `of ${match.code}` : `of Pool ${match.poolNumber}`;
+  return {
+    refusal:
+      `No place ${where} takes ${skill.name} under the Tournament's Staffing settings, so nobody can ` +
+      `be given ${skill.name} on ${match.code}. Choose a role that one of its places takes, or ` +
+      "change the Tournament's Staffing settings first.",
+  };
+}
+
+/** Is this the board's 409 for a role no place takes? */
+const isNoPlace = (thrown: unknown): boolean =>
+  thrown instanceof ConflictException &&
+  (thrown.getResponse() as { code?: unknown }).code === 'referee_no_place';
+
+/** The one referee checker, through the board (`judgeVerdict`): Impossible refuses, and a role of no place. */
 export async function judgeSwap(
   deps: McpToolDeps,
   eventId: string,
@@ -274,12 +293,19 @@ export async function judgeSwap(
   skill: RefereeSkill,
   person: WritePerson,
 ): Promise<SwapVerdict | McpRefusal> {
-  const { verdict, uncheckedFighters } = await deps.refereeBoard.judgeVerdict(eventId, {
-    matchIds: [match.seat.matchId],
-    role: skill.id,
-    personId: person.personId,
-    confirm: false,
-  });
+  const judged = await deps.refereeBoard
+    .judgeVerdict(eventId, {
+      matchIds: [match.seat.matchId],
+      role: skill.id,
+      personId: person.personId,
+      confirm: false,
+    })
+    .catch((thrown: unknown) => {
+      if (isNoPlace(thrown)) return null;
+      throw thrown;
+    });
+  if (!judged) return noPlaceRefusal(skill, match);
+  const { verdict, uncheckedFighters } = judged;
   if (verdict.level === 'impossible') {
     return impossibleRefusal(person, skill, match, verdict.reasons);
   }

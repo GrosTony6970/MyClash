@@ -36,6 +36,7 @@ import {
   maintenanceRefusal,
   MATCH_SELECT,
   missingSkillRefusal,
+  noPlaceRefusal,
   readCrewRows,
   refereeWriteRefusal,
   rowsAfterWrite,
@@ -185,6 +186,8 @@ async function write(
     const body = refused.getResponse() as { code?: unknown; reasons?: RefereeReason[] };
     if (body.code === 'referee_board_locked') return LOCKED_REFUSAL;
     if (body.code === 'referee_needs_confirmation') return changed(found.match);
+    // A place taken out in Staffing between the recheck and the write.
+    if (body.code === 'referee_no_place') return noPlaceRefusal(found.skill, found.match);
     if (body.code === 'referee_impossible' && person) {
       return impossibleRefusal(person, found.skill, found.match, body.reasons ?? []);
     }

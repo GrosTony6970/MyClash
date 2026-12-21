@@ -1,4 +1,6 @@
+import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { refereeNoPlace } from '../../referees/referee-role-writes';
 import { expectNoRawIds } from './no-raw-ids.test-helper';
 import {
   assertOrgRole,
@@ -106,6 +108,20 @@ describe('preview_referee_assignment refuses', () => {
       'Jean Dupont already holds Déclarant on LSW-P2-M04.',
     );
     expect(judgeVerdict).not.toHaveBeenCalled();
+  });
+
+  it('a role no place of the Pool takes under its Staffing (K4), in words', async () => {
+    judgeVerdict.mockRejectedValue(refereeNoPlace());
+    expect(await refused()).toBe(
+      "No place of Pool 2 takes Déclarant under the Tournament's Staffing settings, so nobody can " +
+        'be given Déclarant on LSW-P2-M04. Choose a role that one of its places takes, or ' +
+        "change the Tournament's Staffing settings first.",
+    );
+  });
+
+  it('fails on any other 409 of the judging', async () => {
+    judgeVerdict.mockRejectedValue(new ConflictException({ code: 'other' }));
+    await expect(preview()).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('an Impossible swap, with every reason in words', async () => {

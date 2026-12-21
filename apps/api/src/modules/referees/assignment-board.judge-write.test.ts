@@ -9,6 +9,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import { AssignmentBoardService, type RefereeWrite } from './assignment-board.service';
+import { HARD_CODED_DEFAULT_SLOTS } from './staffing.service';
 
 const RULES = {
   enableOwnPoolRule: true,
@@ -80,7 +81,18 @@ const ROWS = {
     ['dan', ['reg-dan']],
     ['eve', ['reg-eve']],
   ]),
-  slotConfigByTournament: new Map(),
+  // The Staffing every Event has before it is set: a bout's role must be one of its places (K4).
+  slotConfigByTournament: new Map([
+    [
+      't-1',
+      {
+        pool: HARD_CODED_DEFAULT_SLOTS,
+        swiss: HARD_CODED_DEFAULT_SLOTS,
+        bracket: HARD_CODED_DEFAULT_SLOTS,
+        finals: HARD_CODED_DEFAULT_SLOTS,
+      },
+    ],
+  ]),
   locked: false,
 };
 

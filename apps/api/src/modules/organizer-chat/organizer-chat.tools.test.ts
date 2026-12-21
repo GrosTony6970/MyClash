@@ -39,6 +39,13 @@ describe('organizer-chat tools registry', () => {
     expect(slug?.description).toContain('lowercase letters, digits and hyphens');
   });
 
+  it('tells the model that a role no place takes is refused at the apply (K4)', () => {
+    const assign = ORGANIZER_CHAT_TOOLS.find((tool) => tool.name === 'assign_referee')!;
+    expect(assign.description).toContain(
+      "a place of that pool, or of the match's pool or round, takes under the tournament's Staffing settings",
+    );
+  });
+
   it('every tool exposes a JSON-schema object for parameters', () => {
     for (const tool of ORGANIZER_CHAT_TOOLS) {
       expect((tool.parameters as { type?: string }).type).toBe('object');

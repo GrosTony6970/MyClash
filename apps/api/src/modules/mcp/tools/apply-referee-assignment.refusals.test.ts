@@ -238,6 +238,12 @@ describe('apply_referee_assignment refuses what the write refuses', () => {
   it('a warning born inside the write', async () => {
     expect(await writeRefused({ code: 'referee_needs_confirmation', reasons: [] })).toBe(CHANGED);
   });
+
+  it('a place taken out in Staffing between the check and the write (K4)', async () => {
+    expect(await writeRefused({ code: 'referee_no_place', message: 'no place' })).toMatch(
+      /^No place of Pool \d+ takes \S+ under the Tournament's Staffing settings/,
+    );
+  });
 });
 
 describe('apply_referee_assignment fails', () => {

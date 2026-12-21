@@ -152,7 +152,9 @@ export const ORGANIZER_CHAT_TOOLS: ToolDefinition[] = [
   {
     name: 'assign_referee',
     description:
-      'Propose assigning a referee (by person id from list_referees) to a pool or a match with a role. Requires confirmation.',
+      'Propose assigning a referee (by person id from list_referees) to a pool or a match with a role. Requires confirmation. ' +
+      "The role must be one that a place of that pool, or of the match's pool or round, takes under the tournament's " +
+      'Staffing settings; another is refused when the draft is applied.',
     parameters: obj(
       {
         userId: { type: 'string', description: 'person id from list_referees' },

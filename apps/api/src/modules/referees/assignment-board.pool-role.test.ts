@@ -176,6 +176,47 @@ describe('what the database answers', () => {
   });
 });
 
+/** Controller ruling K4: Pool A's Staffing has no Table place, and Marc is asked as Table on bout 1. */
+describe('the bout door, for a role no place of the unit takes', () => {
+  const noTable = () =>
+    world({
+      slotConfigByTournament: staffing(['director']),
+      candidates: [skilled('ref', ['table'])],
+    });
+  const bout1 = (personId: string | null) => ({ matchId: 'm-1', role: 'table', personId });
+
+  it('is 409 referee_no_place when it writes a person, and the preview judging says the same', async () => {
+    const { service, sent } = noTable();
+    const refused = { code: 'referee_no_place' };
+    await expect(
+      refusal(service.setBoutRole('event-1', { ...bout1('ref'), confirm: true })),
+    ).resolves.toMatchObject(refused);
+    const asked = { matchIds: ['m-1'], role: 'table', personId: 'ref', confirm: false };
+    await expect(refusal(service.judgeVerdict('event-1', asked))).resolves.toMatchObject(refused);
+    expect(sent()).toEqual([]);
+  });
+
+  it('lets a clear pass: a place taken out in Staffing may have left somebody', async () => {
+    const { service, sent } = noTable();
+    await service.setBoutRole('event-1', { ...bout1(null), confirm: false });
+    expect(sent()).toEqual([
+      {
+        ...PAYLOAD,
+        p_person_id: null,
+        p_pool_id: null,
+        p_match_ids: ['m-1'],
+        p_waiting_only: false,
+      },
+    ]);
+  });
+
+  it('writes a role a place takes, as before', async () => {
+    const { service, sent } = world();
+    await service.setBoutRole('event-1', { ...bout1('ref'), confirm: false });
+    expect(sent()).toHaveLength(1);
+  });
+});
+
 describe('Assign on the referee board', () => {
   it('a Pool goes through the same write, with whom she replaces', async () => {
     const { db, assign, sent } = world();

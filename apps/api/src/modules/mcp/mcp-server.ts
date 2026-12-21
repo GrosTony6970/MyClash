@@ -152,7 +152,9 @@ function registerRefereeWriteTools(server: McpServer, caller: McpCaller, deps: M
         'event_schedule shows it); the role by its name; the referee by full name. Changes ' +
         'nothing: it answers the change, the crew before and after (the other roles keep who ' +
         'holds them), every warning, a `notice` when MyClash cannot check every Fighter of a ' +
-        'team there, and a `confirmation` for apply_referee_assignment. For the ' +
+        'team there, and a `confirmation` for apply_referee_assignment. A role that no place of ' +
+        "the Match's Pool or round takes under the Tournament's Staffing settings is refused: " +
+        'say so, and that the organiser can change the Staffing settings. For the ' +
         "Event's organisers (editor or above).",
       inputSchema: {
         event: slug,

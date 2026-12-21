@@ -127,6 +127,10 @@ describe('the MCP door, over HTTP', () => {
     expect(described('draft_people')).toContain('(`knownClubs`)');
     expect(described('apply_draft')).toContain('(`withoutProfile`: they are on the Event');
     expect(described('apply_draft')).toContain('who found no place left (`noPlace`)');
+    // K4: the swap refuses a role no place takes, and the model says why.
+    expect(described('preview_referee_assignment')).toContain(
+      "A role that no place of the Match's Pool or round takes under the Tournament's Staffing settings is refused",
+    );
     expect(described('apply_draft')).toContain(
       'For people taken out, `notSaved` means not taken out by this draft, and a bout of theirs may be deleted already: check it in MyClash.',
     );
