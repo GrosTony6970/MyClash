@@ -24,18 +24,21 @@ export interface RefereeChange {
   unit: string;
   /** He fights in that very unit; false: somewhere else at that time. */
   fightsInIt: boolean;
-  outcome: 'replaced' | 'empty' | 'started';
+  /** `no_place`: no place of the unit takes the role any more, so nobody replaces them (ruling 1075). */
+  outcome: 'replaced' | 'empty' | 'no_place' | 'started';
 }
 
 const REFEREE_CHANGE_LINE = {
   inIt: {
     replaced: 'notices.refereesChanged.inItReplaced',
     empty: 'notices.refereesChanged.inItEmpty',
+    no_place: 'notices.refereesChanged.inItNoPlace',
     started: 'notices.refereesChanged.inItStarted',
   },
   then: {
     replaced: 'notices.refereesChanged.thenReplaced',
     empty: 'notices.refereesChanged.thenEmpty',
+    no_place: 'notices.refereesChanged.thenNoPlace',
     started: 'notices.refereesChanged.thenStarted',
   },
 } as const satisfies Record<string, Record<RefereeChange['outcome'], NoticeKey>>;
@@ -44,15 +47,16 @@ const REFEREE_CHANGE_LINE = {
 const REFEREE_CHANGES_SAID = 3;
 
 /** What the organiser must do something about is said first. */
-const BY_NEED: readonly RefereeChange['outcome'][] = ['started', 'empty', 'replaced'];
+const BY_NEED: readonly RefereeChange['outcome'][] = ['started', 'empty', 'no_place', 'replaced'];
 
 /**
  * To the Event's organisers: the referees a check replaced, or could not (ADR-016). The title asks
- * them to look unless every place has its new referee.
+ * them to look unless every place has its new referee, or is gone from Staffing: there is nothing to
+ * look for then (ruling 1075).
  */
 export function refereesChanged(changes: readonly RefereeChange[]): NoticeEmailText {
   const inOrder = BY_NEED.flatMap((outcome) => changes.filter((c) => c.outcome === outcome));
-  const settled = changes.every((change) => change.outcome === 'replaced');
+  const settled = changes.every(({ outcome }) => outcome === 'replaced' || outcome === 'no_place');
   const lines = inOrder.slice(0, REFEREE_CHANGES_SAID).map((change): Line => {
     const key = REFEREE_CHANGE_LINE[change.fightsInIt ? 'inIt' : 'then'][change.outcome];
     const old = or(change.leaving, 'notices.refereesChanged.aReferee');

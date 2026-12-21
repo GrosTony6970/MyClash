@@ -41,10 +41,14 @@ export const notices = {
     inItReplaced: '{old} combat dans {unit} : {new} arbitre à sa place.',
     inItEmpty: "{old} combat dans {unit}. Personne n'est libre : une place est vide.",
     inItStarted: "{old} combat dans {unit}, qui a déjà commencé. Changez l'arbitre à la main.",
+    inItNoPlace:
+      '{old} combat dans {unit}. Le poste a été retiré des réglages Effectif : personne ne prend sa place.',
     thenReplaced: "{old} combat à l'heure de {unit} : {new} arbitre à sa place.",
     thenEmpty: "{old} combat à l'heure de {unit}. Personne n'est libre : une place est vide.",
     thenStarted:
       "{old} combat à l'heure de {unit}, qui a déjà commencé. Changez l'arbitre à la main.",
+    thenNoPlace:
+      "{old} combat à l'heure de {unit}. Le poste a été retiré des réglages Effectif : personne ne prend sa place.",
     more: 'Et {count} de plus.',
     aReferee: 'Un arbitre',
   },

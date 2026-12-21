@@ -59,6 +59,22 @@ describe('the notices of the Tournament day', () => {
     );
   });
 
+  // Ruling 1075: the place is gone from Staffing. Never "nobody is free", and nothing to look for.
+  it('a duty whose place was taken out in Staffing says that cause, in each language', () => {
+    const marc = { leaving: 'Marc', taking: null, unit: 'Pool 3', outcome: 'no_place' as const };
+    expect(refereesChanged([{ ...marc, fightsInIt: true }])).toEqual({
+      title: 'Arbitres remplacés / Referees changed',
+      body:
+        'Marc combat dans Pool 3. Le poste a été retiré des réglages Effectif : personne ne prend sa place.' +
+        ' / Marc fights in Pool 3. The place was taken out in Staffing: nobody replaces them.',
+      emailSubject: 'Arbitres remplacés / Referees changed',
+    });
+    expect(refereesChanged([{ ...marc, fightsInIt: false }]).body).toBe(
+      "Marc combat à l'heure de Pool 3. Le poste a été retiré des réglages Effectif : personne ne prend sa place." +
+        ' / Marc fights at the time of Pool 3. The place was taken out in Staffing: nobody replaces them.',
+    );
+  });
+
   it('the Swiss round message, and its three lines', () => {
     expect(texts.swissRound('Longsword', 3)).toEqual({
       title: 'Longsword — ronde 3 / Longsword — round 3',

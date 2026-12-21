@@ -32,6 +32,7 @@ import {
   refereeCheckFailed,
   refereeDutyRemoved,
   refereesChanged,
+  type RefereeChange,
 } from '../notifications/notice-texts/referee-change-texts';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { ClashCause } from './clashing-duties';
@@ -55,7 +56,7 @@ interface ChangeRow {
   tournament_id: string | null;
   leaving_person_id: string;
   taking_person_id: string | null;
-  outcome: 'replaced' | 'empty' | 'started';
+  outcome: RefereeChange['outcome'];
   cause: ClashCause;
   unit_name: string;
   new_row_ids: string[];

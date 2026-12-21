@@ -66,6 +66,7 @@ describe('NameArrivalsService', () => {
           p_seen_row_ids: ['r2'],
           p_cause: 'fights-in-it',
           p_unit_name: 'Sabre · Semi-final 1',
+          p_no_place: false,
         },
       ],
     ]);
@@ -130,7 +131,18 @@ describe('NameArrivalsService', () => {
     const { db, service } = build([note('n1')]);
     nextClash.mockResolvedValueOnce(plan('r1', null)).mockResolvedValueOnce(null);
     await service.runOnce();
-    expect(swaps(db)[0]).toMatchObject({ p_person_id: null, p_seen_row_ids: [] });
+    expect(swaps(db)[0]).toMatchObject({
+      p_person_id: null,
+      p_seen_row_ids: [],
+      p_no_place: false,
+    });
+  });
+
+  it('stores the cause when no place takes the role any more: nobody replaces them (ruling 1075)', async () => {
+    const { db, service } = build([note('n1')]);
+    nextClash.mockResolvedValueOnce(plan('r1', 'no_place')).mockResolvedValueOnce(null);
+    await service.runOnce();
+    expect(swaps(db)[0]).toMatchObject({ p_person_id: null, p_seen_row_ids: [], p_no_place: true });
   });
 
   it('stores a started duty once, leaves it, and does not ask about it again', async () => {

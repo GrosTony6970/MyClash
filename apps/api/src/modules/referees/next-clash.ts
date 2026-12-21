@@ -29,9 +29,10 @@ export interface ClashPlan {
   leaving: { personId: string; role: string };
   /**
    * Who takes it, with every duty row she holds in the Event as she was judged; 'started': the duty
-   * is under way and stays as it is; null: nobody is free, and the place stays empty.
+   * is under way and stays as it is; null: nobody is free, and the place stays empty; 'no_place': no
+   * place of the unit takes the role any more (taken out in Staffing), and nobody replaces him.
    */
-  taking: { personId: string; dutyRowIds: string[] } | 'started' | null;
+  taking: { personId: string; dutyRowIds: string[] } | 'started' | 'no_place' | null;
 }
 
 /** An existing duty as the board groups its rows (`existingDuties`). */
@@ -82,12 +83,13 @@ function seatedOn(duty: BoardDuty, assignments: readonly BoardAssignmentRow[]): 
 }
 
 /**
- * Who is free to take the duty; null: nobody, and the place stays empty. Nobody either when no place of the
+ * Who is free to take the duty; null: nobody, and the place stays empty. 'no_place' when no place of the
  * unit takes the role any more (a place taken out in Staffing): the duty would be on no card and book its
- * new referee, as the bout door refuses (review m4, controller ruling K4).
+ * new referee, as the bout door refuses (review m4, controller ruling K4), and the organisers are told that
+ * cause, not that nobody is free (ruling 1075).
  */
 function takerOf(duty: BoardDuty, board: ClashBoard): ClashPlan['taking'] {
-  if (!board.takesRole(duty.unit, duty.target.role)) return null;
+  if (!board.takesRole(duty.unit, duty.target.role)) return 'no_place';
   const unitOf = unitIndex(board.units);
   const free = freeReferee({
     target: duty.target,

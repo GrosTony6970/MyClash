@@ -336,7 +336,7 @@ async function workerCases({ watch, check, event }) {
   const swap = async (tx, rows, person) =>
     (
       await tx`SELECT replace_referee_duty(${event}::uuid, ${rows}::uuid[], ${person}::uuid, '{}'::uuid[],
-                                           'fights-in-it', 'Sabre · Pool 1') AS said`
+                                           'fights-in-it', 'Sabre · Pool 1', false) AS said`
     )[0].said;
   for (const [what, bouts] of [
     ['a Pool row', BOUTS],

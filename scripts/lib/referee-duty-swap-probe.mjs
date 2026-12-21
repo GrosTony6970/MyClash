@@ -14,6 +14,8 @@
  *   - a row already gone, or of another Event: `gone`, nothing written;
  *   - Maya has one duty more, or one less, than when she was judged: `stale`, nothing written;
  *   - nobody is free: the rows go, and the change says the place is empty;
+ *   - no place takes the role any more: the rows go, and the change says `no_place`; a person given
+ *     such a role is refused (0341, ruling 1075);
  *   - one change per duty and outcome;
  *   - no web role runs it;
  *   - two swaps that give Maya two duties AT ONCE, on two connections: the second waits for the
@@ -61,11 +63,12 @@ async function seed(watch, event) {
               VALUES (${LENAS}, ${event}, ${LENA}, 'match', ${BOUTS[0]}, ${TABLE})`;
 }
 
-/** The call; its one word. */
-const swap = async (q, event, rows, person, seen = []) =>
+/** The call; its one word. `noPlace`: no place of the unit takes the role any more (0341). */
+const swap = async (q, event, rows, person, seen = [], noPlace = false) =>
   (
     await q`SELECT replace_referee_duty(${event}::uuid, ${rows}::uuid[], ${person}::uuid,
-                                        ${seen}::uuid[], 'fights-in-it', 'Sabre · Pool 1') AS said`
+                                        ${seen}::uuid[], 'fights-in-it', 'Sabre · Pool 1',
+                                        ${noPlace}::boolean) AS said`
   )[0].said;
 
 const dutiesOf = (q, person) =>
@@ -148,6 +151,24 @@ async function lockedAndEmptyCases({ watch, check, event }) {
       change.tournament_id === TOURNAMENT &&
       change.taking_person_id === null &&
       change.new_row_ids.length === 0,
+  );
+  await swapCase(
+    'no place takes the role any more: the rows go, and the change says so, not "empty" (0341)',
+    async (tx) => {
+      const said = await swap(tx, event, [ON_POOL], null, [], true);
+      return { said, paul: await dutiesOf(tx, PAUL), stored: await changes(tx) };
+    },
+    ({ said, paul, stored: [change] }) =>
+      said === 'done' &&
+      paul.length === 3 &&
+      change.outcome === 'no_place' &&
+      change.taking_person_id === null,
+  );
+  const withPerson = await rolledBack(watch, (tx) => swap(tx, event, [ON_POOL], MAYA, [], true));
+  check(
+    'a person given a role of no place is refused (0341)',
+    withPerson.error?.message === 'no_place_with_person',
+    withPerson.error?.message ?? 'it ran',
   );
 }
 

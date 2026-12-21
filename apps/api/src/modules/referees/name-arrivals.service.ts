@@ -217,19 +217,24 @@ export class NameArrivalsService implements OnModuleDestroy, BeforeApplicationSh
     return false;
   }
 
-  /** `done`, or why nothing was written: `gone`, `stale` (migration 0312). */
+  /**
+   * `done`, or why nothing was written: `gone`, `stale` (migrations 0312, 0341). `no_place`: nobody takes
+   * the duty, and it is stored with that cause (ruling 1075).
+   */
   private async swap(
     eventId: string,
     clash: ClashPlan,
-    taking: { personId: string; dutyRowIds: string[] } | null,
+    taking: { personId: string; dutyRowIds: string[] } | 'no_place' | null,
   ): Promise<unknown> {
+    const person = taking === 'no_place' ? null : taking;
     const { data, error } = await this.supabase.service.rpc('replace_referee_duty', {
       p_event_id: eventId,
       p_row_ids: clash.rowIds,
-      p_person_id: taking?.personId ?? null,
-      p_seen_row_ids: taking?.dutyRowIds ?? [],
+      p_person_id: person?.personId ?? null,
+      p_seen_row_ids: person?.dutyRowIds ?? [],
       p_cause: clash.cause,
       p_unit_name: clash.unitName,
+      p_no_place: taking === 'no_place',
     });
     if (error) throw databaseFailed('the call of replace_referee_duty', error);
     return data;

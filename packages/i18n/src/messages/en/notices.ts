@@ -46,10 +46,15 @@ export const notices = {
     inItReplaced: '{old} fights in {unit}: {new} referees it.',
     inItEmpty: '{old} fights in {unit}. Nobody is free: a place is empty.',
     inItStarted: '{old} fights in {unit}, which has started. Change the referee by hand.',
+    // No place of the unit takes the role any more: nobody is looked for (ruling 1075).
+    inItNoPlace:
+      '{old} fights in {unit}. The place was taken out in Staffing: nobody replaces them.',
     thenReplaced: '{old} fights at the time of {unit}: {new} referees it.',
     thenEmpty: '{old} fights at the time of {unit}. Nobody is free: a place is empty.',
     thenStarted:
       '{old} fights at the time of {unit}, which has started. Change the referee by hand.',
+    thenNoPlace:
+      '{old} fights at the time of {unit}. The place was taken out in Staffing: nobody replaces them.',
     more: 'And {count} more.',
     aReferee: 'A referee',
   },

@@ -179,7 +179,8 @@ describe('nextClash', () => {
       HARD_CODED_DEFAULT_SLOTS.filter((s) => !s.allowedSkillIds.includes(TABLE)),
     );
     board([row('r1', 'paul', { match_id: 'semi' })], { slotConfigByTournament: noTable });
-    expect(await next(paulEnters('semi'))).toMatchObject({ rowIds: ['r1'], taking: null });
+    // Its own cause: the organisers are not told that nobody is free (ruling 1075).
+    expect(await next(paulEnters('semi'))).toMatchObject({ rowIds: ['r1'], taking: 'no_place' });
   });
 
   it('finds the duty he holds in another Tournament at that time', async () => {

@@ -1,5 +1,5 @@
 /**
- * The swap of one referee duty and the record of what it did (migration 0312). Read from the
+ * The swap of one referee duty and the record of what it did (migrations 0312, 0341). Read from the
  * migrations as one text: the checks the function makes before it writes, what the new rows carry,
  * and who may call it. What a real database does with it, two swaps at once included, is
  * `pnpm db:cascade-probe`'s (`scripts/lib/referee-duty-swap-probe.mjs`).
@@ -10,13 +10,13 @@ import { allSql, flat, functionStatement, matches } from './migration-sql';
 const sql = allSql();
 const text = flat(sql);
 const body = functionStatement(sql, 'replace_referee_duty');
-const SIGNATURE = 'public.replace_referee_duty(uuid, uuid[], uuid, uuid[], text, text)';
+const SIGNATURE = 'public.replace_referee_duty(uuid, uuid[], uuid, uuid[], text, text, boolean)';
 
 describe('replace_referee_duty', () => {
   it('takes its arguments and answers one word', () => {
     expect(body).toContain(
       'p_event_id uuid, p_row_ids uuid[], p_person_id uuid, p_seen_row_ids uuid[], ' +
-        'p_cause text, p_unit_name text) returns text',
+        'p_cause text, p_unit_name text, p_no_place boolean) returns text',
     );
     expect(body).toContain('security invoker set search_path = public, pg_catalog');
   });
@@ -39,6 +39,21 @@ describe('replace_referee_duty', () => {
   it("gives the new rows the old rows' scope, role and status, as automatic ones", () => {
     expect(body).toContain(
       "select r.event_id, p_person_id, r.scope_type, r.pool_id, r.match_id, r.role, r.status, true, '[]'::jsonb",
+    );
+  });
+
+  // Ruling 1075: the place left empty because no place takes the role says so, and is never given.
+  it('stores no_place when no place takes the role, and refuses a person for such a role', () => {
+    expect(body).toContain(
+      "case when p_person_id is not null then 'replaced' when p_no_place then 'no_place' else 'empty' end",
+    );
+    expect(body.indexOf("raise exception 'no_place_with_person'")).toBeLessThan(
+      body.indexOf('pg_advisory_xact_lock'),
+    );
+    expect(body.indexOf("raise exception 'no_place_with_person'")).toBeGreaterThan(-1);
+    expect(text).toContain("check (outcome in ('replaced', 'empty', 'no_place', 'started'))");
+    expect(text).toContain(
+      'drop function public.replace_referee_duty(uuid, uuid[], uuid, uuid[], text, text)',
     );
   });
 

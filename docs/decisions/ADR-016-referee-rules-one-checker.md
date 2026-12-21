@@ -334,4 +334,5 @@ The doors that write one bout refuse it too (controller ruling K4, `setBoutRole`
 Claude's preview of a swap asks first): the Pools and bracket pages, the assistant's `assign_referee` on a
 Match, and Claude's swap, which says why in words. Taking somebody off such a role passes. The worker that
 replaces a referee whose name entered a bout leaves such a place empty rather than give it to somebody new
-(`takerOf` in `next-clash.ts`, review m4).
+(`takerOf` in `next-clash.ts`, review m4), stores that cause (`no_place`, migration 0341), and tells the
+organisers "The place was taken out in Staffing: nobody replaces them", not that nobody is free (ruling 1075).

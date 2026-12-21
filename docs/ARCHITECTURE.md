@@ -5329,7 +5329,10 @@ organisers are told.
    leaves, over every duty of the Event).
 3. **The swap.** `replace_referee_duty` (migration 0312) moves the rows to the new person with their
    scope, role and lock, or leaves the place empty, and stores what it did in `referee_duty_changes`, in
-   one transaction. `gone` (the duty moved) and `stale` (the new person got another duty) write nothing,
+   one transaction: `replaced`, `empty` (nobody is free), `no_place` (no place of the unit takes the role
+   any more, so nobody is looked for: migration 0341, ruling 1075) or `started`. The organisers read
+   "Marc fights in Pool 3. The place was taken out in Staffing: nobody replaces them." for `no_place`,
+   never "Nobody is free". `gone` (the duty moved) and `stale` (the new person got another duty) write nothing,
    and the duty is judged again, three times at most. Then the worker asks for the next one.
 4. **The messages** (`referee-change-notice.ts`) are read from that table, so a worker stopped between a
    swap and its messages sends them when it starts again: one to the admins and owners for all the
