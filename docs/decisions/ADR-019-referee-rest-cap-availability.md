@@ -202,7 +202,7 @@ answer counts it.
 
 Paul has refereed five bouts of his Pool. At 11:00 Marie moves the last five from 11:30 to 15:00. Zoé's Pool
 has not started, and Marie moves it from 14:00 to 16:00. Until now Zoé got only her reminder, before 16:00,
-and Paul nothing: his reminder had rung in the morning. The operator ruled that both are told at once.
+and Paul nothing: his reminder had rung in the morning. The operator ruled that both are told.
 
 - **Both get a message, and both the reminder** before the new time, while the plan is locked. "Re-notify on
   every material change" was rejected above because a board under repair would send a message per drag: this

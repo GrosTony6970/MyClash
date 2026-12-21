@@ -623,7 +623,7 @@ export class NotificationSchedulerService {
    * is the middle place. At worst one notice too many; the board sends its moves one by one.
    */
   async scheduleWorkshopMoved(sessionId: string, before: SessionPlace): Promise<void> {
-    const moved = await readMovedSession(this.supabase.service, sessionId);
+    const moved = await readMovedSession(this.supabase.service, sessionId, before.startsAt);
     if (!moved || samePlace(moved.place, before)) return;
     const holders = await this.movedSessionHolders(sessionId);
     await Promise.all(

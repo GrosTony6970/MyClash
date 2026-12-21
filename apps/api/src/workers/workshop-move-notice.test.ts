@@ -176,7 +176,7 @@ describe('a move queues the notice of each account booked', () => {
 
 describe('when the notice fires', () => {
   const sender = { send: vi.fn() };
-  async function fire(now: SessionPlace, opts: Opts = {}) {
+  async function fire(now: SessionPlace, opts: Opts = {}, movedFrom: SessionPlace = TEN) {
     sender.send.mockReset();
     const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const worker = new NotificationSchedulerWorker(
@@ -196,7 +196,7 @@ describe('when the notice fires', () => {
         title: 'Workshop moved',
         body: 'Longsword basics now starts at an old place.',
         url: '/notifications',
-        movedFrom: TEN,
+        movedFrom,
       },
     } as never);
     const sent = sender.send.mock.calls.map(([, payload]) => payload as { body: string });
@@ -211,6 +211,15 @@ describe('when the notice fires', () => {
     expect(notice.body).toContain('14:00');
     expect(notice.body).toContain('Main hall · Room B');
     expect(notice.body).not.toContain('old place');
+  });
+
+  it('says the zone when the clock reads where it was: New York, the night the clocks change (K7)', async () => {
+    const summer = { ...TEN, startsAt: '2026-11-01T05:50:00Z' };
+    const winter = { ...TEN, startsAt: '2026-11-01T06:50:00Z' };
+    const { sent } = await fire(winter, { event: { timezone: 'America/New_York' } }, summer);
+    expect(sent.map(({ body }) => body.split(' / ')[1])).toEqual([
+      'Longsword basics now starts Sun 1 Nov, 01:50 GMT-5, Main hall · Room A.',
+    ]);
   });
 
   it('sends nothing when the session is back where it was, and says so in the log', async () => {

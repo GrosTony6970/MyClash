@@ -4913,13 +4913,16 @@ fighter, drops it (§11septies.10).
   2026-11-09; `apps/api/src/workers/workshop-move-notice.ts`). Each move replaces one pending job per
   account (a confirmed seat or a place on the waitlist), ten minutes out, keeping where the session
   was before the first move; when it fires, it says where the session is then, or sends nothing if
-  it is back where it was. It follows the "Schedule changes" switch.
+  it is back where it was. A start the clock reads as the first one, after a change of the clocks, says
+  the zone's offset ("Sun 1 Nov, 01:50 GMT-5", `sessionWhen`). It follows the "Schedule changes" switch.
 - A referee whose bouts move is told once, after the moves stop (operator ruling 1073;
   `apps/api/src/workers/duty-move-notice.ts`). Paul has refereed five bouts of Pool 3, and the last five
   go from 11:30 to 15:00; Zoé's Pool 5 goes from 14:00 to 16:00. At 11:10 Paul reads "Your duty in
   Longsword Open · Pool 3 (Table) now continues at 15:00." and Zoé "… now starts at 16:00.", French
-  first; with the day when it is not today's or not the old one's, and "was moved. Its new time is not
-  set yet." when no bout of it has a time. The retime's seam asks it for the locked duties of the moved
+  first; with the day when it is not today's or not the old one's, with the zone's offset when the
+  clock reads the old start (a change of the clocks: "now starts at 01:50 GMT-5." for a move from
+  01:50 of summer time, controller ruling K7, as a moved Workshop says it), and "was moved. Its new
+  time is not set yet." when no bout of it has a time. The retime's seam asks it for the locked duties of the moved
   bouts, BEFORE it sets their alerts again (`MatchAlertRefresherService.refreshDuties`): no caller
   knows. The queue holds one message per duty and referee (`dutyAlertKey`), ten minutes after the
   last move and never later than ten minutes before the new start, with where the bouts were before

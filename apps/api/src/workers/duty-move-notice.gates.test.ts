@@ -354,8 +354,8 @@ describe('the words', () => {
     ['2026-11-01T01:00:00-05:00', 'ten minutes later: nobody is told', []],
     [
       '2026-11-01T01:50:00-05:00',
-      'an hour later, at the same hour on the clock',
-      ['Your duty in Longsword Open · LSW-B-SF-M1 (Table) now starts at 01:50.'],
+      'an hour later, at the same hour on the clock: the zone says which one (K7)',
+      ['Your duty in Longsword Open · LSW-B-SF-M1 (Table) now starts at 01:50 GMT-5.'],
     ],
   ])('counts real minutes over a change of the clocks: 01:50 to %s, %s', async (to, _, words) => {
     // New York, 1 November 2026: 01:59 of summer time is followed by 01:00 of winter time.

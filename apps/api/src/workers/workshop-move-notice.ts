@@ -77,11 +77,13 @@ interface MovedSessionRow {
 /**
  * The session as it stands, with the notice that says it: its start on the Event's clock and its
  * room. Null when the session is gone. A read that fails throws: no notice is better than a wrong
- * one.
+ * one. `before`: where it was, so that a start the clock reads the same after a change of the clocks
+ * says the zone's offset (`sessionWhen`).
  */
 export async function readMovedSession(
   db: SupabaseClient,
   sessionId: string,
+  before: string | null,
 ): Promise<{ place: SessionPlace; text: NoticeEmailText } | null> {
   const { data, error } = await db
     .from('workshop_sessions')
@@ -94,7 +96,7 @@ export async function readMovedSession(
   if (!data) return null;
   const row = data as MovedSessionRow;
   const workshop = one(row.workshops);
-  const when = sessionWhen(row.starts_at, one(workshop?.events)?.timezone);
+  const when = sessionWhen(row.starts_at, one(workshop?.events)?.timezone, before);
   const room = [one(row.venues)?.name, one(row.venue_areas)?.name].filter(Boolean).join(' · ');
   return {
     place: placeOf(row),
@@ -111,7 +113,7 @@ export async function asItStands(
   sessionId: string,
   movedFrom: SessionPlace | null | undefined,
 ): Promise<NoticeEmailText | null> {
-  const moved = await readMovedSession(db, sessionId);
+  const moved = await readMovedSession(db, sessionId, movedFrom?.startsAt ?? null);
   if (!moved || !movedFrom || samePlace(moved.place, movedFrom)) return null;
   return moved.text;
 }

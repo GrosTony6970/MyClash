@@ -166,7 +166,7 @@ export async function dutyAsItStands(
   if (longGone || !dutyMoved(from, ring)) return { text: null, starts: boutStarts, next };
   const role = (await fetchRefereeSkillIndex(db, [row.role ?? ''])).get(row.role ?? '')?.name;
   const unit = role ? `${unitOf(row)} (${role})` : unitOf(row);
-  const seen = [startOf(from, ring), now.toISOString()];
+  const seen = { was: startOf(from, ring), now: now.toISOString() };
   const when = next && dutyWhen(next, row.events?.timezone, seen);
   return { text: refereeDutyMoved(unit, underWay, when || null), starts: boutStarts, next };
 }
