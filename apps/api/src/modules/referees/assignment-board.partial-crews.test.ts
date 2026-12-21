@@ -141,6 +141,33 @@ it('a real Pool held bout by bout is judged bout by bout, as before', async () =
   expect(conflicts.map((c) => c.reasons.map((r) => r.code))).toEqual([['own_pool']]);
 });
 
+/**
+ * Bout 1 of the round is voided and Zoé is still written on it. No place shows her, so nobody can take
+ * her off: it must not book her, nor show as a duty of hers.
+ */
+describe('a duty left on a voided bout', () => {
+  const bracket = (status: string) =>
+    unit('match-qf', 'bracket', [bout('qf', '14:00', 'reg-dan', 'reg-eve', status)]);
+  it.each([
+    ['a Swiss round', 's-1', SWISS(['voided']), SWISS()],
+    ['a bracket bout', 'qf', bracket('voided'), bracket('scheduled')],
+    ['a real Pool', 'm-1', POOL_A(['voided']), POOL_A()],
+  ])('on %s books nobody and is no conflict', async (_what, match, voided, live) => {
+    const at = live.matches[0]!.scheduledAt!.slice(11, 16);
+    const elsewhere = {
+      ...unit('pool-c', 'pool', [bout('c-1', at, 'reg-lea', 'reg-eve')]),
+      liceId: 'lice-2',
+    };
+    const assignments = [row('zoe', { match }), row('zoe', { pool: 'pool-c' })];
+    const conflicts = async (first: typeof live) => {
+      const { service } = world({ pools: [first, elsewhere], candidates, assignments });
+      return (await service.getCrewConflicts('event-1')).conflicts.map((c) => c.unitId);
+    };
+    await expect(conflicts(live)).resolves.toEqual([live.id, 'pool-c']);
+    await expect(conflicts(voided)).resolves.toEqual([]);
+  });
+});
+
 it('one still on a bout of the round is refused elsewhere at that time', async () => {
   const assignments = [row('zoe', { match: 's-2' })];
   const { assign } = world({ pools: round('14:05'), candidates, assignments });

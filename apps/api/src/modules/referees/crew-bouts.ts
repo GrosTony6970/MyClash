@@ -30,6 +30,17 @@ export const holdsWholeUnit = (
   held: ReadonlySet<string>,
 ): boolean => unit.matches.every((bout) => bout.status === 'voided' || held.has(bout.id));
 
+/**
+ * A duty left on a voided bout is no duty: no place shows it, and it books nobody. A duty on a whole
+ * Pool is on its other bouts.
+ */
+export const isOnVoidedBout = (
+  unit: Pick<AssignmentBoardPool, 'matches'>,
+  duty: { match_id: string | null },
+): boolean =>
+  duty.match_id !== null &&
+  unit.matches.some((bout) => bout.id === duty.match_id && bout.status === 'voided');
+
 /** Running, paused or completed (`FOUGHT_STATUSES`). Never asked of a voided bout. */
 export const hasStarted = (bout: { status?: string }): boolean =>
   hasBeenFought(bout.status ?? 'scheduled', null);

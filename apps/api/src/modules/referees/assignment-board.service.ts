@@ -69,7 +69,13 @@ import {
 } from '../../common/read-every-row-in-chunks';
 import { loadInstructorIds, loadWorkshopSessions } from './workshop-sessions';
 import { instructorBusy } from './instructor-busy';
-import { crewBouts, everyBoutStarted, holdsWholeUnit, type CrewBouts } from './crew-bouts';
+import {
+  crewBouts,
+  everyBoutStarted,
+  holdsWholeUnit,
+  isOnVoidedBout,
+  type CrewBouts,
+} from './crew-bouts';
 import { assertRefereeBoardUnlocked, refereeBoardLocked } from './referee-lock';
 import {
   refereeDutyStarted,
@@ -1253,11 +1259,14 @@ export class AssignmentBoardService {
     return [...duties.values()];
   }
 
-  /** The duty rows that sit on a unit of the board; `crew`: one person in one role of one unit. */
+  /**
+   * The duty rows that sit on a unit of the board, on a bout that is not voided; `crew`: one person
+   * in one role of one unit.
+   */
   private crewRows(context: BoardContext) {
     return context.assignments.flatMap((row) => {
       const unit = context.unitOf(row);
-      if (!unit || !row.role || !row.person_id) return [];
+      if (!unit || !row.role || !row.person_id || isOnVoidedBout(unit, row)) return [];
       return [{ row, role: row.role, unit, crew: `${unit.id}:${row.person_id}:${row.role}` }];
     });
   }

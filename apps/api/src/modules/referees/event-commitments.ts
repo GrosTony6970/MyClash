@@ -10,7 +10,8 @@
  *     a Swiss phase across its rounds and pistes, or a bracket until the person is out — the
  *     person page's span from `@myclash/schedule-core`, built in `block-commitments.ts`;
  *   - a referee duty is a Pool's hull for a Pool-scoped row, one bout's window for a
- *     Match-scoped row, with the bouts it covers, its day and its unit's day slot;
+ *     Match-scoped row, with the bouts it covers, its day and its unit's day slot. A row left on a
+ *     voided bout is no duty (`isOnVoidedBout`);
  *   - teaching and attending are the Workshop session's own times.
  * And the targets: a board unit for the picker and Assign, an existing row for a re-judge.
  *
@@ -40,6 +41,7 @@ import {
   type CommitmentInputs,
 } from './block-commitments';
 import { boutWindowMs, unitWindowMs } from './board-unit-ends';
+import { isOnVoidedBout } from './crew-bouts';
 import { fightersOf, sidesOf, type SideFighters } from './team-fighters';
 import type { AssignmentBoardPool } from './assignment-board.service';
 import type { PoolAssignmentSettings } from './settings.service';
@@ -148,7 +150,7 @@ function dutyCommitments(inputs: CommitmentInputs): RefereeCommitment[] {
   const unitOf = unitIndex(inputs.units);
   return inputs.assignments.flatMap((row): RefereeCommitment[] => {
     const unit = unitOf(row);
-    if (!unit || !row.role || !row.person_id) return [];
+    if (!unit || !row.role || !row.person_id || isOnVoidedBout(unit, row)) return [];
     const bout = row.match_id ? unit.matches.find((m) => m.id === row.match_id) : undefined;
     const start = bout ? bout.scheduledAt : unit.scheduledStart;
     return [
