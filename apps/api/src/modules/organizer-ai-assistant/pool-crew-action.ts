@@ -55,7 +55,8 @@ export interface CrewRefusal {
 /** Nothing is written while the referees are locked (ADR-019): they were told. */
 export const LOCKED: CrewRefusal = {
   code: 'referee_board_locked',
-  message: 'Referee assignments are locked at this Event. Unlock them in MyClash first.',
+  message:
+    'Referee assignments are locked at this Event. Unlock them first, with draft_referee_unlock or in MyClash.',
 };
 
 /** The Tournament's Pool as it is now; null when it has none of that id. */

@@ -104,7 +104,8 @@ export function registerEventReferees(
         'they referee at the Event, fought or to come. An empty `days` is every day; a day with `from` ' +
         "and `to` is those hours only, on the Event's clock. `roles` beside them are the roles the " +
         'Event has: draft_referee_roster and draft_pool_crew take these names. `locked` true: the ' +
-        'referees were told their assignments, and nobody changes them before an unlock in MyClash. ' +
+        'referees were told their assignments, and nobody changes them before an unlock ' +
+        '(draft_referee_unlock). ' +
         'Ratings are never said: they are on the Referees page. A name MyClash cannot show is null. ' +
         "For the organisation's admins.",
       inputSchema: { event: slug },

@@ -273,7 +273,7 @@ describe('the Apply of a referee list draft, before its claim', () => {
     [
       'referee_board_locked',
       refereeBoardLocked(),
-      'The referees are locked, and they have assignments: Marc Roux. Unlock the referees in MyClash first.',
+      'The referees are locked, and they have assignments: Marc Roux. Unlock the referees first, with draft_referee_unlock or in MyClash.',
     ],
   ])('refuses with %s in our words, by name and with no id', async (code, cause, message) => {
     qualifications.checkRemoveReferee.mockRejectedValue(cause);

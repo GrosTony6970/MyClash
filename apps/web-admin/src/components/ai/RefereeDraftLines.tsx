@@ -5,11 +5,13 @@ import type {
   ReadableAutoAssignDraft,
   ReadableCrewPlace,
   ReadableDraftAction,
+  ReadableLockDraft,
   ReadablePerson,
   ReadablePoolCrewDraft,
   ReadableRefereeChange,
   ReadableRefereeDay,
   ReadableRosterDraft,
+  ReadableUnlockDraft,
   ReportedPlace,
 } from '@myclash/types';
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
@@ -19,17 +21,24 @@ import {
 } from '@myclash/rulesets/scheduling/referee-reason-text';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { counted, DetailList, namesOf } from './PeopleDraftLines';
-import { AutoAssignLines } from './RefereePlanDraftLines';
+import { AutoAssignLines, LockLines, UnlockLines } from './RefereePlanDraftLines';
 
 /**
- * Claude's drafts of the Event's referees (slice S8): the referee list, the referees of a Pool, and the
- * plan of auto-assign.
+ * Claude's drafts of the Event's referees (slice S8): the referee list, the referees of a Pool, the plan of
+ * auto-assign, the lock and the unlock.
  */
-export type RefereeDraft = ReadableRosterDraft | ReadablePoolCrewDraft | ReadableAutoAssignDraft;
+export type RefereeDraft =
+  | ReadableRosterDraft
+  | ReadablePoolCrewDraft
+  | ReadableAutoAssignDraft
+  | ReadableLockDraft
+  | ReadableUnlockDraft;
 const REFEREE_KINDS: ReadonlySet<string> = new Set<RefereeDraft['kind']>([
   'update_referees',
   'set_pool_crew',
   'auto_assign_referees',
+  'lock_referee_plan',
+  'unlock_referee_plan',
 ]);
 export const isRefereeDraft = (action: ReadableDraftAction): action is RefereeDraft =>
   REFEREE_KINDS.has(action.kind);
@@ -239,6 +248,10 @@ export function RefereeLines({ action }: { action: RefereeDraft }) {
       return <CrewLines action={action} />;
     case 'auto_assign_referees':
       return <AutoAssignLines action={action} />;
+    case 'lock_referee_plan':
+      return <LockLines action={action} />;
+    case 'unlock_referee_plan':
+      return <UnlockLines action={action} />;
   }
 }
 

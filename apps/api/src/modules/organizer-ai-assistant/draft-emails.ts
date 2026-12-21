@@ -77,6 +77,7 @@ const PEOPLE_TYPES: readonly AssistantDraftType[] = [
   'referee_roster',
   'pool_crew',
   'referee_auto_assign',
+  'referee_lock',
 ];
 
 /** Does a draft of this type hold people, by name? A drawn round's: who goes on. */

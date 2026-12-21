@@ -66,12 +66,16 @@ export type { ReadablePoolRound, ReadableRoundPool } from './readable-pool-round
 export type {
   ReadableAutoAssignDraft,
   ReadableCrewPlace,
+  ReadableImpossibleDuty,
+  ReadableLockDraft,
+  ReadableNotTold,
   ReadablePlannedPlace,
   ReadablePoolCrewDraft,
   ReadableRefereeChange,
   ReadableRefereeDay,
   ReadableRefereeOff,
   ReadableRosterDraft,
+  ReadableUnlockDraft,
 } from './readable-referees';
 export * from './persons';
 export * from './platform-role';

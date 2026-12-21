@@ -103,6 +103,7 @@ describe('the export of the organiser who wrote the draft', () => {
     'referee_roster',
     'pool_crew',
     'referee_auto_assign',
+    'referee_lock',
   ])('a %s draft keeps its type, dates and outcome, and loses its people', async (type) => {
     const files = await bundle(null, [row(type)], []);
     expect(files.get('ai.csv')?.rows).toEqual([
@@ -119,6 +120,7 @@ describe('the export of the organiser who wrote the draft', () => {
 
   it('a draft that names nobody stays whole, and so does a row of another table', () => {
     expect(scrubExported(DRAFTS, [row('pool_plan')])).toEqual([row('pool_plan')]);
+    expect(scrubExported(DRAFTS, [row('referee_unlock')])).toEqual([row('referee_unlock')]);
     expect(scrubExported('follows', [{ id: 'f-1', error: 'x' }])).toEqual([
       { id: 'f-1', error: 'x' },
     ]);

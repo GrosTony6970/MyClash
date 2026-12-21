@@ -52,7 +52,9 @@ describe('the MCP tools that write, over HTTP', () => {
       'draft_pool_round_draw',
       'draft_pool_round_prepare',
       'draft_pools',
+      'draft_referee_lock',
       'draft_referee_roster',
+      'draft_referee_unlock',
       'draft_registrations',
       'draft_tournament',
       'draft_tournament_delete',
@@ -97,10 +99,13 @@ describe('the MCP tools that write, over HTTP', () => {
     // S8: a draft of the referees, nobody on the list or on a Pool until apply_draft.
     expect(annotations('draft_referee_roster')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_pool_crew')).toEqual({ ...writes, destructiveHint: false });
-    expect(annotations('draft_auto_assign_referees')).toEqual({
-      ...writes,
-      destructiveHint: false,
-    });
+    for (const name of [
+      'draft_auto_assign_referees',
+      'draft_referee_lock',
+      'draft_referee_unlock',
+    ]) {
+      expect(annotations(name)).toEqual({ ...writes, destructiveHint: false });
+    }
     // S5: a draft of a Tournament's status, nothing in the Event until apply_draft.
     expect(annotations('draft_tournament_status')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_tournament_settings')).toEqual({ ...writes, destructiveHint: false });
@@ -149,6 +154,8 @@ describe('the MCP tools that write, over HTTP', () => {
     ['draft_people', { event: 'fal-2026', people: [{ givenName: 'Léa', familyName: 'Martin' }] }],
     ['draft_referee_roster', { event: 'fal-2026', people: [{ name: 'Léa Martin' }] }],
     ['draft_auto_assign_referees', { event: 'fal-2026' }],
+    ['draft_referee_lock', { event: 'fal-2026', sendAnyway: true }],
+    ['draft_referee_unlock', { event: 'fal-2026' }],
     [
       'draft_pool_crew',
       {

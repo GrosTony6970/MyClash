@@ -73,6 +73,7 @@ describe('assertActionsEditable', () => {
       'referee_roster',
       'pool_crew',
       'referee_auto_assign',
+      'referee_lock',
     ]);
   });
 });

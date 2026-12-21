@@ -107,7 +107,7 @@ describe('draft_auto_assign_referees', () => {
     [
       'a locked board',
       { locked: true, changes: false },
-      'Referee assignments are locked at this Event. Unlock them in MyClash first.',
+      'Referee assignments are locked at this Event. Unlock them first, with draft_referee_unlock or in MyClash.',
     ],
     [
       'a plan that changes nobody, with how many places stay empty',

@@ -12,6 +12,7 @@ import {
   dutiesOutsideDays,
   getPoolMatchRoleConfig,
   qualifications,
+  refereeLock,
   resetReferees,
 } from '../../organizer-ai-assistant/referee-drafts.fixtures';
 import { createRulesetRegistry } from '../../rulesets/ruleset-registry';
@@ -358,6 +359,7 @@ export function harness(confirmKey: Buffer | null = key) {
     assignments: { forceDeleteRegistration },
     boutWrites: { checkPrepareRound, checkDrawRound },
     qualifications,
+    refereeLock,
     refereeBoard: { dutiesOutsideDays, checkPoolCrew, getPoolMatchRoleConfig, checkAutoAssign },
     events: eventsDouble,
     confirmKey,

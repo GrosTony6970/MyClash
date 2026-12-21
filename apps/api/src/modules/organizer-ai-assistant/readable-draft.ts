@@ -11,6 +11,7 @@ import { readableCrew } from './pool-crew-draft';
 import { readableDrawRound } from './pool-round-draw-action';
 import { readablePrepareRound } from './pool-round-prepare-action';
 import { isAction, readNames, type DraftTournament, type Names } from './readable-draft-reads';
+import { readableLock, readableUnlock } from './referee-lock-draft';
 import { readableRoster } from './referee-roster-draft';
 import { readableRegister } from './registrations-add-action';
 import { readableUnregister } from './registrations-remove-action';
@@ -130,6 +131,8 @@ const NAMERS: Record<string, (a: Action, n: Names, source: DraftSource) => Reada
   update_referees: readableRoster,
   set_pool_crew: readableCrew,
   auto_assign_referees: (a, n) => readableAutoAssign(a, n.zone),
+  lock_referee_plan: readableLock,
+  unlock_referee_plan: readableUnlock,
 };
 
 function nameAction(action: unknown, names: Names, source: DraftSource): ReadableDraftAction {

@@ -223,9 +223,13 @@ export class RefereeLockService {
     return failed.length === 0;
   }
 
-  /** What an unlock would reopen. Nobody is told. */
-  async checkUnlock(eventId: string): Promise<DutyCount> {
-    return countOf(liveDuties(await this.rowsIn(eventId, 'confirmed')));
+  /**
+   * What an unlock would reopen. Nobody is told. `isLocked`: there is something to reopen, were it only a
+   * row on a voided bout, which is no duty and still keeps the board locked.
+   */
+  async checkUnlock(eventId: string): Promise<DutyCount & { isLocked: boolean }> {
+    const rows = await this.rowsIn(eventId, 'confirmed');
+    return { ...countOf(liveDuties(rows)), isLocked: rows.length > 0 };
   }
 
   /**

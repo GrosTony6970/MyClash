@@ -9,8 +9,10 @@ import type { FormatCardId } from './format-cards';
 import type { ReadablePoolRound } from './readable-pool-round';
 import type {
   ReadableAutoAssignDraft,
+  ReadableLockDraft,
   ReadablePoolCrewDraft,
   ReadableRosterDraft,
+  ReadableUnlockDraft,
 } from './readable-referees';
 import type { FormatEnding, FormatStart, PoolRound } from './tournament-format';
 
@@ -316,6 +318,8 @@ export type ReadableDraftAction =
   | ReadableRosterDraft
   | ReadablePoolCrewDraft
   | ReadableAutoAssignDraft
+  | ReadableLockDraft
+  | ReadableUnlockDraft
   | { kind: 'unsupported' };
 
 /**

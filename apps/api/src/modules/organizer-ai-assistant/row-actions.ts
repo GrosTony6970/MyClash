@@ -13,7 +13,7 @@
  * (`lice-actions.ts`, `lice-delete-action.ts`, `venue-link-action.ts`, the Tournament kinds,
  * `people-add-action.ts`, `registrations-add-action.ts`, `registrations-remove-action.ts`,
  * `pool-round-prepare-action.ts`, `pool-round-draw-action.ts`, `referee-roster-action.ts`, `pool-crew-action.ts`,
- * `auto-assign-action.ts`). The draft engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has
+ * `auto-assign-action.ts`, `referee-lock-action.ts`). The draft engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has
  * none, `assertActionsEditable`); it asks `misfit` before Apply's claim and again after it, just before
  * Apply's write. The MCP tools build their actions and ask their refusals of the same files. A kind with
  * no entry is no row action yet: the draft check refuses it as unsupported.
@@ -34,6 +34,7 @@ import type { LicesService } from '../lices/lices.service';
 import type { PersonsService } from '../persons/persons.service';
 import type { AssignmentBoardService } from '../referees/assignment-board.service';
 import type { QualificationsService } from '../referees/qualifications.service';
+import type { RefereeLockService } from '../referees/referee-lock.service';
 import type { AssignmentsService } from '../registrations/assignments.service';
 import type { RegistrationsService } from '../registrations/registrations.service';
 import type { VenuesService } from '../venues/venues.service';
@@ -45,6 +46,7 @@ import { ADD_PEOPLE } from './people-add-action';
 import { SET_POOL_CREW } from './pool-crew-action';
 import { DRAW_POOL_ROUND } from './pool-round-draw-action';
 import { PREPARE_POOL_ROUND } from './pool-round-prepare-action';
+import { LOCK_REFEREE_PLAN, UNLOCK_REFEREE_PLAN } from './referee-lock-action';
 import { UPDATE_REFEREES } from './referee-roster-action';
 import { REGISTER } from './registrations-add-action';
 import { UNREGISTER } from './registrations-remove-action';
@@ -70,12 +72,14 @@ type RowActionKind =
   | 'draw_pool_round'
   | 'update_referees'
   | 'set_pool_crew'
-  | 'auto_assign_referees';
+  | 'auto_assign_referees'
+  | 'lock_referee_plan'
+  | 'unlock_referee_plan';
 
 /**
  * The owners a row action is checked against and applied through; each asks its own role bar, but
  * the persons', the two of the Registrations (`assignments` takes one out), the pool rounds'
- * (`boutWrites`), the referee board's and the roles of `qualifications`: their bar is the draft's own,
+ * (`boutWrites`), the referee board's, its lock's and the roles of `qualifications`: their bar is the draft's own,
  * org admin (`assertDraftAccess`). The Event's own service owns its Tournaments.
  */
 export interface RowOwners {
@@ -88,8 +92,10 @@ export interface RowOwners {
   boutWrites: BoutWritesService;
   /** The referee list: who is on it, their roles, their days. */
   qualifications: QualificationsService;
-  /** The referee board: the one checker, and the referees of a Pool. */
+  /** The referee board: the one checker, the referees of a Pool, and auto-assign. */
   refereeBoard: AssignmentBoardService;
+  /** The lock of the referees, which tells them. */
+  refereeLock: RefereeLockService;
 }
 
 /**
@@ -139,6 +145,8 @@ const ROW_KINDS: Partial<Record<RowActionKind, RowKind>> = {
   update_referees: UPDATE_REFEREES,
   set_pool_crew: SET_POOL_CREW,
   auto_assign_referees: AUTO_ASSIGN_REFEREES,
+  lock_referee_plan: LOCK_REFEREE_PLAN,
+  unlock_referee_plan: UNLOCK_REFEREE_PLAN,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */

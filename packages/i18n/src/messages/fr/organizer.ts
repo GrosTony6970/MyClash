@@ -2139,6 +2139,11 @@ export const organizer = {
       refereesNotSaved:
         'Non enregistré, ou seulement en partie. Vérifiez sur la page Arbitres, puis redemandez dans un nouveau brouillon : {names}',
       crewSet: 'Arbitres désignés : {places}',
+      locked: 'Les arbitres sont verrouillés.',
+      lockNotToldOne:
+        'Le message de 1 affectation n’a pas pu être envoyé. Déverrouillez les arbitres puis verrouillez-les à nouveau pour l’envoyer.',
+      lockNotTold:
+        'Les messages de {count} affectations n’ont pas pu être envoyés. Déverrouillez les arbitres puis verrouillez-les à nouveau pour les envoyer.',
       crewNotSet: 'Non désigné. Redemandez dans un nouveau brouillon : {places}',
       noPlace: "Il n'y avait plus de place pour : {names}",
       notSaved: "Échec de l'enregistrement, à redemander dans un nouveau brouillon : {names}",
@@ -2195,6 +2200,8 @@ export const organizer = {
       referee_roster: 'Liste des arbitres',
       pool_crew: "Arbitres d'une poule",
       referee_auto_assign: 'Affectation automatique des arbitres',
+      referee_lock: 'Arbitres verrouillés',
+      referee_unlock: 'Arbitres déverrouillés',
     },
     readable: {
       none: 'Ce brouillon ne contient aucune action.',
@@ -2408,6 +2415,29 @@ export const organizer = {
       planByHand: '{count} affectations faites à la main restent',
       planStartedOne: '1 poule, ronde ou assaut a commencé et ne change pas',
       planStarted: '{count} poules, rondes et assauts ont commencé et ne changent pas',
+      lock: 'Verrouiller {duties} de {referees}, et envoyer à chaque arbitre les siennes :',
+      lockDutiesOne: '1 affectation',
+      lockDuties: '{count} affectations',
+      lockRefereesOne: '1 arbitre',
+      lockReferees: '{count} arbitres',
+      lockTold: 'Qui reçoit un message : {names}',
+      lockToldNobody: 'Personne ne reçoit de message',
+      lockNoAccount: 'Pas de message, faute de compte : {names}',
+      lockNotPublic: 'Pas encore de message, car leur tournoi n’est pas public : {names}',
+      lockNothingToCome: 'Pas de message, car tous leurs assauts ont commencé : {names}',
+      lockDutiesNotPublicOne:
+        '1 affectation est dans un tournoi qui n’est pas public : son arbitre est prévenu à la publication',
+      lockDutiesNotPublic:
+        '{count} affectations sont dans un tournoi qui n’est pas public : leurs arbitres sont prévenus à la publication',
+      lockNotTwice:
+        'Une personne déjà prévenue, dont les affectations n’ont pas changé, ne reçoit pas de second message',
+      lockEmptyOne: '1 poste n’a encore personne',
+      lockEmpty: '{count} postes n’ont encore personne',
+      lockAnyway: 'Envoyé quand même : {referee}, {role} dans {unit} : {reasons}.',
+      lockAnywayStarted: 'Certains de ses assauts ont commencé.',
+      unlock: 'Déverrouiller {duties} de {referees}, pour pouvoir les changer :',
+      unlockToldNobody: 'Personne ne reçoit de message',
+      unlockNoAlert: 'Aucune alerte d’arbitrage ne sonne avant le prochain verrouillage',
       prepareRound: 'Préparer le tour {round} de {tournament} : {entrants}, en {pools}',
       prepareRoundAgain:
         "Préparer à nouveau le tour {round} de {tournament} : {entrants}, en {pools} (aujourd'hui : {before})",

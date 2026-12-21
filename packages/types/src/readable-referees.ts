@@ -107,6 +107,44 @@ export interface ReadableAutoAssignDraft {
   startedUnits: number;
 }
 
+/** An assignment that breaks a rule with no exception (ADR-016), and that a lock sends all the same. */
+export interface ReadableImpossibleDuty extends ReadablePerson {
+  /** The Tournament and the Pool, round or bout; absent when they cannot be shown. */
+  unit?: string | undefined;
+  role?: string | undefined;
+  /** Some of its bouts have started: only the others can still get another referee. */
+  started: boolean;
+  /** Each reason by its code and what it is against, and in English `words`. */
+  reasons: Array<{ code: string; label: string; words: string }>;
+}
+
+/** Why a lock tells somebody of none of their assignments. */
+export type ReadableNotTold = 'no_account' | 'not_public' | 'nothing_to_come';
+
+/** Claude's draft that locks the referees and tells them (slice S8; ADR-019), as the draft stored it. */
+export interface ReadableLockDraft {
+  kind: 'lock_referee_plan';
+  /** How many assignments are locked, and of how many referees. */
+  duties: number;
+  referees: number;
+  /** Who gets a message: they have an account, and an assignment still to come in a public Tournament. */
+  told: ReadablePerson[];
+  notTold: Array<ReadablePerson & { why: ReadableNotTold }>;
+  /** How many assignments are in a Tournament that is not public: told when it is published. */
+  dutiesNotPublic: number;
+  /** How many places have nobody, or nobody on some of the bouts to come. */
+  emptyPlaces: number;
+  /** What the yes sends all the same, and nothing else. */
+  impossible: ReadableImpossibleDuty[];
+}
+
+/** Claude's draft that unlocks the referees, as the draft stored it. It names nobody, and tells nobody. */
+export interface ReadableUnlockDraft {
+  kind: 'unlock_referee_plan';
+  duties: number;
+  referees: number;
+}
+
 /** Claude's draft of the Event's referee list, as the draft stored it. */
 export interface ReadableRosterDraft {
   kind: 'update_referees';

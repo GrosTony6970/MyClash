@@ -64,7 +64,8 @@ const STAYS = {
     `They have refereed a bout that has started, so they stay on the referee list: ${names}. Take ` +
     'them off the bouts to come instead, on the Referees page of MyClash.',
   referee_board_locked: (names: string) =>
-    `The referees are locked, and they have assignments: ${names}. Unlock the referees in MyClash first.`,
+    `The referees are locked, and they have assignments: ${names}. Unlock the referees first, with ` +
+    'draft_referee_unlock or in MyClash.',
 } as const;
 type StaysCode = keyof typeof STAYS;
 

@@ -71,6 +71,8 @@ describe('apply_draft of the referees refuses', () => {
     ['set_pool_crew', 'referee_has_refereed'],
     ['update_referees', 'referee_pool_changed'],
     ['auto_assign_referees', 'referee_plan_changed'],
+    // It lists duties by their ids: the draft's own words are for that (`referee-lock-action.ts`).
+    ['lock_referee_plan', 'referee_lock_impossible'],
   ])('a draft of %s whose owner says %s, never in those words', async (kind, code) => {
     expect(await said(kind, code, false)).toBe(GENERIC);
   });

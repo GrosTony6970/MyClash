@@ -166,6 +166,7 @@ describe('a no to a people draft, and an edit of it', () => {
     'referee_roster',
     'pool_crew',
     'referee_auto_assign',
+    'referee_lock',
   ])('refuses new actions in a %s draft: nothing is written', async (type) => {
     const db = seededWith({}, [{ ...waiting(), draft_type: type }]);
     await expect(

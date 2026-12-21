@@ -4,6 +4,7 @@ import type { DraftReport } from '@myclash/types';
 import type { DraftType } from '@/components/ai/assistant-draft';
 import { PeopleReportLines } from '@/components/ai/PeopleDraftLines';
 import { CrewReportLines } from '@/components/ai/RefereeDraftLines';
+import { LockReportLines } from '@/components/ai/RefereePlanDraftLines';
 
 interface Props {
   message: string | null;
@@ -12,6 +13,13 @@ interface Props {
   /** The open draft's type: people added to the Event, or registered in a Tournament. */
   type?: DraftType;
   error: string | null;
+}
+
+/** What an Apply reports: the places of a Pool, a lock of the referees, or a list of people. */
+function ReportLines({ report, type }: { report: DraftReport; type?: DraftType }) {
+  if (report.crew) return <CrewReportLines crew={report.crew} />;
+  if (report.lock) return <LockReportLines lock={report.lock} />;
+  return <PeopleReportLines report={report} type={type} />;
 }
 
 /** What the last create, Apply or Reject says. */
@@ -23,11 +31,7 @@ export function DecisionLines({ message, report, type, error }: Props) {
           {message}
         </p>
       )}
-      {report?.crew ? (
-        <CrewReportLines crew={report.crew} />
-      ) : (
-        report && <PeopleReportLines report={report} type={type} />
-      )}
+      {report && <ReportLines report={report} type={type} />}
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}

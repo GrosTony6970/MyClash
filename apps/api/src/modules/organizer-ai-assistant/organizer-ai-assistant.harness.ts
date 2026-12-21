@@ -17,6 +17,7 @@ import {
   checkPoolCrew,
   dutiesOutsideDays,
   qualifications,
+  refereeLock,
 } from './referee-drafts.fixtures';
 
 /**
@@ -172,6 +173,7 @@ export function service(placementOwner: unknown = placement) {
     registrations as never,
     assignments as never,
     qualifications as never,
+    refereeLock as never,
   );
 }
 

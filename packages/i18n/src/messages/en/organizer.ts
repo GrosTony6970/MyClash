@@ -2146,6 +2146,11 @@ export const organizer = {
       refereesNotSaved:
         'Not saved, or only in part. Check them on the Referees page, then ask for them again in a new draft: {names}',
       crewSet: 'Referees set: {places}',
+      locked: 'The referees are locked.',
+      lockNotToldOne:
+        'The message of 1 assignment could not be sent. Unlock the referees and lock them again to send it.',
+      lockNotTold:
+        'The messages of {count} assignments could not be sent. Unlock the referees and lock them again to send them.',
       crewNotSet: 'Not set. Ask for them again in a new draft: {places}',
       noPlace: 'No place was left for: {names}',
       notSaved: 'Could not be saved, ask for them again in a new draft: {names}',
@@ -2202,6 +2207,8 @@ export const organizer = {
       referee_roster: 'Referee list',
       pool_crew: 'Referees of a Pool',
       referee_auto_assign: 'Auto-assigned referees',
+      referee_lock: 'Referees locked',
+      referee_unlock: 'Referees unlocked',
     },
     readable: {
       none: 'This draft holds no action.',
@@ -2413,6 +2420,30 @@ export const organizer = {
       planByHand: '{count} assignments made by hand stay',
       planStartedOne: '1 Pool, round or bout has started and is left alone',
       planStarted: '{count} Pools, rounds and bouts have started and are left alone',
+      // The lock of the referees: what it locks, whom it tells, and what it sends although it breaks a rule.
+      lock: 'Lock {duties} of {referees}, and send each referee theirs:',
+      lockDutiesOne: '1 assignment',
+      lockDuties: '{count} assignments',
+      lockRefereesOne: '1 referee',
+      lockReferees: '{count} referees',
+      lockTold: 'Who gets a message: {names}',
+      lockToldNobody: 'Nobody gets a message',
+      lockNoAccount: 'No message, because they have no account: {names}',
+      lockNotPublic: 'No message yet, because their Tournament is not public: {names}',
+      lockNothingToCome: 'No message, because all their bouts have started: {names}',
+      lockDutiesNotPublicOne:
+        '1 assignment is in a Tournament that is not public: its referee is told when it is published',
+      lockDutiesNotPublic:
+        '{count} assignments are in a Tournament that is not public: their referees are told when it is published',
+      lockNotTwice:
+        'Somebody told before, whose assignments did not change, gets no second message',
+      lockEmptyOne: '1 place still has nobody',
+      lockEmpty: '{count} places still have nobody',
+      lockAnyway: 'Sent anyway: {referee}, {role} in {unit}: {reasons}.',
+      lockAnywayStarted: 'Some of its bouts have started.',
+      unlock: 'Unlock {duties} of {referees}, so that they can change:',
+      unlockToldNobody: 'Nobody gets a message',
+      unlockNoAlert: 'No alert of an assignment rings until the next lock',
       prepareRound: 'Prepare pool round {round} of {tournament}: {entrants}, in {pools}',
       prepareRoundAgain:
         'Prepare pool round {round} of {tournament} again: {entrants}, in {pools} (it has {before} now)',

@@ -29,6 +29,7 @@ import { OrganizerAIAssistantService } from '../organizer-ai-assistant/organizer
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { AssignmentBoardService } from '../referees/assignment-board.service';
 import { QualificationsService } from '../referees/qualifications.service';
+import { RefereeLockService } from '../referees/referee-lock.service';
 import { AssignmentsService } from '../registrations/assignments.service';
 import { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import { ScheduleGridService } from '../schedule/schedule-grid.service';
@@ -86,6 +87,7 @@ const UNUSED = [
   TournamentQueryToolsService,
   AssignmentBoardService,
   QualificationsService,
+  RefereeLockService,
   MatchPlacementService,
   SelectableRulesetsService,
   AssignmentsService,

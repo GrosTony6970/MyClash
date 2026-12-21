@@ -116,6 +116,42 @@ describe('draft_auto_assign_referees over HTTP', () => {
   });
 });
 
+describe('draft_referee_lock and draft_referee_unlock over HTTP', () => {
+  it('the lock takes the Event, and "send anyway" only as her answer', async () => {
+    const { inputSchema, description } = await tool('draft_referee_lock');
+    expect(Object.keys(inputSchema.properties ?? {}).sort()).toEqual(['event', 'sendAnyway']);
+    expect(inputSchema.required).toEqual(['event']);
+    for (const words of [
+      'who gets a message (`told`)',
+      '`no_account`',
+      '`not_public`',
+      '`nothing_to_come`',
+      '(`emptyPlaces`)',
+      'never give it before you asked it and they said yes',
+      'sends those and no other',
+    ]) {
+      expect(description).toContain(words);
+    }
+  });
+
+  it('the unlock takes the Event alone, and says that nobody is told', async () => {
+    const { inputSchema, description } = await tool('draft_referee_unlock');
+    expect(Object.keys(inputSchema.properties ?? {})).toEqual(['event']);
+    expect(description).toContain('nobody gets a message');
+    expect(description).toContain('rings until the next lock');
+  });
+
+  it('refuses a "send anyway" that is no yes or no, before the tool runs', async () => {
+    const res = await rpc('tools/call', {
+      name: 'draft_referee_lock',
+      arguments: { event: 'fal-2026', sendAnyway: 'Paul' },
+    });
+    const body = (await res.json()) as ToolResultBody;
+    expect(body.result.isError).toBe(true);
+    expect(from).not.toHaveBeenCalled();
+  });
+});
+
 describe('event_referees over HTTP', () => {
   it('takes the Event alone, and says that it gives no rating', async () => {
     const { inputSchema, description } = await tool('event_referees');

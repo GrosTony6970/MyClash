@@ -26,6 +26,7 @@ import { OrganizerAIAssistantService } from '../organizer-ai-assistant/organizer
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { AssignmentBoardService } from '../referees/assignment-board.service';
 import { QualificationsService } from '../referees/qualifications.service';
+import { RefereeLockService } from '../referees/referee-lock.service';
 import { AssignmentsService } from '../registrations/assignments.service';
 import { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import { ScheduleGridService } from '../schedule/schedule-grid.service';
@@ -72,6 +73,7 @@ export class McpController {
     private readonly matches: MatchesService,
     private readonly refereeBoard: AssignmentBoardService,
     private readonly qualifications: QualificationsService,
+    private readonly refereeLock: RefereeLockService,
     private readonly assistant: OrganizerAIAssistantService,
     private readonly placement: MatchPlacementService,
     private readonly rulesets: SelectableRulesetsService,
@@ -140,6 +142,7 @@ export class McpController {
       matches: this.matches,
       refereeBoard: this.refereeBoard,
       qualifications: this.qualifications,
+      refereeLock: this.refereeLock,
       confirmKey: this.confirmKey,
       assistant: this.assistant,
       placement: this.placement,

@@ -150,7 +150,8 @@ describe('the Apply of a draft of the referees of a Pool, before its claim', () 
     const refused = (await apply().catch((e: unknown) => e)) as ConflictException;
     expect(refused.getResponse()).toEqual({
       code: 'referee_board_locked',
-      message: 'Referee assignments are locked at this Event. Unlock them in MyClash first.',
+      message:
+        'Referee assignments are locked at this Event. Unlock them first, with draft_referee_unlock or in MyClash.',
     });
     expect(db.writes).toEqual([]);
   });

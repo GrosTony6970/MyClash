@@ -17,6 +17,7 @@ import { PhasesService } from '../phases/phases.service';
 import { MatchPlacementService } from '../matches/match-placement.service';
 import { AssignmentBoardService } from '../referees/assignment-board.service';
 import { QualificationsService } from '../referees/qualifications.service';
+import { RefereeLockService } from '../referees/referee-lock.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { VenuesService } from '../venues/venues.service';
 import { insertAuditLog } from '../../common/audit-log';
@@ -221,7 +222,8 @@ interface DraftRow {
  * and the draft check, `validateActions`, both read it). The chat's write tools are the first five;
  * the rest are Claude's own: the Event (slice S3), its pistes and venues (slice S4), a Tournament's
  * settings, delete and status (slice S5), people and their Registrations (slice S6), a later pool
- * round (slice S7), the referee list, the referees of a Pool and the plan of auto-assign (slice S8).
+ * round (slice S7), the referee list, the referees of a Pool, the plan of auto-assign and the
+ * lock of the referees (slice S8).
  */
 const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   create_tournament: 'tournament_config',
@@ -246,6 +248,8 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   update_referees: 'referee_roster',
   set_pool_crew: 'pool_crew',
   auto_assign_referees: 'referee_auto_assign',
+  lock_referee_plan: 'referee_lock',
+  unlock_referee_plan: 'referee_unlock',
 };
 
 /**
@@ -282,6 +286,8 @@ const ONLY_KIND: Record<AssistantDraftType, string> = {
   referee_roster: "Referee list drafts can only change the Event's referee list",
   pool_crew: 'Pool referee drafts can only set the referees of a Pool',
   referee_auto_assign: 'Auto-assign drafts can only apply the plan of auto-assign',
+  referee_lock: 'Referee lock drafts can only lock the referees',
+  referee_unlock: 'Referee unlock drafts can only unlock the referees',
 };
 
 /** The types whose new draft supersedes the older drafts of its own Tournament only (review M4). */
@@ -379,15 +385,17 @@ export class OrganizerAIAssistantService {
     private readonly assignments: AssignmentsService,
     // The owner of the referee list: Claude's drafts of it apply through it (S8).
     private readonly qualifications: QualificationsService,
+    // The owner of the lock, which tells the referees: Claude's lock and unlock apply through it (S8).
+    private readonly refereeLock: RefereeLockService,
   ) {}
 
   /** The owners Claude's row drafts are checked against and applied through (S4 to S8). */
   private rowOwners(): RowOwners {
     const { lices, venues, events, persons, registrations, assignments, boutWrites } = this;
-    const { qualifications, refereeBoard } = this;
+    const { qualifications, refereeBoard, refereeLock } = this;
     return {
       ...{ lices, venues, events, persons, registrations, assignments, boutWrites },
-      ...{ qualifications, refereeBoard },
+      ...{ qualifications, refereeBoard, refereeLock },
     };
   }
 

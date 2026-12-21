@@ -1,8 +1,20 @@
 'use client';
 
-import type { ReadableAutoAssignDraft, ReadablePlannedPlace } from '@myclash/types';
+import type {
+  DraftReport,
+  ReadableAutoAssignDraft,
+  ReadableImpossibleDuty,
+  ReadableLockDraft,
+  ReadableNotTold,
+  ReadablePlannedPlace,
+  ReadableUnlockDraft,
+} from '@myclash/types';
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
-import { emptyPlaceText } from '@myclash/rulesets/scheduling/referee-reason-text';
+import {
+  emptyPlaceText,
+  refereeReasonText,
+  type RefereeReasonTextCode,
+} from '@myclash/rulesets/scheduling/referee-reason-text';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { counted, DetailList, namesOf } from './PeopleDraftLines';
 
@@ -119,5 +131,123 @@ export function AutoAssignLines({ action }: { action: ReadableAutoAssignDraft })
       </ul>
       <DetailList lines={leftAlone(action, t)} />
     </>
+  );
+}
+
+/** "6 assignments", "5 referees": the two counts of a lock and of an unlock. */
+const countsOf = ({ duties, referees }: { duties: number; referees: number }, t: Translator) => ({
+  duties: counted(duties, t, {
+    one: 'organizer.aiAssistant.readable.lockDutiesOne',
+    many: 'organizer.aiAssistant.readable.lockDuties',
+  }),
+  referees: counted(referees, t, {
+    one: 'organizer.aiAssistant.readable.lockRefereesOne',
+    many: 'organizer.aiAssistant.readable.lockReferees',
+  }),
+});
+
+/** Why somebody gets no message. Whole literal keys, for the i18n sweep. */
+const NOT_TOLD: Readonly<Record<ReadableNotTold, string>> = {
+  no_account: 'organizer.aiAssistant.readable.lockNoAccount',
+  not_public: 'organizer.aiAssistant.readable.lockNotPublic',
+  nothing_to_come: 'organizer.aiAssistant.readable.lockNothingToCome',
+};
+
+function notToldLines(notTold: ReadableLockDraft['notTold'], t: Translator): string[] {
+  return (Object.keys(NOT_TOLD) as ReadableNotTold[]).flatMap((why) => {
+    const people = notTold.filter((person) => person.why === why);
+    return people.length > 0 ? [t(NOT_TOLD[why], { names: namesOf(people, t) })] : [];
+  });
+}
+
+/** An assignment that breaks a rule, and that the draft sends all the same: the yes is to each of them. */
+function impossibleLine(duty: ReadableImpossibleDuty, t: Translator): string {
+  const { unit, role, started, reasons, ...person } = duty;
+  const words = t('organizer.aiAssistant.readable.lockAnyway', {
+    referee: namesOf([person], t),
+    role: role ?? t('organizer.aiAssistant.readable.crewRoleNoName'),
+    unit: unit ?? t('organizer.aiAssistant.readable.planUnitNoName'),
+    reasons: reasons
+      .map(({ code, label }) => refereeReasonText(t, code as RefereeReasonTextCode, label))
+      .join('; '),
+  });
+  return started ? `${words} ${t('organizer.aiAssistant.readable.lockAnywayStarted')}` : words;
+}
+
+/**
+ * Claude's draft that locks the referees (slice S8, ruling 1063.8): who gets a message, who does not and
+ * why, what stays empty, and each assignment that is sent although it breaks a rule.
+ */
+export function LockLines({ action }: { action: ReadableLockDraft }) {
+  const { t } = useI18n();
+  const { told, notTold, dutiesNotPublic, emptyPlaces, impossible } = action;
+  return (
+    <>
+      {t('organizer.aiAssistant.readable.lock', countsOf(action, t))}
+      <DetailList
+        lines={[
+          ...impossible.map((duty) => impossibleLine(duty, t)),
+          told.length > 0
+            ? t('organizer.aiAssistant.readable.lockTold', { names: namesOf(told, t) })
+            : t('organizer.aiAssistant.readable.lockToldNobody'),
+          ...notToldLines(notTold, t),
+          ...(dutiesNotPublic > 0
+            ? [
+                counted(dutiesNotPublic, t, {
+                  one: 'organizer.aiAssistant.readable.lockDutiesNotPublicOne',
+                  many: 'organizer.aiAssistant.readable.lockDutiesNotPublic',
+                }),
+              ]
+            : []),
+          t('organizer.aiAssistant.readable.lockNotTwice'),
+          ...(emptyPlaces > 0
+            ? [
+                counted(emptyPlaces, t, {
+                  one: 'organizer.aiAssistant.readable.lockEmptyOne',
+                  many: 'organizer.aiAssistant.readable.lockEmpty',
+                }),
+              ]
+            : []),
+        ]}
+      />
+    </>
+  );
+}
+
+/** Claude's draft that unlocks the referees: nobody is told. */
+export function UnlockLines({ action }: { action: ReadableUnlockDraft }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {t('organizer.aiAssistant.readable.unlock', countsOf(action, t))}
+      <DetailList
+        lines={[
+          t('organizer.aiAssistant.readable.unlockToldNobody'),
+          t('organizer.aiAssistant.readable.unlockNoAlert'),
+        ]}
+      />
+    </>
+  );
+}
+
+/** What the Apply of a lock did: the referees are locked, and some messages may not have gone out. */
+export function LockReportLines({ lock }: { lock: NonNullable<DraftReport['lock']> }) {
+  const { t } = useI18n();
+  return (
+    <div role="status" className="text-sm text-foreground">
+      {t('organizer.aiAssistant.peopleReport.locked')}
+      <DetailList
+        lines={
+          lock.notTold > 0
+            ? [
+                counted(lock.notTold, t, {
+                  one: 'organizer.aiAssistant.peopleReport.lockNotToldOne',
+                  many: 'organizer.aiAssistant.peopleReport.lockNotTold',
+                }),
+              ]
+            : []
+        }
+      />
+    </div>
   );
 }

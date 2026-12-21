@@ -127,6 +127,13 @@ export const checkPoolCrew = vi.fn();
 /** The plan of auto-assign, and its write. */
 export const checkAutoAssign = vi.fn();
 export const applyPreview = vi.fn();
+/** The lock of the referees, asked and done. */
+export const refereeLock = {
+  checkLock: vi.fn(),
+  checkUnlock: vi.fn(),
+  lock: vi.fn(),
+  unlock: vi.fn(),
+};
 /** The roles of a Tournament's Pools: the three the Event shows, one place each. */
 export const getPoolMatchRoleConfig = vi.fn();
 
@@ -141,6 +148,7 @@ export function resetReferees(): void {
   dutiesOutsideDays.mockReset().mockResolvedValue(new Map());
   checkPoolCrew.mockReset();
   checkAutoAssign.mockReset();
+  for (const call of Object.values(refereeLock)) call.mockReset();
   applyPreview.mockReset().mockResolvedValue(undefined);
   getPoolMatchRoleConfig.mockReset().mockResolvedValue({
     roles: SKILLS.filter((one) => !one.isHidden).map(({ id, name }) => ({ id, displayName: name })),

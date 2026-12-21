@@ -291,7 +291,7 @@ describe('draft_referee_roster refuses, and saves nothing', () => {
   it('somebody with assignments while the referees are locked, by name', async () => {
     qualifications.checkRemoveReferee.mockRejectedValue(refereeBoardLocked());
     expect(await refused([{ name: 'Marc Roux', takeOff: true }])).toBe(
-      'The referees are locked, and they have assignments: Marc Roux. Unlock the referees in MyClash first.',
+      'The referees are locked, and they have assignments: Marc Roux. Unlock the referees first, with draft_referee_unlock or in MyClash.',
     );
   });
 

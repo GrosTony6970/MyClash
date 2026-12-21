@@ -6,7 +6,15 @@
 import { describe, expect, it } from 'vitest';
 import { failCall } from '../../common/testing/failing-call';
 import { filtersFor, selectsFor, type SupabaseRow } from '../../common/testing/supabase-chain';
-import { conflict, duty, LAST_BOUT, makeService, OVER, ROWS } from './referee-lock.fixtures';
+import {
+  conflict,
+  duty,
+  inPool,
+  LAST_BOUT,
+  makeService,
+  OVER,
+  ROWS,
+} from './referee-lock.fixtures';
 import type { DutyStanding } from './unit-places';
 
 describe('what a lock would do', () => {
@@ -142,6 +150,19 @@ describe('what a lock would do', () => {
 
 it('an unlock would reopen the confirmed duties, and asks the checker nothing', async () => {
   const { service, supabase } = makeService(ROWS);
-  await expect(service.checkUnlock('event-1')).resolves.toEqual({ duties: 1, referees: 1 });
+  await expect(service.checkUnlock('event-1')).resolves.toEqual({
+    duties: 1,
+    referees: 1,
+    isLocked: true,
+  });
   expect(supabase.writes).toEqual([]);
+  const open = makeService(ROWS.filter((row) => row.status === 'assigned')).service;
+  await expect(open.checkUnlock('event-1')).resolves.toMatchObject({ isLocked: false });
+  // A bout voided since the lock: no duty is left on it, and the board is still locked.
+  const voided = duty('v', 'zoe', inPool('pool-2', 'voided'), { status: 'confirmed' });
+  await expect(makeService([voided]).service.checkUnlock('event-1')).resolves.toEqual({
+    duties: 0,
+    referees: 0,
+    isLocked: true,
+  });
 });
