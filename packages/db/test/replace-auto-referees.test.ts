@@ -16,7 +16,7 @@ describe('replace_auto_referees', () => {
   it('takes its arguments and answers one word', () => {
     expect(body).toContain(
       'p_event_id uuid, p_seen_row_ids uuid[], p_waiting_match_ids uuid[], ' +
-        'p_replaced_row_ids uuid[], p_rows jsonb ) returns text',
+        'p_replaced_row_ids uuid[], p_rows jsonb) returns text',
     );
   });
 
