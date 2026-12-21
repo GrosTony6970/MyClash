@@ -63,6 +63,11 @@ export interface AssignmentBoardRoleSlot {
   } | null;
   holders: PlaceHolder[];
   boutsHeld: number;
+  /**
+   * Who of `holders` leaves the place `slotIndex` too, when somebody takes this one in `role`.
+   * Absent when nobody does.
+   */
+  alsoLeave?: Array<{ displayName: string; role: string; slotIndex: number }>;
   missingReasons: string[];
   /** For the whole unit. */
   candidates: PickerGroups;

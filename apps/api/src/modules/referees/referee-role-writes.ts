@@ -55,6 +55,14 @@ export function refereeNoBout(): ConflictException {
   });
 }
 
+/** She referees one of these bouts in this role already, in another place of the unit. */
+export function refereeInOtherPlace(): ConflictException {
+  return new ConflictException({
+    code: 'referee_in_other_place',
+    message: 'This referee already holds this role on at least one of these bouts.',
+  });
+}
+
 /** A bout started, was voided or left its Pool between the check and the write. */
 export function refereePoolChanged(): ConflictException {
   return new ConflictException({

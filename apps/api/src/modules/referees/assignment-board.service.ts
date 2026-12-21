@@ -69,10 +69,11 @@ import {
 } from '../../common/read-every-row-in-chunks';
 import { loadInstructorIds, loadWorkshopSessions } from './workshop-sessions';
 import { instructorBusy } from './instructor-busy';
-import { crewBouts, everyBoutStarted, holdsWholeUnit } from './crew-bouts';
+import { crewBouts, everyBoutStarted, holdsWholeUnit, type CrewBouts } from './crew-bouts';
 import { assertRefereeBoardUnlocked, refereeBoardLocked } from './referee-lock';
 import {
   refereeDutyStarted,
+  refereeInOtherPlace,
   refereeNoBout,
   refereePoolChanged,
   takeOffReferees,
@@ -83,11 +84,12 @@ import {
   boutsOfUnit,
   boutsToFill,
   crewByBout,
-  emptyBoutsOf,
+  otherPlacesOf,
   otherRolesHeld,
   placesOf,
   rowsOfPlace,
   type BoutCrew,
+  type OtherPlaces,
   type PlaceHolder,
 } from './unit-places';
 import { qualifiedCandidate, refuseUnlessFine } from './write-verdict';
@@ -275,6 +277,11 @@ export interface AssignmentBoardPool {
     holders: Array<{ personId: string; displayName: string; bouts: number }>;
     /** How many of the unit's bouts somebody holds: fewer than `boutCount` is an incomplete place. */
     boutsHeld: number;
+    /**
+     * Who of `holders` leaves another place of the unit too when somebody takes this one, and in
+     * which role taken (`otherPlacesOf`): the window says so before the choice. Absent: nobody.
+     */
+    alsoLeave?: Array<{ displayName: string; role: string; slotIndex: number }>;
     missingReasons: string[];
     candidates: PickerGroups;
     /**
@@ -302,9 +309,12 @@ export interface PickerGroups {
  */
 export type PickerCandidate = AssignmentBoardCandidate & { boutsThatDay: number | null };
 
-/** Why a candidate is amber or greyed out: a checker reason, or no matching skill. */
+/**
+ * Why a candidate is amber or greyed out: a checker reason, no matching skill, or the role held
+ * already on one of these bouts in another place (`OtherPlaces.has`; no rule of ADR-016).
+ */
 export interface PickerReason {
-  code: RefereeReasonCode | 'missing_qualification';
+  code: RefereeReasonCode | 'missing_qualification' | 'other_place';
   /** The data name it clashes with; '' when there is none. */
   label: string;
 }
@@ -472,6 +482,8 @@ export interface PoolRoleWrite {
   replaces?: readonly string[];
   /** The other roles of the place, which the people of `replaces` leave too (`otherRolesHeld`). */
   otherRoles?: readonly string[];
+  /** The unit's other places: somebody who holds the role there on these bouts is refused. */
+  others?: OtherPlaces;
   /** These bouts of the unit only: its empty ones, judged bout by bout. Absent: all of them. */
   only?: ReadonlySet<string>;
   /** The duties read on the unit: one that came since refuses the write (`p_seen_row_ids`, 0336). */
@@ -1072,6 +1084,9 @@ export class AssignmentBoardService {
       personId === null ? new Set() : fightsOf(context, personId),
       only,
     );
+    if (personId !== null && write.others && heldElsewhere(write.others, personId, role, bouts)) {
+      throw refereeInOtherPlace();
+    }
     const stored =
       personId === null
         ? []
@@ -2147,7 +2162,7 @@ export class AssignmentBoardService {
   private pickerGroups(
     context: BoardContext,
     unit: AssignmentBoardPool,
-    allowed: readonly string[],
+    { allowed, others }: { allowed: readonly string[]; others: OtherPlaces },
     only?: ReadonlySet<string>,
   ): PickerGroups {
     const { day } = unitTarget(unit, '', context.clock);
@@ -2177,13 +2192,10 @@ export class AssignmentBoardService {
         code: r.code,
         label: r.against?.label ?? '',
       }));
-      if (!skill) {
-        groups.blocked.push({
-          ...candidate,
-          reasons: [{ code: 'missing_qualification', label: '' }, ...reasons],
-        });
-      } else if (verdict.level === 'impossible') {
-        groups.blocked.push({ ...candidate, reasons });
+      const bouts = crewBouts(unit, fightsOf(context, candidate.personId), only);
+      const seat = seatRefusal(others, candidate.personId, skill, bouts);
+      if (seat || verdict.level === 'impossible') {
+        groups.blocked.push({ ...candidate, reasons: seat ? [seat, ...reasons] : reasons });
       } else if (verdict.level === 'discouraged') {
         groups.warning.push({ ...candidate, reasons });
       } else {
@@ -2197,12 +2209,12 @@ export class AssignmentBoardService {
   private emptyBoutsOffer(
     context: BoardContext,
     unit: AssignmentBoardPool,
-    allowed: readonly string[],
+    asked: { allowed: readonly string[]; others: OtherPlaces },
     place: readonly PlaceHolder[],
   ): Pick<AssignmentBoardPool['roleSlots'][number], 'emptyBouts'> {
     const empty = boutsToFill(unit, place);
     if (empty.length === 0) return {};
-    const candidates = this.pickerGroups(context, unit, allowed, new Set(empty));
+    const candidates = this.pickerGroups(context, unit, asked, new Set(empty));
     return { emptyBouts: { count: empty.length, candidates } };
   }
 
@@ -2262,6 +2274,7 @@ export class AssignmentBoardService {
 
           // Who holds the place, on the whole unit or bout by bout (`unit-places.ts`).
           const place = places.get(slot.index) ?? [];
+          const others = otherPlacesOf(pool, slots, duties, slot.index);
           const persisted = place[0]?.rows[0];
           // R3: preview lookup is now slot-indexed (not role-indexed) so
           // multi-skill slots resolve correctly even when several slots
@@ -2297,9 +2310,18 @@ export class AssignmentBoardService {
               bouts: holder.matchIds.length,
             })),
             boutsHeld: new Set(place.flatMap((holder) => holder.matchIds)).size,
+            ...(others.alsoLeave.length > 0
+              ? {
+                  alsoLeave: others.alsoLeave.map(({ personId: leaving, role, slotIndex }) => ({
+                    displayName: candidateByPersonId.get(leaving)?.displayName ?? '',
+                    role,
+                    slotIndex,
+                  })),
+                }
+              : {}),
             missingReasons: missingByPoolSlot.get(`${pool.id}:${slot.index}`) ?? [],
-            candidates: this.pickerGroups(context, pool, allowed),
-            ...this.emptyBoutsOffer(context, pool, allowed, place),
+            candidates: this.pickerGroups(context, pool, { allowed, others }),
+            ...this.emptyBoutsOffer(context, pool, { allowed, others }, place),
           };
         }),
       };
@@ -2497,37 +2519,62 @@ const slotsOf = (context: BoardContext, unit: AssignmentBoardPool): ResolvedSlot
 const dutiesOn = (context: BoardContext, unit: AssignmentBoardPool): RefereeAssignmentRow[] =>
   context.assignments.filter((row) => context.unitOf(row)?.id === unit.id);
 
+/** Whether she holds the role in another place, on the bouts a write of the unit would cover. */
+const heldElsewhere = (
+  others: OtherPlaces,
+  personId: string,
+  role: string,
+  { free, own, started }: CrewBouts,
+): boolean =>
+  // With only her own or started bouts left, the write has a refusal of its own.
+  (free.length > 0 || own.length + started.length === 0) && others.has(personId, role, free);
+
+/** Why the place itself refuses her, whatever the checker says; null when it does not. */
+function seatRefusal(
+  others: OtherPlaces,
+  personId: string,
+  skill: string | undefined,
+  bouts: CrewBouts,
+): PickerReason | null {
+  if (!skill) return { code: 'missing_qualification', label: '' };
+  return heldElsewhere(others, personId, skill, bouts) ? { code: 'other_place', label: '' } : null;
+}
+
 /** What an Assign on a whole place writes: whom it replaces, and the other roles they leave there. */
 function placeAsked(
   context: BoardContext,
   unit: AssignmentBoardPool,
   { slotIndex, role, replaces }: ManualAssignmentDto,
-): Pick<PoolRoleWrite, 'replaces' | 'otherRoles'> {
-  if (!replaces) return {};
-  if (slotIndex === undefined) return { replaces };
-  const asked = { slotIndex, role, people: replaces };
+): Pick<PoolRoleWrite, 'replaces' | 'otherRoles' | 'others'> {
+  if (slotIndex === undefined) return replaces ? { replaces } : {};
   const slots = slotsOf(context, unit);
-  return { replaces, otherRoles: otherRolesHeld(unit, slots, dutiesOn(context, unit), asked) };
+  const duties = dutiesOn(context, unit);
+  const others = otherPlacesOf(unit, slots, duties, slotIndex);
+  if (!replaces) return { others };
+  const asked = { slotIndex, role, people: replaces };
+  return { others, replaces, otherRoles: otherRolesHeld(unit, slots, duties, asked) };
 }
 
 /**
  * What an Assign on the empty bouts of a place writes: the bouts nobody holds there as the board is
- * now, and nobody is replaced. 409 when none is left: somebody came, or they have started. A duty
+ * now, and nobody is replaced. 409 when the window would not ask any more (`boutsToFill`): somebody
+ * came, they have started, or nobody holds the place now, so its "empty bouts" are the whole. A duty
  * that comes between this read and the write refuses it in the database, in any role of the place.
  */
 function emptyBoutsAsked(
   context: BoardContext,
   unit: AssignmentBoardPool,
   { slotIndex, role }: ManualAssignmentDto,
-): Pick<PoolRoleWrite, 'replaces' | 'otherRoles' | 'only' | 'seenRowIds'> {
+): Pick<PoolRoleWrite, 'replaces' | 'otherRoles' | 'others' | 'only' | 'seenRowIds'> {
   const slots = slotsOf(context, unit);
   const slot = slots.find(({ index }) => index === slotIndex);
   if (!slot) throw new BadRequestException('The empty bouts of which place? slotIndex is required');
   const duties = dutiesOn(context, unit);
-  const empty = emptyBoutsOf(unit, placesOf(unit, slots, duties).get(slot.index) ?? []);
+  const empty = boutsToFill(unit, placesOf(unit, slots, duties).get(slot.index) ?? []);
   if (empty.length === 0) throw refereePoolChanged();
   return {
     replaces: [],
+    others: otherPlacesOf(unit, slots, duties, slot.index),
     otherRoles: slot.allowedSkillIds.filter((id) => id !== role),
     only: new Set(empty),
     seenRowIds: duties.map((duty) => duty.id),

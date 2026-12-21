@@ -69,7 +69,7 @@ describe('the picker search', () => {
       root.render(
         <I18nProvider locale="en">
           <CandidatePicker
-            pool={{ name: 'Pool A', tournamentName: 'Longsword' }}
+            pool={{ name: 'Pool A', tournamentName: 'Longsword', roleSlots: [SLOT] }}
             slot={SLOT}
             skillNameById={new Map()}
             refusal={null}

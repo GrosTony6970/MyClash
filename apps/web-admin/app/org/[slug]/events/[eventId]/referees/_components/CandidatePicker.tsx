@@ -22,7 +22,7 @@ import { Modal, nameOrUnknown } from '@myclash/ui';
 import { PageAlert, errorOutcome } from '@/components/PageAlert';
 import { refereeReasonsText } from '@myclash/rulesets/scheduling/referee-reason-text';
 import type { PickerReason } from '@/lib/referee-reasons';
-import { slotRoleName } from '@/lib/referee-role-name';
+import { refereeRoleName, slotRoleName } from '@/lib/referee-role-name';
 import { filterCandidates } from './candidate-filter';
 import { WhichBouts, type Bouts } from './WhichBouts';
 import type {
@@ -33,8 +33,10 @@ import type {
 } from './useAssignmentBoard';
 
 interface PickingProps {
-  pool: Pick<AssignmentBoardPool, 'kind' | 'name' | 'tournamentName'>;
+  pool: Pick<AssignmentBoardPool, 'kind' | 'name' | 'tournamentName' | 'roleSlots'>;
   slot: AssignmentBoardRoleSlot;
+  /** The Event's names of its referee skills: a place is named by `slotRoleName`. */
+  skillNameById: ReadonlyMap<string, string>;
   /** Why the last pick was refused, shown in the picker itself (O8). */
   refusal: string | null;
   /** An assignment is out: nothing can be picked. */
@@ -46,17 +48,9 @@ interface PickingProps {
   onAssign: (candidate: PickerCandidate, confirm: boolean, onlyEmptyBouts: boolean) => void;
 }
 
-export function CandidatePicker({
-  skillNameById,
-  onCancel,
-  ...picking
-}: PickingProps & {
-  /** The Event's names of its referee skills: the slot is named by `slotRoleName`. */
-  skillNameById: ReadonlyMap<string, string>;
-  onCancel: () => void;
-}) {
+export function CandidatePicker({ onCancel, ...picking }: PickingProps & { onCancel: () => void }) {
   const { t } = useI18n();
-  const { pool, slot, busy } = picking;
+  const { pool, slot, skillNameById, busy } = picking;
 
   return (
     <Modal
@@ -84,7 +78,7 @@ export function CandidatePicker({
 }
 
 /** Which bouts, when it has to be asked; then who. */
-function Picking({ pool, slot, refusal, busy, onAssign }: PickingProps) {
+function Picking({ pool, slot, skillNameById, refusal, busy, onAssign }: PickingProps) {
   const [query, setQuery] = useState('');
   const { emptyBouts } = slot;
   const [bouts, setBouts] = useState<Bouts | null>(emptyBouts ? null : 'all');
@@ -99,7 +93,10 @@ function Picking({ pool, slot, refusal, busy, onAssign }: PickingProps) {
           onChoose={setBouts}
         />
       )}
-      <PickerNotes refusal={refusal} replaced={bouts === 'all' ? slot.holders : []} />
+      <PageAlert outcome={refusal ? errorOutcome(refusal) : null} className="mb-3" />
+      {bouts === 'all' && slot.holders.length > 0 && (
+        <WhoLeaves pool={pool} slot={slot} skillNameById={skillNameById} />
+      )}
       {bouts && (
         <>
           {/* Not under the hand of who is still choosing which bouts. */}
@@ -116,25 +113,29 @@ function Picking({ pool, slot, refusal, busy, onAssign }: PickingProps) {
   );
 }
 
-/** Why the last pick was refused, and whom a pick replaces on a place somebody holds. */
-function PickerNotes({
-  refusal,
-  replaced,
-}: {
-  refusal: string | null;
-  replaced: AssignmentBoardRoleSlot['holders'];
-}) {
+/** Whom a pick replaces on a place somebody holds, and which other place they leave with it. */
+function WhoLeaves({
+  pool,
+  slot,
+  skillNameById,
+}: Pick<PickingProps, 'pool' | 'slot' | 'skillNameById'>) {
   const { t } = useI18n();
-  const names = replaced.map((h) => nameOrUnknown(h.displayName, 'referee', t)).join(', ');
+  const names = slot.holders.map((h) => nameOrUnknown(h.displayName, 'referee', t)).join(', ');
+  const left = (slot.alsoLeave ?? []).flatMap(({ displayName, role, slotIndex }) => {
+    const other = pool.roleSlots.find((place) => place.slotIndex === slotIndex);
+    if (!other) return [];
+    return t('organizer.refereeBoard.pickerAlsoLeaves', {
+      role: refereeRoleName(role, t, skillNameById),
+      name: nameOrUnknown(displayName, 'referee', t),
+      place: slotRoleName(other, t, skillNameById),
+    });
+  });
   return (
-    <>
-      <PageAlert outcome={refusal ? errorOutcome(refusal) : null} className="mb-3" />
-      {names && (
-        <p className="mb-3 text-sm text-foreground-secondary">
-          {t('organizer.refereeBoard.pickerReplaces', { names })}
-        </p>
-      )}
-    </>
+    <div className="mb-3 text-sm text-foreground-secondary">
+      {[t('organizer.refereeBoard.pickerReplaces', { names }), ...left].map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
   );
 }
 

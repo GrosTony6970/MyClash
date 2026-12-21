@@ -15,8 +15,8 @@
  */
 import type { RefereeReasonCode } from './referee-checker';
 
-/** A checker code, or the picker's own "holds no skill this slot allows". */
-export type RefereeReasonTextCode = RefereeReasonCode | 'missing_qualification';
+/** A checker code, or the picker's own: no skill this slot allows, or in another place already. */
+export type RefereeReasonTextCode = RefereeReasonCode | 'missing_qualification' | 'other_place';
 
 export type Translate = (key: string, values?: Record<string, string>) => string;
 
@@ -53,6 +53,8 @@ export function refereeReasonText(
       return t('organizer.refereeBoard.reasons.cap', v);
     case 'missing_qualification':
       return t('organizer.refereeBoard.reasons.missing_qualification');
+    case 'other_place':
+      return t('organizer.refereeBoard.reasons.other_place');
   }
 }
 

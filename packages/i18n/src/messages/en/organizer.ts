@@ -3002,6 +3002,8 @@ export const organizer = {
       // {against} is the day's bout total with this duty.
       cap: 'past the daily bout cap ({against} bouts that day)',
       missing_qualification: 'has no skill this slot allows',
+      // The second of two places of one role: she is in the first one on a bout asked about.
+      other_place: 'already holds this role on at least one of these bouts',
     },
     confirmedOver: 'confirmed',
     assignImpossible: 'This referee cannot take this slot: {reasons}.',
@@ -3030,6 +3032,8 @@ export const organizer = {
     noBout: 'Every bout here is voided: there is nothing to referee.',
     poolChanged:
       'A bout or a referee here changed meanwhile. Nothing was saved: reload the page and try again.',
+    inOtherPlace:
+      'This referee already holds this role on at least one of these bouts, in another place. Pick somebody else.',
     // Said after a referee was taken off, when some of the bouts had started.
     startedKept: 'Bouts that have started keep their referee. Assignments kept: {count}',
     // On a place that somebody holds on some of the bouts.
@@ -3047,6 +3051,9 @@ export const organizer = {
     boutRoleLabel: '{role}, bout {bout}',
     poolRoleLabel: '{role}, every bout of {pool}',
     pickerReplaces: 'Replaces: {names}. Bouts that have started keep their referee.',
+    // The person replaced also holds {role} in another place: taking that role takes both.
+    pickerAlsoLeaves:
+      'If the new referee takes the role “{role}”, {name} also leaves the place “{place}”.',
   },
   poolsPage: {
     refereesLoading: 'Loading referees...',

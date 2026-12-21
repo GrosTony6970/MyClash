@@ -91,13 +91,15 @@ export interface RefereeRefusal {
 /**
  * The refusals of every door that writes or takes off a referee, by code: the locked board
  * (ADR-019), bouts that have started (ruling 1068), a round with no bout left, bouts that moved
- * under the write. Whole literal keys, for the i18n sweep.
+ * under the write, somebody who is in another place of the unit already. Whole literal keys, for the
+ * i18n sweep.
  */
 const DOOR_REFUSALS: ReadonlyMap<string | null, string> = new Map([
   ['referee_board_locked', 'organizer.refereeBoard.boardLocked'],
   ['referee_duty_started', 'organizer.refereeBoard.dutyStarted'],
   ['referee_no_bout', 'organizer.refereeBoard.noBout'],
   ['referee_pool_changed', 'organizer.refereeBoard.poolChanged'],
+  ['referee_in_other_place', 'organizer.refereeBoard.inOtherPlace'],
 ]);
 
 /** What a take-off did (the API's `TakenOff`). */

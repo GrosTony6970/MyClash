@@ -13,7 +13,7 @@ import {
  * sweep alone cannot tell, because a key built from a code is never a literal.
  */
 describe('the referee reason words', () => {
-  const codes = [...REFEREE_REASON_CODES, 'missing_qualification' as const];
+  const codes = [...REFEREE_REASON_CODES, 'missing_qualification', 'other_place'] as const;
 
   it.each(['en', 'fr'] as const)('every checker code resolves in %s', (locale) => {
     const t = createTranslator(getMessages(locale));
@@ -82,6 +82,16 @@ describe('a referee door that refuses, in words', () => {
       'en',
       'referee_pool_changed',
       'A bout or a referee here changed meanwhile. Nothing was saved: reload the page and try again.',
+    ],
+    [
+      'en',
+      'referee_in_other_place',
+      'This referee already holds this role on at least one of these bouts, in another place. Pick somebody else.',
+    ],
+    [
+      'fr',
+      'referee_in_other_place',
+      'Cet arbitre tient déjà ce rôle sur au moins un de ces matchs, à un autre poste. Choisissez quelqu’un d’autre.',
     ],
     ['en', 'referee_no_bout', 'Every bout here is voided: there is nothing to referee.'],
     ['fr', 'referee_no_bout', 'Tous les matchs sont annulés ici : il n’y a rien à arbitrer.'],

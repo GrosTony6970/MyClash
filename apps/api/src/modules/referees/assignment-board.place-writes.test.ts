@@ -124,6 +124,12 @@ describe('Assign on the empty bouts of a place', () => {
     ]);
   });
 
+  it('nobody holds the place any more: its "empty bouts" are the whole Pool, and that is a 409', async () => {
+    const { assign, sent } = world({ candidates, pools: [POOL_A()], assignments: [] });
+    await expect(refusal(assign(fill))).resolves.toMatchObject({ code: 'referee_pool_changed' });
+    expect(sent()).toEqual([]);
+  });
+
   it('the whole Pool is as before: every bout, everybody, and nothing about what was seen', async () => {
     const { assign, sent } = world({ candidates, pools: [POOL_A()], assignments: MARC });
     await assign({ slotIndex: 1 });

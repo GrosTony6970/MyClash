@@ -178,8 +178,59 @@ export function placesOf(
   );
 }
 
+/** Whom an Assign on the place at `slotIndex` meets in the unit's OTHER places. */
+export interface OtherPlaces {
+  /**
+   * Whether `personId` already referees one of these bouts in `role`, in another place: she cannot
+   * take this one there. Two assessors are two people on a bout: the write would move her rows from
+   * her place to this one, and hers, or this one, would be empty. No bout asked is a unit with none
+   * yet, whose crew stands on the whole of it.
+   */
+  has: (personId: string, role: string, matchIds: readonly string[]) => boolean;
+  /**
+   * Who leaves another place too when somebody takes THIS one, by the role that is taken: the write
+   * takes that role from the people it replaces on every bout asked, whichever place showed them.
+   */
+  alsoLeave: Array<{ personId: string; role: string; slotIndex: number }>;
+}
+
+export function otherPlacesOf(
+  unit: Unit,
+  slots: readonly { index: number; allowedSkillIds: readonly string[] }[],
+  duties: readonly DutyRow[],
+  slotIndex: number,
+): OtherPlaces {
+  const places = placesOf(unit, slots, duties);
+  const others = [...places].flatMap(([index, place]) =>
+    index === slotIndex
+      ? []
+      : place.flatMap(({ personId, rows }) =>
+          [...new Set(rows.map((row) => row.role))].map((role) => ({ index, personId, role })),
+        ),
+  );
+  const crews = crewByBout(unit, duties);
+  const has: OtherPlaces['has'] = (personId, role, matchIds) =>
+    others.some((other) => other.personId === personId && other.role === role) &&
+    (matchIds.length === 0 ||
+      crews.some(
+        ({ matchId, referees }) =>
+          matchIds.includes(matchId) &&
+          referees.some((r) => r.refereeId === personId && r.role === role),
+      ));
+  const allowed = slots.find((slot) => slot.index === slotIndex)?.allowedSkillIds ?? [];
+  const asked = crewBouts(unit, new Set()).free;
+  const alsoLeave = (places.get(slotIndex) ?? []).flatMap(({ personId }) =>
+    others.flatMap(({ index, personId: other, role }) =>
+      other === personId && role && allowed.includes(role) && has(personId, role, asked)
+        ? [{ personId, role, slotIndex: index }]
+        : [],
+    ),
+  );
+  return { has, alsoLeave };
+}
+
 /** The bouts of the unit nobody holds in this place, those that still wait only. */
-export function emptyBoutsOf(
+function emptyBoutsOf(
   unit: Pick<AssignmentBoardPool, 'id' | 'kind' | 'matches'>,
   place: readonly PlaceHolder[],
 ): string[] {

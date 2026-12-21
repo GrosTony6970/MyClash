@@ -2991,6 +2991,7 @@ export const organizer = {
       rest: 'sans repos depuis un autre arbitrage ({against})',
       cap: 'au-delà du plafond quotidien ({against} combats ce jour-là)',
       missing_qualification: 'n’a aucune compétence permise pour ce poste',
+      other_place: 'tient déjà ce rôle sur au moins un de ces matchs',
     },
     confirmedOver: 'confirmé',
     assignImpossible: 'Cet arbitre ne peut pas prendre ce poste : {reasons}.',
@@ -3015,6 +3016,8 @@ export const organizer = {
     noBout: 'Tous les matchs sont annulés ici : il n’y a rien à arbitrer.',
     poolChanged:
       'Un match ou un arbitre a changé ici entre-temps. Rien n’a été enregistré : rechargez la page et réessayez.',
+    inOtherPlace:
+      'Cet arbitre tient déjà ce rôle sur au moins un de ces matchs, à un autre poste. Choisissez quelqu’un d’autre.',
     startedKept: 'Les matchs commencés gardent leur arbitre. Affectations gardées : {count}',
     boutsHeld: '{held} matchs sur {total}',
     boutsHeldOne: '1 match sur {total}',
@@ -3028,6 +3031,8 @@ export const organizer = {
     boutRoleLabel: '{role}, match {bout}',
     poolRoleLabel: '{role}, tous les matchs de {pool}',
     pickerReplaces: 'Remplace : {names}. Les matchs commencés gardent leur arbitre.',
+    pickerAlsoLeaves:
+      'Si le nouvel arbitre prend le rôle « {role} », {name} quitte aussi le poste « {place} ».',
   },
   poolsPage: {
     refereesLoading: 'Chargement des arbitres...',
