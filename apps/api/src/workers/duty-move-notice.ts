@@ -24,7 +24,9 @@
  *
  * Named, not closed. A referee whose alert is no longer held (the main switch was off, the duty was locked
  * after its start, an alert older than a day) is not told either. A refresh at the instant the message is
- * being sent cannot replace it: the next one tells the new time. A leaf: the worker and its scheduler both
+ * being sent cannot replace it: the next one tells the new time. A duty held bout by bout is keyed on its lead
+ * row (`entityId: lead.id`): that one bout given to somebody else within the ten minutes drops the message for
+ * the rest of the duty, as it drops its reminder (review n5). A leaf: the worker and its scheduler both
  * read it, and it reads neither.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
