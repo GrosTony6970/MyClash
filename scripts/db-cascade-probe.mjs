@@ -87,6 +87,10 @@
  *   - the swap of a referee duty (0312, `lib/referee-duty-swap-probe.mjs`): the new rows keep the
  *     scope, the role and the lock, the change is stored with them, a duty that moved meanwhile is
  *     `gone` or `stale`, and two swaps at once never give one person two duties;
+ *   - the writes of a Pool's crew (0336, `lib/referee-role-write-probe.mjs`): a table of every start,
+ *     state of the bouts and write against a model of who holds the role on each bout; a bout that has
+ *     started keeps its referee, a locked Event or a bout started since writes nothing, a Start being
+ *     saved is waited for, and two writes at once run one after the other;
  *   - the pool rounds (0313, `lib/pool-rounds-probe.mjs`): one Pool phase per round, none above the
  *     Tournament's format, no Swiss phase beside several rounds, (since 0327) rounds for a team
  *     Tournament too,
@@ -141,6 +145,7 @@ import { ordersWriteCases } from './lib/orders-write-probe.mjs';
 import { armouryCallsCases } from './lib/armoury-calls-probe.mjs';
 import { drawTeamsCases } from './lib/draw-teams-probe.mjs';
 import { refereeDutySwapCases } from './lib/referee-duty-swap-probe.mjs';
+import { refereeRoleWriteCases } from './lib/referee-role-write-probe.mjs';
 import {
   noTombstoneBeforeDeletes,
   photoTombstoneCases,
@@ -182,7 +187,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 533;
+const EXPECTED_CHECKS = 562;
 
 let checks = 0;
 const failures = [];
@@ -266,6 +271,7 @@ try {
     await drawTeamsCases({ databaseUrl, watch: sql, check, event: EVENT });
     await nameArrivalsCases({ watch: sql, check, event: EVENT });
     await refereeDutySwapCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await refereeRoleWriteCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolRoundsCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolRoundDrawCases({ databaseUrl, watch: sql, check, event: EVENT });
     await poolTiersCases({ watch: sql, check, event: EVENT });
@@ -289,7 +295,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(
-      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, it and a force delete keep every row an entry names, the colour swap moves a bout's Fighters and every hit and its slot stamps with them in one call, the later tap of who is on the piste is the one stored and is no row of the timeline, a bracket re-fill voids every line-up of the bout, a team bout's declared orders are stored whole or refused by name, a name that enters a bout or a team is noted once, two swaps of a referee at once never give one person two duties, a Pool phase fits its Tournament's format and a change of format waits for a phase being written.`,
+      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, it and a force delete keep every row an entry names, the colour swap moves a bout's Fighters and every hit and its slot stamps with them in one call, the later tap of who is on the piste is the one stored and is no row of the timeline, a bracket re-fill voids every line-up of the bout, a team bout's declared orders are stored whole or refused by name, a name that enters a bout or a team is noted once, two swaps of a referee at once never give one person two duties, every write of a Pool's crew leaves on each bout who was asked and a started bout its referee, a Pool phase fits its Tournament's format and a change of format waits for a phase being written.`,
     );
   }
 } catch (error) {

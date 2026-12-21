@@ -1,0 +1,78 @@
+/**
+ * The writes of a Pool's crew (migration 0336). Read from the migrations as one text: what each
+ * function is asked and answers, that it looks before it writes, and who may call it. What a real
+ * database does with them, over every start and state of the bouts, is `pnpm db:cascade-probe`'s
+ * (`scripts/lib/referee-role-write-probe.mjs`).
+ */
+import { describe, expect, it } from 'vitest';
+import { allSql, flat, functionStatement } from './migration-sql';
+
+const sql = allSql();
+const text = flat(sql);
+const LOCK = "pg_advisory_xact_lock(hashtextextended('referee-duties:' || p_event_id::text, 0))";
+const FOUGHT = "('running', 'paused', 'completed'";
+
+const inOrder = (body: string, steps: string[]) => {
+  const at = steps.map((step) => body.indexOf(step));
+  for (const [index, step] of steps.entries()) expect(at[index], step).toBeGreaterThan(-1);
+  expect(at).toEqual([...at].sort((a, b) => a - b));
+};
+
+describe('write_referee_role', () => {
+  const body = functionStatement(sql, 'write_referee_role');
+
+  it('takes its arguments and answers one word', () => {
+    expect(body).toContain(
+      'p_event_id uuid, p_role text, p_pool_id uuid, p_match_ids uuid[], p_person_id uuid, ' +
+        'p_replaced_person_ids uuid[], p_conflicts jsonb) returns text',
+    );
+  });
+
+  it('takes the lock, then looks, then writes', () => {
+    inOrder(body, [
+      LOCK,
+      "return 'locked'",
+      'for share',
+      `not in ${FOUGHT}`,
+      "return 'changed'",
+      'delete from public.referee_assignments',
+      'insert into public.referee_assignments',
+    ]);
+  });
+});
+
+describe('take_off_referees', () => {
+  const body = functionStatement(sql, 'take_off_referees');
+
+  it('takes the rows and answers what went and what stayed', () => {
+    expect(body).toContain('p_event_id uuid, p_row_ids uuid[]) returns jsonb');
+    expect(body).toContain(
+      "jsonb_build_object('said', 'done', 'gone', v_gone, 'stayed', v_stayed)",
+    );
+  });
+
+  it('takes the lock, then looks, then writes', () => {
+    inOrder(body, [
+      LOCK,
+      "'said', 'locked'",
+      'for share',
+      `in ${FOUGHT}`,
+      'perform public.spread_pool_referees',
+      'delete from public.referee_assignments',
+    ]);
+  });
+});
+
+it.each([
+  'public.spread_pool_referees(uuid, uuid, text)',
+  'public.write_referee_role(uuid, text, uuid, uuid[], uuid, uuid[], jsonb)',
+  'public.take_off_referees(uuid, uuid[])',
+])('only the service role may call %s, the public roles revoked by name', (signature) => {
+  expect(text).toContain(`revoke all on function ${signature} from public`);
+  expect(text).toContain(`revoke execute on function ${signature} from anon, authenticated`);
+  expect(text).toContain(`grant execute on function ${signature} to service_role`);
+  const name = /public\.(\w+)/.exec(signature)![1]!;
+  expect(functionStatement(sql, name)).toContain(
+    'security invoker set search_path = public, pg_catalog',
+  );
+});
