@@ -104,7 +104,15 @@ export class SwissStandingsService {
     );
 
     const columns = this.displayColumns(ruleset.columns);
-    const baseRows = this.rulesetStats(context, ruleset, columns, completed, {
+    // The shared helper counts what a column asks for. A tiebreak the ruleset shows no column of
+    // (doubles, on a points cap) is asked for too: at 0 for everybody it would separate nobody.
+    const counted = [
+      ...columns,
+      ...config.tiebreakChain
+        .filter((key) => !columns.some((column) => column.key === key))
+        .map((key) => ({ key, label: key }) as StandingsColumn),
+    ];
+    const baseRows = this.rulesetStats(context, ruleset, counted, completed, {
       exchangesByMatch,
       forfeitCountByReg,
     });
@@ -215,6 +223,8 @@ export class SwissStandingsService {
         ...row,
         stats: {
           ...row.stats,
+          // The table counts them as `W`, the tiebreak names them `wins`.
+          wins: row.stats['W'] ?? 0,
           swissPts: byId.get(row.entrantId)?.swissPts ?? 0,
           buchholz: keys?.buchholz ?? 0,
           buchholzCut1: keys?.buchholzCut1 ?? 0,
@@ -337,7 +347,9 @@ export class SwissStandingsService {
   private swissColumns(base: StandingsColumn[], config: SwissConfig): StandingsColumn[] {
     const extra: StandingsColumn[] = [{ key: 'swissPts', label: 'Pts' } as StandingsColumn];
     for (const key of config.tiebreakChain) {
-      if (key === 'rulesetChain' || base.some((c) => c.key === key)) continue;
+      // The wins already have the ruleset's own column.
+      const shown = key === 'wins' ? 'W' : key;
+      if (key === 'rulesetChain' || base.some((c) => c.key === shown)) continue;
       if (extra.some((c) => c.key === key)) continue;
       extra.push({ key, label: TIEBREAK_LABELS[key] ?? key } as StandingsColumn);
     }
