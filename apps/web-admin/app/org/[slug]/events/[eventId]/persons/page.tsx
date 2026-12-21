@@ -47,6 +47,7 @@ import { useEventStatus } from '../_hooks/useEventStatus';
 import { apiRequest, failureCode, failureMessage } from '@myclash/api-client';
 import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { assignFailureText } from '@/lib/referee-reasons';
 import { downloadCsv } from '@/lib/csv-file';
 import type { CsvFormat } from '@myclash/types';
 import type { GenderCategory } from '@myclash/types/gender';
@@ -900,7 +901,7 @@ export default function ParticipantsPage() {
             { method: editForm.isReferee ? 'POST' : 'DELETE' },
           );
           if (!r.ok) {
-            const message = failureMessage(r, t, t('organizer.persons.refereeUpdateFailed'));
+            const message = assignFailureText(t, r, t('organizer.persons.refereeUpdateFailed'));
             if (message) toast.warning(message);
           }
         }
@@ -1106,7 +1107,7 @@ export default function ParticipantsPage() {
       if (!r.ok) {
         refused.add(personId);
         // The first refusal's words: counts alone do not say what to fix.
-        reason ??= failureMessage(r, t, t('organizer.persons.bulk.refereeRefusedReason'));
+        reason ??= assignFailureText(t, r, t('organizer.persons.bulk.refereeRefusedReason'));
       }
     }
     const done = batch.size - refused.size;

@@ -18,7 +18,9 @@ import { MatchAlertRefresherService } from '../notifications/match-alert-refresh
 import { SupabaseService } from '../supabase/supabase.service';
 // A value import: Nest needs the runtime class for DI metadata (di-wiring guard).
 import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
+import { hasRefereed, refereeHasRefereed } from '../referees/off-the-list';
 import { isRefereeBoardLocked, refereeBoardLocked } from '../referees/referee-lock';
+import { takeOffReferees } from '../referees/referee-role-writes';
 import { deletePersonSlots, personDeleteRefusal, reportTeamPart } from '../teams/person-team-seats';
 import { databaseFailed } from '../../common/database-failed';
 import { assertNotInForfeit, keyRefusal } from './registration-forfeits';
@@ -122,14 +124,7 @@ export class AssignmentsService {
    * referees in others too. A person with no global identity holds no duty.
    */
   private async readRefereeDuties(eventId: string, personId: string): Promise<unknown[]> {
-    const { data: personRow, error: personErr } = await this.supabase.service
-      .from('persons')
-      .select('global_person_id')
-      .eq('id', personId)
-      .maybeSingle();
-    if (personErr) throw databaseFailed('the read of persons', personErr);
-    const globalPersonId =
-      (personRow as { global_person_id: string | null } | null)?.global_person_id ?? null;
+    const globalPersonId = await this.globalPersonOf(personId);
     if (globalPersonId === null) return [];
     const { data, error } = await this.supabase.service
       .from('referee_assignments')
@@ -144,6 +139,17 @@ export class AssignmentsService {
       .eq('person_id', globalPersonId);
     if (error) throw databaseFailed('the read of referee_assignments', error);
     return data ?? [];
+  }
+
+  /** The Global Person of this Event's person; null for one with no profile. */
+  private async globalPersonOf(personId: string): Promise<string | null> {
+    const { data, error } = await this.supabase.service
+      .from('persons')
+      .select('global_person_id')
+      .eq('id', personId)
+      .maybeSingle();
+    if (error) throw databaseFailed('the read of persons', error);
+    return (data as { global_person_id: string | null } | null)?.global_person_id ?? null;
   }
 
   /**
@@ -568,6 +574,8 @@ export class AssignmentsService {
   /**
    * Force-delete a person from a specific event:
    *
+   *   0. Somebody who has refereed a bout that has started keeps that duty (ruling 1066): 409
+   *      `referee_has_refereed`, a duty on the whole Pool read through its bouts.
    *   1. Probe the event-scoped assignment graph; refuse with 409 if
    *      any blocking match exists (fighter, team member or referee;
    *      `registration_has_started_bouts`, as one Registration's door), or
@@ -578,7 +586,7 @@ export class AssignmentsService {
    *      (Slice B logic — deletes their unplayed matches, then the
    *      registration; pool_members cascade, bracket_slots null out).
    *   3. Remove the person's referee assignments scoped to this event
-   *      (`referee_assignments` rows).
+   *      (`take_off_referees`: a bout that started since keeps its referee).
    *   4. Delete the person row.
    *
    * The person's other events (if any) are not touched.
@@ -588,6 +596,10 @@ export class AssignmentsService {
    * bouts are gone, while their registrations, their referee duties and the person all stay.
    */
   async forceDeletePersonInEvent(personId: string, eventId: string): Promise<void> {
+    const globalPersonId = await this.globalPersonOf(personId);
+    if (globalPersonId && (await hasRefereed(this.supabase.service, eventId, globalPersonId))) {
+      throw refereeHasRefereed();
+    }
     const report = await this.getEventAssignments(eventId, personId);
     if (report.hasBlockingMatch) {
       throw new ConflictException({
@@ -648,13 +660,7 @@ export class AssignmentsService {
     const refAssignmentIds = report.refereeAssignments
       .map((a) => a.assignmentId)
       .filter((id): id is string => typeof id === 'string');
-    if (refAssignmentIds.length > 0) {
-      const { error: delRaErr } = await this.supabase.service
-        .from('referee_assignments')
-        .delete()
-        .in('id', refAssignmentIds);
-      if (delRaErr) throw databaseFailed('the write of referee_assignments', delRaErr);
-    }
+    await takeOffReferees(this.supabase.service, eventId, refAssignmentIds);
 
     // Step 4 — delete the person.
     const { error: delPersonErr } = await this.supabase.service

@@ -3034,6 +3034,9 @@ export const organizer = {
     noBout: 'Every bout here is voided: there is nothing to referee.',
     poolChanged:
       'A bout or a referee here changed meanwhile. Nothing was saved: reload the page and try again.',
+    // Taking somebody off the referee list, or deleting them, once they have refereed (ruling 1066).
+    hasRefereed:
+      'This person has refereed a bout, so they stay on the referee list with their assignments. Take them off the bouts to come on the Referees page.',
     // Auto-assign's Apply, when the plan it would write is not the one on the screen.
     planChanged:
       'The referees or the bouts changed since this preview. Nothing was saved: preview again.',

@@ -1,4 +1,5 @@
 import { failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
+import { REFEREE_LIST_REFUSALS } from '@/lib/referee-reasons';
 import { personInTeamMessage } from './person-in-team';
 
 /**
@@ -17,6 +18,8 @@ import { personInTeamMessage } from './person-in-team';
  * `registration-forfeits.ts`). The shared words send the organiser to "Unassign from", which is what
  * they just did, and which refuses a started bout. The whole-Event delete has emptied the team seats
  * by then, and leaves every Registration of the Person.
+ * A referee who has refereed, or who holds a duty of a locked board, is refused before anything goes,
+ * in the referee screens' own words (ruling 1066, ADR-019).
  */
 export function deleteRefusal(
   failure: ApiFailure,
@@ -34,6 +37,8 @@ export function deleteRefusal(
       ? t('admin.orgPersons.deleteMetBout')
       : t('admin.orgPersons.deleteMetBoutEvent');
   }
+  const ofReferees = REFEREE_LIST_REFUSALS.get(code);
+  if (ofReferees) return t(ofReferees);
   // The empty string for an aborted request, which has no message: the caller
   // falls back to its own localized sentence when the message is blank.
   return (

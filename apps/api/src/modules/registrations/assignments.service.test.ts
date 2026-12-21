@@ -596,13 +596,8 @@ describe('AssignmentsService.forceDeletePersonInEvent', () => {
           ],
           error: null,
         });
-        chain.delete = vi.fn(() => {
-          deletedFrom.push('referee_assignments');
-          return Object.assign(Promise.resolve({ data: null, error: null }), {
-            eq: vi.fn().mockReturnThis(),
-            in: vi.fn().mockReturnThis(),
-          });
-        });
+        // `hasRefereed` pages its reads: page 1 holds the duty, and a page read by id ends there.
+        chain.limit = vi.fn().mockResolvedValue({ data: [], error: null });
         return chain;
       }
       if (tableName === 'persons') {
@@ -619,9 +614,17 @@ describe('AssignmentsService.forceDeletePersonInEvent', () => {
       return awaitableChain({ data: null, error: null });
     });
 
+    rpc.mockImplementation(((name: string) =>
+      Promise.resolve({
+        data: name === 'take_off_referees' ? { said: 'done', gone: 1, stayed: 0 } : null,
+        error: null,
+      })) as never);
     await service.forceDeletePersonInEvent('person-1', 'event-1');
 
-    expect(deletedFrom).toContain('referee_assignments');
+    expect(rpc).toHaveBeenCalledWith('take_off_referees', {
+      p_event_id: 'event-1',
+      p_row_ids: ['ra-1'],
+    });
     expect(deletedFrom).toContain('persons');
     expect(matchUpdates).toEqual([]);
   });

@@ -32,7 +32,7 @@ import {
   type AvailabilityDay,
   type AvailabilityPatch,
 } from './referee-availability';
-import { isRefereeBoardLocked, refereeBoardLocked } from './referee-lock';
+import { checkRemoval, removeFromList } from './off-the-list';
 import { rosterDisplayName } from './roster-display-name';
 import { databaseFailed } from '../../common/database-failed';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
@@ -601,44 +601,33 @@ export class QualificationsService {
   }
 
   /**
-   * Remove a person as referee for an event.
+   * Remove a person as referee for an event, with their duties, in one transaction
+   * (`remove_event_referee`, 0339).
+   * - Refuses 409 `referee_has_refereed` when they hold a duty on a bout that has started or ended
+   *   (ruling 1066): the bout keeps its referee, who is paid for it.
    * - Refuses 409 while the referee board is locked and the person holds a duty
    *   (ADR-019: the referees were told). A person with no duty goes whatever the lock.
-   * - Cascades referee_assignments cleanup defensively.
-   * - Deletes the event_referees row.
    * - Tick-only: the global is_referee flag is intentionally left untouched, so a
    *   person keeps their referee tag after being removed from an event roster.
    */
   async removeEventReferee(eventId: string, personId: string, actorUserId: string): Promise<void> {
+    await this.assertEventAdmin(eventId, actorUserId);
+    await removeFromList(this.supabase.service, eventId, personId);
+  }
+
+  /** What `removeEventReferee` would do: how many duties go. Refuses as it does, and writes nothing. */
+  async checkRemoveReferee(
+    eventId: string,
+    personId: string,
+    actorUserId: string,
+  ): Promise<{ duties: number }> {
+    await this.assertEventAdmin(eventId, actorUserId);
+    return checkRemoval(this.supabase.service, eventId, personId);
+  }
+
+  private async assertEventAdmin(eventId: string, actorUserId: string): Promise<void> {
     const event = await this.getEvent(eventId);
     await this.organizations.assertOrgRole(event.organization_id, actorUserId, 'admin');
-
-    if (await isRefereeBoardLocked(this.supabase.service, eventId)) {
-      const { data: duties, error: dutiesErr } = await this.supabase.service
-        .from('referee_assignments')
-        .select('id')
-        .eq('event_id', eventId)
-        .eq('person_id', personId)
-        .limit(1);
-      if (dutiesErr) throw new Error(`Could not read the referee's duties: ${dutiesErr.message}`);
-      if ((duties ?? []).length > 0) throw refereeBoardLocked();
-    }
-
-    const { error: raErr } = await this.supabase.service
-      .from('referee_assignments')
-      .delete()
-      .eq('event_id', eventId)
-      .eq('person_id', personId);
-    // Going on would drop the roster row and leave the person refereeing.
-    if (raErr) throw new Error(`Could not remove the referee's duties: ${raErr.message}`);
-
-    const { error: delErr } = await this.supabase.service
-      .from('event_referees')
-      .delete()
-      .eq('event_id', eventId)
-      .eq('person_id', personId);
-
-    if (delErr) throw databaseFailed('the write of event_referees', delErr);
   }
 
   /**

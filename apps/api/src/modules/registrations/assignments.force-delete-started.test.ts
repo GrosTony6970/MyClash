@@ -49,7 +49,10 @@ function makeService(first: string) {
       team_slots: { rows: [] },
       persons: { data: null, error: null },
     },
-    { release_person_team_rows: () => ({ data: null, error: null }) },
+    {
+      release_person_team_rows: () => ({ data: null, error: null }),
+      take_off_referees: () => ({ data: { said: 'done', gone: 1, stayed: 0 }, error: null }),
+    },
   );
   /** The Pools of the bouts the delete handed back: the bouts that are gone. */
   const gone: unknown[] = [];
@@ -97,7 +100,7 @@ describe.each(DOORS)('%s, while a bout of hers starts', (_name, door) => {
     expect((refused as ConflictException).getResponse()).toMatchObject({
       code: 'registration_has_bouts',
     });
-    expect(writesTo(supabase, 'referee_assignments')).toEqual([]);
+    expect(supabase.rpc.mock.calls.map(([name]) => name)).not.toContain('take_off_referees');
     expect(writesTo(supabase, 'persons')).toEqual([]);
   });
 

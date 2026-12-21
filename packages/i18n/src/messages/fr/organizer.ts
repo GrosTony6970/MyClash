@@ -3017,6 +3017,8 @@ export const organizer = {
     noBout: 'Tous les matchs sont annulés ici : il n’y a rien à arbitrer.',
     poolChanged:
       'Un match ou un arbitre a changé ici entre-temps. Rien n’a été enregistré : rechargez la page et réessayez.',
+    hasRefereed:
+      'Cette personne a arbitré un match : elle reste dans la liste des arbitres, avec ses affectations. Retirez-la des matchs à venir sur la page Arbitres.',
     planChanged:
       'Les arbitres ou les matchs ont changé depuis ce calcul. Rien n’a été enregistré : relancez le calcul.',
     inOtherPlace:

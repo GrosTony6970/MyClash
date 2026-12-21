@@ -34,7 +34,10 @@ function makeService(options: {
       persons: { data: null, error: null },
       team_slots: { rows: [] },
     },
-    { release_person_team_rows: () => ({ data: null, error: null }) },
+    {
+      release_person_team_rows: () => ({ data: null, error: null }),
+      take_off_referees: () => ({ data: { said: 'done', gone: 1, stayed: 0 }, error: null }),
+    },
   );
   // The alerts of the Pools whose bouts go: `assignments.force-delete-alerts.test.ts`.
   const service = new AssignmentsService(supabase as never, { refreshPools: vi.fn() } as never);
@@ -99,7 +102,12 @@ describe('force-deleting a person, and the referee lock (ADR-019)', () => {
 
     await service.forceDeletePersonInEvent('person-1', 'event-1');
 
-    expect(writesTo(supabase, 'referee_assignments').map((w) => w.op)).toEqual(['delete']);
+    // By the one take-off: a bout that started since keeps its referee (ruling 1066).
+    expect(supabase.rpc.mock.calls).toContainEqual([
+      'take_off_referees',
+      { p_event_id: 'event-1', p_row_ids: ['own-0'] },
+    ]);
+    expect(writesTo(supabase, 'referee_assignments')).toEqual([]);
     expect(writesTo(supabase, 'persons').map((w) => w.op)).toEqual(['delete']);
   });
 });

@@ -302,7 +302,12 @@ describe('force-deleting a Person on a team', () => {
       },
     };
     const { service } = setup({
-      persons: [{ data: { global_person_id: null }, error: null }, keyFailed],
+      // Read twice: has she refereed (1066), then her duties for the report.
+      persons: [
+        { data: { global_person_id: null }, error: null },
+        { data: { global_person_id: null }, error: null },
+        keyFailed,
+      ],
     });
 
     const body = await refusalOf(service.forceDeletePersonInEvent(ANNA, EVENT));

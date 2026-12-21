@@ -88,6 +88,12 @@ export interface RefereeRefusal {
   reasons: RefereeReason[];
 }
 
+/** What keeps a person on the referee list, by code (rulings 1066, ADR-019). */
+export const REFEREE_LIST_REFUSALS: ReadonlyMap<string | null, string> = new Map([
+  ['referee_board_locked', 'organizer.refereeBoard.boardLocked'],
+  ['referee_has_refereed', 'organizer.refereeBoard.hasRefereed'],
+]);
+
 /**
  * The refusals of every door that writes or takes off a referee, by code: the locked board
  * (ADR-019), bouts that have started (ruling 1068), a round with no bout left, bouts that moved
@@ -96,7 +102,7 @@ export interface RefereeRefusal {
  * i18n sweep.
  */
 const DOOR_REFUSALS: ReadonlyMap<string | null, string> = new Map([
-  ['referee_board_locked', 'organizer.refereeBoard.boardLocked'],
+  ...REFEREE_LIST_REFUSALS,
   ['referee_duty_started', 'organizer.refereeBoard.dutyStarted'],
   ['referee_no_bout', 'organizer.refereeBoard.noBout'],
   ['referee_pool_changed', 'organizer.refereeBoard.poolChanged'],
