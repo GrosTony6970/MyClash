@@ -2125,6 +2125,9 @@ export const organizer = {
     roundNotOver:
       'The pool round before is not over any more, and every bout of it is finished before a draw. Look at the round on the Pools page, then ask for a new draft.',
     laterRoundDrawn: 'A later pool round is drawn, so this one can no longer change.',
+    // A referee draft whose role no place of the Pool, round or bout takes under the Staffing settings.
+    refereeNoPlace:
+      'No place of that Pool, round or bout takes this role under the Staffing settings. Nothing was changed: ask for a new draft with a role it takes, or change the Staffing settings first.',
     partlyApplied:
       'Apply stopped before it finished. Part of it may have run, so it cannot be applied again — check the Event, then make a new draft.',
     applySuccess: 'Draft applied.',
