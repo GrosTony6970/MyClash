@@ -113,7 +113,10 @@ async function findReferee(
   return missingSkillRefusal(person, skill, event) ?? person;
 }
 
-/** A removal takes off only a holder of THIS Match (call M): the RPC deletes Match rows only. */
+/**
+ * A removal takes off only a holder of THIS Match (call M). The person named one Match: somebody who
+ * holds the role for a whole Pool is taken off on the Pools page, where the whole Pool shows.
+ */
 function removalRefusal(holder: CrewRow | null, skill: RefereeSkill, match: WriteMatch) {
   if (!holder) return { refusal: `Nobody holds ${skill.name} on this Match.` };
   if (holder.scopeType === 'pool') {
@@ -159,8 +162,8 @@ async function judge(
 }
 
 /**
- * The crew before and after (call M2): the write replaces the Match's own rows of the role
- * (`replace_match_referee_role`), and every other role keeps who holds it.
+ * The crew before and after (call M2): the write changes who holds the role on this Match
+ * (`rowsAfterWrite`), and every other role keeps who holds it.
  */
 function crews(
   rows: CrewRow[],
@@ -174,8 +177,8 @@ function crews(
   const crewOf = (all: CrewRow[]) =>
     winningAssignmentRows(all, seat).map((r) => ({ role: roleName(r.role), name: r.name }));
   const after = rowsAfterWrite(rows, seat, skill.id, person);
-  // `next` holds the role once written: after a removal, the Pool's or Lice's holder of the
-  // same role takes the Match back, so "nobody" is said only when nobody holds it.
+  // `next` holds the role once written: after a removal, a Lice's holder of the same role takes the
+  // Match back, so "nobody" is said only when nobody holds it.
   const next = holderOf(after, seat, skill.id);
   return { next, crewBefore: crewOf(rows), crewAfter: crewOf(after) };
 }

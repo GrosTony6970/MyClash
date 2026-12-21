@@ -4318,7 +4318,7 @@ export interface paths {
     put?: never;
     /** Assign one referee to one pool role: 409 when Impossible, 409 when Discouraged unless confirm */
     post: operations['AssignmentBoardController_manualAssign'];
-    /** Clear every referee assignment for an event (refuses when locked) */
+    /** Clear the referees of an event: 409 when locked, or when all of it has started; a started bout keeps its referee */
     delete: operations['AssignmentBoardController_clearEventAssignments'];
     options?: never;
     head?: never;
@@ -4352,7 +4352,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
-    /** Remove one referee assignment (refuses when locked) */
+    /** Take the referees off one place of a unit: 409 when locked, or when all of it has started; a started bout keeps its referee */
     delete: operations['AssignmentBoardController_deleteAssignment'];
     options?: never;
     head?: never;
@@ -4369,7 +4369,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
-    /** Clear every referee assignment for one pool — pool-scope rows + per-match rows for the pool (refuses when locked) */
+    /** Clear the referees of one pool, on the whole pool and bout by bout: 409 when locked, or when all of it has started; a started bout keeps its referee */
     delete: operations['AssignmentBoardController_clearPoolAssignments'];
     options?: never;
     head?: never;
@@ -4386,7 +4386,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
-    /** Clear every referee assignment for one Swiss round, across all its pistes (refuses when locked) */
+    /** Clear the referees of one Swiss round, across all its pistes: 409 when locked, or when all of it has started; a started bout keeps its referee */
     delete: operations['AssignmentBoardController_clearSwissRoundAssignments'];
     options?: never;
     head?: never;

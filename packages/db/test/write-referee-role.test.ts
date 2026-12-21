@@ -5,7 +5,7 @@
  * (`scripts/lib/referee-role-write-probe.mjs`).
  */
 import { describe, expect, it } from 'vitest';
-import { allSql, flat, functionStatement } from './migration-sql';
+import { allSql, createOf, flat, functionStatement, lastIndex, routine } from './migration-sql';
 
 const sql = allSql();
 const text = flat(sql);
@@ -61,6 +61,19 @@ describe('take_off_referees', () => {
       'delete from public.referee_assignments',
     ]);
   });
+});
+
+it('replace_match_referee_role, which wrote bout rows beside the Pool row, is gone (0337)', () => {
+  const made = lastIndex(sql, createOf('replace_match_referee_role'));
+  const dropped = lastIndex(
+    sql,
+    `drop\\s+function\\s+if\\s+exists\\s+public\\.replace_match_referee_role\\s*\\(uuid, text, uuid, uuid\\[\\], jsonb\\)`,
+  );
+  expect(made).toBeGreaterThan(-1);
+  expect(dropped).toBeGreaterThan(made);
+  expect(
+    lastIndex(sql, `grant\\s+execute\\s+on\\s+${routine('replace_match_referee_role')}`),
+  ).toBeLessThan(dropped);
 });
 
 it.each([

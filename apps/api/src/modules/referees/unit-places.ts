@@ -1,0 +1,129 @@
+/**
+ * unit-places.ts — who holds each place of a board unit, and on how many of its bouts (rulings 1064
+ * and 1068).
+ *
+ * A duty is one row on a whole Pool or one row per bout, and a bout's crew is read role by role
+ * (`winningAssignmentRows`). So a role may be held by one person on the whole unit, by two people who
+ * share its bouts (Paul had the first three, Marc has the seven others), or by two who are both on
+ * every bout (two assessors).
+ *
+ * A place holds people who are never on the same bout: Paul and Marc share one place, two assessors
+ * take two. The last place of a role takes whoever is left, so nobody is ever hidden. "Unassign" takes
+ * off the place as it is shown, so it asks here too (`rowsOfPlace`).
+ *
+ * Pure: no I/O.
+ */
+import { winningAssignmentRows } from '../matches/resolve-match-referees';
+import type { AssignmentBoardPool } from './assignment-board.service';
+
+/** One persisted duty of the unit, as the board reads it. */
+export interface DutyRow {
+  id: string;
+  person_id: string;
+  pool_id: string | null;
+  match_id: string | null;
+  role: string | null;
+  status: string;
+  auto_assigned: boolean;
+}
+
+export interface PlaceHolder {
+  personId: string;
+  role: string;
+  /** Every row that puts her there; the first one names the duty. */
+  rows: DutyRow[];
+  /** The bouts of the unit she referees in this role. Empty on a unit with no bout yet. */
+  matchIds: string[];
+}
+
+type Unit = Pick<AssignmentBoardPool, 'id' | 'kind' | 'matches'>;
+
+/** The unit's bouts a crew stands on: a voided bout is no bout, unless there is no other. */
+export function boutsOfUnit(unit: Unit): string[] {
+  const live = unit.matches.filter((bout) => bout.status !== 'voided');
+  return (live.length > 0 ? live : unit.matches).map((bout) => bout.id);
+}
+
+/** Who holds which role on the unit, most bouts first. `duties` are the unit's own rows. */
+function holdersOf(unit: Unit, duties: readonly DutyRow[]): PlaceHolder[] {
+  const rows = duties.map((duty) => ({
+    scopeType: duty.pool_id ? 'pool' : 'match',
+    matchId: duty.match_id,
+    poolId: duty.pool_id,
+    liceId: null,
+    role: duty.role,
+    duty,
+  }));
+  const holders = new Map<string, PlaceHolder>();
+  const add = ({ duty }: { duty: DutyRow }, matchId: string | null) => {
+    if (!duty.role) return;
+    const key = `${duty.role}\x00${duty.person_id}`;
+    const holder = holders.get(key) ?? {
+      personId: duty.person_id,
+      role: duty.role,
+      rows: [],
+      matchIds: [],
+    };
+    if (!holder.rows.includes(duty)) holder.rows.push(duty);
+    if (matchId !== null && !holder.matchIds.includes(matchId)) holder.matchIds.push(matchId);
+    holders.set(key, holder);
+  };
+  const bouts = boutsOfUnit(unit);
+  const poolId = (unit.kind ?? 'pool') === 'pool' ? unit.id : null;
+  if (bouts.length === 0) for (const row of rows) add(row, null);
+  for (const matchId of bouts) {
+    for (const row of winningAssignmentRows(rows, { matchId, poolId, liceId: null })) {
+      add(row, matchId);
+    }
+  }
+  return [...holders.values()].sort(
+    (a, b) => b.matchIds.length - a.matchIds.length || (a.personId < b.personId ? -1 : 1),
+  );
+}
+
+const sharesABout = (place: readonly PlaceHolder[], next: PlaceHolder): boolean =>
+  // On a unit with no bout yet everybody is on the whole of it.
+  next.matchIds.length === 0 ||
+  place.some((holder) => holder.matchIds.some((id) => next.matchIds.includes(id)));
+
+/**
+ * The people of each place, by slot index: for each slot, the first role it allows that still has
+ * somebody. A role no slot allows is in no place.
+ */
+export function placesOf(
+  unit: Unit,
+  slots: readonly { index: number; allowedSkillIds: readonly string[] }[],
+  duties: readonly DutyRow[],
+): Map<number, PlaceHolder[]> {
+  let left = holdersOf(unit, duties);
+  return new Map(
+    slots.map((slot, at) => {
+      const role = slot.allowedSkillIds.find((id) => left.some((holder) => holder.role === id));
+      const place: PlaceHolder[] = [];
+      if (role === undefined) return [slot.index, place];
+      const isLast = !slots.slice(at + 1).some((next) => next.allowedSkillIds.includes(role));
+      for (const holder of left.filter((h) => h.role === role)) {
+        if (isLast || place.length === 0 || !sharesABout(place, holder)) place.push(holder);
+      }
+      left = left.filter((holder) => !place.includes(holder));
+      return [slot.index, place];
+    }),
+  );
+}
+
+/**
+ * Every row of the place that shows the row `rowId`: what "Unassign" takes off. A row in no place (a
+ * role the unit's places do not have any more) goes with the others of its person in that role.
+ */
+export function rowsOfPlace(
+  unit: Unit,
+  slots: readonly { index: number; allowedSkillIds: readonly string[] }[],
+  duties: readonly DutyRow[],
+  rowId: string,
+): string[] {
+  const holds = (holder: PlaceHolder) => holder.rows.some((row) => row.id === rowId);
+  const place = [...placesOf(unit, slots, duties).values()].find((people) => people.some(holds));
+  const people = place ?? holdersOf(unit, duties).filter(holds);
+  const ids = people.flatMap((holder) => holder.rows.map((row) => row.id));
+  return ids.length > 0 ? ids : [rowId];
+}

@@ -197,8 +197,10 @@ export function missingSkillRefusal(
 }
 
 /**
- * The crew rows once the write lands (call M2): `replace_match_referee_role` replaces the
- * Match's own rows of the role by the new person's, or by none for a removal.
+ * The crew rows of the bout once the write lands (call M2): `write_referee_role` puts the new person
+ * on the Match in the role, or nobody for a removal. The role's holder on the whole Pool keeps the
+ * Pool's other bouts and is off this one, so neither row of the role is left on it; a Lice's crew is
+ * not the function's to change.
  */
 export function rowsAfterWrite(
   rows: readonly CrewRow[],
@@ -206,9 +208,7 @@ export function rowsAfterWrite(
   role: string,
   person: WritePerson | null,
 ): CrewRow[] {
-  const kept = rows.filter(
-    (r) => !(r.scopeType === 'match' && r.matchId === seat.matchId && r.role === role),
-  );
+  const kept = rows.filter((r) => r.role !== role || r.scopeType === 'lice');
   if (!person) return kept;
   const written: CrewRow = {
     ...seat,

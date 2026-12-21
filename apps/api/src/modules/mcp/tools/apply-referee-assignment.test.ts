@@ -132,7 +132,7 @@ describe('apply_referee_assignment writes', () => {
   });
 
   it('a removal as null, unjudged, audited as a removal, naming who takes the role back', async () => {
-    world.crew = [crewRow(JEAN, DECLARANT, 'match'), crewRow(MARC, DECLARANT, 'pool')];
+    world.crew = [crewRow(JEAN, DECLARANT, 'match'), crewRow(MARC, DECLARANT, 'lice')];
     expect(await done(seal({ personId: null, next: MARC }))).toEqual({
       result: 'Done',
       match: 'LSW-P2-M04',

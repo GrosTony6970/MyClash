@@ -8818,7 +8818,7 @@ confirmation is sealed, and everything else is a name or a code.
 9. The write: `MatchesService.setRefereeRoleAssignment(matchId, role, personId | null, confirm)`,
    the route's own write (`matches.service.ts:411-455`). `confirm` is true only when the preview
    showed a Discouraged reason. The write asks the board lock and judges again inside
-   (`judgeWrite`), and writes through `replace_match_referee_role` in one call. Its 409s become
+   (`judgeWrite`), and writes through `write_referee_role` in one call. Its 409s become
    refusals: a lock, a new Discouraged reason ("changed since the preview"), or an Impossible one
    in words. Any other throw is the generic failure.
 10. The audit row, after the write only.
@@ -8838,8 +8838,8 @@ The calls made (the operator may overrule):
   role at preview time (or nobody). Apply refuses unless the holder is still `prev`. After an
   apply the holder has changed, so a replay of the same token refuses. A swap back needs a new
   preview. The token also carries `next`, who holds the role once written: the `to` the person
-  saw. After a removal that is the Pool's or the Lice's holder of the role, or nobody. Apply
-  refuses unless the crew as it is now gives the same `next`. So if the Pool's holder changes
+  saw. After a removal that is the Lice's holder of the role, or nobody (call M2). Apply
+  refuses unless the crew as it is now gives the same `next`. So if the Lice's holder changes
   from Marc to Luc between preview and apply, the person who agreed to "Marc takes it back" gets
   a refusal, not "Done, to Luc". The preview seals `next` for a swap too, where it is the new
   person and the check always holds: one meaning for the field, and one comparison with no
@@ -8856,9 +8856,9 @@ The calls made (the operator may overrule):
   `EventReadOnlyGuard` finds no Event in `/api/v1/mcp` and passes the door.
 - **L. The audit row names the app (ruling 990).** See "The audit row" below. The name is read
   once per apply, before the recheck.
-- **M. A removal takes off only a holder of this Match (ruling 990).** `replace_match_referee_role`
-  with no person deletes the Match's own rows of the role and inserts none. A holder from the
-  Pool's crew or the Lice's crew stays, so the preview refuses by name: "(name) holds (role) for
+- **M. A removal takes off only a holder of this Match (ruling 990).** `write_referee_role` with no
+  person leaves nobody in the role on the Match. The person named one Match, so a holder from the
+  Pool's crew or the Lice's crew is not taken off it: the preview refuses by name: "(name) holds (role) for
   all of Pool (n), not this Match alone. Change it on the Pools page, or name someone for this
   Match." A Lice-crew holder refuses the same way: "(name) holds (role) for every Match on
   (piste), not this Match alone. Change it in MyClash, or name someone for this Match." No holder
@@ -8868,8 +8868,11 @@ The calls made (the operator may overrule):
   role by role (ruling 1064): the Match's row of the role, then the Pool's, then the Lice's. So a
   swap changes its own role and the other roles stay as they were. The preview computes both crews
   with the same resolver (`rowsAfterWrite`, then `winningAssignmentRows`). `to` names who
-  holds the role once written. After a removal the Pool's or the Lice's holder of the role can take
-  the Match back, and `to` names them. It is `null` only when nobody holds the role after the write.
+  holds the role once written. The write treats a Pool's crew as one crew (migration `0336`): when
+  one Match is given to somebody else, or cleared, the Pool's holder of the role keeps the Pool's
+  other Matches and does not come back on this one. After a removal only a Lice's holder of the role
+  can take the Match back, and `to` names them. It is `null` only when nobody holds the role after
+  the write.
 - **N. The reason words have one owner.** `refereeReasonText` and `refereeReasonsText` live in
   `@myclash/rulesets/scheduling/referee-reason-text`, beside the checker that owns the codes. The
   translator is a parameter, so the package takes no i18n dependency. Web-admin and the API call
@@ -8932,8 +8935,9 @@ The races, named:
 - **Two applies of one Event at once.** Marie says "put Paul on LSW-P2-M04 and on LSW-P3-M01".
   The two Matches overlap on two pistes. Claude previews both (each is Fine: neither is written
   yet), and calls apply twice in one turn. Each apply's recheck, and each write's own `judgeWrite`,
-  would run before the other's RPC lands. `replace_match_referee_role` (migration 0207) takes no
-  lock. So both would pass, and Paul would referee two Matches at once: a hard rule-8 breach.
+  would run before the other's RPC lands. `write_referee_role` (migration 0336) locks the Event's
+  duties while it writes, but the judge runs before it. So both would pass, and Paul would referee
+  two Matches at once: a hard rule-8 breach.
   Fixed: the Match read, the write gate, the recheck and the write run one apply at a time per
   Event (`runOnePerEvent`, `tools/one-write-per-event.ts`, a promise chain keyed by the Event
   id). The second apply rechecks only once the first write settled, so its checker sees the
@@ -8946,11 +8950,8 @@ The races, named:
 - **Two applies of one token at once.** The lock runs them one after the other. The first
   writes; the second's recheck finds the new holder, not `prev`, and refuses (call H). With a
   second API process and no shared lock, both could pass the `prev` check and write the same
-  person in the same role. `referee_assignments` has no unique index on Match and role, so the
-  Match would then have two identical rows. The app's crew screens show them once
-  (`uniqueReferees`, by name and role); Claude's preview lists the crew from
-  `winningAssignmentRows` with no dedupe and would name that referee twice. The next per-Match
-  write of that role deletes both rows.
+  person in the same role. The two writes run one after the other (`write_referee_role` locks the
+  Event's duties), and the second replaces the first's row: the Match holds one.
 
 ### 28.5d The draft tools (slice 4b)
 

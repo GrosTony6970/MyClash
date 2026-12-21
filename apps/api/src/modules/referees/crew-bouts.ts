@@ -11,7 +11,7 @@
  *
  * Pure: no I/O.
  */
-import { FOUGHT_STATUSES } from '../matches/fought-match';
+import { hasBeenFought } from '../matches/fought-match';
 import type { AssignmentBoardPool } from './assignment-board.service';
 
 export interface CrewBouts {
@@ -32,8 +32,7 @@ export function crewBouts(
   if (kind !== 'pool' && kind !== 'swiss') {
     return { free: unit.matches.map((bout) => bout.id), own: [], started: [] };
   }
-  const hasStarted = (status: string | undefined) =>
-    (FOUGHT_STATUSES as readonly string[]).includes(status ?? 'scheduled');
+  const hasStarted = (status: string | undefined) => hasBeenFought(status ?? 'scheduled', null);
   const waiting = live.filter((bout) => !hasStarted(bout.status)).map((bout) => bout.id);
   const isOwn = (id: string) => kind === 'pool' && fights.has(id);
   return {

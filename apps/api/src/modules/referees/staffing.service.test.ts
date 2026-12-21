@@ -289,7 +289,7 @@ describe('StaffingService', () => {
       expect(body.affectedAssignments.map((a) => a.matchLabel)).toEqual(['LSW-B-QF-M2']);
       // The double ignores projections: only this pin sees the code's inputs go.
       expect(boutRead.select).toHaveBeenCalledWith(
-        'id, phase_id, match_number_label, phases(config_json,tournaments(weapon)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
+        'id, phase_id, pool_id, status, match_number_label, phases(config_json,tournaments(weapon)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number)',
       );
     });
 

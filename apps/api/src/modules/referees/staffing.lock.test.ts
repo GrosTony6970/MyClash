@@ -76,16 +76,17 @@ describe('a Staffing save and the referee lock (ADR-019)', () => {
   );
 
   it('a save that deletes nothing goes ahead on a locked board', async () => {
-    const { service, replaced } = makeService(true, []);
+    const { service, replaced, deleted } = makeService(true, []);
     await expect(service.putTournamentConfig('t-1', PAYLOAD, 'u-1')).resolves.toEqual({
       affectedAssignments: [],
     });
     expect(replaced).toHaveBeenCalled();
+    expect(deleted).toHaveBeenCalledWith('event-1', []);
   });
 
   it('an unlocked board deletes the confirmed-destructive rows as before', async () => {
     const { service, deleted } = makeService(false, AFFECTED);
     await service.putTournamentConfig('t-1', PAYLOAD, 'u-1');
-    expect(deleted).toHaveBeenCalledWith(['ra-1']);
+    expect(deleted).toHaveBeenCalledWith('event-1', AFFECTED);
   });
 });

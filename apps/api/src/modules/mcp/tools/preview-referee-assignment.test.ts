@@ -218,8 +218,15 @@ describe('preview_referee_assignment answers', () => {
     expect(listEventReferees).not.toHaveBeenCalled();
   });
 
-  it('names the Pool crew holder who takes the role back after a removal, not "nobody"', async () => {
+  it('says nobody holds the role after a removal: the Pool holder does not come back (1064)', async () => {
     world.crew = [crewRow(JEAN, DECLARANT, 'match'), crewRow(MARC, DECLARANT, 'pool')];
+    const answer = await answered({ referee: null });
+    expect(answer).toMatchObject({ from: 'Jean Dupont', to: null, crewAfter: [] });
+    expect(payloadOf(answer.confirmation)).toMatchObject({ prev: JEAN, next: null });
+  });
+
+  it('names the Lice crew holder who takes the role back after a removal, not "nobody"', async () => {
+    world.crew = [crewRow(JEAN, DECLARANT, 'match'), crewRow(MARC, DECLARANT, 'lice')];
     const answer = await answered({ referee: null });
     expect(answer).toMatchObject({
       from: 'Jean Dupont',

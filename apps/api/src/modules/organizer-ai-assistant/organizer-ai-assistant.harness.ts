@@ -140,7 +140,7 @@ export const placement = { placeMatches: vi.fn().mockResolvedValue(undefined) };
  * asks and that it never confirms (`organizer-ai-assistant.assign-referee.test.ts`).
  */
 export const refereeBoard = {
-  judgeWrite: vi.fn().mockResolvedValue({ stored: [], matchIds: [], skippedMatchIds: [] }),
+  setBoutRole: vi.fn().mockResolvedValue(undefined),
   setPoolRole: vi.fn().mockResolvedValue({ skippedMatchIds: [], startedMatchIds: [] }),
 };
 
@@ -167,7 +167,7 @@ export function service(placementOwner: unknown = placement) {
 export function resetHarness(): void {
   vi.clearAllMocks();
   mockAssertOrgRole.mockResolvedValue(undefined);
-  refereeBoard.judgeWrite.mockResolvedValue({ stored: [], matchIds: [], skippedMatchIds: [] });
+  refereeBoard.setBoutRole.mockResolvedValue(undefined);
   refereeBoard.setPoolRole.mockResolvedValue({ skippedMatchIds: [], startedMatchIds: [] });
   mockGenerateWithCap.mockResolvedValue({
     text: JSON.stringify({

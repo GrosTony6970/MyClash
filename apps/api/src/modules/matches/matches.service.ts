@@ -54,7 +54,6 @@ import {
 } from '../phases/match-ruleset';
 // Value import too: a DI dependency (see di-wiring.regression.test.ts).
 import { AssignmentBoardService } from '../referees/assignment-board.service';
-import { assertRefereeBoardUnlocked } from '../referees/referee-lock';
 import type {
   CreateExchangeDto,
   CreateMatchDto,
@@ -459,12 +458,10 @@ export class MatchesService {
    * Set (or clear) the referee for a single (match, role) pair — the Pools page's
    * per-bout crew and the bracket override.
    *
-   * Asks what every write door asks (ADR-016): 409 while the referee board is locked,
-   * then the one referee checker through the board (`judgeWrite`) — a fighter on their
-   * own bout is own_match, Impossible, hard rule 8. Discouraged goes ahead only with
-   * `confirm`, and the reasons confirmed over are stored on the row. The replace is one
-   * database call (`replace_match_referee_role`, 0207), so a failed insert keeps the
-   * referee the bout had. `refereeId = null` clears the role through the same call.
+   * The board owns the write (`AssignmentBoardService.setBoutRole`): 409 while the referee
+   * board is locked, then the one referee checker (ADR-016) — a fighter on their own bout is
+   * own_match, Impossible, hard rule 8. Discouraged goes ahead only with `confirm`. The Pool's
+   * other bouts keep who holds the role on them. `refereeId = null` clears the role.
    */
   async setRefereeRoleAssignment(
     matchId: string,
@@ -489,26 +486,7 @@ export class MatchesService {
     const eventId = tournament?.['event_id'] as string | undefined;
     if (!eventId) throw new NotFoundException(`Event for match ${matchId} not found`);
 
-    await assertRefereeBoardUnlocked(this.supabase.service, eventId);
-    const judged =
-      refereeId === null
-        ? { stored: [] }
-        : await this.refereeBoard.judgeWrite(eventId, {
-            matchIds: [matchId],
-            role,
-            personId: refereeId,
-            confirm,
-          });
-
-    const { error } = await this.supabase.service.rpc('replace_match_referee_role', {
-      p_event_id: eventId,
-      p_role: role,
-      p_person_id: refereeId,
-      p_match_ids: [matchId],
-      p_conflicts: judged.stored,
-    });
-    if (error) throw databaseFailed('the call of replace_match_referee_role', error);
-
+    await this.refereeBoard.setBoutRole(eventId, { matchId, role, personId: refereeId, confirm });
     return { matchId, role, refereeId };
   }
 

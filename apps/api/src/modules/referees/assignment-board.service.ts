@@ -70,8 +70,14 @@ import {
 import { loadInstructorIds, loadWorkshopSessions } from './workshop-sessions';
 import { instructorBusy } from './instructor-busy';
 import { crewBouts } from './crew-bouts';
-import { refereeBoardLocked } from './referee-lock';
-import { refereeDutyStarted, writeRefereeRole } from './referee-role-writes';
+import { assertRefereeBoardUnlocked, refereeBoardLocked } from './referee-lock';
+import {
+  refereeDutyStarted,
+  takeOffReferees,
+  writeRefereeRole,
+  type TakenOff,
+} from './referee-role-writes';
+import { rowsOfPlace } from './unit-places';
 import { qualifiedCandidate, refuseUnlessFine } from './write-verdict';
 import { SupabaseService } from '../supabase/supabase.service';
 import { SettingsService } from './settings.service';
@@ -826,199 +832,101 @@ export class AssignmentBoardService {
   }
 
   /**
-   * Bulk-clear every referee assignment for an event. Feeds the
-   * "Clear all" button on the Assignments tab. Refuses to run when
-   * any row is `status='confirmed'` — operator must Unlock first
-   * (otherwise we'd silently wipe a locked board).
+   * The take-off doors: "Clear all", "Clear this Pool", "Clear this round" and "Unassign". Each reads
+   * which duties it is about and hands them to one owner (`take_off_referees`, 0336), which refuses a
+   * locked board. A bout that has started keeps its referee (ruling 1068): `stayed` says how many
+   * rows are left on one, and when that is all there was, 409 `referee_duty_started`.
    */
-  async clearEventAssignments(eventId: string): Promise<{ deleted: number }> {
-    const { data, error } = await this.supabase.service
-      .from('referee_assignments')
-      .select('id, status')
-      .eq('event_id', eventId);
-    if (error) throw databaseFailed('the read of referee_assignments', error);
-    const rows = (data ?? []) as Array<{ id: string; status: string }>;
-    if (rows.some((r) => r.status === 'confirmed')) {
-      throw new ConflictException('Assignments are locked. Unlock the board before clearing.');
-    }
-    if (rows.length === 0) return { deleted: 0 };
-    const { error: delErr } = await this.supabase.service
-      .from('referee_assignments')
-      .delete()
-      .eq('event_id', eventId);
-    if (delErr) throw databaseFailed('the write of referee_assignments', delErr);
-    return { deleted: rows.length };
+  private async takeOff(eventId: string, rowIds: readonly string[]): Promise<TakenOff> {
+    const taken = await takeOffReferees(this.supabase.service, eventId, rowIds);
+    if (taken.deleted === 0 && taken.stayed > 0) throw refereeDutyStarted();
+    return taken;
+  }
+
+  /** "Clear all" on the Assignments tab: every duty of the Event, a Lice's too. */
+  async clearEventAssignments(eventId: string): Promise<TakenOff> {
+    const rows = await this.dutyIds('event_id', [eventId]);
+    return this.takeOff(
+      eventId,
+      rows.map((row) => row.id),
+    );
+  }
+
+  /** "Clear this Pool": the duties on the whole Pool and on each of its bouts. */
+  async clearPoolAssignments(poolId: string): Promise<TakenOff> {
+    const matchIds = await this.boutIds('pool_id', poolId);
+    return this.takeOffAll([
+      ...(await this.dutyIds('pool_id', [poolId])),
+      ...(await this.dutyIds('match_id', matchIds)),
+    ]);
   }
 
   /**
-   * Bulk-clear every referee assignment for one pool. Wipes BOTH
-   * `scope_type='pool'` rows for the pool AND `scope_type='match'`
-   * rows for every match in the pool. Same lock guard as
-   * `clearEventAssignments`.
+   * "Clear this round": every duty of one Swiss round, across all its pistes. The Pool's own read
+   * cannot serve this: it keys on `pool_id`, and a Swiss phase creates no `pools` rows at all.
    */
-  async clearPoolAssignments(poolId: string): Promise<{ deleted: number }> {
-    const { data: matches, error: matchesErr } = await this.supabase.service
-      .from('matches')
-      .select('id')
-      .eq('pool_id', poolId);
-    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
-    const matchIds = ((matches ?? []) as Array<{ id: string }>).map((m) => m.id);
+  async clearSwissRoundAssignments(roundId: string): Promise<TakenOff> {
+    const matchIds = await this.boutIds('swiss_round_id', roundId);
+    return this.takeOffAll(await this.dutyIds('match_id', matchIds));
+  }
 
-    const { data: poolRows, error: poolErr } = await this.supabase.service
-      .from('referee_assignments')
-      .select('id, status')
-      .eq('scope_type', 'pool')
-      .eq('pool_id', poolId);
-    if (poolErr) throw databaseFailed('the read of referee_assignments', poolErr);
+  /** Duties of one Pool or round, so of one Event; none is nothing to do. */
+  private async takeOffAll(rows: readonly { id: string; event_id: string }[]): Promise<TakenOff> {
+    const eventId = rows[0]?.event_id;
+    if (!eventId) return { deleted: 0, stayed: 0 };
+    return this.takeOff(
+      eventId,
+      rows.map((row) => row.id),
+    );
+  }
 
-    let matchRows: Array<{ id: string; status: string }> = [];
-    if (matchIds.length > 0) {
-      const { data: m, error: mErr } = await this.supabase.service
-        .from('referee_assignments')
-        .select('id, status')
-        .eq('scope_type', 'match')
-        .in('match_id', matchIds);
-      if (mErr) throw databaseFailed('the read of referee_assignments', mErr);
-      matchRows = (m ?? []) as Array<{ id: string; status: string }>;
-    }
+  /** Every duty row whose `column` is one of `ids`, every page. */
+  private dutyIds(
+    column: 'event_id' | 'pool_id' | 'match_id',
+    ids: readonly string[],
+  ): Promise<Array<{ id: string; event_id: string }>> {
+    return readEveryRowOfListOrFault<{ id: string; event_id: string }>(
+      'the read of referee_assignments',
+      ids,
+      (piece) =>
+        this.supabase.service.from('referee_assignments').select('id, event_id').in(column, piece),
+    );
+  }
 
-    const all = [...((poolRows ?? []) as Array<{ id: string; status: string }>), ...matchRows];
-    if (all.some((r) => r.status === 'confirmed')) {
-      throw new ConflictException('Assignments are locked. Unlock the board before clearing.');
-    }
-    if (all.length === 0) return { deleted: 0 };
-    const { error: delErr } = await this.supabase.service
-      .from('referee_assignments')
-      .delete()
-      .in(
-        'id',
-        all.map((r) => r.id),
-      );
-    if (delErr) throw databaseFailed('the write of referee_assignments', delErr);
-    return { deleted: all.length };
+  /** The bouts of a Pool or of a Swiss round, every page. */
+  private async boutIds(column: 'pool_id' | 'swiss_round_id', id: string): Promise<string[]> {
+    const rows = await readEveryRowOfListOrFault<{ id: string }>(
+      'the read of matches',
+      [id],
+      (piece) => this.supabase.service.from('matches').select('id').in(column, piece),
+    );
+    return rows.map((row) => row.id);
   }
 
   /**
-   * Remove ONE referee assignment (the pool-card Unassign button and the
-   * swap-apply flow). Same lock guard as the bulk clears: a confirmed
-   * row means the board is locked and must be unlocked first.
-   *
-   * A Swiss unit persists one row per bout, so removing the referee from the
-   * unit means removing every sibling row for the same (round × piste × role).
-   * Deleting only the row the frontend happened to hold would leave the
-   * referee assigned to — and paid for — the rest of the round.
+   * "Unassign" on a place of the board: the whole place that shows this duty goes (`rowsOfPlace`),
+   * so a Swiss crew goes from every bout of its round and piste, and a Pool's place from every bout,
+   * whoever shares it. Taking off the one row the page held would leave the referee booked on, and
+   * paid for, the rest.
    */
-  async deleteAssignment(assignmentId: string): Promise<{ deleted: number }> {
+  async deleteAssignment(assignmentId: string): Promise<TakenOff> {
     const { data, error } = await this.supabase.service
       .from('referee_assignments')
-      .select('id, status, scope_type, match_id, role, event_id')
+      .select('id, event_id')
       .eq('id', assignmentId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of referee_assignments', error);
     if (!data) throw new NotFoundException(`Assignment ${assignmentId} not found`);
-    const row = data as {
-      id: string;
-      status: string;
-      scope_type: string;
-      match_id: string | null;
-      role: string | null;
-      event_id: string;
-    };
-    if (row.status === 'confirmed') {
-      throw new ConflictException('Assignments are locked. Unlock the board before removing.');
-    }
-
-    const ids = await this.swissSiblingAssignmentIds(row);
-    const { error: delErr } = await this.supabase.service
-      .from('referee_assignments')
-      .delete()
-      .in('id', ids);
-    if (delErr) throw databaseFailed('the write of referee_assignments', delErr);
-    return { deleted: ids.length };
-  }
-
-  /**
-   * Every assignment row that belongs to the same Swiss (round × piste × role)
-   * unit as `row`, including `row` itself. Just `[row.id]` for anything that
-   * is not a Swiss match-scoped assignment.
-   */
-  private async swissSiblingAssignmentIds(row: {
-    id: string;
-    scope_type: string;
-    match_id: string | null;
-    role: string | null;
-    event_id: string;
-  }): Promise<string[]> {
-    if (row.scope_type !== 'match' || !row.match_id || !row.role) return [row.id];
-
-    const { data: matchRow } = await this.supabase.service
-      .from('matches')
-      .select('id, swiss_round_id, lice_id')
-      .eq('id', row.match_id)
-      .maybeSingle();
-    const match = matchRow as { swiss_round_id: string | null; lice_id: string | null } | null;
-    if (!match?.swiss_round_id) return [row.id];
-
-    // Same round AND same piste: two pistes of one round are two units with
-    // their own crews, so the other piste's rows must survive.
-    let query = this.supabase.service
-      .from('matches')
-      .select('id')
-      .eq('swiss_round_id', match.swiss_round_id);
-    query = match.lice_id ? query.eq('lice_id', match.lice_id) : query.is('lice_id', null);
-    const { data: siblingMatches, error: mErr } = await query;
-    if (mErr) throw databaseFailed('the read of matches', mErr);
-    const matchIds = ((siblingMatches ?? []) as Array<{ id: string }>).map((m) => m.id);
-    if (matchIds.length === 0) return [row.id];
-
-    const { data: siblings, error: aErr } = await this.supabase.service
-      .from('referee_assignments')
-      .select('id')
-      .eq('event_id', row.event_id)
-      .eq('scope_type', 'match')
-      .eq('role', row.role)
-      .in('match_id', matchIds);
-    if (aErr) throw databaseFailed('the read of referee_assignments', aErr);
-    const ids = ((siblings ?? []) as Array<{ id: string }>).map((s) => s.id);
-    return ids.length > 0 ? ids : [row.id];
-  }
-
-  /**
-   * Bulk-clear every referee assignment for one Swiss round, across all its
-   * pistes. `clearPoolAssignments` cannot serve this: it keys on `pool_id`,
-   * and a Swiss phase creates no `pools` rows at all.
-   */
-  async clearSwissRoundAssignments(roundId: string): Promise<{ deleted: number }> {
-    const { data: matches, error: matchesErr } = await this.supabase.service
-      .from('matches')
-      .select('id')
-      .eq('swiss_round_id', roundId);
-    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
-    const matchIds = ((matches ?? []) as Array<{ id: string }>).map((m) => m.id);
-    if (matchIds.length === 0) return { deleted: 0 };
-
-    const { data: rows, error: rowsErr } = await this.supabase.service
-      .from('referee_assignments')
-      .select('id, status')
-      .eq('scope_type', 'match')
-      .in('match_id', matchIds);
-    if (rowsErr) throw databaseFailed('the read of referee_assignments', rowsErr);
-
-    const all = (rows ?? []) as Array<{ id: string; status: string }>;
-    if (all.some((r) => r.status === 'confirmed')) {
-      throw new ConflictException('Assignments are locked. Unlock the board before clearing.');
-    }
-    if (all.length === 0) return { deleted: 0 };
-
-    const { error: delErr } = await this.supabase.service
-      .from('referee_assignments')
-      .delete()
-      .in(
-        'id',
-        all.map((r) => r.id),
-      );
-    if (delErr) throw databaseFailed('the write of referee_assignments', delErr);
-    return { deleted: all.length };
+    const { event_id: eventId } = data as { id: string; event_id: string };
+    const context = await this.loadContext(eventId);
+    const held = context.assignments.find((row) => row.id === assignmentId);
+    const unit = held ? context.unitOf(held) : null;
+    return this.takeOff(
+      eventId,
+      unit
+        ? rowsOfPlace(unit, slotsOf(context, unit), dutiesOn(context, unit), assignmentId)
+        : [assignmentId],
+    );
   }
 
   /**
@@ -1060,6 +968,34 @@ export class AssignmentBoardService {
     const pool = realPool(context, write.poolId);
     if (!pool) throw new NotFoundException(`Pool ${write.poolId} not found for event ${eventId}`);
     return this.writeCrew(context, pool, write);
+  }
+
+  /**
+   * One person takes one role on one bout, or the role is cleared there: the one owner of the bout
+   * doors, the Pools page's per-bout crew, the bracket override, the assistant and Claude's swap. The
+   * Pool's other bouts keep who holds the role on them (`write_referee_role`). A bout that has
+   * started may be corrected.
+   */
+  async setBoutRole(
+    eventId: string,
+    write: { matchId: string; role: string; personId: string | null; confirm: boolean },
+  ): Promise<void> {
+    const { matchId, role, personId, confirm } = write;
+    await assertRefereeBoardUnlocked(this.supabase.service, eventId);
+    const matchIds = [matchId];
+    const stored =
+      personId === null
+        ? []
+        : (await this.judgeWrite(eventId, { matchIds, role, personId, confirm })).stored;
+    await writeRefereeRole(this.supabase.service, {
+      eventId,
+      role,
+      poolId: null,
+      matchIds,
+      personId,
+      replaces: null,
+      stored,
+    });
   }
 
   /** Judges one person on one role of a unit, then writes the bouts the write covers. */
@@ -2452,6 +2388,14 @@ type BoardContext = Awaited<ReturnType<AssignmentBoardService['loadContext']>>;
 /** The bouts `personId` fights in the Event, hers or her team's. */
 const fightsOf = (context: BoardContext, personId: string): ReadonlySet<string> =>
   context.fightsByPerson.get(personId) ?? new Set();
+
+/** The places of a unit under its Tournament's staffing. */
+const slotsOf = (context: BoardContext, unit: AssignmentBoardPool): ResolvedSlot[] =>
+  slotsForKind(context.slotConfigByTournament.get(unit.tournamentId), unit.kind ?? 'pool');
+
+/** The duties that sit on a unit: on its whole Pool, or on one of its bouts. */
+const dutiesOn = (context: BoardContext, unit: AssignmentBoardPool): RefereeAssignmentRow[] =>
+  context.assignments.filter((row) => context.unitOf(row)?.id === unit.id);
 
 /** A real Pool of the board, never a bracket bout or a Swiss round; null when it holds no such one. */
 const realPool = (context: BoardContext, poolId: string): AssignmentBoardPool | null =>

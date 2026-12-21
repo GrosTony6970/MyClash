@@ -159,8 +159,8 @@ async function recheck(
     uncheckedFighters = verdict.uncheckedFighters;
   }
   const after = rowsAfterWrite(rows, match.seat, skill.id, person);
-  // Who takes the role is what the person agreed to: after a removal, the Pool's or Lice's
-  // holder must still be the one the preview named (for a swap it is the new person).
+  // Who takes the role is what the person agreed to: after a removal, the Lice's holder must
+  // still be the one the preview named (for a swap it is the new person).
   const next = holderOf(after, match.seat, skill.id);
   if ((next?.personId ?? null) !== token.next) return changed(match);
   return { from: holder?.name ?? null, to: next?.name ?? null, person, uncheckedFighters };

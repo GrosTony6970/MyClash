@@ -159,9 +159,9 @@ describe('apply_referee_assignment refuses', () => {
     expect(await refused(seal({ personId: null, next: null }))).toBe(CHANGED);
   });
 
-  it('a removal whose Pool holder, who takes the role back, changed since the preview', async () => {
-    // The person agreed to "Marc takes it back"; Luc now holds the role for the Pool.
-    world.crew = [crewRow(JEAN, DECLARANT, 'match'), crewRow(LUC, DECLARANT, 'pool')];
+  it('a removal whose Lice holder, who takes the role back, changed since the preview', async () => {
+    // The person agreed to "Marc takes it back"; Luc now holds the role for the Lice.
+    world.crew = [crewRow(JEAN, DECLARANT, 'match'), crewRow(LUC, DECLARANT, 'lice')];
     expect(await refused(seal({ personId: null, next: MARC }))).toBe(CHANGED);
     // And "nobody takes it back" when Luc now would.
     expect(await refused(seal({ personId: null, next: null }))).toBe(CHANGED);

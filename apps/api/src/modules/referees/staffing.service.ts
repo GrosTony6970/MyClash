@@ -26,9 +26,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
+import { hasBeenFought } from '../matches/fought-match';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../matches/round-code.helper';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { isRefereeBoardLocked, refereeBoardLocked } from './referee-lock';
+import { takeOffReferees } from './referee-role-writes';
 import type { StaffingConfigPayloadDto, StaffingSlotDto } from './dto/staffing.dto';
 import { databaseFailed } from '../../common/database-failed';
 
@@ -245,11 +247,7 @@ export class StaffingService {
     }
 
     await this.replaceTournamentRows(tournamentId, payload);
-    if (affected.length > 0) {
-      await this.deleteAssignments(affected.map((a) => a.id));
-    }
-    // touch event so consumers can invalidate caches
-    void eventId;
+    await this.deleteAssignments(eventId, affected);
     return { affectedAssignments: affected };
   }
 
@@ -274,9 +272,7 @@ export class StaffingService {
     }
 
     await this.replaceEventRows(eventId, payload);
-    if (affected.length > 0) {
-      await this.deleteAssignments(affected.map((a) => a.id));
-    }
+    await this.deleteAssignments(eventId, affected);
     return { affectedAssignments: affected };
   }
 
@@ -565,7 +561,7 @@ export class StaffingService {
         this.supabase.service.from('pools').select('id, phase_id, name').in('phase_id', phaseIds),
         this.supabase.service
           .from('matches')
-          .select(`id, phase_id, match_number_label, ${ROUND_CODE_INPUTS}`)
+          .select(`id, phase_id, pool_id, status, match_number_label, ${ROUND_CODE_INPUTS}`)
           .in('phase_id', phaseIds),
       ]);
     if (poolsErr) throw databaseFailed('the read of pools', poolsErr);
@@ -583,11 +579,23 @@ export class StaffingService {
     const matchPhase = new Map<string, string>();
     // The bout's code (`LSW-P4-M01`), never its stored label; none for an unnumbered bout.
     const matchLabelById = new Map<string, string>();
+    // Per bout and per Pool: every bout of it has started, so the save takes its referees off nothing
+    // (ruling 1068) and the organiser is not asked about them.
+    const allStarted = new Map<string, boolean>();
     for (const r of (matches ?? []) as unknown as Array<{
       id: string;
       phase_id: string;
+      pool_id: string | null;
+      status: string;
       match_number_label: string | null;
     }>) {
+      if (r.status !== 'voided') {
+        const started = hasBeenFought(r.status, null);
+        allStarted.set(r.id, started);
+        if (r.pool_id) {
+          allStarted.set(r.pool_id, started && (allStarted.get(r.pool_id) ?? true));
+        }
+      }
       matchPhase.set(r.id, r.phase_id);
       const code = roundCodeOrNull(r);
       if (code) matchLabelById.set(r.id, code);
@@ -608,12 +616,14 @@ export class StaffingService {
     if (aErr) throw databaseFailed('the read of referee_assignments', aErr);
 
     const classified = classifyAssignmentsAgainstPayload(
-      (assignments ?? []) as Array<{
-        id: string;
-        pool_id: string | null;
-        match_id: string | null;
-        role: string | null;
-      }>,
+      (
+        (assignments ?? []) as Array<{
+          id: string;
+          pool_id: string | null;
+          match_id: string | null;
+          role: string | null;
+        }>
+      ).filter((a) => !allStarted.get(a.pool_id ?? a.match_id ?? '')),
       payload,
       (a) => {
         const phaseId = a.pool_id
@@ -688,13 +698,16 @@ export class StaffingService {
     if (await isRefereeBoardLocked(this.supabase.service, eventId)) throw refereeBoardLocked();
   }
 
-  private async deleteAssignments(ids: string[]): Promise<void> {
-    if (ids.length === 0) return;
-    const { error } = await this.supabase.service
-      .from('referee_assignments')
-      .delete()
-      .in('id', ids);
-    if (error) throw databaseFailed('the write of referee_assignments', error);
+  /** A bout that has started keeps its referee (ruling 1068): a Pool half fought keeps its crew there. */
+  private async deleteAssignments(
+    eventId: string,
+    affected: readonly { id: string }[],
+  ): Promise<void> {
+    await takeOffReferees(
+      this.supabase.service,
+      eventId,
+      affected.map((a) => a.id),
+    );
   }
 
   // ── Private: lookups ─────────────────────────────────────────────────────────

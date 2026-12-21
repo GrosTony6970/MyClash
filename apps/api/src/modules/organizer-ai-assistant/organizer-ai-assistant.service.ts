@@ -16,7 +16,6 @@ import { RegistrationsService } from '../registrations/registrations.service';
 import { PhasesService } from '../phases/phases.service';
 import { MatchPlacementService } from '../matches/match-placement.service';
 import { AssignmentBoardService } from '../referees/assignment-board.service';
-import { assertRefereeBoardUnlocked } from '../referees/referee-lock';
 import { SupabaseService } from '../supabase/supabase.service';
 import { VenuesService } from '../venues/venues.service';
 import { insertAuditLog } from '../../common/audit-log';
@@ -1002,32 +1001,12 @@ export class OrganizerAIAssistantService {
     if (poolId) {
       return this.refereeBoard.setPoolRole(eventId, { poolId, role, personId, confirm: false });
     }
-    await assertRefereeBoardUnlocked(this.supabase.service, eventId);
-    const { stored } = await this.refereeBoard.judgeWrite(eventId, {
-      matchIds: [matchId as string],
+    return this.refereeBoard.setBoutRole(eventId, {
+      matchId: matchId as string,
       role,
       personId,
       confirm: false,
     });
-
-    const { data, error } = await this.supabase.service
-      .from('referee_assignments')
-      .insert({
-        event_id: eventId,
-        person_id: personId,
-        scope_type: 'match',
-        lice_id: null,
-        pool_id: null,
-        match_id: matchId,
-        role,
-        status: 'assigned',
-        auto_assigned: false,
-        conflicts_jsonb: stored,
-      })
-      .select('id')
-      .single();
-    if (error) throw databaseFailed('the write of referee_assignments', error);
-    return data;
   }
 
   /**

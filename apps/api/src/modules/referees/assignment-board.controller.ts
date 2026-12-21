@@ -219,7 +219,10 @@ export class AssignmentBoardController {
 
   @Delete('referee-assignments/:id')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Remove one referee assignment (refuses when locked)' })
+  @ApiOperation({
+    summary:
+      'Take the referees off one place of a unit: 409 when locked, or when all of it has started; a started bout keeps its referee',
+  })
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   async deleteAssignment(
     @Param('id', ParseUUIDPipe) assignmentId: string,
@@ -233,7 +236,8 @@ export class AssignmentBoardController {
   @Delete('events/:eventId/referee-assignments')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Clear every referee assignment for an event (refuses when locked)',
+    summary:
+      'Clear the referees of an event: 409 when locked, or when all of it has started; a started bout keeps its referee',
   })
   @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
   async clearEventAssignments(
@@ -249,7 +253,7 @@ export class AssignmentBoardController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Clear every referee assignment for one pool — pool-scope rows + per-match rows for the pool (refuses when locked)',
+      'Clear the referees of one pool, on the whole pool and bout by bout: 409 when locked, or when all of it has started; a started bout keeps its referee',
   })
   @ApiParam({ name: 'poolId', type: 'string', format: 'uuid' })
   async clearPoolAssignments(
@@ -265,7 +269,7 @@ export class AssignmentBoardController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Clear every referee assignment for one Swiss round, across all its pistes (refuses when locked)',
+      'Clear the referees of one Swiss round, across all its pistes: 409 when locked, or when all of it has started; a started bout keeps its referee',
   })
   @ApiParam({ name: 'roundId', type: 'string', format: 'uuid' })
   async clearSwissRoundAssignments(
