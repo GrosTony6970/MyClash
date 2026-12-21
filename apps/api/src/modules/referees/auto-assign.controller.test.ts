@@ -9,6 +9,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { mockSupabase, scopedTo, writesTo } from '../../common/testing/supabase-chain';
 import { AutoAssignController } from './auto-assign.controller';
+import { RefereeLockService } from './referee-lock.service';
 
 const clash = (code: string, matchId: string) => ({
   code,
@@ -55,14 +56,14 @@ function makeController(
   const events = { assignmentChanged: vi.fn() };
   const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
   const checkEvent = vi.fn().mockResolvedValue({ conflicts: options.conflicts ?? [], units: [] });
-  const controller = new AutoAssignController(
+  const lock = new RefereeLockService(
     supabase as never,
     notifications as never,
     follows as never,
     events as never,
-    orgs as never,
     { checkEvent } as never,
   );
+  const controller = new AutoAssignController(supabase as never, orgs as never, lock);
   return { controller, supabase, checkEvent, notifications, follows, events, orgs };
 }
 

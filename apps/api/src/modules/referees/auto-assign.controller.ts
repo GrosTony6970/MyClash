@@ -12,7 +12,6 @@
 import {
   BadRequestException,
   Body,
-  ConflictException,
   Controller,
   HttpCode,
   HttpStatus,
@@ -26,12 +25,9 @@ import { z } from 'zod';
 import type { FastifyRequest } from 'fastify';
 import { assertCanManageEvent } from '../../common/auth/event-authz';
 import { resolveRequestUserId } from '../../common/auth/request-user';
-import { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
-import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
-import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
-import { AssignmentBoardService, type RefereeConflictEntry } from './assignment-board.service';
+import { RefereeLockService } from './referee-lock.service';
 
 /**
  * `confirmedDuties` sends the board over the Impossible duties the organiser SAW ("send
@@ -41,29 +37,13 @@ import { AssignmentBoardService, type RefereeConflictEntry } from './assignment-
  */
 const lockBodySchema = z.object({ confirmedDuties: z.array(z.string()).optional() }).strict();
 
-/**
- * One Impossible duty as the organiser saw it: the unit, the person, the role, and each
- * Impossible reason with what it was against. A duty that turned red after the list was
- * shown, or gained a reason, has a key nobody confirmed. The page sends keys back unread.
- */
-function lockDutyKey(entry: RefereeConflictEntry): string {
-  const reasons = entry.reasons
-    .filter((r) => r.level === 'impossible')
-    .map((r) => `${r.code}:${r.against?.id ?? ''}`)
-    .sort();
-  return [entry.unitId, entry.personId, entry.role, ...reasons].join('|');
-}
-
 @ApiTags('referees')
 @Controller()
 export class AutoAssignController {
   constructor(
     private readonly supabase: SupabaseService,
-    private readonly notifications: NotificationSchedulerService,
-    private readonly followNotifications: FollowNotificationSchedulerService,
-    private readonly notificationEvents: NotificationEventsService,
     private readonly organizations: OrganizationsService,
-    private readonly board: AssignmentBoardService,
+    private readonly lock: RefereeLockService,
   ) {}
 
   /**
@@ -77,22 +57,6 @@ export class AutoAssignController {
       eventId,
       userId,
     );
-  }
-
-  /** 409 with every Impossible duty while one of them is not among those confirmed. */
-  private async assertNoUnseenImpossible(eventId: string, confirmedDuties: readonly string[]) {
-    const confirmed = new Set(confirmedDuties);
-    const { conflicts } = await this.board.checkEvent(eventId);
-    const impossible = conflicts
-      .filter((c) => c.level === 'impossible')
-      .map((c) => ({ ...c, key: lockDutyKey(c) }));
-    if (impossible.some((c) => !confirmed.has(c.key))) {
-      throw new ConflictException({
-        code: 'referee_lock_impossible',
-        message: `${impossible.length} referee assignment(s) break a rule that has no override`,
-        conflicts: impossible,
-      });
-    }
   }
 
   // ── Lock assignments ──────────────────────────────────────────────────────────
@@ -125,29 +89,7 @@ export class AutoAssignController {
     if (!parsed.success) {
       throw new BadRequestException('The lock takes { confirmedDuties?: string[] }');
     }
-    await this.assertNoUnseenImpossible(eventId, parsed.data.confirmedDuties ?? []);
-    const { data, error } = await this.supabase.service
-      .from('referee_assignments')
-      .update({ status: 'confirmed' })
-      .eq('event_id', eventId)
-      .eq('status', 'assigned')
-      .select('id');
-    // "Nothing was locked" would tell the organiser the referees were told.
-    if (error) throw new Error(`Could not lock the referee assignments: ${error.message}`);
-
-    const assignmentIds = ((data as Array<{ id: string }> | null) ?? []).map(
-      (assignment) => assignment.id,
-    );
-
-    await Promise.all(
-      assignmentIds.flatMap((assignmentId) => [
-        this.notifications.scheduleRefereeAssignmentStarting(assignmentId),
-        this.followNotifications.scheduleRefereeStarting(assignmentId),
-        this.notificationEvents.assignmentChanged(assignmentId),
-      ]),
-    );
-
-    return { confirmed: assignmentIds.length, notificationsScheduled: assignmentIds.length };
+    return this.lock.lock(eventId, parsed.data.confirmedDuties ?? []);
   }
 
   // ── Unlock assignments ────────────────────────────────────────────────────────
@@ -171,15 +113,6 @@ export class AutoAssignController {
     @Req() req: FastifyRequest,
   ) {
     await this.assertWriter(eventId, req);
-    const { data, error } = await this.supabase.service
-      .from('referee_assignments')
-      .update({ status: 'assigned' })
-      .eq('event_id', eventId)
-      .eq('status', 'confirmed')
-      .select('id');
-    if (error) throw new Error(`Could not unlock the referee assignments: ${error.message}`);
-
-    const assignmentIds = ((data as Array<{ id: string }> | null) ?? []).map((a) => a.id);
-    return { reopened: assignmentIds.length };
+    return this.lock.unlock(eventId);
   }
 }
