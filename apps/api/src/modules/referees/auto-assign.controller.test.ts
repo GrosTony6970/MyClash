@@ -140,7 +140,9 @@ describe('locking the referee board (ADR-019)', () => {
     // Never by the row on the voided bout, though its id is the lowest.
     expect(notifications.scheduleRefereeAssignmentStarting.mock.calls).toEqual([['b']]);
     expect(follows.scheduleRefereeStarting.mock.calls).toEqual([['b']]);
-    expect(events.assignmentChanged.mock.calls).toEqual([['b', { rowIds: ['b', 'c'] }]]);
+    expect(events.assignmentChanged.mock.calls).toEqual([
+      ['b', { about: { duty: 'pool:pool-1|table|marc', rowIds: ['b', 'c'] } }],
+    ]);
   });
 
   it('refuses 409 with the Impossible duties only, and locks nothing', async () => {

@@ -161,6 +161,11 @@ export interface ScheduledNotificationJob {
    * duty): the queue sends one job per id, so another subject is another notice.
    */
   subject?: string;
+  /**
+   * What a notice about a thing that may change told: the one held under its id does not stop another
+   * that tells something else (`sendImmediate`).
+   */
+  told?: string;
   /** The bouts of the duty a duty alert is about, as it was set: what it told (`duty-alert-rings.ts`). */
   matchIds?: string[];
 }
@@ -342,13 +347,14 @@ export class NotificationSchedulerService {
   }
 
   /**
-   * Send now, once: a job already held under this id (a completed one is kept a day) wins. `replace`
-   * sends it again on purpose, removing the held job first (ruling 186).
+   * Send now, once: a job already held under this id (a completed one is kept a day) wins, unless it
+   * `told` something else: only the last one said counts. `replace` sends it again on purpose, removing
+   * the held job first (ruling 186). One being sent at this instant cannot be removed: it throws.
    */
   async sendImmediate(input: ScheduledNotificationJob, { replace = false } = {}): Promise<void> {
     const jobId = jobIdOf(input);
     const existing = await this.queue.getJob(jobId);
-    if (existing && !replace) return;
+    if (existing && !replace && existing.data?.told === input.told) return;
     await existing?.remove();
 
     await this.queue.add(NOTIFICATION_SEND_JOB, input, {

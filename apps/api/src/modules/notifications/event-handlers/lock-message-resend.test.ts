@@ -10,19 +10,22 @@ import { mockSupabase } from '../../../common/testing/supabase-chain';
 import { NotificationSchedulerService } from '../../../workers/notification-scheduler.worker';
 import { NotificationEventsService } from './notification-events.service';
 
-const MARC_JOB = 'notification.assignment_changed.d-marc.u-marc';
+/** One job per duty: 32 characters of a digest, never the row's id. */
+const MARC_JOB = expect.stringMatching(/^notification\.assignment_changed\.[0-9a-f]{32}\.u-marc$/);
+const TABLE_OF_POOL = 'pool:p-1|arbitre_table|gp-marc';
 
 function keepingQueue() {
-  const jobs = new Map<string, { remove: () => Promise<void> }>();
+  const jobs = new Map<string, { data: unknown; remove: () => Promise<void> }>();
   const added: string[] = [];
   return {
     added,
     getJob: vi.fn(async (id: string) => jobs.get(id) ?? null),
     // As BullMQ: adding under an id it still holds adds nothing.
-    add: vi.fn(async (_name: string, _data: unknown, opts: { jobId: string }) => {
+    add: vi.fn(async (_name: string, data: unknown, opts: { jobId: string }) => {
       if (jobs.has(opts.jobId)) return;
       added.push(opts.jobId);
       jobs.set(opts.jobId, {
+        data,
         remove: async () => {
           jobs.delete(opts.jobId);
         },
@@ -77,13 +80,31 @@ describe("Marc's lock message, dropped at 10:00, is sent again at 11:00 (ruling 
     expect(queue.added).toEqual([MARC_JOB]);
   });
 
+  const told = async (rowIds: string[], duty = TABLE_OF_POOL) => {
+    const before = queue.added.length;
+    await events.assignmentChanged('d-marc', { about: { duty, rowIds } });
+    return queue.added.length > before;
+  };
+
   it('a duty that grew is told again, once, whatever the order its rows were read in', async () => {
-    await events.assignmentChanged('d-marc');
-    await events.assignmentChanged('d-marc', { rowIds: ['d-two', 'd-marc', 'd-one'] });
-    await events.assignmentChanged('d-marc', { rowIds: ['d-marc', 'd-one', 'd-two'] });
-    expect(queue.added).toEqual([MARC_JOB, expect.not.stringMatching(/d-marc/)]);
-    // One bout less is another duty too.
-    await events.assignmentChanged('d-marc', { rowIds: ['d-marc', 'd-one'] });
-    expect(new Set(queue.added).size).toBe(3);
+    expect(await told(['d-marc'])).toBe(true);
+    expect(await told(['d-two', 'd-marc', 'd-one'])).toBe(true);
+    expect(await told(['d-marc', 'd-one', 'd-two'])).toBe(false);
+  });
+
+  it('a duty that grew, then went back to its first rows, is told again: the last message counts', async () => {
+    expect(await told(['d-marc'])).toBe(true);
+    expect(await told(['d-marc', 'd-one', 'd-two'])).toBe(true);
+    expect(await told(['d-marc'])).toBe(true);
+    expect(await told(['d-marc'])).toBe(false);
+    // One job a duty, whatever it told.
+    expect(new Set(queue.added).size).toBe(1);
+  });
+
+  it('two duties of one person are two messages', async () => {
+    expect(await told(['d-marc'])).toBe(true);
+    expect(await told(['d-other'], 'pool:p-2|arbitre_table|gp-marc')).toBe(true);
+    expect(await told(['d-marc'])).toBe(false);
+    expect(new Set(queue.added).size).toBe(2);
   });
 });

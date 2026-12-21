@@ -10,8 +10,9 @@
  * that still waits.
  *
  * Who is told: whoever has a bout still to come, on a duty under way too, for it may have grown. A duty
- * that did not change since it was told is not told again: the message is named by the duty's rows
- * (`lock-message.ts`), and its alert knows what it rang for (`duty-alert-rings.ts`).
+ * held by the rows its last message told of is not told again (`lock-message.ts`); one whose rows were
+ * made again is, the same person taken off and put back too. Its alert knows what it rang for
+ * (`duty-alert-rings.ts`).
  */
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { logReason } from '../../common/log-reason';
@@ -22,7 +23,7 @@ import { NotificationEventsService } from '../notifications/event-handlers/notif
 import { SupabaseService } from '../supabase/supabase.service';
 import { AssignmentBoardService, type RefereeConflictEntry } from './assignment-board.service';
 import type { Progress } from './crew-bouts';
-import { type DutyGroup, groupDuties, type DutyOfUnit } from './duty-units';
+import { type DutyGroup, dutyMessage, groupDuties, type DutyOfUnit } from './duty-units';
 import type { DutyStanding } from './unit-places';
 
 /**
@@ -135,11 +136,12 @@ export class RefereeLockService {
    * are only in the log, never in `notTold`: an alert whose own read of the duty or of its bouts failed
    * is left as it was by its scheduler, which answers nothing.
    */
-  private async tell({ lead, live }: DutyGroup<DutyRow>): Promise<boolean> {
+  private async tell(duty: DutyGroup<DutyRow>): Promise<boolean> {
+    const { lead } = duty;
     const sent = await Promise.allSettled([
       this.notifications.scheduleRefereeAssignmentStarting(lead.id),
       this.followNotifications.scheduleRefereeStarting(lead.id),
-      this.notificationEvents.assignmentChanged(lead.id, { rowIds: live.map((r) => r.id) }),
+      this.notificationEvents.assignmentChanged(lead.id, { about: dutyMessage(duty) }),
     ]);
     const failed = sent.filter((one) => one.status === 'rejected');
     for (const { reason } of failed) {

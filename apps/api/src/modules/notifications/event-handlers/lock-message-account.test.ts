@@ -67,7 +67,7 @@ async function locked(seed: Record<string, TableSeed>, rowIds?: string[]): Promi
   const supabase = { ...db, getAuthAdminUser };
   await new NotificationEventsService(supabase as never, scheduler as never).assignmentChanged(
     'd-marc',
-    rowIds === undefined ? {} : { rowIds },
+    rowIds === undefined ? {} : { about: { duty: 'pool:p-1|arbitre_table|gp-marc', rowIds } },
   );
   return scheduler.sendImmediate.mock.calls.map(([job]) => job as unknown);
 }
@@ -75,7 +75,9 @@ async function locked(seed: Record<string, TableSeed>, rowIds?: string[]): Promi
 const toMarc = (email: string | null) => ({
   kind: 'assignment_changed',
   entityId: 'd-marc',
-  subject: 'd-marc',
+  // Its duty and the rows it told of, by a digest: no id in the queue's own key.
+  subject: expect.stringMatching(/^[0-9a-f]{32}$/),
+  told: expect.stringMatching(/^[0-9a-f]{32}$/),
   userId: MARC,
   title: "Affectation d'arbitrage mise à jour / Referee assignment updated",
   body: 'Mise à jour : Table, LSW-P1-M1. / Table for LSW-P1-M1 has been updated.',
@@ -106,7 +108,6 @@ describe("the lock message of Marc's duty", () => {
     expect(await locked(tables([PROFILE]), ['d-marc', 'd-two'])).toEqual([
       {
         ...toMarc('marc@example.com'),
-        subject: expect.stringMatching(/^[0-9a-f]{32}$/),
         body: 'Mise à jour : Table. / Table has been updated.',
       },
     ]);

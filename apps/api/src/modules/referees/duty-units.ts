@@ -98,6 +98,21 @@ function toDuty<Row extends DutyWithBout>(rows: Row[]): DutyGroup<Row> {
 export const groupDuties = <Row extends DutyWithBout>(rows: readonly Row[]): DutyGroup<Row>[] =>
   grouped(rows, (row) => dutyKey(row, boutOf(row))).map(toDuty);
 
+/** A duty's message: which duty it is, whatever rows hold it, and the rows it tells about. */
+export interface DutyMessage {
+  duty: string;
+  rowIds: string[];
+}
+
+/** What the message of one of `groupDuties` is about: its live rows. */
+export const dutyMessage = <Row extends DutyWithBout>({
+  lead,
+  live,
+}: Pick<DutyGroup<Row>, 'lead' | 'live'>): DutyMessage => ({
+  duty: dutyKey(lead, boutOf(lead)),
+  rowIds: live.map((row) => row.id),
+});
+
 /** The same, one per alert (`dutyAlertKey`). */
 export const groupAlertDuties = <Row extends DutyWithBout>(
   rows: readonly Row[],

@@ -17,6 +17,7 @@ import {
 } from '../../common/testing/supabase-chain';
 import { bout, POOL_A, refusal, unit, world } from './assignment-board.crew-writes.fixtures';
 import type { RefereeConflictEntry } from './assignment-board.service';
+import type { DutyMessage } from './duty-units';
 import { RefereeLockService } from './referee-lock.service';
 import type { DutyStanding } from './unit-places';
 
@@ -56,7 +57,7 @@ function makeService(
     .mockResolvedValue({ conflicts, units: [], standing: new Map(Object.entries(standing)) });
   const own = vi.fn(async (_id: string) => undefined);
   const followers = vi.fn(async (_id: string) => undefined);
-  const message = vi.fn(async (_id: string, _what: { rowIds: string[] }) => undefined);
+  const message = vi.fn(async (_id: string, _what: { about: DutyMessage }) => undefined);
   const service = new RefereeLockService(
     supabase as never,
     { scheduleRefereeAssignmentStarting: own } as never,
@@ -158,8 +159,8 @@ describe('whom the lock tells', () => {
     await service.lock('event-1', []);
     for (const send of [own, followers]) expect(send.mock.calls).toEqual([['b'], ['d']]);
     expect(message.mock.calls).toEqual([
-      ['b', { rowIds: ['b', 'c'] }],
-      ['d', { rowIds: ['d'] }],
+      ['b', { about: { duty: 'pool:pool-2|table|marc', rowIds: ['b', 'c'] } }],
+      ['d', { about: { duty: 'pool:pool-2|director|paul', rowIds: ['d'] } }],
     ]);
   });
 

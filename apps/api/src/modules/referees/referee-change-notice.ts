@@ -35,7 +35,7 @@ import {
 } from '../notifications/notice-texts/referee-change-texts';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { ClashCause } from './clashing-duties';
-import { DUTY_BOUT_COLUMNS, groupDuties, type DutyOfUnit } from './duty-units';
+import { DUTY_BOUT_COLUMNS, dutyMessage, groupDuties, type DutyOfUnit } from './duty-units';
 
 export interface RefereeNoticeDeps {
   supabase: SupabaseService;
@@ -205,12 +205,13 @@ async function tellNewReferees(d: RefereeNoticeDeps, changes: readonly ChangeRow
     changes.flatMap((change) => change.new_row_ids),
     (ids) => d.supabase.service.from('referee_assignments').select(DUTY_COLUMNS).in('id', ids),
   );
-  for (const { lead, live } of groupDuties(rows)) {
+  for (const duty of groupDuties(rows)) {
+    const { lead, live } = duty;
     if (live.length === 0) continue;
     const what = 'A message to a new referee';
     await remind(d, what, lead.id);
     await trySend(d, what, () =>
-      d.notificationEvents.assignmentChanged(lead.id, { rowIds: live.map((row) => row.id) }),
+      d.notificationEvents.assignmentChanged(lead.id, { about: dutyMessage(duty) }),
     );
   }
 }

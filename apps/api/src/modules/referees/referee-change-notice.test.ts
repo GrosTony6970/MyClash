@@ -13,6 +13,7 @@ import {
   writesTo,
   type SupabaseRow,
 } from '../../common/testing/supabase-chain';
+import type { DutyMessage } from './duty-units';
 import { tellArrivalCheckFailed, tellRefereeChanges } from './referee-change-notice';
 
 const change = (id: string, over: SupabaseRow = {}): SupabaseRow => ({
@@ -119,8 +120,9 @@ function world(changes: SupabaseRow[], over: Over = {}) {
   const log = (line: unknown) => void lines.push(String(line));
   const sendImmediate = vi.fn(over.send ?? (() => Promise.resolve()));
   const lockCalls: string[] = [];
-  const called = (name: string) => (id: string, how?: { rowIds: string[] }) => {
-    lockCalls.push(`${name} ${id}${how && how.rowIds.length > 1 ? ` (${how.rowIds})` : ''}`);
+  const called = (name: string) => (id: string, how?: { about: DutyMessage }) => {
+    const rowIds = how?.about.rowIds ?? [];
+    lockCalls.push(`${name} ${id}${rowIds.length > 1 ? ` (${rowIds})` : ''}`);
     return Promise.resolve();
   };
   const d = {

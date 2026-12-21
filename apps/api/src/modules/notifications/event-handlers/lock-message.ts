@@ -4,6 +4,7 @@ import { unreadable } from '../../../common/log-reason';
 import type { ScheduledNotificationJob } from '../../../workers/notification-scheduler.worker';
 import { fetchRefereeSkillIndex } from '../../matches/referee-assignment-index';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../../matches/round-code.helper';
+import type { DutyMessage } from '../../referees/duty-units';
 import type { SupabaseService } from '../../supabase/supabase.service';
 import * as texts from '../notice-texts/notice-texts';
 
@@ -12,29 +13,24 @@ interface Deps {
   logger: Pick<Logger, 'warn'>;
 }
 
-/**
- * What the message is about: every live row of the duty, whatever the order they were read in. A duty
- * that grew or shrank is another message, one that did not change is the same, and a second one of the
- * same is not sent (`sendImmediate`).
- */
-const subjectOf = (rowIds: readonly string[]): string =>
-  rowIds.length === 1
-    ? rowIds[0]!
-    : createHash('sha256')
-        .update([...rowIds].sort().join(' '))
-        .digest('hex')
-        .slice(0, 32);
+/** A short name the queue takes as a job id (a ':' it refuses). */
+const digest = (text: string): string =>
+  createHash('sha256').update(text).digest('hex').slice(0, 32);
 
 /**
  * The lock message of the duty this row is of, or null when nobody is to be told: the row is gone, it
  * names nobody, or no account holds the profile. A read of either that fails throws: nobody was told.
  * An account that cannot be read is still told, on the phone. `rowIds`: the live rows that hold the
  * duty, this one among them; the message names the bout of a duty that is one row.
+ *
+ * The queue holds one message per duty, and it says which rows it told of, whatever the order they were
+ * read in: a duty whose rows are those of its last message is not told again, any other is
+ * (`sendImmediate`), one that grew and then went back to its first rows too.
  */
 export async function lockMessageOf(
   d: Deps,
   assignmentId: string,
-  rowIds: readonly string[],
+  { duty, rowIds }: DutyMessage,
 ): Promise<ScheduledNotificationJob | null> {
   const { data: assignment, error } = await d.supabase.service
     .from('referee_assignments')
@@ -57,7 +53,8 @@ export async function lockMessageOf(
   return {
     kind: 'assignment_changed',
     entityId: row.id,
-    subject: subjectOf(rowIds),
+    subject: digest(duty),
+    told: digest([...rowIds].sort().join(' ')),
     userId: contact.userId,
     ...texts.lockMessage(
       skills.get(row.role ?? '')?.name,

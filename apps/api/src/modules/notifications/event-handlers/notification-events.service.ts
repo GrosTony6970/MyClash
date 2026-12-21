@@ -7,7 +7,7 @@ import { SupabaseService } from '../../supabase/supabase.service';
 import { isWorkshopNews, WORKSHOP_NEWS_EMBED } from '../../workshops/workshop-visibility';
 import { accountEmails } from '../account-emails';
 import * as texts from '../notice-texts/notice-texts';
-import { groupDuties } from '../../referees/duty-units';
+import { dutyMessage, type DutyMessage, groupDuties } from '../../referees/duty-units';
 import { lockMessageOf } from './lock-message';
 import { lockedDuties } from './locked-duties';
 import { loadSwissRoundContext } from './swiss-round-context';
@@ -44,9 +44,9 @@ export class NotificationEventsService {
   async lockedDutiesPublished(eventId: string, tournamentId: string | null): Promise<void> {
     const duties = groupDuties(await lockedDuties(this.supabase, eventId, tournamentId));
     const sent = await Promise.allSettled(
-      duties.flatMap(({ lead, live }) =>
-        live.length > 0
-          ? [this.assignmentChanged(lead.id, { resend: true, rowIds: live.map((r) => r.id) })]
+      duties.flatMap((duty) =>
+        duty.live.length > 0
+          ? [this.assignmentChanged(duty.lead.id, { resend: true, about: dutyMessage(duty) })]
           : [],
       ),
     );
@@ -57,20 +57,20 @@ export class NotificationEventsService {
   /**
    * The referee's lock message, about the duty of this row. `resend`: sent again on purpose, past the
    * job its first send left (ruling 186: one the send gate dropped still holds its job id for a day).
-   * `rowIds`: the live rows that hold the duty, this one alone when absent. They name the message, so
-   * that a duty that grew is told again and one that did not change is not.
+   * `about`: the duty and the live rows that hold it, this row alone when absent. A duty that changed
+   * since its last message is told again, and one that did not is not (`lock-message.ts`).
    */
   async assignmentChanged(
     assignmentId: string,
     {
       resend = false,
-      rowIds = [assignmentId],
-    }: { resend?: boolean; rowIds?: readonly string[] } = {},
+      about = { duty: assignmentId, rowIds: [assignmentId] },
+    }: { resend?: boolean; about?: DutyMessage } = {},
   ): Promise<void> {
     const message = await lockMessageOf(
       { supabase: this.supabase, logger: this.logger },
       assignmentId,
-      rowIds,
+      about,
     );
     if (!message) return;
     await this.scheduler.sendImmediate(message, { replace: resend });
