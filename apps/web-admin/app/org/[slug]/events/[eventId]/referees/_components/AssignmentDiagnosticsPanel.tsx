@@ -8,18 +8,11 @@ import { RefereeReasons } from '@/components/RefereeReasons';
 import type { RefereeConflictEntry } from '@/lib/referee-reasons';
 import { refereeRoleName } from '@/lib/referee-role-name';
 import { boardHealthStatus, summariseBoard, summariseRosterHealth } from './board-diagnostics';
-import type { HealthStatus } from './board-diagnostics';
+import type { BoardLike, HealthStatus } from './board-diagnostics';
 import { formatUnassignedReason } from './format-unassigned-reason';
 import { RefereeRulesFooter, type RuleChange, type RuleSettings } from './RefereeRulesFooter';
 
-interface DiagnosticsBoard {
-  pools: Array<{
-    roleSlots: Array<{
-      role: string;
-      assignment: unknown | null;
-      missingReasons: string[];
-    }>;
-  }>;
+interface DiagnosticsBoard extends BoardLike {
   candidates: Array<{
     personId: string;
     qualifications: Array<{ role: string; rating: number | null }>;

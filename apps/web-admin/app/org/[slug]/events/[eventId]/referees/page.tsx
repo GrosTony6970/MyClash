@@ -27,10 +27,13 @@ import { blockTint, resolveBlockAccent } from '@myclash/types';
 import type { CapacityWarning } from '@myclash/types';
 import type { AssignmentBoardMember } from '@myclash/types/pool-standings';
 import {
+  assignFailureText,
   lockRefusal,
+  takenOffNote,
   type LockRefusedDuty,
   type PickerReason,
   type RefereeConflictEntry,
+  type TakenOff,
 } from '@/lib/referee-reasons';
 import { BoardCandidatePicker } from './_components/BoardCandidatePicker';
 import { postAssignment, type AssignAnswer } from './_components/assign-referee';
@@ -42,6 +45,7 @@ import { StaffingTab } from './_components/StaffingTab';
 import { AssignmentDiagnosticsPanel } from './_components/AssignmentDiagnosticsPanel';
 import type { RuleSettings } from './_components/RefereeRulesFooter';
 import { PoolSlotCard } from './_components/PoolSlotCard';
+import { isFilled, type PlaceHolder } from './_components/place-holders';
 import { LockRefusal } from './_components/LockRefusal';
 import { requestLock } from './_components/lock-assignments';
 import { groupPoolsByTimeslot } from './_components/group-pools-by-timeslot';
@@ -141,6 +145,8 @@ interface AssignmentBoardRoleSlot {
      */
     isProposal: boolean;
   } | null;
+  holders: PlaceHolder[];
+  boutsHeld: number;
   missingReasons: string[];
   /** Sorted by the one checker's verdict (ADR-016). */
   candidates: {
@@ -170,6 +176,8 @@ interface AssignmentBoardPool {
   matchIds?: string[];
   /** True on a team Pool: rule 8 cannot check its unnamed Fighters, and its card says so. */
   uncheckedFighters?: true;
+  /** The unit's bouts, voided ones left out. */
+  boutCount: number;
   members: AssignmentBoardMember[];
   roleSlots: AssignmentBoardRoleSlot[];
 }
@@ -506,6 +514,8 @@ function AssignmentsTab({
   // The duties that refused the lock (ADR-019), until reassigned or sent anyway.
   const [lockRefused, setLockRefused] = useState<LockRefusedDuty[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // What the last take-off left on bouts that have started (ruling 1068).
+  const [note, setNote] = useState<string | null>(null);
   // True iff at least one slot's chip is from the engine but not
   // yet saved. Drives the visibility of Apply + Clear preview.
   const hasProposals = useMemo(() => {
@@ -644,7 +654,7 @@ function AssignmentsTab({
         scheduledStart: p.scheduledStart,
         scheduledEnd: p.scheduledEnd,
         liceName: p.liceId ? (liceNameById.get(p.liceId) ?? null) : null,
-        filledSlotCount: p.roleSlots.filter((s) => s.assignment !== null).length,
+        filledSlotCount: p.roleSlots.filter((s) => isFilled(s, p.boutCount)).length,
         totalSlotCount: p.roleSlots.length,
       })),
     [visibleBoardPools, liceNameById],
@@ -966,11 +976,13 @@ function AssignmentsTab({
     role: AssignmentRole,
     personId: string,
     confirm = false,
+    replaces?: string[],
   ): Promise<AssignAnswer> {
     setRunning(true);
+    setNote(null);
     try {
       const failed = t('organizer.refereesPage.assignmentApplyFailed');
-      const pick = { poolId, role, personId, confirm };
+      const pick = { poolId, role, personId, confirm, replaces };
       const sent = await postAssignment<AssignmentBoard>(apiUrl, eventId, pick, t, failed);
       if (sent.board) {
         setBoard(sent.board);
@@ -983,24 +995,39 @@ function AssignmentsTab({
     }
   }
 
-  /** Remove one assignment from its slot (the card's Unassign button) —
-   *  same DELETE the pools-tab card uses, then a board refresh. */
-  async function unassign(assignmentId: string) {
+  /**
+   * One take-off, then a board refresh: the card's Unassign, "Clear assignments" and "Clear all".
+   * What stays on bouts that have started is said.
+   */
+  async function takeOff(path: string, fallback: string) {
     setRunning(true);
     setError(null);
+    setNote(null);
     try {
-      const r = await apiRequest(apiUrl, `/api/v1/referee-assignments/${assignmentId}`, {
-        method: 'DELETE',
-      });
+      const r = await apiRequest<TakenOff>(apiUrl, path, { method: 'DELETE' });
       if (!r.ok) {
-        setError(failureMessage(r, t, t('organizer.refereesPage.assignmentApplyFailed')));
+        setError(assignFailureText(t, r, fallback));
         return;
       }
+      setNote(takenOffNote(t, r.data));
       await loadBoard();
     } finally {
       setRunning(false);
     }
   }
+
+  const unassign = (assignmentId: string) =>
+    takeOff(
+      `/api/v1/referee-assignments/${assignmentId}`,
+      t('organizer.refereesPage.assignmentApplyFailed'),
+    );
+  const clearAllAssignments = () =>
+    takeOff(
+      `/api/v1/events/${eventId}/referee-assignments`,
+      t('organizer.refereesPage.clearFailed'),
+    );
+  const clearPoolAssignments = (poolId: string) =>
+    takeOff(`/api/v1/pools/${poolId}/referee-assignments`, t('organizer.refereesPage.clearFailed'));
 
   /** `confirmedDuties`: send anyway over the red duties the organiser saw (ruling 138). */
   async function lockAssignments(confirmedDuties: readonly string[] = []) {
@@ -1028,40 +1055,6 @@ function AssignmentsTab({
    * scope here — `setError` surfaces backend failure via the existing
    * banner so the operator still sees the result.
    */
-  async function clearAllAssignments() {
-    setRunning(true);
-    setError(null);
-    try {
-      const r = await apiRequest(apiUrl, `/api/v1/events/${eventId}/referee-assignments`, {
-        method: 'DELETE',
-      });
-      if (!r.ok) {
-        setError(failureMessage(r, t, t('organizer.refereesPage.clearFailed')));
-        return;
-      }
-      await loadBoard();
-    } finally {
-      setRunning(false);
-    }
-  }
-
-  async function clearPoolAssignments(poolId: string) {
-    setRunning(true);
-    setError(null);
-    try {
-      const r = await apiRequest(apiUrl, `/api/v1/pools/${poolId}/referee-assignments`, {
-        method: 'DELETE',
-      });
-      if (!r.ok) {
-        setError(failureMessage(r, t, t('organizer.refereesPage.clearFailed')));
-        return;
-      }
-      await loadBoard();
-    } finally {
-      setRunning(false);
-    }
-  }
-
   async function unlockAssignments() {
     setLocking(true);
     setError(null);
@@ -1330,6 +1323,11 @@ function AssignmentsTab({
       </div>
 
       {error && <p className="text-sm text-danger">{error}</p>}
+      {note && (
+        <p role="status" className="text-sm text-muted">
+          {note}
+        </p>
+      )}
       {lockRefused && (
         <LockRefusal
           conflicts={lockRefused}

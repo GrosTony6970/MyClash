@@ -31,9 +31,11 @@ const TOM = { ...candidate('gp-4', 'Tom Faure', 'Lyon HEMA'), reasons: [] };
 const SLOT: AssignmentBoardRoleSlot = {
   slotIndex: 0,
   displayName: 'Main referee',
-  allowedSkillIds: [],
+  allowedSkillIds: ['main'],
   role: 'main',
   assignment: null,
+  holders: [],
+  boutsHeld: 0,
   missingReasons: [],
   candidates: { recommended: [GERALDINE, MARC], warning: [ANA], blocked: [TOM] },
 };
@@ -131,9 +133,12 @@ describe('the picker of a board', () => {
   const onClose = vi.fn();
 
   async function open(
-    manualAssign: (...args: [string, string, string, boolean]) => Promise<AssignAnswer>,
+    manualAssign: (
+      ...args: [string, string, string, boolean, string[] | undefined]
+    ) => Promise<AssignAnswer>,
     busy = false,
     slot = SLOT,
+    roleSlots = [slot],
   ) {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     onClose.mockReset();
@@ -145,7 +150,7 @@ describe('the picker of a board', () => {
         <I18nProvider locale="en">
           <BoardCandidatePicker
             target={{
-              pool: { id: 'pool-a', name: 'Pool A', tournamentName: 'Longsword' },
+              pool: { id: 'pool-a', name: 'Pool A', tournamentName: 'Longsword', roleSlots },
               slot,
             }}
             manualAssign={manualAssign}
@@ -173,7 +178,7 @@ describe('the picker of a board', () => {
     const assign = vi.fn(async () => refused('Géraldine fights at that time'));
     await open(assign);
     await pickFirst();
-    expect(assign).toHaveBeenCalledWith('pool-a', 'main', 'gp-1', false);
+    expect(assign).toHaveBeenCalledWith('pool-a', 'main', 'gp-1', false, undefined);
     expect(document.body.querySelector('[role="dialog"] [role="alert"]')?.textContent).toBe(
       'Géraldine fights at that time',
     );
@@ -247,5 +252,29 @@ describe('the picker of a board', () => {
     );
     expect(pickButtons().length).toBeGreaterThan(0);
     expect(pickButtons().every((button) => button.disabled)).toBe(true);
+  });
+
+  it('says whom the pick replaces, and names them when two places take the role', async () => {
+    const held = {
+      ...SLOT,
+      assignment: null,
+      holders: [{ personId: 'gp-9', displayName: 'Paul Blanc', bouts: 3 }],
+      boutsHeld: 3,
+    };
+    const assign = vi.fn(async () => ({ assigned: true as const, refusal: null }));
+    await open(assign, false, held, [held, SLOT]);
+    expect(document.body.textContent).toContain(
+      'Replaces: Paul Blanc. Bouts that have started keep their referee.',
+    );
+    await pickFirst();
+    expect(assign).toHaveBeenCalledWith('pool-a', 'main', 'gp-1', false, ['gp-9']);
+  });
+
+  it('says nothing on an empty place, and replaces nobody when another place has the role', async () => {
+    const assign = vi.fn(async () => ({ assigned: true as const, refusal: null }));
+    await open(assign, false, SLOT, [SLOT, SLOT]);
+    expect(document.body.textContent).not.toContain('Replaces');
+    await pickFirst();
+    expect(assign).toHaveBeenCalledWith('pool-a', 'main', 'gp-1', false, []);
   });
 });

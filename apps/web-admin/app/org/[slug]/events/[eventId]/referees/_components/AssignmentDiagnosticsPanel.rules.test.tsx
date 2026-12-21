@@ -23,7 +23,14 @@ const SETTINGS: RuleSettings = {
 };
 
 const BOARD = {
-  pools: [{ roleSlots: [{ role: 'decl', assignment: null, missingReasons: [] }] }],
+  pools: [
+    {
+      boutCount: 1,
+      roleSlots: [
+        { role: 'decl', assignment: null, holders: [], boutsHeld: 0, missingReasons: [] },
+      ],
+    },
+  ],
   candidates: [],
 };
 

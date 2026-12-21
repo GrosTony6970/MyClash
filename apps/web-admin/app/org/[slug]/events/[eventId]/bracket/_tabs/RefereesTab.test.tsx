@@ -29,6 +29,8 @@ const slot = (role: string, displayName: string | null): AssignmentBoardRoleSlot
         autoAssigned: false,
       }
     : null,
+  holders: displayName ? [{ personId: `p-${displayName}`, displayName, bouts: 1 }] : [],
+  boutsHeld: displayName ? 1 : 0,
   missingReasons: [],
   candidates: { recommended: [], warning: [], blocked: [] },
 });
@@ -47,6 +49,7 @@ const bout = (
   scheduledEnd: null,
   kind: 'bracket',
   members: [],
+  boutCount: 1,
   roleSlots,
 });
 

@@ -51,9 +51,22 @@ const MATCH = {
   referees: [],
 };
 
+const assessor = (refereeId: string, refereeName: string) => ({
+  role: 'arbitre_assesseur',
+  refereeId,
+  refereeName,
+});
+
 const READS: Record<string, unknown> = {
   '/api/v1/tournaments/t-1/pools-with-matches': [
-    { poolId: 'pool-1', poolName: 'Pool A', matches: [MATCH] },
+    {
+      poolId: 'pool-1',
+      poolName: 'Pool A',
+      // Two assessors on the one bout.
+      matches: [
+        { ...MATCH, referees: [assessor('gp-anna', 'Anna'), assessor('gp-anon-4f2a', '')] },
+      ],
+    },
   ],
   '/api/v1/tournaments/t-1': {},
   '/api/v1/events/ev1/lices': [],
@@ -73,7 +86,10 @@ const READS: Record<string, unknown> = {
     },
   ],
   '/api/v1/tournaments/t-1/pool-match-role-config': {
-    roles: [{ id: 'arbitre_declarant', displayName: 'Déclarant' }],
+    roles: [
+      { id: 'arbitre_declarant', displayName: 'Déclarant' },
+      { id: 'arbitre_assesseur', displayName: 'Assesseur' },
+    ],
   },
 };
 
@@ -175,6 +191,26 @@ describe('the Pools page referee dropdowns', () => {
       const option = [...select.options].find((o) => o.value === 'gp-anon-4f2a');
       expect(option?.textContent).toBe('Unknown referee');
     }
+  });
+
+  it('shows both assessors of a bout, and a pick replaces them both', async () => {
+    const both = () =>
+      [...container.querySelectorAll('select')].filter(
+        (s) => s.selectedOptions[0]?.textContent === 'Anna, Unknown referee',
+      );
+    // The Pool strip's and the bout's.
+    expect(both()).toHaveLength(2);
+    const bout = both().find((s) => s.closest('tbody'))!;
+    // Pressed again, it is no pick.
+    await pick(bout, bout.value);
+    expect(writes()).toEqual([]);
+    await pick(bout, 'gp-lea');
+    expect(writes()).toStrictEqual([
+      [
+        '/api/v1/matches/m-1/referee-role-assignments',
+        { role: 'arbitre_assesseur', refereeId: 'gp-lea' },
+      ],
+    ]);
   });
 
   it('a bout sends its role and referee to the per-bout door', async () => {

@@ -2908,7 +2908,8 @@ export const organizer = {
       roundTitle: 'Ronde {round}',
       clearRound: 'Vider la ronde',
       clearTitle: 'Retirer tous les arbitres de la ronde {round} ?',
-      clearBody: 'Toutes les affectations sur toutes les pistes de cette ronde sont retirées.',
+      clearBody:
+        'Toutes les affectations sur toutes les pistes de cette ronde sont retirées. Les matchs commencés gardent leur arbitre.',
       clearConfirm: 'Vider la ronde',
       cleared: 'Ronde vidée.',
       clearFailed: 'Impossible de vider la ronde.',
@@ -2966,6 +2967,12 @@ export const organizer = {
     lockAnyway: 'Envoyer quand même',
     boardLocked:
       'Les affectations d’arbitres sont verrouillées. Déverrouillez-les d’abord sur la page Arbitres.',
+    dutyStarted: 'Tous les matchs ont commencé ici : chacun garde son arbitre.',
+    poolChanged:
+      'Un match de cette poule a commencé ou a changé entre-temps. Rien n’a été enregistré : rechargez la page et réessayez.',
+    startedKept: 'Les matchs commencés gardent leur arbitre. Affectations gardées : {count}',
+    boutsHeld: '{held} matchs sur {total}',
+    pickerReplaces: 'Remplace : {names}. Les matchs commencés gardent leur arbitre.',
   },
   poolsPage: {
     refereesLoading: 'Chargement des arbitres...',
@@ -4865,12 +4872,12 @@ export const organizer = {
       'Les affectations sont verrouillées. Cliquez sur "Déverrouiller les affectations" pour modifier.',
     clearAll: 'Tout effacer',
     clearAllConfirm:
-      'Effacer toutes les affectations arbitres de cet événement ? Action irréversible.',
+      'Effacer toutes les affectations arbitres de cet événement ? Les matchs commencés gardent leur arbitre. Action irréversible.',
     clearAllConfirmTitle: 'Tout effacer',
     clearAllConfirmAction: 'Tout effacer',
     clearPool: 'Effacer les affectations',
     clearPoolConfirm:
-      'Effacer toutes les affectations arbitres de {poolName} ? Action irréversible.',
+      'Effacer toutes les affectations arbitres de {poolName} ? Les matchs commencés gardent leur arbitre. Action irréversible.',
     clearPoolConfirmTitle: 'Effacer les affectations',
     clearPoolConfirmAction: 'Effacer',
     clearFailed: "Impossible d'effacer les affectations arbitres.",

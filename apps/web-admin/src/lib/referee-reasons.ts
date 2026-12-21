@@ -89,8 +89,33 @@ export interface RefereeRefusal {
 }
 
 /**
- * What to tell the organiser when an assign did not land: the locked board in their
- * language, the checker's reasons when it refused, else the API's own words
+ * The refusals of every door that writes or takes off a referee, by code: the locked board
+ * (ADR-019), bouts that have started (ruling 1068), a Pool that moved under the write. Whole
+ * literal keys, for the i18n sweep.
+ */
+const DOOR_REFUSALS: ReadonlyMap<string | null, string> = new Map([
+  ['referee_board_locked', 'organizer.refereeBoard.boardLocked'],
+  ['referee_duty_started', 'organizer.refereeBoard.dutyStarted'],
+  ['referee_pool_changed', 'organizer.refereeBoard.poolChanged'],
+]);
+
+/** What a take-off did (the API's `TakenOff`). */
+export interface TakenOff {
+  deleted: number;
+  /** Assignments kept, on bouts that have started. */
+  stayed: number;
+}
+
+/** What to say after a take-off that left something; null when all of it went. */
+export function takenOffNote(t: Translate, taken: TakenOff): string | null {
+  return taken.stayed > 0
+    ? t('organizer.refereeBoard.startedKept', { count: String(taken.stayed) })
+    : null;
+}
+
+/**
+ * What to tell the organiser when an assign or a take-off did not land: a refusal of the door in
+ * their language, the checker's reasons when it refused, else the API's own words
  * (`failureMessage`, with the caller's fallback). Null,
  * as `failureMessage` answers, for an aborted request: there is nothing to say.
  */
@@ -99,9 +124,8 @@ export function assignFailureText(
   failure: ApiFailure,
   fallback: string,
 ): string | null {
-  if (failure.kind === 'http' && failure.code === 'referee_board_locked') {
-    return t('organizer.refereeBoard.boardLocked');
-  }
+  const refused = failure.kind === 'http' ? DOOR_REFUSALS.get(failure.code) : undefined;
+  if (refused) return t(refused);
   const refusal = refereeRefusal(failure);
   if (!refusal) return failureMessage(failure, t, fallback);
   const reasons = refereeReasonsText(t, refusal.reasons);

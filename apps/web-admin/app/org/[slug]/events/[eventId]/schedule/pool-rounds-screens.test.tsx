@@ -46,6 +46,7 @@ const CARD: PoolCardPool<PoolCardRoleSlot> = {
   tournamentName: 'Longsword',
   scheduledStart: null,
   scheduledEnd: null,
+  boutCount: 0,
   members: [],
   roleSlots: [],
 };

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { boardHealthStatus, summariseBoard, summariseRosterHealth } from './board-diagnostics';
 
-const slot = (overrides: Partial<{ role: string; assigned: boolean; reasons: string[] }> = {}) => ({
+/** A place of a unit of two bouts; `held`: on how many of them somebody is. */
+const slot = (
+  overrides: Partial<{ role: string; assigned: boolean; held: number; reasons: string[] }> = {},
+) => ({
   slotIndex: 0,
   displayName: null,
   allowedSkillIds: [overrides.role ?? 'arbitre_declarant'],
@@ -9,6 +12,10 @@ const slot = (overrides: Partial<{ role: string; assigned: boolean; reasons: str
   assignment: overrides.assigned
     ? { id: 'a', userId: null, personId: 'p', displayName: 'X', status: 's', autoAssigned: true }
     : null,
+  holders: overrides.assigned
+    ? [{ personId: 'p', displayName: 'X', bouts: overrides.held ?? 2 }]
+    : [],
+  boutsHeld: overrides.assigned ? (overrides.held ?? 2) : 0,
   missingReasons: overrides.reasons ?? [],
   candidates: { recommended: [], warning: [], blocked: [] },
 });
@@ -18,6 +25,7 @@ describe('summariseBoard', () => {
     const board = {
       pools: [
         {
+          boutCount: 2,
           roleSlots: [
             slot({ assigned: true }),
             slot({ reasons: ['no_qualified_users'] }),
@@ -25,6 +33,7 @@ describe('summariseBoard', () => {
           ],
         },
         {
+          boutCount: 2,
           roleSlots: [slot({ assigned: true }), slot({ reasons: ['referees_overlap'] })],
         },
       ],
@@ -38,6 +47,15 @@ describe('summariseBoard', () => {
     });
   });
 
+  it('counts a place held on some of the bouts only as open, for the coverage and the roster', () => {
+    const board = {
+      pools: [{ boutCount: 2, roleSlots: [slot({ assigned: true, held: 1 })] }],
+      candidates: [],
+    };
+    expect(summariseBoard(board)).toMatchObject({ totalSlots: 1, filledSlots: 0 });
+    expect(summariseRosterHealth(board, (role) => role)).toMatchObject([{ slotsOpen: 1 }]);
+  });
+
   it('returns zeros for an empty board', () => {
     expect(summariseBoard({ pools: [] })).toEqual({ totalSlots: 0, filledSlots: 0, byReason: {} });
   });
@@ -47,8 +65,11 @@ describe('summariseRosterHealth', () => {
   it('flags skills where open slots exceed qualified candidates', () => {
     const board = {
       pools: [
-        { roleSlots: [slot({ role: 'arbitre_declarant' }), slot({ role: 'arbitre_declarant' })] },
-        { roleSlots: [slot({ role: 'arbitre_declarant', assigned: true })] },
+        {
+          boutCount: 2,
+          roleSlots: [slot({ role: 'arbitre_declarant' }), slot({ role: 'arbitre_declarant' })],
+        },
+        { boutCount: 2, roleSlots: [slot({ role: 'arbitre_declarant', assigned: true })] },
       ],
       candidates: [{ personId: 'p1', qualifications: [{ role: 'arbitre_declarant', rating: 4 }] }],
     };
@@ -66,7 +87,7 @@ describe('summariseRosterHealth', () => {
 
   it('reports shortBy 0 when there are enough qualified referees', () => {
     const board = {
-      pools: [{ roleSlots: [slot({ role: 'arbitre_table' })] }],
+      pools: [{ boutCount: 2, roleSlots: [slot({ role: 'arbitre_table' })] }],
       candidates: [
         { personId: 'p1', qualifications: [{ role: 'arbitre_table', rating: 3 }] },
         { personId: 'p2', qualifications: [{ role: 'arbitre_table', rating: 4 }] },

@@ -39,6 +39,7 @@ import {
   type AssignmentBoardPool,
   type AssignmentBoardRoleSlot,
 } from '../../referees/_components/useAssignmentBoard';
+import { isFilled } from '../../referees/_components/place-holders';
 import { poolsOfRound } from './round-pools';
 import { poolWithRound } from '@/lib/pool-round-label';
 
@@ -58,6 +59,7 @@ export function RefereesTab({ eventId, tournamentId, round = 1, isReadOnly }: Pr
     loading,
     busy,
     error,
+    note,
     skillNameById,
     skillColorById,
     liceNameById,
@@ -105,7 +107,7 @@ export function RefereesTab({ eventId, tournamentId, round = 1, isReadOnly }: Pr
           scheduledStart: p.scheduledStart,
           scheduledEnd: p.scheduledEnd,
           liceName: p.liceId ? (liceNameById.get(p.liceId) ?? null) : null,
-          filledSlotCount: p.roleSlots.filter((s) => s.assignment !== null).length,
+          filledSlotCount: p.roleSlots.filter((s) => isFilled(s, p.boutCount)).length,
           totalSlotCount: p.roleSlots.length,
         })),
     [allBoardPools, liceNameById],
@@ -151,6 +153,11 @@ export function RefereesTab({ eventId, tournamentId, round = 1, isReadOnly }: Pr
         <div className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
           {error}
         </div>
+      )}
+      {note && (
+        <p role="status" className="text-sm text-muted">
+          {note}
+        </p>
       )}
 
       {/* This mount really is pool-only — see timelinePools above — so it
@@ -227,8 +234,8 @@ function ConcurrentPoolsPanel({
       <ul className="space-y-1 text-xs">
         {pools.map((pool) => {
           const assigned = pool.roleSlots
-            .filter((s) => s.assignment !== null)
-            .map((s) => nameOrUnknown(s.assignment!.displayName, 'referee', t));
+            .flatMap((s) => s.holders)
+            .map((holder) => nameOrUnknown(holder.displayName, 'referee', t));
           return (
             <li key={pool.id} className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-foreground">

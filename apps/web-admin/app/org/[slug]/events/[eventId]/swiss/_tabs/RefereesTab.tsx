@@ -24,8 +24,9 @@ import {
   type AssignmentBoardPool,
   type AssignmentBoardRoleSlot,
 } from '../../referees/_components/useAssignmentBoard';
-import { apiRequest, failureMessage } from '@myclash/api-client';
+import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { assignFailureText, takenOffNote, type TakenOff } from '@/lib/referee-reasons';
 
 export function RefereesTab({
   eventId,
@@ -45,6 +46,7 @@ export function RefereesTab({
     loading,
     busy,
     error,
+    note,
     skillNameById,
     skillColorById,
     liceNameById,
@@ -80,17 +82,17 @@ export function RefereesTab({
   async function clearRound(roundId: string) {
     setClearing(true);
     try {
-      const r = await apiRequest(
+      const r = await apiRequest<TakenOff>(
         getPublicApiUrl(),
         `/api/v1/swiss-rounds/${roundId}/referee-assignments`,
         { method: 'DELETE' },
       );
       if (!r.ok) {
-        const message = failureMessage(r, t, t('organizer.swiss.referees.clearFailed'));
+        const message = assignFailureText(t, r, t('organizer.swiss.referees.clearFailed'));
         if (message) toast.error(message);
         return;
       }
-      toast.success(t('organizer.swiss.referees.cleared'));
+      toast.success(takenOffNote(t, r.data) ?? t('organizer.swiss.referees.cleared'));
       await reload();
     } finally {
       setClearing(false);
@@ -117,6 +119,11 @@ export function RefereesTab({
         <div className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
           {error}
         </div>
+      )}
+      {note && (
+        <p role="status" className="text-sm text-muted">
+          {note}
+        </p>
       )}
 
       {rounds.map(([number, group]) => (

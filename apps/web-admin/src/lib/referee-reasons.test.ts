@@ -1,6 +1,7 @@
 import { createTranslator, getMessages } from '@myclash/i18n';
 import { REFEREE_REASON_CODES } from '@myclash/rulesets/scheduling/referee-checker';
 import { describe, expect, it } from 'vitest';
+import { assignFailureText, takenOffNote } from './referee-reasons';
 import {
   refereeReasonText,
   refereeReasonsText,
@@ -47,5 +48,55 @@ describe('the referee reason words', () => {
         { code: 'two_roles', label: 'Pool A' },
       ]),
     ).toBe('fights in this Pool (Pool A); already holds another role here (Pool A)');
+  });
+});
+
+describe('a referee door that refuses, in words', () => {
+  const failure = (code: string) =>
+    ({
+      ok: false,
+      kind: 'http',
+      status: 409,
+      code,
+      detail: 'The API sentence',
+      details: null,
+    }) as never;
+
+  it.each([
+    [
+      'en',
+      'referee_board_locked',
+      'Referee assignments are locked. Unlock them on the Referees page first.',
+    ],
+    ['en', 'referee_duty_started', 'Every bout here has started: each keeps the referee it had.'],
+    ['fr', 'referee_duty_started', 'Tous les matchs ont commencé ici : chacun garde son arbitre.'],
+    [
+      'en',
+      'referee_pool_changed',
+      'A bout of this Pool started or changed meanwhile. Nothing was saved: reload the page and try again.',
+    ],
+    [
+      'fr',
+      'referee_pool_changed',
+      'Un match de cette poule a commencé ou a changé entre-temps. Rien n’a été enregistré : rechargez la page et réessayez.',
+    ],
+  ] as const)('%s: %s', (locale, code, words) => {
+    const t = createTranslator(getMessages(locale));
+    expect(assignFailureText(t, failure(code), 'fallback')).toBe(words);
+  });
+
+  it('a code it does not know keeps the API sentence', () => {
+    const t = createTranslator(getMessages('en'));
+    expect(assignFailureText(t, failure('something_else'), 'fallback')).toBe('The API sentence');
+  });
+
+  it('says what a take-off left on bouts that have started, and nothing when all of it went', () => {
+    const say = (locale: 'en' | 'fr', stayed: number) =>
+      takenOffNote(createTranslator(getMessages(locale)), { deleted: 4, stayed });
+    expect(say('en', 3)).toBe('Bouts that have started keep their referee. Assignments kept: 3');
+    expect(say('fr', 3)).toBe(
+      'Les matchs commencés gardent leur arbitre. Affectations gardées : 3',
+    );
+    expect(say('en', 0)).toBeNull();
   });
 });

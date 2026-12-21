@@ -5,13 +5,18 @@
  * isolation and reused if the board projection ever moves server-side.
  */
 
-interface BoardLike {
+import { isFilled, type Place } from './place-holders';
+
+export interface BoardLike {
   pools: Array<{
-    roleSlots: Array<{
-      role: string;
-      assignment: unknown | null;
-      missingReasons: string[];
-    }>;
+    boutCount: number;
+    roleSlots: Array<
+      Place & {
+        role: string;
+        assignment: unknown | null;
+        missingReasons: string[];
+      }
+    >;
   }>;
 }
 
@@ -28,7 +33,7 @@ export function summariseBoard(board: BoardLike): BoardSummary {
   for (const pool of board.pools) {
     for (const slot of pool.roleSlots) {
       totalSlots += 1;
-      if (slot.assignment) filledSlots += 1;
+      if (isFilled(slot, pool.boutCount)) filledSlots += 1;
       for (const reason of slot.missingReasons) {
         byReason[reason] = (byReason[reason] ?? 0) + 1;
       }
@@ -87,7 +92,7 @@ export function summariseRosterHealth(
   const slotsOpenBySkill = new Map<string, number>();
   for (const pool of board.pools) {
     for (const slot of pool.roleSlots) {
-      if (slot.assignment) continue;
+      if (isFilled(slot, pool.boutCount)) continue;
       slotsOpenBySkill.set(slot.role, (slotsOpenBySkill.get(slot.role) ?? 0) + 1);
     }
   }

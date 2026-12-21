@@ -2914,7 +2914,8 @@ export const organizer = {
       roundTitle: 'Round {round}',
       clearRound: 'Clear round',
       clearTitle: 'Clear every referee on round {round}?',
-      clearBody: 'Every assignment on every piste of this round is removed.',
+      clearBody:
+        'Every assignment on every piste of this round is removed. Bouts that have started keep their referee.',
       clearConfirm: 'Clear round',
       cleared: 'Round cleared.',
       clearFailed: 'Could not clear the round.',
@@ -2978,6 +2979,15 @@ export const organizer = {
     lockAnyway: 'Send anyway',
     // Any referee write while the board is locked (ADR-019).
     boardLocked: 'Referee assignments are locked. Unlock them on the Referees page first.',
+    // A bout that has started keeps the referee it had (ruling 1068): refused when all of it has.
+    dutyStarted: 'Every bout here has started: each keeps the referee it had.',
+    poolChanged:
+      'A bout of this Pool started or changed meanwhile. Nothing was saved: reload the page and try again.',
+    // Said after a referee was taken off, when some of the bouts had started.
+    startedKept: 'Bouts that have started keep their referee. Assignments kept: {count}',
+    // On a place that somebody holds on some of the bouts.
+    boutsHeld: '{held} of {total} bouts',
+    pickerReplaces: 'Replaces: {names}. Bouts that have started keep their referee.',
   },
   poolsPage: {
     refereesLoading: 'Loading referees...',
@@ -4875,11 +4885,13 @@ export const organizer = {
     assignmentUnlockFailed: 'Could not unlock referee assignments.',
     lockedBanner: 'Assignments are locked. Click "Unlock assignments" above to edit.',
     clearAll: 'Clear all',
-    clearAllConfirm: 'Clear every referee assignment for this event? This cannot be undone.',
+    clearAllConfirm:
+      'Clear every referee assignment for this event? Bouts that have started keep their referee. This cannot be undone.',
     clearAllConfirmTitle: 'Clear all assignments',
     clearAllConfirmAction: 'Clear all',
     clearPool: 'Clear assignments',
-    clearPoolConfirm: 'Clear every referee assignment for {poolName}? This cannot be undone.',
+    clearPoolConfirm:
+      'Clear every referee assignment for {poolName}? Bouts that have started keep their referee. This cannot be undone.',
     clearPoolConfirmTitle: 'Clear assignments',
     clearPoolConfirmAction: 'Clear',
     clearFailed: 'Could not clear referee assignments.',

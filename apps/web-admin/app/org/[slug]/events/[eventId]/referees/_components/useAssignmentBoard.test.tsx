@@ -133,6 +133,21 @@ describe('useAssignmentBoard.manualAssign', () => {
     expect(hook.error).toBeNull();
   });
 
+  it('names whom the pick replaces when it is told, an empty list too', async () => {
+    for (const replaces of [['gp-anna'], []]) {
+      vi.mocked(apiRequest).mockClear();
+      await act(async () => {
+        await hook.manualAssign('pool-1', 'assessor', 'gp-lea', false, replaces);
+      });
+      expect(assignCall()?.[2]?.body).toStrictEqual({
+        poolId: 'pool-1',
+        role: 'assessor',
+        personId: 'gp-lea',
+        replaces,
+      });
+    }
+  });
+
   it('sends the confirmation when the organiser picks from "Needs confirmation"', async () => {
     await act(async () => {
       await hook.manualAssign('pool-1', 'declarant', 'gp-lea', true);
@@ -143,5 +158,33 @@ describe('useAssignmentBoard.manualAssign', () => {
       personId: 'gp-lea',
       confirm: true,
     });
+  });
+});
+
+describe('useAssignmentBoard.unassign', () => {
+  const answerDelete = (answer: unknown) => {
+    const served = vi.mocked(apiRequest).getMockImplementation()!;
+    vi.mocked(apiRequest).mockImplementation(async (base, path, init) =>
+      init?.method === 'DELETE' ? (answer as never) : served(base, path, init),
+    );
+  };
+  const takeOff = () => act(async () => hook.unassign('ra-1'));
+
+  it('says what stayed on bouts that have started, and nothing when all of it went', async () => {
+    answerDelete({ ok: true, data: { deleted: 7, stayed: 3 } });
+    await takeOff();
+    expect(hook.note).toBe('Bouts that have started keep their referee. Assignments kept: 3');
+    answerDelete({ ok: true, data: { deleted: 1, stayed: 0 } });
+    await takeOff();
+    expect(hook.note).toBeNull();
+    expect(hook.error).toBeNull();
+  });
+
+  it('words the refusal of a place whose every bout has started', async () => {
+    const refused = { ok: false, kind: 'http', status: 409, code: 'referee_duty_started' };
+    answerDelete({ ...refused, detail: 'Every bout asked about has started', details: null });
+    await takeOff();
+    expect(hook.error).toBe('Every bout here has started: each keeps the referee it had.');
+    expect(hook.note).toBeNull();
   });
 });

@@ -18,6 +18,8 @@ const slot: PoolCardRoleSlot = {
   displayName: null,
   role: 'arbitre_declarant',
   assignment: null,
+  holders: [],
+  boutsHeld: 0,
   missingReasons: [],
 };
 
@@ -28,6 +30,7 @@ const teamPool: PoolCardPool<PoolCardRoleSlot> = {
   scheduledStart: null,
   scheduledEnd: null,
   uncheckedFighters: true,
+  boutCount: 3,
   members: [
     { sideId: 'team-lyon', registrationId: null, personName: 'Lyon Blades', clubLabel: null },
     { sideId: 'team-paris', registrationId: null, personName: 'Paris Rapiers', clubLabel: null },

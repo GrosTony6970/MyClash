@@ -10,6 +10,7 @@
 
 import { useRef, useState } from 'react';
 import { CandidatePicker } from './CandidatePicker';
+import { replacesOf } from './place-holders';
 import type {
   AssignAnswer,
   AssignmentBoardPool,
@@ -17,7 +18,7 @@ import type {
 } from './useAssignmentBoard';
 
 export interface PickerTarget {
-  pool: Pick<AssignmentBoardPool, 'id' | 'name' | 'tournamentName'>;
+  pool: Pick<AssignmentBoardPool, 'id' | 'name' | 'tournamentName' | 'roleSlots'>;
   slot: AssignmentBoardRoleSlot;
 }
 
@@ -28,6 +29,7 @@ interface BoardPickerProps {
     role: string,
     personId: string,
     confirm: boolean,
+    replaces: string[] | undefined,
   ) => Promise<AssignAnswer>;
   /** The board itself is saving something else. */
   busy: boolean;
@@ -54,7 +56,9 @@ export function BoardCandidatePicker({
     setSending(true);
     setRefusal(null);
     try {
-      const answer = await manualAssign(target.pool.id, target.slot.role, personId, confirm);
+      const { pool, slot } = target;
+      const replaces = replacesOf(pool, slot);
+      const answer = await manualAssign(pool.id, slot.role, personId, confirm, replaces);
       if (answer.assigned) onClose();
       else setRefusal(answer.refusal);
     } finally {

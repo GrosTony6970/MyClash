@@ -23,8 +23,15 @@ import { apiRequest, failureMessage } from '@myclash/api-client';
 import type { AssignmentBoardMember } from '@myclash/types/pool-standings';
 import type { PoolTier } from '@myclash/types/tournament-format';
 import { getPublicApiUrl } from '@/lib/api-url';
-import type { PickerReason } from '@/lib/referee-reasons';
+import {
+  assignFailureText,
+  takenOffNote,
+  type PickerReason,
+  type TakenOff,
+} from '@/lib/referee-reasons';
 import { postAssignment, type AssignAnswer } from './assign-referee';
+import type { PlaceHolder } from './place-holders';
+
 export interface AssignmentBoardCandidate {
   userId: string | null;
   /** `global_persons.id`: the referee's identity, and what an assign sends. */
@@ -54,6 +61,8 @@ export interface AssignmentBoardRoleSlot {
     status: string;
     autoAssigned: boolean;
   } | null;
+  holders: PlaceHolder[];
+  boutsHeld: number;
   missingReasons: string[];
   /** Sorted by the one checker's verdict (ADR-016). */
   candidates: {
@@ -87,6 +96,8 @@ export interface AssignmentBoardPool {
   /** True on a unit that holds a team rule 8 cannot check (`uncheckedTeam`; the screens say so). */
   uncheckedFighters?: true;
   members: AssignmentBoardMember[];
+  /** The unit's bouts, voided ones left out. */
+  boutCount: number;
   roleSlots: AssignmentBoardRoleSlot[];
 }
 
@@ -113,6 +124,8 @@ export interface UseAssignmentBoard {
   busy: boolean;
   error: string | null;
   setError: (message: string | null) => void;
+  /** What the last "Unassign" left on bouts that have started; null when all of it went. */
+  note: string | null;
   skillNameById: Map<string, string>;
   skillColorById: Map<string, string>;
   liceNameById: Map<string, string>;
@@ -123,6 +136,7 @@ export interface UseAssignmentBoard {
     role: string,
     personId: string,
     confirm?: boolean,
+    replaces?: string[],
   ) => Promise<AssignAnswer>;
   unassign: (assignmentId: string) => Promise<void>;
 }
@@ -146,6 +160,7 @@ export function useAssignmentBoard(
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [skills, setSkills] = useState<RefereeSkill[]>([]);
   const [liceNameById, setLiceNameById] = useState<Map<string, string>>(() => new Map());
 
@@ -230,10 +245,12 @@ export function useAssignmentBoard(
       role: string,
       personId: string,
       confirm = false,
+      replaces?: string[],
     ): Promise<AssignAnswer> => {
       setBusy(true);
+      setNote(null);
       try {
-        const pick = { poolId, role, personId, confirm };
+        const pick = { poolId, role, personId, confirm, replaces };
         const sent = await postAssignment<AssignmentBoard>(
           apiUrl,
           eventId,
@@ -258,14 +275,18 @@ export function useAssignmentBoard(
     async (assignmentId: string) => {
       setBusy(true);
       setError(null);
+      setNote(null);
       try {
-        const r = await apiRequest(apiUrl, `/api/v1/referee-assignments/${assignmentId}`, {
-          method: 'DELETE',
-        });
+        const r = await apiRequest<TakenOff>(
+          apiUrl,
+          `/api/v1/referee-assignments/${assignmentId}`,
+          { method: 'DELETE' },
+        );
         if (!r.ok) {
-          setError(failureMessage(r, t, messages.mutationFailed));
+          setError(assignFailureText(t, r, messages.mutationFailed));
           return;
         }
+        setNote(takenOffNote(t, r.data));
         await load();
       } finally {
         setBusy(false);
@@ -281,6 +302,7 @@ export function useAssignmentBoard(
     busy,
     error,
     setError,
+    note,
     skillNameById,
     skillColorById,
     liceNameById,

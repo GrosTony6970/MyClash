@@ -7,7 +7,6 @@ import { useI18n } from '@myclash/next-i18n/client';
 import type { PoolTier } from '@myclash/types/tournament-format';
 import { poolWithTier } from '@/lib/pool-round-label';
 import {
-  nameOrUnknown,
   sideStyle,
   statusLabel,
   statusPillTone,
@@ -26,6 +25,8 @@ import { apiRequest, failureDetail } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { refereeRoleName } from '@/lib/referee-role-name';
 import { useRefereeWrite } from '@/hooks/useRefereeWrite';
+import { RoleRefereeSelect } from './RoleRefereeSelect';
+import { holdersOfPoolRole, holdersOfRole } from './role-holders';
 import { RefereeWriteNotice } from '@/components/RefereeRefusalNotice';
 import { matchVisible } from './match-filter';
 import { MatchListFilterBar } from './MatchListFilterBar';
@@ -273,10 +274,6 @@ export function MatchesTab({
     }
   }
 
-  function refereeLabel(r: Referee): string {
-    return nameOrUnknown(r.displayName, 'referee', t);
-  }
-
   async function updateMatchRoleAssignment(
     matchId: string,
     role: string,
@@ -372,16 +369,6 @@ export function MatchesTab({
     if (pool.matches.length === 0) return '';
     const first = pool.matches[0]?.lice_id ?? '';
     return pool.matches.every((m) => (m.lice_id ?? '') === first) ? first : 'mixed';
-  }
-
-  function poolRoleCommonValue(pool: { matches: MatchRow[] }, role: string): string | 'mixed' {
-    if (pool.matches.length === 0) return '';
-    const first = pool.matches[0]?.referees.find((a) => a.role === role)?.refereeId ?? '';
-    return pool.matches.every(
-      (m) => (m.referees.find((a) => a.role === role)?.refereeId ?? '') === first,
-    )
-      ? first
-      : 'mixed';
   }
 
   if (loading) {
@@ -508,7 +495,6 @@ export function MatchesTab({
                           </select>
                         </th>
                         {roleConfig.map((role) => {
-                          const common = poolRoleCommonValue(pool, role.id);
                           const qualifiedSet = qualifiedRefereesByRole.get(role.id);
                           const options =
                             qualifiedSet && qualifiedSet.size > 0
@@ -516,28 +502,14 @@ export function MatchesTab({
                               : referees;
                           return (
                             <th key={role.id} className={`w-32 px-4 py-2 ${APPLY_ROW_TH}`}>
-                              <select
-                                value={common === 'mixed' ? '__mixed__' : common}
-                                onChange={(e) => {
-                                  const raw = e.target.value;
-                                  if (raw === '__mixed__') return;
-                                  void applyPoolReferee(pool.poolId, role.id, raw || null);
-                                }}
+                              <RoleRefereeSelect
+                                held={holdersOfPoolRole(pool.matches, role.id)}
+                                options={options}
                                 disabled={isReadOnly}
-                                className="w-full rounded-md border border-border bg-surface px-2 py-1 text-xs"
-                              >
-                                {common === 'mixed' && (
-                                  <option value="__mixed__">
-                                    {t('organizer.pools.matches.mixed')}
-                                  </option>
-                                )}
-                                <option value="">{t('common.none')}</option>
-                                {options.map((r) => (
-                                  <option key={r.personId} value={r.personId}>
-                                    {refereeLabel(r)}
-                                  </option>
-                                ))}
-                              </select>
+                                onPick={(refereeId) =>
+                                  void applyPoolReferee(pool.poolId, role.id, refereeId)
+                                }
+                              />
                             </th>
                           );
                         })}
@@ -748,8 +720,6 @@ export function MatchesTab({
                               </select>
                             </td>
                             {roleConfig.map((role) => {
-                              const current =
-                                m.referees.find((a) => a.role === role.id)?.refereeId ?? '';
                               const qualifiedSet = qualifiedRefereesByRole.get(role.id);
                               // Filter referees by qualification. If no
                               // one is qualified for this role yet, fall
@@ -767,25 +737,14 @@ export function MatchesTab({
                                   className="px-4 py-2"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <select
-                                    value={current}
-                                    onChange={(e) =>
-                                      void updateMatchRoleAssignment(
-                                        m.id,
-                                        role.id,
-                                        e.target.value || null,
-                                      )
-                                    }
+                                  <RoleRefereeSelect
+                                    held={holdersOfRole(m, role.id)}
+                                    options={options}
                                     disabled={isReadOnly}
-                                    className="w-full rounded-md border border-border bg-surface px-2 py-1 text-xs"
-                                  >
-                                    <option value="">{t('common.none')}</option>
-                                    {options.map((r) => (
-                                      <option key={r.personId} value={r.personId}>
-                                        {refereeLabel(r)}
-                                      </option>
-                                    ))}
-                                  </select>
+                                    onPick={(refereeId) =>
+                                      void updateMatchRoleAssignment(m.id, role.id, refereeId)
+                                    }
+                                  />
                                 </td>
                               );
                             })}

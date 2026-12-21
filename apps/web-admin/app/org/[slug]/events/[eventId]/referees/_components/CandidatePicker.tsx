@@ -70,10 +70,26 @@ export function CandidatePicker({
         </button>
       }
     >
-      <PageAlert outcome={refusal ? errorOutcome(refusal) : null} className="mb-3" />
+      <PickerNotes refusal={refusal} slot={slot} />
       <PickerSearch query={query} onChange={setQuery} />
       <CandidateGroups candidates={slot.candidates} query={query} busy={busy} onAssign={onAssign} />
     </Modal>
+  );
+}
+
+/** Why the last pick was refused, and whom a pick replaces on a place somebody holds. */
+function PickerNotes({ refusal, slot }: { refusal: string | null; slot: AssignmentBoardRoleSlot }) {
+  const { t } = useI18n();
+  const names = slot.holders.map((h) => nameOrUnknown(h.displayName, 'referee', t)).join(', ');
+  return (
+    <>
+      <PageAlert outcome={refusal ? errorOutcome(refusal) : null} className="mb-3" />
+      {names && (
+        <p className="mb-3 text-sm text-foreground-secondary">
+          {t('organizer.refereeBoard.pickerReplaces', { names })}
+        </p>
+      )}
+    </>
   );
 }
 

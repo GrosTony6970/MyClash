@@ -23,8 +23,9 @@ import { RefereeReasons } from '@/components/RefereeReasons';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { assignmentChipClasses } from './assignment-chip-classes';
 import { formatUnassignedReason } from './format-unassigned-reason';
+import { isIncomplete, type Place } from './place-holders';
 
-export interface PoolCardRoleSlot {
+export interface PoolCardRoleSlot extends Place {
   slotIndex: number;
   displayName: string | null;
   role: string;
@@ -55,6 +56,8 @@ export interface PoolCardPool<S extends PoolCardRoleSlot> {
    * name, or a named member with no Global Person. A Pool of checked teams does not carry it.
    */
   uncheckedFighters?: true;
+  /** The unit's bouts, voided ones left out. */
+  boutCount: number;
   /** The board's seats (`AssignmentBoardMember`), as much of them as the card shows. */
   members: Array<
     Pick<AssignmentBoardMember, 'sideId' | 'registrationId' | 'personName' | 'clubLabel'>
@@ -157,10 +160,10 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
         </p>
         {showUncheckedNotice && pool.uncheckedFighters && <UncheckedFightersNotice compact />}
         {orderedSlots.map((slot) => {
-          const conflict =
-            slot.assignment?.personId && conflictFor
-              ? conflictFor(slot.assignment.personId)
-              : undefined;
+          const conflicts = slot.holders.flatMap((holder) => {
+            const conflict = conflictFor?.(holder.personId);
+            return conflict ? [{ holder, ...conflict }] : [];
+          });
           return (
             <div
               key={`${slot.slotIndex}:${slot.role}`}
@@ -170,7 +173,7 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
                   hasAssignment: !!slot.assignment,
                   // Red for Impossible only: an amber or confirmed reason is listed below.
                   isError:
-                    conflict?.level === 'impossible' ||
+                    conflicts.some((c) => c.level === 'impossible') ||
                     (slot.missingReasons.length > 0 && !slot.assignment),
                   isProposal: slot.assignment?.isProposal ?? false,
                   skillColor: skillColorById.get(slot.role) ?? null,
@@ -180,43 +183,39 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
               <p className="text-[10px] font-semibold uppercase tracking-wider">
                 {slotRoleName(slot, t, skillNameById)}
               </p>
-              {slot.assignment ? (
-                <div className="mt-1 flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium">
-                    {nameOrUnknown(slot.assignment.displayName, 'referee', t)}
-                    {slot.assignment.isProposal && (
-                      <span className="ml-1.5 inline-flex items-center rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
-                        {t('organizer.refereesPage.proposedTag')}
-                      </span>
-                    )}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={isReadOnly || busy}
-                    onClick={() => onUnassign(slot.assignment!.id)}
-                    className="text-xs text-danger hover:text-danger-hover disabled:opacity-50"
-                  >
-                    {t('organizer.poolsPage.refereesUnassign')}
-                  </button>
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <PlacePeople slot={slot} boutCount={pool.boutCount} />
+                <div className="flex shrink-0 items-center gap-2">
+                  {(!slot.assignment || isIncomplete(slot, pool.boutCount)) && (
+                    <button
+                      type="button"
+                      disabled={isReadOnly || busy}
+                      onClick={() => onAssignClick(slot)}
+                      className="rounded border border-border px-2 py-0.5 text-xs hover:bg-background disabled:opacity-50"
+                    >
+                      {t('organizer.poolsPage.refereesAssign')}
+                    </button>
+                  )}
+                  {slot.assignment && (
+                    <button
+                      type="button"
+                      disabled={isReadOnly || busy}
+                      onClick={() => onUnassign(slot.assignment!.id)}
+                      className="text-xs text-danger hover:text-danger-hover disabled:opacity-50"
+                    >
+                      {t('organizer.poolsPage.refereesUnassign')}
+                    </button>
+                  )}
                 </div>
-              ) : (
-                <div className="mt-1 flex items-center justify-between gap-2">
-                  <p className="text-sm">{t('organizer.poolsPage.refereesUnassigned')}</p>
-                  <button
-                    type="button"
-                    disabled={isReadOnly || busy}
-                    onClick={() => onAssignClick(slot)}
-                    className="rounded border border-border px-2 py-0.5 text-xs hover:bg-background disabled:opacity-50"
-                  >
-                    {t('organizer.poolsPage.refereesAssign')}
-                  </button>
-                </div>
-              )}
-              {conflict && (
-                <p className="mt-1 text-xs font-medium">
-                  <RefereeReasons reasons={conflict.reasons} />
+              </div>
+              {conflicts.map(({ holder, reasons }) => (
+                <p key={holder.personId} className="mt-1 text-xs font-medium">
+                  {/* Whose reasons they are, when the place has several people. */}
+                  {slot.holders.length > 1 &&
+                    `${nameOrUnknown(holder.displayName, 'referee', t)} · `}
+                  <RefereeReasons reasons={reasons} />
                 </p>
-              )}
+              ))}
               {slot.missingReasons.length > 0 && !slot.assignment && (
                 <p className="mt-1 text-[10px] text-danger">
                   {slot.missingReasons.map((r) => formatUnassignedReason(r, t)).join(', ')}
@@ -253,6 +252,45 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Who is in the place: nobody, the referee the engine proposes, or everybody who holds it. How many
+ * of the unit's bouts is said when it is not all of them by one person: "Marc Blanc 7 of 10 bouts".
+ */
+function PlacePeople({ slot, boutCount }: { slot: PoolCardRoleSlot; boutCount: number }) {
+  const { t } = useI18n();
+  if (!slot.assignment) {
+    return <p className="text-sm">{t('organizer.poolsPage.refereesUnassigned')}</p>;
+  }
+  if (slot.assignment.isProposal) {
+    return (
+      <p className="text-sm font-medium">
+        {nameOrUnknown(slot.assignment.displayName, 'referee', t)}
+        <span className="ml-1.5 inline-flex items-center rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+          {t('organizer.refereesPage.proposedTag')}
+        </span>
+      </p>
+    );
+  }
+  const shared = slot.holders.length > 1 || isIncomplete(slot, boutCount);
+  return (
+    <ul className="min-w-0">
+      {slot.holders.map((holder) => (
+        <li key={holder.personId} className="text-sm font-medium">
+          {nameOrUnknown(holder.displayName, 'referee', t)}
+          {shared && (
+            <span className="ml-1.5 text-xs font-normal tabular-nums">
+              {t('organizer.refereeBoard.boutsHeld', {
+                held: String(holder.bouts),
+                total: String(boutCount),
+              })}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
