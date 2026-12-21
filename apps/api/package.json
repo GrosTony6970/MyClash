@@ -7,7 +7,7 @@
     "dev": "nest start --watch",
     "build": "nest build",
     "start": "node dist/main",
-    "lint": "node --max-old-space-size=6144 ../../node_modules/eslint/bin/eslint.js \"{src,test}/**/*.ts\" --max-warnings 0",
+    "lint": "node --max-old-space-size=6144 scripts/lint.mjs \"{src,test}/**/*.ts\" --max-warnings 0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
