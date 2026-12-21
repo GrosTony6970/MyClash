@@ -38,6 +38,7 @@ async function mailedLink(kind: string, url: string): Promise<unknown> {
     new ConfigService({ DOMAIN: 'example.test' }) as never,
     { send: vi.fn() } as never,
     mail as never,
+    {} as never,
   );
   await worker.process({
     id: 'job-1',

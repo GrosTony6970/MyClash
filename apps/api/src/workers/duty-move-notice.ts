@@ -120,12 +120,16 @@ function unitOf({ pools, matches }: MovedDutyRow): string {
   return [tournament, pool?.name ?? code].filter(Boolean).join(' · ');
 }
 
-/** `text`: null when the message is not to go. `starts`: where the bouts are; null when none is left. */
+/**
+ * `text`: null when the message is not to go. `starts`: where the bouts are; null when none is left. `next`: the
+ * start it tells, as the reminder reads it.
+ */
 export interface MovedDuty {
   text: NoticeEmailText | null;
   starts: BoutStarts | null;
+  next: string | null;
 }
-const NOTHING: MovedDuty = { text: null, starts: null };
+const NOTHING: MovedDuty = { text: null, starts: null, next: null };
 
 /**
  * The duty of this row as it stands, and the message to send now: none when no bout of it waits, when they are
@@ -156,10 +160,10 @@ export async function dutyAsItStands(
   if (!ring) return NOTHING;
   const { next, underWay, boutStarts } = ring;
   const longGone = next !== null && Date.parse(next) + WORKSHOP_MOVE_SETTLE_MS < now.getTime();
-  if (longGone || !dutyMoved(from, ring)) return { text: null, starts: boutStarts };
+  if (longGone || !dutyMoved(from, ring)) return { text: null, starts: boutStarts, next };
   const role = (await fetchRefereeSkillIndex(db, [row.role ?? ''])).get(row.role ?? '')?.name;
   const unit = role ? `${unitOf(row)} (${role})` : unitOf(row);
   const seen = [startOf(from, ring), now.toISOString()];
   const when = next && dutyWhen(next, row.events?.timezone, seen);
-  return { text: refereeDutyMoved(unit, underWay, when || null), starts: boutStarts };
+  return { text: refereeDutyMoved(unit, underWay, when || null), starts: boutStarts, next };
 }

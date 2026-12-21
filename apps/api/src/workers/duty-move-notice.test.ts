@@ -297,8 +297,8 @@ describe('nobody learns it too late', () => {
     const day = await atEleven();
     await day.move('11:00', POOL_5_AT(time));
     await day.until('11:40');
-    expect(day.read).toContainEqual([told, 'Zoé', `Your duty in ${POOL_5} now starts at ${time}.`]);
-    expect(day.read.filter(([, , words]) => words !== REMINDER)).toHaveLength(1);
+    // Its reminder would ring with it: the message goes alone (`duty-move-notice.one-ring.test.ts`).
+    expect(day.read).toEqual([[told, 'Zoé', `Your duty in ${POOL_5} now starts at ${time}.`]]);
   });
 
   it('a start long gone is no news: an old plan put in order', async () => {

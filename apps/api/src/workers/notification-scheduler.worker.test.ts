@@ -579,6 +579,7 @@ describe('notification worker', () => {
       new ConfigService({}) as never,
       sender as never,
       mail as never,
+      {} as never,
     );
 
     await worker.process({
@@ -624,6 +625,7 @@ describe('notification worker', () => {
       new ConfigService({}) as never,
       sender as never,
       mail as never,
+      {} as never,
     );
 
     await worker.process({
@@ -666,6 +668,7 @@ describe('notification worker', () => {
       new ConfigService({}) as never,
       sender as never,
       mail as never,
+      {} as never,
     );
 
     await worker.process({
@@ -709,6 +712,7 @@ describe('notification worker', () => {
       new ConfigService({}) as never,
       { send: vi.fn() } as never,
       mail as never,
+      {} as never,
     );
 
     await worker.process({
@@ -741,6 +745,7 @@ describe('notification worker', () => {
       new ConfigService({}) as never,
       { send: vi.fn() } as never,
       { sendNotification: vi.fn(), sendBroadcastNotification: vi.fn() } as never,
+      {} as never,
     );
 
     await worker.process({
@@ -778,6 +783,7 @@ describe('notification worker', () => {
       new ConfigService({}) as never,
       sender as never,
       mail as never,
+      {} as never,
     );
 
     await worker.process({

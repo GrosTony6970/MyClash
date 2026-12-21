@@ -211,6 +211,9 @@ and Paul nothing: his reminder had rung in the morning. The operator ruled that 
 - **Only a move of 15 minutes or more** of the bouts still to come, earlier or later: a ring often runs a few
   minutes late. A bout that ended is no move. The reminder of a duty under way follows the same rule
   (`schedule/duty-moves.ts`, the one owner); one that has not started follows any new start, as before.
+- **One ring, not two** (controller ruling K2): a referee at work is set no reminder whose minute has passed,
+  and a message that goes with the reminder of a duty not started goes alone. When the reminder has its own
+  minute later, both go.
 - **Confirm is no longer the only sender** for a locked duty: a retime sends this message. A change of piste,
   person or role still waits for the next lock.
 - Not to the followers, not in a TEST Event, not for a draft Tournament. ARCHITECTURE §11ter.3 holds the

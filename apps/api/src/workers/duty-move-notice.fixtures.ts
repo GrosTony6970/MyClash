@@ -32,6 +32,7 @@ function clockQueue() {
       job && {
         id,
         ...job,
+        delay: job.dueAt - job.timestamp,
         remove: async () => void jobs.delete(id),
         updateData: async (data: ScheduledNotificationJob) => void (job.data = data),
       }
@@ -149,7 +150,7 @@ const databaseOf = (
   );
 
 /** The worker, and what each reader got: when, who, and the English half. */
-function delivery(db: ReturnType<typeof mockSupabase>) {
+function delivery(db: ReturnType<typeof mockSupabase>, queue: ReturnType<typeof clockQueue>) {
   const read: Array<[time: string, who: string, words: string]> = [];
   const note = (who: string, body: string) => {
     const hour = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone: 'Europe/Paris' });
@@ -169,6 +170,7 @@ function delivery(db: ReturnType<typeof mockSupabase>) {
     config as never,
     phone as never,
     mail as never,
+    queue as never,
   );
   return { read, phone, mail, worker };
 }
@@ -214,7 +216,7 @@ export function refereeDay(duties: SupabaseRow[] = DUTIES(), moreBouts: Supabase
     scheduleRefereeDutiesStarting: vi.fn(async () => undefined),
   };
   const seam = new MatchAlertRefresherService(own, followers as never, db as never);
-  const sent = delivery(db);
+  const sent = delivery(db, queue);
   const until = (time: string) => runTo(time, queue, sent.worker);
   const bout = (id: string) => bouts.find((row) => row['id'] === id)!;
 

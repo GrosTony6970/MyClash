@@ -108,6 +108,7 @@ function worker() {
     new ConfigService({}) as never,
     sender as never,
     { sendNotification: vi.fn() } as never,
+    {} as never,
   );
 }
 

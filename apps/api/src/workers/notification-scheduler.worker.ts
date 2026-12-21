@@ -39,7 +39,7 @@ import {
 } from './duty-alert-rings';
 import { dutyAsItStands, moveDelayMs, moveOf, type DutyMove } from './duty-move-notice';
 import { ringPhones } from './push-delivery';
-import { databaseReason } from '../common/log-reason';
+import { databaseReason, logReason } from '../common/log-reason';
 import {
   asItStands,
   readMovedSession,
@@ -50,6 +50,12 @@ import {
 
 export const NOTIFICATION_QUEUE = 'notification-scheduler';
 export const NOTIFICATION_SEND_JOB = 'send';
+
+/**
+ * A moved duty's message and its reminder due within this of each other ring together: the message goes alone
+ * (`inPlaceOfTheReminder`). Both are set by one retime, from one clock, a few milliseconds apart.
+ */
+const TOGETHER_MS = 60_000;
 
 export type ScheduledNotificationKind =
   | 'match_starting'
@@ -876,7 +882,14 @@ export class NotificationSchedulerService {
     const held = await this.queue.getJob(
       buildNotificationJobId('referee_starting', subject, userId),
     );
-    const step = ring && preference?.enabled !== false ? dutyAlertStep(ring, now, held) : 'remove';
+    const leadMinutes = readLeadMinutes(preference, 'referee_starting_minutes_before', 10);
+    const message = await this.queue.getJob(
+      buildNotificationJobId('referee_duty_moved', subject, userId),
+    );
+    const step =
+      ring && preference?.enabled !== false
+        ? dutyAlertStep(ring, now, held, { leadMinutes, message })
+        : 'remove';
     if (step === 'keep') return;
     // One that fired is kept: it is the memory of what rang.
     if (step === 'remove' || !ring) {
@@ -890,7 +903,7 @@ export class NotificationSchedulerService {
       userId,
       startsAt: ring.next,
       boutStarts: ring.boutStarts,
-      leadMinutes: readLeadMinutes(preference, 'referee_starting_minutes_before', 10),
+      leadMinutes,
       ...at.text,
       url: '/notifications',
       now,
@@ -1001,6 +1014,7 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
     private readonly config: ConfigService,
     private readonly sender: WebPushSender,
     private readonly mail: MailService,
+    @InjectQueue(NOTIFICATION_QUEUE) private readonly queue: Queue,
   ) {
     super();
   }
@@ -1020,8 +1034,35 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
       this.logger.log(`Dropped ${job.data.kind} for ${job.data.entityId}: not moved`);
       return ALERT_DROPPED;
     }
-    await this.deliver(sent);
+    const reached = await this.deliver(sent);
+    if (reached && sent.kind === 'referee_duty_moved') await this.inPlaceOfTheReminder(sent);
     return ALERT_SENT;
+  }
+
+  /**
+   * One ring, not two: a moved duty's message that reached its referee takes the place of his own "starting soon"
+   * for the same start when that one is due now too (`TOGETHER_MS`), as when Zoé's Pool is moved at 13:30 from
+   * 14:00 to 13:40. One due later still rings: Paul, told at 11:10 that his duty continues at 15:00, is called at
+   * 14:50. Its reminder then reads the message as what it told (`duty-alert-rings.ts`). The worker takes one job
+   * at a time, and the message was queued first: a reminder taken by another worker cannot be removed, and both
+   * ring, as before.
+   */
+  private async inPlaceOfTheReminder(sent: ScheduledNotificationJob): Promise<void> {
+    const id = buildNotificationJobId(
+      'referee_starting',
+      sent.subject ?? sent.entityId,
+      sent.userId,
+    );
+    const reminder = await this.queue.getJob(id);
+    const startsAt = (reminder?.data as ScheduledNotificationJob | undefined)?.startsAt;
+    if (!reminder || hasFired(reminder) || !startsAt || !sent.startsAt) return;
+    if (Date.parse(startsAt) !== Date.parse(sent.startsAt)) return;
+    if (reminder.timestamp + reminder.delay > Date.now() + TOGETHER_MS) return;
+    try {
+      await reminder.remove();
+    } catch (err) {
+      this.logger.warn(`The reminder of ${sent.entityId} rings too: ${logReason(err)}`);
+    }
   }
 
   /**
@@ -1048,20 +1089,23 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
   ): Promise<ScheduledNotificationJob | null> {
     const job = queued.data;
     const from = job.dutyMove?.from ?? {};
-    const { text, starts } = await dutyAsItStands(
+    const { text, starts, next } = await dutyAsItStands(
       this.supabase.service,
       job.entityId,
       from,
       new Date(),
     );
-    if (starts) await queued.updateData({ ...job, dutyMove: { from, to: starts } });
+    // The start it tells, too: a reminder reads it as told once it is sent (`duty-alert-rings.ts`).
+    if (starts) {
+      await queued.updateData({ ...job, dutyMove: { from, to: starts }, startsAt: next });
+    }
     if (!text) return null;
     const emails = await accountEmails(
       { supabase: this.supabase, logger: this.logger },
       [job.userId],
       'The message of a moved referee duty',
     );
-    return { ...job, ...text, email: emails.get(job.userId) ?? null };
+    return { ...job, ...text, startsAt: next, email: emails.get(job.userId) ?? null };
   }
 
   /**
@@ -1077,16 +1121,19 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
     return null;
   }
 
-  private async deliver(job: ScheduledNotificationJob): Promise<void> {
+  /** Says whether a phone rang or a mail went out. */
+  private async deliver(job: ScheduledNotificationJob): Promise<boolean> {
     const deliveryUserId = job.forceEmail ? null : job.userId;
     const preference = deliveryUserId ? await this.getPreference(deliveryUserId, job) : null;
     if (this.isSwitchedOff(job, preference)) {
-      return this.logger.log(`Skipped ${job.kind} for ${job.entityId}: switched off`);
+      this.logger.log(`Skipped ${job.kind} for ${job.entityId}: switched off`);
+      return false;
     }
     // An address with no account, or an announcement to a reader whose main switch is off.
     if (!deliveryUserId || preference?.enabled === false) {
-      await this.markReached(job, await this.sendEmailFallback(job));
-      return;
+      const mailed = await this.sendEmailFallback(job);
+      await this.markReached(job, mailed);
+      return mailed;
     }
 
     const rang = await ringPhones(
@@ -1100,8 +1147,10 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
       },
     );
     // No phone alert set up, or every address was dead: the email is the fallback.
-    await this.markReached(job, rang > 0 || (await this.sendEmailFallback(job)));
+    const reached = rang > 0 || (await this.sendEmailFallback(job));
+    await this.markReached(job, reached);
     this.logger.log(`Sent ${job.kind} notification for ${job.entityId} to ${rang} subscriptions`);
+    return reached;
   }
 
   /** The reader's switches. Unreadable ones count as never saved: the notice goes, with a warning. */

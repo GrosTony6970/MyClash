@@ -110,6 +110,7 @@ function fire(job: ScheduledNotificationJob, phones: TableSeed, answers: Answers
     new ConfigService({}) as never,
     sender as never,
     mail as never,
+    {} as never,
   );
   return worker.process({ id: 'job-1', data: job } as never);
 }

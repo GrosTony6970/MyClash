@@ -692,12 +692,14 @@ export class FollowNotificationSchedulerService {
     const { ring } = at;
     const subject = dutyAlertKey(lead);
     const held = await this.queue.getJob(buildFollowRefereeJobId(subject, followerUserId));
+    const leadMinutes = readRefereeLeadMinutes(at.preference);
     const step =
-      ring && at.preference?.enabled !== false ? dutyAlertStep(ring, at.now, held) : 'remove';
+      ring && at.preference?.enabled !== false
+        ? dutyAlertStep(ring, at.now, held, { leadMinutes })
+        : 'remove';
     if (step === 'keep') return;
     if (step === 'remove' || !ring?.next) return this.cancelRefereeStarting(lead, followerUserId);
 
-    const leadMinutes = readRefereeLeadMinutes(at.preference);
     const job: ScheduledNotificationJob = {
       kind: 'follow_referee_starting',
       entityId: ring.row.id,

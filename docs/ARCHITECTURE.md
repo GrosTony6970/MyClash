@@ -4986,6 +4986,16 @@ fighter, drops it (§11septies.10).
   `schedule/duty-moves.ts`); a bout that simply ended is no move. Any other is set, a duty under way that holds a new bout too, and rings at once
   when its minute has passed. A dropped alert rang for nobody, so the next door sets it again. So did a failed one
   (operator ruling 237): a job fails before any phone rings, or when no phone could be reached.
+- One ring, not two (controller ruling K2, after ruling 1073). A duty under way is set no alert whose
+  minute has passed, at any door: Paul at work, his Pool late, bouts 4 to 10 shifted at 11:20 by 16
+  minutes to 11:22, reads the message that it moved and nothing else; a lock or a bout given with the
+  next bout that near is told by the lock message alone. A duty that has not started still rings at once
+  (a final placed at 13:55 for 14:00), unless the message that it moved is due within a minute of it,
+  for the same start: the worker, once that message reached its referee, removes the reminder
+  (`inPlaceOfTheReminder`). One due later still rings: told at 11:10 that Pool 5 now starts at 16:00,
+  Zoé is called at 15:50. The referee's own alert then reads as told the alert that rang, or a message
+  sent since at or after the alert's minute for the start it told (`toldOf`); the followers', who get
+  no message, read their own record only.
 
 ---
 

@@ -184,6 +184,7 @@ describe('when the notice fires', () => {
       new ConfigService({}) as never,
       sender as never,
       { sendNotification: vi.fn() } as never,
+      {} as never,
     );
     await worker.process({
       id: 'job-1',

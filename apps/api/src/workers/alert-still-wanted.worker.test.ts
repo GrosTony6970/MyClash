@@ -106,6 +106,7 @@ describe('the worker asks when the alert fires', () => {
       new ConfigService({}) as never,
       sender as never,
       { sendNotification: vi.fn() } as never,
+      {} as never,
     );
     const answer: unknown = await worker.process({
       id: 'job-1',

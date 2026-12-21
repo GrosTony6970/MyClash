@@ -88,6 +88,7 @@ async function sent(job: ScheduledNotificationJob, seed: Record<string, TableSee
     new ConfigService({}) as never,
     sender as never,
     mail as never,
+    {} as never,
   );
   await worker.process({ id: 'job-1', data: job } as never);
   return {

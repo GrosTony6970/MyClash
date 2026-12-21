@@ -24,6 +24,15 @@
  * that has passed rings for nobody: a delay cannot be negative, so its alert would be sent at once, as
  * "starting soon". A second lock at midday is quiet for the morning's duties.
  *
+ * One ring, not two (controller ruling K2). A duty under way is set no alert whose minute has passed: Paul at
+ * work, his Pool late, bouts 4 to 10 shifted at 11:20 by 16 minutes to 11:22, reads the message that it moved
+ * and nothing else; so is a lock, or a bout given, with the next bout that near: the lock message tells. A duty
+ * that has not started still rings at once when its minute has passed (a final placed at 13:55 for 14:00),
+ * unless the message that it moved goes with it: then the message goes alone (`inPlaceOfTheReminder`). What the
+ * reader was told is the alert that rang, or a message sent since in its place, at its minute (`toldOf`): a
+ * message that went at 11:10 for 15:00 takes no reminder's place, and the reminder rings at 14:50. The followers
+ * get no message: their alert reads only its own record.
+ *
  * The queue holds ONE alert per duty and reader (`dutyAlertKey`: the unit, the role, the person). So a
  * swap, a bout given away or a Pool written again bout by bout finds the alert of before, waiting or
  * rung, whatever rows hold the duty now.
@@ -95,15 +104,54 @@ export type DutyAlertStep = 'set' | 'keep' | 'remove';
 export const hasFired = (held: Pick<HeldAlert, 'finishedOn'> | null | undefined): boolean =>
   Boolean(held?.finishedOn);
 
+/**
+ * The referee's own message that the duty moved (`duty-move-notice.ts`), as the queue keeps it once sent: the
+ * start it told (`startsAt`) and where it found the bouts (`dutyMove.to`).
+ */
+export interface HeldMessage extends Pick<HeldAlert, 'finishedOn' | 'returnvalue'> {
+  data?: { startsAt?: string | null; dutyMove?: { to: BoutStarts } };
+}
+
+/** What the alert's reader was told, for the rule: its lead, and the referee's own message, his alone. */
+export interface DutyAlertAt {
+  leadMinutes: number;
+  message?: HeldMessage | null;
+}
+
+/**
+ * What the reader was last told of the duty: the alert that rang, or a message sent since that took its place,
+ * sent when the alert's minute for the start it told had come. An alert that waits follows the new time: none.
+ */
+function toldOf(
+  held: HeldAlert | null | undefined,
+  { leadMinutes, message }: DutyAlertAt,
+): HeldAlert['data'] {
+  if (held && !hasFired(held)) return undefined;
+  const sent = (job: HeldAlert | HeldMessage | null | undefined) =>
+    job?.returnvalue === ALERT_SENT ? (job.finishedOn ?? 0) : -1;
+  const told = message?.data?.startsAt;
+  const inItsPlace =
+    told && sent(message) >= Date.parse(told) - leadMinutes * 60_000 && sent(message) > sent(held);
+  if (inItsPlace) return { startsAt: told, boutStarts: message?.data?.dutyMove?.to };
+  return sent(held) >= 0 ? held?.data : undefined;
+}
+
 export function dutyAlertStep(
   duty: DutyStart,
   now: Date,
   held: HeldAlert | null | undefined,
+  at: DutyAlertAt,
 ): DutyAlertStep {
   const start = duty.next === null ? NaN : Date.parse(duty.next);
   if (!(start > now.getTime())) return 'remove';
-  // Only an alert the worker answered it had sent rang for somebody.
-  const rang = held?.returnvalue === ALERT_SENT ? held.data : undefined;
+  const step = stepAfter(duty, start, toldOf(held, at));
+  // At work, nobody is called to a bout whose minute has passed: the message that it moved tells him.
+  const minutePassed = start - at.leadMinutes * 60_000 <= now.getTime();
+  return step === 'set' && duty.underWay && minutePassed ? 'remove' : step;
+}
+
+/** The step, once `rang` says what the reader was told. */
+function stepAfter(duty: DutyStart, start: number, rang: HeldAlert['data']): DutyAlertStep {
   if (!rang?.startsAt) return 'set';
   if (Date.parse(rang.startsAt) === start) return 'keep';
   const told = rang.boutStarts ?? {};
