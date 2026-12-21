@@ -975,10 +975,10 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
   // slots, so a later pass never disturbs earlier assignments.
   type BoardSlot = {
     role: string;
-    assignment: unknown | null;
+    assignment: { id: string } | null;
     candidates?: { recommended?: Array<{ personId: string }> };
   };
-  type BoardPool = { id: string; roleSlots: BoardSlot[] };
+  type BoardPool = { id: string; matches: Array<{ id: string }>; roleSlots: BoardSlot[] };
   const getBoard = async () =>
     (await (await reqOk(await get(`events/${eventId}/referee-assignment-board`))).json()) as {
       pools: BoardPool[];
@@ -2046,10 +2046,32 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
     }
     return [...ids];
   };
+  // "Unassign" keeps a referee on a bout that has started (ruling 1068), and here every bout is
+  // fought. So a duty whose every bout has started is corrected bout by bout, as an organiser does
+  // on the Pools page and in the bracket's override.
+  const dropDuty = async (id: string) => {
+    const off = await del(`referee-assignments/${id}`);
+    if (off.status() !== 409) return reqOk(off);
+    const refused = (await off.json()) as { code?: string };
+    if (refused.code !== 'referee_duty_started') return reqOk(off);
+    const board = await getBoard();
+    for (const unit of [...board.pools, ...(board.unscheduledPools ?? [])]) {
+      const slot = unit.roleSlots.find((s) => s.assignment?.id === id);
+      if (!slot) continue;
+      for (const bout of unit.matches)
+        await reqOk(
+          await put(`matches/${bout.id}/referee-role-assignments`, {
+            data: { role: slot.role, refereeId: null },
+          }),
+        );
+      return;
+    }
+    throw new Error(`duty ${id} is on no place of the referee board`);
+  };
   for (let pass = 1; pass <= 5; pass++) {
     const ids = await dutiesToDrop();
     if (ids.length === 0) break;
-    for (const id of ids) await reqOk(await del(`referee-assignments/${id}`));
+    for (const id of ids) await dropDuty(id);
     console.log(`  ✓ dropped ${ids.length} impossible or clashing referee duties (pass ${pass})`);
     await fillReferees(`refill after pass ${pass}`);
   }
