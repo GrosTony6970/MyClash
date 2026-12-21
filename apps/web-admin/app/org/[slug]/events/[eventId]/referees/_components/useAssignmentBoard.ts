@@ -272,6 +272,9 @@ export function useAssignmentBoard(
           messages.mutationFailed,
         );
         if (sent.board) {
+          // This board is the newest: a read that is still out may be from before the assignment.
+          newest.current += 1;
+          setLoading(false);
           setBoard(sent.board);
           // An older refusal's line would read as if this assignment failed.
           setError(null);

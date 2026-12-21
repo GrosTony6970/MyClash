@@ -171,6 +171,27 @@ describe('useAssignmentBoard.manualAssign', () => {
 });
 
 describe('useAssignmentBoard.reload', () => {
+  it('a read that lands after an assignment does not hide it', async () => {
+    let land: (board: unknown) => void = () => undefined;
+    const served = vi.mocked(apiRequest).getMockImplementation()!;
+    vi.mocked(apiRequest).mockImplementation((base, path, init) =>
+      path.endsWith('/referee-assignment-board')
+        ? new Promise((resolve) => {
+            land = (data) => resolve({ ok: true, data } as never);
+          })
+        : path.endsWith('/referee-assignments')
+          ? Promise.resolve({ ok: true, data: { ...BOARD, locked: true } } as never)
+          : served(base, path, init),
+    );
+    await act(async () => void hook.reload());
+    expect(hook.loading).toBe(true);
+    await act(async () => void (await hook.manualAssign(PICK)));
+    expect(hook.loading).toBe(false);
+    await act(async () => land({ ...BOARD, locked: false }));
+    expect(hook.board?.locked).toBe(true);
+    expect(hook.loading).toBe(false);
+  });
+
   it('two reads at once: the newest one is shown, whichever lands last', async () => {
     const lands: Array<(board: unknown) => void> = [];
     vi.mocked(apiRequest).mockImplementation(
