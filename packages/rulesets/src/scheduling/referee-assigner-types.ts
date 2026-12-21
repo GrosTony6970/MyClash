@@ -20,17 +20,6 @@ import type {
 export type RefereeRole = string;
 
 /**
- * `ALL_ROLES` is retained for callers that still want the legacy 3 roles
- * (e.g. UI dropdowns that haven't migrated). The engine itself does not
- * use this constant anymore — it iterates `pool.slotDefinitions` instead.
- */
-export const ALL_ROLES: readonly RefereeRole[] = [
-  'arbitre_declarant',
-  'arbitre_assesseur',
-  'arbitre_table',
-] as const;
-
-/**
  * Per-pool slot identity + admissible skill set. Mirrors the resolver
  * output (`StaffingService.ResolvedConfig.pool[i]`). A slot is satisfied
  * when a candidate has an active qualification for ANY of `allowedSkillIds`.
