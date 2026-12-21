@@ -94,6 +94,9 @@
  *   - what auto-assign writes (0338, `lib/referee-auto-assign-probe.mjs`): the old duties go and the new
  *     ones land together, or nothing changes; a plan made on other duties or other bouts is refused,
  *     and two Applies at once, a door that writes a referee and a Start wait for each other;
+ *   - somebody taken off the referee list (0339, `lib/referee-off-list-probe.mjs`): their duties and
+ *     their list row go together; whoever has refereed a started bout stays, and whoever holds a duty
+ *     of a locked Event; a Start and a duty being saved are waited for;
  *   - the pool rounds (0313, `lib/pool-rounds-probe.mjs`): one Pool phase per round, none above the
  *     Tournament's format, no Swiss phase beside several rounds, (since 0327) rounds for a team
  *     Tournament too,
@@ -190,7 +193,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 613;
+const EXPECTED_CHECKS = 633;
 
 let checks = 0;
 const failures = [];
@@ -298,7 +301,7 @@ try {
     process.exitCode = 1;
   } else {
     console.log(
-      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, it and a force delete keep every row an entry names, the colour swap moves a bout's Fighters and every hit and its slot stamps with them in one call, the later tap of who is on the piste is the one stored and is no row of the timeline, a bracket re-fill voids every line-up of the bout, a team bout's declared orders are stored whole or refused by name, a name that enters a bout or a team is noted once, two swaps of a referee at once never give one person two duties, every write of a Pool's crew leaves on each bout who was asked and a started bout its referee, auto-assign writes the plan it showed or nothing, a Pool phase fits its Tournament's format and a change of format waits for a phase being written.`,
+      `Cascade probe passed: ${checks} checks; an Event, a Tournament, a phase and a club delete on committed rows, every refusal that protects live data holds, every path that removes a photo queues its images, a team and a change of kind at once leave a Tournament of one kind, a League link and a switch to team at once leave no live link to a team Tournament, a phase and a switch to team at once leave no phase on a Tournament that changed kind, a double elimination phase and a switch to team at once leave no double elimination on a team Tournament, the roster write replaces a whole roster or refuses by name and two saves at once never deadlock, it and a force delete keep every row an entry names, the colour swap moves a bout's Fighters and every hit and its slot stamps with them in one call, the later tap of who is on the piste is the one stored and is no row of the timeline, a bracket re-fill voids every line-up of the bout, a team bout's declared orders are stored whole or refused by name, a name that enters a bout or a team is noted once, two swaps of a referee at once never give one person two duties, every write of a Pool's crew leaves on each bout who was asked and a started bout its referee, auto-assign writes the plan it showed or nothing, whoever has refereed stays on the list, a Pool phase fits its Tournament's format and a change of format waits for a phase being written.`,
     );
   }
 } catch (error) {
