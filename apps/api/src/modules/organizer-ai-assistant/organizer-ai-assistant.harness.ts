@@ -144,6 +144,9 @@ export const refereeBoard = {
   setPoolRole: vi.fn().mockResolvedValue({ skippedMatchIds: [], startedMatchIds: [] }),
 };
 
+/** The owner of the referee list, through which Claude's drafts of it apply (S8). */
+export const qualifications = {};
+
 /** The service on the doubles; `placementOwner` replaces the placement double (the real one). */
 export function service(placementOwner: unknown = placement) {
   return new OrganizerAIAssistantService(
@@ -160,6 +163,7 @@ export function service(placementOwner: unknown = placement) {
     persons as never,
     registrations as never,
     assignments as never,
+    qualifications as never,
   );
 }
 

@@ -158,19 +158,23 @@ describe('a no to a people draft, and an edit of it', () => {
     expectNoAddress([draft, db.writes]);
   });
 
-  it.each(['people_add', 'registrations_add', 'registrations_remove', 'pool_round_draw'])(
-    'refuses new actions in a %s draft: nothing is written',
-    async (type) => {
-      const db = seededWith({}, [{ ...waiting(), draft_type: type }]);
-      await expect(
-        service().updateDraft(EVENT, 'draft-1', 'user-1', { proposedActions: [add(TOM)] }),
-      ).rejects.toMatchObject({
-        status: 400,
-        message: 'The people of this draft cannot be edited: ask for a new draft.',
-      });
-      expect(db.writes).toEqual([]);
-    },
-  );
+  it.each([
+    'people_add',
+    'registrations_add',
+    'registrations_remove',
+    'pool_round_draw',
+    'referee_roster',
+    'pool_crew',
+  ])('refuses new actions in a %s draft: nothing is written', async (type) => {
+    const db = seededWith({}, [{ ...waiting(), draft_type: type }]);
+    await expect(
+      service().updateDraft(EVENT, 'draft-1', 'user-1', { proposedActions: [add(TOM)] }),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: 'The people of this draft cannot be edited: ask for a new draft.',
+    });
+    expect(db.writes).toEqual([]);
+  });
 
   it('refuses people put in a draft of another type: no row holds their address', async () => {
     const db = seededWith({}, [draftRow('tournament_config', [{ kind: 'create_tournament' }])]);

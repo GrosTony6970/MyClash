@@ -16,6 +16,7 @@ import { RegistrationsService } from '../registrations/registrations.service';
 import { PhasesService } from '../phases/phases.service';
 import { MatchPlacementService } from '../matches/match-placement.service';
 import { AssignmentBoardService } from '../referees/assignment-board.service';
+import { QualificationsService } from '../referees/qualifications.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { VenuesService } from '../venues/venues.service';
 import { insertAuditLog } from '../../common/audit-log';
@@ -148,6 +149,8 @@ const ID_FIELDS: Record<string, readonly string[]> = {
   // The ids of who goes on are the kind's own check too (slice S7).
   prepare_pool_round: ['tournamentId'],
   draw_pool_round: ['tournamentId'],
+  // So are those of its referees (slice S8); a referee list draft names nobody but in its list.
+  set_pool_crew: ['tournamentId', 'poolId'],
 };
 
 /**
@@ -218,7 +221,7 @@ interface DraftRow {
  * and the draft check, `validateActions`, both read it). The chat's write tools are the first five;
  * the rest are Claude's own: the Event (slice S3), its pistes and venues (slice S4), a Tournament's
  * settings, delete and status (slice S5), people and their Registrations (slice S6), a later pool
- * round (slice S7).
+ * round (slice S7), the referee list and the referees of a Pool (slice S8).
  */
 const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   create_tournament: 'tournament_config',
@@ -240,6 +243,8 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   unregister: 'registrations_remove',
   prepare_pool_round: 'pool_round_prepare',
   draw_pool_round: 'pool_round_draw',
+  update_referees: 'referee_roster',
+  set_pool_crew: 'pool_crew',
 };
 
 /**
@@ -273,6 +278,8 @@ const ONLY_KIND: Record<AssistantDraftType, string> = {
   registrations_remove: 'Registration removal drafts can only take people out of a Tournament',
   pool_round_prepare: 'Pool round drafts can only prepare a pool round',
   pool_round_draw: 'Draw drafts can only draw a pool round',
+  referee_roster: "Referee list drafts can only change the Event's referee list",
+  pool_crew: 'Pool referee drafts can only set the referees of a Pool',
 };
 
 /** The types whose new draft supersedes the older drafts of its own Tournament only (review M4). */
@@ -284,6 +291,7 @@ const PER_TOURNAMENT_TYPES: readonly AssistantDraftType[] = [
   'registrations_remove',
   'pool_round_prepare',
   'pool_round_draw',
+  'pool_crew',
 ];
 
 /** How a caller of `createDraftFromAction` names the draft it saves. */
@@ -367,12 +375,18 @@ export class OrganizerAIAssistantService {
     private readonly persons: PersonsService,
     private readonly registrations: RegistrationsService,
     private readonly assignments: AssignmentsService,
+    // The owner of the referee list: Claude's drafts of it apply through it (S8).
+    private readonly qualifications: QualificationsService,
   ) {}
 
-  /** The owners Claude's row drafts are checked against and applied through (S4 to S7). */
+  /** The owners Claude's row drafts are checked against and applied through (S4 to S8). */
   private rowOwners(): RowOwners {
     const { lices, venues, events, persons, registrations, assignments, boutWrites } = this;
-    return { lices, venues, events, persons, registrations, assignments, boutWrites };
+    const { qualifications, refereeBoard } = this;
+    return {
+      ...{ lices, venues, events, persons, registrations, assignments, boutWrites },
+      ...{ qualifications, refereeBoard },
+    };
   }
 
   async createDraft(eventId: string, actorUserId: string, dto: CreateOrganizerAIDraftDto) {

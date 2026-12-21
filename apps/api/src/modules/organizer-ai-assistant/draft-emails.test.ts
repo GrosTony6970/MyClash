@@ -56,7 +56,7 @@ describe('withDraftEmails', () => {
 });
 
 describe('assertActionsEditable', () => {
-  it('refuses the four people types, and no other', () => {
+  it('refuses the six people types, and no other', () => {
     const refused = [...ORGANIZER_AI_DRAFT_TYPES, ...CLAUDE_DRAFT_TYPES].filter((type) => {
       try {
         assertActionsEditable(type, [{ kind: 'create_tournament' }]);
@@ -70,6 +70,8 @@ describe('assertActionsEditable', () => {
       'registrations_add',
       'registrations_remove',
       'pool_round_draw',
+      'referee_roster',
+      'pool_crew',
     ]);
   });
 });

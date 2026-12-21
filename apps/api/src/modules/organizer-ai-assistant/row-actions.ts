@@ -1,9 +1,10 @@
 /**
  * row-actions.ts — the frame of Claude's draft kinds that write rows of the Event: its pistes and
  * venues (slice S4; rulings 1049, 1050, 1057), its Tournaments (slice S5; rulings 1058, 1059.3) and
- * its people and their Registrations (slice S6; ruling 1061), and a Tournament's later pool rounds
- * (slice S7; ruling 1062). Most name the row they change; `create_lices` and `add_people` hold a list
- * of new ones, `register` a list of people to enter and `unregister` one of people to take out.
+ * its people and their Registrations (slice S6; ruling 1061), a Tournament's later pool rounds
+ * (slice S7; ruling 1062), and its referees (slice S8; ruling 1063). Most name the row they change;
+ * `create_lices` and `add_people` hold a list of new ones, `register` a list of people to enter and
+ * `unregister` one of people to take out.
  * Each draft holds one action (`ONE_EVENT_ACTION`), of one kind and its own draft type, so a draft
  * never supersedes another kind's. The Event's own kinds
  * (`event-actions.ts`, slice S3) change the Event itself and stay apart.
@@ -31,6 +32,8 @@ import type { BoutWritesService } from '../bout-writes/bout-writes.service';
 import type { EventsService } from '../events/events.service';
 import type { LicesService } from '../lices/lices.service';
 import type { PersonsService } from '../persons/persons.service';
+import type { AssignmentBoardService } from '../referees/assignment-board.service';
+import type { QualificationsService } from '../referees/qualifications.service';
 import type { AssignmentsService } from '../registrations/assignments.service';
 import type { RegistrationsService } from '../registrations/registrations.service';
 import type { VenuesService } from '../venues/venues.service';
@@ -61,13 +64,15 @@ type RowActionKind =
   | 'register'
   | 'unregister'
   | 'prepare_pool_round'
-  | 'draw_pool_round';
+  | 'draw_pool_round'
+  | 'update_referees'
+  | 'set_pool_crew';
 
 /**
  * The owners a row action is checked against and applied through; each asks its own role bar, but
- * the persons', the two of the Registrations (`assignments` takes one out) and the pool rounds'
- * (`boutWrites`): their bar is the draft's own, org admin (`assertDraftAccess`). The Event's own
- * service owns its Tournaments.
+ * the persons', the two of the Registrations (`assignments` takes one out), the pool rounds'
+ * (`boutWrites`), the referee board's and the roles of `qualifications`: their bar is the draft's own,
+ * org admin (`assertDraftAccess`). The Event's own service owns its Tournaments.
  */
 export interface RowOwners {
   lices: LicesService;
@@ -77,6 +82,10 @@ export interface RowOwners {
   registrations: RegistrationsService;
   assignments: AssignmentsService;
   boutWrites: BoutWritesService;
+  /** The referee list: who is on it, their roles, their days. */
+  qualifications: QualificationsService;
+  /** The referee board: the one checker, and the referees of a Pool. */
+  refereeBoard: AssignmentBoardService;
 }
 
 /**

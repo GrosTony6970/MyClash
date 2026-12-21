@@ -4,7 +4,8 @@ import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 /**
  * A draft's type: the form's five, and Claude's own (the Event, slice S3; its pistes and venues,
  * slice S4; a Tournament's settings, delete and status, slice S5; people and their Registrations,
- * slice S6; a later pool round, slice S7), which only the history shows: the form never offers them.
+ * slice S6; a later pool round, slice S7; the referee list and the referees of a Pool, slice S8), which
+ * only the history shows: the form never offers them.
  */
 export type DraftType =
   | 'tournament_config'
@@ -25,7 +26,9 @@ export type DraftType =
   | 'registrations_add'
   | 'registrations_remove'
   | 'pool_round_prepare'
-  | 'pool_round_draw';
+  | 'pool_round_draw'
+  | 'referee_roster'
+  | 'pool_crew';
 
 /**
  * A draft as the assistant answers it (`mapDraft`, organizer-ai-assistant.service.ts): the

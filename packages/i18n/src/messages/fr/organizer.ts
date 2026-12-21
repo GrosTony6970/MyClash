@@ -2183,6 +2183,8 @@ export const organizer = {
       registrations_remove: "Désinscriptions d'un tournoi",
       pool_round_prepare: "Préparation d'un tour de poules",
       pool_round_draw: "Tirage d'un tour de poules",
+      referee_roster: 'Liste des arbitres',
+      pool_crew: "Arbitres d'une poule",
     },
     readable: {
       none: 'Ce brouillon ne contient aucune action.',

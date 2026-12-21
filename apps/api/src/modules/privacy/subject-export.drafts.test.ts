@@ -95,22 +95,26 @@ describe('the export of the organiser who wrote the draft', () => {
     people_notes: ['Léa is left-handed'],
   });
 
-  it.each(['people_add', 'registrations_add', 'registrations_remove', 'pool_round_draw'])(
-    'a %s draft keeps its type, dates and outcome, and loses its people',
-    async (type) => {
-      const files = await bundle(null, [row(type)], []);
-      expect(files.get('ai.csv')?.rows).toEqual([
-        {
-          _table: DRAFTS,
-          id: `d-${type}`,
-          event_id: 'e-1',
-          draft_type: type,
-          status: 'ready',
-          created_at: '2026-12-20T09:00:00Z',
-        },
-      ]);
-    },
-  );
+  it.each([
+    'people_add',
+    'registrations_add',
+    'registrations_remove',
+    'pool_round_draw',
+    'referee_roster',
+    'pool_crew',
+  ])('a %s draft keeps its type, dates and outcome, and loses its people', async (type) => {
+    const files = await bundle(null, [row(type)], []);
+    expect(files.get('ai.csv')?.rows).toEqual([
+      {
+        _table: DRAFTS,
+        id: `d-${type}`,
+        event_id: 'e-1',
+        draft_type: type,
+        status: 'ready',
+        created_at: '2026-12-20T09:00:00Z',
+      },
+    ]);
+  });
 
   it('a draft that names nobody stays whole, and so does a row of another table', () => {
     expect(scrubExported(DRAFTS, [row('pool_plan')])).toEqual([row('pool_plan')]);

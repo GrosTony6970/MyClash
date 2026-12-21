@@ -25,7 +25,8 @@ import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
     EventsModule,
     PhasesModule,
     MatchPlacementModule,
-    // assign_referee asks the referee checker (ADR-016); PhasesModule does not re-export it.
+    // assign_referee asks the referee checker (ADR-016), and Claude's referee drafts (S8) apply through
+    // the owners of the referee list and of the board; PhasesModule does not re-export it.
     RefereesModule,
     // generate_pools writes through the one caller of the Pool writers, which re-checks the out
     // entrants after the write (ruling 1375).

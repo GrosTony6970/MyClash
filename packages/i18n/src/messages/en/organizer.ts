@@ -2190,6 +2190,8 @@ export const organizer = {
       registrations_remove: 'Registrations removed',
       pool_round_prepare: 'Pool round prepared',
       pool_round_draw: 'Pool round drawn',
+      referee_roster: 'Referee list',
+      pool_crew: 'Referees of a Pool',
     },
     readable: {
       none: 'This draft holds no action.',
