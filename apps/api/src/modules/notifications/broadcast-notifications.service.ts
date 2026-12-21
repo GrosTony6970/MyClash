@@ -4,6 +4,7 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { inListChunks } from '../../common/postgrest-in-list';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import {
   profileRecipients,
   type BroadcastRecipient,
@@ -434,72 +435,63 @@ export class BroadcastNotificationsService {
       const phaseIds = ((phases ?? []) as Array<{ id: string }>).map((row) => row.id);
       if (phaseIds.length === 0) return [];
 
-      const [{ data: pools, error: poolsError }, { data: matches, error: matchesError }] =
-        await Promise.all([
-          this.supabase.service.from('pools').select('id').in('phase_id', phaseIds),
-          this.supabase.service.from('matches').select('id').in('phase_id', phaseIds),
-        ]);
-      if (poolsError) throw databaseFailed('the read of pools', poolsError);
-      if (matchesError) throw databaseFailed('the read of matches', matchesError);
-      const poolIds = new Set(((pools ?? []) as Array<{ id: string }>).map((row) => row.id));
-      const matchIds = new Set(((matches ?? []) as Array<{ id: string }>).map((row) => row.id));
-
-      const { data: assignments, error } = await this.supabase.service
-        .from('referee_assignments')
-        .select('person_id, pool_id, match_id')
-        .eq('event_id', eventId);
-      if (error) throw databaseFailed('the read of referee_assignments', error);
-      const personIds = Array.from(
-        new Set(
-          (
-            (assignments ?? []) as Array<{
-              person_id: string | null;
-              pool_id: string | null;
-              match_id: string | null;
-            }>
-          )
-            .filter(
-              (row) =>
-                (row.pool_id && poolIds.has(row.pool_id)) ||
-                (row.match_id && matchIds.has(row.match_id)),
-            )
-            .map((row) => row.person_id)
-            .filter((id): id is string => Boolean(id)),
+      const [{ data: pools, error: poolsError }, matches] = await Promise.all([
+        this.supabase.service.from('pools').select('id').in('phase_id', phaseIds),
+        readEveryRowOfListOrFault<{ id: string }>('the read of matches', phaseIds, (ids) =>
+          this.supabase.service.from('matches').select('id').in('phase_id', ids),
         ),
+      ]);
+      if (poolsError) throw databaseFailed('the read of pools', poolsError);
+      const poolIds = new Set(((pools ?? []) as Array<{ id: string }>).map((row) => row.id));
+      const matchIds = new Set(matches.map((row) => row.id));
+
+      const duties = await this.refereeDuties(eventId);
+      const ofTournament = duties.filter(
+        (row) =>
+          (row.pool_id && poolIds.has(row.pool_id)) || (row.match_id && matchIds.has(row.match_id)),
       );
+      const personIds = [...new Set(ofTournament.map((row) => row.person_id))];
       if (personIds.length === 0) return [];
       return this.resolveRefereeRecipients(eventId, personIds);
     }
 
-    const [{ data: qualifications, error: qualificationError }, { data: assignments, error }] =
-      await Promise.all([
-        this.supabase.service
-          .from('referee_qualifications')
-          .select('person_id')
-          .eq('event_id', eventId)
-          .eq('active', true),
-        this.supabase.service
-          .from('referee_assignments')
-          .select('person_id')
-          .eq('event_id', eventId),
-      ]);
-    if (qualificationError) {
-      throw databaseFailed('the read of referee_qualifications', qualificationError);
-    }
-    if (error) throw databaseFailed('the read of referee_assignments', error);
-
-    const personIds = Array.from(
-      new Set(
-        [
-          ...((qualifications ?? []) as Array<{ person_id: string | null }>),
-          ...((assignments ?? []) as Array<{ person_id: string | null }>),
-        ]
-          .map((row) => row.person_id)
-          .filter((id): id is string => Boolean(id)),
-      ),
-    );
+    const personIds = await this.refereesOfEvent(eventId);
     if (personIds.length === 0) return [];
     return this.resolveRefereeRecipients(eventId, personIds);
+  }
+
+  /**
+   * The people on the Event's referee list, and those with a duty. Not whoever has a role: a role
+   * stays with somebody who was taken off the list, and they were still written to.
+   */
+  private async refereesOfEvent(eventId: string): Promise<string[]> {
+    const [listed, duties] = await Promise.all([
+      this.supabase.service
+        .from('event_referees')
+        .select('person_id')
+        .eq('event_id', eventId)
+        .order('created_at')
+        .order('person_id'),
+      // Every page: past the 1000-row cut, a referee with a duty would not be told.
+      this.refereeDuties(eventId),
+    ]);
+    if (listed.error) throw databaseFailed('the read of event_referees', listed.error);
+    const rows = [...((listed.data ?? []) as Array<{ person_id: string }>), ...duties];
+    return [...new Set(rows.map((row) => row.person_id))];
+  }
+
+  private refereeDuties(eventId: string) {
+    return readEveryRowOfListOrFault<{
+      id: string;
+      person_id: string;
+      pool_id: string | null;
+      match_id: string | null;
+    }>('the read of referee_assignments', [eventId], (events) =>
+      this.supabase.service
+        .from('referee_assignments')
+        .select('id, person_id, pool_id, match_id')
+        .in('event_id', events),
+    );
   }
 
   /** The referees behind a list of profile ids: see `broadcast-profile-recipients.ts`. */

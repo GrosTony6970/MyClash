@@ -50,13 +50,17 @@ const PROFILES = [
   { id: ZOE, claimed_by_user_id: 'u-zoe' },
   { id: TOM, claimed_by_user_id: null },
 ];
-const qualified = (...profiles: string[]) =>
-  profiles.map((profile) => ({ event_id: OPEN, person_id: profile, active: true }));
+const listed = (...profiles: string[]) =>
+  profiles.map((profile, n) => ({
+    event_id: OPEN,
+    person_id: profile,
+    created_at: `2026-01-0${n + 1}`,
+  }));
 
 function tables(referees: string[], over: Record<string, TableSeed> = {}) {
   return {
     events: { rows: [{ id: OPEN, organization_id: 'o-lyon', slug: 'open', name: 'Open' }] },
-    referee_qualifications: { rows: qualified(...referees) },
+    event_referees: { rows: listed(...referees) },
     referee_assignments: { rows: [] },
     persons: { rows: [ZOE_ROW, PAUL_ELSEWHERE] },
     global_persons: { rows: PROFILES },
@@ -242,6 +246,48 @@ describe('a broadcast to the referees of an Event (ruling 216)', () => {
     ]);
   });
 
+  it('reaches the people on the list and those with a duty, not one who was taken off', async () => {
+    // Tom left the list and keeps his role; Zoé left it too, and still has a duty.
+    const { db, sent } = await briefing(
+      tables([PAUL], {
+        referee_qualifications: {
+          rows: [{ event_id: OPEN, person_id: TOM, role: 'table', active: true }],
+        },
+        referee_assignments: {
+          rows: [
+            { id: 'd-1', event_id: OPEN, person_id: ZOE, pool_id: 'pool-a', match_id: null },
+            { id: 'd-2', event_id: OPEN, person_id: PAUL, pool_id: 'pool-b', match_id: null },
+            { id: 'd-3', event_id: 'e-other', person_id: TOM, pool_id: 'pool-c', match_id: null },
+          ],
+        },
+      }),
+    );
+    await sent;
+    expect(saved(db).map((row) => row['user_id'])).toEqual(['u-zoe', 'u-paul']);
+    expect(queriedTables(db.from)).not.toContain('referee_qualifications');
+    expect(selectsFor(db.from, 'event_referees')).toEqual(['person_id']);
+    expect(filtersFor(db.from, 'event_referees', 'eq')).toEqual([['event_id', OPEN]]);
+    expect(new Set(selectsFor(db.from, 'referee_assignments'))).toEqual(
+      new Set(['id, person_id, pool_id, match_id']),
+    );
+    expect(filtersFor(db.from, 'referee_assignments', 'in')).toContainEqual(['event_id', [OPEN]]);
+  });
+
+  it.each([1, 7])('reads the duties page after page (pages of %i)', async (maxRows) => {
+    const duties = [TOM, TOM, PAUL].map((person, n) => ({
+      id: `d-${n}`,
+      event_id: OPEN,
+      person_id: person,
+      pool_id: 'pool-a',
+      match_id: null,
+    }));
+    const { db, sent } = await briefing(
+      tables([ZOE], { referee_assignments: { rows: duties, maxRows } }),
+    );
+    await sent;
+    expect(saved(db).map((row) => row['user_id'])).toEqual(['u-zoe', 'u-paul']);
+  });
+
   it('reaches the referees of one Tournament the same way', async () => {
     const { db, sent } = await briefing(
       tables([], {
@@ -251,8 +297,8 @@ describe('a broadcast to the referees of an Event (ruling 216)', () => {
         matches: { rows: [] },
         referee_assignments: {
           rows: [
-            { event_id: OPEN, person_id: PAUL, pool_id: 'pool-a', match_id: null },
-            { event_id: OPEN, person_id: ZOE, pool_id: 'pool-other', match_id: null },
+            { id: 'd-1', event_id: OPEN, person_id: PAUL, pool_id: 'pool-a', match_id: null },
+            { id: 'd-2', event_id: OPEN, person_id: ZOE, pool_id: 'pool-other', match_id: null },
           ],
         },
       }),

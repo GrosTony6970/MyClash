@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { mockSupabase } from '../../common/testing/supabase-chain';
 import { BroadcastNotificationsService } from './broadcast-notifications.service';
 
 function makeChain(result: unknown) {
@@ -202,7 +203,19 @@ describe('BroadcastNotificationsService', () => {
   });
 
   it('resolves tournament-scoped fighters and referees without notifying unrelated event people', async () => {
+    // Read page after page, so answered by the page: a canned answer would never end.
+    const paged = mockSupabase({
+      matches: { rows: [{ id: 'match-1', phase_id: 'phase-1' }] },
+      referee_assignments: {
+        rows: [
+          { id: 'd-1', event_id: 'event-1', person_id: 'gp-2', pool_id: 'pool-1', match_id: null },
+          { id: 'd-2', event_id: 'event-1', person_id: 'gp-1', pool_id: 'pool-1', match_id: null },
+          { id: 'd-3', event_id: 'event-1', person_id: 'gp-x', pool_id: 'pool-9', match_id: null },
+        ],
+      },
+    });
     const from = vi.fn((table: string) => {
+      if (table === 'matches' || table === 'referee_assignments') return paged.from(table);
       const results: Record<string, unknown> = {
         events: { data: { id: 'event-1', organization_id: 'org-1', slug: 'fal' }, error: null },
         tournaments: { data: [{ id: 'tournament-1' }], error: null },
@@ -210,17 +223,8 @@ describe('BroadcastNotificationsService', () => {
           data: [{ person_id: 'fighter-1' }, { person_id: 'fighter-2' }],
           error: null,
         },
-        referee_assignments: {
-          data: [
-            { user_id: 'user-2', pool_id: 'pool-1', match_id: null },
-            { user_id: 'user-1', pool_id: 'pool-1', match_id: null },
-            { user_id: 'user-other', pool_id: 'pool-other', match_id: null },
-          ],
-          error: null,
-        },
         phases: { data: [{ id: 'phase-1' }], error: null },
         pools: { data: [{ id: 'pool-1' }], error: null },
-        matches: { data: [{ id: 'match-1' }], error: null },
         persons: {
           data: [
             { id: 'fighter-1', claimed_by_user_id: 'user-1', email: 'fighter@example.com' },
