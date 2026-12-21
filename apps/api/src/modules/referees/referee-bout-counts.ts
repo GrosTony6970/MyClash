@@ -24,7 +24,10 @@ export interface BoutCount {
   matchCount: number;
 }
 
-/** By referee (`global_persons.id`), the Tournaments in the order of their names. A failed read throws: a short count reads as a true one. */
+/**
+ * By referee (`global_persons.id`), the Tournaments in the order of their names. A failed read throws:
+ * a short count reads as a true one.
+ */
 export async function boutCountsByReferee(
   db: Pick<SupabaseClient, 'from'>,
   eventId: string,

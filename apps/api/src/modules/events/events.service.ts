@@ -2650,19 +2650,25 @@ export class EventsService {
    * The status filter mirrors the public pool footer: a declined or cancelled
    * row is not cover. Lice-scoped rows are excluded — they staff a piste for a
    * span of time, not a specific pool, so they cannot answer "is this pool
-   * refereed".
+   * refereed". Read page by page: a Pool held bout by bout has a row per bout and role, and past the
+   * 1000-row cut a staffed Pool would read as one with no referee.
    */
-  private async getLiveRefereeAssignmentScopes(eventId: string) {
-    const { data, error } = await this.supabase.service
-      .from('referee_assignments')
-      .select('pool_id, match_id')
-      .eq('event_id', eventId)
-      .in('scope_type', ['pool', 'match'])
-      .in('status', ['assigned', 'confirmed', 'pending']);
-    if (error) throw databaseFailed('the read of referee_assignments', error);
-    return (data ?? []) as Array<{ pool_id: string | null; match_id: string | null }>;
+  private getLiveRefereeAssignmentScopes(eventId: string) {
+    return readEveryRowOfListOrFault<{
+      id: string;
+      pool_id: string | null;
+      match_id: string | null;
+    }>('the read of referee_assignments', ['pool', 'match'], (scopes) =>
+      this.supabase.service
+        .from('referee_assignments')
+        .select('id, pool_id, match_id')
+        .eq('event_id', eventId)
+        .in('scope_type', scopes)
+        .in('status', ['assigned', 'confirmed', 'pending']),
+    );
   }
 
+  /** How many people hold a duty in each Tournament. The bouts and the duties are read page by page. */
   private async countTournamentRefereeAssignments(eventId: string, tournamentIds: string[]) {
     const counts = new Map<string, number>();
     for (const id of tournamentIds) counts.set(id, 0);
@@ -2691,30 +2697,32 @@ export class EventsService {
       if (tournamentId) poolToTournament.set(pool.id, tournamentId);
     }
 
-    const { data: matches, error: matchesError } = await this.supabase.service
-      .from('matches')
-      .select('id, phase_id')
-      .in('phase_id', phaseIds);
-    if (matchesError) throw databaseFailed('the read of matches', matchesError);
+    const matches = await readEveryRowOfListOrFault<{ id: string; phase_id: string }>(
+      'the read of matches',
+      phaseIds,
+      (ids) => this.supabase.service.from('matches').select('id, phase_id').in('phase_id', ids),
+    );
 
     const matchToTournament = new Map<string, string>();
-    for (const match of (matches ?? []) as Array<{ id: string; phase_id: string }>) {
+    for (const match of matches) {
       const tournamentId = phaseToTournament.get(match.phase_id);
       if (tournamentId) matchToTournament.set(match.id, tournamentId);
     }
 
-    const { data: assignments, error: assignmentsError } = await this.supabase.service
-      .from('referee_assignments')
-      .select('person_id, pool_id, match_id')
-      .eq('event_id', eventId);
-    if (assignmentsError) throw databaseFailed('the read of referee_assignments', assignmentsError);
-
-    const personsByTournament = new Map<string, Set<string>>();
-    for (const assignment of (assignments ?? []) as Array<{
+    const assignments = await readEveryRowOfListOrFault<{
+      id: string;
       person_id: string;
       pool_id: string | null;
       match_id: string | null;
-    }>) {
+    }>('the read of referee_assignments', [eventId], (ids) =>
+      this.supabase.service
+        .from('referee_assignments')
+        .select('id, person_id, pool_id, match_id')
+        .in('event_id', ids),
+    );
+
+    const personsByTournament = new Map<string, Set<string>>();
+    for (const assignment of assignments) {
       const tournamentId =
         (assignment.pool_id ? poolToTournament.get(assignment.pool_id) : undefined) ??
         (assignment.match_id ? matchToTournament.get(assignment.match_id) : undefined);

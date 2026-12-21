@@ -13,7 +13,7 @@ import { photoToken } from '../photos/photo-token';
 import { createRulesetRegistry } from '../rulesets/ruleset-registry';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { readWorkshopTotals } from './workshop-totals';
-import { selectsFor, supabaseFrom } from '../../common/testing/supabase-chain';
+import { selectsFor, supabaseFrom, type SupabaseRow } from '../../common/testing/supabase-chain';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 
@@ -3473,6 +3473,9 @@ describe('EventsService', () => {
     function dispatchByTable(tables: Record<string, unknown>) {
       return (table: string): unknown => {
         if (!(table in tables)) throw new Error(`unexpected table in readiness read: ${table}`);
+        // Read page by page: the double must answer the page after the last one.
+        if (table === 'referee_assignments')
+          return supabaseFrom({ [table]: { rows: tables[table] as SupabaseRow[] } })(table);
         return makeFullChain({ data: tables[table], error: null });
       };
     }
@@ -3511,7 +3514,16 @@ describe('EventsService', () => {
         matches: [
           { id: 'm1', pool_id: 'pool1', lice_id: 'l1', scheduled_at: '2026-08-01T09:00:00Z' },
         ],
-        referee_assignments: [{ pool_id: 'pool1', match_id: null }],
+        referee_assignments: [
+          {
+            id: 'd1',
+            event_id: 'event-1',
+            scope_type: 'pool',
+            status: 'assigned',
+            pool_id: 'pool1',
+            match_id: null,
+          },
+        ],
         ...overrides,
       };
     }
