@@ -12,6 +12,7 @@ import {
   POOL_A,
   refusal,
   ROWS,
+  staffing,
   SWISS,
   unit,
   world,
@@ -52,6 +53,30 @@ async function assignedThenJudged(personId: string, assignments: Row[], poolCAt?
   const { conflicts } = await after.service.getCrewConflicts('event-1');
   return { written: written.map((r) => r.match_id), conflicts };
 }
+
+describe('the places that are empty when the referees are locked', () => {
+  const emptyOf = async (over: Parameters<typeof world>[0]) =>
+    (await world({ candidates, ...over }).service.checkEvent('event-1')).emptyPlaces;
+  const slotConfigByTournament = staffing(['director'], ['table']);
+
+  it('are those with nobody, and those with nobody on some bouts that wait', async () => {
+    // Pool A: nobody directs, and Zoé has one bout of the table. Pool C: Ben has the table.
+    const pools = [POOL_A(), round()[1]!];
+    const assignments = [row('zoe', { match: 'm-1' }), row('ben', { pool: 'pool-c' })];
+    expect(await emptyOf({ pools, slotConfigByTournament, assignments })).toBe(3);
+    // A bout under way: the others still need somebody.
+    const started = [POOL_A(['running']), round()[1]!];
+    expect(await emptyOf({ pools: started, slotConfigByTournament, assignments })).toBe(3);
+  });
+
+  it('are none on what has started whole, nor on what is voided', async () => {
+    const pools = [
+      POOL_A(['completed', 'running', 'completed', 'completed']),
+      SWISS(['voided', 'voided']),
+    ];
+    expect(await emptyOf({ pools, slotConfigByTournament })).toBe(0);
+  });
+});
 
 describe('a crew on part of a Swiss round is judged on its own bouts', () => {
   it('one who fought the first bout takes the rest: nothing Impossible, what was confirmed stays so', async () => {

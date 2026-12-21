@@ -1,146 +1,30 @@
 /**
- * What a lock and an unlock would do, asked before either (ADR-019): how many duties and referees, as the
- * board counts them, and the Impossible duties a lock refuses over. Then who the lock tells: the duties
- * with a bout still to come, one by one, and how many could not be told. The rest of the lock, behind its
- * route, is `auto-assign.controller.test.ts`'s.
+ * Who the lock tells (ADR-019): the duties with a bout still to come, one by one, and how many could not be
+ * told. What it would do, asked before it, is `referee-lock.check.test.ts`'s; the rest of the lock, behind
+ * its route, `auto-assign.controller.test.ts`'s.
  */
 import { ConflictException, Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { failCall } from '../../common/testing/failing-call';
-import {
-  filtersFor,
-  mockSupabase,
-  selectsFor,
-  type SupabaseRow,
-  writesTo,
-} from '../../common/testing/supabase-chain';
+import { type SupabaseRow, writesTo } from '../../common/testing/supabase-chain';
 import { bout, POOL_A, refusal, unit, world } from './assignment-board.crew-writes.fixtures';
-import type { RefereeConflictEntry } from './assignment-board.service';
-import type { DutyMessage } from './duty-units';
+import {
+  conflict,
+  duty,
+  LAST_BOUT,
+  makeService,
+  OVER,
+  ROWS,
+  UNDER_WAY,
+} from './referee-lock.fixtures';
 import { RefereeLockService } from './referee-lock.service';
-import type { DutyStanding } from './unit-places';
-
-const duty = (id: string, person: string, on: { pool?: string; match?: object }, over = {}) => ({
-  id,
-  event_id: 'event-1',
-  person_id: person,
-  role: 'table',
-  scope_type: on.pool ? 'pool' : 'match',
-  pool_id: on.pool ?? null,
-  match_id: on.match ? `m-${id}` : null,
-  matches: on.match ?? null,
-  status: 'assigned',
-  ...over,
-});
-const inPool = (pool: string, status = 'scheduled') => ({
-  match: { pool_id: pool, swiss_round_id: null, lice_id: null, status },
-});
-const conflict = (level: 'impossible' | 'discouraged', personId: string) =>
-  ({
-    assignmentId: `${personId}-row`,
-    personId,
-    unitId: 'pool-1',
-    role: 'table',
-    level,
-    reasons: [{ code: 'fights_overlap', level, against: { id: 'm-9' } }],
-  }) as RefereeConflictEntry;
-
-function makeService(
-  rows: SupabaseRow[],
-  conflicts: RefereeConflictEntry[] = [],
-  standing: Record<string, DutyStanding> = {},
-) {
-  const supabase = mockSupabase({ referee_assignments: { rows, maxRows: 1000 } });
-  const checkEvent = vi
-    .fn()
-    .mockResolvedValue({ conflicts, units: [], standing: new Map(Object.entries(standing)) });
-  const own = vi.fn(async (_id: string) => undefined);
-  const followers = vi.fn(async (_id: string) => undefined);
-  const message = vi.fn(async (_id: string, _what: { about: DutyMessage }) => undefined);
-  const service = new RefereeLockService(
-    supabase as never,
-    { scheduleRefereeAssignmentStarting: own } as never,
-    { scheduleRefereeStarting: followers } as never,
-    { assignmentChanged: message } as never,
-    { checkEvent } as never,
-  );
-  return { service, supabase, own, followers, message };
-}
-
-const OVER: DutyStanding = { progress: 'over', toCome: false };
-/** Its last bout runs: nothing of it is still to come. */
-const LAST_BOUT: DutyStanding = { progress: 'started', toCome: false };
-const UNDER_WAY: DutyStanding = { progress: 'started', toCome: true };
-
-const ROWS = [
-  duty('a', 'paul', { pool: 'pool-1' }),
-  // Marc refereed Pool 2 bout by bout: one duty.
-  duty('b', 'marc', inPool('pool-2')),
-  duty('c', 'marc', inPool('pool-2')),
-  duty('d', 'paul', inPool('pool-2'), { role: 'director' }),
-  // On a voided bout: no duty.
-  duty('e', 'lea', inPool('pool-2', 'voided')),
-  duty('told', 'zoe', { pool: 'pool-3' }, { status: 'confirmed' }),
-  duty('far', 'zoe', { pool: 'pool-9' }, { event_id: 'event-2' }),
-];
 
 let warn: MockInstance<Logger['warn']>;
 beforeEach(() => {
   warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 });
 afterEach(() => warn.mockRestore());
-
-describe('what a lock would do', () => {
-  it('counts the assigned duties and their referees, and lists the Impossible ones by key', async () => {
-    const { service, supabase } = makeService(
-      ROWS,
-      [
-        conflict('impossible', 'marc'),
-        conflict('discouraged', 'paul'),
-        conflict('impossible', 'lea'),
-      ],
-      { 'lea-row': OVER },
-    );
-    await expect(service.checkLock('event-1')).resolves.toEqual({
-      duties: 3,
-      referees: 2,
-      impossible: [
-        {
-          ...conflict('impossible', 'marc'),
-          key: 'pool-1|marc|table|fights_overlap:m-9',
-          progress: 'waiting',
-          toCome: true,
-        },
-        {
-          ...conflict('impossible', 'lea'),
-          key: 'pool-1|lea|table|fights_overlap:m-9',
-          progress: 'over',
-          toCome: false,
-        },
-      ],
-    });
-    expect(supabase.writes).toEqual([]);
-    // Every page asks the same.
-    const asked = (method: 'eq' | 'in') =>
-      new Set(
-        filtersFor(supabase.from, 'referee_assignments', method).map((f) => JSON.stringify(f)),
-      );
-    expect(new Set(selectsFor(supabase.from, 'referee_assignments'))).toEqual(
-      new Set([
-        'id, person_id, role, pool_id, match_id, matches ( pool_id, swiss_round_id, lice_id, status )',
-      ]),
-    );
-    expect(asked('eq')).toEqual(new Set(['["event_id","event-1"]']));
-    expect(asked('in')).toEqual(new Set(['["status",["assigned"]]']));
-  });
-});
-
-it('an unlock would reopen the confirmed duties, and asks the checker nothing', async () => {
-  const { service, supabase } = makeService(ROWS);
-  await expect(service.checkUnlock('event-1')).resolves.toEqual({ duties: 1, referees: 1 });
-  expect(supabase.writes).toEqual([]);
-});
 
 describe('whom the lock tells', () => {
   it('a duty with no bout still to come is locked, and its referee is not told', async () => {
@@ -227,6 +111,21 @@ describe('whom the lock tells', () => {
       notificationsScheduled: 3,
       notTold: 2,
     });
+  });
+
+  it('a lock another one overtook tells nobody: the other one did', async () => {
+    const { service, supabase, own, followers, message } = makeService(ROWS);
+    failCall(supabase.from, {
+      table: 'referee_assignments',
+      verb: 'update',
+      answer: { data: null, error: null, count: 0 },
+    });
+    await expect(service.lock('event-1', [])).resolves.toEqual({
+      confirmed: 0,
+      notificationsScheduled: 0,
+      notTold: 0,
+    });
+    for (const send of [own, followers, message]) expect(send).not.toHaveBeenCalled();
   });
 
   it('an unreadable list locks nothing', async () => {

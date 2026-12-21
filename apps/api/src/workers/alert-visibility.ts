@@ -66,12 +66,20 @@ const boutIsPublic: Check = async (supabase, id) => {
   return tournamentRings(tournamentOf(await readRow(supabase, read, id)));
 };
 
-const dutyIsPublic: Check = async (supabase, id) => {
-  const select = `events(status), pools(phases(${TOURNAMENT})), matches(phases(${TOURNAMENT}))`;
-  const duty = await readRow(supabase, ['referee_assignments', select, 'alert referee duty'], id);
-  // A Pool's or a bout's duty is public only in a public Tournament; a piste's has none.
+/**
+ * Whether a referee duty is public, so that its referee is told of it: a Pool's or a bout's in a public
+ * Tournament, a piste's in a public Event. The row as `dutyIsPublic` reads it, or with more columns.
+ */
+export const dutyRings = (duty: Row): boolean => {
   const tournament = tournamentOf(one(duty?.['pools'])) ?? tournamentOf(one(duty?.['matches']));
   return tournament ? tournamentRings(tournament) : eventRings(one(duty?.['events']));
+};
+
+const dutyIsPublic: Check = async (supabase, id) => {
+  const select = `events(status), pools(phases(${TOURNAMENT})), matches(phases(${TOURNAMENT}))`;
+  return dutyRings(
+    await readRow(supabase, ['referee_assignments', select, 'alert referee duty'], id),
+  );
 };
 
 const workshopIsPublic: Check = async (supabase, id) => {

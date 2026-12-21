@@ -261,6 +261,16 @@ function emptyBoutsOf(
   return crewBouts(unit, new Set()).free.filter((id) => !held.has(id));
 }
 
+/** How many places of the unit still need somebody: nobody is there, or nobody on a bout that waits. */
+export const emptyPlacesOf = (
+  unit: Unit,
+  slots: readonly { index: number; allowedSkillIds: readonly string[] }[],
+  duties: readonly DutyRow[],
+): number =>
+  [...placesOf(unit, slots, duties).values()].filter(
+    (place) => place.length === 0 || emptyBoutsOf(unit, place).length > 0,
+  ).length;
+
 /**
  * The bouts an Assign may fill beside whoever is there: Marc holds seven of ten, the three others are
  * empty. Then Assign asks which bouts (ruling 1072). None when the place is empty or complete, when

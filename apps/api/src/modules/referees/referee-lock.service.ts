@@ -16,9 +16,11 @@
  * made again is, the same person taken off and put back too. Its alert knows what it rang for
  * (`duty-alert-rings.ts`).
  */
+import { createHash } from 'node:crypto';
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { logReason } from '../../common/log-reason';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
+import { dutyRings } from '../../workers/alert-visibility';
 import { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
 import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
@@ -34,6 +36,35 @@ import type { DutyStanding } from './unit-places';
 export type ImpossibleDuty = RefereeConflictEntry & { key: string } & DutyStanding;
 
 type DutyRow = DutyOfUnit & Record<string, unknown>;
+
+/** Why a lock would tell somebody nothing: every duty of theirs is so. */
+export type NotTold = 'no_account' | 'not_public' | 'nothing_to_come';
+
+/** One duty they are told of is enough; else one still to come says why better than one that is over. */
+const TOLD_FIRST = [true, 'no_account', 'not_public', 'nothing_to_come'] as const;
+
+/** Somebody the lock is about: whether it tells them of one duty at least, or why of none. */
+export interface LockedReferee {
+  personId: string;
+  told: true | NotTold;
+}
+
+/** What a lock would do, asked before it. */
+export interface LockCheck extends DutyCount {
+  /** The Impossible duties it refuses over. */
+  impossible: ImpossibleDuty[];
+  /** Everybody with a duty it would lock. */
+  people: LockedReferee[];
+  /**
+   * The duties of somebody with an account, still to come, in a Tournament that is not public: they are told
+   * when it is published (`lockedDutiesPublished`, ruling 186).
+   */
+  dutiesNotPublic: number;
+  /** The places that would stay without a referee. */
+  emptyPlaces: number;
+  /** Names the duties counted here, by the live rows that hold them. */
+  dutiesKey: string;
+}
 
 /** Duties and people, as they are counted on the board: a crew of nine rows is one duty. */
 export interface DutyCount {
@@ -54,6 +85,21 @@ function lockDutyKey(entry: RefereeConflictEntry): string {
   return [entry.unitId, entry.personId, entry.role, ...reasons].join('|');
 }
 
+/** The rows as duties, those left on a voided bout alone in none. */
+const liveDuties = (rows: readonly DutyRow[]): DutyGroup<DutyRow>[] =>
+  groupDuties(rows).filter(({ live }) => live.length > 0);
+
+const countOf = (duties: readonly DutyGroup<DutyRow>[]): DutyCount => ({
+  duties: duties.length,
+  referees: new Set(duties.map(({ lead }) => lead.person_id)).size,
+});
+
+/** The rows are read by id: the same ones make the same key. */
+const keyOfRows = (rows: readonly DutyRow[]): string =>
+  createHash('sha256')
+    .update(rows.map((row) => row.id).join(' '))
+    .digest('hex');
+
 @Injectable()
 export class RefereeLockService {
   private readonly logger = new Logger(RefereeLockService.name);
@@ -66,23 +112,48 @@ export class RefereeLockService {
     private readonly board: AssignmentBoardService,
   ) {}
 
-  /** What a lock would lock, and every Impossible duty: a lock refuses over those still to come. */
-  async checkLock(eventId: string): Promise<DutyCount & { impossible: ImpossibleDuty[] }> {
+  /**
+   * What a lock would lock, over which Impossible duties it refuses, and whom it would tell. Somebody it
+   * would tell may get no message all the same: one told of the same duty already gets no second one.
+   */
+  async checkLock(eventId: string): Promise<LockCheck> {
+    const { impossible, standingOf, emptyPlaces } = await this.checkEvent(eventId);
+    const duties = liveDuties(await this.rowsToTell(eventId));
+    const accounts = await this.accountsOf(duties.map(({ lead }) => lead.person_id!));
+    const toldOf = ({ lead }: DutyGroup<DutyRow>): true | NotTold => {
+      if (!accounts.has(lead.person_id!)) return 'no_account';
+      if (!standingOf(lead.id).toCome) return 'nothing_to_come';
+      return dutyRings(lead) || 'not_public';
+    };
+    const byPerson = new Map<string, Set<true | NotTold>>();
+    for (const duty of duties) {
+      const personId = duty.lead.person_id!;
+      byPerson.set(personId, (byPerson.get(personId) ?? new Set()).add(toldOf(duty)));
+    }
     return {
-      ...(await this.count(eventId, 'assigned')),
-      impossible: (await this.checkEvent(eventId)).impossible,
+      ...countOf(duties),
+      impossible,
+      people: [...byPerson].map(([personId, all]) => ({
+        personId,
+        told: TOLD_FIRST.find((told) => all.has(told))!,
+      })),
+      dutiesNotPublic: duties.filter((duty) => toldOf(duty) === 'not_public').length,
+      emptyPlaces,
+      dutiesKey: keyOfRows(duties.flatMap(({ live }) => live)),
     };
   }
 
+  /** The Impossible duties a lock refuses over: those with a bout still to come. */
   private async checkEvent(eventId: string) {
-    const { conflicts, standing } = await this.board.checkEvent(eventId);
+    const { conflicts, standing, emptyPlaces } = await this.board.checkEvent(eventId);
     /** A duty the board does not show (a piste's, or one written since) waits. */
     const standingOf = (rowId: string): DutyStanding =>
       standing.get(rowId) ?? { progress: 'waiting', toCome: true };
     const impossible: ImpossibleDuty[] = conflicts
       .filter((c) => c.level === 'impossible')
-      .map((c) => ({ ...c, key: lockDutyKey(c), ...standingOf(c.assignmentId) }));
-    return { impossible, standingOf };
+      .map((c) => ({ ...c, key: lockDutyKey(c), ...standingOf(c.assignmentId) }))
+      .filter((duty) => duty.toCome);
+    return { impossible, standingOf, emptyPlaces };
   }
 
   /**
@@ -94,15 +165,15 @@ export class RefereeLockService {
    * `confirmed` counts the rows. Once they are locked nothing is an error any more: `notTold` is how
    * many duties could not be sent, and the next lock after an unlock sends those again. Rows written
    * between the read and the lock are locked and nobody is told, so they count there too, one by one:
-   * only their number is known.
+   * only their number is known. Another lock that landed between the two leaves nothing to confirm here,
+   * and it told them: `confirmed` is 0, and nobody is told twice.
    */
   async lock(
     eventId: string,
     confirmedDuties: readonly string[],
   ): Promise<{ confirmed: number; notificationsScheduled: number; notTold: number }> {
     const seen = new Set(confirmedDuties);
-    const { impossible: all, standingOf } = await this.checkEvent(eventId);
-    const impossible = all.filter((duty) => duty.toCome);
+    const { impossible, standingOf } = await this.checkEvent(eventId);
     if (impossible.some((c) => !seen.has(c.key))) {
       throw new ConflictException({
         code: 'referee_lock_impossible',
@@ -121,9 +192,8 @@ export class RefereeLockService {
     if (error) throw new Error(`Could not lock the referee assignments: ${error.message}`);
     const confirmed = count ?? 0;
 
-    const toTell = groupDuties(rows).filter(
-      ({ lead, live }) => live.length > 0 && standingOf(lead.id).toCome,
-    );
+    const toTell =
+      confirmed === 0 ? [] : liveDuties(rows).filter(({ lead }) => standingOf(lead.id).toCome);
     const told = (await Promise.all(toTell.map((duty) => this.tell(duty)))).filter(Boolean).length;
     return {
       confirmed,
@@ -154,8 +224,8 @@ export class RefereeLockService {
   }
 
   /** What an unlock would reopen. Nobody is told. */
-  checkUnlock(eventId: string): Promise<DutyCount> {
-    return this.count(eventId, 'confirmed');
+  async checkUnlock(eventId: string): Promise<DutyCount> {
+    return countOf(liveDuties(await this.rowsIn(eventId, 'confirmed')));
   }
 
   /**
@@ -173,14 +243,32 @@ export class RefereeLockService {
     return { reopened: count ?? 0 };
   }
 
-  private async count(eventId: string, status: 'assigned' | 'confirmed'): Promise<DutyCount> {
-    const duties = groupDuties(await this.rowsIn(eventId, status)).filter(
-      ({ live }) => live.length > 0,
+  /** The assigned duty rows of the Event, page after page, with what says whether each is public. */
+  private rowsToTell(eventId: string): Promise<DutyRow[]> {
+    return readEveryRowOfListOrFault<DutyRow>(
+      'the read of referee_assignments',
+      ['assigned'],
+      (statuses) =>
+        this.supabase.service
+          .from('referee_assignments')
+          // One plain string: the schema conformance scan does not read a template.
+          .select(
+            'id, person_id, role, pool_id, match_id, events(status), pools(phases(tournaments(status, events(status)))), matches(pool_id, swiss_round_id, lice_id, status, phases(tournaments(status, events(status))))',
+          )
+          .eq('event_id', eventId)
+          .in('status', statuses),
     );
-    return {
-      duties: duties.length,
-      referees: new Set(duties.map(({ lead }) => lead.person_id)).size,
-    };
+  }
+
+  /** Who of these people has an account: the lock message goes to it (ruling 201). */
+  private async accountsOf(personIds: readonly string[]): Promise<Set<string>> {
+    const rows = await readEveryRowOfListOrFault<{ id: string; claimed_by_user_id: string | null }>(
+      'the read of global_persons',
+      [...new Set(personIds)],
+      (ids) =>
+        this.supabase.service.from('global_persons').select('id, claimed_by_user_id').in('id', ids),
+    );
+    return new Set(rows.flatMap((row) => (row.claimed_by_user_id ? [row.id] : [])));
   }
 
   /** Every duty row of the Event in this status, page after page. */

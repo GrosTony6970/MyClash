@@ -26,7 +26,7 @@ import {
 import { DEFAULT_EVENT_TIMEZONE, zonedDay } from '@myclash/time';
 import type { AssignmentBoardMember } from '@myclash/types/pool-standings';
 import type { Arrival } from './clashing-duties';
-import { isPlanned, openPlaces, replacedBy } from './auto-assign-plan';
+import { hasPlaces, isPlanned, openPlaces, replacedBy } from './auto-assign-plan';
 import {
   autoAssignChanges,
   type AutoAssignChanges,
@@ -85,6 +85,7 @@ import {
   hasStarted,
   holdsWholeUnit,
   isOnVoidedBout,
+  isToCome,
   progressOf,
   type CrewBouts,
 } from './crew-bouts';
@@ -105,6 +106,7 @@ import {
   boutsOfUnit,
   boutsToFill,
   crewByBout,
+  emptyPlacesOf,
   otherPlacesOf,
   otherRolesHeld,
   placesOf,
@@ -726,13 +728,15 @@ export class AssignmentBoardService {
   /**
    * The checker's verdicts on every existing duty of the Event, with the units they sit
    * on, for a caller that answers about part of the Event (the Pools page). One checker,
-   * one answer: this is the same call the board and the banner make. `standing`: where each duty
-   * stands, by row id, for the lock.
+   * one answer: this is the same call the board and the banner make. For the lock, `standing`: where
+   * each duty stands, by row id; and `emptyPlaces`: how many places have nobody, or nobody on some of the
+   * bouts that wait. A unit whose every bout has started has none to fill.
    */
   async checkEvent(eventId: string): Promise<{
     conflicts: RefereeConflictEntry[];
     units: AssignmentBoardPool[];
     standing: ReadonlyMap<string, DutyStanding>;
+    emptyPlaces: number;
   }> {
     const context = await this.loadContext(eventId);
     return {
@@ -741,6 +745,10 @@ export class AssignmentBoardService {
       standing: new Map(
         context.pools.flatMap((unit) => [...standingByRow(unit, dutiesOn(context, unit))]),
       ),
+      emptyPlaces: context.pools
+        .filter((unit) => isToCome(unit.matches) && hasPlaces(unit))
+        .map((unit) => emptyPlacesOf(unit, slotsOf(context, unit), dutiesOn(context, unit)))
+        .reduce((sum, empty) => sum + empty, 0),
     };
   }
 

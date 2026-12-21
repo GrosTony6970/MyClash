@@ -17,13 +17,16 @@ import { isOnVoidedBout, progressOf } from './crew-bouts';
 import { unitIndex } from './event-commitments';
 import { boutsOfUnit, boutsToFill, placesOf, type DutyRow } from './unit-places';
 
-/**
- * Whether auto-assign staffs the unit: none of its bouts has started. A Pool with no bout yet waits; a
- * Swiss round or a bracket bout that is voided has nothing to referee.
- */
-export const isPlanned = (unit: Pick<AssignmentBoardPool, 'kind' | 'matches'>): boolean =>
-  progressOf(unit.matches) === 'waiting' &&
-  ((unit.kind ?? 'pool') === 'pool' || unit.matches.some((bout) => bout.status !== 'voided'));
+type Unit = Pick<AssignmentBoardPool, 'kind' | 'matches'>;
+
+/** Whether the unit has something to referee: a Swiss round or a bracket bout that is voided has not. A
+ *  Pool with no bout yet has. */
+export const hasPlaces = (unit: Unit): boolean =>
+  (unit.kind ?? 'pool') === 'pool' || unit.matches.some((bout) => bout.status !== 'voided');
+
+/** Whether auto-assign staffs the unit: none of its bouts has started. */
+export const isPlanned = (unit: Unit): boolean =>
+  progressOf(unit.matches) === 'waiting' && hasPlaces(unit);
 
 /** One place of a unit to fill, on these of its bouts; null: the whole unit. */
 export interface OpenPlace<Slot> {
