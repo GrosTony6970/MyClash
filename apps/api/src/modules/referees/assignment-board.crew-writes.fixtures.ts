@@ -61,14 +61,23 @@ export const OTHERS = [
   unit('match-semi', 'bracket', [bout('semi', '16:00', 'reg-ben', 'reg-cleo', 'completed')]),
 ];
 
-export const candidate = (personId: string) => ({
+export const skilled = (personId: string, roles: string[]) => ({
   personId,
   userId: null,
   displayName: personId,
   clubLabel: null,
-  qualifications: [{ role: 'table', rating: null }],
+  qualifications: roles.map((role) => ({ role, rating: null })),
 });
-const PLACES = [{ index: 1, displayName: null, allowedSkillIds: ['table'] }];
+export const candidate = (personId: string) => skilled(personId, ['table']);
+/** The Tournament's places on every kind of unit: each a list of the roles it accepts. */
+export const staffing = (...places: string[][]) => {
+  const slots = places.map((allowedSkillIds, at) => ({
+    index: at + 1,
+    displayName: null,
+    allowedSkillIds,
+  }));
+  return new Map([['t-1', { pool: slots, swiss: slots, bracket: slots, finals: slots }]]);
+};
 
 export const ROWS = {
   eventId: 'event-1',
@@ -91,9 +100,7 @@ export const ROWS = {
   fighterRegistrationIdsByPerson: new Map(
     ['lea', 'ben', 'cleo', 'dan', 'eve'].map((name) => [name, [`reg-${name}`]]),
   ),
-  slotConfigByTournament: new Map([
-    ['t-1', { pool: PLACES, swiss: PLACES, bracket: PLACES, finals: PLACES }],
-  ]),
+  slotConfigByTournament: staffing(['table']),
   locked: false,
 };
 
@@ -134,10 +141,13 @@ export function world({
 export const PAYLOAD = {
   p_event_id: 'event-1',
   p_role: 'table',
+  p_other_roles: [],
   p_pool_id: 'pool-a',
   p_match_ids: ['m-1', 'm-2', 'm-3', 'm-4'],
+  p_waiting_only: true,
   p_person_id: 'ref',
   p_replaced_person_ids: null,
+  p_seen_row_ids: null,
   p_conflicts: [],
 };
 

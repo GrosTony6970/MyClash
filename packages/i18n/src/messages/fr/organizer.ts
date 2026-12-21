@@ -2968,8 +2968,9 @@ export const organizer = {
     boardLocked:
       'Les affectations d’arbitres sont verrouillées. Déverrouillez-les d’abord sur la page Arbitres.',
     dutyStarted: 'Tous les matchs ont commencé ici : chacun garde son arbitre.',
+    noBout: 'Tous les matchs sont annulés ici : il n’y a rien à arbitrer.',
     poolChanged:
-      'Un match de cette poule a commencé ou a changé entre-temps. Rien n’a été enregistré : rechargez la page et réessayez.',
+      'Un match ou un arbitre a changé ici entre-temps. Rien n’a été enregistré : rechargez la page et réessayez.',
     startedKept: 'Les matchs commencés gardent leur arbitre. Affectations gardées : {count}',
     boutsHeld: '{held} matchs sur {total}',
     pickerReplaces: 'Remplace : {names}. Les matchs commencés gardent leur arbitre.',

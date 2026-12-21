@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import { BoardCandidatePicker } from './BoardCandidatePicker';
+import type { AssignPick } from './assign-referee';
 import { CandidatePicker } from './CandidatePicker';
 import { filterCandidates } from './candidate-filter';
 import type { AssignAnswer, AssignmentBoardRoleSlot, PickerCandidate } from './useAssignmentBoard';
@@ -125,6 +126,15 @@ describe('the picker search', () => {
  * board now shows the reason inside itself, and sends one assignment at a time.
  */
 const SAVED: AssignAnswer = { assigned: true, refusal: null };
+/** The first candidate, on the slot of these tests. */
+const PICK: AssignPick = {
+  poolId: 'pool-a',
+  slotIndex: 0,
+  role: 'main',
+  personId: 'gp-1',
+  confirm: false,
+  replaces: undefined,
+};
 const refused = (refusal: string): AssignAnswer => ({ assigned: false, refusal });
 
 describe('the picker of a board', () => {
@@ -133,9 +143,7 @@ describe('the picker of a board', () => {
   const onClose = vi.fn();
 
   async function open(
-    manualAssign: (
-      ...args: [string, string, string, boolean, string[] | undefined]
-    ) => Promise<AssignAnswer>,
+    manualAssign: (pick: AssignPick) => Promise<AssignAnswer>,
     busy = false,
     slot = SLOT,
     roleSlots = [slot],
@@ -178,7 +186,7 @@ describe('the picker of a board', () => {
     const assign = vi.fn(async () => refused('Géraldine fights at that time'));
     await open(assign);
     await pickFirst();
-    expect(assign).toHaveBeenCalledWith('pool-a', 'main', 'gp-1', false, undefined);
+    expect(assign).toHaveBeenCalledWith(PICK);
     expect(document.body.querySelector('[role="dialog"] [role="alert"]')?.textContent).toBe(
       'Géraldine fights at that time',
     );
@@ -267,7 +275,20 @@ describe('the picker of a board', () => {
       'Replaces: Paul Blanc. Bouts that have started keep their referee.',
     );
     await pickFirst();
-    expect(assign).toHaveBeenCalledWith('pool-a', 'main', 'gp-1', false, ['gp-9']);
+    expect(assign).toHaveBeenCalledWith({ ...PICK, replaces: ['gp-9'] });
+  });
+
+  it('a place that accepts two roles: the pick takes the one they have, and names whom it replaces', async () => {
+    const assessor = { ...GERALDINE, qualifications: [{ role: 'assessor', rating: null }] };
+    const either = {
+      ...SLOT,
+      allowedSkillIds: ['main', 'assessor'],
+      candidates: { ...SLOT.candidates, recommended: [assessor] },
+    };
+    const assign = vi.fn(async () => SAVED);
+    await open(assign, false, either);
+    await pickFirst();
+    expect(assign).toHaveBeenCalledWith({ ...PICK, role: 'assessor', replaces: [] });
   });
 
   it('says nothing on an empty place, and replaces nobody when another place has the role', async () => {
@@ -275,6 +296,6 @@ describe('the picker of a board', () => {
     await open(assign, false, SLOT, [SLOT, SLOT]);
     expect(document.body.textContent).not.toContain('Replaces');
     await pickFirst();
-    expect(assign).toHaveBeenCalledWith('pool-a', 'main', 'gp-1', false, []);
+    expect(assign).toHaveBeenCalledWith({ ...PICK, replaces: [] });
   });
 });

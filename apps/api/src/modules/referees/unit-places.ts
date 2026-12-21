@@ -8,8 +8,10 @@
  * every bout (two assessors).
  *
  * A place holds people who are never on the same bout: Paul and Marc share one place, two assessors
- * take two. The last place of a role takes whoever is left, so nobody is ever hidden. "Unassign" takes
- * off the place as it is shown, so it asks here too (`rowsOfPlace`).
+ * take two. The last place of a role takes whoever is left, so nobody is ever hidden: a place that
+ * accepts a director or an assessor shows both when no other place could. "Unassign" takes
+ * off the place as it is shown, so it asks here too (`rowsOfPlace`), and so does an Assign that
+ * replaces somebody who holds the place in another of its roles (`otherRolesHeld`).
  *
  * Pure: no I/O.
  */
@@ -29,6 +31,7 @@ export interface DutyRow {
 
 export interface PlaceHolder {
   personId: string;
+  /** In a place: the first of its roles she holds; her `rows` say the others. */
   role: string;
   /** Every row that puts her there; the first one names the duty. */
   rows: DutyRow[];
@@ -76,19 +79,40 @@ function holdersOf(unit: Unit, duties: readonly DutyRow[]): PlaceHolder[] {
       add(row, matchId);
     }
   }
-  return [...holders.values()].sort(
-    (a, b) => b.matchIds.length - a.matchIds.length || (a.personId < b.personId ? -1 : 1),
-  );
+  return [...holders.values()].sort(mostBoutsFirst);
 }
+
+const mostBoutsFirst = (a: PlaceHolder, b: PlaceHolder): number =>
+  b.matchIds.length - a.matchIds.length || (a.personId < b.personId ? -1 : 1);
 
 const sharesABout = (place: readonly PlaceHolder[], next: PlaceHolder): boolean =>
   // On a unit with no bout yet everybody is on the whole of it.
   next.matchIds.length === 0 ||
   place.some((holder) => holder.matchIds.some((id) => next.matchIds.includes(id)));
 
+/** Somebody in two roles of one place is one holder of it: her rows and her bouts together. */
+function oneByPerson(place: readonly PlaceHolder[]): PlaceHolder[] {
+  const people = new Map<string, PlaceHolder>();
+  for (const holder of place) {
+    const seen = people.get(holder.personId);
+    people.set(
+      holder.personId,
+      seen
+        ? {
+            ...seen,
+            rows: [...seen.rows, ...holder.rows],
+            matchIds: [...new Set([...seen.matchIds, ...holder.matchIds])],
+          }
+        : holder,
+    );
+  }
+  return [...people.values()].sort(mostBoutsFirst);
+}
+
 /**
  * The people of each place, by slot index: for each slot, the first role it allows that still has
- * somebody. A role no slot allows is in no place.
+ * somebody, and any other role it allows that no later slot does. A role no slot allows is in no
+ * place.
  */
 export function placesOf(
   unit: Unit,
@@ -98,17 +122,36 @@ export function placesOf(
   let left = holdersOf(unit, duties);
   return new Map(
     slots.map((slot, at) => {
-      const role = slot.allowedSkillIds.find((id) => left.some((holder) => holder.role === id));
+      const first = slot.allowedSkillIds.find((id) => left.some((holder) => holder.role === id));
       const place: PlaceHolder[] = [];
-      if (role === undefined) return [slot.index, place];
-      const isLast = !slots.slice(at + 1).some((next) => next.allowedSkillIds.includes(role));
-      for (const holder of left.filter((h) => h.role === role)) {
-        if (isLast || place.length === 0 || !sharesABout(place, holder)) place.push(holder);
+      for (const role of slot.allowedSkillIds) {
+        const isLast = !slots.slice(at + 1).some((next) => next.allowedSkillIds.includes(role));
+        if (role !== first && !isLast) continue;
+        for (const holder of left.filter((h) => h.role === role)) {
+          if (isLast || place.length === 0 || !sharesABout(place, holder)) place.push(holder);
+        }
       }
       left = left.filter((holder) => !place.includes(holder));
-      return [slot.index, place];
+      return [slot.index, oneByPerson(place)];
     }),
   );
+}
+
+/**
+ * The roles but `role` in which these people hold the place at `slotIndex`: when somebody takes the
+ * place from them in `role`, they leave these too, or they stay booked and no place shows them.
+ */
+export function otherRolesHeld(
+  unit: Unit,
+  slots: readonly { index: number; allowedSkillIds: readonly string[] }[],
+  duties: readonly DutyRow[],
+  asked: { slotIndex: number; role: string; people: readonly string[] },
+): string[] {
+  const place = placesOf(unit, slots, duties).get(asked.slotIndex) ?? [];
+  const held = place
+    .filter((holder) => asked.people.includes(holder.personId))
+    .flatMap((holder) => holder.rows.map((row) => row.role));
+  return [...new Set(held)].filter((role): role is string => !!role && role !== asked.role).sort();
 }
 
 /**

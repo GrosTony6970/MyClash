@@ -31,6 +31,11 @@ describe('the body of a manual referee assignment', () => {
     expect(takes({ role: 'camera-operator' })).toBe(true);
   });
 
+  it('takes the place of the unit, a whole number', () => {
+    expect(takes({ slotIndex: 2 })).toBe(true);
+    expect(takes({ slotIndex: 'two' })).toBe(false);
+  });
+
   it('refuses an empty unit or role, a person that is no id, and a field it does not know', () => {
     expect(takes({ poolId: '' })).toBe(false);
     expect(takes({ role: '' })).toBe(false);

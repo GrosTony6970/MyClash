@@ -1,5 +1,5 @@
 -- 0336: a Pool's crew is one crew, and a bout that has started keeps its referee (slice S8, rulings
--- 1064 and 1068).
+-- 1064, 1068 and 1072).
 --
 -- A duty has two shapes: one row on a whole Pool, or one row per bout. A screen reads a bout's crew
 -- role by role: the bout's row of the role, else the Pool's (`winningAssignmentRows`).
@@ -23,9 +23,20 @@
 --      else; an empty list, nobody (the second of two assessors). With a list, a role held bout by
 --      bout stays bout by bout: a bout row hides the Pool row of its role, so a mix of the two would
 --      hide one of the assessors, or bring one back on a bout she had not.
---      It answers `done`; `locked`, when the Event holds a confirmed duty; `changed`, when a bout of
---      a Pool-wide write has started since it was judged, is voided, or is not in the Pool any more.
---      With no `p_pool_id` (one bout) it may write a bout that has started: a correction, as before.
+--      `p_other_roles`: the other roles of the place she takes. A place may accept a director or an
+--      assessor: Marc holds it as its assessor, Zoé takes it as its director. Named among those she
+--      replaces, he leaves these roles too, on the bouts asked. Left in one, he would stay booked and
+--      no place would show him.
+--      `p_waiting_only`: every bout asked must still wait. True for a write about a whole unit, a
+--      Swiss round as much as a Pool: a bout that has started since it was judged keeps its referee.
+--      False for one bout written on its own, which may have started: a correction, as before.
+--      `p_seen_row_ids`: null, or every duty the server read on the unit in the roles of the place. A
+--      row on the bouts asked that is not one of them came since: somebody filled an empty bout, and
+--      two people would share one place.
+--      It answers `done`; `locked`, when the Event holds a confirmed duty; `changed`, and nothing is
+--      written, when a bout asked is no more, is not in the Pool any more, or does not wait and had
+--      to; when somebody came since (`p_seen_row_ids`); and when nothing is asked: `p_match_ids` null
+--      or empty, but for a whole Pool that has no live bout, whose crew is one Pool row.
 --   3. `take_off_referees`: takes duties off by row. A bout that has started keeps its referee, so a
 --      Pool row becomes a row on each started bout. It answers `{said, gone, stayed}`: `done` or
 --      `locked`, how many rows went, how many stay on a bout that has started. When everything asked
@@ -93,10 +104,13 @@ comment on function public.spread_pool_referees(uuid, uuid, text) is
 create or replace function public.write_referee_role(
   p_event_id            uuid,
   p_role                text,
+  p_other_roles         text[],
   p_pool_id             uuid,
   p_match_ids           uuid[],
+  p_waiting_only        boolean,
   p_person_id           uuid,
   p_replaced_person_ids uuid[],
+  p_seen_row_ids        uuid[],
   p_conflicts           jsonb
 )
 returns text
@@ -107,6 +121,9 @@ set search_path = public, pg_catalog
 as $$
 declare
   v_leaving uuid[] := array_append(p_replaced_person_ids, p_person_id);
+  -- A Pool-wide write is about bouts that wait, whatever it says; one that says nothing too.
+  v_waiting boolean := p_pool_id is not null or coalesce(p_waiting_only, true);
+  v_spread  record;
   v_pool    uuid;
 begin
   perform pg_advisory_xact_lock(hashtextextended('referee-duties:' || p_event_id::text, 0));
@@ -118,19 +135,61 @@ begin
     return 'locked';
   end if;
 
+  if v_waiting then
+    perform 1 from public.matches m
+      where m.pool_id = p_pool_id or m.id = any (p_match_ids)
+      order by m.id for share;
+  end if;
+
+  if p_match_ids is null
+     or (cardinality(p_match_ids) = 0
+         and (p_pool_id is null
+              or exists (select 1 from public.matches m
+                          where m.pool_id = p_pool_id and m.status <> 'voided')))
+     or exists (select 1
+                  from unnest(p_match_ids) as asked(id)
+                  left join public.matches m
+                    on m.id = asked.id
+                   and (p_pool_id is null or m.pool_id = p_pool_id)
+                   and (not v_waiting
+                        or m.status not in ('running', 'paused', 'completed', 'voided'))
+                 where m.id is null)
+     or exists (select 1
+                  from public.referee_assignments r
+                 where r.event_id = p_event_id
+                   and (r.role = p_role or r.role = any (p_other_roles))
+                   and (r.match_id = any (p_match_ids)
+                        or r.pool_id in (select m.pool_id from public.matches m
+                                          where m.id = any (p_match_ids)))
+                   and r.id <> all (p_seen_row_ids)) then
+    return 'changed';
+  end if;
+
+  -- Those she replaces leave the other roles of the place, on the bouts asked: on the other bouts
+  -- they keep them.
+  for v_spread in
+    select distinct m.pool_id, r.role
+      from public.matches m
+      join public.referee_assignments r on r.match_id = m.id or r.pool_id = m.pool_id
+     where m.id = any (p_match_ids)
+       and m.pool_id is not null
+       and r.event_id = p_event_id
+       and r.role = any (p_other_roles)
+       and r.role <> p_role
+       and r.person_id = any (p_replaced_person_ids)
+  loop
+    perform public.spread_pool_referees(p_event_id, v_spread.pool_id, v_spread.role);
+  end loop;
+
+  delete from public.referee_assignments r
+   where r.event_id = p_event_id
+     and r.role = any (p_other_roles)
+     and r.role <> p_role
+     and r.person_id = any (p_replaced_person_ids)
+     and (r.match_id = any (p_match_ids)
+          or (cardinality(p_match_ids) = 0 and r.pool_id = p_pool_id));
+
   if p_pool_id is not null then
-    perform 1 from public.matches m where m.pool_id = p_pool_id order by m.id for share;
-
-    if exists (select 1
-                 from unnest(p_match_ids) as asked(id)
-                 left join public.matches m
-                   on m.id = asked.id
-                  and m.pool_id = p_pool_id
-                  and m.status not in ('running', 'paused', 'completed', 'voided')
-                where m.id is null) then
-      return 'changed';
-    end if;
-
     -- The whole Pool: every live bout is asked, and she replaces everybody, or nobody holds the role
     -- bout by bout.
     if not exists (select 1 from public.matches m
@@ -187,7 +246,7 @@ begin
 end;
 $$;
 
-comment on function public.write_referee_role(uuid, text, uuid, uuid[], uuid, uuid[], jsonb) is
+comment on function public.write_referee_role(uuid, text, text[], uuid, uuid[], boolean, uuid, uuid[], uuid[], jsonb) is
   'One person takes one role on some bouts, or on a whole Pool, or the role is cleared there, in one transaction: done, locked or changed (0336).';
 
 create or replace function public.take_off_referees(
@@ -306,19 +365,19 @@ comment on function public.take_off_referees(uuid, uuid[]) is
   'Takes referee duties off by row; a bout that has started keeps its referee: {said, gone, stayed} (0336).';
 
 revoke all on function public.spread_pool_referees(uuid, uuid, text) from public;
-revoke all on function public.write_referee_role(uuid, text, uuid, uuid[], uuid, uuid[], jsonb)
+revoke all on function public.write_referee_role(uuid, text, text[], uuid, uuid[], boolean, uuid, uuid[], uuid[], jsonb)
   from public;
 revoke all on function public.take_off_referees(uuid, uuid[]) from public;
 
 -- Named explicitly: the image grants EXECUTE to these two by name, and a role-specific grant
 -- survives a revoke aimed at PUBLIC (see 0184).
 revoke execute on function public.spread_pool_referees(uuid, uuid, text) from anon, authenticated;
-revoke execute on function public.write_referee_role(uuid, text, uuid, uuid[], uuid, uuid[], jsonb)
+revoke execute on function public.write_referee_role(uuid, text, text[], uuid, uuid[], boolean, uuid, uuid[], uuid[], jsonb)
   from anon, authenticated;
 revoke execute on function public.take_off_referees(uuid, uuid[]) from anon, authenticated;
 
 grant execute on function public.spread_pool_referees(uuid, uuid, text) to service_role;
-grant execute on function public.write_referee_role(uuid, text, uuid, uuid[], uuid, uuid[], jsonb)
+grant execute on function public.write_referee_role(uuid, text, text[], uuid, uuid[], boolean, uuid, uuid[], uuid[], jsonb)
   to service_role;
 grant execute on function public.take_off_referees(uuid, uuid[]) to service_role;
 
@@ -330,7 +389,7 @@ begin
   select string_agg(f.signature, '; ') into wrong
     from (values
       ('public.spread_pool_referees(uuid, uuid, text)'),
-      ('public.write_referee_role(uuid, text, uuid, uuid[], uuid, uuid[], jsonb)'),
+      ('public.write_referee_role(uuid, text, text[], uuid, uuid[], boolean, uuid, uuid[], uuid[], jsonb)'),
       ('public.take_off_referees(uuid, uuid[])')) as f(signature)
    where not exists (select 1 from pg_proc p
                       where p.oid = to_regprocedure(f.signature)

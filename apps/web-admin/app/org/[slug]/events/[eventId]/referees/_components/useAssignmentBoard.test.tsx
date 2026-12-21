@@ -70,20 +70,26 @@ function assignCall() {
     .mock.calls.find(([, path, init]) => path.endsWith('/referee-assignments') && init?.method);
 }
 
+const PICK = {
+  poolId: 'pool-1',
+  slotIndex: 2,
+  role: 'declarant',
+  personId: 'gp-lea',
+  confirm: false,
+  replaces: undefined,
+};
+const SENT = { poolId: 'pool-1', slotIndex: 2, role: 'declarant', personId: 'gp-lea' };
+
 describe('useAssignmentBoard.manualAssign', () => {
-  it('posts the pool, the role and the person, with no confirmation by default', async () => {
+  it('posts the unit, its place, the role and the person, with no confirmation', async () => {
     let answer: AssignAnswer | null = null;
     await act(async () => {
-      answer = await hook.manualAssign('pool-1', 'declarant', 'gp-lea');
+      answer = await hook.manualAssign(PICK);
     });
     expect(answer).toStrictEqual({ assigned: true, refusal: null });
     expect(assignCall()?.[1]).toBe('/api/v1/events/ev1/referee-assignments');
     expect(assignCall()?.[2]?.method).toBe('POST');
-    expect(assignCall()?.[2]?.body).toStrictEqual({
-      poolId: 'pool-1',
-      role: 'declarant',
-      personId: 'gp-lea',
-    });
+    expect(assignCall()?.[2]?.body).toStrictEqual(SENT);
   });
 
   it('answers a refusal with its words, for the picker, and leaves the board line alone (O8)', async () => {
@@ -102,7 +108,7 @@ describe('useAssignmentBoard.manualAssign', () => {
     );
     let answer: AssignAnswer | null = null;
     await act(async () => {
-      answer = await hook.manualAssign('pool-1', 'declarant', 'gp-lea');
+      answer = await hook.manualAssign(PICK);
     });
     expect(answer).toStrictEqual({ assigned: false, refusal: 'Léa fights at that time' });
     expect(hook.error).toBeNull();
@@ -128,7 +134,7 @@ describe('useAssignmentBoard.manualAssign', () => {
     });
     expect(hook.error).toBe('save failed');
     await act(async () => {
-      await hook.manualAssign('pool-1', 'declarant', 'gp-lea');
+      await hook.manualAssign(PICK);
     });
     expect(hook.error).toBeNull();
   });
@@ -137,27 +143,17 @@ describe('useAssignmentBoard.manualAssign', () => {
     for (const replaces of [['gp-anna'], []]) {
       vi.mocked(apiRequest).mockClear();
       await act(async () => {
-        await hook.manualAssign('pool-1', 'assessor', 'gp-lea', false, replaces);
+        await hook.manualAssign({ ...PICK, replaces });
       });
-      expect(assignCall()?.[2]?.body).toStrictEqual({
-        poolId: 'pool-1',
-        role: 'assessor',
-        personId: 'gp-lea',
-        replaces,
-      });
+      expect(assignCall()?.[2]?.body).toStrictEqual({ ...SENT, replaces });
     }
   });
 
   it('sends the confirmation when the organiser picks from "Needs confirmation"', async () => {
     await act(async () => {
-      await hook.manualAssign('pool-1', 'declarant', 'gp-lea', true);
+      await hook.manualAssign({ ...PICK, confirm: true });
     });
-    expect(assignCall()?.[2]?.body).toStrictEqual({
-      poolId: 'pool-1',
-      role: 'declarant',
-      personId: 'gp-lea',
-      confirm: true,
-    });
+    expect(assignCall()?.[2]?.body).toStrictEqual({ ...SENT, confirm: true });
   });
 });
 

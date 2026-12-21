@@ -9,11 +9,8 @@
  * against a model of who holds the role on each bout. Beside it, here: what goes with a holder spread
  * over the bouts (his status, the reasons confirmed over, never automatic), a referee hurt after two
  * bouts, a locked Event, a bout started since, a web role, the worker's swap (0312) over rows written
- * here, and the races: a Start being saved is waited for, and two writes of one Event at once run one
- * after the other.
+ * here. The races are `referee-role-write-race.mjs`'s.
  */
-import postgres from 'postgres';
-
 import { rolledBack, rolledBackCase } from './lineup-write-kit.mjs';
 import {
   ANNA,
@@ -34,13 +31,14 @@ import {
   STARTED,
   STARTS,
   STATES,
+  TABLE,
   takeOff,
   takeOffTable,
   write,
   writeTable,
   ZOE,
 } from './referee-role-write-table.mjs';
-import { race } from './team-kind-race.mjs';
+import { refereeRoleWriteRaces } from './referee-role-write-race.mjs';
 
 // The seed's individual Tournament: its Pool phase, its copy of the rules.
 const PHASE = 'ca5c0000-0000-4000-8000-0000000000b1';
@@ -60,7 +58,7 @@ const firstOf = (faults) => faults.slice(0, 5).join('\n      ');
 
 async function tables({ watch, check, event }) {
   for (const [name, table, least] of [
-    ['the table of writes', writeTable, 1500],
+    ['the table of writes', writeTable, 3000],
     ['the table of take-offs', takeOffTable, 100],
   ]) {
     const { value, error } = await rolledBack(watch, (tx) => table(tx, event));
@@ -119,6 +117,76 @@ async function namedCases({ watch, check, event }) {
       said === 'done' &&
       same(answer, { gone: 3, said: 'done', stayed: 2 }) &&
       same(Object.values(board), [[PAUL], [PAUL], [MARC], [MARC], [MARC]]),
+  );
+}
+
+/** A Pool whose every bout is voided is a Pool with no bout: its crew is one row on the Pool. */
+async function noBoutCases({ watch, check, event }) {
+  const roleCase = (what, body, holds) => rolledBackCase({ watch }, check, what, body, holds);
+  const noBout = (tx) => tx`UPDATE matches SET status = 'voided' WHERE pool_id = ${POOL}`;
+  await roleCase(
+    'a whole Pool with no live bout takes its crew, and a clear takes it off: one row, then none',
+    async (tx) => {
+      await lay(tx, event, STARTS['Paul on the Pool'], []);
+      await noBout(tx);
+      const put = await write(tx, event, { bouts: [], person: ZOE });
+      const held = await dutiesOf(tx);
+      const cleared = await write(tx, event, { bouts: [], person: null });
+      return { put, held, cleared, left: await dutiesOf(tx) };
+    },
+    ({ put, held, cleared, left }) => {
+      const directors = (rows) => rows.filter((r) => r.role === DIRECTOR).map((r) => r.person_id);
+      return (
+        put === 'done' &&
+        same(directors(held), [ZOE]) &&
+        cleared === 'done' &&
+        directors(left).length === 0
+      );
+    },
+  );
+  await roleCase(
+    'a Pool with no live bout: whom she replaces leaves the other role of the place, nobody else',
+    async (tx) => {
+      await lay(tx, event, {}, []);
+      await noBout(tx);
+      await onPool(tx, event, ANNA, TABLE);
+      const said = await write(tx, event, {
+        bouts: [],
+        person: MARC,
+        others: [TABLE],
+        replaced: [LEO],
+      });
+      return { said, rows: await dutiesOf(tx) };
+    },
+    ({ said, rows }) => {
+      const pool = rows.filter((r) => r.pool_id === POOL);
+      return (
+        said === 'done' &&
+        same(pool.map((r) => PEOPLE[r.person_id]).sort(), ['anna', 'marc']) &&
+        rows.length === 3
+      );
+    },
+  );
+}
+
+/** Somebody takes the bouts nobody holds; the others keep who they had (ruling 1072). */
+async function fillCase({ watch, check, event }) {
+  await rolledBackCase(
+    { watch },
+    check,
+    'the empty bouts are filled when nobody came since, and the others keep who they had',
+    async (tx) => {
+      const rows = await lay(tx, event, STARTS['Marc on two bouts'], []);
+      const said = await write(tx, event, {
+        bouts: [BOUTS[0], BOUTS[2], BOUTS[4]],
+        person: ANNA,
+        replaced: [],
+        seen: rows.map((r) => r.id),
+      });
+      return { said, board: boardOf(await dutiesOf(tx), BOUTS) };
+    },
+    ({ said, board }) =>
+      said === 'done' && same(Object.values(board), [[ANNA], [MARC], [ANNA], [MARC], [ANNA]]),
   );
 }
 
@@ -181,12 +249,59 @@ async function refusedCases(conns) {
     (tx) => write(tx, event, all),
     'changed',
   );
+  await refusedForNothing(conns);
   await refused(
     'duties already gone take nothing off',
     async () => {},
     (tx) => takeOff(tx, event, [id('99')]),
     { gone: 0, said: 'done', stayed: 0 },
   );
+}
+
+/** A bout started since on a round, a write of nothing, and a bout somebody filled since. */
+async function refusedForNothing(conns) {
+  const { event } = conns;
+  const refused = (what, call, arrange = async () => {}) =>
+    refusedCase(conns, what, arrange, (tx, rows) => write(tx, event, call(rows)), 'changed');
+  const one = { pool: false, person: ZOE };
+  for (const status of [...STARTED, 'voided'])
+    await refused(
+      `a bout ${status} since refuses a write of a round`,
+      () => ({ ...one, waiting: true, bouts: BOUTS }),
+      (tx) => tx`UPDATE matches SET status = ${status} WHERE id = ${BOUTS[2]}`,
+    );
+  await refused(
+    'a write that does not say so is taken for one about bouts that wait',
+    () => ({ ...one, waiting: null, bouts: BOUTS }),
+    (tx) => tx`UPDATE matches SET status = 'running' WHERE id = ${BOUTS[2]}`,
+  );
+  for (const person of [ZOE, null])
+    for (const [what, bouts] of [
+      ['no list of bouts', null],
+      ['an empty list', []],
+      ['a list that names no bout', [null]],
+      ['a bout that is no more', [id('98')]],
+    ])
+      for (const pool of [true, false])
+        await refused(
+          `${what} is no ${person ? 'write' : 'clear'}${pool ? ' of a Pool with bouts' : ''}`,
+          () => ({ pool, waiting: false, bouts, person }),
+        );
+  for (const [role, arrange] of [
+    ['her role', (tx) => onPool(tx, event, ANNA)],
+    ['another role of the place', (tx) => onPool(tx, event, ANNA, TABLE)],
+  ])
+    await refused(
+      `somebody who came since in ${role} refuses the write of the empty bouts`,
+      (rows) => ({
+        bouts: [BOUTS[0]],
+        person: ZOE,
+        others: [TABLE],
+        replaced: [],
+        seen: rows.filter((r) => r.person_id !== ANNA).map((r) => r.id),
+      }),
+      arrange,
+    );
 }
 
 /** Neither web role runs one of the three. */
@@ -245,66 +360,17 @@ async function workerCases({ watch, check, event }) {
     );
 }
 
-/** Committed: a Start being saved, and two writes at once. */
-async function races({ databaseUrl, watch, check, event }) {
-  const options = { max: 1, onnotice: () => {} };
-  const conns = {
-    watch,
-    connA: postgres(databaseUrl, options),
-    connB: postgres(databaseUrl, options),
-  };
-  try {
-    await onPool(watch, event, PAUL);
-    const start = await race(
-      conns,
-      (tx) => tx`UPDATE matches SET status = 'running' WHERE id = ${BOUTS[0]}`,
-      (tx) => write(tx, event, { bouts: BOUTS, person: ZOE }),
-    );
-    check('a Pool-wide write waits for a Start being saved', start.waited, 'it did not wait');
-    check('and answers changed', start.b.value === 'changed', start.b.refused ?? start.b.value);
-
-    const [paul] = await dutiesOf(watch);
-    await watch`UPDATE matches SET status = 'scheduled' WHERE id = ${BOUTS[0]}`;
-    const off = await race(
-      conns,
-      (tx) => tx`UPDATE matches SET status = 'running' WHERE id = ${BOUTS[0]}`,
-      (tx) => takeOff(tx, event, [paul.id]),
-    );
-    check('a take-off waits for a Start being saved', off.waited, 'it did not wait');
-    const kept = await dutiesOf(watch);
-    check(
-      'and the bout that started keeps its referee',
-      kept.length === 1 && kept[0].person_id === PAUL && kept[0].match_id === BOUTS[0],
-      JSON.stringify(kept),
-    );
-
-    await watch`UPDATE matches SET status = 'scheduled' WHERE id = ${BOUTS[0]}`;
-    const two = await race(
-      conns,
-      (tx) => write(tx, event, { bouts: BOUTS, person: ZOE }),
-      (tx) => write(tx, event, { bouts: BOUTS, person: MARC }),
-    );
-    check('a second write of the Event waits for the first', two.waited, 'it did not wait');
-    const last = await dutiesOf(watch);
-    check(
-      'and the Pool has one director after both',
-      two.b.value === 'done' && last.length === 1 && last[0].person_id === MARC,
-      JSON.stringify(last),
-    );
-  } finally {
-    await Promise.all([conns.connA.end(), conns.connB.end()]);
-  }
-}
-
 export async function refereeRoleWriteCases(conns) {
   await seed(conns.watch);
   try {
     await tables(conns);
     await namedCases(conns);
+    await noBoutCases(conns);
+    await fillCase(conns);
     await refusedCases(conns);
     await closedCases(conns);
     await workerCases(conns);
-    await races(conns);
+    await refereeRoleWriteRaces(conns);
   } finally {
     const people = Object.keys(PEOPLE);
     await conns.watch`DELETE FROM referee_assignments WHERE person_id = ANY (${people}::uuid[])`;

@@ -3,7 +3,7 @@
  * by bout is one place with two people, two assessors are two places, and nobody is hidden.
  */
 import { describe, expect, it } from 'vitest';
-import { boutsOfUnit, placesOf, rowsOfPlace, type DutyRow } from './unit-places';
+import { boutsOfUnit, otherRolesHeld, placesOf, rowsOfPlace, type DutyRow } from './unit-places';
 
 const BOUTS = ['m1', 'm2', 'm3', 'm4', 'm5'];
 const unit = (
@@ -119,10 +119,67 @@ describe('the places of a unit', () => {
     });
   });
 
+  it('a place that allows two roles shows whoever holds either, when no later place would', () => {
+    const duties = [
+      ...on('Paul', 'director', ['m1', 'm2', 'm3']),
+      ...on('Marc', 'assessor', ['m4']),
+      // On a bout nobody of the first place is on: still the second place's.
+      ...on('Léo', 'table', ['m5']),
+    ];
+    const places = [slot(1, 'director', 'assessor', 'table'), slot(2, 'table')];
+    expect(shown(unit(), places, duties)).toEqual({ 1: ['Paul: 3', 'Marc: 1'], 2: ['Léo: 1'] });
+  });
+
+  it('somebody in two roles of one place is in it once, on the bouts of both', () => {
+    const duties = [
+      ...on('Zoé', 'director', ['m3', 'm4', 'm5']),
+      ...on('Marc', 'director', ['m1', 'm2']),
+      ...on('Marc', 'assessor', ['m2', 'm3', 'm4']),
+    ];
+    const places = [slot(1, 'director', 'assessor')];
+    expect(shown(unit(), places, duties)).toEqual({ 1: ['Marc: 4', 'Zoé: 3'] });
+    const marc = duties.filter((row) => row.person_id === 'Marc');
+    expect(rowsOfPlace(unit(), places, duties, marc[0]!.id).sort()).toEqual(
+      duties.map((row) => row.id).sort(),
+    );
+  });
+
+  it('a unit whose every bout is voided keeps them, so its places still show who holds them', () => {
+    const gone = Object.fromEntries(BOUTS.map((id) => [id, 'voided']));
+    expect(boutsOfUnit(unit('swiss', gone))).toEqual(BOUTS);
+    expect(shown(unit('swiss', gone), DIRECTOR, on('Marc', 'director', BOUTS))).toEqual({
+      1: ['Marc: 5'],
+    });
+  });
+
   it('a voided bout is no bout, and a Swiss crew is counted on the bouts of its round', () => {
     expect(boutsOfUnit(unit('pool', { m5: 'voided' }))).toEqual(['m1', 'm2', 'm3', 'm4']);
     const duties = on('Marc', 'director', BOUTS);
     expect(shown(unit('swiss', { m5: 'voided' }), DIRECTOR, duties)).toEqual({ 1: ['Marc: 4'] });
+  });
+});
+
+describe('the other roles somebody leaves with a place', () => {
+  const places = [slot(1, 'director', 'assessor'), slot(2, 'assessor', 'table')];
+  const duties = [
+    ...on('Marc', 'director', ['m1']),
+    ...on('Paul', 'director', ['m2']),
+    ...on('Anna', 'assessor', BOUTS),
+  ];
+  const left = (slotIndex: number, role: string, ...people: string[]) =>
+    otherRolesHeld(unit(), places, duties, { slotIndex, role, people });
+
+  it('are those they hold the place in, but the one that is taken', () => {
+    expect(left(1, 'assessor', 'Marc', 'Paul')).toEqual(['director']);
+    expect(left(1, 'director', 'Marc', 'Paul')).toEqual([]);
+    expect(left(2, 'table', 'Anna')).toEqual(['assessor']);
+  });
+
+  it('nobody replaced, a role of another place, or a place that is not there: none', () => {
+    expect(left(1, 'assessor')).toEqual([]);
+    // Anna is the assessor of the second place: taking the first one is not taking hers.
+    expect(left(1, 'director', 'Marc', 'Anna')).toEqual([]);
+    expect(left(9, 'director', 'Marc')).toEqual([]);
   });
 });
 

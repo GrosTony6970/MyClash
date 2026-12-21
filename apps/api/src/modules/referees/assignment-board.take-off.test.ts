@@ -236,10 +236,14 @@ describe('setBoutRole', () => {
   const PAYLOAD = {
     p_event_id: 'event-1',
     p_role: 'table',
+    p_other_roles: [],
     p_pool_id: null,
     p_match_ids: ['a1'],
+    // One bout may be corrected once fought.
+    p_waiting_only: false,
     p_person_id: 'marc',
     p_replaced_person_ids: null,
+    p_seen_row_ids: null,
     p_conflicts: [{ code: 'rest', label: 'Pool 1' }],
   };
   const press = (service: AssignmentBoardService, personId: string | null, confirm = false) =>

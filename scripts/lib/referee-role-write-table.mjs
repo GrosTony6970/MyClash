@@ -5,10 +5,12 @@
  * THE TABLE. Each start (who holds the director's role on the Pool or on its bouts, twelve ways:
  * nobody, one, two, bout rows, both) is taken with each state of the five bouts (all waiting; two
  * started; one paused and one voided; all over) and each write (which bouts, by whom, in whose place,
- * Pool-wide or not). The answer is compared with a model that knows no row: who holds the role on
+ * Pool-wide, on a round's waiting bouts or on one bout; for a place of one role, or of two). The
+ * answer is compared with a model that knows no row: who holds the role on
  * each live bout, as the screens read it. It must be, on the bouts asked, who was there but those
  * replaced, and the new person; on every other bout, who was there. The other roles of the Pool are
- * the same rows after as before, a voided bout never gets one, and a Pool written whole, for
+ * the same rows after as before, but the second role of the place: there those replaced are gone from
+ * the bouts asked, and nobody else. A voided bout never gets a row, and a Pool written whole, for
  * everybody, holds one row and no bout row. A take-off the same way: a bout
  * that has started keeps who it had.
  */
@@ -25,7 +27,7 @@ export const PEOPLE = {
   [LEO]: 'leo',
 };
 export const DIRECTOR = 'arbitre_declarant';
-const TABLE = 'arbitre_table';
+export const TABLE = 'arbitre_table';
 export const STARTED = ['running', 'paused', 'completed'];
 export const REASONS = [{ code: 'rest', label: 'x' }];
 
@@ -38,25 +40,36 @@ export const dutiesOf = (q) =>
   q`SELECT id, person_id, scope_type, pool_id, match_id, role, status, auto_assigned, conflicts_jsonb AS stored
       FROM referee_assignments WHERE person_id = ANY (${Object.keys(PEOPLE)}::uuid[]) ORDER BY id`;
 
-/** Who holds the director's role on a bout, as the screens read it: the bout's row, else the Pool's. */
-function holdersOn(rows, bout) {
-  const of = (pick) => rows.filter((r) => r.role === DIRECTOR && pick(r)).map((r) => r.person_id);
+/** Who holds a role on a bout, as the screens read it: the bout's row, else the Pool's. */
+function holdersOn(rows, bout, role = DIRECTOR) {
+  const of = (pick) => rows.filter((r) => r.role === role && pick(r)).map((r) => r.person_id);
   const own = of((r) => r.match_id === bout);
   return [...new Set(own.length > 0 ? own : of((r) => r.pool_id === POOL))].sort();
 }
-export const boardOf = (rows, bouts) =>
-  Object.fromEntries(bouts.map((b) => [b, holdersOn(rows, b)]));
+export const boardOf = (rows, bouts, role = DIRECTOR) =>
+  Object.fromEntries(bouts.map((b) => [b, holdersOn(rows, b, role)]));
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const othersOf = (rows) => rows.filter((r) => r.role !== DIRECTOR);
 
+/** `pool`: a Pool-wide write; `waiting`: about bouts that wait; `others`: the place's other roles. */
 export const write = async (
   q,
   event,
-  { pool = true, bouts, person, replaced = null, reasons = [] },
+  {
+    pool = true,
+    waiting = pool,
+    bouts,
+    person,
+    others = [],
+    replaced = null,
+    seen = null,
+    reasons = [],
+  },
 ) =>
   (
-    await q`SELECT write_referee_role(${event}::uuid, ${DIRECTOR}, ${pool ? POOL : null}::uuid,
-                                      ${bouts}::uuid[], ${person}::uuid, ${replaced}::uuid[],
+    await q`SELECT write_referee_role(${event}::uuid, ${DIRECTOR}, ${others}::text[],
+                                      ${pool ? POOL : null}::uuid, ${bouts}::uuid[], ${waiting}::boolean,
+                                      ${person}::uuid, ${replaced}::uuid[], ${seen}::uuid[],
                                       ${q.json(reasons)}) AS said`
   )[0].said;
 export const takeOff = async (q, event, rows) =>
@@ -128,16 +141,31 @@ function boutsOf(state) {
 }
 
 /** What every write must leave, whatever it was asked. */
-function commonFaults(before, after, expected, { live, voided }) {
+function commonFaults(before, after, expected, { live, voided }, table = null) {
   const faults = [];
   const now = boardOf(after, live);
   if (!same(now, expected))
     faults.push(`holds ${JSON.stringify(now)}, not ${JSON.stringify(expected)}`);
-  if (!same(othersOf(before), othersOf(after))) faults.push('another role changed');
+  if (table === null) {
+    if (!same(othersOf(before), othersOf(after))) faults.push('another role changed');
+  } else if (!same(boardOf(after, live, TABLE), table))
+    faults.push(`the other role is not ${JSON.stringify(table)}`);
   const onVoided = (rows) => rows.filter((r) => voided.includes(r.match_id)).length;
   if (onVoided(after) > onVoided(before)) faults.push('a voided bout got a row');
   return faults;
 }
+
+/** The place's second role: those replaced by name have left it on the bouts asked, nobody else. */
+const expectTable = (rows, live, asked, { others, replaced }) =>
+  others.length === 0
+    ? null
+    : Object.fromEntries(
+        live.map((bout) => {
+          const were = holdersOn(rows, bout, TABLE);
+          const gone = asked.includes(bout) ? (replaced ?? []) : [];
+          return [bout, were.filter((p) => !gone.includes(p))];
+        }),
+      );
 
 const expectAfter = (rows, live, asked, { person, replaced }) =>
   Object.fromEntries(
@@ -151,21 +179,33 @@ const expectAfter = (rows, live, asked, { person, replaced }) =>
 
 const WHO = { Zoé: ZOE, Paul: PAUL, nobody: null };
 const FOR_WHOM = { all: null, Paul: [PAUL], 'Paul and Marc': [PAUL, MARC], 'no one': [] };
+// Whoever a write on a place of two roles replaces: Léo holds the table on the Pool, Zoé on a bout.
+const FOR_WHOM_OF_TWO = { all: null, Léo: [LEO], 'Paul and Zoé': [PAUL, ZOE] };
 
 /** The writes of the table for one start and one state of the bouts, each with its name. */
 function writesOf({ live, waiting }) {
   const pool = { 'every waiting bout': waiting, 'all but her own': waiting.slice(1) };
   const asked = [
     ...Object.entries(pool).map(([name, bouts]) => ({ name, bouts, pool: true })),
+    // As a Swiss round's: bout by bout, and only bouts that wait.
+    { name: 'the waiting bouts of a round', bouts: waiting, pool: false, waiting: true },
     // One bout alone, a started one too: a correction.
     ...[live[0], live.at(-1)].map((bout) => ({ name: 'one bout', bouts: [bout], pool: false })),
   ].filter(({ bouts }) => bouts.length > 0);
+  const places = [
+    ...Object.entries(FOR_WHOM).map(([whom, replaced]) => ({ whom, replaced, others: [] })),
+    ...Object.entries(FOR_WHOM_OF_TWO).map(([whom, replaced]) => ({
+      whom: `${whom} in two roles`,
+      replaced,
+      others: [TABLE],
+    })),
+  ];
   return Object.entries(WHO).flatMap(([who, person]) =>
-    Object.entries(FOR_WHOM).flatMap(([whom, replaced]) =>
+    places.flatMap(({ whom, ...place }) =>
       asked.map((call) => ({
         ...call,
+        ...place,
         person,
-        replaced,
         name: `${who} for ${whom}, ${call.name}`,
       })),
     ),
@@ -195,7 +235,13 @@ export async function writeTable(tx, event) {
         const after = await dutiesOf(tx);
         ran += 1;
         const wrong = [
-          ...commonFaults(before, after, expectAfter(before, bouts.live, call.bouts, call), bouts),
+          ...commonFaults(
+            before,
+            after,
+            expectAfter(before, bouts.live, call.bouts, call),
+            bouts,
+            expectTable(before, bouts.live, call.bouts, call),
+          ),
           ...shapeFaults(after, call, bouts),
           ...(said === 'done' ? [] : [`answers ${said}`]),
         ];

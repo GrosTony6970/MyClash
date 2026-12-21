@@ -36,7 +36,7 @@ import {
   type TakenOff,
 } from '@/lib/referee-reasons';
 import { BoardCandidatePicker } from './_components/BoardCandidatePicker';
-import { postAssignment, type AssignAnswer } from './_components/assign-referee';
+import { postAssignment, type AssignAnswer, type AssignPick } from './_components/assign-referee';
 import { useI18n } from '@myclash/next-i18n/client';
 import { displayName, type StoredBlockName } from '@/lib/block-name';
 import { useEventStatus } from '../_hooks/useEventStatus';
@@ -970,19 +970,11 @@ function AssignmentsTab({
     }
   }
 
-  /** `confirm` goes ahead over Discouraged reasons the organiser has seen (ADR-016). */
-  async function manualAssign(
-    poolId: string,
-    role: AssignmentRole,
-    personId: string,
-    confirm = false,
-    replaces?: string[],
-  ): Promise<AssignAnswer> {
+  async function manualAssign(pick: AssignPick): Promise<AssignAnswer> {
     setRunning(true);
     setNote(null);
     try {
       const failed = t('organizer.refereesPage.assignmentApplyFailed');
-      const pick = { poolId, role, personId, confirm, replaces };
       const sent = await postAssignment<AssignmentBoard>(apiUrl, eventId, pick, t, failed);
       if (sent.board) {
         setBoard(sent.board);

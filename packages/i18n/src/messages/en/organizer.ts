@@ -2981,8 +2981,10 @@ export const organizer = {
     boardLocked: 'Referee assignments are locked. Unlock them on the Referees page first.',
     // A bout that has started keeps the referee it had (ruling 1068): refused when all of it has.
     dutyStarted: 'Every bout here has started: each keeps the referee it had.',
+    // Every bout of a Swiss round is voided.
+    noBout: 'Every bout here is voided: there is nothing to referee.',
     poolChanged:
-      'A bout of this Pool started or changed meanwhile. Nothing was saved: reload the page and try again.',
+      'A bout or a referee here changed meanwhile. Nothing was saved: reload the page and try again.',
     // Said after a referee was taken off, when some of the bouts had started.
     startedKept: 'Bouts that have started keep their referee. Assignments kept: {count}',
     // On a place that somebody holds on some of the bouts.

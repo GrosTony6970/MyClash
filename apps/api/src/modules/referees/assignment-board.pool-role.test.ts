@@ -183,9 +183,19 @@ describe('Assign on the referee board', () => {
     expect(sent()).toEqual([{ ...PAYLOAD, p_pool_id: null, p_match_ids: ['s-2'] }]);
   });
 
+  it('a Swiss round whose bouts are all voided is 409 referee_no_bout, and nothing is sent', async () => {
+    const { assign, sent } = world({ pools: [SWISS(['voided', 'voided'])] });
+    await expect(refusal(assign({ poolId: 'swiss-r1-l1' }))).resolves.toMatchObject({
+      code: 'referee_no_bout',
+    });
+    expect(sent()).toEqual([]);
+  });
+
   it('a bracket bout is one bout: a fought one may be corrected', async () => {
     const { assign, sent } = world();
     await assign({ poolId: 'match-semi' });
-    expect(sent()).toEqual([{ ...PAYLOAD, p_pool_id: null, p_match_ids: ['semi'] }]);
+    expect(sent()).toEqual([
+      { ...PAYLOAD, p_pool_id: null, p_match_ids: ['semi'], p_waiting_only: false },
+    ]);
   });
 });

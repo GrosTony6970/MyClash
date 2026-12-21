@@ -12463,6 +12463,7 @@ export interface components {
       role: string;
       /** Format: uuid */
       personId: string;
+      slotIndex?: number;
       confirm?: boolean;
       replaces?: string[];
     };
@@ -12471,6 +12472,7 @@ export interface components {
       role: string;
       /** Format: uuid */
       personId: string;
+      slotIndex?: number;
       confirm?: boolean;
       replaces?: string[];
       /** Format: uuid */

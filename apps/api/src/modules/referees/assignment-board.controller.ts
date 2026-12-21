@@ -36,6 +36,8 @@ const manualAssignmentRequestSchema = z
     // Any skill, the club's own included: the service checks it against the unit's places.
     role: z.string().min(1).max(200),
     personId: z.uuid(),
+    // The place of the unit: whom she replaces leaves every role of that place.
+    slotIndex: z.number().int().optional(),
     // ADR-016: go ahead over Discouraged reasons. An Impossible one has no override.
     confirm: z.boolean().optional(),
     // Whom the person replaces. Absent: every holder of the role. Named: those people only, the

@@ -23,8 +23,9 @@ describe('write_referee_role', () => {
 
   it('takes its arguments and answers one word', () => {
     expect(body).toContain(
-      'p_event_id uuid, p_role text, p_pool_id uuid, p_match_ids uuid[], p_person_id uuid, ' +
-        'p_replaced_person_ids uuid[], p_conflicts jsonb) returns text',
+      'p_event_id uuid, p_role text, p_other_roles text[], p_pool_id uuid, p_match_ids uuid[], ' +
+        'p_waiting_only boolean, p_person_id uuid, p_replaced_person_ids uuid[], ' +
+        'p_seen_row_ids uuid[], p_conflicts jsonb) returns text',
     );
   });
 
@@ -78,7 +79,7 @@ it('replace_match_referee_role, which wrote bout rows beside the Pool row, is go
 
 it.each([
   'public.spread_pool_referees(uuid, uuid, text)',
-  'public.write_referee_role(uuid, text, uuid, uuid[], uuid, uuid[], jsonb)',
+  'public.write_referee_role(uuid, text, text[], uuid, uuid[], boolean, uuid, uuid[], uuid[], jsonb)',
   'public.take_off_referees(uuid, uuid[])',
 ])('only the service role may call %s, the public roles revoked by name', (signature) => {
   expect(text).toContain(`revoke all on function ${signature} from public`);

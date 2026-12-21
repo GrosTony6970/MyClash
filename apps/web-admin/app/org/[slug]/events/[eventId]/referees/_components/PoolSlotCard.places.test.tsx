@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import { PoolSlotCard, type PoolCardConflict, type PoolCardRoleSlot } from './PoolSlotCard';
-import { isFilled, isIncomplete, replacesOf } from './place-holders';
+import { isFilled, isIncomplete, replacesOf, roleFor } from './place-holders';
 
 /**
  * Who holds a place, on the referee board's card (rulings 1064 and 1068). A Pool staffed bout by bout
@@ -157,6 +157,10 @@ describe('a place of the referee board', () => {
 describe('what a place needs, and whom an Assign replaces', () => {
   const held = (...holders: ReturnType<typeof holder>[]) =>
     place({ slotIndex: 1, role: 'assessor', holders });
+  const accepts = (allowedSkillIds: string[], ...holders: ReturnType<typeof holder>[]) => ({
+    ...held(...holders),
+    allowedSkillIds,
+  });
   const one = { roleSlots: [{ allowedSkillIds: ['director'] }, { allowedSkillIds: ['assessor'] }] };
   const two = {
     roleSlots: [{ allowedSkillIds: ['assessor'] }, { allowedSkillIds: ['table', 'assessor'] }],
@@ -174,11 +178,25 @@ describe('what a place needs, and whom an Assign replaces', () => {
   });
 
   it('one place for the role: everybody who holds it, so nothing is named', () => {
-    expect(replacesOf(one, held(holder('Paul', 3)))).toBeUndefined();
+    expect(replacesOf(one, accepts(['assessor'], holder('Paul', 3)), 'assessor')).toBeUndefined();
   });
 
   it('two places for the role: the people of this place, or nobody', () => {
-    expect(replacesOf(two, held(holder('Zoé', 7), holder('Léo', 3)))).toEqual(['gp-Zoé', 'gp-Léo']);
-    expect(replacesOf(two, held())).toEqual([]);
+    const shared = accepts(['assessor'], holder('Zoé', 7), holder('Léo', 3));
+    expect(replacesOf(two, shared, 'assessor')).toEqual(['gp-Zoé', 'gp-Léo']);
+    expect(replacesOf(two, accepts(['assessor']), 'assessor')).toEqual([]);
+  });
+
+  it('a place that accepts two roles: its people, who may hold it in the other one', () => {
+    const either = accepts(['director', 'assessor'], holder('Marc', 2));
+    expect(replacesOf({ roleSlots: [either] }, either, 'director')).toEqual(['gp-Marc']);
+  });
+
+  it('a candidate takes the first role of the place they have', () => {
+    const either = { role: 'director', allowedSkillIds: ['director', 'assessor'] };
+    const having = (...roles: string[]) => ({ qualifications: roles.map((role) => ({ role })) });
+    expect(roleFor(either, having('assessor'))).toBe('assessor');
+    expect(roleFor(either, having('table', 'assessor', 'director'))).toBe('director');
+    expect(roleFor(either, having('table'))).toBe('director');
   });
 });

@@ -483,10 +483,13 @@ describe('AssignmentBoardService', () => {
         {
           p_event_id: 'event-1',
           p_role: 'arbitre_declarant',
+          p_other_roles: [],
           p_pool_id: 'pool-1',
           p_match_ids: ['match-2'],
+          p_waiting_only: true,
           p_person_id: FIGHTER_REF_GLOBAL_ID,
           p_replaced_person_ids: null,
+          p_seen_row_ids: null,
           p_conflicts: [{ code: 'own_pool', label: 'Longsword · Pool 1' }],
         },
       ],

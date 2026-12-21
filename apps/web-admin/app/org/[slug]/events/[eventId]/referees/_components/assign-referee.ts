@@ -8,6 +8,9 @@ export type AssignAnswer =
 /** One referee for one slot. `confirm` goes ahead over Discouraged reasons the organiser has seen. */
 export interface AssignPick {
   poolId: string;
+  /** The place of the unit, which may accept several roles. */
+  slotIndex: number;
+  /** The role the referee takes there (`roleFor`). */
   role: string;
   personId: string;
   confirm: boolean;
@@ -29,11 +32,12 @@ export async function postAssignment<Board>(
   t: Translate,
   fallback: string,
 ): Promise<{ answer: AssignAnswer; board: Board | null }> {
-  const { poolId, role, personId, confirm, replaces } = pick;
+  const { poolId, slotIndex, role, personId, confirm, replaces } = pick;
   const r = await apiRequest<Board>(apiUrl, `/api/v1/events/${eventId}/referee-assignments`, {
     method: 'POST',
     body: {
       poolId,
+      slotIndex,
       role,
       personId,
       ...(confirm ? { confirm } : {}),

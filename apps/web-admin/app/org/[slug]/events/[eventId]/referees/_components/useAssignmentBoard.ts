@@ -29,7 +29,7 @@ import {
   type PickerReason,
   type TakenOff,
 } from '@/lib/referee-reasons';
-import { postAssignment, type AssignAnswer } from './assign-referee';
+import { postAssignment, type AssignAnswer, type AssignPick } from './assign-referee';
 import type { PlaceHolder } from './place-holders';
 
 export interface AssignmentBoardCandidate {
@@ -130,14 +130,7 @@ export interface UseAssignmentBoard {
   skillColorById: Map<string, string>;
   liceNameById: Map<string, string>;
   reload: () => Promise<void>;
-  /** `confirm` goes ahead over Discouraged reasons the organiser has seen (ADR-016). */
-  manualAssign: (
-    poolId: string,
-    role: string,
-    personId: string,
-    confirm?: boolean,
-    replaces?: string[],
-  ) => Promise<AssignAnswer>;
+  manualAssign: (pick: AssignPick) => Promise<AssignAnswer>;
   unassign: (assignmentId: string) => Promise<void>;
 }
 
@@ -240,17 +233,10 @@ export function useAssignmentBoard(
 
   /** Answers whether the assignment persisted, and why not: the picker shows it (O8). */
   const manualAssign = useCallback(
-    async (
-      poolId: string,
-      role: string,
-      personId: string,
-      confirm = false,
-      replaces?: string[],
-    ): Promise<AssignAnswer> => {
+    async (pick: AssignPick): Promise<AssignAnswer> => {
       setBusy(true);
       setNote(null);
       try {
-        const pick = { poolId, role, personId, confirm, replaces };
         const sent = await postAssignment<AssignmentBoard>(
           apiUrl,
           eventId,

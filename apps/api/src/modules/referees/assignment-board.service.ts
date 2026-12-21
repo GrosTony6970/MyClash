@@ -73,11 +73,12 @@ import { crewBouts, holdsWholeUnit } from './crew-bouts';
 import { assertRefereeBoardUnlocked, refereeBoardLocked } from './referee-lock';
 import {
   refereeDutyStarted,
+  refereeNoBout,
   takeOffReferees,
   writeRefereeRole,
   type TakenOff,
 } from './referee-role-writes';
-import { boutsOfUnit, placesOf, rowsOfPlace } from './unit-places';
+import { boutsOfUnit, otherRolesHeld, placesOf, rowsOfPlace } from './unit-places';
 import { qualifiedCandidate, refuseUnlessFine } from './write-verdict';
 import { SupabaseService } from '../supabase/supabase.service';
 import { SettingsService } from './settings.service';
@@ -408,6 +409,8 @@ export interface ManualAssignmentDto {
   poolId: string;
   /** Must be one of the pool's resolved slot's `allowedSkillIds`. */
   role: string;
+  /** The place of the unit (`roleSlots[].slotIndex`); absent: any that allows the role. */
+  slotIndex?: number;
   /** Post-0063: the canonical referee identity (= global_persons.id). */
   personId: string;
   /** Go ahead over Discouraged reasons (ADR-016). Never overrides an Impossible one. */
@@ -427,6 +430,8 @@ export interface PoolRoleWrite {
   confirm: boolean;
   /** As `ManualAssignmentDto.replaces`. */
   replaces?: readonly string[];
+  /** The other roles of the place, which the people of `replaces` leave too (`otherRolesHeld`). */
+  otherRoles?: readonly string[];
 }
 
 /** The bouts of the Pool a write left as they were (`crew-bouts.ts`). */
@@ -1002,6 +1007,7 @@ export class AssignmentBoardService {
       role,
       poolId: null,
       matchIds,
+      waitingOnly: false,
       personId,
       replaces: null,
       stored,
@@ -1025,14 +1031,20 @@ export class AssignmentBoardService {
             write.confirm,
           );
     if (bouts.free.length === 0 && bouts.started.length > 0) throw refereeDutyStarted();
+    const kind = unit.kind ?? 'pool';
+    // A Pool with no bout yet takes its crew whole; a round is its bouts.
+    if (bouts.free.length === 0 && kind !== 'pool') throw refereeNoBout();
     await writeRefereeRole(this.supabase.service, {
       eventId: context.eventId,
       role,
       // A Pool row is a real Pool's: every other unit is written bout by bout.
-      poolId: isMatchScopedKind(unit.kind ?? 'pool') ? null : unit.id,
+      poolId: isMatchScopedKind(kind) ? null : unit.id,
       matchIds: bouts.free,
+      // A bracket bout is a correction, fought or not (`crewBouts`).
+      waitingOnly: kind === 'pool' || kind === 'swiss',
       personId,
       replaces: write.replaces ?? null,
+      otherRoles: write.otherRoles ?? [],
       stored,
     });
     return { skippedMatchIds: bouts.own, startedMatchIds: bouts.started };
@@ -1050,16 +1062,17 @@ export class AssignmentBoardService {
     // (pool / bracket / finals) based on the pool's R4 `kind`. The
     // hard-coded floor (Décl / Asses / Table) still passes when no
     // Staffing rows exist, so legacy requests keep working unchanged.
-    const config = context.slotConfigByTournament.get(pool.tournamentId);
-    const kind = pool.kind ?? 'pool';
-    const sourceSlots = slotsForKind(config, kind);
-    const allowed = new Set<string>();
-    for (const slot of sourceSlots) {
-      for (const sid of slot.allowedSkillIds) allowed.add(sid);
-    }
-    if (!allowed.has(dto.role)) {
+    const slots = slotsOf(context, pool);
+    const { role, slotIndex, replaces } = dto;
+    if (
+      !slots.some(
+        (slot) =>
+          slot.allowedSkillIds.includes(role) &&
+          (slotIndex === undefined || slot.index === slotIndex),
+      )
+    ) {
       throw new BadRequestException(
-        `Role ${dto.role} is not allowed for this ${kind} under the current Staffing config`,
+        `Role ${role} is not allowed for this ${pool.kind ?? 'pool'} under the current Staffing config`,
       );
     }
 
@@ -1067,10 +1080,19 @@ export class AssignmentBoardService {
       throw new BadRequestException('personId is required');
     }
     await this.writeCrew(context, pool, {
-      role: dto.role,
+      role,
       personId: dto.personId,
       confirm: dto.confirm === true,
-      ...(dto.replaces ? { replaces: dto.replaces } : {}),
+      ...(replaces ? { replaces } : {}),
+      ...(replaces && slotIndex !== undefined
+        ? {
+            otherRoles: otherRolesHeld(pool, slots, dutiesOn(context, pool), {
+              slotIndex,
+              role,
+              people: replaces,
+            }),
+          }
+        : {}),
     });
 
     return this.getBoard(eventId);
@@ -2099,7 +2121,8 @@ export class AssignmentBoardService {
             ? null
             : boutsOnDay(context.commitmentsByPerson.get(person.personId) ?? [], day),
       };
-      const skill = candidate.qualifications.find((q) => allowed.includes(q.role))?.role;
+      // The first role of the place they have: the one an Assign sends (`roleFor`, web-admin).
+      const skill = allowed.find((id) => candidate.qualifications.some((q) => q.role === id));
       const verdict = this.crewVerdict(context, unit, skill ?? allowed[0]!, candidate.personId);
       const reasons: PickerReason[] = verdict.reasons.map((r) => ({
         code: r.code,

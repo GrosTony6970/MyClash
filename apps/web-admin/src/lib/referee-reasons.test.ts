@@ -73,12 +73,14 @@ describe('a referee door that refuses, in words', () => {
     [
       'en',
       'referee_pool_changed',
-      'A bout of this Pool started or changed meanwhile. Nothing was saved: reload the page and try again.',
+      'A bout or a referee here changed meanwhile. Nothing was saved: reload the page and try again.',
     ],
+    ['en', 'referee_no_bout', 'Every bout here is voided: there is nothing to referee.'],
+    ['fr', 'referee_no_bout', 'Tous les matchs sont annulés ici : il n’y a rien à arbitrer.'],
     [
       'fr',
       'referee_pool_changed',
-      'Un match de cette poule a commencé ou a changé entre-temps. Rien n’a été enregistré : rechargez la page et réessayez.',
+      'Un match ou un arbitre a changé ici entre-temps. Rien n’a été enregistré : rechargez la page et réessayez.',
     ],
   ] as const)('%s: %s', (locale, code, words) => {
     const t = createTranslator(getMessages(locale));

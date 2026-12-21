@@ -19,27 +19,42 @@ export interface RefereeRoleWrite {
   /** The Pool of a Pool-wide write; null for bouts written on their own. */
   poolId: string | null;
   matchIds: readonly string[];
+  /**
+   * Every bout must still wait: a write about a unit, a Swiss round as much as a Pool (ruling 1068).
+   * False for one bout written on its own, which may be corrected once fought.
+   */
+  waitingOnly: boolean;
   /** Who takes the role; null clears it. */
   personId: string | null;
   /** Who gives it up: null for every holder; a list for those people only, the others stay. */
   replaces: readonly string[] | null;
+  /** The other roles of the place, which the people of `replaces` leave too on these bouts. */
+  otherRoles?: readonly string[];
   /** The Discouraged reasons confirmed over. */
   stored: readonly StoredRefereeReason[];
 }
 
-/** Every bout asked about has started: it keeps the referee it had (ruling 1068). */
+/** Every bout asked about has started: its referee, or its empty place, stays (ruling 1068). */
 export function refereeDutyStarted(): ConflictException {
   return new ConflictException({
     code: 'referee_duty_started',
-    message: 'Every bout asked about has started: each keeps the referee it had.',
+    message: 'Every bout asked about has started: its referee does not change here.',
   });
 }
 
-/** A bout of the Pool started, or left the Pool, between the check and the write. */
+/** A Swiss round whose every bout is voided: there is nothing to referee. */
+export function refereeNoBout(): ConflictException {
+  return new ConflictException({
+    code: 'referee_no_bout',
+    message: 'Every bout asked about is voided: there is no bout to referee.',
+  });
+}
+
+/** A bout started, was voided or left its Pool between the check and the write. */
 export function refereePoolChanged(): ConflictException {
   return new ConflictException({
     code: 'referee_pool_changed',
-    message: 'The bouts of this Pool changed meanwhile. Nothing was written: try again.',
+    message: 'The bouts or their referees changed meanwhile. Nothing was written: try again.',
   });
 }
 
@@ -50,10 +65,13 @@ export async function writeRefereeRole(
   const { data, error } = await db.rpc('write_referee_role', {
     p_event_id: write.eventId,
     p_role: write.role,
+    p_other_roles: write.otherRoles ?? [],
     p_pool_id: write.poolId,
     p_match_ids: write.matchIds,
+    p_waiting_only: write.waitingOnly,
     p_person_id: write.personId,
     p_replaced_person_ids: write.replaces,
+    p_seen_row_ids: null,
     p_conflicts: write.stored,
   });
   if (error) throw databaseFailed('the call of write_referee_role', error);

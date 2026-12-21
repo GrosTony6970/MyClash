@@ -31,14 +31,29 @@ export const isFilled = (
 ): boolean => Boolean(place.assignment) && !isIncomplete(place, boutCount);
 
 /**
- * Whom an Assign on this place replaces, for its body. Undefined: every holder of the role. When
- * another place of the unit takes the same role (two assessors), the people of this place only, and
- * an empty list when it is empty: the other assessor stays.
+ * Whom an Assign in `role` on this place replaces, for its body. Undefined: every holder of the role.
+ * When another place of the unit takes the same role (two assessors), the people of this place only,
+ * and an empty list when it is empty: the other assessor stays. The people of the place too when it
+ * accepts several roles (a director or an assessor): they may hold it in another one.
  */
 export function replacesOf(
   unit: { roleSlots: readonly { allowedSkillIds: readonly string[] }[] },
-  place: Place & { role: string },
+  place: Place & { allowedSkillIds: readonly string[] },
+  role: string,
 ): string[] | undefined {
-  const places = unit.roleSlots.filter((slot) => slot.allowedSkillIds.includes(place.role));
-  return places.length > 1 ? place.holders.map((holder) => holder.personId) : undefined;
+  const places = unit.roleSlots.filter((slot) => slot.allowedSkillIds.includes(role));
+  return places.length > 1 || place.allowedSkillIds.length > 1
+    ? place.holders.map((holder) => holder.personId)
+    : undefined;
 }
+
+/**
+ * The role a candidate takes on a place: the first of its roles they have, the one the server judged
+ * them in (`pickerGroups`). A place that accepts a director or an assessor takes an assessor.
+ */
+export const roleFor = (
+  place: { role: string; allowedSkillIds: readonly string[] },
+  candidate: { qualifications: readonly { role: string }[] },
+): string =>
+  place.allowedSkillIds.find((id) => candidate.qualifications.some((q) => q.role === id)) ??
+  place.role;

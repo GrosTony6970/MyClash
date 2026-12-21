@@ -44,7 +44,7 @@ export function CandidatePicker({
   /** An assignment is out: nothing can be picked. */
   busy: boolean;
   /** `confirm` is true for a candidate picked from "Needs confirmation". */
-  onAssign: (personId: string, confirm: boolean) => void;
+  onAssign: (candidate: PickerCandidate, confirm: boolean) => void;
   onCancel: () => void;
 }) {
   const { t } = useI18n();
@@ -120,7 +120,7 @@ function CandidateGroups({
   candidates: AssignmentBoardRoleSlot['candidates'];
   query: string;
   busy: boolean;
-  onAssign: (personId: string, confirm: boolean) => void;
+  onAssign: (candidate: PickerCandidate, confirm: boolean) => void;
 }) {
   const { t } = useI18n();
   const recommended = filterCandidates(candidates.recommended, query);
@@ -140,7 +140,7 @@ function CandidateGroups({
         action={t('organizer.refereeBoard.pick')}
         tone="recommended"
         busy={busy}
-        onSelect={(candidate) => onAssign(candidate.personId, false)}
+        onSelect={(candidate) => onAssign(candidate, false)}
       />
       <CandidateGroup
         title={t('organizer.refereeBoard.pickerDiscouraged')}
@@ -148,7 +148,7 @@ function CandidateGroups({
         action={t('organizer.refereeBoard.pickAnyway')}
         tone="discouraged"
         busy={busy}
-        onSelect={(candidate) => onAssign(candidate.personId, true)}
+        onSelect={(candidate) => onAssign(candidate, true)}
       />
       <CandidateGroup
         title={t('organizer.refereeBoard.pickerBlocked')}
