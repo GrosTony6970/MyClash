@@ -21,6 +21,7 @@ import type { Logger } from '@nestjs/common';
 import { databaseFailed } from '../../common/database-failed';
 import { logReason, OwnWordsError } from '../../common/log-reason';
 import { inListChunks } from '../../common/postgrest-in-list';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { tournamentRings } from '../../workers/alert-visibility';
 import type { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
 import type { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
@@ -34,6 +35,7 @@ import {
 } from '../notifications/notice-texts/referee-change-texts';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { ClashCause } from './clashing-duties';
+import { DUTY_BOUT_COLUMNS, groupDuties, type DutyOfUnit } from './duty-units';
 
 export interface RefereeNoticeDeps {
   supabase: SupabaseService;
@@ -185,13 +187,57 @@ async function tellTakenOff(
   }
 }
 
-/** What the lock does for each duty it locks. */
+const DUTY_COLUMNS = `id, person_id, role, pool_id, match_id, matches ( ${DUTY_BOUT_COLUMNS} )`;
+
+/** The two "your duty starts soon" of the duty this row is of: the referee's and his followers'. */
+async function remind(d: RefereeNoticeDeps, what: string, rowId: string): Promise<void> {
+  await trySend(d, what, () => d.notifications.scheduleRefereeAssignmentStarting(rowId));
+  await trySend(d, what, () => d.followNotifications.scheduleRefereeStarting(rowId));
+}
+
+/**
+ * What the lock does for each duty it locks: once per duty, though the swap wrote a row per bout and
+ * two swaps may have given one person two bouts of one Pool (`duty-units.ts`).
+ */
 async function tellNewReferees(d: RefereeNoticeDeps, changes: readonly ChangeRow[]): Promise<void> {
-  for (const rowId of changes.flatMap((change) => change.new_row_ids)) {
+  const rows = await readEveryRowOfListOrFault<DutyOfUnit & Record<string, unknown>>(
+    'the read of referee_assignments',
+    changes.flatMap((change) => change.new_row_ids),
+    (ids) => d.supabase.service.from('referee_assignments').select(DUTY_COLUMNS).in('id', ids),
+  );
+  for (const { lead, live } of groupDuties(rows)) {
+    if (live.length === 0) continue;
     const what = 'A message to a new referee';
-    await trySend(d, what, () => d.notifications.scheduleRefereeAssignmentStarting(rowId));
-    await trySend(d, what, () => d.followNotifications.scheduleRefereeStarting(rowId));
-    await trySend(d, what, () => d.notificationEvents.assignmentChanged(rowId));
+    await remind(d, what, lead.id);
+    await trySend(d, what, () =>
+      d.notificationEvents.assignmentChanged(lead.id, { bouts: live.length }),
+    );
+  }
+}
+
+/**
+ * Whoever was taken off one bout may keep the others of the same Pool. His alert carried the id of one
+ * row of the duty (`groupDuties`), which may be the row that went: it is set again for those he keeps.
+ */
+async function remindWhoStays(
+  d: RefereeNoticeDeps,
+  eventId: string,
+  changes: readonly ChangeRow[],
+): Promise<void> {
+  const rows = await readEveryRowOfListOrFault<DutyOfUnit & Record<string, unknown>>(
+    'the read of referee_assignments',
+    [...new Set(changes.map((change) => change.leaving_person_id))],
+    (people) =>
+      d.supabase.service
+        .from('referee_assignments')
+        .select(DUTY_COLUMNS)
+        .eq('event_id', eventId)
+        .eq('status', 'confirmed')
+        .in('person_id', people)
+        .not('match_id', 'is', null),
+  );
+  for (const { lead } of groupDuties(rows)) {
+    await remind(d, 'An alert of a referee who keeps other bouts', lead.id);
   }
 }
 
@@ -234,6 +280,7 @@ export async function tellRefereeChanges(d: RefereeNoticeDeps, eventId: string):
     const locked = changes.filter((change) => change.was_locked);
     await tellTakenOff(d, locked, profiles);
     await tellNewReferees(d, locked);
+    await remindWhoStays(d, eventId, locked);
     await markTold(d, changes);
   } catch (cause) {
     d.logger.error(`The referee changes of an Event were not told: ${logReason(cause)}`);

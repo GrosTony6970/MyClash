@@ -140,6 +140,110 @@ describe('the lock tells a referee of his duty', () => {
   });
 });
 
+/**
+ * Zoé took over from Paul in Pool 3 after its first bout, so her crew there is one row per bout: she has
+ * one duty, and her phone rings once, before the first of her bouts. Her row ids are in no order.
+ */
+describe('a duty held bout by bout rings once', () => {
+  const row = (id: string, match: string, over: Record<string, unknown> = {}) => ({
+    ...duty(id, 'gp-paul', { bout: match }),
+    matches: { pool_id: 'pool-9', swiss_round_id: null, status: 'scheduled' },
+    ...over,
+  });
+  const HERS = [row('r-3', 'p9-2'), row('r-1', 'p9-3'), row('r-2', 'p9-4')];
+  const BOUTS = {
+    matches: {
+      rows: [
+        bout('p9-1', 'pool-9', at('10:00')),
+        bout('p9-2', 'pool-9', at('10:20')),
+        bout('p9-3', 'pool-9', at('10:40')),
+        bout('p9-4', 'pool-9', at('11:00')),
+      ],
+    },
+    referee_assignments: {
+      rows: [
+        ...HERS,
+        // Not of this duty: another role, another person, another Pool, and one not locked.
+        row('r-role', 'p9-1', { role: 'director' }),
+        row('r-anna', 'p9-1', { person_id: 'gp-anna' }),
+        row('r-open', 'p9-1', { status: 'assigned' }),
+      ],
+    },
+  };
+  const LEAD = 'notification.referee_starting.r-1.u-paul';
+  const OTHER = 'notification.referee_starting.r-3.u-paul';
+
+  it('before its earliest bout, under one id, and an alert left on another row goes', async () => {
+    const { service, queue, added, removed } = setup({ [OTHER]: waiting(at('10:20')) }, BOUTS);
+
+    await service.scheduleRefereeDutiesStarting(HERS as never, NOW);
+
+    // 10:20 less 10 minutes, from 9:55.
+    expect(added()).toEqual([expect.objectContaining({ jobId: LEAD, delay: 15 * MINUTE })]);
+    expect(queue.jobs.get(LEAD)?.data).toMatchObject({ startsAt: at('10:20') });
+    expect(removed).toEqual([OTHER]);
+    // Three bouts: the message names none of them.
+    expect(queue.jobs.get(LEAD)?.data).toMatchObject({
+      body: 'Bientôt : Table. / Table starts soon.',
+    });
+  });
+
+  it.each(['r-1', 'r-2', 'r-3'])('whichever row the door names (%s)', async (id) => {
+    const { service, db, added } = setup({}, BOUTS);
+
+    await service.scheduleRefereeAssignmentStarting(id, NOW);
+
+    expect(added()).toEqual([expect.objectContaining({ jobId: LEAD, delay: 15 * MINUTE })]);
+    expect(filtersFor(db.from, 'referee_assignments', 'eq')).toContainEqual([
+      'person_id',
+      'gp-paul',
+    ]);
+    expect(filtersFor(db.from, 'referee_assignments', 'eq')).toContainEqual([
+      'status',
+      'confirmed',
+    ]);
+  });
+
+  it('rings no more once its first bout has started', async () => {
+    const { service, added, removed } = setup({ [LEAD]: waiting(at('10:20')) }, BOUTS);
+    await service.scheduleRefereeDutiesStarting(HERS as never, new Date(at('10:25')));
+    expect(added()).toEqual([]);
+    expect(removed).toEqual([LEAD]);
+  });
+
+  it('a voided bout is not its start, and a duty of voided bouts only rings for nobody', async () => {
+    const voided = (one: (typeof HERS)[number]) => ({
+      ...one,
+      matches: { ...one.matches, status: 'voided' },
+    });
+    const first = setup({}, BOUTS);
+    await first.service.scheduleRefereeDutiesStarting(
+      [voided(HERS[0]!), ...HERS.slice(1)] as never,
+      NOW,
+    );
+    expect(first.queue.jobs.get(LEAD)?.data).toMatchObject({ startsAt: at('10:40') });
+
+    const none = setup({ [LEAD]: waiting(at('10:20')) }, BOUTS);
+    await none.service.scheduleRefereeDutiesStarting(HERS.map(voided) as never, NOW);
+    expect(none.removed).toEqual([LEAD]);
+    expect(none.added()).toEqual([]);
+  });
+
+  it('the rest of the duty unreadable: the alert stays as it was, with a warning', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { service, queue, removed } = setup(
+      { [LEAD]: waiting(at('10:20')) },
+      { ...BOUTS, matches: BOOM },
+    );
+    await service.scheduleRefereeAssignmentStarting('r-1', NOW);
+    expect(String(warn.mock.calls.at(-1)?.[0])).toContain(
+      'Referee assignment r-1: the rest of its duty is unreadable; its reminder is left as it was',
+    );
+    expect(removed).toEqual([]);
+    expect(queue.add).not.toHaveBeenCalled();
+  });
+});
+
 describe('an alert that rang does not ring again for the same start (ruling 221)', () => {
   it.each<[string, unknown]>([['was sent', ALERT_SENT]])(
     'keeps the record of an alert that %s, and sets nothing',

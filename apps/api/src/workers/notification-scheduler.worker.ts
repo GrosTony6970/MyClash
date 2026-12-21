@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { fetchRefereeSkillIndex } from '../modules/matches/referee-assignment-index';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../modules/matches/round-code.helper';
+import { DUTY_BOUT_COLUMNS, groupDuties, lockedRowsOfDuty } from '../modules/referees/duty-units';
 import { ConfigService } from '@nestjs/config';
 import { InjectQueue, Processor } from '@nestjs/bullmq';
 import type { Job, Queue } from 'bullmq';
@@ -22,6 +23,7 @@ import {
   ALERT_SENT,
   DUTY_ALERT_KEPT,
   dutyAlertStep,
+  earliestStart,
   hasFired,
   namedDuties,
   type AlertOutcome,
@@ -292,6 +294,8 @@ interface RefereeAssignmentRow {
   role: string | null;
   matches?: { match_number_label?: string | null } | null;
 }
+
+const OWN_DUTY_COLUMNS = `id, person_id, pool_id, match_id, role, matches ( match_number_label, ${DUTY_BOUT_COLUMNS}, ${ROUND_CODE_INPUTS} )`;
 
 @Injectable()
 export class NotificationSchedulerService {
@@ -687,10 +691,24 @@ export class NotificationSchedulerService {
     return data;
   }
 
-  /** The referee's own alert for one duty: as for many (`scheduleRefereeDutiesStarting`). */
+  /**
+   * The referee's own alert for the duty this row is of, whichever row: every other row of it is read
+   * (`lockedRowsOfDuty`), then as for many (`scheduleRefereeDutiesStarting`).
+   */
   async scheduleRefereeAssignmentStarting(assignmentId: string, now = new Date()): Promise<void> {
     const row = await this.getRefereeAssignment(assignmentId);
-    if (row) await this.scheduleRefereeDutiesStarting([row], now);
+    if (!row) return;
+    let rows: RefereeAssignmentRow[];
+    try {
+      rows = await lockedRowsOfDuty(this.supabase.service, row, OWN_DUTY_COLUMNS);
+    } catch (err) {
+      return this.logger.warn(
+        `Referee assignment ${assignmentId}: the rest of its duty is unreadable; its reminder is left as it was: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+    await this.scheduleRefereeDutiesStarting(rows, now);
   }
 
   /**
@@ -698,6 +716,10 @@ export class NotificationSchedulerService {
    * the bouts every locked duty they start (`MatchAlertRefresherService`). It goes to the account
    * that holds his profile; a referee nobody holds is told nothing. The holders, their switches
    * and the bouts are read in sets, not per duty.
+   *
+   * ONE alert per duty, however many rows hold it: the caller hands every row of each
+   * (`groupDuties`). It rings before the earliest bout of the duty, under the id of its first row, and
+   * one that still waits under another row's id is removed.
    *
    * Each alert follows ruling 221 (`duty-alert-rings.ts`): set at its start, the record of one
    * that rang kept for the same start, one that still waits removed when the duty has started,
@@ -710,8 +732,8 @@ export class NotificationSchedulerService {
     now = new Date(),
   ): Promise<void> {
     const holders = await this.holdersOf(duties);
-    const told = duties.flatMap((duty) => {
-      const userId = duty.person_id ? holders.get(duty.person_id) : undefined;
+    const told = groupDuties(duties).flatMap((duty) => {
+      const userId = duty.lead.person_id ? holders.get(duty.lead.person_id) : undefined;
       return userId ? [{ duty, userId }] : [];
     });
     if (told.length === 0) return;
@@ -719,18 +741,20 @@ export class NotificationSchedulerService {
     const preferences = await this.getPreferencesByUser(accounts);
 
     // Read only once a reminder can be set.
-    const starts = await this.refereeDutyStarts(told.map((one) => one.duty));
+    const starts = await this.refereeDutyStarts(told.flatMap((one) => one.duty.rows));
     if (!starts) return;
-    const roles = told.map((one) => one.duty.role ?? '');
+    const roles = told.map((one) => one.duty.lead.role ?? '');
     const skills = await fetchRefereeSkillIndex(this.supabase.service, roles);
     await Promise.all(
-      told.map(({ duty, userId }) => {
-        const at = starts.get(duty.id) ?? null;
+      told.map(async ({ duty, userId }) => {
+        const { lead, rows, live } = duty;
         const text = refereeStarting(
-          skills.get(duty.role ?? '')?.name,
-          roundCodeOrNull(duty.matches),
+          skills.get(lead.role ?? '')?.name,
+          rows.length > 1 ? null : roundCodeOrNull(lead.matches),
         );
-        return this.setOwnDutyAlert(duty.id, text, userId, preferences.get(userId), at, now);
+        for (const row of rows) if (row !== lead) await this.removeOwnDutyAlert(row.id, userId);
+        const at = earliestStart(live, starts);
+        await this.setOwnDutyAlert(lead.id, text, userId, preferences.get(userId), at, now);
       }),
     );
   }
@@ -750,11 +774,7 @@ export class NotificationSchedulerService {
     const rings = startsAt !== null && preference?.enabled !== false;
     const step = rings ? dutyAlertStep(startsAt, now, held) : 'remove';
     if (step === 'keep') return;
-    // One that fired is kept: it is the memory of what rang.
-    if (step === 'remove') {
-      if (held && !hasFired(held)) await held.remove();
-      return;
-    }
+    if (step === 'remove') return this.removeOwnDutyAlert(dutyId, userId);
     await this.scheduleReminder({
       kind: 'referee_starting',
       entityId: dutyId,
@@ -765,6 +785,14 @@ export class NotificationSchedulerService {
       url: '/notifications',
       now,
     });
+  }
+
+  /** Removes an alert that still waits. One that fired is kept: it is the memory of what rang. */
+  private async removeOwnDutyAlert(dutyId: string, userId: string): Promise<void> {
+    const held = await this.queue.getJob(
+      buildNotificationJobId('referee_starting', dutyId, userId),
+    );
+    if (held && !hasFired(held)) await held.remove();
   }
 
   /**
@@ -794,9 +822,7 @@ export class NotificationSchedulerService {
   private async getRefereeAssignment(assignmentId: string): Promise<RefereeAssignmentRow | null> {
     const { data, error } = await this.supabase.service
       .from('referee_assignments')
-      .select(
-        `id, person_id, pool_id, match_id, role, matches ( match_number_label, ${ROUND_CODE_INPUTS} )`,
-      )
+      .select(OWN_DUTY_COLUMNS)
       .eq('id', assignmentId)
       .maybeSingle();
     if (error) {

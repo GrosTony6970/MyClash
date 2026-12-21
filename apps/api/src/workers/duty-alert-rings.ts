@@ -43,6 +43,18 @@ export interface HeldAlert {
 export const namedDuties = (duties: ReadonlyArray<{ id: string }>): string =>
   `${duties[0]?.id}${duties.length > 1 ? ` and ${duties.length - 1} more` : ''}`;
 
+/** When a duty of these rows starts: at the earliest of its placed bouts, null when none is placed. */
+export function earliestStart(
+  rows: ReadonlyArray<{ id: string }>,
+  startOf: ReadonlyMap<string, string | null>,
+): string | null {
+  const starts = rows.map((row) => startOf.get(row.id) ?? null).filter((at) => at !== null);
+  return starts.reduce<string | null>(
+    (first, at) => (first === null || Date.parse(at) < Date.parse(first) ? at : first),
+    null,
+  );
+}
+
 /** Set the alert, keep what is held, or remove one that still waits. */
 export type DutyAlertStep = 'set' | 'keep' | 'remove';
 

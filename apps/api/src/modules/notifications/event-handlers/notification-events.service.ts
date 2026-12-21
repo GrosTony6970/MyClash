@@ -1,17 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { fetchRefereeSkillIndex } from '../../matches/referee-assignment-index';
-import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../../matches/round-code.helper';
 import { announcesOnPublish, asEventKind } from '@myclash/types';
 import { isPublicTournamentEmbed } from '../../../common/auth/competition-visibility';
-import {
-  NotificationSchedulerService,
-  type ScheduledNotificationJob,
-} from '../../../workers/notification-scheduler.worker';
+import { NotificationSchedulerService } from '../../../workers/notification-scheduler.worker';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { isWorkshopNews, WORKSHOP_NEWS_EMBED } from '../../workshops/workshop-visibility';
 import { accountEmails } from '../account-emails';
 import * as texts from '../notice-texts/notice-texts';
-import { lockedDutyIds } from './locked-duties';
+import { groupDuties } from '../../referees/duty-units';
+import { lockMessageOf } from './lock-message';
+import { lockedDuties } from './locked-duties';
 import { loadSwissRoundContext } from './swiss-round-context';
 import { workshopSessionWords } from './workshop-session-words';
 
@@ -40,46 +37,35 @@ export class NotificationEventsService {
    * Send again the lock messages of an Event's locked duties, or of one Tournament's, as a draft
    * goes to published or running (rulings 186, 190, 191): the send gate dropped each while it was a
    * draft's. An Event skips the duties of a Tournament that is not live (193). The gate still
-   * decides each one. A duty told before an unpublish is told again.
+   * decides each one. A duty told before an unpublish is told again. One message per duty: a crew
+   * held bout by bout is one row per bout.
    */
   async lockedDutiesPublished(eventId: string, tournamentId: string | null): Promise<void> {
-    const ids = await lockedDutyIds(this.supabase, eventId, tournamentId);
-    await Promise.all(ids.map((id) => this.assignmentChanged(id, { resend: true })));
+    const duties = groupDuties(await lockedDuties(this.supabase, eventId, tournamentId));
+    await Promise.all(
+      duties.flatMap(({ lead, live }) =>
+        live.length > 0
+          ? [this.assignmentChanged(lead.id, { resend: true, bouts: live.length })]
+          : [],
+      ),
+    );
   }
 
   /**
-   * The referee's lock message. `resend`: sent again on purpose, past the job its first send left
-   * (ruling 186: one the send gate dropped still holds its job id for a day).
+   * The referee's lock message, about the duty of this row. `resend`: sent again on purpose, past the
+   * job its first send left (ruling 186: one the send gate dropped still holds its job id for a day).
+   * `bouts`: how many rows hold the duty; the message names the bout of a duty that is one bout.
    */
-  async assignmentChanged(assignmentId: string, { resend = false } = {}): Promise<void> {
-    const { data: assignment } = await this.supabase.service
-      .from('referee_assignments')
-      .select(`id, person_id, role, matches ( match_number_label, ${ROUND_CODE_INPUTS} )`)
-      .eq('id', assignmentId)
-      .maybeSingle();
-    if (!assignment) return;
-
-    const row = assignment as {
-      id: string;
-      person_id: string | null;
-      role: string | null;
-      matches?: { match_number_label?: string | null } | null;
-    };
-    if (!row.person_id) return;
-
-    const contact = await this.refereeAccount(row.id, row.person_id);
-    if (!contact) return;
-
-    const skills = await fetchRefereeSkillIndex(this.supabase.service, [row.role ?? '']);
-    const message: ScheduledNotificationJob = {
-      kind: 'assignment_changed',
-      entityId: row.id,
-      userId: contact.userId,
-      ...texts.lockMessage(skills.get(row.role ?? '')?.name, roundCodeOrNull(row.matches)),
-      url: '/notifications',
-      email: contact.email,
-      preference: 'schedule_changes',
-    };
+  async assignmentChanged(
+    assignmentId: string,
+    { resend = false, bouts = 1 }: { resend?: boolean; bouts?: number } = {},
+  ): Promise<void> {
+    const message = await lockMessageOf(
+      { supabase: this.supabase, logger: this.logger },
+      assignmentId,
+      bouts,
+    );
+    if (!message) return;
     await this.scheduler.sendImmediate(message, { replace: resend });
   }
 
@@ -351,28 +337,6 @@ export class NotificationEventsService {
       .eq('id', personId)
       .maybeSingle();
     return (data as ContactRow | null) ?? null;
-  }
-
-  /**
-   * The account behind a duty's referee: the one that holds his profile, with that account's own
-   * address (rulings 201, 201a). Not his roster row in the Event: a referee from the directory has
-   * none. Not the profile's address: an organiser may have typed it, and nothing keeps it current.
-   */
-  private async refereeAccount(
-    dutyId: string,
-    globalPersonId: string,
-  ): Promise<{ userId: string; email: string | null } | null> {
-    const { data, error } = await this.supabase.service
-      .from('global_persons')
-      .select('claimed_by_user_id')
-      .eq('id', globalPersonId)
-      .maybeSingle();
-    if (error) this.logger.warn(`Lock message of ${dutyId}: profile unreadable: ${error.message}`);
-    const userId = (data as { claimed_by_user_id: string | null } | null)?.claimed_by_user_id;
-    if (!userId) return null;
-    const { status, data: account } = await this.supabase.getAuthAdminUser(userId);
-    if (!account) this.logger.warn(`Lock message of ${dutyId}: account unreadable: ${status}`);
-    return { userId, email: account?.email ?? null };
   }
 
   private async getContacts(personIds: string[]): Promise<ContactRow[]> {

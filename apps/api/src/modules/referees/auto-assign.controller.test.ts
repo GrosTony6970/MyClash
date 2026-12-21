@@ -7,7 +7,7 @@
  */
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { mockSupabase, scopedTo, writesTo } from '../../common/testing/supabase-chain';
+import { mockSupabase, scopedTo, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { AutoAssignController } from './auto-assign.controller';
 import { RefereeLockService } from './referee-lock.service';
 
@@ -42,12 +42,13 @@ function makeController(
   options: {
     conflicts?: ReturnType<typeof entry>[];
     updateError?: { message: string };
+    locked?: object[];
   } = {},
 ) {
   const supabase = mockSupabase({
     events: { rows: [{ id: 'event-1', organization_id: 'org-1' }] },
     referee_assignments: {
-      data: options.updateError ? null : [{ id: 'ra-1' }, { id: 'ra-2' }],
+      data: options.updateError ? null : (options.locked ?? [{ id: 'ra-1' }, { id: 'ra-2' }]),
       error: options.updateError ?? null,
     },
   });
@@ -97,6 +98,30 @@ describe('locking the referee board (ADR-019)', () => {
       ['ra-2'],
     ]);
     expect(follows.scheduleRefereeStarting.mock.calls).toEqual([['ra-1'], ['ra-2']]);
+  });
+
+  it('tells a referee once for a crew held bout by bout, and nothing for a voided bout', async () => {
+    const row = (id: string, status = 'scheduled', role = 'table') => ({
+      id,
+      person_id: 'marc',
+      role,
+      pool_id: null,
+      match_id: `m-${id}`,
+      matches: { pool_id: 'pool-1', status },
+    });
+    const { controller, notifications, follows, events, supabase } = makeController({
+      locked: [row('b'), row('a'), row('c', 'voided'), row('d', 'voided', 'director')],
+    });
+    await expect(controller.lockAssignments('event-1', undefined, REQ)).resolves.toEqual({
+      confirmed: 4,
+      notificationsScheduled: 1,
+    });
+    expect(notifications.scheduleRefereeAssignmentStarting.mock.calls).toEqual([['a']]);
+    expect(follows.scheduleRefereeStarting.mock.calls).toEqual([['a']]);
+    expect(events.assignmentChanged.mock.calls).toEqual([['a', { bouts: 2 }]]);
+    expect(selectsFor(supabase.from, 'referee_assignments').at(-1)).toBe(
+      'id, person_id, role, pool_id, match_id, matches ( pool_id, swiss_round_id, lice_id, status )',
+    );
   });
 
   it('refuses 409 with the Impossible duties only, and locks nothing', async () => {

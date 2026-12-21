@@ -152,7 +152,9 @@ describe('a change of the hub follow acts at once: remove, then set from the sav
 
     await service.applyHubFollow('gp-paul', ['marc'], NOW);
 
-    expect(selectsFor(db.from, 'referee_assignments')[0]).toBe('id, events ( status )');
+    expect(selectsFor(db.from, 'referee_assignments')[0]).toBe(
+      'id, person_id, role, pool_id, match_id, status, matches ( pool_id, swiss_round_id, lice_id, status ), events ( status )',
+    );
     expect(filtersFor(db.from, 'referee_assignments', 'eq')[0]).toEqual(['person_id', 'gp-paul']);
   });
 

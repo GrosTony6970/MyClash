@@ -186,6 +186,56 @@ describe('a change of a follow keeps the memory', () => {
   });
 });
 
+/** Léa referees a Swiss round on Lice 1, one row per bout: her followers hear of one duty. */
+describe('a duty held bout by bout', () => {
+  const round = { swiss_round_id: 'round-1', lice_id: 'lice-1', status: 'scheduled' };
+  const row = (id: string, boutId: string, piste = 'Lice 1') => ({
+    id,
+    person_id: 'gp-lea',
+    event_id: 'event-1',
+    pool_id: null,
+    match_id: boutId,
+    role: 'table',
+    status: 'confirmed',
+    matches: { ...round, match_number_label: '7', lices: { name: piste } },
+  });
+  const ROWS = [row('d-2', 'bout-ahead'), row('d-1', 'bout-of-zoe')];
+  const LEADS = ['follow.referee_starting.d-1.marc', 'follow.referee_starting.d-1.nina'];
+  const OLD = 'follow.referee_starting.d-2.marc';
+
+  it('sets one alert per follower, at the earliest bout, and names the piste, not a bout', async () => {
+    const { service, queue, set, gone, bodyOf } = setup({}, { [OLD]: waiting(at('10:30')) });
+
+    await service.scheduleRefereeDutiesStarting(ROWS, NOW);
+
+    expect(set()).toEqual(LEADS);
+    expect(gone()).toEqual([OLD]);
+    expect(queue.jobs.get(LEADS[0]!)?.data).toMatchObject({ startsAt: at('10:30') });
+    expect(bodyOf(LEADS[0]!)).toContain('Léa Roux referees in 10 min on Lice 1.');
+  });
+
+  it('names no piste when its bouts are on two', async () => {
+    const { service, bodyOf } = setup({}, {});
+    await service.scheduleRefereeDutiesStarting(
+      [ROWS[0]!, row('d-1', 'bout-of-zoe', 'Lice 2')],
+      NOW,
+    );
+    expect(bodyOf(LEADS[0]!)).toContain('Léa Roux referees in 10 min.');
+  });
+
+  it('a change of a follow sets it once, whatever rows hold it, and a planned row hides none', async () => {
+    // A row still being planned has the lowest id: it is not the duty's.
+    const planned = { ...row('d-0', 'bout-ahead'), status: 'assigned' };
+    const table = { referee_assignments: { rows: [planned, ...ROWS] } };
+    const { service, set, gone } = setup(table, { [OLD]: waiting(at('10:30')) });
+
+    await service.applyFollow('lea', 'marc', NOW);
+
+    expect(gone()).toContain(OLD);
+    expect(set().filter((id) => id.startsWith('follow.referee_starting'))).toEqual([LEADS[0]]);
+  });
+});
+
 describe('many duties at once', () => {
   const row = (id: string, profile: string, boutId: string, eventId = 'event-1') => ({
     id,
@@ -226,7 +276,8 @@ describe('many duties at once', () => {
       [
         row('duty-1', 'gp-lea', 'bout-of-zoe'),
         row('duty-2', 'gp-lea', 'bout-ahead'),
-        row('duty-elsewhere', 'gp-lea', 'bout-of-zoe', 'event-2'),
+        // Another Event: a bout of its own there, the same hour.
+        { ...row('duty-elsewhere', 'gp-lea', 'bout-of-zoe', 'event-2'), role: 'elsewhere' },
         row('duty-of-tom', 'gp-tom', 'bout-of-zoe'),
       ],
       NOW,

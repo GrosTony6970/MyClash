@@ -7,67 +7,138 @@
  * alert rings once, and he counts once. A row left on a voided bout is no duty.
  *
  * The board groups the same way from the units it has loaded (`existingDuties`); this reads no more
- * than the bouts the rows name, for the doors that have no board.
+ * than the bouts the rows name, for the doors that have no board, or nothing when the rows carry their
+ * bout (`DUTY_BOUT_COLUMNS`).
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
+import {
+  readEveryRowOfList,
+  readEveryRowOfListOrFault,
+} from '../../common/read-every-row-in-chunks';
+
+type Db = Pick<SupabaseClient, 'from'>;
+
+/** What a bout says of its unit. */
+interface BoutUnit {
+  pool_id?: string | null;
+  swiss_round_id?: string | null;
+  lice_id?: string | null;
+  status?: string;
+}
+
+/** The columns of `BoutUnit`, for the `matches ( … )` embed of a duty's read. */
+export const DUTY_BOUT_COLUMNS = 'pool_id, swiss_round_id, lice_id, status';
 
 /** A Pool or bout duty, as stored. */
 export interface DutyOfUnit {
   id: string;
-  person_id: string;
+  person_id: string | null;
   role: string | null;
   pool_id: string | null;
   match_id: string | null;
 }
 
-export interface UnitDuty<Row> {
-  /** The unit: `pool:<id>`, `swiss:<round>:<piste>` or `bout:<id>`. */
-  unit: string;
-  /** Every row of it, in the order they were given. */
+/** The same with its bout, a to-one embed as PostgREST hands it: an object or a one-element array. */
+type DutyWithBout = DutyOfUnit & { matches?: unknown };
+
+const boutOf = ({ matches }: DutyWithBout): BoutUnit | null =>
+  ((Array.isArray(matches) ? matches[0] : matches) as BoutUnit | null | undefined) ?? null;
+
+/** The unit a duty sits on. A piste's duty has neither Pool nor bout: it is a unit of its own. */
+function unitKey(duty: DutyOfUnit, bout: BoutUnit | null): string {
+  const pool = duty.pool_id ?? bout?.pool_id;
+  if (pool) return `pool:${pool}`;
+  if (bout?.swiss_round_id) return `swiss:${bout.swiss_round_id}:${bout.lice_id ?? ''}`;
+  return duty.match_id ? `bout:${duty.match_id}` : `row:${duty.id}`;
+}
+
+const dutyKey = (duty: DutyOfUnit, bout: BoutUnit | null): string =>
+  `${unitKey(duty, bout)}|${duty.role ?? ''}|${duty.person_id ?? ''}`;
+
+function grouped<Row>(rows: readonly Row[], keyOf: (row: Row) => string): Row[][] {
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups.values()];
+}
+
+/** One duty, with every row of it that was read. */
+export interface DutyGroup<Row> {
+  /**
+   * The row that names it: its alert and its message carry this id. The lowest id, so that every door
+   * picks the same one whatever it read first, and a retime does not change it.
+   */
+  lead: Row;
   rows: Row[];
+  /** The rows on a bout that is not voided: the duty is these. Empty: there is no duty left. */
+  live: Row[];
 }
 
-interface BoutRow extends Record<string, unknown> {
-  id: string;
-  pool_id: string | null;
-  swiss_round_id: string | null;
-  lice_id: string | null;
-  status: string;
+/** The rows as duties, in the order of their first row. Each row carries its bout, if it has one. */
+export const groupDuties = <Row extends DutyWithBout>(rows: readonly Row[]): DutyGroup<Row>[] =>
+  grouped(rows, (row) => dutyKey(row, boutOf(row))).map((group) => ({
+    lead: group.reduce((first, row) => (row.id < first.id ? row : first)),
+    rows: group,
+    live: group.filter((row) => boutOf(row)?.status !== 'voided'),
+  }));
+
+/**
+ * The other locked rows of this one's duty, this one with them: same person, role and unit. `select`
+ * is the read that gave the row. A Pool's own row and a bracket bout's are alone. A failed read throws.
+ */
+export async function lockedRowsOfDuty<Row extends DutyWithBout>(
+  db: Db,
+  row: Row,
+  select: string,
+): Promise<Row[]> {
+  const bout = boutOf(row);
+  const unit = bout?.pool_id
+    ? (['pool_id', bout.pool_id] as const)
+    : bout?.swiss_round_id
+      ? (['swiss_round_id', bout.swiss_round_id] as const)
+      : null;
+  if (!row.match_id || !row.person_id || !unit) return [row];
+  const { person_id: personId } = row;
+  const [column, unitId] = unit;
+  const bouts = await readEveryRowOfListOrFault<{ id: string }>(
+    'the read of matches',
+    [unitId],
+    (ids) => db.from('matches').select('id').in(column, ids),
+  );
+  const rows = await readEveryRowOfList<Row & Record<string, unknown>>(
+    bouts.map((match) => match.id),
+    (ids) =>
+      db
+        .from('referee_assignments')
+        .select(select)
+        .eq('person_id', personId)
+        .eq('status', 'confirmed')
+        .in('match_id', ids),
+  );
+  const mine = dutyKey(row, bout);
+  return [row, ...rows.filter((r) => r.id !== row.id && dutyKey(r, boutOf(r)) === mine)];
 }
 
-const unitOf = (bout: BoutRow): string =>
-  bout.pool_id
-    ? `pool:${bout.pool_id}`
-    : bout.swiss_round_id
-      ? `swiss:${bout.swiss_round_id}:${bout.lice_id ?? ''}`
-      : `bout:${bout.id}`;
-
-/** The rows as duties, in the order of their first row. A row on a voided or a gone bout is in none. */
+/** The rows as duties, their bouts read here. A row on a voided or a gone bout is in none. */
 export async function dutiesByUnit<Row extends DutyOfUnit>(
-  db: Pick<SupabaseClient, 'from'>,
+  db: Db,
   rows: readonly Row[],
-): Promise<Array<UnitDuty<Row>>> {
+): Promise<Row[][]> {
   const boutIds = new Set(
     rows.map((row) => row.match_id).filter((id): id is string => id !== null),
   );
-  const bouts = await readEveryRowOfListOrFault<BoutRow>(
-    'the read of matches',
-    [...boutIds],
-    (ids) =>
-      db.from('matches').select('id, pool_id, swiss_round_id, lice_id, status').in('id', ids),
+  const bouts = await readEveryRowOfListOrFault<
+    { id: string } & BoutUnit & Record<string, unknown>
+  >('the read of matches', [...boutIds], (ids) =>
+    db.from('matches').select('id, pool_id, swiss_round_id, lice_id, status').in('id', ids),
   );
-  const unitOfBout = new Map(
-    bouts.flatMap((bout) => (bout.status === 'voided' ? [] : [[bout.id, unitOf(bout)] as const])),
+  const live = new Map(
+    bouts.flatMap((bout) => (bout.status === 'voided' ? [] : [[bout.id, bout]])),
   );
-  const duties = new Map<string, UnitDuty<Row>>();
-  for (const row of rows) {
-    const unit = row.pool_id ? `pool:${row.pool_id}` : unitOfBout.get(row.match_id ?? '');
-    if (!unit) continue;
-    const key = `${unit}|${row.role ?? ''}|${row.person_id}`;
-    const duty = duties.get(key) ?? { unit, rows: [] };
-    duty.rows.push(row);
-    duties.set(key, duty);
-  }
-  return [...duties.values()];
+  return grouped(
+    rows.filter((row) => row.match_id === null || live.has(row.match_id)),
+    (row) => dutyKey(row, live.get(row.match_id ?? '') ?? null),
+  );
 }

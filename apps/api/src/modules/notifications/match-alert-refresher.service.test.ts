@@ -118,6 +118,26 @@ describe('the duty family: the alerts of the locked duties the moved bouts start
     expect(pieces(follows.scheduleRefereeDutiesStarting)).toEqual([200, 1]);
   });
 
+  it('never cuts a duty held bout by bout in two pieces: it would ring twice', async () => {
+    // Marc referees the 250 bouts of Pool A one by one; Paul has one bout before them in the list.
+    const { refresher, personal } = makeRefresher({
+      ...TABLES,
+      referee_assignments: {
+        rows: POOL_A.map((id) => ({
+          ...duty(`marc-${id}`, { bout: id }),
+          person_id: 'marc',
+          matches: { pool_id: 'pool-a' },
+        })),
+      },
+    });
+
+    await refresher.refresh(['a-0']);
+
+    expect(handed(personal.scheduleRefereeDutiesStarting).map((rows) => rows.length)).toEqual([
+      250,
+    ]);
+  });
+
   it('serves the bout families first, then the duties, at one clock', async () => {
     const { refresher, personal, follows } = makeRefresher();
 
@@ -193,17 +213,19 @@ describe('the Pool door: the bouts of a Pool were deleted or made again (ruling 
     // Zoe's duty is on Pool B, Paul's on a bout: neither is asked.
     expect(handed(personal.scheduleRefereeDutiesStarting)).toEqual([['anna-pool-a']]);
     expect(handed(follows.scheduleRefereeDutiesStarting)).toEqual([['anna-pool-a']]);
-    expect(filtersFor(db.from, 'referee_assignments', 'in')).toEqual([['pool_id', ['pool-a']]]);
+    expect(filtersFor(db.from, 'referee_assignments', 'in')).toContainEqual([
+      'pool_id',
+      ['pool-a'],
+    ]);
   });
 
-  it('serves no bout family and reads no bout: the bouts may be gone', async () => {
-    const { refresher, personal, follows, db } = makeRefresher();
+  it('serves no bout family: the bouts may be gone', async () => {
+    const { refresher, personal, follows } = makeRefresher();
 
     await refresher.refreshPools(['pool-a']);
 
     expect(personal.scheduleMatchStartingMany).not.toHaveBeenCalled();
     expect(follows.scheduleMatchStartingMany).not.toHaveBeenCalled();
-    expect(queriedTables(db.from)).toEqual(['referee_assignments']);
   });
 
   it('asks nothing when no Pool is named', async () => {

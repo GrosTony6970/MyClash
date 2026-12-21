@@ -81,7 +81,9 @@ describe("a follower's alerts follow his follows as saved", () => {
     expect(asked('registrations')[0]).toBe('id');
     expect(asked('matches')[0]).toBe('id');
     expect(asked('persons')[0]).toBe('global_person_id, event_id');
-    expect(asked('referee_assignments')[0]).toBe('id');
+    expect(asked('referee_assignments')[0]).toBe(
+      'id, person_id, role, pool_id, match_id, status, matches ( pool_id, swiss_round_id, lice_id, status )',
+    );
     expect(asked('workshop_instructors')[0]).toBe('workshop_id');
     expect(asked('workshops')).toEqual(['id']);
     expect(asked('workshop_sessions')[0]).toBe('id');

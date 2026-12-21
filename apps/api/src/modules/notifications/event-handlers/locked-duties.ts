@@ -1,4 +1,5 @@
 import { isLive } from '../../../common/live-status';
+import type { DutyOfUnit } from '../../referees/duty-units';
 import type { SupabaseService } from '../../supabase/supabase.service';
 
 type Row = Record<string, unknown> | null;
@@ -17,25 +18,24 @@ const phaseOf = (duty: Row): Row =>
  * piste duties and those of a Tournament that is live; one that is completed is over, so its
  * referees are told nothing (ruling 193). A failed read is a plain Error.
  */
-export async function lockedDutyIds(
+export async function lockedDuties(
   supabase: SupabaseService,
   eventId: string,
   tournamentId: string | null,
-): Promise<string[]> {
+): Promise<Array<DutyOfUnit & { matches?: unknown }>> {
   const { data, error } = await supabase.service
     .from('referee_assignments')
     // One plain string: the schema conformance scan does not read a template.
     .select(
-      'id, pools(phases(tournament_id, tournaments(status))), matches(phases(tournament_id, tournaments(status)))',
+      'id, person_id, role, pool_id, match_id, pools(phases(tournament_id, tournaments(status))), matches(pool_id, swiss_round_id, lice_id, status, phases(tournament_id, tournaments(status)))',
     )
     .eq('event_id', eventId)
     .eq('status', 'confirmed');
   if (error) throw new Error(`locked duties read failed: ${error.message}`);
-  return ((data ?? []) as Array<Record<string, unknown>>)
-    .filter((duty) => {
-      const phase = phaseOf(duty);
-      if (tournamentId !== null) return phase?.['tournament_id'] === tournamentId;
-      return !phase || isLive(one(phase['tournaments'])?.['status']);
-    })
-    .map((duty) => duty['id'] as string);
+  const rows = (data ?? []) as unknown as Array<DutyOfUnit & Record<string, unknown>>;
+  return rows.filter((duty) => {
+    const phase = phaseOf(duty);
+    if (tournamentId !== null) return phase?.['tournament_id'] === tournamentId;
+    return !phase || isLive(one(phase['tournaments'])?.['status']);
+  });
 }

@@ -54,7 +54,21 @@ interface Job {
   email: string | null;
 }
 
+/** A locked row of the duty change `c` gave Maya, on its own bout. */
+const newRow = (id: string, over: SupabaseRow = {}): SupabaseRow => ({
+  id: `new-${id}`,
+  event_id: 'e1',
+  person_id: 'gp-maya',
+  role: 'table',
+  status: 'confirmed',
+  pool_id: null,
+  match_id: `m-${id}`,
+  matches: { pool_id: null, status: 'scheduled' },
+  ...over,
+});
+
 interface Over {
+  duties?: SupabaseRow[];
   tournament?: SupabaseRow;
   admins?: string[];
   send?: (job: Job) => Promise<void>;
@@ -64,6 +78,9 @@ const databaseOf = (changes: SupabaseRow[], over: Over) =>
   mockSupabase(
     {
       referee_duty_changes: { rows: changes },
+      referee_assignments: {
+        rows: over.duties ?? changes.map((one) => newRow(String(one['id']))),
+      },
       events: {
         rows: [{ id: 'e1', organization_id: 'org-1', organizations: { slug: 'blue-club' } }],
       },
@@ -102,8 +119,8 @@ function world(changes: SupabaseRow[], over: Over = {}) {
   const log = (line: unknown) => void lines.push(String(line));
   const sendImmediate = vi.fn(over.send ?? (() => Promise.resolve()));
   const lockCalls: string[] = [];
-  const called = (name: string) => (id: string) => {
-    lockCalls.push(`${name} ${id}`);
+  const called = (name: string) => (id: string, how?: { bouts: number }) => {
+    lockCalls.push(`${name} ${id}${how && how.bouts > 1 ? ` (${how.bouts} bouts)` : ''}`);
     return Promise.resolve();
   };
   const d = {
@@ -157,6 +174,61 @@ describe('tellRefereeChanges', () => {
     const [told] = writesTo(db, 'referee_duty_changes');
     expect(told).toMatchObject({ op: 'update', row: { told_at: expect.any(String) } });
     expect(told!.filters).toContainEqual({ method: 'in', args: ['id', ['c1']] });
+  });
+
+  /** Pool 1 held bout by bout: Maya gets two bouts of it by two swaps, one of three rows. */
+  it('tells the new referee once for one duty, however many rows and swaps gave it to her', async () => {
+    const inPool = (id: string, over: SupabaseRow = {}) =>
+      newRow(id, { matches: { pool_id: 'pool-1', status: 'scheduled' }, ...over });
+    const { db, d, lockCalls } = world(
+      [
+        change('c1', { new_row_ids: ['new-b', 'new-a', 'new-void'] }),
+        change('c2', { new_row_ids: ['new-c'] }),
+        change('c3', { new_row_ids: ['new-role', 'new-gone'] }),
+      ],
+      {
+        duties: [
+          inPool('b'),
+          inPool('a'),
+          inPool('void', { matches: [{ pool_id: 'pool-1', status: 'voided' }] }),
+          inPool('c'),
+          inPool('role', { role: 'director' }),
+        ],
+      },
+    );
+    await tellRefereeChanges(d, 'e1');
+    expect(lockCalls).toEqual([
+      'own new-a',
+      'followers new-a',
+      'duty new-a (3 bouts)',
+      'own new-role',
+      'followers new-role',
+      'duty new-role',
+    ]);
+    expect(selectsFor(db.from, 'referee_assignments')[0]).toBe(
+      'id, person_id, role, pool_id, match_id, matches ( pool_id, swiss_round_id, lice_id, status )',
+    );
+  });
+
+  it('sets again the alerts of the one taken off, for the bouts he keeps', async () => {
+    const paul = (id: string, over: SupabaseRow = {}) =>
+      newRow(id, { person_id: 'gp-paul', matches: { pool_id: 'pool-1' }, ...over });
+    const { db, d, lockCalls } = world([change('c1', { new_row_ids: [] })], {
+      duties: [
+        paul('kept-2'),
+        paul('kept-1'),
+        paul('open', { status: 'assigned', role: 'director' }),
+        paul('elsewhere', { event_id: 'e2', role: 'table' }),
+        paul('whole', { match_id: null, pool_id: 'pool-9', matches: null }),
+      ],
+    });
+    await tellRefereeChanges(d, 'e1');
+    // Not told: he had been told the duty. A duty on a whole Pool went whole, or not at all.
+    expect(lockCalls).toEqual(['own new-kept-1', 'followers new-kept-1']);
+    expect(filtersFor(db.from, 'referee_assignments', 'eq').slice(0, 2)).toEqual([
+      ['event_id', 'e1'],
+      ['status', 'confirmed'],
+    ]);
   });
 
   it('tells only the organisers on a plan that was not locked: nobody had been told', async () => {

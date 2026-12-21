@@ -5,6 +5,7 @@ import {
   newSideKey,
   NotificationSchedulerService,
 } from '../../workers/notification-scheduler.worker';
+import { groupDuties } from '../referees/duty-units';
 import { SupabaseService } from '../supabase/supabase.service';
 import { lockedDutiesOfBouts, lockedDutiesOfPools, type LockedDuty } from './duties-of-bouts';
 
@@ -54,8 +55,8 @@ type DutyRead = (db: SupabaseService['service'], ids: readonly string[]) => Prom
  * alerts used to be set at the lock and never again: a Pool moved to the
  * afternoon still rang its referees in the morning. `refreshDuties` hands the
  * LOCKED duties of the moved bouts to both duty schedulers, which read in
- * sets: a crew on a Swiss round or a bracket is one duty per bout and role,
- * and a day delayed can touch a thousand of them.
+ * sets: a crew on a Swiss round is one row per bout and role, and a day
+ * delayed can touch a thousand of them.
  */
 @Injectable()
 export class MatchAlertRefresherService {
@@ -132,7 +133,8 @@ export class MatchAlertRefresherService {
   }
 
   /**
-   * The duty family: the alerts of the locked duties these bouts or Pools start, each duty once.
+   * The duty family: the alerts of the locked duties these bouts or Pools start, each duty once. A
+   * duty held bout by bout is handed whole: a piece never cuts one in two (`groupDuties`).
    *
    * Nothing here fails the write that changed the bouts. A failed read of the duties is warned,
    * and their alerts stay as they were. A scheduler that throws (the queue down, or a job being
@@ -143,7 +145,8 @@ export class MatchAlertRefresherService {
   private async refreshDuties(ids: readonly string[], read: DutyRead): Promise<void> {
     const duties = await this.dutiesOf(ids, read);
     const now = new Date();
-    for (const piece of inListChunks(duties)) {
+    for (const groups of inListChunks(groupDuties(duties))) {
+      const piece = groups.flatMap((duty) => duty.rows);
       await Promise.all([
         this.bestEffort("the referees' own", () =>
           this.personal.scheduleRefereeDutiesStarting(piece, now),

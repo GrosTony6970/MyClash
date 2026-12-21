@@ -61,11 +61,12 @@ let db: ReturnType<typeof mockSupabase>;
 let warn: MockInstance<Logger['warn']>;
 
 /** Claire locks Marc's duty; the lock messages queued. */
-async function locked(seed: Record<string, TableSeed>): Promise<unknown[]> {
+async function locked(seed: Record<string, TableSeed>, bouts?: number): Promise<unknown[]> {
   db = mockSupabase(seed);
   const supabase = { ...db, getAuthAdminUser };
   await new NotificationEventsService(supabase as never, scheduler as never).assignmentChanged(
     'd-marc',
+    bouts === undefined ? {} : { bouts },
   );
   return scheduler.sendImmediate.mock.calls.map(([job]) => job as unknown);
 }
@@ -97,6 +98,15 @@ describe("the lock message of Marc's duty", () => {
     expect(await locked(tables([PROFILE]))).toEqual([toMarc('marc@example.com')]);
     expect(getAuthAdminUser.mock.calls).toEqual([[MARC]]);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('names no bout when his duty is several of them', async () => {
+    expect(await locked(tables([PROFILE]), 9)).toEqual([
+      {
+        ...toMarc('marc@example.com'),
+        body: 'Mise à jour : Table. / Table has been updated.',
+      },
+    ]);
   });
 
   it('writes to the address of his account, not to one typed on his roster row', async () => {

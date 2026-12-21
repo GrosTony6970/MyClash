@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../modules/matches/round-code.helper';
+import { roundCodeOrNull } from '../modules/matches/round-code.helper';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import {
@@ -7,10 +7,24 @@ import {
   followReferee,
   followWorkshop,
 } from '../modules/notifications/notice-texts/notice-texts';
+import { LOCKED_DUTY_COLUMNS } from '../modules/notifications/duties-of-bouts';
+import {
+  DUTY_BOUT_COLUMNS,
+  groupDuties,
+  lockedRowsOfDuty,
+  type DutyGroup,
+  type DutyOfUnit,
+} from '../modules/referees/duty-units';
 import { isOver } from '../common/live-status';
 import { readDutyStarts } from '../modules/schedule/duty-windows';
 import { SupabaseService } from '../modules/supabase/supabase.service';
-import { DUTY_ALERT_KEPT, dutyAlertStep, hasFired, namedDuties } from './duty-alert-rings';
+import {
+  DUTY_ALERT_KEPT,
+  dutyAlertStep,
+  earliestStart,
+  hasFired,
+  namedDuties,
+} from './duty-alert-rings';
 import {
   computeNotificationDelayMs,
   newSideKey,
@@ -63,6 +77,16 @@ interface RefereeAssignmentRow {
     match_number_label?: string | null;
     lices?: { name?: string | null } | null;
   } | null;
+}
+
+/** A person's duty rows, as a change of a follow walks them: the unit of each, and whether it is locked. */
+type PersonDuty = DutyOfUnit & { status: string | null; matches?: unknown };
+const PERSON_DUTY_COLUMNS = `id, person_id, role, pool_id, match_id, status, matches ( ${DUTY_BOUT_COLUMNS} )`;
+
+/** The piste of a duty, when all its bouts are on one. */
+function onePisteOf(rows: readonly RefereeAssignmentRow[]): string | null {
+  const pistes = new Set(rows.map((row) => row.matches?.lices?.name ?? null));
+  return pistes.size === 1 ? [...pistes][0]! : null;
 }
 
 /** One referee in one Event: who is alerted before his duties is asked once per such pair. */
@@ -334,12 +358,7 @@ export class FollowNotificationSchedulerService {
     // A duty and a Workshop are keyed on the profile, a follow on the roster row of one Event.
     const profile = await this.profileOf(followedPersonId);
     if (!profile) return;
-    await Promise.all(
-      (await this.dutyIdsOf(profile)).map(async (id) => {
-        await this.cancelRefereeStarting(id, followerUserId);
-        await this.scheduleRefereeStarting(id, now, followerUserId);
-      }),
-    );
+    await this.setAgain(await this.dutiesOf(profile), followerUserId, now);
     await Promise.all(
       (await this.sessionIdsOf(profile)).map(async (id) => {
         await this.cancelWorkshopStarting(id, followerUserId);
@@ -386,14 +405,16 @@ export class FollowNotificationSchedulerService {
   }
 
   /** The referee duties of the followed person in the Event of the follow. */
-  private async dutyIdsOf({ globalPersonId, eventId }: FollowedProfile): Promise<string[]> {
-    return this.idsOf(
+  private async dutiesOf({ globalPersonId, eventId }: FollowedProfile): Promise<PersonDuty[]> {
+    return this.rowsOf<PersonDuty>(
       'Duties of a followed person',
+      '',
       await this.supabase.service
         .from('referee_assignments')
-        .select('id')
+        .select(PERSON_DUTY_COLUMNS)
         .eq('person_id', globalPersonId)
         .eq('event_id', eventId),
+      true,
     );
   }
 
@@ -550,16 +571,28 @@ export class FollowNotificationSchedulerService {
   // ── Referee-starting (followers of a person who is about to referee) ───────────
 
   /**
-   * Schedule "someone you follow is about to referee" reminders for one duty, once it is LOCKED
-   * (`getLockedDuty`): as for many (`scheduleRefereeDutiesStarting`). `onlyFollower` as for a bout.
+   * Schedule "someone you follow is about to referee" reminders for the duty this row is of, whichever
+   * row, once it is LOCKED (`getLockedDuty`): every other row of it is read (`lockedRowsOfDuty`),
+   * then as for many (`scheduleRefereeDutiesStarting`). `onlyFollower` as for a bout.
    */
   async scheduleRefereeStarting(
     assignmentId: string,
     now = new Date(),
     onlyFollower?: string,
   ): Promise<void> {
-    const duty = await this.getLockedDuty(assignmentId, onlyFollower !== undefined);
-    if (duty) await this.scheduleRefereeDutiesStarting([duty], now, onlyFollower);
+    const strict = onlyFollower !== undefined;
+    const duty = await this.getLockedDuty(assignmentId, strict);
+    if (!duty) return;
+    let rows: RefereeAssignmentRow[];
+    try {
+      rows = await lockedRowsOfDuty(this.supabase.service, duty, LOCKED_DUTY_COLUMNS);
+    } catch (err) {
+      const error = { message: err instanceof Error ? err.message : String(err) };
+      const what = `Referee assignment ${assignmentId}: the rest of its duty is`;
+      this.dataOf(what, NONE_SET, { data: null, error }, strict);
+      return;
+    }
+    await this.scheduleRefereeDutiesStarting(rows, now, onlyFollower);
   }
 
   /**
@@ -569,6 +602,9 @@ export class FollowNotificationSchedulerService {
    * and the hub follows with theirs on where the follower has no Event follow (ruling 217). It
    * is asked once per referee and Event, then the bouts, the switches and the names are read in
    * sets, not per duty.
+   *
+   * ONE alert per duty and follower, however many rows hold the duty, as the referee's own: the caller
+   * hands every row of each duty (`groupDuties`).
    *
    * Each alert follows ruling 221 (`duty-alert-rings.ts`): set at its start, the record of one
    * that rang kept for the same start, one that still waits removed when the duty has started,
@@ -582,16 +618,16 @@ export class FollowNotificationSchedulerService {
   ): Promise<void> {
     const strict = onlyFollower !== undefined;
     const followersOf = await this.followersOfReferees(duties, strict, onlyFollower);
-    const followed = duties.flatMap((duty) => {
-      const followers = followersOf.get(refereeKey(duty)) ?? [];
-      const profileId = duty.person_id;
+    const followed = groupDuties(duties).flatMap((duty) => {
+      const followers = followersOf.get(refereeKey(duty.lead)) ?? [];
+      const profileId = duty.lead.person_id;
       return profileId && followers.length > 0 ? [{ duty, profileId, followers }] : [];
     });
     if (followed.length === 0) return;
 
     // Read only once someone is waiting for it. A duty starts at its earliest placed Match.
     const starts = await this.refereeDutyStarts(
-      followed.map((one) => one.duty),
+      followed.flatMap((one) => one.duty.rows),
       strict,
     );
     if (!starts) return;
@@ -604,7 +640,7 @@ export class FollowNotificationSchedulerService {
       followed.flatMap(({ duty, profileId, followers }) =>
         followers.map((followerUserId) =>
           this.setRefereeAlert(duty, followerUserId, {
-            startsAt: starts.get(duty.id) ?? null,
+            startsAt: earliestStart(duty.live, starts),
             preference: preferences.get(followerUserId),
             referee: names.get(profileId) ?? '',
             now,
@@ -641,7 +677,7 @@ export class FollowNotificationSchedulerService {
 
   /** One follower's alert for one duty: set it, keep the record of one that rang, or remove one that waits. */
   private async setRefereeAlert(
-    duty: RefereeAssignmentRow,
+    { lead: duty, rows }: DutyGroup<RefereeAssignmentRow>,
     followerUserId: string,
     at: {
       startsAt: string | null;
@@ -650,6 +686,9 @@ export class FollowNotificationSchedulerService {
       now: Date;
     },
   ): Promise<void> {
+    for (const row of rows) {
+      if (row !== duty) await this.cancelRefereeStarting(row.id, followerUserId);
+    }
     const held = await this.queue.getJob(buildFollowRefereeJobId(duty.id, followerUserId));
     const { startsAt } = at;
     if (startsAt === null || at.preference?.enabled === false) {
@@ -668,8 +707,8 @@ export class FollowNotificationSchedulerService {
       ...followReferee(
         at.referee,
         leadMinutes,
-        roundCodeOrNull(duty.matches),
-        duty.matches?.lices?.name,
+        rows.length > 1 ? null : roundCodeOrNull(duty.matches),
+        onePisteOf(rows),
       ),
       url: '/notifications',
     };
@@ -712,28 +751,39 @@ export class FollowNotificationSchedulerService {
     now = new Date(),
   ): Promise<void> {
     if (followerUserIds.length === 0) return;
-    const duties = this.rowsOf<{ id: string; events: unknown }>(
+    const duties = this.rowsOf<PersonDuty & { events: unknown }>(
       'Duties of a followed referee',
       '',
       await this.supabase.service
         .from('referee_assignments')
-        .select('id, events ( status )')
+        .select(`${PERSON_DUTY_COLUMNS}, events ( status )`)
         .eq('person_id', profileId),
       true,
     );
     // A to-one embed, as PostgREST hands it: an object or a one-element array.
     const statusOf = ({ events }: { events: unknown }) =>
       (Array.isArray(events) ? events[0] : events)?.status;
-    const ahead = duties.filter((duty) => !isOver(statusOf(duty))).map((duty) => duty.id);
+    const ahead = duties.filter((duty) => !isOver(statusOf(duty)));
     // One follower at a time: each reads and writes for one account, inside this request.
     for (const followerUserId of followerUserIds) {
-      await Promise.all(
-        ahead.map(async (id) => {
-          await this.cancelRefereeStarting(id, followerUserId);
-          await this.scheduleRefereeStarting(id, now, followerUserId);
-        }),
-      );
+      await this.setAgain(ahead, followerUserId, now);
     }
+  }
+
+  /** One follower's alerts of a person's duties, from the follows as saved: removed, then set again. */
+  private async setAgain(
+    rows: readonly PersonDuty[],
+    followerUserId: string,
+    now: Date,
+  ): Promise<void> {
+    await Promise.all(rows.map((row) => this.cancelRefereeStarting(row.id, followerUserId)));
+    // A duty still being planned is not one of them (`getLockedDuty`): it would hide a locked row.
+    const locked = rows.filter((row) => row.status === 'confirmed');
+    await Promise.all(
+      groupDuties(locked).map(({ lead }) =>
+        this.scheduleRefereeStarting(lead.id, now, followerUserId),
+      ),
+    );
   }
 
   /**
@@ -746,9 +796,7 @@ export class FollowNotificationSchedulerService {
   ): Promise<RefereeAssignmentRow | null> {
     const read = await this.supabase.service
       .from('referee_assignments')
-      .select(
-        `id, person_id, event_id, pool_id, match_id, role, status, matches ( match_number_label, lices ( name ), ${ROUND_CODE_INPUTS} )`,
-      )
+      .select(LOCKED_DUTY_COLUMNS)
       .eq('id', assignmentId)
       .maybeSingle();
     const what = `Referee assignment ${assignmentId}`;

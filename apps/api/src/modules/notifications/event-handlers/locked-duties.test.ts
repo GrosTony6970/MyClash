@@ -84,12 +84,42 @@ describe('the lock messages held for a draft go out on publish (ruling 186)', ()
     await service.lockedDutiesPublished('e-winter', null);
     const tournament = 'phases(tournament_id, tournaments(status))';
     expect(selectsFor(db.from, 'referee_assignments')).toEqual([
-      `id, pools(${tournament}), matches(${tournament})`,
+      `id, person_id, role, pool_id, match_id, pools(${tournament}), matches(pool_id, swiss_round_id, lice_id, status, ${tournament})`,
     ]);
     expect(filtersFor(db.from, 'referee_assignments', 'eq')).toEqual([
       ['event_id', 'e-winter'],
       ['status', 'confirmed'],
     ]);
+  });
+
+  it('tells a crew held bout by bout once, and says it is more than one bout', async () => {
+    const bout = (id: string, status = 'scheduled') => ({
+      ...inTournament(WINTER_SECRET),
+      pool_id: 'pool-1',
+      status,
+    });
+    const nina = (id: string, status?: string) =>
+      duty(id, {
+        person_id: 'gp-nina',
+        role: 'table',
+        match_id: `m-${id}`,
+        matches: bout(id, status),
+      });
+    db = mockSupabase({
+      referee_assignments: {
+        rows: [
+          nina('d-3'),
+          nina('d-1'),
+          nina('d-2', 'voided'),
+          // On a voided bout alone: no duty.
+          { ...nina('d-9', 'voided'), role: 'director' },
+        ],
+      },
+    });
+    service = new NotificationEventsService(db as never, {} as never);
+    told = vi.spyOn(service, 'assignmentChanged').mockResolvedValue(undefined);
+    await service.lockedDutiesPublished('e-winter', WINTER_SECRET);
+    expect(told.mock.calls).toEqual([['d-1', { resend: true, bouts: 2 }]]);
   });
 
   it('fails on a failed read, telling no one', async () => {

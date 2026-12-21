@@ -14,7 +14,10 @@ import { NotificationSchedulerService } from '../../workers/notification-schedul
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AssignmentBoardService, type RefereeConflictEntry } from './assignment-board.service';
-import { dutiesByUnit, type DutyOfUnit } from './duty-units';
+import { DUTY_BOUT_COLUMNS, dutiesByUnit, groupDuties, type DutyOfUnit } from './duty-units';
+
+/** What tells which duty a locked row is of. */
+const LOCKED_COLUMNS = `id, person_id, role, pool_id, match_id, matches ( ${DUTY_BOUT_COLUMNS} )`;
 
 /** An Impossible duty, with the key "send anyway" confirms it by. */
 export type ImpossibleDuty = RefereeConflictEntry & { key: string };
@@ -64,7 +67,8 @@ export class RefereeLockService {
   }
 
   /**
-   * Every assigned duty becomes confirmed, and its referee is told. 409 `referee_lock_impossible` with
+   * Every assigned duty becomes confirmed, and its referee is told: once per duty, however many rows
+   * hold it (`duty-units.ts`). `confirmed` counts the rows. 409 `referee_lock_impossible` with
    * the list, each duty with its `key`, while one of them is not among `confirmedDuties`: one the
    * organiser did not see refuses again, with the whole list.
    */
@@ -87,21 +91,20 @@ export class RefereeLockService {
       .update({ status: 'confirmed' })
       .eq('event_id', eventId)
       .eq('status', 'assigned')
-      .select('id');
+      .select(LOCKED_COLUMNS);
     // "Nothing was locked" would tell the organiser the referees were told.
     if (error) throw new Error(`Could not lock the referee assignments: ${error.message}`);
 
-    const assignmentIds = ((data as Array<{ id: string }> | null) ?? []).map(
-      (assignment) => assignment.id,
-    );
+    const rows = (data ?? []) as unknown as DutyOfUnit[];
+    const told = groupDuties(rows).filter((duty) => duty.live.length > 0);
     await Promise.all(
-      assignmentIds.flatMap((assignmentId) => [
-        this.notifications.scheduleRefereeAssignmentStarting(assignmentId),
-        this.followNotifications.scheduleRefereeStarting(assignmentId),
-        this.notificationEvents.assignmentChanged(assignmentId),
+      told.flatMap(({ lead, live }) => [
+        this.notifications.scheduleRefereeAssignmentStarting(lead.id),
+        this.followNotifications.scheduleRefereeStarting(lead.id),
+        this.notificationEvents.assignmentChanged(lead.id, { bouts: live.length }),
       ]),
     );
-    return { confirmed: assignmentIds.length, notificationsScheduled: assignmentIds.length };
+    return { confirmed: rows.length, notificationsScheduled: told.length };
   }
 
   /** What an unlock would reopen. Nobody is told. */
@@ -140,7 +143,7 @@ export class RefereeLockService {
     const duties = await dutiesByUnit(this.supabase.service, rows);
     return {
       duties: duties.length,
-      referees: new Set(duties.map(({ rows: [first] }) => first!.person_id)).size,
+      referees: new Set(duties.map(([first]) => first!.person_id)).size,
     };
   }
 }
