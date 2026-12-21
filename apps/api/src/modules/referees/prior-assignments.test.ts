@@ -96,6 +96,25 @@ describe('priorAssignmentsFromRows', () => {
     ]);
   });
 
+  it('leaves out a row on a voided bout; the rest of its crew stays', () => {
+    const swiss = {
+      id: 'swiss-r1',
+      matches: [{ id: 'gone', status: 'voided' }, { id: 'live' }],
+    } as unknown as AssignmentBoardPool;
+    const row = (personId: string, matchId: string) => ({
+      person_id: personId,
+      pool_id: null,
+      match_id: matchId,
+      role: 'arbitre_table',
+    });
+    expect(
+      priorAssignmentsFromRows(
+        [row('ref-1', 'gone'), row('ref-2', 'gone'), row('ref-2', 'live')],
+        [swiss],
+      ),
+    ).toEqual([{ poolId: 'swiss-r1', role: 'arbitre_table', personId: 'ref-2' }]);
+  });
+
   it('keeps distinct roles on the same Swiss unit as separate priors', () => {
     const priors = priorAssignmentsFromRows(
       [

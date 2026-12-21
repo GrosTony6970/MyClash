@@ -208,4 +208,11 @@ describe('a place held bout by bout is a held place', () => {
   it('a voided bout of a round gets no referee', async () => {
     await expect(written({ pools: [SWISS(['voided'])] })).resolves.toEqual(['ref table: s-2']);
   });
+
+  it('whoever was written by hand on a bout that is voided now may take the rest of its round', async () => {
+    const left = [row('ref', { match: 's-1' }, false)];
+    await expect(written({ pools: [SWISS(['voided'])], assignments: left })).resolves.toEqual([
+      'ref table: s-2',
+    ]);
+  });
 });
