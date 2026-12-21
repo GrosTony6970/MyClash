@@ -32,6 +32,7 @@ import {
 import { DEFAULT_EVENT_TIMEZONE, zonedDay } from '@myclash/time';
 import type { AssignmentBoardMember } from '@myclash/types/pool-standings';
 import type { Arrival } from './clashing-duties';
+import { isPlanned, replacedBy } from './auto-assign-plan';
 import { firstClash, type BoardDuty, type ClashPlan } from './next-clash';
 import { priorAssignmentsFromRows } from './prior-assignments';
 import {
@@ -2066,7 +2067,8 @@ export class AssignmentBoardService {
     // kind (`slotsForKind`, the owner every screen reads). A unit whose
     // tournament has no Staffing config gets `slotDefinitions: undefined`,
     // which makes the engine fall back to LEGACY_DEFAULT_SLOTS.
-    const poolSlots: RefereePoolSlot[] = context.pools.map((pool) => {
+    // A unit that has started is out of the plan (ruling 1065): no proposal, no "empty place".
+    const poolSlots: RefereePoolSlot[] = context.pools.filter(isPlanned).map((pool) => {
       const config = context.slotConfigByTournament.get(pool.tournamentId);
       const kind = pool.kind ?? 'pool';
       const slotDefinitions =
@@ -2087,11 +2089,11 @@ export class AssignmentBoardService {
       };
     });
 
-    // Manually-assigned referees (auto_assigned=false) are FIXED: the engine won't
-    // re-fill their slot, and their duties reach the checker with every other
-    // commitment. Auto chips are wiped & regenerated, so they are neither. Both preview
-    // (dry-run) and apply flow through here, so they stay consistent.
-    const priorAssignments = priorAssignmentsFromRows(context.assignments, context.pools);
+    // The duties the run keeps are FIXED: the engine won't re-fill their slot, and they
+    // reach the checker with every other commitment. Those it replaces (`replacedBy`)
+    // are neither. Both preview (dry-run) and apply flow through here, so they stay
+    // consistent.
+    const priorAssignments = priorAssignmentsFromRows(this.keptRows(context), context.pools);
 
     return assignRefereesWithPools(
       poolSlots,
@@ -2109,8 +2111,14 @@ export class AssignmentBoardService {
     );
   }
 
+  /** The duties an Apply leaves as they are (`replacedBy`). */
+  private keptRows(context: BoardContext): RefereeAssignmentRow[] {
+    const isReplaced = replacedBy(context.pools);
+    return context.assignments.filter((row) => !isReplaced(row));
+  }
+
   /**
-   * Every commitment in the Event except the auto rows an Apply replaces: judged with
+   * Every commitment in the Event except the rows an Apply replaces: judged with
    * them, a re-run would find each referee on top of their own last proposal.
    */
   private keptCommitments(context: BoardContext): RefereeCommitment[] {
@@ -2119,7 +2127,7 @@ export class AssignmentBoardService {
       clock: context.clock,
       personIdByRegistration: context.personIdByRegistration,
       personIdsByTeam: context.personIdsByTeam,
-      assignments: context.assignments.filter((row) => !row.auto_assigned),
+      assignments: this.keptRows(context),
       sessions: context.sessions,
       poolBars: context.poolBars,
     });
@@ -2401,49 +2409,16 @@ export class AssignmentBoardService {
     context: Awaited<ReturnType<AssignmentBoardService['loadContext']>>,
     assignments: RefereeAssignment[],
   ) {
-    // Scoped to the units this run actually covers, not to the whole event.
-    //
-    // The lock check and this delete disagreed about scope, and the delete was
-    // the wider one: `context.locked` comes from `listAssignments`, which
-    // filters `scope_type IN ('pool','match')`, while an `event_id +
-    // auto_assigned` sweep reaches every scope there is. A lice-scoped row is
-    // invisible to the check and reachable by the delete. Nothing writes those
-    // rows today — only compensation.service.ts reads them — so this is latent
-    // rather than live, but the asymmetry is the bug shape, not the symptom.
-    //
-    // Narrowing to the run's own pools and matches makes the two agree by
-    // construction: `referee_assignments_scope_check` (migration 0091) forces
-    // pool_id and match_id NULL on a lice-scoped row, so it can never again be
-    // caught by a sweep that cannot see it.
-    const poolIds: string[] = [];
-    const matchIds: string[] = [];
-    for (const pool of context.pools) {
-      if (isMatchScopedKind(pool.kind ?? 'pool')) matchIds.push(...(pool.matchIds ?? []));
-      else poolIds.push(pool.id);
+    // By row, and only those the plan was made without: what the engine counted as kept stays.
+    const replaced = context.assignments.filter(replacedBy(context.pools)).map((row) => row.id);
+    for (const piece of inListChunks(replaced)) {
+      const { error: deleteError } = await this.supabase.service
+        .from('referee_assignments')
+        .delete()
+        .eq('event_id', eventId)
+        .in('id', piece);
+      if (deleteError) throw databaseFailed('the write of referee_assignments', deleteError);
     }
-
-    // Nothing placeable means nothing to replace. Returning here also closes a
-    // standing hazard: the `rows.length === 0` guard below used to fire AFTER
-    // the delete had already run, so a run that produced no assignments wiped
-    // the event's auto-assigned rows and put nothing back.
-    if (poolIds.length === 0 && matchIds.length === 0) return;
-
-    // Ids come from our own tables, so they need no escaping — but an empty
-    // `in.()` list is a PostgREST syntax error, hence the three shapes.
-    let query = this.supabase.service
-      .from('referee_assignments')
-      .delete()
-      .eq('event_id', eventId)
-      .eq('auto_assigned', true);
-    if (poolIds.length > 0 && matchIds.length > 0) {
-      query = query.or(`pool_id.in.(${poolIds.join(',')}),match_id.in.(${matchIds.join(',')})`);
-    } else if (poolIds.length > 0) {
-      query = query.in('pool_id', poolIds);
-    } else {
-      query = query.in('match_id', matchIds);
-    }
-    const { error: deleteError } = await query;
-    if (deleteError) throw databaseFailed('the write of referee_assignments', deleteError);
 
     // Post-0063: assignments + candidates key on personId. The engine
     // populates RefereeAssignment.personId directly; we just look up the
@@ -2456,7 +2431,7 @@ export class AssignmentBoardService {
     // match, or a Swiss round × piste). scope_type + pool_id/match_id mirror
     // that distinction.
     //
-    // A synthetic unit fans out to ONE ROW PER MATCH. `scope_type='lice'` is
+    // A synthetic unit fans out to ONE ROW PER MATCH, a voided one left out. `scope_type='lice'` is
     // not an option even though a Swiss round-piste looks session-shaped:
     // qualifications.service.ts deliberately excludes lice-scoped rows from
     // workload counts ("a full session, not a determinate match list"), so
@@ -2483,7 +2458,7 @@ export class AssignmentBoardService {
       if (!isMatchScopedKind(pool.kind ?? 'pool')) {
         return [{ ...base, scope_type: 'pool', pool_id: assignment.poolId, match_id: null }];
       }
-      return (pool.matchIds ?? []).map((matchId) => ({
+      return boutsOfUnit(pool).map((matchId) => ({
         ...base,
         scope_type: 'match',
         pool_id: null,

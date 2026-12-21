@@ -46,6 +46,17 @@ export const hasStarted = (bout: { status?: string }): boolean =>
   hasBeenFought(bout.status ?? 'scheduled', null);
 
 /**
+ * Where the crew of these bouts stands. One owner for the plan of auto-assign and the worker's check of
+ * a new name: 'waiting' while none has started, 'over' when all are completed. A voided bout is no
+ * bout, and no bout at all waits.
+ */
+export function progressOf(bouts: readonly { status?: string }[]): 'waiting' | 'started' | 'over' {
+  const live = bouts.filter((bout) => bout.status !== 'voided');
+  if (!live.some(hasStarted)) return 'waiting';
+  return live.every((bout) => bout.status === 'completed') ? 'over' : 'started';
+}
+
+/**
  * Every live bout of the unit has started: nothing on its card changes a referee any more (ruling
  * 1068). One bout is corrected on its own, on the page of its phase.
  */

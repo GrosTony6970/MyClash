@@ -15,6 +15,7 @@ import type {
 import { checkAssignments } from '@myclash/rulesets/scheduling/referee-checker';
 import type { AssignmentBoardPool } from './assignment-board.service';
 import { clashingDuties, type Arrival, type ClashCause, type JudgedDuty } from './clashing-duties';
+import { progressOf } from './crew-bouts';
 import { unitIndex, type BoardAssignmentRow } from './event-commitments';
 import { freeReferee } from './free-referee';
 import { priorAssignmentsFromRows } from './prior-assignments';
@@ -50,15 +51,6 @@ export interface ClashBoard {
   rules: RefereeEngineRules;
 }
 
-/** Where the duty stands, from the bouts it covers: a voided bout is no bout. */
-function progressOf(duty: BoardDuty): JudgedDuty['progress'] {
-  const statuses = duty.unit.matches
-    .filter((bout) => duty.target.matchIds.includes(bout.id) && bout.status !== 'voided')
-    .map((bout) => bout.status ?? 'scheduled');
-  if (statuses.every((status) => status === 'completed')) return 'over';
-  return statuses.every((status) => status === 'scheduled') ? 'waiting' : 'started';
-}
-
 function judged(board: ClashBoard): Array<BoardDuty & JudgedDuty> {
   const { commitmentsByPerson, availabilityOf, switches } = board.rules;
   const commitments = [...commitmentsByPerson.values()].flat();
@@ -71,7 +63,9 @@ function judged(board: ClashBoard): Array<BoardDuty & JudgedDuty> {
         c.kind === 'fight' ? [c.matchId] : [],
       ),
     ),
-    progress: progressOf(duty),
+    progress: progressOf(
+      duty.unit.matches.filter((bout) => duty.target.matchIds.includes(bout.id)),
+    ),
   }));
 }
 
@@ -86,8 +80,6 @@ function seatedOn(duty: BoardDuty, assignments: readonly BoardAssignmentRow[]): 
 }
 
 function takerOf(duty: BoardDuty, board: ClashBoard): ClashPlan['taking'] {
-  // The automatic duties count as much as the others: nobody replaces them here.
-  const rows = board.assignments.map((row) => ({ ...row, auto_assigned: false }));
   const unitOf = unitIndex(board.units);
   const free = freeReferee({
     target: duty.target,
@@ -97,8 +89,9 @@ function takerOf(duty: BoardDuty, board: ClashBoard): ClashPlan['taking'] {
     seated: seatedOn(duty, board.assignments),
     settings: board.settings,
     rules: board.rules,
+    // The automatic duties count as much as the others: nobody replaces them here.
     elsewhere: priorAssignmentsFromRows(
-      rows.filter((row) => unitOf(row)?.id !== duty.unit.id),
+      board.assignments.filter((row) => unitOf(row)?.id !== duty.unit.id),
       board.units,
     ),
   });

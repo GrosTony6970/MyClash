@@ -854,14 +854,12 @@ describe('AssignmentBoardService', () => {
 
   it('persists auto-assign preview using the referee assignment schema columns', async () => {
     queueBoardReads();
-    const deleteChain = makeChain({ data: null, error: null });
     const insertChain = makeChain({ data: null, error: null });
-    fromMock.mockReturnValueOnce(deleteChain).mockReturnValueOnce(insertChain);
+    fromMock.mockReturnValueOnce(insertChain);
 
     const result = await service.applyPreview('event-1');
 
     expect(result.persisted).toBeGreaterThan(0);
-    expect(deleteChain.delete).toHaveBeenCalled();
     expect(insertChain.insert).toHaveBeenCalledWith(
       expect.arrayContaining([
         expect.objectContaining({
@@ -1107,9 +1105,8 @@ describe('AssignmentBoardService', () => {
 
     it('writes one scope_type=match row per bout, never a lice-scoped row', async () => {
       queueSwissBoardReads();
-      const deleteChain = makeChain({ data: null, error: null });
       const insertChain = makeChain({ data: null, error: null });
-      fromMock.mockReturnValueOnce(deleteChain).mockReturnValueOnce(insertChain);
+      fromMock.mockReturnValueOnce(insertChain);
 
       await service.applyPreview('event-1');
 
@@ -1199,7 +1196,8 @@ describe('AssignmentBoardService', () => {
   // ── applyPreview: the fifth bulk path ─────────────────────────────────
   // The take-off doors refuse on a locked board (`assignment-board.take-off.test.ts`).
   // Applying the preview does something strictly worse (delete-then-insert) and used
-  // to ask nothing at all. These pin the guard and the delete's scope.
+  // to ask nothing at all. These pin the guard; what a run replaces is
+  // `assignment-board.auto-assign.test.ts`'s.
   //
   // `loadContext` is stubbed rather than mocked through `fromMock`: it makes a
   // dozen queries, and none of them is what either test is about.
@@ -1238,35 +1236,6 @@ describe('AssignmentBoardService', () => {
       // The guard has to run BEFORE persistAssignments, not alongside it: the
       // delete is the first thing that method does.
       expect(fromMock).not.toHaveBeenCalledWith('referee_assignments');
-    });
-
-    it('scopes the delete to the units the run covers, not the whole event', async () => {
-      const poolShape = {
-        name: 'A',
-        tournamentId: 't-1',
-        tournamentName: 'T',
-        liceId: null,
-        scheduledStart: null,
-        scheduledEnd: null,
-        members: [],
-        matches: [],
-      };
-      stubContext({
-        pools: [
-          { ...poolShape, id: 'pool-1', kind: 'pool', matchIds: [] },
-          { ...poolShape, id: 'bracket-unit', kind: 'bracket', matchIds: ['m-1', 'm-2'] },
-        ],
-      });
-      const deleteChain = makeChain({ data: null, error: null });
-      fromMock.mockReturnValue(deleteChain);
-
-      await service.applyPreview('event-1');
-
-      expect(deleteChain.delete).toHaveBeenCalled();
-      expect(deleteChain.eq).toHaveBeenCalledWith('auto_assigned', true);
-      // A lice-scoped row has pool_id and match_id NULL, so this predicate
-      // cannot reach one — which is the point.
-      expect(deleteChain.or).toHaveBeenCalledWith('pool_id.in.(pool-1),match_id.in.(m-1,m-2)');
     });
 
     it('deletes nothing when the run covers no placeable unit', async () => {

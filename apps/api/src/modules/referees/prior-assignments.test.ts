@@ -23,7 +23,6 @@ describe('priorAssignmentsFromRows', () => {
           pool_id: 'pool-1',
           match_id: null,
           role: 'arbitre_declarant',
-          auto_assigned: false,
         },
       ],
       POOLS,
@@ -39,7 +38,6 @@ describe('priorAssignmentsFromRows', () => {
           pool_id: null,
           match_id: 'match-9',
           role: 'arbitre_table',
-          auto_assigned: false,
         },
       ],
       POOLS,
@@ -54,27 +52,10 @@ describe('priorAssignmentsFromRows', () => {
         pool_id: null,
         match_id: matchId,
         role: 'arbitre_declarant',
-        auto_assigned: false,
       })),
       POOLS,
     );
     expect(priors).toEqual([{ poolId: 'pool-1', role: 'arbitre_declarant', personId: 'ref-8' }]);
-  });
-
-  it('excludes auto-assigned rows (they are regenerated each run)', () => {
-    const priors = priorAssignmentsFromRows(
-      [
-        {
-          person_id: 'ref-3',
-          pool_id: 'pool-1',
-          match_id: null,
-          role: 'arbitre_assesseur',
-          auto_assigned: true,
-        },
-      ],
-      POOLS,
-    );
-    expect(priors).toEqual([]);
   });
 
   it('excludes rows without a role, and match rows that resolve to no pool', () => {
@@ -85,14 +66,12 @@ describe('priorAssignmentsFromRows', () => {
           pool_id: 'pool-1',
           match_id: null,
           role: null,
-          auto_assigned: false,
         },
         {
           person_id: 'ref-5',
           pool_id: null,
           match_id: 'match-unknown',
           role: 'arbitre_table',
-          auto_assigned: false,
         },
       ],
       POOLS,
@@ -109,7 +88,6 @@ describe('priorAssignmentsFromRows', () => {
         pool_id: null,
         match_id: matchId,
         role: 'arbitre_declarant',
-        auto_assigned: false,
       })),
       POOLS,
     );
@@ -126,14 +104,12 @@ describe('priorAssignmentsFromRows', () => {
           pool_id: null,
           match_id: 'sw-1',
           role: 'arbitre_declarant',
-          auto_assigned: false,
         },
         {
           person_id: 'ref-7',
           pool_id: null,
           match_id: 'sw-2',
           role: 'arbitre_table',
-          auto_assigned: false,
         },
       ],
       POOLS,

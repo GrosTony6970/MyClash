@@ -142,8 +142,8 @@ describe('auto-assign asks the checker (W1.3)', () => {
     rows();
     await service.applyPreview('event-1');
     const written = writesTo(supabase, 'referee_assignments');
-    expect(written.map((w) => w.op)).toEqual(['delete', 'insert']);
-    expect(written[1]!.row).toEqual([
+    expect(written.map((w) => w.op)).toEqual(['insert']);
+    expect(written[0]!.row).toEqual([
       expect.objectContaining({ person_id: 'ann', pool_id: 'pool-a', scope_type: 'pool' }),
       expect.objectContaining({ person_id: 'bob', pool_id: 'pool-b', scope_type: 'pool' }),
     ]);
