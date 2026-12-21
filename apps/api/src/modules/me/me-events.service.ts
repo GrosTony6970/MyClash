@@ -309,12 +309,13 @@ export interface InstructorWorkshopGroup {
   myGlobalPersonId: string;
 }
 
-/** PostgREST embeds resolve to an object (1:1) or an array (1:N); normalise to one. */
 /** A Global Person's name as the public pages write a referee's; null when there is none. */
 function publicName(person: Row | null): string | null {
-  return [person?.['given_name'], person?.['family_name']].filter(Boolean).join(' ').trim() || null;
+  const part = (key: string) => String(person?.[key] ?? '').trim();
+  return `${part('given_name')} ${part('family_name')}`.trim() || null;
 }
 
+/** PostgREST embeds resolve to an object (1:1) or an array (1:N); normalise to one. */
 function one<T = Row>(value: unknown): T | null {
   if (Array.isArray(value)) return (value[0] as T) ?? null;
   return (value as T) ?? null;

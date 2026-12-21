@@ -133,13 +133,21 @@ describe('MeEventsService.listMyEvents — referee duty times and order', () => 
     const { service } = buildService(
       rows([
         named('one', { given_name: 'Rita', family_name: 'Ref' }),
+        // The public page trims each part, and "You" is found by the name.
+        named('spaces', { given_name: 'Rita ', family_name: ' Ref' }),
         named('list', [{ given_name: null, family_name: 'Ref' }]),
         named('blank', { given_name: null, family_name: null }),
         named('none', null),
       ]),
     );
     const events = await service.listMyEvents(READER);
-    expect(events[0]!.refereeOf.map((r) => r.refereeName)).toEqual(['Rita Ref', 'Ref', null, null]);
+    expect(events[0]!.refereeOf.map((r) => r.refereeName)).toEqual([
+      'Rita Ref',
+      'Rita Ref',
+      'Ref',
+      null,
+      null,
+    ]);
   });
 
   it("hands the helper each duty's own Event and scope, and the service's logger", async () => {
