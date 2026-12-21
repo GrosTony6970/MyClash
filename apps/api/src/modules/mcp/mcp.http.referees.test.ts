@@ -129,6 +129,7 @@ describe('draft_referee_lock and draft_referee_unlock over HTTP', () => {
       '(`emptyPlaces`)',
       'never give it before you asked it and they said yes',
       'sends those and no other',
+      'unless their bouts moved by 15 minutes or more since they were last told',
     ]) {
       expect(description).toContain(words);
     }
@@ -139,6 +140,9 @@ describe('draft_referee_lock and draft_referee_unlock over HTTP', () => {
     expect(Object.keys(inputSchema.properties ?? {})).toEqual(['event']);
     expect(description).toContain('nobody gets a message');
     expect(description).toContain('rings until the next lock');
+    // What that lock tells, exactly (controller ruling K3).
+    expect(description).toContain('or that message is more than a day old');
+    expect(description).toContain('only when its bouts moved by 15 minutes or more');
   });
 
   it('refuses a "send anyway" that is no yes or no, before the tool runs', async () => {

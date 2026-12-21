@@ -362,12 +362,13 @@ export class NotificationSchedulerService {
   /**
    * Send now, once: a job already held under this id (a completed one is kept a day) wins, unless it
    * `told` something else: only the last one said counts. `replace` sends it again on purpose, removing
-   * the held job first (ruling 186). One being sent at this instant cannot be removed: it throws.
+   * the held job first (ruling 186). One being sent at this instant cannot be removed: it throws. Says
+   * whether it was queued: false when the one held already told the same.
    */
-  async sendImmediate(input: ScheduledNotificationJob, { replace = false } = {}): Promise<void> {
+  async sendImmediate(input: ScheduledNotificationJob, { replace = false } = {}): Promise<boolean> {
     const jobId = jobIdOf(input);
     const existing = await this.queue.getJob(jobId);
-    if (existing && !replace && existing.data?.told === input.told) return;
+    if (existing && !replace && existing.data?.told === input.told) return false;
     await existing?.remove();
 
     await this.queue.add(NOTIFICATION_SEND_JOB, input, {
@@ -376,6 +377,7 @@ export class NotificationSchedulerService {
       removeOnComplete: { age: 86_400 },
       removeOnFail: 100,
     });
+    return true;
   }
 
   /**
@@ -815,6 +817,31 @@ export class NotificationSchedulerService {
     );
     const refused = answers.find((answer) => answer.status === 'rejected');
     if (refused) throw refused.reason;
+  }
+
+  /**
+   * At a lock (controller ruling K3), the message that this row's duty moved while the plan was unlocked: by the
+   * rule of a retime, its "before" what the referee was told (the alert of the last lock, or the last message).
+   * `lockMessageSent`: the lock message tells this duty, its rows changed, and that is all: a moved message that
+   * still waits is withdrawn. Read before the lock sets the alerts again. What cannot be read sends nothing, with
+   * a warning, as at a retime; the other rows of the duty unreadable throw, and the lock counts it as not told.
+   */
+  async scheduleRefereeAssignmentMoved(
+    assignmentId: string,
+    lockMessageSent: boolean,
+    now = new Date(),
+  ): Promise<void> {
+    const row = await this.getRefereeAssignment(assignmentId);
+    if (!row) return;
+    const rows = await lockedRowsOfDuty(this.supabase.service, row, OWN_DUTY_COLUMNS);
+    if (!lockMessageSent) return this.scheduleRefereeDutiesMoved(rows, now);
+    await Promise.all(
+      (await this.heldDuties(rows)).map(async ({ duty, userId }) => {
+        const id = buildNotificationJobId('referee_duty_moved', dutyAlertKey(duty.lead), userId);
+        const waiting = await this.queue.getJob(id);
+        if (waiting && !hasFired(waiting)) await waiting.remove();
+      }),
+    );
   }
 
   /** One duty's message: set, or set again for ten more minutes, when its bouts are not where they were. */

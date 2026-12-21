@@ -14,7 +14,8 @@
  * Who is told: whoever has a bout still to come, on a duty under way too, for it may have grown. A duty
  * held by the rows its last message told of is not told again (`lock-message.ts`); one whose rows were
  * made again is, the same person taken off and put back too. Its alert knows what it rang for
- * (`duty-alert-rings.ts`).
+ * (`duty-alert-rings.ts`). One not told again whose bouts moved by 15 minutes or more while the board was
+ * unlocked gets the message that its duty moved (`tell`, controller ruling K3).
  */
 import { createHash } from 'node:crypto';
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
@@ -206,14 +207,29 @@ export class RefereeLockService {
    * One duty's message and its two "starting soon". False when one failed; the log says why. Two failures
    * are only in the log, never in `notTold`: an alert whose own read of the duty or of its bouts failed
    * is left as it was by its scheduler, which answers nothing.
+   *
+   * In this order (controller ruling K3). The lock message first: a duty whose rows changed is told by it, and
+   * that is all. Else the message that its bouts moved while the plan was unlocked, from what its referee was
+   * told: the alerts of the last lock, which the next step sets again, or the last message. Marie unlocks,
+   * moves Pool 5 from 14:00 to 16:00 and locks again: Zoé is told it now starts at 16:00. A lock message that
+   * failed told nobody: the moved message is asked.
    */
   private async tell(duty: DutyGroup<DutyRow>): Promise<boolean> {
     const { lead } = duty;
-    const sent = await Promise.allSettled([
-      this.notifications.scheduleRefereeAssignmentStarting(lead.id),
-      this.followNotifications.scheduleRefereeStarting(lead.id),
+    const [message] = await Promise.allSettled([
       this.notificationEvents.assignmentChanged(lead.id, { about: dutyMessage(duty) }),
     ]);
+    const lockMessageSent = message.status === 'fulfilled' && message.value;
+    const sent = [
+      message,
+      ...(await Promise.allSettled([
+        this.notifications.scheduleRefereeAssignmentMoved(lead.id, lockMessageSent),
+      ])),
+      ...(await Promise.allSettled([
+        this.notifications.scheduleRefereeAssignmentStarting(lead.id),
+        this.followNotifications.scheduleRefereeStarting(lead.id),
+      ])),
+    ];
     const failed = sent.filter((one) => one.status === 'rejected');
     for (const { reason } of failed) {
       this.logger.warn(
@@ -235,7 +251,8 @@ export class RefereeLockService {
   /**
    * The lock's own scope and filter, the other way. Nothing is sent and no alert is removed: each
    * "starting soon" waits in the queue and is dropped at its minute while its duty is unlocked
-   * (`alert-still-wanted.ts`, ruling 220). The next lock sets the alerts again.
+   * (`alert-still-wanted.ts`, ruling 220). The next lock sets the alerts again, and tells the moves made
+   * meanwhile (`tell`).
    */
   async unlock(eventId: string): Promise<{ reopened: number }> {
     const { count, error } = await this.supabase.service

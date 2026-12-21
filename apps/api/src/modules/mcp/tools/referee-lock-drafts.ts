@@ -49,6 +49,39 @@ export async function draftRefereeUnlock(
   return 'refusal' in built ? built : saveDraft(gate, [built.action], caller, deps);
 }
 
+const DRAFT_REFEREE_LOCK =
+  "Draft the lock of an Event's referees: their assignments no longer change, and each referee gets a " +
+  "message with theirs. `event` is the Event's web address (my_events). Tell the person how many " +
+  'assignments (`duties`) of how many `referees` are locked; who gets a message (`told`); who gets ' +
+  'none (`notTold`) and `why`: `no_account`: they have no MyClash account, so somebody must tell them; ' +
+  '`not_public`: their Tournament is not published, and they are told when it is; `nothing_to_come`: ' +
+  'every bout of theirs has started. `dutiesNotPublic`: how many assignments wait for a Tournament to ' +
+  'be published. Somebody told before, whose assignments did not change since, gets no second message, ' +
+  'unless their bouts moved by 15 minutes or more since they were last told: then a message gives the ' +
+  'new time, ten minutes after the lock. ' +
+  'Say how many places still have nobody (`emptyPlaces`): the lock does not fill them. Somebody given ' +
+  'with a `club` (null: no club) shares their name with another person: say the club. An assignment ' +
+  'that breaks a rule with no exception (they fight, referee or teach at that time, or are not ' +
+  'available) refuses the lock, and the refusal lists each one: tell the person every one, with its ' +
+  'reason, and ask whether to change it or to send anyway. `sendAnyway`: true is their answer to that ' +
+  'question: never give it before you asked it and they said yes. The draft then lists exactly those ' +
+  'assignments (`impossible`), and their yes to the draft sends those and no other: when a new one ' +
+  'came, or a new reason, it refuses, and you ask again. Refused: nothing to lock, or `sendAnyway` ' +
+  'with no such assignment.' +
+  DRAFT_NEXT;
+
+const DRAFT_REFEREE_UNLOCK =
+  "Draft the unlock of an Event's referees, so that their assignments can change again. `event` is " +
+  "the Event's web address (my_events). Tell the person how many assignments (`duties`) of how many " +
+  '`referees` it reopens, that nobody gets a message, and that no "your assignment starts soon" ' +
+  'rings until the next lock (draft_referee_lock). That lock tells each referee who has a bout still ' +
+  'to come, an account and a published Tournament: with the lock message when the assignment is new, ' +
+  'holds other bouts than at their last lock message, or that message is more than a day old; ' +
+  'otherwise, only when its bouts moved by 15 minutes or more since they were last told, with the ' +
+  'new time, ten minutes after the lock. Every "starts soon" is set again at that lock. ' +
+  'Refused when the referees are not locked.' +
+  DRAFT_NEXT;
+
 export function registerRefereeLockDrafts(
   server: McpServer,
   caller: McpCaller,
@@ -57,24 +90,7 @@ export function registerRefereeLockDrafts(
   server.registerTool(
     'draft_referee_lock',
     {
-      description:
-        "Draft the lock of an Event's referees: their assignments no longer change, and each referee gets a " +
-        "message with theirs. `event` is the Event's web address (my_events). Tell the person how many " +
-        'assignments (`duties`) of how many `referees` are locked; who gets a message (`told`); who gets ' +
-        'none (`notTold`) and `why`: `no_account`: they have no MyClash account, so somebody must tell them; ' +
-        '`not_public`: their Tournament is not published, and they are told when it is; `nothing_to_come`: ' +
-        'every bout of theirs has started. `dutiesNotPublic`: how many assignments wait for a Tournament to ' +
-        'be published. Somebody told before, whose assignments did not change since, gets no second message. ' +
-        'Say how many places still have nobody (`emptyPlaces`): the lock does not fill them. Somebody given ' +
-        'with a `club` (null: no club) shares their name with another person: say the club. An assignment ' +
-        'that breaks a rule with no exception (they fight, referee or teach at that time, or are not ' +
-        'available) refuses the lock, and the refusal lists each one: tell the person every one, with its ' +
-        'reason, and ask whether to change it or to send anyway. `sendAnyway`: true is their answer to that ' +
-        'question: never give it before you asked it and they said yes. The draft then lists exactly those ' +
-        'assignments (`impossible`), and their yes to the draft sends those and no other: when a new one ' +
-        'came, or a new reason, it refuses, and you ask again. Refused: nothing to lock, or `sendAnyway` ' +
-        'with no such assignment.' +
-        DRAFT_NEXT,
+      description: DRAFT_REFEREE_LOCK,
       inputSchema: { event: slug, sendAnyway: z.boolean().optional() },
       annotations: DRAFT_ANNOTATIONS,
     },
@@ -83,13 +99,7 @@ export function registerRefereeLockDrafts(
   server.registerTool(
     'draft_referee_unlock',
     {
-      description:
-        "Draft the unlock of an Event's referees, so that their assignments can change again. `event` is " +
-        "the Event's web address (my_events). Tell the person how many assignments (`duties`) of how many " +
-        '`referees` it reopens, that nobody gets a message, and that no "your assignment starts soon" ' +
-        'rings until the next lock (draft_referee_lock), which tells whoever has a changed assignment. ' +
-        'Refused when the referees are not locked.' +
-        DRAFT_NEXT,
+      description: DRAFT_REFEREE_UNLOCK,
       inputSchema: { event: slug },
       annotations: DRAFT_ANNOTATIONS,
     },

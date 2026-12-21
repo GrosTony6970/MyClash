@@ -67,9 +67,12 @@ function makeController(
       answer: { data: null, error: options.updateError },
     });
   }
-  const notifications = { scheduleRefereeAssignmentStarting: vi.fn() };
+  const notifications = {
+    scheduleRefereeAssignmentStarting: vi.fn(),
+    scheduleRefereeAssignmentMoved: vi.fn(),
+  };
   const follows = { scheduleRefereeStarting: vi.fn() };
-  const events = { assignmentChanged: vi.fn() };
+  const events = { assignmentChanged: vi.fn().mockResolvedValue(true) };
   const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
   const checkEvent = vi.fn().mockResolvedValue({
     conflicts: options.conflicts ?? [],

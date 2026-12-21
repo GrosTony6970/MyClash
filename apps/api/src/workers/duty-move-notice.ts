@@ -18,8 +18,11 @@
  * It is worked out again as it fires (`dutyAsItStands`), and what it found stays with the job: a refresh that
  * read the bouts too early, or two at once, cannot send an old time, nor tell one move twice.
  *
- * Named, not closed. A plan unlocked when the message fires sends none, and the next lock does not send it: the
- * reminder is what is left. A referee whose alert is no longer held (the main switch was off, the duty was locked
+ * The lock (controller ruling K3). A plan unlocked when the message fires sends none, and a move made while
+ * unlocked queues none: the next lock asks it of each duty it tells, by the same rule, from what the referee was
+ * told (`scheduleRefereeAssignmentMoved`). A duty whose rows changed is told by the lock message alone.
+ *
+ * Named, not closed. A referee whose alert is no longer held (the main switch was off, the duty was locked
  * after its start, an alert older than a day) is not told either. A refresh at the instant the message is
  * being sent cannot replace it: the next one tells the new time. A leaf: the worker and its scheduler both
  * read it, and it reads neither.

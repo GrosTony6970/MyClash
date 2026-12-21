@@ -82,16 +82,12 @@ describe('nobody is told', () => {
     expect(messages(day)).toEqual([]);
   });
 
-  it('of a move on an unlocked plan, nor at the next lock: the reminder follows', async () => {
+  it('of a move on an unlocked plan while it is unlocked', async () => {
     const day = await lockedAt();
     zoes(day)['status'] = 'assigned';
     await day.move('11:00', POOL_5_AT('16:00'));
-    await day.lock('11:30');
-    await day.until('15:55');
+    await day.until('13:00');
     expect(messages(day)).toEqual([]);
-    expect(day.read.at(-1)).toEqual(['15:50', 'Zoé', 'Table starts soon.']);
-    // The lock wrote where the bouts are: that is where the next move starts from.
-    expect([...day.queue.jobs.values()].some((job) => job.data.dutyMove)).toBe(false);
   });
 
   it('when no alert is held: nobody knows where the bouts were', async () => {
@@ -106,17 +102,54 @@ describe('nobody is told', () => {
   });
 });
 
-it('a plan locked again after a message is where the next move starts from', async () => {
+/** Controller ruling K3: the lock tells a move made while the plan was unlocked. */
+describe('the next lock', () => {
+  it('tells it, from where the last lock left the bouts, then the reminder follows', async () => {
+    const day = await lockedAt();
+    zoes(day)['status'] = 'assigned';
+    await day.move('11:00', POOL_5_AT('16:00'));
+    await day.lock('11:30');
+    await day.until('15:55');
+    expect(messages(day)).toEqual([['11:40', MOVED]]);
+    expect(day.read.at(-1)).toEqual(['15:50', 'Zoé', 'Table starts soon.']);
+  });
+
+  it('tells by its lock message alone a duty whose rows changed: the moved one waiting is withdrawn', async () => {
+    const day = await lockedAt();
+    await day.move('11:00', POOL_5_AT('16:00'));
+    // Unlocked within the ten minutes; then locked again, Zoé's rows changed.
+    zoes(day)['status'] = 'assigned';
+    await day.lock('11:05', ['zoe-5']);
+    await day.until('13:00');
+    expect(messages(day)).toEqual([]);
+    expect([...day.queue.jobs.values()].some((job) => job.data.dutyMove)).toBe(false);
+  });
+
+  it('tells nothing of a move undone while unlocked, nor of a move under 15 minutes', async () => {
+    const day = await lockedAt();
+    zoes(day)['status'] = 'assigned';
+    await day.move('11:00', POOL_5_AT('16:00'));
+    await day.move('11:10', POOL_5_AT('14:10'));
+    await day.lock('11:30');
+    await day.until('13:00');
+    expect(messages(day)).toEqual([]);
+  });
+});
+
+it('a plan locked again is where the next move starts from: what the lock told', async () => {
   const day = await lockedAt();
   await day.move('10:00', POOL_5_AT('16:00'));
   await day.until('10:20');
-  // Unlocked: the Pool goes back to 14:00, and nobody is told. Locked again, then ten minutes late.
+  // Unlocked: the Pool goes back to 14:00, and the lock tells it. Then ten minutes late: nothing.
   zoes(day)['status'] = 'assigned';
   await day.move('10:30', POOL_5_AT('14:00'));
   await day.lock('10:45');
-  await day.move('11:00', POOL_5_AT('14:10'));
+  await day.move('11:30', POOL_5_AT('14:10'));
   await day.until('12:00');
-  expect(messages(day)).toEqual([['10:10', MOVED]]);
+  expect(messages(day)).toEqual([
+    ['10:10', MOVED],
+    ['10:55', 'Your duty in Longsword Open · Pool 5 (Table) now starts at 14:00.'],
+  ]);
 });
 
 describe('a duty whose rows change in the ten minutes', () => {

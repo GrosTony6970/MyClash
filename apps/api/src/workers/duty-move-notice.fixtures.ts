@@ -226,12 +226,17 @@ export function refereeDay(duties: SupabaseRow[] = DUTIES(), moreBouts: Supabase
     for (const [id, start] of Object.entries(to)) bout(id)['scheduled_at'] = start && at(start);
     await seam.refresh(Object.keys(to));
   }
-  /** The lock, as far as the alerts go. */
-  async function lock(time: string) {
+  /**
+   * The lock, as far as the messages that a duty moved and the alerts go, in `RefereeLockService.tell`'s order.
+   * `lockMessage`: the duties whose rows changed, told by the lock message instead.
+   */
+  async function lock(time: string, lockMessage: readonly string[] = []) {
     await until(time);
+    for (const row of duties) row['status'] = 'confirmed';
     for (const row of duties) {
-      row['status'] = 'confirmed';
-      await own.scheduleRefereeAssignmentStarting(String(row['id']));
+      const id = String(row['id']);
+      await own.scheduleRefereeAssignmentMoved(id, lockMessage.includes(id));
+      await own.scheduleRefereeAssignmentStarting(id);
     }
   }
   return { ...held, ...sent, bout, bouts, db, duties, followers, lock, move, queue, seam, until };

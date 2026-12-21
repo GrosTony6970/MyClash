@@ -214,6 +214,8 @@ and Paul nothing: his reminder had rung in the morning. The operator ruled that 
 - **One ring, not two** (controller ruling K2): a referee at work is set no reminder whose minute has passed,
   and a message that goes with the reminder of a duty not started goes alone. When the reminder has its own
   minute later, both go.
+- **The lock tells a move made while the plan was unlocked** (controller ruling K3), by the same message and
+  rule, from what the referee was told. A duty whose rows changed gets the lock message, and that is all.
 - **Confirm is no longer the only sender** for a locked duty: a retime sends this message. A change of piste,
   person or role still waits for the next lock.
 - Not to the followers, not in a TEST Event, not for a draft Tournament. ARCHITECTURE §11ter.3 holds the

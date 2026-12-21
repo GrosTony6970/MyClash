@@ -68,17 +68,26 @@ export function makeService(
     standing: new Map(Object.entries(standing)),
     emptyPlaces: 4,
   });
-  const own = vi.fn(async (_id: string) => undefined);
-  const followers = vi.fn(async (_id: string) => undefined);
-  const message = vi.fn(async (_id: string, _what: { about: DutyMessage }) => undefined);
+  // What each step did, in its order: the lock message, the moved message, the alerts.
+  const steps: string[] = [];
+  const own = vi.fn(async (id: string) => void steps.push(`own ${id}`));
+  const followers = vi.fn(async (id: string) => void steps.push(`followers ${id}`));
+  // The lock message was queued: the duty's rows are not those of its last one.
+  const message = vi.fn(async (id: string, _what: { about: DutyMessage }) => {
+    steps.push(`message ${id}`);
+    return true;
+  });
+  const moved = vi.fn(async (id: string, lockMessageSent: boolean) => {
+    steps.push(`moved ${id} ${lockMessageSent}`);
+  });
   const service = new RefereeLockService(
     supabase as never,
-    { scheduleRefereeAssignmentStarting: own } as never,
+    { scheduleRefereeAssignmentStarting: own, scheduleRefereeAssignmentMoved: moved } as never,
     { scheduleRefereeStarting: followers } as never,
     { assignmentChanged: message } as never,
     { checkEvent } as never,
   );
-  return { service, supabase, own, followers, message };
+  return { service, supabase, own, followers, message, moved, steps };
 }
 
 export const OVER: DutyStanding = { progress: 'over', toCome: false };
