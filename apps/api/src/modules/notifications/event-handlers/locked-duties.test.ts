@@ -108,8 +108,8 @@ describe('the lock messages held for a draft go out on publish (ruling 186)', ()
       referee_assignments: {
         rows: [
           nina('d-3'),
-          nina('d-1'),
-          nina('d-2', 'voided'),
+          nina('d-2'),
+          nina('d-1', 'voided'),
           // On a voided bout alone: no duty.
           { ...nina('d-9', 'voided'), role: 'director' },
         ],
@@ -118,7 +118,7 @@ describe('the lock messages held for a draft go out on publish (ruling 186)', ()
     service = new NotificationEventsService(db as never, {} as never);
     told = vi.spyOn(service, 'assignmentChanged').mockResolvedValue(undefined);
     await service.lockedDutiesPublished('e-winter', WINTER_SECRET);
-    expect(told.mock.calls).toEqual([['d-1', { resend: true, bouts: 2 }]]);
+    expect(told.mock.calls).toEqual([['d-2', { resend: true, bouts: 2 }]]);
   });
 
   it('tells every locked duty of an Event that has more than one page of them', async () => {

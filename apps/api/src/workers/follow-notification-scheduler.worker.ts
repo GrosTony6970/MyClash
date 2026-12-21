@@ -677,7 +677,7 @@ export class FollowNotificationSchedulerService {
 
   /** One follower's alert for one duty: set it, keep the record of one that rang, or remove one that waits. */
   private async setRefereeAlert(
-    { lead: duty, rows }: DutyGroup<RefereeAssignmentRow>,
+    { lead: duty, rows, live }: DutyGroup<RefereeAssignmentRow>,
     followerUserId: string,
     at: {
       startsAt: string | null;
@@ -707,8 +707,8 @@ export class FollowNotificationSchedulerService {
       ...followReferee(
         at.referee,
         leadMinutes,
-        rows.length > 1 ? null : roundCodeOrNull(duty.matches),
-        onePisteOf(rows),
+        live.length > 1 ? null : roundCodeOrNull(duty.matches),
+        onePisteOf(live),
       ),
       url: '/notifications',
     };

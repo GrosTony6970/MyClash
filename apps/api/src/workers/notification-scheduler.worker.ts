@@ -750,7 +750,7 @@ export class NotificationSchedulerService {
         const { lead, rows, live } = duty;
         const text = refereeStarting(
           skills.get(lead.role ?? '')?.name,
-          rows.length > 1 ? null : roundCodeOrNull(lead.matches),
+          live.length > 1 ? null : roundCodeOrNull(lead.matches),
         );
         for (const row of rows) if (row !== lead) await this.removeOwnDutyAlert(row.id, userId);
         const at = earliestStart(live, starts);

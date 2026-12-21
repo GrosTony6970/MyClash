@@ -130,16 +130,17 @@ describe('locking the referee board (ADR-019)', () => {
       matches: { pool_id: 'pool-1', status },
     });
     const { controller, notifications, follows, events } = makeController({
-      toLock: [row('b'), row('a'), row('c', 'voided'), row('d', 'voided', 'director')],
+      toLock: [row('c'), row('b'), row('a', 'voided'), row('d', 'voided', 'director')],
     });
     await expect(controller.lockAssignments('event-1', undefined, REQ)).resolves.toEqual({
       confirmed: 4,
       notificationsScheduled: 1,
       notTold: 0,
     });
-    expect(notifications.scheduleRefereeAssignmentStarting.mock.calls).toEqual([['a']]);
-    expect(follows.scheduleRefereeStarting.mock.calls).toEqual([['a']]);
-    expect(events.assignmentChanged.mock.calls).toEqual([['a', { bouts: 2 }]]);
+    // Never by the row on the voided bout, though its id is the lowest.
+    expect(notifications.scheduleRefereeAssignmentStarting.mock.calls).toEqual([['b']]);
+    expect(follows.scheduleRefereeStarting.mock.calls).toEqual([['b']]);
+    expect(events.assignmentChanged.mock.calls).toEqual([['b', { bouts: 2 }]]);
   });
 
   it('refuses 409 with the Impossible duties only, and locks nothing', async () => {

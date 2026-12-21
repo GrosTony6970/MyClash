@@ -67,8 +67,9 @@ function grouped<Row>(rows: readonly Row[], keyOf: (row: Row) => string): Row[][
 /** One duty, with every row of it that was read. */
 export interface DutyGroup<Row> {
   /**
-   * The row that names it: its alert and its message carry this id. The lowest id, so that every door
-   * picks the same one whatever it read first, and a retime does not change it.
+   * The row that names it: its message and its alert carry this id, and the message its bout. The lowest
+   * id among those on a bout that is not voided, so that every door picks the same one whatever it read
+   * first, and nobody is sent to a bout that does not exist any more.
    */
   lead: Row;
   rows: Row[];
@@ -78,11 +79,11 @@ export interface DutyGroup<Row> {
 
 /** The rows as duties, in the order of their first row. Each row carries its bout, if it has one. */
 export const groupDuties = <Row extends DutyWithBout>(rows: readonly Row[]): DutyGroup<Row>[] =>
-  grouped(rows, (row) => dutyKey(row, boutOf(row))).map((group) => ({
-    lead: group.reduce((first, row) => (row.id < first.id ? row : first)),
-    rows: group,
-    live: group.filter((row) => boutOf(row)?.status !== 'voided'),
-  }));
+  grouped(rows, (row) => dutyKey(row, boutOf(row))).map((group) => {
+    const live = group.filter((row) => boutOf(row)?.status !== 'voided');
+    const lead = (live.length > 0 ? live : group).reduce((a, b) => (b.id < a.id ? b : a));
+    return { lead, rows: group, live };
+  });
 
 /**
  * The other locked rows of this one's duty, this one with them: same person, role and unit. `select`
