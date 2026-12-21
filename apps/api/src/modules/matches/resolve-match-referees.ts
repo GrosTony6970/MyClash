@@ -120,6 +120,25 @@ export function winningAssignmentRows<R extends ScopedRow>(
   });
 }
 
+/**
+ * Everybody who referees a Pool: whoever referees one of its bouts, role by role, so a crew held bout
+ * by bout is there as one held on the whole Pool is. `boutIds`: the Pool's bouts, voided ones left
+ * out. A Pool with none yet still has the crew put on it whole. In the order of `rows`.
+ */
+export function poolCrewRows<R extends ScopedRow>(
+  rows: readonly R[],
+  poolId: string,
+  boutIds: readonly string[],
+): R[] {
+  if (boutIds.length === 0) {
+    return rows.filter((row) => row.scopeType === 'pool' && row.poolId === poolId);
+  }
+  const held = new Set(
+    boutIds.flatMap((matchId) => winningAssignmentRows(rows, { matchId, poolId, liceId: null })),
+  );
+  return rows.filter((row) => held.has(row));
+}
+
 export function resolveMatchReferees(
   rows: RefereeAssignmentRow[],
   target: MatchRefereeTarget,

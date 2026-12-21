@@ -37,23 +37,55 @@ describe('buildSelfPoolHighlight', () => {
   it('matches a referee row by tournament + pool name + role; target follows display order', () => {
     const out = buildSelfPoolHighlight({
       refereeOf: [
-        { tournamentName: 'Sidesword Open', poolName: 'Pool 3', role: 'arbitre_declarant' },
+        {
+          tournamentName: 'Sidesword Open',
+          poolName: 'Pool 3',
+          role: 'arbitre_declarant',
+          refereeName: 'Rita Ref',
+        },
       ],
       tournamentName: 'Sidesword Open',
       pools,
       highlightSideId: null,
     });
     expect(out.ringPoolIds).toEqual(['p3']);
-    expect(out.refereeRowKeys).toEqual(['p3::arbitre_declarant']);
+    expect(out.refereeRowKeys).toEqual(['p3::arbitre_declarant::Rita Ref']);
     // Non-first pool — confirms the scroll target is the matched pool, not pools[0].
     expect(out.scrollTargetPoolId).toBe('p3');
+  });
+
+  it('a Pool she referees bout by bout is one ring and one line, in each of her roles', () => {
+    const duty = (role: string) => ({
+      tournamentName: 'Sidesword Open',
+      poolName: 'Pool 3',
+      role,
+      refereeName: 'Rita Ref',
+    });
+    const out = buildSelfPoolHighlight({
+      refereeOf: [duty('table'), duty('table'), duty('assessor')],
+      tournamentName: 'Sidesword Open',
+      pools,
+      highlightSideId: null,
+    });
+    expect(out.ringPoolIds).toEqual(['p3']);
+    expect(out.refereeRowKeys).toEqual(['p3::table::Rita Ref', 'p3::assessor::Rita Ref']);
   });
 
   it('rings every refereed pool but scrolls to the first in display order', () => {
     const out = buildSelfPoolHighlight({
       refereeOf: [
-        { tournamentName: 'Sidesword Open', poolName: 'Pool 3', role: 'arbitre_table' },
-        { tournamentName: 'Sidesword Open', poolName: 'Pool 2', role: 'arbitre_assesseur' },
+        {
+          tournamentName: 'Sidesword Open',
+          poolName: 'Pool 3',
+          role: 'arbitre_table',
+          refereeName: 'Rita Ref',
+        },
+        {
+          tournamentName: 'Sidesword Open',
+          poolName: 'Pool 2',
+          role: 'arbitre_assesseur',
+          refereeName: 'Rita Ref',
+        },
       ],
       tournamentName: 'Sidesword Open',
       pools,
@@ -66,7 +98,12 @@ describe('buildSelfPoolHighlight', () => {
   it('when both fighter and referee, rings both and scrolls to the fighting pool first', () => {
     const out = buildSelfPoolHighlight({
       refereeOf: [
-        { tournamentName: 'Sidesword Open', poolName: 'Pool 1', role: 'arbitre_declarant' },
+        {
+          tournamentName: 'Sidesword Open',
+          poolName: 'Pool 1',
+          role: 'arbitre_declarant',
+          refereeName: 'Rita Ref',
+        },
       ],
       tournamentName: 'Sidesword Open',
       pools,
@@ -74,21 +111,26 @@ describe('buildSelfPoolHighlight', () => {
     });
     // Fighter pool (p2) first, then refereed pool (p1); deduped.
     expect(out.ringPoolIds).toEqual(['p2', 'p1']);
-    expect(out.refereeRowKeys).toEqual(['p1::arbitre_declarant']);
+    expect(out.refereeRowKeys).toEqual(['p1::arbitre_declarant::Rita Ref']);
     expect(out.scrollTargetPoolId).toBe('p2');
   });
 
   it('dedups when the viewer fights AND referees the same pool', () => {
     const out = buildSelfPoolHighlight({
       refereeOf: [
-        { tournamentName: 'Sidesword Open', poolName: 'Pool 1', role: 'arbitre_declarant' },
+        {
+          tournamentName: 'Sidesword Open',
+          poolName: 'Pool 1',
+          role: 'arbitre_declarant',
+          refereeName: 'Rita Ref',
+        },
       ],
       tournamentName: 'Sidesword Open',
       pools,
       highlightSideId: 'r-alice', // also fights in Pool 1
     });
     expect(out.ringPoolIds).toEqual(['p1']);
-    expect(out.refereeRowKeys).toEqual(['p1::arbitre_declarant']);
+    expect(out.refereeRowKeys).toEqual(['p1::arbitre_declarant::Rita Ref']);
     expect(out.scrollTargetPoolId).toBe('p1');
   });
 
@@ -96,7 +138,12 @@ describe('buildSelfPoolHighlight', () => {
     const out = buildSelfPoolHighlight({
       refereeOf: [
         // Same pool name, but the assignment is for another tournament.
-        { tournamentName: 'Longsword Open', poolName: 'Pool 1', role: 'arbitre_declarant' },
+        {
+          tournamentName: 'Longsword Open',
+          poolName: 'Pool 1',
+          role: 'arbitre_declarant',
+          refereeName: 'Rita Ref',
+        },
       ],
       tournamentName: 'Sidesword Open',
       pools,

@@ -114,7 +114,7 @@ describe('MeEventsService.listMyEvents — referee duty times and order', () => 
         .replace(/\s+/g, ' ')
         .trim(),
     ).toBe(
-      'id, role, event_id, pool_id, match_id, ' +
+      'id, role, event_id, pool_id, match_id, global_persons ( given_name, family_name ), ' +
         'events ( id, slug, name, start_date, end_date, status, timezone, event_kind, photo_mode ), ' +
         'pools ( name, phases ( type, config_json, tournaments ( id, name ) ) ), ' +
         'matches ( bracket_slot_id, pools ( name, phases ( type, config_json, tournaments ( id, name ) ) ), ' +
@@ -122,6 +122,24 @@ describe('MeEventsService.listMyEvents — referee duty times and order', () => 
         'lices ( name, venues ( name ) )',
     );
     expect(read?.order).not.toHaveBeenCalled();
+  });
+
+  it('names the referee as the public pages do, and nobody when no name is known', async () => {
+    windowsAre({});
+    const named = (id: string, global_persons: unknown) => ({
+      ...ASSIGNMENT(id, { poolId: 'pool-1' }),
+      global_persons,
+    });
+    const { service } = buildService(
+      rows([
+        named('one', { given_name: 'Rita', family_name: 'Ref' }),
+        named('list', [{ given_name: null, family_name: 'Ref' }]),
+        named('blank', { given_name: null, family_name: null }),
+        named('none', null),
+      ]),
+    );
+    const events = await service.listMyEvents(READER);
+    expect(events[0]!.refereeOf.map((r) => r.refereeName)).toEqual(['Rita Ref', 'Ref', null, null]);
   });
 
   it("hands the helper each duty's own Event and scope, and the service's logger", async () => {

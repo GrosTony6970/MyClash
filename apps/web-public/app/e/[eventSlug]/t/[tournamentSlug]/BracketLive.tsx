@@ -153,7 +153,7 @@ export function BracketLive({
     }
     if (fighter) return fighter.id;
 
-    // refereeSelfKeys are `${slotId}::${role}` → the slot id is the part before "::".
+    // refereeSelfKeys are `refereeRowKey`s → the slot id is the part before "::".
     if (refereeSelfKeys && refereeSelfKeys.size > 0) {
       const mySlotIds = new Set(Array.from(refereeSelfKeys, (k) => k.split('::')[0]));
       let referee: { id: string; round: number } | null = null;

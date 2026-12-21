@@ -122,7 +122,7 @@ import {
 import { bracketCodeConfig, buildRoundCode } from '../matches/round-code.helper';
 import { fetchRefereeAssignmentIndex } from '../matches/referee-assignment-index';
 import { resolveMatchReferees } from '../matches/resolve-match-referees';
-import { crewOfBout, crewOfWholePool, readPoolCrews } from './pool-crews';
+import { crewOfBout, crewOfPool, readPoolCrews } from './pool-crews';
 import {
   matchRulesetForPhase,
   matchRulesetForTournament,
@@ -3750,10 +3750,12 @@ export class PhasesService {
         poolName: pool.name,
         round: roundOfPhase.get(pool.phase_id) ?? 1,
         tier: pool.tier ?? null,
-        // Pool-scope defaults only. The per-match merge belongs on the rows:
-        // projecting it here would put one match's override in a header that
-        // does not describe every match under it.
-        referees: crewOfWholePool(crews, pool.id).map((member) => ({
+        // Everybody on one of its bouts; each row below says who referees that bout.
+        referees: crewOfPool(
+          crews,
+          pool.id,
+          poolMatches.filter((m) => m.status !== 'voided').map((m) => m.match_id),
+        ).map((member) => ({
           role: member.role,
           roleLabel: member.roleLabel,
           roleColor: member.roleColor,

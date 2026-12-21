@@ -7,6 +7,7 @@ import type { PoolStandingsRow } from '@myclash/types/pool-standings';
 import { I18nProvider } from '../../../../../src/i18n/I18nProvider';
 import { PoolMatchesView } from './PoolMatchesView';
 import { PoolsCompositionView, type PoolMember } from './PoolsCompositionView';
+import { buildSelfPoolHighlight } from './self-pool-highlight';
 import { StandingsTable } from './StandingsTable';
 import { toStandingRow } from './tournament-data';
 
@@ -181,4 +182,48 @@ describe("the reader's own row, by side key", () => {
     expect(html).not.toMatch(/<tr class="[^"]*bg-accent\/5/);
     expect(html).not.toContain('You');
   });
+});
+
+it('the referees of a Pool: "You" is on the reader, never on who shares her role', () => {
+  const chip = (displayName: string) => ({
+    role: 'director',
+    roleLabel: 'Director',
+    displayName,
+    status: 'assigned',
+    skillColor: 'orange',
+  });
+  const pool = {
+    id: 'pool-1',
+    name: 'Pool 1',
+    members: [],
+    referees: [chip('Marc Blanc'), chip('Rita Ref')],
+    liceName: null,
+    liceColorHex: null,
+    startAt: null,
+  };
+  const duty = { tournamentName: 'Open', poolName: 'Pool 1', role: 'director' };
+  const page = (refereeName: string | null) => {
+    const self = buildSelfPoolHighlight({
+      refereeOf: [{ ...duty, refereeName }],
+      tournamentName: 'Open',
+      pools: [pool],
+      highlightSideId: null,
+    });
+    act(() =>
+      root.render(
+        <PoolsCompositionView
+          pools={[pool]}
+          accentColor="#000000"
+          refereeRowKeys={self.refereeRowKeys}
+          teams={false}
+          locale="en"
+        />,
+      ),
+    );
+    return [...container.querySelectorAll('footer li')].map((li) => li.textContent);
+  };
+  const marked = page('Rita Ref').map((line) => /you/i.test(line ?? ''));
+  expect(marked).toEqual([false, true]);
+  // No name known: nobody is marked, rather than both.
+  expect(page(null).some((line) => /you/i.test(line ?? ''))).toBe(false);
 });

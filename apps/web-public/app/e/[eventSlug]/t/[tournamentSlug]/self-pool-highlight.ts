@@ -9,13 +9,17 @@
  *   - fighter pool: a pool whose members include `highlightSideId`, her side key: her
  *     Registration, or her team in a team Tournament (ruling 1137).
  *   - referee pool/row: a `refereeOf` entry whose `tournamentName` + `poolName`
- *     resolve to a pool here; the footer row matches on `role`.
+ *     resolve to a pool here; the footer row matches on `role` and on her own name, for two
+ *     people may hold one role of a Pool.
  */
+
+import { refereeRowKey } from '@myclash/ui';
 
 interface RefereeAssignmentLike {
   tournamentName: string | null;
   poolName: string | null;
   role: string | null;
+  refereeName: string | null;
 }
 
 interface PoolLike {
@@ -39,7 +43,7 @@ export interface SelfPoolHighlightInput {
 export interface SelfPoolHighlight {
   /** Pool ids to ring: the fighting pool ∪ every refereed pool (deduped). */
   ringPoolIds: string[];
-  /** `${poolId}::${role ?? ''}` keys identifying the viewer's referee footer rows. */
+  /** `refereeRowKey`s identifying the viewer's referee footer rows. */
   refereeRowKeys: string[];
   /** Scroll target on landing: the fighting pool first, else the first refereed pool. */
   scrollTargetPoolId: string | null;
@@ -63,21 +67,21 @@ export function buildSelfPoolHighlight(input: SelfPoolHighlightInput): SelfPoolH
   // Refereed pools — scope `refereeOf` to this tournament, resolve each to a
   // pool here by name (pool names are unique within a tournament), in pool
   // display order so the scroll target is deterministic.
-  const myRefRoles = new Map<string, Set<string>>(); // poolName -> roles
+  const myDuties = new Map<string, RefereeAssignmentLike[]>(); // poolName -> duties
   for (const r of refereeOf) {
     if (r.tournamentName !== tournamentName || !r.poolName) continue;
-    const set = myRefRoles.get(r.poolName) ?? new Set<string>();
-    set.add(r.role ?? '');
-    myRefRoles.set(r.poolName, set);
+    myDuties.set(r.poolName, [...(myDuties.get(r.poolName) ?? []), r]);
   }
 
   const refereePoolIds: string[] = [];
   const refereeRowKeys: string[] = [];
   for (const pool of pools) {
-    const roles = myRefRoles.get(pool.name);
-    if (!roles) continue;
+    const duties = myDuties.get(pool.name);
+    if (!duties) continue;
     refereePoolIds.push(pool.id);
-    for (const role of roles) refereeRowKeys.push(`${pool.id}::${role}`);
+    // One duty per bout when the Pool is held bout by bout: one key.
+    const keys = duties.map((duty) => refereeRowKey(pool.id, duty.role, duty.refereeName));
+    refereeRowKeys.push(...new Set(keys));
   }
 
   // Ring set = fighting pool ∪ refereed pools (deduped, fighter first).

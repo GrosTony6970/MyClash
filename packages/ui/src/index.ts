@@ -59,6 +59,7 @@ export { EmptyState } from './components/EmptyState';
 export type { EmptyStateProps } from './components/EmptyState';
 
 export { BracketView } from './components/BracketView';
+export { refereeRowKey } from './components/bracket/referee-row-key';
 export type {
   BracketViewProps,
   BracketSlotData,

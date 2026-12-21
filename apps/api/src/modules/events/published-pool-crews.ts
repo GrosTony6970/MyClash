@@ -6,7 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { ACTIVE_STATUSES } from '../matches/referee-assignment-index';
-import { winningAssignmentRows } from '../matches/resolve-match-referees';
+import { poolCrewRows } from '../matches/resolve-match-referees';
 
 export interface PublishedDuty {
   role: string | null;
@@ -84,14 +84,7 @@ export async function publishedPoolCrews(
   if (duties.length === 0) return crews;
   const boutsByPool = await readBouts(db, poolIds);
   for (const poolId of poolIds) {
-    const bouts = boutsByPool.get(poolId) ?? [];
-    // A Pool with no bout yet still has the crew put on it whole.
-    const held =
-      bouts.length === 0
-        ? duties.filter((duty) => duty.poolId === poolId)
-        : bouts.flatMap((matchId) =>
-            winningAssignmentRows(duties, { matchId, poolId, liceId: null }),
-          );
+    const held = poolCrewRows(duties, poolId, boutsByPool.get(poolId) ?? []);
     const crew = new Map(held.map((duty) => [`${duty.role}\x00${duty.person_id}`, duty]));
     if (crew.size === 0) continue;
     crews.set(

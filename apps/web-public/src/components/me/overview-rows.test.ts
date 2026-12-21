@@ -13,6 +13,7 @@ const ref = (over: Partial<MyEventRefereeOf> = {}): MyEventRefereeOf => ({
   tournamentName: over.tournamentName ?? 'Longsword Open',
   poolName: over.poolName ?? null,
   role: over.role ?? null,
+  refereeName: over.refereeName ?? null,
   skillName: over.skillName ?? null,
   skillColor: over.skillColor ?? null,
   liceName: over.liceName ?? null,

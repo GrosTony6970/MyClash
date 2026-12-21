@@ -116,6 +116,11 @@ export interface MyEventRefereeOf {
   tournamentName: string | null;
   poolName: string | null;
   role: string | null;
+  /**
+   * The caller's own name, as the public pages write a referee's: two people may hold one role, and
+   * "You" goes on one of them. Null when no name is known.
+   */
+  refereeName: string | null;
   skillName: string | null;
   skillColor: string | null;
   liceName: string | null;
@@ -305,6 +310,11 @@ export interface InstructorWorkshopGroup {
 }
 
 /** PostgREST embeds resolve to an object (1:1) or an array (1:N); normalise to one. */
+/** A Global Person's name as the public pages write a referee's; null when there is none. */
+function publicName(person: Row | null): string | null {
+  return [person?.['given_name'], person?.['family_name']].filter(Boolean).join(' ').trim() || null;
+}
+
 function one<T = Row>(value: unknown): T | null {
   if (Array.isArray(value)) return (value[0] as T) ?? null;
   return (value as T) ?? null;
@@ -496,6 +506,7 @@ export class MeEventsService {
         tournamentName: a.tournamentName,
         poolName: a.poolName,
         role: a.role,
+        refereeName: a.refereeName,
         skillName: a.skillName,
         skillColor: a.skillColor,
         liceName: a.liceName,
@@ -778,6 +789,7 @@ export class MeEventsService {
       .select(
         `
         id, role, event_id, pool_id, match_id,
+        global_persons ( given_name, family_name ),
         events ( id, slug, name, start_date, end_date, status, timezone, event_kind, photo_mode ),
         pools ( name, phases ( type, config_json, tournaments ( id, name ) ) ),
         matches (
@@ -807,6 +819,7 @@ export class MeEventsService {
         id: String(r['id'] ?? ''),
         event: this.mapEvent(one(r['events'])),
         role: (r['role'] as string | null) ?? null,
+        refereeName: publicName(one(r['global_persons'])),
         tournamentId: (tournament?.['id'] as string | undefined) ?? null,
         tournamentName: (tournament?.['name'] as string | undefined) ?? null,
         poolName:
@@ -945,6 +958,7 @@ export class MeEventsService {
       id: a.id,
       event: a.event,
       role: a.role,
+      refereeName: a.refereeName,
       tournamentId: a.tournamentId,
       tournamentName: a.tournamentName,
       poolName: a.poolName,

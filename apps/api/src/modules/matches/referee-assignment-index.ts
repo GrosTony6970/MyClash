@@ -48,7 +48,7 @@ export interface RefereeSkill {
  */
 export function inRoleOrder<R extends { role: string | null }>(
   rows: readonly R[],
-  skillById: ReadonlyMap<string, RefereeSkill>,
+  skillById: ReadonlyMap<string, Pick<RefereeSkill, 'sortOrder'>>,
 ): R[] {
   const orderOf = (row: R) => skillById.get(row.role ?? '')?.sortOrder ?? 0;
   return [...rows].sort((a, b) => orderOf(a) - orderOf(b));

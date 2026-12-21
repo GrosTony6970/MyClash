@@ -9,7 +9,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { fetchRefereeSkillIndex, inRoleOrder } from '../matches/referee-assignment-index';
-import { winningAssignmentRows } from '../matches/resolve-match-referees';
+import { poolCrewRows, winningAssignmentRows } from '../matches/resolve-match-referees';
 
 /** One referee in one role. The skill's name and colour ride along: a role id is no label. */
 export interface PoolCrewMember {
@@ -107,7 +107,14 @@ export function crewOfBout(
   return membersOf(winningAssignmentRows(rows, { matchId, poolId, liceId: null }));
 }
 
-/** Who is on the whole Pool. A bout's own referee is on its row, never on the Pool's header. */
-export function crewOfWholePool(rows: readonly PoolCrewRow[], poolId: string): PoolCrewMember[] {
-  return membersOf(rows.filter((row) => row.poolId === poolId));
+/**
+ * Who referees the Pool, for its header: everybody on one of its live bouts, as the public Pools page
+ * says it (`poolCrewRows`). Paul keeps nine bouts when one is given to Marc: both are there.
+ */
+export function crewOfPool(
+  rows: readonly PoolCrewRow[],
+  poolId: string,
+  boutIds: readonly string[],
+): PoolCrewMember[] {
+  return membersOf(poolCrewRows(rows, poolId, boutIds));
 }

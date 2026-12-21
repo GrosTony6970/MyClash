@@ -14,6 +14,7 @@ import { useParams } from 'next/navigation';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
 import { sideKey } from '@myclash/types/side-key';
+import { refereeRowKey } from '@myclash/ui';
 import { useMyEvents } from '@/components/me/hooks';
 import { HubLoading, HubNotFound } from '@/components/me/EventHubChrome';
 import {
@@ -91,12 +92,12 @@ export default function PersonalTournamentPage() {
     highlightSideId,
   });
   // Bracket referee self-highlight: the viewer's own match-scoped assignments in
-  // this tournament, keyed `${bracketSlotId}::${role}` to match each MatchCard's
+  // this tournament, keyed (`refereeRowKey`) to match each MatchCard's
   // referee rows. `bracketSlotId` is null for pool/lice scopes → filtered out.
   const refereeSelfKeys = new Set(
     (myEvent?.refereeOf ?? [])
       .filter((r) => r.tournamentName === tournament.name && r.bracketSlotId)
-      .map((r) => `${r.bracketSlotId}::${r.role ?? ''}`),
+      .map((r) => refereeRowKey(r.bracketSlotId!, r.role, r.refereeName)),
   );
   const podium = derivePodium(bracketSlots, {
     phaseType: data.phaseType,

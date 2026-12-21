@@ -2766,10 +2766,9 @@ describe('PhasesService', () => {
       expect(matches[1]).toMatchObject({ lice_name: 'Lice 2', lice_number: 2 });
     });
 
-    // "The referee in this pool" is the pool's crew, not whatever one match
-    // happens to override — so the header projection reads scope_type='pool'
-    // and never the per-match merge the rows carry.
-    it('projects only pool-scope assignments onto the pool header, labelled and coloured', async () => {
+    // The header names everybody who referees one of the Pool's bouts (ruling 1064), as the public
+    // Pools page does: a voided bout has nobody, and so has a bout of another Pool.
+    it('projects the crew of the live bouts onto the pool header, labelled and coloured', async () => {
       const { service } = listService({
         vw_tournament_query_matches: {
           rows: [
@@ -2779,6 +2778,7 @@ describe('PhasesService', () => {
               status: 'scheduled',
               match_number_label: 'M1',
             }),
+            viewMatch('m-2', { status: 'voided', match_number_label: 'M2' }),
             ...VIEW_DECOYS,
           ],
         },
@@ -2795,6 +2795,12 @@ describe('PhasesService', () => {
               role: 'arbitre_assesseur',
               person_id: 'gp-2',
               global_persons: { display_name: 'One-Off Override' },
+            }),
+            assignment({
+              match_id: 'm-2',
+              role: 'arbitre_table',
+              person_id: 'gp-3',
+              global_persons: { display_name: 'On A Voided Bout' },
             }),
             ASSIGNMENT_ELSEWHERE,
           ],
@@ -2817,6 +2823,13 @@ describe('PhasesService', () => {
           roleLabel: 'Déclarant',
           roleColor: 'orange',
           name: 'Pool Crew',
+        },
+        // Its skill is gone: the role id beats a blank chip.
+        {
+          role: 'arbitre_assesseur',
+          roleLabel: 'arbitre_assesseur',
+          roleColor: 'slate',
+          name: 'One-Off Override',
         },
       ]);
     });

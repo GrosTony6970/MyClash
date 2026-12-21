@@ -42,6 +42,11 @@ import { buildRoundCode } from '../matches/round-code.helper';
 import { resolveMatchLengths } from '../schedule/match-lengths';
 import { plannedEndIso, plannedLengthOf } from '../schedule/planned-length';
 import { derivePoolSchedule, type PoolMatchTimeRow } from './pool-schedule';
+import {
+  fetchRefereeSkillIndex,
+  inRoleOrder,
+  type RefereeSkill,
+} from '../matches/referee-assignment-index';
 import { publishedPoolCrews } from './published-pool-crews';
 import { addTeamSeats, readTeamSeats, type ParticipantRow } from './participant-team-seats';
 import { sideColorsFromScoringConfig } from './side-colors';
@@ -2826,8 +2831,8 @@ export class EventsService {
 
   /**
    * For each pool, its referees projected for public consumption, a crew held bout by bout
-   * included (`published-pool-crews.ts`). Never exposes auto_assigned / conflicts_jsonb /
-   * candidate suggestions — those are admin-only signals.
+   * included (`published-pool-crews.ts`): the Event's order of its roles, then by name. Never
+   * exposes auto_assigned / conflicts_jsonb / candidate suggestions — those are admin-only signals.
    */
   private async getPublishedRefereesByPool(
     eventId: string,
@@ -2837,42 +2842,35 @@ export class EventsService {
     const crews = await publishedPoolCrews(this.supabase.service, eventId, poolIds);
     if (crews.size === 0) return byPool;
 
-    const { nameById, colorById, skillNameById } = await this.resolveRefereeChipMaps(
-      [...crews.values()].flat(),
-    );
+    const { nameById, skillById } = await this.resolveRefereeChipMaps([...crews.values()].flat());
     for (const [poolId, crew] of crews) {
-      byPool.set(
-        poolId,
-        crew.map((r) => ({
+      const chips = crew
+        .map((r) => ({
           role: r.role,
-          roleLabel: r.role ? (skillNameById.get(r.role) ?? null) : null,
+          roleLabel: skillById.get(r.role ?? '')?.name ?? null,
           displayName: r.person_id ? (nameById.get(r.person_id) ?? '—') : '—',
           status: r.status,
-          skillColor: r.role ? (colorById.get(r.role) ?? 'slate') : 'slate',
-        })),
-      );
+          skillColor: skillById.get(r.role ?? '')?.color ?? 'slate',
+        }))
+        .sort((a, b) => a.displayName.localeCompare(b.displayName));
+      byPool.set(poolId, inRoleOrder(chips, skillById));
     }
     return byPool;
   }
 
   /**
    * Shared referee-chip resolution for the public pool + bracket footers:
-   * display names via global_persons (given+family) and skill colours via
-   * referee_skills.color. Post-0063 `referee_assignments.person_id` is NOT
+   * display names via global_persons (given+family), and each role's name,
+   * colour and place in the Event's order (`fetchRefereeSkillIndex`).
+   * Post-0063 `referee_assignments.person_id` is NOT
    * NULL, so every row resolves through the single global_persons lookup —
    * no Supabase-user-id fallback. `role` carries the referee_skills.id string
    * (e.g. 'arbitre_assesseur') → the colour token used to tint the chip.
    */
   private async resolveRefereeChipMaps(
     rows: Array<{ role: string | null; person_id: string | null }>,
-  ): Promise<{
-    nameById: Map<string, string>;
-    colorById: Map<string, string>;
-    skillNameById: Map<string, string>;
-  }> {
+  ): Promise<{ nameById: Map<string, string>; skillById: Map<string, RefereeSkill> }> {
     const nameById = new Map<string, string>();
-    const colorById = new Map<string, string>();
-    const skillNameById = new Map<string, string>();
 
     const personIds = Array.from(
       new Set(rows.map((r) => r.person_id).filter((id): id is string => !!id)),
@@ -2892,23 +2890,11 @@ export class EventsService {
       }
     }
 
-    const skillIds = Array.from(new Set(rows.map((r) => r.role).filter((r): r is string => !!r)));
-    if (skillIds.length > 0) {
-      const { data: skillRows } = await this.supabase.service
-        .from('referee_skills')
-        .select('id, color, name')
-        .in('id', skillIds);
-      for (const s of (skillRows ?? []) as Array<{
-        id: string;
-        color: string | null;
-        name: string | null;
-      }>) {
-        if (s.color) colorById.set(s.id, s.color);
-        if (s.name?.trim()) skillNameById.set(s.id, s.name.trim());
-      }
-    }
-
-    return { nameById, colorById, skillNameById };
+    const skillById = await fetchRefereeSkillIndex(
+      this.supabase.service,
+      rows.map((r) => r.role).filter((r): r is string => !!r),
+    );
+    return { nameById, skillById };
   }
 
   /**
@@ -2942,14 +2928,15 @@ export class EventsService {
     );
     if (rows.length === 0) return byMatch;
 
-    const { nameById, colorById, skillNameById } = await this.resolveRefereeChipMaps(rows);
+    const { nameById, skillById } = await this.resolveRefereeChipMaps(rows);
 
     for (const r of rows) {
       if (!r.match_id) continue;
       const displayName = r.person_id ? (nameById.get(r.person_id) ?? '—') : '—';
-      const skillColor = r.role ? (colorById.get(r.role) ?? 'slate') : 'slate';
+      const skill = skillById.get(r.role ?? '');
+      const skillColor = skill?.color ?? 'slate';
       const list = byMatch.get(r.match_id) ?? [];
-      const roleLabel = r.role ? (skillNameById.get(r.role) ?? null) : null;
+      const roleLabel = skill?.name ?? null;
       list.push({ role: r.role, roleLabel, displayName, status: r.status, skillColor });
       byMatch.set(r.match_id, list);
     }

@@ -9,7 +9,7 @@ import { OwnWordsError } from '../../common/log-reason';
 import { READ_PAGE } from '../../common/postgrest-in-list';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
-import { crewOfBout, crewOfWholePool, readPoolCrews } from './pool-crews';
+import { crewOfBout, crewOfPool, readPoolCrews } from './pool-crews';
 
 beforeEach(quietFailedCalls);
 
@@ -71,14 +71,32 @@ describe('the crews of the Pools page', () => {
     ]);
     const crews = await readPoolCrews(db, 'event-1');
     expect(named(crewOfBout(crews, 'm1', 'p1'))).toEqual(['assessor: Anna', 'assessor: Léo']);
-    expect(named(crewOfWholePool(crews, 'p1'))).toEqual(['assessor: Anna', 'assessor: Léo']);
-    expect(crewOfWholePool(crews, 'p1')[0]).toEqual({
+    expect(named(crewOfPool(crews, 'p1', ['m1']))).toEqual(['assessor: Anna', 'assessor: Léo']);
+    expect(crewOfPool(crews, 'p1', ['m1'])[0]).toEqual({
       role: 'assessor',
       refereeId: 'Anna',
       refereeName: 'Anna',
       roleLabel: 'Assesseur',
       roleColor: 'blue',
     });
+  });
+
+  it('the header names everybody on one of the bouts, in role order, whoever came in for one', async () => {
+    // Paul had the whole Pool: one bout was given to Marc, so he holds the others bout by bout.
+    const { db } = world([
+      duty('Marc', 'director', { match: 'm1' }),
+      duty('Anna', 'assessor', { pool: 'p1' }),
+      ...['m2', 'm3'].map((match) => duty('Paul', 'director', { match })),
+      duty('Zoé', 'director', { match: 'm-voided' }),
+      duty('Luc', 'director', { match: 'elsewhere' }),
+    ]);
+    const crews = await readPoolCrews(db, 'event-1');
+    expect(named(crewOfPool(crews, 'p1', ['m1', 'm2', 'm3']))).toEqual([
+      'director: Marc',
+      'director: Paul',
+      'assessor: Anna',
+    ]);
+    expect(named(crewOfPool(crews, 'p1', []))).toEqual(['assessor: Anna']);
   });
 
   it('lists the roles in the order of the Event, whatever order the rows came in', async () => {

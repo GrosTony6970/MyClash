@@ -10,7 +10,7 @@ export interface BracketHighlight {
   /** When true, each card renders its assigned referees below the pill row. A
    *  single flag for the whole bracket (driven by the fold/unfold toggle). */
   showReferees?: boolean;
-  /** `${slotId}::${role ?? ''}` keys flagging the viewer's own referee rows
+  /** `refereeRowKey`s (by slot id) flagging the viewer's own referee rows
    *  (accent name + "YOU" chip). Undefined → no referee self-highlight. */
   refereeSelfKeys?: ReadonlySet<string>;
   /**

@@ -2950,7 +2950,7 @@ describe('EventsService', () => {
         },
       ]);
       // The double ignores the projection: without `name` every role would read as gone.
-      expect(refereeSkillsChain.select).toHaveBeenCalledWith('id, color, name');
+      expect(refereeSkillsChain.select).toHaveBeenCalledWith('id, name, color, sort_order');
       // Match with no assignment → empty; slot with no match → empty.
       expect(s2?.referees).toEqual([]);
       expect(s3?.referees).toEqual([]);

@@ -17,6 +17,7 @@ import {
   SkillBadge,
   TournamentColorDot,
   isOwnSide,
+  refereeRowKey,
   tintTextClassFor,
   statusLabel,
 } from '@myclash/ui';
@@ -94,7 +95,7 @@ interface Props {
    */
   ringPoolIds?: string[];
   /**
-   * Personal space: `${poolId}::${role ?? ''}` keys flagging the viewer's own
+   * Personal space: the `refereeRowKey`s flagging the viewer's own
    * referee footer rows (accent name + "YOU" chip). Undefined → no highlight.
    */
   refereeRowKeys?: string[];
@@ -288,7 +289,9 @@ export function PoolsCompositionView({
                       </p>
                       <ul className="flex flex-col gap-1.5">
                         {pool.referees.map((r, idx) => {
-                          const isMe = refRowKeys.has(`${pool.id}::${r.role ?? ''}`);
+                          const isMe = refRowKeys.has(
+                            refereeRowKey(pool.id, r.role, r.displayName),
+                          );
                           return (
                             <li
                               key={`${pool.id}-ref-${idx}`}

@@ -233,6 +233,8 @@ export interface MyEventRefereeOf {
   tournamentName: string | null;
   poolName: string | null;
   role: string | null;
+  /** Your own name as the public pages write it; null when none is known. */
+  refereeName: string | null;
   skillName: string | null;
   skillColor: string | null;
   liceName: string | null;

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { MatchCard } from './MatchCard';
 import { MedalPodium } from './MedalPodium';
 import { BracketHighlightContext } from './highlight-context';
+import { refereeRowKey } from './referee-row-key';
 import type { BracketSlotData } from './types';
 
 /**
@@ -76,6 +77,37 @@ const say = (key: string) => `<${key}>`;
 
 const isClickable = (html: string) => html.includes('role="button"');
 const isDimmed = (html: string) => html.includes('opacity-60');
+
+describe('the reader among the referees of a card', () => {
+  it('two people in one role: "You" is on one of them only', () => {
+    const chip = (displayName: string) => ({
+      role: 'assessor',
+      roleLabel: 'Assessor',
+      displayName,
+      status: 'confirmed',
+      skillColor: 'blue',
+    });
+    const html = renderToStaticMarkup(
+      <BracketHighlightContext.Provider
+        value={{
+          showReferees: true,
+          youLabel: 'YOU',
+          refereeSelfKeys: new Set([refereeRowKey('slot-1', 'assessor', 'Rita Ref')]),
+        }}
+      >
+        <MatchCard
+          t={say}
+          slot={slot({ referees: [chip('Marc Blanc'), chip('Rita Ref')] })}
+          redColor="red"
+          blueColor="blue"
+        />
+      </BracketHighlightContext.Provider>,
+    );
+    expect(html.split('YOU')).toHaveLength(2);
+    expect(html.indexOf('Rita Ref')).toBeLessThan(html.indexOf('YOU'));
+    expect(html.indexOf('Marc Blanc')).toBeLessThan(html.indexOf('Rita Ref'));
+  });
+});
 
 describe('MatchCard words', () => {
   it("says its bout's state with the shared bout word, never an English one of its own (X1, X4)", () => {

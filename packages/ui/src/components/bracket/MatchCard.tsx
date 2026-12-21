@@ -9,6 +9,7 @@ import type { RoundTranslator } from '../../utils/round-label';
 import { statusLabel } from '../../utils/status-label';
 import type { BracketSlotData, ColorToken } from './types';
 import { BracketHighlightContext } from './highlight-context';
+import { refereeRowKey } from './referee-row-key';
 
 export interface MatchCardProps {
   slot: BracketSlotData;
@@ -266,7 +267,8 @@ export function MatchCard({
       {showReferees && referees.length > 0 && (
         <ul className="flex flex-col gap-0.5 px-1">
           {referees.map((r, idx) => {
-            const isMe = refereeSelfKeys?.has(`${slot.id}::${r.role ?? ''}`) ?? false;
+            const isMe =
+              refereeSelfKeys?.has(refereeRowKey(slot.id, r.role, r.displayName)) ?? false;
             return (
               <li
                 key={`${slot.id}-ref-${idx}`}
