@@ -133,6 +133,7 @@ describe('StaffService.getAssignedLiceMatches', () => {
       [mk({ id: 'm1', pool_id: 'p1' }), mk({ id: 'm2', pool_id: 'p1' })],
       [
         {
+          id: 'duty-1',
           event_id: 'ev1',
           status: 'assigned',
           scope_type: 'pool',
@@ -144,6 +145,7 @@ describe('StaffService.getAssignedLiceMatches', () => {
           global_persons: { given_name: 'Pool', family_name: 'Referee' },
         },
         {
+          id: 'duty-2',
           event_id: 'ev1',
           status: 'assigned',
           scope_type: 'pool',
@@ -155,6 +157,7 @@ describe('StaffService.getAssignedLiceMatches', () => {
           global_persons: { given_name: 'Pool', family_name: 'Director' },
         },
         {
+          id: 'duty-3',
           event_id: 'ev1',
           status: 'assigned',
           scope_type: 'match',

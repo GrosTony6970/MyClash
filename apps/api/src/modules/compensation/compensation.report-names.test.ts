@@ -8,6 +8,7 @@ import { CompensationService } from './compensation.service';
  */
 const duty = (id: string, personId: string) => ({
   id,
+  event_id: 'event-1',
   person_id: personId,
   scope_type: 'match',
   role: 'arbitre_declarant',
@@ -36,14 +37,12 @@ const TABLES = {
     error: null,
   },
   referee_assignments: {
-    data: [duty('a-1', 'gp-named'), duty('a-2', 'gp-blank'), duty('a-3', 'gp-gone')],
-    error: null,
+    rows: [duty('a-1', 'gp-named'), duty('a-2', 'gp-blank'), duty('a-3', 'gp-gone')],
   },
   matches: {
-    data: [
+    rows: [
       { id: 'm-1', match_number_label: 'L1-P1-M1', status: 'completed', phases: { type: 'pool' } },
     ],
-    error: null,
   },
   referee_compensation_payments: { data: [], error: null },
 };

@@ -21,6 +21,7 @@ import type {
   UpsertEventSettingsDto,
 } from './dto/compensation.dto';
 import { databaseFailed } from '../../common/database-failed';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 
 const FINALS_LABEL_RE = /FINAL|^F$|GOLD|BRONZE|3RD/i;
 
@@ -281,14 +282,18 @@ export class CompensationService {
     // Tiers sorted ascending
     const tiers = [...plan.tiers].sort((a, b) => Number(a.minTokens) - Number(b.minTokens));
 
-    // Load assignments with related data — post-0063 keyed on person_id.
-    const { data: assignments, error: assignErr } = await this.supabase.service
-      .from('referee_assignments')
-      .select('id, person_id, scope_type, role, pool_id, lice_id, match_id')
-      .eq('event_id', eventId);
-
-    if (assignErr) throw databaseFailed('the read of referee_assignments', assignErr);
-    if (!assignments || assignments.length === 0) {
+    // Post-0063 keyed on person_id. This read and the bouts' below are paged (ruling 1138):
+    // PostgREST cuts a read at 1000 rows and says nothing, which would pay a referee less.
+    const assignments = await readEveryRowOfListOrFault<Record<string, unknown>>(
+      'the read of referee_assignments',
+      [eventId],
+      (ids) =>
+        this.supabase.service
+          .from('referee_assignments')
+          .select('id, person_id, scope_type, role, pool_id, lice_id, match_id')
+          .in('event_id', ids),
+    );
+    if (assignments.length === 0) {
       return {
         planId: plan.id,
         planName: plan.name,
@@ -318,37 +323,39 @@ export class CompensationService {
     // Pool assignments → count completed matches in pool
     const poolIds = [
       ...new Set(
-        (assignments as Array<Record<string, unknown>>)
+        assignments
           .filter((a) => a['scope_type'] === 'pool' && a['pool_id'])
           .map((a) => a['pool_id'] as string),
       ),
     ];
 
     const poolMatchCounts = new Map<string, number>();
-    if (poolIds.length > 0) {
-      // A failed read of the bouts would pay a referee less, in silence.
-      const { data: poolMatches, error } = await this.supabase.service
-        .from('matches')
-        .select('pool_id')
-        .in('pool_id', poolIds)
-        .eq('status', 'completed');
-      if (error) throw databaseFailed('the read of matches', error);
-      for (const m of poolMatches ?? []) {
-        const pid = (m as Record<string, string>)['pool_id'] ?? '';
-        if (pid) poolMatchCounts.set(pid, (poolMatchCounts.get(pid) ?? 0) + 1);
-      }
+    // A failed read of the bouts would pay a referee less, in silence.
+    const poolMatches = await readEveryRowOfListOrFault<{ id: string; pool_id: string }>(
+      'the read of matches',
+      poolIds,
+      (ids) =>
+        this.supabase.service
+          .from('matches')
+          .select('id, pool_id')
+          .in('pool_id', ids)
+          .eq('status', 'completed'),
+    );
+    for (const { pool_id: pid } of poolMatches) {
+      poolMatchCounts.set(pid, (poolMatchCounts.get(pid) ?? 0) + 1);
     }
 
     // Lice assignments → count completed matches split by label
     const liceIds = [
       ...new Set(
-        (assignments as Array<Record<string, unknown>>)
+        assignments
           .filter((a) => a['scope_type'] === 'lice' && a['lice_id'])
           .map((a) => a['lice_id'] as string),
       ),
     ];
 
     type LiceMatchRow = {
+      id: string;
       lice_id: string;
       match_number_label: string | null;
       phases: { type: string } | Array<{ type: string }> | null;
@@ -356,27 +363,29 @@ export class CompensationService {
     // A lice-scoped assignment covers the whole session, so its matches are
     // bucketed one by one — a session can mix Swiss rounds and bracket rounds.
     const liceMatchesByPhase = new Map<string, Map<CompensationPhase, number>>();
-    if (liceIds.length > 0) {
-      const { data: liceMatches, error } = await this.supabase.service
-        .from('matches')
-        .select('lice_id, match_number_label, phases(type)')
-        .in('lice_id', liceIds)
-        .eq('status', 'completed');
-      if (error) throw databaseFailed('the read of matches', error);
-      for (const m of (liceMatches ?? []) as unknown as LiceMatchRow[]) {
-        const phaseRel = Array.isArray(m.phases) ? m.phases[0] : m.phases;
-        const phase = compensationPhaseFor(phaseRel?.type, m.match_number_label);
-        if (!phase) continue;
-        const counts = liceMatchesByPhase.get(m.lice_id) ?? new Map<CompensationPhase, number>();
-        counts.set(phase, (counts.get(phase) ?? 0) + 1);
-        liceMatchesByPhase.set(m.lice_id, counts);
-      }
+    const liceMatches = await readEveryRowOfListOrFault<LiceMatchRow>(
+      'the read of matches',
+      liceIds,
+      (ids) =>
+        this.supabase.service
+          .from('matches')
+          .select('id, lice_id, match_number_label, phases(type)')
+          .in('lice_id', ids)
+          .eq('status', 'completed'),
+    );
+    for (const m of liceMatches) {
+      const phaseRel = Array.isArray(m.phases) ? m.phases[0] : m.phases;
+      const phase = compensationPhaseFor(phaseRel?.type, m.match_number_label);
+      if (!phase) continue;
+      const counts = liceMatchesByPhase.get(m.lice_id) ?? new Map<CompensationPhase, number>();
+      counts.set(phase, (counts.get(phase) ?? 0) + 1);
+      liceMatchesByPhase.set(m.lice_id, counts);
     }
 
     // Match-level assignments → single match, determine phase by label
     const matchIds = [
       ...new Set(
-        (assignments as Array<Record<string, unknown>>)
+        assignments
           .filter((a) => a['scope_type'] === 'match' && a['match_id'])
           .map((a) => a['match_id'] as string),
       ),
@@ -388,20 +397,19 @@ export class CompensationService {
       status: string;
       phases: { type: string } | Array<{ type: string }> | null;
     };
-    const matchRows = new Map<string, MatchRow>();
-    if (matchIds.length > 0) {
-      const { data: matches, error } = await this.supabase.service
-        .from('matches')
-        .select('id, match_number_label, status, phases(type)')
-        .in('id', matchIds);
-      if (error) throw databaseFailed('the read of matches', error);
-      for (const m of (matches ?? []) as unknown as MatchRow[]) {
-        matchRows.set(m.id, m);
-      }
-    }
+    const matches = await readEveryRowOfListOrFault<MatchRow>(
+      'the read of matches',
+      matchIds,
+      (ids) =>
+        this.supabase.service
+          .from('matches')
+          .select('id, match_number_label, status, phases(type)')
+          .in('id', ids),
+    );
+    const matchRows = new Map(matches.map((m) => [m.id, m]));
 
     // Process each assignment
-    for (const a of assignments as Array<Record<string, unknown>>) {
+    for (const a of assignments) {
       const personId = a['person_id'] as string;
       const role = (a['role'] as string) ?? 'arbitre_table';
 

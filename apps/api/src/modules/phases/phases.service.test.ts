@@ -2072,6 +2072,7 @@ describe('PhasesService', () => {
         referee_assignments: {
           rows: [
             {
+              id: 'duty-1',
               event_id: 'ev-1',
               scope_type: 'match',
               match_id: 'match-1',
@@ -2085,6 +2086,7 @@ describe('PhasesService', () => {
             // Same bout id, another event, and withdrawn: one decoy for
             // `.eq('event_id', …)` and one for `.in('status', ACTIVE)`.
             {
+              id: 'duty-2',
               event_id: 'ev-9',
               scope_type: 'match',
               match_id: 'match-1',
@@ -2096,6 +2098,7 @@ describe('PhasesService', () => {
               global_persons: { given_name: 'Wrong', family_name: 'Event' },
             },
             {
+              id: 'duty-3',
               event_id: 'ev-1',
               scope_type: 'match',
               match_id: 'match-1',
@@ -2441,7 +2444,9 @@ describe('PhasesService', () => {
     });
 
     /** A referee_assignments row as the read projects it. */
+    let duties = 0;
     const assignment = (over: SupabaseRow): SupabaseRow => ({
+      id: `duty-${String((duties += 1)).padStart(3, '0')}`,
       event_id: 'event-1',
       scope_type: 'match',
       match_id: null,

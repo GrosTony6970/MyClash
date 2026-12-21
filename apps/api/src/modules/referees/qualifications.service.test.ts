@@ -22,6 +22,13 @@ import {
 } from '@nestjs/common';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import {
+  filtersFor,
+  mockSupabase as seededSupabase,
+  selectsFor,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
 import { QualificationsService } from './qualifications.service';
 
 // ── Mock helpers ──────────────────────────────────────────────────────────────
@@ -1175,14 +1182,41 @@ describe('QualificationsService — referees list', () => {
       const tournamentsRows = [{ id: 't1', name: 'T1' }];
       const phaseRows = [{ id: 'ph1', tournament_id: 't1' }];
       const poolRows = [{ id: 'pool1', phase_id: 'ph1' }];
-      const matchRows = [
-        { id: 'm1', phase_id: 'ph1', pool_id: 'pool1' },
-        { id: 'm2', phase_id: 'ph1', pool_id: 'pool1' },
-      ];
-      const assignmentRows = [
-        { person_id: 'gp-1', scope_type: 'pool', pool_id: 'pool1', match_id: null },
-        { person_id: 'gp-1', scope_type: 'match', pool_id: null, match_id: 'm1' },
-      ];
+      const duty = (id: string, over: SupabaseRow): SupabaseRow => ({
+        id,
+        event_id: 'event-1',
+        person_id: 'gp-1',
+        pool_id: null,
+        match_id: null,
+        ...over,
+      });
+      // Past PostgREST's cut of 1000 rows on each: another referee's, in a Pool without a bout.
+      const others = Array.from({ length: READ_PAGE }, (_, n) =>
+        duty(`a${String(n).padStart(4, '0')}`, {
+          person_id: 'gp-9',
+          scope_type: 'pool',
+          pool_id: 'pool9',
+        }),
+      );
+      const paged = seededSupabase({
+        matches: {
+          rows: [
+            { id: 'm1', phase_id: 'ph1', pool_id: 'pool1' },
+            { id: 'm2', phase_id: 'ph1', pool_id: 'pool1' },
+            { id: 'm9', phase_id: 'ph9', pool_id: 'pool1' },
+          ],
+          maxRows: 1,
+        },
+        referee_assignments: {
+          rows: [
+            ...others,
+            duty('b1', { scope_type: 'pool', pool_id: 'pool1' }),
+            duty('b2', { scope_type: 'match', match_id: 'm1' }),
+            duty('b3', { scope_type: 'match', match_id: 'm1', event_id: 'event-9' }),
+          ],
+          maxRows: READ_PAGE,
+        },
+      });
 
       const eventChain = makeChain({ data: eventRow, error: null });
       eventChain.maybeSingle.mockResolvedValue({ data: eventRow, error: null });
@@ -1194,25 +1228,22 @@ describe('QualificationsService — referees list', () => {
       const tournChain = makeResolvedChain({ data: tournamentsRows, error: null });
       const phaseChain = makeResolvedChain({ data: phaseRows, error: null });
       const poolChain = makeResolvedChain({ data: poolRows, error: null });
-      const matchChain = makeResolvedChain({ data: matchRows, error: null });
-      const assignmentChain = makeResolvedChain({ data: assignmentRows, error: null });
 
       const erTournChain = makeResolvedChain({ data: [], error: null });
       const erDayChain = makeResolvedChain({ data: [], error: null });
 
-      fromMock
-        .mockReturnValueOnce(eventChain) // getEvent
-        .mockReturnValueOnce(refChain) // event_referees
-        .mockReturnValueOnce(qualChain) // referee_qualifications
-        .mockReturnValueOnce(gpChain) // global_persons
-        // countAssignmentsByReferee:
-        .mockReturnValueOnce(tournChain) // tournaments
-        .mockReturnValueOnce(phaseChain) // phases
-        .mockReturnValueOnce(poolChain) // pools
-        .mockReturnValueOnce(matchChain) // matches
-        .mockReturnValueOnce(assignmentChain) // referee_assignments
-        .mockReturnValueOnce(erTournChain) // Slice 8: event_referee_tournaments
-        .mockReturnValueOnce(erDayChain); // Slice 8: event_referee_days
+      const chains: Record<string, unknown> = {
+        events: eventChain,
+        event_referees: refChain,
+        referee_qualifications: qualChain,
+        global_persons: gpChain,
+        tournaments: tournChain,
+        phases: phaseChain,
+        pools: poolChain,
+        event_referee_tournaments: erTournChain,
+        event_referee_days: erDayChain,
+      };
+      fromMock.mockImplementation((table: string) => chains[table] ?? paged.from(table));
 
       const result = await service.listEventReferees('event-1', 'actor-user');
 
@@ -1224,7 +1255,16 @@ describe('QualificationsService — referees list', () => {
         { tournamentId: 't1', tournamentName: 'T1', matchCount: 2 },
       ]);
       // The bouts are read without the dropped column (0209).
-      expect(matchChain.select).toHaveBeenCalledWith('id, phase_id, pool_id');
+      expect(new Set(selectsFor(paged.from, 'matches'))).toEqual(
+        new Set(['id, phase_id, pool_id']),
+      );
+      expect(new Set(selectsFor(paged.from, 'referee_assignments'))).toEqual(
+        new Set(['id, person_id, scope_type, pool_id, match_id']),
+      );
+      expect(filtersFor(paged.from, 'referee_assignments', 'in')[0]).toEqual([
+        'scope_type',
+        ['pool', 'match'],
+      ]);
     });
   });
 });

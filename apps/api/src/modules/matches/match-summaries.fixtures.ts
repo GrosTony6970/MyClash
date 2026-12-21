@@ -93,6 +93,7 @@ const SEED: Record<string, TableSeed> = {
   referee_assignments: {
     rows: [
       {
+        id: 'duty-1',
         scope_type: 'lice',
         match_id: null,
         pool_id: null,

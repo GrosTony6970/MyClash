@@ -35,6 +35,7 @@ import {
 import { isRefereeBoardLocked, refereeBoardLocked } from './referee-lock';
 import { rosterDisplayName } from './roster-display-name';
 import { databaseFailed } from '../../common/database-failed';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 
 // ── Referee Skill types ───────────────────────────────────────────────────────
 
@@ -889,17 +890,15 @@ export class QualificationsService {
     }
 
     // ── Step 3: load matches (bout → tournament, pool → bouts) ───────────────
-    const { data: matchRows, error: mErr } = await this.supabase.service
-      .from('matches')
-      .select('id, phase_id, pool_id')
-      .in('phase_id', phaseIds);
-
-    if (mErr) throw databaseFailed('the read of matches', mErr);
-    const matches = (matchRows ?? []) as Array<{
+    // This read and the duties' below are paged (ruling 1138): PostgREST cuts a read at 1000 rows
+    // and says nothing, and the roster would show a referee fewer bouts than they have.
+    const matches = await readEveryRowOfListOrFault<{
       id: string;
       phase_id: string;
       pool_id: string | null;
-    }>;
+    }>('the read of matches', phaseIds, (ids) =>
+      this.supabase.service.from('matches').select('id, phase_id, pool_id').in('phase_id', ids),
+    );
 
     const matchToTournament = new Map<string, string>();
     for (const m of matches) {
@@ -908,21 +907,21 @@ export class QualificationsService {
     }
 
     // ── Step 4: load referee_assignments for this event ───────────────────────
-    const { data: assignmentRows, error: aErr } = await this.supabase.service
-      .from('referee_assignments')
-      .select('person_id, scope_type, pool_id, match_id')
-      .eq('event_id', eventId)
-      // 'lice' scope assignments are intentionally excluded: they cover a full session/day,
-      // not a determinate match list, so they don't contribute to per-tournament match counts.
-      .in('scope_type', ['pool', 'match']);
-
-    if (aErr) throw databaseFailed('the read of referee_assignments', aErr);
-    const assignments = (assignmentRows ?? []) as Array<{
+    // 'lice' scope assignments are intentionally excluded: they cover a full session/day,
+    // not a determinate match list, so they don't contribute to per-tournament match counts.
+    const assignments = await readEveryRowOfListOrFault<{
+      id: string;
       person_id: string;
       scope_type: string;
       pool_id: string | null;
       match_id: string | null;
-    }>;
+    }>('the read of referee_assignments', ['pool', 'match'], (scopes) =>
+      this.supabase.service
+        .from('referee_assignments')
+        .select('id, person_id, scope_type, pool_id, match_id')
+        .eq('event_id', eventId)
+        .in('scope_type', scopes),
+    );
 
     // ── Step 5: matches per pool (for pool-scoped assignments) ────────────────
     const matchesPerPool = new Map<string, string[]>();

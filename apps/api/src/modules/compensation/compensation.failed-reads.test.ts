@@ -82,8 +82,17 @@ describe('a compensation read that fails', () => {
   it.each([
     ['the Event', read('events', 'organization_id'), access],
     ["the treasurer's role", read('organization_members', 'role'), access],
-    ['the bouts of a Pool', read('matches', 'pool_id'), report],
-    ['the bouts of a piste', read('matches', 'lice_id, match_number_label, phases(type)'), report],
+    ['the bouts of a Pool', read('matches', 'id, pool_id'), report],
+    [
+      'the duties',
+      read('referee_assignments', 'id, person_id, scope_type, role, pool_id, lice_id, match_id'),
+      report,
+    ],
+    [
+      'the bouts of a piste',
+      read('matches', 'id, lice_id, match_number_label, phases(type)'),
+      report,
+    ],
     ['one bout', read('matches', 'id, match_number_label, status, phases(type)'), report],
     ['the names', read('global_persons', 'id, given_name, family_name'), report],
     ['the payments', read('referee_compensation_payments', 'person_id, paid, paid_at'), report],

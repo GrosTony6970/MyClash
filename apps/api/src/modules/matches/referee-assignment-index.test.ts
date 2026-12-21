@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { READ_PAGE } from '../../common/postgrest-in-list';
 import {
   filtersFor,
   mockSupabase,
@@ -15,7 +16,9 @@ import {
 } from './referee-assignment-index';
 import { resolveMatchReferees } from './resolve-match-referees';
 
+let next = 0;
 const raw = (over: Record<string, unknown> = {}) => ({
+  id: `d-${String(next++).padStart(5, '0')}`,
   event_id: 'ev1',
   scope_type: 'match',
   match_id: 'm1',
@@ -33,8 +36,8 @@ afterEach(() => {
 });
 
 const SKILLS = new Map([
-  ['arbitre_declarant', { name: 'Déclarant', color: 'orange' }],
-  ['arbitre_assesseur', { name: 'Assesseur', color: 'blue' }],
+  ['arbitre_declarant', { name: 'Déclarant', color: 'orange', sortOrder: 1 }],
+  ['arbitre_assesseur', { name: 'Assesseur', color: 'blue', sortOrder: 2 }],
 ]);
 
 describe('toAssignmentRow', () => {
@@ -142,7 +145,7 @@ describe('fetchRefereeSkillIndex', () => {
       },
     });
     const index = await fetchRefereeSkillIndex(sb.client, ['a', 'b']);
-    expect(index.get('a')).toEqual({ name: 'Table', color: 'slate' });
+    expect(index.get('a')).toEqual({ name: 'Table', color: 'slate', sortOrder: 0 });
     expect(index.has('b')).toBe(false);
   });
 
@@ -180,18 +183,49 @@ describe('fetchRefereeSkillIndex', () => {
 });
 
 describe('fetchRefereeAssignmentIndex', () => {
-  it('reads the event in one assignments query plus one skills query', async () => {
+  it('reads the event page by page, plus one skills query', async () => {
     const sb = supabaseFor({
       referee_assignments: { rows: [raw()] },
       referee_skills: { rows: [] },
     });
     await fetchRefereeAssignmentIndex(sb.client, 'ev1');
 
-    // Two tables, two calls — fixed cost however many assignments the event has.
-    expect(queriedTables(sb.from)).toEqual(['referee_assignments', 'referee_skills']);
-    const [projection] = selectsFor(sb.from, 'referee_assignments');
-    expect(projection).toContain('global_persons(given_name, family_name)');
-    expect(projection).toContain('role');
+    // The page and the empty page that ends it, then the skills: never a read per bout.
+    expect(queriedTables(sb.from)).toEqual([
+      'referee_assignments',
+      'referee_assignments',
+      'referee_skills',
+    ]);
+    expect(selectsFor(sb.from, 'referee_assignments')[0]).toBe(
+      'id, scope_type, match_id, pool_id, lice_id, person_id, role, status, global_persons(given_name, family_name)',
+    );
+    expect(filtersFor(sb.from, 'referee_assignments', 'order')[0]).toEqual(['id']);
+    expect(selectsFor(sb.from, 'referee_skills')).toEqual(['id, name, color, sort_order']);
+  });
+
+  it("reads past PostgREST's cut of 1000 rows", async () => {
+    const others = Array.from({ length: READ_PAGE }, () => raw());
+    const sb = supabaseFor({
+      referee_assignments: { rows: [...others, raw({ role: 'last' })], maxRows: READ_PAGE },
+      referee_skills: { rows: [] },
+    });
+    const index = await fetchRefereeAssignmentIndex(sb.client, 'ev1');
+    expect(index).toHaveLength(READ_PAGE + 1);
+    expect(index.at(-1)?.role).toBe('last');
+  });
+
+  it('lists the roles in the order of the Event, whatever order the rows came in', async () => {
+    const sb = supabaseFor({
+      referee_assignments: { rows: [raw({ role: 'table' }), raw({ role: 'director' })] },
+      referee_skills: {
+        rows: [
+          { id: 'director', name: 'Déclarant', color: 'orange', sort_order: 1 },
+          { id: 'table', name: 'Table', color: 'purple', sort_order: 3 },
+        ],
+      },
+    });
+    const index = await fetchRefereeAssignmentIndex(sb.client, 'ev1');
+    expect(index.map((row) => row.role)).toEqual(['director', 'table']);
   });
 
   it('counts assigned, confirmed and pending as officiating, and nothing else', async () => {
@@ -246,7 +280,7 @@ describe('fetchRefereeAssignmentIndex', () => {
     // rather than reading as a passing empty result.
     const sb = supabaseFor({ referee_assignments: { rows: [raw({ role: null })] } });
     await fetchRefereeAssignmentIndex(sb.client, 'ev1');
-    expect(queriedTables(sb.from)).toEqual(['referee_assignments']);
+    expect(new Set(queriedTables(sb.from))).toEqual(new Set(['referee_assignments']));
   });
 
   it('joins role → name + colour onto every row', async () => {

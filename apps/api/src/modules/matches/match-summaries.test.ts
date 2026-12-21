@@ -163,7 +163,7 @@ describe('matchSummaries', () => {
   });
 
   // The point of the builder: sixty bouts cost what four cost.
-  it('reads each table once for the four bouts', async () => {
+  it('reads each table once for the four bouts, the duties to their last page', async () => {
     const { from } = await read();
 
     expect(queriedTables(from).sort()).toEqual([
@@ -172,6 +172,7 @@ describe('matchSummaries', () => {
       'matches',
       'phases',
       'pools',
+      'referee_assignments',
       'referee_assignments',
       'referee_skills',
       'tournaments',

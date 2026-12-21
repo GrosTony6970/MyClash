@@ -90,7 +90,8 @@ describe('the weapon per number on the summary', () => {
       matches: 1,
       phases: 1,
       pools: 1,
-      referee_assignments: 1,
+      // The page, and the empty page that ends it.
+      referee_assignments: 2,
       referee_skills: 1,
       teams: 2,
       tournaments: 1,

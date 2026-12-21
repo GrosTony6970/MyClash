@@ -12,6 +12,8 @@
 import { Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseReason } from '../../common/log-reason';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
+import { readEveryRowOfList } from '../../common/read-every-row-in-chunks';
 import type { RefereeAssignmentRow } from './resolve-match-referees';
 
 // Both reads only paint a crew (a name, a role chip) on a card, a piste screen or a board: a
@@ -36,6 +38,20 @@ export interface RefereeSkill {
   name: string;
   /** Design ColorToken (`'orange'`, `'blue'`, …) — NOT a hex value. */
   color: string;
+  /** The Event's order of its roles: the director first. */
+  sortOrder: number;
+}
+
+/**
+ * Puts duties in the order of their roles, one role's rows as they came. A paged read comes in id
+ * order, which would list one crew director first on a bout and table first on the next.
+ */
+export function inRoleOrder<R extends { role: string | null }>(
+  rows: readonly R[],
+  skillById: ReadonlyMap<string, RefereeSkill>,
+): R[] {
+  const orderOf = (row: R) => skillById.get(row.role ?? '')?.sortOrder ?? 0;
+  return [...rows].sort((a, b) => orderOf(a) - orderOf(b));
 }
 
 /** Colour for a role whose skill row could not be resolved. */
@@ -114,7 +130,7 @@ export async function fetchRefereeSkillIndex(
   if (ids.length === 0) return byId;
   const { data, error } = await supabase
     .from('referee_skills')
-    .select('id, name, color')
+    .select('id, name, color, sort_order')
     .in('id', ids);
   if (error) {
     logger.warn(
@@ -126,16 +142,22 @@ export async function fetchRefereeSkillIndex(
     id: string;
     name: string | null;
     color: string | null;
+    sort_order: number | null;
   }>) {
     if (!row.name) continue;
-    byId.set(row.id, { name: row.name, color: row.color ?? FALLBACK_SKILL_COLOR });
+    byId.set(row.id, {
+      name: row.name,
+      color: row.color ?? FALLBACK_SKILL_COLOR,
+      sortOrder: row.sort_order ?? 0,
+    });
   }
   return byId;
 }
 
 /**
  * Every active referee assignment for an event, ready for
- * `resolveMatchReferees(index, target)`.
+ * `resolveMatchReferees(index, target)`, page after page (ruling 1138: PostgREST cuts a read at
+ * 1000 rows and says nothing, and a duty past the cut would show an empty crew).
  *
  * Rows whose person could not be name-resolved are dropped: a blank name would
  * survive `resolveMatchReferees`' scope precedence and shadow a lower tier that
@@ -146,24 +168,32 @@ export async function fetchRefereeAssignmentIndex(
   supabase: SupabaseClient,
   eventId: string,
 ): Promise<RefereeAssignmentRow[]> {
-  const { data, error } = await supabase
-    .from('referee_assignments')
-    .select(
-      'scope_type, match_id, pool_id, lice_id, person_id, role, status, global_persons(given_name, family_name)',
-    )
-    .eq('event_id', eventId)
-    .in('status', [...ACTIVE_STATUSES]);
-  if (error) {
+  let raw: RawAssignmentRow[];
+  try {
+    raw = await readEveryRowOfList<RawAssignmentRow & Record<string, unknown>>(
+      ACTIVE_STATUSES,
+      (statuses) =>
+        supabase
+          .from('referee_assignments')
+          .select(
+            'id, scope_type, match_id, pool_id, lice_id, person_id, role, status, global_persons(given_name, family_name)',
+          )
+          .eq('event_id', eventId)
+          .in('status', statuses),
+    );
+  } catch (err) {
+    if (!(err instanceof PageReadFailed)) throw err;
     logger.warn(
-      `the read of referee_assignments failed, the crews are shown empty: ${databaseReason(error)}`,
+      `the read of referee_assignments failed, the crews are shown empty: ${databaseReason(err)}`,
     );
     return [];
   }
-  const raw = (data ?? []) as unknown as RawAssignmentRow[];
   // One skills query for the event, however many assignments it holds.
   const skillById = await fetchRefereeSkillIndex(
     supabase,
     raw.map((row) => row.role).filter((role): role is string => !!role),
   );
-  return raw.map((row) => toAssignmentRow(row, skillById)).filter((row) => row.name !== '');
+  return inRoleOrder(raw, skillById)
+    .map((row) => toAssignmentRow(row, skillById))
+    .filter((row) => row.name !== '');
 }
