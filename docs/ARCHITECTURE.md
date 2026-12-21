@@ -4945,7 +4945,11 @@ fighter, drops it (§11septies.10).
   the start), and a moved message that still waits is kept. One whose rows changed and whose start
   did not move by 15 minutes gets the lock message alone. Named, not closed: a referee with no alert held (main switch off, a lock after the
   start, a memory older than a day) is not told; a retime at the instant it is being sent cannot
-  replace it, and the next one tells the new time.
+  replace it, and the next one tells the new time; a message skipped because the referee's "Schedule
+  changes" switch is off is answered `sent` by the worker (`process` answers `sent` once `deliver` ran,
+  whatever it reached; only the removal of the reminder reads what it reached), so the
+  memory of the move counts it as told, and a later move is measured from where it would have said
+  the bouts were.
 - A moved or cancelled Workshop session tells nobody when the Workshop is a draft, or its Event
   is a draft or a TEST Event (operator rulings, 2026-11-09; `isWorkshopNews` in
   `apps/api/src/modules/workshops/workshop-visibility.ts`). Unlike "starting soon" (ruling 185),
