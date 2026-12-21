@@ -85,15 +85,22 @@ export function moveOf(
 }
 
 /**
- * How long the message waits: ten minutes for the moves to stop, and never past the tenth minute before the
- * new start. Bouts moved to a near time are told at once.
+ * How long the message waits: ten minutes for the moves to stop, and never past the reminder of the new start:
+ * the tenth minute before it, or the reader's lead when it is longer (review n1). Zoé, whose reminder rings 15
+ * minutes before, sees her Pool moved at 13:20 from 14:00 to 13:40: the message goes at 13:25, with the reminder,
+ * which then gives way. Bouts moved to a near time are told at once.
  */
-export const moveDelayMs = (next: string | null, now: Date): number =>
+export const moveDelayMs = (next: string | null, now: Date, leadMinutes: number): number =>
   next === null
     ? WORKSHOP_MOVE_SETTLE_MS
     : Math.min(
         WORKSHOP_MOVE_SETTLE_MS,
-        Math.max(0, Date.parse(next) - WORKSHOP_MOVE_SETTLE_MS - now.getTime()),
+        Math.max(
+          0,
+          Date.parse(next) -
+            Math.max(WORKSHOP_MOVE_SETTLE_MS, leadMinutes * 60_000) -
+            now.getTime(),
+        ),
       );
 
 /** One `pools` embed: named twice, one of the two is dropped. */

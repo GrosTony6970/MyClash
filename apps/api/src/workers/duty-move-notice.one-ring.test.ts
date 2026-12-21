@@ -89,6 +89,18 @@ describe('the reminder gives way only to a message that reached the referee', ()
   });
 });
 
+describe('a reader whose reminder rings 15 minutes before', () => {
+  it('Zoé: her Pool moved at 13:20 from 14:00 to 13:40, the message comes at 13:25, alone (n1)', async () => {
+    const day = await lockedUntil('13:00');
+    day.switches.push({ user_id: 'u-zoe', enabled: true, referee_starting_minutes_before: '15' });
+    await day.move('13:20', POOL_5_AT('13:40'));
+    await day.until('14:30');
+    expect(day.read.filter(([, who]) => who === 'Zoé')).toEqual([
+      ['13:25', 'Zoé', `Your duty in ${POOL_5} now starts at 13:40.`],
+    ]);
+  });
+});
+
 describe('the same start', () => {
   it('a message for 13:40 does not remove a reminder set meanwhile for 13:50 (m3)', async () => {
     const day = await lockedUntil('13:00');

@@ -4925,7 +4925,8 @@ fighter, drops it (§11septies.10).
   time is not set yet." when no bout of it has a time. The retime's seam asks it for the locked duties of the moved
   bouts, BEFORE it sets their alerts again (`MatchAlertRefresherService.refreshDuties`): no caller
   knows. The queue holds one message per duty and referee (`dutyAlertKey`), ten minutes after the
-  last move and never later than ten minutes before the new start, with where the bouts were before
+  last move and never later than ten minutes before the new start, or than the referee's own lead
+  when it is longer, so that it never comes after his reminder (review n1), with where the bouts were before
   the first move and where the last retime left them. "Before" is read from the queue: the message
   that waits, else where the last one, kept a day, told the bouts were (one dropped or failed told
   nobody: its own "before" stands, so small moves that add up to 15 minutes are told), else the

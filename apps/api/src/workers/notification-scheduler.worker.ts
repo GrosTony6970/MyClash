@@ -812,9 +812,20 @@ export class NotificationSchedulerService {
     if (told.length === 0) return;
     const starts = await this.refereeDutyStarts(told.flatMap((one) => one.duty.rows));
     if (!starts) return;
+    // Each reader's lead: the message never comes after the reminder of the same start (review n1).
+    const preferences = await this.getPreferencesByUser([
+      ...new Set(told.map((one) => one.userId)),
+    ]);
     const answers = await Promise.allSettled(
       told.map(({ duty, userId }) =>
-        this.queueDutyMove(duty.lead, userId, ringOf(duty.live, starts), now),
+        this.queueDutyMove(duty.lead, userId, ringOf(duty.live, starts), {
+          now,
+          leadMinutes: readLeadMinutes(
+            preferences.get(userId),
+            'referee_starting_minutes_before',
+            10,
+          ),
+        }),
       ),
     );
     const refused = answers.find((answer) => answer.status === 'rejected');
@@ -841,7 +852,7 @@ export class NotificationSchedulerService {
     lead: RefereeAssignmentRow,
     userId: string,
     ring: DutyRing<RefereeAssignmentRow> | null,
-    now: Date,
+    { now, leadMinutes }: { now: Date; leadMinutes: number },
   ): Promise<void> {
     if (!ring) return;
     const subject = dutyAlertKey(lead);
@@ -870,7 +881,7 @@ export class NotificationSchedulerService {
     };
     await this.queue.add(NOTIFICATION_SEND_JOB, job, {
       jobId,
-      delay: moveDelayMs(ring.next, now),
+      delay: moveDelayMs(ring.next, now, leadMinutes),
       // Kept once it fired: it is the memory of what its reader was told.
       removeOnComplete: DUTY_ALERT_KEPT,
       removeOnFail: 100,
