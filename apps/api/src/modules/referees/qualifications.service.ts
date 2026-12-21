@@ -728,10 +728,12 @@ export class QualificationsService {
         club_id: string | null;
       }
     >();
-    const { data: gpRows } = await this.supabase.service
+    const { data: gpRows, error: gpError } = await this.supabase.service
       .from('global_persons')
       .select('id, claimed_by_user_id, given_name, family_name, display_name, club_id')
       .in('id', personIds);
+    // A fault, never a list of referees with no name, nor of people with no club.
+    if (gpError) throw databaseFailed('the read of global_persons', gpError);
     for (const gp of (gpRows ?? []) as Array<{
       id: string;
       claimed_by_user_id: string | null;
@@ -754,10 +756,11 @@ export class QualificationsService {
 
     let clubsById = new Map<string, string>();
     if (clubIds.length) {
-      const { data: clubsData } = await this.supabase.service
+      const { data: clubsData, error: clubsError } = await this.supabase.service
         .from('clubs')
         .select('id, name')
         .in('id', clubIds);
+      if (clubsError) throw databaseFailed('the read of clubs', clubsError);
       clubsById = new Map(
         ((clubsData ?? []) as Array<{ id: string; name: string | null }>)
           .filter((c) => c.name !== null)

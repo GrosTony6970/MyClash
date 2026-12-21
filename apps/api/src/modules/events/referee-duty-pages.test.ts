@@ -33,6 +33,7 @@ const ELSEWHERE = { ...DUTIES[0]!, id: 'x-1', event_id: 'event-2', person_id: 'f
 
 interface Reads {
   getLiveRefereeAssignmentScopes(eventId: string): Promise<Array<{ match_id: string | null }>>;
+  getMatchScheduleRowsForPhases(phaseIds: string[]): Promise<Array<{ id: string }>>;
   countTournamentRefereeAssignments(
     eventId: string,
     tournamentIds: string[],
@@ -79,6 +80,23 @@ describe('the referee duties of an Event, past the 1000-row cut', () => {
       ['scope_type', ['pool', 'match']],
       ['status', ['assigned', 'confirmed', 'pending']],
     ]);
+  });
+
+  it('and every bout, for a duty on a bout finds its Pool through it', async () => {
+    const { db, reads } = world();
+    const bouts = await reads.getMatchScheduleRowsForPhases(['ph-ls', 'ph-sabre']);
+    expect(bouts).toHaveLength(1200);
+    expect(bouts.map(({ id }) => id)).toContain('m-1199');
+    expect(new Set(selectsFor(db.from, 'matches'))).toEqual(
+      new Set(['id, pool_id, lice_id, scheduled_at']),
+    );
+    expect(filtersFor(db.from, 'matches', 'in')[0]).toEqual(['phase_id', ['ph-ls', 'ph-sabre']]);
+    await expect(reads.getMatchScheduleRowsForPhases([])).resolves.toEqual([]);
+
+    failCall(db.from, { table: 'matches', verb: 'select' });
+    await expect(reads.getMatchScheduleRowsForPhases(['ph-ls'])).rejects.toThrow(
+      lostOf('the read of matches'),
+    );
   });
 
   it('the overview counts the referees of each Tournament, each once', async () => {

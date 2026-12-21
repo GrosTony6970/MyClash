@@ -2627,22 +2627,21 @@ export class EventsService {
    * Matches of the given phases with just their scheduling coordinates. A
    * match is scheduled only with BOTH `lice_id` and `scheduled_at` — either
    * alone cannot be placed on the board — which is the same predicate the
-   * organizer chat's unscheduled-match tool uses.
+   * organizer chat's unscheduled-match tool uses. Read page by page: a duty on a bout finds its Pool
+   * through this list, so past the 1000-row cut a staffed Pool would read as one with no referee.
    */
-  private async getMatchScheduleRowsForPhases(phaseIds: string[]) {
-    type Row = {
+  private getMatchScheduleRowsForPhases(phaseIds: string[]) {
+    return readEveryRowOfListOrFault<{
       id: string;
       pool_id: string | null;
       lice_id: string | null;
       scheduled_at: string | null;
-    };
-    if (phaseIds.length === 0) return [] as Row[];
-    const { data, error } = await this.supabase.service
-      .from('matches')
-      .select('id, pool_id, lice_id, scheduled_at')
-      .in('phase_id', phaseIds);
-    if (error) throw databaseFailed('the read of matches', error);
-    return (data ?? []) as Row[];
+    }>('the read of matches', phaseIds, (ids) =>
+      this.supabase.service
+        .from('matches')
+        .select('id, pool_id, lice_id, scheduled_at')
+        .in('phase_id', ids),
+    );
   }
 
   /**

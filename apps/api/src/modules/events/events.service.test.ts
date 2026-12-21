@@ -3474,7 +3474,7 @@ describe('EventsService', () => {
       return (table: string): unknown => {
         if (!(table in tables)) throw new Error(`unexpected table in readiness read: ${table}`);
         // Read page by page: the double must answer the page after the last one.
-        if (table === 'referee_assignments')
+        if (table === 'referee_assignments' || table === 'matches')
           return supabaseFrom({ [table]: { rows: tables[table] as SupabaseRow[] } })(table);
         return makeFullChain({ data: tables[table], error: null });
       };
@@ -3512,7 +3512,13 @@ describe('EventsService', () => {
         pools: [{ id: 'pool1', phase_id: 'ph1' }],
         swiss_rounds: [],
         matches: [
-          { id: 'm1', pool_id: 'pool1', lice_id: 'l1', scheduled_at: '2026-08-01T09:00:00Z' },
+          {
+            id: 'm1',
+            phase_id: 'ph1',
+            pool_id: 'pool1',
+            lice_id: 'l1',
+            scheduled_at: '2026-08-01T09:00:00Z',
+          },
         ],
         referee_assignments: [
           {

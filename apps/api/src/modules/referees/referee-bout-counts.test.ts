@@ -104,7 +104,8 @@ describe('the bouts of each referee of an Event', () => {
     );
   });
 
-  it('are the numbers of the referee list, with their sum', async () => {
+  /** The referee list of the Event, over the two doubles. */
+  function listOf() {
     const counted = world();
     const list = mockSupabase({
       events: { rows: [{ id: 'event-1', organization_id: 'org-1' }] },
@@ -112,7 +113,8 @@ describe('the bouts of each referee of an Event', () => {
         rows: ['paul', 'nina'].map((person_id) => ({ event_id: 'event-1', person_id })),
       },
       referee_qualifications: { rows: [] },
-      global_persons: { rows: [] },
+      global_persons: { rows: [{ id: 'paul', display_name: 'Paul Petit', club_id: 'c-lyon' }] },
+      clubs: { rows: [{ id: 'c-lyon', name: 'Lyon AMHE' }] },
       event_referee_tournaments: { rows: [] },
       event_referee_days: { rows: [] },
     });
@@ -122,7 +124,21 @@ describe('the bouts of each referee of an Event', () => {
       { service: { from } } as never,
       { assertOrgRole: vi.fn() } as never,
     );
-    const rows = await service.listEventReferees('event-1', 'marie');
+    return { list, read: () => service.listEventReferees('event-1', 'marie') };
+  }
+
+  it.each(['global_persons', 'clubs'])(
+    'a failed read of %s is a fault: no referee is listed without a name or a club they have',
+    async (table) => {
+      const { list, read } = listOf();
+      failCall(list.from, { table, verb: 'select' });
+      await expect(read()).rejects.toThrow(lostOf(`the read of ${table}`));
+    },
+  );
+
+  it('are the numbers of the referee list, with their sum', async () => {
+    const rows = await listOf().read();
+    expect(rows[0]).toMatchObject({ displayName: 'Paul Petit', clubLabel: 'Lyon AMHE' });
     expect(rows.map((r) => [r.personId, r.totalMatchCount, r.assignments])).toEqual([
       ['paul', 7, PAULS],
       ['nina', 0, []],
