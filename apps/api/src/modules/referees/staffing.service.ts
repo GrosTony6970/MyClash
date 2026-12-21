@@ -334,18 +334,11 @@ export class StaffingService {
     const slotIds = slots.map((s) => s.id);
     const { data: skillRows, error: skillErr } = await this.supabase.service
       .from('tournament_slot_allowed_skills')
-      .select('slot_config_id, skill_id')
+      .select('slot_config_id, skill_id, referee_skills(sort_order)')
       .in('slot_config_id', slotIds);
     if (skillErr) throw databaseFailed('the read of tournament_slot_allowed_skills', skillErr);
 
-    const skillsBySlot = new Map<string, string[]>();
-    for (const row of (skillRows ?? []) as Array<{ slot_config_id: string; skill_id: string }>) {
-      const arr = skillsBySlot.get(row.slot_config_id) ?? [];
-      arr.push(row.skill_id);
-      skillsBySlot.set(row.slot_config_id, arr);
-    }
-
-    return groupByPhaseType(slots, skillsBySlot);
+    return groupByPhaseType(slots, skillsOfSlots((skillRows ?? []) as unknown as SlotSkillRow[]));
   }
 
   private async loadEventRows(eventId: string) {
@@ -367,18 +360,11 @@ export class StaffingService {
     const slotIds = slots.map((s) => s.id);
     const { data: skillRows, error: skillErr } = await this.supabase.service
       .from('event_slot_config_default_skills')
-      .select('slot_config_id, skill_id')
+      .select('slot_config_id, skill_id, referee_skills(sort_order)')
       .in('slot_config_id', slotIds);
     if (skillErr) throw databaseFailed('the read of event_slot_config_default_skills', skillErr);
 
-    const skillsBySlot = new Map<string, string[]>();
-    for (const row of (skillRows ?? []) as Array<{ slot_config_id: string; skill_id: string }>) {
-      const arr = skillsBySlot.get(row.slot_config_id) ?? [];
-      arr.push(row.skill_id);
-      skillsBySlot.set(row.slot_config_id, arr);
-    }
-
-    return groupByPhaseType(slots, skillsBySlot);
+    return groupByPhaseType(slots, skillsOfSlots((skillRows ?? []) as unknown as SlotSkillRow[]));
   }
 
   // ── Private: row writes ──────────────────────────────────────────────────────
@@ -774,6 +760,31 @@ export function classifyAssignmentsAgainstPayload(
     }
   }
   return out;
+}
+
+interface SlotSkillRow {
+  slot_config_id: string;
+  skill_id: string;
+  referee_skills: { sort_order: number } | Array<{ sort_order: number }> | null;
+}
+
+/**
+ * The roles each place accepts, in the order of the Event's list of roles, then by id. The first one
+ * names a place that has no name of its own, and is the one a referee with several takes; the
+ * database gave them in no order.
+ */
+function skillsOfSlots(rows: readonly SlotSkillRow[]): Map<string, string[]> {
+  const rank = ({ referee_skills: skill }: SlotSkillRow) =>
+    (Array.isArray(skill) ? skill[0] : skill)?.sort_order ?? 0;
+  const ordered = [...rows].sort((a, b) => rank(a) - rank(b) || (a.skill_id < b.skill_id ? -1 : 1));
+  const skillsBySlot = new Map<string, string[]>();
+  for (const row of ordered) {
+    skillsBySlot.set(row.slot_config_id, [
+      ...(skillsBySlot.get(row.slot_config_id) ?? []),
+      row.skill_id,
+    ]);
+  }
+  return skillsBySlot;
 }
 
 function groupByPhaseType(

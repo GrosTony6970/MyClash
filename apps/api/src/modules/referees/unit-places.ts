@@ -124,7 +124,9 @@ function holdersOf(unit: Unit, duties: readonly DutyRow[]): PlaceHolder[] {
 }
 
 const mostBoutsFirst = (a: PlaceHolder, b: PlaceHolder): number =>
-  b.matchIds.length - a.matchIds.length || (a.personId < b.personId ? -1 : 1);
+  b.matchIds.length - a.matchIds.length ||
+  (a.personId === b.personId ? 0 : a.personId < b.personId ? -1 : 1) ||
+  (a.role < b.role ? -1 : 1);
 
 const sharesABout = (place: readonly PlaceHolder[], next: PlaceHolder): boolean =>
   // On a unit with no bout yet everybody is on the whole of it.

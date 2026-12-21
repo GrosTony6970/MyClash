@@ -50,7 +50,10 @@ export interface SwissBoardUnit {
 }
 
 /** Stable ordering: scheduled bouts by start time, unscheduled last, id breaks ties. */
-function byStartThenId(a: SwissUnitMatch, b: SwissUnitMatch): number {
+export function byStartThenId(
+  a: Pick<SwissUnitMatch, 'id' | 'scheduledAt'>,
+  b: Pick<SwissUnitMatch, 'id' | 'scheduledAt'>,
+): number {
   if (a.scheduledAt !== b.scheduledAt) {
     if (a.scheduledAt === null) return 1;
     if (b.scheduledAt === null) return -1;
@@ -100,9 +103,13 @@ export function groupSwissMatchesIntoUnits(
   // A unit's start and end are the board's (`finishBoardUnits`, one hull), not this grouper's.
   for (const unit of units) unit.matches.sort(byStartThenId);
 
-  // Round order first so the board's unscheduled column reads 1, 2, 3…
+  // Round order first so the board's unscheduled column reads 1, 2, 3… Two Swiss phases may have the
+  // same round number on the same piste, or on none: the key keeps one order (auto-assign follows it).
   return units.sort(
-    (a, b) => a.roundNumber - b.roundNumber || (a.liceId ?? '￿').localeCompare(b.liceId ?? '￿'),
+    (a, b) =>
+      a.roundNumber - b.roundNumber ||
+      (a.liceId ?? '￿').localeCompare(b.liceId ?? '￿') ||
+      (a.key < b.key ? -1 : 1),
   );
 }
 

@@ -104,13 +104,19 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { SettingsService } from './settings.service';
 import { StaffingService, type ResolvedConfig, type ResolvedSlot } from './staffing.service';
 import {
+  byStartThenId,
   groupSwissMatchesIntoUnits,
   registrationIdsByRound,
   type SwissBoardUnit,
   type SwissUnitMatch,
   type SwissUnitRound,
 } from './swiss-board-units';
-import { finishBoardUnits, lengthInputsOf, type DraftBoardUnit } from './board-unit-ends';
+import {
+  finishBoardUnits,
+  lengthInputsOf,
+  type DraftBoardUnit,
+  type DraftUnitMatch,
+} from './board-unit-ends';
 import { flagUncheckedUnits, teamFightersOf, teamIdsOf } from './team-fighters';
 import { teamRostersOf } from '../teams/team-roster-read';
 import { databaseFailed } from '../../common/database-failed';
@@ -1828,7 +1834,8 @@ export class AssignmentBoardService {
       .from('tournaments')
       .select('id, name, weapon')
       .eq('event_id', eventId)
-      .order('sort_order', { ascending: true });
+      .order('sort_order', { ascending: true })
+      .order('id');
     if (error) throw databaseFailed('the read of tournaments', error);
     return (data ?? []) as TournamentRow[];
   }
@@ -1856,14 +1863,16 @@ export class AssignmentBoardService {
         'id, phase_id, name, tier, sort_order, pool_members(registration_id, team_id, registrations(id, person_id, persons(id, global_person_id, given_name, family_name, club_id, clubs(name))), teams(id, name, color, logo_url)), matches(id, phase_id, planned_duration_override_minutes, scheduled_at, lice_id, red_registration_id, blue_registration_id, red_team_id, blue_team_id, status)',
       )
       .in('phase_id', phaseIds)
-      .order('sort_order', { ascending: true });
+      // Auto-assign fills the units in this order: with no last word, two runs could differ.
+      .order('sort_order', { ascending: true })
+      .order('id');
     if (error) throw databaseFailed('the read of pools', error);
 
     return ((data ?? []) as unknown as PoolRow[]).map((pool) => {
-      const matches = pool.matches ?? [];
+      const matches = poolBouts(pool);
       const phase = phaseById.get(pool.phase_id);
       const tournament = phase ? tournamentById.get(phase.tournament_id) : undefined;
-      const liceId = matches.find((m) => m.lice_id)?.lice_id ?? null;
+      const liceId = matches.find((m) => m.liceId)?.liceId ?? null;
       const members = (pool.pool_members ?? []).map((member) => this.boardSeat(pool.id, member));
 
       return {
@@ -1875,18 +1884,7 @@ export class AssignmentBoardService {
         poolTier: pool.tier ?? null,
         liceId,
         members,
-        matches: matches.map((match) => ({
-          id: match.id,
-          scheduledAt: match.scheduled_at,
-          phaseId: match.phase_id,
-          plannedDurationOverrideMinutes: match.planned_duration_override_minutes,
-          liceId: match.lice_id,
-          redRegistrationId: match.red_registration_id,
-          blueRegistrationId: match.blue_registration_id,
-          redTeamId: match.red_team_id,
-          blueTeamId: match.blue_team_id,
-          status: match.status,
-        })),
+        matches,
         roleSlots: [],
       };
     });
@@ -1929,7 +1927,10 @@ export class AssignmentBoardService {
     const { data: refRows, error: refError } = await this.supabase.service
       .from('event_referees')
       .select('person_id')
-      .eq('event_id', eventId);
+      .eq('event_id', eventId)
+      // The order they were added in, then the id: auto-assign takes the first of two equal ones.
+      .order('created_at')
+      .order('person_id');
     if (refError) throw databaseFailed('the read of event_referees', refError);
     const eventReferees = (refRows ?? []) as EventRefereeRow[];
     if (eventReferees.length === 0) return [];
@@ -1945,7 +1946,8 @@ export class AssignmentBoardService {
       .select('person_id, role, rating')
       .eq('event_id', eventId)
       .eq('active', true)
-      .in('person_id', personIds);
+      .in('person_id', personIds)
+      .order('role');
     if (qualError) throw databaseFailed('the read of referee_qualifications', qualError);
     for (const q of (qualRows ?? []) as QualificationRow[]) {
       const list = qualificationsByPerson.get(q.person_id) ?? [];
@@ -2487,6 +2489,23 @@ export class AssignmentBoardService {
     return `${person.given_name ?? ''} ${person.family_name ?? ''}`.trim();
   }
 }
+
+/** The bouts of a Pool, the earliest first: an embed comes in no order. */
+const poolBouts = (pool: PoolRow): DraftUnitMatch[] =>
+  (pool.matches ?? [])
+    .map((match) => ({
+      id: match.id,
+      scheduledAt: match.scheduled_at,
+      phaseId: match.phase_id,
+      plannedDurationOverrideMinutes: match.planned_duration_override_minutes,
+      liceId: match.lice_id,
+      redRegistrationId: match.red_registration_id,
+      blueRegistrationId: match.blue_registration_id,
+      redTeamId: match.red_team_id,
+      blueTeamId: match.blue_team_id,
+      status: match.status,
+    }))
+    .sort(byStartThenId);
 
 /** What `loadContext` hands every board read: loaded once per request. */
 type BoardContext = Awaited<ReturnType<AssignmentBoardService['loadContext']>>;

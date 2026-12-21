@@ -50,6 +50,20 @@ describe('groupSwissMatchesIntoUnits', () => {
     expect(units[2]!.roundNumber).toBe(2);
   });
 
+  it('keeps one order of the units of two phases, whatever the order the bouts are read in', () => {
+    const rounds = ['r1', 'r9'].map((id, n) => ({ id, phaseId: `ph-${n}`, roundNumber: 1 }));
+    const bouts = [
+      match({ id: 'm1', swissRoundId: 'r9', liceId: null }),
+      match({ id: 'm2', swissRoundId: 'r1', liceId: null }),
+    ];
+    for (const read of [bouts, [...bouts].reverse()]) {
+      expect(groupSwissMatchesIntoUnits(rounds, read).map((u) => u.key)).toEqual([
+        'swiss-r1-unscheduled',
+        'swiss-r9-unscheduled',
+      ]);
+    }
+  });
+
   it('orders bouts within a unit by start time, then id', () => {
     const units = groupSwissMatchesIntoUnits(ROUNDS, [
       match({ id: 'm-late', scheduledAt: '2026-08-01T09:20:00.000Z' }),

@@ -269,6 +269,25 @@ describe('ranking and priors', () => {
     expect(r.missing).toEqual([]);
   });
 
+  it('takes the first role of the slot when two are rated the same, however they are listed', () => {
+    const multi = {
+      ...pool('A', 0, 0, 60),
+      slotDefinitions: [{ index: 1, displayName: null, allowedSkillIds: ['decl', 'aide'] }],
+    };
+    for (const roles of [
+      ['decl', 'aide'],
+      ['aide', 'decl'],
+    ]) {
+      const ann = {
+        personId: 'ann',
+        personName: 'ann',
+        qualifications: roles.map((role) => ({ role, rating: null })),
+      };
+      const [taken] = assignReferees([multi], [ann], RANKED, rules()).assignments;
+      expect(taken!.role).toBe('decl');
+    }
+  });
+
   it('picks the best matching skill of a multi-skill slot, and stamps finals', () => {
     const multi = {
       ...pool('F', 0, 0, 60),

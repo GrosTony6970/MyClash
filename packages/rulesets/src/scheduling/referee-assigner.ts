@@ -161,7 +161,8 @@ function propose(state: RunState, pool: PoolSlot, assignment: RefereeAssignment)
  * Pick the candidate's best matching qualification for a slot. R3 multi-
  * skill semantics: across all of the candidate's quals whose `role` is in
  * `slot.allowedSkillIds`, return the one with the highest rating.
- * `null` rating sorts below any numeric rating. Returns `null` when the
+ * `null` rating sorts below any numeric rating. Of two equal ones, the role
+ * the slot lists first, as the picker takes it. Returns `null` when the
  * candidate has no matching qual at all.
  */
 function bestMatchingQual(
@@ -169,8 +170,10 @@ function bestMatchingQual(
   slot: SlotDefinition,
 ): { role: RefereeRole; rating: number | null } | null {
   let best: { role: RefereeRole; rating: number | null } | null = null;
-  for (const q of candidate.qualifications) {
-    if (!slot.allowedSkillIds.includes(q.role)) continue;
+  const inSlotOrder = slot.allowedSkillIds.flatMap(
+    (id) => candidate.qualifications.find((q) => q.role === id) ?? [],
+  );
+  for (const q of inSlotOrder) {
     if (!best) {
       best = q;
       continue;
