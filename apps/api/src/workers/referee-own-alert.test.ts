@@ -183,7 +183,7 @@ describe('a duty held bout by bout rings once', () => {
     expect(queue.jobs.get(HIS)?.data).toMatchObject({
       entityId: 'r-3',
       startsAt: at('10:20'),
-      matchIds: ['p9-2', 'p9-3', 'p9-4'],
+      boutStarts: { 'p9-2': at('10:20'), 'p9-3': at('10:40'), 'p9-4': at('11:00') },
     });
     expect(removed).toEqual([HIS]);
     // Three bouts: the message names none of them.

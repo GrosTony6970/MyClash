@@ -19,7 +19,10 @@ export interface DutyStart {
   next: string | null;
   /** Some Match has started or ended: the referee is at work, or was. */
   underWay: boolean;
-  matchIds: string[];
+  /** When each of them is placed, by id: what a reminder told, to see a move later (`duty-moves.ts`). */
+  boutStarts: Record<string, string | null>;
+  /** Those that still wait, placed or not. */
+  waiting: string[];
 }
 
 /**
@@ -36,10 +39,15 @@ export async function readDutyStarts(
   return new Map(
     duties.map((duty) => {
       const live = (matches.get(duty.id) ?? []).filter((match) => match.status !== 'voided');
-      const next = earliestStartIso(live.filter((match) => !started(match)));
+      const waiting = live.filter((match) => !started(match));
       return [
         duty.id,
-        { next, underWay: live.some(started), matchIds: live.map((match) => match.id) },
+        {
+          next: earliestStartIso(waiting),
+          underWay: live.some(started),
+          boutStarts: Object.fromEntries(live.map((match) => [match.id, match.scheduledAt])),
+          waiting: waiting.map((match) => match.id),
+        },
       ];
     }),
   );

@@ -18,9 +18,11 @@
  * A duty rings before its next bout that waits: its first one, or, once it is under way, the earliest
  * of those left. Marc refereed bout 2 in the morning and is given bouts 8 to 10: his phone rings before
  * bout 8. But whoever is at work is not called to the bout that follows: once an alert rang, a duty
- * under way rings again only when it holds a bout that alert did not know. A start that has passed
- * rings for nobody: a delay cannot be negative, so its alert would be sent at once, as "starting
- * soon". A second lock at midday is quiet for the morning's duties.
+ * under way rings again only when it holds a bout that alert did not know, or when the bouts left moved
+ * by 15 minutes or more since it rang (ruling 1073, `duty-moves.ts`): the last five bouts of Pool 3 go
+ * from 11:30 to 15:00, and Paul's phone rings at 14:50. A ring ten minutes late calls nobody. A start
+ * that has passed rings for nobody: a delay cannot be negative, so its alert would be sent at once, as
+ * "starting soon". A second lock at midday is quiet for the morning's duties.
  *
  * The queue holds ONE alert per duty and reader (`dutyAlertKey`: the unit, the role, the person). So a
  * swap, a bout given away or a Pool written again bout by bout finds the alert of before, waiting or
@@ -28,8 +30,10 @@
  *
  * Named, not closed. Move and undo: a duty moved from 10:00 to 10:20 after its alert rang has
  * its record replaced by the 10:10 alert; moved back, it rings again for 10:00. A record older
- * than a day is gone. A duty under way whose bouts left move by hours stays quiet: its bouts are known.
+ * than a day is gone. An alert is set at a lock, at a retime and at a change of a follow, never as a bout
+ * ends: only bout 6 goes to the afternoon, and nothing rings before it while bouts 7 to 10 go on.
  */
+import { dutyMoved, type BoutStarts } from '../modules/schedule/duty-moves';
 import type { DutyStart } from '../modules/schedule/duty-starts';
 
 /** What the worker answers for a job: BullMQ keeps it as the job's `returnvalue`. */
@@ -45,7 +49,7 @@ export interface HeldAlert {
   /** Set once the job fired, whatever came of it. */
   finishedOn?: number;
   returnvalue?: unknown;
-  data?: { startsAt?: string | null; matchIds?: readonly string[] };
+  data?: { startsAt?: string | null; boutStarts?: BoutStarts };
 }
 
 /** Some duties, named for a log line: the first, and how many more. */
@@ -74,7 +78,11 @@ export function ringOf<Row extends { id: string }>(
     row: first.row,
     next: first.next,
     underWay: starts.some((one) => one.underWay),
-    matchIds: [...new Set(starts.flatMap((one) => one.matchIds))],
+    boutStarts: Object.assign(
+      {},
+      ...starts.map((one) => one.boutStarts),
+    ) as DutyStart['boutStarts'],
+    waiting: [...new Set(starts.flatMap((one) => one.waiting))],
   };
 }
 
@@ -85,16 +93,17 @@ export type DutyAlertStep = 'set' | 'keep' | 'remove';
 export const hasFired = (held: HeldAlert | null | undefined): boolean => Boolean(held?.finishedOn);
 
 export function dutyAlertStep(
-  { next, underWay, matchIds }: DutyStart,
+  duty: DutyStart,
   now: Date,
   held: HeldAlert | null | undefined,
 ): DutyAlertStep {
-  const start = next === null ? NaN : Date.parse(next);
+  const start = duty.next === null ? NaN : Date.parse(duty.next);
   if (!(start > now.getTime())) return 'remove';
   // Only an alert the worker answered it had sent rang for somebody.
   const rang = held?.returnvalue === ALERT_SENT ? held.data : undefined;
   if (!rang?.startsAt) return 'set';
-  const known = new Set(rang.matchIds);
-  const saysNothingNew = underWay && matchIds.every((id) => known.has(id));
-  return Date.parse(rang.startsAt) === start || saysNothingNew ? 'keep' : 'set';
+  if (Date.parse(rang.startsAt) === start) return 'keep';
+  const told = rang.boutStarts ?? {};
+  const knewThem = Object.keys(duty.boutStarts).every((id) => Object.hasOwn(told, id));
+  return duty.underWay && knewThem && !dutyMoved(told, duty) ? 'keep' : 'set';
 }

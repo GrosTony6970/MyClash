@@ -101,11 +101,13 @@ const ALERT: Record<Family, string> = {
   own: 'notification.referee_starting.pool-9_arbitre_table_gp-paul.u-paul',
   followers: 'follow.referee_starting.pool-9_arbitre_table_gp-paul.nina',
 };
-const rung = (family: Family, startsAt: string, ...matchIds: string[]) => ({
+const planOf = (bouts: readonly Bout[]) =>
+  Object.fromEntries(bouts.map((bout) => [bout.id, bout.at && at(bout.at)]));
+const rung = (family: Family, startsAt: string, ...bouts: Bout[]) => ({
   [ALERT[family]]: {
     finishedOn: 1,
     returnvalue: ALERT_SENT,
-    data: { startsAt: at(startsAt), matchIds },
+    data: { startsAt: at(startsAt), boutStarts: planOf(bouts) },
   },
 });
 
@@ -133,14 +135,14 @@ describe.each(FAMILIES)('a duty under way (%s)', (family) => {
 
   it('rings before the bouts he was given since, once', async () => {
     const rows = [duty('r-9', nine), duty('r-2', two), duty('r-8', eight)];
-    const { ask, waits, queue } = setup(family, BOUTS, rows, rung(family, '09:00', 'M02'));
+    const { ask, waits, queue } = setup(family, BOUTS, rows, rung(family, '09:00', two));
     await ask();
     await ask();
     expect(waits()).toEqual([
       expect.objectContaining({
         entityId: 'r-8',
         startsAt: at('14:00'),
-        matchIds: expect.arrayContaining(['M02', 'M08', 'M09']),
+        boutStarts: planOf(BOUTS),
       }),
     ]);
     // It rang. The board is locked again after bout 8: nothing new to say of bout 9.
@@ -148,7 +150,7 @@ describe.each(FAMILIES)('a duty under way (%s)', (family) => {
       family,
       [two, { ...eight, status: 'completed' }, nine],
       rows,
-      rung(family, '14:00', 'M02', 'M08', 'M09'),
+      rung(family, '14:00', ...BOUTS),
     );
     await after.ask(new Date(at('14:06')));
     expect(after.waits()).toEqual([]);
@@ -159,7 +161,7 @@ describe.each(FAMILIES)('a duty under way (%s)', (family) => {
   it('is quiet for whoever is at work on the bouts he was called for', async () => {
     const pool = duty('p', null);
     const before = [two, { id: 'M03', at: '10:00' }];
-    const known = rung(family, '09:00', 'M02', 'M03', 'M04');
+    const known = rung(family, '09:00', ...before, { id: 'M04', at: '10:20' });
     const whole = setup(family, before, [pool], known);
     await whole.ask();
     expect(whole.waits()).toEqual([]);
@@ -167,6 +169,34 @@ describe.each(FAMILIES)('a duty under way (%s)', (family) => {
     const byBout = setup(family, before, [duty('n-3', before[1]!), duty('n-2', two)], known);
     await byBout.ask();
     expect(byBout.waits()).toEqual([]);
+  });
+
+  /** Paul's story (ruling 1073): bouts 1 to 5 are over at 11:00, and bouts 6 to 10 were at 11:30. */
+  describe('whose last bouts move', () => {
+    const over = { id: 'M05', at: '11:00', status: 'completed' };
+    const left = (hour: string) => [6, 7].map((n) => ({ id: `M0${n}`, at: `${hour}:3${n - 6}` }));
+    const knew = rung(family, '11:00', over, ...left('11'));
+    const eleven = new Date(at('11:02'));
+
+    it('rings again before the new time', async () => {
+      const { ask, waits, queue } = setup(family, [over, ...left('15')], [duty('p', null)], knew);
+      await ask(eleven);
+      expect(waits()).toEqual([
+        expect.objectContaining({
+          startsAt: at('15:30'),
+          boutStarts: planOf([over, ...left('15')]),
+        }),
+      ]);
+      // 15:30 less 10 minutes, from 11:02.
+      expect(queue.add.mock.calls[0]![2]).toMatchObject({ delay: (4 * 60 + 18) * 60_000 });
+    });
+
+    it('is quiet for a ring that runs ten minutes late', async () => {
+      const late = [6, 7].map((n) => ({ id: `M0${n}`, at: `11:4${n - 6}` }));
+      const { ask, waits } = setup(family, [over, ...late], [duty('p', null)], knew);
+      await ask(eleven);
+      expect(waits()).toEqual([]);
+    });
   });
 
   it('a first lock in the middle of it rings before the next bout that waits', async () => {
@@ -186,7 +216,7 @@ describe.each(FAMILIES)('a duty whose rows changed before its start (%s)', (fami
       [first, second],
       // The Pool's own row rang at 9:50. It is one row per bout now.
       [duty('n-1', first), duty('n-2', second)],
-      rung(family, '10:00', 'M01', 'M02'),
+      rung(family, '10:00', first, second),
     );
     await ask();
     expect(waits()).toEqual([]);
@@ -194,12 +224,16 @@ describe.each(FAMILIES)('a duty whose rows changed before its start (%s)', (fami
 
   it('forgets the old start when its first bout was taken from him', async () => {
     const waiting = {
-      [ALERT[family]]: { data: { startsAt: at('10:00'), matchIds: ['M01', 'M02'] } },
+      [ALERT[family]]: { data: { startsAt: at('10:00'), boutStarts: planOf([first, second]) } },
     };
     const { ask, waits } = setup(family, [first, second], [duty('n-2', second)], waiting);
     await ask();
     expect(waits()).toEqual([
-      expect.objectContaining({ entityId: 'n-2', startsAt: at('10:10'), matchIds: ['M02'] }),
+      expect.objectContaining({
+        entityId: 'n-2',
+        startsAt: at('10:10'),
+        boutStarts: planOf([second]),
+      }),
     ]);
   });
 });

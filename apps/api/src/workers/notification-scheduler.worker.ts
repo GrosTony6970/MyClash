@@ -20,6 +20,7 @@ import {
   workshopStarting,
   type NoticeText,
 } from '../modules/notifications/notice-texts/notice-texts';
+import type { BoutStarts } from '../modules/schedule/duty-moves';
 import { readDutyStarts, type DutyStart } from '../modules/schedule/duty-starts';
 import { SupabaseService } from '../modules/supabase/supabase.service';
 import { isStillWanted } from './alert-still-wanted';
@@ -166,8 +167,8 @@ export interface ScheduledNotificationJob {
    * that tells something else (`sendImmediate`).
    */
   told?: string;
-  /** The bouts of the duty a duty alert is about, as it was set: what it told (`duty-alert-rings.ts`). */
-  matchIds?: string[];
+  /** When each bout of the duty was placed, as its alert was set: what it told (`duty-alert-rings.ts`). */
+  boutStarts?: BoutStarts;
 }
 
 export interface ReminderInput extends ScheduledNotificationJob {
@@ -813,7 +814,7 @@ export class NotificationSchedulerService {
       subject,
       userId,
       startsAt: ring.next,
-      matchIds: ring.matchIds,
+      boutStarts: ring.boutStarts,
       leadMinutes: readLeadMinutes(preference, 'referee_starting_minutes_before', 10),
       ...at.text,
       url: '/notifications',
@@ -910,7 +911,7 @@ export class NotificationSchedulerService {
       url: input.url,
       startsAt: input.startsAt,
       ...(input.preference ? { preference: input.preference } : {}),
-      ...(input.matchIds ? { matchIds: input.matchIds } : {}),
+      ...(input.boutStarts ? { boutStarts: input.boutStarts } : {}),
     };
   }
 }

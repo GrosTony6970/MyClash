@@ -704,7 +704,7 @@ export class FollowNotificationSchedulerService {
       subject,
       userId: followerUserId,
       startsAt: ring.next,
-      matchIds: ring.matchIds,
+      boutStarts: ring.boutStarts,
       ...followReferee(
         at.referee,
         leadMinutes,

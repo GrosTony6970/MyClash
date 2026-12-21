@@ -213,7 +213,7 @@ describe('a duty held bout by bout', () => {
     expect(queue.jobs.get(MARCS)?.data).toMatchObject({
       entityId: 'd-2',
       startsAt: at('10:30'),
-      matchIds: ['bout-ahead', 'bout-of-zoe'],
+      boutStarts: { 'bout-ahead': at('10:30'), 'bout-of-zoe': at('11:00') },
     });
     expect(bodyOf(MARCS)).toContain('Léa Roux referees in 10 min on Lice 1.');
   });
