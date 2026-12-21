@@ -160,6 +160,32 @@ describe('draft_referee_roster saves one draft', () => {
 });
 
 describe('who a name means', () => {
+  it('with days in any order: by date in the words, and no change when they are the ones they have', async () => {
+    const both = [{ date: '2026-03-15', to: '16:00' }, { date: '2026-03-14' }];
+    const action = await saved([{ name: 'Léo Blanc', days: both }]);
+    expect(action).toMatchObject({
+      changes: [
+        {
+          days: {
+            after: [
+              { date: '2026-03-14', fromMinute: null, toMinute: null },
+              { date: '2026-03-15', fromMinute: 0, toMinute: 960 },
+            ],
+          },
+        },
+      ],
+    });
+    const row = { event_id: EVENT, person_id: PAUL };
+    world.tables['event_referee_days'] = {
+      rows: [
+        { ...row, day: '2026-03-14', from_minute: null, to_minute: null },
+        { ...row, day: '2026-03-15', from_minute: 0, to_minute: 960 },
+      ],
+    };
+    createDraftFromAction.mockClear();
+    expect(await refused([{ name: 'Paul Petit', days: both }])).toContain('Nothing to change');
+  });
+
   it('for roles, days or a take-off: the one on the list, with their club', async () => {
     const jean = { personId: JEAN, name: 'Jean Martin', club: 'Lyon AMHE' };
     expect(await saved([{ name: 'Jean Martin', takeOff: true }])).toMatchObject({

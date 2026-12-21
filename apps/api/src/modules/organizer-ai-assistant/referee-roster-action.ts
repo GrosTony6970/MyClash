@@ -99,7 +99,8 @@ async function offOf(
   return { off, refusals };
 }
 
-/** The days a write would store for what is asked; the owner's own refusal of a date. */
+/** The days a write would store for what is asked, by date as they are read back; or the owner's own
+ *  refusal of a date. */
 async function daysAfter(
   { db, eventId }: Ask,
   days: DaysAsked,
@@ -110,7 +111,8 @@ async function daysAfter(
         ? { date }
         : { date, fromMinute, toMinute },
     );
-    return (await planAvailability(db, eventId, { days: asked })).days ?? [];
+    const stored = (await planAvailability(db, eventId, { days: asked })).days ?? [];
+    return [...stored].sort((a, b) => (a.date < b.date ? -1 : 1));
   } catch (cause) {
     if (!(cause instanceof BadRequestException)) throw cause;
     return cause.message;

@@ -190,6 +190,15 @@ describe('the Apply of a referee list draft, before its claim', () => {
     return { rows: [...rows, ...more] };
   };
 
+  it('refuses when somebody to take off is on the Event but on no list: there is nobody to take off', async () => {
+    const off = [{ personId: ANNA, name: 'Anna Costa', duties: 0 }];
+    const { apply } = yes({}, { ...ACTION, changes: [], off, unchanged: [] });
+    await expect(apply()).rejects.toMatchObject({
+      response: { code: 'event_changed', message: EVENT_CHANGED },
+    });
+    expect(written()).toEqual([]);
+  });
+
   it.each<[string, Record<string, TableSeed>]>([
     ['somebody was put on the list by hand', { event_referees: list(PAUL, MARC, JEAN, ANNA) }],
     ['whoever was to leave has left', { event_referees: list(PAUL, JEAN) }],
