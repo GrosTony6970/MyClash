@@ -35,6 +35,26 @@ export const onPool = (q, event, person, role = DIRECTOR) =>
   q`INSERT INTO referee_assignments (event_id, person_id, scope_type, pool_id, role, auto_assigned, conflicts_jsonb)
     VALUES (${event}, ${person}, 'pool', ${POOL}, ${role}, true, ${q.json(REASONS)}) RETURNING id`;
 
+/**
+ * Another Event of the same club, for one rolled-back case: `person` is on its referee list, and
+ * refereed a bout there that is over, told and paid. Nothing written in the first Event may touch it.
+ */
+export async function elsewhere(tx, event, person) {
+  const [other, pool, bout] = [id('02'), id('03'), id('19')];
+  await tx`INSERT INTO events (id, organization_id, slug, name, start_date, end_date)
+           SELECT ${other}, organization_id, 'role-probe-other', 'Role probe, elsewhere', start_date, end_date
+             FROM events WHERE id = ${event}`;
+  await tx`INSERT INTO pools (id, phase_id, name, sort_order)
+           SELECT ${pool}, phase_id, 'Elsewhere', 74 FROM pools WHERE id = ${POOL}`;
+  await tx`INSERT INTO matches (id, phase_id, pool_id, match_rules_id, status)
+           SELECT ${bout}, phase_id, ${pool}, match_rules_id, 'completed' FROM matches WHERE id = ${BOUTS[0]}`;
+  await tx`INSERT INTO event_referees (event_id, person_id) VALUES (${other}, ${person})`;
+  const [duty] =
+    await tx`INSERT INTO referee_assignments (event_id, person_id, scope_type, match_id, role, status)
+                          VALUES (${other}, ${person}, 'match', ${bout}, ${DIRECTOR}, 'confirmed') RETURNING id`;
+  return { event: other, duty: duty.id };
+}
+
 /** Every duty of the probe's people, as stored. */
 export const dutiesOf = (q) =>
   q`SELECT id, person_id, scope_type, pool_id, match_id, role, status, auto_assigned, conflicts_jsonb AS stored

@@ -17,6 +17,7 @@ import {
   BOUTS,
   DIRECTOR,
   dutiesOf,
+  elsewhere,
   id,
   lay,
   LEO,
@@ -104,6 +105,17 @@ async function writtenCases({ watch, check, event }) {
 
 async function edgeCases({ watch, check, event }) {
   const autoCase = (what, body, holds) => rolledBackCase({ watch }, check, what, body, holds);
+  await autoCase(
+    'a duty of another Event stays, though the call names it, and that Event being locked refuses nothing',
+    async (tx) => {
+      await lay(tx, event, STARTS['Paul on the Pool'], []);
+      const seen = await seenOf(tx, event);
+      const away = await elsewhere(tx, event, PAUL);
+      const said = await apply(tx, event, { seen, gone: [away.duty], rows: [] });
+      return { said, kept: idsOf(await dutiesOf(tx)).includes(away.duty) };
+    },
+    ({ said, kept }) => said === 'done' && kept,
+  );
   await autoCase(
     'a write that fails takes nothing off',
     async (tx) => {

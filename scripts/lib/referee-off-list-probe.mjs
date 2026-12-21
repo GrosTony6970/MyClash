@@ -13,6 +13,7 @@ import {
   BOUTS,
   DIRECTOR,
   dutiesOf,
+  elsewhere,
   lay,
   LEO,
   MARC,
@@ -159,6 +160,29 @@ async function lockedCases(conns) {
   );
 }
 
+/** Paul refereed at another Event of the club too: there he stays on the list, and keeps his duty. */
+const otherEventCase = ({ watch, check, event }) =>
+  rolledBackCase(
+    { watch },
+    check,
+    'what they did at another Event neither goes nor refuses',
+    async (tx) => {
+      await lay(tx, event, STARTS['Paul on the Pool'], []);
+      await enlist(tx, event, PAUL);
+      const away = await elsewhere(tx, event, PAUL);
+      const said = await remove(tx, event, PAUL);
+      return {
+        said,
+        listed: await isListed(tx, event, PAUL),
+        listedThere: await isListed(tx, away.event, PAUL),
+        left: (await dutiesOf(tx)).filter((r) => r.person_id === PAUL).map((r) => r.id),
+        duty: away.duty,
+      };
+    },
+    ({ said, listed, listedThere, left, duty }) =>
+      said === 'done' && !listed && listedThere && same(left, [duty]),
+  );
+
 async function closedCases({ watch, check, event }) {
   for (const role of ['anon', 'authenticated']) {
     const tried = await rolledBack(watch, async (tx) => {
@@ -222,6 +246,7 @@ async function races({ databaseUrl, watch, check, event }) {
 export async function offTheListCases(conns) {
   await refereedCases(conns);
   await lockedCases(conns);
+  await otherEventCase(conns);
   await closedCases(conns);
   await races(conns);
 }
