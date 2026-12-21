@@ -158,6 +158,7 @@ async function planWith(seed: number) {
   const { assignments, missing } = await service.preview('e');
   const board = await service.getBoard('e');
   return {
+    planKey: (await service.checkAutoAssign('e')).planKey,
     takes: assignments.map((a) => [a.poolId, a.slotIndex, a.role, a.personId]),
     missing: missing.map((m) => [m.poolId, m.role, m.rejectionReasons]),
     places: board.pools.map((unit) => [

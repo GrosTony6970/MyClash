@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -48,6 +49,12 @@ const manualAssignmentRequestSchema = z
   })
   .strict();
 export class ManualAssignmentRequestDto extends createZodDto(manualAssignmentRequestSchema) {}
+
+/**
+ * `planKey` names the plan the caller was shown (`plan.key` of the preview). An empty body is `{}`: a
+ * Zod DTO cannot be optional, so the body is parsed in the route, as the lock's is.
+ */
+const applyBodySchema = z.object({ planKey: z.string().max(100).optional() }).strict();
 
 const legacyManualAssignmentRequestSchema = manualAssignmentRequestSchema
   .extend({
@@ -184,11 +191,20 @@ export class AssignmentBoardController {
   @BlockOnCompletedEvent()
   @Post('events/:eventId/referee-assignment-preview/apply')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Apply the current referee auto-assignment preview' })
+  @ApiOperation({
+    summary:
+      'Apply the referee auto-assignment: 409 when locked, or when the plan is not the one of planKey any more',
+  })
   @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
-  async applyPreview(@Param('eventId', ParseUUIDPipe) eventId: string, @Req() req: FastifyRequest) {
+  async applyPreview(
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+    @Body() body: unknown,
+    @Req() req: FastifyRequest,
+  ) {
     await assertCanManageEvent(this.authz, eventId, await this.userId(req));
-    return this.assignments.applyPreview(eventId);
+    const parsed = applyBodySchema.safeParse(body ?? {});
+    if (!parsed.success) throw new BadRequestException('The apply takes { planKey?: string }');
+    return this.assignments.applyPreview(eventId, parsed.data);
   }
 
   @Post('events/:eventId/referee-assignments')

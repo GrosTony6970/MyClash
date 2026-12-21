@@ -23,7 +23,7 @@ import { RefereeReasons } from '@/components/RefereeReasons';
 import { UncheckedFightersNotice } from '@/components/UncheckedFightersNotice';
 import { assignmentChipClasses } from './assignment-chip-classes';
 import { formatUnassignedReason } from './format-unassigned-reason';
-import { isIncomplete, type Place } from './place-holders';
+import { isIncomplete, isPlanned, type Place, type PlaceHolder } from './place-holders';
 
 export interface PoolCardRoleSlot extends Place {
   slotIndex: number;
@@ -169,7 +169,8 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
         {showUncheckedNotice && pool.uncheckedFighters && <UncheckedFightersNotice compact />}
         {orderedSlots.map((slot) => {
           const conflicts = slot.holders.flatMap((holder) => {
-            const conflict = conflictFor?.(holder.personId);
+            // The verdicts are on the duties as they are, not on a plan.
+            const conflict = holder.isProposal ? undefined : conflictFor?.(holder.personId);
             return conflict ? [{ holder, ...conflict }] : [];
           });
           // Too late to fill it: an empty place is no error.
@@ -211,6 +212,15 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
                   <RefereeReasons reasons={reasons} />
                 </p>
               ))}
+              {slot.leaving && (
+                <p className="mt-1 text-xs">
+                  {t('organizer.refereesPage.planLeaving', {
+                    names: slot.leaving
+                      .map((person) => nameOrUnknown(person.displayName, 'referee', t))
+                      .join(', '),
+                  })}
+                </p>
+              )}
               {missing.length > 0 && (
                 <p className="mt-1 text-[10px] text-danger">
                   {missing.map((r) => formatUnassignedReason(r, t)).join(', ')}
@@ -258,7 +268,10 @@ const STARTED_LINE = {
   finals: 'organizer.refereeBoard.startedBracket',
 } as const;
 
-/** Assign on a place that needs somebody, Unassign on one that has somebody (a proposal is nobody yet). */
+/**
+ * Assign on a place that needs somebody, Unassign on one that has somebody. Neither while a plan on the
+ * screen moves somebody here: what the card shows is not saved yet.
+ */
 function PlaceActions<S extends PoolCardRoleSlot>({
   slot,
   boutCount,
@@ -274,6 +287,7 @@ function PlaceActions<S extends PoolCardRoleSlot>({
 }) {
   const { t } = useI18n();
   const { assignment } = slot;
+  if (isPlanned(slot)) return null;
   return (
     <div className="flex shrink-0 items-center gap-2">
       {(!assignment || isIncomplete(slot, boutCount)) && (
@@ -286,7 +300,7 @@ function PlaceActions<S extends PoolCardRoleSlot>({
           {t('organizer.poolsPage.refereesAssign')}
         </button>
       )}
-      {assignment && !assignment.isProposal && (
+      {assignment && (
         <button
           type="button"
           disabled={disabled}
@@ -301,23 +315,14 @@ function PlaceActions<S extends PoolCardRoleSlot>({
 }
 
 /**
- * Who is in the place: nobody, the referee the engine proposes, or everybody who holds it. How many
- * of the unit's bouts is said when it is not all of them by one person: "Marc Blanc 7 of 10 bouts".
+ * Who is in the place: nobody, or everybody who holds it, with a mark on whom a plan on the screen
+ * would put there. How many of the unit's bouts is said when it is not all of them by one person:
+ * "Marc Blanc 7 of 10 bouts".
  */
 function PlacePeople({ slot, boutCount }: { slot: PoolCardRoleSlot; boutCount: number }) {
   const { t } = useI18n();
   if (!slot.assignment) {
     return <p className="text-sm">{t('organizer.poolsPage.refereesUnassigned')}</p>;
-  }
-  if (slot.assignment.isProposal) {
-    return (
-      <p className="text-sm font-medium">
-        {nameOrUnknown(slot.assignment.displayName, 'referee', t)}
-        <span className="ml-1.5 inline-flex items-center rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
-          {t('organizer.refereesPage.proposedTag')}
-        </span>
-      </p>
-    );
   }
   const shared = slot.holders.length > 1 || isIncomplete(slot, boutCount);
   return (
@@ -325,19 +330,30 @@ function PlacePeople({ slot, boutCount }: { slot: PoolCardRoleSlot; boutCount: n
       {slot.holders.map((holder) => (
         <li key={holder.personId} className="text-sm font-medium">
           {nameOrUnknown(holder.displayName, 'referee', t)}
-          {shared && (
-            <span className="ml-1.5 text-xs font-normal tabular-nums">
-              {holder.bouts === 1
-                ? t('organizer.refereeBoard.boutsHeldOne', { total: String(boutCount) })
-                : t('organizer.refereeBoard.boutsHeld', {
-                    held: String(holder.bouts),
-                    total: String(boutCount),
-                  })}
+          {shared && <BoutsHeld holder={holder} boutCount={boutCount} />}
+          {holder.isProposal && (
+            <span className="ml-1.5 inline-flex items-center rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+              {t('organizer.refereesPage.proposedTag')}
             </span>
           )}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** On how many of the unit's bouts one of several is: "7 of 10 bouts". */
+function BoutsHeld({ holder, boutCount }: { holder: PlaceHolder; boutCount: number }) {
+  const { t } = useI18n();
+  return (
+    <span className="ml-1.5 text-xs font-normal tabular-nums">
+      {holder.bouts === 1
+        ? t('organizer.refereeBoard.boutsHeldOne', { total: String(boutCount) })
+        : t('organizer.refereeBoard.boutsHeld', {
+            held: String(holder.bouts),
+            total: String(boutCount),
+          })}
+    </span>
   );
 }
 

@@ -854,45 +854,29 @@ describe('AssignmentBoardService', () => {
 
   it('persists auto-assign preview using the referee assignment schema columns', async () => {
     queueBoardReads();
-    const insertChain = makeChain({ data: null, error: null });
-    fromMock.mockReturnValueOnce(insertChain);
+    rpcMock.mockResolvedValueOnce({ data: 'done', error: null });
 
     const result = await service.applyPreview('event-1');
 
     expect(result.persisted).toBeGreaterThan(0);
-    expect(insertChain.insert).toHaveBeenCalledWith(
+    const [name, args] = rpcMock.mock.calls.at(-1) as [string, Record<string, unknown>];
+    expect(name).toBe('replace_auto_referees');
+    expect(args['p_event_id']).toBe('event-1');
+    // CHECK referee_assignments_scope_check (migration 0091) requires lice_id + match_id NULL on a
+    // Pool's row; the function (0338) reads the scope from which of the two ids is set.
+    expect(args['p_rows']).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          event_id: 'event-1',
           person_id: 'person-ref-b',
-          scope_type: 'pool',
           pool_id: 'pool-1',
-          // CHECK referee_assignments_scope_check (migration 0091)
-          // requires lice_id + match_id NULL for scope_type='pool'.
-          // Locked in here so a future regression that re-introduces
-          // denormalised values trips this test instead of production.
-          lice_id: null,
           match_id: null,
-          auto_assigned: true,
         }),
       ]),
     );
     // A duty stores no time of its own (migration 0198): every reader works its
     // window out from the Matches it covers, so a copy here would only go stale.
-    const rows = insertChain.insert.mock.calls[0]![0] as Array<Record<string, unknown>>;
-    for (const row of rows) {
-      expect(Object.keys(row).sort()).toEqual([
-        'auto_assigned',
-        'conflicts_jsonb',
-        'event_id',
-        'lice_id',
-        'match_id',
-        'person_id',
-        'pool_id',
-        'role',
-        'scope_type',
-        'status',
-      ]);
+    for (const row of args['p_rows'] as object[]) {
+      expect(Object.keys(row).sort()).toEqual(['match_id', 'person_id', 'pool_id', 'role']);
     }
   });
 
@@ -1105,23 +1089,21 @@ describe('AssignmentBoardService', () => {
 
     it('writes one scope_type=match row per bout, never a lice-scoped row', async () => {
       queueSwissBoardReads();
-      const insertChain = makeChain({ data: null, error: null });
-      fromMock.mockReturnValueOnce(insertChain);
+      rpcMock.mockResolvedValueOnce({ data: 'done', error: null });
 
       await service.applyPreview('event-1');
 
-      const rows = insertChain.insert.mock.calls[0]![0] as Array<Record<string, unknown>>;
+      const [, args] = rpcMock.mock.calls.at(-1) as [string, Record<string, unknown>];
+      const rows = args['p_rows'] as Array<Record<string, unknown>>;
       const lice1Rows = rows.filter((r) => r['match_id'] === 'sw-1' || r['match_id'] === 'sw-2');
       // Each assigned role fans out across both bouts of the piste.
       expect(lice1Rows.length).toBeGreaterThan(0);
       expect(lice1Rows.filter((r) => r['match_id'] === 'sw-1')).toHaveLength(
         lice1Rows.filter((r) => r['match_id'] === 'sw-2').length,
       );
-      // scope_type='lice' would drop this work out of the referee workload
-      // counts (qualifications.service.ts excludes lice-scoped rows).
-      expect(rows.every((r) => r['scope_type'] === 'match')).toBe(true);
-      expect(rows.every((r) => r['lice_id'] === null)).toBe(true);
-      expect(rows.every((r) => r['pool_id'] === null)).toBe(true);
+      // A row on a piste would drop this work out of the referee workload counts
+      // (qualifications.service.ts excludes lice-scoped rows).
+      expect(rows.every((r) => r['pool_id'] === null && r['match_id'] !== null)).toBe(true);
     });
   });
 

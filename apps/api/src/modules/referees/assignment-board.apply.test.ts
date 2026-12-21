@@ -116,13 +116,16 @@ describe('auto-assign asks the checker (W1.3)', () => {
       .mockResolvedValue({ ...ROWS, ...over });
 
   beforeEach(() => {
-    supabase = mockSupabase({
-      workshops: { rows: [] },
-      referee_assignments: { rows: [] },
-      // The Pool bars (call 19): none here.
-      events: { rows: [{ id: 'event-1', start_date: '2026-05-21', timezone: 'UTC' }] },
-      event_programme_blocks: { rows: [] },
-    });
+    supabase = mockSupabase(
+      {
+        workshops: { rows: [] },
+        referee_assignments: { rows: [] },
+        // The Pool bars (call 19): none here.
+        events: { rows: [{ id: 'event-1', start_date: '2026-05-21', timezone: 'UTC' }] },
+        event_programme_blocks: { rows: [] },
+      },
+      { replace_auto_referees: () => ({ data: 'done', error: null }) },
+    );
     service = new AssignmentBoardService(supabase as never, {} as never, {} as never);
   });
 
@@ -141,11 +144,14 @@ describe('auto-assign asks the checker (W1.3)', () => {
   it('writes what the engine proposed after judging it', async () => {
     rows();
     await service.applyPreview('event-1');
-    const written = writesTo(supabase, 'referee_assignments');
-    expect(written.map((w) => w.op)).toEqual(['insert']);
-    expect(written[0]!.row).toEqual([
-      expect.objectContaining({ person_id: 'ann', pool_id: 'pool-a', scope_type: 'pool' }),
-      expect.objectContaining({ person_id: 'bob', pool_id: 'pool-b', scope_type: 'pool' }),
+    expect(supabase.rpc.mock.calls.map(([name, args]) => [name, args!['p_rows']])).toEqual([
+      [
+        'replace_auto_referees',
+        [
+          { person_id: 'ann', role: 'arbitre_declarant', pool_id: 'pool-a', match_id: null },
+          { person_id: 'bob', role: 'arbitre_declarant', pool_id: 'pool-b', match_id: null },
+        ],
+      ],
     ]);
   });
 
@@ -173,9 +179,10 @@ describe('auto-assign asks the checker (W1.3)', () => {
       expect(failure).not.toBeInstanceOf(HttpException);
       expect((failure as Error).message).toContain(code);
       expect(writesTo(supabase, 'referee_assignments')).toEqual([]);
+      expect(supabase.rpc).not.toHaveBeenCalled();
     }
 
-    it('one person on two Pools at once: refused before the delete', async () => {
+    it('one person on two Pools at once: refused before the write', async () => {
       rows();
       engineSays(proposal('pool-a', 'ann'), proposal('pool-b', 'ann'));
       await refusedWithNothingWritten('referees_overlap');

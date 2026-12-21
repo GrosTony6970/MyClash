@@ -96,7 +96,7 @@ export function crewByBout(unit: Unit, duties: readonly DutyRow[]): BoutCrew[] {
 }
 
 /** Who holds which role on the unit, most bouts first. `duties` are the unit's own rows. */
-function holdersOf(unit: Unit, duties: readonly DutyRow[]): PlaceHolder[] {
+export function holdersOf(unit: Unit, duties: readonly DutyRow[]): PlaceHolder[] {
   const rows = scoped(duties);
   const holders = new Map<string, PlaceHolder>();
   const add = ({ duty }: { duty: DutyRow }, matchId: string | null) => {

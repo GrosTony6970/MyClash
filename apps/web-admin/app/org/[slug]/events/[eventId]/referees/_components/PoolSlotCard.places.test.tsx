@@ -164,20 +164,6 @@ describe('a place of the referee board', () => {
     expect(people()).toEqual(['Anna', 'Léo']);
   });
 
-  it('a proposal is still one name with its tag', async () => {
-    await draw([
-      place({
-        slotIndex: 1,
-        assignment: { id: 'x:preview', displayName: 'Rae', personId: 'gp-Rae', isProposal: true },
-      }),
-    ]);
-    expect(people()).toEqual([]);
-    expect(container.textContent).toContain('RaeProposed');
-    expect(button('Assign')).toBeUndefined();
-    // Nothing is stored yet: there is nobody to take off.
-    expect(button('Unassign')).toBeUndefined();
-  });
-
   it('says the conflict of each person of the place', async () => {
     const conflict = (label: string): PoolCardConflict => ({
       level: 'impossible',

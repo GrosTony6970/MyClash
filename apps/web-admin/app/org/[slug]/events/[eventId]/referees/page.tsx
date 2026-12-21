@@ -199,6 +199,8 @@ interface AssignmentBoard {
   conflicts: RefereeConflictEntry[];
   capacityWarnings: CapacityWarning[];
   deadEndSlots: Array<{ poolId: string; poolName: string; role: string }>;
+  /** A preview only: Apply writes the plan `key` names, or nothing. */
+  plan?: { key: string; changes: boolean };
 }
 
 type QualIdMap = Map<string, string>;
@@ -518,17 +520,9 @@ function AssignmentsTab({
   const [error, setError] = useState<string | null>(null);
   // What the last take-off left on bouts that have started (ruling 1068).
   const [note, setNote] = useState<string | null>(null);
-  // True iff at least one slot's chip is from the engine but not
-  // yet saved. Drives the visibility of Apply + Clear preview.
-  const hasProposals = useMemo(() => {
-    if (!board) return false;
-    for (const pool of [...board.pools, ...board.unscheduledPools]) {
-      for (const slot of pool.roleSlots) {
-        if (slot.assignment?.isProposal) return true;
-      }
-    }
-    return false;
-  }, [board]);
+  // A plan on the screen that moves somebody, not yet saved. Drives the visibility of
+  // Apply + Clear preview.
+  const plan = board?.plan?.changes ? board.plan : null;
   // The checker's verdicts keyed by `${unitId}|${personId}` so a role cell can show the
   // assigned referee's reasons: red when Impossible, amber when Discouraged, grey when
   // confirmed over (ruling 135).
@@ -930,6 +924,7 @@ function AssignmentsTab({
   async function previewAutoAssign() {
     setPreviewing(true);
     setError(null);
+    setNote(null);
     try {
       const r = await apiRequest<AssignmentBoard>(
         apiUrl,
@@ -941,6 +936,7 @@ function AssignmentsTab({
         return;
       }
       setBoard(r.data);
+      if (!r.data.plan?.changes) setNote(t('organizer.refereesPage.planNothing'));
     } finally {
       setPreviewing(false);
     }
@@ -958,10 +954,11 @@ function AssignmentsTab({
       const r = await apiRequest(
         apiUrl,
         `/api/v1/events/${eventId}/referee-assignment-preview/apply`,
-        { method: 'POST' },
+        // The plan on the screen, or nothing: the server refuses another one.
+        { method: 'POST', body: plan ? { planKey: plan.key } : {} },
       );
       if (!r.ok) {
-        setError(failureMessage(r, t, t('organizer.refereesPage.assignmentApplyFailed')));
+        setError(assignFailureText(t, r, t('organizer.refereesPage.assignmentApplyFailed')));
         return;
       }
       // After Apply, re-fetch the persisted-only board so the
@@ -1236,7 +1233,7 @@ function AssignmentsTab({
             ? t('organizer.refereesPage.previewingState')
             : t('organizer.refereesPage.previewAutoAssign')}
         </button>
-        {hasProposals && (
+        {plan && (
           <>
             <button
               type="button"

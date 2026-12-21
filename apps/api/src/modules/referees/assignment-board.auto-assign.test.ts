@@ -7,7 +7,7 @@
  * bracket bout at 16:00 is over (`assignment-board.crew-writes.fixtures.ts`).
  */
 import { describe, expect, it } from 'vitest';
-import { writesTo } from '../../common/testing/supabase-chain';
+import type { AutoAssignRow } from './auto-assign-changes';
 import {
   candidate,
   OTHERS,
@@ -70,9 +70,7 @@ describe('a unit that has started is out of the plan', () => {
       takes: [],
       empty: ['pool-b: referees_overlap'],
     });
-    const { service, db } = run(rows);
-    await service.applyPreview('event-1');
-    expect(writesTo(db, 'referee_assignments')).toEqual([]);
+    await expect(written(rows)).resolves.toEqual([]);
   });
 
   it('counts for the workload: the one who referees it comes last elsewhere', async () => {
@@ -103,17 +101,10 @@ describe('a duty the worker put on one bout of a Pool', () => {
 
   it('is replaced as any automatic duty while the Pool waits: it goes, and he is free', async () => {
     const pools = [POOL_A(), POOL_B];
-    const { service, db } = run({ pools, assignments });
+    const { service, sent } = run({ pools, assignments });
     const { assignments: takes } = await service.applyPreview('event-1');
     expect(takes.map((a) => a.poolId)).toEqual(['pool-a']);
-    const [gone] = writesTo(db, 'referee_assignments');
-    expect(gone).toMatchObject({
-      op: 'delete',
-      filters: [
-        { method: 'eq', args: ['event_id', 'event-1'] },
-        { method: 'in', args: ['id', ['d-m-1']] },
-      ],
-    });
+    expect(sent()).toEqual([expect.objectContaining({ p_replaced_row_ids: ['d-m-1'] })]);
   });
 });
 
@@ -121,15 +112,11 @@ describe('a duty the worker put on one bout of a Pool', () => {
 const byHand = (personId: string, role: string, ...matches: string[]) =>
   matches.map((match) => ({ ...row(personId, { match }, false, `h-${personId}-${match}`), role }));
 const written = async (rows: World) => {
-  const { service, db } = run(rows);
+  const { service, sent } = run(rows);
   await service.applyPreview('event-1');
-  const inserted = writesTo(db, 'referee_assignments').filter((write) => write.op === 'insert');
-  return inserted
-    .flatMap((write) => write.row as Array<Record<string, unknown>>)
-    .map(
-      (r) =>
-        `${r['person_id'] as string} ${r['role'] as string}: ${(r['pool_id'] ?? r['match_id']) as string}`,
-    );
+  return sent()
+    .flatMap((args) => args!['p_rows'] as AutoAssignRow[])
+    .map((r) => `${r.person_id} ${r.role}: ${r.pool_id ?? r.match_id}`);
 };
 
 describe('a place held bout by bout is a held place', () => {
@@ -220,27 +207,5 @@ describe('a place held bout by bout is a held place', () => {
 
   it('a voided bout of a round gets no referee', async () => {
     await expect(written({ pools: [SWISS(['voided'])] })).resolves.toEqual(['ref table: s-2']);
-  });
-});
-
-describe('what an Apply writes over', () => {
-  it('is the automatic duties of the units that wait, and nothing of the others', async () => {
-    const { service, db } = run({
-      pools: [POOL_A(), POOL_B, SWISS(['completed']), unit('pool-c', 'pool', [])],
-      candidates: [candidate('ref'), candidate('lea')],
-      slotConfigByTournament: staffing(['table']),
-      assignments: [
-        row('ref', { pool: 'pool-a' }),
-        row('lea', { pool: 'pool-b' }, false),
-        row('ref', { match: 's-1' }),
-        row('lea', { pool: 'pool-c' }),
-        row('ref', { pool: 'pool-of-another-day' }),
-      ],
-    });
-    await service.applyPreview('event-1');
-    const deleted = writesTo(db, 'referee_assignments').filter((write) => write.op === 'delete');
-    expect(deleted.map(({ filters }) => filters.at(-1))).toEqual([
-      { method: 'in', args: ['id', ['d-pool-a', 'd-pool-c']] },
-    ]);
   });
 });

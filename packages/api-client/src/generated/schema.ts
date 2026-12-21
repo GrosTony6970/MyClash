@@ -4299,7 +4299,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Apply the current referee auto-assignment preview */
+    /** Apply the referee auto-assignment: 409 when locked, or when the plan is not the one of planKey any more */
     post: operations['AssignmentBoardController_applyPreview'];
     delete?: never;
     options?: never;

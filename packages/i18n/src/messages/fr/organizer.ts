@@ -3017,6 +3017,8 @@ export const organizer = {
     noBout: 'Tous les matchs sont annulés ici : il n’y a rien à arbitrer.',
     poolChanged:
       'Un match ou un arbitre a changé ici entre-temps. Rien n’a été enregistré : rechargez la page et réessayez.',
+    planChanged:
+      'Les arbitres ou les matchs ont changé depuis ce calcul. Rien n’a été enregistré : relancez le calcul.',
     inOtherPlace:
       'Cet arbitre tient déjà ce rôle sur au moins un de ces matchs, à un autre poste. Choisissez quelqu’un d’autre.',
     startedKept: 'Les matchs commencés gardent leur arbitre. Affectations gardées : {count}',
@@ -4918,6 +4920,8 @@ export const organizer = {
     previewingState: 'Calcul…',
     previewFailed: "Impossible de calculer la proposition d'affectation.",
     proposedTag: 'Projet',
+    planLeaving: 'Retiré du poste : {names}',
+    planNothing: 'Le calcul n’a rien à changer.',
     applyAutoAssign: 'Appliquer le calcul',
     clearPreview: 'Effacer le projet',
     applying: 'Application...',

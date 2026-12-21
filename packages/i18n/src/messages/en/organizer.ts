@@ -3034,6 +3034,9 @@ export const organizer = {
     noBout: 'Every bout here is voided: there is nothing to referee.',
     poolChanged:
       'A bout or a referee here changed meanwhile. Nothing was saved: reload the page and try again.',
+    // Auto-assign's Apply, when the plan it would write is not the one on the screen.
+    planChanged:
+      'The referees or the bouts changed since this preview. Nothing was saved: preview again.',
     inOtherPlace:
       'This referee already holds this role on at least one of these bouts, in another place. Pick somebody else.',
     // Said after a referee was taken off, when some of the bouts had started.
@@ -4940,6 +4943,9 @@ export const organizer = {
     previewingState: 'Computing…',
     previewFailed: 'Could not compute auto-assign preview.',
     proposedTag: 'Proposed',
+    // In a preview, on a place somebody goes from.
+    planLeaving: 'Taken off: {names}',
+    planNothing: 'Auto-assign has nothing to change.',
     applyAutoAssign: 'Apply auto assign',
     clearPreview: 'Clear preview',
     applying: 'Applying...',

@@ -1,8 +1,8 @@
 /**
  * referee-role-writes.ts — the one call of `write_referee_role` and of `take_off_referees` (migration
- * 0336), and what each word they answer means to a door.
+ * 0336), of `replace_auto_referees` (0338), and what each word they answer means to a door.
  *
- * Both hold the Event's duties lock and read the board's lock and the bouts' status themselves,
+ * All hold the Event's duties lock and read the board's lock and the bouts' status themselves,
  * so a duty confirmed or a bout started since the door judged is refused in the write, not only in the
  * read before it. An answer that is not one of its words throws: a write is never read as done
  * because nobody knew what it said.
@@ -11,6 +11,7 @@ import { ConflictException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { StoredRefereeReason } from '@myclash/rulesets/scheduling/referee-checker';
 import { databaseFailed } from '../../common/database-failed';
+import type { AutoAssignChanges } from './auto-assign-changes';
 import { refereeBoardLocked } from './referee-lock';
 
 export interface RefereeRoleWrite {
@@ -92,6 +93,39 @@ export async function writeRefereeRole(
   if (data === 'locked') throw refereeBoardLocked();
   if (data === 'changed') throw refereePoolChanged();
   throw new Error(`write_referee_role answered an unknown word: ${JSON.stringify(data)}`);
+}
+
+/** The plan of auto-assign is another one than the one shown: a duty, a bout or a start moved since. */
+export function refereePlanChanged(): ConflictException {
+  return new ConflictException({
+    code: 'referee_plan_changed',
+    message: 'The referees or the bouts changed since the plan was made. Nothing was written.',
+  });
+}
+
+/**
+ * Auto-assign's old duties go and the new ones land, in one transaction. `seenRowIds`: the Event's
+ * Pool and bout duties the plan was made on; one that came or went since refuses it, and so does a bout
+ * of the plan that does not wait any more.
+ */
+export async function replaceAutoReferees(
+  db: Pick<SupabaseClient, 'rpc'>,
+  eventId: string,
+  seenRowIds: readonly string[],
+  changes: Pick<AutoAssignChanges, 'waitingMatchIds' | 'replacedRowIds' | 'rows'>,
+): Promise<void> {
+  const { data, error } = await db.rpc('replace_auto_referees', {
+    p_event_id: eventId,
+    p_seen_row_ids: seenRowIds,
+    p_waiting_match_ids: changes.waitingMatchIds,
+    p_replaced_row_ids: changes.replacedRowIds,
+    p_rows: changes.rows,
+  });
+  if (error) throw databaseFailed('the call of replace_auto_referees', error);
+  if (data === 'done') return;
+  if (data === 'locked') throw refereeBoardLocked();
+  if (data === 'stale' || data === 'changed') throw refereePlanChanged();
+  throw new Error(`replace_auto_referees answered an unknown word: ${JSON.stringify(data)}`);
 }
 
 /** What a take-off did: how many duty rows went, and how many stay on a bout that has started. */

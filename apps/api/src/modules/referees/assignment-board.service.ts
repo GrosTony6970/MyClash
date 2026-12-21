@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   assignRefereesWithPools,
   type AssignmentResult,
@@ -32,7 +26,12 @@ import {
 import { DEFAULT_EVENT_TIMEZONE, zonedDay } from '@myclash/time';
 import type { AssignmentBoardMember } from '@myclash/types/pool-standings';
 import type { Arrival } from './clashing-duties';
-import { boutsWritten, isPlanned, openPlaces, replacedBy } from './auto-assign-plan';
+import { isPlanned, openPlaces, replacedBy } from './auto-assign-plan';
+import {
+  autoAssignChanges,
+  type AutoAssignChanges,
+  type AutoAssignPlan,
+} from './auto-assign-changes';
 import { firstClash, type BoardDuty, type ClashPlan } from './next-clash';
 import { priorAssignmentsFromRows } from './prior-assignments';
 import {
@@ -83,6 +82,8 @@ import {
   refereeInOtherPlace,
   refereeNoBout,
   refereePoolChanged,
+  refereePlanChanged,
+  replaceAutoReferees,
   takeOffReferees,
   writeRefereeRole,
   type TakenOff,
@@ -96,6 +97,7 @@ import {
   placesOf,
   rowsOfPlace,
   type BoutCrew,
+  type DutyRow,
   type OtherPlaces,
   type PlaceHolder,
 } from './unit-places';
@@ -121,17 +123,6 @@ import { flagUncheckedUnits, teamFightersOf, teamIdsOf } from './team-fighters';
 import { teamRostersOf } from '../teams/team-roster-read';
 import { databaseFailed } from '../../common/database-failed';
 import type { PoolTier } from '@myclash/types/tournament-format';
-
-/**
- * Empty engine result. Passed to `buildBoard()` whenever we want a
- * persisted-only view — the per-slot merge falls back to `persisted`
- * when `previewAssignment` is missing, so a fully-empty preview
- * yields a board with no proposed chips at all.
- */
-const EMPTY_PREVIEW: AssignmentResult = {
-  assignments: [],
-  missing: [],
-};
 
 /**
  * `role` here is a `referee_skills.id` string — used to be the legacy
@@ -275,19 +266,21 @@ export interface AssignmentBoardPool {
       status: string;
       autoAssigned: boolean;
       /**
-       * True when the chip came from the auto-assign engine but is
-       * not yet persisted — i.e. it lives only in the current
-       * preview. Frontend renders these with a dashed "Proposed"
-       * style so the operator can tell what's saved at a glance.
+       * True when the referee would come here by the plan of the current
+       * preview: not yet persisted. Frontend renders these with a dashed
+       * "Proposed" style so the operator can tell what's saved at a glance.
        */
       isProposal: boolean;
     } | null;
     /**
      * Everybody who holds the place, most bouts first, each with how many of the unit's bouts
      * (`boutCount`): one person on the whole unit, or several who share its bouts (ruling 1064).
-     * Empty for an empty place and for a proposal. `assignment` is the first of them.
+     * Empty for an empty place. `assignment` is the first of them. In a preview, the holders once the
+     * plan is applied; `isProposal` marks who comes by it, or on more bouts.
      */
-    holders: Array<{ personId: string; displayName: string; bouts: number }>;
+    holders: Array<{ personId: string; displayName: string; bouts: number; isProposal?: true }>;
+    /** Preview only: who goes from here by the plan. Absent when nobody does. */
+    leaving?: Array<{ displayName: string }>;
     /** How many of the unit's bouts somebody holds: fewer than `boutCount` is an incomplete place. */
     boutsHeld: number;
     /**
@@ -381,6 +374,11 @@ export interface AssignmentBoard {
   capacityWarnings: CapacityWarning[];
   /** Slots no qualified+available referee can fill (all blocked). */
   deadEndSlots: Array<{ poolId: string; poolName: string; role: string }>;
+  /**
+   * Preview only: the plan on the screen. `key` names it, so that Apply writes this one or nothing;
+   * `changes` is false when it leaves every place as it is.
+   */
+  plan?: { key: string; changes: boolean };
 }
 
 /**
@@ -444,23 +442,6 @@ function toSwissBoardPool(
     })),
     roleSlots: [],
   };
-}
-
-/** One `referee_assignments` INSERT row. Named so the pool-scoped and
- *  match-scoped branches of the fan-out share one type instead of unioning
- *  into `{}`. */
-interface RefereeAssignmentInsert {
-  event_id: string;
-  person_id: string;
-  scope_type: 'pool' | 'match';
-  pool_id: string | null;
-  match_id: string | null;
-  lice_id: null;
-  role: string;
-  auto_assigned: boolean;
-  status: string;
-  /** The Discouraged reasons the organiser confirmed over (ADR-016); [] when none. */
-  conflicts_jsonb: StoredRefereeReason[];
 }
 
 export interface ManualAssignmentDto {
@@ -683,7 +664,7 @@ export class AssignmentBoardService {
    */
   async getBoard(eventId: string): Promise<AssignmentBoard> {
     const context = await this.loadContext(eventId);
-    return this.buildBoard(context, EMPTY_PREVIEW);
+    return this.buildBoard(context);
   }
 
   /**
@@ -859,15 +840,47 @@ export class AssignmentBoardService {
   }
 
   /**
-   * Same shape as `getBoard()` but with the auto-assign engine
-   * proposals overlaid. Slots that get a chip from the engine (with
-   * no matching persisted row) carry `assignment.isProposal: true`
-   * so the UI can render them distinctly.
+   * Same shape as `getBoard()`, each place as the plan of auto-assign would leave it: who comes
+   * carries `isProposal: true`, over an automatic referee it replaces too, and `leaving` names who
+   * goes. Nothing is written.
    */
   async previewBoard(eventId: string): Promise<AssignmentBoard> {
     const context = await this.loadContext(eventId);
-    const preview = await this.previewFromContext(context);
-    return this.buildBoard(context, preview);
+    const { result, changes } = await this.planFrom(context);
+    return this.buildBoard(context, { missing: result.missing, changes });
+  }
+
+  /**
+   * The plan of auto-assign, for a door that shows it, then applies exactly this one
+   * (`applyPreview`'s `planKey`). `changes` is false when there is nothing to do.
+   */
+  async checkAutoAssign(
+    eventId: string,
+  ): Promise<{ plan: AutoAssignPlan; planKey: string; changes: boolean; locked: boolean }> {
+    const context = await this.loadContext(eventId);
+    const { changes } = await this.planFrom(context);
+    return {
+      plan: changes.plan,
+      planKey: changes.key,
+      changes: writesSomething(changes),
+      locked: context.locked,
+    };
+  }
+
+  /** One run of the engine, and what applying it would change. */
+  private async planFrom(
+    context: BoardContext,
+  ): Promise<{ result: AssignmentResult; changes: AutoAssignChanges }> {
+    const result = await this.previewFromContext(context);
+    const nameOf = new Map(context.candidates.map((c) => [c.personId, c.displayName]));
+    const board = {
+      units: context.pools,
+      assignments: context.assignments,
+      unitOf: context.unitOf,
+      slotsOf: (unit: AssignmentBoardPool) => slotsOf(context, unit),
+      nameOf: (personId: string) => nameOf.get(personId) ?? '',
+    };
+    return { result, changes: autoAssignChanges(board, result) };
   }
 
   async preview(eventId: string): Promise<AssignmentResult> {
@@ -1016,29 +1029,27 @@ export class AssignmentBoardService {
   }
 
   /**
-   * Run the engine and persist its whole answer, replacing the auto-assigned
-   * rows it owns.
+   * Run the engine and write its plan, replacing the automatic duties of the units that wait
+   * (`replacedBy`), in one transaction (`replace_auto_referees`, 0338). Refuses on a locked board.
    *
-   * Refuses on a locked board, like every other bulk path here
-   * (`clearEventAssignments`, `clearPoolAssignments`, `clearSwissRoundAssignments`,
-   * `removeAssignment`). This one was the exception, and it is the most
-   * destructive of the five: `persistAssignments(replaceAutoAssigned=true)`
-   * deletes before it inserts, so a re-run silently threw away assignments an
-   * operator had confirmed. The UI already greys the Apply button on a locked
-   * board and puts Unlock beside it — this closes the ways round the screen: a
-   * direct API call, a board fetched before someone else locked it, a second tab.
+   * `planKey`: the plan somebody was shown (`previewBoard`, `checkAutoAssign`). When the one made now
+   * is another, 409 `referee_plan_changed`, before anything is written; so does the write itself, with
+   * or without a key, when a duty or a bout of the plan moved since this read.
    */
-  async applyPreview(eventId: string): Promise<AssignmentResult & { persisted: number }> {
+  async applyPreview(
+    eventId: string,
+    { planKey }: { planKey?: string | undefined } = {},
+  ): Promise<AssignmentResult & { persisted: number }> {
     const context = await this.loadContext(eventId);
-    if (context.locked) {
-      throw new ConflictException(
-        'Assignments are locked. Unlock the board before re-running auto-assign.',
-      );
-    }
-    const result = await this.previewFromContext(context);
-    // Before anything is deleted: the engine asked the checker, so a refused row is a bug.
+    if (context.locked) throw refereeBoardLocked();
+    const { result, changes } = await this.planFrom(context);
+    if (planKey !== undefined && planKey !== changes.key) throw refereePlanChanged();
+    // The engine asked the checker, so a refused row is a bug.
     this.assertEngineRowsFine(context, result.assignments);
-    await this.persistAssignments(eventId, context, result.assignments);
+    if (writesSomething(changes)) {
+      const seenRowIds = context.assignments.map((row) => row.id);
+      await replaceAutoReferees(this.supabase.service, eventId, seenRowIds, changes);
+    }
     return { ...result, persisted: result.assignments.length };
   }
 
@@ -2240,9 +2251,10 @@ export class AssignmentBoardService {
     return { emptyBouts: { count: empty.length, candidates } };
   }
 
+  /** `preview`: the board once the plan is applied, else as it is. */
   private buildBoard(
-    context: Awaited<ReturnType<AssignmentBoardService['loadContext']>>,
-    preview: AssignmentResult,
+    context: BoardContext,
+    preview?: { missing: AssignmentResult['missing']; changes: AutoAssignChanges },
   ): AssignmentBoard {
     // R6: candidates may have a null userId (unclaimed). The engine
     // keys on whichever id is set, so do the same here.
@@ -2251,26 +2263,19 @@ export class AssignmentBoardService {
     for (const candidate of context.candidates) {
       candidateByPersonId.set(candidate.personId, candidate);
     }
-    const dutiesByUnit = new Map<string, RefereeAssignmentRow[]>();
-    for (const duty of context.assignments) {
+    const dutiesByUnit = new Map<string, DutyRow[]>();
+    for (const duty of preview?.changes.after ?? context.assignments) {
       const unitId = context.unitOf(duty)?.id;
       if (!unitId) continue;
       const duties = dutiesByUnit.get(unitId) ?? [];
       duties.push(duty);
       dutiesByUnit.set(unitId, duties);
     }
-    // R3: the engine's RefereeAssignment now carries `slotIndex`, so key
-    // preview lookups by `${poolId}:${slotIndex}` instead of `:role`. A
-    // multi-skill slot would otherwise collide with a sibling slot that
-    // shares the same primary role.
-    const previewAssignmentByPoolSlot = new Map<string, RefereeAssignment>();
-    for (const assignment of preview.assignments) {
-      previewAssignmentByPoolSlot.set(`${assignment.poolId}:${assignment.slotIndex}`, assignment);
-    }
-    const missingByPoolSlot = new Map<string, string[]>();
-    for (const missing of preview.missing) {
-      missingByPoolSlot.set(`${missing.poolId}:${missing.slotIndex}`, missing.rejectionReasons);
-    }
+    const plannedPlaces = new Map(
+      (preview?.changes.plan.units ?? []).flatMap(({ unitId, places }) =>
+        places.map((place) => [`${unitId}:${place.slotIndex}`, place] as const),
+      ),
+    );
 
     // R2 + R4: roleSlots come from the resolved Staffing config per
     // tournament, selecting `pool`/`bracket`/`finals` based on the
@@ -2297,40 +2302,37 @@ export class AssignmentBoardService {
           // Who holds the place, on the whole unit or bout by bout (`unit-places.ts`).
           const place = places.get(slot.index) ?? [];
           const others = otherPlacesOf(pool, slots, duties, slot.index);
-          const persisted = place[0]?.rows[0];
-          // R3: preview lookup is now slot-indexed (not role-indexed) so
-          // multi-skill slots resolve correctly even when several slots
-          // share a primary role.
-          const previewAssignment = previewAssignmentByPoolSlot.get(`${pool.id}:${slot.index}`);
-          const personId = persisted?.person_id ?? previewAssignment?.personId;
-          const assignedCandidate = personId ? candidateByPersonId.get(personId) : undefined;
+          const first = place[0]?.rows[0];
+          const planned = plannedPlaces.get(`${pool.id}:${slot.index}`);
+          const comes = new Set(planned?.takes.map((person) => person.personId));
+          const assignedCandidate = first && candidateByPersonId.get(first.person_id);
 
           return {
             slotIndex: slot.index,
             displayName: slot.displayName,
             allowedSkillIds: allowed,
             role: primaryRole,
-            assignment:
-              personId && (persisted || assignedCandidate)
-                ? {
-                    id: persisted?.id ?? `${pool.id}:${primaryRole}:preview`,
-                    userId: assignedCandidate?.userId ?? null,
-                    personId,
-                    // Blank for somebody off the referee list: the page words it.
-                    displayName: assignedCandidate?.displayName ?? '',
-                    status: persisted?.status ?? 'preview',
-                    autoAssigned: persisted?.auto_assigned ?? true,
-                    // Proposal = engine output with no matching
-                    // persisted row. The UI uses this to render
-                    // dashed chips with a "Proposed" badge.
-                    isProposal: !persisted,
-                  }
-                : null,
+            assignment: first
+              ? {
+                  id: first.id,
+                  userId: assignedCandidate?.userId ?? null,
+                  personId: first.person_id,
+                  // Blank for somebody off the referee list: the page words it.
+                  displayName: assignedCandidate?.displayName ?? '',
+                  status: first.status,
+                  autoAssigned: first.auto_assigned,
+                  isProposal: comes.has(first.person_id),
+                }
+              : null,
             holders: place.map((holder) => ({
               personId: holder.personId,
               displayName: candidateByPersonId.get(holder.personId)?.displayName ?? '',
               bouts: holder.matchIds.length,
+              ...(comes.has(holder.personId) ? { isProposal: true as const } : {}),
             })),
+            ...(planned && planned.leaves.length > 0
+              ? { leaving: planned.leaves.map(({ name }) => ({ displayName: name })) }
+              : {}),
             boutsHeld: new Set(place.flatMap((holder) => holder.matchIds)).size,
             ...(others.alsoLeave.length > 0
               ? {
@@ -2341,7 +2343,7 @@ export class AssignmentBoardService {
                   })),
                 }
               : {}),
-            missingReasons: missingByPoolSlot.get(`${pool.id}:${slot.index}`) ?? [],
+            missingReasons: planned?.empty ?? [],
             candidates: this.pickerGroups(context, pool, { allowed, others }),
             ...this.emptyBoutsOffer(context, pool, { allowed, others }, place),
           };
@@ -2396,7 +2398,7 @@ export class AssignmentBoardService {
       pools: pools.filter((pool) => pool.scheduledStart !== null),
       unscheduledPools: pools.filter((pool) => pool.scheduledStart === null),
       candidates: context.candidates,
-      missingSlots: preview.missing.map((missing) => ({
+      missingSlots: (preview?.missing ?? []).map((missing) => ({
         poolId: missing.poolId,
         poolName: missing.poolName,
         role: missing.role,
@@ -2406,81 +2408,10 @@ export class AssignmentBoardService {
       conflicts,
       capacityWarnings,
       deadEndSlots,
+      ...(preview
+        ? { plan: { key: preview.changes.key, changes: writesSomething(preview.changes) } }
+        : {}),
     };
-  }
-
-  private async persistAssignments(
-    eventId: string,
-    context: Awaited<ReturnType<AssignmentBoardService['loadContext']>>,
-    assignments: RefereeAssignment[],
-  ) {
-    // By row, and only those the plan was made without: what the engine counted as kept stays.
-    const replaced = context.assignments.filter(replacedBy(context.pools)).map((row) => row.id);
-    for (const piece of inListChunks(replaced)) {
-      const { error: deleteError } = await this.supabase.service
-        .from('referee_assignments')
-        .delete()
-        .eq('event_id', eventId)
-        .in('id', piece);
-      if (deleteError) throw databaseFailed('the write of referee_assignments', deleteError);
-    }
-
-    // Post-0063: assignments + candidates key on personId. The engine
-    // populates RefereeAssignment.personId directly; we just look up the
-    // candidate (for membership validation) and write person_id on the row.
-    const candidateByPersonId = new Map<string, AssignmentBoardCandidate>();
-    for (const candidate of context.candidates) {
-      candidateByPersonId.set(candidate.personId, candidate);
-    }
-    // R4: assignments may target a real pool or a synthetic unit (a bracket
-    // match, or a Swiss round × piste). scope_type + pool_id/match_id mirror
-    // that distinction.
-    //
-    // A synthetic unit fans out to ONE ROW PER MATCH, a voided one left out, and so does a role
-    // of a Pool held bout by bout (`boutsWritten`). `scope_type='lice'` is
-    // not an option even though a Swiss round-piste looks session-shaped:
-    // qualifications.service.ts deliberately excludes lice-scoped rows from
-    // workload counts ("a full session, not a determinate match list"), so
-    // every Swiss duty would vanish from referee stats and compensation.
-    const kept = this.keptRows(context);
-    const rows = assignments.flatMap<RefereeAssignmentInsert>((assignment) => {
-      const candidate = candidateByPersonId.get(assignment.personId);
-      const pool = context.pools.find((p) => p.id === assignment.poolId);
-      if (!candidate || !pool) return [];
-      const base = {
-        event_id: eventId,
-        person_id: candidate.personId,
-        // CHECK referee_assignments_scope_check (migration 0091)
-        // requires lice_id IS NULL for both 'pool' and 'match'
-        // scopes; lice_id is reserved for the 'lice' scope, which
-        // this code path never constructs. Writing pool.liceId here
-        // (a denormalised convenience of where the pool is
-        // anchored) fails the constraint and 400s the INSERT.
-        lice_id: null,
-        role: assignment.role,
-        auto_assigned: true,
-        status: 'assigned',
-        conflicts_jsonb: [],
-      } satisfies Omit<RefereeAssignmentInsert, 'scope_type' | 'pool_id' | 'match_id'>;
-      const bouts = boutsWritten(pool, assignment, {
-        kept: kept.filter((row) => context.unitOf(row)?.id === pool.id),
-        proposals: assignments.filter((other) => other.poolId === pool.id),
-      });
-      if (!bouts) {
-        return [{ ...base, scope_type: 'pool', pool_id: assignment.poolId, match_id: null }];
-      }
-      return bouts.map((matchId) => ({
-        ...base,
-        scope_type: 'match',
-        pool_id: null,
-        match_id: matchId,
-      }));
-    });
-
-    if (rows.length === 0) return;
-
-    const { error } = await this.supabase.service.from('referee_assignments').insert(rows);
-    if (error) throw databaseFailed('the write of referee_assignments', error);
   }
 
   private firstRelation<T>(value: T | T[] | null | undefined): T | null {
@@ -2515,6 +2446,10 @@ const poolBouts = (pool: PoolRow): DraftUnitMatch[] =>
       status: match.status,
     }))
     .sort(byStartThenId);
+
+/** Whether applying the plan moves anybody. */
+const writesSomething = ({ rows, replacedRowIds }: AutoAssignChanges): boolean =>
+  rows.length + replacedRowIds.length > 0;
 
 /** What `loadContext` hands every board read: loaded once per request. */
 type BoardContext = Awaited<ReturnType<AssignmentBoardService['loadContext']>>;

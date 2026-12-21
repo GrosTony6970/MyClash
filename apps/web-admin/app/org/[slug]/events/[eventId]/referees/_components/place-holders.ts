@@ -11,14 +11,22 @@ export interface PlaceHolder {
   displayName: string;
   /** How many of the unit's bouts they referee in this place. */
   bouts: number;
+  /** In a preview of auto-assign: they come here by the plan, or on more bouts. */
+  isProposal?: true;
 }
 
-/** What a place says about its holders. A proposal has none. */
+/** What a place says about its holders; in a preview, once the plan is applied. */
 export interface Place {
   holders: PlaceHolder[];
+  /** In a preview: who goes from here by the plan. Absent when nobody does. */
+  leaving?: Array<{ displayName: string }>;
   /** How many of the unit's bouts somebody holds. */
   boutsHeld: number;
 }
+
+/** The plan on the screen moves somebody here: the place is changed by Apply, or after it is cleared. */
+export const isPlanned = (place: Place): boolean =>
+  place.holders.some((holder) => holder.isProposal) || (place.leaving?.length ?? 0) > 0;
 
 /** Somebody holds the place, and not on every bout of the unit. */
 export const isIncomplete = (place: Place, boutCount: number | undefined): boolean =>
