@@ -304,6 +304,21 @@ Group 1b is built (`2242abca7` to `5c31235fb`, migrations 0338 and 0339). Its re
 **Named, not built:** a lock and an Apply in the same instant (the lock does not take the `referee-duties:<event>` lock, ADR-019). The Referees
 page can show an older read after two quick take-offs. Saving the Staffing of a very large Tournament sends a long address.
 
+## Decisions after the review of group 2 (2026-12-21) — they override everything above
+
+Group 2 is built (`556b04505` to `8a6cec830`, migration 0340). Its review: 0 BLOCKER, 3 MAJOR, 7 MINOR, 6 NIT.
+
+- **One place, one referee.** Two roles asked in one draft that belong to one place of the Pool refuse, and the refusal names them.
+- **A role in no place of the Pool refuses**, at the tool and again at Apply: a place taken out in Staffing meanwhile is a change.
+- **A role that was taken away can be given back.** The owner (`upsert`) finds the old row and makes it active again.
+- **The lock refuses while something is still to come in the duty.** A duty whose last bouts are all running or over refuses nothing: no
+  button could change it.
+- A duty that grew and then went back is told again: what counts is the last message sent for that duty.
+- These fixes are the first commits of group 3.
+
+**Named, not built:** a swap of two people inside one Pool shows "holds two roles", which is true only between the two writes (the tool's
+description says so); a holder who changes in the instant between Apply's last check and the write is replaced unseen.
+
 ## Every task
 
 S1's draft gate; `saveDraft`; `expectNoRawIds`, and no `@`; names through `shownName`, two of one name with
