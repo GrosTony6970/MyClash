@@ -3480,6 +3480,8 @@ describe('EventsService', () => {
       };
     }
 
+    const BOUT = { id: 'm1', scheduled_at: '2026-08-01T09:00:00Z' };
+
     /** A one-tournament event that passes every check. */
     function readyTables(overrides: Record<string, unknown> = {}) {
       return {
@@ -3511,15 +3513,7 @@ describe('EventsService', () => {
         ],
         pools: [{ id: 'pool1', phase_id: 'ph1' }],
         swiss_rounds: [],
-        matches: [
-          {
-            id: 'm1',
-            phase_id: 'ph1',
-            pool_id: 'pool1',
-            lice_id: 'l1',
-            scheduled_at: '2026-08-01T09:00:00Z',
-          },
-        ],
+        matches: [{ ...BOUT, phase_id: 'ph1', pool_id: 'pool1', lice_id: 'l1' }],
         referee_assignments: [
           {
             id: 'd1',

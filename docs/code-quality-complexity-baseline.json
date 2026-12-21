@@ -254,7 +254,6 @@
     "apps/api/src/modules/deletion-requests/deletion-requests.service.ts:53",
     "apps/api/src/modules/event-stats/event-stats.service.ts:109",
     "apps/api/src/modules/event-stats/event-stats.service.ts:303",
-    "apps/api/src/modules/events/events.service.test.ts:3484",
     "apps/api/src/modules/events/events.service.ts:1039",
     "apps/api/src/modules/events/events.service.ts:1345",
     "apps/api/src/modules/events/events.service.ts:1579",
