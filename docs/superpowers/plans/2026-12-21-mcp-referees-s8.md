@@ -254,6 +254,36 @@ A unit with no live bout is waiting. A forfeit completes its bout, so that bout 
 - A duty written between the lock's check and its update is locked unseen (ADR-019).
 - Taking one role away, Tournament ticks, ratings, own roles, staffing places, rule switches: in MyClash.
 
+## Decisions after the review of group 1a (2026-12-21) — they override everything above
+
+Group 1a is built (`bfc12f423` to `d5c974563`). Its review: 0 BLOCKER, 2 MAJOR, 9 MINOR. Migration 0337 dropped 0207's
+function, so auto-assign is **0338**, off the list **0339**, the draft types **0340**. The operator asked for two more things:
+
+- **1070** — the referees of a fought Swiss round can be corrected on a screen: the Swiss page lists the bouts of each round,
+  with the referee of each role, as the Pools page does.
+- **1071** — the settings of the Swiss page say what each option does, the tie-breaks first.
+
+**Task 2e — the fix wave of group 1a.** A Swiss or bracket duty is judged on the bouts its rows hold, not on its whole unit: a
+referee who comes in after the first bout showed Impossible and refused the lock. A Swiss write refuses a bout that has
+started since, in the database. A place that accepts two roles frees whom it replaces under either. The tablet's Pool header
+and the public Pools page list the crew bout by bout, in the role order; "You" marks one person. A write of nothing never
+answers "done". No button on a unit whose every bout has started.
+
+**Task 2f — the options of the Swiss page (1071).** One sentence under each tie-break, chosen or not, and under each option of the
+tab that has none. Two commits at most, no API.
+
+**Task 2g — the bouts of a Swiss round (1070).** On the Referees tab: each round's bouts, with a choice of referee per role, saved by
+the bout door (`setBoutRole`), which corrects a fought bout and keeps hard rule 8.
+
+**Task 3 also:** a role held bout by bout in a Pool is written bout by bout by auto-assign too, never as a Pool row beside bout
+rows; the engine counts places (`placesOf`), not people.
+
+**Task 5 also:** one message and one reminder per person, unit and role. A corrected Pool holds one row per bout, so its referee
+would be told nine times.
+
+**Named, not built:** `for share` on a Pool's bouts can meet the programme's own update in another order. Postgres then
+ends one of the two with an error and nothing is half written.
+
 ## Every task
 
 S1's draft gate; `saveDraft`; `expectNoRawIds`, and no `@`; names through `shownName`, two of one name with
