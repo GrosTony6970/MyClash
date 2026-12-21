@@ -110,11 +110,13 @@ describe('what a lock would do', () => {
           ...conflict('impossible', 'marc'),
           key: 'pool-1|marc|table|fights_overlap:m-9',
           progress: 'waiting',
+          toCome: true,
         },
         {
           ...conflict('impossible', 'lea'),
           key: 'pool-1|lea|table|fights_overlap:m-9',
           progress: 'over',
+          toCome: false,
         },
       ],
     });
@@ -164,12 +166,15 @@ describe('whom the lock tells', () => {
     ]);
   });
 
-  it('a duty that is over never refuses the lock, and is not in the list of one that does', async () => {
+  it('a duty with no bout to come never refuses the lock, nor is it in the list of one that does', async () => {
     const all = [conflict('impossible', 'paul'), conflict('impossible', 'marc')];
-    const quiet = makeService(ROWS, all, { 'paul-row': OVER, 'marc-row': OVER });
+    const quiet = makeService(ROWS, all, { 'paul-row': OVER, 'marc-row': LAST_BOUT });
     await expect(quiet.service.lock('event-1', [])).resolves.toMatchObject({ confirmed: 5 });
 
-    const { service, supabase } = makeService(ROWS, all, { 'marc-row': OVER });
+    const { service, supabase } = makeService(ROWS, all, {
+      'marc-row': LAST_BOUT,
+      'paul-row': UNDER_WAY,
+    });
     const refusal = await service.lock('event-1', []).catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(ConflictException);
     expect((refusal as ConflictException).getResponse()).toMatchObject({
@@ -257,7 +262,7 @@ describe('a duty under way whose clash is on a bout that still waits', () => {
   it.each<[string, SupabaseRow[]]>([
     ['one row on the whole Pool', [row({ pool: 'pool-a' })]],
     ['a row per bout', ['m-1', 'm-3', 'm-4'].map((match) => row({ match }))],
-  ])('refuses the lock, held by %s, and no more once every bout is over', async (_, rows) => {
+  ])('refuses the lock, held by %s, and no more once her last bout runs', async (_, rows) => {
     const { asked, db } = lockOf(rows, 'completed');
     expect(await refusal(asked())).toMatchObject({
       code: 'referee_lock_impossible',
@@ -274,8 +279,10 @@ describe('a duty under way whose clash is on a bout that still waits', () => {
     });
     expect(writesTo(db, 'referee_assignments')).toEqual([]);
 
-    const over = lockOf(rows, 'completed', 'completed', 'completed', 'completed');
-    await expect(over.asked()).resolves.toMatchObject({ confirmed: 0 });
+    for (const last of ['running', 'completed']) {
+      const done = lockOf(rows, 'completed', 'completed', 'completed', last);
+      await expect(done.asked()).resolves.toMatchObject({ confirmed: 0 });
+    }
   });
 });
 

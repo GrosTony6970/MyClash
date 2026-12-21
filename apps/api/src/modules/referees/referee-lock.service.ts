@@ -5,9 +5,11 @@
  *
  * Locking tells every referee their duty. A duty that breaks an Impossible rule (the one checker,
  * ADR-016) refuses the lock, unless the organiser sends anyway over exactly the duties they were shown
- * (ruling 138). Discouraged duties never refuse it: each was confirmed when it was made. A duty that is
- * over refuses nothing: nothing of it is left to change. One under way does: a clash may be on a bout
- * that still waits.
+ * (ruling 138). Discouraged duties never refuse it: each was confirmed when it was made.
+ *
+ * One question decides which duties refuse the lock, and who is told: is a bout of it still to come
+ * (`toCome`)? With none, its last bout running or over, no button could change it, and there is nothing
+ * to tell. One under way with a bout to come does refuse: the clash may be on that one.
  *
  * Who is told: whoever has a bout still to come, on a duty under way too, for it may have grown. A duty
  * held by the rows its last message told of is not told again (`lock-message.ts`); one whose rows were
@@ -22,15 +24,14 @@ import { NotificationSchedulerService } from '../../workers/notification-schedul
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AssignmentBoardService, type RefereeConflictEntry } from './assignment-board.service';
-import type { Progress } from './crew-bouts';
 import { type DutyGroup, dutyMessage, groupDuties, type DutyOfUnit } from './duty-units';
 import type { DutyStanding } from './unit-places';
 
 /**
- * An Impossible duty, with the key "send anyway" confirms it by, and where it stands: one that is over
- * does not refuse the lock.
+ * An Impossible duty, with the key "send anyway" confirms it by, and where it stands: one with no bout
+ * still to come does not refuse the lock.
  */
-export type ImpossibleDuty = RefereeConflictEntry & { key: string; progress: Progress };
+export type ImpossibleDuty = RefereeConflictEntry & { key: string } & DutyStanding;
 
 type DutyRow = DutyOfUnit & Record<string, unknown>;
 
@@ -65,7 +66,7 @@ export class RefereeLockService {
     private readonly board: AssignmentBoardService,
   ) {}
 
-  /** What a lock would lock, and every Impossible duty: a lock refuses over those not over yet. */
+  /** What a lock would lock, and every Impossible duty: a lock refuses over those still to come. */
   async checkLock(eventId: string): Promise<DutyCount & { impossible: ImpossibleDuty[] }> {
     return {
       ...(await this.count(eventId, 'assigned')),
@@ -80,7 +81,7 @@ export class RefereeLockService {
       standing.get(rowId) ?? { progress: 'waiting', toCome: true };
     const impossible: ImpossibleDuty[] = conflicts
       .filter((c) => c.level === 'impossible')
-      .map((c) => ({ ...c, key: lockDutyKey(c), progress: standingOf(c.assignmentId).progress }));
+      .map((c) => ({ ...c, key: lockDutyKey(c), ...standingOf(c.assignmentId) }));
     return { impossible, standingOf };
   }
 
@@ -101,7 +102,7 @@ export class RefereeLockService {
   ): Promise<{ confirmed: number; notificationsScheduled: number; notTold: number }> {
     const seen = new Set(confirmedDuties);
     const { impossible: all, standingOf } = await this.checkEvent(eventId);
-    const impossible = all.filter((duty) => duty.progress !== 'over');
+    const impossible = all.filter((duty) => duty.toCome);
     if (impossible.some((c) => !seen.has(c.key))) {
       throw new ConflictException({
         code: 'referee_lock_impossible',
