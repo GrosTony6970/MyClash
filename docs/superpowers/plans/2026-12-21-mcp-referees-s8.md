@@ -275,6 +275,11 @@ tab that has none. Two commits at most, no API.
 **Task 2g — the bouts of a Swiss round (1070).** On the Referees tab: each round's bouts, with a choice of referee per role, saved by
 the bout door (`setBoutRole`), which corrects a fought bout and keeps hard rule 8.
 
+**Task 2h — "Assign" on an incomplete place asks which bouts (1072).** The operator, 2026-12-21: the window asks each time, "the 3 empty bouts" or
+"the whole Pool". A referee may hold a place in the Pool he fights in, never on his own bouts, so such a place is ordinary.
+
+**Found on the way:** the Swiss tie-breaks "Wins", "Doubles" and "Hits received" counted 0 for everybody. Fixed in its own commit.
+
 **Task 3 also:** a role held bout by bout in a Pool is written bout by bout by auto-assign too, never as a Pool row beside bout
 rows; the engine counts places (`placesOf`), not people.
 
