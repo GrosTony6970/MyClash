@@ -2,7 +2,7 @@
 
 import { useI18n } from '@myclash/next-i18n/client';
 import { RefereeVerdictBanner } from '@/components/RefereeVerdictBanner';
-import type { RefereeConflictEntry } from '@/lib/referee-reasons';
+import type { LockRefusedDuty } from '@/lib/referee-reasons';
 
 /**
  * The lock refused (ADR-019): locking tells every referee their duty, and these duties
@@ -14,7 +14,7 @@ export function LockRefusal({
   onSend,
   onCancel,
 }: {
-  conflicts: RefereeConflictEntry[];
+  conflicts: LockRefusedDuty[];
   busy: boolean;
   onSend: () => void;
   onCancel: () => void;
@@ -24,6 +24,9 @@ export function LockRefusal({
     <div role="alert" className="space-y-2">
       <RefereeVerdictBanner conflicts={conflicts} />
       <p className="text-sm text-danger">{t('organizer.refereeBoard.lockRefused')}</p>
+      {conflicts.some((duty) => duty.progress === 'started') && (
+        <p className="text-sm text-danger">{t('organizer.refereeBoard.lockRefusedStarted')}</p>
+      )}
       <div className="flex gap-2">
         <button
           type="button"

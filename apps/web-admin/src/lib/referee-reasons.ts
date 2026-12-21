@@ -79,8 +79,14 @@ export function lockRefusal(failure: ApiFailure): LockRefusedDuty[] | null {
   );
 }
 
-/** A duty that refused the lock, with the key "send anyway" confirms it by (ruling 138). */
-export type LockRefusedDuty = RefereeConflictEntry & { key: string };
+/**
+ * A duty that refused the lock, with the key "send anyway" confirms it by (ruling 138). `started`: some
+ * of its bouts have started, and only the others can still get another referee.
+ */
+export type LockRefusedDuty = RefereeConflictEntry & {
+  key: string;
+  progress: 'waiting' | 'started';
+};
 
 /** An assign door's 409: the checker's level and every reason, as the API sent them. */
 export interface RefereeRefusal {

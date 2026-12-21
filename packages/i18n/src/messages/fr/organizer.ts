@@ -3004,6 +3004,8 @@ export const organizer = {
       'Matchs gardés avec leur arbitre actuel, parce que cet arbitre y combat : {count}',
     lockRefused:
       'Verrouiller annonce à chaque arbitre son affectation. Réaffectez ceux-ci d’abord, ou envoyez quand même.',
+    lockRefusedStarted:
+      'Certaines affectations ont commencé : un changement ici ne touche que leurs assauts encore à venir.',
     lockAnyway: 'Envoyer quand même',
     boardLocked:
       'Les affectations d’arbitres sont verrouillées. Déverrouillez-les d’abord sur la page Arbitres.',

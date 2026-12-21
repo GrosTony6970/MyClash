@@ -5,9 +5,9 @@
  *
  * Locking tells every referee their duty. A duty that breaks an Impossible rule (the one checker,
  * ADR-016) refuses the lock, unless the organiser sends anyway over exactly the duties they were shown
- * (ruling 138). Discouraged duties never refuse it: each was confirmed when it was made. A duty under
- * way or over is locked like the others, but it refuses nothing and nobody is told of it: the referee
- * is at work, or was.
+ * (ruling 138). Discouraged duties never refuse it: each was confirmed when it was made. A duty that is
+ * over refuses nothing: nothing of it is left to change. One under way does: a clash may be on a bout
+ * that still waits.
  */
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { logReason } from '../../common/log-reason';
@@ -21,8 +21,8 @@ import type { Progress } from './crew-bouts';
 import { type DutyGroup, groupDuties, type DutyOfUnit } from './duty-units';
 
 /**
- * An Impossible duty, with the key "send anyway" confirms it by, and where it stands: only one that
- * waits refuses the lock.
+ * An Impossible duty, with the key "send anyway" confirms it by, and where it stands: one that is over
+ * does not refuse the lock.
  */
 export type ImpossibleDuty = RefereeConflictEntry & { key: string; progress: Progress };
 
@@ -59,7 +59,7 @@ export class RefereeLockService {
     private readonly board: AssignmentBoardService,
   ) {}
 
-  /** What a lock would lock, and every Impossible duty: a lock refuses over those that wait. */
+  /** What a lock would lock, and every Impossible duty: a lock refuses over those not over yet. */
   async checkLock(eventId: string): Promise<DutyCount & { impossible: ImpossibleDuty[] }> {
     return {
       ...(await this.count(eventId, 'assigned')),
@@ -93,7 +93,7 @@ export class RefereeLockService {
   ): Promise<{ confirmed: number; notificationsScheduled: number; notTold: number }> {
     const seen = new Set(confirmedDuties);
     const { impossible: all, progressOf } = await this.checkEvent(eventId);
-    const impossible = all.filter((duty) => duty.progress === 'waiting');
+    const impossible = all.filter((duty) => duty.progress !== 'over');
     if (impossible.some((c) => !seen.has(c.key))) {
       throw new ConflictException({
         code: 'referee_lock_impossible',

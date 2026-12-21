@@ -3019,6 +3019,8 @@ export const organizer = {
       'Bouts kept with their current referee, because this referee fights in them: {count}',
     // Locking refused by duties that break a rule with no override (ADR-019).
     lockRefused: 'Locking tells every referee their duty. Reassign these first, or send anyway.',
+    lockRefusedStarted:
+      'Some assignments have started: a change here changes only their bouts that still wait.',
     lockAnyway: 'Send anyway',
     // Any referee write while the board is locked (ADR-019).
     boardLocked: 'Referee assignments are locked. Unlock them on the Referees page first.',

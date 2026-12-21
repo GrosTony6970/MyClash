@@ -15,6 +15,7 @@ import {
   type SupabaseRow,
   writesTo,
 } from '../../common/testing/supabase-chain';
+import { bout, POOL_A, refusal, unit, world } from './assignment-board.crew-writes.fixtures';
 import type { RefereeConflictEntry } from './assignment-board.service';
 import type { Progress } from './crew-bouts';
 import { RefereeLockService } from './referee-lock.service';
@@ -146,9 +147,9 @@ describe('whom the lock tells', () => {
     }
   });
 
-  it('a duty under way or over never refuses the lock, and is not in the list of one that does', async () => {
+  it('a duty that is over never refuses the lock, and is not in the list of one that does', async () => {
     const all = [conflict('impossible', 'paul'), conflict('impossible', 'marc')];
-    const quiet = makeService(ROWS, all, { 'paul-row': 'started', 'marc-row': 'over' });
+    const quiet = makeService(ROWS, all, { 'paul-row': 'over', 'marc-row': 'over' });
     await expect(quiet.service.lock('event-1', [])).resolves.toMatchObject({ confirmed: 5 });
 
     const { service, supabase } = makeService(ROWS, all, { 'marc-row': 'over' });
@@ -212,6 +213,52 @@ describe('whom the lock tells', () => {
     await expect(service.lock('event-1', [])).rejects.toThrow('the read of referee_assignments');
     expect(writesTo(supabase, 'referee_assignments')).toEqual([]);
     expect(message).not.toHaveBeenCalled();
+  });
+});
+
+/** Over the real board. Eve has refereed bout 1 of Pool A, and her own fight moves onto bout 4. */
+describe('a duty under way whose clash is on a bout that still waits', () => {
+  const row = (on: { pool?: string; match?: string }) => ({
+    id: `eve-${on.match ?? on.pool}`,
+    person_id: 'eve',
+    pool_id: on.pool ?? null,
+    match_id: on.match ?? null,
+    role: 'table',
+    status: 'assigned',
+    auto_assigned: false,
+    conflicts_jsonb: [],
+  });
+  const herFight = unit('pool-b', 'pool', [
+    { ...bout('m-9', '10:15', 'reg-dan', 'reg-eve'), liceId: 'lice-2' },
+  ]);
+  const lockOf = (assignments: SupabaseRow[], ...statuses: string[]) => {
+    const { service: board, db } = world({ pools: [POOL_A(statuses), herFight], assignments });
+    const lock = new RefereeLockService(db as never, {} as never, {} as never, {} as never, board);
+    return { db, asked: () => lock.lock('event-1', []) };
+  };
+
+  it.each<[string, SupabaseRow[]]>([
+    ['one row on the whole Pool', [row({ pool: 'pool-a' })]],
+    ['a row per bout', ['m-1', 'm-3', 'm-4'].map((match) => row({ match }))],
+  ])('refuses the lock, held by %s, and no more once every bout is over', async (_, rows) => {
+    const { asked, db } = lockOf(rows, 'completed');
+    expect(await refusal(asked())).toMatchObject({
+      code: 'referee_lock_impossible',
+      conflicts: [
+        {
+          personId: 'eve',
+          unitId: 'pool-a',
+          progress: 'started',
+          reasons: expect.arrayContaining([
+            expect.objectContaining({ code: 'fights_overlap', level: 'impossible' }),
+          ]),
+        },
+      ],
+    });
+    expect(writesTo(db, 'referee_assignments')).toEqual([]);
+
+    const over = lockOf(rows, 'completed', 'completed', 'completed', 'completed');
+    await expect(over.asked()).resolves.toMatchObject({ confirmed: 0 });
   });
 });
 

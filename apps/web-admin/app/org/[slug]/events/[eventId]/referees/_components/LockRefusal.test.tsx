@@ -31,6 +31,7 @@ const MARC = {
   start: null,
   level: 'impossible' as const,
   key: 'pool-a|gp-marc|arbitre_declarant|fights_overlap:m-9',
+  progress: 'waiting' as const,
   reasons: [
     {
       code: 'fights_overlap' as const,
@@ -115,14 +116,22 @@ describe('LockRefusal', () => {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
-    await act(async () => {
+    await show('waiting');
+  });
+
+  const show = (progress: 'waiting' | 'started') =>
+    act(async () => {
       root.render(
         <I18nProvider locale="en">
-          <LockRefusal conflicts={[MARC]} busy={false} onSend={onSend} onCancel={onCancel} />
+          <LockRefusal
+            conflicts={[{ ...MARC, progress }]}
+            busy={false}
+            onSend={onSend}
+            onCancel={onCancel}
+          />
         </I18nProvider>,
       );
     });
-  });
 
   afterEach(() => {
     act(() => root.unmount());
@@ -131,6 +140,13 @@ describe('LockRefusal', () => {
 
   const button = (label: string) =>
     [...container.querySelectorAll('button')].find((b) => b.textContent === label);
+
+  it('says what can still change in an assignment that has started', async () => {
+    const said = 'a change here changes only their bouts that still wait';
+    expect(container.textContent).not.toContain(said);
+    await show('started');
+    expect(container.textContent).toContain(said);
+  });
 
   it('names each duty and why, and sends anyway only when asked', async () => {
     expect(container.textContent).toContain('Marc');
