@@ -89,6 +89,23 @@ describe('the reminder gives way only to a message that reached the referee', ()
   });
 });
 
+describe('the same start', () => {
+  it('a message for 13:40 does not remove a reminder set meanwhile for 13:50 (m3)', async () => {
+    const day = await lockedUntil('13:00');
+    await day.move('13:30', POOL_5_AT('13:40'));
+    // A retime in the same second set Zoé's reminder again, for 13:50, while the message tells 13:40.
+    const reminder = [...day.queue.jobs.values()].find(
+      ({ data }) => data.kind === 'referee_starting' && data.userId === 'u-zoe',
+    )!;
+    reminder.data.startsAt = at('13:50');
+    await day.until('13:31');
+    expect(day.read).toEqual([
+      ['13:30', 'Zoé', `Your duty in ${POOL_5} now starts at 13:40.`],
+      ['13:30', 'Zoé', REMINDER],
+    ]);
+  });
+});
+
 describe('a duty that has not started', () => {
   it('Zoé, her Pool moved at 13:30 from 14:00 to 13:40, gets the message alone', async () => {
     const day = await lockedUntil('13:00');
