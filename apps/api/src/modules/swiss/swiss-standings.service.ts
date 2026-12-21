@@ -104,15 +104,7 @@ export class SwissStandingsService {
     );
 
     const columns = this.displayColumns(ruleset.columns);
-    // The shared helper counts what a column asks for. A tiebreak the ruleset shows no column of
-    // (doubles, on a points cap) is asked for too: at 0 for everybody it would separate nobody.
-    const counted = [
-      ...columns,
-      ...config.tiebreakChain
-        .filter((key) => !columns.some((column) => column.key === key))
-        .map((key) => ({ key, label: key }) as StandingsColumn),
-    ];
-    const baseRows = this.rulesetStats(context, ruleset, counted, completed, {
+    const baseRows = this.rulesetStats(context, ruleset, columns, completed, {
       exchangesByMatch,
       forfeitCountByReg,
     });
@@ -162,6 +154,11 @@ export class SwissStandingsService {
       forfeitCountByReg: Map<string, number>;
     },
   ): StandingsRow[] {
+    // The shared helper counts what a column asks for. A tiebreak the ruleset shows no column of
+    // (doubles, on a points cap) is asked for too: at 0 for everybody it would separate nobody.
+    const chain = context.config.tiebreakChain
+      .filter((key) => !columns.some((column) => column.key === key))
+      .map((key) => ({ key, label: key }) as StandingsColumn);
     return computeStandingsRows({
       members: context.entrants.map((e) => ({
         registration_id: e.registration_id,
@@ -179,7 +176,7 @@ export class SwissStandingsService {
         // loss in `swissPts` and draw in W/L/D, from the same helper.
         end_reason: m.end_reason,
       })),
-      columns,
+      columns: [...columns, ...chain],
       rankingChain: [],
       status: this.phaseStatus(context.rounds, context.config),
       exchangesByMatch: scoring.exchangesByMatch,
