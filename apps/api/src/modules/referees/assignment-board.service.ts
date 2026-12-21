@@ -75,7 +75,6 @@ import {
   holdsWholeUnit,
   isOnVoidedBout,
   type CrewBouts,
-  type Progress,
 } from './crew-bouts';
 import { assertRefereeBoardUnlocked, refereeBoardLocked } from './referee-lock';
 import {
@@ -96,10 +95,11 @@ import {
   otherPlacesOf,
   otherRolesHeld,
   placesOf,
-  progressByRow,
   rowsOfPlace,
+  standingByRow,
   type BoutCrew,
   type DutyRow,
+  type DutyStanding,
   type OtherPlaces,
   type PlaceHolder,
 } from './unit-places';
@@ -708,20 +708,20 @@ export class AssignmentBoardService {
   /**
    * The checker's verdicts on every existing duty of the Event, with the units they sit
    * on, for a caller that answers about part of the Event (the Pools page). One checker,
-   * one answer: this is the same call the board and the banner make. `progress`: where each duty
+   * one answer: this is the same call the board and the banner make. `standing`: where each duty
    * stands, by row id, for the lock.
    */
   async checkEvent(eventId: string): Promise<{
     conflicts: RefereeConflictEntry[];
     units: AssignmentBoardPool[];
-    progress: ReadonlyMap<string, Progress>;
+    standing: ReadonlyMap<string, DutyStanding>;
   }> {
     const context = await this.loadContext(eventId);
     return {
       conflicts: this.judgeExisting(context),
       units: context.pools,
-      progress: new Map(
-        context.pools.flatMap((unit) => [...progressByRow(unit, dutiesOn(context, unit))]),
+      standing: new Map(
+        context.pools.flatMap((unit) => [...standingByRow(unit, dutiesOn(context, unit))]),
       ),
     };
   }

@@ -8,6 +8,10 @@
  * (ruling 138). Discouraged duties never refuse it: each was confirmed when it was made. A duty that is
  * over refuses nothing: nothing of it is left to change. One under way does: a clash may be on a bout
  * that still waits.
+ *
+ * Who is told: whoever has a bout still to come, on a duty under way too, for it may have grown. A duty
+ * that did not change since it was told is not told again: the message is named by the duty's rows
+ * (`lock-message.ts`), and its alert knows what it rang for (`duty-alert-rings.ts`).
  */
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { logReason } from '../../common/log-reason';
@@ -19,6 +23,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { AssignmentBoardService, type RefereeConflictEntry } from './assignment-board.service';
 import type { Progress } from './crew-bouts';
 import { type DutyGroup, groupDuties, type DutyOfUnit } from './duty-units';
+import type { DutyStanding } from './unit-places';
 
 /**
  * An Impossible duty, with the key "send anyway" confirms it by, and where it stands: one that is over
@@ -68,31 +73,33 @@ export class RefereeLockService {
   }
 
   private async checkEvent(eventId: string) {
-    const { conflicts, progress } = await this.board.checkEvent(eventId);
+    const { conflicts, standing } = await this.board.checkEvent(eventId);
     /** A duty the board does not show (a piste's, or one written since) waits. */
-    const progressOf = (rowId: string): Progress => progress.get(rowId) ?? 'waiting';
+    const standingOf = (rowId: string): DutyStanding =>
+      standing.get(rowId) ?? { progress: 'waiting', toCome: true };
     const impossible: ImpossibleDuty[] = conflicts
       .filter((c) => c.level === 'impossible')
-      .map((c) => ({ ...c, key: lockDutyKey(c), progress: progressOf(c.assignmentId) }));
-    return { impossible, progressOf };
+      .map((c) => ({ ...c, key: lockDutyKey(c), progress: standingOf(c.assignmentId).progress }));
+    return { impossible, standingOf };
   }
 
   /**
    * Every assigned duty becomes confirmed, and its referee is told: once per duty, however many rows
-   * hold it (`duty-units.ts`), and only of a duty that waits. 409 `referee_lock_impossible` with
-   * the list, each duty with its `key`, while one of them is not among `confirmedDuties`: one the
-   * organiser did not see refuses again, with the whole list.
+   * hold it (`duty-units.ts`), and only of a duty with a bout still to come. 409
+   * `referee_lock_impossible` with the list, each duty with its `key`, while one of them is not among
+   * `confirmedDuties`: one the organiser did not see refuses again, with the whole list.
    *
    * `confirmed` counts the rows. Once they are locked nothing is an error any more: `notTold` is how
-   * many duties could not be sent, and the next lock after an unlock sends those again. A row written
-   * between the read and the lock is locked and nobody is told, so it counts there too.
+   * many duties could not be sent, and the next lock after an unlock sends those again. Rows written
+   * between the read and the lock are locked and nobody is told, so they count there too, one by one:
+   * only their number is known.
    */
   async lock(
     eventId: string,
     confirmedDuties: readonly string[],
   ): Promise<{ confirmed: number; notificationsScheduled: number; notTold: number }> {
     const seen = new Set(confirmedDuties);
-    const { impossible: all, progressOf } = await this.checkEvent(eventId);
+    const { impossible: all, standingOf } = await this.checkEvent(eventId);
     const impossible = all.filter((duty) => duty.progress !== 'over');
     if (impossible.some((c) => !seen.has(c.key))) {
       throw new ConflictException({
@@ -113,7 +120,7 @@ export class RefereeLockService {
     const confirmed = count ?? 0;
 
     const toTell = groupDuties(rows).filter(
-      ({ lead, live }) => live.length > 0 && progressOf(lead.id) === 'waiting',
+      ({ lead, live }) => live.length > 0 && standingOf(lead.id).toCome,
     );
     const told = (await Promise.all(toTell.map((duty) => this.tell(duty)))).filter(Boolean).length;
     return {
@@ -123,12 +130,16 @@ export class RefereeLockService {
     };
   }
 
-  /** One duty's message and its two "starting soon". False when one failed; the log says why. */
+  /**
+   * One duty's message and its two "starting soon". False when one failed; the log says why. Two failures
+   * are only in the log, never in `notTold`: an alert whose own read of the duty or of its bouts failed
+   * is left as it was by its scheduler, which answers nothing.
+   */
   private async tell({ lead, live }: DutyGroup<DutyRow>): Promise<boolean> {
     const sent = await Promise.allSettled([
       this.notifications.scheduleRefereeAssignmentStarting(lead.id),
       this.followNotifications.scheduleRefereeStarting(lead.id),
-      this.notificationEvents.assignmentChanged(lead.id, { bouts: live.length }),
+      this.notificationEvents.assignmentChanged(lead.id, { rowIds: live.map((r) => r.id) }),
     ]);
     const failed = sent.filter((one) => one.status === 'rejected');
     for (const { reason } of failed) {

@@ -210,7 +210,7 @@ async function tellNewReferees(d: RefereeNoticeDeps, changes: readonly ChangeRow
     const what = 'A message to a new referee';
     await remind(d, what, lead.id);
     await trySend(d, what, () =>
-      d.notificationEvents.assignmentChanged(lead.id, { bouts: live.length }),
+      d.notificationEvents.assignmentChanged(lead.id, { rowIds: live.map((row) => row.id) }),
     );
   }
 }

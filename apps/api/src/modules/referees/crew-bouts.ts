@@ -58,6 +58,12 @@ export function progressOf(bouts: readonly { status?: string }[]): Progress {
   return live.every((bout) => bout.status === 'completed') ? 'over' : 'started';
 }
 
+/** Whether something of a duty on these bouts is still to come: a live bout waits, or none is there yet. */
+export function isToCome(bouts: readonly { status?: string }[]): boolean {
+  const live = bouts.filter((bout) => bout.status !== 'voided');
+  return live.length === 0 || live.some((bout) => !hasStarted(bout));
+}
+
 /**
  * Every live bout of the unit has started: nothing on its card changes a referee any more (ruling
  * 1068). One bout is corrected on its own, on the page of its phase.

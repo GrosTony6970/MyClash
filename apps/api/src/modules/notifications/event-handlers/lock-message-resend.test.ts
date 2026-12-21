@@ -76,4 +76,14 @@ describe("Marc's lock message, dropped at 10:00, is sent again at 11:00 (ruling 
     await events.assignmentChanged('d-marc');
     expect(queue.added).toEqual([MARC_JOB]);
   });
+
+  it('a duty that grew is told again, once, whatever the order its rows were read in', async () => {
+    await events.assignmentChanged('d-marc');
+    await events.assignmentChanged('d-marc', { rowIds: ['d-two', 'd-marc', 'd-one'] });
+    await events.assignmentChanged('d-marc', { rowIds: ['d-marc', 'd-one', 'd-two'] });
+    expect(queue.added).toEqual([MARC_JOB, expect.not.stringMatching(/d-marc/)]);
+    // One bout less is another duty too.
+    await events.assignmentChanged('d-marc', { rowIds: ['d-marc', 'd-one'] });
+    expect(new Set(queue.added).size).toBe(3);
+  });
 });

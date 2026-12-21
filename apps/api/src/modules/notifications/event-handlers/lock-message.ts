@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Logger } from '@nestjs/common';
 import { unreadable } from '../../../common/log-reason';
 import type { ScheduledNotificationJob } from '../../../workers/notification-scheduler.worker';
@@ -12,15 +13,28 @@ interface Deps {
 }
 
 /**
+ * What the message is about: every live row of the duty, whatever the order they were read in. A duty
+ * that grew or shrank is another message, one that did not change is the same, and a second one of the
+ * same is not sent (`sendImmediate`).
+ */
+const subjectOf = (rowIds: readonly string[]): string =>
+  rowIds.length === 1
+    ? rowIds[0]!
+    : createHash('sha256')
+        .update([...rowIds].sort().join(' '))
+        .digest('hex')
+        .slice(0, 32);
+
+/**
  * The lock message of the duty this row is of, or null when nobody is to be told: the row is gone, it
  * names nobody, or no account holds the profile. A read of either that fails throws: nobody was told.
- * An account that cannot be read is still told, on the phone. `bouts`: how many rows hold the duty;
- * the message names the bout of a duty that is one bout.
+ * An account that cannot be read is still told, on the phone. `rowIds`: the live rows that hold the
+ * duty, this one among them; the message names the bout of a duty that is one row.
  */
 export async function lockMessageOf(
   d: Deps,
   assignmentId: string,
-  bouts: number,
+  rowIds: readonly string[],
 ): Promise<ScheduledNotificationJob | null> {
   const { data: assignment, error } = await d.supabase.service
     .from('referee_assignments')
@@ -43,10 +57,11 @@ export async function lockMessageOf(
   return {
     kind: 'assignment_changed',
     entityId: row.id,
+    subject: subjectOf(rowIds),
     userId: contact.userId,
     ...texts.lockMessage(
       skills.get(row.role ?? '')?.name,
-      bouts > 1 ? null : roundCodeOrNull(row.matches),
+      rowIds.length > 1 ? null : roundCodeOrNull(row.matches),
     ),
     url: '/notifications',
     email: contact.email,

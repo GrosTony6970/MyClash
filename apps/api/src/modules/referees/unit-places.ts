@@ -17,7 +17,7 @@
  */
 import { winningAssignmentRows } from '../matches/resolve-match-referees';
 import type { AssignmentBoardPool } from './assignment-board.service';
-import { crewBouts, hasStarted, progressOf, type Progress } from './crew-bouts';
+import { crewBouts, hasStarted, isToCome, progressOf, type Progress } from './crew-bouts';
 
 /** One persisted duty of the unit, as the board reads it. */
 export interface DutyRow {
@@ -123,16 +123,23 @@ export function holdersOf(unit: Unit, duties: readonly DutyRow[]): PlaceHolder[]
   return [...holders.values()].sort(mostBoutsFirst);
 }
 
+/** Where a duty stands, and whether a bout of it is still to come: the last bout may be running. */
+export interface DutyStanding {
+  progress: Progress;
+  toCome: boolean;
+}
+
 /**
  * Where the duty each row is of stands, by row id: on the bouts its person holds in its role, never on
  * one somebody else took. A duty that holds no bout waits.
  */
-export function progressByRow(unit: Unit, duties: readonly DutyRow[]): Map<string, Progress> {
+export function standingByRow(unit: Unit, duties: readonly DutyRow[]): Map<string, DutyStanding> {
   const holders = holdersOf(unit, duties);
   return new Map(
     duties.map((duty) => {
-      const held = holders.find((h) => h.personId === duty.person_id && h.role === duty.role);
-      return [duty.id, progressOf(unit.matches.filter((bout) => held?.matchIds.includes(bout.id)))];
+      const holder = holders.find((h) => h.personId === duty.person_id && h.role === duty.role);
+      const held = unit.matches.filter((bout) => holder?.matchIds.includes(bout.id));
+      return [duty.id, { progress: progressOf(held), toCome: isToCome(held) }];
     }),
   );
 }

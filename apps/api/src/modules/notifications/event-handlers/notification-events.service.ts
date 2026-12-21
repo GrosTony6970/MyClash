@@ -46,7 +46,7 @@ export class NotificationEventsService {
     const sent = await Promise.allSettled(
       duties.flatMap(({ lead, live }) =>
         live.length > 0
-          ? [this.assignmentChanged(lead.id, { resend: true, bouts: live.length })]
+          ? [this.assignmentChanged(lead.id, { resend: true, rowIds: live.map((r) => r.id) })]
           : [],
       ),
     );
@@ -57,16 +57,20 @@ export class NotificationEventsService {
   /**
    * The referee's lock message, about the duty of this row. `resend`: sent again on purpose, past the
    * job its first send left (ruling 186: one the send gate dropped still holds its job id for a day).
-   * `bouts`: how many rows hold the duty; the message names the bout of a duty that is one bout.
+   * `rowIds`: the live rows that hold the duty, this one alone when absent. They name the message, so
+   * that a duty that grew is told again and one that did not change is not.
    */
   async assignmentChanged(
     assignmentId: string,
-    { resend = false, bouts = 1 }: { resend?: boolean; bouts?: number } = {},
+    {
+      resend = false,
+      rowIds = [assignmentId],
+    }: { resend?: boolean; rowIds?: readonly string[] } = {},
   ): Promise<void> {
     const message = await lockMessageOf(
       { supabase: this.supabase, logger: this.logger },
       assignmentId,
-      bouts,
+      rowIds,
     );
     if (!message) return;
     await this.scheduler.sendImmediate(message, { replace: resend });

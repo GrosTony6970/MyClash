@@ -119,8 +119,8 @@ function world(changes: SupabaseRow[], over: Over = {}) {
   const log = (line: unknown) => void lines.push(String(line));
   const sendImmediate = vi.fn(over.send ?? (() => Promise.resolve()));
   const lockCalls: string[] = [];
-  const called = (name: string) => (id: string, how?: { bouts: number }) => {
-    lockCalls.push(`${name} ${id}${how && how.bouts > 1 ? ` (${how.bouts} bouts)` : ''}`);
+  const called = (name: string) => (id: string, how?: { rowIds: string[] }) => {
+    lockCalls.push(`${name} ${id}${how && how.rowIds.length > 1 ? ` (${how.rowIds})` : ''}`);
     return Promise.resolve();
   };
   const d = {
@@ -200,7 +200,7 @@ describe('tellRefereeChanges', () => {
     expect(lockCalls).toEqual([
       'own new-a',
       'followers new-a',
-      'duty new-a (3 bouts)',
+      'duty new-a (new-a,new-b,new-c)',
       'own new-role',
       'followers new-role',
       'duty new-role',

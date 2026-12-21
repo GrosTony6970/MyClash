@@ -8,8 +8,8 @@ import {
   crewByBout,
   otherRolesHeld,
   placesOf,
-  progressByRow,
   rowsOfPlace,
+  standingByRow,
   type DutyRow,
 } from './unit-places';
 
@@ -52,8 +52,8 @@ const shown = (...args: Parameters<typeof placesOf>) =>
 
 describe('where a duty stands', () => {
   const stands = (statuses: Record<string, string>, duties: DutyRow[]) => {
-    const progress = progressByRow(unit('pool', statuses), duties);
-    return duties.map((row) => `${row.person_id}: ${progress.get(row.id)}`);
+    const standing = standingByRow(unit('pool', statuses), duties);
+    return duties.map((row) => `${row.person_id}: ${standing.get(row.id)?.progress}`);
   };
 
   it.each([
@@ -65,6 +65,19 @@ describe('where a duty stands', () => {
     expect(stands(statuses, [duty('Paul', 'director', { pool: true })])).toEqual([
       `Paul: ${progress}`,
     ]);
+  });
+
+  // The Pool has five bouts: those he does not hold are not his to come.
+  it.each<[boolean, string[], Record<string, string>]>([
+    [true, ['m1', 'm2'], {}],
+    [true, ['m1', 'm2', 'm3'], { m1: 'running', m2: 'completed' }],
+    [false, ['m1', 'm2'], { m1: 'completed', m2: 'completed' }],
+    [false, ['m1', 'm2'], { m1: 'completed', m2: 'running' }],
+    [false, ['m1', 'm4'], { m1: 'completed', m4: 'voided' }],
+  ])('something is still to come: %s for who holds %o in %o', (toCome, held, statuses) => {
+    const his = on('Marc', 'director', held);
+    const standing = standingByRow(unit('pool', statuses), his);
+    expect(standing.get(his[0]!.id)?.toCome).toBe(toCome);
   });
 
   it('is asked of the bouts each one holds, in their own role', () => {

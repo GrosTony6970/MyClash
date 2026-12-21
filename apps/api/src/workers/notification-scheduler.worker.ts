@@ -149,6 +149,11 @@ export interface ScheduledNotificationJob {
   startsAt?: string | null;
   /** A moved session's notice: where it ran before the first move (`workshop-move-notice.ts`). */
   movedFrom?: SessionPlace | null;
+  /**
+   * What the job's id names instead of `entityId`, for a notice about more than one row (a referee
+   * duty): the queue sends one job per id, so another subject is another notice.
+   */
+  subject?: string;
 }
 
 export interface ReminderInput extends ScheduledNotificationJob {
@@ -200,6 +205,11 @@ export function buildNotificationJobId(
 ): string {
   return `notification.${kind}.${entityId}.${userId}`;
 }
+
+/** The id a job is queued under: what it is about, and to whom. */
+const jobIdOf = (
+  job: Pick<ScheduledNotificationJob, 'kind' | 'entityId' | 'userId' | 'subject'>,
+): string => buildNotificationJobId(job.kind, job.subject ?? job.entityId, job.userId);
 
 /** A side of a bout whose name just came: the bout and the Registration. */
 export const newSideKey = (matchId: string, registrationId: string): string =>
@@ -327,7 +337,7 @@ export class NotificationSchedulerService {
    * sends it again on purpose, removing the held job first (ruling 186).
    */
   async sendImmediate(input: ScheduledNotificationJob, { replace = false } = {}): Promise<void> {
-    const jobId = buildNotificationJobId(input.kind, input.entityId, input.userId);
+    const jobId = jobIdOf(input);
     const existing = await this.queue.getJob(jobId);
     if (existing && !replace) return;
     await existing?.remove();
@@ -365,8 +375,7 @@ export class NotificationSchedulerService {
       if (replace) {
         await Promise.all(
           inputs.slice(i, i + CHUNK).map(async (input) => {
-            const id = buildNotificationJobId(input.kind, input.entityId, input.userId);
-            await (await this.queue.getJob(id))?.remove();
+            await (await this.queue.getJob(jobIdOf(input)))?.remove();
           }),
         );
       }
@@ -374,7 +383,7 @@ export class NotificationSchedulerService {
         name: NOTIFICATION_SEND_JOB,
         data: input,
         opts: {
-          jobId: buildNotificationJobId(input.kind, input.entityId, input.userId),
+          jobId: jobIdOf(input),
           delay: 0,
           removeOnComplete: { age: 86_400 },
           removeOnFail: 100,
