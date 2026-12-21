@@ -1628,9 +1628,10 @@ describe('AssignmentBoardService', () => {
         },
       ]);
 
-      const { conflicts, units } = await service.checkEvent('event-1');
+      const { conflicts, units, progress } = await service.checkEvent('event-1');
 
       expect(units.map((u) => u.id)).toEqual(['pool-1', 'pool-2']);
+      expect(progress).toEqual(new Map([['pool-crew', 'waiting']]));
       expect(conflicts).toEqual([
         expect.objectContaining({
           assignmentId: 'pool-crew',

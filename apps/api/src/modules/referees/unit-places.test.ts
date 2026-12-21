@@ -8,6 +8,7 @@ import {
   crewByBout,
   otherRolesHeld,
   placesOf,
+  progressByRow,
   rowsOfPlace,
   type DutyRow,
 } from './unit-places';
@@ -48,6 +49,50 @@ const shown = (...args: Parameters<typeof placesOf>) =>
       place.map((holder) => `${holder.personId}: ${holder.matchIds.length}`),
     ]),
   );
+
+describe('where a duty stands', () => {
+  const stands = (statuses: Record<string, string>, duties: DutyRow[]) => {
+    const progress = progressByRow(unit('pool', statuses), duties);
+    return duties.map((row) => `${row.person_id}: ${progress.get(row.id)}`);
+  };
+
+  it.each([
+    ['waiting', { m1: 'voided' }],
+    ['started', { m1: 'running' }],
+    ['started', { m1: 'completed' }],
+    ['over', { m1: 'completed', m2: 'completed', m3: 'completed', m4: 'voided', m5: 'completed' }],
+  ])('a whole Pool is %s when its bouts are %o', (progress, statuses) => {
+    expect(stands(statuses, [duty('Paul', 'director', { pool: true })])).toEqual([
+      `Paul: ${progress}`,
+    ]);
+  });
+
+  it('is asked of the bouts each one holds, in their own role', () => {
+    const duties = [
+      duty('Paul', 'director', { pool: true }),
+      ...on('Marc', 'director', ['m1', 'm2']),
+      // He is at the table of the bout Marc directs.
+      ...on('Paul', 'table', ['m2']),
+    ];
+    expect(stands({ m1: 'completed', m2: 'running' }, duties)).toEqual([
+      'Paul: waiting',
+      'Marc: started',
+      'Marc: started',
+      'Paul: started',
+    ]);
+    expect(stands({ m1: 'completed', m2: 'completed', m3: 'running' }, duties)).toEqual([
+      'Paul: started',
+      'Marc: over',
+      'Marc: over',
+      'Paul: over',
+    ]);
+  });
+
+  it('a Pool duty whose every bout is somebody else’s waits', () => {
+    const duties = [duty('Paul', 'director', { pool: true }), ...on('Marc', 'director', BOUTS)];
+    expect(stands({ m1: 'completed' }, duties)[0]).toBe('Paul: waiting');
+  });
+});
 
 describe('the places of a unit', () => {
   it('a Pool held whole is one person on every bout', () => {

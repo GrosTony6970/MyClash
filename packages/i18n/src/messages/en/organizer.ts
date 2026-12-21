@@ -4959,6 +4959,8 @@ export const organizer = {
     assignmentLoadFailed: 'Could not load referee assignments.',
     assignmentApplyFailed: 'Could not apply referee assignment.',
     assignmentLockFailed: 'Could not lock referee assignments.',
+    lockNotTold:
+      'The assignments are locked, but some referees could not be told. Assignments not announced: {count}. To try again, unlock, then lock.',
     assignmentUnlockFailed: 'Could not unlock referee assignments.',
     lockedBanner: 'Assignments are locked. Click "Unlock assignments" above to edit.',
     clearAll: 'Clear all',

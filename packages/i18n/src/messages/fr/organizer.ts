@@ -4934,6 +4934,8 @@ export const organizer = {
     assignmentLoadFailed: 'Impossible de charger les affectations arbitres.',
     assignmentApplyFailed: "Impossible d'appliquer l'affectation arbitre.",
     assignmentLockFailed: 'Impossible de verrouiller les affectations arbitres.',
+    lockNotTold:
+      'Les affectations sont verrouillées, mais des arbitres n’ont pas pu être prévenus. Affectations non annoncées : {count}. Pour réessayer, déverrouillez, puis verrouillez.',
     assignmentUnlockFailed: 'Impossible de déverrouiller les affectations arbitres.',
     lockedBanner:
       'Les affectations sont verrouillées. Cliquez sur "Déverrouiller les affectations" pour modifier.',

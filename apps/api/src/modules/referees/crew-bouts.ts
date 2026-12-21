@@ -45,12 +45,14 @@ export const isOnVoidedBout = (
 export const hasStarted = (bout: { status?: string }): boolean =>
   hasBeenFought(bout.status ?? 'scheduled', null);
 
+export type Progress = 'waiting' | 'started' | 'over';
+
 /**
  * Where the crew of these bouts stands. One owner for the plan of auto-assign and the worker's check of
  * a new name: 'waiting' while none has started, 'over' when all are completed. A voided bout is no
  * bout, and no bout at all waits.
  */
-export function progressOf(bouts: readonly { status?: string }[]): 'waiting' | 'started' | 'over' {
+export function progressOf(bouts: readonly { status?: string }[]): Progress {
   const live = bouts.filter((bout) => bout.status !== 'voided');
   if (!live.some(hasStarted)) return 'waiting';
   return live.every((bout) => bout.status === 'completed') ? 'over' : 'started';

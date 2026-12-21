@@ -16,6 +16,7 @@ import {
   UNSIMULATED,
   type QueryLog,
   type SupabaseChain,
+  installCountedUpdate,
   installInsert,
   stampWritten,
   type ReadMode,
@@ -326,5 +327,6 @@ export function seededTableChain(seed: SeededTable, sink: WriteSink): SupabaseCh
   installSelect(chain, mode);
   installNarrowing(chain, log, set, mode);
   installInsert(chain, mode);
+  installCountedUpdate(chain, mode);
   return chain;
 }

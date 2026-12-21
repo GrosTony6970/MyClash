@@ -5,22 +5,28 @@
  *
  * Locking tells every referee their duty. A duty that breaks an Impossible rule (the one checker,
  * ADR-016) refuses the lock, unless the organiser sends anyway over exactly the duties they were shown
- * (ruling 138). Discouraged duties never refuse it: each was confirmed when it was made.
+ * (ruling 138). Discouraged duties never refuse it: each was confirmed when it was made. A duty under
+ * way or over is locked like the others, but it refuses nothing and nobody is told of it: the referee
+ * is at work, or was.
  */
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { logReason } from '../../common/log-reason';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { FollowNotificationSchedulerService } from '../../workers/follow-notification-scheduler.worker';
 import { NotificationSchedulerService } from '../../workers/notification-scheduler.worker';
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AssignmentBoardService, type RefereeConflictEntry } from './assignment-board.service';
-import { DUTY_BOUT_COLUMNS, dutiesByUnit, groupDuties, type DutyOfUnit } from './duty-units';
+import type { Progress } from './crew-bouts';
+import { type DutyGroup, groupDuties, type DutyOfUnit } from './duty-units';
 
-/** What tells which duty a locked row is of. */
-const LOCKED_COLUMNS = `id, person_id, role, pool_id, match_id, matches ( ${DUTY_BOUT_COLUMNS} )`;
+/**
+ * An Impossible duty, with the key "send anyway" confirms it by, and where it stands: only one that
+ * waits refuses the lock.
+ */
+export type ImpossibleDuty = RefereeConflictEntry & { key: string; progress: Progress };
 
-/** An Impossible duty, with the key "send anyway" confirms it by. */
-export type ImpossibleDuty = RefereeConflictEntry & { key: string };
+type DutyRow = DutyOfUnit & Record<string, unknown>;
 
 /** Duties and people, as they are counted on the board: a crew of nine rows is one duty. */
 export interface DutyCount {
@@ -43,6 +49,8 @@ function lockDutyKey(entry: RefereeConflictEntry): string {
 
 @Injectable()
 export class RefereeLockService {
+  private readonly logger = new Logger(RefereeLockService.name);
+
   constructor(
     private readonly supabase: SupabaseService,
     private readonly notifications: NotificationSchedulerService,
@@ -51,34 +59,42 @@ export class RefereeLockService {
     private readonly board: AssignmentBoardService,
   ) {}
 
-  /** What a lock would lock, and the Impossible duties it would refuse over. */
+  /** What a lock would lock, and every Impossible duty: a lock refuses over those that wait. */
   async checkLock(eventId: string): Promise<DutyCount & { impossible: ImpossibleDuty[] }> {
     return {
       ...(await this.count(eventId, 'assigned')),
-      impossible: await this.impossibleDuties(eventId),
+      impossible: (await this.checkEvent(eventId)).impossible,
     };
   }
 
-  private async impossibleDuties(eventId: string): Promise<ImpossibleDuty[]> {
-    const { conflicts } = await this.board.checkEvent(eventId);
-    return conflicts
+  private async checkEvent(eventId: string) {
+    const { conflicts, progress } = await this.board.checkEvent(eventId);
+    /** A duty the board does not show (a piste's, or one written since) waits. */
+    const progressOf = (rowId: string): Progress => progress.get(rowId) ?? 'waiting';
+    const impossible: ImpossibleDuty[] = conflicts
       .filter((c) => c.level === 'impossible')
-      .map((c) => ({ ...c, key: lockDutyKey(c) }));
+      .map((c) => ({ ...c, key: lockDutyKey(c), progress: progressOf(c.assignmentId) }));
+    return { impossible, progressOf };
   }
 
   /**
    * Every assigned duty becomes confirmed, and its referee is told: once per duty, however many rows
-   * hold it (`duty-units.ts`). `confirmed` counts the rows. 409 `referee_lock_impossible` with
+   * hold it (`duty-units.ts`), and only of a duty that waits. 409 `referee_lock_impossible` with
    * the list, each duty with its `key`, while one of them is not among `confirmedDuties`: one the
    * organiser did not see refuses again, with the whole list.
+   *
+   * `confirmed` counts the rows. Once they are locked nothing is an error any more: `notTold` is how
+   * many duties could not be sent, and the next lock after an unlock sends those again. A row written
+   * between the read and the lock is locked and nobody is told, so it counts there too.
    */
   async lock(
     eventId: string,
     confirmedDuties: readonly string[],
-  ): Promise<{ confirmed: number; notificationsScheduled: number }> {
-    const confirmed = new Set(confirmedDuties);
-    const impossible = await this.impossibleDuties(eventId);
-    if (impossible.some((c) => !confirmed.has(c.key))) {
+  ): Promise<{ confirmed: number; notificationsScheduled: number; notTold: number }> {
+    const seen = new Set(confirmedDuties);
+    const { impossible: all, progressOf } = await this.checkEvent(eventId);
+    const impossible = all.filter((duty) => duty.progress === 'waiting');
+    if (impossible.some((c) => !seen.has(c.key))) {
       throw new ConflictException({
         code: 'referee_lock_impossible',
         message: `${impossible.length} referee assignment(s) break a rule that has no override`,
@@ -86,25 +102,41 @@ export class RefereeLockService {
       });
     }
 
-    const { data, error } = await this.supabase.service
+    const rows = await this.rowsIn(eventId, 'assigned');
+    const { count, error } = await this.supabase.service
       .from('referee_assignments')
-      .update({ status: 'confirmed' })
+      .update({ status: 'confirmed' }, { count: 'exact' })
       .eq('event_id', eventId)
-      .eq('status', 'assigned')
-      .select(LOCKED_COLUMNS);
+      .eq('status', 'assigned');
     // "Nothing was locked" would tell the organiser the referees were told.
     if (error) throw new Error(`Could not lock the referee assignments: ${error.message}`);
+    const confirmed = count ?? 0;
 
-    const rows = (data ?? []) as unknown as DutyOfUnit[];
-    const told = groupDuties(rows).filter((duty) => duty.live.length > 0);
-    await Promise.all(
-      told.flatMap(({ lead, live }) => [
-        this.notifications.scheduleRefereeAssignmentStarting(lead.id),
-        this.followNotifications.scheduleRefereeStarting(lead.id),
-        this.notificationEvents.assignmentChanged(lead.id, { bouts: live.length }),
-      ]),
+    const toTell = groupDuties(rows).filter(
+      ({ lead, live }) => live.length > 0 && progressOf(lead.id) === 'waiting',
     );
-    return { confirmed: rows.length, notificationsScheduled: told.length };
+    const told = (await Promise.all(toTell.map((duty) => this.tell(duty)))).filter(Boolean).length;
+    return {
+      confirmed,
+      notificationsScheduled: told,
+      notTold: toTell.length - told + Math.max(0, confirmed - rows.length),
+    };
+  }
+
+  /** One duty's message and its two "starting soon". False when one failed; the log says why. */
+  private async tell({ lead, live }: DutyGroup<DutyRow>): Promise<boolean> {
+    const sent = await Promise.allSettled([
+      this.notifications.scheduleRefereeAssignmentStarting(lead.id),
+      this.followNotifications.scheduleRefereeStarting(lead.id),
+      this.notificationEvents.assignmentChanged(lead.id, { bouts: live.length }),
+    ]);
+    const failed = sent.filter((one) => one.status === 'rejected');
+    for (const { reason } of failed) {
+      this.logger.warn(
+        `Lock of duty ${lead.id}: a message or an alert was not sent: ${logReason(reason)}`,
+      );
+    }
+    return failed.length === 0;
   }
 
   /** What an unlock would reopen. Nobody is told. */
@@ -118,32 +150,39 @@ export class RefereeLockService {
    * (`alert-still-wanted.ts`, ruling 220). The next lock sets the alerts again.
    */
   async unlock(eventId: string): Promise<{ reopened: number }> {
-    const { data, error } = await this.supabase.service
+    const { count, error } = await this.supabase.service
       .from('referee_assignments')
-      .update({ status: 'assigned' })
+      .update({ status: 'assigned' }, { count: 'exact' })
       .eq('event_id', eventId)
-      .eq('status', 'confirmed')
-      .select('id');
+      .eq('status', 'confirmed');
     if (error) throw new Error(`Could not unlock the referee assignments: ${error.message}`);
-    return { reopened: ((data as Array<{ id: string }> | null) ?? []).length };
+    return { reopened: count ?? 0 };
   }
 
   private async count(eventId: string, status: 'assigned' | 'confirmed'): Promise<DutyCount> {
-    const rows = await readEveryRowOfListOrFault<DutyOfUnit & Record<string, unknown>>(
-      'the read of referee_assignments',
-      ['pool', 'match'],
-      (scopes) =>
-        this.supabase.service
-          .from('referee_assignments')
-          .select('id, person_id, role, pool_id, match_id')
-          .eq('event_id', eventId)
-          .eq('status', status)
-          .in('scope_type', scopes),
+    const duties = groupDuties(await this.rowsIn(eventId, status)).filter(
+      ({ live }) => live.length > 0,
     );
-    const duties = await dutiesByUnit(this.supabase.service, rows);
     return {
       duties: duties.length,
-      referees: new Set(duties.map(([first]) => first!.person_id)).size,
+      referees: new Set(duties.map(({ lead }) => lead.person_id)).size,
     };
+  }
+
+  /** Every duty row of the Event in this status, page after page. */
+  private rowsIn(eventId: string, status: 'assigned' | 'confirmed'): Promise<DutyRow[]> {
+    return readEveryRowOfListOrFault<DutyRow>(
+      'the read of referee_assignments',
+      [status],
+      (statuses) =>
+        this.supabase.service
+          .from('referee_assignments')
+          // One plain string: the schema conformance scan does not read a template.
+          .select(
+            'id, person_id, role, pool_id, match_id, matches ( pool_id, swiss_round_id, lice_id, status )',
+          )
+          .eq('event_id', eventId)
+          .in('status', statuses),
+    );
   }
 }

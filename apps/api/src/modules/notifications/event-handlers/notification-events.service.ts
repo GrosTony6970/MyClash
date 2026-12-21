@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { announcesOnPublish, asEventKind } from '@myclash/types';
 import { isPublicTournamentEmbed } from '../../../common/auth/competition-visibility';
+import { logReason } from '../../../common/log-reason';
 import { NotificationSchedulerService } from '../../../workers/notification-scheduler.worker';
 import { SupabaseService } from '../../supabase/supabase.service';
 import { isWorkshopNews, WORKSHOP_NEWS_EMBED } from '../../workshops/workshop-visibility';
@@ -42,13 +43,15 @@ export class NotificationEventsService {
    */
   async lockedDutiesPublished(eventId: string, tournamentId: string | null): Promise<void> {
     const duties = groupDuties(await lockedDuties(this.supabase, eventId, tournamentId));
-    await Promise.all(
+    const sent = await Promise.allSettled(
       duties.flatMap(({ lead, live }) =>
         live.length > 0
           ? [this.assignmentChanged(lead.id, { resend: true, bouts: live.length })]
           : [],
       ),
     );
+    // One that fails stops no other; the publish stands whatever is sent.
+    for (const one of sent) if (one.status === 'rejected') this.logger.warn(logReason(one.reason));
   }
 
   /**

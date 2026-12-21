@@ -17,7 +17,7 @@
  */
 import { winningAssignmentRows } from '../matches/resolve-match-referees';
 import type { AssignmentBoardPool } from './assignment-board.service';
-import { crewBouts, hasStarted } from './crew-bouts';
+import { crewBouts, hasStarted, progressOf, type Progress } from './crew-bouts';
 
 /** One persisted duty of the unit, as the board reads it. */
 export interface DutyRow {
@@ -121,6 +121,20 @@ export function holdersOf(unit: Unit, duties: readonly DutyRow[]): PlaceHolder[]
     }
   }
   return [...holders.values()].sort(mostBoutsFirst);
+}
+
+/**
+ * Where the duty each row is of stands, by row id: on the bouts its person holds in its role, never on
+ * one somebody else took. A duty that holds no bout waits.
+ */
+export function progressByRow(unit: Unit, duties: readonly DutyRow[]): Map<string, Progress> {
+  const holders = holdersOf(unit, duties);
+  return new Map(
+    duties.map((duty) => {
+      const held = holders.find((h) => h.personId === duty.person_id && h.role === duty.role);
+      return [duty.id, progressOf(unit.matches.filter((bout) => held?.matchIds.includes(bout.id)))];
+    }),
+  );
 }
 
 const mostBoutsFirst = (a: PlaceHolder, b: PlaceHolder): number =>

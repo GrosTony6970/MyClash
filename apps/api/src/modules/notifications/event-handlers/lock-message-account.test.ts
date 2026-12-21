@@ -14,6 +14,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../../common/log-reason';
 import { NotificationEventsService } from './notification-events.service';
 
 const MARC = 'u-marc';
@@ -185,10 +186,15 @@ describe('a duty with nobody to tell', () => {
     expect(selectsFor(db.from, 'global_persons')).toEqual([]);
   });
 
-  it('a profile that cannot be read: nobody is told, and the log says so', async () => {
-    const seed = { ...tables([]), global_persons: { error: { message: 'boom' } } };
-    expect(await locked(seed)).toEqual([]);
-    expect(warn).toHaveBeenCalledWith(`Lock message of d-marc: profile unreadable: boom`);
+  // The lock counts those it could not tell: "no account" would hide this one.
+  it.each([
+    ['referee_assignments', 'duty'],
+    ['global_persons', 'profile'],
+  ])('%s cannot be read: it fails, and nobody is told', async (table, what) => {
+    const seed = { ...tables([PROFILE]), [table]: { error: { message: 'boom', code: '57014' } } };
+    await expect(locked(seed)).rejects.toThrow(
+      new OwnWordsError(`Lock message of d-marc: ${what} unreadable: query_canceled (57014)`),
+    );
     expect(getAuthAdminUser).not.toHaveBeenCalled();
   });
 });

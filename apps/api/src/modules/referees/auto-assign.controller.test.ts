@@ -7,7 +7,8 @@
  */
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import { mockSupabase, scopedTo, selectsFor, writesTo } from '../../common/testing/supabase-chain';
+import { failCall } from '../../common/testing/failing-call';
+import { mockSupabase, scopedTo, writesTo } from '../../common/testing/supabase-chain';
 import { AutoAssignController } from './auto-assign.controller';
 import { RefereeLockService } from './referee-lock.service';
 
@@ -42,21 +43,39 @@ function makeController(
   options: {
     conflicts?: ReturnType<typeof entry>[];
     updateError?: { message: string };
-    locked?: object[];
+    toLock?: object[];
   } = {},
 ) {
   const supabase = mockSupabase({
     events: { rows: [{ id: 'event-1', organization_id: 'org-1' }] },
     referee_assignments: {
-      data: options.updateError ? null : (options.locked ?? [{ id: 'ra-1' }, { id: 'ra-2' }]),
-      error: options.updateError ?? null,
+      rows: [
+        ...(options.toLock ?? [{ id: 'ra-1' }, { id: 'ra-2' }]).map((row) => ({
+          event_id: 'event-1',
+          status: 'assigned',
+          ...row,
+        })),
+        { id: 'ra-told', event_id: 'event-1', status: 'confirmed' },
+        { id: 'ra-far', event_id: 'event-2', status: 'assigned' },
+      ],
     },
   });
+  if (options.updateError) {
+    failCall(supabase.from, {
+      table: 'referee_assignments',
+      verb: 'update',
+      answer: { data: null, error: options.updateError },
+    });
+  }
   const notifications = { scheduleRefereeAssignmentStarting: vi.fn() };
   const follows = { scheduleRefereeStarting: vi.fn() };
   const events = { assignmentChanged: vi.fn() };
   const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
-  const checkEvent = vi.fn().mockResolvedValue({ conflicts: options.conflicts ?? [], units: [] });
+  const checkEvent = vi.fn().mockResolvedValue({
+    conflicts: options.conflicts ?? [],
+    units: [],
+    progress: new Map(),
+  });
   const lock = new RefereeLockService(
     supabase as never,
     notifications as never,
@@ -84,6 +103,7 @@ describe('locking the referee board (ADR-019)', () => {
     await expect(controller.lockAssignments('event-1', undefined, REQ)).resolves.toEqual({
       confirmed: 2,
       notificationsScheduled: 2,
+      notTold: 0,
     });
 
     expect(orgs.assertOrgRole).toHaveBeenCalled();
@@ -109,19 +129,17 @@ describe('locking the referee board (ADR-019)', () => {
       match_id: `m-${id}`,
       matches: { pool_id: 'pool-1', status },
     });
-    const { controller, notifications, follows, events, supabase } = makeController({
-      locked: [row('b'), row('a'), row('c', 'voided'), row('d', 'voided', 'director')],
+    const { controller, notifications, follows, events } = makeController({
+      toLock: [row('b'), row('a'), row('c', 'voided'), row('d', 'voided', 'director')],
     });
     await expect(controller.lockAssignments('event-1', undefined, REQ)).resolves.toEqual({
       confirmed: 4,
       notificationsScheduled: 1,
+      notTold: 0,
     });
     expect(notifications.scheduleRefereeAssignmentStarting.mock.calls).toEqual([['a']]);
     expect(follows.scheduleRefereeStarting.mock.calls).toEqual([['a']]);
     expect(events.assignmentChanged.mock.calls).toEqual([['a', { bouts: 2 }]]);
-    expect(selectsFor(supabase.from, 'referee_assignments').at(-1)).toBe(
-      'id, person_id, role, pool_id, match_id, matches ( pool_id, swiss_round_id, lice_id, status )',
-    );
   });
 
   it('refuses 409 with the Impossible duties only, and locks nothing', async () => {
@@ -137,7 +155,7 @@ describe('locking the referee board (ADR-019)', () => {
     expect(error.getResponse()).toEqual({
       code: 'referee_lock_impossible',
       message: '1 referee assignment(s) break a rule that has no override',
-      conflicts: [{ ...entry('impossible', 'Marc'), key: MARC_KEY }],
+      conflicts: [{ ...entry('impossible', 'Marc'), key: MARC_KEY, progress: 'waiting' }],
     });
     expect(writesTo(supabase, 'referee_assignments')).toEqual([]);
   });
@@ -212,7 +230,7 @@ describe('locking the referee board (ADR-019)', () => {
   it('the unlock reopens every locked row, sends nothing and touches no alert (ruling 220)', async () => {
     const { controller, supabase, notifications, follows, events } = makeController();
 
-    await expect(controller.unlockAssignments('event-1', REQ)).resolves.toEqual({ reopened: 2 });
+    await expect(controller.unlockAssignments('event-1', REQ)).resolves.toEqual({ reopened: 1 });
 
     const [update] = writesTo(supabase, 'referee_assignments');
     expect(update?.row).toEqual({ status: 'assigned' });

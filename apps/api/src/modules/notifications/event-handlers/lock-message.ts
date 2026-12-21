@@ -1,4 +1,5 @@
 import type { Logger } from '@nestjs/common';
+import { unreadable } from '../../../common/log-reason';
 import type { ScheduledNotificationJob } from '../../../workers/notification-scheduler.worker';
 import { fetchRefereeSkillIndex } from '../../matches/referee-assignment-index';
 import { ROUND_CODE_INPUTS, roundCodeOrNull } from '../../matches/round-code.helper';
@@ -12,19 +13,21 @@ interface Deps {
 
 /**
  * The lock message of the duty this row is of, or null when nobody is to be told: the row is gone, it
- * names nobody, or no account holds the profile. `bouts`: how many rows hold the duty; the message
- * names the bout of a duty that is one bout.
+ * names nobody, or no account holds the profile. A read of either that fails throws: nobody was told.
+ * An account that cannot be read is still told, on the phone. `bouts`: how many rows hold the duty;
+ * the message names the bout of a duty that is one bout.
  */
 export async function lockMessageOf(
   d: Deps,
   assignmentId: string,
   bouts: number,
 ): Promise<ScheduledNotificationJob | null> {
-  const { data: assignment } = await d.supabase.service
+  const { data: assignment, error } = await d.supabase.service
     .from('referee_assignments')
     .select(`id, person_id, role, matches ( match_number_label, ${ROUND_CODE_INPUTS} )`)
     .eq('id', assignmentId)
     .maybeSingle();
+  if (error) throw unreadable(`Lock message of ${assignmentId}: duty unreadable`, error);
   const row = assignment as {
     id: string;
     person_id: string | null;
@@ -66,7 +69,7 @@ async function refereeAccount(
     .select('claimed_by_user_id')
     .eq('id', globalPersonId)
     .maybeSingle();
-  if (error) logger.warn(`Lock message of ${dutyId}: profile unreadable: ${error.message}`);
+  if (error) throw unreadable(`Lock message of ${dutyId}: profile unreadable`, error);
   const userId = (data as { claimed_by_user_id: string | null } | null)?.claimed_by_user_id;
   if (!userId) return null;
   const { status, data: account } = await supabase.getAuthAdminUser(userId);

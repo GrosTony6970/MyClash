@@ -9,7 +9,7 @@
  * completed, and Eve a bout of it: their duties are over, so the Event tells them nothing (ruling
  * 193). Nor Max, of the archived Old Cup. The gate decides each message again.
  */
-import { HttpException } from '@nestjs/common';
+import { HttpException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import {
   filtersFor,
@@ -17,6 +17,7 @@ import {
   selectsFor,
   type TableSeed,
 } from '../../../common/testing/supabase-chain';
+import { OwnWordsError } from '../../../common/log-reason';
 import { NotificationEventsService } from './notification-events.service';
 
 const WINTER_SECRET = 't-winter-secret';
@@ -77,19 +78,17 @@ describe('the lock messages held for a draft go out on publish (ruling 186)', ()
 
   it('the Event going live tells its piste duties and those of a live Tournament (ruling 193)', async () => {
     await service.lockedDutiesPublished('e-winter', null);
-    expect(toldIds()).toEqual(['d-paul', 'd-jo', 'd-zoe']);
+    expect(toldIds()).toEqual(['d-jo', 'd-paul', 'd-zoe']);
   });
 
   it('reads the locked duties of the Event, with the Tournament of each Pool and bout', async () => {
     await service.lockedDutiesPublished('e-winter', null);
     const tournament = 'phases(tournament_id, tournaments(status))';
-    expect(selectsFor(db.from, 'referee_assignments')).toEqual([
+    expect(selectsFor(db.from, 'referee_assignments')[0]).toBe(
       `id, person_id, role, pool_id, match_id, pools(${tournament}), matches(pool_id, swiss_round_id, lice_id, status, ${tournament})`,
-    ]);
-    expect(filtersFor(db.from, 'referee_assignments', 'eq')).toEqual([
-      ['event_id', 'e-winter'],
-      ['status', 'confirmed'],
-    ]);
+    );
+    expect(filtersFor(db.from, 'referee_assignments', 'in')[0]).toEqual(['event_id', ['e-winter']]);
+    expect(filtersFor(db.from, 'referee_assignments', 'eq')[0]).toEqual(['status', 'confirmed']);
   });
 
   it('tells a crew held bout by bout once, and says it is more than one bout', async () => {
@@ -122,6 +121,26 @@ describe('the lock messages held for a draft go out on publish (ruling 186)', ()
     expect(told.mock.calls).toEqual([['d-1', { resend: true, bouts: 2 }]]);
   });
 
+  it('tells every locked duty of an Event that has more than one page of them', async () => {
+    const rows = Array.from({ length: 1001 }, (_, n) =>
+      duty(`d-${1000 + n}`, { person_id: `gp-${n}`, role: 'table' }),
+    );
+    db = mockSupabase({ referee_assignments: { rows, maxRows: 1000 } });
+    service = new NotificationEventsService(db as never, {} as never);
+    told = vi.spyOn(service, 'assignmentChanged').mockResolvedValue(undefined);
+    await service.lockedDutiesPublished('e-winter', null);
+    expect(told).toHaveBeenCalledTimes(1001);
+  });
+
+  it('a duty that cannot be told stops no other, and the log says so', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    told.mockRejectedValueOnce(new OwnWordsError('Lock message of d-paul: profile unreadable'));
+    await expect(service.lockedDutiesPublished('e-winter', null)).resolves.toBeUndefined();
+    expect(toldIds()).toEqual(['d-jo', 'd-paul', 'd-zoe']);
+    expect(warn.mock.calls).toEqual([['Lock message of d-paul: profile unreadable']]);
+    warn.mockRestore();
+  });
+
   it('fails on a failed read, telling no one', async () => {
     db = mockSupabase({ referee_assignments: { data: null, error: { message: 'boom' } } });
     service = new NotificationEventsService(db as never, {} as never);
@@ -132,7 +151,7 @@ describe('the lock messages held for a draft go out on publish (ruling 186)', ()
     );
     expect(failure).toBeInstanceOf(Error);
     expect(failure).not.toBeInstanceOf(HttpException);
-    expect(String(failure)).toContain('locked duties read failed: boom');
+    expect(String(failure)).toContain('the read of the locked duties');
     expect(told).not.toHaveBeenCalled();
   });
 });

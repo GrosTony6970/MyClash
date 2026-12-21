@@ -34,6 +34,13 @@ describe('a seeded table with maxRows', () => {
     expect(ids(answer)).toHaveLength(2);
   });
 
+  it('counts every row an update wrote, when asked', async () => {
+    const from = supabaseFrom({ bouts: { rows: ROWS, maxRows: 2 } });
+    const written = from('bouts').update({ n: 1 }, { count: 'exact' }).in('id', ['a', 'b', 'c']);
+    expect(await written).toMatchObject({ count: 3, error: null });
+    expect(await from('bouts').update({ n: 1 }).in('id', ['a'])).not.toHaveProperty('count');
+  });
+
   it('answers every row when the seed has no maxRows', async () => {
     const from = supabaseFrom({ bouts: { rows: ROWS } });
     expect(ids(await from('bouts').select('id'))).toHaveLength(5);

@@ -358,6 +358,15 @@ export function nullBoundRefusal(operator: string, column: string, value: unknow
   };
 }
 
+/** `update(row, { count: 'exact' })`: how many rows it wrote, whatever `maxRows` cuts of an answer. */
+export function installCountedUpdate(chain: SupabaseChain, mode: ReadMode): void {
+  const record = chain.update;
+  chain.update = vi.fn((row?: unknown, options?: { count?: string }) => {
+    if (options?.count === 'exact') mode.counting = 'exact';
+    return record(row) as SupabaseChain;
+  });
+}
+
 /**
  * Note the rows an insert was handed.
  *

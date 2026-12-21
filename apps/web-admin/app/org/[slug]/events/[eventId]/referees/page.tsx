@@ -1024,6 +1024,7 @@ function AssignmentsTab({
   async function lockAssignments(confirmedDuties: readonly string[] = []) {
     setLocking(true);
     setError(null);
+    setNote(null);
     setLockRefused(null);
     try {
       const r = await requestLock(eventId, confirmedDuties);
@@ -1034,6 +1035,8 @@ function AssignmentsTab({
         else setError(failureMessage(r, t, t('organizer.refereesPage.assignmentLockFailed')));
         return;
       }
+      if (r.data.notTold > 0)
+        setNote(t('organizer.refereesPage.lockNotTold').replace('{count}', String(r.data.notTold)));
       await loadBoard();
     } finally {
       setLocking(false);
@@ -1049,6 +1052,7 @@ function AssignmentsTab({
   async function unlockAssignments() {
     setLocking(true);
     setError(null);
+    setNote(null);
     try {
       const r = await apiRequest(apiUrl, `/api/v1/events/${eventId}/unlock-referee-assignments`, {
         method: 'POST',
