@@ -69,7 +69,7 @@ import {
 } from '../../common/read-every-row-in-chunks';
 import { loadInstructorIds, loadWorkshopSessions } from './workshop-sessions';
 import { instructorBusy } from './instructor-busy';
-import { crewBouts } from './crew-bouts';
+import { crewBouts, holdsWholeUnit } from './crew-bouts';
 import { assertRefereeBoardUnlocked, refereeBoardLocked } from './referee-lock';
 import {
   refereeDutyStarted,
@@ -1132,21 +1132,31 @@ export class AssignmentBoardService {
   }
 
   /**
-   * One duty per thing a crew stands on: a Pool-scoped row over its Pool, a Match-scoped
-   * row of a real Pool over its bout, and every row of a Swiss or bracket unit over the
-   * whole unit (it is written one row per bout, and it is one crew — the picker's target).
+   * One duty per thing a crew stands on, as it was judged when it was written (`crewVerdict`): a
+   * Pool-scoped row over its Pool, and a Match-scoped row over its bout. A Swiss or bracket crew is
+   * written one row per bout: the rows of somebody on every live bout of the unit are one duty over
+   * the whole unit, the picker's target. Somebody on some of them (who came in after the first bout,
+   * or left then) is judged on those alone: the others are not hers.
    */
   private existingDuties(context: BoardContext): BoardDuty[] {
-    const unitOf = unitIndex(context.pools);
+    const crewRows = this.crewRows(context);
+    const heldByCrew = new Map<string, Set<string>>();
+    for (const { row, crew } of crewRows) {
+      if (row.match_id === null) continue;
+      heldByCrew.set(crew, (heldByCrew.get(crew) ?? new Set<string>()).add(row.match_id));
+    }
     const duties = new Map<string, BoardDuty>();
-    for (const row of context.assignments) {
-      const unit = unitOf(row);
-      if (!unit || !row.role || !row.person_id) continue;
-      const wholeUnit = isMatchScopedKind(unit.kind ?? 'pool') || row.match_id === null;
-      const id = `${unit.id}:${row.person_id}:${row.role}:${wholeUnit ? '' : row.match_id}`;
+    for (const { row, role, unit, crew } of crewRows) {
+      const wholeUnit =
+        row.match_id === null ||
+        (isMatchScopedKind(unit.kind ?? 'pool') && holdsWholeUnit(unit, heldByCrew.get(crew)!));
+      const id = `${crew}:${wholeUnit ? '' : row.match_id}`;
+      const stored = parseStoredReasons(row.conflicts_jsonb);
       const seen = duties.get(id);
       if (seen) {
         seen.rowIds.push(row.id);
+        // Written in two times, each with what was confirmed then: confirmed when either row says so.
+        seen.stored = [...seen.stored, ...stored];
         continue;
       }
       duties.set(id, {
@@ -1156,12 +1166,21 @@ export class AssignmentBoardService {
         label: unitLabel(unit),
         unit,
         target: wholeUnit
-          ? unitTarget(unit, row.role, context.clock)
-          : assignmentTarget({ ...row, role: row.role }, unit, context.clock),
-        stored: parseStoredReasons(row.conflicts_jsonb),
+          ? unitTarget(unit, role, context.clock)
+          : assignmentTarget({ ...row, role }, unit, context.clock),
+        stored,
       });
     }
     return [...duties.values()];
+  }
+
+  /** The duty rows that sit on a unit of the board; `crew`: one person in one role of one unit. */
+  private crewRows(context: BoardContext) {
+    return context.assignments.flatMap((row) => {
+      const unit = context.unitOf(row);
+      if (!unit || !row.role || !row.person_id) return [];
+      return [{ row, role: row.role, unit, crew: `${unit.id}:${row.person_id}:${row.role}` }];
+    });
   }
 
   /** The board's rows: units, candidates, assignments, settings (`loadContext` adds the rest). */

@@ -186,6 +186,17 @@ describe('nextClash', () => {
     expect((await next(paulEnters('s2')))?.rowIds).toEqual(['r1', 'r2']);
   });
 
+  it('one replaced after the first bout of a Swiss round keeps it: the rest is not his duty', async () => {
+    const bouts = {
+      s1: { status: 'completed' },
+      s2: { redRegistrationId: 'reg-paul' },
+    };
+    board([row('r1', 'paul', { match_id: 's1' }), row('r2', 'maya', { match_id: 's2' })], {
+      bouts,
+    });
+    expect(await next(paulEnters('s2'))).toBeNull();
+  });
+
   it('a Pool staffed bout by bout gives one answer per bout', async () => {
     const bouts = { p1: { redRegistrationId: 'reg-paul' }, p2: { redRegistrationId: 'reg-paul' } };
     board([row('r1', 'paul', { match_id: 'p1' }), row('r2', 'paul', { match_id: 'p2' })], {

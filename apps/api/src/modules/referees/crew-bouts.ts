@@ -23,6 +23,12 @@ export interface CrewBouts {
   started: string[];
 }
 
+/** Whether somebody on these bouts is on every live bout of the unit: a crew of the whole of it. */
+export const holdsWholeUnit = (
+  unit: Pick<AssignmentBoardPool, 'matches'>,
+  held: ReadonlySet<string>,
+): boolean => unit.matches.every((bout) => bout.status === 'voided' || held.has(bout.id));
+
 export function crewBouts(
   unit: Pick<AssignmentBoardPool, 'kind' | 'matches'>,
   fights: ReadonlySet<string>,
