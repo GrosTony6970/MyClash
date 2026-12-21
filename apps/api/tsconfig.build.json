@@ -47,6 +47,8 @@
     "src/modules/exports/hema-ratings.fixtures.ts",
     "src/modules/staff/live-board.fixtures.ts",
     "src/modules/swiss/swiss.fixtures.ts",
+    // The standings' field, shared by their two test files, split out at the 400-line cap.
+    "src/modules/swiss/swiss-standings.fixtures.ts",
     "src/modules/phases/phases.pool-faults.fixtures.ts",
     "src/modules/pool-standings/pool-rounds.fixtures.ts",
     "src/modules/protests/protests.fixtures.ts",
@@ -61,6 +63,8 @@
     "src/modules/notifications/event-handlers/notification-events.fixtures.ts",
     // The worker's check of new names over seeded tables, shared by its two test files. It imports vitest.
     "src/modules/referees/name-arrivals.fixtures.ts",
+    // The referee board over one Tournament, shared by the tests of its crew writes. It imports vitest.
+    "src/modules/referees/assignment-board.crew-writes.fixtures.ts",
     // The one "no raw id in a tool's output" check every MCP tool test runs. It imports vitest.
     "src/modules/mcp/tools/no-raw-ids.test-helper.ts",
     // The query tools' shared test doubles (Claude's door and the panel's service). Both import vitest.

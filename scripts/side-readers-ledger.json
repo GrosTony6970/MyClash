@@ -666,6 +666,11 @@
       "why": "the schedule bout names its sides `redSideId` / `blueSideId`, the grid answer's side keys (null when not known); no side token left, listed by hand",
       "byHand": true
     },
+    "apps/web-admin/app/org/[slug]/events/[eventId]/swiss/_components/RoundBouts.tsx": {
+      "verdict": "individual-only",
+      "hits": 2,
+      "why": "the bouts of a Swiss round name their two Fighters by Registration; there is no team round to show: the Swiss door and the database both refuse a Swiss phase on a team Tournament (`phase_fits_entrant_kind`, ruling 1108)"
+    },
     "apps/web-admin/app/org/[slug]/events/[eventId]/swiss/_components/RoundCard.tsx": {
       "verdict": "individual-only",
       "hits": 12,
