@@ -318,7 +318,9 @@ describe('many duties at once: a retime of the bouts hands every locked duty the
     ).toEqual([FINAL, POOL_3]);
     expect(queriedTables(db.from).sort()).toEqual([
       'global_persons',
-      // The bouts: once by bout, once by Pool.
+      // The bouts: once by bout, once by Pool, each with the empty page after it.
+      'matches',
+      'matches',
       'matches',
       'matches',
       'notification_preferences',

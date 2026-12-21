@@ -4,7 +4,7 @@ import { hullMs, matchWindowMs } from '@myclash/schedule-core';
 import { resolveMatchLengths } from './match-lengths';
 import { resolveNextBoutEnds } from './next-bout-end';
 import { plannedEndIso, plannedLengthOf } from './planned-length';
-import { databaseFailed } from '../../common/database-failed';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 
 /**
  * When a referee duty happens, worked out from the Matches it covers (ADR-017).
@@ -78,40 +78,31 @@ const PHASE_MATCH_COLUMNS = `${MATCH_COLUMNS}, status, red_team_id, blue_team_id
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 /**
- * PostgREST puts `.in()` values in the URL; keep each request well under any
- * limit. A referee on Swiss or bracket crews holds one duty per Match, so one
- * person's list across every Event can pass it.
+ * Every Match of these, 200 values to a request and page after page: 60 Pools of 21 bouts are more
+ * than the 1000 rows PostgREST answers at most, and it says nothing of the rest.
  */
-const IN_CHUNK = 200;
-
 async function readMatches(
   db: SupabaseClient,
   column: 'id' | 'pool_id' | 'phase_id',
   values: readonly string[],
   columns: string = MATCH_COLUMNS,
 ): Promise<DutyMatch[]> {
-  const chunks: string[][] = [];
-  for (let i = 0; i < values.length; i += IN_CHUNK) chunks.push(values.slice(i, i + IN_CHUNK));
-  const pages = await Promise.all(
-    chunks.map(async (chunk) => {
-      const { data, error } = await db.from('matches').select(columns).in(column, chunk);
-      if (error) throw databaseFailed('the read of matches', error);
-      return (data ?? []) as unknown as Array<{
-        id: string;
-        pool_id: string | null;
-        lice_id: string | null;
-        phase_id: string;
-        scheduled_at: string | null;
-        planned_duration_override_minutes: number | null;
-        status?: string;
-        red_team_id?: string | null;
-        blue_team_id?: string | null;
-        winner_team_id?: string | null;
-        end_reason?: string | null;
-      }>;
-    }),
+  const rows = await readEveryRowOfListOrFault<{
+    id: string;
+    pool_id: string | null;
+    lice_id: string | null;
+    phase_id: string;
+    scheduled_at: string | null;
+    planned_duration_override_minutes: number | null;
+    status?: string;
+    red_team_id?: string | null;
+    blue_team_id?: string | null;
+    winner_team_id?: string | null;
+    end_reason?: string | null;
+  }>('the read of matches', values, (piece) =>
+    db.from('matches').select(columns).in(column, piece),
   );
-  return pages.flat().map((row) => ({
+  return rows.map((row) => ({
     id: row.id,
     poolId: row.pool_id,
     liceId: row.lice_id,

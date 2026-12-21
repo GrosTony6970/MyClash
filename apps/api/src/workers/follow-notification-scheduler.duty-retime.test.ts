@@ -306,8 +306,9 @@ describe('many duties at once', () => {
     const count = (table: string) => reads.filter((name) => name === table).length;
     // Léa at the Open, Léa elsewhere, Tom: roster rows, Event follows and hub follows, three times.
     expect([count('persons'), count('follows'), count('directory_follows')]).toEqual([3, 3, 3]);
+    // The bouts: one read, and the empty page after it.
     expect([count('matches'), count('notification_preferences'), count('global_persons')]).toEqual([
-      1, 1, 1,
+      2, 1, 1,
     ]);
   });
 });

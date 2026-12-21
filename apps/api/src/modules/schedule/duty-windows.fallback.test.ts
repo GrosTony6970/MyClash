@@ -77,12 +77,14 @@ describe('duty and Pool ends when the sheet cannot be read', () => {
     // One warning: the sheet. The fallback's own reads succeeded.
     expect(log.warn).toHaveBeenCalledTimes(1);
     expect(String(log.warn.mock.calls[0]?.[0])).toContain(EVENT);
-    // The duty's Match read carries the piste; then the piste's own read.
+    // The duty's Match read carries the piste, and its next page is empty; then the piste's own read.
     expect(selectsFor(supabase.from, 'matches')).toEqual([
+      MATCH_COLUMNS,
       MATCH_COLUMNS,
       'id, lice_id, scheduled_at',
     ]);
     expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([
+      ['id', ['x3']],
       ['id', ['x3']],
       ['lice_id', ['lice-1']],
     ]);

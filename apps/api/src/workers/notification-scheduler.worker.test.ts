@@ -425,9 +425,11 @@ describe('notification scheduler jobs', () => {
       expect(selectsFor(from as never, 'referee_assignments')).toEqual([
         'id, person_id, pool_id, match_id, role, matches ( match_number_label, pool_id, swiss_round_id, lice_id, status, phases(config_json,tournaments(weapon)),pools(sort_order),bracket_slots(round),swiss_rounds(round_number) )',
       ]);
-      expect(selectsFor(from as never, 'matches')).toEqual([
-        'id, pool_id, lice_id, phase_id, scheduled_at, planned_duration_override_minutes, status',
-      ]);
+      expect(new Set(selectsFor(from as never, 'matches'))).toEqual(
+        new Set([
+          'id, pool_id, lice_id, phase_id, scheduled_at, planned_duration_override_minutes, status',
+        ]),
+      );
     });
 
     // A skill deleted since has no name: its id is not shown instead.

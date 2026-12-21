@@ -41,6 +41,9 @@ function match(
   };
 }
 
+/** A read is asked again for what follows its last row, until a page comes back empty. */
+const pages = <T>(read: T): T[] => [read, read];
+
 const MATCHES = [
   match('a1', 'pool-a', '2026-06-01T10:05:00+00:00'),
   match('a2', 'pool-a', '2026-06-01T10:00:00+00:00'),
@@ -93,8 +96,8 @@ describe('readDutyStarts', () => {
     const start = await startOf(client, { id: 'd1', matchId: null, poolId: 'pool-a' });
 
     expect(start).toBe('2026-06-01T10:00:00.000Z');
-    expect(selectsFor(supabase.from, 'matches')).toEqual([`${MATCH_COLUMNS}, status`]);
-    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([['pool_id', ['pool-a']]]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual(pages(`${MATCH_COLUMNS}, status`));
+    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual(pages(['pool_id', ['pool-a']]));
   });
 
   it('goes on at the earliest Match that waits, once some have started, and forgets a voided one', async () => {
@@ -123,7 +126,7 @@ describe('readDutyStarts', () => {
     const start = await startOf(client, { id: 'd1', matchId: 'a3', poolId: 'pool-a' });
 
     expect(start).toBe('2026-06-01T14:00:00.000Z');
-    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([['id', ['a3']]]);
+    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual(pages(['id', ['a3']]));
   });
 
   it('has no start when nothing it covers is placed', async () => {
@@ -163,10 +166,22 @@ describe('readDutyStarts', () => {
       'same-bout': '2026-06-01T14:00:00.000Z',
       'other-pool': '2026-06-02T09:00:00.000Z',
     });
-    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([
-      ['id', ['a3']],
-      ['pool_id', ['pool-a', 'pool-b']],
+    const reads = filtersFor(supabase.from, 'matches', 'in');
+    expect(reads).toHaveLength(4);
+    expect(new Set(reads.map((read) => JSON.stringify(read)))).toEqual(
+      new Set(['["id",["a3"]]', '["pool_id",["pool-a","pool-b"]]']),
+    );
+  });
+
+  it('reads the bouts past the first 1000 the database answers', async () => {
+    // Two bouts to a page here. Pool B's one bout sorts last: read as one page, it had no start.
+    const matches = { rows: MATCHES, maxRows: 2 };
+    const starts = await readDutyStarts(db({ matches }).client, [
+      { id: 'pool', matchId: null, poolId: 'pool-a' },
+      { id: 'other-pool', matchId: null, poolId: 'pool-b' },
     ]);
+    expect(starts.get('pool')?.next).toBe('2026-06-01T10:00:00.000Z');
+    expect(starts.get('other-pool')?.next).toBe('2026-06-02T09:00:00.000Z');
   });
 });
 
@@ -216,7 +231,7 @@ describe('resolveDutyWindows', () => {
       startsAt: '2026-06-01T10:00:00.000Z',
       endsAt: '2026-06-01T14:05:00.000Z',
     });
-    expect(selectsFor(supabase.from, 'matches')).toEqual([MATCH_COLUMNS]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual(pages(MATCH_COLUMNS));
   });
 
   it('gives each of several Pool duties, read together, its own Pool only', async () => {
@@ -373,8 +388,8 @@ describe('resolvePoolBouts', () => {
   const x1 = live(match('x1', 'pool-x', '2026-06-01T10:30:00+00:00'));
   const x2 = live(match('x2', 'pool-x', '2026-06-01T10:00:00+00:00'));
   const x3 = live(match('x3', 'pool-x', '2026-06-01T11:10:00+00:00'));
-  const xVoid = { ...match('x-void', 'pool-x', '2026-06-01T12:00:00+00:00'), status: 'voided' };
-  const xUnplaced = live(match('x-unplaced', 'pool-x', null));
+  const xVoid = { ...match('x4-void', 'pool-x', '2026-06-01T12:00:00+00:00'), status: 'voided' };
+  const xUnplaced = live(match('x9-unplaced', 'pool-x', null));
   const y1 = live(match('y1', 'pool-y', '2026-06-01T15:00:00+00:00'));
   const decoy = live(match('decoy', 'pool-decoy', '2026-06-01T08:00:00+00:00'));
   const POOLS = [x1, x2, x3, xVoid, xUnplaced, y1, decoy];
@@ -394,8 +409,10 @@ describe('resolvePoolBouts', () => {
       windowOf(y1, at('2026-06-01T15:05:00Z')),
     ]);
     // The duties' columns and `status`: the person page's span skips a voided row.
-    expect(selectsFor(supabase.from, 'matches')).toEqual([BLOCK_COLUMNS]);
-    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([['pool_id', ['pool-x', 'pool-y']]]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual(pages(BLOCK_COLUMNS));
+    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual(
+      pages(['pool_id', ['pool-x', 'pool-y']]),
+    );
   });
 
   it('reads nothing for a fighter in no Pool', async () => {
@@ -418,8 +435,8 @@ describe('resolvePoolBouts', () => {
       ['x1', at('2026-06-01T10:30:00Z'), null],
       ['x2', at('2026-06-01T10:00:00Z'), null],
       ['x3', at('2026-06-01T11:10:00Z'), null],
-      ['x-void', at('2026-06-01T12:00:00Z'), null],
-      ['x-unplaced', null, null],
+      ['x4-void', at('2026-06-01T12:00:00Z'), null],
+      ['x9-unplaced', null, null],
       ['y1', at('2026-06-01T15:00:00Z'), null],
     ]);
     expect(log.warn).toHaveBeenCalledTimes(1);
@@ -453,7 +470,7 @@ describe('resolvePhaseBouts', () => {
     winner_team_id: 'team-paris',
     end_reason: 'points',
   };
-  const fVoid = { ...match('f-void', null, '2026-06-01T18:00:00+00:00'), status: 'voided' };
+  const fVoid = { ...match('f2-void', null, '2026-06-01T18:00:00+00:00'), status: 'voided' };
   const g1 = {
     ...match('g1', null, '2026-06-01T16:00:00+00:00', { phaseId: 'phase-b' }),
     status: 'scheduled',
@@ -470,10 +487,10 @@ describe('resolvePhaseBouts', () => {
       windowOf(fVoid, at('2026-06-01T18:05:00Z')),
       windowOf(g1, at('2026-06-01T16:05:00Z')),
     ]);
-    expect(selectsFor(supabase.from, 'matches')).toEqual([BLOCK_COLUMNS]);
-    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual([
-      ['phase_id', ['phase-a', 'phase-b']],
-    ]);
+    expect(selectsFor(supabase.from, 'matches')).toEqual(pages(BLOCK_COLUMNS));
+    expect(filtersFor(supabase.from, 'matches', 'in')).toEqual(
+      pages(['phase_id', ['phase-a', 'phase-b']]),
+    );
   });
 
   it('throws when the Matches cannot be read: a bracket read as empty would look free (ruling 1138)', async () => {
