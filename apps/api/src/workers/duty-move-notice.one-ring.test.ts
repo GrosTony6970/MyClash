@@ -48,6 +48,20 @@ describe('a referee at work', () => {
     await day.until('13:00');
     expect(day.read).toEqual([['11:20', 'Paul', `Your duty in ${POOL_3} now continues at 11:22.`]]);
   });
+
+  it('Paul, told at 11:20 that his duty continues at 11:22, hears nothing of a 3-minute shift at 11:23 (M1)', async () => {
+    const day = await lockedUntil('11:20');
+    for (const id of ['b1', 'b2']) day.bout(id)['status'] = 'completed';
+    day.bout('b3')['status'] = 'running';
+    await day.move('11:20', from('b4', 7, '11:22'));
+    await day.until('11:21');
+    day.bout('b3')['status'] = 'completed';
+    day.bout('b4')['status'] = 'running';
+    // The ring runs late again: bouts 5 to 10 go 3 minutes later, bout 5 from 11:34 to 11:37.
+    await day.move('11:23', from('b5', 6, '11:37'));
+    await day.until('13:00');
+    expect(day.read).toEqual([['11:20', 'Paul', `Your duty in ${POOL_3} now continues at 11:22.`]]);
+  });
 });
 
 describe('a duty that has not started', () => {

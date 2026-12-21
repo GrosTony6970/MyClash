@@ -109,7 +109,25 @@ export const hasFired = (held: Pick<HeldAlert, 'finishedOn'> | null | undefined)
  * start it told (`startsAt`) and where it found the bouts (`dutyMove.to`).
  */
 export interface HeldMessage extends Pick<HeldAlert, 'finishedOn' | 'returnvalue'> {
-  data?: { startsAt?: string | null; dutyMove?: { to: BoutStarts } };
+  data?: { startsAt?: string | null; dutyMove?: { to: BoutStarts }; messageTold?: MessageTold };
+}
+
+/** What a message that reached its reader told: the start, where the bouts were, and when it went. */
+export interface MessageTold {
+  startsAt: string | null;
+  boutStarts: BoutStarts;
+  at: number;
+}
+
+/**
+ * What the referee's own message told him: the one sent, or, for one queued again since, what the one sent
+ * before it told (`messageTold`, carried by the scheduler): the next small move replaces the job, not what he
+ * heard (review M1).
+ */
+export function toldByMessage(message: HeldMessage | null | undefined): MessageTold | undefined {
+  if (message?.returnvalue !== ALERT_SENT) return message?.data?.messageTold;
+  const { startsAt = null, dutyMove } = message.data ?? {};
+  return { startsAt, boutStarts: dutyMove?.to ?? {}, at: message.finishedOn ?? 0 };
 }
 
 /** What the alert's reader was told, for the rule: its lead, and the referee's own message, his alone. */
@@ -127,13 +145,12 @@ function toldOf(
   { leadMinutes, message }: DutyAlertAt,
 ): HeldAlert['data'] {
   if (held && !hasFired(held)) return undefined;
-  const sent = (job: HeldAlert | HeldMessage | null | undefined) =>
-    job?.returnvalue === ALERT_SENT ? (job.finishedOn ?? 0) : -1;
-  const told = message?.data?.startsAt;
+  const rang = held?.returnvalue === ALERT_SENT ? (held.finishedOn ?? 0) : -1;
+  const told = toldByMessage(message);
   const inItsPlace =
-    told && sent(message) >= Date.parse(told) - leadMinutes * 60_000 && sent(message) > sent(held);
-  if (inItsPlace) return { startsAt: told, boutStarts: message?.data?.dutyMove?.to };
-  return sent(held) >= 0 ? held?.data : undefined;
+    told?.startsAt && told.at >= Date.parse(told.startsAt) - leadMinutes * 60_000 && told.at > rang;
+  if (inItsPlace) return { startsAt: told.startsAt, boutStarts: told.boutStarts };
+  return rang >= 0 ? held?.data : undefined;
 }
 
 export function dutyAlertStep(

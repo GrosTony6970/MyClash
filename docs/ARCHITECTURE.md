@@ -5008,7 +5008,9 @@ fighter, drops it (§11septies.10).
   for the same start: the worker, once that message reached its referee, removes the reminder
   (`inPlaceOfTheReminder`). One due later still rings: told at 11:10 that Pool 5 now starts at 16:00,
   Zoé is called at 15:50. The referee's own alert then reads as told the alert that rang, or a message
-  sent since at or after the alert's minute for the start it told (`toldOf`); the followers', who get
+  sent since at or after the alert's minute for the start it told (`toldOf`). A message queued again
+  after one was sent carries what that one told (`messageTold`): Paul, told at 11:20 that his duty
+  continues at 11:22, hears nothing of a 3-minute shift at 11:23 (review M1). The followers', who get
   no message, read their own record only.
 
 ---

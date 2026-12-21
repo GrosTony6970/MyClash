@@ -34,8 +34,10 @@ import {
   hasFired,
   namedDuties,
   ringOf,
+  toldByMessage,
   type AlertOutcome,
   type DutyRing,
+  type MessageTold,
 } from './duty-alert-rings';
 import { dutyAsItStands, moveDelayMs, moveOf, type DutyMove } from './duty-move-notice';
 import { ringPhones } from './push-delivery';
@@ -181,6 +183,8 @@ export interface ScheduledNotificationJob {
   boutStarts?: BoutStarts;
   /** A moved duty's message: where its bouts were, and where they are (`duty-move-notice.ts`). */
   dutyMove?: DutyMove;
+  /** A moved duty's message queued again: what the one sent before it told (`duty-alert-rings.ts`). */
+  messageTold?: MessageTold;
 }
 
 export interface ReminderInput extends ScheduledNotificationJob {
@@ -848,6 +852,8 @@ export class NotificationSchedulerService {
     );
     const dutyMove = moveOf(ring.boutStarts, held, alert);
     if (!dutyMove) return;
+    // What the one it replaces told stays with the job: the reminder reads it (`toldByMessage`).
+    const messageTold = toldByMessage(held);
     await held?.remove();
     const job: ScheduledNotificationJob = {
       kind: 'referee_duty_moved',
@@ -860,6 +866,7 @@ export class NotificationSchedulerService {
       url: '/notifications',
       preference: 'schedule_changes',
       dutyMove,
+      ...(messageTold ? { messageTold } : {}),
     };
     await this.queue.add(NOTIFICATION_SEND_JOB, job, {
       jobId,
