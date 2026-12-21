@@ -80,7 +80,9 @@ const OUR_CONFLICTS = new Set([
  * its draft's own words: a round drawn since, before the claim or from its owner after it
  * (`round_already_drawn`), and one that moved under the write (`round_changed_meanwhile`); a draw also
  * whose round before is open again, whose later round is drawn, or over a bout that started. None says
- * that nothing was changed: a draw may have prepared the round before it refused.
+ * that nothing was changed: a draw may have prepared the round before it refused. A referee list draft
+ * (`referee-roster-action.ts`) with somebody to take off who cannot leave the list: they have refereed, or
+ * the referees are locked; before the claim only, for after it one person's refusal is in the report.
  */
 const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
@@ -111,6 +113,7 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ],
   ['prepare_pool_round', new Set(['round_already_drawn', 'round_changed_meanwhile'])],
   ['draw_pool_round', new Set(Object.keys(ROUND_REFUSALS))],
+  ['update_referees', new Set(['referee_has_refereed', 'referee_board_locked'])],
 ]);
 
 /**
@@ -201,7 +204,7 @@ async function openEvent(
 export interface ApplyDraftAnswer {
   result: 'Done';
   draft: ReadableDraftAction[];
-  /** A people draft's: who was written, skipped or not saved, by name (ruling 1061.6). */
+  /** A people draft's, or a referee list's: who was written, skipped or not saved, by name (ruling 1061.6). */
   report?: DraftReport;
 }
 
@@ -279,13 +282,17 @@ export async function rejectDraft(
 
 /** How `apply_draft` tells Claude to read the `report` of a draft of a list of people. */
 const REPORT_NEXT =
-  'A draft of people added, registered or taken out answers a `report`: tell the person how many were ' +
+  'A draft of people added, registered or taken out, or of the referee list, answers a `report`: tell ' +
+  'the person how many were ' +
   '(`done`), and by name who was skipped and why, who was not saved, who found no place left ' +
   '(`noPlace`), who will not be recognised at another Event (`unmatchable`: no club, HEMA Ratings ' +
   'id or email), who was added with no Fighter profile (`withoutProfile`: they are on the Event, ' +
   'so never add them again; entering them in an individual Tournament links one), and the new ' +
   'clubs. For people taken out, `notSaved` means not taken out by this draft, and a bout of theirs ' +
-  'may be deleted already: check it in MyClash. Somebody given with a `club` (null: no club) ' +
+  'may be deleted already: check it in MyClash. For the referee list, `done` counts the people put on ' +
+  'it, changed or taken off, `already_as_asked` means that nothing was to change for them, and ' +
+  '`notSaved` that their change was not saved, or only in part: they look at the Referees page. ' +
+  'Somebody given with a `club` (null: no club) ' +
   'shares their name with another person of the Event: say the club.';
 
 export function registerChatApplyTools(

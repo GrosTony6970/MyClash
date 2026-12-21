@@ -80,6 +80,28 @@ export function personWords({ name, club }: ShownPerson, ...more: string[]): str
   return details.length > 0 ? `${name} (${details.join(', ')})` : name;
 }
 
+/**
+ * How the words show somebody of a roster: with their club when another person of it has their name.
+ * Null when they are not on it, or when the words could not show who they are.
+ */
+export function shownOf(roster: readonly EventPerson[], id: string): ShownPerson | null {
+  const person = roster.find((one) => one.id === id);
+  if (!person) return null;
+  const key = keyOf(person);
+  return shownAs(person, roster.filter((one) => keyOf(one) === key).length > 1);
+}
+
+const keyOf = (person: EventPerson): string | null =>
+  sameNameKey({ givenName: person.given_name, familyName: person.family_name });
+
+/** Two of one name that the words cannot tell apart are as bad as a name they cannot show: null. */
+function shownAs(person: EventPerson, nameShared: boolean): ShownPerson | null {
+  const name = shownName(eventPersonName(person));
+  const club = clubShown(person);
+  if (!name || (nameShared && club === undefined)) return null;
+  return { name, ...(nameShared ? { club } : {}) };
+}
+
 /** Who each entry of a list names, in its order (null: nobody it may go on with), and why not. */
 export interface PeopleFound {
   people: ((ShownPerson & { id: string }) | null)[];
@@ -138,31 +160,31 @@ function pick(
     const clubs = clubsOf(wanted);
     return { problem: clubs.length > 1 ? 'several' : 'twins', clubs };
   }
-  const name = shownName(eventPersonName(person!));
-  const itsClub = clubShown(person!);
-  // Two of one name that the words cannot tell apart are as bad as a name they cannot show.
-  if (!name || (nameShared && itsClub === undefined)) return { problem: 'hidden' };
-  return { id: person!.id, name, ...(nameShared ? { club: itsClub } : {}) };
+  const shown = shownAs(person!, nameShared);
+  return shown ? { id: person!.id, ...shown } : { problem: 'hidden' };
 }
 
 /**
  * The people a list names, and every problem it has, grouped. `roster` is the whole Event's, for the
  * names two people share; `among` says who of it may be meant, and `where` that in words ("on FAL
- * 2026", "in Longsword Open").
+ * 2026", "in Longsword Open"). An entry of `asked` that is null is not asked here: it finds nobody, and is
+ * no problem.
  */
 export function peopleByName(
   roster: readonly EventPerson[],
-  asked: readonly AskedPerson[],
+  asked: readonly (AskedPerson | null)[],
   where: string,
   among: (person: EventPerson) => boolean = () => true,
 ): PeopleFound {
   const byName = new Map<string | null, EventPerson[]>();
   for (const person of roster) {
-    const key = sameNameKey({ givenName: person.given_name, familyName: person.family_name });
+    const key = keyOf(person);
     byName.set(key, [...(byName.get(key) ?? []), person]);
   }
   const said = new Map<PeopleProblemKind, Set<string>>();
-  const people = asked.map(({ name, club }, index) => {
+  const people = asked.map((entry, index) => {
+    if (!entry) return null;
+    const { name, club } = entry;
     const key = sameNameKey({ givenName: name, familyName: null });
     const ofTheName = key === null ? [] : (byName.get(key) ?? []);
     const found = pick(ofTheName.filter(among), clubOrNone(club), ofTheName.length > 1);

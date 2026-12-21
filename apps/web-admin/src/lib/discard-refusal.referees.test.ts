@@ -21,4 +21,15 @@ describe('a referee draft refused at Apply', () => {
       );
     }
   });
+
+  // Claude's draft of the referee list (slice S8): the draft may name several people, so it has its own words.
+  it.each([
+    ['en', 'Somebody this draft takes off has refereed a bout, so they stay on the referee list.'],
+    ['fr', 'Une personne que ce brouillon retire a arbitré un assaut : elle reste dans la liste'],
+  ] as const)('words a referee list draft whose person has refereed (%s)', (locale, words) => {
+    const code = 'referee_has_refereed';
+    const failure = { ok: false, kind: 'http', status: 409, code, detail: 'API', details: null };
+    const t = createTranslator(getMessages(locale));
+    expect(applyFailureMessage(failure as never, t, 'x')).toContain(words);
+  });
 });

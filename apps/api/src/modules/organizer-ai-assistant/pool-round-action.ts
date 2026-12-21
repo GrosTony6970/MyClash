@@ -171,14 +171,18 @@ export const ROUND_SHAPE = {
 type RoundAction = z.infer<z.ZodObject<typeof ROUND_SHAPE>>;
 
 /** What is wrong with a stored action's shape, by field: what it holds there is never quoted. */
-export function shapeFaults(schema: z.ZodType, action: Action): string[] {
+export function shapeFaults(
+  schema: z.ZodType,
+  action: Action,
+  draft = 'A pool round draft',
+): string[] {
   const parsed = schema.safeParse(action);
   if (parsed.success) return [];
   const fields = new Set(parsed.error.issues.map((issue) => issue.path[0]));
   return [...fields].map((field) =>
     field === undefined
-      ? 'A pool round draft holds something MyClash does not know'
-      : `A pool round draft must hold the ${String(field)} MyClash gave it`,
+      ? `${draft} holds something MyClash does not know`
+      : `${draft} must hold the ${String(field)} MyClash gave it`,
   );
 }
 

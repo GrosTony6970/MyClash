@@ -1,5 +1,6 @@
 /**
- * What the Apply of one of Claude's people drafts did, person by person (slice S6, ruling 1061.6).
+ * What the Apply of one of Claude's people drafts did, person by person (slice S6, ruling 1061.6; the
+ * referee list, slice S8).
  * A list of 300 never stops half-way: whoever cannot be written is named here and the rest go on.
  * Claude tells it in the chat, and the draft page shows it after Apply. Names only: never an
  * address, an id, or a database's words. Types only, so no app ships code for them.
@@ -28,7 +29,8 @@ export type ReportedPerson = string | { name: string; club: string | null };
 
 /**
  * Why a person of the list is not written: on the Event already, or given twice in the list. For a
- * list of people to register, how they stand in the Tournament already: the status of their entry.
+ * list of people to register, how they stand in the Tournament already: the status of their entry. For
+ * the referee list: they are on it already, with those roles and days.
  */
 export type DraftSkipReason =
   | 'already_on_roster'
@@ -37,7 +39,8 @@ export type DraftSkipReason =
   | 'checked_in'
   | 'waitlist'
   | 'withdrawn'
-  | 'disqualified';
+  | 'disqualified'
+  | 'already_as_asked';
 
 /** A person a draft or its Apply leaves out, and why. */
 export interface DraftSkip {

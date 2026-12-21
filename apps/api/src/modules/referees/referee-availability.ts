@@ -23,6 +23,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ANY_AVAILABILITY, type RefereeAvailability } from '@myclash/types';
 import { addDays, zonedToUtcIso } from '@myclash/time';
+import { z } from 'zod';
 
 type Db = Pick<SupabaseClient, 'from'>;
 
@@ -47,6 +48,33 @@ function whole<T>(rows: T[] | null, what: string): T[] {
 export type AvailabilityDay = { date: string } & (
   { fromMinute: null; toMinute: null } | { fromMinute: number; toMinute: number }
 );
+
+const minuteOfDay = z.number().int().min(0).max(DAY_MINUTES);
+
+/** One ticked day: a date of the Event, and an optional from–to in minutes into it (ruling 146). */
+const availabilityDaySchema = z
+  .object({
+    date: z.iso.date(),
+    fromMinute: minuteOfDay.optional(),
+    toMinute: minuteOfDay.optional(),
+  })
+  .strict()
+  .refine((d) => (d.fromMinute === undefined) === (d.toMinute === undefined), {
+    message: 'Give both fromMinute and toMinute, or neither.',
+  })
+  .refine(
+    (d) => d.fromMinute === undefined || d.toMinute === undefined || d.fromMinute < d.toMinute,
+    {
+      message: 'fromMinute must be before toMinute.',
+    },
+  );
+
+/** The days a write takes, for the route and for Claude's draft; none = every day. */
+export const availabilityDaysSchema = z
+  .array(availabilityDaySchema)
+  .refine((days) => new Set(days.map((d) => d.date)).size === days.length, {
+    message: 'Each date may appear once.',
+  });
 
 /** A referee's rows as stored. An empty list = no restriction on that axis. */
 export interface DeclaredAvailability {

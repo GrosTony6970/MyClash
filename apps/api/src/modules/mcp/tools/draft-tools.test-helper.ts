@@ -1,7 +1,16 @@
 import { ForbiddenException } from '@nestjs/common';
 import { expect, vi } from 'vitest';
-import { mockSupabase, type SupabaseRow } from '../../../common/testing/supabase-chain';
+import {
+  mockSupabase,
+  type SupabaseRow,
+  type TableSeed,
+} from '../../../common/testing/supabase-chain';
 import { moveKeepsRules } from '../../events/ruleset-move-config';
+import {
+  dutiesOutsideDays,
+  qualifications,
+  resetReferees,
+} from '../../organizer-ai-assistant/referee-drafts.fixtures';
 import { createRulesetRegistry } from '../../rulesets/ruleset-registry';
 import type { McpCaller } from '../mcp-server';
 import { confirmationKey, openConfirmation, sealConfirmation } from './write-confirmation';
@@ -90,6 +99,8 @@ export const world = {
   /** The Events' rosters, and what `find_club_by_name` finds for a name (the people draft, S6). */
   persons: [] as SupabaseRow[],
   clubsFound: {} as Record<string, Array<{ id: string; name: string; confidence: string }>>,
+  /** More tables, or others in place of the ones here: the referees' (S8). */
+  tables: {} as Record<string, TableSeed>,
 };
 
 /** `n` Registrations of Longsword Open, each of `status`. */
@@ -237,7 +248,9 @@ export function resetWorld(): void {
     eventVenues: [],
     persons: [],
     clubsFound: {},
+    tables: {},
   });
+  resetReferees();
   assertOrgRole.mockReset().mockResolvedValue('admin');
   createDraftFromAction.mockReset().mockResolvedValue(savedDraft());
   engineApply.mockReset().mockResolvedValue({ status: 'applied' });
@@ -323,6 +336,7 @@ export function harness(confirmKey: Buffer | null = key) {
         { name: 'Sabre', active: false },
       ],
     },
+    ...world.tables,
   });
   // Called with a `.limit()` after it, which the shared rpc double does not chain.
   supabase.rpc.mockImplementation(((_name: string, args: { search_name: string }) => ({
@@ -340,6 +354,8 @@ export function harness(confirmKey: Buffer | null = key) {
     placement: { placeMatches },
     assignments: { forceDeleteRegistration },
     boutWrites: { checkPrepareRound, checkDrawRound },
+    qualifications,
+    refereeBoard: { dutiesOutsideDays },
     events: eventsDouble,
     confirmKey,
   } as never;

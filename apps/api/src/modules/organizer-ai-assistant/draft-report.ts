@@ -16,7 +16,12 @@ import { shownName, type ShownPerson } from '../persons/person-by-name';
  * The kinds that write a list of people one by one and skip or miss some of them (ruling 1061.6).
  * Their `apply` answers a `DraftReport`; the result of any other kind stays unread.
  */
-const REPORTING_KINDS: ReadonlySet<unknown> = new Set(['add_people', 'register', 'unregister']);
+const REPORTING_KINDS: ReadonlySet<unknown> = new Set([
+  'add_people',
+  'register',
+  'unregister',
+  'update_referees',
+]);
 
 type Action = Record<string, unknown>;
 

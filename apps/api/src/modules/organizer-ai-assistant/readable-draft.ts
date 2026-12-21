@@ -9,6 +9,7 @@ import { readableAddPeople } from './people-add-action';
 import { readableDrawRound } from './pool-round-draw-action';
 import { readablePrepareRound } from './pool-round-prepare-action';
 import { isAction, readNames, type DraftTournament, type Names } from './readable-draft-reads';
+import { readableRoster } from './referee-roster-draft';
 import { readableRegister } from './registrations-add-action';
 import { readableUnregister } from './registrations-remove-action';
 import type { DraftSource } from './tournament-create-action';
@@ -123,6 +124,8 @@ const NAMERS: Record<string, (a: Action, n: Names, source: DraftSource) => Reada
   // Claude's pool round kinds (slice S7): what the owner answered it would do.
   prepare_pool_round: readablePrepareRound,
   draw_pool_round: readableDrawRound,
+  // Claude's referee kinds (slice S8): the names the action stored, never a rating.
+  update_referees: readableRoster,
 };
 
 function nameAction(action: unknown, names: Names, source: DraftSource): ReadableDraftAction {

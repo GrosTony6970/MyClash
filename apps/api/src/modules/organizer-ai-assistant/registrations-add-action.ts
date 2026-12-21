@@ -89,7 +89,10 @@ export async function readTournamentToEnter(
 }
 
 /** How somebody entered in a Tournament stands there: the status of their Registration. */
-export type Standing = Exclude<DraftSkipReason, 'already_on_roster' | 'repeated_in_list'>;
+export type Standing = Exclude<
+  DraftSkipReason,
+  'already_on_roster' | 'repeated_in_list' | 'already_as_asked'
+>;
 
 /** An entry of the Tournament, whatever its status. */
 type TournamentEntry = {

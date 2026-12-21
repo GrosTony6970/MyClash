@@ -57,6 +57,12 @@ export type {
   TournamentSettingsField,
 } from './readable-draft';
 export type { ReadablePoolRound, ReadableRoundPool } from './readable-pool-round';
+export type {
+  ReadableRefereeChange,
+  ReadableRefereeDay,
+  ReadableRefereeOff,
+  ReadableRosterDraft,
+} from './readable-referees';
 export * from './persons';
 export * from './platform-role';
 export * from './referee-availability';

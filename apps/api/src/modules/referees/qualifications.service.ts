@@ -82,6 +82,9 @@ export const REFEREE_ROLES: RefereeRole[] = [
   'arbitre_table',
 ];
 
+/** At most this many active roles for one person in one Event. */
+export const MAX_ROLES = 3;
+
 export interface RefereeQualification {
   id: string;
   eventId: string;
@@ -213,7 +216,7 @@ export class QualificationsService {
       .eq('active', true)
       .eq('person_id', personId);
 
-    if ((count ?? 0) >= 3) {
+    if ((count ?? 0) >= MAX_ROLES) {
       throw new ConflictException(
         'A person can have at most 3 active qualifications (one per role)',
       );

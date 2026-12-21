@@ -11,6 +11,7 @@
  */
 import { vi, type Mock } from 'vitest';
 import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
+import { dutiesOutsideDays, qualifications } from './referee-drafts.fixtures';
 
 /**
  * The ids the service tests name, uuid-shaped: the draft check refuses any other value in an
@@ -142,10 +143,8 @@ export const placement = { placeMatches: vi.fn().mockResolvedValue(undefined) };
 export const refereeBoard = {
   setBoutRole: vi.fn().mockResolvedValue(undefined),
   setPoolRole: vi.fn().mockResolvedValue({ skippedMatchIds: [], startedMatchIds: [] }),
+  dutiesOutsideDays,
 };
-
-/** The owner of the referee list, through which Claude's drafts of it apply (S8). */
-export const qualifications = {};
 
 /** The service on the doubles; `placementOwner` replaces the placement double (the real one). */
 export function service(placementOwner: unknown = placement) {

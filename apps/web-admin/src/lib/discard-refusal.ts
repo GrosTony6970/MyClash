@@ -64,7 +64,9 @@ export function discardFailureMessage(
  * (`referee_board_locked`, in the board's own words). A draft of a later pool round is refused with
  * `round_already_drawn` when the round was drawn since, and `round_changed_meanwhile` when it moved
  * under the write (slice S7); a draw also with `round_not_over` when the round before is open again, and
- * `later_round_drawn`. None says that nothing was changed: a draw may have prepared the round first.
+ * `later_round_drawn`. None says that nothing was changed: a draw may have prepared the round first. A
+ * draft of the referee list that takes off somebody who has refereed is refused with
+ * `referee_has_refereed` (slice S8).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -110,8 +112,8 @@ export function applyFailureMessage(
 }
 
 /**
- * What holds somebody in their Tournament, and why a later pool round is not written, by code. Whole
- * literal keys, for the i18n sweep.
+ * What holds somebody in their Tournament or on the referee list, and why a later pool round is not
+ * written, by code. Whole literal keys, for the i18n sweep.
  */
 const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['registration_has_started_bouts', 'organizer.aiAssistant.removalStartedBouts'],
@@ -119,6 +121,7 @@ const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['referee_board_locked', 'organizer.refereeBoard.boardLocked'],
   ['referee_duty_started', 'organizer.refereeBoard.dutyStarted'],
   ['referee_pool_changed', 'organizer.refereeBoard.poolChanged'],
+  ['referee_has_refereed', 'organizer.aiAssistant.rosterHasRefereed'],
   ['round_already_drawn', 'organizer.aiAssistant.roundAlreadyDrawn'],
   ['round_changed_meanwhile', 'organizer.aiAssistant.roundChangedMeanwhile'],
   ['round_not_over', 'organizer.aiAssistant.roundNotOver'],

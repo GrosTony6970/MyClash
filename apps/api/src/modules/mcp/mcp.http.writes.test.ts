@@ -50,6 +50,7 @@ describe('the MCP tools that write, over HTTP', () => {
       'draft_pool_round_draw',
       'draft_pool_round_prepare',
       'draft_pools',
+      'draft_referee_roster',
       'draft_registrations',
       'draft_tournament',
       'draft_tournament_delete',
@@ -91,6 +92,8 @@ describe('the MCP tools that write, over HTTP', () => {
     // S7: a draft of a later pool round, no Pool until apply_draft.
     expect(annotations('draft_pool_round_prepare')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_pool_round_draw')).toEqual({ ...writes, destructiveHint: false });
+    // S8: a draft of the referees, nobody on the list or on a Pool until apply_draft.
+    expect(annotations('draft_referee_roster')).toEqual({ ...writes, destructiveHint: false });
     // S5: a draft of a Tournament's status, nothing in the Event until apply_draft.
     expect(annotations('draft_tournament_status')).toEqual({ ...writes, destructiveHint: false });
     expect(annotations('draft_tournament_settings')).toEqual({ ...writes, destructiveHint: false });
@@ -137,6 +140,7 @@ describe('the MCP tools that write, over HTTP', () => {
     ['draft_piste_delete', { event: 'fal-2026', piste: 'Piste 2' }],
     ['draft_venue_link', { event: 'fal-2026', venue: 'Gymnase Jean Moulin' }],
     ['draft_people', { event: 'fal-2026', people: [{ givenName: 'Léa', familyName: 'Martin' }] }],
+    ['draft_referee_roster', { event: 'fal-2026', people: [{ name: 'Léa Martin' }] }],
     [
       'draft_registrations',
       { event: 'fal-2026', tournament: 'longsword-open', people: [{ name: 'Léa Martin' }] },

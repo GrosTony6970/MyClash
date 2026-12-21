@@ -2140,6 +2140,11 @@ export const organizer = {
       takenOut: '{count} people taken out of the Tournament.',
       notTakenOut:
         'Not taken out by this draft, but a bout of theirs may be deleted already. Check the Tournament, then ask for them again in a new draft: {names}',
+      refereesNone: 'Nobody was changed on the referee list.',
+      refereesOne: '1 person changed on the referee list.',
+      referees: '{count} people changed on the referee list.',
+      refereesNotSaved:
+        'Not saved, or only in part. Check them on the Referees page, then ask for them again in a new draft: {names}',
       noPlace: 'No place was left for: {names}',
       notSaved: 'Could not be saved, ask for them again in a new draft: {names}',
       withoutProfile: 'Added without a fighter profile: {names}',
@@ -2147,6 +2152,8 @@ export const organizer = {
         'No club, HEMA Ratings number or email address, so nothing links the results of one Event to the next: {names}',
     },
     applyError: 'Could not apply draft.',
+    rosterHasRefereed:
+      'Somebody this draft takes off has refereed a bout, so they stay on the referee list. Nothing was changed. Ask for a new draft without them.',
     applyFoughtBouts:
       'This draft would delete bouts that have started, ended or been forfeited. The assistant never does that. Do it on the Pools page or on the bracket page, where their number is shown.',
     bracketDraftInvalid:
@@ -2356,6 +2363,23 @@ export const organizer = {
       unregisterBoutsOne: '1 bout not yet fought is deleted',
       unregisterBouts: '{count} bouts not yet fought are deleted',
       unregisterWaitlist: 'Nobody moves up from the waiting list into the Tournament',
+      refereeListOne: "Change 1 person on the Event's referee list:",
+      refereeList: "Change {count} people on the Event's referee list:",
+      refereeAdded: '{name} comes onto the referee list',
+      refereeRolesHeld: '{name} has these roles from an earlier time on the list: {roles}',
+      refereeRoles: '{name} gets the roles: {roles}',
+      refereeDays: 'Days of {name}: {before} → {after}',
+      refereeEveryDay: 'every day',
+      refereeDayHours: '{day}, {from} to {to}',
+      refereeOutsideOne:
+        '1 assignment of {name} is outside the new days. It stays until you change it.',
+      refereeOutside:
+        '{count} assignments of {name} are outside the new days. They stay until you change them.',
+      refereeOff: '{name} leaves the referee list',
+      refereeOffDutiesOne: '{name} leaves the referee list, with 1 assignment',
+      refereeOffDuties: '{name} leaves the referee list, with {count} assignments',
+      refereeMarked: 'The MyClash profile of each person added is marked as a referee',
+      refereeAsAsked: 'On the referee list already, as asked: {names}',
       prepareRound: 'Prepare pool round {round} of {tournament}: {entrants}, in {pools}',
       prepareRoundAgain:
         'Prepare pool round {round} of {tournament} again: {entrants}, in {pools} (it has {before} now)',

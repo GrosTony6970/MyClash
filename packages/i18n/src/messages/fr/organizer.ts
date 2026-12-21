@@ -2133,6 +2133,11 @@ export const organizer = {
       takenOut: '{count} personnes désinscrites du tournoi.',
       notTakenOut:
         'Pas de désinscription par ce brouillon, mais un combat à venir est peut-être déjà supprimé. Vérifiez le tournoi, puis redemandez dans un nouveau brouillon : {names}',
+      refereesNone: "Personne n'a été modifié dans la liste des arbitres.",
+      refereesOne: '1 personne modifiée dans la liste des arbitres.',
+      referees: '{count} personnes modifiées dans la liste des arbitres.',
+      refereesNotSaved:
+        'Non enregistré, ou seulement en partie. Vérifiez sur la page Arbitres, puis redemandez dans un nouveau brouillon : {names}',
       noPlace: "Il n'y avait plus de place pour : {names}",
       notSaved: "Échec de l'enregistrement, à redemander dans un nouveau brouillon : {names}",
       withoutProfile: 'Ajout sans profil de combattant : {names}',
@@ -2140,6 +2145,8 @@ export const organizer = {
         "Sans club, numéro HEMA Ratings ni adresse e-mail, donc rien ne relie les résultats d'un événement au suivant : {names}",
     },
     applyError: "Impossible d'appliquer le brouillon.",
+    rosterHasRefereed:
+      "Une personne que ce brouillon retire a arbitré un assaut : elle reste dans la liste des arbitres. Rien n'a été modifié. Demandez un nouveau brouillon sans elle.",
     applyFoughtBouts:
       'Ce brouillon supprimerait des assauts commencés, terminés ou déclarés forfaits. L’assistant ne le fait jamais. Faites-le depuis la page des poules ou celle du tableau, où leur nombre est affiché.',
     bracketDraftInvalid:
@@ -2352,6 +2359,23 @@ export const organizer = {
       unregisterBoutsOne: '1 combat pas encore disputé est supprimé',
       unregisterBouts: '{count} combats pas encore disputés sont supprimés',
       unregisterWaitlist: "Personne ne passe de la liste d'attente au tournoi",
+      refereeListOne: "Modifier 1 personne de la liste des arbitres de l'événement :",
+      refereeList: "Modifier {count} personnes de la liste des arbitres de l'événement :",
+      refereeAdded: '{name} entre dans la liste des arbitres',
+      refereeRolesHeld: '{name} a déjà ces rôles, d’un précédent passage dans la liste : {roles}',
+      refereeRoles: '{name} reçoit les rôles : {roles}',
+      refereeDays: 'Jours de {name} : {before} → {after}',
+      refereeEveryDay: 'tous les jours',
+      refereeDayHours: '{day}, de {from} à {to}',
+      refereeOutsideOne:
+        '1 affectation de {name} est hors des nouveaux jours. Elle reste jusqu’à ce que vous la changiez.',
+      refereeOutside:
+        '{count} affectations de {name} sont hors des nouveaux jours. Elles restent jusqu’à ce que vous les changiez.',
+      refereeOff: '{name} quitte la liste des arbitres',
+      refereeOffDutiesOne: '{name} quitte la liste des arbitres, avec 1 affectation',
+      refereeOffDuties: '{name} quitte la liste des arbitres, avec {count} affectations',
+      refereeMarked: 'Le profil MyClash de chaque personne ajoutée est marqué comme arbitre',
+      refereeAsAsked: 'Déjà dans la liste des arbitres, comme demandé : {names}',
       prepareRound: 'Préparer le tour {round} de {tournament} : {entrants}, en {pools}',
       prepareRoundAgain:
         "Préparer à nouveau le tour {round} de {tournament} : {entrants}, en {pools} (aujourd'hui : {before})",

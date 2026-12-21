@@ -12,6 +12,7 @@ import {
   peopleByName,
   personWords,
   readEventPeople,
+  shownOf,
   type AskedPerson,
   type EventPerson,
 } from './person-by-name';
@@ -96,6 +97,19 @@ describe('a person by name', () => {
   it('says the kind of each problem, for its caller’s advice', () => {
     const { problems } = find([{ name: 'Nobody' }, { name: 'Jean Martin' }], TWO);
     expect(problems.map(({ kind }) => kind)).toEqual(['missing', 'several']);
+  });
+
+  it('an entry left out finds nobody and is no problem; the others keep their place in the list', () => {
+    const { people, problems } = peopleByName(ROSTER, [null, { name: 'lea@example.com' }], 'on it');
+    expect(people).toEqual([null, null]);
+    expect(problems.map(({ words }) => words)).toEqual(['Not on it: person 2 of the list.']);
+  });
+
+  it('shows somebody by their id as the list shows them: with their club when they share a name', () => {
+    expect(shownOf(ROSTER, 'lea')).toEqual({ name: 'Léa Roux' });
+    expect(shownOf(TWO, 'jean')).toEqual({ name: 'Jean Martin', club: 'Salle Test' });
+    expect(shownOf(ROSTER, 'nobody')).toBeNull();
+    expect(shownOf([person('x', 'Tom', 'tom@example.com')], 'x')).toBeNull();
   });
 
   it('cannot tell two of one name in one club apart: that is done in MyClash', () => {

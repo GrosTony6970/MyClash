@@ -21,7 +21,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { isOver } from '../../../common/live-status';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { appName } from './connector-app-name';
-import type { McpRefusal } from './mcp-answer';
+import { isRefusal, type McpRefusal } from './mcp-answer';
 import { noEventRefusal, readableEventBySlug, type McpEvent } from './readable-event';
 import { maintenanceRefusal } from './referee-write-gate';
 import { sealConfirmation } from './write-confirmation';
@@ -98,6 +98,26 @@ async function eventOrganisation(deps: McpToolDeps, eventId: string): Promise<st
   return orgId;
 }
 
+/**
+ * The Event's organisation, when the caller is an admin of it; else the refusal, `doing` in its words.
+ * The bar of every draft, and of the referee list they are made from.
+ */
+export async function adminOrganisation(
+  event: McpEvent,
+  caller: McpCaller,
+  deps: McpToolDeps,
+  doing = 'make drafts at',
+): Promise<{ orgId: string } | McpRefusal> {
+  const orgId = await eventOrganisation(deps, event.id);
+  try {
+    await deps.orgs.assertOrgRole(orgId, caller.userId, 'admin');
+  } catch (refused) {
+    if (!(refused instanceof ForbiddenException)) throw refused;
+    return { refusal: `Only the organisation's admins can ${doing} ${event.name}.` };
+  }
+  return { orgId };
+}
+
 /** Maintenance, the Event, the admin bar and an Event that is over, in that order. */
 export async function draftGate(
   eventSlug: string,
@@ -108,17 +128,12 @@ export async function draftGate(
   if (maintenance) return maintenance;
   const event = await readableEventBySlug(eventSlug, caller, deps);
   if (!event) return noEventRefusal(eventSlug);
-  const orgId = await eventOrganisation(deps, event.id);
-  try {
-    await deps.orgs.assertOrgRole(orgId, caller.userId, 'admin');
-  } catch (refused) {
-    if (!(refused instanceof ForbiddenException)) throw refused;
-    return { refusal: `Only the organisation's admins can make drafts at ${event.name}.` };
-  }
+  const admin = await adminOrganisation(event, caller, deps);
+  if (isRefusal(admin)) return admin;
   if (isOver(event.status)) {
     return { refusal: `${event.name} is over: nothing there can change now.` };
   }
-  return { event, orgId };
+  return { event, orgId: admin.orgId };
 }
 
 /**

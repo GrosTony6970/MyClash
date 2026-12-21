@@ -7,6 +7,7 @@
 import type { DraftSkipReason } from './draft-report';
 import type { FormatCardId } from './format-cards';
 import type { ReadablePoolRound } from './readable-pool-round';
+import type { ReadableRosterDraft } from './readable-referees';
 import type { FormatEnding, FormatStart, PoolRound } from './tournament-format';
 
 /**
@@ -308,6 +309,7 @@ export type ReadableDraftAction =
       /** Some bouts stood before the draw, and may have a time: a name in one may move a referee. */
       mayMoveReferees: boolean;
     } & ReadablePoolRound)
+  | ReadableRosterDraft
   | { kind: 'unsupported' };
 
 /**

@@ -37,6 +37,7 @@ import { priorAssignmentsFromRows } from './prior-assignments';
 import {
   availabilityOf,
   loadDeclaredAvailability,
+  type AvailabilityDay,
   type DeclaredAvailability,
 } from './referee-availability';
 import { resolveMatchLengths } from '../schedule/match-lengths';
@@ -74,6 +75,7 @@ import {
   everyBoutStarted,
   holdsWholeUnit,
   isOnVoidedBout,
+  progressOf,
   type CrewBouts,
 } from './crew-bouts';
 import { assertRefereeBoardUnlocked, refereeBoardLocked } from './referee-lock';
@@ -724,6 +726,36 @@ export class AssignmentBoardService {
         context.pools.flatMap((unit) => [...standingByRow(unit, dutiesOn(context, unit))]),
       ),
     };
+  }
+
+  /**
+   * How many duties of each person would be outside the days given, were they declared now: what a change
+   * of somebody's days leaves for the organiser to look at, asked before it is written. As the board
+   * counts them, one per person, unit and role; a duty whose every bout is over is left out. `days`: by
+   * `global_persons.id`, none = every day. The Tournaments they ticked are not asked.
+   */
+  async dutiesOutsideDays(
+    eventId: string,
+    days: ReadonlyMap<string, AvailabilityDay[]>,
+  ): Promise<Map<string, number>> {
+    const context = await this.loadContext(eventId);
+    const declared = new Map([...days].map(([id, own]) => [id, { tournamentIds: [], days: own }]));
+    const duties = this.existingDuties(context).filter(
+      (duty) => days.has(duty.personId) && progressOf(boutsOfDuty(duty)) !== 'over',
+    );
+    const verdicts = checkAssignments(
+      duties,
+      context.commitments,
+      availabilityOf(declared, context.eventTimezone),
+      switchesOf(context.ruleSettings),
+    );
+    const outside = new Map<string, Set<string>>();
+    for (const { id, personId, unit, target } of duties) {
+      if (!verdicts.get(id)!.reasons.some(({ code }) => code === 'outside_availability')) continue;
+      const own = outside.get(personId) ?? new Set<string>();
+      outside.set(personId, own.add(`${unit.id}:${target.role}`));
+    }
+    return new Map([...outside].map(([personId, own]) => [personId, own.size]));
   }
 
   /**
@@ -2467,6 +2499,10 @@ const writesSomething = ({ rows, replacedRowIds }: AutoAssignChanges): boolean =
 
 /** What `loadContext` hands every board read: loaded once per request. */
 type BoardContext = Awaited<ReturnType<AssignmentBoardService['loadContext']>>;
+
+/** The bouts a duty stands on. */
+const boutsOfDuty = ({ unit, target }: BoardDuty): AssignmentBoardPool['matches'] =>
+  unit.matches.filter((bout) => target.matchIds.includes(bout.id));
 
 /** The bouts `personId` fights in the Event, hers or her team's. */
 const fightsOf = (context: BoardContext, personId: string): ReadonlySet<string> =>

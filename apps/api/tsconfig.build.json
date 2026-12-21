@@ -100,6 +100,9 @@
     // The world of Claude's row drafts (pistes, venues, Tournaments), split out of its piste test
     // when it neared the 400-line cap. It imports vitest.
     "src/modules/organizer-ai-assistant/organizer-ai-assistant.row-drafts.fixtures.ts",
+    // The referees of an Event as Claude's referee drafts find them, shared by the tests of the engine
+    // and of the tools (slice S8). It imports vitest.
+    "src/modules/organizer-ai-assistant/referee-drafts.fixtures.ts",
     // The Live board's seeded tables, split out when its service test reached
     // the 400-line cap. It imports vitest.
     "src/modules/staff/staff.service.live-board.harness.ts",

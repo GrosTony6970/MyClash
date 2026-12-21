@@ -42,7 +42,7 @@ const line = (key: string, people: readonly ReadablePerson[], t: Translator) =>
 
 /**
  * Each reason's words, in the order they are said: the two of people to add, then how somebody to
- * register stands in the Tournament already. Whole literal keys (the i18n sweep reads them as text).
+ * register stands in the Tournament already, then a referee who is already as asked. Whole literal keys (the i18n sweep reads them as text).
  */
 const SKIP_WORDS: Readonly<Record<DraftSkipReason, string>> = {
   already_on_roster: 'organizer.aiAssistant.readable.peopleOnEvent',
@@ -52,6 +52,7 @@ const SKIP_WORDS: Readonly<Record<DraftSkipReason, string>> = {
   waitlist: 'organizer.aiAssistant.readable.skippedWaitlist',
   withdrawn: 'organizer.aiAssistant.readable.skippedWithdrawn',
   disqualified: 'organizer.aiAssistant.readable.skippedDisqualified',
+  already_as_asked: 'organizer.aiAssistant.readable.refereeAsAsked',
 };
 
 /** Who is left out, by reason: the draft's words and its report's are the same. */
@@ -281,9 +282,19 @@ const TAKEN_OUT = {
   many: 'organizer.aiAssistant.peopleReport.takenOut',
   notSaved: 'organizer.aiAssistant.peopleReport.notTakenOut',
 };
+const REFEREES = {
+  none: 'organizer.aiAssistant.peopleReport.refereesNone',
+  one: 'organizer.aiAssistant.peopleReport.refereesOne',
+  many: 'organizer.aiAssistant.peopleReport.referees',
+  notSaved: 'organizer.aiAssistant.peopleReport.refereesNotSaved',
+};
+const REPORT_WORDS: Partial<Record<DraftType, typeof ADDED>> = {
+  registrations_add: REGISTERED,
+  registrations_remove: TAKEN_OUT,
+  referee_roster: REFEREES,
+};
 /** The words of a draft's type; a draft of people added when the page gives none. */
-const reportWords = (type?: DraftType) =>
-  type === 'registrations_add' ? REGISTERED : type === 'registrations_remove' ? TAKEN_OUT : ADDED;
+const reportWords = (type?: DraftType) => (type && REPORT_WORDS[type]) ?? ADDED;
 
 /**
  * What the Apply of a people draft did (ruling 1061.6), beside "Draft applied.": a list never stops
