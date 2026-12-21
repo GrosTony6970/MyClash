@@ -9,7 +9,8 @@
  * against a model of who holds the role on each bout. Beside it, here: what goes with a holder spread
  * over the bouts (his status, the reasons confirmed over, never automatic), a referee hurt after two
  * bouts, a locked Event, a bout started since, a web role, the worker's swap (0312) over rows written
- * here. The races are `referee-role-write-race.mjs`'s.
+ * here. The races are `referee-role-write-race.mjs`'s. What auto-assign writes (0338) runs on the same
+ * Pool: `referee-auto-assign-probe.mjs`.
  */
 import { rolledBack, rolledBackCase } from './lineup-write-kit.mjs';
 import {
@@ -39,6 +40,7 @@ import {
   ZOE,
 } from './referee-role-write-table.mjs';
 import { refereeRoleWriteRaces } from './referee-role-write-race.mjs';
+import { autoAssignWriteCases } from './referee-auto-assign-probe.mjs';
 
 // The seed's individual Tournament: its Pool phase, its copy of the rules.
 const PHASE = 'ca5c0000-0000-4000-8000-0000000000b1';
@@ -371,6 +373,7 @@ export async function refereeRoleWriteCases(conns) {
     await closedCases(conns);
     await workerCases(conns);
     await refereeRoleWriteRaces(conns);
+    await autoAssignWriteCases(conns);
   } finally {
     const people = Object.keys(PEOPLE);
     await conns.watch`DELETE FROM referee_assignments WHERE person_id = ANY (${people}::uuid[])`;
