@@ -238,18 +238,20 @@ export class QualificationsService {
   // ── Soft delete ───────────────────────────────────────────────────────────────
 
   async deactivate(qualificationId: string): Promise<void> {
-    const { data } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('referee_qualifications')
       .select('id')
       .eq('id', qualificationId)
       .maybeSingle();
 
+    if (error) throw databaseFailed('the read of referee_qualifications', error);
     if (!data) throw new NotFoundException(`Qualification ${qualificationId} not found`);
 
-    await this.supabase.service
+    const { error: writeError } = await this.supabase.service
       .from('referee_qualifications')
       .update({ active: false, updated_at: new Date().toISOString() })
       .eq('id', qualificationId);
+    if (writeError) throw databaseFailed('the write of referee_qualifications', writeError);
   }
 
   // ── Skills catalog ────────────────────────────────────────────────────────────

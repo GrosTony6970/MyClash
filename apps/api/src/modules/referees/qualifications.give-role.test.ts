@@ -1,7 +1,8 @@
 /**
  * A role given to a referee (`upsert`), and given back once it was taken away: the row stays, inactive,
  * and the database holds one row per person, Event and role (`referee_quals_person_event_role_idx`,
- * 0063; proved on a real Postgres by the cascade probe, `referee-off-list-probe.mjs`).
+ * 0063; proved on a real Postgres by the cascade probe, `referee-off-list-probe.mjs`). And taken away
+ * (`deactivate`).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { failCall, lostOf } from '../../common/testing/failing-call';
@@ -77,6 +78,31 @@ describe('a role given to a referee', () => {
     failCall(uncounted.db.from, { table: TABLE, verb: 'select', columns: 'id' });
     await expect(uncounted.give()).rejects.toThrow(lostOf('the count of referee_qualifications'));
     expect([...lost.db.writes, ...uncounted.db.writes]).toEqual([]);
+  });
+});
+
+describe('a role taken away', () => {
+  it('leaves the row, inactive: that row and no other', async () => {
+    const { db, service } = world([held('director'), held('table')]);
+    await service.deactivate('q-director');
+    const writes = writesTo(db, TABLE);
+    expect(writes.map(({ op, row }) => [op, row])).toEqual([
+      ['update', { active: false, updated_at: expect.any(String) }],
+    ]);
+    expect(writes[0]!.filters).toEqual([{ method: 'eq', args: ['id', 'q-director'] }]);
+  });
+
+  it('is never said when the read or the write failed', async () => {
+    const lost = world([held('director')]);
+    failCall(lost.db.from, { table: TABLE, verb: 'select', columns: 'id' });
+    await expect(lost.service.deactivate('q-director')).rejects.toThrow(
+      lostOf('the read of referee_qualifications'),
+    );
+    const unwritten = world([held('director')]);
+    failCall(unwritten.db.from, { table: TABLE, verb: 'update' });
+    await expect(unwritten.service.deactivate('q-director')).rejects.toThrow(
+      lostOf('the write of referee_qualifications'),
+    );
   });
 });
 
