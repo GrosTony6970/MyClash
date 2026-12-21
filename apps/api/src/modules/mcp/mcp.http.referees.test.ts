@@ -108,7 +108,7 @@ describe('draft_auto_assign_referees over HTTP', () => {
       '`keptByHand`',
       '`startedUnits`',
       'never cut it in silence',
-      'a plan of more than 500 places',
+      'a draft of more than 500 places, counting each place that changes or stays empty',
       'writes this plan whole, or nothing',
       'A new draft of the same kind replaces this one.',
     ]) {

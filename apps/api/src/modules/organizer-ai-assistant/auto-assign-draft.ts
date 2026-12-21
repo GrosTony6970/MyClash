@@ -15,7 +15,10 @@ import { shapeFaults } from './pool-round-action';
 
 type Action = Record<string, unknown>;
 
-/** At most this many places in the plan of one draft: more are filled on the Referees page. */
+/**
+ * At most this many places in one draft, counted as it holds them (each that changes or stays empty), at the
+ * tool and at Apply alike: more are filled on the Referees page.
+ */
 export const MAX_PLACES_PER_PLAN = 500;
 
 const english = createTranslator(messages.en);

@@ -9934,7 +9934,9 @@ to `1.18.0`.
 - **Auto-assign.** The words list, by start, each Pool, Swiss round and bracket bout where somebody comes or
   goes or a place stays empty, with the reasons in words; they count the units that stay as they are, the
   duties made by hand and the units that have started. The words and the plan's key come from one read, and
-  the write takes the key (§11quater.2). Refused: a plan that changes nobody, and one of more than 500 places.
+  the write takes the key (§11quater.2). Refused: a plan that changes nobody, and a draft of more than 500
+  places, counting the places it holds (each that changes or stays empty), at the tool and at Apply alike
+  (controller ruling K6): an Event of 540 places where auto-assign changes two makes a draft.
 - **The lock.** The words say how many duties of how many referees are locked, who gets a message, who does
   not and why (no account; a Tournament that is not public; nothing still to come), and how many places still
   have nobody. Over an Impossible duty the tool refuses and lists each one in the checker's words. Only when

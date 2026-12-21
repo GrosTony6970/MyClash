@@ -90,18 +90,19 @@ export async function autoAssignAction({
   const { plan, planKey, changes, locked } = await owners.refereeBoard.checkAutoAssign(eventId);
   if (locked) return { refusal: LOCKED };
   if (!changes) return { refusal: { message: nothingToDo(plan.units) } };
-  const places = plan.units.reduce((sum, unit) => sum + unit.places.length, 0);
-  if (places > MAX_PLACES_PER_PLAN) {
-    return {
-      refusal: {
-        message: `This plan has ${places} places, and one draft holds at most ${MAX_PLACES_PER_PLAN}. Fill them on the Referees page of MyClash.`,
-      },
-    };
-  }
   const said = plan.units
     .map((unit) => ({ ...unit, places: placesSaid(unit) }))
     .filter((unit) => unit.places.length > 0)
     .sort(byStart);
+  // The places the draft holds, as Apply's check counts them (`autoAssignFaults`, controller ruling K6).
+  const places = said.reduce((sum, unit) => sum + unit.places.length, 0);
+  if (places > MAX_PLACES_PER_PLAN) {
+    return {
+      refusal: {
+        message: `This plan changes or leaves empty ${places} places, and one draft holds at most ${MAX_PLACES_PER_PLAN}. Fill them on the Referees page of MyClash.`,
+      },
+    };
+  }
   const boutIds = said.flatMap((unit) =>
     unit.places.flatMap(({ takes }) => takes.flatMap(({ bouts }) => bouts ?? [])),
   );

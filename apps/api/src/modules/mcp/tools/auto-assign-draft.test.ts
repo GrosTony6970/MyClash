@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { queriedTables } from '../../../common/testing/supabase-chain';
+import { autoAssignFaults } from '../../organizer-ai-assistant/auto-assign-draft';
 import {
   autoAssignAction,
   checkOf,
@@ -125,19 +126,34 @@ describe('draft_auto_assign_referees', () => {
       'Nothing to do: no Pool, Swiss round or bracket bout waits for referees at this Event.',
     ],
     [
-      'a plan of 501 places',
-      { plan: { ...planOf([]), units: Array(501).fill(planOf([]).units[2]) } },
-      'This plan has 501 places, and one draft holds at most 500. Fill them on the Referees page of MyClash.',
+      'a draft of 501 places in 500 units: Pool 3 says two, and 499 finals one each',
+      {
+        plan: {
+          ...planOf([]),
+          units: [planOf([]).units[1], ...Array(499).fill(planOf([]).units[0])],
+        },
+      },
+      'This plan changes or leaves empty 501 places, and one draft holds at most 500. Fill them on the Referees page of MyClash.',
     ],
   ])('refuses %s', async (_what, over, words) => {
     checkAutoAssign.mockResolvedValue(checkOf([M04, M05], over));
     expect(await refused()).toBe(words);
   });
 
-  it('takes a plan of 500 places', async () => {
-    const [, pool3, pool4] = planOf([]).units;
-    const units = [pool3!, ...(Array(497).fill(pool4) as (typeof pool4)[])];
+  it('takes a draft of 500 places: Pool 3 says two, and 498 finals one each', async () => {
+    const [final, pool3] = planOf([]).units;
+    const units = [pool3!, ...(Array(498).fill(final) as (typeof final)[])];
     checkAutoAssign.mockResolvedValue(checkOf([], { plan: { ...planOf([]), units } }));
     expect(await run().result).not.toHaveProperty('refusal');
+  });
+
+  it('counts the places the draft holds, as Apply does: 540 places, two of them said (K6)', async () => {
+    const [, pool3, pool4] = planOf([]).units;
+    const units = [pool3!, ...(Array(537).fill(pool4) as (typeof pool4)[])];
+    checkAutoAssign.mockResolvedValue(checkOf([], { plan: { ...planOf([]), units } }));
+    createDraftFromAction.mockResolvedValue(savedDraft({ draftType: 'referee_auto_assign' }));
+    expect(await run().result).not.toHaveProperty('refusal');
+    const [[, , [action]]] = createDraftFromAction.mock.calls as [[string, string, [object]]];
+    expect(autoAssignFaults(action as Record<string, unknown>)).toEqual([]);
   });
 });

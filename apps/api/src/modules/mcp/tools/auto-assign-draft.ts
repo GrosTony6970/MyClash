@@ -60,8 +60,10 @@ export function registerAutoAssignDraft(
         'how many places change and how many stay empty, name what you left out by Tournament, and offer ' +
         'to say any of it; the draft history of the Event in MyClash shows it whole too. Somebody given ' +
         'with a `club` (null: no club) shares their name with another person: say the club. Refused: ' +
-        'nothing would change; the referees are locked; a plan of more than ' +
-        `${MAX_PLACES_PER_PLAN} places: that is done on the Referees page. The yes writes this plan whole, or ` +
+        'nothing would change; the referees are locked; a draft of more than ' +
+        `${MAX_PLACES_PER_PLAN} places, counting each place that changes or stays empty (the places the ` +
+        'draft holds, as the yes counts them; the places that stay as they are do not count): that is ' +
+        'done on the Referees page. The yes writes this plan whole, or ' +
         'nothing when a referee, a bout or a start moved since: then ask for it again.' +
         DRAFT_NEXT,
       inputSchema: { event: slug },
