@@ -64,14 +64,22 @@ export interface AssignmentBoardRoleSlot {
   holders: PlaceHolder[];
   boutsHeld: number;
   missingReasons: string[];
-  /** Sorted by the one checker's verdict (ADR-016). */
-  candidates: {
-    recommended: PickerCandidate[];
-    /** Discouraged: may be assigned after confirming. */
-    warning: Array<PickerCandidate & { reasons: PickerReason[] }>;
-    /** Impossible, or holding no skill this slot allows. */
-    blocked: Array<PickerCandidate & { reasons: PickerReason[] }>;
-  };
+  /** For the whole unit. */
+  candidates: PickerGroups;
+  /**
+   * Set when somebody holds the place on some of the bouts that wait and nobody on others: the
+   * window asks which bouts (ruling 1072). Its candidates are judged on the empty ones alone.
+   */
+  emptyBouts?: { count: number; candidates: PickerGroups };
+}
+
+/** Sorted by the one checker's verdict (ADR-016). */
+export interface PickerGroups {
+  recommended: PickerCandidate[];
+  /** Discouraged: may be assigned after confirming. */
+  warning: Array<PickerCandidate & { reasons: PickerReason[] }>;
+  /** Impossible, or holding no skill this slot allows. */
+  blocked: Array<PickerCandidate & { reasons: PickerReason[] }>;
 }
 
 export interface AssignmentBoardPool {

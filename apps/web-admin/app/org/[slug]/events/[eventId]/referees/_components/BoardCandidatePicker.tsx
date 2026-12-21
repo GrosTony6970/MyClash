@@ -20,7 +20,7 @@ import type {
 } from './useAssignmentBoard';
 
 export interface PickerTarget {
-  pool: Pick<AssignmentBoardPool, 'id' | 'name' | 'tournamentName' | 'roleSlots'>;
+  pool: Pick<AssignmentBoardPool, 'id' | 'kind' | 'name' | 'tournamentName' | 'roleSlots'>;
   slot: AssignmentBoardRoleSlot;
 }
 
@@ -46,7 +46,7 @@ export function BoardCandidatePicker({
   // A second click lands before the render that turns the buttons off.
   const out = useRef(false);
 
-  async function assign(candidate: PickerCandidate, confirm: boolean) {
+  async function assign(candidate: PickerCandidate, confirm: boolean, onlyEmptyBouts: boolean) {
     if (out.current) return;
     out.current = true;
     setSending(true);
@@ -60,7 +60,9 @@ export function BoardCandidatePicker({
         role,
         personId: candidate.personId,
         confirm,
-        replaces: replacesOf(pool, slot, role),
+        ...(onlyEmptyBouts
+          ? { replaces: undefined, onlyEmptyBouts }
+          : { replaces: replacesOf(pool, slot, role) }),
       });
       if (answer.assigned) onClose();
       else setRefusal(answer.refusal);
@@ -77,7 +79,7 @@ export function BoardCandidatePicker({
       skillNameById={skillNameById}
       refusal={refusal}
       busy={busy || sending}
-      onAssign={(candidate, confirm) => void assign(candidate, confirm)}
+      onAssign={(...picked) => void assign(...picked)}
       onCancel={onClose}
     />
   );

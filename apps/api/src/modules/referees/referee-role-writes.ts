@@ -30,6 +30,11 @@ export interface RefereeRoleWrite {
   replaces: readonly string[] | null;
   /** The other roles of the place, which the people of `replaces` leave too on these bouts. */
   otherRoles?: readonly string[];
+  /**
+   * Every duty read on the unit: one on the bouts written that is not among them, in `role` or
+   * `otherRoles`, came since and refuses the write. Null: whoever came is written over or beside.
+   */
+  seenRowIds?: readonly string[] | null;
   /** The Discouraged reasons confirmed over. */
   stored: readonly StoredRefereeReason[];
 }
@@ -71,7 +76,7 @@ export async function writeRefereeRole(
     p_waiting_only: write.waitingOnly,
     p_person_id: write.personId,
     p_replaced_person_ids: write.replaces,
-    p_seen_row_ids: null,
+    p_seen_row_ids: write.seenRowIds ?? null,
     p_conflicts: write.stored,
   });
   if (error) throw databaseFailed('the call of write_referee_role', error);

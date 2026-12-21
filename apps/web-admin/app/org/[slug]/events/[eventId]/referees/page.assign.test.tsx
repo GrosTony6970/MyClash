@@ -58,7 +58,10 @@ const POOL = {
   boutCount: 3,
   roleSlots: [
     place(1, [{ personId: 'gp-anna', displayName: 'Anna Roux' }]),
-    place(2, [{ personId: 'gp-leo', displayName: 'Léo Blanc' }]),
+    {
+      ...place(2, [{ personId: 'gp-leo', displayName: 'Léo Blanc' }]),
+      emptyBouts: { count: 1, candidates: { recommended: [candidate], warning: [], blocked: [] } },
+    },
   ],
 };
 const BOARD = {
@@ -114,6 +117,12 @@ const buttons = (name: string) =>
 async function press(name: string, at = 0) {
   await act(async () => buttons(name)[at]!.click());
 }
+async function choose(label: string) {
+  const option = [...document.body.querySelectorAll('label')].find((l) =>
+    l.textContent?.startsWith(label),
+  );
+  await act(async () => option!.querySelector('input')!.click());
+}
 const sent = () =>
   apiRequest.mock.calls.find(
     ([, path, init]) =>
@@ -124,6 +133,7 @@ const sent = () =>
 it('one of two assessors: the place and whom she replaces reach the server', async () => {
   // The second place, Léo's: held on two of the three bouts, so it may be assigned again.
   await press('Assign', 1);
+  await choose('The whole Pool');
   await press('Pick');
   expect(sent().body).toEqual({
     poolId: 'pool-3',
@@ -131,5 +141,18 @@ it('one of two assessors: the place and whom she replaces reach the server', asy
     role: 'assessor',
     personId: 'gp-zoe',
     replaces: ['gp-leo'],
+  });
+});
+
+it('only the empty bout: the choice reaches the server, and nobody is replaced', async () => {
+  await press('Assign', 1);
+  await choose('The empty bout');
+  await press('Pick');
+  expect(sent().body).toEqual({
+    poolId: 'pool-3',
+    slotIndex: 2,
+    role: 'assessor',
+    personId: 'gp-zoe',
+    onlyEmptyBouts: true,
   });
 });

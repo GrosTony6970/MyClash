@@ -74,17 +74,21 @@ import { assertRefereeBoardUnlocked, refereeBoardLocked } from './referee-lock';
 import {
   refereeDutyStarted,
   refereeNoBout,
+  refereePoolChanged,
   takeOffReferees,
   writeRefereeRole,
   type TakenOff,
 } from './referee-role-writes';
 import {
   boutsOfUnit,
+  boutsToFill,
   crewByBout,
+  emptyBoutsOf,
   otherRolesHeld,
   placesOf,
   rowsOfPlace,
   type BoutCrew,
+  type PlaceHolder,
 } from './unit-places';
 import { qualifiedCandidate, refuseUnlessFine } from './write-verdict';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -272,14 +276,23 @@ export interface AssignmentBoardPool {
     /** How many of the unit's bouts somebody holds: fewer than `boutCount` is an incomplete place. */
     boutsHeld: number;
     missingReasons: string[];
-    candidates: {
-      recommended: PickerCandidate[];
-      /** Discouraged (ADR-016): may be assigned after the organiser confirms. */
-      warning: Array<PickerCandidate & { reasons: PickerReason[] }>;
-      /** Impossible, or holding no skill this slot allows. */
-      blocked: Array<PickerCandidate & { reasons: PickerReason[] }>;
-    };
+    candidates: PickerGroups;
+    /**
+     * Set when somebody holds the place on some of the bouts that wait and nobody on others: Assign
+     * asks "the empty bouts" or "the whole" (ruling 1072). The candidates are judged on these bouts
+     * alone, bout by bout; `candidates` above is the whole unit's verdict.
+     */
+    emptyBouts?: { count: number; candidates: PickerGroups };
   }>;
+}
+
+/** The candidates of one place, by the checker's verdict. */
+export interface PickerGroups {
+  recommended: PickerCandidate[];
+  /** Discouraged (ADR-016): may be assigned after the organiser confirms. */
+  warning: Array<PickerCandidate & { reasons: PickerReason[] }>;
+  /** Impossible, or holding no skill this slot allows. */
+  blocked: Array<PickerCandidate & { reasons: PickerReason[] }>;
 }
 
 /**
@@ -442,6 +455,11 @@ export interface ManualAssignmentDto {
    * and nobody for an empty list (the second of two assessors).
    */
   replaces?: string[];
+  /**
+   * Only the bouts nobody holds in the place at `slotIndex`, and nobody is replaced (ruling 1072).
+   * The server finds the bouts itself: a caller never lists them.
+   */
+  onlyEmptyBouts?: boolean;
 }
 
 /** One person on one role of a whole Pool; null clears it. */
@@ -454,6 +472,10 @@ export interface PoolRoleWrite {
   replaces?: readonly string[];
   /** The other roles of the place, which the people of `replaces` leave too (`otherRolesHeld`). */
   otherRoles?: readonly string[];
+  /** These bouts of the unit only: its empty ones, judged bout by bout. Absent: all of them. */
+  only?: ReadonlySet<string>;
+  /** The duties read on the unit: one that came since refuses the write (`p_seen_row_ids`, 0336). */
+  seenRowIds?: readonly string[];
 }
 
 /** The bouts of the Pool a write left as they were (`crew-bouts.ts`). */
@@ -746,12 +768,12 @@ export class AssignmentBoardService {
   private judgeUnit(
     context: BoardContext,
     unit: AssignmentBoardPool,
-    write: { personId: string; role: string },
+    write: { personId: string; role: string; only?: ReadonlySet<string> | undefined },
   ): JudgedVerdict {
     const { personId } = qualifiedCandidate(context.candidates, write.personId, write.role);
-    const { free, own, started } = crewBouts(unit, fightsOf(context, personId));
+    const { free, own, started } = crewBouts(unit, fightsOf(context, personId), write.only);
     return {
-      verdict: this.crewVerdict(context, unit, write.role, personId),
+      verdict: this.crewVerdict(context, unit, write.role, personId, write.only),
       matchIds: free,
       skippedMatchIds: own,
       startedMatchIds: started,
@@ -762,18 +784,20 @@ export class AssignmentBoardService {
   /**
    * The verdict on `personId` taking `role` on a unit: the picker's, and every crew write's, so
    * they cannot disagree (ADR-016). What is judged is what is written. With no bout left out, that
-   * is one duty from the unit's first bout to its last. Else it is the bouts left, one by one; and
-   * when only her own are left, those, which refuse (hard rule 8).
+   * is one duty from the unit's first bout to its last. Else, and for `only` some bouts of the unit,
+   * it is the bouts left, one by one; and when only her own are left, those, which refuse (hard
+   * rule 8).
    */
   private crewVerdict(
     context: BoardContext,
     unit: AssignmentBoardPool,
     role: string,
     personId: string,
+    only?: ReadonlySet<string>,
   ): RefereeVerdict {
-    const { free, own, started } = crewBouts(unit, fightsOf(context, personId));
+    const { free, own, started } = crewBouts(unit, fightsOf(context, personId), only);
     const asked = free.length > 0 ? free : own;
-    if (asked.length === 0 || own.length + started.length === 0) {
+    if (asked.length === 0 || (!only && own.length + started.length === 0)) {
       return this.verdictFor(context, unitTarget(unit, role, context.clock), personId);
     }
     return this.judgeBouts(context, asked, role, personId).verdict;
@@ -1042,14 +1066,17 @@ export class AssignmentBoardService {
     unit: AssignmentBoardPool,
     write: Omit<PoolRoleWrite, 'poolId'>,
   ): Promise<PoolRoleWritten> {
-    const { personId, role } = write;
-    const bouts =
-      personId === null ? crewBouts(unit, new Set()) : crewBouts(unit, fightsOf(context, personId));
+    const { personId, role, only } = write;
+    const bouts = crewBouts(
+      unit,
+      personId === null ? new Set() : fightsOf(context, personId),
+      only,
+    );
     const stored =
       personId === null
         ? []
         : refuseUnlessFine(
-            this.judgeUnit(context, unit, { personId, role }).verdict,
+            this.judgeUnit(context, unit, { personId, role, only }).verdict,
             write.confirm,
           );
     if (bouts.free.length === 0 && bouts.started.length > 0) throw refereeDutyStarted();
@@ -1067,6 +1094,7 @@ export class AssignmentBoardService {
       personId,
       replaces: write.replaces ?? null,
       otherRoles: write.otherRoles ?? [],
+      seenRowIds: write.seenRowIds ?? null,
       stored,
     });
     return { skippedMatchIds: bouts.own, startedMatchIds: bouts.started };
@@ -1084,10 +1112,9 @@ export class AssignmentBoardService {
     // (pool / bracket / finals) based on the pool's R4 `kind`. The
     // hard-coded floor (Décl / Asses / Table) still passes when no
     // Staffing rows exist, so legacy requests keep working unchanged.
-    const slots = slotsOf(context, pool);
-    const { role, slotIndex, replaces } = dto;
+    const { role, slotIndex } = dto;
     if (
-      !slots.some(
+      !slotsOf(context, pool).some(
         (slot) =>
           slot.allowedSkillIds.includes(role) &&
           (slotIndex === undefined || slot.index === slotIndex),
@@ -1105,16 +1132,9 @@ export class AssignmentBoardService {
       role,
       personId: dto.personId,
       confirm: dto.confirm === true,
-      ...(replaces ? { replaces } : {}),
-      ...(replaces && slotIndex !== undefined
-        ? {
-            otherRoles: otherRolesHeld(pool, slots, dutiesOn(context, pool), {
-              slotIndex,
-              role,
-              people: replaces,
-            }),
-          }
-        : {}),
+      ...(dto.onlyEmptyBouts
+        ? emptyBoutsAsked(context, pool, dto)
+        : placeAsked(context, pool, dto)),
     });
 
     return this.getBoard(eventId);
@@ -2128,9 +2148,10 @@ export class AssignmentBoardService {
     context: BoardContext,
     unit: AssignmentBoardPool,
     allowed: readonly string[],
-  ): AssignmentBoardPool['roleSlots'][number]['candidates'] {
+    only?: ReadonlySet<string>,
+  ): PickerGroups {
     const { day } = unitTarget(unit, '', context.clock);
-    const groups: AssignmentBoardPool['roleSlots'][number]['candidates'] = {
+    const groups: PickerGroups = {
       recommended: [],
       warning: [],
       blocked: [],
@@ -2145,7 +2166,13 @@ export class AssignmentBoardService {
       };
       // The first role of the place they have: the one an Assign sends (`roleFor`, web-admin).
       const skill = allowed.find((id) => candidate.qualifications.some((q) => q.role === id));
-      const verdict = this.crewVerdict(context, unit, skill ?? allowed[0]!, candidate.personId);
+      const verdict = this.crewVerdict(
+        context,
+        unit,
+        skill ?? allowed[0]!,
+        candidate.personId,
+        only,
+      );
       const reasons: PickerReason[] = verdict.reasons.map((r) => ({
         code: r.code,
         label: r.against?.label ?? '',
@@ -2164,6 +2191,19 @@ export class AssignmentBoardService {
       }
     }
     return groups;
+  }
+
+  /** What an incomplete place offers beside its whole (`boutsToFill`); nothing on any other. */
+  private emptyBoutsOffer(
+    context: BoardContext,
+    unit: AssignmentBoardPool,
+    allowed: readonly string[],
+    place: readonly PlaceHolder[],
+  ): Pick<AssignmentBoardPool['roleSlots'][number], 'emptyBouts'> {
+    const empty = boutsToFill(unit, place);
+    if (empty.length === 0) return {};
+    const candidates = this.pickerGroups(context, unit, allowed, new Set(empty));
+    return { emptyBouts: { count: empty.length, candidates } };
   }
 
   private buildBoard(
@@ -2259,6 +2299,7 @@ export class AssignmentBoardService {
             boutsHeld: new Set(place.flatMap((holder) => holder.matchIds)).size,
             missingReasons: missingByPoolSlot.get(`${pool.id}:${slot.index}`) ?? [],
             candidates: this.pickerGroups(context, pool, allowed),
+            ...this.emptyBoutsOffer(context, pool, allowed, place),
           };
         }),
       };
@@ -2455,6 +2496,43 @@ const slotsOf = (context: BoardContext, unit: AssignmentBoardPool): ResolvedSlot
 /** The duties that sit on a unit: on its whole Pool, or on one of its bouts. */
 const dutiesOn = (context: BoardContext, unit: AssignmentBoardPool): RefereeAssignmentRow[] =>
   context.assignments.filter((row) => context.unitOf(row)?.id === unit.id);
+
+/** What an Assign on a whole place writes: whom it replaces, and the other roles they leave there. */
+function placeAsked(
+  context: BoardContext,
+  unit: AssignmentBoardPool,
+  { slotIndex, role, replaces }: ManualAssignmentDto,
+): Pick<PoolRoleWrite, 'replaces' | 'otherRoles'> {
+  if (!replaces) return {};
+  if (slotIndex === undefined) return { replaces };
+  const asked = { slotIndex, role, people: replaces };
+  const slots = slotsOf(context, unit);
+  return { replaces, otherRoles: otherRolesHeld(unit, slots, dutiesOn(context, unit), asked) };
+}
+
+/**
+ * What an Assign on the empty bouts of a place writes: the bouts nobody holds there as the board is
+ * now, and nobody is replaced. 409 when none is left: somebody came, or they have started. A duty
+ * that comes between this read and the write refuses it in the database, in any role of the place.
+ */
+function emptyBoutsAsked(
+  context: BoardContext,
+  unit: AssignmentBoardPool,
+  { slotIndex, role }: ManualAssignmentDto,
+): Pick<PoolRoleWrite, 'replaces' | 'otherRoles' | 'only' | 'seenRowIds'> {
+  const slots = slotsOf(context, unit);
+  const slot = slots.find(({ index }) => index === slotIndex);
+  if (!slot) throw new BadRequestException('The empty bouts of which place? slotIndex is required');
+  const duties = dutiesOn(context, unit);
+  const empty = emptyBoutsOf(unit, placesOf(unit, slots, duties).get(slot.index) ?? []);
+  if (empty.length === 0) throw refereePoolChanged();
+  return {
+    replaces: [],
+    otherRoles: slot.allowedSkillIds.filter((id) => id !== role),
+    only: new Set(empty),
+    seenRowIds: duties.map((duty) => duty.id),
+  };
+}
 
 /** A real Pool of the board, never a bracket bout or a Swiss round; null when it holds no such one. */
 const realPool = (context: BoardContext, poolId: string): AssignmentBoardPool | null =>

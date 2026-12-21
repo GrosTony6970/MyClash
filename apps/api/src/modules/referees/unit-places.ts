@@ -17,7 +17,7 @@
  */
 import { winningAssignmentRows } from '../matches/resolve-match-referees';
 import type { AssignmentBoardPool } from './assignment-board.service';
-import { hasStarted } from './crew-bouts';
+import { crewBouts, hasStarted } from './crew-bouts';
 
 /** One persisted duty of the unit, as the board reads it. */
 export interface DutyRow {
@@ -176,6 +176,28 @@ export function placesOf(
       return [slot.index, oneByPerson(place)];
     }),
   );
+}
+
+/** The bouts of the unit nobody holds in this place, those that still wait only. */
+export function emptyBoutsOf(
+  unit: Pick<AssignmentBoardPool, 'id' | 'kind' | 'matches'>,
+  place: readonly PlaceHolder[],
+): string[] {
+  const held = new Set(place.flatMap((holder) => holder.matchIds));
+  return crewBouts(unit, new Set()).free.filter((id) => !held.has(id));
+}
+
+/**
+ * The bouts an Assign may fill beside whoever is there: Marc holds seven of ten, the three others are
+ * empty. Then Assign asks which bouts (ruling 1072). None when the place is empty or complete, when
+ * every empty bout has started, or when nobody holds a bout that still waits: there is one answer.
+ */
+export function boutsToFill(
+  unit: Pick<AssignmentBoardPool, 'id' | 'kind' | 'matches'>,
+  place: readonly PlaceHolder[],
+): string[] {
+  const empty = emptyBoutsOf(unit, place);
+  return empty.length < crewBouts(unit, new Set()).free.length ? empty : [];
 }
 
 /**

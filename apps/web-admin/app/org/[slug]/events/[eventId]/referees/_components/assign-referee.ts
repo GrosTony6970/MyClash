@@ -16,6 +16,8 @@ export interface AssignPick {
   confirm: boolean;
   /** Whom the pick replaces (`replacesOf`); undefined: every holder of the role. */
   replaces: string[] | undefined;
+  /** Only the bouts nobody holds in the place, nobody replaced (ruling 1072). The server finds them. */
+  onlyEmptyBouts?: boolean;
 }
 
 type Translate = Parameters<typeof assignFailureText>[0];
@@ -32,7 +34,7 @@ export async function postAssignment<Board>(
   t: Translate,
   fallback: string,
 ): Promise<{ answer: AssignAnswer; board: Board | null }> {
-  const { poolId, slotIndex, role, personId, confirm, replaces } = pick;
+  const { poolId, slotIndex, role, personId, confirm, replaces, onlyEmptyBouts } = pick;
   const r = await apiRequest<Board>(apiUrl, `/api/v1/events/${eventId}/referee-assignments`, {
     method: 'POST',
     body: {
@@ -42,6 +44,7 @@ export async function postAssignment<Board>(
       personId,
       ...(confirm ? { confirm } : {}),
       ...(replaces ? { replaces } : {}),
+      ...(onlyEmptyBouts ? { onlyEmptyBouts } : {}),
     },
   });
   // The one checker refuses by reason (ADR-016): the sentence the organiser needs in

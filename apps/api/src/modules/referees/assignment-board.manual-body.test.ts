@@ -36,6 +36,12 @@ describe('the body of a manual referee assignment', () => {
     expect(takes({ slotIndex: 'two' })).toBe(false);
   });
 
+  it('takes "only the empty bouts" as a choice, and never a list of bouts', () => {
+    expect(takes({ slotIndex: 1, onlyEmptyBouts: true })).toBe(true);
+    expect(takes({ slotIndex: 1, onlyEmptyBouts: [ID] })).toBe(false);
+    expect(takes({ matchIds: [ID] })).toBe(false);
+  });
+
   it('refuses an empty unit or role, a person that is no id, and a field it does not know', () => {
     expect(takes({ poolId: '' })).toBe(false);
     expect(takes({ role: '' })).toBe(false);

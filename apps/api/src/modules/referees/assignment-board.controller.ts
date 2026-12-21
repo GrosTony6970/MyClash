@@ -43,6 +43,8 @@ const manualAssignmentRequestSchema = z
     // Whom the person replaces. Absent: every holder of the role. Named: those people only, the
     // others stay; an empty list: nobody (a second place with the same role).
     replaces: z.array(z.uuid()).max(100).optional(),
+    // Only the bouts nobody holds in that place; nobody is replaced. The server finds them.
+    onlyEmptyBouts: z.boolean().optional(),
   })
   .strict();
 export class ManualAssignmentRequestDto extends createZodDto(manualAssignmentRequestSchema) {}

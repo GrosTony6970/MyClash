@@ -149,6 +149,19 @@ describe('useAssignmentBoard.manualAssign', () => {
     }
   });
 
+  it('sends the choice "only the empty bouts", and nothing when it is the whole', async () => {
+    for (const [onlyEmptyBouts, body] of [
+      [true, { ...SENT, onlyEmptyBouts: true }],
+      [false, SENT],
+    ] as const) {
+      vi.mocked(apiRequest).mockClear();
+      await act(async () => {
+        await hook.manualAssign({ ...PICK, onlyEmptyBouts });
+      });
+      expect(assignCall()?.[2]?.body).toStrictEqual(body);
+    }
+  });
+
   it('sends the confirmation when the organiser picks from "Needs confirmation"', async () => {
     await act(async () => {
       await hook.manualAssign({ ...PICK, confirm: true });

@@ -145,8 +145,9 @@ describe('the picker of a board', () => {
   async function open(
     manualAssign: (pick: AssignPick) => Promise<AssignAnswer>,
     busy = false,
-    slot = SLOT,
+    slot: AssignmentBoardRoleSlot = SLOT,
     roleSlots = [slot],
+    { kind = 'pool', locale = 'en' }: { kind?: 'pool' | 'swiss'; locale?: 'en' | 'fr' } = {},
   ) {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     onClose.mockReset();
@@ -155,10 +156,10 @@ describe('the picker of a board', () => {
     root = createRoot(container);
     await act(async () => {
       root.render(
-        <I18nProvider locale="en">
+        <I18nProvider locale={locale}>
           <BoardCandidatePicker
             target={{
-              pool: { id: 'pool-a', name: 'Pool A', tournamentName: 'Longsword', roleSlots },
+              pool: { id: 'pool-a', kind, name: 'Pool A', tournamentName: 'Longsword', roleSlots },
               slot,
             }}
             manualAssign={manualAssign}
@@ -276,6 +277,95 @@ describe('the picker of a board', () => {
     );
     await pickFirst();
     expect(assign).toHaveBeenCalledWith({ ...PICK, replaces: ['gp-9'] });
+  });
+
+  describe('a place somebody holds on some of its bouts: which bouts? (1072)', () => {
+    /** Marc directs the Pool but for his own three bouts, which are empty. */
+    const PARTIAL = {
+      ...SLOT,
+      assignment: null,
+      holders: [{ personId: 'gp-9', displayName: 'Marc Noir', bouts: 7 }],
+      boutsHeld: 7,
+      // Tom is busy for the whole Pool, and free for the empty bouts.
+      emptyBouts: {
+        count: 3,
+        candidates: { recommended: [TOM], warning: [], blocked: [{ ...MARC, reasons: [] }] },
+      },
+    };
+    const radios = () => [
+      ...document.body.querySelectorAll<HTMLInputElement>('[role="dialog"] input[type="radio"]'),
+    ];
+    const choose = (at: number) => act(async () => radios()[at]!.click());
+    const people = () =>
+      [...document.body.querySelectorAll('[role="dialog"] li p:first-child')].map(
+        (p) => p.textContent,
+      );
+    const text = () => document.body.querySelector('[role="dialog"]')!.textContent;
+
+    it('asks first: nothing is chosen, and nobody is offered yet', async () => {
+      await open(
+        vi.fn(async () => SAVED),
+        false,
+        PARTIAL,
+      );
+      expect(document.body.querySelector('[role="dialog"] legend')?.textContent).toBe(
+        'Which bouts?',
+      );
+      expect(radios().map((radio) => [radio.closest('label')?.textContent, radio.checked])).toEqual(
+        [
+          ['The 3 empty boutsNobody is replaced.', false],
+          ['The whole PoolEvery bout that has not started.', false],
+        ],
+      );
+      expect(people()).toEqual([]);
+      expect(text()).not.toContain('Replaces');
+    });
+
+    it('the empty bouts: who may take those, and nobody is replaced', async () => {
+      const assign = vi.fn(async () => SAVED);
+      await open(assign, false, PARTIAL);
+      await choose(0);
+      expect(people()).toEqual(['Tom Faure', 'Marc Petit']);
+      expect(text()).not.toContain('Replaces');
+      await pickFirst();
+      expect(assign).toHaveBeenCalledWith({
+        ...PICK,
+        personId: 'gp-4',
+        replaces: undefined,
+        onlyEmptyBouts: true,
+      });
+    });
+
+    it('the whole Pool: the list follows, and says whom the pick replaces', async () => {
+      const assign = vi.fn(async () => SAVED);
+      await open(assign, false, PARTIAL, [PARTIAL, SLOT]);
+      await choose(0);
+      await choose(1);
+      expect(people()).toEqual(['Géraldine Roux', 'Marc Petit', 'Ana Lyon', 'Tom Faure']);
+      expect(text()).toContain('Replaces: Marc Noir. Bouts that have started keep their referee.');
+      await pickFirst();
+      expect(assign).toHaveBeenCalledWith({ ...PICK, replaces: ['gp-9'] });
+    });
+
+    it('one empty bout, in a Swiss round, in French', async () => {
+      const one = { ...PARTIAL, emptyBouts: { ...PARTIAL.emptyBouts, count: 1 } };
+      await open(
+        vi.fn(async () => SAVED),
+        false,
+        one,
+        [one],
+        { kind: 'swiss', locale: 'fr' },
+      );
+      expect(text()).toContain('Quels matchs ?');
+      expect(text()).toContain('Le match où ce poste est videPersonne n’est remplacé.');
+      expect(text()).toContain('Toute la rondeTous les matchs qui n’ont pas commencé.');
+    });
+
+    it('an empty place and a complete one ask nothing', async () => {
+      await open(vi.fn(async () => SAVED));
+      expect(radios()).toEqual([]);
+      expect(people()).toHaveLength(4);
+    });
   });
 
   it('a place that accepts two roles: the pick takes the one they have, and names whom it replaces', async () => {

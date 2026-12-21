@@ -1,5 +1,6 @@
 /**
- * crew-bouts.ts — which bouts of a board unit one person's crew write covers (rulings 1064, 1068).
+ * crew-bouts.ts — which bouts of a board unit one person's crew write covers (rulings 1064, 1068,
+ * 1072).
  *
  * The picker, Assign, the Pools page's Pool strip and the assistant all ask here, so what is judged
  * is what is written:
@@ -42,12 +43,16 @@ export function everyBoutStarted(unit: Pick<AssignmentBoardPool, 'matches'>): bo
   return live.length > 0 && live.every(hasStarted);
 }
 
+/** `only`: the write is about these bouts of the unit and no other (its empty ones, ruling 1072). */
 export function crewBouts(
   unit: Pick<AssignmentBoardPool, 'kind' | 'matches'>,
   fights: ReadonlySet<string>,
+  only?: ReadonlySet<string>,
 ): CrewBouts {
   const kind = unit.kind ?? 'pool';
-  const live = unit.matches.filter((bout) => bout.status !== 'voided');
+  const live = unit.matches.filter(
+    (bout) => bout.status !== 'voided' && (only === undefined || only.has(bout.id)),
+  );
   if (kind !== 'pool' && kind !== 'swiss') {
     return { free: unit.matches.map((bout) => bout.id), own: [], started: [] };
   }

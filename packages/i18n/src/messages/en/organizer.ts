@@ -3035,6 +3035,14 @@ export const organizer = {
     // On a place that somebody holds on some of the bouts.
     boutsHeld: '{held} of {total} bouts',
     boutsHeldOne: '1 of {total} bouts',
+    // Assign on a place somebody holds on some of the bouts: which bouts? (ruling 1072)
+    fillQuestion: 'Which bouts?',
+    fillEmpty: 'The {count} empty bouts',
+    fillEmptyOne: 'The empty bout',
+    fillEmptyHint: 'Nobody is replaced.',
+    fillWholePool: 'The whole Pool',
+    fillWholeRound: 'The whole round',
+    fillWholeHint: 'Every bout that has not started.',
     // What a screen reader says of one choice of referee.
     boutRoleLabel: '{role}, bout {bout}',
     poolRoleLabel: '{role}, every bout of {pool}',

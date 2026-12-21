@@ -10,6 +10,10 @@
  *     sends the confirmation — the organiser has read them.
  *   - Not possible (Impossible, or no skill this slot allows): shown, never pickable.
  * The same call answers the Assign button, so the picker and Assign cannot disagree.
+ *
+ * On a place that somebody holds on some of its bouts, it first asks which bouts (ruling 1072): the
+ * empty ones, or the whole. Nothing is chosen in advance. Who may take them depends on the answer, so
+ * the list comes after it, and follows it.
  */
 
 import { useState } from 'react';
@@ -20,35 +24,39 @@ import { refereeReasonsText } from '@myclash/rulesets/scheduling/referee-reason-
 import type { PickerReason } from '@/lib/referee-reasons';
 import { slotRoleName } from '@/lib/referee-role-name';
 import { filterCandidates } from './candidate-filter';
+import { WhichBouts, type Bouts } from './WhichBouts';
 import type {
   AssignmentBoardPool,
   AssignmentBoardRoleSlot,
   PickerCandidate,
+  PickerGroups,
 } from './useAssignmentBoard';
 
-export function CandidatePicker({
-  pool,
-  slot,
-  skillNameById,
-  refusal,
-  busy,
-  onAssign,
-  onCancel,
-}: {
-  pool: Pick<AssignmentBoardPool, 'name' | 'tournamentName'>;
+interface PickingProps {
+  pool: Pick<AssignmentBoardPool, 'kind' | 'name' | 'tournamentName'>;
   slot: AssignmentBoardRoleSlot;
-  /** The Event's names of its referee skills: the slot is named by `slotRoleName`. */
-  skillNameById: ReadonlyMap<string, string>;
   /** Why the last pick was refused, shown in the picker itself (O8). */
   refusal: string | null;
   /** An assignment is out: nothing can be picked. */
   busy: boolean;
-  /** `confirm` is true for a candidate picked from "Needs confirmation". */
-  onAssign: (candidate: PickerCandidate, confirm: boolean) => void;
+  /**
+   * `confirm` is true for a candidate picked from "Needs confirmation"; `onlyEmptyBouts` when the
+   * organiser answered so.
+   */
+  onAssign: (candidate: PickerCandidate, confirm: boolean, onlyEmptyBouts: boolean) => void;
+}
+
+export function CandidatePicker({
+  skillNameById,
+  onCancel,
+  ...picking
+}: PickingProps & {
+  /** The Event's names of its referee skills: the slot is named by `slotRoleName`. */
+  skillNameById: ReadonlyMap<string, string>;
   onCancel: () => void;
 }) {
   const { t } = useI18n();
-  const [query, setQuery] = useState('');
+  const { pool, slot, busy } = picking;
 
   return (
     <Modal
@@ -70,17 +78,54 @@ export function CandidatePicker({
         </button>
       }
     >
-      <PickerNotes refusal={refusal} slot={slot} />
-      <PickerSearch query={query} onChange={setQuery} />
-      <CandidateGroups candidates={slot.candidates} query={query} busy={busy} onAssign={onAssign} />
+      <Picking {...picking} />
     </Modal>
   );
 }
 
+/** Which bouts, when it has to be asked; then who. */
+function Picking({ pool, slot, refusal, busy, onAssign }: PickingProps) {
+  const [query, setQuery] = useState('');
+  const { emptyBouts } = slot;
+  const [bouts, setBouts] = useState<Bouts | null>(emptyBouts ? null : 'all');
+  return (
+    <>
+      {emptyBouts && (
+        <WhichBouts
+          count={emptyBouts.count}
+          kind={pool.kind}
+          chosen={bouts}
+          disabled={busy}
+          onChoose={setBouts}
+        />
+      )}
+      <PickerNotes refusal={refusal} replaced={bouts === 'all' ? slot.holders : []} />
+      {bouts && (
+        <>
+          {/* Not under the hand of who is still choosing which bouts. */}
+          <PickerSearch query={query} focused={!emptyBouts} onChange={setQuery} />
+          <CandidateGroups
+            candidates={bouts === 'empty' && emptyBouts ? emptyBouts.candidates : slot.candidates}
+            query={query}
+            busy={busy}
+            onAssign={(candidate, confirm) => onAssign(candidate, confirm, bouts === 'empty')}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
 /** Why the last pick was refused, and whom a pick replaces on a place somebody holds. */
-function PickerNotes({ refusal, slot }: { refusal: string | null; slot: AssignmentBoardRoleSlot }) {
+function PickerNotes({
+  refusal,
+  replaced,
+}: {
+  refusal: string | null;
+  replaced: AssignmentBoardRoleSlot['holders'];
+}) {
   const { t } = useI18n();
-  const names = slot.holders.map((h) => nameOrUnknown(h.displayName, 'referee', t)).join(', ');
+  const names = replaced.map((h) => nameOrUnknown(h.displayName, 'referee', t)).join(', ');
   return (
     <>
       <PageAlert outcome={refusal ? errorOutcome(refusal) : null} className="mb-3" />
@@ -94,13 +139,21 @@ function PickerNotes({ refusal, slot }: { refusal: string | null; slot: Assignme
 }
 
 /** The search field, focused when the picker opens: it opens to find one name (O9). */
-function PickerSearch({ query, onChange }: { query: string; onChange: (query: string) => void }) {
+function PickerSearch({
+  query,
+  focused,
+  onChange,
+}: {
+  query: string;
+  focused: boolean;
+  onChange: (query: string) => void;
+}) {
   const { t } = useI18n();
   return (
     <input
       type="search"
       // eslint-disable-next-line jsx-a11y/no-autofocus -- the picker opens to find one name
-      autoFocus
+      autoFocus={focused}
       value={query}
       onChange={(event) => onChange(event.target.value)}
       aria-label={t('organizer.refereeBoard.pickerSearch')}
@@ -117,7 +170,7 @@ function CandidateGroups({
   busy,
   onAssign,
 }: {
-  candidates: AssignmentBoardRoleSlot['candidates'];
+  candidates: PickerGroups;
   query: string;
   busy: boolean;
   onAssign: (candidate: PickerCandidate, confirm: boolean) => void;
