@@ -4936,12 +4936,14 @@ fighter, drops it (§11septies.10).
   the referee's profile, under "Schedule changes", push first, else the account's own address; not to
   the followers; only while the duty is locked, in a public Tournament of an Event that is not a TEST
   Event (as a moved Workshop's). A plan unlocked when it fires sends nothing, and a move made while
-  unlocked queues nothing: the next lock asks it of each duty it tells, by the same rule, after the
-  lock message and before it sets the alerts again (`RefereeLockService.tell`, controller ruling K3).
-  Marie unlocks, moves Pool 5 from 14:00 to 16:00 and locks again: ten minutes later Zoé reads "… now
-  starts at 16:00.". A duty whose rows changed is told by the lock message alone ("Your referee
-  assignment has been updated.", which names no time), and a moved message that still waits is
-  withdrawn. Named, not closed: a referee with no alert held (main switch off, a lock after the
+  unlocked queues nothing: the next lock asks it of each duty it tells, by the same rule, before it
+  sets the alerts again (`RefereeLockService.tell`, controller rulings K3, K3b). Marie unlocks, moves
+  Pool 5 from 14:00 to 16:00 and locks again: ten minutes later Zoé reads "… now starts at 16:00.".
+  The lock message ("Your referee assignment has been updated.") names no time, so it does not take
+  the moved message's place: a duty whose rows changed AND whose start moved by 15 minutes or more
+  from what its referee was told gets both, the moved one at its own rule (ten minutes, or sooner near
+  the start), and a moved message that still waits is kept. One whose rows changed and whose start
+  did not move by 15 minutes gets the lock message alone. Named, not closed: a referee with no alert held (main switch off, a lock after the
   start, a memory older than a day) is not told; a retime at the instant it is being sent cannot
   replace it, and the next one tells the new time.
 - A moved or cancelled Workshop session tells nobody when the Workshop is a draft, or its Event

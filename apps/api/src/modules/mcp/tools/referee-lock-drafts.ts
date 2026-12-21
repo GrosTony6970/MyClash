@@ -56,9 +56,10 @@ const DRAFT_REFEREE_LOCK =
   'none (`notTold`) and `why`: `no_account`: they have no MyClash account, so somebody must tell them; ' +
   '`not_public`: their Tournament is not published, and they are told when it is; `nothing_to_come`: ' +
   'every bout of theirs has started. `dutiesNotPublic`: how many assignments wait for a Tournament to ' +
-  'be published. Somebody told before, whose assignments did not change since, gets no second message, ' +
-  'unless their bouts moved by 15 minutes or more since they were last told: then a message gives the ' +
-  'new time, ten minutes after the lock. ' +
+  'be published. Somebody told before, whose assignments did not change since, gets no second lock ' +
+  'message. The lock message names no time: whoever has bouts that moved by 15 minutes or more since ' +
+  'they were last told also gets a message with the new time, ten minutes after the lock or sooner ' +
+  'when that start is near, beside the lock message when their assignment changed too. ' +
   'Say how many places still have nobody (`emptyPlaces`): the lock does not fill them. Somebody given ' +
   'with a `club` (null: no club) shares their name with another person: say the club. An assignment ' +
   'that breaks a rule with no exception (they fight, referee or teach at that time, or are not ' +
@@ -75,10 +76,11 @@ const DRAFT_REFEREE_UNLOCK =
   "the Event's web address (my_events). Tell the person how many assignments (`duties`) of how many " +
   '`referees` it reopens, that nobody gets a message, and that no "your assignment starts soon" ' +
   'rings until the next lock (draft_referee_lock). That lock tells each referee who has a bout still ' +
-  'to come, an account and a published Tournament: with the lock message when the assignment is new, ' +
-  'holds other bouts than at their last lock message, or that message is more than a day old; ' +
-  'otherwise, only when its bouts moved by 15 minutes or more since they were last told, with the ' +
-  'new time, ten minutes after the lock. Every "starts soon" is set again at that lock. ' +
+  'to come, an account and a published Tournament: with the lock message, which names no time, when ' +
+  'the assignment is new, holds other bouts than at their last lock message, or that message is more ' +
+  'than a day old; and, whether that one goes or not, with a message giving the new time when its ' +
+  'bouts moved by 15 minutes or more since they were last told, ten minutes after the lock or sooner ' +
+  'when that start is near. Every "starts soon" is set again at that lock. ' +
   'Refused when the referees are not locked.' +
   DRAFT_NEXT;
 

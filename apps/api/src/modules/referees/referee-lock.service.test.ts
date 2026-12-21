@@ -69,27 +69,11 @@ describe('whom the lock tells', () => {
     expect(writesTo(supabase, 'referee_assignments')).toEqual([]);
   });
 
-  it('asks the moved message after the lock message, and before the alerts set again (K3)', async () => {
-    // Paul's rows changed: the lock message tells him.
-    const { service, steps } = makeService(ROWS, [], { a: OVER, b: OVER });
+  it('asks the moved message first, before the alerts are set again, and the lock message too (K3b)', async () => {
+    const { service, steps, moved } = makeService(ROWS, [], { a: OVER, b: OVER });
     await service.lock('event-1', []);
-    expect(steps).toEqual(['message d', 'moved d true', 'own d', 'followers d']);
-
-    // They did not: no lock message, and the moved one is asked.
-    const quiet = makeService(ROWS, [], { a: OVER, b: OVER });
-    quiet.message.mockImplementationOnce(async (id) => {
-      quiet.steps.push(`message ${id}`);
-      return false;
-    });
-    await quiet.service.lock('event-1', []);
-    expect(quiet.steps).toEqual(['message d', 'moved d false', 'own d', 'followers d']);
-  });
-
-  it('asks the moved message when the lock message failed: that one told nobody', async () => {
-    const made = makeService(ROWS, [], { a: OVER, b: OVER });
-    made.message.mockRejectedValueOnce(new OwnWordsError('the queue is away'));
-    await expect(made.service.lock('event-1', [])).resolves.toMatchObject({ notTold: 1 });
-    expect(made.moved.mock.calls).toEqual([['d', false]]);
+    expect(steps).toEqual(['moved d', 'message d', 'own d', 'followers d']);
+    expect(moved.mock.calls).toEqual([['d']]);
   });
 
   it.each(['own', 'followers', 'message', 'moved'] as const)(

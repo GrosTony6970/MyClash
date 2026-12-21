@@ -157,7 +157,7 @@ describe('notification scheduler jobs', () => {
       { service: { from: vi.fn() } } as never,
     );
 
-    const job = {
+    await service.sendImmediate({
       kind: 'assignment_changed',
       entityId: 'assignment-1',
       userId: 'user-1',
@@ -167,10 +167,18 @@ describe('notification scheduler jobs', () => {
       email: 'user@example.com',
       emailSubject: 'Referee assignment updated',
       preference: 'schedule_changes',
-    } as const;
-    // Each says whether it was queued: the lock reads it (controller ruling K3).
-    await expect(service.sendImmediate(job)).resolves.toBe(true);
-    await expect(service.sendImmediate(job)).resolves.toBe(false);
+    });
+    await service.sendImmediate({
+      kind: 'assignment_changed',
+      entityId: 'assignment-1',
+      userId: 'user-1',
+      title: 'Referee assignment updated',
+      body: 'Your referee assignment changed.',
+      url: '/notifications',
+      email: 'user@example.com',
+      emailSubject: 'Referee assignment updated',
+      preference: 'schedule_changes',
+    });
 
     expect(existingJob.remove).not.toHaveBeenCalled();
     expect(queue.add).toHaveBeenCalledTimes(1);

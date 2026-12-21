@@ -72,7 +72,7 @@ function makeController(
     scheduleRefereeAssignmentMoved: vi.fn(),
   };
   const follows = { scheduleRefereeStarting: vi.fn() };
-  const events = { assignmentChanged: vi.fn().mockResolvedValue(true) };
+  const events = { assignmentChanged: vi.fn() };
   const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
   const checkEvent = vi.fn().mockResolvedValue({
     conflicts: options.conflicts ?? [],

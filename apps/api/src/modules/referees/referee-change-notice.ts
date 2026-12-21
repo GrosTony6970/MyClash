@@ -146,7 +146,7 @@ async function ringingTournaments(
 }
 
 /** One send each: a failed one is a line of the log, and the next goes on. */
-async function trySend(d: RefereeNoticeDeps, what: string, send: () => Promise<unknown>) {
+async function trySend(d: RefereeNoticeDeps, what: string, send: () => Promise<void>) {
   try {
     await send();
   } catch (cause) {

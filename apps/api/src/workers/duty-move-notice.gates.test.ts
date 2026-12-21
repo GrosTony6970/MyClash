@@ -114,15 +114,14 @@ describe('the next lock', () => {
     expect(day.read.at(-1)).toEqual(['15:50', 'Zoé', 'Table starts soon.']);
   });
 
-  it('tells by its lock message alone a duty whose rows changed: the moved one waiting is withdrawn', async () => {
+  it('keeps the moved message that waits, whatever the lock message says: that one names no time (K3b)', async () => {
     const day = await lockedAt();
     await day.move('11:00', POOL_5_AT('16:00'));
-    // Unlocked within the ten minutes; then locked again, Zoé's rows changed.
+    // Unlocked within the ten minutes; then locked again, Zoé's rows changed or not.
     zoes(day)['status'] = 'assigned';
-    await day.lock('11:05', ['zoe-5']);
+    await day.lock('11:05');
     await day.until('13:00');
-    expect(messages(day)).toEqual([]);
-    expect([...day.queue.jobs.values()].some((job) => job.data.dutyMove)).toBe(false);
+    expect(messages(day)).toEqual([['11:10', MOVED]]);
   });
 
   it('tells nothing of a move undone while unlocked, nor of a move under 15 minutes', async () => {

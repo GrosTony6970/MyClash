@@ -65,7 +65,7 @@ let told: MockInstance<NotificationEventsService['assignmentChanged']>;
 beforeEach(() => {
   db = mockSupabase(tables());
   service = new NotificationEventsService(db as never, {} as never);
-  told = vi.spyOn(service, 'assignmentChanged').mockResolvedValue(true);
+  told = vi.spyOn(service, 'assignmentChanged').mockResolvedValue(undefined);
 });
 
 const toldIds = () => told.mock.calls.map(([id]) => id);
@@ -116,7 +116,7 @@ describe('the lock messages held for a draft go out on publish (ruling 186)', ()
       },
     });
     service = new NotificationEventsService(db as never, {} as never);
-    told = vi.spyOn(service, 'assignmentChanged').mockResolvedValue(true);
+    told = vi.spyOn(service, 'assignmentChanged').mockResolvedValue(undefined);
     await service.lockedDutiesPublished('e-winter', WINTER_SECRET);
     expect(told.mock.calls).toEqual([
       [
@@ -132,7 +132,7 @@ describe('the lock messages held for a draft go out on publish (ruling 186)', ()
     );
     db = mockSupabase({ referee_assignments: { rows, maxRows: 1000 } });
     service = new NotificationEventsService(db as never, {} as never);
-    told = vi.spyOn(service, 'assignmentChanged').mockResolvedValue(true);
+    told = vi.spyOn(service, 'assignmentChanged').mockResolvedValue(undefined);
     await service.lockedDutiesPublished('e-winter', null);
     expect(told).toHaveBeenCalledTimes(1001);
   });
@@ -149,7 +149,7 @@ describe('the lock messages held for a draft go out on publish (ruling 186)', ()
   it('fails on a failed read, telling no one', async () => {
     db = mockSupabase({ referee_assignments: { data: null, error: { message: 'boom' } } });
     service = new NotificationEventsService(db as never, {} as never);
-    told = vi.spyOn(service, 'assignmentChanged').mockResolvedValue(true);
+    told = vi.spyOn(service, 'assignmentChanged').mockResolvedValue(undefined);
     const failure = await service.lockedDutiesPublished('e-winter', null).then(
       () => null,
       (error: unknown) => error,

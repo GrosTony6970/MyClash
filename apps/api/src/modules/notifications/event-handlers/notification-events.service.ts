@@ -58,8 +58,7 @@ export class NotificationEventsService {
    * The referee's lock message, about the duty of this row. `resend`: sent again on purpose, past the
    * job its first send left (ruling 186: one the send gate dropped still holds its job id for a day).
    * `about`: the duty and the live rows that hold it, this row alone when absent. A duty that changed
-   * since its last message is told again, and one that did not is not (`lock-message.ts`). Says whether a
-   * message was queued: the lock asks it, to tell a moved duty by one message only (controller ruling K3).
+   * since its last message is told again, and one that did not is not (`lock-message.ts`).
    */
   async assignmentChanged(
     assignmentId: string,
@@ -67,14 +66,14 @@ export class NotificationEventsService {
       resend = false,
       about = { duty: assignmentId, rowIds: [assignmentId] },
     }: { resend?: boolean; about?: DutyMessage } = {},
-  ): Promise<boolean> {
+  ): Promise<void> {
     const message = await lockMessageOf(
       { supabase: this.supabase, logger: this.logger },
       assignmentId,
       about,
     );
-    if (!message) return false;
-    return this.scheduler.sendImmediate(message, { replace: resend });
+    if (!message) return;
+    await this.scheduler.sendImmediate(message, { replace: resend });
   }
 
   /**

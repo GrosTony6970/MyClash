@@ -20,7 +20,8 @@
  *
  * The lock (controller ruling K3). A plan unlocked when the message fires sends none, and a move made while
  * unlocked queues none: the next lock asks it of each duty it tells, by the same rule, from what the referee was
- * told (`scheduleRefereeAssignmentMoved`). A duty whose rows changed is told by the lock message alone.
+ * told (`scheduleRefereeAssignmentMoved`). The lock message names no time: a duty whose rows changed gets it
+ * too, beside this one when its start moved by 15 minutes or more (controller ruling K3b).
  *
  * Named, not closed. A referee whose alert is no longer held (the main switch was off, the duty was locked
  * after its start, an alert older than a day) is not told either. A refresh at the instant the message is

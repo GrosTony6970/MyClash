@@ -228,14 +228,14 @@ export function refereeDay(duties: SupabaseRow[] = DUTIES(), moreBouts: Supabase
   }
   /**
    * The lock, as far as the messages that a duty moved and the alerts go, in `RefereeLockService.tell`'s order.
-   * `lockMessage`: the duties whose rows changed, told by the lock message instead.
+   * Its lock message is not this day's: it names no time, and goes beside these (ruling K3b).
    */
-  async function lock(time: string, lockMessage: readonly string[] = []) {
+  async function lock(time: string) {
     await until(time);
     for (const row of duties) row['status'] = 'confirmed';
     for (const row of duties) {
       const id = String(row['id']);
-      await own.scheduleRefereeAssignmentMoved(id, lockMessage.includes(id));
+      await own.scheduleRefereeAssignmentMoved(id);
       await own.scheduleRefereeAssignmentStarting(id);
     }
   }

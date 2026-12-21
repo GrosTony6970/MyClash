@@ -189,20 +189,6 @@ describe('a duty with nobody to tell', () => {
     expect(selectsFor(db.from, 'global_persons')).toEqual([]);
   });
 
-  it('says whether a message was queued: none for nobody, else what the queue answered (K3)', async () => {
-    const events = (seed: Record<string, TableSeed>) =>
-      new NotificationEventsService(
-        { ...mockSupabase(seed), getAuthAdminUser } as never,
-        scheduler as never,
-      );
-    const nobody = tables([PROFILE], { ...DUTY, person_id: null });
-    await expect(events(nobody).assignmentChanged('d-marc')).resolves.toBe(false);
-    for (const queued of [true, false]) {
-      scheduler.sendImmediate.mockResolvedValueOnce(queued);
-      await expect(events(tables([PROFILE])).assignmentChanged('d-marc')).resolves.toBe(queued);
-    }
-  });
-
   // The lock counts those it could not tell: "no account" would hide this one.
   it.each([
     ['referee_assignments', 'duty'],

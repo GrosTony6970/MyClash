@@ -14,8 +14,9 @@
  * Who is told: whoever has a bout still to come, on a duty under way too, for it may have grown. A duty
  * held by the rows its last message told of is not told again (`lock-message.ts`); one whose rows were
  * made again is, the same person taken off and put back too. Its alert knows what it rang for
- * (`duty-alert-rings.ts`). One not told again whose bouts moved by 15 minutes or more while the board was
- * unlocked gets the message that its duty moved (`tell`, controller ruling K3).
+ * (`duty-alert-rings.ts`). One whose start moved by 15 minutes or more from what its referee was told, while
+ * the board was unlocked, also gets the message that its duty moved, which names the new time; its lock
+ * message, when it gets one, names none (`tell`, controller rulings K3, K3b).
  */
 import { createHash } from 'node:crypto';
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
@@ -208,24 +209,18 @@ export class RefereeLockService {
    * are only in the log, never in `notTold`: an alert whose own read of the duty or of its bouts failed
    * is left as it was by its scheduler, which answers nothing.
    *
-   * In this order (controller ruling K3). The lock message first: a duty whose rows changed is told by it, and
-   * that is all. Else the message that its bouts moved while the plan was unlocked, from what its referee was
-   * told: the alerts of the last lock, which the next step sets again, or the last message. Marie unlocks,
-   * moves Pool 5 from 14:00 to 16:00 and locks again: Zoé is told it now starts at 16:00. A lock message that
-   * failed told nobody: the moved message is asked.
+   * The message that its bouts moved while the plan was unlocked first, and alone (controller rulings K3, K3b):
+   * it reads what its referee was told from the alerts of the last lock, which the next step sets again, or
+   * from the last message. Marie unlocks, moves Pool 5 from 14:00 to 16:00 and locks again: Zoé is told it now
+   * starts at 16:00, by the rule of a retime (15 minutes or more). The lock message goes whatever that one does:
+   * it says the duty changed, and names no time.
    */
   private async tell(duty: DutyGroup<DutyRow>): Promise<boolean> {
     const { lead } = duty;
-    const [message] = await Promise.allSettled([
-      this.notificationEvents.assignmentChanged(lead.id, { about: dutyMessage(duty) }),
-    ]);
-    const lockMessageSent = message.status === 'fulfilled' && message.value;
     const sent = [
-      message,
+      ...(await Promise.allSettled([this.notifications.scheduleRefereeAssignmentMoved(lead.id)])),
       ...(await Promise.allSettled([
-        this.notifications.scheduleRefereeAssignmentMoved(lead.id, lockMessageSent),
-      ])),
-      ...(await Promise.allSettled([
+        this.notificationEvents.assignmentChanged(lead.id, { about: dutyMessage(duty) }),
         this.notifications.scheduleRefereeAssignmentStarting(lead.id),
         this.followNotifications.scheduleRefereeStarting(lead.id),
       ])),
