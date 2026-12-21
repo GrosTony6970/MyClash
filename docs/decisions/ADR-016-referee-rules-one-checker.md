@@ -299,3 +299,35 @@ Event's admins and owners are told. The plan may be locked or not.
 - The race of the doors, above, stays open for this writer too: a door that writes a duty between the
   check of the swap and its commit. Two replacements at once are ordered by a lock in the database
   (migration 0312).
+
+## 2026-12-21 — one crew, what has started, and Claude's drafts (rulings 1064 to 1072)
+
+Slice S8 let an organiser set the referees from Claude. Its recon found that a Pool's crew was stored in two
+ways that the screens read differently, so one referee could be booked, told and paid beside the one who
+replaced him. The operator decided:
+
+- **1064. A Pool's crew is one crew everywhere**, read role by role: the bout's referee, else the Pool's, else
+  the piste's. Every door that gives a role on a whole Pool has one owner.
+- **1065. Auto-assign leaves alone what has started.** Its referees are at work.
+- **1066. Somebody who has refereed stays on the referee list**, with the duties they did: they are paid for
+  them. They can be taken off the bouts to come.
+- **1068. A bout that has started or ended keeps the referee it had** when he is replaced or taken off in the
+  middle of a Pool. One bout can still be corrected on its own.
+- **1069. The numbers about referees** (pay, statistics, career, "refereeing now", the counts of the list)
+  come from one reading of the duties.
+- **1070. The Swiss page lists the bouts of each round** with the referee of each role, so that a fought bout
+  can be corrected there. **1071**, about the options of the Swiss page, is no referee rule.
+- **1072. "Assign" on a place somebody holds on some of its bouts asks which bouts:** the empty ones, or the
+  whole.
+
+**Which duties the checker judges.** A duty is judged on the bouts its rows hold. A referee who comes in after
+the first bout of a Swiss round is judged on hers, not on the whole round. A duty left on a voided bout is no
+duty.
+
+**A new door: Claude's drafts** (ARCHITECTURE §28.5k). An Impossible place is refused at the tool in the
+checker's words, at Apply, and in the write. A Discouraged one is in the draft's words, and the yes confirms
+exactly those reasons. The audit row is the draft's.
+
+**A duty needs a place.** A role that no place of the Pool takes under the Staffing settings is refused at
+every door that gives a role on a whole Pool: no card would show such a duty, and it would book its referee.
+The doors that write one bout do not ask this. Named, not built.

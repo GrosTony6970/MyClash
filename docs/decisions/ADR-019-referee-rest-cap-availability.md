@@ -175,3 +175,26 @@ him on a locked board too (decisions 37 and 43; ADR-016 has the whole rule).
   On a board that is not locked neither is told: nobody had been told any duty.
 - Rest, the cap and availability never replace anybody. They still decide who may be put in: only a
   person the checker calls Fine.
+
+## 2026-12-21 — whom the lock tells, and over what it refuses (slice S8)
+
+The lock has one owner (`RefereeLockService`), for the button and for Claude's draft (ARCHITECTURE
+§11quater.2, "The lock", and §28.5k). What it does today, where the text above says more or less:
+
+- **One question decides twice:** is a bout of the duty still to come? Such a duty refuses the lock when it is
+  Impossible, and its referee is told. One whose last bout is running or over does neither: no button could
+  change it.
+- **One message per duty**, however many rows hold it: one person, one role, one Pool, Swiss round or bracket
+  bout. A duty is told again when the rows that hold it are not those of its last message: it grew, it shrank,
+  it was given back. A duty that only got another time or piste is not: no message says that it moved. Its
+  "starting soon" follows the new time, but not once the duty is under way (`duty-alert-rings.ts`). That is
+  less than "start, piste, person or role" above.
+- **The lock says how many duties it could not send**, and is never an error once the duties are locked. A lock
+  that another one overtook tells nobody.
+- **Beforehand, it says who would be told and who not:** nobody without an account, nobody for a Tournament that
+  is not public (told when it is published, ruling 186), nobody with nothing still to come.
+- **A referee who has refereed keeps those duties, locked or not** (rulings 1066 and 1068).
+
+Named, not closed: the lock does not take the database lock that the doors take on the Event's duties
+(migration 0312). A duty written between its check and its update is locked and its referee is not told; the
+answer counts it.

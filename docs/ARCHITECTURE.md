@@ -1813,6 +1813,20 @@ stateDiagram-v2
   completed --> voided: annulled after the fact
 ```
 
+**Referee assignment** (`referee_assignments.status`) — the lock of the referee board, for the whole Event
+at once (ADR-019; §11quater.2, "The lock"). The board is locked while the Event holds one `confirmed` Pool
+or bout assignment; every door that writes a referee then answers 409 `referee_board_locked`.
+
+```mermaid
+stateDiagram-v2
+  [*] --> assigned: by hand, by auto-assign, by a draft
+  assigned --> confirmed: lock (the referees are told)
+  confirmed --> assigned: unlock (nobody is told)
+```
+
+One writer goes through the lock: a referee whose name enters a Match at that time is replaced, and the new
+row is `confirmed` (ADR-016, 2026-12-13).
+
 **Registration** — a fighter's entry in one tournament.
 
 ```mermaid
@@ -5126,6 +5140,35 @@ A user has zero or more `referee_qualifications` rows per event, each naming a s
 is highly trusted; `rating=1` is novice. `referee_assignments.role` also stores a skill id, which is
 why `0060` needed no data migration.
 
+**One crew, role by role** (slice S8, rulings 1064, 1068, 1072). A duty is stored in one of two ways: one
+row on a whole Pool, or one row per bout (a Swiss round and a bracket bout are always written bout by
+bout). Who referees a bout is read role by role: the bout's row of the role, else its Pool's, else its
+piste's (`winningAssignmentRows`, `matches/resolve-match-referees.ts`, which every screen and the pad
+use). So a bout given to somebody else changes one role of one bout.
+
+- **A place** of a unit (`referees/unit-places.ts`) may take several roles, and may be shared: Paul has
+  three bouts, Marc the seven others. The board says who holds it and on how many bouts. "Assign" on a place
+  held on some of its bouts asks which ones: the empty bouts, where nobody is replaced, or the whole.
+- **The writes** are database functions, one transaction each, under the Event's duties lock (0312):
+  `write_referee_role` and `take_off_referees` (`0336`), `replace_auto_referees` (`0338`),
+  `remove_event_referee` (`0339`). Each refuses while the board is locked (off the list, only for somebody
+  who holds a duty), and answers a word, never an error, for a refusal (`referee-role-writes.ts`, `off-the-list.ts`).
+- **A bout that has started or ended keeps the referee it had** when a whole Pool or round is given to
+  somebody else, cleared, or taken off with its person. When that is all there is, 409
+  `referee_duty_started`. One bout is corrected on its own (`setBoutRole`), fought or not: on the Pools and
+  bracket pages, and in the list of bouts of the Swiss page (ruling 1070).
+- **Three doors give a role on a whole Pool**, and `AssignmentBoardService.setPoolRole` owns them: the
+  Pools page, "Assign" and the assistant. It leaves out the bouts the person fights (hard rule 8) and those
+  that have started, judges what is written, and refuses a role that no place of the Pool takes (409
+  `referee_no_place`). Taking off somebody left in such a role passes.
+- **Somebody who has refereed stays on the referee list** (ruling 1066): taking them off, or deleting them,
+  is 409 `referee_has_refereed` once a bout of theirs has started (`hasRefereed`, one question at every
+  door). Else their duties and their place on the list go together. A role taken away keeps its row,
+  inactive; given back, the same row is active again, with the rating given then.
+- **Every number about referees has one source** (ruling 1069): `refereesOfBouts`
+  (`matches/referees-of-bouts.ts`) turns duties into bout, person and role for the pay, the Event's
+  statistics, a career, "refereeing now" and the bout counts of the referee list.
+
 **Match-level assignment is a separate concern.** `apps/api/src/modules/referees/referee-match-assignments.*`
 serves `GET events/:eventId/referee-match-assignments` — a referee assigned to one bout rather than to
 a pool or a lice. Compensation counts it as 1, where a pool assignment expands to every completed match
@@ -5172,11 +5215,42 @@ Event clock, in time order, and a duty within `referee_rest_min_slots` slots of 
 Discouraged (`enforce_referee_no_back_to_back` switches it; bracket bouts sit in no slot). The cap counts
 the distinct bouts under a person's duties that Event day against `max_bouts_per_day` (0 = no cap).
 
-**Output:** the proposals and a missing-slot report (`{ poolId, slotIndex, role, rejectionReasons }`).
-Apply re-judges every proposal against the kept duties and the other proposals BEFORE it deletes
-anything; a proposal the checker refuses is an engine bug and a 5xx. Assignments are persisted to
-`referee_assignments` with `auto_assigned=true`. A row stores its scope (Pool or Match), not a time:
-every reader works the duty's window out from the Matches it covers (migration 0198).
+**Output:** the proposals and a missing-slot report (`{ poolId, slotIndex, role, rejectionReasons }`). A
+row stores its scope (Pool or Match), not a time: every reader works the duty's window out from the
+Matches it covers (migration 0198).
+
+**What a run is about** (`auto-assign-plan.ts`; ruling 1065). A unit whose first bout has started is out of
+the plan: its referees are at work, nobody is proposed and no place is called empty. In the others the run
+replaces the duties it wrote before (`auto_assigned`), on a Pool or on a bout, and keeps every duty made by
+hand; it fills the bouts of a shared place that nobody has. The same Event gives the same plan twice.
+
+**The plan shown is the plan written** (`auto-assign-changes.ts`). The plan says, unit by unit with its
+start, who takes each place, who goes, and why a place stays empty. Its key is a hash of exactly that. Apply
+(`applyPreview`, with the `planKey` of the preview or of Claude's draft) makes the plan again, and another
+key is 409 `referee_plan_changed` before anything is written. It asks the checker about every proposal once
+more; one it refuses is an engine bug and a 5xx. Then `replace_auto_referees` takes the old duties off and
+writes the new ones in one transaction, or answers `stale` or `changed` when a duty or a bout moved since the
+read, and nothing is written. A unit where nobody comes and nobody goes is not written.
+
+**The lock** (`RefereeLockService`, ADR-019) turns every `assigned` duty `confirmed` and tells the referees.
+`checkLock` says beforehand what it would do; the button of MyClash and Claude's draft (§28.5k) use the same
+owner.
+
+- **It refuses over an Impossible duty** (409 `referee_lock_impossible`, each with a `key`) unless the caller
+  sends back the key of each one (`confirmedDuties`, ruling 138). A key names the unit, the person, the role
+  and the reasons, so a new duty or a new reason is not confirmed. One question decides, for the refusal and
+  for the messages: is a bout of the duty still to come? A duty whose last bout is running or over refuses
+  nothing and tells nobody.
+- **Who is told:** the referee of each duty with a bout to come, once per duty however many rows hold it
+  (`duty-units.ts`), when an account holds their profile, and when the duty's Tournament and Event are
+  public; for a draft, the message goes out when it is published (ruling 186). The queue holds one message
+  per duty, which says which rows it told of (`lock-message.ts`): a duty held by the same rows is not told
+  again, any other is, one that grew and went back too. The queue keeps a message for a day: after it, a new lock
+  tells an unchanged duty again.
+- **After the rows are locked nothing is an error.** `notTold` says how many duties could not be sent; an
+  unlock and a new lock send those again.
+- **An unlock** turns the duties back to `assigned` and tells nobody. No alert rings while they are unlocked
+  (ruling 220).
 
 - Manual override is always available — the admin can drag any qualified user into any cell; the system recomputes warnings live.
 
@@ -8182,6 +8256,17 @@ V1 is constrained draft-and-review only. AI returns strict JSON actions for tour
 people draft (`PEOPLE_TYPES`): it holds who goes on by name, so nobody edits its actions and the
 organiser's data export leaves them out (ruling 1061, M7); it holds no address. §28.5j has the kinds.
 
+**Claude's referee draft types** (slice S8, rulings 1049, 1050, 1063; migration `0340`).
+`CLAUDE_DRAFT_TYPES` gains `referee_roster` (action `update_referees`, `referee-roster-action.ts`),
+`pool_crew` (`set_pool_crew`, `pool-crew-action.ts`), `referee_auto_assign` (`auto_assign_referees`,
+`auto-assign-action.ts`), `referee_lock` and `referee_unlock` (`lock_referee_plan`,
+`unlock_referee_plan`, `referee-lock-action.ts`), each an entry of `ROW_KINDS`; their stored shapes and
+words are in the `…-draft.ts` file beside each. Three owners join `RowOwners`: `qualifications`,
+`refereeBoard` and `refereeLock`. A new draft of a Pool's referees supersedes the older one of its own
+Tournament only; the four others are of the whole Event. All but the unlock hold names, so they are people
+drafts (`PEOPLE_TYPES`): nobody edits their actions, and the organiser's data export leaves them out. Each
+stored person has a `personId` beside the name. §28.5k has the kinds.
+
 **The addresses of a people draft are apart from its actions** (`draft-emails.ts`, ruling 1061.1). `people_emails` (jsonb, nullable) holds one entry per person of the action, in order, null for none; NULL when nobody has one. The save takes the addresses out of the action and stores `hasEmail` in their place; Apply puts them back in memory only. Every write that closes a draft sets `people_emails: null`: the claim, the reject, the supersede, and MyClash's own close (§12.1). The CHECK `organizer_ai_assistant_drafts_people_emails_open` makes it a rule of the database: addresses only on a `people_add` draft that is open (`draft`, `ready` or `failed`, with no `applied_at`), so a close that forgets them is refused. A draft its check refused is saved without them.
 
 **A draft in words** (rulings 993, 995). Every draft the API answers (the list, `GET …/drafts/:draftId`, a create, an edit, and the chat conversation's proposals) carries `readable` beside the raw `proposedActions`. `readableDraftActions` (`organizer-ai-assistant/readable-draft.ts`) names each id: the Tournament's name, the Match's round code, the Lice's name, the start with the Event's zone, the Pool's number, the phase's type, the referee's and the role's names. It makes one read per kind of id for all the drafts of an answer, each scoped to the Event. An id the Event does not have (a Match deleted since, another Event's Tournament) reads as `{ missing: true }`, never as the id. A value that is not uuid-shaped (a model that passed `"matchId": "LSW-P2-M04"`) is never sent to the database, and reads as missing too: one such value in an `.in()` list fails the whole read (22P02), and the list would answer 500. The draft check (`validateActionShape`, through `checkIds`) refuses such a value in any id field, so the draft saves `failed` with a sentence that names the field, not the value; Apply checks again, so an older draft that holds one is refused before any read. The ids the check keeps are stored lower-cased, as the database answers them. A failed read throws; it never reads as missing. The type is `ReadableDraftAction` in `@myclash/types`, so the API, web-admin and Claude read one shape. Each draft also answers `applyStarted`: whether an Apply of it started.
@@ -8430,13 +8515,15 @@ delete photos it knows nothing of.
 
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
-This section describes what slices 1 to 4 and S1 to S7 built: sign-in, and a door with
-forty-nine tools. Twenty-seven read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
-of §28.5c, the three help tools of §28.5e and `event_people` of §28.5i), and twenty-two write: the
+This section describes what slices 1 to 4 and S1 to S8 built: sign-in, and a door with
+fifty-five tools. Twenty-eight read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
+of §28.5c, the three help tools of §28.5e, `event_people` of §28.5i and `event_referees` of §28.5k),
+and twenty-seven write: the
 apply of §28.5c, the four draft tools with `apply_draft` and `reject_draft` of §28.5d, the three
 Event tools of §28.5f, the four piste and venue tools of §28.5g, the Tournament status, settings and
 delete tools of §28.5h, `draft_people`, `draft_registrations` and `draft_unregistrations` of
-§28.5i, and `draft_pool_round_prepare` and `draft_pool_round_draw` of §28.5j.
+§28.5i, `draft_pool_round_prepare` and `draft_pool_round_draw` of §28.5j, and the five referee drafts of
+§28.5k.
 
 ### 28.1 Addresses
 
@@ -8567,18 +8654,18 @@ Every refusal logs the host it would have sent the person to.
 - **Read-only (maintenance) mode lets the door through** (operator ruling 985). Every MCP call is a
   `POST`, a question included, so `read-only.interceptor.ts` passes the door's exact path
   (`/api/v1/mcp`, nothing beside it) without reading the switch. So the door itself never refuses
-  in maintenance, and each tool that writes asks the switch itself. Twenty-two tools write:
+  in maintenance, and each tool that writes asks the switch itself. Twenty-seven tools write:
   `apply_referee_assignment` (§28.5c), the four draft tools with `apply_draft` and `reject_draft`
   (§28.5d), `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), the four
   piste and venue tools (§28.5g), `draft_tournament_status`, `draft_tournament_settings` and
   `draft_tournament_delete` (§28.5h), `draft_people`, `draft_registrations` and
   `draft_unregistrations` (§28.5i), `draft_pool_round_prepare` and `draft_pool_round_draw`
-  (§28.5j). Each calls `assertNotReadOnly` first, as the sign-up doors under
+  (§28.5j), and the five referee drafts (§28.5k). Each calls `assertNotReadOnly` first, as the sign-up doors under
   `auth/` do. It does so before it reads anything: apply before it opens its confirmation, a draft
   tool before it reads the Event. In maintenance it answers the maintenance refusal: "MyClash is in
   maintenance: nothing can change right now." (`maintenanceRefusal`,
   `tools/referee-write-gate.ts:31-47`). `mcp.http.writes.test.ts` fails when any other listed tool is
-  not marked `readOnlyHint`. It proves that each of the twenty-two refuses in maintenance and writes
+  not marked `readOnlyHint`. It proves that each of the twenty-seven refuses in maintenance and writes
   nothing, and that a draft tool, `apply_draft` and `reject_draft` read nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
@@ -8739,7 +8826,8 @@ The calls made:
 
 An organiser asks Claude to put a referee on one Match in one role, in place of the holder, or to
 take the holder off. Two tools do it, as preview → yes → apply (spec call E, ruling 963). Ruling 989
-split slice 4: 4a is this swap and removal, and 4b is the drafts (§28.5d). Ruling 990 added the
+split slice 4: 4a is this swap and removal, and 4b is the drafts (§28.5d). The referees of a whole Pool,
+the referee list, auto-assign and the lock are drafts too (§28.5k). Ruling 990 added the
 removal and the app's name in the audit row. Code: `modules/mcp/tools/preview-referee-assignment.ts`,
 `apply-referee-assignment.ts`, and `referee-write-gate.ts`, which holds the questions both ask, so
 each rule has one owner. The calls G–Q below were made when slice 4a was planned. That plan is
@@ -9122,13 +9210,15 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the twenty-two writing
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the twenty-seven writing
   tools (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`,
   `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), `draft_pistes`,
   `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g),
   `draft_tournament_status`, `draft_tournament_settings` and `draft_tournament_delete` (§28.5h), and
-  `draft_people`, `draft_registrations` and `draft_unregistrations` (§28.5i), and
-  `draft_pool_round_prepare` and `draft_pool_round_draw` (§28.5j); the last fifteen are
+  `draft_people`, `draft_registrations` and `draft_unregistrations` (§28.5i),
+  `draft_pool_round_prepare` and `draft_pool_round_draw` (§28.5j), and `draft_referee_roster`,
+  `draft_pool_crew`, `draft_auto_assign_referees`, `draft_referee_lock` and `draft_referee_unlock`
+  (§28.5k); the last twenty are
   `DRAFT_ANNOTATIONS` too (a delete draft deletes nothing: Apply does).
 
 The races, named (`draft-gate.ts:11-18`):
@@ -9157,7 +9247,9 @@ The races, named (`draft-gate.ts:11-18`):
   sentence; over or archived refuses, because `applyDraft` reads no Event status); then
   `applyDraft` or `updateDraft(…, { status: 'rejected' }, …)`. `apply_draft` reads the draft's words
   before it applies, so a failed read after the write cannot report a made change as a failure,
-  and answers `{ result: 'Done', draft }`; `reject_draft` answers `{ result: 'Rejected' }`.
+  and answers `{ result: 'Done', draft }`, with a `report` for a draft that writes several things one by
+  one or tells people (`REPORTING_KINDS`, `draft-report.ts`); `reject_draft` answers
+  `{ result: 'Rejected' }`.
 - **As shown, or not at all.** Both pass `expectedUpdatedAt`: the draft engine refuses a draft
   changed since it was shown before any claim (`draft_closed`, "This draft changed since it was
   shown. Show it again."), and the reject's write also matches `updated_at`. The page's own Apply
@@ -9170,7 +9262,9 @@ The races, named (`draft-gate.ts:11-18`):
   the Event Publish button's `event_status_changed` (§5.5), and `lice_name_taken` and `lice_has_started_bouts` (§28.5g) pass in their own words at any time, for any draft, named by the body's `code` or its `reason` (review M1: only the message passes);
   a kind's own codes pass only for a draft of that kind (`KIND_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, the delete's two rules for a delete (§28.5h), a registrations draft's two for it and a removal draft's three for it (§28.5i), and a pool round's
   codes for its two drafts (§28.5j: `round_already_drawn` and `round_changed_meanwhile` for a
-  prepare; the five of ruling 1062.9 for a draw);
+  prepare; the five of ruling 1062.9 for a draw), and the referee drafts' (§28.5k: `referee_board_locked`
+  for the list, a Pool and auto-assign, `referee_has_refereed` for the list, `referee_pool_changed` for a
+  Pool);
   after the claim, each refuses before any write. The engine's `onClaimed` hook tells before the claim from after it.
   - Before the claim, a 400 passes ("MyClash cannot apply this draft: …") only when its words hold
     no uuid (`containsUuidShape`, `common/uuid-shape.ts`). It is mostly the draft's own check, but
@@ -9751,6 +9845,73 @@ checks in `phases/pool-rounds/` (§11quater.1, "Pool rounds 2 and 3", "The check
   window has the draw fill the Pools as they are then. Who sits in which Pool is drawn at the yes,
   as Generate Pools does: the draft says who goes on, not where. The bouts between people who met
   already, and bouts past their programme block, are said by the Pools page after the draw.
+
+### 28.5k Referees from Claude (S8)
+
+On Friday Marie tells Claude "Paul, Anna and Léo referee; Paul is director; Léo only on Saturday, until
+16:00", then "fill the referees", then "Marc is director of Pool 3", then "send it to them". Each is a draft
+in words with a confirmation (§28.5d), and nothing changes before her "yes" (rulings 1049, 1050, 1063 to
+1072; design `docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S8). Code: the tools in
+`modules/mcp/tools/` (`event-referees.ts`, `referee-roster-draft.ts`, `pool-crew-draft.ts`,
+`auto-assign-draft.ts`, `referee-lock-drafts.ts`); the kinds in the draft engine (§26.4),
+`organizer-ai-assistant/`; the owners in `modules/referees/` (§11quater.2). S8 raised `MCP_SERVER_VERSION`
+to `1.18.0`.
+
+| Tool                         | Input (`event`, `tournament` are slugs)                                                                          | Saves                                                   |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `event_referees`             | `event`                                                                                                          | nothing: it reads, for the organisation's admins        |
+| `draft_referee_roster`       | `event`, `people`: 1 to 60 of `{ name, club?, takeOff?, roles?, days? }`; `days`: `[]` or `{ date, from?, to? }` | one `update_referees` (type `referee_roster`)           |
+| `draft_pool_crew`            | `event`, `tournament`, `pool`, `places`: 1 to 6 of `{ role, referee }`, `referee` `{ name, club? }` or null      | one `set_pool_crew` (type `pool_crew`)                  |
+| `draft_auto_assign_referees` | `event`                                                                                                          | one `auto_assign_referees` (type `referee_auto_assign`) |
+| `draft_referee_lock`         | `event`, `sendAnyway?`                                                                                           | one `lock_referee_plan` (type `referee_lock`)           |
+| `draft_referee_unlock`       | `event`                                                                                                          | one `unlock_referee_plan` (type `referee_unlock`)       |
+
+- **The owner is its own pre-check** (ruling 1063.1, as 1062). Each tool asks its owner what the write would
+  do (`checkRemoveReferee`, `planAvailability`, `checkPoolCrew`, `checkAutoAssign`, `checkLock`,
+  `checkUnlock`) and stores the answer by name. One builder makes the action, for the tool and for Apply;
+  Apply asks again and compares the two whole (`sameAction`), before the claim and after it. Whatever moved
+  refuses as "changed": ask again. Hard rule 8 is the checker's, at the tool, at Apply and in the owner's own
+  write; no rule is copied here.
+- **No rating.** Claude never reads, says or sets one. A role given, or given back after it was taken away,
+  has no rating until the Referees page gives one.
+- **The referee list.** Somebody given roles, days or taken off is looked for on the list first, then among
+  the Event's people. The words say who comes on the list and the roles they still have from before, the
+  roles given, the days before and after and how many duties stay outside them, and who goes with how many
+  duties. Apply goes person by person and its `report` names who was not saved. Refused: more than three
+  roles, a date outside the Event, somebody to take off who has refereed or who has duties on a locked board.
+- **The referees of one Pool.** The places are judged as they are written, each on the Pool as the ones
+  before it leave it. The words say who comes, who goes and from how many bouts, the bouts somebody is left
+  out of because they fight there and who keeps those, the bouts with nobody, and each Discouraged reason: the
+  yes goes over exactly those. Refused: an Impossible place, in the checker's words; two roles of one place
+  ("One place of Pool 3 takes Déclarant or Assesseur: give one of them."); a role in no place; a Pool that
+  has started, or two places that take the same role: those are set in MyClash. When the first place is
+  refused at the write, nothing was written; a later one stops there, and `report.crew` says which places
+  stand.
+- **Auto-assign.** The words list, by start, each Pool, Swiss round and bracket bout where somebody comes or
+  goes or a place stays empty, with the reasons in words; they count the units that stay as they are, the
+  duties made by hand and the units that have started. The words and the plan's key come from one read, and
+  the write takes the key (§11quater.2). Refused: a plan that changes nobody, and one of more than 500 places.
+- **The lock.** The words say how many duties of how many referees are locked, who gets a message, who does
+  not and why (no account; a Tournament that is not public; nothing still to come), and how many places still
+  have nobody. Over an Impossible duty the tool refuses and lists each one in the checker's words. Only when
+  the organiser answers "send anyway" does Claude ask again with `sendAnyway: true`: the draft then holds
+  exactly those duties by their keys, and a new one, or a new reason on one, refuses. A lock by hand that
+  lands in between refuses the draft, and nobody is told twice. `report.lock.notTold` says how many duties
+  could not be sent. An unlock names nobody.
+- **The notice of ruling 1126** goes with a Pool draft and an auto-assign draft that hold a team MyClash
+  cannot fully check, in the chat and in the history (`unchecked-fighters.ts`; a plan says it unit by unit).
+
+Named, not built:
+
+- A Discouraged reason, or another holder of a place, that appears in the instant between Apply's last check
+  and the write of a Pool's place is accepted unseen. A swap of two people inside one Pool shows "holds two
+  roles", which is true only between its two writes.
+- A lock and an Apply of auto-assign in the same instant: the lock does not take the Event's duties lock.
+- A person busy in a gap of a Pool is refused for the whole Pool, and may be put on it bout by bout.
+- A Swiss duty whose round moves to another piste is another unit: the next lock tells its referee again.
+- In MyClash only: taking a single role away, ticking Tournaments, ratings, the Event's own roles, the places
+  of Staffing, the rule switches.
+- An erased person's name stays in the history of Claude's drafts (ruling 1067 replaces it; not built yet).
 
 ### 28.6 Connected apps
 

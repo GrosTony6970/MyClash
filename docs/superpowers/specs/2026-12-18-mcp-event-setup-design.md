@@ -197,13 +197,20 @@ alone are refused.
 - `draft_bracket` and `draft_match_schedule` exist; S7 only checks their words and refusals
   against the new format fields of S5.
 
-### S8 — Referees
+### S8 — Referees (built; ARCHITECTURE §28.5k, §11quater.2, §26.4; rulings 1063 to 1072)
 
-- Draft kind `referee_roster`: add / remove named people as referees, with their roles (a role is
+As built: the owners are their own pre-check, as in S7. `event_referees` reads the list. A Pool's crew is one
+crew, role by role (ruling 1064), and what has started keeps its referee (1068), so the owners were mended
+first. The draft kinds are `update_referees`, `set_pool_crew`, `auto_assign_referees`, `lock_referee_plan`
+and `unlock_referee_plan`. A list draft never takes a single role away. A Pool draft goes through
+`setPoolRole`, whose places may each take several roles; it refuses a Pool that has started. "Send anyway" is
+an argument of the lock's tool, given only after the organiser's answer.
+
+- Draft type `referee_roster`: add / remove named people as referees, with their roles (a role is
   a skill id; named by the skill's name), and availability by day. Through
   `ensureEventReferee`, `removeEventReferee`, `upsert` (qualifications), `updateAvailability`.
-- Draft kind `pool_crew`: a role on a Pool, through `setPoolRefereeRoleAssignment` (admin; refused
-  once a bout is scored; skips the bouts the person fights).
+- Draft type `pool_crew`: the roles of one Pool, through `setPoolRole` (refused once a bout has
+  started; skips the bouts the person fights).
 - Draft kind `auto_assign_referees`: the auto-assign preview's proposal, applied through
   `applyPreview` (never a Discouraged candidate). The words list each duty and each empty slot
   with its reasons.
