@@ -11,7 +11,10 @@
  * session. The referee's lock message is sent
  * at once, so a draft going to published or running sends it again (rulings 186, 190, 191).
  */
-import { PUBLIC_TOURNAMENT_STATUSES } from '../common/auth/competition-visibility';
+import {
+  isPublicTournamentEmbed,
+  PUBLIC_TOURNAMENT_STATUSES,
+} from '../common/auth/competition-visibility';
 import { isPublicEvent } from '../common/auth/event-read-gate';
 import {
   isWorkshopNews,
@@ -82,6 +85,19 @@ const dutyIsPublic: Check = async (supabase, id) => {
   );
 };
 
+/**
+ * A moved duty's message (ruling 1073): news only in a public Tournament of a public Event that is not a
+ * TEST Event, as a moved Workshop's. Its reminder rings in a TEST Event all the same (ruling 185).
+ */
+const dutyMoveIsNews: Check = async (supabase, id) => {
+  const news = 'phases(tournaments(status, events(status, event_kind)))';
+  const read = ['referee_assignments', `pools(${news}), matches(${news})`, 'moved duty'] as const;
+  const duty = await readRow(supabase, read, id);
+  return isPublicTournamentEmbed(
+    tournamentOf(one(duty?.['pools'])) ?? tournamentOf(one(duty?.['matches'])),
+  );
+};
+
 const workshopIsPublic: Check = async (supabase, id) => {
   const select = 'status, workshops(status, events(status))';
   const read = ['workshop_sessions', select, 'alert Workshop session'] as const;
@@ -123,6 +139,7 @@ const CHECKS: Record<NotificationKind, Check | null> = {
   // The booking's own alert (ruling 210): the same bar as a follower's.
   workshop_starting: workshopIsPublic,
   workshop_moved: workshopMoveIsNews,
+  referee_duty_moved: dutyMoveIsNews,
   workshop_cancelled: null,
   waitlist_promoted: null,
   exchange_edit_rejected: null,

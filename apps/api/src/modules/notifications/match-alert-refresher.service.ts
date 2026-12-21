@@ -56,7 +56,9 @@ type DutyRead = (db: SupabaseService['service'], ids: readonly string[]) => Prom
  * afternoon still rang its referees in the morning. `refreshDuties` hands the
  * LOCKED duties of the moved bouts to both duty schedulers, which read in
  * sets: a crew on a Swiss round is one row per bout and role, and a day
- * delayed can touch a thousand of them.
+ * delayed can touch a thousand of them. The referee whose bouts moved by 15
+ * minutes or more is also told so, once the moves stop (ruling 1073,
+ * `workers/duty-move-notice.ts`); no caller knows, and none is asked.
  */
 @Injectable()
 export class MatchAlertRefresherService {
@@ -147,6 +149,10 @@ export class MatchAlertRefresherService {
     const now = new Date();
     for (const groups of inListChunks(groupAlertDuties(duties))) {
       const piece = groups.flatMap((duty) => duty.rows);
+      // First, and alone: it reads where the bouts were from the alerts that the next two set again.
+      await this.bestEffort('the messages that they moved', () =>
+        this.personal.scheduleRefereeDutiesMoved(piece, now),
+      );
       await Promise.all([
         this.bestEffort("the referees' own", () =>
           this.personal.scheduleRefereeDutiesStarting(piece, now),

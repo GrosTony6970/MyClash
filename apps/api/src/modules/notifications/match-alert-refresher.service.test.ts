@@ -38,6 +38,7 @@ const BOOM = { data: null, error: { message: 'boom' } };
 function makeRefresher(tables: Record<string, TableSeed> = TABLES) {
   const personal = {
     scheduleMatchStartingMany: vi.fn().mockResolvedValue(undefined),
+    scheduleRefereeDutiesMoved: vi.fn().mockResolvedValue(undefined),
     scheduleRefereeDutiesStarting: vi.fn().mockResolvedValue(undefined),
   };
   const follows = {
@@ -100,6 +101,40 @@ describe('the duty family: the alerts of the locked duties the moved bouts start
 
     expect(handed(personal.scheduleRefereeDutiesStarting)).toEqual([['anna-pool-a', 'paul-final']]);
     expect(handed(follows.scheduleRefereeDutiesStarting)).toEqual([['anna-pool-a', 'paul-final']]);
+  });
+
+  it('asks for the message that they moved first, and alone: it reads the alerts the others set again', async () => {
+    const { refresher, personal, follows } = makeRefresher();
+    let heard = false;
+    personal.scheduleRefereeDutiesMoved.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(personal.scheduleRefereeDutiesStarting).not.toHaveBeenCalled();
+      expect(follows.scheduleRefereeDutiesStarting).not.toHaveBeenCalled();
+      heard = true;
+    });
+
+    await refresher.refresh([...POOL_A, 'final']);
+
+    expect(heard).toBe(true);
+    expect(personal.scheduleRefereeDutiesMoved.mock.calls).toEqual(
+      personal.scheduleRefereeDutiesStarting.mock.calls,
+    );
+  });
+
+  it('a message that cannot be queued fails no write, and the reminders are still set', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { refresher, personal, follows } = makeRefresher();
+    personal.scheduleRefereeDutiesMoved.mockRejectedValue(new Error('job is locked'));
+
+    await expect(refresher.refresh(['final'])).resolves.toBeUndefined();
+
+    expect(warn.mock.calls).toEqual([
+      [
+        'The duty alerts of the changed bouts were not all set (the messages that they moved): job is locked',
+      ],
+    ]);
+    expect(personal.scheduleRefereeDutiesStarting).toHaveBeenCalledTimes(1);
+    expect(follows.scheduleRefereeDutiesStarting).toHaveBeenCalledTimes(1);
   });
 
   it('hands the duties 200 at a time: their holders are read by id in the URL', async () => {

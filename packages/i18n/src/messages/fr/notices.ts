@@ -56,6 +56,14 @@ export const notices = {
     title: "Affectation d'arbitrage retirée",
     body: "Vous n'arbitrez plus {unit} : vous combattez à ce moment-là.",
   },
+  refereeDutyMoved: {
+    title: "Affectation d'arbitrage déplacée",
+    startsAt: 'Nouvel horaire : votre arbitrage, {unit}, commence à {when}.',
+    startsOn: 'Nouvel horaire : votre arbitrage, {unit}, commence le {when}.',
+    continuesAt: 'Nouvel horaire : votre arbitrage, {unit}, reprend à {when}.',
+    continuesOn: 'Nouvel horaire : votre arbitrage, {unit}, reprend le {when}.',
+    noTime: "Déplacé : votre arbitrage, {unit}. Le nouvel horaire n'est pas encore fixé.",
+  },
   swissRound: {
     title: '{tournament} — ronde {round}',
     subject: '{tournament} : appariements de la ronde {round}',

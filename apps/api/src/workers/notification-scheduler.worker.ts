@@ -14,6 +14,7 @@ import type { Job, Queue } from 'bullmq';
 import { SentryReportingWorkerHost } from './sentry-reporting-worker-host';
 import * as webPush from 'web-push';
 import { MailService } from '../modules/mail/mail.service';
+import { accountEmails } from '../modules/notifications/account-emails';
 import {
   matchStarting,
   refereeStarting,
@@ -36,6 +37,7 @@ import {
   type AlertOutcome,
   type DutyRing,
 } from './duty-alert-rings';
+import { dutyAsItStands, moveDelayMs, moveOf, type DutyMove } from './duty-move-notice';
 import { ringPhones } from './push-delivery';
 import { databaseReason } from '../common/log-reason';
 import {
@@ -55,6 +57,8 @@ export type ScheduledNotificationKind =
   | 'referee_starting'
   // Sent once the moves stop, not at a start: `workshop-move-notice.ts`.
   | 'workshop_moved'
+  // The same for a referee's bouts: `duty-move-notice.ts` (ruling 1073).
+  | 'referee_duty_moved'
   // FightBook (slice 6): both fighters of an agreed spar with a time, 10 minutes before it.
   | 'spar_starting';
 
@@ -169,6 +173,8 @@ export interface ScheduledNotificationJob {
   told?: string;
   /** When each bout of the duty was placed, as its alert was set: what it told (`duty-alert-rings.ts`). */
   boutStarts?: BoutStarts;
+  /** A moved duty's message: where its bouts were, and where they are (`duty-move-notice.ts`). */
+  dutyMove?: DutyMove;
 }
 
 export interface ReminderInput extends ScheduledNotificationJob {
@@ -755,11 +761,7 @@ export class NotificationSchedulerService {
     duties: readonly RefereeAssignmentRow[],
     now = new Date(),
   ): Promise<void> {
-    const holders = await this.holdersOf(duties);
-    const told = groupAlertDuties(duties).flatMap((duty) => {
-      const userId = duty.lead.person_id ? holders.get(duty.lead.person_id) : undefined;
-      return userId ? [{ duty, userId }] : [];
-    });
+    const told = await this.heldDuties(duties);
     if (told.length === 0) return;
     const accounts = [...new Set(told.map((one) => one.userId))];
     const preferences = await this.getPreferencesByUser(accounts);
@@ -783,6 +785,79 @@ export class NotificationSchedulerService {
         });
       }),
     );
+  }
+
+  /**
+   * The message that a referee's bouts moved, for MANY duties (ruling 1073, `duty-move-notice.ts`): the
+   * caller has just written the bouts, and calls this BEFORE `scheduleRefereeDutiesStarting`, whose alerts
+   * say where they were. Read in sets, as there. Holders or bouts that cannot be read: nothing is queued,
+   * with a warning. Every duty is served before a queue that refused one throws: the alerts are set next,
+   * and a duty still waiting for its turn would read the new times as the old ones.
+   */
+  async scheduleRefereeDutiesMoved(
+    duties: readonly RefereeAssignmentRow[],
+    now = new Date(),
+  ): Promise<void> {
+    const told = await this.heldDuties(duties);
+    if (told.length === 0) return;
+    const starts = await this.refereeDutyStarts(told.flatMap((one) => one.duty.rows));
+    if (!starts) return;
+    const answers = await Promise.allSettled(
+      told.map(({ duty, userId }) =>
+        this.queueDutyMove(duty.lead, userId, ringOf(duty.live, starts), now),
+      ),
+    );
+    const refused = answers.find((answer) => answer.status === 'rejected');
+    if (refused) throw refused.reason;
+  }
+
+  /** One duty's message: set, or set again for ten more minutes, when its bouts are not where they were. */
+  private async queueDutyMove(
+    lead: RefereeAssignmentRow,
+    userId: string,
+    ring: DutyRing<RefereeAssignmentRow> | null,
+    now: Date,
+  ): Promise<void> {
+    if (!ring) return;
+    const subject = dutyAlertKey(lead);
+    const jobId = buildNotificationJobId('referee_duty_moved', subject, userId);
+    const held = await this.queue.getJob(jobId);
+    const alert = await this.queue.getJob(
+      buildNotificationJobId('referee_starting', subject, userId),
+    );
+    const dutyMove = moveOf(ring.boutStarts, held, alert);
+    if (!dutyMove) return;
+    await held?.remove();
+    const job: ScheduledNotificationJob = {
+      kind: 'referee_duty_moved',
+      entityId: lead.id,
+      subject,
+      userId,
+      // Worded as it is sent (`asSentNow`).
+      title: '',
+      body: '',
+      url: '/notifications',
+      preference: 'schedule_changes',
+      dutyMove,
+    };
+    await this.queue.add(NOTIFICATION_SEND_JOB, job, {
+      jobId,
+      delay: moveDelayMs(ring.next, now),
+      // Kept once it fired: it is the memory of what its reader was told.
+      removeOnComplete: DUTY_ALERT_KEPT,
+      removeOnFail: 100,
+    });
+  }
+
+  /** The duties whose referee's profile an account holds, with that account: nobody else can be told. */
+  private async heldDuties(
+    duties: readonly RefereeAssignmentRow[],
+  ): Promise<Array<{ duty: DutyGroup<RefereeAssignmentRow>; userId: string }>> {
+    const holders = await this.holdersOf(duties);
+    return groupAlertDuties(duties).flatMap((duty) => {
+      const userId = duty.lead.person_id ? holders.get(duty.lead.person_id) : undefined;
+      return userId ? [{ duty, userId }] : [];
+    });
   }
 
   /** One duty's own alert: set it, keep the record of one that rang, or remove one that waits. */
@@ -940,7 +1015,7 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
       this.logger.log(`Dropped ${job.data.kind} for ${job.data.entityId}: ${dropped}`);
       return ALERT_DROPPED;
     }
-    const sent = await this.asSentNow(job.data);
+    const sent = await this.asSentNow(job);
     if (!sent) {
       this.logger.log(`Dropped ${job.data.kind} for ${job.data.entityId}: not moved`);
       return ALERT_DROPPED;
@@ -951,12 +1026,43 @@ export class NotificationSchedulerWorker extends SentryReportingWorkerHost {
 
   /**
    * The job as it is sent. A moved session's notice says where the session is NOW, or is not sent
-   * when it is back where it was (`workshop-move-notice.ts`); every other job goes as queued.
+   * when it is back where it was (`workshop-move-notice.ts`), and so does a moved duty's message
+   * (`duty-move-notice.ts`); every other job goes as queued.
    */
-  private async asSentNow(job: ScheduledNotificationJob): Promise<ScheduledNotificationJob | null> {
+  private async asSentNow(
+    queued: Job<ScheduledNotificationJob>,
+  ): Promise<ScheduledNotificationJob | null> {
+    const job = queued.data;
+    if (job.kind === 'referee_duty_moved') return this.movedDutyNow(queued);
     if (job.kind !== 'workshop_moved') return job;
     const text = await asItStands(this.supabase.service, job.entityId, job.movedFrom);
     return text ? { ...job, ...text } : null;
+  }
+
+  /**
+   * A moved duty's message, to the account's own address when no phone rings. Where the bouts are now
+   * stays with the
+   * job, sent or not: it is where the next move starts from.
+   */
+  private async movedDutyNow(
+    queued: Job<ScheduledNotificationJob>,
+  ): Promise<ScheduledNotificationJob | null> {
+    const job = queued.data;
+    const from = job.dutyMove?.from ?? {};
+    const { text, starts } = await dutyAsItStands(
+      this.supabase.service,
+      job.entityId,
+      from,
+      new Date(),
+    );
+    if (starts) await queued.updateData({ ...job, dutyMove: { from, to: starts } });
+    if (!text) return null;
+    const emails = await accountEmails(
+      { supabase: this.supabase, logger: this.logger },
+      [job.userId],
+      'The message of a moved referee duty',
+    );
+    return { ...job, ...text, email: emails.get(job.userId) ?? null };
   }
 
   /**

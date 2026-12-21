@@ -48,6 +48,8 @@ export const DUTY_ALERT_KEPT = { age: 86_400 };
 export interface HeldAlert {
   /** Set once the job fired, whatever came of it. */
   finishedOn?: number;
+  /** When it was set. */
+  timestamp?: number;
   returnvalue?: unknown;
   data?: { startsAt?: string | null; boutStarts?: BoutStarts };
 }
@@ -90,7 +92,8 @@ export function ringOf<Row extends { id: string }>(
 export type DutyAlertStep = 'set' | 'keep' | 'remove';
 
 /** Has this job fired? One that has not still waits for its minute. */
-export const hasFired = (held: HeldAlert | null | undefined): boolean => Boolean(held?.finishedOn);
+export const hasFired = (held: Pick<HeldAlert, 'finishedOn'> | null | undefined): boolean =>
+  Boolean(held?.finishedOn);
 
 export function dutyAlertStep(
   duty: DutyStart,

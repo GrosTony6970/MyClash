@@ -11,7 +11,8 @@
  * - a follower's alert rings only if a saved follow of that account still wants it (for a
  *   duty, an Event follow or a hub follow: `referee-alert-followers.ts`);
  * - a duty's alert, the referee's own or a follower's, only while the duty is locked (ruling
- *   220): the unlock removes no alert, so this check is what silences an unlocked board;
+ *   220): the unlock removes no alert, so this check is what silences an unlocked board; the message that
+ *   it moved, only while the account holds the referee's profile too (ruling 1073);
  * - the alert of a booked Workshop, only if a roster row the account holds has a confirmed seat;
  * - a Fighter's own bout alert, only if the account holds the roster row of a Fighter of the bout.
  *
@@ -128,6 +129,21 @@ async function lockedDuty(db: Db, dutyId: string): Promise<DutyRow | null> {
 }
 
 const dutyIsLocked: Wanted = async (db, dutyId) => (await lockedDuty(db, dutyId)) !== null;
+
+const holdsTheLockedDuty: Wanted = async (db, dutyId, userId) => {
+  const duty = await lockedDuty(db, dutyId);
+  if (!duty?.person_id) return false;
+  const held = read<unknown>(
+    'alert referee profile',
+    await db
+      .from('global_persons')
+      .select('id')
+      .eq('id', duty.person_id)
+      .eq('claimed_by_user_id', userId)
+      .maybeSingle(),
+  );
+  return held !== null;
+};
 
 const followsTheReferee: Wanted = async (db, dutyId, userId) => {
   const duty = await lockedDuty(db, dutyId);
@@ -269,6 +285,7 @@ const WANTED: Record<NotificationKind, Wanted | null> = {
   // The referee's own alert: set for the account that holds his profile. The holder is not asked
   // again here, so not closed: a profile that changes holder leaves the old account's alert.
   referee_starting: dutyIsLocked,
+  referee_duty_moved: holdsTheLockedDuty,
   // The lock message: sent at once, by the lock, and again as a draft goes live
   // (`lockedDutiesPublished`).
   assignment_changed: null,

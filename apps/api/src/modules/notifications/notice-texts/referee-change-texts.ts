@@ -1,6 +1,7 @@
 /**
- * The wording of a referee replaced because a name entered a bout (ADR-016, 2026-12-13). The other
- * notices, and the two languages side by side, are `notice-texts.ts`'s.
+ * The wording of a referee replaced because a name entered a bout (ADR-016, 2026-12-13), and of a duty
+ * whose bouts moved (ruling 1073). The other notices, and the two languages side by side, are
+ * `notice-texts.ts`'s.
  */
 import {
   bilingual,
@@ -11,6 +12,7 @@ import {
   type NoticeEmailText,
   type NoticeKey,
 } from './notice-texts';
+import type { DutyWhen } from './session-when';
 
 /** One referee duty a new name changed, as the organisers read it. */
 export interface RefereeChange {
@@ -73,6 +75,29 @@ export function refereeCheckFailed(): NoticeEmailText {
   return withSubject({
     title: bilingual('notices.refereeCheckFailed.title'),
     body: bilingual('notices.refereeCheckFailed.body'),
+  });
+}
+
+const DUTY_MOVED = {
+  starts: ['notices.refereeDutyMoved.startsAt', 'notices.refereeDutyMoved.startsOn'],
+  continues: ['notices.refereeDutyMoved.continuesAt', 'notices.refereeDutyMoved.continuesOn'],
+} as const satisfies Record<string, readonly [sameDay: NoticeKey, withDay: NoticeKey]>;
+
+/**
+ * To a referee whose bouts moved (ruling 1073). `underWay`: some bout of the duty is fought already.
+ * `to`: where the next one is now, null when it has no time any more.
+ */
+export function refereeDutyMoved(
+  unit: string,
+  underWay: boolean,
+  to: DutyWhen | null,
+): NoticeEmailText {
+  const [at, on] = DUTY_MOVED[underWay ? 'continues' : 'starts'];
+  return withSubject({
+    title: bilingual('notices.refereeDutyMoved.title'),
+    body: to
+      ? bilingual(to.withDay ? on : at, { unit, when: to.when })
+      : bilingual('notices.refereeDutyMoved.noTime', { unit }),
   });
 }
 

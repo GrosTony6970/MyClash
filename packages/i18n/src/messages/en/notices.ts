@@ -62,6 +62,15 @@ export const notices = {
     title: 'Referee assignment removed',
     body: 'You no longer referee {unit}: you fight at that time.',
   },
+  // To a referee whose bouts moved by 15 minutes or more (ruling 1073).
+  refereeDutyMoved: {
+    title: 'Referee assignment moved',
+    startsAt: 'Your duty in {unit} now starts at {when}.',
+    startsOn: 'Your duty in {unit} now starts on {when}.',
+    continuesAt: 'Your duty in {unit} now continues at {when}.',
+    continuesOn: 'Your duty in {unit} now continues on {when}.',
+    noTime: 'Your duty in {unit} was moved. Its new time is not set yet.',
+  },
   swissRound: {
     title: '{tournament} — round {round}',
     subject: '{tournament}: round {round} pairings',
