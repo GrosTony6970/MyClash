@@ -248,14 +248,16 @@ export function registerPoolCrewDraft(
         'and from how many bouts (`leaving`); `own`, the bouts the referee is left out of because they ' +
         'fight there, and who keeps the place on each (`keeps`; empty: nobody); `nobodyOn`, the bouts ' +
         'where nobody is left; and each of the `warnings`, in its `words`: their yes goes over exactly ' +
-        'those. Each place is judged with the ones before it in it. `unchanged`: places that are so ' +
+        'those. Each place is judged with the ones before it in it, so when two people of the Pool swap ' +
+        'their places, the first one shows that they hold two roles: that is true only until the second ' +
+        'one is written, so say it so. `unchanged`: places that are so ' +
         'already. A `notice` says that MyClash cannot check a team of this Pool; say it too, it blocks ' +
         'nothing. Somebody given with a `club` (null: no club) shares their name with another person: say ' +
         'the club. Refused: a referee who fights, referees or teaches at that time, or is not available ' +
         'then; somebody who is not on the referee list or has not the role (draft_referee_roster); a Pool ' +
         'that has started, or whose places share a role: those are set in MyClash; and while the referees ' +
         'are locked. One Pool at a time: draft the next one after their yes. After the yes, `report.crew` ' +
-        'says which places are `set`, and which are `notSet` when something moved in between.' +
+        'says which places are `set`, and which are `notSet`: offer a new draft for those.' +
         TOURNAMENT_DRAFT_NEXT,
       inputSchema: {
         event: slug,

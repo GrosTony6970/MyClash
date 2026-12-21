@@ -192,11 +192,11 @@ describe('the report of an applied draft of the referees of a Pool', () => {
   it('says which places stand, and which do not', () => {
     expect(report('en', crew)).toEqual([
       'Referees set: Déclarant: Jean Martin (Lyon AMHE)',
-      'Not set, because a referee or a bout changed meanwhile. Ask for them again in a new draft: Table: nobody',
+      'Not set. Ask for them again in a new draft: Table: nobody',
     ]);
     expect(report('fr', crew)).toEqual([
       'Arbitres désignés : Déclarant : Jean Martin (Lyon AMHE)',
-      'Non désigné, car un arbitre ou un assaut a changé entre-temps. Redemandez dans un nouveau brouillon : Table : personne',
+      'Non désigné. Redemandez dans un nouveau brouillon : Table : personne',
     ]);
     expect(report('en', { ...crew, notSet: [] })).toHaveLength(1);
   });

@@ -11,7 +11,8 @@
  * leave it. One builder asks the board, for the tool and for Apply (`crewAction`), and the two actions are
  * compared whole (`sameAction`): a referee, a bout or a reason that moved, and the yes refuses as "not as
  * shown". Named, as §28.5c: a reason that appears between the last check and the write of a place that has
- * others already is accepted unseen.
+ * others already is accepted unseen. So is another holder: the write takes off whoever has the place then
+ * (`wholePlace` reads them again), so Eve, put there in that instant in place of Paul, goes unsaid.
  */
 import { BadRequestException, ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import type { DraftReport, ReportedPlace } from '@myclash/types';

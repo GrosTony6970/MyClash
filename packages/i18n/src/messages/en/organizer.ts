@@ -2146,8 +2146,7 @@ export const organizer = {
       refereesNotSaved:
         'Not saved, or only in part. Check them on the Referees page, then ask for them again in a new draft: {names}',
       crewSet: 'Referees set: {places}',
-      crewNotSet:
-        'Not set, because a referee or a bout changed meanwhile. Ask for them again in a new draft: {places}',
+      crewNotSet: 'Not set. Ask for them again in a new draft: {places}',
       noPlace: 'No place was left for: {names}',
       notSaved: 'Could not be saved, ask for them again in a new draft: {names}',
       withoutProfile: 'Added without a fighter profile: {names}',

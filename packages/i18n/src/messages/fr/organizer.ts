@@ -2139,8 +2139,7 @@ export const organizer = {
       refereesNotSaved:
         'Non enregistré, ou seulement en partie. Vérifiez sur la page Arbitres, puis redemandez dans un nouveau brouillon : {names}',
       crewSet: 'Arbitres désignés : {places}',
-      crewNotSet:
-        'Non désigné, car un arbitre ou un assaut a changé entre-temps. Redemandez dans un nouveau brouillon : {places}',
+      crewNotSet: 'Non désigné. Redemandez dans un nouveau brouillon : {places}',
       noPlace: "Il n'y avait plus de place pour : {names}",
       notSaved: "Échec de l'enregistrement, à redemander dans un nouveau brouillon : {names}",
       withoutProfile: 'Ajout sans profil de combattant : {names}',
