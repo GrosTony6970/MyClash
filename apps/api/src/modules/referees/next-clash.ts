@@ -49,6 +49,8 @@ export interface ClashBoard {
   candidates: readonly RefereeCandidate[];
   settings: RefereeAssignmentSettings;
   rules: RefereeEngineRules;
+  /** Does a place of this unit take the role, under its Tournament's Staffing as it is now? */
+  takesRole: (unit: AssignmentBoardPool, role: string) => boolean;
 }
 
 function judged(board: ClashBoard): Array<BoardDuty & JudgedDuty> {
@@ -79,7 +81,13 @@ function seatedOn(duty: BoardDuty, assignments: readonly BoardAssignmentRow[]): 
   return new Set([duty.personId, ...onIt.map((row) => row.person_id)]);
 }
 
+/**
+ * Who is free to take the duty; null: nobody, and the place stays empty. Nobody either when no place of the
+ * unit takes the role any more (a place taken out in Staffing): the duty would be on no card and book its
+ * new referee, as the bout door refuses (review m4, controller ruling K4).
+ */
 function takerOf(duty: BoardDuty, board: ClashBoard): ClashPlan['taking'] {
+  if (!board.takesRole(duty.unit, duty.target.role)) return null;
   const unitOf = unitIndex(board.units);
   const free = freeReferee({
     target: duty.target,

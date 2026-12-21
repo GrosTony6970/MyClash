@@ -804,6 +804,8 @@ export class AssignmentBoardService {
         availabilityOf: context.availability,
         switches: switchesOf(context.ruleSettings),
       },
+      takesRole: (unit: AssignmentBoardPool, role: string) =>
+        slotsOf(context, unit).some((slot) => slot.allowedSkillIds.includes(role)),
     };
     return firstClash(board, arrivals, handled);
   }

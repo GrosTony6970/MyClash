@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import type { Arrival } from './clashing-duties';
 import { AssignmentBoardService } from './assignment-board.service';
+import { HARD_CODED_DEFAULT_SLOTS } from './staffing.service';
 
 const RULES = {
   enableOwnPoolRule: true,
@@ -125,9 +126,21 @@ describe('nextClash', () => {
     service = new AssignmentBoardService(supabase as never, {} as never, {} as never);
   });
 
+  /** The places of every unit of both Tournaments: those every Event has before Staffing is set. */
+  const places = (slots = HARD_CODED_DEFAULT_SLOTS) =>
+    new Map(
+      ['Sabre', 'Longsword'].map((t) => [
+        t,
+        { pool: slots, swiss: slots, bracket: slots, finals: slots },
+      ]),
+    );
   const board = (
     assignments: unknown[],
-    over: { bouts?: Record<string, Partial<Bout>>; rules?: Partial<typeof RULES> } = {},
+    over: {
+      bouts?: Record<string, Partial<Bout>>;
+      rules?: Partial<typeof RULES>;
+      slotConfigByTournament?: ReturnType<typeof places>;
+    } = {},
   ) =>
     vi
       .spyOn(service as unknown as { loadBoardRows: () => Promise<unknown> }, 'loadBoardRows')
@@ -143,7 +156,7 @@ describe('nextClash', () => {
         assignments,
         fighterRegistrationIdsByPerson: new Map([['paul', ['reg-paul']]]),
         personIdsByTeam: new Map(),
-        slotConfigByTournament: new Map(),
+        slotConfigByTournament: over.slotConfigByTournament ?? places(),
         locked: false,
       });
   const next = (arrivals: Arrival[], handled: string[] = []) =>
@@ -158,6 +171,15 @@ describe('nextClash', () => {
       leaving: { personId: 'paul', role: TABLE },
       taking: { personId: 'maya', dutyRowIds: ['r2'] },
     });
+  });
+
+  it('leaves the place empty when no place of the unit takes the role any more (m4)', async () => {
+    // Staffing lost its Table place after Paul was given it: Maya would hold a duty no card shows.
+    const noTable = places(
+      HARD_CODED_DEFAULT_SLOTS.filter((s) => !s.allowedSkillIds.includes(TABLE)),
+    );
+    board([row('r1', 'paul', { match_id: 'semi' })], { slotConfigByTournament: noTable });
+    expect(await next(paulEnters('semi'))).toMatchObject({ rowIds: ['r1'], taking: null });
   });
 
   it('finds the duty he holds in another Tournament at that time', async () => {
