@@ -20,7 +20,7 @@ function makeChain(result: Result) {
   // Thenable so `await chain` works; methods return the chain; maybeSingle/single
   // resolve the same result so a single factory serves awaited + single queries.
   const chain = Object.assign(Promise.resolve(result)) as Promise<Result> & Record<string, unknown>;
-  for (const k of ['select', 'eq', 'in', 'is', 'not', 'order']) {
+  for (const k of ['select', 'eq', 'in', 'is', 'not', 'order', 'gt', 'limit']) {
     chain[k] = vi.fn().mockReturnValue(chain);
   }
   chain['maybeSingle'] = vi.fn().mockResolvedValue(result);
@@ -42,6 +42,18 @@ function makeOrgs(reject = false) {
       : vi.fn().mockResolvedValue(undefined),
   };
 }
+
+const duty = (id: string, person: string, role: string, on: Record<string, string>) => ({
+  id,
+  event_id: 'e1',
+  person_id: person,
+  role,
+  scope_type: 'pool_id' in on ? 'pool' : 'match',
+  pool_id: null,
+  match_id: null,
+  lice_id: null,
+  ...on,
+});
 
 const overview = (o: Partial<Record<string, unknown>> = {}) => ({
   tournamentId: 't',
@@ -305,6 +317,8 @@ describe('EventStatsService', () => {
     );
   });
 
+  // Jane directs the whole Pool; Max took no bout from her: he assesses one. Zoe directed the one
+  // bout Jane gave her.
   it('aggregates event-wide referee workload (matches, roles, cards, protests) per referee', async () => {
     const db = sharedMockSupabase({
       events: {
@@ -325,33 +339,20 @@ describe('EventStatsService', () => {
         error: null,
       },
       referee_assignments: {
-        data: [
-          {
-            match_id: 'm1',
-            person_id: 'ref-1',
-            role: 'arbitre_declarant',
-            matches: { id: 'm1', status: 'completed', duration_active_ms: 60000 },
-          },
-          {
-            match_id: 'm2',
-            person_id: 'ref-1',
-            role: 'arbitre_declarant',
-            matches: { id: 'm2', status: 'completed', duration_active_ms: 120000 },
-          },
-          {
-            match_id: 'm2',
-            person_id: 'ref-2',
-            role: 'arbitre_assesseur',
-            matches: { id: 'm2', status: 'completed', duration_active_ms: 120000 },
-          },
-          {
-            match_id: 'm3',
-            person_id: 'ref-1',
-            role: 'arbitre_declarant',
-            matches: { id: 'm3', status: 'running', duration_active_ms: null },
-          }, // not completed → excluded
+        rows: [
+          duty('d1', 'ref-1', 'arbitre_declarant', { pool_id: 'pool-1' }),
+          duty('d2', 'ref-2', 'arbitre_assesseur', { match_id: 'm2' }),
+          duty('d3', 'ref-3', 'arbitre_declarant', { match_id: 'm4' }),
+          { ...duty('d4', 'ref-9', 'arbitre_declarant', { match_id: 'm1' }), event_id: 'e2' },
         ],
-        error: null,
+      },
+      matches: {
+        rows: [
+          { id: 'm1', status: 'completed', duration_active_ms: 60000 },
+          { id: 'm2', status: 'completed', duration_active_ms: 120000 },
+          { id: 'm3', status: 'running', duration_active_ms: null }, // not completed → excluded
+          { id: 'm4', status: 'completed', duration_active_ms: 30000 },
+        ].map((bout) => ({ ...bout, pool_id: 'pool-1', lice_id: null })),
       },
       match_penalties: { data: [{ match_id: 'm1', card: 'yellow', voided: false }], error: null },
       // Canned: the double answers these whatever the read filters on, so the voided filter is
@@ -369,6 +370,7 @@ describe('EventStatsService', () => {
         data: [
           { id: 'ref-1', given_name: 'Jane', family_name: 'Doe' },
           { id: 'ref-2', given_name: 'Max', family_name: 'Roe' },
+          { id: 'ref-3', given_name: 'Zoe', family_name: 'Lin' },
         ],
         error: null,
       },
@@ -382,7 +384,11 @@ describe('EventStatsService', () => {
 
     const res = await service.getEventStatistics('e1', 'user-1');
 
-    expect(res.referees).toHaveLength(2);
+    expect(res.referees.map((r) => [r.name, r.matchesReffed])).toEqual([
+      ['Jane Doe', 2],
+      ['Max Roe', 1],
+      ['Zoe Lin', 1],
+    ]);
     const jane = res.referees.find((r) => r.personId === 'ref-1')!;
     expect(jane.name).toBe('Jane Doe');
     expect(jane.matchesReffed).toBe(2); // m1 + m2 (m3 running excluded)
@@ -398,6 +404,11 @@ describe('EventStatsService', () => {
     expect(res.referees.find((r) => r.personId === 'ref-2')!.protests).toBe(0);
     // Sorted by matchesReffed desc — Jane (2) before Max (1).
     expect(res.referees[0]!.personId).toBe('ref-1');
+    expect(new Set(selectsFor(db.from, 'matches'))).toEqual(
+      new Set(['id, pool_id, lice_id, duration_active_ms']),
+    );
+    expect(filtersFor(db.from, 'matches', 'eq')[0]).toEqual(['status', 'completed']);
+    expect(filtersFor(db.from, 'referee_assignments', 'in')[0]).toEqual(['event_id', ['e1']]);
     // The read: the Event's Tournaments, voided protests left out.
     expect(selectsFor(db.from, 'match_protests')).toEqual(['match_id, voided']);
     expect(filtersFor(db.from, 'match_protests', 'in')).toEqual([['tournament_id', ['t1']]]);

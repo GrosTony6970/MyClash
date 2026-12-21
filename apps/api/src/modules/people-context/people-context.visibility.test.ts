@@ -65,27 +65,34 @@ const OPPONENT = {
   persons: { given_name: 'Bo', family_name: 'Lind', global_persons: null },
 };
 
-function refereeing(event: Record<string, unknown>) {
-  return {
-    person_id: GP_ID,
-    role: 'skill-1',
-    matches: {
-      id: 'm-9',
+const DUTY = {
+  id: 'd-1',
+  person_id: GP_ID,
+  scope_type: 'pool',
+  role: 'skill-1',
+  pool_id: 'pool-c',
+  match_id: null,
+  lice_id: null,
+};
+
+/** The bout of the Pool the person referees that is on now, in this Event. */
+const refereed = (event: Record<string, unknown>) => ({
+  id: 'm-9',
+  status: 'running',
+  scheduled_at: null,
+  match_number_label: 'L2-P3-M04',
+  pool_id: 'pool-c',
+  lice_id: 'piste-2',
+  lices: { name: 'Piste 2' },
+  pools: { name: 'Pool C' },
+  phases: {
+    tournaments: {
+      slug: 'sabre',
       status: 'running',
-      scheduled_at: null,
-      match_number_label: 'L2-P3-M04',
-      lices: { name: 'Piste 2' },
-      pools: { name: 'Pool C' },
-      phases: {
-        tournaments: {
-          slug: 'sabre',
-          status: 'running',
-          events: { slug: 'spring-open', name: 'Spring Open', ...event },
-        },
-      },
+      events: { slug: 'spring-open', name: 'Spring Open', ...event },
     },
-  };
-}
+  },
+});
 
 function lastEntry(event: Record<string, unknown>) {
   return {
@@ -115,13 +122,20 @@ const NOTHING: Record<string, TableSeed> = {
 /** A public Event: a next bout, a pool, and a live bout the person referees. */
 const EVERYTHING: Record<string, TableSeed> = {
   ...NOTHING,
-  referee_assignments: { data: [refereeing(PUBLIC_EVENT)], error: null },
+  referee_assignments: { rows: [DUTY] },
   persons: { data: [{ id: 'p-1', global_person_id: GP_ID, events: PUBLIC_EVENT }], error: null },
   registrations: [
     { data: [ENTRY], error: null },
     { data: [OPPONENT], error: null },
   ],
-  matches: { data: [NEXT_BOUT], error: null },
+  matches: {
+    rows: [
+      NEXT_BOUT,
+      refereed(PUBLIC_EVENT),
+      // Fought already: they referee it no more.
+      { ...refereed(PUBLIC_EVENT), id: 'm-8', status: 'completed' },
+    ],
+  },
   tournaments: {
     data: [{ id: 't-1', name: 'Longsword', slug: 'longsword', weapon: null, events: EVENT_NAMES }],
     error: null,
@@ -189,8 +203,27 @@ describe('people context shows only what the public may see (ruling 84)', () => 
 
   it.each(HIDDEN_EVENTS)('hides a live bout refereed in %s', async (_label, event) => {
     const { card: none } = await enrichWith(NOTHING);
-    const hidden = { ...NOTHING, referee_assignments: { data: [refereeing(event)], error: null } };
+    const hidden = {
+      ...NOTHING,
+      referee_assignments: { rows: [DUTY] },
+      matches: { rows: [refereed(event)] },
+    };
     expect((await enrichWith(hidden)).card).toEqual(none);
+  });
+
+  it('a live bout of their Pool that somebody else referees is not theirs', async () => {
+    const taken = { ...DUTY, id: 'd-2', person_id: VIEWER, scope_type: 'match', match_id: 'm-9' };
+    const given = {
+      ...EVERYTHING,
+      referee_assignments: { rows: [DUTY, { ...taken, pool_id: null }] },
+    };
+    expect((await enrichWith(given)).card?.currentMatch).toBeNull();
+    // In another role, both are there.
+    const beside = {
+      ...given,
+      referee_assignments: { rows: [DUTY, { ...taken, pool_id: null, role: 'skill-2' }] },
+    };
+    expect((await enrichWith(beside)).card?.currentMatch).toMatchObject({ matchId: 'm-9' });
   });
 
   it('shows the last result of a public Event', async () => {
@@ -231,7 +264,8 @@ describe('people context shows only what the public may see (ruling 84)', () => 
     expect(collapse(selectsFor(from, 'registrations')[0])).toBe(
       'id, person_id, tournament_id, status, tournaments ( status )',
     );
-    expect(collapse(selectsFor(from, 'referee_assignments')[0])).toContain(
+    expect(collapse(selectsFor(from, 'matches')[0])).toContain('id, pool_id, lice_id, status,');
+    expect(collapse(selectsFor(from, 'matches')[0])).toContain(
       'phases ( config_json, tournaments ( slug, status, weapon, events ( slug, name, status, event_kind ) ) )',
     );
 
@@ -243,12 +277,11 @@ describe('people context shows only what the public may see (ruling 84)', () => 
 
   it.each([
     ['global_persons', { global_persons: FAILED }],
-    ['referee_assignments', { referee_assignments: FAILED }],
     ['referee_skills', { referee_skills: FAILED }],
     ['persons', { persons: FAILED }],
     ['registrations (entries)', { registrations: FAILED }],
     ['registrations (opponents)', { registrations: [{ data: [ENTRY], error: null }, FAILED] }],
-    ['matches', { matches: FAILED }],
+    ['matches', { referee_assignments: { rows: [] }, matches: FAILED }],
     ['tournaments', { tournaments: FAILED }],
     ['pool_members', { pool_members: FAILED }],
   ])('fails a failed %s read loudly, never as a person with no entries', async (_t, broken) => {
@@ -256,6 +289,15 @@ describe('people context shows only what the public may see (ruling 84)', () => 
     await expect(read).rejects.toThrow('read failed: boom');
     await expect(read).rejects.not.toBeInstanceOf(HttpException);
   });
+
+  it.each(['referee_assignments', 'matches'])(
+    'fails a failed read of who referees (%s) loudly',
+    async (table) => {
+      const read = enrichWith({ ...EVERYTHING, [table]: FAILED });
+      await expect(read).rejects.toThrow(`the read of ${table}`);
+      await expect(read).rejects.not.toBeInstanceOf(HttpException);
+    },
+  );
 
   it('fails a failed last-result read loudly', async () => {
     const read = enrichWith({ ...NOTHING, registrations: FAILED });

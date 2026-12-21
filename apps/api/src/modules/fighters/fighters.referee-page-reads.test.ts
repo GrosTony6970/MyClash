@@ -18,9 +18,10 @@ import {
 } from '../../common/testing/supabase-chain';
 import { FightersService } from './fighters.service';
 
-/** Her own duties: the first read of her page. */
-const OWN_DUTIES =
-  'id, match_id, person_id, role, matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, round, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))';
+/** A duty: the first read of her page is hers, the last of its first part everybody's on her bouts. */
+const DUTIES = 'id, person_id, scope_type, role, pool_id, lice_id, match_id';
+const HER_BOUTS =
+  'id, scheduled_at, match_number_label, pool_id, lice_id, pools(sort_order), bracket_slots(round), phases(type, round, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status)))';
 
 const SPRING = { id: 'e-spring', name: 'Spring Open', event_kind: 'standard', status: 'published' };
 const ids = (count: number) =>
@@ -32,33 +33,31 @@ const duty = (matchId: string) => ({
   person_id: 'gp-anna',
   role: 'arbitre_declarant',
   scope_type: 'match',
-  matches: {
-    id: matchId,
-    status: 'completed',
-    scheduled_at: null,
-    pool_id: null,
-    bracket_slot_id: null,
-    pools: null,
-    bracket_slots: null,
-    phases: {
-      type: 'pool',
-      config_json: null,
-      tournaments: {
-        id: 't-ls',
-        name: 'Longsword',
-        weapon: 'longsword',
-        scoring_config_json: null,
-        status: 'published',
-        events: SPRING,
-      },
-    },
-  },
+  pool_id: null,
+  lice_id: null,
 });
 
-// One row serves both reads of `matches` (the double ignores the projection).
+// One row serves the three reads of `matches` (the double ignores the projection).
 const bout = (matchId: string) => ({
   id: matchId,
   status: 'completed',
+  scheduled_at: null,
+  pool_id: null,
+  lice_id: null,
+  pools: null,
+  bracket_slots: null,
+  phases: {
+    type: 'pool',
+    config_json: null,
+    tournaments: {
+      id: 't-ls',
+      name: 'Longsword',
+      weapon: 'longsword',
+      scoring_config_json: null,
+      status: 'published',
+      events: SPRING,
+    },
+  },
   duration_active_ms: 60_000,
   match_events: [],
   red_registration_id: `r-${matchId}`,
@@ -140,9 +139,13 @@ describe("a referee's own page reads a career of bouts", () => {
     expect(answer.cards).toEqual({ yellow: 201, red: 0, black: 0 });
     expect(answer.history).toHaveLength(201);
     expect(answer.history?.every((entry) => entry.redFighterName?.startsWith('Ben m-'))).toBe(true);
-    // Her duties of these bouts, their clocks then their sides, the cards, the protests, the names.
-    expect(piecesOf(db, 'referee_assignments')).toEqual(TWO_PIECES('match_id'));
-    expect(piecesOf(db, 'matches')).toEqual([...TWO_PIECES('id'), ...TWO_PIECES('id')]);
+    // Her duties and everybody's on these bouts; the bouts, their clocks, their sides; the cards, the
+    // protests, the names.
+    expect(piecesOf(db, 'referee_assignments')).toEqual([
+      ...Array(2).fill(['person_id', 1]),
+      ...TWO_PIECES('match_id'),
+    ]);
+    expect(piecesOf(db, 'matches')).toEqual(Array(3).fill(TWO_PIECES('id')).flat());
     expect(piecesOf(db, 'match_penalties')).toEqual(TWO_PIECES('match_id'));
     // No protest: each piece's first page is empty, and the read of that piece stops there.
     expect(piecesOf(db, 'match_protests')).toEqual([
@@ -154,7 +157,7 @@ describe("a referee's own page reads a career of bouts", () => {
       expect(filtersFor(db.from, table, 'order')).toEqual(Array(4).fill(['id']));
       expect(filtersFor(db.from, table, 'limit')).toEqual(Array(4).fill([READ_PAGE]));
     }
-    // Her own duties' two pages, then the four of her duties of these bouts.
+    // Her own duties' two pages, then the four of the duties on these bouts.
     expect(filtersFor(db.from, 'referee_assignments', 'order')).toEqual(Array(6).fill(['id']));
     expect(filtersFor(db.from, 'referee_assignments', 'limit')).toEqual(Array(6).fill([READ_PAGE]));
     expect(filtersFor(db.from, 'match_protests', 'limit')).toEqual(Array(2).fill([READ_PAGE]));
@@ -166,17 +169,35 @@ describe("a referee's own page reads a career of bouts", () => {
       ['id', 'mp-m-200'],
       ['id', 'mp-m-201'],
     ]);
-    // Her own duties, page after page (the second empty), then her duties of these bouts by the
-    // Matches' ids, with the scope kept on every page.
-    expect(filtersFor(db.from, 'referee_assignments', 'eq')).toEqual([
-      ...Array(2)
-        .fill([
-          ['person_id', 'gp-anna'],
-          ['scope_type', 'match'],
-        ])
-        .flat(),
-      ...Array(4).fill(['scope_type', 'match']),
-    ]);
+    // Only the bouts that are over count.
+    expect(filtersFor(db.from, 'matches', 'eq').slice(0, 4)).toEqual(
+      Array(4).fill(['status', 'completed']),
+    );
+  });
+
+  it('counts the bouts of a Pool she held whole, but not the one somebody else took', async () => {
+    const matchIds = ids(3);
+    const inPool = matchIds.map((id) => ({ ...bout(id), pool_id: 'pool-1' }));
+    const { stats } = page(matchIds, {
+      ...tables(matchIds),
+      referee_assignments: {
+        rows: [
+          { ...duty('x'), id: 'ra-pool', scope_type: 'pool', match_id: null, pool_id: 'pool-1' },
+          { ...duty('m-002'), person_id: 'gp-lea' },
+          { ...duty('m-003'), person_id: 'gp-lea', id: 'ra-table', role: 'arbitre_table' },
+        ] as never,
+      },
+      matches: { rows: inPool as never },
+      global_persons: { rows: [{ id: 'gp-lea', given_name: 'Lea', family_name: 'L' }] },
+    });
+    const answer = await stats();
+    expect(answer.history?.map((entry) => entry.matchId)).toEqual(['m-001', 'm-003']);
+    expect(answer).toMatchObject({
+      totalMatches: 2,
+      roles: { arbitre_declarant: 2, arbitre_table: 0 },
+      // Lea was beside her on one bout, not on the one she took.
+      bestBuddies: [{ userId: 'gp-lea', matchesTogether: 1 }],
+    });
   });
 
   // PostgREST cuts a read at 1000 rows and says nothing: her duties are read page after page by
@@ -187,11 +208,10 @@ describe("a referee's own page reads a career of bouts", () => {
 
     expect((await stats()).totalMatches).toBe(1001);
     const ownDuties = 3;
-    expect(selectsFor(db.from, 'referee_assignments').slice(0, ownDuties)).toEqual(
-      Array(ownDuties).fill(OWN_DUTIES),
-    );
-    expect(filtersFor(db.from, 'referee_assignments', 'not').slice(0, ownDuties)).toEqual(
-      Array(ownDuties).fill(['match_id', 'is', null]),
+    expect(new Set(selectsFor(db.from, 'referee_assignments'))).toEqual(new Set([DUTIES]));
+    expect(selectsFor(db.from, 'matches')[0]).toBe(HER_BOUTS);
+    expect(filtersFor(db.from, 'referee_assignments', 'in').slice(0, ownDuties)).toEqual(
+      Array(ownDuties).fill(['person_id', ['gp-anna']]),
     );
     expect(filtersFor(db.from, 'referee_assignments', 'order').slice(0, ownDuties)).toEqual(
       Array(ownDuties).fill(['id']),
@@ -239,13 +259,14 @@ describe("a referee's own page reads a career of bouts", () => {
 
   const DURATIONS =
     'id, duration_active_ms, match_events(type, occurred_at, adjustment_ms, sequence)';
-  // Her own duties take two pages (the second empty), then her duties of these bouts.
+  // Her own duties take two pages (the second empty), then the duties on these bouts.
   const OWN_DUTIES_READ = { table: 'referee_assignments', verb: 'select', nth: 1 } as const;
   const ASSIGNMENTS_BY_MATCH = { table: 'referee_assignments', verb: 'select', nth: 3 } as const;
 
   it.each([
     ['her own duties', OWN_DUTIES_READ, 'the read of referee_assignments'],
-    ['her duties of these bouts', ASSIGNMENTS_BY_MATCH, 'the read of referee_assignments'],
+    ['the duties on her bouts', ASSIGNMENTS_BY_MATCH, 'the read of referee_assignments'],
+    ['her bouts', { table: 'matches', verb: 'select', columns: HER_BOUTS }, 'the read of matches'],
     [
       'their clocks',
       { table: 'matches', verb: 'select', columns: DURATIONS },

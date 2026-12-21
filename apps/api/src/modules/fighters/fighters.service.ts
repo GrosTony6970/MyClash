@@ -83,13 +83,7 @@ import {
   type ProfileRecentMatch,
   type RecentMatchRow,
 } from './recent-matches';
-import {
-  databaseFailed,
-  isPastTheEnd,
-  isUniqueViolation,
-  pagedReadOrFault,
-} from '../../common/database-failed';
-import { READ_PAGE } from '../../common/postgrest-in-list';
+import { databaseFailed, isPastTheEnd, isUniqueViolation } from '../../common/database-failed';
 import { GLOBAL_PERSON_EMAIL_KEY } from '../identity/global-person-resolver.service';
 import {
   GLOBAL_PERSON_HEMA_KEY,
@@ -99,8 +93,9 @@ import {
 import { sameName, type NameParts } from '../identity/same-name';
 import { listBoardOf } from '../matches/list-board';
 import { dutiesInPlannedOrder } from './duties-in-planned-order';
+import { type PlacedBout, type RefereedBout, refereesOfBouts } from '../matches/referees-of-bouts';
 import { readRefereeBouts, refereeBoutSides } from './referee-bouts';
-import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
 import {
   readEveryRowOfList,
   readEveryRowOfListOrFault,
@@ -1806,13 +1801,12 @@ export class FightersService {
   }
 
   private async getRefereeStatsForPerson(personId: string, includePrivateDetails: boolean) {
-    const assignments = await this.fetchRefereeAssignmentsByPerson(personId);
-    const matchIds = [...new Set(assignments.map((assignment) => assignment.matchId))];
+    const allAssignments = await this.fetchRefereedBouts(personId);
+    const matchIds = [...new Set(allAssignments.map((assignment) => assignment.matchId))];
     if (matchIds.length === 0) {
       return buildRefereeStats({ userId: personId, assignments: [], durations: [], penalties: [] });
     }
 
-    const allAssignments = await this.fetchAssignmentsForMatches(matchIds);
     const durations = await this.fetchRefereeMatchDurations(matchIds);
     const penalties = await this.fetchRefereePenalties(matchIds);
     const buddyIds = [...new Set(allAssignments.map((assignment) => assignment.userId))].filter(
@@ -1941,57 +1935,37 @@ export class FightersService {
     return map;
   }
 
-  private async fetchRefereeAssignmentsByPerson(
-    personId: string,
-  ): Promise<RefereeAssignmentInput[]> {
-    // Page after page by id: PostgREST cuts a read at 1000 rows and says nothing, and every read
-    // after this one reads only the bouts it returned. A refused page is a fault.
-    const { rows } = await pagedReadOrFault('the read of referee_assignments', () =>
-      readEveryRowById<Row>((after) => {
-        const page = this.supabase.service
-          .from('referee_assignments')
-          .select(
-            'id, match_id, person_id, role, matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, round, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))',
-          )
-          .eq('person_id', personId)
-          .eq('scope_type', 'match')
-          .not('match_id', 'is', null)
-          .order('id');
-        return (after === undefined ? page : page.gt('id', after)).limit(READ_PAGE);
-      }),
-    );
-    return this.mapRefereeAssignments(rows);
-  }
-
-  private async fetchAssignmentsForMatches(matchIds: string[]): Promise<RefereeAssignmentInput[]> {
-    const rows = await readEveryRowOfListOrFault<Row>(
-      'the read of referee_assignments',
-      matchIds,
-      (ids) =>
+  /**
+   * Who refereed the bouts this person's duties reach, themself included: the public, completed bouts
+   * of standard Events, in the order they were planned (`dutiesInPlannedOrder`), which the history
+   * keeps. A bout of their Pool that somebody else took is there without them.
+   */
+  private async fetchRefereedBouts(personId: string): Promise<RefereeAssignmentInput[]> {
+    const refereed = await refereesOfBouts(
+      this.supabase.service,
+      { column: 'person_id', ids: [personId] },
+      (column, ids) =>
         this.supabase.service
-          .from('referee_assignments')
+          .from('matches')
           .select(
-            'id, match_id, person_id, role, matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, round, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))',
+            'id, scheduled_at, match_number_label, pool_id, lice_id, pools(sort_order), bracket_slots(round), phases(type, round, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status)))',
           )
-          .in('match_id', ids)
-          .eq('scope_type', 'match'),
+          .in(column, ids)
+          .eq('status', 'completed'),
     );
-    return this.mapRefereeAssignments(rows);
+    return this.mapRefereeAssignments(refereed);
   }
 
   /**
-   * Maps a referee_assignments row to a stats-engine input. The engine's
-   * `userId` field is now populated with person_id (= global_persons.id)
-   * for dedup/aggregation purposes — referee identity is no longer keyed
-   * on Supabase auth. In the order their bouts were planned (`dutiesInPlannedOrder`): the
-   * history keeps it.
+   * Maps who refereed a bout to a stats-engine input. The engine's `userId` field is the person_id
+   * (= global_persons.id): referee identity is no longer keyed on Supabase auth.
    */
-  private mapRefereeAssignments(rows: unknown[]): RefereeAssignmentInput[] {
-    return dutiesInPlannedOrder(rows as Row[])
-      .map((row) => {
-        const match = row['matches'] as Row | null;
-        if (match && String(match['status']) !== 'completed') return null;
-        const phase = match?.['phases'] as Row | null;
+  private mapRefereeAssignments(
+    refereed: readonly RefereedBout<PlacedBout>[],
+  ): RefereeAssignmentInput[] {
+    return dutiesInPlannedOrder(refereed)
+      .map(({ bout: match, personId, role }) => {
+        const phase = match['phases'] as Row | null;
         const tournament = phase?.['tournaments'] as Row | null;
         const event = tournament?.['events'] as Row | null;
         // Only a public Tournament of a public Event, for everyone, her own stats included (ruling
@@ -2003,8 +1977,8 @@ export class FightersService {
         // path; per-event stats (event-stats.service) intentionally still
         // include every kind, per the 0129 precedent.
         if (!countsTowardStats(asEventKind(event?.['event_kind']))) return null;
-        const pool = match?.['pools'] as Row | null;
-        const bracketSlot = match?.['bracket_slots'] as Row | null;
+        const pool = match['pools'] as Row | null;
+        const bracketSlot = match['bracket_slots'] as Row | null;
         // bracketSize lives on the phase config (same source matches.service
         // uses to format round codes); pool sort_order is 0-indexed.
         const cfg = (phase?.['config_json'] as Record<string, unknown> | null) ?? null;
@@ -2013,9 +1987,9 @@ export class FightersService {
         const bracketRound = bracketSlot?.['round'];
         const poolRound = poolRoundOfPhase(phase);
         const assignment: RefereeAssignmentInput = {
-          matchId: String(row['match_id']),
-          userId: String(row['person_id']),
-          role: (row['role'] as string | null) ?? null,
+          matchId: match.id,
+          userId: personId,
+          role,
           eventId: (event?.['id'] as string | null) ?? null,
           eventName: (event?.['name'] as string | null) ?? null,
           tournamentId: (tournament?.['id'] as string | null) ?? null,
@@ -2025,7 +1999,7 @@ export class FightersService {
           // nothing to resolve and fell back to red/blue.
           sideColors: sideColorsFromScoringConfig(tournament?.['scoring_config_json']),
           weapon: (tournament?.['weapon'] as string | null) ?? null,
-          scheduledAt: (match?.['scheduled_at'] as string | null) ?? null,
+          scheduledAt: (match['scheduled_at'] as string | null) ?? null,
           phaseType: (phase?.['type'] as string | null) ?? null,
           poolNumber: typeof poolSort === 'number' ? poolSort + 1 : null,
           poolRound,

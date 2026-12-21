@@ -8,8 +8,7 @@ import { dutiesInPlannedOrder } from './duties-in-planned-order';
  */
 const duty = (id: string, scheduledAt: string | null, code: string | null) => ({
   id,
-  match_id: `m-${id}`,
-  matches: { id: `m-${id}`, scheduled_at: scheduledAt, match_number_label: code },
+  bout: { id: `m-${id}`, scheduled_at: scheduledAt, match_number_label: code },
 });
 
 describe("a referee's duties in planned order", () => {

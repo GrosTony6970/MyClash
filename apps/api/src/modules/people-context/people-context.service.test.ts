@@ -10,7 +10,7 @@ function makeChain(result: MockResult) {
     maybeSingle: vi.fn().mockResolvedValue(result),
     single: vi.fn().mockResolvedValue(result),
   };
-  for (const key of ['select', 'eq', 'neq', 'in', 'is', 'or', 'order', 'limit', 'not']) {
+  for (const key of ['select', 'eq', 'neq', 'in', 'is', 'or', 'order', 'gt', 'limit', 'not']) {
     chain[key] = vi.fn(() => chain);
   }
   return chain;
@@ -44,6 +44,16 @@ function selectOf(supabase: ReturnType<typeof makeSupabase>['supabase'], table: 
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+const duty = (id: string, role: string, matchId: string) => ({
+  id,
+  person_id: 'gp-4',
+  scope_type: 'match',
+  role,
+  match_id: matchId,
+  pool_id: null,
+  lice_id: null,
+});
 
 /** A PhasesService double whose bracket has no slots (final rank stays null). */
 function noBracket() {
@@ -472,48 +482,48 @@ describe('PeopleContextService.enrich', () => {
       ],
       error: null,
     });
-    // Live refereeing assignment (resolved before the no-registration early return).
-    queue('referee_assignments', {
+    // Live refereeing assignment (resolved before the no-registration early return): the duties
+    // page after page, then the bouts, then everybody's duties on those bouts.
+    const duties = {
+      data: [duty('d-1', 'skill-1', 'm-draft'), duty('d-2', 'skill-9', 'm-ref')],
+      error: null,
+    };
+    queue('referee_assignments', duties);
+    queue('referee_assignments', { data: [], error: null });
+    queue('referee_assignments', duties);
+    queue('matches', {
       data: [
         // A live slot on a Tournament the public cannot see comes first (ruling 91).
         {
-          person_id: 'gp-4',
-          role: 'skill-1',
-          matches: {
-            id: 'm-draft',
-            status: 'running',
-            scheduled_at: '2026-07-13T09:00:00Z',
-            match_number_label: 'D-1',
-            lices: { name: 'Piste 9' },
-            pools: null,
-            phases: {
-              tournaments: {
-                slug: 'draft-open',
-                status: 'draft',
-                events: { slug: 'autumn-cup', name: 'Autumn Cup' },
-              },
+          id: 'm-draft',
+          status: 'running',
+          scheduled_at: '2026-07-13T09:00:00Z',
+          match_number_label: 'D-1',
+          lices: { name: 'Piste 9' },
+          pools: null,
+          phases: {
+            tournaments: {
+              slug: 'draft-open',
+              status: 'draft',
+              events: { slug: 'autumn-cup', name: 'Autumn Cup' },
             },
           },
         },
         {
-          person_id: 'gp-4',
-          role: 'skill-9',
-          matches: {
-            id: 'm-ref',
-            status: 'running',
-            scheduled_at: '2026-07-13T09:30:00Z',
-            match_number_label: '2',
-            lices: { name: 'Piste 2' },
-            pools: null,
-            bracket_slots: { round: 1 },
-            phases: {
-              config_json: { bracketSize: 8 },
-              tournaments: {
-                slug: 'saber-open',
-                status: 'published',
-                weapon: 'sabre',
-                events: { slug: 'autumn-cup', name: 'Autumn Cup' },
-              },
+          id: 'm-ref',
+          status: 'running',
+          scheduled_at: '2026-07-13T09:30:00Z',
+          match_number_label: '2',
+          lices: { name: 'Piste 2' },
+          pools: null,
+          bracket_slots: { round: 1 },
+          phases: {
+            config_json: { bracketSize: 8 },
+            tournaments: {
+              slug: 'saber-open',
+              status: 'published',
+              weapon: 'sabre',
+              events: { slug: 'autumn-cup', name: 'Autumn Cup' },
             },
           },
         },
@@ -532,10 +542,10 @@ describe('PeopleContextService.enrich', () => {
 
     const svc = serviceOf(supabase, poolStandings, noBracket(), follows);
     const [ctx] = await svc.enrich(['gp-4'], 'user-1');
-    expect(selectOf(supabase, 'referee_assignments')).toBe(
-      'person_id, role, matches ( id, status, scheduled_at, match_number_label, lices ( name ), ' +
+    expect(selectOf(supabase, 'matches')).toBe(
+      'id, pool_id, lice_id, status, scheduled_at, match_number_label, lices ( name ), ' +
         'pools ( name, sort_order ), bracket_slots ( round ), swiss_rounds ( round_number ), ' +
-        'phases ( config_json, tournaments ( slug, status, weapon, events ( slug, name, status, event_kind ) ) ) )',
+        'phases ( config_json, tournaments ( slug, status, weapon, events ( slug, name, status, event_kind ) ) )',
     );
 
     expect(ctx).toMatchObject({

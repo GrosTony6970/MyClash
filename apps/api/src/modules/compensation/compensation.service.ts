@@ -21,7 +21,13 @@ import type {
   UpsertEventSettingsDto,
 } from './dto/compensation.dto';
 import { databaseFailed } from '../../common/database-failed';
-import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
+import { type PlacedBout, refereesOfBouts } from '../matches/referees-of-bouts';
+
+/** A completed bout, with what says which rate it is paid at. */
+type PaidBout = PlacedBout & {
+  match_number_label: string | null;
+  phases: { type: string } | Array<{ type: string }> | null;
+};
 
 const FINALS_LABEL_RE = /FINAL|^F$|GOLD|BRONZE|3RD/i;
 
@@ -282,153 +288,31 @@ export class CompensationService {
     // Tiers sorted ascending
     const tiers = [...plan.tiers].sort((a, b) => Number(a.minTokens) - Number(b.minTokens));
 
-    // Post-0063 keyed on person_id. This read and the bouts' below are paged (ruling 1138):
-    // PostgREST cuts a read at 1000 rows and says nothing, which would pay a referee less.
-    const assignments = await readEveryRowOfListOrFault<Record<string, unknown>>(
-      'the read of referee_assignments',
-      [eventId],
-      (ids) =>
+    // Each completed bout pays whoever refereed it, once per role, however it was assigned: on the
+    // bout, on its Pool or on its piste. A refused page is a fault: it would pay a referee less.
+    const refereed = await refereesOfBouts<PaidBout>(
+      this.supabase.service,
+      { column: 'event_id', ids: [eventId] },
+      (column, ids) =>
         this.supabase.service
-          .from('referee_assignments')
-          .select('id, person_id, scope_type, role, pool_id, lice_id, match_id')
-          .in('event_id', ids),
+          .from('matches')
+          .select('id, pool_id, lice_id, match_number_label, phases(type)')
+          .in(column, ids)
+          .eq('status', 'completed'),
     );
-    if (assignments.length === 0) {
-      return {
-        planId: plan.id,
-        planName: plan.name,
-        maxCap: cap,
-        minFloor: floor,
-        referees: [],
-        grandTotal: 0,
-      };
-    }
 
-    // Accumulator: person_id → role → phase → { matchCount, tokensPerMatch }
+    // Accumulator: person_id → role → phase → bouts
     const acc = new Map<string, Map<string, Map<CompensationPhase, number>>>();
-
-    const addMatches = (
-      personId: string,
-      role: string,
-      phase: CompensationPhase,
-      count: number,
-    ) => {
-      if (!acc.has(personId)) acc.set(personId, new Map());
-      const byRole = acc.get(personId)!;
-      if (!byRole.has(role)) byRole.set(role, new Map());
-      const byPhase = byRole.get(role)!;
-      byPhase.set(phase, (byPhase.get(phase) ?? 0) + count);
-    };
-
-    // Pool assignments → count completed matches in pool
-    const poolIds = [
-      ...new Set(
-        assignments
-          .filter((a) => a['scope_type'] === 'pool' && a['pool_id'])
-          .map((a) => a['pool_id'] as string),
-      ),
-    ];
-
-    const poolMatchCounts = new Map<string, number>();
-    // A failed read of the bouts would pay a referee less, in silence.
-    const poolMatches = await readEveryRowOfListOrFault<{ id: string; pool_id: string }>(
-      'the read of matches',
-      poolIds,
-      (ids) =>
-        this.supabase.service
-          .from('matches')
-          .select('id, pool_id')
-          .in('pool_id', ids)
-          .eq('status', 'completed'),
-    );
-    for (const { pool_id: pid } of poolMatches) {
-      poolMatchCounts.set(pid, (poolMatchCounts.get(pid) ?? 0) + 1);
-    }
-
-    // Lice assignments → count completed matches split by label
-    const liceIds = [
-      ...new Set(
-        assignments
-          .filter((a) => a['scope_type'] === 'lice' && a['lice_id'])
-          .map((a) => a['lice_id'] as string),
-      ),
-    ];
-
-    type LiceMatchRow = {
-      id: string;
-      lice_id: string;
-      match_number_label: string | null;
-      phases: { type: string } | Array<{ type: string }> | null;
-    };
-    // A lice-scoped assignment covers the whole session, so its matches are
-    // bucketed one by one — a session can mix Swiss rounds and bracket rounds.
-    const liceMatchesByPhase = new Map<string, Map<CompensationPhase, number>>();
-    const liceMatches = await readEveryRowOfListOrFault<LiceMatchRow>(
-      'the read of matches',
-      liceIds,
-      (ids) =>
-        this.supabase.service
-          .from('matches')
-          .select('id, lice_id, match_number_label, phases(type)')
-          .in('lice_id', ids)
-          .eq('status', 'completed'),
-    );
-    for (const m of liceMatches) {
-      const phaseRel = Array.isArray(m.phases) ? m.phases[0] : m.phases;
-      const phase = compensationPhaseFor(phaseRel?.type, m.match_number_label);
+    for (const { bout, personId, role: stored } of refereed) {
+      const phaseRow = Array.isArray(bout.phases) ? bout.phases[0] : bout.phases;
+      const phase = compensationPhaseFor(phaseRow?.type, bout.match_number_label);
       if (!phase) continue;
-      const counts = liceMatchesByPhase.get(m.lice_id) ?? new Map<CompensationPhase, number>();
-      counts.set(phase, (counts.get(phase) ?? 0) + 1);
-      liceMatchesByPhase.set(m.lice_id, counts);
-    }
-
-    // Match-level assignments → single match, determine phase by label
-    const matchIds = [
-      ...new Set(
-        assignments
-          .filter((a) => a['scope_type'] === 'match' && a['match_id'])
-          .map((a) => a['match_id'] as string),
-      ),
-    ];
-
-    type MatchRow = {
-      id: string;
-      match_number_label: string | null;
-      status: string;
-      phases: { type: string } | Array<{ type: string }> | null;
-    };
-    const matches = await readEveryRowOfListOrFault<MatchRow>(
-      'the read of matches',
-      matchIds,
-      (ids) =>
-        this.supabase.service
-          .from('matches')
-          .select('id, match_number_label, status, phases(type)')
-          .in('id', ids),
-    );
-    const matchRows = new Map(matches.map((m) => [m.id, m]));
-
-    // Process each assignment
-    for (const a of assignments) {
-      const personId = a['person_id'] as string;
-      const role = (a['role'] as string) ?? 'arbitre_table';
-
-      if (a['scope_type'] === 'pool' && a['pool_id']) {
-        const count = poolMatchCounts.get(a['pool_id'] as string) ?? 0;
-        if (count > 0) addMatches(personId, role, 'pool', count);
-      } else if (a['scope_type'] === 'lice' && a['lice_id']) {
-        const counts = liceMatchesByPhase.get(a['lice_id'] as string);
-        for (const [phase, count] of counts ?? []) {
-          if (count > 0) addMatches(personId, role, phase, count);
-        }
-      } else if (a['scope_type'] === 'match' && a['match_id']) {
-        const match = matchRows.get(a['match_id'] as string);
-        if (match && match.status === 'completed') {
-          const phaseRel = Array.isArray(match.phases) ? match.phases[0] : match.phases;
-          const phase = compensationPhaseFor(phaseRel?.type, match.match_number_label);
-          if (phase) addMatches(personId, role, phase, 1);
-        }
-      }
+      const role = stored ?? 'arbitre_table';
+      const byRole = acc.get(personId) ?? new Map<string, Map<CompensationPhase, number>>();
+      const byPhase = byRole.get(role) ?? new Map<CompensationPhase, number>();
+      byPhase.set(phase, (byPhase.get(phase) ?? 0) + 1);
+      byRole.set(role, byPhase);
+      acc.set(personId, byRole);
     }
 
     // Display name for each person we accumulated.

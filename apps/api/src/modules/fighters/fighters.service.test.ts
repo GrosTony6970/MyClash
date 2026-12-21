@@ -630,20 +630,18 @@ describe('FightersService', () => {
   });
 
   describe('mapRefereeAssignments — unrated-event exclusion', () => {
-    type Mapper = { mapRefereeAssignments: (rows: unknown[]) => RefereeAssignmentInput[] };
+    type Mapper = { mapRefereeAssignments: (refereed: unknown[]) => RefereeAssignmentInput[] };
 
-    // A completed match-scoped referee_assignments row, shaped like the embed in
-    // fetchRefereeAssignmentsByPerson (matches → phases → tournaments → events).
+    // One person on one completed bout, shaped like the embed in fetchRefereedBouts
+    // (matches → phases → tournaments → events).
     const assignmentRow = (over: { matchId: string; eventId: string; kind: EventKind }) => ({
-      match_id: over.matchId,
-      person_id: 'gp-1',
+      personId: 'gp-1',
       role: 'arbitre_declarant',
-      matches: {
+      bout: {
         id: over.matchId,
-        status: 'completed',
         scheduled_at: null,
         pool_id: null,
-        bracket_slot_id: null,
+        lice_id: null,
         pools: null,
         bracket_slots: null,
         phases: {
@@ -688,10 +686,10 @@ describe('FightersService', () => {
     it('carries the pool round of a Pool bout, and none for a bracket bout', () => {
       const pool = (matchId: string, round: number | null) => {
         const row = assignmentRow({ matchId, eventId: 'e-real', kind: 'standard' });
-        return { ...row, matches: { ...row.matches, phases: { ...row.matches.phases, round } } };
+        return { ...row, bout: { ...row.bout, phases: { ...row.bout.phases, round } } };
       };
       const bracket = assignmentRow({ matchId: 'm-bracket', eventId: 'e-real', kind: 'standard' });
-      bracket.matches.phases.type = 'single_elim';
+      bracket.bout.phases.type = 'single_elim';
       const rows = [pool('m-r2', 2), pool('m-old', null), bracket];
 
       const mapped = (service as unknown as Mapper).mapRefereeAssignments(rows);
@@ -1382,27 +1380,27 @@ describe("a referee's protests faced", () => {
     person_id: personId,
     role,
     scope_type: 'match',
-    matches: {
-      id: matchId,
-      status: 'completed',
-      // The Match she led was planned first; its duty's id comes last in the read's order.
-      scheduled_at: matchId === 'm-led' ? '2026-04-01T10:00:00+00:00' : '2026-04-01T10:20:00+00:00',
-      match_number_label: null,
-      pool_id: null,
-      bracket_slot_id: null,
-      pools: null,
-      bracket_slots: null,
-      phases: {
-        type: 'pool',
-        config_json: null,
-        tournaments: {
-          id: 't-ls',
-          name: 'Longsword',
-          weapon: 'longsword',
-          scoring_config_json: null,
-          status: 'published',
-          events: SPRING,
-        },
+    pool_id: null,
+    lice_id: null,
+  });
+  const planned = (matchId: string) => ({
+    // The Match she led was planned first; its id comes last in the read's order.
+    scheduled_at: matchId === 'm-led' ? '2026-04-01T10:00:00+00:00' : '2026-04-01T10:20:00+00:00',
+    match_number_label: null,
+    pool_id: null,
+    lice_id: null,
+    pools: null,
+    bracket_slots: null,
+    phases: {
+      type: 'pool',
+      config_json: null,
+      tournaments: {
+        id: 't-ls',
+        name: 'Longsword',
+        weapon: 'longsword',
+        scoring_config_json: null,
+        status: 'published',
+        events: SPRING,
       },
     },
   });
@@ -1423,6 +1421,8 @@ describe("a referee's protests faced", () => {
     matches: {
       rows: ['m-led', 'm-assessed'].map((id) => ({
         id,
+        status: 'completed',
+        ...planned(id),
         duration_active_ms: 60_000,
         match_events: [],
         red_registration_id: null,
@@ -1459,18 +1459,18 @@ describe("a referee's protests faced", () => {
     const service = new FightersService(db as never, {} as never);
     vi.spyOn(service, 'getMyProfile').mockResolvedValue({ id: 'gp-anna' } as never);
     const stats = await service.getMyRefereeStats('user-anna');
-    // Her duties are read page after page by their own id (the assessed bout's first); the
+    // Her bouts are read page after page by their id (the assessed bout first); the
     // history lists them as planned (`dutiesInPlannedOrder`), and the screen keeps that order.
     expect(stats.history?.map((entry) => [entry.matchId, entry.protests])).toEqual([
       ['m-led', 2],
       ['m-assessed', 0],
     ]);
     // The planned time and the bout's code, read for that order (the double ignores the select).
-    const embed =
-      'matches(id, status, scheduled_at, match_number_label, pool_id, bracket_slot_id, pools(sort_order), bracket_slots(round), phases(type, round, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status))))';
-    // Her own duties, then her duties of these bouts: each page 1 and the empty page 2.
-    expect(selectsFor(db.from, 'referee_assignments')).toEqual(
-      Array(4).fill(`id, match_id, person_id, role, ${embed}`),
+    const read = selectsFor(db.from, 'matches').slice(0, 2);
+    expect(read).toEqual(
+      Array(2).fill(
+        'id, scheduled_at, match_number_label, pool_id, lice_id, pools(sort_order), bracket_slots(round), phases(type, round, config_json, tournaments(id, name, weapon, scoring_config_json, status, events(id, name, event_kind, status)))',
+      ),
     );
     expect(stats).not.toHaveProperty('protestsFaced');
     expect(stats.cards).toEqual({ yellow: 1, red: 0, black: 0 });

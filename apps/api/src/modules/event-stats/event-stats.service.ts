@@ -46,6 +46,7 @@ import type {
   WeaponTargetStats,
 } from './dto/event-stats.dto';
 import { databaseFailed } from '../../common/database-failed';
+import { type PlacedBout, refereesOfBouts } from '../matches/referees-of-bouts';
 
 interface EventRow {
   id: string;
@@ -303,44 +304,33 @@ export class EventStatsService {
     eventId: string,
     tournamentIds: string[],
   ): Promise<RefereeWorkloadRow[]> {
-    // Match-scope referee assignments across the whole event, with match status
-    // + active duration for the workload rollup.
-    const { data: assignData, error: assignErr } = await this.supabase.service
-      .from('referee_assignments')
-      .select('match_id, person_id, role, matches(id, status, duration_active_ms)')
-      .eq('event_id', eventId)
-      .eq('scope_type', 'match')
-      .not('match_id', 'is', null);
-    if (assignErr) throw databaseFailed('the read of referee_assignments', assignErr);
-
-    type AssignRow = {
-      match_id: string;
-      person_id: string;
-      role: string | null;
-      matches: { id: string; status: string; duration_active_ms: number | null } | null;
-    };
-    const rows = (assignData ?? []) as unknown as AssignRow[];
-
     // Only completed matches count toward workload (mirrors referee-stats).
-    const completed = rows.filter((r) => r.matches?.status === 'completed');
-    if (completed.length === 0) return [];
+    type TimedBout = PlacedBout & { duration_active_ms: number | null };
+    const refereed = await refereesOfBouts<TimedBout>(
+      this.supabase.service,
+      { column: 'event_id', ids: [eventId] },
+      (column, ids) =>
+        this.supabase.service
+          .from('matches')
+          .select('id, pool_id, lice_id, duration_active_ms')
+          .in(column, ids)
+          .eq('status', 'completed'),
+    );
+    if (refereed.length === 0) return [];
 
-    const assignments: RefereeAssignmentInput[] = completed.map((r) => ({
-      matchId: r.match_id,
-      userId: r.person_id,
-      role: r.role,
+    const assignments: RefereeAssignmentInput[] = refereed.map(({ bout, personId, role }) => ({
+      matchId: bout.id,
+      userId: personId,
+      role,
       eventId,
     }));
 
-    const durationByMatch = new Map<string, RefereeMatchDurationInput>();
-    for (const r of completed) {
-      if (!durationByMatch.has(r.match_id)) {
-        durationByMatch.set(r.match_id, {
-          matchId: r.match_id,
-          durationActiveMs: r.matches?.duration_active_ms ?? null,
-        });
-      }
-    }
+    const durationByMatch = new Map<string, RefereeMatchDurationInput>(
+      refereed.map(({ bout }) => [
+        bout.id,
+        { matchId: bout.id, durationActiveMs: bout.duration_active_ms },
+      ]),
+    );
     const durations = [...durationByMatch.values()];
 
     const penalties = await this.getEventPenalties(tournamentIds);

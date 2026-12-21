@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { refereesOfBouts } from '../matches/referees-of-bouts';
 import { roundCodeFromMatchRow } from '../matches/round-code.helper';
 import {
   LAST_ROUND_POOL_SELECT,
@@ -422,22 +423,20 @@ export class PeopleContextService {
   private async fetchRefereeNow(globalIds: string[]): Promise<Map<string, PersonContextMatch>> {
     const result = new Map<string, PersonContextMatch>();
     if (globalIds.length === 0) return result;
-    const assignments = rowsOf(
-      await this.supabase.service
-        .from('referee_assignments')
-        .select(
-          `person_id, role,
-         matches (
-           id, status, scheduled_at, match_number_label,
+    const refereed = await refereesOfBouts(
+      this.supabase.service,
+      { column: 'person_id', ids: globalIds },
+      (column, ids) =>
+        this.supabase.service
+          .from('matches')
+          .select(
+            `id, pool_id, lice_id, status, scheduled_at, match_number_label,
            lices ( name ), pools ( name, sort_order ),
            bracket_slots ( round ), swiss_rounds ( round_number ),
-           phases ( config_json, tournaments ( slug, status, weapon, events ( slug, name, status, event_kind ) ) )
-         )`,
-        )
-        .in('person_id', globalIds)
-        .eq('scope_type', 'match')
-        .not('match_id', 'is', null),
-      'referee assignments',
+           phases ( config_json, tournaments ( slug, status, weapon, events ( slug, name, status, event_kind ) ) )`,
+          )
+          .in(column, ids)
+          .in('status', LIVE_MATCH_STATUSES),
     );
 
     interface Pending {
@@ -453,25 +452,19 @@ export class PeopleContextService {
     }
     const pendingByGp = new Map<string, Pending>();
     const roleIds = new Set<string>();
-    for (const a of assignments) {
-      const gp = a['person_id'] as string;
+    for (const { bout: match, personId: gp, role } of refereed) {
       if (pendingByGp.has(gp)) continue; // one live referee slot per person
-      const match = one(a['matches']);
-      if (!match) continue;
-      const status = String(match['status'] ?? '');
-      if (!LIVE_MATCH_STATUSES.includes(status)) continue;
       const phase = one(match['phases']);
       if (!isPublicTournament(phase)) continue;
       const tournament = phase ? one(phase['tournaments']) : null;
       const event = tournament ? one(tournament['events']) : null;
       if (!isPublicEvent(event)) continue;
-      const role = (a['role'] as string | null) ?? null;
       if (role) roleIds.add(role);
       pendingByGp.set(gp, {
         role,
-        matchId: (match['id'] as string) ?? '',
+        matchId: match.id,
         label: roundCodeFromMatchRow(match),
-        status,
+        status: String(match['status']),
         scheduledAt: (match['scheduled_at'] as string | null) ?? null,
         poolName: (one(match['pools'])?.['name'] as string | undefined) ?? null,
         liceName: (one(match['lices'])?.['name'] as string | undefined) ?? null,

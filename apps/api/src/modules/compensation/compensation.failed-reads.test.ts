@@ -10,15 +10,25 @@ import { mockSupabase } from '../../common/testing/supabase-chain';
 import { CompensationService } from './compensation.service';
 
 const TREASURER = 'user-treasurer';
-const duty = (id: string, scope: 'pool' | 'lice' | 'match') => ({
+const duty = (id: string, scope: 'pool' | 'lice' | 'match', on: string) => ({
   id,
   event_id: 'event-1',
   person_id: 'gp-1',
   scope_type: scope,
   role: 'arbitre_declarant',
-  pool_id: 'pool-1',
-  lice_id: 'lice-1',
-  match_id: 'm-1',
+  pool_id: null,
+  lice_id: null,
+  match_id: null,
+  [`${scope}_id`]: on,
+});
+const bout = (id: string, on: object) => ({
+  id,
+  pool_id: null,
+  lice_id: null,
+  match_number_label: `L1-P1-${id}`,
+  status: 'completed',
+  phases: { type: 'pool' },
+  ...on,
 });
 
 function pay(fails: FailingCall) {
@@ -48,18 +58,17 @@ function pay(fails: FailingCall) {
       error: null,
     },
     referee_assignments: {
-      rows: [duty('a-1', 'pool'), duty('a-2', 'lice'), duty('a-3', 'match')],
+      rows: [
+        duty('a-1', 'pool', 'pool-1'),
+        duty('a-2', 'lice', 'lice-1'),
+        duty('a-3', 'match', 'm-3'),
+      ],
     },
     matches: {
       rows: [
-        {
-          id: 'm-1',
-          pool_id: 'pool-1',
-          lice_id: 'lice-1',
-          match_number_label: 'L1-P1-M1',
-          status: 'completed',
-          phases: { type: 'pool' },
-        },
+        bout('m-1', { pool_id: 'pool-1' }),
+        bout('m-2', { lice_id: 'lice-1' }),
+        bout('m-3', {}),
       ],
     },
     global_persons: { rows: [{ id: 'gp-1', given_name: 'Ada', family_name: 'Liddell' }] },
@@ -72,6 +81,11 @@ function pay(fails: FailingCall) {
 }
 
 const read = (table: string, columns: string): FailingCall => ({ table, verb: 'select', columns });
+/** Each kind of duty reads its bouts: the page, then the empty one after it. */
+const bouts = (nth: number): FailingCall => ({
+  ...read('matches', 'id, pool_id, lice_id, match_number_label, phases(type)'),
+  nth,
+});
 const report = (service: CompensationService) => service.computeReport('event-1');
 const access = (service: CompensationService) => service.requireEventOrgAdmin('event-1', TREASURER);
 
@@ -82,18 +96,14 @@ describe('a compensation read that fails', () => {
   it.each([
     ['the Event', read('events', 'organization_id'), access],
     ["the treasurer's role", read('organization_members', 'role'), access],
-    ['the bouts of a Pool', read('matches', 'id, pool_id'), report],
+    ['one bout', bouts(1), report],
+    ['the bouts of a Pool', bouts(3), report],
+    ['the bouts of a piste', bouts(5), report],
     [
       'the duties',
       read('referee_assignments', 'id, person_id, scope_type, role, pool_id, lice_id, match_id'),
       report,
     ],
-    [
-      'the bouts of a piste',
-      read('matches', 'id, lice_id, match_number_label, phases(type)'),
-      report,
-    ],
-    ['one bout', read('matches', 'id, match_number_label, status, phases(type)'), report],
     ['the names', read('global_persons', 'id, given_name, family_name'), report],
     ['the payments', read('referee_compensation_payments', 'person_id, paid, paid_at'), report],
   ])('%s: a fault', async (_what, call, press) => {
