@@ -246,6 +246,9 @@
     // by its two test files when the ops agent's tick tests got their own (slice 5). It imports
     // vitest.
     "src/workers/runtime-health-monitor.fixtures.ts",
+    // One day of an Event for the tests of the "your duty moved" message (ruling 1073): the seam, the
+    // scheduler and the worker over one queue and one clock. It imports vitest.
+    "src/workers/duty-move-notice.fixtures.ts",
     // The open-call world (FightBook slice 5), shared by the open calls' four test files. It
     // imports vitest.
     "src/modules/fightbook/open-calls.fixtures.ts",
