@@ -58,6 +58,11 @@ export interface PoolCardPool<S extends PoolCardRoleSlot> {
   uncheckedFighters?: true;
   /** The unit's bouts, voided ones left out. */
   boutCount: number;
+  /**
+   * Every bout has started: Assign, Unassign and Clear would each be refused (ruling 1068), so none
+   * is offered, and the card says where the referee of one bout is corrected.
+   */
+  everyBoutStarted?: true;
   /** The board's seats (`AssignmentBoardMember`), as much of them as the card shows. */
   members: Array<
     Pick<AssignmentBoardMember, 'sideId' | 'registrationId' | 'personName' | 'clubLabel'>
@@ -134,7 +139,7 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
             </p>
           )}
         </div>
-        {onClearPool && (pool.kind ?? 'pool') === 'pool' && (
+        {onClearPool && (pool.kind ?? 'pool') === 'pool' && !pool.everyBoutStarted && (
           <button
             type="button"
             onClick={onClearPool}
@@ -158,12 +163,17 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
         <p className="text-[10px] font-semibold uppercase tracking-wider text-muted">
           {t('organizer.refereesPage.refereesSection')}
         </p>
+        {pool.everyBoutStarted && !isReadOnly && (
+          <p className="text-xs text-muted">{t(STARTED_LINE[pool.kind ?? 'pool'])}</p>
+        )}
         {showUncheckedNotice && pool.uncheckedFighters && <UncheckedFightersNotice compact />}
         {orderedSlots.map((slot) => {
           const conflicts = slot.holders.flatMap((holder) => {
             const conflict = conflictFor?.(holder.personId);
             return conflict ? [{ holder, ...conflict }] : [];
           });
+          // Too late to fill it: an empty place is no error.
+          const missing = slot.assignment || pool.everyBoutStarted ? [] : slot.missingReasons;
           return (
             <div
               key={`${slot.slotIndex}:${slot.role}`}
@@ -172,9 +182,7 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
                 assignmentChipClasses({
                   hasAssignment: !!slot.assignment,
                   // Red for Impossible only: an amber or confirmed reason is listed below.
-                  isError:
-                    conflicts.some((c) => c.level === 'impossible') ||
-                    (slot.missingReasons.length > 0 && !slot.assignment),
+                  isError: conflicts.some((c) => c.level === 'impossible') || missing.length > 0,
                   isProposal: slot.assignment?.isProposal ?? false,
                   skillColor: skillColorById.get(slot.role) ?? null,
                 }),
@@ -185,28 +193,15 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
               </p>
               <div className="mt-1 flex items-center justify-between gap-2">
                 <PlacePeople slot={slot} boutCount={pool.boutCount} />
-                <div className="flex shrink-0 items-center gap-2">
-                  {(!slot.assignment || isIncomplete(slot, pool.boutCount)) && (
-                    <button
-                      type="button"
-                      disabled={isReadOnly || busy}
-                      onClick={() => onAssignClick(slot)}
-                      className="rounded border border-border px-2 py-0.5 text-xs hover:bg-background disabled:opacity-50"
-                    >
-                      {t('organizer.poolsPage.refereesAssign')}
-                    </button>
-                  )}
-                  {slot.assignment && (
-                    <button
-                      type="button"
-                      disabled={isReadOnly || busy}
-                      onClick={() => onUnassign(slot.assignment!.id)}
-                      className="text-xs text-danger hover:text-danger-hover disabled:opacity-50"
-                    >
-                      {t('organizer.poolsPage.refereesUnassign')}
-                    </button>
-                  )}
-                </div>
+                {!pool.everyBoutStarted && (
+                  <PlaceActions
+                    slot={slot}
+                    boutCount={pool.boutCount}
+                    disabled={isReadOnly || busy}
+                    onAssignClick={onAssignClick}
+                    onUnassign={onUnassign}
+                  />
+                )}
               </div>
               {conflicts.map(({ holder, reasons }) => (
                 <p key={holder.personId} className="mt-1 text-xs font-medium">
@@ -216,9 +211,9 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
                   <RefereeReasons reasons={reasons} />
                 </p>
               ))}
-              {slot.missingReasons.length > 0 && !slot.assignment && (
+              {missing.length > 0 && (
                 <p className="mt-1 text-[10px] text-danger">
-                  {slot.missingReasons.map((r) => formatUnassignedReason(r, t)).join(', ')}
+                  {missing.map((r) => formatUnassignedReason(r, t)).join(', ')}
                 </p>
               )}
             </div>
@@ -255,6 +250,56 @@ export function PoolSlotCard<S extends PoolCardRoleSlot>({
   );
 }
 
+/** Where the referee of one bout is corrected, once every bout of the unit has started. */
+const STARTED_LINE = {
+  pool: 'organizer.refereeBoard.startedPool',
+  swiss: 'organizer.refereeBoard.startedSwiss',
+  bracket: 'organizer.refereeBoard.startedBracket',
+  finals: 'organizer.refereeBoard.startedBracket',
+} as const;
+
+/** Assign on a place that needs somebody, Unassign on one that has somebody (a proposal is nobody yet). */
+function PlaceActions<S extends PoolCardRoleSlot>({
+  slot,
+  boutCount,
+  disabled,
+  onAssignClick,
+  onUnassign,
+}: {
+  slot: S;
+  boutCount: number;
+  disabled: boolean;
+  onAssignClick: (slot: S) => void;
+  onUnassign: (assignmentId: string) => void;
+}) {
+  const { t } = useI18n();
+  const { assignment } = slot;
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      {(!assignment || isIncomplete(slot, boutCount)) && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onAssignClick(slot)}
+          className="rounded border border-border px-2 py-0.5 text-xs hover:bg-background disabled:opacity-50"
+        >
+          {t('organizer.poolsPage.refereesAssign')}
+        </button>
+      )}
+      {assignment && !assignment.isProposal && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onUnassign(assignment.id)}
+          className="text-xs text-danger hover:text-danger-hover disabled:opacity-50"
+        >
+          {t('organizer.poolsPage.refereesUnassign')}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /**
  * Who is in the place: nobody, the referee the engine proposes, or everybody who holds it. How many
  * of the unit's bouts is said when it is not all of them by one person: "Marc Blanc 7 of 10 bouts".
@@ -282,10 +327,12 @@ function PlacePeople({ slot, boutCount }: { slot: PoolCardRoleSlot; boutCount: n
           {nameOrUnknown(holder.displayName, 'referee', t)}
           {shared && (
             <span className="ml-1.5 text-xs font-normal tabular-nums">
-              {t('organizer.refereeBoard.boutsHeld', {
-                held: String(holder.bouts),
-                total: String(boutCount),
-              })}
+              {holder.bouts === 1
+                ? t('organizer.refereeBoard.boutsHeldOne', { total: String(boutCount) })
+                : t('organizer.refereeBoard.boutsHeld', {
+                    held: String(holder.bouts),
+                    total: String(boutCount),
+                  })}
             </span>
           )}
         </li>

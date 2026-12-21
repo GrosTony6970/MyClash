@@ -5,19 +5,18 @@
  * isolation and reused if the board projection ever moves server-side.
  */
 
-import { isFilled, type Place } from './place-holders';
+import { countPlaces, openPlaces, type CountedUnit, type Place } from './place-holders';
 
 export interface BoardLike {
-  pools: Array<{
-    boutCount: number;
-    roleSlots: Array<
+  pools: Array<
+    CountedUnit<
       Place & {
         role: string;
         assignment: unknown | null;
         missingReasons: string[];
       }
-    >;
-  }>;
+    >
+  >;
 }
 
 export interface BoardSummary {
@@ -31,9 +30,10 @@ export function summariseBoard(board: BoardLike): BoardSummary {
   let filledSlots = 0;
   const byReason: Record<string, number> = {};
   for (const pool of board.pools) {
-    for (const slot of pool.roleSlots) {
-      totalSlots += 1;
-      if (isFilled(slot, pool.boutCount)) filledSlots += 1;
+    const { filled, total } = countPlaces(pool);
+    totalSlots += total;
+    filledSlots += filled;
+    for (const slot of openPlaces(pool)) {
       for (const reason of slot.missingReasons) {
         byReason[reason] = (byReason[reason] ?? 0) + 1;
       }
@@ -91,8 +91,7 @@ export function summariseRosterHealth(
 ): SkillHealth[] {
   const slotsOpenBySkill = new Map<string, number>();
   for (const pool of board.pools) {
-    for (const slot of pool.roleSlots) {
-      if (isFilled(slot, pool.boutCount)) continue;
+    for (const slot of openPlaces(pool)) {
       slotsOpenBySkill.set(slot.role, (slotsOpenBySkill.get(slot.role) ?? 0) + 1);
     }
   }

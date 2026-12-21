@@ -45,7 +45,7 @@ import { StaffingTab } from './_components/StaffingTab';
 import { AssignmentDiagnosticsPanel } from './_components/AssignmentDiagnosticsPanel';
 import type { RuleSettings } from './_components/RefereeRulesFooter';
 import { PoolSlotCard } from './_components/PoolSlotCard';
-import { isFilled, type PlaceHolder } from './_components/place-holders';
+import { countPlaces, type PlaceHolder } from './_components/place-holders';
 import { LockRefusal } from './_components/LockRefusal';
 import { requestLock } from './_components/lock-assignments';
 import { groupPoolsByTimeslot } from './_components/group-pools-by-timeslot';
@@ -178,6 +178,8 @@ interface AssignmentBoardPool {
   uncheckedFighters?: true;
   /** The unit's bouts, voided ones left out. */
   boutCount: number;
+  /** Every bout has started: its card offers no change (ruling 1068). */
+  everyBoutStarted?: true;
   members: AssignmentBoardMember[];
   roleSlots: AssignmentBoardRoleSlot[];
 }
@@ -654,8 +656,8 @@ function AssignmentsTab({
         scheduledStart: p.scheduledStart,
         scheduledEnd: p.scheduledEnd,
         liceName: p.liceId ? (liceNameById.get(p.liceId) ?? null) : null,
-        filledSlotCount: p.roleSlots.filter((s) => isFilled(s, p.boutCount)).length,
-        totalSlotCount: p.roleSlots.length,
+        filledSlotCount: countPlaces(p).filled,
+        totalSlotCount: countPlaces(p).total,
       })),
     [visibleBoardPools, liceNameById],
   );

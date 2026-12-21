@@ -58,7 +58,7 @@ const duty = (person: string, role: string, match: string | null) => ({
   conflicts_jsonb: [],
 });
 
-async function placesWith(assignments: ReturnType<typeof duty>[]) {
+async function boardWith(assignments: ReturnType<typeof duty>[], pools = [POOL]) {
   const db = mockSupabase({
     workshops: { rows: [] },
     events: { rows: [{ id: 'event-1', start_date: '2026-05-21', timezone: 'UTC' }] },
@@ -73,16 +73,17 @@ async function placesWith(assignments: ReturnType<typeof duty>[]) {
     eventTimezone: 'UTC',
     declaredAvailability: new Map(),
     ruleSettings: { enableCapacityRule: false },
-    pools: [POOL],
+    pools,
     candidates: ['paul', 'marc', 'anna', 'leo'].map(candidate),
     assignments,
     fighterRegistrationIdsByPerson: new Map(),
-    slotConfigByTournament: new Map([['t-1', { pool: PLACES }]]),
+    slotConfigByTournament: new Map([['t-1', { pool: PLACES, swiss: PLACES, bracket: PLACES }]]),
     locked: false,
   });
-  const [pool] = (await service.getBoard('event-1')).pools;
-  return pool!;
+  return service.getBoard('event-1');
 }
+const placesWith = async (assignments: ReturnType<typeof duty>[]) =>
+  (await boardWith(assignments)).pools[0]!;
 
 const holder = (personId: string, bouts: number) => ({
   personId,
@@ -119,6 +120,21 @@ describe('the places the board sends', () => {
   it('an incomplete place says so: fewer bouts held than the Pool has', async () => {
     const pool = await placesWith([duty('marc', 'director', 'm2')]);
     expect(pool.roleSlots[0]).toMatchObject({ holders: [holder('marc', 1)], boutsHeld: 1 });
+  });
+
+  it('says when every live bout has started, and such an empty place is no dead end', async () => {
+    const at = (kind: string, ...statuses: string[]) =>
+      ({ ...POOL, kind, matches: statuses.map((status, n) => bout(`m${n + 1}`, status)) }) as never;
+    const told = async (unit: never) => {
+      const board = await boardWith([], [unit]);
+      return [board.pools[0]!.everyBoutStarted, board.deadEndSlots.length];
+    };
+    expect(await told(at('pool', 'completed', 'running', 'voided'))).toEqual([true, 0]);
+    expect(await told(at('bracket', 'completed'))).toEqual([true, 0]);
+    expect(await told(at('pool', 'completed', 'scheduled'))).toEqual([undefined, 3]);
+    // No live bout is not a started one.
+    expect(await told(at('swiss', 'voided'))).toEqual([undefined, 3]);
+    expect(await told(at('pool'))).toEqual([undefined, 3]);
   });
 
   it('two assessors fill two places, and an empty place holds nobody', async () => {

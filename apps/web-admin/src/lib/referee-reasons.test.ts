@@ -68,8 +68,16 @@ describe('a referee door that refuses, in words', () => {
       'referee_board_locked',
       'Referee assignments are locked. Unlock them on the Referees page first.',
     ],
-    ['en', 'referee_duty_started', 'Every bout here has started: each keeps the referee it had.'],
-    ['fr', 'referee_duty_started', 'Tous les matchs ont commencé ici : chacun garde son arbitre.'],
+    [
+      'en',
+      'referee_duty_started',
+      'Every bout here has started, so nothing was changed. Change the referee of one bout on the Pools, Swiss or Bracket page.',
+    ],
+    [
+      'fr',
+      'referee_duty_started',
+      'Tous les matchs ont commencé ici : rien n’a été changé. L’arbitre d’un seul match se change sur la page des poules, des rondes suisses ou du tableau.',
+    ],
     [
       'en',
       'referee_pool_changed',

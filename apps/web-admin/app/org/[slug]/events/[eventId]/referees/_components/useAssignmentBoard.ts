@@ -98,6 +98,8 @@ export interface AssignmentBoardPool {
   members: AssignmentBoardMember[];
   /** The unit's bouts, voided ones left out. */
   boutCount: number;
+  /** Every bout has started: its card offers no change (ruling 1068). */
+  everyBoutStarted?: true;
   roleSlots: AssignmentBoardRoleSlot[];
 }
 

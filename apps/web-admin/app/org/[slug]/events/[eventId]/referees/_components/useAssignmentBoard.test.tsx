@@ -180,7 +180,7 @@ describe('useAssignmentBoard.unassign', () => {
     const refused = { ok: false, kind: 'http', status: 409, code: 'referee_duty_started' };
     answerDelete({ ...refused, detail: 'Every bout asked about has started', details: null });
     await takeOff();
-    expect(hook.error).toBe('Every bout here has started: each keeps the referee it had.');
+    expect(hook.error).toContain('Every bout here has started, so nothing was changed.');
     expect(hook.note).toBeNull();
   });
 });

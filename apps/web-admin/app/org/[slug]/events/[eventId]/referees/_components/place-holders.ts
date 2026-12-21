@@ -30,6 +30,26 @@ export const isFilled = (
   boutCount: number | undefined,
 ): boolean => Boolean(place.assignment) && !isIncomplete(place, boutCount);
 
+/** A unit of the board, as its places are counted. */
+export interface CountedUnit<P extends Place & { assignment: unknown }> {
+  boutCount: number;
+  /** Every bout has started: nobody can be put on it from its card (ruling 1068). */
+  everyBoutStarted?: true;
+  roleSlots: readonly P[];
+}
+
+/** The places that still need somebody. Once every bout has started, none does: it is too late. */
+export const openPlaces = <P extends Place & { assignment: unknown }>(unit: CountedUnit<P>): P[] =>
+  unit.everyBoutStarted ? [] : unit.roleSlots.filter((place) => !isFilled(place, unit.boutCount));
+
+/** How many places are filled, of how many that are filled or still need somebody. */
+export function countPlaces<P extends Place & { assignment: unknown }>(
+  unit: CountedUnit<P>,
+): { filled: number; total: number } {
+  const filled = unit.roleSlots.filter((place) => isFilled(place, unit.boutCount)).length;
+  return { filled, total: filled + openPlaces(unit).length };
+}
+
 /**
  * Whom an Assign in `role` on this place replaces, for its body. Undefined: every holder of the role.
  * When another place of the unit takes the same role (two assessors), the people of this place only,

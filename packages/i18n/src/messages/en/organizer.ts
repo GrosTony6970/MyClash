@@ -2979,8 +2979,14 @@ export const organizer = {
     lockAnyway: 'Send anyway',
     // Any referee write while the board is locked (ADR-019).
     boardLocked: 'Referee assignments are locked. Unlock them on the Referees page first.',
-    // A bout that has started keeps the referee it had (ruling 1068): refused when all of it has.
-    dutyStarted: 'Every bout here has started: each keeps the referee it had.',
+    // A bout that has started changes one by one only (ruling 1068): refused when all of it has.
+    dutyStarted:
+      'Every bout here has started, so nothing was changed. Change the referee of one bout on the Pools, Swiss or Bracket page.',
+    // On a card whose every bout has started, in place of its buttons.
+    startedPool: 'Every bout has started. Change the referee of one bout on the Pools page.',
+    startedSwiss:
+      'Every bout has started. Change the referee of one bout in the list of bouts of the Swiss page.',
+    startedBracket: 'This bout has started. Change its referee on the Bracket page.',
     // Every bout of a Swiss round is voided.
     noBout: 'Every bout here is voided: there is nothing to referee.',
     poolChanged:
@@ -2989,6 +2995,7 @@ export const organizer = {
     startedKept: 'Bouts that have started keep their referee. Assignments kept: {count}',
     // On a place that somebody holds on some of the bouts.
     boutsHeld: '{held} of {total} bouts',
+    boutsHeldOne: '1 of {total} bouts',
     pickerReplaces: 'Replaces: {names}. Bouts that have started keep their referee.',
   },
   poolsPage: {

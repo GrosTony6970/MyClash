@@ -29,6 +29,18 @@ export const holdsWholeUnit = (
   held: ReadonlySet<string>,
 ): boolean => unit.matches.every((bout) => bout.status === 'voided' || held.has(bout.id));
 
+const hasStarted = (bout: { status?: string }): boolean =>
+  hasBeenFought(bout.status ?? 'scheduled', null);
+
+/**
+ * Every live bout of the unit has started: nothing on its card changes a referee any more (ruling
+ * 1068). One bout is corrected on its own, on the page of its phase.
+ */
+export function everyBoutStarted(unit: Pick<AssignmentBoardPool, 'matches'>): boolean {
+  const live = unit.matches.filter((bout) => bout.status !== 'voided');
+  return live.length > 0 && live.every(hasStarted);
+}
+
 export function crewBouts(
   unit: Pick<AssignmentBoardPool, 'kind' | 'matches'>,
   fights: ReadonlySet<string>,
@@ -38,12 +50,11 @@ export function crewBouts(
   if (kind !== 'pool' && kind !== 'swiss') {
     return { free: unit.matches.map((bout) => bout.id), own: [], started: [] };
   }
-  const hasStarted = (status: string | undefined) => hasBeenFought(status ?? 'scheduled', null);
-  const waiting = live.filter((bout) => !hasStarted(bout.status)).map((bout) => bout.id);
+  const waiting = live.filter((bout) => !hasStarted(bout)).map((bout) => bout.id);
   const isOwn = (id: string) => kind === 'pool' && fights.has(id);
   return {
     free: waiting.filter((id) => !isOwn(id)),
     own: waiting.filter(isOwn),
-    started: live.filter((bout) => hasStarted(bout.status)).map((bout) => bout.id),
+    started: live.filter(hasStarted).map((bout) => bout.id),
   };
 }

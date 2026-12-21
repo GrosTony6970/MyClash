@@ -2967,12 +2967,19 @@ export const organizer = {
     lockAnyway: 'Envoyer quand même',
     boardLocked:
       'Les affectations d’arbitres sont verrouillées. Déverrouillez-les d’abord sur la page Arbitres.',
-    dutyStarted: 'Tous les matchs ont commencé ici : chacun garde son arbitre.',
+    dutyStarted:
+      'Tous les matchs ont commencé ici : rien n’a été changé. L’arbitre d’un seul match se change sur la page des poules, des rondes suisses ou du tableau.',
+    startedPool:
+      'Tous les matchs ont commencé. L’arbitre d’un match se change sur la page des poules.',
+    startedSwiss:
+      'Tous les matchs ont commencé. L’arbitre d’un match se change dans la liste des matchs, page des rondes suisses.',
+    startedBracket: 'Ce match a commencé. Son arbitre se change sur la page du tableau.',
     noBout: 'Tous les matchs sont annulés ici : il n’y a rien à arbitrer.',
     poolChanged:
       'Un match ou un arbitre a changé ici entre-temps. Rien n’a été enregistré : rechargez la page et réessayez.',
     startedKept: 'Les matchs commencés gardent leur arbitre. Affectations gardées : {count}',
     boutsHeld: '{held} matchs sur {total}',
+    boutsHeldOne: '1 match sur {total}',
     pickerReplaces: 'Remplace : {names}. Les matchs commencés gardent leur arbitre.',
   },
   poolsPage: {

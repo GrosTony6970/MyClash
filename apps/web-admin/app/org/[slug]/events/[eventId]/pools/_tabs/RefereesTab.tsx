@@ -39,7 +39,7 @@ import {
   type AssignmentBoardPool,
   type AssignmentBoardRoleSlot,
 } from '../../referees/_components/useAssignmentBoard';
-import { isFilled } from '../../referees/_components/place-holders';
+import { countPlaces } from '../../referees/_components/place-holders';
 import { poolsOfRound } from './round-pools';
 import { poolWithRound } from '@/lib/pool-round-label';
 
@@ -107,8 +107,8 @@ export function RefereesTab({ eventId, tournamentId, round = 1, isReadOnly }: Pr
           scheduledStart: p.scheduledStart,
           scheduledEnd: p.scheduledEnd,
           liceName: p.liceId ? (liceNameById.get(p.liceId) ?? null) : null,
-          filledSlotCount: p.roleSlots.filter((s) => isFilled(s, p.boutCount)).length,
-          totalSlotCount: p.roleSlots.length,
+          filledSlotCount: countPlaces(p).filled,
+          totalSlotCount: countPlaces(p).total,
         })),
     [allBoardPools, liceNameById],
   );

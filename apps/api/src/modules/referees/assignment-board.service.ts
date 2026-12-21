@@ -69,7 +69,7 @@ import {
 } from '../../common/read-every-row-in-chunks';
 import { loadInstructorIds, loadWorkshopSessions } from './workshop-sessions';
 import { instructorBusy } from './instructor-busy';
-import { crewBouts, holdsWholeUnit } from './crew-bouts';
+import { crewBouts, everyBoutStarted, holdsWholeUnit } from './crew-bouts';
 import { assertRefereeBoardUnlocked, refereeBoardLocked } from './referee-lock';
 import {
   refereeDutyStarted,
@@ -186,6 +186,11 @@ export interface AssignmentBoardPool {
   members: AssignmentBoardMember[];
   /** The unit's bouts a crew stands on, voided ones left out (`boutsOfUnit`). Set by `buildBoard`. */
   boutCount?: number;
+  /**
+   * Set by `buildBoard` when every live bout has started: the card offers no change, and an empty
+   * place is no place to fill any more (ruling 1068). Absent otherwise.
+   */
+  everyBoutStarted?: true;
   matches: Array<{
     id: string;
     scheduledAt: string | null;
@@ -2189,6 +2194,7 @@ export class AssignmentBoardService {
       return {
         ...pool,
         boutCount: boutsOfUnit(pool).length,
+        ...(everyBoutStarted(pool) ? { everyBoutStarted: true as const } : {}),
         roleSlots: slots.map((slot) => {
           const allowed = slot.allowedSkillIds;
           const primaryRole = allowed[0]!;
@@ -2271,6 +2277,7 @@ export class AssignmentBoardService {
       : [];
     const deadEndSlots: AssignmentBoard['deadEndSlots'] = [];
     for (const pool of pools) {
+      if (pool.everyBoutStarted) continue;
       for (const slot of pool.roleSlots) {
         if (!slot.assignment && slot.candidates.recommended.length === 0) {
           deadEndSlots.push({ poolId: pool.id, poolName: pool.name, role: slot.role });

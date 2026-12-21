@@ -132,7 +132,7 @@ export function RefereesTab({
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
               {t('organizer.swiss.referees.roundTitle', { round: number })}
             </h3>
-            {group.roundId && !readOnly && (
+            {group.roundId && !readOnly && !group.units.every((unit) => unit.everyBoutStarted) && (
               <button
                 type="button"
                 disabled={clearing}

@@ -56,6 +56,21 @@ describe('summariseBoard', () => {
     expect(summariseRosterHealth(board, (role) => role)).toMatchObject([{ slotsOpen: 1 }]);
   });
 
+  it('a unit whose every bout has started has no place to fill, and no reason to give', () => {
+    const board = {
+      pools: [
+        {
+          boutCount: 2,
+          everyBoutStarted: true as const,
+          roleSlots: [slot({ assigned: true }), slot({ reasons: ['referees_overlap'] })],
+        },
+      ],
+      candidates: [],
+    };
+    expect(summariseBoard(board)).toEqual({ totalSlots: 1, filledSlots: 1, byReason: {} });
+    expect(summariseRosterHealth(board, (role) => role)).toEqual([]);
+  });
+
   it('returns zeros for an empty board', () => {
     expect(summariseBoard({ pools: [] })).toEqual({ totalSlots: 0, filledSlots: 0, byReason: {} });
   });

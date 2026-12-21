@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import { PoolSlotCard, type PoolCardConflict, type PoolCardRoleSlot } from './PoolSlotCard';
-import { isFilled, isIncomplete, replacesOf, roleFor } from './place-holders';
+import { countPlaces, isFilled, isIncomplete, replacesOf, roleFor } from './place-holders';
 
 /**
  * Who holds a place, on the referee board's card (rulings 1064 and 1068). A Pool staffed bout by bout
@@ -53,6 +53,8 @@ async function draw(
   roleSlots: PoolCardRoleSlot[],
   locale: 'en' | 'fr' = 'en',
   conflictFor?: (personId: string) => PoolCardConflict | undefined,
+  over: Partial<Parameters<typeof PoolSlotCard<PoolCardRoleSlot>>[0]['pool']> = {},
+  isReadOnly = false,
 ) {
   await act(async () => {
     root.render(
@@ -67,10 +69,12 @@ async function draw(
             boutCount: 10,
             members: [],
             roleSlots,
+            ...over,
           }}
           liceName={null}
-          isReadOnly={false}
+          isReadOnly={isReadOnly}
           busy={false}
+          onClearPool={vi.fn()}
           skillNameById={new Map()}
           skillColorById={new Map()}
           onAssignClick={onAssign}
@@ -102,6 +106,46 @@ describe('a place of the referee board', () => {
     expect(people()).toEqual(shown);
   });
 
+  it.each([
+    ['en' as const, ['Marc9 of 10 bouts', 'Paul1 of 10 bouts']],
+    ['fr' as const, ['Marc9 matchs sur 10', 'Paul1 match sur 10']],
+  ])('one bout is one bout (%s)', async (locale, shown) => {
+    await draw([place({ slotIndex: 1, holders: [holder('Marc', 9), holder('Paul', 1)] })], locale);
+    expect(people()).toEqual(shown);
+  });
+
+  const clear = () => container.querySelector('button[aria-label="Clear assignments"]');
+  it('every bout started: no button, where one bout is corrected, and an empty place is no error', async () => {
+    const slots = [
+      place({ slotIndex: 1, holders: [holder('Paul', 3)] }),
+      place({ slotIndex: 2, missingReasons: ['no_qualified_users'] }),
+    ];
+    await draw(slots);
+    expect(clear()).not.toBeNull();
+    expect(container.textContent).not.toContain('has started');
+    expect(container.innerHTML).toContain('bg-red-50');
+
+    for (const [kind, line] of [
+      ['pool', 'Every bout has started. Change the referee of one bout on the Pools page.'],
+      [
+        'swiss',
+        'Every bout has started. Change the referee of one bout in the list of bouts of the Swiss page.',
+      ],
+      ['bracket', 'This bout has started. Change its referee on the Bracket page.'],
+      ['finals', 'This bout has started. Change its referee on the Bracket page.'],
+    ] as const) {
+      await draw(slots, 'en', undefined, { kind, everyBoutStarted: true });
+      expect(container.textContent).toContain(line);
+      expect(container.querySelectorAll('button')).toHaveLength(0);
+      expect(container.innerHTML).not.toContain('bg-red-50');
+    }
+  });
+
+  it('a locked or archived board does not say where to correct: nothing can be', async () => {
+    await draw([place({ slotIndex: 1 })], 'en', undefined, { everyBoutStarted: true }, true);
+    expect(container.textContent).not.toContain('has started');
+  });
+
   it('an incomplete place says so, and may be assigned again', async () => {
     const slot = place({ slotIndex: 1, holders: [holder('Paul', 3)] });
     await draw([slot]);
@@ -130,6 +174,8 @@ describe('a place of the referee board', () => {
     expect(people()).toEqual([]);
     expect(container.textContent).toContain('RaeProposed');
     expect(button('Assign')).toBeUndefined();
+    // Nothing is stored yet: there is nobody to take off.
+    expect(button('Unassign')).toBeUndefined();
   });
 
   it('says the conflict of each person of the place', async () => {
@@ -175,6 +221,12 @@ describe('what a place needs, and whom an Assign replaces', () => {
     // A Pool with no bout yet: whoever is put on it has the whole of it.
     expect(isFilled(held(holder('Paul', 0)), 0)).toBe(true);
     expect(isFilled({ ...held(), assignment: { id: 'x' } }, 10)).toBe(true);
+  });
+
+  it('once every bout has started, only the places somebody holds are counted', () => {
+    const unit = { boutCount: 10, roleSlots: [held(holder('Paul', 10)), held(), held()] };
+    expect(countPlaces(unit)).toEqual({ filled: 1, total: 3 });
+    expect(countPlaces({ ...unit, everyBoutStarted: true })).toEqual({ filled: 1, total: 1 });
   });
 
   it('one place for the role: everybody who holds it, so nothing is named', () => {
