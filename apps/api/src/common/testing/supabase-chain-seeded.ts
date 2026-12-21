@@ -326,7 +326,7 @@ export function seededTableChain(seed: SeededTable, sink: WriteSink): SupabaseCh
   installUnsupported(chain);
   installSelect(chain, mode);
   installNarrowing(chain, log, set, mode);
-  installInsert(chain, mode);
+  installInsert(chain, mode, seed);
   installCountedUpdate(chain, mode);
   return chain;
 }

@@ -96,7 +96,7 @@
  *     and two Applies at once, a door that writes a referee and a Start wait for each other;
  *   - somebody taken off the referee list (0339, `lib/referee-off-list-probe.mjs`): their duties and
  *     their list row go together; whoever has refereed a started bout stays, and whoever holds a duty
- *     of a locked Event; a Start and a duty being saved are waited for;
+ *     of a locked Event; a Start and a duty being saved are waited for; a role taken away keeps its one row;
  *   - the pool rounds (0313, `lib/pool-rounds-probe.mjs`): one Pool phase per round, none above the
  *     Tournament's format, no Swiss phase beside several rounds, (since 0327) rounds for a team
  *     Tournament too,
@@ -193,7 +193,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 635;
+const EXPECTED_CHECKS = 636;
 
 let checks = 0;
 const failures = [];

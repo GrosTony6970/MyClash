@@ -183,6 +183,34 @@ const otherEventCase = ({ watch, check, event }) =>
       said === 'done' && !listed && listedThere && same(left, [duty]),
   );
 
+/** A role taken away keeps its row: one row per person, Event and role, whatever `active` says (0063). */
+const roleGivenBackCase = ({ watch, check, event }) =>
+  rolledBackCase(
+    { watch },
+    check,
+    'a role taken away refuses a second row, and is given back on its own',
+    async (tx) => {
+      const give = (q) =>
+        q`INSERT INTO referee_qualifications (event_id, person_id, role, active)
+          VALUES (${event}, ${PAUL}, ${DIRECTOR}, true) RETURNING id`;
+      const [{ id }] = await give(tx);
+      await tx`UPDATE referee_qualifications SET active = false WHERE id = ${id}`;
+      const second = await tx.savepoint(give).catch((error) => error);
+      await tx`UPDATE referee_qualifications SET active = true, rating = null WHERE id = ${id}`;
+      const rows = await tx`SELECT id FROM referee_qualifications
+                             WHERE event_id = ${event} AND person_id = ${PAUL} AND active`;
+      return {
+        code: second.code,
+        on: second.constraint_name,
+        own: same(
+          rows.map((r) => r.id),
+          [id],
+        ),
+      };
+    },
+    ({ code, on, own }) => code === '23505' && on === 'referee_quals_person_event_role_idx' && own,
+  );
+
 async function closedCases({ watch, check, event }) {
   for (const role of ['anon', 'authenticated']) {
     const tried = await rolledBack(watch, async (tx) => {
@@ -247,6 +275,7 @@ export async function offTheListCases(conns) {
   await refereedCases(conns);
   await lockedCases(conns);
   await otherEventCase(conns);
+  await roleGivenBackCase(conns);
   await closedCases(conns);
   await races(conns);
 }

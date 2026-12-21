@@ -263,7 +263,7 @@ export function registerRefereeRosterDraft(
         'alone, or with roles or days, puts somebody on the list who is not there: they must be on the ' +
         'Event (draft_people), and their MyClash profile is then marked as a referee. This tool takes no ' +
         'single role away, ticks no Tournament and never says or sets a rating: that is done on the ' +
-        'Referees page. Tell the person, by name: who is `added`, and the `rolesHeld` they have already ' +
+        'Referees page. A role given, or given back after it was taken away, has no rating until then. Tell the person, by name: who is `added`, and the `rolesHeld` they have already ' +
         'from an earlier time on the list; the `roles` given; the `days` before and after, and ' +
         '`dutiesOutside`, how many of their assignments are outside the new days (they stay until somebody ' +
         'changes them); who goes `off` and with how many assignments (`duties`); who is `unchanged`. ' +

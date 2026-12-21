@@ -268,8 +268,9 @@ async function writeChange(
  * Apply's writes, person by person, first whoever leaves. Nothing thrown leaves the loop, as the
  * Registrations' (review M6): whatever stops one person is logged by their place and never their name, and
  * reported by name, and the next one goes on. `notSaved` may have been written in part (on the list, and
- * without a role): the report's words send the organiser to the page. The races, named: a role given by
- * hand in the instant since the last check keeps no rating, for the write gives none.
+ * without a role): the report's words send the organiser to the page. A role given has no rating, one that
+ * was taken away and comes back too: the write gives none. The race, named: a role given by hand in the
+ * instant since the last check loses its rating the same way.
  */
 async function writeRoster(
   owners: RowOwners,

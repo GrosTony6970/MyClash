@@ -161,6 +161,11 @@ export class QualificationsService {
 
   // ── Create or update qualification ───────────────────────────────────────────
 
+  /**
+   * Gives somebody a role with this rating, or changes the rating of one they have. A role that was
+   * taken away keeps its row (`active = false`), and a person has one row per role (0063): given back, that
+   * row is active again, with the rating given now, and counts toward the maximum as a new one does.
+   */
   async upsert(
     eventId: string,
     personId: string,
@@ -186,50 +191,48 @@ export class QualificationsService {
     }
 
     // Post-0063: referee_qualifications is keyed exclusively on person_id.
-    // Look for an existing active qualification for this role.
-    const { data: existing } = await this.supabase.service
+    // Their row for this role, active or taken away.
+    const { data: existing, error: readError } = await this.supabase.service
       .from('referee_qualifications')
-      .select('id')
+      .select('id, active')
       .eq('event_id', eventId)
       .eq('role', role)
-      .eq('active', true)
       .eq('person_id', personId)
       .maybeSingle();
+    if (readError) throw databaseFailed('the read of referee_qualifications', readError);
+    const row = existing as { id: string; active: boolean } | null;
 
-    if (existing) {
-      const { data, error } = await this.supabase.service
-        .from('referee_qualifications')
-        .update({ rating, updated_at: new Date().toISOString() })
-        .eq('id', (existing as { id: string }).id)
-        .select('*')
-        .single();
+    if (!row?.active) await this.assertRoomForRole(eventId, personId);
 
-      if (error) throw databaseFailed('the write of referee_qualifications', error);
-      return this.map(data as Record<string, unknown>);
-    }
-
-    // Max 3 active qualifications per person per event (one per role).
-    const { count } = await this.supabase.service
-      .from('referee_qualifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('event_id', eventId)
-      .eq('active', true)
-      .eq('person_id', personId);
-
-    if ((count ?? 0) >= MAX_ROLES) {
-      throw new ConflictException(
-        'A person can have at most 3 active qualifications (one per role)',
-      );
-    }
-
-    const { data, error } = await this.supabase.service
-      .from('referee_qualifications')
-      .insert({ event_id: eventId, person_id: personId, role, rating, active: true })
+    const table = this.supabase.service.from('referee_qualifications');
+    const { data, error } = await (
+      row
+        ? table
+            .update({ rating, active: true, updated_at: new Date().toISOString() })
+            .eq('id', row.id)
+        : table.insert({ event_id: eventId, person_id: personId, role, rating, active: true })
+    )
       .select('*')
       .single();
 
     if (error) throw databaseFailed('the write of referee_qualifications', error);
     return this.map(data as Record<string, unknown>);
+  }
+
+  /** Max 3 active qualifications per person per event (one per role). */
+  private async assertRoomForRole(eventId: string, personId: string): Promise<void> {
+    const { count, error } = await this.supabase.service
+      .from('referee_qualifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('event_id', eventId)
+      .eq('active', true)
+      .eq('person_id', personId);
+    if (error) throw databaseFailed('the count of referee_qualifications', error);
+    if ((count ?? 0) >= MAX_ROLES) {
+      throw new ConflictException(
+        'A person can have at most 3 active qualifications (one per role)',
+      );
+    }
   }
 
   // ── Soft delete ───────────────────────────────────────────────────────────────
@@ -566,11 +569,12 @@ export class QualificationsService {
         (personsRow as { global_person_id: string | null } | null)?.global_person_id ?? null;
       if (linkedGlobalId) {
         resolvedGlobalId = linkedGlobalId;
-        const { data: gp2 } = await this.supabase.service
+        const { data: gp2, error: gp2Err } = await this.supabase.service
           .from('global_persons')
           .select('is_referee')
           .eq('id', resolvedGlobalId)
           .maybeSingle();
+        if (gp2Err) throw databaseFailed('the read of global_persons', gp2Err);
         isRefereeRaw = (gp2 as { is_referee: boolean | string | null } | null)?.is_referee ?? null;
       } else if (personsRow) {
         throw new BadRequestException(
@@ -594,13 +598,14 @@ export class QualificationsService {
 
     const alreadyReferee = isRefereeRaw === true || isRefereeRaw === 'true';
     if (!alreadyReferee) {
-      await this.supabase.service
+      const { error: markError } = await this.supabase.service
         .from('global_persons')
         .update({
           is_referee: true,
           updated_at: new Date().toISOString(),
         })
         .eq('id', resolvedGlobalId);
+      if (markError) throw databaseFailed('the write of global_persons', markError);
     }
   }
 

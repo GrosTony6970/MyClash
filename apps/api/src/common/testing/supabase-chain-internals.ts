@@ -44,6 +44,8 @@ export interface SeededTable {
    * its `limit` asked, and says nothing. Opt-in: a seed without it answers every row it holds.
    */
   maxRows?: number;
+  /** The table's unique indexes, by their columns: an insert of a seeded row's values is a 23505. */
+  unique?: readonly (readonly string[])[];
 }
 
 /** Everything a table may be configured with. */
@@ -373,10 +375,17 @@ export function installCountedUpdate(chain: SupabaseChain, mode: ReadMode): void
  * Wrapped, not replaced: the recorder `buildChain` installed is what puts the
  * write in the log with the filters that scoped it.
  */
-export function installInsert(chain: SupabaseChain, mode: ReadMode): void {
+export function installInsert(chain: SupabaseChain, mode: ReadMode, seed: SeededTable): void {
   const record = chain.insert;
   chain.insert = vi.fn((row?: unknown) => {
     mode.written = writtenRows(row);
+    const isTaken = (seed.unique ?? []).some((columns) =>
+      mode.written!.some((one) =>
+        // Null is equal to nothing.
+        seed.rows.some((own) => columns.every((c) => one[c] != null && one[c] === own[c])),
+      ),
+    );
+    if (isTaken) mode.refused ??= { message: 'duplicate key value', code: '23505' };
     return record(row) as SupabaseChain;
   });
 }

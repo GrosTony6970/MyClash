@@ -13,6 +13,27 @@ const TWICE = [
 ];
 const ON_BOTH = { onConflict: 'club, season' };
 
+describe('an insert into a table with a unique index', () => {
+  const table = (unique?: string[][]) =>
+    supabaseFrom({ results: { rows: TWICE.slice(0, 1), ...(unique ? { unique } : {}) } })(
+      'results',
+    );
+  const index = [['club', 'season']];
+
+  it('is refused as Postgres refuses it when a row has those values already', async () => {
+    const refused = { data: null, error: { code: '23505' } };
+    expect(await table(index).insert(TWICE[1])).toMatchObject(refused);
+    expect(await table(index).insert([TWICE[1]]).select('*').single()).toMatchObject(refused);
+  });
+
+  it('is taken when a value differs or is null, and when the seed names no index', async () => {
+    const taken = { error: null };
+    expect(await table(index).insert({ ...TWICE[1], season: 2 })).toMatchObject(taken);
+    expect(await table(index).insert({ ...TWICE[1], season: null })).toMatchObject(taken);
+    expect(await table().insert(TWICE[1])).toMatchObject(taken);
+  });
+});
+
 describe.each([
   ['a seeded table', () => supabaseFrom({ results: { rows: TWICE.slice(0, 1) } })('results')],
   ['a canned answer', () => supabaseChain({ data: { id: 'r' }, error: null })],
