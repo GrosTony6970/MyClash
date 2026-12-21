@@ -52,15 +52,16 @@ export async function draftRefereeUnlock(
 const DRAFT_REFEREE_LOCK =
   "Draft the lock of an Event's referees: their assignments no longer change, and each referee gets a " +
   "message with theirs. `event` is the Event's web address (my_events). Tell the person how many " +
-  'assignments (`duties`) of how many `referees` are locked; who gets a message (`told`); who gets ' +
+  'assignments (`duties`) of how many `referees` are locked; who gets the lock message (`told`); who gets ' +
   'none (`notTold`) and `why`: `no_account`: they have no MyClash account, so somebody must tell them; ' +
   '`not_public`: their Tournament is not published, and they are told when it is; `nothing_to_come`: ' +
   'every bout of theirs has started. `dutiesNotPublic`: how many assignments wait for a Tournament to ' +
   'be published. Somebody told before, whose assignments did not change since, gets no second lock ' +
   'message. The lock message names no time: whoever has bouts that moved by 15 minutes or more since ' +
   'they were last told also gets a message with the new time, ten minutes after the lock or sooner ' +
-  'when that start is near, beside the lock message when their assignment changed too. ' +
-  'Say how many places still have nobody (`emptyPlaces`): the lock does not fill them. Somebody given ' +
+  'when that start is near, beside the lock message when their assignment changed too. `told` does ' +
+  'not name who gets only that message: nobody knows it before the lock, so say that such a message ' +
+  'can go to somebody not named. Say how many places still have nobody (`emptyPlaces`): the lock does not fill them. Somebody given ' +
   'with a `club` (null: no club) shares their name with another person: say the club. An assignment ' +
   'that breaks a rule with no exception (they fight, referee or teach at that time, or are not ' +
   'available) refuses the lock, and the refusal lists each one: tell the person every one, with its ' +
@@ -80,7 +81,9 @@ const DRAFT_REFEREE_UNLOCK =
   'the assignment is new, holds other bouts than at their last lock message, or that message is more ' +
   'than a day old; and, whether that one goes or not, with a message giving the new time when its ' +
   'bouts moved by 15 minutes or more since they were last told, ten minutes after the lock or sooner ' +
-  'when that start is near. Every "starts soon" is set again at that lock. ' +
+  'when that start is near; that one can go to somebody the lock message does not name. Each ' +
+  '"starts soon" is set again at that lock by its own rule: one that rang for the same start does ' +
+  'not ring again, and one due with that message gives way to it when it reached the referee. ' +
   'Refused when the referees are not locked.' +
   DRAFT_NEXT;
 

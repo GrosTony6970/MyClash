@@ -2429,8 +2429,8 @@ export const organizer = {
       lockDuties: '{count} assignments',
       lockRefereesOne: '1 referee',
       lockReferees: '{count} referees',
-      lockTold: 'Who gets a message: {names}',
-      lockToldNobody: 'Nobody gets a message',
+      lockTold: 'Who gets the lock message: {names}',
+      lockToldNobody: 'Nobody gets the lock message',
       lockNoAccount: 'No message, because they have no account: {names}',
       lockNotPublic: 'No message yet, because their Tournament is not public: {names}',
       lockNothingToCome: 'No message, because all their bouts have started: {names}',
@@ -2439,7 +2439,10 @@ export const organizer = {
       lockDutiesNotPublic:
         '{count} assignments are in a Tournament that is not public: their referees are told when it is published',
       lockNotTwice:
-        'Somebody told before, whose assignments did not change, gets no second message',
+        'Somebody told before, whose assignments did not change, gets no second lock message',
+      // The lock message names no time: the message that the bouts moved goes beside it (controller ruling K3b).
+      lockMovedMayGo:
+        'Anybody whose bouts moved by 15 minutes or more since they were last told also gets a message with the new time, named here or not',
       lockEmptyOne: '1 place still has nobody',
       lockEmpty: '{count} places still have nobody',
       lockAnyway: 'Sent anyway: {referee}, {role} in {unit}: {reasons}.',

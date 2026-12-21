@@ -2422,8 +2422,8 @@ export const organizer = {
       lockDuties: '{count} affectations',
       lockRefereesOne: '1 arbitre',
       lockReferees: '{count} arbitres',
-      lockTold: 'Qui reçoit un message : {names}',
-      lockToldNobody: 'Personne ne reçoit de message',
+      lockTold: 'Qui reçoit le message de verrouillage : {names}',
+      lockToldNobody: 'Personne ne reçoit le message de verrouillage',
       lockNoAccount: 'Pas de message, faute de compte : {names}',
       lockNotPublic: 'Pas encore de message, car leur tournoi n’est pas public : {names}',
       lockNothingToCome: 'Pas de message, car tous leurs assauts ont commencé : {names}',
@@ -2432,7 +2432,9 @@ export const organizer = {
       lockDutiesNotPublic:
         '{count} affectations sont dans un tournoi qui n’est pas public : leurs arbitres sont prévenus à la publication',
       lockNotTwice:
-        'Une personne déjà prévenue, dont les affectations n’ont pas changé, ne reçoit pas de second message',
+        'Une personne déjà prévenue, dont les affectations n’ont pas changé, ne reçoit pas de second message de verrouillage',
+      lockMovedMayGo:
+        'Toute personne dont les assauts ont bougé de 15 minutes ou plus depuis ce qu’on lui a dit reçoit aussi un message avec le nouvel horaire, qu’elle soit nommée ici ou non',
       lockEmptyOne: '1 poste n’a encore personne',
       lockEmpty: '{count} postes n’ont encore personne',
       lockAnyway: 'Envoyé quand même : {referee}, {role} dans {unit} : {reasons}.',

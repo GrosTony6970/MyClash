@@ -123,7 +123,8 @@ describe('draft_referee_lock and draft_referee_unlock over HTTP', () => {
     expect(Object.keys(inputSchema.properties ?? {}).sort()).toEqual(['event', 'sendAnyway']);
     expect(inputSchema.required).toEqual(['event']);
     for (const words of [
-      'who gets a message (`told`)',
+      'who gets the lock message (`told`)',
+      'say that such a message can go to somebody not named',
       '`no_account`',
       '`not_public`',
       '`nothing_to_come`',
@@ -148,6 +149,9 @@ describe('draft_referee_lock and draft_referee_unlock over HTTP', () => {
       'whether that one goes or not, with a message giving the new time',
     );
     expect(description).toContain('ten minutes after the lock or sooner when that start is near');
+    // n2: who it can reach, and what the reminders do.
+    expect(description).toContain('can go to somebody the lock message does not name');
+    expect(description).toContain('one that rang for the same start does not ring again');
   });
 
   it('refuses a "send anyway" that is no yes or no, before the tool runs', async () => {

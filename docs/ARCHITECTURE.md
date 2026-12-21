@@ -9950,9 +9950,11 @@ to `1.18.0`.
   the write takes the key (§11quater.2). Refused: a plan that changes nobody, and a draft of more than 500
   places, counting the places it holds (each that changes or stays empty), at the tool and at Apply alike
   (controller ruling K6): an Event of 540 places where auto-assign changes two makes a draft.
-- **The lock.** The words say how many duties of how many referees are locked, who gets a message, who does
-  not and why (no account; a Tournament that is not public; nothing still to come), and how many places still
-  have nobody. Over an Impossible duty the tool refuses and lists each one in the checker's words. Only when
+- **The lock.** The words say how many duties of how many referees are locked, who gets the lock message, who
+  does not and why (no account; a Tournament that is not public; nothing still to come), and how many places
+  still have nobody. They also say that whoever's bouts moved by 15 minutes or more since they were last told
+  gets a message with the new time, named there or not: nobody knows before the lock who that will be
+  (review n2). Over an Impossible duty the tool refuses and lists each one in the checker's words. Only when
   the organiser answers "send anyway" does Claude ask again with `sendAnyway: true`: the draft then holds
   exactly those duties by their keys, and a new one, or a new reason on one, refuses. A lock by hand that
   lands in between refuses the draft, and nobody is told twice. `report.lock.notTold` says how many duties

@@ -200,6 +200,7 @@ export function LockLines({ action }: { action: ReadableLockDraft }) {
               ]
             : []),
           t('organizer.aiAssistant.readable.lockNotTwice'),
+          t('organizer.aiAssistant.readable.lockMovedMayGo'),
           ...(emptyPlaces > 0
             ? [
                 counted(emptyPlaces, t, {

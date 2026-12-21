@@ -65,12 +65,13 @@ describe('the words of a lock of the referees', () => {
     expect(draft('en', LOCK)).toEqual([
       'Lock 6 assignments of 1 referee, and send each referee theirs:',
       'Sent anyway: Paul Petit, Déclarant in Longsword Open · Pool 3: fights at the same time (Sabre Open · Pool 1); outside their declared availability. Some of its bouts have started.',
-      'Who gets a message: Jean Martin (Lyon AMHE), Paul Petit',
+      'Who gets the lock message: Jean Martin (Lyon AMHE), Paul Petit',
       'No message, because they have no account: Anna Costa',
       'No message yet, because their Tournament is not public: Léo Blanc',
       'No message, because all their bouts have started: Marc Roux',
       '2 assignments are in a Tournament that is not public: their referees are told when it is published',
-      'Somebody told before, whose assignments did not change, gets no second message',
+      'Somebody told before, whose assignments did not change, gets no second lock message',
+      'Anybody whose bouts moved by 15 minutes or more since they were last told also gets a message with the new time, named here or not',
       '3 places still have nobody',
     ]);
   });
@@ -79,21 +80,23 @@ describe('the words of a lock of the referees', () => {
     expect(draft('fr', LOCK)).toEqual([
       'Verrouiller 6 affectations de 1 arbitre, et envoyer à chaque arbitre les siennes :',
       'Envoyé quand même : Paul Petit, Déclarant dans Longsword Open · Pool 3 : combat au même moment (Sabre Open · Pool 1); hors de ses disponibilités déclarées. Certains de ses assauts ont commencé.',
-      'Qui reçoit un message : Jean Martin (Lyon AMHE), Paul Petit',
+      'Qui reçoit le message de verrouillage : Jean Martin (Lyon AMHE), Paul Petit',
       'Pas de message, faute de compte : Anna Costa',
       'Pas encore de message, car leur tournoi n’est pas public : Léo Blanc',
       'Pas de message, car tous leurs assauts ont commencé : Marc Roux',
       '2 affectations sont dans un tournoi qui n’est pas public : leurs arbitres sont prévenus à la publication',
-      'Une personne déjà prévenue, dont les affectations n’ont pas changé, ne reçoit pas de second message',
+      'Une personne déjà prévenue, dont les affectations n’ont pas changé, ne reçoit pas de second message de verrouillage',
+      'Toute personne dont les assauts ont bougé de 15 minutes ou plus depuis ce qu’on lui a dit reçoit aussi un message avec le nouvel horaire, qu’elle soit nommée ici ou non',
       '3 postes n’ont encore personne',
     ]);
   });
 
-  it('says that nobody gets a message, and nothing of what there is none of', () => {
+  it('says that nobody gets the lock message, and nothing of what there is none of', () => {
     expect(draft('en', QUIET)).toEqual([
       'Lock 1 assignment of 1 referee, and send each referee theirs:',
-      'Nobody gets a message',
-      'Somebody told before, whose assignments did not change, gets no second message',
+      'Nobody gets the lock message',
+      'Somebody told before, whose assignments did not change, gets no second lock message',
+      'Anybody whose bouts moved by 15 minutes or more since they were last told also gets a message with the new time, named here or not',
     ]);
   });
 });
