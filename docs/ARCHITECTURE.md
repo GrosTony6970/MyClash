@@ -4950,7 +4950,9 @@ fighter, drops it (§11septies.10).
   changes" switch is off is answered `sent` by the worker (`process` answers `sent` once `deliver` ran,
   whatever it reached; only the removal of the reminder reads what it reached), so the
   memory of the move counts it as told, and a later move is measured from where it would have said
-  the bouts were.
+  the bouts were. As ruled (operator ruling 1074, 2026-12-22): a duty that has not started keeps
+  ruling 221: its "starts soon" is set again for each new start, a small nudge right after a moved
+  message too, and rings for it; only a referee at work is spared such a nudge (`dutyMoved`).
 - A moved or cancelled Workshop session tells nobody when the Workshop is a draft, or its Event
   is a draft or a TEST Event (operator rulings, 2026-11-09; `isWorkshopNews` in
   `apps/api/src/modules/workshops/workshop-visibility.ts`). Unlike "starting soon" (ruling 185),
