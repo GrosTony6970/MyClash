@@ -141,6 +141,7 @@ export const placement = { placeMatches: vi.fn().mockResolvedValue(undefined) };
  */
 export const refereeBoard = {
   judgeWrite: vi.fn().mockResolvedValue({ stored: [], matchIds: [], skippedMatchIds: [] }),
+  setPoolRole: vi.fn().mockResolvedValue({ skippedMatchIds: [], startedMatchIds: [] }),
 };
 
 /** The service on the doubles; `placementOwner` replaces the placement double (the real one). */
@@ -167,6 +168,7 @@ export function resetHarness(): void {
   vi.clearAllMocks();
   mockAssertOrgRole.mockResolvedValue(undefined);
   refereeBoard.judgeWrite.mockResolvedValue({ stored: [], matchIds: [], skippedMatchIds: [] });
+  refereeBoard.setPoolRole.mockResolvedValue({ skippedMatchIds: [], startedMatchIds: [] });
   mockGenerateWithCap.mockResolvedValue({
     text: JSON.stringify({
       summary: 'Use four balanced pools.',

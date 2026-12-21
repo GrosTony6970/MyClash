@@ -93,8 +93,7 @@ import {
 } from './out-entrants';
 import { OrganizationsService } from '../organizations/organizations.service';
 // Value import: a DI dependency (see di-wiring.regression.test.ts).
-import { AssignmentBoardService, type JudgedWrite } from '../referees/assignment-board.service';
-import { assertRefereeBoardUnlocked } from '../referees/referee-lock';
+import { AssignmentBoardService } from '../referees/assignment-board.service';
 import type { GenerateBracketDto, GeneratePoolsDto } from './dto/phases.dto';
 import type { EditBracketConfigDto } from './dto/edit-bracket-config.dto';
 import type { ReseedBracketDto, SeedingStrategy } from './dto/reseed-bracket.dto';
@@ -2838,13 +2837,10 @@ export class PhasesService {
   /**
    * Set (or clear) the referee for one role on every bout of a pool.
    *
-   * Mirrors `MatchesService.setRefereeRoleAssignment` over the pool's bouts: 409 while
-   * the referee board is locked, then the one referee checker (ADR-016) through the
-   * board's `judgeWrite`. The bouts the person fights are LEFT OUT (`skippedMatchIds`):
-   * judged, each would be own_match and the own-Pool confirm could never be reached; left
-   * out, they keep whoever holds the role on them. The replace is one database call
-   * (`replace_match_referee_role`, 0207) carrying the reasons confirmed over, so a failed
-   * insert keeps the pool's referees. A null `refereeId` clears the role on every bout.
+   * Refused once a bout of the Pool has started. The rest is the board's one owner of a
+   * Pool-wide write (`AssignmentBoardService.setPoolRole`): 409 while the referee board is
+   * locked, the one checker, and the bouts the person fights LEFT OUT (`skippedMatchIds`), which
+   * keep whoever holds the role on them. A null `refereeId` clears the role on every bout.
    */
   async setPoolRefereeRoleAssignment(
     poolId: string,
@@ -2860,39 +2856,15 @@ export class PhasesService {
   }> {
     const ctx = await this.assertPoolEditAuth(poolId, userId);
     await this.assertPoolEditable(poolId);
-    await assertRefereeBoardUnlocked(this.supabase.service, ctx.eventId);
+    if (!this.refereeBoard) throw new Error('PhasesService has no referee checker wired in');
 
-    const { data: matches, error: matchesErr } = await this.supabase.service
-      .from('matches')
-      .select('id')
-      .eq('pool_id', poolId);
-    if (matchesErr) throw databaseFailed('the read of matches', matchesErr);
-    const matchIds = ((matches ?? []) as Array<{ id: string }>).map((m) => m.id);
-
-    let judged: JudgedWrite = { stored: [], matchIds, skippedMatchIds: [] };
-    if (refereeId !== null && matchIds.length > 0) {
-      if (!this.refereeBoard) throw new Error('PhasesService has no referee checker wired in');
-      judged = await this.refereeBoard.judgeWrite(ctx.eventId, {
-        matchIds,
-        role,
-        personId: refereeId,
-        confirm,
-        skipOwnBouts: true,
-      });
-    }
-
-    if (judged.matchIds.length > 0) {
-      const { error } = await this.supabase.service.rpc('replace_match_referee_role', {
-        p_event_id: ctx.eventId,
-        p_role: role,
-        p_person_id: refereeId,
-        p_match_ids: judged.matchIds,
-        p_conflicts: judged.stored,
-      });
-      if (error) throw databaseFailed('the call of replace_match_referee_role', error);
-    }
-
-    return { poolId, role, refereeId, skippedMatchIds: judged.skippedMatchIds };
+    const { skippedMatchIds } = await this.refereeBoard.setPoolRole(ctx.eventId, {
+      poolId,
+      role,
+      personId: refereeId,
+      confirm,
+    });
+    return { poolId, role, refereeId, skippedMatchIds };
   }
 
   async renamePool(poolId: string, name: string, userId: string) {

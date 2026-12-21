@@ -69,7 +69,9 @@ import {
 } from '../../common/read-every-row-in-chunks';
 import { loadInstructorIds, loadWorkshopSessions } from './workshop-sessions';
 import { instructorBusy } from './instructor-busy';
+import { crewBouts } from './crew-bouts';
 import { refereeBoardLocked } from './referee-lock';
+import { refereeDutyStarted, writeRefereeRole } from './referee-role-writes';
 import { qualifiedCandidate, refuseUnlessFine } from './write-verdict';
 import { SupabaseService } from '../supabase/supabase.service';
 import { SettingsService } from './settings.service';
@@ -394,29 +396,54 @@ export interface ManualAssignmentDto {
   personId: string;
   /** Go ahead over Discouraged reasons (ADR-016). Never overrides an Impossible one. */
   confirm?: boolean;
+  /**
+   * Whom the person replaces: every holder of the role when absent; those people only when named,
+   * and nobody for an empty list (the second of two assessors).
+   */
+  replaces?: string[];
+}
+
+/** One person on one role of a whole Pool; null clears it. */
+export interface PoolRoleWrite {
+  poolId: string;
+  role: string;
+  personId: string | null;
+  confirm: boolean;
+  /** As `ManualAssignmentDto.replaces`. */
+  replaces?: readonly string[];
+}
+
+/** The bouts of the Pool a write left as they were (`crew-bouts.ts`). */
+export interface PoolRoleWritten {
+  /** The person fights them. */
+  skippedMatchIds: string[];
+  /** They have started: they keep the referee they had (ruling 1068). */
+  startedMatchIds: string[];
 }
 
 /** A write another door is about to make: one Pool as a whole, or a crew per bout. */
 export type RefereeWrite = { personId: string; role: string; confirm: boolean } & (
-  { poolId: string } | { matchIds: readonly string[]; skipOwnBouts?: boolean }
+  { poolId: string } | { matchIds: readonly string[] }
 );
 
 export interface JudgedWrite {
   /** The Discouraged reasons confirmed over: what the door stores on the row. */
   stored: StoredRefereeReason[];
-  /** The bouts to write (bout writes only). */
+  /** The bouts to write. */
   matchIds: string[];
-  /** The bouts left out because the person fights them (`skipOwnBouts`). */
+  /** The bouts of the Pool left out because the person fights them. */
   skippedMatchIds: string[];
 }
 
 /** A write judged and not yet refused: the checker's whole answer, reasons included. */
 export interface JudgedVerdict {
   verdict: RefereeVerdict;
-  /** The bouts to write (bout writes only). */
+  /** The bouts to write. */
   matchIds: string[];
-  /** The bouts left out because the person fights them (`skipOwnBouts`). */
+  /** The bouts of the Pool left out because the person fights them. */
   skippedMatchIds: string[];
+  /** The bouts of the Pool left out because they have started (ruling 1068). */
+  startedMatchIds: string[];
   /** A judged unit holds a team rule 8 cannot fully see: the unit's own `uncheckedFighters`. */
   uncheckedFighters: boolean;
 }
@@ -646,12 +673,9 @@ export class AssignmentBoardService {
   /**
    * Another write door's question (W1.2): may `personId` take `role` here? Roster and
    * skill first (400), then the checker the picker and Assign use, refused as they refuse
-   * (`refuseUnlessFine`). Bouts are judged one by one and merged: a crew per bout.
-   *
-   * `skipOwnBouts` (the per-Pool crew) leaves out the bouts the person fights. Judged, each
-   * would be own_match and the own-Pool confirm could never be reached; left out, they keep
-   * whoever holds the role on them. A bout the board does not hold is a plain Error: an
-   * unjudged write must never pass as fine.
+   * (`refuseUnlessFine`). Bouts are judged one by one and merged: a crew per bout. A whole Pool is
+   * judged as it is written (`judgeCrew`). A bout or a Pool the board does not hold is a plain
+   * Error: an unjudged write must never pass as fine.
    */
   async judgeWrite(eventId: string, write: RefereeWrite): Promise<JudgedWrite> {
     const { verdict, matchIds, skippedMatchIds } = await this.judgeVerdict(eventId, write);
@@ -665,73 +689,81 @@ export class AssignmentBoardService {
    */
   async judgeVerdict(eventId: string, write: RefereeWrite): Promise<JudgedVerdict> {
     const context = await this.loadContext(eventId);
-    const { personId } = qualifiedCandidate(context.candidates, write.personId, write.role);
     if ('poolId' in write) {
-      const pool = context.pools.find(
-        (p) => p.id === write.poolId && (p.kind ?? 'pool') === 'pool',
-      );
+      const pool = realPool(context, write.poolId);
       if (!pool) throw new Error(`Pool ${write.poolId} is not on the referee board of ${eventId}`);
-      const verdict = this.verdictFor(
-        context,
-        unitTarget(pool, write.role, context.clock),
-        personId,
-      );
-      const uncheckedFighters = pool.uncheckedFighters === true;
-      return { verdict, matchIds: [], skippedMatchIds: [], uncheckedFighters };
+      return this.judgeUnit(context, pool, write);
     }
-    const { judged, written, skippedMatchIds, uncheckedFighters } = this.boutsOfWrite(
-      context,
-      eventId,
-      write,
-      personId,
-    );
-    // Each bout is judged with the write's other bouts as duties: on the target they raise
-    // nothing, and the day's bout cap counts the whole crew, not one bout (ADR-019).
-    const verdict = judged.reduce(
-      (merged, target) =>
-        mergeVerdicts(merged, this.verdictFor(context, target, personId, written)),
-      FINE,
-    );
-    const matchIds = judged.flatMap((t) => t.matchIds);
-    return { verdict, matchIds, skippedMatchIds, uncheckedFighters };
+    const { personId } = qualifiedCandidate(context.candidates, write.personId, write.role);
+    const judged = this.judgeBouts(context, write.matchIds, write.role, personId);
+    return { ...judged, matchIds: [...write.matchIds], skippedMatchIds: [], startedMatchIds: [] };
+  }
+
+  /** One person on one role of a unit, as Assign would write it (`crew-bouts.ts`). */
+  private judgeUnit(
+    context: BoardContext,
+    unit: AssignmentBoardPool,
+    write: { personId: string; role: string },
+  ): JudgedVerdict {
+    const { personId } = qualifiedCandidate(context.candidates, write.personId, write.role);
+    const { free, own, started } = crewBouts(unit, fightsOf(context, personId));
+    return {
+      verdict: this.crewVerdict(context, unit, write.role, personId),
+      matchIds: free,
+      skippedMatchIds: own,
+      startedMatchIds: started,
+      uncheckedFighters: unit.uncheckedFighters === true,
+    };
   }
 
   /**
-   * A bout write's bouts as targets, and as the duties it would write; the person's own
-   * bouts left out when the write asks (`skipOwnBouts`). `uncheckedFighters`: the unit of a
-   * judged bout carries the board's flag.
+   * The verdict on `personId` taking `role` on a unit: the picker's, and every crew write's, so
+   * they cannot disagree (ADR-016). What is judged is what is written. With no bout left out, that
+   * is one duty from the unit's first bout to its last. Else it is the bouts left, one by one; and
+   * when only her own are left, those, which refuse (hard rule 8).
    */
-  private boutsOfWrite(
+  private crewVerdict(
     context: BoardContext,
-    eventId: string,
-    write: Extract<RefereeWrite, { matchIds: readonly string[] }>,
+    unit: AssignmentBoardPool,
+    role: string,
     personId: string,
-  ) {
-    const unitOf = unitIndex(context.pools);
-    const fought = new Set(
-      (context.commitmentsByPerson.get(personId) ?? []).flatMap((c) =>
-        c.kind === 'fight' ? [c.matchId] : [],
-      ),
-    );
-    const judged: RefereeTarget[] = [];
-    const written: RefereeCommitment[] = [];
-    const skippedMatchIds: string[] = [];
-    let uncheckedFighters = false;
-    for (const matchId of write.matchIds) {
-      const unit = unitOf({ pool_id: null, match_id: matchId });
-      const target = unit ? boutTarget(unit, matchId, write.role, context.clock) : null;
-      if (!unit || !target) {
-        throw new Error(`Match ${matchId} is not on the referee board of ${eventId}`);
-      }
-      if (write.skipOwnBouts && fought.has(matchId)) {
-        skippedMatchIds.push(matchId);
-        continue;
-      }
-      judged.push(target);
-      written.push(dutyOn(target, personId, unitLabel(unit), matchId));
-      if (unit.uncheckedFighters) uncheckedFighters = true;
+  ): RefereeVerdict {
+    const { free, own, started } = crewBouts(unit, fightsOf(context, personId));
+    const asked = free.length > 0 ? free : own;
+    if (asked.length === 0 || own.length + started.length === 0) {
+      return this.verdictFor(context, unitTarget(unit, role, context.clock), personId);
     }
-    return { judged, written, skippedMatchIds, uncheckedFighters };
+    return this.judgeBouts(context, asked, role, personId).verdict;
+  }
+
+  /**
+   * Bouts judged one by one and merged, each with the write's other bouts as duties: on the target
+   * they raise nothing, and the day's bout cap counts the whole crew, not one bout (ADR-019).
+   * `uncheckedFighters`: the unit of a judged bout carries the board's flag.
+   */
+  private judgeBouts(
+    context: BoardContext,
+    matchIds: readonly string[],
+    role: string,
+    personId: string,
+  ): { verdict: RefereeVerdict; uncheckedFighters: boolean } {
+    const bouts = matchIds.map((matchId) => {
+      const unit = context.unitOf({ pool_id: null, match_id: matchId });
+      const target = unit ? boutTarget(unit, matchId, role, context.clock) : null;
+      if (!unit || !target) {
+        throw new Error(`Match ${matchId} is not on the referee board of ${context.eventId}`);
+      }
+      return { unit, target, duty: dutyOn(target, personId, unitLabel(unit), matchId) };
+    });
+    const written = bouts.map((bout) => bout.duty);
+    return {
+      verdict: bouts.reduce(
+        (merged, { target }) =>
+          mergeVerdicts(merged, this.verdictFor(context, target, personId, written)),
+        FINE,
+      ),
+      uncheckedFighters: bouts.some((bout) => bout.unit.uncheckedFighters === true),
+    };
   }
 
   /**
@@ -1012,8 +1044,52 @@ export class AssignmentBoardService {
     const result = await this.previewFromContext(context);
     // Before anything is deleted: the engine asked the checker, so a refused row is a bug.
     this.assertEngineRowsFine(context, result.assignments);
-    await this.persistAssignments(eventId, context, result.assignments, true);
+    await this.persistAssignments(eventId, context, result.assignments);
     return { ...result, persisted: result.assignments.length };
+  }
+
+  /**
+   * One person takes one role on a whole Pool, or the role is cleared there: the one owner of the
+   * three Pool-wide doors (ruling 1064), the Pools page's Pool strip, Assign and the assistant.
+   * 409 while the board is locked, and what the checker refuses; the write itself is one
+   * transaction (`write_referee_role`, 0336).
+   */
+  async setPoolRole(eventId: string, write: PoolRoleWrite): Promise<PoolRoleWritten> {
+    const context = await this.loadContext(eventId);
+    if (context.locked) throw refereeBoardLocked();
+    const pool = realPool(context, write.poolId);
+    if (!pool) throw new NotFoundException(`Pool ${write.poolId} not found for event ${eventId}`);
+    return this.writeCrew(context, pool, write);
+  }
+
+  /** Judges one person on one role of a unit, then writes the bouts the write covers. */
+  private async writeCrew(
+    context: BoardContext,
+    unit: AssignmentBoardPool,
+    write: Omit<PoolRoleWrite, 'poolId'>,
+  ): Promise<PoolRoleWritten> {
+    const { personId, role } = write;
+    const bouts =
+      personId === null ? crewBouts(unit, new Set()) : crewBouts(unit, fightsOf(context, personId));
+    const stored =
+      personId === null
+        ? []
+        : refuseUnlessFine(
+            this.judgeUnit(context, unit, { personId, role }).verdict,
+            write.confirm,
+          );
+    if (bouts.free.length === 0 && bouts.started.length > 0) throw refereeDutyStarted();
+    await writeRefereeRole(this.supabase.service, {
+      eventId: context.eventId,
+      role,
+      // A Pool row is a real Pool's: every other unit is written bout by bout.
+      poolId: isMatchScopedKind(unit.kind ?? 'pool') ? null : unit.id,
+      matchIds: bouts.free,
+      personId,
+      replaces: write.replaces ?? null,
+      stored,
+    });
+    return { skippedMatchIds: bouts.own, startedMatchIds: bouts.started };
   }
 
   async applyManual(eventId: string, dto: ManualAssignmentDto) {
@@ -1044,44 +1120,17 @@ export class AssignmentBoardService {
     if (!dto.personId) {
       throw new BadRequestException('personId is required');
     }
-    const candidate = qualifiedCandidate(context.candidates, dto.personId, dto.role);
-
-    // The same call the picker makes (ADR-016: the picker and Assign cannot disagree).
-    const verdict = this.verdictFor(
-      context,
-      unitTarget(pool, dto.role, context.clock),
-      candidate.personId,
-    );
-    const confirmedOver = refuseUnlessFine(verdict, dto.confirm === true);
-
-    const slotIndex = sourceSlots.find((s) => s.allowedSkillIds.includes(dto.role))?.index ?? 1;
-
-    await this.persistAssignments(
-      eventId,
-      context,
-      [
-        {
-          poolId: dto.poolId,
-          poolName: pool.name,
-          slotIndex,
-          role: dto.role as RefereeRole,
-          personId: candidate.personId,
-          personName: candidate.displayName,
-          autoAssigned: true,
-        },
-      ],
-      false,
-      confirmedOver,
-    );
+    await this.writeCrew(context, pool, {
+      role: dto.role,
+      personId: dto.personId,
+      confirm: dto.confirm === true,
+      ...(dto.replaces ? { replaces: dto.replaces } : {}),
+    });
 
     return this.getBoard(eventId);
   }
 
-  /**
-   * The verdict on `personId` taking `target`, over the whole Event (ADR-016). The
-   * picker and Assign both come here with the same target (`unitTarget`), so they
-   * cannot disagree.
-   */
+  /** The verdict on `personId` taking `target`, over the whole Event (ADR-016). */
   private verdictFor(
     context: BoardContext,
     target: RefereeTarget,
@@ -1348,6 +1397,12 @@ export class AssignmentBoardService {
     });
     // The picker asks about every candidate for every slot: hand it one person's list.
     const commitmentsByPerson = byPerson(commitments);
+    const fightsByPerson = new Map<string, Set<string>>();
+    for (const fight of commitments) {
+      if (fight.kind !== 'fight') continue;
+      const own = fightsByPerson.get(fight.personId) ?? new Set<string>();
+      fightsByPerson.set(fight.personId, own.add(fight.matchId));
+    }
     const availability = availabilityOf(rows.declaredAvailability, rows.eventTimezone);
     return {
       ...rows,
@@ -1357,6 +1412,8 @@ export class AssignmentBoardService {
       clock,
       commitments,
       commitmentsByPerson,
+      fightsByPerson,
+      unitOf: unitIndex(rows.pools),
       availability,
     };
   }
@@ -2060,9 +2117,10 @@ export class AssignmentBoardService {
    */
   private pickerGroups(
     context: BoardContext,
-    target: RefereeTarget,
+    unit: AssignmentBoardPool,
     allowed: readonly string[],
   ): AssignmentBoardPool['roleSlots'][number]['candidates'] {
+    const { day } = unitTarget(unit, '', context.clock);
     const groups: AssignmentBoardPool['roleSlots'][number]['candidates'] = {
       recommended: [],
       warning: [],
@@ -2072,16 +2130,12 @@ export class AssignmentBoardService {
       const candidate: PickerCandidate = {
         ...person,
         boutsThatDay:
-          target.day === null
+          day === null
             ? null
-            : boutsOnDay(context.commitmentsByPerson.get(person.personId) ?? [], target.day),
+            : boutsOnDay(context.commitmentsByPerson.get(person.personId) ?? [], day),
       };
       const skill = candidate.qualifications.find((q) => allowed.includes(q.role))?.role;
-      const verdict = this.verdictFor(
-        context,
-        { ...target, role: skill ?? allowed[0]! },
-        candidate.personId,
-      );
+      const verdict = this.crewVerdict(context, unit, skill ?? allowed[0]!, candidate.personId);
       const reasons: PickerReason[] = verdict.reasons.map((r) => ({
         code: r.code,
         label: r.against?.label ?? '',
@@ -2159,8 +2213,6 @@ export class AssignmentBoardService {
       const slotConfig = context.slotConfigByTournament.get(pool.tournamentId);
       const kind = pool.kind ?? 'pool';
       const slots = slotsForKind(slotConfig, kind);
-      // Measured once per unit; each candidate only changes its role.
-      const target = unitTarget(pool, '', context.clock);
 
       return {
         ...pool,
@@ -2212,7 +2264,7 @@ export class AssignmentBoardService {
                   }
                 : null,
             missingReasons: missingByPoolSlot.get(`${pool.id}:${slot.index}`) ?? [],
-            candidates: this.pickerGroups(context, target, allowed),
+            candidates: this.pickerGroups(context, pool, allowed),
           };
         }),
       };
@@ -2281,54 +2333,50 @@ export class AssignmentBoardService {
     eventId: string,
     context: Awaited<ReturnType<AssignmentBoardService['loadContext']>>,
     assignments: RefereeAssignment[],
-    replaceAutoAssigned: boolean,
-    confirmedOver: StoredRefereeReason[] = [], // the manual path's confirmed-over reasons
   ) {
-    if (replaceAutoAssigned) {
-      // Scoped to the units this run actually covers, not to the whole event.
-      //
-      // The lock check and this delete disagreed about scope, and the delete was
-      // the wider one: `context.locked` comes from `listAssignments`, which
-      // filters `scope_type IN ('pool','match')`, while an `event_id +
-      // auto_assigned` sweep reaches every scope there is. A lice-scoped row is
-      // invisible to the check and reachable by the delete. Nothing writes those
-      // rows today — only compensation.service.ts reads them — so this is latent
-      // rather than live, but the asymmetry is the bug shape, not the symptom.
-      //
-      // Narrowing to the run's own pools and matches makes the two agree by
-      // construction: `referee_assignments_scope_check` (migration 0091) forces
-      // pool_id and match_id NULL on a lice-scoped row, so it can never again be
-      // caught by a sweep that cannot see it.
-      const poolIds: string[] = [];
-      const matchIds: string[] = [];
-      for (const pool of context.pools) {
-        if (isMatchScopedKind(pool.kind ?? 'pool')) matchIds.push(...(pool.matchIds ?? []));
-        else poolIds.push(pool.id);
-      }
-
-      // Nothing placeable means nothing to replace. Returning here also closes a
-      // standing hazard: the `rows.length === 0` guard below used to fire AFTER
-      // the delete had already run, so a run that produced no assignments wiped
-      // the event's auto-assigned rows and put nothing back.
-      if (poolIds.length === 0 && matchIds.length === 0) return;
-
-      // Ids come from our own tables, so they need no escaping — but an empty
-      // `in.()` list is a PostgREST syntax error, hence the three shapes.
-      let query = this.supabase.service
-        .from('referee_assignments')
-        .delete()
-        .eq('event_id', eventId)
-        .eq('auto_assigned', true);
-      if (poolIds.length > 0 && matchIds.length > 0) {
-        query = query.or(`pool_id.in.(${poolIds.join(',')}),match_id.in.(${matchIds.join(',')})`);
-      } else if (poolIds.length > 0) {
-        query = query.in('pool_id', poolIds);
-      } else {
-        query = query.in('match_id', matchIds);
-      }
-      const { error: deleteError } = await query;
-      if (deleteError) throw databaseFailed('the write of referee_assignments', deleteError);
+    // Scoped to the units this run actually covers, not to the whole event.
+    //
+    // The lock check and this delete disagreed about scope, and the delete was
+    // the wider one: `context.locked` comes from `listAssignments`, which
+    // filters `scope_type IN ('pool','match')`, while an `event_id +
+    // auto_assigned` sweep reaches every scope there is. A lice-scoped row is
+    // invisible to the check and reachable by the delete. Nothing writes those
+    // rows today — only compensation.service.ts reads them — so this is latent
+    // rather than live, but the asymmetry is the bug shape, not the symptom.
+    //
+    // Narrowing to the run's own pools and matches makes the two agree by
+    // construction: `referee_assignments_scope_check` (migration 0091) forces
+    // pool_id and match_id NULL on a lice-scoped row, so it can never again be
+    // caught by a sweep that cannot see it.
+    const poolIds: string[] = [];
+    const matchIds: string[] = [];
+    for (const pool of context.pools) {
+      if (isMatchScopedKind(pool.kind ?? 'pool')) matchIds.push(...(pool.matchIds ?? []));
+      else poolIds.push(pool.id);
     }
+
+    // Nothing placeable means nothing to replace. Returning here also closes a
+    // standing hazard: the `rows.length === 0` guard below used to fire AFTER
+    // the delete had already run, so a run that produced no assignments wiped
+    // the event's auto-assigned rows and put nothing back.
+    if (poolIds.length === 0 && matchIds.length === 0) return;
+
+    // Ids come from our own tables, so they need no escaping — but an empty
+    // `in.()` list is a PostgREST syntax error, hence the three shapes.
+    let query = this.supabase.service
+      .from('referee_assignments')
+      .delete()
+      .eq('event_id', eventId)
+      .eq('auto_assigned', true);
+    if (poolIds.length > 0 && matchIds.length > 0) {
+      query = query.or(`pool_id.in.(${poolIds.join(',')}),match_id.in.(${matchIds.join(',')})`);
+    } else if (poolIds.length > 0) {
+      query = query.in('pool_id', poolIds);
+    } else {
+      query = query.in('match_id', matchIds);
+    }
+    const { error: deleteError } = await query;
+    if (deleteError) throw databaseFailed('the write of referee_assignments', deleteError);
 
     // Post-0063: assignments + candidates key on personId. The engine
     // populates RefereeAssignment.personId directly; we just look up the
@@ -2361,9 +2409,9 @@ export class AssignmentBoardService {
         // anchored) fails the constraint and 400s the INSERT.
         lice_id: null,
         role: assignment.role,
-        auto_assigned: replaceAutoAssigned,
+        auto_assigned: true,
         status: 'assigned',
-        conflicts_jsonb: confirmedOver,
+        conflicts_jsonb: [],
       } satisfies Omit<RefereeAssignmentInsert, 'scope_type' | 'pool_id' | 'match_id'>;
       if (!isMatchScopedKind(pool.kind ?? 'pool')) {
         return [{ ...base, scope_type: 'pool', pool_id: assignment.poolId, match_id: null }];
@@ -2377,37 +2425,6 @@ export class AssignmentBoardService {
     });
 
     if (rows.length === 0) return;
-
-    // Single manual write: clear any existing assignment for the same
-    // (scope, target, role) tuple before inserting the new one. Keyed off the
-    // caller's intent (one assignment) rather than the row count, because a
-    // Swiss unit turns one assignment into N rows.
-    if (!replaceAutoAssigned && assignments.length === 1) {
-      const row = rows[0]!;
-      if (row.scope_type === 'pool' && row.pool_id) {
-        const { error } = await this.supabase.service
-          .from('referee_assignments')
-          .delete()
-          .eq('event_id', eventId)
-          .eq('scope_type', 'pool')
-          .eq('pool_id', row.pool_id)
-          .eq('role', row.role);
-        // Written anyway, two people would hold the role, and the board shows one.
-        if (error) throw databaseFailed('the write of referee_assignments', error);
-      } else {
-        const matchIds = rows.map((r) => r.match_id).filter((id): id is string => id !== null);
-        if (matchIds.length > 0) {
-          const { error } = await this.supabase.service
-            .from('referee_assignments')
-            .delete()
-            .eq('event_id', eventId)
-            .eq('scope_type', 'match')
-            .in('match_id', matchIds)
-            .eq('role', row.role);
-          if (error) throw databaseFailed('the write of referee_assignments', error);
-        }
-      }
-    }
 
     const { error } = await this.supabase.service.from('referee_assignments').insert(rows);
     if (error) throw databaseFailed('the write of referee_assignments', error);
@@ -2431,6 +2448,14 @@ export class AssignmentBoardService {
 
 /** What `loadContext` hands every board read: loaded once per request. */
 type BoardContext = Awaited<ReturnType<AssignmentBoardService['loadContext']>>;
+
+/** The bouts `personId` fights in the Event, hers or her team's. */
+const fightsOf = (context: BoardContext, personId: string): ReadonlySet<string> =>
+  context.fightsByPerson.get(personId) ?? new Set();
+
+/** A real Pool of the board, never a bracket bout or a Swiss round; null when it holds no such one. */
+const realPool = (context: BoardContext, poolId: string): AssignmentBoardPool | null =>
+  context.pools.find((unit) => unit.id === poolId && (unit.kind ?? 'pool') === 'pool') ?? null;
 
 /**
  * The candidates as the engine reads them. R3: every qualification flows through, custom skill IDs

@@ -12464,6 +12464,7 @@ export interface components {
       /** Format: uuid */
       personId: string;
       confirm?: boolean;
+      replaces?: string[];
     };
     LegacyManualAssignmentRequestDto: {
       poolId: string;
@@ -12471,6 +12472,7 @@ export interface components {
       /** Format: uuid */
       personId: string;
       confirm?: boolean;
+      replaces?: string[];
       /** Format: uuid */
       eventId: string;
     };

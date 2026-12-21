@@ -35,7 +35,8 @@ vi.mock('@myclash/rulesets/scheduling/referee-checker', async (importOriginal) =
 const checkRefereeSpy = vi.mocked(checkReferee);
 
 const fromMock = vi.fn();
-const mockSupabase = { service: { from: fromMock } };
+const rpcMock = vi.fn();
+const mockSupabase = { service: { from: fromMock, rpc: rpcMock } };
 /** Every rule on. Named so a test can flip one without restating the other nine. */
 const DEFAULT_RULE_SETTINGS = {
   enforceRefereeNoBackToBack: true,
@@ -183,6 +184,8 @@ interface BoardReadOptions {
   pureRefereeName?: { given_name: string; family_name: string };
   /** The Pool's level, in a round with levels (S2 part 3). */
   poolTier?: 'upper' | 'lower';
+  /** A second bout of the Pool, five minutes later, that the fighter-referee does not fight. */
+  restOfPool?: boolean;
 }
 
 /**
@@ -248,6 +251,19 @@ function queueBoardReads(assignments: unknown[] = [], options: BoardReadOptions 
                 red_registration_id: 'reg-fighter-ref',
                 blue_registration_id: 'reg-b',
               },
+              ...(options.restOfPool
+                ? [
+                    {
+                      id: 'match-2',
+                      phase_id: 'phase-1',
+                      planned_duration_override_minutes: null,
+                      scheduled_at: '2026-05-21T10:05:00.000Z',
+                      lice_id: 'lice-1',
+                      red_registration_id: 'reg-b',
+                      blue_registration_id: 'reg-c',
+                    },
+                  ]
+                : []),
             ],
           },
         ],
@@ -304,6 +320,7 @@ describe('AssignmentBoardService', () => {
     // clearAllMocks keeps queued mockReturnValueOnce answers: a test that stops early must
     // not hand its unread rows to the next one.
     fromMock.mockReset();
+    rpcMock.mockResolvedValue({ data: 'done', error: null });
     mockStaffing.getResolvedConfigForAssignmentBoard.mockResolvedValue({
       pool: [...HARD_CODED_DEFAULT_SLOTS],
       swiss: [...HARD_CODED_DEFAULT_SLOTS],
@@ -320,7 +337,7 @@ describe('AssignmentBoardService', () => {
   });
 
   it('returns a scheduled pool board with candidates, missing slots, and an amber fighter-referee', async () => {
-    queueBoardReads();
+    queueBoardReads([], { restOfPool: true });
 
     const board = await service.getBoard('event-1');
 
@@ -342,6 +359,18 @@ describe('AssignmentBoardService', () => {
       ]),
     );
     expect(board.missingSlots.length).toBeGreaterThanOrEqual(0);
+  });
+
+  it('greys out the fighter-referee of a Pool where every bout is hers (hard rule 8)', async () => {
+    queueBoardReads();
+    const slot = (await service.getBoard('event-1')).pools[0]!.roleSlots[0]!;
+    expect(slot.candidates.warning).toEqual([]);
+    expect(slot.candidates.blocked).toEqual([
+      expect.objectContaining({
+        userId: 'user-a',
+        reasons: [{ code: 'own_match', label: 'Longsword · Pool 1' }],
+      }),
+    ]);
   });
 
   // S2 part 3, Task 14: the card names the Pool's level; a Pool with none sends null.
@@ -405,7 +434,7 @@ describe('AssignmentBoardService', () => {
   });
 
   it('asks for confirmation before a referee takes the pool they fight in', async () => {
-    queueBoardReads();
+    queueBoardReads([], { restOfPool: true });
 
     // The guard must catch this even though the candidate's id
     // (FIGHTER_REF_GLOBAL_ID = global_persons.id) is structurally distinct from
@@ -434,14 +463,12 @@ describe('AssignmentBoardService', () => {
       ],
     });
     // Nothing was written.
-    expect(fromMock.mock.results.some((r) => r.value?.insert?.mock?.calls?.length)).toBe(false);
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 
-  it('writes the confirmed-over reason onto the row, and does not drop it', async () => {
-    queueBoardReads();
-    const writes = makeChain({ data: null, error: null });
-    fromMock.mockReturnValueOnce(writes).mockReturnValueOnce(writes);
-    queueBoardReads(); // the board re-read after the write
+  it('writes the confirmed-over reason, and only the bouts of the Pool that are not hers', async () => {
+    queueBoardReads([], { restOfPool: true });
+    queueBoardReads([], { restOfPool: true }); // the board re-read after the write
 
     await service.applyManual('event-1', {
       poolId: 'pool-1',
@@ -450,13 +477,19 @@ describe('AssignmentBoardService', () => {
       confirm: true,
     });
 
-    expect(writes.insert).toHaveBeenCalledWith([
-      expect.objectContaining({
-        person_id: FIGHTER_REF_GLOBAL_ID,
-        scope_type: 'pool',
-        pool_id: 'pool-1',
-        conflicts_jsonb: [{ code: 'own_pool', label: 'Longsword · Pool 1' }],
-      }),
+    expect(rpcMock.mock.calls).toEqual([
+      [
+        'write_referee_role',
+        {
+          p_event_id: 'event-1',
+          p_role: 'arbitre_declarant',
+          p_pool_id: 'pool-1',
+          p_match_ids: ['match-2'],
+          p_person_id: FIGHTER_REF_GLOBAL_ID,
+          p_replaced_person_ids: null,
+          p_conflicts: [{ code: 'own_pool', label: 'Longsword · Pool 1' }],
+        },
+      ],
     ]);
   });
 
@@ -513,7 +546,7 @@ describe('AssignmentBoardService', () => {
   });
 
   it('the picker and Assign hand the one checker the same person, target and commitments', async () => {
-    queueBoardReads();
+    queueBoardReads([], { restOfPool: true });
     await service.getBoard('event-1');
     const pickerCall = checkRefereeSpy.mock.calls.find(
       ([args]) =>
@@ -521,7 +554,7 @@ describe('AssignmentBoardService', () => {
     )?.[0];
     checkRefereeSpy.mockClear();
 
-    queueBoardReads();
+    queueBoardReads([], { restOfPool: true });
     await service
       .applyManual('event-1', {
         poolId: 'pool-1',
@@ -533,8 +566,14 @@ describe('AssignmentBoardService', () => {
 
     expect(pickerCall).toBeDefined();
     expect(assignCall).toEqual(pickerCall);
-    // And the commitments are the board's: her bout of match-1, her Pool.
-    expect(assignCall!.commitments.map((c) => c.kind).sort()).toEqual(['fight', 'fight-pool']);
+    // Her own bout is left out: what is judged is the other one, and the commitments are the
+    // board's, her bout of match-1 and her Pool, with the duty this write would give her.
+    expect(assignCall!.target.matchIds).toEqual(['match-2']);
+    expect(assignCall!.commitments.map((c) => c.kind).sort()).toEqual([
+      'fight',
+      'fight-pool',
+      'referee',
+    ]);
     expect(checkRefereeSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -1545,8 +1584,7 @@ describe('AssignmentBoardService', () => {
       pool2At = '2026-05-21T10:00:00.000Z',
     ) {
       // A fallback for everything after the positional queue: an assignment
-      // that is ACCEPTED goes on to delete and insert, and those reads are not
-      // part of loadContext.
+      // that is ACCEPTED goes on to read the board again.
       fromMock.mockReturnValue(makeChain({ data: [], error: null }));
       fromMock
         .mockReturnValueOnce(makeChain({ data: {}, error: null }))

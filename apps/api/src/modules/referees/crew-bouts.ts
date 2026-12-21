@@ -1,0 +1,44 @@
+/**
+ * crew-bouts.ts — which bouts of a board unit one person's crew write covers (rulings 1064, 1068).
+ *
+ * The picker, Assign, the Pools page's Pool strip and the assistant all ask here, so what is judged
+ * is what is written:
+ *   - a bout that has started keeps the referee it had, so it is never in the write;
+ *   - in a real Pool, a bout the person fights is left out (hard rule 8): she may referee the rest of
+ *     her own Pool, once the organiser confirms. In a Swiss round it is judged, and refuses.
+ * A voided bout is no bout. A bracket bout is a unit of one bout: writing it is a correction, allowed
+ * on a bout that has started, as on the bracket page.
+ *
+ * Pure: no I/O.
+ */
+import { FOUGHT_STATUSES } from '../matches/fought-match';
+import type { AssignmentBoardPool } from './assignment-board.service';
+
+export interface CrewBouts {
+  /** The bouts the write covers. */
+  free: string[];
+  /** The bouts left out because the person fights them. */
+  own: string[];
+  /** The bouts left out because they have started. */
+  started: string[];
+}
+
+export function crewBouts(
+  unit: Pick<AssignmentBoardPool, 'kind' | 'matches'>,
+  fights: ReadonlySet<string>,
+): CrewBouts {
+  const kind = unit.kind ?? 'pool';
+  const live = unit.matches.filter((bout) => bout.status !== 'voided');
+  if (kind !== 'pool' && kind !== 'swiss') {
+    return { free: unit.matches.map((bout) => bout.id), own: [], started: [] };
+  }
+  const hasStarted = (status: string | undefined) =>
+    (FOUGHT_STATUSES as readonly string[]).includes(status ?? 'scheduled');
+  const waiting = live.filter((bout) => !hasStarted(bout.status)).map((bout) => bout.id);
+  const isOwn = (id: string) => kind === 'pool' && fights.has(id);
+  return {
+    free: waiting.filter((id) => !isOwn(id)),
+    own: waiting.filter(isOwn),
+    started: live.filter((bout) => hasStarted(bout.status)).map((bout) => bout.id),
+  };
+}

@@ -161,14 +161,13 @@ describe('AssignmentBoardService.judgeWrite', () => {
     });
   });
 
-  it('a Pool crew leaves out her own bouts, so the own-Pool confirm is reachable', async () => {
-    const all = ['m-1', 'm-2', 'm-3'];
+  it('a whole Pool leaves out her own bouts, so the own-Pool confirm is reachable', async () => {
     // Judged with her own bouts, the write is Impossible.
-    const whole = await refusal(write({ matchIds: all, confirm: true }));
+    const whole = await refusal(write({ matchIds: ['m-1', 'm-2', 'm-3'], confirm: true }));
     expect(whole.getResponse()).toMatchObject({ code: 'referee_impossible' });
 
     await expect(
-      service.judgeWrite('event-1', write({ matchIds: all, skipOwnBouts: true, confirm: true })),
+      service.judgeWrite('event-1', write({ poolId: 'pool-a', confirm: true })),
     ).resolves.toEqual({
       stored: [{ code: 'own_pool', label: 'Longsword · Pool A' }],
       matchIds: ['m-2'],
@@ -261,9 +260,8 @@ describe('AssignmentBoardService.judgeWrite', () => {
     expect(error.getResponse()).toMatchObject({ code: 'referee_needs_confirmation' });
   });
 
-  it('judgeVerdict answers a Pool crew write without refusing it, her own bouts skipped', async () => {
-    const crew = write({ matchIds: ['m-1', 'm-2', 'm-3'], skipOwnBouts: true });
-    const judged = await service.judgeVerdict('event-1', crew);
+  it('judgeVerdict answers a whole-Pool write without refusing it, her own bouts skipped', async () => {
+    const judged = await service.judgeVerdict('event-1', write({ poolId: 'pool-a' }));
     expect(judged.verdict).toMatchObject({
       level: 'discouraged',
       reasons: [expect.objectContaining({ code: 'own_pool', level: 'discouraged' })],
@@ -277,7 +275,7 @@ describe('AssignmentBoardService.judgeWrite', () => {
     expect(error.getResponse()).toMatchObject({ code: 'referee_needs_confirmation' });
     await expect(
       service.judgeWrite('event-1', write({ personId: 'ref', poolId: 'pool-a' })),
-    ).resolves.toEqual({ stored: [], matchIds: [], skippedMatchIds: [] });
+    ).resolves.toEqual({ stored: [], matchIds: ['m-1', 'm-2', 'm-3'], skippedMatchIds: [] });
   });
 
   it("the board's Assign answers 409 referee_board_locked while the board is locked", async () => {

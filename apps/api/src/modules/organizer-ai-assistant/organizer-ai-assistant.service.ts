@@ -975,9 +975,9 @@ export class OrganizerAIAssistantService {
   }
 
   /**
-   * `assign_referee`. The draft DSL calls the person "userId"; post-0063 it is the
-   * `global_persons.id`. The row is polymorphic: exactly one of pool_id / match_id, with
-   * its scope_type (0091's scope check; it failed on every apply until that was right).
+   * `assign_referee`: one person on one role of a whole Pool or of one bout, never both. The
+   * draft DSL calls the person "userId"; post-0063 it is the `global_persons.id`. She replaces
+   * whoever holds the role there (slice S8, L6): the insert beside him left two holders.
    */
   private async assignReferee(eventId: string, action: Record<string, unknown>) {
     if (typeof action['poolId'] === 'string') {
@@ -997,24 +997,27 @@ export class OrganizerAIAssistantService {
     // The one referee checker (ADR-016), and the assistant never confirms (W1 ruling 3):
     // Impossible and Discouraged are both refused, and the organiser assigns by hand to
     // go ahead. The refusal's message names each reason: it is all the failed draft keeps.
-    await assertRefereeBoardUnlocked(this.supabase.service, eventId);
     const personId = String(action['userId']);
     const role = String(action['role']);
-    const { stored } = await this.refereeBoard.judgeWrite(
-      eventId,
-      poolId
-        ? { poolId, role, personId, confirm: false }
-        : { matchIds: [matchId as string], role, personId, confirm: false },
-    );
+    if (poolId) {
+      return this.refereeBoard.setPoolRole(eventId, { poolId, role, personId, confirm: false });
+    }
+    await assertRefereeBoardUnlocked(this.supabase.service, eventId);
+    const { stored } = await this.refereeBoard.judgeWrite(eventId, {
+      matchIds: [matchId as string],
+      role,
+      personId,
+      confirm: false,
+    });
 
     const { data, error } = await this.supabase.service
       .from('referee_assignments')
       .insert({
         event_id: eventId,
         person_id: personId,
-        scope_type: matchId ? 'match' : 'pool',
+        scope_type: 'match',
         lice_id: null,
-        pool_id: poolId,
+        pool_id: null,
         match_id: matchId,
         role,
         status: 'assigned',

@@ -38,6 +38,9 @@ const manualAssignmentRequestSchema = z
     personId: z.uuid(),
     // ADR-016: go ahead over Discouraged reasons. An Impossible one has no override.
     confirm: z.boolean().optional(),
+    // Whom the person replaces. Absent: every holder of the role. Named: those people only, the
+    // others stay; an empty list: nobody (a second place with the same role).
+    replaces: z.array(z.uuid()).max(100).optional(),
   })
   .strict();
 export class ManualAssignmentRequestDto extends createZodDto(manualAssignmentRequestSchema) {}

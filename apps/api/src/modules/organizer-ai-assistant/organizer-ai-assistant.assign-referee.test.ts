@@ -107,17 +107,16 @@ describe('the assistant assigns a referee only past the checker (ADR-016)', () =
     });
   });
 
-  it('asks about a whole Pool as the board does', async () => {
-    route({ poolId: POOL_1 });
+  it('hands a whole Pool to the board, never confirming, and writes no row beside the holder', async () => {
+    const { insert } = route({ poolId: POOL_1 });
 
     await service().applyDraft('event-1', 'draft-1', 'user-1');
 
-    expect(refereeBoard.judgeWrite).toHaveBeenCalledWith('event-1', {
-      poolId: POOL_1,
-      role: 'referee',
-      personId: PERSON_1,
-      confirm: false,
-    });
+    expect(refereeBoard.setPoolRole.mock.calls).toEqual([
+      ['event-1', { poolId: POOL_1, role: 'referee', personId: PERSON_1, confirm: false }],
+    ]);
+    expect(refereeBoard.judgeWrite).not.toHaveBeenCalled();
+    expect(insert.insert).not.toHaveBeenCalled();
   });
 
   it('a refusal writes nothing, and the failed draft keeps the reasons', async () => {

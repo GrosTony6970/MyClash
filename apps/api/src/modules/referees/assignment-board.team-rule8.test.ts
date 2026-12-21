@@ -186,23 +186,24 @@ const reason = (code: string, id: string) =>
 
 describe('referee rule 8 by member: a team side', () => {
   let service: AssignmentBoardService;
+  let db: ReturnType<typeof mockSupabase>;
   const rows = (over: Partial<typeof ROWS> = {}) =>
     vi
       .spyOn(service as unknown as Private, 'loadBoardRows')
       .mockResolvedValue({ ...ROWS, ...over });
 
   beforeEach(() => {
-    service = new AssignmentBoardService(
-      mockSupabase({
+    db = mockSupabase(
+      {
         workshops: { rows: [] },
         referee_assignments: { rows: [] },
         // The Pool bars (call 19): none here.
         events: { rows: [{ id: 'event-1', start_date: '2026-05-21', timezone: 'UTC' }] },
         event_programme_blocks: { rows: [] },
-      }) as never,
-      {} as never,
-      {} as never,
+      },
+      { write_referee_role: () => ({ data: 'done', error: null }) },
     );
+    service = new AssignmentBoardService(db as never, {} as never, {} as never);
     rows();
   });
 
@@ -285,6 +286,15 @@ describe('referee rule 8 by member: a team side', () => {
           code: 'referee_needs_confirmation',
           reasons: [reason('own_pool', 'pool-team')],
         });
+      }
+    });
+
+    it("confirmed, she is written on the bouts her team does not fight, never on her team's", async () => {
+      for (const person of ['anna', 'chloe']) {
+        db.rpc.mockClear();
+        vi.spyOn(service, 'getBoard').mockResolvedValue({} as never);
+        await assign(person, 'pool-team', true);
+        expect(db.rpc.mock.calls.map(([, args]) => args!['p_match_ids'])).toEqual([['tm-2']]);
       }
     });
 
