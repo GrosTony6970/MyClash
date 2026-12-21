@@ -8,7 +8,8 @@
  * Pool-wide or not). The answer is compared with a model that knows no row: who holds the role on
  * each live bout, as the screens read it. It must be, on the bouts asked, who was there but those
  * replaced, and the new person; on every other bout, who was there. The other roles of the Pool are
- * the same rows after as before, and a voided bout never gets one. A take-off the same way: a bout
+ * the same rows after as before, a voided bout never gets one, and a Pool written whole, for
+ * everybody, holds one row and no bout row. A take-off the same way: a bout
  * that has started keeps who it had.
  */
 // The 73xx range of the seed's ids: no other probe uses it.
@@ -148,62 +149,59 @@ const expectAfter = (rows, live, asked, { person, replaced }) =>
     }),
   );
 
-/** Every write of the table: `[what, fault]` for each that is wrong, and how many ran. */
+const WHO = { Zoé: ZOE, Paul: PAUL, nobody: null };
+const FOR_WHOM = { all: null, Paul: [PAUL], 'Paul and Marc': [PAUL, MARC], 'no one': [] };
+
+/** The writes of the table for one start and one state of the bouts, each with its name. */
+function writesOf({ live, waiting }) {
+  const pool = { 'every waiting bout': waiting, 'all but her own': waiting.slice(1) };
+  const asked = [
+    ...Object.entries(pool).map(([name, bouts]) => ({ name, bouts, pool: true })),
+    // One bout alone, a started one too: a correction.
+    ...[live[0], live.at(-1)].map((bout) => ({ name: 'one bout', bouts: [bout], pool: false })),
+  ].filter(({ bouts }) => bouts.length > 0);
+  return Object.entries(WHO).flatMap(([who, person]) =>
+    Object.entries(FOR_WHOM).flatMap(([whom, replaced]) =>
+      asked.map((call) => ({
+        ...call,
+        person,
+        replaced,
+        name: `${who} for ${whom}, ${call.name}`,
+      })),
+    ),
+  );
+}
+
+/** Every bout of the Pool, for everybody: one row on the Pool, or none, and no bout row left. */
+function shapeFaults(after, call, { live }) {
+  if (!call.pool || call.replaced !== null || call.bouts.length !== live.length) return [];
+  const rows = after.filter((r) => r.role === DIRECTOR);
+  const right = call.person
+    ? rows.length === 1 && rows[0].scope_type === 'pool' && rows[0].person_id === call.person
+    : rows.length === 0;
+  return right ? [] : [`leaves ${rows.length} rows for a whole Pool`];
+}
+
+/** Every write of the table: what is wrong, and how many ran. */
 export async function writeTable(tx, event) {
   const faults = [];
   let ran = 0;
-  const run = async (names, start, state, call) => {
-    const before = await lay(tx, event, start, state);
-    const bouts = boutsOf(state);
-    const said = await write(tx, event, call);
-    const after = await dutiesOf(tx);
-    ran += 1;
-    const wrong = commonFaults(
-      before,
-      after,
-      expectAfter(before, bouts.live, call.bouts, call),
-      bouts,
-    );
-    if (said !== 'done') wrong.push(`answers ${said}`);
-    const director = after.filter((r) => r.role === DIRECTOR);
-    const whole = call.pool && call.bouts.length === bouts.live.length;
-    if (whole && call.replaced === null && call.person) {
-      const [row] = director;
-      if (director.length !== 1 || row.scope_type !== 'pool' || row.person_id !== call.person)
-        wrong.push(`left ${director.length} rows for a whole Pool`);
-    }
-    if (call.replaced === null && !call.person && whole && director.length > 0)
-      wrong.push('a clear left a row');
-    if (wrong.length > 0) faults.push(`${names.join(', ')}: ${wrong.join('; ')}`);
-  };
   for (const [startName, start] of Object.entries(STARTS))
     for (const [stateName, state] of Object.entries(STATES)) {
-      const { live, waiting } = boutsOf(state);
-      const lists = { 'every waiting bout': waiting, 'all but her own': waiting.slice(1) };
-      for (const [who, person] of [
-        ['Zoé', ZOE],
-        ['Paul', PAUL],
-        ['nobody', null],
-      ])
-        for (const [whom, replaced] of [
-          ['all', null],
-          ['Paul', [PAUL]],
-          ['Paul and Marc', [PAUL, MARC]],
-          ['no one', []],
-        ]) {
-          const names = [startName, stateName, `${who} for ${whom}`];
-          for (const [list, bouts] of Object.entries(lists))
-            if (bouts.length > 0)
-              await run([...names, `the Pool, ${list}`], start, state, { bouts, person, replaced });
-          // One bout alone, a started one too: a correction.
-          for (const bout of [live[0], live.at(-1)])
-            await run([...names, 'one bout'], start, state, {
-              pool: false,
-              bouts: [bout],
-              person,
-              replaced,
-            });
-        }
+      const bouts = boutsOf(state);
+      for (const call of writesOf(bouts)) {
+        const before = await lay(tx, event, start, state);
+        const said = await write(tx, event, call);
+        const after = await dutiesOf(tx);
+        ran += 1;
+        const wrong = [
+          ...commonFaults(before, after, expectAfter(before, bouts.live, call.bouts, call), bouts),
+          ...shapeFaults(after, call, bouts),
+          ...(said === 'done' ? [] : [`answers ${said}`]),
+        ];
+        if (wrong.length > 0)
+          faults.push(`${startName}, ${stateName}, ${call.name}: ${wrong.join('; ')}`);
+      }
     }
   return { faults, ran };
 }

@@ -122,22 +122,26 @@ async function namedCases({ watch, check, event }) {
   );
 }
 
+/** One call that must be refused, after `arrange`: its answer, and that it wrote nothing. */
+const refusedCase = ({ watch, check, event }, what, arrange, call, answer) =>
+  rolledBackCase(
+    { watch },
+    check,
+    what,
+    async (tx) => {
+      await lay(tx, event, STARTS['Paul on the Pool, Marc on two bouts'], []);
+      await arrange(tx);
+      const before = await dutiesOf(tx);
+      const said = await call(tx, before);
+      return { said, untouched: same(before, await dutiesOf(tx)) };
+    },
+    (left) => left.untouched && same(left.said, answer),
+  );
+
 /** What is refused writes nothing, and says why in a word. */
-async function refusedCases({ watch, check, event }) {
-  const refused = (what, arrange, call, answer) =>
-    rolledBackCase(
-      { watch },
-      check,
-      what,
-      async (tx) => {
-        await lay(tx, event, STARTS['Paul on the Pool, Marc on two bouts'], []);
-        await arrange(tx);
-        const before = await dutiesOf(tx);
-        const said = await call(tx, before);
-        return { said, untouched: same(before, await dutiesOf(tx)) };
-      },
-      (left) => left.untouched && same(left.said, answer),
-    );
+async function refusedCases(conns) {
+  const { event } = conns;
+  const refused = (...args) => refusedCase(conns, ...args);
   const lock = (tx) =>
     tx`UPDATE referee_assignments SET status = 'confirmed' WHERE person_id = ${LEO}`;
   const all = { bouts: BOUTS, person: ZOE };
@@ -183,9 +187,13 @@ async function refusedCases({ watch, check, event }) {
     (tx) => takeOff(tx, event, [id('99')]),
     { gone: 0, said: 'done', stayed: 0 },
   );
+}
+
+/** Neither web role runs one of the three. */
+async function closedCases({ watch, check, event }) {
   for (const role of ['anon', 'authenticated'])
     for (const [name, call] of [
-      ['write_referee_role', (tx) => write(tx, event, all)],
+      ['write_referee_role', (tx) => write(tx, event, { bouts: BOUTS, person: ZOE })],
       ['take_off_referees', (tx) => takeOff(tx, event, [])],
       [
         'spread_pool_referees',
@@ -294,6 +302,7 @@ export async function refereeRoleWriteCases(conns) {
     await tables(conns);
     await namedCases(conns);
     await refusedCases(conns);
+    await closedCases(conns);
     await workerCases(conns);
     await races(conns);
   } finally {
