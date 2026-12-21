@@ -159,9 +159,12 @@ test.describe(SWISS ? 'Swiss system' : 'Swiss system (set E2E_SWISS=1 to run)', 
 
     // Every key the chain ranks on must be a column in the payload. Ranking on a
     // value the reader cannot see is exactly what the standings service refuses
-    // to do, and this is the assertion that keeps it honest.
-    for (const key of standings.tiebreakChain) {
-      if (key === 'rulesetChain') continue;
+    // to do, and this is the assertion that keeps it honest. Two keys are no column
+    // of their own: `rulesetChain` stands for the ruleset's keys, and `wins` is the
+    // table's `W`.
+    for (const tiebreak of standings.tiebreakChain) {
+      if (tiebreak === 'rulesetChain') continue;
+      const key = tiebreak === 'wins' ? 'W' : tiebreak;
       expect(
         standings.columns.some((column) => column.key === key),
         `tiebreak "${key}" ranks on a column that is not in the table`,

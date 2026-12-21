@@ -8,6 +8,13 @@ import { swissConfig } from './swiss.fixtures';
 import { bout, build, points, standingsEntrant } from './swiss-standings.fixtures';
 
 describe('SwissStandingsService — the tiebreaks an organiser chooses', () => {
+  it('"Ruleset chain" stands for the ruleset\'s keys: it is no number of a fighter', async () => {
+    const { rows, tiebreakChain } = await build().service.getSwissStandings('t1');
+    expect(tiebreakChain).toContain('rulesetChain');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(Object.keys(row.stats)).not.toContain('rulesetChain');
+  });
+
   // Two bouts at once: r1 and r2 are level on 3 points, and only the named number separates them.
   // The ruleset here (a points cap) has no column of doubles nor of hits received.
   it.each([

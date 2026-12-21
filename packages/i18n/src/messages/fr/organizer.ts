@@ -2826,7 +2826,8 @@ export const organizer = {
       tiebreakTitle: 'Chaîne de départages',
       tiebreakExplainer:
         "Appliquée dans l'ordre pour départager les ex aequo. « Chaîne du règlement » insère ce que ce règlement fait normalement.",
-      tiebreakEmpty: "Aucun départage : les ex aequo restent dans l'ordre du tirage.",
+      tiebreakEmpty:
+        'Aucun départage : les ex aequo sont classés par le score du règlement (par les points suisses quand ce score passe en premier), puis par nom.',
       removeTiebreak: 'Retirer',
       tiebreakOthers: 'Vous pouvez aussi ajouter',
       addTiebreak: 'Ajouter',
@@ -2940,7 +2941,7 @@ export const organizer = {
       opponentWinPct:
         'De tous les combats disputés par ses adversaires, la part qu’ils ont gagnée. Plus elle est grande, meilleure est la place.',
       headToHead:
-        'Ne compte que les combats entre les combattants encore à égalité à cette étape : un de plus par victoire, un de moins par défaite. Ceux qui ne se sont jamais rencontrés restent à égalité.',
+        'Ne compte que les combats entre les combattants encore à égalité à cette étape : un de plus par victoire, un de moins par défaite. Deux combattants à égalité qui ne se sont jamais rencontrés le restent.',
       score:
         'Le score que le règlement donne au combattant sur tous ses combats. Plus il est haut, meilleure est la place.',
       wins: 'Le nombre de combats gagnés. Plus il y en a, meilleure est la place. Une ronde d’exempt n’est pas une victoire.',

@@ -2830,7 +2830,9 @@ export const organizer = {
       tiebreakTitle: 'Tiebreak chain',
       tiebreakExplainer:
         'Applied in order, to separate fighters level on the primary ranking. "Ruleset chain" splices in whatever this ruleset normally does.',
-      tiebreakEmpty: 'No tiebreaks: fighters level on the primary ranking stay in draw order.',
+      // `buildSwissRankingChain` and `applyRanking`: whichever of the two is not first ranks last.
+      tiebreakEmpty:
+        'No tiebreaks: fighters who are level are placed by the ruleset score (by Swiss points when the ruleset score ranks first), then by name.',
       removeTiebreak: 'Remove',
       tiebreakOthers: 'You can also add',
       addTiebreak: 'Add',
@@ -2948,7 +2950,7 @@ export const organizer = {
       opponentWinPct:
         'Of all the bouts this fighter’s opponents fought, the share those opponents won. A higher share, a higher place.',
       headToHead:
-        'Counts only the bouts between the fighters who are still level at this step: one more for a win, one less for a loss. Fighters who never met stay level.',
+        'Counts only the bouts between the fighters who are still level at this step: one more for a win, one less for a loss. Two fighters who are level and never met stay level.',
       score:
         'The score the ruleset gives this fighter over all their bouts. A higher score, a higher place.',
       wins: 'How many bouts this fighter won. More wins, higher place. A bye is not a win.',

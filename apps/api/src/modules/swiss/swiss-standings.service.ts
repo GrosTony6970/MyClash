@@ -156,8 +156,9 @@ export class SwissStandingsService {
   ): StandingsRow[] {
     // The shared helper counts what a column asks for. A tiebreak the ruleset shows no column of
     // (doubles, on a points cap) is asked for too: at 0 for everybody it would separate nobody.
+    // `rulesetChain` is no number: it stands for the ruleset's own keys.
     const chain = context.config.tiebreakChain
-      .filter((key) => !columns.some((column) => column.key === key))
+      .filter((key) => key !== 'rulesetChain' && !columns.some((column) => column.key === key))
       .map((key) => ({ key, label: key }) as StandingsColumn);
     return computeStandingsRows({
       members: context.entrants.map((e) => ({
