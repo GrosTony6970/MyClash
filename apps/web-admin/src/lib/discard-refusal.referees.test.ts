@@ -12,6 +12,7 @@ describe('a referee draft refused at Apply', () => {
     ['referee_board_locked', 'boardLocked'],
     ['referee_duty_started', 'dutyStarted'],
     ['referee_pool_changed', 'poolChanged'],
+    ['referee_no_place', 'noPlace'],
   ] as const)('words %s as the referee screens do', (code, key) => {
     const failure = { ok: false, kind: 'http', status: 409, code, detail: 'API', details: null };
     for (const locale of ['en', 'fr'] as const) {

@@ -103,6 +103,16 @@ describe('a referee door that refuses, in words', () => {
       'referee_has_refereed',
       'Cette personne a arbitré un match : elle reste dans la liste des arbitres, avec ses affectations. Retirez-la des matchs à venir sur la page Arbitres.',
     ],
+    [
+      'en',
+      'referee_no_place',
+      'No place here takes this role any more. Nothing was saved: reload the page.',
+    ],
+    [
+      'fr',
+      'referee_no_place',
+      'Plus aucun poste ne prend ce rôle ici. Rien n’a été enregistré : rechargez la page.',
+    ],
     ['en', 'referee_no_bout', 'Every bout here is voided: there is nothing to referee.'],
     ['fr', 'referee_no_bout', 'Tous les matchs sont annulés ici : il n’y a rien à arbitrer.'],
     [

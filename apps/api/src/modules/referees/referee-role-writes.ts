@@ -64,6 +64,14 @@ export function refereeInOtherPlace(): ConflictException {
   });
 }
 
+/** No place of the unit takes the role: a duty written in it would be on no card, and book its referee. */
+export function refereeNoPlace(): ConflictException {
+  return new ConflictException({
+    code: 'referee_no_place',
+    message: 'No place here takes this role under the current Staffing settings.',
+  });
+}
+
 /** A bout started, was voided or left its Pool between the check and the write. */
 export function refereePoolChanged(): ConflictException {
   return new ConflictException({

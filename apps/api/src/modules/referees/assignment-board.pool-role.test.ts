@@ -15,6 +15,8 @@ import {
   PAYLOAD,
   POOL_A,
   refusal,
+  skilled,
+  staffing,
   SWISS,
   unit,
   world,
@@ -126,6 +128,20 @@ describe('setPoolRole', () => {
         code: 'referee_board_locked',
       });
     expect(sent()).toEqual([]);
+  });
+
+  it('is 409 referee_no_place for a role no place takes; whoever was left in it may be cleared', async () => {
+    const { poolRole, sent } = world({
+      slotConfigByTournament: staffing(['director']),
+      candidates: [skilled('ref', ['table'])],
+    });
+    await expect(refusal(poolRole())).resolves.toEqual({
+      code: 'referee_no_place',
+      message: 'No place here takes this role under the current Staffing settings.',
+    });
+    expect(sent()).toEqual([]);
+    await poolRole({ personId: null });
+    expect(sent()).toEqual([{ ...PAYLOAD, p_person_id: null }]);
   });
 
   it('a Pool the board does not hold is a 404, a bracket bout named as a Pool too', async () => {

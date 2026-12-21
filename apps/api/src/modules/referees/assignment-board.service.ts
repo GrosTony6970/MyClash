@@ -93,6 +93,7 @@ import {
   refereeDutyStarted,
   refereeInOtherPlace,
   refereeNoBout,
+  refereeNoPlace,
   refereePoolChanged,
   refereePlanChanged,
   replaceAutoReferees,
@@ -1117,14 +1118,16 @@ export class AssignmentBoardService {
   /**
    * One person takes one role on a whole Pool, or the role is cleared there: the one owner of the
    * three Pool-wide doors (ruling 1064), the Pools page's Pool strip, Assign and the assistant.
-   * 409 while the board is locked, and what the checker refuses; the write itself is one
-   * transaction (`write_referee_role`, 0336).
+   * 409 while the board is locked, for a role no place of the Pool takes (a clear of one passes: a
+   * place taken out in Staffing may have left somebody), and what the checker refuses; the write
+   * itself is one transaction (`write_referee_role`, 0336).
    */
   async setPoolRole(eventId: string, write: PoolRoleWrite): Promise<PoolRoleWritten> {
     const context = await this.loadContext(eventId);
     if (context.locked) throw refereeBoardLocked();
     const pool = realPool(context, write.poolId);
     if (!pool) throw new NotFoundException(`Pool ${write.poolId} not found for event ${eventId}`);
+    if (write.personId !== null) assertPlaceFor(context, pool, write.role);
     const place = write.wholePlace ? wholePlace(context, pool, write.role) : {};
     return this.writeCrew(context, pool, { ...write, ...place });
   }
@@ -1132,7 +1135,8 @@ export class AssignmentBoardService {
   /**
    * What setting these places of one Pool would do, with no write (`pool-crew-check.ts`): each is judged
    * and compared on the Pool as the ones before it leave it, as `setPoolRole` writes them one after the
-   * other. Whoever is not on the referee list, or has not the role, is `judgeWrite`'s 400.
+   * other. Whoever is not on the referee list, or has not the role, is `judgeWrite`'s 400; a role no
+   * place of the Pool takes is `setPoolRole`'s 409, cleared too: there is no place to leave empty.
    */
   async checkPoolCrew(
     eventId: string,
@@ -1144,6 +1148,7 @@ export class AssignmentBoardService {
     if (!pool) throw new NotFoundException(`Pool ${poolId} not found for event ${eventId}`);
     const checks: PlaceCheck[] = [];
     for (const { role, personId } of places) {
+      assertPlaceFor(context, pool, role);
       const roles = rolesOfPlace(context, pool, role);
       const bouts = crewBouts(pool, personId === null ? new Set() : fightsOf(context, personId));
       const verdict =
@@ -2605,6 +2610,13 @@ function withAssignments(
     poolBars: context.poolBars,
   });
   return { ...context, assignments, commitments, commitmentsByPerson: byPerson(commitments) };
+}
+
+/** 409 when no place of the unit takes the role, as Staffing has them now. */
+function assertPlaceFor(context: BoardContext, unit: AssignmentBoardPool, role: string): void {
+  if (!slotsOf(context, unit).some((slot) => slot.allowedSkillIds.includes(role))) {
+    throw refereeNoPlace();
+  }
 }
 
 /** Every role the place that accepts `role` accepts, that one first. */

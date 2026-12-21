@@ -10,7 +10,7 @@ import {
 } from '../../common/testing/supabase-chain';
 import { expectNoRawIds } from '../mcp/tools/no-raw-ids.test-helper';
 import type { PoolCrewCheck } from '../referees/pool-crew-check';
-import { refereePoolChanged } from '../referees/referee-role-writes';
+import { refereeNoPlace, refereePoolChanged } from '../referees/referee-role-writes';
 import { refereeBoardLocked } from '../referees/referee-lock';
 import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY } from './event-actions';
 import {
@@ -132,11 +132,16 @@ describe('the Apply of a draft of the referees of a Pool, before its claim', () 
     expect(written()).toEqual([]);
   });
 
-  it('refuses when a referee has left the list, or lost the role: the board’s 400', async () => {
-    checkPoolCrew.mockRejectedValue(
+  it.each<[string, Error]>([
+    [
+      'a referee has left the list, or lost the role',
       new BadRequestException('Selected referee is not on the roster'),
-    );
+    ],
+    ['a place was taken out in Staffing', refereeNoPlace()],
+  ])('refuses when %s: the board’s own refusal', async (_what, cause) => {
+    checkPoolCrew.mockRejectedValue(cause);
     await expect(yes().apply()).rejects.toMatchObject({ response: changed });
+    expect(written()).toEqual([]);
   });
 
   it('refuses with the lock in its own words', async () => {

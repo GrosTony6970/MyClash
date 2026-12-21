@@ -3079,6 +3079,8 @@ export const organizer = {
     noBout: 'Every bout here is voided: there is nothing to referee.',
     poolChanged:
       'A bout or a referee here changed meanwhile. Nothing was saved: reload the page and try again.',
+    // The place that took this role was taken out in the Staffing settings.
+    noPlace: 'No place here takes this role any more. Nothing was saved: reload the page.',
     // Taking somebody off the referee list, or deleting them, once they have refereed (ruling 1066).
     hasRefereed:
       'This person has refereed a bout, so they stay on the referee list with their assignments. Take them off the bouts to come on the Referees page.',

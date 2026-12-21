@@ -152,6 +152,10 @@ function refusalsOf(
   });
 }
 
+/** Somebody off the list or without the role, or the Pool gone or without that place since it was read. */
+const isRefusalOfBoard = (cause: unknown): boolean =>
+  [BadRequestException, NotFoundException, ConflictException].some((one) => cause instanceof one);
+
 interface Ask {
   db: SupabaseClient;
   owners: Pick<RowOwners, 'refereeBoard'>;
@@ -160,8 +164,8 @@ interface Ask {
 
 /**
  * The `set_pool_crew` action of what is asked, on the Event as it is now, or every reason why there is
- * none. `gone`: the Tournament or its Pool is not there any more, or is over; or a referee has left the
- * list, or lost the role.
+ * none. `gone`: the Tournament or its Pool is not there any more, or is over; a referee has left the
+ * list, or lost the role; or a place was taken out in Staffing.
  */
 export async function crewAction(
   { db, owners, eventId }: Ask,
@@ -177,10 +181,7 @@ export async function crewAction(
     const ids = places.map(({ role, personId }) => ({ role: role.id, personId }));
     check = await owners.refereeBoard.checkPoolCrew(eventId, poolId, ids);
   } catch (cause) {
-    // Off the list, without the role, or the Pool gone since it was read.
-    if (cause instanceof BadRequestException || cause instanceof NotFoundException) {
-      return { gone: true };
-    }
+    if (isRefusalOfBoard(cause)) return { gone: true };
     throw cause;
   }
   const refusals = refusalsOf({ ground, pool, places }, check);

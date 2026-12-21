@@ -121,6 +121,7 @@ const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['referee_board_locked', 'organizer.refereeBoard.boardLocked'],
   ['referee_duty_started', 'organizer.refereeBoard.dutyStarted'],
   ['referee_pool_changed', 'organizer.refereeBoard.poolChanged'],
+  ['referee_no_place', 'organizer.refereeBoard.noPlace'],
   ['referee_has_refereed', 'organizer.aiAssistant.rosterHasRefereed'],
   ['round_already_drawn', 'organizer.aiAssistant.roundAlreadyDrawn'],
   ['round_changed_meanwhile', 'organizer.aiAssistant.roundChangedMeanwhile'],
