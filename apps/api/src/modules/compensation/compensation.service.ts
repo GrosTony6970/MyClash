@@ -512,6 +512,14 @@ export class CompensationService {
       });
     }
 
+    // By name, those with none last: the duties come in the order of their ids, which a corrected
+    // crew changes.
+    referees.sort(
+      (a, b) =>
+        Number(!a.displayName) - Number(!b.displayName) ||
+        a.displayName.localeCompare(b.displayName) ||
+        (a.personId < b.personId ? -1 : 1),
+    );
     const grandTotal = referees.reduce((s, r) => s + r.amountOwed, 0);
 
     return {

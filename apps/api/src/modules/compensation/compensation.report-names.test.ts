@@ -62,12 +62,24 @@ describe('CompensationService.computeReport — names', () => {
       { id: 'gp-blank', given_name: null, family_name: ' ' },
     ]);
 
-    expect(
-      report.referees.map((referee) => [referee.personId, referee.displayName]).sort(),
-    ).toEqual([
+    expect(report.referees.map((referee) => [referee.personId, referee.displayName])).toEqual([
+      ['gp-named', 'Léa Martin'],
       ['gp-blank', ''],
       ['gp-gone', ''],
-      ['gp-named', 'Léa Martin'],
+    ]);
+  });
+
+  it('lists them by name, whatever the order of their duties', async () => {
+    const named = (id: string, given_name: string) => ({ id, given_name, family_name: 'X' });
+    const report = await reportFor([
+      named('gp-named', 'Zoé'),
+      named('gp-blank', 'Éric'),
+      named('gp-gone', 'Abel'),
+    ]);
+    expect(report.referees.map((referee) => referee.displayName)).toEqual([
+      'Abel X',
+      'Éric X',
+      'Zoé X',
     ]);
   });
 });
