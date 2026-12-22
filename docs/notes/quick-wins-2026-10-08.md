@@ -4452,6 +4452,9 @@ yet; 1501 to 1507 and 1511 to 1517 are.
 | 1517   | The save of a Fighter's clubs and weapons deletes, then writes, as the medals did (1506).                                  | Fix all three together.                                                                                                        |
 | 1518   | The privacy policy said MyClash reads HEMA Ratings, not that it stores a copy, and its text changed with the medal import. | New version 2026-12-22: everyone is asked to accept again. The text says what is stored.                                       |
 | 1519   | Every night MyClash stored the whole HEMA Ratings list again, and no copy was ever deleted.                                | Keep a few days (7). Never delete after a night that failed or brought an empty list; an empty list is not stored.             |
+| 1520   | The weapon list was ruled "super admins only" (695), but platform admins can change it too.                                | Platform admins may change it. The documents follow the code.                                                                  |
+| 1521   | On the blue pages of a Fighter, the window of the medal import opened with a red accent.                                   | A window takes the accent of the page that opens it: blue on `/me`, red elsewhere.                                             |
+| 1522   | A Fighter lost the semi-final, then won a bout called "Final" (confirmed on two real events).                              | It was the match for third place: a bronze, not ticked.                                                                        |
 
 ### Fixed since they were named
 

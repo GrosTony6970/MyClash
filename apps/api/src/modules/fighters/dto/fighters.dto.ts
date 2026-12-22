@@ -90,7 +90,7 @@ export class FighterClubInputDto extends createZodDto(fighterClubInputSchema) {}
 
 const fighterWeaponInputSchema = z
   .object({
-    // A catalog id from the list: only super admins add catalog weapons (ruling 695).
+    // A catalog id from the list: only platform staff add catalog weapons (ruling 1520).
     weaponId: z.uuid(),
     favorite: z.boolean().optional(),
     // `.nullable()` so the FE can send `null` to clear a previously set level

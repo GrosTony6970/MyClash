@@ -1,5 +1,5 @@
 /**
- * Ruling 695: only super admins add catalog weapons. A fighter's profile save names weapons by
+ * Rulings 695 and 1520: only super admins and platform admins add catalog weapons. A fighter's profile save names weapons by
  * their catalog id; an id that is not in the catalog, or one given twice, refuses the whole save
  * before any part of the profile is written, and no save ever writes the catalog.
  */
