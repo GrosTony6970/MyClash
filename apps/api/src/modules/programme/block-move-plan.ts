@@ -1,4 +1,4 @@
-import { utcToZonedParts } from '@myclash/time';
+import { hhmmToMinutes, utcToZonedParts } from '@myclash/time';
 import { shiftBlocksFrom, type CascadeBlock } from './block-cascade';
 
 /**
@@ -113,8 +113,7 @@ export interface MidnightRefusal {
 function onEventClock(ms: number, zone: string): { day: string; hhmm: string; min: number } {
   // A finite instant in a zone `eventZone` vouched for always reads.
   const parts = utcToZonedParts(new Date(ms).toISOString(), zone)!;
-  const [h = 0, m = 0] = parts.hhmm.split(':').map(Number);
-  return { ...parts, min: h * 60 + m };
+  return { ...parts, min: hhmmToMinutes(parts.hhmm) };
 }
 
 /**

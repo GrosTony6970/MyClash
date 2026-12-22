@@ -269,7 +269,7 @@ test.describe('schedule', () => {
     ).toBe(POOL_COUNT);
 
     // ── Resize refuses a window that ends before it starts ────────────────────
-    // The ONE validation resize performs (`timeToMin(end) <= timeToMin(start)`).
+    // The ONE validation resize performs (the end is not after the start).
     // Overlap with a neighbouring block is deliberately NOT validated, so this
     // spec does not pretend it is.
     const badResize = await api.patch(`events/${eventId}/programme/blocks/${block.id}/resize`, {

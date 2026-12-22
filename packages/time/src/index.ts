@@ -183,6 +183,7 @@ export function formatInZone(
 // root keeps serving every existing caller.
 import { localeToBcp47, type AppLocale } from './locale';
 export { localeToBcp47, type AppLocale };
+export { hhmmToMinutes } from './hhmm';
 
 const DATE_OPTS: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
 const TIME_OPTS: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hour12: false };

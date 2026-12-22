@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 import { barDay, barInstant, readEventClock } from '../../common/event-clock';
 import { poolBarKey } from '@myclash/schedule-core';
+import { hhmmToMinutes } from '@myclash/time';
 
 /**
  * A fighter's Pool ends no earlier than its programme block (operator, 2026-11-27).
@@ -38,9 +39,8 @@ interface BarRow {
  * → instants": a bar that runs to 24:00 ends at the next midnight. Null when it cannot be placed.
  */
 function barEdge(day: string, time: string, zone: string): string | null {
-  const [hours, minutes] = time.split(':').map(Number);
-  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return null;
-  return barInstant(day, hours! * 60 + minutes!, zone);
+  const minutes = hhmmToMinutes(time);
+  return Number.isNaN(minutes) ? null : barInstant(day, minutes, zone);
 }
 
 /**

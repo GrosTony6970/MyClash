@@ -42,8 +42,3 @@ export function normalizeTime24(raw: string): string | null {
   if (h < 0 || h > 23 || m < 0 || m > 59) return null;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
-
-/** True only for a canonical 24h `HH:MM` string. */
-export function isValidTime24(s: string): boolean {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
-}

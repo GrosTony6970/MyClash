@@ -12,19 +12,16 @@
  * rather than throwing, so the reducer can call them on every keystroke.
  */
 
-import { addDays, zonedToUtcIso } from '@myclash/time';
+import { addDays, hhmmToMinutes, zonedToUtcIso } from '@myclash/time';
 
-const HHMM = /^(\d{1,2}):(\d{2})$/;
+const HHMM = /^\d{1,2}:[0-5]\d$/;
 
 /** Parse "HH:MM" → minutes-since-midnight, or null when malformed/out-of-range. */
 export function parseHhmm(value: string | null | undefined): number | null {
-  if (!value) return null;
-  const m = HHMM.exec(value.trim());
-  if (!m) return null;
-  const h = Number(m[1]);
-  const min = Number(m[2]);
-  if (h < 0 || h > 23 || min < 0 || min > 59) return null;
-  return h * 60 + min;
+  const text = value?.trim() ?? '';
+  if (!HHMM.test(text)) return null;
+  const minutes = hhmmToMinutes(text);
+  return minutes < 24 * 60 ? minutes : null;
 }
 
 /** Format minutes-since-midnight → "HH:MM" (null if outside a single day). */

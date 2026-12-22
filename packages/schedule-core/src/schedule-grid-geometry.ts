@@ -13,7 +13,7 @@
  * `dayStartUtcIso` instant, so they are exact inverses.
  */
 
-import { dayStartUtcIso, minutesIntoDayInZone, zonedDay } from '@myclash/time';
+import { dayStartUtcIso, hhmmToMinutes, minutesIntoDayInZone, zonedDay } from '@myclash/time';
 
 export const SLOT_MINUTES = 5;
 /**
@@ -159,9 +159,7 @@ export function nowSlotForDay(
 
 /** "HH:MM" → slot index on the axis; clamps times before the start hour to 0. */
 export function hhmmToSlot(hhmm: string, startHour = GRID_START_HOUR): number {
-  const [h, m] = hhmm.split(':').map((s) => Number(s));
-  const min = (h ?? 0) * 60 + (m ?? 0) - startHour * 60;
-  return Math.max(0, Math.floor(min / SLOT_MINUTES));
+  return Math.max(0, Math.floor((hhmmToMinutes(hhmm) - startHour * 60) / SLOT_MINUTES));
 }
 
 export interface VenueGroup {

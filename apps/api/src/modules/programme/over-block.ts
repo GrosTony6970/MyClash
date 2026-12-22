@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Logger } from '@nestjs/common';
+import { hhmmToMinutes } from '@myclash/time';
 import { databaseFailed } from '../../common/database-failed';
 import { finalRoundOf, sheetLengthFor, sheetRestFor } from '../schedule/planned-length';
 import { computeNeededMin, swissBoutCount } from './needed-minutes';
@@ -31,8 +32,6 @@ const PHASES_OF: Record<DrawnPart['kind'], string[]> = {
   bracket: ['bracket', 'finals'],
   swiss: ['swiss'],
 };
-
-const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 const logger = new Logger('OverBlock');
 
@@ -79,7 +78,7 @@ async function measure(db: SupabaseClient, tournamentId: string, part: DrawnPart
     restMin: sheetRestFor(sheet, tournamentId),
   });
   const allocated = blocks.reduce(
-    (sum, b) => sum + minutesOf(b.end_time) - minutesOf(b.start_time),
+    (sum, b) => sum + hhmmToMinutes(b.end_time) - hhmmToMinutes(b.start_time),
     0,
   );
   const over = Math.ceil(needed - allocated);

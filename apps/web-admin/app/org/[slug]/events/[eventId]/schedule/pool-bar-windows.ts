@@ -1,5 +1,5 @@
 import { barDay, barInstant, poolBarKey, type TimeWindowMs } from '@myclash/schedule-core';
-import { hhmmToMinutes } from './programme-block-slots';
+import { hhmmToMinutes } from '@myclash/time';
 import type { PoolBarRow } from './schedule-types';
 
 /**

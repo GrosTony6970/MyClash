@@ -19,7 +19,7 @@ import {
   statusLabel,
   useToast,
 } from '@myclash/ui';
-import { localeToBcp47, minutesIntoDayInZone, zonedDay } from '@myclash/time';
+import { hhmmToMinutes, localeToBcp47, minutesIntoDayInZone, zonedDay } from '@myclash/time';
 import { hhmmInZone } from './conflict-detection';
 import { resolveBlockAccent, type CsvFormat } from '@myclash/types';
 import { comparePoolBouts } from '@myclash/types/pool-bout-order';
@@ -42,7 +42,7 @@ import type {
 } from './schedule-types';
 import { blockLiceChange, liceSelectionChanged, runUnschedulePlan } from './block-run-plans';
 import { newBreakDraftFromCell } from './new-break-draft';
-import { hhmmToMinutes, minutesToHHMM, programmeBlocksForDay } from './programme-block-slots';
+import { minutesToHHMM, programmeBlocksForDay } from './programme-block-slots';
 import { previewDayDelay, suggestDayDelay } from './day-delay';
 import { RunningLateDialog } from './RunningLateDialog';
 import { clampPanelWidth } from './panel-width';

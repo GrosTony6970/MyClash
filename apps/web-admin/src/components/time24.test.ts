@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidTime24, normalizeTime24 } from './time24';
+import { normalizeTime24 } from './time24';
 
 describe('normalizeTime24', () => {
   it('passes a valid HH:MM through unchanged', () => {
@@ -24,15 +24,5 @@ describe('normalizeTime24', () => {
     expect(normalizeTime24('abc')).toBeNull();
     expect(normalizeTime24('')).toBeNull();
     expect(normalizeTime24('   ')).toBeNull();
-  });
-});
-
-describe('isValidTime24', () => {
-  it('accepts only canonical 24h HH:MM', () => {
-    expect(isValidTime24('09:00')).toBe(true);
-    expect(isValidTime24('23:59')).toBe(true);
-    expect(isValidTime24('9:00')).toBe(false);
-    expect(isValidTime24('24:00')).toBe(false);
-    expect(isValidTime24('')).toBe(false);
   });
 });

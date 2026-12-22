@@ -3,6 +3,7 @@
  * Fighters are not known until round n is over, so the plan cannot hold. "Generate programme"
  * says so and places the bouts anyway: a warning, never a refusal.
  */
+import { hhmmToMinutes } from '@myclash/time';
 import type { BlockWarning } from '@myclash/types';
 
 /** A Pools bar as the generator left it. */
@@ -16,13 +17,8 @@ export interface PoolBarSpan {
   end: string;
 }
 
-const minuteOf = (time: string): number => {
-  const [hours, minutes] = time.split(':').map(Number);
-  return (hours ?? 0) * 60 + (minutes ?? 0);
-};
-
 /** A bar's edge as one number: its day first, then its minute. */
-const at = (dayIndex: number, time: string): number => dayIndex * 1440 + minuteOf(time);
+const at = (dayIndex: number, time: string): number => dayIndex * 1440 + hhmmToMinutes(time);
 
 /** Each bar of a round that starts before the last bar of the round before it ends. */
 export function poolRoundOverlaps(bars: readonly PoolBarSpan[]): PoolBarSpan[] {
