@@ -218,6 +218,10 @@
       "types": "./dist/team-out.d.ts",
       "default": "./dist/team-out.js"
     },
+    "./team-rule-text": {
+      "types": "./dist/team-rule-text.d.ts",
+      "default": "./dist/team-rule-text.js"
+    },
     "./team-swap": {
       "types": "./dist/team-swap.d.ts",
       "default": "./dist/team-swap.js"

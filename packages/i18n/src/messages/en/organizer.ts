@@ -490,6 +490,9 @@ export const organizer = {
       women: 'Women on the seats: {count}; at least {min}.',
       genderUnknown:
         '{names}: gender not known. Set it on the Person; a Fighter whose entry is linked to their account can also set it on their profile.',
+      // The same where nobody is named: a draft of Claude's, and what Claude reads (ruling 1080).
+      womenUnknown:
+        'Women on the seats: {count}; at least {min}. The gender of somebody on a seat is not known.',
       // A women finding taken out for a member who may not read a gender (slice 7b, C12).
       withheld: 'Another team rule needs attention. Only the organisers see which.',
       memberAbove: '{names}: rating above {max}.',

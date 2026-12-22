@@ -494,6 +494,9 @@ export const organizer = {
       women: 'Femmes sur les places : {count} ; au moins {min}.',
       genderUnknown:
         "{names} : genre non connu. Renseignez-le sur la personne ; si l'inscription est liée à un compte, la personne titulaire du compte peut aussi le renseigner sur son profil.",
+      // La même sans nommer personne : un brouillon de Claude, et ce que Claude lit (décision 1080).
+      womenUnknown:
+        "Femmes sur les places : {count} ; au moins {min}. Le genre d'une personne sur une place n'est pas connu.",
       // Une constatation « femmes » retirée pour un membre qui ne peut pas lire un genre (7b, C12).
       withheld: "Une autre règle d'équipe est à vérifier. Seuls les organisateurs voient laquelle.",
       memberAbove: '{names} : note au-dessus de {max}.',
