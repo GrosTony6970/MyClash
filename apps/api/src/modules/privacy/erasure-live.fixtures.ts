@@ -1,5 +1,10 @@
 import { vi } from 'vitest';
-import { mockSupabase, type SupabaseRow } from '../../common/testing/supabase-chain';
+import {
+  mockSupabase,
+  supabaseChain,
+  type SupabaseChain,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
 import { FIGHTBOOK_ROWS } from './erasure-fightbook';
 import { ERASED_PERSON_ROWS } from './erasure-person-rows';
 import { ErasureService } from './erasure.service';
@@ -17,6 +22,10 @@ const OTHERS = [
   'push_subscriptions',
   'event_photos',
   'workshop_instructors',
+  // Read for what a draft may name the person by (`draft-names.ts`).
+  'registrations',
+  'event_referees',
+  'referee_qualifications',
   ...FIGHTBOOK_ROWS.map(([table]) => table),
 ];
 
@@ -58,7 +67,11 @@ type Seed = {
   others?: Record<string, SupabaseRow[]>;
   /** What each write that closes people drafts answers: the drafts it closed. */
   draftsClosed?: SupabaseRow[];
+  /** The drafts as a table that keeps what is written. No draft holds an address then. */
+  drafts?: SupabaseRow[];
 };
+
+const DRAFTS = 'organizer_ai_assistant_drafts';
 
 const tablesOf = (seed: Seed) =>
   mockSupabase(
@@ -68,10 +81,28 @@ const tablesOf = (seed: Seed) =>
       persons: { rows: seed.persons },
       // Canned: both filter with `contains`, which the seeded double does not model.
       audit_log: { data: [], error: null },
-      organizer_ai_assistant_drafts: { data: seed.draftsClosed ?? [], error: null },
+      [DRAFTS]: seed.drafts
+        ? { rows: seed.drafts }
+        : { data: seed.draftsClosed ?? [], error: null },
     },
     { fightbook_flags_erase: () => ({ data: { deleted: 0, cleared: 0 }, error: null }) },
   );
+
+/**
+ * What the double cannot say of the drafts. Kept as a table, no write that looks for an address finds one
+ * (`contains` is not modelled there). Canned, they are those a write closed: a read finds none.
+ */
+function answerDrafts(chain: SupabaseChain, isTable: boolean): void {
+  const none = () => supabaseChain({ data: [], error: null });
+  if (isTable) {
+    chain.contains.mockImplementation(none);
+    return;
+  }
+  const select = chain.select.getMockImplementation() as (columns?: string) => SupabaseChain;
+  chain.select.mockImplementation((columns?: string) =>
+    chain.update.mock.calls.length === 0 ? none() : select(columns),
+  );
+}
 
 /**
  * An erasure over tables that KEEP what it writes, so a later read of it sees an earlier write, and
@@ -87,6 +118,7 @@ export function liveErasure(
   const ask = db.from.getMockImplementation()!;
   db.from.mockImplementation((table) => {
     const chain = ask(table);
+    if (table === DRAFTS) answerDrafts(chain, Boolean(seed.drafts));
     let op: Call['op'] = 'read';
     let patch: SupabaseRow | null = null;
     for (const verb of ['update', 'delete'] as const) {
@@ -105,7 +137,9 @@ export function liveErasure(
         const key = `${table}.${op}`;
         calls.set(key, (calls.get(key) ?? 0) + 1);
         after({ table, op, nth: calls.get(key)! });
-        return ok(result as never);
+        // A read answers a copy: what is written after it does not change what was read.
+        const answered = op === 'read' ? { ...result, data: structuredClone(result.data) } : result;
+        return ok(answered as never);
       }, ko)) as typeof chain.then;
     return chain;
   });

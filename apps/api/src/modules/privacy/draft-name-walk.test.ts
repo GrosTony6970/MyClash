@@ -1,0 +1,142 @@
+/**
+ * Who is the erased person in the stored actions of a draft, and what stands in their place (ruling
+ * 1067). Paul Martin is erased: a roster row, a profile and a Registration are their ids.
+ */
+import { describe, expect, it } from 'vitest';
+import { sameNameKey } from '../identity/same-name';
+import { readableAddPeople } from '../organizer-ai-assistant/people-add-action';
+import { readableRoster } from '../organizer-ai-assistant/referee-roster-draft';
+import { withoutPerson } from './draft-name-walk';
+
+const ROW = '3b1f6c1e-0a55-4c2e-9a10-000000000001';
+const PROFILE = '3b1f6c1e-0a55-4c2e-9a10-000000000002';
+const ENTRY = '3b1f6c1e-0a55-4c2e-9a10-000000000003';
+const OTHER = '3b1f6c1e-0a55-4c2e-9a10-000000000009';
+const MARKER = 'Removed profile 1a2b3c4d';
+
+const paul = {
+  marker: MARKER,
+  ids: new Set([ROW, PROFILE, ENTRY]),
+  names: new Set([sameNameKey({ givenName: 'Paul', familyName: 'Martin' })!]),
+};
+const erase = (actions: unknown) => withoutPerson(actions, paul);
+
+describe('the erased person in a draft, by an id', () => {
+  it('loses the name and the club at any depth, whatever the kind; the others keep theirs', () => {
+    const anna = { personId: OTHER, name: 'Anna Blanc', club: 'Lyon' };
+    // A kind nobody has made yet: the walk asks what an object holds.
+    const action = (person: unknown) => ({
+      kind: 'seat_teams',
+      name: 'Longsword Open',
+      teams: [{ team: 'Lyon A', seats: [{ who: [anna, person] }] }],
+    });
+    // Renamed on the Event since the draft: the id finds them all the same.
+    const before = { personId: ROW, name: 'Pol Martin', club: 'Lyon', seed: 3 };
+    expect(erase([action(before)])).toEqual({
+      actions: [action({ personId: ROW, name: MARKER, seed: 3 })],
+      isNamed: true,
+    });
+  });
+
+  it.each([
+    ['their roster row', { personId: ROW }],
+    ['their profile, as a referee', { personId: PROFILE }],
+    ['their Registration, taken out', { registrationId: ENTRY }],
+    ['their Registration, in a round’s draw', { entrantId: ENTRY }],
+    ['an id in capitals', { personId: ROW.toUpperCase() }],
+  ])('%s', (_, id) => {
+    const { actions } = erase([{ kind: 'x', people: [{ ...id, name: 'Pol Martin', club: null }] }]);
+    expect(actions).toEqual([{ kind: 'x', people: [{ ...id, name: MARKER }] }]);
+  });
+
+  it('a namesake with another personId keeps the name and the club', () => {
+    const namesake = [
+      { kind: 'register', entrants: [{ personId: OTHER, name: 'Paul Martin', club: 'Lille' }] },
+    ];
+    expect(erase(namesake)).toEqual({ actions: namesake, isNamed: false });
+  });
+
+  it('an action that is about them by an id says so, and is not rewritten', () => {
+    const action = [{ kind: 'assign_referee', userId: PROFILE, role: 'table', name: 'Open' }];
+    expect(erase(action)).toEqual({ actions: action, isNamed: true });
+  });
+
+  it('somebody whose name was never stored gets none', () => {
+    const { actions } = erase([{ kind: 'x', told: [{ personId: PROFILE }] }]);
+    expect(actions).toEqual([{ kind: 'x', told: [{ personId: PROFILE }] }]);
+  });
+});
+
+describe('the erased person in a draft, by the whole name where there is no id', () => {
+  it('a person to add loses both names, the club and the HEMA Ratings id', () => {
+    const { actions, isNamed } = erase([
+      {
+        kind: 'add_people',
+        people: [
+          {
+            givenName: 'PAUL',
+            familyName: 'Màrtin',
+            club: 'Lyon',
+            hemaRatingsId: '42',
+            hasEmail: true,
+          },
+          { givenName: 'Paul', familyName: 'Martin-Dupont', club: 'Lyon' },
+        ],
+        skipped: [{ name: 'Martin Paul', club: 'Lyon', reason: 'already_on_roster' }],
+        newClubs: [{ name: 'Lyon' }],
+      },
+    ]);
+    expect(isNamed).toBe(true);
+    expect(actions).toEqual([
+      {
+        kind: 'add_people',
+        people: [
+          { givenName: MARKER, familyName: '', hasEmail: true },
+          { givenName: 'Paul', familyName: 'Martin-Dupont', club: 'Lyon' },
+        ],
+        skipped: [{ name: MARKER, reason: 'already_on_roster' }],
+        newClubs: [{ name: 'Lyon' }],
+      },
+    ]);
+  });
+
+  it('an entry deleted since goes by its name: nothing says whose the id was', () => {
+    const { actions } = erase([
+      { kind: 'unregister', entrants: [{ registrationId: OTHER, name: 'Paul Martin', bouts: 2 }] },
+    ]);
+    expect(actions).toEqual([
+      { kind: 'unregister', entrants: [{ registrationId: OTHER, name: MARKER, bouts: 2 }] },
+    ]);
+  });
+
+  it('a Tournament of that name keeps it: an action’s own name is its Tournament’s', () => {
+    const memorial = [{ kind: 'register', name: 'Paul Martin', entrants: [] }];
+    expect(erase(memorial)).toEqual({ actions: memorial, isNamed: false });
+  });
+});
+
+it('the history still reads: the marker is the name in the words of the draft', () => {
+  const people = [{ givenName: 'Paul', familyName: 'Martin', club: 'Lyon', hemaRatingsId: '42' }];
+  const [added] = erase([{ kind: 'add_people', people }]).actions as Record<string, unknown>[];
+  expect(readableAddPeople(added!)).toMatchObject({ people: [{ name: MARKER, club: undefined }] });
+
+  const off = [{ personId: PROFILE, name: 'Paul Martin', club: 'Lyon', duties: 2 }];
+  const roster = { kind: 'update_referees', changes: [], off, unchanged: [] };
+  const [changed] = erase([roster]).actions as Record<string, unknown>[];
+  expect(readableRoster(changed!)).toMatchObject({ off: [{ name: MARKER, duties: 2 }] });
+});
+
+it('a second time changes nothing, whichever marker stands there', () => {
+  const once = erase([
+    {
+      kind: 'x',
+      people: [
+        { personId: ROW, name: 'Paul Martin' },
+        { givenName: 'Paul', familyName: 'Martin' },
+      ],
+    },
+  ]).actions;
+  expect(erase(once).actions).toEqual(once);
+  const { actions } = withoutPerson(once, { ...paul, marker: 'Removed profile ffffffff' });
+  expect(actions).toEqual(once);
+});

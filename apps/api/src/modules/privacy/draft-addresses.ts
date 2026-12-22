@@ -29,19 +29,24 @@ const DRAFTS = 'organizer_ai_assistant_drafts';
 /** Drafts whose addresses hold this one: jsonb, so the value is JSON text, not a Postgres array. */
 const holding = (address: string) => ['people_emails', JSON.stringify([address])] as const;
 
+/** What a draft MyClash closes itself becomes, whoever finds it (`draft-names.ts` too). */
+export function closedDraft() {
+  const now = new Date().toISOString();
+  return {
+    status: 'rejected',
+    rejected_at: now,
+    rejected_by_user_id: null,
+    people_emails: null,
+    error: PEOPLE_DRAFT_CLOSED_CODE,
+    updated_at: now,
+  };
+}
+
 /** The write that closes people drafts and wipes their addresses: the open ones only. */
 function closing(db: Db) {
-  const now = new Date().toISOString();
   return db
     .from(DRAFTS)
-    .update({
-      status: 'rejected',
-      rejected_at: now,
-      rejected_by_user_id: null,
-      people_emails: null,
-      error: PEOPLE_DRAFT_CLOSED_CODE,
-      updated_at: now,
-    })
+    .update(closedDraft())
     .eq('draft_type', 'people_add')
     .in('status', OPEN_STATUSES)
     .is('applied_at', null);

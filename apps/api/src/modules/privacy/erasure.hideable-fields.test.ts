@@ -19,6 +19,9 @@ const TABLES = [
   'push_subscriptions',
   'event_photos',
   'workshop_instructors',
+  'registrations',
+  'event_referees',
+  'referee_qualifications',
   'audit_log',
 ];
 

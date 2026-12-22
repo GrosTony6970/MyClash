@@ -50,6 +50,27 @@ const ONE: Omit<AddPeople, 'kind'> = {
   knownClubs: [],
 };
 
+describe('an erased person of a people draft (ruling 1067)', () => {
+  // As the API answers the stored draft once Paul is erased: the marker for his name, and no club.
+  const erased = {
+    people: [
+      { name: 'Removed profile 1a2b3c4d', hasEmail: false },
+      { name: 'Tom Roux', hasEmail: false },
+    ],
+    skipped: [{ name: 'Removed profile 1a2b3c4d', reason: 'repeated_in_list' as const }],
+    newClubs: [],
+    knownClubs: [],
+  };
+  it.each([
+    ['en', 'Removed profile 1a2b3c4d'],
+    ['fr', 'Profil supprimé 1a2b3c4d'],
+  ] as const)('is said in %s', (locale, words) => {
+    const [main, skipped] = draft(locale, erased);
+    expect(main).toContain(` ${words}, Tom Roux`);
+    expect(skipped).toMatch(new RegExp(`: ${words}$`));
+  });
+});
+
 describe('the words of a people draft', () => {
   it('in EN', () => {
     expect(draft('en', SEVERAL)).toEqual([

@@ -87,6 +87,8 @@ function tables(): Record<string, TableSeed> {
     push_subscriptions: { rows: [] },
     event_photos: { rows: [] },
     workshop_instructors: { rows: [] },
+    event_referees: { rows: [] },
+    referee_qualifications: { rows: [] },
     ...EMPTY_FIGHTBOOK_TABLES,
     // Canned: its read filters with `contains`, which the seeded double does not model.
     audit_log: { data: [], error: null },

@@ -6614,9 +6614,23 @@ Five details that matter:
   than a day ago and still open. It does so before it reads the retention settings, so the switch
   cannot stop it, and a failure is reported and does not stop the sweep. The draft keeps one neutral
   code for both causes (§26.4), so the words never say why. Marie can still guess: a draft of one
-  person, closed before the day is over, was closed because this person left. An anonymisation does not
-  change the history of Claude's drafts: the stored actions keep the name, and the club's admins read it
-  there.
+  person, closed before the day is over, was closed because this person left.
+- **A name in the drafts** (ruling 1067; `privacy/draft-names.ts`, who is who in `draft-name-walk.ts`). Both
+  erasures replace the person's name in the stored actions of every draft, open or closed, of the Events
+  where they have a Person, are on the referee list or have a referee role, by "Removed profile 1a2b3c4d"
+  (`pseudonymFor`), and take out the club and the HEMA Ratings id beside it. The results keep the name
+  after a deletion (ruling 106); the drafts do not. A person is found by any id a draft keeps: the Person
+  (`personId` of a Registration draft), the profile (`personId` of a referee draft, `userId`), the
+  Registration (`registrationId`, `entrantId`). An object with no `personId` goes by the whole name, as
+  `sameNameKey` folds it, so a namesake there goes too (accepted); a namesake with another `personId` keeps
+  the name. An open draft about them is closed in the same write (`closedDraft`, one owner with the
+  addresses). Each write is on the draft as it was read (`updated_at`), else the draft is read again; a
+  closed draft's date moves by one millisecond. It runs before what finds the person is cleared, and once
+  more after the passes, as for the addresses. The receipt counts `organizer_ai_assistant_drafts` (closed)
+  and `organizer_ai_assistant_drafts.names` (a name replaced). The page says the marker in the reader's
+  language. Named, not done: the free text of a draft (`prompt`, `summary`, the warnings of
+  `validation_state`) and the in-app chat's messages, which an organiser or an AI wrote; a draft of an
+  Event where the person has none of the three links any more.
 - **A people draft in "Download my data"**. A person whose confirmed address an open draft holds gets
   their own entry in `events.csv` (name, club, HEMA Ratings id, address, Event, date), and nobody else
   of the list. The organiser who wrote a draft of the three people types gets its type, its dates and
@@ -8348,7 +8362,7 @@ stored person has a `personId` beside the name. §28.5k has the kinds.
 
 **The teams that break a team rule** (slice 7a, Calls 25 and 44; §5.2, "Team rules"). An open draft that generates the Pools or the bracket of a team Tournament with team rules carries `teamsBreakingRules`: the names of the teams that break a rule or miss data. `[]` means every team meets the rules. `null` means MyClash could not check them: the stored list cannot be read, or a read failed. A Tournament with no rule carries no key: an absent key is never read as "every team meets". A closed draft is not judged and carries no key. The flag blocks nothing. The assistant page and the chat's proposal card show it as one line (`organizer-ai-assistant/broken-teams.ts`).
 
-**A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed` (`people_draft_closed` for a people draft MyClash closed itself). A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row; Generate Pools inserts the phase, then fails). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. A people draft MyClash closed itself reads `rejected` with `error: 'people_draft_closed'` (`PEOPLE_DRAFT_CLOSED_CODE`, `@myclash/types`) and no `rejected_by_user_id`: the page words the code in EN and FR, a later yes or no hears "MyClash closed this draft and removed its addresses. Ask for a new one." (in a page that still shows the draft open too), and the Platform log words it as `info` and names nobody. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
+**A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed` (`people_draft_closed` for a people draft MyClash closed itself). A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row; Generate Pools inserts the phase, then fails). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. A people draft MyClash closed itself reads `rejected` with `error: 'people_draft_closed'` (`PEOPLE_DRAFT_CLOSED_CODE`, `@myclash/types`) and no `rejected_by_user_id`: the page words the code in EN and FR, a later yes or no hears "MyClash closed this draft and removed personal data from it. Ask for a new one." (in a page that still shows the draft open too), and the Platform log words it as `info` and names nobody. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
 
 **A draft applies once** (`claimDraft`, ruling 996). Marie presses Apply in two tabs a second apart, and both reads find the draft `ready`. So Apply claims the draft before it runs any action, in one conditional update: `status: 'applied'`, `applied_at` and `applied_by_user_id`, on the row that still reads `status = 'ready'` AND still has the `updated_at` this Apply read. Only one Apply finds that row; the other answers 409 `draft_closed` and runs nothing. An edit between the read and the claim (4 Pools made 6) empties the claim the same way, so Apply never runs actions older than the row. The window, named: from the claim until the last action ends, the row reads `applied` while its actions run. A failed action turns it `failed` ("Partially applied n/m action(s) before failing: …"); a crash leaves it `applied`. It stays closed either way.
 
@@ -9992,7 +10006,6 @@ Named, not built:
 - A Swiss duty whose round moves to another piste is another unit: the next lock tells its referee again.
 - In MyClash only: taking a single role away, ticking Tournaments, ratings, the Event's own roles, the places
   of Staffing, the rule switches.
-- An erased person's name stays in the history of Claude's drafts (ruling 1067 replaces it; not built yet).
 
 ### 28.6 Connected apps
 

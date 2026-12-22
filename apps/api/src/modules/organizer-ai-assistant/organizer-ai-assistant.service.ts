@@ -86,7 +86,7 @@ function closedReason(
   draft: Pick<DraftRow, 'status' | 'applied_at' | 'error'>,
 ): Parameters<typeof draftClosed> | null {
   if (draft.status === 'rejected' && draft.error === PEOPLE_DRAFT_CLOSED_CODE) {
-    const words = 'MyClash closed this draft and removed its addresses. Ask for a new one.';
+    const words = 'MyClash closed this draft and removed personal data from it. Ask for a new one.';
     return [words, PEOPLE_DRAFT_CLOSED_CODE];
   }
   if (!OPEN_STATUSES.includes(draft.status)) return [`This draft is already ${draft.status}.`];

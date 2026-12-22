@@ -150,7 +150,7 @@ describe('the Platform tab', () => {
     [
       'a people draft MyClash closed',
       CLOSED_DRAFT,
-      'MyClash closed this draft and removed its addresses.',
+      'MyClash closed this draft and removed personal data from it.',
     ],
   ])('%s says so in its row and in the panel', async (_, entry, words) => {
     feedItems = [entry, USAGE];

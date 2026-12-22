@@ -12,8 +12,9 @@ import { draftOf } from './draft.fixtures';
  * in it erased their account. The page says it was closed and what to do, never why, and shows no code.
  */
 const noop = () => undefined;
-const EN = 'MyClash closed this draft and removed its addresses. Ask for a new one.';
-const FR = 'MyClash a fermé ce brouillon et retiré ses adresses e-mail. Demandez-en un nouveau.';
+const EN = 'MyClash closed this draft and removed personal data from it. Ask for a new one.';
+const FR =
+  'MyClash a fermé ce brouillon et en a retiré des données personnelles. Demandez-en un nouveau.';
 
 function shown(locale: 'en' | 'fr', extra: Partial<AssistantDraft>) {
   const html = renderToStaticMarkup(

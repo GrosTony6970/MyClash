@@ -101,7 +101,8 @@ function emailFault({ email, hasEmail }: Action): string | null {
   return typeof email === 'string' && isImportEmail(email) ? null : 'is not an address';
 }
 
-const nameOf = (person: Action) => `${String(person['givenName'])} ${String(person['familyName'])}`;
+const nameOf = (person: Action) =>
+  `${String(person['givenName'])} ${String(person['familyName'])}`.trim();
 
 function addPeopleFaults(action: Action): string[] {
   const { people } = action;

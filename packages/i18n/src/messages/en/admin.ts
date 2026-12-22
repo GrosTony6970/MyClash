@@ -2547,7 +2547,7 @@ export const admin = {
       pending: 'Not finished: the cost is an estimate.',
       failed: 'The call failed.',
     },
-    draftClosedByMyClash: 'MyClash closed this draft and removed its addresses.',
+    draftClosedByMyClash: 'MyClash closed this draft and removed personal data from it.',
     resolve: 'Mark handled',
     resolveError: 'Could not mark this as handled.',
     panel: {

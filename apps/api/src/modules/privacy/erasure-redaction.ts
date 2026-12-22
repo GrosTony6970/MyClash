@@ -6,6 +6,7 @@
  * sequencing; this file owns the policy.
  */
 
+import { removedProfileName } from '@myclash/types/removed-profile';
 import { createHash } from 'node:crypto';
 
 /**
@@ -134,7 +135,7 @@ export const deletedAccountProfile = () => ({ ...erasedProfile(), fightbook_enab
  * value is the fallback for CSV/PDF exports that have no locale.
  */
 export function pseudonymFor(globalPersonId: string): string {
-  return `Removed profile ${shortCode(globalPersonId)}`;
+  return removedProfileName(shortCode(globalPersonId));
 }
 
 export function slugFor(globalPersonId: string): string {

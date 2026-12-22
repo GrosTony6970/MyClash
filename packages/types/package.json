@@ -154,6 +154,10 @@
       "types": "./dist/people-draft-closed.d.ts",
       "default": "./dist/people-draft-closed.js"
     },
+    "./removed-profile": {
+      "types": "./dist/removed-profile.d.ts",
+      "default": "./dist/removed-profile.js"
+    },
     "./sequence-taken": {
       "types": "./dist/sequence-taken.d.ts",
       "default": "./dist/sequence-taken.js"

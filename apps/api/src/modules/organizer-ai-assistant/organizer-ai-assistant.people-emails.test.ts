@@ -219,7 +219,7 @@ describe('a yes or a no to a people draft MyClash closed itself (rulings 1053, 1
       status: 409,
       response: {
         code: 'people_draft_closed',
-        message: 'MyClash closed this draft and removed its addresses. Ask for a new one.',
+        message: 'MyClash closed this draft and removed personal data from it. Ask for a new one.',
       },
     });
     expect(db.writes).toEqual([]);

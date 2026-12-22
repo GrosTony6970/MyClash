@@ -172,8 +172,11 @@ describe('the Event rows an account deletion clears (rulings 1261, 1269)', () =>
     const counts = await service.redactSubject(LEA);
 
     expect(getAuthAdminUser.mock.calls).toEqual([[LEA]]);
-    // `email` alone: the claimed rows', for the people drafts that hold one.
-    expect(new Set(selectsFor(db.from, 'persons'))).toEqual(new Set(['id', 'id, email', 'email']));
+    // `email` alone: the claimed rows', for the people drafts that hold one. The names and the Event:
+    // for the drafts that name them.
+    expect(new Set(selectsFor(db.from, 'persons'))).toEqual(
+      new Set(['id', 'id, email', 'email', 'event_id, given_name, family_name']),
+    );
     expect(filtersFor(db.from, 'persons', 'in')[0]).toEqual(['global_person_id', [GP_LEA]]);
     expect(counts['persons']).toBe(3);
     expect(counts['global_persons']).toBe(1);
