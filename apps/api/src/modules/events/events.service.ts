@@ -2345,8 +2345,8 @@ export class EventsService {
       }
     }
 
-    // HEMA rating per tournament weapon, resolved by linked id OR a unique name
-    // match. One resolve() per distinct weapon; ids + names gathered from all
+    // HEMA rating per tournament weapon: by the linked id, or by a unique name match for a
+    // person with no id. One resolve() per distinct weapon; ids + names gathered from all
     // persons. No-ops gracefully when HemaRatingsService isn't provided.
     const displayNameById = new Map(
       persons.map((p) => [p.id, `${p.given_name} ${p.family_name}`.trim()]),
@@ -2380,8 +2380,8 @@ export class EventsService {
       const maps = ratingsByWeapon.get(weapon);
       if (!maps) return null;
       const hemaRatingsId = eventHemaRatingsId(person);
-      const byId = hemaRatingsId ? maps.byId.get(hemaRatingsId) : undefined;
-      if (byId) return byId;
+      // Once linked, never by name: that rating may be another person's (ruling 1509).
+      if (hemaRatingsId) return maps.byId.get(hemaRatingsId) ?? null;
       const name = displayNameById.get(person.id);
       if (!name) return null;
       return maps.byName.get(normalizePersonName(name)) ?? null;

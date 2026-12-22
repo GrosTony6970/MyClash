@@ -29,6 +29,7 @@ import { toSubmissionFighter } from '../exports/hema-ratings-rows';
 import { PhasesService } from '../phases/phases.service';
 import { SwissSeedingService } from '../swiss/swiss-seeding.service';
 import { eventHemaRatingsId } from './event-hema-ratings-id';
+import { normalizePersonName } from './weapon-rating';
 import { withStampedRules } from '../phases/match-rules.fixtures';
 
 const RATINGS = new Map([
@@ -291,6 +292,43 @@ describe('eventHemaRatingsId', () => {
   });
 });
 
+/** The public participants list of one Longsword Tournament with these people on it. */
+async function participantsOf(people: Record<string, SupabaseRow>, resolveWeaponRatings: unknown) {
+  const ids = Object.keys(people);
+  const table = (...data: SupabaseRow[]) => ({ data, error: null });
+  const event = { id: 'event-1', slug: 'fal', status: 'published', organization_id: 'org-1' };
+  const longsword = { id: 't1', slug: 'ls', name: 'Longsword', weapon: 'longsword' };
+  const entry = { tournament_id: 't1', status: 'registered', waitlist_position: null };
+  const supabase = mockSupabase({
+    events: { data: event, error: null },
+    tournaments: table({ ...longsword, color: null, status: 'published' }),
+    registrations: table(...ids.map((id) => ({ ...entry, person_id: id }))),
+    persons: table(
+      ...ids.map((id) => ({
+        id,
+        ...NAMED,
+        club_id: null,
+        global_person_id: `g-${id}`,
+        ...people[id],
+      })),
+    ),
+    clubs: table(),
+    event_referees: table(),
+    event_instructors: table(),
+  });
+  const events = new EventsService(
+    supabase as never,
+    { assertOrgRole: vi.fn() } as never,
+    {} as never,
+    {} as never,
+    undefined,
+    undefined,
+    { resolveWeaponRatings } as never,
+  );
+  const rows = await events.listPublicParticipants('fal', { userId: 'anonymous', staff: null });
+  return { supabase, ratings: rows.map((row) => row.tournaments[0]?.hemaRating ?? null) };
+}
+
 describe("the public participants list and the HEMA Ratings export read the roster row's id first", () => {
   it('the public participants list', async () => {
     const resolveWeaponRatings = vi.fn(async (ids: string[]) => ({
@@ -301,63 +339,13 @@ describe("the public participants list and the HEMA Ratings export read the rost
       ),
       byName: new Map(),
     }));
-    const person = (id: string, rated: SupabaseRow) => ({
-      id,
-      ...NAMED,
-      club_id: null,
-      global_person_id: `g-${id}`,
-      ...rated,
-    });
-    const supabase = mockSupabase({
-      events: {
-        data: { id: 'event-1', slug: 'fal', status: 'published', organization_id: 'org-1' },
-        error: null,
-      },
-      tournaments: {
-        data: [
-          {
-            id: 't1',
-            slug: 'ls',
-            name: 'Longsword',
-            color: null,
-            weapon: 'longsword',
-            status: 'published',
-          },
-        ],
-        error: null,
-      },
-      registrations: {
-        data: ['pA', 'pB', 'pC'].map((id) => ({
-          tournament_id: 't1',
-          person_id: id,
-          status: 'registered',
-          waitlist_position: null,
-        })),
-        error: null,
-      },
-      persons: {
-        data: [person('pA', PERSON_A), person('pB', PERSON_B), person('pC', PERSON_C)],
-        error: null,
-      },
-      clubs: { data: [], error: null },
-      event_referees: { data: [], error: null },
-      event_instructors: { data: [], error: null },
-    });
-    const events = new EventsService(
-      supabase as never,
-      { assertOrgRole: vi.fn() } as never,
-      {} as never,
-      {} as never,
-      undefined,
-      undefined,
-      { resolveWeaponRatings } as never,
+
+    const { supabase, ratings } = await participantsOf(
+      { pA: PERSON_A, pB: PERSON_B, pC: PERSON_C },
+      resolveWeaponRatings,
     );
 
-    const rows = await events.listPublicParticipants('fal', { userId: 'anonymous', staff: null });
-
-    expect(rows.map((row) => row.tournaments[0]?.hemaRating?.weightedRating)).toEqual([
-      1500, 1400, 1300,
-    ]);
+    expect(ratings.map((rating) => rating?.weightedRating)).toEqual([1500, 1400, 1300]);
     expect(resolveWeaponRatings).toHaveBeenCalledWith(
       ['hA', 'hB', 'hC'],
       expect.any(Array),
@@ -367,6 +355,20 @@ describe("the public participants list and the HEMA Ratings export read the rost
     expect(selectsFor(supabase.from, 'persons')[0]).toContain(
       'hema_ratings_id, global_person_id, global_persons(hema_ratings_id)',
     );
+  });
+
+  // Two people have one name. One is linked and has no rating in this weapon: the rating found by the
+  // name may be the other's (ruling 1509).
+  it('the public participants list rates a linked person by the number, never by the name', async () => {
+    const key = normalizePersonName(`${NAMED.given_name} ${NAMED.family_name}`);
+    const found = { weightedRating: 1900, rank: 1 };
+
+    const { ratings } = await participantsOf({ pA: PERSON_A, pU: UNRATED }, async () => ({
+      byId: new Map(),
+      byName: new Map([[key, found]]),
+    }));
+
+    expect(ratings).toEqual([null, found]);
   });
 
   it('the HEMA Ratings export', async () => {
