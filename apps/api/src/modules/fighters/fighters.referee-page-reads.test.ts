@@ -114,7 +114,10 @@ function withCoReferees(matchIds: string[]): Record<string, TableSeed> {
 function page(matchIds: string[], seed: Record<string, TableSeed> = tables(matchIds)) {
   const db = mockSupabase(seed);
   const service = new FightersService(db as never, {} as never);
-  vi.spyOn(service, 'getMyProfile').mockResolvedValue({ id: 'gp-anna' } as never);
+  vi.spyOn(
+    service as unknown as { resolveMyGlobalPersonId: () => Promise<string> },
+    'resolveMyGlobalPersonId',
+  ).mockResolvedValue('gp-anna');
   return { db, stats: () => service.getMyRefereeStats('user-anna') };
 }
 

@@ -7,7 +7,7 @@ import { BadRequestException, Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { mockSupabase, writesTo, type TableSeed } from '../../common/testing/supabase-chain';
+import { mockSupabase, type TableSeed } from '../../common/testing/supabase-chain';
 import { CsvImportService } from './csv-import.service';
 import { PersonsService } from './persons.service';
 
@@ -174,18 +174,25 @@ describe('a person saved without her profile', () => {
       created: true,
       mintReason: 'first_sighting',
     });
-    const db = mockSupabase({
+    const tables = {
       ...ROSTER,
       persons: [NO_ROSTER, saved('p-paul'), DOWN],
       weapon_catalog: { rows: [{ id: 'w-ls', name: 'Longsword', slug: 'longsword' }] },
-      fighter_weapons: { rows: [] },
+    };
+    const db = mockSupabase(tables, {
+      replace_fighter_weapons: () => ({ data: null, error: null }),
     });
     const file = Buffer.from('given_name,family_name,weapons\nPaul,Petit,Longsword\n');
     const csv = new CsvImportService();
     const persons = new PersonsService(db as never, csv, {} as never, resolver as never);
     const report = await persons.importCsv(EVENT, file, 'u-claire');
     expect(report.withoutProfile).toEqual([PAUL]);
-    expect(writesTo(db, 'fighter_weapons').length).toBeGreaterThan(0);
+    expect(db.rpc.mock.calls).toEqual([
+      [
+        'replace_fighter_weapons',
+        { p_global_person_id: 'gp-x', p_weapons: [expect.objectContaining({ weapon_id: 'w-ls' })] },
+      ],
+    ]);
   });
 
   it('the preview offers nobody when the names cannot be looked up, and says so in the log', async () => {

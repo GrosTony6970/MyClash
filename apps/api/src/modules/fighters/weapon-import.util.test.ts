@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lastFunctionParams } from '../../common/testing/migration-function';
 import { mockSupabase, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { MAX_FIGHTER_WEAPONS } from './fighter-weapon-names';
 import {
@@ -115,13 +116,17 @@ describe('matching a CSV name to the catalog (ruling 695)', () => {
 });
 
 describe('replaceFighterWeaponsFromCell', () => {
-  const importing = () =>
-    mockSupabase({ weapon_catalog: { rows: CATALOG }, fighter_weapons: { rows: [] } });
+  // `fighter_weapons` is not configured: a write past the function throws.
+  const importing = (error: { message: string } | null = null) =>
+    mockSupabase(
+      { weapon_catalog: { rows: CATALOG } },
+      { replace_fighter_weapons: () => ({ data: null, error }) },
+    );
 
   it('is a no-op for an empty cell (never wipes existing weapons)', async () => {
     const db = importing();
     await replaceFighterWeaponsFromCell(db.service as never, 'gp-1', '');
-    expect(db.writes).toEqual([]);
+    expect(db.rpc).not.toHaveBeenCalled();
     expect(selectsFor(db.from, 'weapon_catalog')).toEqual([]);
   });
 
@@ -133,18 +138,23 @@ describe('replaceFighterWeaponsFromCell', () => {
       'Longsowrd|Longsword:advanced|Sword and Buckler',
     );
     expect(selectsFor(db.from, 'weapon_catalog')).toEqual(['id, name, slug']);
-    const writes = writesTo(db, 'fighter_weapons');
-    expect(writes.map((w) => w.op)).toEqual(['delete', 'insert']);
-    expect(writes[1]?.row).toEqual([
-      {
-        global_person_id: 'gp-1',
-        weapon_id: 'w-ls',
-        favorite: false,
-        level: 'advanced',
-        sort_order: 1,
-      },
-      { global_person_id: 'gp-1', weapon_id: 'w-sb', favorite: false, level: null, sort_order: 2 },
-    ]);
+    const payload = {
+      p_global_person_id: 'gp-1',
+      p_weapons: [
+        { weapon_id: 'w-ls', favorite: false, level: 'advanced', style: null },
+        { weapon_id: 'w-sb', favorite: false, level: null, style: null },
+      ],
+    };
+    expect(db.rpc.mock.calls).toEqual([['replace_fighter_weapons', payload]]);
+    expect(Object.keys(payload)).toEqual(lastFunctionParams('replace_fighter_weapons'));
+  });
+
+  it('is an error when the write fails', async () => {
+    const db = importing({ message: 'connection lost' });
+    await expect(
+      replaceFighterWeaponsFromCell(db.service as never, 'gp-1', 'Longsword'),
+    ).rejects.toThrow('connection lost');
+    expect(db.rpc).toHaveBeenCalledTimes(1);
   });
 
   it('links a weapon once when the cell spells it twice', async () => {
@@ -154,15 +164,15 @@ describe('replaceFighterWeaponsFromCell', () => {
       'gp-1',
       'Sword & Buckler|Sword and Buckler',
     );
-    expect(writesTo(db, 'fighter_weapons')[1]?.row).toEqual([
-      expect.objectContaining({ weapon_id: 'w-sb', favorite: true }),
+    expect(db.rpc.mock.calls.map(([, args]) => args?.['p_weapons'])).toEqual([
+      [{ weapon_id: 'w-sb', favorite: true, level: null, style: null }],
     ]);
   });
 
   it('keeps the existing weapons when no name in the cell is on the list', async () => {
     const db = importing();
     await replaceFighterWeaponsFromCell(db.service as never, 'gp-1', 'Longsowrd|Obscure Weapon');
-    expect(writesTo(db, 'fighter_weapons')).toEqual([]);
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 
   it('never writes the catalog (ruling 695)', async () => {

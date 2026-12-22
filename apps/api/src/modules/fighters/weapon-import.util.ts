@@ -66,12 +66,14 @@ export function parseWeaponsCell(raw: string | null | undefined): ParsedImportWe
 /** The service client; `from` is `unknown` for the TS2589 reason in `weapon-catalog.util.ts`. */
 export interface WeaponDbClient {
   from: (table: string) => unknown;
+  rpc: (
+    name: string,
+    args: Record<string, unknown>,
+  ) => PromiseLike<{ error: { message: string } | null }>;
 }
 
 interface WeaponDbTable {
   select: (columns: string) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
-  insert: (rows: Record<string, unknown>[]) => PromiseLike<{ error: { message: string } | null }>;
-  delete: () => { eq: (column: string, value: unknown) => PromiseLike<{ error: unknown }> };
 }
 
 const table = (service: WeaponDbClient, name: string) => service.from(name) as WeaponDbTable;
@@ -122,7 +124,8 @@ export function unknownWeaponNames(
  * no-op (it does NOT wipe existing weapons) so importing a roster that omits
  * the column never destroys profile data. A name not in the catalog is skipped
  * (ruling 703): an import never creates a catalog weapon (ruling 695), and a
- * cell whose every name is skipped is a no-op too.
+ * cell whose every name is skipped is a no-op too. One write (migration 0343): when it fails, the
+ * weapons the profile had stay. A cell names no style, so the new list has none.
  */
 export async function replaceFighterWeaponsFromCell(
   service: WeaponDbClient,
@@ -135,22 +138,23 @@ export async function replaceFighterWeaponsFromCell(
   const catalog = await readWeaponCatalog(service);
   const rows: Record<string, unknown>[] = [];
   const seen = new Set<string>();
-  for (const [index, weapon] of weapons.entries()) {
+  for (const weapon of weapons) {
     const weaponId = matchCatalogWeapon(catalog, weapon.weaponName);
     // Two spellings of one weapon (its name and its old slug) would break the unique pair.
     if (!weaponId || seen.has(weaponId)) continue;
     seen.add(weaponId);
     rows.push({
-      global_person_id: globalPersonId,
       weapon_id: weaponId,
       favorite: weapon.favorite,
       level: weapon.level,
-      sort_order: index,
+      style: null,
     });
   }
   if (rows.length === 0) return;
 
-  await table(service, 'fighter_weapons').delete().eq('global_person_id', globalPersonId);
-  const { error } = await table(service, 'fighter_weapons').insert(rows);
+  const { error } = await service.rpc('replace_fighter_weapons', {
+    p_global_person_id: globalPersonId,
+    p_weapons: rows,
+  });
   if (error) throw new Error(error.message);
 }

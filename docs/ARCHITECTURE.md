@@ -5760,8 +5760,9 @@ answer stays: never a take-back AND a spar); and a pick while a profile is held 
 result. Scans refused for `already_asked`, `bad_event` or
 `not_on_fightbook` in a transaction of their own leave their code, and the same scanner then scans
 it: only committed transactions show this, because a savepoint's rollback would restore a burnt
-code. The probe refuses to run unless `RACE_PROBE_DISPOSABLE=1` says the database may be thrown
-away.
+code. One race there is not FightBook's: two Saves of one Fighter's medals (0343), where the second
+waits on the person's row and its list stands alone. The probe refuses to run unless
+`RACE_PROBE_DISPOSABLE=1` says the database may be thrown away.
 
 **Accepted race: a switch-off does not stop a pick that already read "FightBook on".** The pick
 holds KEY SHARE on both profiles (the 0264 pair lock). The switch-off is a plain UPDATE of

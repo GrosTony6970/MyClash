@@ -64,9 +64,9 @@ them:
 | Script                        | Wired to                       | Holds                                                                 |
 | ----------------------------- | ------------------------------ | --------------------------------------------------------------------- |
 | `db-rls-probe.mjs`            | `pnpm db:rls-probe`            | What the anonymous visitor may read, and that no web role writes      |
-| `db-merge-probe.mjs`          | `pnpm db:merge-probe`          | `merge_fighters` and `revert_fighter_merge`                           |
+| `db-merge-probe.mjs`          | `pnpm db:merge-probe`          | `merge_fighters`, `revert_fighter_merge`, a Fighter's saved lists     |
 | `db-fightbook-probe.mjs`      | `pnpm db:fightbook-probe`      | The FightBook functions, one call after another                       |
-| `db-fightbook-race-probe.mjs` | `pnpm db:fightbook-race-probe` | Two FightBook calls at once, on two connections                       |
+| `db-fightbook-race-probe.mjs` | `pnpm db:fightbook-race-probe` | Two FightBook calls, or two Saves of one Fighter, at once             |
 | `db-cascade-probe.mjs`        | `pnpm db:cascade-probe`        | Deleting an Event, a Tournament, a phase or a club, on committed rows |
 
 ## Scripts other tools call

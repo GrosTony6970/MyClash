@@ -441,48 +441,6 @@ describe('FightersService', () => {
       ).rejects.toThrow(ForbiddenException);
     });
 
-    it('replaces imported medals on profile update for the owner', async () => {
-      const medalsChain = makeChain({ data: [], error: null });
-      medalsChain.insert.mockResolvedValue({ data: null, error: null });
-      const genericChain = makeChain({
-        data: { id: 'fighter-1', claimed_by_user_id: 'user-1', display_name: 'Me' },
-        error: null,
-      });
-      fromMock.mockImplementation((table: string) =>
-        table === 'fighter_manual_medals' ? medalsChain : genericChain,
-      );
-
-      await service.updateMyProfile('user-1', {
-        fighterId: 'fighter-1',
-        displayName: 'Me',
-        medals: [
-          { competition: 'Swordfish', year: 2019, rank: 1, weapon: 'Longsword' },
-          { competition: 'Fechtschule', year: 2021, rank: 3, weapon: 'Rapier' },
-        ],
-      });
-
-      expect(medalsChain.delete).toHaveBeenCalled();
-      expect(medalsChain.eq).toHaveBeenCalledWith('global_person_id', 'fighter-1');
-      expect(medalsChain.insert).toHaveBeenCalledWith([
-        expect.objectContaining({
-          global_person_id: 'fighter-1',
-          competition: 'Swordfish',
-          year: 2019,
-          rank: 1,
-          weapon: 'Longsword',
-          sort_order: 0,
-        }),
-        expect.objectContaining({
-          global_person_id: 'fighter-1',
-          competition: 'Fechtschule',
-          year: 2021,
-          rank: 3,
-          weapon: 'Rapier',
-          sort_order: 1,
-        }),
-      ]);
-    });
-
     describe('the gender a Fighter sets on her profile (Call 53)', () => {
       /** The one object handed to `.update()` on `global_persons` by `PATCH me/profile`. */
       async function writtenBy(genderCategory: 'woman' | null) {
@@ -1472,7 +1430,10 @@ describe("a referee's protests faced", () => {
   it('counts them per Match in her own history, on the Match she led', async () => {
     const db = seededSupabase(tables());
     const service = new FightersService(db as never, {} as never);
-    vi.spyOn(service, 'getMyProfile').mockResolvedValue({ id: 'gp-anna' } as never);
+    vi.spyOn(
+      service as unknown as { resolveMyGlobalPersonId: () => Promise<string> },
+      'resolveMyGlobalPersonId',
+    ).mockResolvedValue('gp-anna');
     const stats = await service.getMyRefereeStats('user-anna');
     // Her bouts are read page after page by their id (the assessed bout first); the
     // history lists them as planned (`dutiesInPlannedOrder`), and the screen keeps that order.
@@ -1503,7 +1464,10 @@ describe("a referee's protests faced", () => {
       match_protests: { data: null, error: { message: 'protest read refused' } },
     });
     const service = new FightersService(db as never, {} as never);
-    vi.spyOn(service, 'getMyProfile').mockResolvedValue({ id: 'gp-anna' } as never);
+    vi.spyOn(
+      service as unknown as { resolveMyGlobalPersonId: () => Promise<string> },
+      'resolveMyGlobalPersonId',
+    ).mockResolvedValue('gp-anna');
     const warn = vi.spyOn(logOf(service), 'warn').mockImplementation(() => undefined);
     const stats = await service.getMyRefereeStats('user-anna');
     expect(stats.history?.map((entry) => entry.protests)).toEqual([0, 0]);
