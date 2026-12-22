@@ -113,6 +113,24 @@ describe('the drafts an erasure closes', () => {
     ]);
   });
 
+  it('lose the skipped of the same whole name as her entry too, however the list spells it', async () => {
+    const skipped = (...names: string[]) => names.map((name) => ({ name, reason: 'repeated' }));
+    const [action] = list('d-1', '', {
+      ...LEA,
+      givenName: 'Lea',
+      familyName: 'Rou',
+    }).proposed_actions_json;
+    const draft = {
+      ...list('d-1', 'lea@example.com', LEA),
+      proposed_actions_json: [{ ...action, skipped: skipped('ROU Léa', 'Léa Roux', 'Paul Blanc') }],
+    };
+    const { db, writes } = world({ rows: [draft] });
+    await closeDraftsHolding(db, ['lea@example.com'], erased());
+    expect(writes[0]!.row).toMatchObject({
+      proposed_actions_json: [{ skipped: skipped(MARKER, 'Léa Roux', 'Paul Blanc') }],
+    });
+  });
+
   it('are asked once for each different address, and not at all for none', async () => {
     const { db, from } = world({ rows: [] });
 

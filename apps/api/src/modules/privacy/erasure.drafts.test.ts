@@ -48,7 +48,9 @@ const waiting = (id: string, ...addresses: string[]): SupabaseRow => ({
   applied_at: null,
   updated_at: '2026-12-01T10:00:00+00:00',
   people_emails: ['tom@example.test', ...addresses],
-  proposed_actions_json: [{ kind: 'add_people', people: [TOM, ...addresses.map(() => HERS)] }],
+  proposed_actions_json: [
+    { kind: 'add_people', people: [TOM, ...addresses.map(() => HERS)], skipped: [] },
+  ],
 });
 /** A draft of an Event that no address of Léa's leads to: a namesake's, for all MyClash knows. */
 const atAnother = (draft: SupabaseRow): SupabaseRow => ({ ...draft, event_id: 'e-9' });
@@ -107,7 +109,7 @@ const closed = (hers = 1) => ({
   people_emails: null,
   error: 'people_draft_closed',
   proposed_actions_json: [
-    { kind: 'add_people', people: [TOM, ...Array.from({ length: hers }, () => GONE)] },
+    { kind: 'add_people', people: [TOM, ...Array.from({ length: hers }, () => GONE)], skipped: [] },
   ],
 });
 
@@ -164,7 +166,7 @@ describe.each(DOORS)('%s', (_, erase) => {
 
   // Marie gave the list again: the first draft was superseded, its addresses wiped and its names kept.
   it('takes them out of the draft the waiting one superseded, and of no other Event', async () => {
-    const list = [{ kind: 'add_people', people: [TOM, HERS] }];
+    const list = [{ kind: 'add_people', people: [TOM, HERS], skipped: [] }];
     const w = world([
       answered('first', list),
       waiting('second', 'lea@example.test'),
@@ -225,6 +227,38 @@ describe.each(DOORS)('%s', (_, erase) => {
 });
 
 describe('an account deletion alone', () => {
+  // Nothing but the address says who they are: the entry at its place gives the name of the one skipped.
+  it('of an account with no profile takes the skipped of the entry’s name out of that one draft', async () => {
+    const list = (person: unknown, ...names: string[]) => [
+      {
+        kind: 'add_people',
+        people: [TOM, person],
+        skipped: names.map((name) => ({ name, reason: 'repeated_in_list' })),
+      },
+    ];
+    const ana = { givenName: 'Ana', familyName: 'Costa-Test', club: 'Porto' };
+    const before = answered('first', list(ana, 'Ana Costa-Test'));
+    const w = world(
+      [
+        {
+          ...waiting('d', 'ana@example.test'),
+          proposed_actions_json: list(ana, 'COSTA-TEST Ana', 'Tom Berger'),
+        },
+        { ...before },
+      ],
+      { account: { ...VERIFIED, data: { ...VERIFIED.data, email: 'ana@example.test' } } },
+    );
+    expect(await w.service.redactSubject('u-ana')).toMatchObject({
+      [DRAFTS]: 1,
+      [`${DRAFTS}.names`]: 1,
+    });
+    const marker = pseudonymFor('u-ana');
+    const gone = { givenName: marker, familyName: '' };
+    expect(w.find('d')['proposed_actions_json']).toEqual(list(gone, marker, 'Tom Berger'));
+    // A parent can give one address for two people: that name is looked for in no other draft.
+    expect(w.find('first')).toEqual(before);
+  });
+
   it('closes those of the rows it claims too, read before they are cleared', async () => {
     const claimed = [onRoster('p-3', 'gp-else', 'l.roux@example.test', LEA)];
     const w = world([waiting('hers', 'l.roux@example.test')], { claimed });

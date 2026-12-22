@@ -30,7 +30,7 @@ import {
   type PeopleEmails,
 } from '../organizer-ai-assistant/draft-emails';
 import type { SupabaseService } from '../supabase/supabase.service';
-import { unnamed } from './draft-name-walk';
+import { nameKeyIn, unnamed } from './draft-name-walk';
 import type { RedactionCounts } from './erasure-redaction';
 
 type Db = SupabaseService['service'];
@@ -109,15 +109,24 @@ interface AddressedDraft {
 }
 const ADDRESSED = 'id, event_id, updated_at, people_emails, proposed_actions_json';
 
-/** The write that closes a draft with an address of `held`, its entries replaced; null when it has none. */
+/**
+ * The write that closes a draft with an address of `held`, its entries replaced; null when it has none.
+ * Somebody skipped has no address: one of the same whole name as such an entry goes too, for the names'
+ * pass misses them when the account has no profile, or the list spells the name another way.
+ */
 function closedWithout(draft: AddressedDraft, held: ReadonlySet<unknown>, marker: string) {
   const emails = draft.people_emails ?? [];
   if (!emails.some((email) => held.has(email))) return null;
-  const without = (person: Action, place: number) =>
-    held.has(emails[place]) ? unnamed(person, marker) : person;
   const proposed_actions_json = draft.proposed_actions_json.map((action) => {
     const people = peopleOf(action);
-    return people ? { ...action, people: people.map(without) } : action;
+    if (!people) return action;
+    const isTheirs = (_: Action, place: number) => held.has(emails[place]);
+    const names = new Set(people.filter(isTheirs).map(nameKeyIn));
+    const skipped = ((action['skipped'] ?? []) as Action[]).map((skip) =>
+      names.has(nameKeyIn(skip)) ? unnamed(skip, marker) : skip,
+    );
+    const left = people.map((one, place) => (isTheirs(one, place) ? unnamed(one, marker) : one));
+    return { ...action, people: left, skipped };
   });
   return { patch: { ...closedDraft(), proposed_actions_json } };
 }

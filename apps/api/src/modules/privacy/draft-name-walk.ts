@@ -59,12 +59,16 @@ function nameIn({ name, givenName, familyName }: Action): string {
   return parts.length > 0 ? parts.join(' ') : typeof name === 'string' ? name : '';
 }
 
+/** That name as `sameNameKey` folds it; null for none. */
+export const nameKeyIn = (node: Action): string | null =>
+  sameNameKey({ givenName: nameIn(node), familyName: null });
+
 const holdsTheirId = (node: Action, { ids }: ErasedPerson): boolean =>
   ID_KEYS.map((key) => node[key]).some((id) => typeof id === 'string' && ids.has(id.toLowerCase()));
 
 /** Has it their whole name, or their HEMA Ratings id (a name typed wrong, and corrected since)? */
 function looksLikeThem(node: Action, { names, hemaRatingsIds }: ErasedPerson): boolean {
-  const key = sameNameKey({ givenName: nameIn(node), familyName: null });
+  const key = nameKeyIn(node);
   return (key !== null && names.has(key)) || hemaRatingsIds.has(node['hemaRatingsId']);
 }
 
