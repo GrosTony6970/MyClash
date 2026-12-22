@@ -78,6 +78,14 @@ describe('the team a draft shows after its change', () => {
     });
   });
 
+  it.each<[string, string, Partial<TeamAsk>]>([
+    ['a Reserve', 'Anna Costa', { remove: [P.anna], reservesRemove: [P.anna] }],
+    ['a seat holder', 'Paul Petit', { remove: [P.paul], reservesRemove: [P.paul] }],
+  ])('%s taken off the team and off the Reserves leaves it, once', async (_, name, ask) => {
+    const [team] = wordsOf(await draftOf({}, lyon(ask))).teams;
+    expect(team).toMatchObject({ joins: [], leaves: [{ name }], moves: [] });
+  });
+
   it('a Captain who leaves is said, and nobody replaces them', async () => {
     const draft = await draftOf({}, lyon({ remove: [P.marc] }));
     expect(wordsOf(draft).teams[0]).toMatchObject({

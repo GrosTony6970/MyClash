@@ -209,10 +209,10 @@ const DESCRIPTION =
   'is 1 to 32, saved all or none, so a swap between two teams is one draft. A new team: `name`, ' +
   "`create` true, `people` (on the seats from 1), `size` when it is not the Tournament's. For a team " +
   'there is, give the changes only, as whoever you do not name stays: `seats` `{ seat, person }`, ' +
-  '`reserves` `{ add, remove }`, `remove` (off the team), `captain` (null: nobody), `newName`, `size`, ' +
+  '`reserves` `{ add, remove }`, `remove` (both `remove` take off the team), `captain` (null: nobody), `newName`, `size`, ' +
   '`color`, `seed` (null: none). A person is `{ name, club? }`, `club` only when two share a name: then ' +
   'say it. Never guess where somebody goes: when a seat holder is displaced, it asks; ask the person. ' +
-  'Somebody on another team is taken off it in the same draft. Say of each team its `rules` in their ' +
+  'Take somebody off their other team in the same draft (`remove` there). Say of each team its `rules` in their ' +
   '`words` ("accepted although" is what the yes accepts), and, when so: `out`; `inNoPool`: the Pools or ' +
   'the bracket are drawn, and this new team is in none; `mayMoveReferees`: whoever comes or changes seat, ' +
   'and referees at the time of a Match of the team, loses that duty; `ratingsNotRead`; `notFullyChecked`: MyClash cannot ' +

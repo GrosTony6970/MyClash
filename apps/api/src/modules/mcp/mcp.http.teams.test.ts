@@ -61,6 +61,8 @@ describe('draft_teams over HTTP', () => {
       'name the rule and ask whether they accept the team as it is; only after a clear yes',
       'whoever you do not name stays',
       'Never guess where somebody goes',
+      'both `remove` take off the team',
+      'Take somebody off their other team in the same draft (`remove` there)',
       'the Pools or the bracket are drawn, and this new team is in none',
       'whoever comes or changes seat, and referees at the time of a Match of the team, loses that duty',
       'one for another Tournament does not',

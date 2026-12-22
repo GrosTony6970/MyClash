@@ -43,9 +43,9 @@ function placed(ask: TeamAsk, team: string, say: Said) {
     ...ask.seats.map(({ seat, personId }): [string, Place] => [personId, seat]),
     ...ask.reservesAdd.map((id): [string, Place] => [id, null]),
     ...ask.remove.map((id): [string, false] => [id, false]),
-    // A Reserve given a seat leaves the Reserves: said twice, it is one thing.
+    // A Reserve given a seat leaves the Reserves, and one off the team is off it: said twice, it is one thing.
     ...ask.reservesRemove
-      .filter((id) => !ask.seats.some(({ personId }) => personId === id))
+      .filter((id) => !ask.remove.includes(id) && !ask.seats.some((one) => one.personId === id))
       .map((id): [string, false] => [id, false]),
   ];
   const twice = all.filter(([id], at) => all.findIndex(([one]) => one === id) !== at);
@@ -82,7 +82,7 @@ function leaveFaults(ask: TeamAsk, stored: TeamWire | null, team: string, say: S
   return [
     ...ask.remove.filter((id) => !placeOf.has(id)).map((id) => SAY.notOnTeam(team, say(id))),
     ...ask.reservesRemove
-      .filter((id) => placeOf.get(id) !== null)
+      .filter((id) => placeOf.get(id) !== null && !ask.remove.includes(id))
       .map((id) => SAY.noReserve(team, say(id))),
   ];
 }
