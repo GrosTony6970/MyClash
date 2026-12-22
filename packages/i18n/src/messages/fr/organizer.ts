@@ -2127,6 +2127,10 @@ export const organizer = {
       "Ce tour de poules a été tiré depuis l'affichage de ce brouillon. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
     roundChangedMeanwhile:
       "Ce tour de poules, ou ce dont il est fait, a changé pendant l'application de ce brouillon. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
+    teamOutStopped:
+      "L'équipe est sortie, mais MyClash s'est arrêté avant d'avoir déclaré tous ses combats forfaits. Faites-la revenir, puis sortez-la de nouveau : les combats restants sont alors déclarés forfaits. Si le tournoi est complet, augmentez d'abord son maximum.",
+    teamBackStopped:
+      "L'équipe est revenue, mais MyClash s'est arrêté avant que tous ses combats reviennent. Sortez-la, puis faites-la revenir de nouveau : les combats restants reviennent alors.",
     teamsOver:
       "Ce tournoi est terminé ou archivé : on ne peut plus changer ses équipes. Rien n'a été modifié.",
     teamsChangedMeanwhile:
@@ -2468,6 +2472,28 @@ export const organizer = {
         "Dans l'équipe : {names}. Ces personnes restent à l'événement, sans équipe dans ce tournoi.",
       deleteTeamNobody: "Personne n'est dans cette équipe.",
       deleteTeamPools: 'Elle quitte : {pools}',
+      takeTeamOut: 'Sortir {team} de {tournament}, avec la mention : {status}',
+      bringTeamBack: 'Faire revenir {team} dans {tournament}. Elle est sortie : {status}',
+      teamOutForfeits:
+        "Combats de poule non disputés, déclarés forfaits tout de suite, dans chaque tour tiré jusqu'ici : {count}",
+      teamOutNoForfeit: "Elle n'a plus de combat de poule à perdre par forfait.",
+      teamOutBracketLeft:
+        'Combats du tableau pas encore terminés : {count}. Ils restent : déclarez-les forfaits sur la page du tableau si besoin.',
+      teamOutStays: "L'équipe reste sur la page Équipes, marquée, et libère sa place.",
+      teamOutReferees: 'Les affectations des arbitres restent comme elles sont.',
+      teamEndsPools: 'Ce forfait est le dernier combat de poule : les poules sont alors terminées.',
+      teamEndsBracket:
+        "Ce forfait est le dernier combat de poule : MyClash remplit alors le tableau selon les résultats. Une personne qui arbitre à l'heure d'un combat du tableau où elle entre perd cet arbitrage.",
+      teamEndsTournament: 'Ce forfait est le dernier combat : le tournoi est alors terminé.',
+      teamBackForfeits: 'Forfaits annulés : {count}',
+      teamBackNoForfeit: "Elle n'a aucun forfait à annuler.",
+      teamBackAgain:
+        "Combats déclarés forfaits de nouveau tout de suite, parce que l'autre équipe est sortie aussi : {count}",
+      teamBackNothing:
+        'Forfaits annulés dont le combat reste comme il est (il est en cours, a été disputé de nouveau, ou un remplaçant a pris la place) : {count}',
+      teamBackBracketStays:
+        "Le tableau est rempli et reste comme il est : l'équipe n'y est pas remise.",
+      teamBackPlace: 'Elle reprend une place. Équipes présentes : {teamsIn}, au plus {cap}.',
       drawTeamsRandom:
         'Tirer au sort des équipes de {tournament}. Personnes : {people} → équipes de {size} : {teams}.',
       drawTeamsByRating:

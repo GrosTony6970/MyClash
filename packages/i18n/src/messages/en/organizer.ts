@@ -2135,6 +2135,10 @@ export const organizer = {
       'This pool round was drawn since this draft was shown. Look at the round on the Pools page, then ask for a new draft.',
     roundChangedMeanwhile:
       'This pool round, or what it is made from, changed while this draft was applied. Look at the round on the Pools page, then ask for a new draft.',
+    teamOutStopped:
+      'The team is out, but MyClash stopped before all its bouts were forfeited. Bring it back, then take it out again: that forfeits the rest. When the Tournament is full, raise its maximum first.',
+    teamBackStopped:
+      'The team is back in, but MyClash stopped before all its bouts came back. Take it out, then bring it back again: that puts the rest back.',
     teamsOver:
       'This Tournament has ended or been archived, so its teams can no longer be changed. Nothing was changed.',
     teamsChangedMeanwhile:
@@ -2473,6 +2477,26 @@ export const organizer = {
         'On the team: {names}. They stay on the Event, on no team of this Tournament.',
       deleteTeamNobody: 'Nobody is on this team.',
       deleteTeamPools: 'It leaves: {pools}',
+      takeTeamOut: 'Take {team} out of {tournament}, shown as: {status}',
+      bringTeamBack: 'Bring {team} back into {tournament}. It is out: {status}',
+      teamOutForfeits:
+        'Pool bouts not fought yet, forfeited at once, in every round drawn so far: {count}',
+      teamOutNoForfeit: 'It has no Pool bout left to forfeit.',
+      teamOutBracketLeft:
+        'Bracket bouts that are not over: {count}. They stay: forfeit them on the bracket page if needed.',
+      teamOutStays: 'The team stays on the Teams page, marked, and frees its place.',
+      teamOutReferees: 'The duties of the referees stay as they are.',
+      teamEndsPools: 'That forfeit is the last Pool bout: the Pools are then over.',
+      teamEndsBracket:
+        'That forfeit is the last Pool bout: MyClash then seeds the bracket from the results. Whoever referees at the time of a bracket bout they come into loses that duty.',
+      teamEndsTournament: 'That forfeit is the last bout: the Tournament is then completed.',
+      teamBackForfeits: 'Forfeits taken back: {count}',
+      teamBackNoForfeit: 'It has no forfeit to take back.',
+      teamBackAgain: 'Bouts forfeited again at once, because their other team is out too: {count}',
+      teamBackNothing:
+        'Forfeits taken back whose bout stays as it is (it runs, was fought again, or a reserve has the place): {count}',
+      teamBackBracketStays: 'The bracket is filled, and stays as it is: the team is not put in it.',
+      teamBackPlace: 'It takes a place again. Teams in: {teamsIn}, at most {cap}.',
       // A Team draw (ruling 1078): the translator has no plurals, so each count stands after a colon.
       drawTeamsRandom:
         'Draw teams of {tournament} at random. People: {people} → teams of {size}: {teams}.',

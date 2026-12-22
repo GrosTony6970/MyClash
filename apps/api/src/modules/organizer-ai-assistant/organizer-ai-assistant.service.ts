@@ -160,6 +160,7 @@ const ID_FIELDS: Record<string, readonly string[]> = {
   save_teams: ['tournamentId'],
   delete_team: ['tournamentId', 'teamId'],
   draw_teams: ['tournamentId'],
+  set_team_out: ['tournamentId', 'teamId'],
 };
 
 /**
@@ -261,6 +262,7 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   save_teams: 'teams_save',
   delete_team: 'team_delete',
   draw_teams: 'team_draw',
+  set_team_out: 'team_out',
 };
 
 /**

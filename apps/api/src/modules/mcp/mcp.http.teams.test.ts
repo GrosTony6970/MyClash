@@ -111,6 +111,44 @@ describe('draft_team_draw over HTTP', () => {
   });
 });
 
+describe('draft_team_out and draft_team_back over HTTP', () => {
+  it('take the two words of MyClash and no other', async () => {
+    const result = await ask('draft_team_out', { team: 'Lyon A', status: 'injured' });
+    expect(result.content[0].text).toContain('status');
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('say that the word is the person’s, and everything the yes does', async () => {
+    const out = (await tool('draft_team_out')).description;
+    const back = (await tool('draft_team_back')).description;
+    for (const words of [
+      'when they did not say it, leave it out and ask; never pick it',
+      'forfeited at once',
+      'they stay, for the person to forfeit on the bracket page',
+    ]) {
+      expect(out).toContain(words);
+    }
+    for (const words of [
+      'forfeited again at once, because their other team is out too',
+      'the forfeits whose Match stays as it is',
+      'the team is not put in it',
+      'it is refused when there is no place',
+    ]) {
+      expect(back).toContain(words);
+    }
+    for (const description of [out, back]) {
+      for (const words of [
+        'MyClash then seeds the bracket from their results',
+        'loses that duty',
+        'The duties of the referees stay as they are',
+        'One team per draft',
+      ]) {
+        expect(description).toContain(words);
+      }
+    }
+  });
+});
+
 describe('the older tools', () => {
   it.each([
     'draft_tournament',

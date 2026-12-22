@@ -4,13 +4,16 @@
  * Paul and Hugo with Anna in reserve and Marc as Captain; Paris B holds Léa and Tom, with seat 3 empty.
  * Teams of 3. Nils, the two Jean Martin and Zoé are on no team. Made-up names.
  */
+import { FFAMHE_FORFEIT_RULES } from '@myclash/types/forfeit-rules';
 import type { SupabaseRow, TableSeed } from '../../common/testing/supabase-chain';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { RosterTables } from '../teams/roster-write.fixtures';
 import { teamsWrite } from '../teams/save-teams.fixtures';
+import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { TeamDrawService } from '../teams/team-draw.service';
 import { TeamRostersService } from '../teams/team-rosters.service';
+import { TeamStatusService } from '../teams/team-status.service';
 import { snapshotOf } from '../teams/teams.members.composition.fixtures';
 import { TeamsService } from '../teams/teams.service';
 
@@ -37,6 +40,71 @@ export const P = Object.fromEntries(
 
 export const LYON_A = uuid('a', 101);
 export const PARIS_B = uuid('a', 102);
+
+/** The phases of the Tournament: its Pools, then its bracket. */
+export const POOL_PHASE = uuid('c', 101);
+export const BRACKET_PHASE = uuid('c', 102);
+const PENALTY_RULES = {
+  id: 'built-in',
+  built_in: true,
+  owner_organization_id: null,
+  first_black_card_forfeit: 'match',
+  second_black_card_forfeit: 'tournament',
+};
+
+/** A Match of the Pools, red against blue, not fought unless `over` says so. */
+export const boutOf = (
+  id: string,
+  red: string,
+  blue: string,
+  over: SupabaseRow = {},
+): SupabaseRow => ({
+  id,
+  phase_id: POOL_PHASE,
+  swiss_round_id: null,
+  pools: { tier: null },
+  red_registration_id: null,
+  red_team_id: red,
+  blue_registration_id: null,
+  blue_team_id: blue,
+  red_score: 0,
+  blue_score: 0,
+  status: 'scheduled',
+  winner_registration_id: null,
+  winner_team_id: null,
+  ended_at: null,
+  end_reason: null,
+  started_at: null,
+  ...over,
+});
+
+/** The forfeit that the status of `team` wrote on a Match, won by `winner`. */
+export const forfeitOf = (matchId: string, team: string, winner: string): SupabaseRow => ({
+  id: `f-${matchId}`,
+  match_id: matchId,
+  forfeiting_registration_id: null,
+  forfeiting_team_id: team,
+  winner_registration_id: null,
+  winner_team_id: winner,
+  reason: 'voluntary',
+  auto_created: true,
+  previous_match_state: { status: 'scheduled', winner_team_id: null },
+  resulting_match_state: {
+    ...{ status: 'completed', red_score: 0, blue_score: 0, end_reason: null, ended_at: null },
+    ...{ winner_registration_id: null, winner_team_id: winner },
+  },
+  replaced_at: null,
+  voided_at: null,
+  voided_by_return: false,
+});
+
+/** A third team, with nobody on it. */
+export const NICE = uuid('a', 103);
+export const teamOf = (id: string, name: string, over: SupabaseRow = {}): SupabaseRow => ({
+  ...{ id, name, slug: name.toLowerCase(), size: 3, seed: null, color: null, logo_url: null },
+  ...{ out_status: null, out_since: null, team_slots: [] },
+  ...over,
+});
 
 /** `Paul Petit`, with their club for a Jean Martin, as a stored draft names them. */
 export const person = (who: Who) => {
@@ -76,6 +144,12 @@ export interface TeamWorld {
   /** More teams, as rows. */
   teams?: SupabaseRow[];
   matches?: SupabaseRow[];
+  /** The forfeits of the Matches. */
+  forfeits?: SupabaseRow[];
+  /** The forfeit rules of the penalty ruleset; FFAMHE's by default. */
+  forfeitRules?: object;
+  /** The bracket holds teams. */
+  bracketFilled?: boolean;
   /** A Pool of the Tournament holds a team. */
   drawn?: boolean;
   /** The Pools that Lyon A is in, by name: the Tournament is drawn. */
@@ -107,8 +181,29 @@ function personRow(who: Who, { eventId, people, rated }: TeamWorld): SupabaseRow
   };
 }
 
+const tournamentRow = ({ eventId, tournamentId, tournament }: TeamWorld): SupabaseRow => ({
+  id: tournamentId,
+  event_id: eventId,
+  slug: 'team-open',
+  name: 'Team Open',
+  status: 'published',
+  entrant_kind: 'team',
+  weapon: 'longsword',
+  team_rules: [],
+  ruleset_config: {},
+  team_default_size: 3,
+  max_participants: null,
+  seat_weapons: [],
+  penalty_ruleset_id: null,
+  forfeit_rules: null,
+  format_json: null,
+  events: { id: eventId, status: 'published', event_kind: 'standard' },
+  phases: [],
+  ...tournament,
+});
+
 function rowsOf(world: TeamWorld): RosterTables {
-  const { eventId, tournamentId } = world;
+  const { tournamentId } = world;
   const teamRow = (id: string, name: string, slug: string, seed: TeamSeed): SupabaseRow => ({
     id,
     tournament_id: tournamentId,
@@ -119,6 +214,7 @@ function rowsOf(world: TeamWorld): RosterTables {
     color: null,
     logo_url: null,
     out_status: null,
+    out_since: null,
     team_slots: [
       ...seed.seats.flatMap((who, at) =>
         who ? [slotOf(P[who], at + 1, seed.captain === who)] : [],
@@ -128,29 +224,11 @@ function rowsOf(world: TeamWorld): RosterTables {
     ...seed.over,
   });
   return {
-    tournaments: [
-      {
-        id: tournamentId,
-        event_id: eventId,
-        slug: 'team-open',
-        name: 'Team Open',
-        status: 'published',
-        entrant_kind: 'team',
-        weapon: 'longsword',
-        team_rules: [],
-        ruleset_config: {},
-        team_default_size: 3,
-        max_participants: null,
-        seat_weapons: [],
-        events: { id: eventId, status: 'published', event_kind: 'standard' },
-        phases: [],
-        ...world.tournament,
-      },
-    ],
+    tournaments: [tournamentRow(world)],
     teams: [
       teamRow(LYON_A, 'Lyon A', 'lyon-a', world.lyon ?? LYON),
       teamRow(PARIS_B, 'Paris B', 'paris-b', world.paris ?? PARIS),
-      ...(world.teams ?? []),
+      ...(world.teams ?? []).map((team) => ({ tournament_id: tournamentId, ...team })),
     ],
     persons: NAMES.map((who) => personRow(who, world)),
     ratings: [],
@@ -194,7 +272,20 @@ export function teamTables(world: TeamWorld) {
       ],
       error: null,
     },
-    bracket_slots: { data: [], error: null },
+    bracket_slots: { data: world.bracketFilled ? [{ id: 'slot-1' }] : [], error: null },
+    phases: {
+      rows: [
+        { id: POOL_PHASE, tournament_id: world.tournamentId, type: 'pool', round: null },
+        { id: BRACKET_PHASE, tournament_id: world.tournamentId, type: 'single_elim', round: null },
+      ],
+    },
+    match_forfeits: {
+      rows: (world.forfeits ?? []).map((one) => ({ tournament_id: world.tournamentId, ...one })),
+    },
+    penalty_rulesets: {
+      rows: [{ ...PENALTY_RULES, forfeit_rules: world.forfeitRules ?? FFAMHE_FORFEIT_RULES }],
+    },
+    platform_roles: { rows: [] },
     hema_ratings_snapshots: world.rated ? snapshotOf(world.rated as never) : { rows: [] },
     weapon_catalog: {
       rows: [{ name: 'Longsword', active: true, hema_ratings_names: ['longsword'] }],
@@ -219,5 +310,11 @@ export function teamOwners(service: unknown) {
     teams: new TeamsService(supabase, ratings),
     teamRosters: new TeamRostersService(supabase, ratings),
     teamDraw: new TeamDrawService(supabase, ratings),
+    // Its checks and refusals; what a press does to the Matches is its own tests'.
+    teamStatus: new TeamStatusService(
+      supabase,
+      ...([undefined, undefined, undefined] as never as [never, never, never]),
+      new FrozenResultsGuard(supabase, {} as never),
+    ),
   };
 }

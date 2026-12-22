@@ -70,6 +70,67 @@ describe('the words of a Team draw', () => {
   });
 });
 
+describe('the words of a team taken out or brought back', () => {
+  const OUT: Extract<ReadableTeamDraft, { kind: 'set_team_out' }> = {
+    kind: 'set_team_out',
+    ...{ tournament: 'Team Open', team: 'Lyon B', from: null, to: 'disqualified' },
+    out: { forfeits: 4, bracketLeft: 1 },
+    ends: 'bracket',
+  };
+
+  it('out: the word as it is, what it forfeits, what stays, and what the last forfeit ends', () => {
+    expect(lines('en', OUT)).toEqual([
+      'Take Lyon B out of Team Open, shown as: Disqualified',
+      'Pool bouts not fought yet, forfeited at once, in every round drawn so far: 4',
+      'Bracket bouts that are not over: 1. They stay: forfeit them on the bracket page if needed.',
+      'The team stays on the Teams page, marked, and frees its place.',
+      'That forfeit is the last Pool bout: MyClash then seeds the bracket from the results. Whoever referees at the time of a bracket bout they come into loses that duty.',
+      'The duties of the referees stay as they are.',
+    ]);
+    const french = lines('fr', { ...OUT, to: 'withdrawn' });
+    expect(french[0]).toBe('Sortir Lyon B de Team Open, avec la mention : Retirée');
+    expect(french.join()).not.toMatch(FAULTY);
+  });
+
+  it.each(['pools', 'tournament', null] as const)(
+    'out, ending %s: one line more, or none',
+    (ends) => {
+      for (const locale of ['en', 'fr'] as const) {
+        const said = lines(locale, { ...OUT, out: { forfeits: 0, bracketLeft: 0 }, ends });
+        expect(said).toHaveLength(ends ? 5 : 4);
+        expect(said.join()).not.toMatch(FAULTY);
+      }
+    },
+  );
+
+  it('back: each count that is not 0, the bracket that stays, and its place', () => {
+    const { out: _, ...about } = OUT;
+    const back = {
+      ...{ broughtBack: 4, putNothingBack: 1, forfeitedAgain: 2, bracketStays: true },
+      place: { teamsIn: 8, cap: 12 },
+    };
+    const draft = { ...about, from: 'withdrawn' as const, to: null, back, ends: null };
+    expect(lines('en', draft)).toEqual([
+      'Bring Lyon B back into Team Open. It is out: Withdrawn',
+      'Forfeits taken back: 4',
+      'Bouts forfeited again at once, because their other team is out too: 2',
+      'Forfeits taken back whose bout stays as it is (it runs, was fought again, or a reserve has the place): 1',
+      'The bracket is filled, and stays as it is: the team is not put in it.',
+      'It takes a place again. Teams in: 8, at most 12.',
+      'The duties of the referees stay as they are.',
+    ]);
+    const none = {
+      ...{ broughtBack: 0, putNothingBack: 0, forfeitedAgain: 0, bracketStays: false },
+      place: null,
+    };
+    expect(lines('en', { ...draft, back: none }).slice(1)).toEqual([
+      'It has no forfeit to take back.',
+      'The duties of the referees stay as they are.',
+    ]);
+    expect(lines('fr', draft).join()).not.toMatch(FAULTY);
+  });
+});
+
 describe('the words of a delete of a team', () => {
   const DELETE: ReadableTeamDraft = {
     kind: 'delete_team',

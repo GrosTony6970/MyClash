@@ -6,10 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { resetHarness, service, TOURNAMENT_1 } from './organizer-ai-assistant.harness';
 import { draftRow, EVENT, seeded } from './organizer-ai-assistant.row-drafts.fixtures';
 
-const NOT_YET: [string, string][] = [
-  ['team_out', 'set_team_out'],
-  ['team_ratings_refresh', 'refresh_team_ratings'],
-];
+const NOT_YET: [string, string][] = [['team_ratings_refresh', 'refresh_team_ratings']];
 
 describe('a draft type of the teams with no kind yet', () => {
   beforeEach(resetHarness);

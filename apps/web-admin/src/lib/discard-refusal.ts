@@ -68,7 +68,8 @@ export function discardFailureMessage(
  * draft of the referee list that takes off somebody who has refereed is refused with
  * `referee_has_refereed` (slice S8). A draft of teams whose save was refused after the yes is refused with
  * `teams_changed_meanwhile`: none of its teams was saved (slice S9). One of a Tournament that is over is
- * refused with `teams_over`.
+ * refused with `teams_over`. A team whose way out or back stopped half-way is refused with
+ * `team_out_stopped` or `team_back_stopped`: its status is written, and the words say the repair.
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -132,6 +133,8 @@ const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['later_round_drawn', 'organizer.aiAssistant.laterRoundDrawn'],
   ['teams_changed_meanwhile', 'organizer.aiAssistant.teamsChangedMeanwhile'],
   ['teams_over', 'organizer.aiAssistant.teamsOver'],
+  ['team_out_stopped', 'organizer.aiAssistant.teamOutStopped'],
+  ['team_back_stopped', 'organizer.aiAssistant.teamBackStopped'],
 ]);
 
 /** Per refusal code, the form's sentence and each field it refuses, by the name the API gives it. */

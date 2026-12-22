@@ -106,9 +106,34 @@ export interface ReadableTeamDrawDraft {
   byRating?: { unrated: number; teams: ReadablePerson[][]; leftOut: ReadablePerson[] };
 }
 
+/** Claude's draft that takes one team out of its Tournament, or brings it back. */
+export interface ReadableTeamOutDraft {
+  kind: 'set_team_out';
+  tournament?: string | undefined;
+  team?: string | undefined;
+  /** Its status now, and after the yes. Null: it is in. */
+  from: TeamOutStatus | null;
+  to: TeamOutStatus | null;
+  /** Taken out: its Pool Matches forfeited at once, and its Matches of the bracket, which stay. */
+  out?: { forfeits: number; bracketLeft: number };
+  back?: {
+    /** The forfeits taken back; of them, those whose Match stays as it is. */
+    broughtBack: number;
+    putNothingBack: number;
+    /** The Matches forfeited again at once: their other team is out too. */
+    forfeitedAgain: number;
+    /** The bracket is filled, and the team is not put in it. */
+    bracketStays: boolean;
+    /** The teams in once it is back, and the maximum. Null: no maximum. */
+    place: { teamsIn: number; cap: number } | null;
+  };
+  /** What the last forfeit ends: the Pools; the Pools that seed the bracket; the Tournament. */
+  ends: 'pools' | 'bracket' | 'tournament' | null;
+}
+
 /** Every draft of Claude's of the teams of a team Tournament. */
 export type ReadableTeamDraft =
-  ReadableTeamsDraft | ReadableTeamDeleteDraft | ReadableTeamDrawDraft;
+  ReadableTeamsDraft | ReadableTeamDeleteDraft | ReadableTeamDrawDraft | ReadableTeamOutDraft;
 
 /** A team a draw made, as the report of its Apply says it: who sits where, and the rules it does not meet. */
 export interface ReportedTeam {

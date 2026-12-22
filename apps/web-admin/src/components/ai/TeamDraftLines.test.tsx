@@ -183,6 +183,8 @@ describe('a draft of teams refused', () => {
     ['fr', 'teams_changed_meanwhile', 'teamsChangedMeanwhile'],
     ['en', 'teams_over', 'teamsOver'],
     ['fr', 'teams_over', 'teamsOver'],
+    ['en', 'team_out_stopped', 'teamOutStopped'],
+    ['fr', 'team_back_stopped', 'teamBackStopped'],
   ] as const)('says why in the reader’s language (%s, %s)', (locale, code, key) => {
     const messages = getMessages(locale);
     const failure = { ok: false, kind: 'http', status: 409, code, detail: 'API', details: null };

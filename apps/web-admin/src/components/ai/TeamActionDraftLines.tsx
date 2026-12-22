@@ -1,6 +1,10 @@
 'use client';
 
-import type { ReadableTeamDeleteDraft, ReadableTeamDrawDraft } from '@myclash/types';
+import type {
+  ReadableTeamDeleteDraft,
+  ReadableTeamDrawDraft,
+  ReadableTeamOutDraft,
+} from '@myclash/types';
 import type { TeamOutStatus } from '@myclash/types/team-out';
 import type { Translator } from '@myclash/next-i18n/client';
 import { DetailList, namesOf } from './PeopleDraftLines';
@@ -75,6 +79,64 @@ export function TeamDrawLines({ action, t }: { action: ReadableTeamDrawDraft; t:
           language === 'fr'
             ? t('organizer.aiAssistant.readable.drawTeamsNamedFr')
             : t('organizer.aiAssistant.readable.drawTeamsNamedEn'),
+        ]}
+      />
+    </>
+  );
+}
+
+/** What the last forfeit of the draft ends. Whole literal keys, for the i18n sweep. */
+const ENDS: Readonly<Record<NonNullable<ReadableTeamOutDraft['ends']>, string>> = {
+  pools: 'organizer.aiAssistant.readable.teamEndsPools',
+  bracket: 'organizer.aiAssistant.readable.teamEndsBracket',
+  tournament: 'organizer.aiAssistant.readable.teamEndsTournament',
+};
+
+/** What a team that goes out forfeits, and what stays. */
+const takenOutLines = (
+  { forfeits, bracketLeft }: NonNullable<ReadableTeamOutDraft['out']>,
+  t: Translator,
+) => [
+  forfeits > 0
+    ? t('organizer.aiAssistant.readable.teamOutForfeits', { count: forfeits })
+    : t('organizer.aiAssistant.readable.teamOutNoForfeit'),
+  ...(bracketLeft > 0
+    ? [t('organizer.aiAssistant.readable.teamOutBracketLeft', { count: bracketLeft })]
+    : []),
+  t('organizer.aiAssistant.readable.teamOutStays'),
+];
+
+/** What a team that comes back finds: its Matches, its place, and a bracket that does not wait for it. */
+function broughtBackLines(back: NonNullable<ReadableTeamOutDraft['back']>, t: Translator) {
+  const { broughtBack, forfeitedAgain, putNothingBack, bracketStays, place } = back;
+  const some = (key: string, count: number) => (count > 0 ? [t(key, { count })] : []);
+  return [
+    broughtBack > 0
+      ? t('organizer.aiAssistant.readable.teamBackForfeits', { count: broughtBack })
+      : t('organizer.aiAssistant.readable.teamBackNoForfeit'),
+    ...some('organizer.aiAssistant.readable.teamBackAgain', forfeitedAgain),
+    ...some('organizer.aiAssistant.readable.teamBackNothing', putNothingBack),
+    ...(bracketStays ? [t('organizer.aiAssistant.readable.teamBackBracketStays')] : []),
+    ...(place ? [t('organizer.aiAssistant.readable.teamBackPlace', place)] : []),
+  ];
+}
+
+/** Claude's draft that takes a team out, with the word as it is, or brings it back. */
+export function TeamOutLines({ action, t }: { action: ReadableTeamOutDraft; t: Translator }) {
+  const { from, to, out, back, ends } = action;
+  const word = to ?? from;
+  const names = { ...namedIn(action, t), status: word ? t(OUT_WORDS[word]) : '' };
+  return (
+    <>
+      {to
+        ? t('organizer.aiAssistant.readable.takeTeamOut', names)
+        : t('organizer.aiAssistant.readable.bringTeamBack', names)}
+      <DetailList
+        lines={[
+          ...(out ? takenOutLines(out, t) : []),
+          ...(back ? broughtBackLines(back, t) : []),
+          ...(ends ? [t(ENDS[ends])] : []),
+          t('organizer.aiAssistant.readable.teamOutReferees'),
         ]}
       />
     </>

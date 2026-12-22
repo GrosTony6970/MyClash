@@ -38,6 +38,14 @@ beforeEach(() => {
   vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 });
 
+// The status is written: the repair is said, never "Apply stopped" alone, and for no other kind.
+describe('a team whose way out or back stopped half-way', () => {
+  it.each(['team_out_stopped', 'team_back_stopped'])('%s says how to repair it', async (code) => {
+    expect(await said('set_team_out', code, true)).toBe(`Refused: ${code}.`);
+    expect(await said('save_teams', code, true)).toContain('Apply stopped before it finished.');
+  });
+});
+
 describe('the yes to a Team draw', () => {
   const report = (made: object[] | null) => ({
     ...{ done: [], skipped: [], notSaved: [] },
@@ -69,24 +77,27 @@ describe('the yes to a Team draw', () => {
   });
 });
 
-describe.each(['save_teams', 'delete_team', 'draw_teams'])('apply_draft of %s refuses', (kind) => {
-  it('a Tournament that is over, before the claim, in its words', async () => {
-    expect(await said(kind, 'teams_over', false)).toBe('Refused: teams_over.');
-  });
+describe.each(['save_teams', 'delete_team', 'draw_teams', 'set_team_out'])(
+  'apply_draft of %s refuses',
+  (kind) => {
+    it('a Tournament that is over, before the claim, in its words', async () => {
+      expect(await said(kind, 'teams_over', false)).toBe('Refused: teams_over.');
+    });
 
-  // Not "Apply stopped before it finished": the one write is all or none, and it wrote none.
-  it('teams that changed under the write, after the claim, in its words', async () => {
-    expect(await said(kind, 'teams_changed_meanwhile', true)).toBe(
-      'Refused: teams_changed_meanwhile.',
-    );
-  });
+    // Not "Apply stopped before it finished": the one write is all or none, and it wrote none.
+    it('teams that changed under the write, after the claim, in its words', async () => {
+      expect(await said(kind, 'teams_changed_meanwhile', true)).toBe(
+        'Refused: teams_changed_meanwhile.',
+      );
+    });
 
-  it('an owner’s own code, never in its words', async () => {
-    expect(await said(kind, 'team_member_elsewhere', true)).toContain(
-      'Apply stopped before it finished.',
-    );
-    expect(await said('register', 'teams_changed_meanwhile', false)).toBe(
-      'MyClash could not answer this. Try again later.',
-    );
-  });
-});
+    it('an owner’s own code, never in its words', async () => {
+      expect(await said(kind, 'team_member_elsewhere', true)).toContain(
+        'Apply stopped before it finished.',
+      );
+      expect(await said('register', 'teams_changed_meanwhile', false)).toBe(
+        'MyClash could not answer this. Try again later.',
+      );
+    });
+  },
+);
