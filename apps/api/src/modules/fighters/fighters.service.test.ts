@@ -230,19 +230,19 @@ describe('FightersService', () => {
       fighterChain.maybeSingle.mockResolvedValue({
         data: {
           id: 'fighter-1',
-          slug: 'steven-gallagher',
-          display_name: 'Steven Gallagher',
-          hema_ratings_id: '10458',
+          slug: 'oscar-lindqvist',
+          display_name: 'Oscar Lindqvist',
+          hema_ratings_id: '990001',
         },
         error: null,
       });
       fromMock.mockReturnValue(fighterChain);
       const hemaRatings = {
         getProfile: vi.fn().mockResolvedValue({
-          id: '10458',
-          name: 'Steven Gallagher',
+          id: '990001',
+          name: 'Oscar Lindqvist',
           club: 'Smart HEMA Clubs',
-          detailsUrl: 'https://hemaratings.com/fighters/details/10458/',
+          detailsUrl: 'https://hemaratings.com/fighters/details/990001/',
           syncedAt: '2026-05-02T00:00:00.000Z',
           ratings: [
             {
@@ -261,12 +261,12 @@ describe('FightersService', () => {
         hemaRatings as never,
       );
 
-      const result = await service.getBySlug('steven-gallagher');
+      const result = await service.getBySlug('oscar-lindqvist');
 
       expect(result).toMatchObject({
-        hema_ratings_id: '10458',
+        hema_ratings_id: '990001',
         hemaRatings: {
-          id: '10458',
+          id: '990001',
           syncedAt: '2026-05-02T00:00:00.000Z',
           ratings: [{ weapon: 'Longsword', weightedRating: 1583.2 }],
         },
@@ -305,7 +305,7 @@ describe('FightersService', () => {
           id: 'global-1',
           display_name: 'Jean Dupont',
           club_id: 'club-1',
-          hema_ratings_id: '10458',
+          hema_ratings_id: '990001',
           is_fighter: true,
         },
         error: null,
@@ -317,7 +317,7 @@ describe('FightersService', () => {
         familyName: 'Dupont',
         displayName: '',
         clubId: 'club-1',
-        hemaRatingsId: '10458',
+        hemaRatingsId: '990001',
         isFighter: true,
         isReferee: false,
         isWorkshopParticipant: false,
@@ -327,7 +327,7 @@ describe('FightersService', () => {
         expect.objectContaining({
           display_name: 'Jean Dupont',
           club_id: 'club-1',
-          hema_ratings_id: '10458',
+          hema_ratings_id: '990001',
           is_fighter: true,
           // Public whatever its entries (ruling 176a).
           made_outside_roster: true,
@@ -382,14 +382,14 @@ describe('FightersService', () => {
 
       const result = await service.updateGlobalPerson('global-1', {
         displayName: 'Jean D.',
-        hemaRatingsId: '10458',
+        hemaRatingsId: '990001',
         isReferee: true,
       });
 
       expect(updateChain.update).toHaveBeenCalledWith(
         expect.objectContaining({
           display_name: 'Jean D.',
-          hema_ratings_id: '10458',
+          hema_ratings_id: '990001',
           is_referee: true,
         }),
       );

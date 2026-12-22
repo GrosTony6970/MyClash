@@ -357,16 +357,16 @@ describe('PersonsService.findGlobalPersonMatch — narrow query', () => {
     queueResult('global_persons', {
       data: [
         {
-          id: 'gp-hema-6282',
-          given_name: 'Anthony',
-          family_name: 'Garnier',
-          display_name: 'Anthony Garnier',
+          id: 'gp-hema-990002',
+          given_name: 'Camille',
+          family_name: 'Roussel',
+          display_name: 'Camille Roussel',
           clubs: { name: 'Lyon AMHE', abbreviation: null },
         },
       ],
       error: null,
     });
-    queueResult('persons', { data: { email: 'anthony.garnier70@gmail.com' }, error: null });
+    queueResult('persons', { data: { email: 'camille.roussel@example.test' }, error: null });
 
     const service = new PersonsService(
       supabase as never,
@@ -375,15 +375,15 @@ describe('PersonsService.findGlobalPersonMatch — narrow query', () => {
       makeResolver() as never,
     );
 
-    const match = (await invoke(service, 'Anthony', 'Garnier', '6282')) as { id: string } | null;
+    const match = (await invoke(service, 'Camille', 'Roussel', '990002')) as { id: string } | null;
 
     expect(match).not.toBeNull();
-    expect(match!.id).toBe('gp-hema-6282');
+    expect(match!.id).toBe('gp-hema-990002');
 
     const eqCalls = (calls['global_persons'] ?? []).filter((c) => c.method === 'eq');
     const hemaCall = eqCalls.find((c) => c.args[0] === 'hema_ratings_id');
     expect(hemaCall).toBeDefined();
-    expect(String(hemaCall!.args[1])).toBe('6282');
+    expect(String(hemaCall!.args[1])).toBe('990002');
   });
 
   it("masks the match's email: the person may sit on any organisation's roster", async () => {

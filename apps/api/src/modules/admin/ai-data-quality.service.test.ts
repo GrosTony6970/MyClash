@@ -130,7 +130,7 @@ describe('AIDataQualityService', () => {
         display_name: 'Jean Dupont',
         given_name: 'Jean',
         family_name: 'Dupont',
-        hema_ratings_id: '10458',
+        hema_ratings_id: '990001',
         claimed_by_user_id: null,
         club_id: 'club-1',
         is_fighter: true,
@@ -145,7 +145,7 @@ describe('AIDataQualityService', () => {
         display_name: 'Jean D.',
         given_name: 'Jean',
         family_name: 'Dupont',
-        hema_ratings_id: '10458',
+        hema_ratings_id: '990001',
         claimed_by_user_id: null,
         club_id: 'club-1',
         is_fighter: true,
@@ -265,8 +265,8 @@ describe('AIDataQualityService', () => {
       if (table === 'global_persons')
         return chain([
           // Two perfect duplicates → triggers global_person_duplicate.
-          { id: 'gp-1', given_name: 'Jean', family_name: 'Dupont', hema_ratings_id: '10458' },
-          { id: 'gp-2', given_name: 'Jean', family_name: 'Dupont', hema_ratings_id: '10458' },
+          { id: 'gp-1', given_name: 'Jean', family_name: 'Dupont', hema_ratings_id: '990001' },
+          { id: 'gp-2', given_name: 'Jean', family_name: 'Dupont', hema_ratings_id: '990001' },
           // Orphan with no references → identity_gap.global_person_no_links.
           { id: 'gp-orphan', display_name: 'Solo', is_referee: false },
           // Placeholder global → placeholder_name.
@@ -641,8 +641,8 @@ describe('AIDataQualityService', () => {
       if (table === 'ai_data_quality_findings') return findings;
       if (table === 'global_persons')
         return chain([
-          { id: 'gp-1', given_name: 'Jean', family_name: 'Dupont', hema_ratings_id: '10458' },
-          { id: 'gp-2', given_name: 'Jean', family_name: 'Dupont', hema_ratings_id: '10458' },
+          { id: 'gp-1', given_name: 'Jean', family_name: 'Dupont', hema_ratings_id: '990001' },
+          { id: 'gp-2', given_name: 'Jean', family_name: 'Dupont', hema_ratings_id: '990001' },
         ]);
       if (table === 'clubs') return chain([]);
       if (table === 'referee_qualifications') return chain([]);
@@ -749,7 +749,7 @@ describe('AIDataQualityService', () => {
       id: `gp-${i}`,
       given_name: 'Jean',
       family_name: 'Dupont',
-      hema_ratings_id: '10458',
+      hema_ratings_id: '990001',
     }));
     return (table: string) => {
       if (table === 'ai_data_quality_scans') return scanInsert;
@@ -866,8 +866,8 @@ describe('AIDataQualityService', () => {
   it('still pairs on a shared ratings id alone', async () => {
     const rows = await scanWith({
       persons: [
-        { id: 'gp-1', given_name: 'Alice', family_name: 'Martin', hema_ratings_id: '10458' },
-        { id: 'gp-2', given_name: 'Bruno', family_name: 'Petit', hema_ratings_id: '10458' },
+        { id: 'gp-1', given_name: 'Alice', family_name: 'Martin', hema_ratings_id: '990001' },
+        { id: 'gp-2', given_name: 'Bruno', family_name: 'Petit', hema_ratings_id: '990001' },
       ],
     });
 
@@ -988,7 +988,7 @@ describe('AIDataQualityService', () => {
       id: `gp-${i}`,
       given_name: 'Jean',
       family_name: 'Dupont',
-      hema_ratings_id: '10458',
+      hema_ratings_id: '990001',
     }));
     const tables = (findings: ReturnType<typeof findingsTable>, scanId: string) => {
       const scanInsert = chain({ id: scanId });
@@ -1153,7 +1153,7 @@ describe('detectPlaceholderName', () => {
   });
 
   it('does not flag legitimate names', () => {
-    expect(detectPlaceholderName('Anthony Garnier').matched).toBe(false);
+    expect(detectPlaceholderName('Camille Roussel').matched).toBe(false);
     expect(detectPlaceholderName('Lyon AMHE').matched).toBe(false);
     expect(detectPlaceholderName('Sword & Buckler').matched).toBe(false);
     expect(detectPlaceholderName('A.B.C.').matched).toBe(false);

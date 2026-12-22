@@ -101,7 +101,7 @@ describe('GlobalPersonResolverService.resolveOrCreateGlobalPerson', () => {
     const res = await svc.resolveOrCreateGlobalPerson({
       ...NAME,
       clubId: 'club-1',
-      hemaRatingsId: '10458',
+      hemaRatingsId: '990001',
       dateOfBirth: null,
       email: null,
     });
@@ -361,7 +361,7 @@ describe('classifyMint', () => {
 
   it.each([
     ['a club feeds tiers 2 and 3', { clubId: 'club-1', hemaRatingsId: null, email: null }],
-    ['a ratings id feeds tier 1', { clubId: null, hemaRatingsId: '10458', email: null }],
+    ['a ratings id feeds tier 1', { clubId: null, hemaRatingsId: '990001', email: null }],
     ['an email feeds the email tier', { clubId: null, hemaRatingsId: null, email: 'j@e.com' }],
   ])('is a first sighting when %s', (_label, identifiers) => {
     expect(classifyMint(identifiers)).toBe('first_sighting');
