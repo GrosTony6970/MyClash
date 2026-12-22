@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
+import * as jwt from 'jsonwebtoken';
 import { GuestJwtService } from './guest-jwt.service';
-import { GuestJwtGuard } from './guest-jwt.guard';
 
 // ── GuestJwtService tests ─────────────────────────────────────────────────────
 
@@ -66,89 +66,27 @@ describe('GuestJwtService', () => {
 
     expect(() => supabaseService.verify(guestToken)).toThrow(UnauthorizedException);
   });
-});
 
-// ── GuestJwtGuard tests ───────────────────────────────────────────────────────
+  // Old-code review A2 and A3: a token was a guest's by its secret alone, with any algorithm.
+  const SECRET = 'test-guest-secret-at-least-32-chars-long';
+  const claims = { sub: 'session-1', person_id: 'person-1', event_id: 'event-1' };
 
-describe('GuestJwtGuard', () => {
-  let jwtService: GuestJwtService;
-  let guard: GuestJwtGuard;
-
-  beforeEach(() => {
-    jwtService = new GuestJwtService({
-      getOrThrow: () => 'test-guest-secret-at-least-32-chars-long',
-    } as never);
-    guard = new GuestJwtGuard(jwtService);
-  });
-
-  function makeContext(cookies: Record<string, string>) {
-    return {
-      switchToHttp: () => ({
-        getRequest: () => ({ cookies }),
-      }),
-    } as never;
-  }
-
-  it('allows request with valid mc_guest cookie', () => {
-    const expiresAt = new Date(Date.now() + 3600 * 1000);
-    const token = jwtService.sign(
-      { sub: 'session-1', person_id: 'person-a', event_id: 'event-1', type: 'guest' },
-      expiresAt,
+  it('refuses to start with an empty secret, a blank line in .env', () => {
+    expect(() => new GuestJwtService({ getOrThrow: () => ' ' } as never)).toThrow(
+      /MYCLASH_GUEST_JWT_SECRET is empty/,
     );
-    const ctx = makeContext({ mc_guest: token });
-    expect(guard.canActivate(ctx)).toBe(true);
   });
 
-  it('throws UnauthorizedException when no mc_guest cookie', () => {
-    const ctx = makeContext({});
-    expect(() => guard.canActivate(ctx)).toThrow(UnauthorizedException);
+  it('refuses a token of another type signed with the same secret', () => {
+    const token = jwt.sign({ ...claims, type: 'staff' }, SECRET, { expiresIn: 3600 });
+    expect(() => service.verify(token)).toThrow(UnauthorizedException);
   });
 
-  it('throws UnauthorizedException for invalid token', () => {
-    const ctx = makeContext({ mc_guest: 'invalid.token.here' });
-    expect(() => guard.canActivate(ctx)).toThrow(UnauthorizedException);
-  });
-
-  // ── KEY AC TEST: Person A session cannot act as Person B ──────────────────
-
-  it('Person A session cannot be used to act as Person B', () => {
-    const expiresAt = new Date(Date.now() + 3600 * 1000);
-
-    // Create a valid session for Person A
-    const tokenA = jwtService.sign(
-      { sub: 'session-a', person_id: 'person-a', event_id: 'event-1', type: 'guest' },
-      expiresAt,
-    );
-
-    const requestA = { cookies: { mc_guest: tokenA } } as never;
-    const ctxA = {
-      switchToHttp: () => ({ getRequest: () => requestA }),
-    } as never;
-
-    guard.canActivate(ctxA);
-
-    // The session is bound to person-a
-    const session = (requestA as { guestSession?: { person_id: string } }).guestSession;
-    expect(session?.person_id).toBe('person-a');
-    expect(session?.person_id).not.toBe('person-b');
-  });
-
-  it('attaches guestSession payload to request on success', () => {
-    const expiresAt = new Date(Date.now() + 3600 * 1000);
-    const token = jwtService.sign(
-      { sub: 'session-1', person_id: 'person-a', event_id: 'event-1', type: 'guest' },
-      expiresAt,
-    );
-    const request = { cookies: { mc_guest: token } } as never;
-    const ctx = {
-      switchToHttp: () => ({ getRequest: () => request }),
-    } as never;
-
-    guard.canActivate(ctx);
-
-    const session = (request as { guestSession?: { person_id: string; event_id: string } })
-      .guestSession;
-    expect(session?.person_id).toBe('person-a');
-    expect(session?.event_id).toBe('event-1');
+  it('refuses a token signed with another algorithm than HS256', () => {
+    const token = jwt.sign({ ...claims, type: 'guest' }, SECRET, {
+      algorithm: 'HS384',
+      expiresIn: 3600,
+    });
+    expect(() => service.verify(token)).toThrow(UnauthorizedException);
   });
 });

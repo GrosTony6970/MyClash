@@ -19,17 +19,12 @@ export interface StaffJwtPayload {
 export class StaffJwtService {
   private readonly secret: string;
 
+  // The API process never starts without it, whatever NODE_ENV says: a fallback written in this
+  // public repo would let anyone sign a scorekeeper session. (The local dev compose file supplies
+  // a value of its own.) An empty value is refused too: a blank line in .env is no secret.
   constructor(config: ConfigService) {
-    const configured = config.get<string>('MYCLASH_STAFF_JWT_SECRET');
-    if (configured) {
-      this.secret = configured;
-      return;
-    }
-    if (config.get<string>('NODE_ENV') === 'production') {
-      this.secret = config.getOrThrow<string>('MYCLASH_STAFF_JWT_SECRET');
-      return;
-    }
-    this.secret = 'dev-staff-secret-change-me';
+    this.secret = config.getOrThrow<string>('MYCLASH_STAFF_JWT_SECRET');
+    if (!this.secret.trim()) throw new Error('MYCLASH_STAFF_JWT_SECRET is empty');
   }
 
   sign(payload: Omit<StaffJwtPayload, 'iat' | 'exp'> & { pca: string }, expiresAt: Date): string {
@@ -39,7 +34,7 @@ export class StaffJwtService {
 
   verify(token: string): StaffJwtPayload {
     try {
-      const payload = jwt.verify(token, this.secret) as StaffJwtPayload;
+      const payload = jwt.verify(token, this.secret, { algorithms: ['HS256'] }) as StaffJwtPayload;
       if (payload.type !== 'staff') throw new Error('wrong token type');
       return payload;
     } catch {

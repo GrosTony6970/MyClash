@@ -29,7 +29,10 @@ export class PhotoDeviceService {
   deviceOf(cookie: unknown): { deviceId: string; fresh: boolean } {
     if (typeof cookie === 'string' && cookie !== '') {
       try {
-        const payload = jwt.verify(cookie, this.secret) as { sub?: unknown; type?: unknown };
+        const payload = jwt.verify(cookie, this.secret, { algorithms: ['HS256'] }) as {
+          sub?: unknown;
+          type?: unknown;
+        };
         if (payload.type === TYPE && typeof payload.sub === 'string' && UUID.test(payload.sub)) {
           return { deviceId: payload.sub, fresh: false };
         }

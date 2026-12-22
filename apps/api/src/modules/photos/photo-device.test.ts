@@ -23,6 +23,12 @@ describe('PhotoDeviceService', () => {
       'a cookie signed with another secret',
       jwt.sign({ sub: 'a', type: 'photo_device' }, `${SECRET}-other`),
     ],
+    [
+      'a cookie signed with another algorithm',
+      jwt.sign({ sub: '6f9619ff-8b86-4011-b42d-00c04fc964ff', type: 'photo_device' }, SECRET, {
+        algorithm: 'HS512',
+      }),
+    ],
     ['a guest session cookie', jwt.sign({ sub: 'a', type: 'guest' }, SECRET)],
     ['a cookie whose id is not a uuid', jwt.sign({ sub: 'x', type: 'photo_device' }, SECRET)],
   ])('gives %s a new id instead of refusing the photo', (_name, cookie) => {

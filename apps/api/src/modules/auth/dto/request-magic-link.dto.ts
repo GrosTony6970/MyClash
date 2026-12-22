@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 const requestMagicLinkSchema = z
   .object({
-    email: z.email(),
+    email: z.email().max(254),
     /**
      * 'login'        — organizer / claimed-user login (admin app)
      * 'public_login' — participant personal-space login (public app)
@@ -17,7 +17,7 @@ const requestMagicLinkSchema = z
      */
     personId: z.uuid().optional(),
     /** Optional redirect path after successful auth (validated server-side). */
-    redirectTo: z.string().optional(),
+    redirectTo: z.string().max(2048).optional(),
   })
   .strict();
 export class RequestMagicLinkDto extends createZodDto(requestMagicLinkSchema) {}

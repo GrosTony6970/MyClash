@@ -27,6 +27,8 @@ export class GuestJwtService {
 
   constructor(private readonly config: ConfigService) {
     this.secret = config.getOrThrow<string>('MYCLASH_GUEST_JWT_SECRET');
+    // A blank line in .env passes getOrThrow, and is no secret.
+    if (!this.secret.trim()) throw new Error('MYCLASH_GUEST_JWT_SECRET is empty');
   }
 
   sign(payload: Omit<GuestJwtPayload, 'iat' | 'exp'>, expiresAt: Date): string {
@@ -36,7 +38,11 @@ export class GuestJwtService {
 
   verify(token: string): GuestJwtPayload {
     try {
-      return jwt.verify(token, this.secret) as GuestJwtPayload;
+      // The algorithm is pinned, and the type is read: a token is a guest's by both, not by its
+      // secret alone.
+      const payload = jwt.verify(token, this.secret, { algorithms: ['HS256'] }) as GuestJwtPayload;
+      if (payload.type !== 'guest') throw new Error('wrong token type');
+      return payload;
     } catch {
       throw new UnauthorizedException('Invalid or expired guest session token');
     }

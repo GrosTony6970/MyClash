@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '@nestjs/config';
 import { UnauthorizedException } from '@nestjs/common';
+import * as jwt from 'jsonwebtoken';
 import { StaffJwtService } from './staff-jwt.service';
 
 describe('StaffJwtService', () => {
@@ -36,5 +37,42 @@ describe('StaffJwtService', () => {
     );
 
     expect(() => otherService.verify(token)).toThrow(UnauthorizedException);
+  });
+
+  // Old-code review A1: outside production the service fell back to a secret written in this
+  // public repo, so anyone could sign a scorekeeper session for such an API.
+  describe('refuses to start', () => {
+    // ConfigService also reads process.env: a secret exported in the shell must not hide a fault.
+    beforeEach(() => vi.stubEnv('MYCLASH_STAFF_JWT_SECRET', undefined));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it.each(['development', 'production'])('without its secret, NODE_ENV %s', (nodeEnv) => {
+      const config = new ConfigService({ NODE_ENV: nodeEnv });
+      expect(() => new StaffJwtService(config)).toThrow(/MYCLASH_STAFF_JWT_SECRET/);
+    });
+
+    it('with an empty secret, a blank line in .env', () => {
+      const config = new ConfigService({ MYCLASH_STAFF_JWT_SECRET: '  ' });
+      expect(() => new StaffJwtService(config)).toThrow(/MYCLASH_STAFF_JWT_SECRET is empty/);
+    });
+  });
+
+  // A3, and "another purpose" by type rather than by secret.
+  const SECRET = 'test-staff-secret';
+  const service = () =>
+    new StaffJwtService(new ConfigService({ MYCLASH_STAFF_JWT_SECRET: SECRET }));
+  const claims = { sub: 'staff-1', event_id: 'event-1', pca: 'pin-1' };
+
+  it('refuses a token of another type signed with the same secret', () => {
+    const token = jwt.sign({ ...claims, type: 'guest' }, SECRET, { expiresIn: 60 });
+    expect(() => service().verify(token)).toThrow(UnauthorizedException);
+  });
+
+  it('refuses a token signed with another algorithm than HS256', () => {
+    const token = jwt.sign({ ...claims, type: 'staff' }, SECRET, {
+      algorithm: 'HS512',
+      expiresIn: 60,
+    });
+    expect(() => service().verify(token)).toThrow(UnauthorizedException);
   });
 });
