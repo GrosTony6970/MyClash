@@ -4,12 +4,16 @@
  * answer. One of the fighters erases their account, or asks what MyClash holds about them: this file
  * finds the draft. Or Marie never answers: the daily clean-up closes it after a day (ruling 1060).
  *
- * Either closes the WHOLE draft (ruling 1061.10), in one conditional write and with no read before
- * it. Her later yes then answers "ask for a new one". Race: an Apply landing at the same time wins or
- * loses whole. Its claim wipes the addresses, so the write finds no row; or the write comes first, and
- * the claim finds no ready draft. An erasure writes twice for each address: before it clears it, and
+ * Either closes the WHOLE draft (ruling 1061.10), in one conditional write. Her later yes then answers
+ * "ask for a new one". An erasure takes the person's entry out in the same write (ruling 1067): the
+ * addresses are stored by place, so the entry at the place of theirs is theirs for sure, whatever its name,
+ * and once the addresses are gone nothing says so. The others of the list stay.
+ *
+ * Race: an Apply landing at the same time wins or loses whole. Its claim wipes the addresses and moves
+ * `updated_at`, so the write finds no row, and the draft, read again, holds none; or the write comes first,
+ * and the claim finds no ready draft. An erasure asks twice for each address: before it clears it, and
  * once more when its passes are done, for a draft saved meanwhile. What is left: a draft saved after
- * that second write; and a draft saved meanwhile when that second write fails, for a retry no longer
+ * that second time; and a draft saved meanwhile when that second time fails, for a retry no longer
  * finds the addresses the passes cleared (a deletion's finds one, the address the account confirmed;
  * an anonymisation's none). Such a draft keeps its addresses until it is answered, or until the daily
  * clean-up.
@@ -17,9 +21,17 @@
 
 import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 import { databaseFailed } from '../../common/database-failed';
+import { OwnWordsError } from '../../common/log-reason';
 import { OPEN_STATUSES } from '../organizer-ai-assistant/draft-closed';
-import { storedAddress, withDraftEmails } from '../organizer-ai-assistant/draft-emails';
+import {
+  peopleOf,
+  storedAddress,
+  withDraftEmails,
+  type PeopleEmails,
+} from '../organizer-ai-assistant/draft-emails';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { unnamed } from './draft-name-walk';
+import type { RedactionCounts } from './erasure-redaction';
 
 type Db = SupabaseService['service'];
 type Action = Record<string, unknown>;
@@ -42,32 +54,88 @@ export function closedDraft() {
   };
 }
 
-/** The write that closes people drafts and wipes their addresses: the open ones only. */
-function closing(db: Db) {
-  return db
-    .from(DRAFTS)
-    .update(closedDraft())
-    .eq('draft_type', 'people_add')
-    .in('status', OPEN_STATUSES)
-    .is('applied_at', null);
+/** A draft that changes at each of this many tries has a writer that does not stop. */
+const MAX_TRIES = 5;
+
+/**
+ * Writes what an erasure takes out of one draft, on the row as it was read, else reads it again
+ * (`columns`): every writer of a draft moves `updated_at`. What `changeOf` said, or null when it said the
+ * draft needs nothing (any more).
+ */
+export async function writeDraftAsRead<
+  Draft extends { id: string; updated_at: string },
+  Change extends { patch: Record<string, unknown> },
+>(
+  db: Db,
+  read: Draft,
+  columns: string,
+  changeOf: (draft: Draft) => Change | null,
+): Promise<Change | null> {
+  let draft: Draft | null = read;
+  for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
+    const change = draft && changeOf(draft);
+    if (!draft || !change) return null;
+    const { data, error } = await db
+      .from(DRAFTS)
+      .update(change.patch)
+      .eq('id', draft.id)
+      .eq('updated_at', draft.updated_at)
+      .select('id');
+    if (error) throw databaseFailed(`the write of ${DRAFTS}`, error);
+    if ((data ?? []).length > 0) return change;
+    const again = await db.from(DRAFTS).select(columns).eq('id', draft.id).maybeSingle();
+    if (again.error) throw databaseFailed(`the read of ${DRAFTS}`, again.error);
+    draft = again.data as Draft | null;
+  }
+  throw new OwnWordsError('a draft kept changing while a name was taken out of it');
 }
 
-/** Closes every open draft that holds one of the addresses. How many it closed. */
+interface AddressedDraft {
+  id: string;
+  updated_at: string;
+  people_emails: PeopleEmails | null;
+  proposed_actions_json: Action[];
+}
+const ADDRESSED = 'id, updated_at, people_emails, proposed_actions_json';
+
+/** The write that closes a draft with an address of `held`, its entries replaced; null when it has none. */
+function closedWithout(draft: AddressedDraft, held: ReadonlySet<unknown>, marker: string) {
+  const emails = draft.people_emails ?? [];
+  if (!emails.some((email) => held.has(email))) return null;
+  const without = (person: Action, place: number) =>
+    held.has(emails[place]) ? unnamed(person, marker) : person;
+  const proposed_actions_json = draft.proposed_actions_json.map((action) => {
+    const people = peopleOf(action);
+    return people ? { ...action, people: people.map(without) } : action;
+  });
+  return { patch: { ...closedDraft(), proposed_actions_json } };
+}
+
+/**
+ * Closes every open draft that holds one of the addresses, and puts `marker` in place of the person's name
+ * there. The receipt's counts. A draft that holds an address is open: the database refuses any other
+ * (0334). An organiser has one at an Event, so an address is in a few.
+ */
 export async function closeDraftsHolding(
   db: Db,
-  addresses: readonly (string | null)[],
-): Promise<number> {
-  const held = new Set(addresses.map((address) => storedAddress(address ?? '')));
+  addresses: Iterable<string>,
+  marker: string,
+): Promise<RedactionCounts> {
+  const held = new Set([...addresses].map(storedAddress));
   held.delete('');
   let closed = 0;
   for (const address of held) {
-    const { data, error } = await closing(db)
-      .contains(...holding(address))
-      .select('id');
-    if (error) throw databaseFailed(`the write of ${DRAFTS}`, error);
-    closed += (data ?? []).length;
+    const { data, error } = await db
+      .from(DRAFTS)
+      .select(ADDRESSED)
+      .contains(...holding(address));
+    if (error) throw databaseFailed(`the read of ${DRAFTS}`, error);
+    for (const draft of (data ?? []) as unknown as AddressedDraft[]) {
+      const closing = (read: AddressedDraft) => closedWithout(read, held, marker);
+      if (await writeDraftAsRead(db, draft, ADDRESSED, closing)) closed += 1;
+    }
   }
-  return closed;
+  return { [DRAFTS]: closed, [`${DRAFTS}.names`]: closed };
 }
 
 /** The addresses on the rows of `table` whose `column` is one of `ids`: a person's, so a few. */
@@ -86,37 +154,40 @@ async function addressesOn(
  * The same for an account that is deleted: the addresses in `held` (its confirmed one), those of the
  * roster rows it claims, and those of its profiles (`globalPersonIds`: the one it claims and the ones
  * merged into it). Its deletion clears them all. They are added to `held`, for the erasure's second
- * write. Asked before a pass clears them: a retry could not find them after.
+ * time. Asked before a pass clears them: a retry could not find them after.
  */
 export async function closeDraftsOfAccount(
   db: Db,
   uid: string,
   globalPersonIds: readonly string[],
   held: Set<string>,
-): Promise<number> {
+  marker: string,
+): Promise<RedactionCounts> {
   const own = [
     ...(await addressesOn(db, 'persons', 'claimed_by_user_id', [uid])),
     ...(await addressesOn(db, 'global_persons', 'id', globalPersonIds)),
   ];
   for (const address of own) held.add(address);
-  return closeDraftsHolding(db, [...held]);
+  return closeDraftsHolding(db, held, marker);
 }
 
 /**
- * The same for the addresses of one profile and of the roster rows linked to it, added to `held` too.
- * An anonymisation clears both, so it asks this first.
+ * The same for the addresses of the profiles of one person and of the roster rows linked to them, added to
+ * `held` too. An anonymisation clears them all, so it asks this first; of every profile at once, for a list
+ * that has the person twice, by two addresses, is closed by the first.
  */
-export async function closeDraftsOfProfile(
+export async function closeDraftsOfProfiles(
   db: Db,
-  globalPersonId: string,
+  globalPersonIds: readonly string[],
   held: Set<string>,
-): Promise<number> {
+  marker: string,
+): Promise<RedactionCounts> {
   const own = [
-    ...(await addressesOn(db, 'global_persons', 'id', [globalPersonId])),
-    ...(await addressesOn(db, 'persons', 'global_person_id', [globalPersonId])),
+    ...(await addressesOn(db, 'global_persons', 'id', globalPersonIds)),
+    ...(await addressesOn(db, 'persons', 'global_person_id', globalPersonIds)),
   ];
   for (const address of own) held.add(address);
-  return closeDraftsHolding(db, own);
+  return closeDraftsHolding(db, held, marker);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -126,7 +197,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * many it closed. The job is daily, so an address waits two days at most.
  */
 export async function closeUnansweredDrafts(db: Db): Promise<number> {
-  const { data, error } = await closing(db)
+  const { data, error } = await db
+    .from(DRAFTS)
+    .update(closedDraft())
+    .eq('draft_type', 'people_add')
+    .in('status', OPEN_STATUSES)
+    .is('applied_at', null)
     .lt('created_at', new Date(Date.now() - DAY_MS).toISOString())
     .select('id');
   if (error) throw databaseFailed(`the write of ${DRAFTS}`, error);

@@ -25,6 +25,7 @@ import {
   type WriteSink,
 } from './supabase-chain-internals';
 import {
+  containsRow,
   inRange,
   likeRefusal,
   likeRow,
@@ -221,6 +222,7 @@ function installNarrowing(chain: SupabaseChain, log: QueryLog, set: RowSet, mode
     mode.refused ??= orRefusal(source);
     return narrow('or', [source], orPredicate(source));
   });
+  chain.contains = vi.fn((c: string, v: unknown) => narrow('contains', [c, v], containsRow(c, v)));
   installRanges(chain, narrow, mode);
   installPaging(chain, log, set);
 }

@@ -134,6 +134,16 @@ it('a deletion takes the name out of the Event of a row that landed last', async
   expect(w.actionsOf('d')).toEqual(register({ personId: LAST_ROW, name: MARKER }));
 });
 
+// An import links a row to the profile while it is renamed: the second time asks for every row it wrote.
+it('an anonymisation takes the name out of the Event of a row that landed last', async () => {
+  const w: World = world([draft('d', 'e-7', register(entrant(LAST_ROW)))], ({ table, op }) => {
+    if (table === 'global_persons' && op === 'update')
+      w.persons.push({ ...w.paul, id: LAST_ROW, event_id: 'e-7' });
+  });
+  await w.service.anonymiseGlobalPerson(PROFILE);
+  expect(w.actionsOf('d')).toEqual(register({ personId: LAST_ROW, name: MARKER }));
+});
+
 const COLUMNS = 'id, status, applied_at, updated_at, proposed_actions_json';
 
 describe('the drafts an erasure writes', () => {

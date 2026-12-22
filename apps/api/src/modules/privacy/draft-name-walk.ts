@@ -103,7 +103,7 @@ export const namesBesideTheirIds = (actions: unknown, person: ErasedPerson): str
     .map(nameIn);
 
 /** The object with the marker for its name, and no club or HEMA Ratings id. Marked already: as it is. */
-function unnamed(node: Action, marker: string): Action {
+export function unnamed(node: Action, marker: string): Action {
   const written = (value: unknown, text: string) =>
     typeof value === 'string' && removedProfileCode(value) === null ? text : value;
   return Object.fromEntries(

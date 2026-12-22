@@ -251,6 +251,7 @@ export function filtersFor(
     | 'not'
     | 'ilike'
     | 'or'
+    | 'contains'
     | 'gte'
     | 'gt'
     | 'lte'

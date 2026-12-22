@@ -3,7 +3,7 @@
  * story: Marie's Event has a draft "register Paul Martin (Lyon) in Longsword Open". Paul is erased. The
  * draft then says "Removed profile 1a2b3c4d", and one that still waited for Marie's answer is closed, so
  * nobody applies it to them. The addresses of a draft are `draft-addresses.ts`'s; the write that closes a
- * draft is its `closedDraft`, one owner.
+ * draft is its `closedDraft`, and the write on a draft as it was read its `writeDraftAsRead`, one owner each.
  *
  * Which drafts: every draft of the Events where they have a Person, or are on the referee list or have a
  * role (a referee may have no Person there). Who is them in it: `draft-name-walk.ts`.
@@ -18,14 +18,13 @@
  */
 import { removedProfileCode } from '@myclash/types/removed-profile';
 import { databaseFailed } from '../../common/database-failed';
-import { OwnWordsError } from '../../common/log-reason';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { isUuidShape } from '../../common/uuid-shape';
 import { storedHemaRatingsId } from '../identity/hema-ratings-number';
 import { sameNameKey } from '../identity/same-name';
 import { OPEN_STATUSES, type DraftStatus } from '../organizer-ai-assistant/draft-closed';
 import type { SupabaseService } from '../supabase/supabase.service';
-import { closedDraft } from './draft-addresses';
+import { closedDraft, writeDraftAsRead } from './draft-addresses';
 import {
   idsBesideTheirName,
   namesBesideTheirIds,
@@ -172,33 +171,9 @@ function changeOf(draft: DraftRow, who: NamedInDrafts) {
   return { patch, isOpen, isRenamed };
 }
 
-/** A draft that changes at each of this many tries has a writer that does not stop. */
-const MAX_TRIES = 5;
-
-/** Writes what one draft needs, on the row as it was read; read again when it changed since. */
-async function eraseFrom(db: Db, read: DraftRow, who: NamedInDrafts) {
-  let draft: DraftRow | null = read;
-  for (let attempt = 0; attempt < MAX_TRIES; attempt += 1) {
-    const change = draft && changeOf(draft, who);
-    if (!draft || !change) return null;
-    const { data, error } = await db
-      .from(DRAFTS)
-      .update(change.patch)
-      .eq('id', draft.id)
-      .eq('updated_at', draft.updated_at)
-      .select('id');
-    if (error) throw databaseFailed(`the write of ${DRAFTS}`, error);
-    if ((data ?? []).length > 0) return change;
-    const again = await db.from(DRAFTS).select(COLUMNS).eq('id', draft.id).maybeSingle();
-    if (again.error) throw databaseFailed(`the read of ${DRAFTS}`, again.error);
-    draft = again.data as DraftRow | null;
-  }
-  throw new OwnWordsError('a draft kept changing while a name was taken out of it');
-}
-
 /**
  * Takes the erased person out of the drafts of their Events, and closes the open ones that are about
- * them. `reach`: rows not known yet, added to `who` first; none for the erasure's second time. The
+ * them. `reach`: rows not known yet, added to `who` first; none for a deletion's second time. The
  * receipt counts the drafts closed beside those closed for an address, and the drafts that lost a name.
  *
  * Every draft is read before the first write, not page by page: a name learned from the last page can stand
@@ -222,22 +197,22 @@ export async function eraseFromDrafts(
   await learnGoneIds(db, who, drafts);
   const counts = { [DRAFTS]: 0, [`${DRAFTS}.names`]: 0 };
   for (const draft of drafts) {
-    const change = await eraseFrom(db, draft, who);
+    const change = await writeDraftAsRead(db, draft, COLUMNS, (now) => changeOf(now, who));
     if (change?.isOpen) counts[DRAFTS]! += 1;
     if (change?.isRenamed) counts[`${DRAFTS}.names`]! += 1;
   }
   return counts;
 }
 
-/** The same for one profile and every roster row linked to it: what an anonymisation renames. */
-export async function eraseProfileFromDrafts(
+/** The same for the profiles of one person and every roster row linked to them: what an anonymisation renames. */
+export async function eraseProfilesFromDrafts(
   db: Db,
-  globalPersonId: string,
+  globalPersonIds: string[],
   who: NamedInDrafts,
 ): Promise<RedactionCounts> {
-  const linked = await rowsAbout('persons', [globalPersonId], (ids) =>
+  const linked = await rowsAbout('persons', globalPersonIds, (ids) =>
     db.from('persons').select('id').in('global_person_id', ids),
   );
   const personIds = linked.map((row) => row['id']!);
-  return eraseFromDrafts(db, who, { globalPersonIds: [globalPersonId], personIds });
+  return eraseFromDrafts(db, who, { globalPersonIds, personIds });
 }

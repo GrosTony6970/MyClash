@@ -1,13 +1,21 @@
 /**
  * Both erasures close the open people drafts that hold the person's address (slice S6, rulings 1053,
- * 1061.10). The story: Marie gave Claude a list with Léa's address, and has not answered. Léa erases
- * her account. The address goes first; the receipt says how many drafts, and holds no address.
+ * 1061.10), and take the entry at its place out (ruling 1067). The story: Marie gave Claude a list with
+ * Léa's address, and has not answered. Léa is not at the Event yet, so nothing but the address finds the
+ * draft. Léa erases their account. The receipt says how many drafts, and holds no address.
  */
 import { describe, expect, it } from 'vitest';
 import { failCall } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { RecordedWrite, SupabaseRow } from '../../common/testing/supabase-chain';
-import { PERSONAL, VERIFIED, liveErasure, type AccountAnswer } from './erasure-live.fixtures';
+import {
+  PERSONAL,
+  VERIFIED,
+  liveErasure,
+  type AccountAnswer,
+  type Call,
+} from './erasure-live.fixtures';
+import { pseudonymFor } from './erasure-redaction';
 
 const LEA = 'u-lea';
 const GP_LEA = 'gp-lea';
@@ -26,9 +34,31 @@ const onRoster = (
   email,
 });
 
+const HERS = { givenName: 'Léa', familyName: 'Roux-Test', club: 'Salle Test', hemaRatingsId: '77' };
+const TOM = { givenName: 'Tom', familyName: 'Berger', club: 'Lille', hasEmail: true };
+const GONE = { givenName: pseudonymFor(GP_LEA), familyName: '' };
+
+/** A list that waits, at an Event Léa has nothing to do with: Tom, then one entry for each address. */
+const waiting = (id: string, ...addresses: string[]): SupabaseRow => ({
+  id,
+  event_id: 'e-elsewhere',
+  draft_type: 'people_add',
+  status: 'ready',
+  applied_at: null,
+  updated_at: '2026-12-01T10:00:00+00:00',
+  people_emails: ['tom@example.test', ...addresses],
+  proposed_actions_json: [{ kind: 'add_people', people: [TOM, ...addresses.map(() => HERS)] }],
+});
+
+type Extra = {
+  account?: AccountAnswer;
+  claimed?: SupabaseRow[];
+  after?: (call: Call, drafts: SupabaseRow[]) => void;
+};
+
 /** Léa's profile, a duplicate merged into it, and a row linked to each; `claimed`: more rows. */
-const world = (account: AccountAnswer = VERIFIED, claimed: SupabaseRow[] = []) =>
-  liveErasure(
+function world(drafts: SupabaseRow[], { account, claimed = [], after }: Extra = {}) {
+  const erasure = liveErasure(
     {
       global_persons: [
         { id: GP_LEA, claimed_by_user_id: LEA, merged_into_id: null, email: 'lea@example.test' },
@@ -44,102 +74,134 @@ const world = (account: AccountAnswer = VERIFIED, claimed: SupabaseRow[] = []) =
         onRoster('p-2', 'gp-duplicate', 'lea@example.test'),
         ...claimed,
       ],
-      draftsClosed: [{ id: 'd-1' }],
+      drafts,
     },
-    undefined,
+    (call) => after?.(call, drafts),
     account,
   );
+  return { ...erasure, find: (id: string) => drafts.find((draft) => draft['id'] === id)! };
+}
+type World = ReturnType<typeof world>;
 
-/** The address each closing write is about, in order. */
-const closedFor = (writes: RecordedWrite[]) =>
-  writes
-    .filter((write) => write.table === DRAFTS)
-    .map((write) => write.filters.find(({ method }) => method === 'contains')?.args[1]);
+/** Closed by MyClash, with no address, and `hers` entries of Léa's replaced; Tom's stays. */
+const closed = (hers = 1) => ({
+  status: 'rejected',
+  rejected_by_user_id: null,
+  people_emails: null,
+  error: 'people_draft_closed',
+  proposed_actions_json: [
+    { kind: 'add_people', people: [TOM, ...Array.from({ length: hers }, () => GONE)] },
+  ],
+});
 
-describe('an account deletion', () => {
-  it('closes the drafts of the proven address first, and again after its passes, and counts them', async () => {
-    const { service, db } = world();
-    const counts = await service.redactSubject(LEA);
+const DOORS = [
+  ['an account deletion', (w: World) => w.service.redactSubject(LEA)],
+  ['an anonymisation', async (w: World) => (await w.service.anonymiseGlobalPerson(GP_LEA)).counts],
+] as const;
 
-    expect(db.writes[0]).toMatchObject({ table: DRAFTS, row: { people_emails: null } });
-    // Her address, and the one of the profile merged into hers: both read before they are cleared.
-    const hers = ['["lea@example.test"]', '["lea.old@example.test"]'];
-    expect(closedFor(db.writes)).toEqual([...hers, ...hers]);
-    expect(counts[DRAFTS]).toBe(4);
+describe.each(DOORS)('%s', (_, erase) => {
+  it('closes the drafts of the addresses it clears, a merged profile’s too, and takes the entry out', async () => {
+    const drafts = [
+      waiting('hers', 'lea@example.test'),
+      waiting('old', 'lea.old@example.test'),
+      waiting('nobody of hers', 'ana@example.test'),
+    ];
+    const w = world(drafts);
+    const counts = await erase(w);
+
+    expect(w.db.writes[0]).toMatchObject({ table: DRAFTS, row: { people_emails: null } });
+    expect(w.find('hers')).toMatchObject(closed());
+    expect(w.find('old')).toMatchObject(closed());
+    expect(w.find('nobody of hers')).toEqual(waiting('nobody of hers', 'ana@example.test'));
+    expect(counts).toMatchObject({ [DRAFTS]: 2, [`${DRAFTS}.names`]: 2 });
     expect(JSON.stringify(counts)).not.toContain('@');
     expect(Object.values(counts).every((count) => typeof count === 'number')).toBe(true);
   });
 
-  it('closes those of the rows it claims too, read before they are cleared', async () => {
-    const claimed = [onRoster('p-3', 'gp-else', 'l.roux@example.test', LEA)];
-    const { service, db } = world(VERIFIED, claimed);
-    await service.redactSubject(LEA);
-
-    const hers = ['["lea@example.test"]', '["l.roux@example.test"]', '["lea.old@example.test"]'];
-    expect(closedFor(db.writes)).toEqual([...hers, ...hers]);
+  // The first write wipes the addresses: nothing would find the second entry after it.
+  it('takes both entries out of a list that has them twice, by two addresses', async () => {
+    const w = world([waiting('twice', 'lea@example.test', 'lea.old@example.test')]);
+    expect(await erase(w)).toMatchObject({ [DRAFTS]: 1 });
+    expect(w.find('twice')).toMatchObject(closed(2));
   });
 
-  // Marie's list lands while the erasure runs: the second close finds it. A failure there leaves the
-  // claims, so the account can be erased again.
-  it('closes the second time once the rows are cleared, before the claims go', async () => {
-    const { service, db } = world();
-    await service.redactSubject(LEA);
+  it('closes a draft saved while it ran', async () => {
+    const w = world([], {
+      after: ({ table, op, nth }, drafts) => {
+        if (table === 'global_persons' && op === 'update' && nth === 1)
+          drafts.push(waiting('late', 'lea@example.test'));
+      },
+    });
+    await erase(w);
+    expect(w.find('late')).toMatchObject(closed());
+  });
 
-    const at = (is: (write: RecordedWrite) => boolean) => db.writes.map(is).lastIndexOf(true);
+  // Marie says yes while Léa is erased: the Apply wins whole, and its claim wipes the addresses.
+  it('leaves a draft applied between its read and its write as the Apply left it', async () => {
+    const applied = {
+      status: 'applied',
+      applied_at: '2026-12-01T10:00:09+00:00',
+      updated_at: '2026-12-01T10:00:09+00:00',
+      people_emails: null,
+    };
+    const w: World = world([waiting('d', 'lea@example.test')], {
+      after: ({ table, op, nth }) => {
+        if (table === DRAFTS && op === 'read' && nth === 1) Object.assign(w.find('d'), applied);
+      },
+    });
+    expect(await erase(w)).toMatchObject({ [DRAFTS]: 0 });
+    expect(w.find('d')).toEqual({ ...waiting('d', 'lea@example.test'), ...applied });
+  });
+
+  it('a close that fails stops it with nothing written, so a retry finds the addresses', async () => {
+    quietFailedCalls();
+    const w = world([waiting('hers', 'lea@example.test')]);
+    const ask = w.db.from.getMockImplementation()!;
+    failCall(w.db.from, { table: DRAFTS, verb: 'update' });
+    await expect(erase(w)).rejects.toThrow(`the write of ${DRAFTS}`);
+    expect(w.db.writes).toEqual([]);
+
+    w.db.from.mockImplementation(ask);
+    await erase(w);
+    expect(w.find('hers')).toMatchObject(closed());
+  });
+});
+
+describe('an account deletion alone', () => {
+  it('closes those of the rows it claims too, read before they are cleared', async () => {
+    const claimed = [onRoster('p-3', 'gp-else', 'l.roux@example.test', LEA)];
+    const w = world([waiting('hers', 'l.roux@example.test')], { claimed });
+    await w.service.redactSubject(LEA);
+    expect(w.find('hers')).toMatchObject(closed());
+  });
+
+  // A failure at the second time leaves the claims, so the account can be erased again.
+  it('asks the second time once the rows are cleared, before the claims go', async () => {
+    const w = world([], {
+      after: ({ table, op, nth }, drafts) => {
+        if (table === 'global_persons' && op === 'update' && nth === 1)
+          drafts.push(waiting('late', 'lea@example.test'));
+      },
+    });
+    await w.service.redactSubject(LEA);
+
+    const { writes } = w.db;
     const clears = (column: string) => (write: RecordedWrite) =>
       write.table === 'persons' && (write.row as SupabaseRow)[column] === null;
-    const again = at((write) => write.table === DRAFTS);
-    const cleared = db.writes.findIndex(clears('email'));
+    const again = writes.findIndex((write) => write.table === DRAFTS);
+    const cleared = writes.findIndex(clears('email'));
     expect(cleared).toBeGreaterThan(0);
     expect(again).toBeGreaterThan(cleared);
-    expect(at(clears('claimed_by_user_id'))).toBeGreaterThan(again);
+    const claimsGone = writes.map(clears('claimed_by_user_id')).lastIndexOf(true);
+    expect(claimsGone).toBeGreaterThan(again);
   });
 
   it('an address the account never confirmed closes none: only those its deletion clears do', async () => {
     const unproven = { email: 'typed@example.test', email_confirmed_at: null };
-    const { service, db } = world({ ...VERIFIED, data: unproven });
-    await service.redactSubject(LEA);
-
-    const cleared = ['["lea@example.test"]', '["lea.old@example.test"]'];
-    expect(closedFor(db.writes)).toEqual([...cleared, ...cleared]);
-  });
-
-  it('a close that fails stops it with nothing written: it can be tried again', async () => {
-    quietFailedCalls();
-    const { service, db } = world();
-    failCall(db.from, { table: DRAFTS, verb: 'update' });
-    await expect(service.redactSubject(LEA)).rejects.toThrow(`the write of ${DRAFTS}`);
-    expect(db.writes).toEqual([]);
-  });
-});
-
-describe('an anonymisation', () => {
-  it('closes the drafts of every address it clears, a merged profile’s too, before it clears them', async () => {
-    const { service, db } = world();
-    const { counts } = await service.anonymiseGlobalPerson(GP_LEA);
-
-    expect(closedFor(db.writes)).toEqual([
-      '["lea@example.test"]',
-      '["l.roux@example.test"]',
-      '["lea.old@example.test"]',
-      '["lea@example.test"]',
-      // Once more when both profiles are done, each address once.
-      '["lea@example.test"]',
-      '["l.roux@example.test"]',
-      '["lea.old@example.test"]',
-    ]);
-    expect(counts).toMatchObject({ [DRAFTS]: 7, global_persons: 2, persons: 2 });
-    expect(JSON.stringify(counts)).not.toContain('@');
-  });
-
-  it('a close that fails leaves the addresses of the profile, so a retry finds them', async () => {
-    quietFailedCalls();
-    const { service, db } = world();
-    failCall(db.from, { table: DRAFTS, verb: 'update' });
-    await expect(service.anonymiseGlobalPerson(GP_LEA)).rejects.toThrow(`the write of ${DRAFTS}`);
-    expect(db.writes).toEqual([]);
-
-    await service.anonymiseGlobalPerson(GP_LEA);
-    expect(closedFor(db.writes)[0]).toBe('["lea@example.test"]');
+    const drafts = [waiting('typed', 'typed@example.test'), waiting('hers', 'lea@example.test')];
+    const w = world(drafts, { account: { ...VERIFIED, data: unproven } });
+    await w.service.redactSubject(LEA);
+    expect(w.find('typed')).toEqual(waiting('typed', 'typed@example.test'));
+    expect(w.find('hers')).toMatchObject(closed());
   });
 });

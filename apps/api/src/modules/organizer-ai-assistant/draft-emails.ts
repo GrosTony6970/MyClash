@@ -22,7 +22,7 @@ export const storedAddress = (address: string): string => address.trim().toLower
 export type PeopleEmails = Array<string | null>;
 
 /** The people of an `add_people` action, or null for an action of another kind. */
-const peopleOf = (action: Action): Action[] | null =>
+export const peopleOf = (action: Action): Action[] | null =>
   action['kind'] === 'add_people' && Array.isArray(action['people'])
     ? (action['people'] as Action[])
     : null;

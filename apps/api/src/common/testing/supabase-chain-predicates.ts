@@ -6,7 +6,7 @@
  * seeded chain decides when a filter runs and in what order the rest applies.
  * The `.or()` grammar lives in supabase-chain-or.ts.
  */
-import type { SupabaseRow } from './supabase-chain-internals';
+import { unsupported, type SupabaseRow } from './supabase-chain-internals';
 import { inList, parseOr, type OrTerm } from './supabase-chain-or';
 
 /**
@@ -152,6 +152,19 @@ export function notInRow(column: string, value: unknown): (row: SupabaseRow) => 
  */
 function notInValues(column: string, value: string): string[] {
   return inList(`${column}.not.in.${value}`, value.replace(/"([^"\\,]*)"/g, '$1'));
+}
+
+/**
+ * `contains` on a jsonb list: the value is JSON TEXT, `'["a"]'`, and each of its entries is in the cell.
+ * An array is refused here: postgrest-js sends it as a Postgres array, which a jsonb column refuses.
+ */
+export function containsRow(column: string, value: unknown): (row: SupabaseRow) => boolean {
+  const wanted: unknown = typeof value === 'string' ? JSON.parse(value) : null;
+  if (!Array.isArray(wanted)) throw unsupported('contains', 'only a JSON list, as text');
+  return (row) => {
+    const cell = row[column];
+    return Array.isArray(cell) && wanted.every((entry) => cell.includes(entry));
+  };
 }
 
 /**
