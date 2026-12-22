@@ -20,6 +20,7 @@ import { CountryField } from './CountryField';
 import { GenderField } from './GenderField';
 import { InsightCard } from './InsightCard';
 import { NoLinkedProfile } from './NoLinkedProfile';
+import { answersNoProfile, ProfileLoadFailed } from './ProfileLoadFailed';
 import {
   formFromProfile,
   type FighterProfile,
@@ -267,6 +268,8 @@ export function FighterProfileClient({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The profile did not load for another reason than "none is linked to this account".
+  const [loadFailed, setLoadFailed] = useState(false);
   // The year of the last Save press: from then on the form's problems show beside their fields,
   // read live from the form (a removed medal row cannot leave its message on the next row).
   const [checkedYear, setCheckedYear] = useState<number | null>(null);
@@ -347,7 +350,9 @@ export function FighterProfileClient({
         if (!dashboardResponse.ok) {
           // Logged in but no Fighter profile linked yet → offer the
           // confirm-to-claim step rather than a dead-end error.
-          await loadClaimable();
+          const noProfile = answersNoProfile(dashboardResponse.status);
+          if (noProfile) await loadClaimable();
+          setLoadFailed(!noProfile);
           setError(t('publicApp.fighterProfile.loadError'));
           return;
         }
@@ -363,6 +368,7 @@ export function FighterProfileClient({
         setSavedForm(loaded);
       })
       .catch(() => {
+        setLoadFailed(true);
         setError(t('publicApp.fighterProfile.loadError'));
       })
       .finally(() => {
@@ -639,6 +645,15 @@ export function FighterProfileClient({
     );
   }
 
+  const loadAgain = () => {
+    setLoading(true);
+    load();
+  };
+
+  if (error && !dashboard && loadFailed) {
+    return <ProfileLoadFailed error={error} onRetry={loadAgain} />;
+  }
+
   if (error && !dashboard) {
     return (
       <NoLinkedProfile
@@ -648,8 +663,7 @@ export function FighterProfileClient({
         onClaimed={() => {
           // Claiming links the global profile → the dashboard now resolves.
           setClaimable([]);
-          setLoading(true);
-          load();
+          loadAgain();
         }}
         onRefused={() => void loadClaimable()}
       />
