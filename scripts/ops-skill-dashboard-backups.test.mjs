@@ -113,7 +113,7 @@ describe('a night and its result', () => {
   it('a failed upload is covered on the VPS (ruling 1605), and red once the VPS lets it go', () => {
     const run = [night(20, FAILED_RUN)];
     const row = the20th({ run, files: [set(20, { bucket: NONE })] });
-    assert.deepEqual([...brief(row), row.cause], ['no copy in the bucket', 'yes', 'no', 'failed']);
+    assert.deepEqual([...brief(row), row.cause], ['no copy in the bucket', 'yes', 'no', 'upload']);
     const part = the20th({ run, files: [set(20, { bucket: DATABASE })] });
     assert.deepEqual(brief(part), ['no copy in the bucket', 'yes', 'database only']);
     // The oldest night here: a bucket that holds newer ones only has not let its copy go.
@@ -289,7 +289,9 @@ describe('which nights are judged', () => {
       schedule: { ...SCHEDULE, timingSince: null },
     });
     assert.deepEqual([part.due, part.last, part.historyRead], [[], null, 'none']);
-    assert.equal(nights({ history: [], historyRead: 'failed' }).historyRead, 'failed');
+    // A record the runner cannot read: no slot reads as "not run".
+    const torn = nights({ history: [], historyRead: 'failed' });
+    assert.deepEqual([torn.due, torn.historyRead], [[], 'failed']);
   });
 
   it('weekly and hourly schedules are judged slot by slot, at most 30', () => {

@@ -17,8 +17,10 @@
   gap: var(--cds-gap-xl);
   align-items: start;
 }
+/* The column never grows with a wide table: the table scrolls in its own box (mc-scroll) */
 .mc-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--cds-gap-xl);
   min-width: 0;
 }
@@ -810,6 +812,28 @@ a.mc-cell:hover {
 .mc-hist-table summary {
   cursor: pointer;
   color: var(--color-fg-muted);
+}
+
+/* The Backups page (slice 5): one bar per due backup, the History strip's slots set apart */
+.mc-night-strip {
+  margin-top: var(--cds-gap-lg);
+}
+.mc-night-strip .mc-hist-slots {
+  height: 32px;
+  gap: 3px;
+  touch-action: auto;
+}
+.mc-night-strip .mc-hist-slot {
+  border-radius: 3px;
+}
+.mc-night-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--cds-gap-md);
+  margin-top: var(--cds-gap-xs);
+}
+.mc-nights .mc-hist-table {
+  margin-top: var(--cds-gap-md);
 }
 
 /* "Check now" (slice 3c): a link to the routine, then the wait for the new snapshot. */
