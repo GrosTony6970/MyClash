@@ -307,7 +307,7 @@ test('the organiser guide screenshots', async ({ page, browser, request }) => {
     await api.ok(await api.post(`events/${eventId}/referee-assignment-preview`));
     await api.ok(await api.post(`events/${eventId}/referee-assignment-preview/apply`));
     await shot(page, '06-staff', `${at}/staff`);
-    await shot(page, '06-referee-assignments', `${at}/referee-assignments`);
+    await shot(page, '06-referee-assignments', `${at}/referees#assignments`);
 
     // ── Page 7: the pad on a tablet, and the live room ──────────────────────
     const [firstBout] = await readPoolMatches(api, tournament.id);

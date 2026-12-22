@@ -38,10 +38,6 @@ const ADMIN_ROOT = join(APP_ROOT, 'app', 'admin');
  * The second test below re-checks that each of these really is still a stub.
  */
 const REDIRECT_STUBS = new Set([
-  // The league scoring systems moved under /admin/rulesets.
-  'app/admin/leagues/scoring-systems/page.tsx',
-  'app/admin/leagues/scoring-systems/new/page.tsx',
-  'app/admin/leagues/scoring-systems/[id]/edit/page.tsx',
   // /admin/rulesets lands on its scoring sibling.
   'app/admin/rulesets/page.tsx',
 ]);

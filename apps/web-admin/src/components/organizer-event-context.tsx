@@ -6,7 +6,7 @@
  * Holds the "currently selected event" for an organizer's session, separate
  * from the URL. The URL still wins when it carries an `eventId` segment (the
  * canonical source of truth on event-scoped routes), but on org-scoped
- * routes — /org/[slug]/penalty-rulesets, /org/[slug]/settings/* — the URL
+ * routes — /org/[slug]/rulesets, /org/[slug]/settings/* — the URL
  * has no eventId and the context picks up the slack so the Event nav
  * section stays visible and the switcher keeps a current selection.
  *
