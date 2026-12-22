@@ -40,6 +40,8 @@
 --   refused. A Person's force delete locks her teams in id order too (0304).
 --   Two saves that put one Person in two teams, one of them from the tab: the unique index lets one
 --   through; when each waits on the other, Postgres ends one (40P01), and nothing of it is written.
+--   A Pools write locks the teams it seats in seat order, by its keys, and step 2 locks them by id: when
+--   each waits on the other, Postgres ends one (40P01), this call or the Pools write.
 --   "New team" on the tab counts the cap with no lock: one team over, as before.
 --
 -- WHAT DOES NOT CHANGE. The roster write, the draw (0326), every table and rule. A drawn Tournament is not
