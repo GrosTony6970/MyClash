@@ -14,6 +14,7 @@ import {
   backupSetTime,
   normalizeBackupSchedule,
   previousBackupRun,
+  setOfRun,
 } from '../../../infra/ops-runner/backup-core.mjs';
 
 const FAILED = Object.freeze({ read: 'failed' });
@@ -40,6 +41,7 @@ function runsOf(answer) {
   return list(answer.history)
     .filter((r) => r.kind === 'backup' && Number.isFinite(ms(r.startedAt)))
     .map((r) => ({
+      record: r,
       ok: r.status === 'success',
       scheduled: r.scheduled === true,
       missed: typeof r.code === 'string' && r.code.startsWith('scheduled_backup_missed'),
@@ -52,28 +54,28 @@ function runsOf(answer) {
     .sort((a, b) => a.time - b.time);
 }
 
+/** The set a run made, by the runner's own rule. */
+const setOf = (run, sets) => setOfRun(run.record, sets) ?? undefined;
+
 /**
  * The sets, oldest first. The files of a backup in progress are left out: its upload is still to
- * come, and they would read as a backup that left no copy in the bucket.
+ * come, and they would read as a backup that left no copy in the bucket. Those of a recorded run
+ * stay: it ended while the runner was answering.
  */
-function setsOf(answer) {
+function setsOf(answer, runs) {
   const running = isObject(answer.running) ? ms(answer.running.startedAt) : Number.NaN;
   const second = Math.floor(running / 1000) * 1000;
   return list(answer.sets)
     .map((s) => ({
+      timestamp: s.timestamp,
       time: backupSetTime(s.timestamp),
       vps: placeOf(s.vps),
       bucket: placeOf(s.bucket),
     }))
-    .filter((s) => Number.isFinite(s.time) && !(s.time >= second))
+    .filter((s) => Number.isFinite(s.time))
+    .filter((s) => !(s.time >= second) || runs.some((run) => setOf(run, [s])))
     .sort((a, b) => a.time - b.time);
 }
-
-/** The set a run made: stamped between its start, cut to the second, and its end (`setOfRun`). */
-const setOf = (run, sets) =>
-  run.missed
-    ? undefined
-    : sets.find((s) => s.time >= Math.floor(run.start / 1000) * 1000 && s.time <= run.end);
 
 /**
  * The last due times, newest first. From the last change of the schedule's times on, every slot is
@@ -85,10 +87,9 @@ function dueTimes({ schedule, runs, full, now }) {
   const changed = ms(schedule.timingSince);
   const first = scheduled[0]?.time ?? Number.NaN;
   let from = Number.isFinite(changed) ? changed : first;
-  if (full && Number.isFinite(first)) from = Math.max(from, Math.floor(first / MINUTE) * MINUTE);
+  if (full && Number.isFinite(first)) from = Math.max(from, first);
   const due = [];
   if (Number.isFinite(from)) {
-    from = Math.floor(from / MINUTE) * MINUTE;
     for (let at = now; due.length < DUE_SHOWN;) {
       const slot = ms(previousBackupRun(schedule, new Date(at)));
       if (!(slot >= from)) break;
@@ -115,12 +116,22 @@ function copyWord(place, { time, others, lost = false }) {
   return kept && !lost ? 'no longer kept' : 'no';
 }
 
+/**
+ * A failed run whose files are whole on the VPS: `backup.sh` deletes a partial file, so only its
+ * upload failed. A run from before that rule has no `bucketUsed`.
+ */
+const uploadFailed = ({ run, set }) =>
+  run !== undefined && !run.ok && run.bucketUsed === true && set !== undefined && isWhole(set.vps);
+
 function bucketWord(backup, { sets, cloud }) {
+  // The upload is what failed (ruling 1605): that copy is missing, whatever the bucket answers now,
+  // and a bucket still down this morning is the likely case.
+  if (uploadFailed(backup) && cloud.read !== 'ok') return 'no';
   const used = backup.run?.bucketUsed ?? cloud.configured;
   if (used === false || cloud.read === 'off') return 'not used';
   if (cloud.read !== 'ok') return 'not read';
   const others = sets.filter((s) => holdsAny(s.bucket)).map((s) => s.time);
-  // The upload is what failed: its copy is lost, not aged out (ruling 1605).
+  // Never made, or never uploaded: not aged out.
   const lost = backup.run !== undefined && !backup.run.ok;
   return copyWord(backup.set?.bucket, { time: backup.time, others, lost });
 }
@@ -132,25 +143,27 @@ const vpsWord = (backup, { sets }) =>
   });
 
 /**
- * The whole backup of a window that counts, or undefined, best first: the scheduled run that
- * succeeded, another run that did, a whole set no backup run made (a restore's safety copy, or a run
- * whose record is lost), then a failed run whose files are whole on the VPS: `backup.sh` deletes a
- * partial file, so only its upload failed. A run from before that rule has no `bucketUsed`.
+ * The whole backup of a window that counts, or undefined: the first that still has a whole copy, or
+ * the first. In order: the scheduled run that succeeded, another run that did, a whole set no backup
+ * run made (a restore's safety copy, or a backup the runner has no record of), a failed upload.
  */
 function wholeBackup(window, sets) {
   const of = (run) => {
     const set = setOf(run, sets);
     return { run, set, time: set?.time ?? run.start, end: run.end };
   };
-  const good = window.runs.filter((r) => r.ok);
-  const run = good.find((r) => r.scheduled) ?? good.at(-1);
-  if (run) return of(run);
-  const loose = window.loose.at(-1);
-  if (loose) return { run: undefined, set: loose, time: loose.time, end: loose.time };
-  return window.runs
-    .filter((r) => !r.ok && r.bucketUsed === true)
-    .map(of)
-    .findLast(({ set }) => set && isWhole(set.vps));
+  const newest = [...window.runs].reverse();
+  const candidates = [
+    ...newest.filter((r) => r.ok && r.scheduled).map(of),
+    ...newest.filter((r) => r.ok && !r.scheduled).map(of),
+    ...[...window.loose]
+      .reverse()
+      .map((set) => ({ run: undefined, set, time: set.time, end: set.time })),
+    ...newest.map(of).filter(uploadFailed),
+  ];
+  return (
+    candidates.find(({ set }) => set && (isWhole(set.vps) || isWhole(set.bucket))) ?? candidates[0]
+  );
 }
 
 /** Why the scheduled backup itself did not do it, in one word; null when it did. */
@@ -190,13 +203,12 @@ function judge(window, context) {
   const row = { due: iso(due), cause, at: null, bytes: null };
   if (backup) {
     const copies = { vps: vpsWord(backup, context), bucket: bucketWord(backup, context) };
-    // A set with no record in a window with none: the run's record is lost, the backup is not.
+    // A whole set in a window with no record at all: a backup is there, and nothing says it failed.
     const lostRecord = !backup.run && runs.length === 0 && !backup.set.restore;
-    const upload = backup.run !== undefined && !backup.run.ok;
     const place = [backup.set?.vps, backup.set?.bucket].find((p) => p && holdsAny(p));
     return {
       ...row,
-      cause: upload ? 'upload' : cause,
+      cause: uploadFailed(backup) ? 'upload' : cause,
       result: coveredResult(copies, cause === null || lostRecord),
       at: iso(backup.end),
       ...copies,
@@ -219,7 +231,7 @@ function looseSets(answer, runs, sets) {
   const made = new Set(runs.map((run) => setOf(run, sets)));
   const restores = list(answer.history)
     .filter((r) => r.kind === 'restore')
-    .map((r) => ({ start: ms(r.startedAt), end: ms(r.finishedAt) }));
+    .map((record) => ({ record }));
   return sets
     .filter((set) => !made.has(set) && (isWhole(set.vps) || isWhole(set.bucket)))
     .map((set) => ({ ...set, restore: restores.some((r) => setOf(r, [set])) }));
@@ -274,7 +286,7 @@ export function backupNightsPart(answer) {
     read: oneOf(['ok', 'failed', 'off'], answer.cloudRead),
   };
   const runs = runsOf(answer);
-  const sets = setsOf(answer);
+  const sets = setsOf(answer, runs);
   const context = { sets, cloud };
   return {
     read: 'ok',

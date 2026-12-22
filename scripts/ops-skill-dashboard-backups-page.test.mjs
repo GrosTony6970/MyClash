@@ -160,7 +160,7 @@ describe('the Backups page', () => {
     const changed = { ...SCHEDULE, timingSince: at(18, '10:00:00.000') };
     assert.equal(
       note(backups({ schedule: changed })),
-      'The times changed on Fri 18 Dec, 11:00: before that, only the backups the server recorded show.',
+      'The schedule was saved on Fri 18 Dec, 11:00: before that, only the backups the server recorded show.',
     );
     const off = backups({ schedule: { ...changed, enabled: false }, nextRunAt: null });
     assert.equal(note(off), 'The schedule is off since Fri 18 Dec, 11:00: no backup is due.');
@@ -258,6 +258,13 @@ describe('the Overview’s word (rulings 1604, 1605)', () => {
     assert.deepEqual(word(p), ['no copy', 'warn', 'the last backup: no copy']);
     const bucket = p.data('mapBoxes').data.find((b) => b.id === 'backup-bucket');
     assert.equal(bucket.state, 'no copy');
+    // The bucket still down in the morning: the same word, and what was not read.
+    const down = page('overview', { ...upload, cloudRead: 'failed' }, (r) => {
+      failed(r);
+      Object.assign(r['backups.json'], { cloudRead: 'failed' });
+      r['backups.json'].lastBackup.cloudAvailable = null;
+    });
+    assert.deepEqual(word(down).slice(0, 2), ['no copy', 'warn']);
     const lost = page('overview', backupsAnswer({ runs: last, sets: { 22: [] } }), failed);
     assert.deepEqual(word(lost).slice(0, 2), ['failed', 'bad']);
   });

@@ -1785,12 +1785,12 @@ gains `cloudRead`. A missing or unreadable file is `{ read: 'failed' }`.
 `due` holds the last 30 **due times**, newest first. A due time is a slot of the schedule, whatever
 its frequency; with the usual daily schedule it is a night. Its window runs to the next due time.
 
-- **From `timingSince` on, every slot is judged**, recorded or not. With no `timingSince` (a schedule
-  never saved since this slice), from the first record. When the 50 records are full, never from
+- **From `timingSince` on, every slot is judged**, recorded or not. A schedule file from
+  before this slice takes its last save for it; one never saved is judged from the first record. When the 50 records are full, never from
   before the oldest: what was dropped is not "not run".
 - **Before that, only what was recorded has a row**: an older schedule is not kept, so a gap there
-  cannot be told. The page says so ("The schedule changed on 19 Dec: before it, only the backups that
-  were due and recorded show").
+  cannot be told. The page says so ("The schedule was saved on 19 Dec: before that, only the backups
+  the server recorded show").
 - **While the schedule is off nothing is due**: the recorded rows stay, and the page says since when.
 - Each row holds the due time, the result, the cause, when the backup that counts ended, the copy in
   each place and the size.
@@ -1886,6 +1886,33 @@ rulings register gains 1601 to 1605 and this track's block, 1601-1699.
 10. **Partial files left by failures before this slice stay on the VPS** until "keeps the last N"
     deletes them. A night recorded `failed` before this slice that holds both files is therefore read
     as `failed`, not as a failed upload: the record has no `bucketUsed`, which marks it as old.
+
+### After the build and the review (slice 5)
+
+- **A failed upload keeps its word while the bucket is still down** (review). "Not read" was asked
+  before "the upload failed", so the likeliest morning of ruling 1605 read "made good". That copy is
+  missing whatever the bucket answers now: the night, `last` and the Overview all say "no copy".
+- **A run stays `running` until its result is recorded** (review): `operation-runner.mjs` set
+  `success`, then ran the retention (which lists the bucket), then wrote the record. In between,
+  nothing ran and the last result was still the one before, so `act backup` could save a failure for
+  a repair that worked.
+- **The runner reads the history before the files** (review), in `/status` and `/backup-history`: a
+  backup that ended while the bucket was listed read as one that left no copy.
+- **Among the backups of one night, one that still has a whole copy counts first** (review): the
+  scheduled one deleted by hand no longer hides a whole one made the same day.
+- **A backup in progress is left out of the files**: its upload is still to come.
+- **A whole set with no record in a night with none reads `worked`**, "the server recorded nothing,
+  but a whole backup is there": a lost record and a backup made from a shell look the same.
+- **A record the runner cannot read judges no night**: its slots would all read "not run".
+- **A row's cause gains `upload`**, so the page can say which failure it was.
+- **"Next backup" is two lines** ("Wed 04:00", then "23 Dec · every day"): one line wrapped.
+- **On a phone, six pages were wider than the screen** (Map 987 px, Containers, CVE, Backups,
+  Certificates, Health): the main column grew with its widest table. One line of `mc.css`.
+- **A drawing under `hidden` runs when the attribute comes off** (the type's `one-writer.md`, read
+  again on 2026-12-22). This settles slice 4's open question too: a failed run followed by a good one
+  draws the charts, and here the bars and tables.
+- Named, not fixed: a schedule file from before this slice, saved since only for "keeps the last N",
+  dates its times from that save.
 
 ### Left to the builder (slice 5)
 

@@ -163,7 +163,7 @@
     <div class="mc-nights">
       <div class="mc-strip">
        <div class="mc-cells" id="mc-night-cells">
-        <div class="mc-cell"><span class="mc-cell-label">Covered</span><span class="mc-big" data-draw="night-covered" data-source="nights" data-field="covered" data-row="0">—</span><span class="mc-cell-text" data-draw="night-covered-text" data-source="nights" data-field="coveredText" data-row="0">—</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">Covered</span><span class="mc-big" data-draw="night-covered" data-source="nights" data-field="covered" data-row="0">—</span><span class="mc-cell-text">Of the last due backups</span></div>
         <div class="mc-cell"><span class="mc-cell-label">Next backup</span><span class="mc-big" data-draw="night-next" data-source="nights" data-field="next" data-row="0">—</span><span class="mc-cell-text" data-draw="night-next-text" data-source="nights" data-field="nextText" data-row="0">—</span></div>
         <div class="mc-cell"><span class="mc-cell-label">On the VPS</span><span class="mc-big" data-draw="night-vps" data-source="nights" data-field="vps" data-row="0">—</span><span class="mc-cell-text" data-draw="night-vps-text" data-source="nights" data-field="vpsText" data-row="0">—</span></div>
         <div class="mc-cell"><span class="mc-cell-label">In the bucket</span><span class="mc-big" data-draw="night-bucket" data-source="nights" data-field="bucket" data-row="0">—</span><span class="mc-cell-text" data-draw="night-bucket-text" data-source="nights" data-field="bucketText" data-row="0">—</span></div>
@@ -733,7 +733,7 @@
   /** Why the scheduled backup itself did not do it. */
   const TROUBLE = { failed: 'the backup failed', busy: 'another job ran until the next one was due', deploy: 'a deploy was running until the next one was due', 'not recorded': 'the server recorded no backup' };
   const NIGHT_STORY = {
-    worked: (r) => (r.cause ? 'its record is lost, its files are there' : null),
+    worked: (r) => (r.cause ? 'the server recorded nothing, but a whole backup is there' : null),
     'made good': (r) => `${TROUBLE[r.cause] ?? 'it did not work'}; one worked at ${nightText(r.at)}`,
     'no copy in the bucket': (r) => (r.cause === 'upload' ? 'the backup is whole on the VPS, its upload failed' : 'its copy in the bucket is gone'),
     'no copy left': () => 'a backup was made, no copy of it is left',
@@ -768,7 +768,7 @@
     if (!schedule.since) return schedule.enabled ? '' : 'The schedule is off: no backup is due.';
     if (!schedule.enabled) return `The schedule is off since ${nightText(schedule.since)}: no backup is due.`;
     const older = due.some((r) => Date.parse(r.due) < Date.parse(schedule.since));
-    return older ? `The times changed on ${nightText(schedule.since)}: before that, only the backups the server recorded show.` : '';
+    return older ? `The schedule was saved on ${nightText(schedule.since)}: before that, only the backups the server recorded show.` : '';
   }
   dash.calc('nights', {
     inputs: ['snapshot', 'nightsToLookAt'],
@@ -784,7 +784,6 @@
       return [{
         read: 'ok',
         covered: counted.length ? `${counted.filter((r) => COVERED.has(r.result)).length} / ${counted.length}` : null,
-        coveredText: 'Of the last due backups',
         next: n.schedule.enabled ? inParis(n.schedule.nextRunAt, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'schedule off',
         nextText: n.schedule.enabled ? `${inParis(n.schedule.nextRunAt, { day: 'numeric', month: 'short' })} · ${EVERY[n.schedule.frequency]}` : 'No backup is due',
         vps, vpsText, bucket, bucketText,
@@ -1798,7 +1797,8 @@
   table('container-rows', 'containers', (r) => [['service', r.service], ['state', r.state], ['health', r.health], ['exitCode', r.exitCode], ['status', r.status], ['version', r.version], ['repair', r.repair], ['address', r.address], ['ports', r.ports], ['cpu', r.cpu], ['memory', r.memory], ['restarts', r.restarts]], (r) => ({ state: toneClass(tone(r.state, r.health, r.exitCode)), health: toneClass(r.health), restarts: restartTone(r) }));
   table('docker-disk-rows', 'dockerDisk', (r) => [['type', r.type], ['total', r.total], ['active', r.active], ['size', r.size], ['reclaimable', r.reclaimable]], undefined, NOT_READ);
   table('version-rows', 'versions', (r) => [['group', r.group], ['label', r.label], ['version', r.version]]);
-  for (const [key, textKey] of [['covered', 'coveredText'], ['next', 'nextText'], ['vps', 'vpsText'], ['bucket', 'bucketText']]) {
+  field('night-covered', 'covered', asText, 'nights');
+  for (const [key, textKey] of [['next', 'nextText'], ['vps', 'vpsText'], ['bucket', 'bucketText']]) {
     field(`night-${key}`, key, asText, 'nights');
     field(`night-${key}-text`, textKey, asText, 'nights');
   }
