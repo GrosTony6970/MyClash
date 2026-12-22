@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FFAMHE_POINTS, fuzzyMatch } from './league-utils';
+import { fuzzyMatch } from './league-utils';
 
 describe('fuzzyMatch', () => {
   it('matches when all query chars appear in order', () => {
@@ -13,17 +13,5 @@ describe('fuzzyMatch', () => {
   });
   it('returns true for empty query', () => {
     expect(fuzzyMatch('', 'anything')).toBe(true);
-  });
-});
-
-describe('FFAMHE_POINTS', () => {
-  it('gives rank 1 → 16 points', () => {
-    expect(FFAMHE_POINTS[1]).toBe(16);
-  });
-  it('gives rank 16 → 1 point', () => {
-    expect(FFAMHE_POINTS[16]).toBe(1);
-  });
-  it('has exactly 16 entries', () => {
-    expect(Object.keys(FFAMHE_POINTS).length).toBe(16);
   });
 });

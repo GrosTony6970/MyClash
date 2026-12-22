@@ -5,7 +5,8 @@ import { ScoringSystemPreview } from '../../../../../src/components/league/Scori
 import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LeagueRankingDimensions as RankingDimensions } from '@myclash/types';
-import { FFAMHE_POINTS, fuzzyMatch } from '../../league-utils';
+import { FALLBACK_FFAMHE_2026 } from '@myclash/rules/results';
+import { fuzzyMatch } from '../../league-utils';
 import { LeagueRequestsPanel } from '../../../../../src/components/league/LeagueRequestsPanel';
 import { LeagueFreshnessBadge } from './LeagueFreshnessBadge';
 import { RecomputePreflight } from './RecomputePreflight';
@@ -199,7 +200,8 @@ export default function EditLeaguePage() {
   // 0068). The literal 'custom' branch shows the inline rank→points grid.
   const [scoringSystem, setScoringSystem] = useState<string>('ffamhe_tf_2026');
   const [scoringSystemVersion, setScoringSystemVersion] = useState<string | null>(null);
-  const [customPoints, setCustomPoints] = useState<Record<number, number>>(FFAMHE_POINTS);
+  // The built-in FFAMHE table (finding E2, ruled: 16, 13, 11, 10 …).
+  const [customPoints, setCustomPoints] = useState<Record<number, number>>(FALLBACK_FFAMHE_2026);
   const [scoringSystemOptions, setScoringSystemOptions] = useState<ScoringSystemOption[]>([]);
   const [versionsByCode, setVersionsByCode] = useState<Record<string, ScoringSystemVersionRow[]>>(
     {},

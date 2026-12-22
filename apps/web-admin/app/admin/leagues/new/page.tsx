@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { slugFromName, type LeagueRankingDimensions as RankingDimensions } from '@myclash/types';
-import { FFAMHE_POINTS, fuzzyMatch } from '../league-utils';
+import { FALLBACK_FFAMHE_2026 } from '@myclash/rules/results';
+import { fuzzyMatch } from '../league-utils';
 import { useI18n } from '@myclash/next-i18n/client';
 import { statusLabel, useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -56,7 +57,8 @@ export default function NewLeaguePage() {
   const [seasonYear, setSeasonYear] = useState(String(new Date().getFullYear()));
   const [rankingDimensions, setRankingDimensions] = useState<RankingDimensions>('weapon');
   const [scoringSystem, setScoringSystem] = useState<'ffamhe_tf_2026' | 'custom'>('ffamhe_tf_2026');
-  const [customPoints, setCustomPoints] = useState<Record<number, number>>(FFAMHE_POINTS);
+  // The built-in FFAMHE table (finding E2, ruled: 16, 13, 11, 10 …).
+  const [customPoints, setCustomPoints] = useState<Record<number, number>>(FALLBACK_FFAMHE_2026);
   const [description, setDescription] = useState('');
 
   // Logo

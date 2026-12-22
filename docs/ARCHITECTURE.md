@@ -3067,8 +3067,10 @@ separate from `status` and means the season is **frozen**.
    count. `resultKind` is what separates a real bronze from a semi-final loss
    with no bronze match, so no phantom medal is awarded.
 3. Each contribution earns points from the League's scoring system —
-   `pointsForRank`. The FFAMHE TF 2026 table awards 16 down to 1 across ranks
-   1–16, and nothing after rank 16.
+   `pointsForRank`. The FFAMHE TF 2026 table awards 16, 13, 11, 10, then one
+   fewer per rank down to 1 at rank 13, 1 again to rank 16, and nothing after
+   rank 16 (`FALLBACK_FFAMHE_2026`, equal to migration 0068's seed). Every
+   League points editor starts from it.
 4. Each contribution is assigned a **ranking group key** — `groupKey` — which
    decides which table it belongs in.
 5. Contributions are added up per Fighter per group, ordered by the League's

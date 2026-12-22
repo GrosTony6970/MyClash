@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { AdminPageHeader, useToast } from '@myclash/ui';
 import { slugFromName } from '@myclash/types';
+import { FALLBACK_FFAMHE_2026 } from '@myclash/rules/results';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -19,31 +20,6 @@ export const ALLOWED_TIE_BREAKERS = [
 ] as const;
 
 export type TieBreaker = (typeof ALLOWED_TIE_BREAKERS)[number];
-
-/**
- * FFAMHE TF 2026's rank → points table, used as the create-form default
- * so operators have a sensible starting template (the canonical HEMA
- * federation scoring system) rather than 16 empty zeros. Mirrors the
- * seeded `ffamhe_tf_2026` row in migration 0068.
- */
-const FFAMHE_DEFAULT_POINTS: Record<string, number> = {
-  '1': 16,
-  '2': 13,
-  '3': 11,
-  '4': 10,
-  '5': 9,
-  '6': 8,
-  '7': 7,
-  '8': 6,
-  '9': 5,
-  '10': 4,
-  '11': 3,
-  '12': 2,
-  '13': 1,
-  '14': 1,
-  '15': 1,
-  '16': 1,
-};
 
 export interface ScoringSystemFormValues {
   id?: string;
@@ -90,10 +66,9 @@ export function ScoringSystemForm({ mode, initial }: Props) {
   const [pointsByRank, setPointsByRank] = useState<Record<string, number>>(() => {
     const out: Record<string, number> = {};
     for (const r of initialRanks) {
-      // Create mode (no `initial`) pre-fills with the FFAMHE TF 2026 table
-      // so operators have a sensible HEMA-canonical starting template
-      // instead of 16 empty zeros.
-      const fallback = mode === 'create' && !initial ? (FFAMHE_DEFAULT_POINTS[String(r)] ?? 0) : 0;
+      // A new system starts from the built-in FFAMHE table (the engine's, held equal to the seed of
+      // migration 0068 by a parity test), not 16 empty zeros.
+      const fallback = mode === 'create' && !initial ? (FALLBACK_FFAMHE_2026[r] ?? 0) : 0;
       out[String(r)] = initial?.pointsByRank?.[String(r)] ?? fallback;
     }
     return out;
