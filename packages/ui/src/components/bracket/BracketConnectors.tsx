@@ -123,16 +123,21 @@ export function BracketConnectors({ cardRefs, edges, containerRef }: BracketConn
   }
 
   return (
-    <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+    // The layer is as wide as the box that holds the columns, and on a phone the columns overflow
+    // that box: a line past its right edge was clipped (finding G5). It draws past it instead. Each
+    // line runs between two cards, inside the columns' extent, so no scroll width is added.
+    <svg
+      className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+      aria-hidden="true"
+    >
       {paths.map((p) => (
         <path
           key={p.key}
           d={p.d}
           fill="none"
-          // Winner lines: slate-500 at 2px so they actually read on the light
-          // page (the old #B4B2A9 @1.5px was effectively invisible). Bronze
-          // stays dashed amber.
-          stroke={p.kind === 'bronze' ? '#854F0B' : '#64748b'}
+          // Winner lines in the muted ink at 2px, bronze dashed in the warning ink: theme tokens,
+          // so a dark page draws them in its own inks (finding G10: raw hex made for a light page).
+          className={p.kind === 'bronze' ? 'stroke-warning' : 'stroke-muted'}
           strokeWidth={2}
           strokeDasharray={p.kind === 'bronze' ? '3,3' : undefined}
         />
