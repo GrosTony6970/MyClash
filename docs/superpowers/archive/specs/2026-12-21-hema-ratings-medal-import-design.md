@@ -1,7 +1,8 @@
 # Medals from HEMA Ratings: the Fighter picks what to import — design
 
 Date: 2026-12-21. Status: **approved by the operator as written, 2026-12-22, "My calls"
-included (ruling 1507).** Nothing is built.
+included (ruling 1507).** Built on 2026-12-22; `docs/ARCHITECTURE.md` §11.1 and §11.2 say what
+the code does now.
 Repo state when written: `e7eb2c5d4` on `main`. An independent reader checked this draft against
 the code; its answers are folded in.
 

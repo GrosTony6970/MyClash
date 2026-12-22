@@ -4428,7 +4428,7 @@ rulings).
 A review of every file untouched since June, and the design it led to: a Fighter's medals read from
 their HEMA Ratings page. Numbers start at 1501 because 1101 to 1499 belong to the team Tournaments
 track (ruling 1401). 1501 to 1507: spec
-`docs/superpowers/specs/2026-12-21-hema-ratings-medal-import-design.md`. 1508 to 1510 are not built
+`docs/superpowers/archive/specs/2026-12-21-hema-ratings-medal-import-design.md`. 1508 to 1510 are not built
 yet; 1501 to 1507 and 1511 to 1517 are.
 
 | Ruling | Story                                                                                           | Ruling                                                                                                                         |

@@ -4627,7 +4627,7 @@ asks for it:
     as "no medal". 503 with no code of its own: HEMA Ratings did not answer in 30 seconds, answered
     another error, or sent more than 10 MB. 429 after 5 calls an hour per account, refused ones
     counted (§14.3).
-  - Design: `docs/superpowers/specs/2026-12-21-hema-ratings-medal-import-design.md`.
+  - Design: `docs/superpowers/archive/specs/2026-12-21-hema-ratings-medal-import-design.md`.
 - `global_persons.hema_ratings_id` is a profile's own link, and one live profile holds a number
   (ruling 1270; `global_persons_hema_ratings_id_live_idx`, 0299, over the trimmed number of profiles
   not merged away, deleted or erased). First come keeps it: an owner, a new profile and a super admin's
