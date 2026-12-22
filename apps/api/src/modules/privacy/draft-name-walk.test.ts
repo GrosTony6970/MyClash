@@ -6,18 +6,20 @@ import { describe, expect, it } from 'vitest';
 import { sameNameKey } from '../identity/same-name';
 import { readableAddPeople } from '../organizer-ai-assistant/people-add-action';
 import { readableRoster } from '../organizer-ai-assistant/referee-roster-draft';
-import { withoutPerson } from './draft-name-walk';
+import { idsBesideTheirName, withoutPerson } from './draft-name-walk';
 
 const ROW = '3b1f6c1e-0a55-4c2e-9a10-000000000001';
 const PROFILE = '3b1f6c1e-0a55-4c2e-9a10-000000000002';
 const ENTRY = '3b1f6c1e-0a55-4c2e-9a10-000000000003';
 const OTHER = '3b1f6c1e-0a55-4c2e-9a10-000000000009';
+const DELETED = '3b1f6c1e-0a55-4c2e-9a10-00000000000a';
 const MARKER = 'Removed profile 1a2b3c4d';
 
 const paul = {
   marker: MARKER,
   ids: new Set([ROW, PROFILE, ENTRY]),
   names: new Set([sameNameKey({ givenName: 'Paul', familyName: 'Martin' })!]),
+  goneIds: new Set([DELETED]),
 };
 const erase = (actions: unknown) => withoutPerson(actions, paul);
 
@@ -54,6 +56,30 @@ describe('the erased person in a draft, by an id', () => {
       { kind: 'register', entrants: [{ personId: OTHER, name: 'Paul Martin', club: 'Lille' }] },
     ];
     expect(erase(namesake)).toEqual({ actions: namesake, isNamed: false });
+  });
+
+  it('an id nobody has any more goes by the whole name, wherever it is', () => {
+    const deleted = { personId: DELETED.toUpperCase(), name: 'Paul Martin', club: 'Lyon' };
+    const else_ = { personId: DELETED, name: 'Anna Blanc', club: 'Lyon' };
+    expect(erase([{ kind: 'x', seats: [{ who: deleted }, { who: else_ }] }]).actions).toEqual([
+      {
+        kind: 'x',
+        seats: [{ who: { personId: deleted.personId, name: MARKER } }, { who: else_ }],
+      },
+    ]);
+  });
+
+  it('the ids to ask about stand beside their name, and are not theirs', () => {
+    const action = {
+      kind: 'x',
+      people: [
+        { personId: ROW, name: 'Paul Martin' },
+        { personId: OTHER.toUpperCase(), name: 'MARTIN Paul' },
+        { personId: DELETED, name: 'Anna Blanc' },
+        { registrationId: ENTRY, name: 'Paul Martin' },
+      ],
+    };
+    expect(idsBesideTheirName([action], paul)).toEqual([OTHER]);
   });
 
   it('an action that is about them by an id says so, and is not rewritten', () => {

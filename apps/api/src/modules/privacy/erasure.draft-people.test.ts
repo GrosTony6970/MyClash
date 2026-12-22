@@ -3,11 +3,46 @@
  * them. Marie's Event has drafts that name Paul Martin in more than one way.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addPeople, DOORS, DRAFTS, draft, MARKER, OPEN, world } from './erasure-drafts.fixtures';
+import { failCall } from '../../common/testing/failing-call';
+import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { filtersFor, selectsFor } from '../../common/testing/supabase-chain';
+import { eraseFromDrafts, namedInDrafts } from './draft-names';
+import {
+  addPeople,
+  DELETED,
+  DOORS,
+  DRAFTS,
+  draft,
+  entrant,
+  MARKER,
+  NAMESAKE,
+  NAMESAKE_PROFILE,
+  OPEN,
+  PROFILE,
+  register,
+  ROW,
+  world,
+} from './erasure-drafts.fixtures';
 
 afterEach(() => vi.restoreAllMocks());
 
 describe.each(DOORS)('%s', (_, erase) => {
+  // An organiser deleted Paul's Person and added them again: the older draft holds an id no row has.
+  it('knows them by the name beside the id of a deleted Person or profile; a namesake keeps it', async () => {
+    const roster = (...off: unknown[]) => [{ kind: 'update_referees', off }];
+    const w = world([
+      draft('d', 'e-1', register(entrant(DELETED), entrant(NAMESAKE))),
+      draft('referees', 'e-2', roster(entrant(DELETED), entrant(NAMESAKE_PROFILE))),
+      // The chat's model made this id up: it is asked of no table, and names nobody.
+      draft('made up', 'e-1', register(entrant('paul-1')), { status: 'failed', applied_at: null }),
+    ]);
+    await erase(w);
+    const gone = { personId: DELETED, name: MARKER };
+    expect(w.actionsOf('d')).toEqual(register(gone, entrant(NAMESAKE)));
+    expect(w.actionsOf('referees')).toEqual(roster(gone, entrant(NAMESAKE_PROFILE)));
+    expect(w.actionsOf('made up')).toEqual(register({ personId: 'paul-1', name: MARKER }));
+  });
+
   it('knows them by the name their profile shows, beside the one on the roster', async () => {
     const list = addPeople({ givenName: 'Paulo', familyName: 'le Rouge' });
     const profile = { display_name: 'Paulo le Rouge' };
@@ -27,5 +62,38 @@ describe.each(DOORS)('%s', (_, erase) => {
     });
     expect(await erase(w)).toMatchObject({ [DRAFTS]: 0, [`${DRAFTS}.names`]: 0 });
     expect(w.find('d')).toMatchObject({ ...OPEN, proposed_actions_json: actions });
+  });
+});
+
+describe('the ids beside their name', () => {
+  const REACH = { globalPersonIds: [PROFILE], personIds: [ROW] };
+  const run = (w: ReturnType<typeof world>) =>
+    eraseFromDrafts(w.db.service as never, namedInDrafts(PROFILE), REACH);
+  const twice = () =>
+    world([
+      draft('d', 'e-1', register(entrant(DELETED), entrant(NAMESAKE))),
+      draft('e', 'e-1', register(entrant(ROW), entrant(NAMESAKE), entrant('paul-1'))),
+    ]);
+
+  it('are asked of both tables, once each, page after page, and no other id is', async () => {
+    const w = twice();
+    await run(w);
+    for (const table of ['persons', 'global_persons']) {
+      const asked = filtersFor(w.db.from, table, 'in').slice(1);
+      expect(new Set(asked.map((args) => JSON.stringify(args)))).toEqual(
+        new Set([JSON.stringify(['id', [DELETED, NAMESAKE]])]),
+      );
+      expect(selectsFor(w.db.from, table).slice(1)).toEqual(asked.map(() => 'id'));
+      expect(filtersFor(w.db.from, table, 'order')).toEqual(asked.map(() => ['id']));
+    }
+    expect(filtersFor(w.db.from, 'persons', 'gt')).toEqual([['id', NAMESAKE]]);
+  });
+
+  it.each(['persons', 'global_persons'])('a read of %s that fails is thrown', async (table) => {
+    quietFailedCalls();
+    const w = twice();
+    failCall(w.db.from, { table, verb: 'select', columns: 'id' });
+    await expect(run(w)).rejects.toThrow(`the read of ${table}`);
+    expect(w.db.writes).toEqual([]);
   });
 });

@@ -20,11 +20,12 @@ import { removedProfileCode } from '@myclash/types/removed-profile';
 import { databaseFailed } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
+import { isUuidShape } from '../../common/uuid-shape';
 import { sameNameKey } from '../identity/same-name';
 import { OPEN_STATUSES, type DraftStatus } from '../organizer-ai-assistant/draft-closed';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { closedDraft } from './draft-addresses';
-import { withoutPerson, type ErasedPerson } from './draft-name-walk';
+import { idsBesideTheirName, withoutPerson, type ErasedPerson } from './draft-name-walk';
 import { reachesNothing, type ErasureReach } from './erasure-reach';
 import { pseudonymFor, type RedactionCounts } from './erasure-redaction';
 
@@ -37,6 +38,7 @@ const COLUMNS = 'id, status, applied_at, updated_at, proposed_actions_json';
 export interface NamedInDrafts extends ErasedPerson {
   ids: Set<string>;
   names: Set<string>;
+  goneIds: Set<string>;
   eventIds: Set<string>;
 }
 
@@ -45,6 +47,7 @@ export const namedInDrafts = (ownId: string): NamedInDrafts => ({
   marker: pseudonymFor(ownId),
   ids: new Set(),
   names: new Set(),
+  goneIds: new Set(),
   eventIds: new Set(),
 });
 
@@ -104,6 +107,25 @@ type DraftRow = {
   updated_at: string;
   proposed_actions_json: unknown;
 };
+
+/**
+ * Adds the ids beside their name that no Person and no profile has any more: a draft holds a `personId` of
+ * either. An id that is no uuid names nobody, and is never sent.
+ */
+async function learnGoneIds(db: Db, who: NamedInDrafts, drafts: readonly DraftRow[]) {
+  const beside = drafts.flatMap((draft) => idsBesideTheirName(draft.proposed_actions_json, who));
+  const ids = [...new Set(beside)];
+  const held = new Set<string>();
+  for (const table of ['persons', 'global_persons'] as const) {
+    const rows = await readEveryRowOfListOrFault<{ id: string }>(
+      `the read of ${table}`,
+      ids.filter(isUuidShape),
+      (piece) => db.from(table).select('id').in('id', piece),
+    );
+    for (const { id } of rows) held.add(id);
+  }
+  for (const id of ids) if (!held.has(id)) who.goneIds.add(id);
+}
 
 /** The write a draft needs, or null when it is not about them or says nothing of them any more. */
 function changeOf(draft: DraftRow, who: NamedInDrafts) {
@@ -165,6 +187,7 @@ export async function eraseFromDrafts(
     [...who.eventIds],
     (piece) => db.from(DRAFTS).select(COLUMNS).in('event_id', piece),
   );
+  await learnGoneIds(db, who, drafts);
   const counts = { [DRAFTS]: 0, [`${DRAFTS}.names`]: 0 };
   for (const draft of drafts) {
     const change = await eraseFrom(db, draft, who);

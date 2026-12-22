@@ -18,6 +18,7 @@ export const NAMESAKE = id(4);
 /** A Person of theirs that an organiser deleted: no row has it. */
 export const DELETED = id(5);
 export const LAST_ROW = id(6);
+export const NAMESAKE_PROFILE = id(7);
 export const MARKER = pseudonymFor(PROFILE);
 
 export const DRAFTS = 'organizer_ai_assistant_drafts';
@@ -65,7 +66,7 @@ const PAUL_ON_ROSTER: SupabaseRow = {
 const NAMESAKE_ON_ROSTER: SupabaseRow = {
   ...PAUL_ON_ROSTER,
   id: NAMESAKE,
-  global_person_id: id(9),
+  global_person_id: NAMESAKE_PROFILE,
   claimed_by_user_id: null,
   hema_ratings_id: null,
 };
@@ -88,7 +89,10 @@ export function world(
   const persons: SupabaseRow[] = [paul, { ...NAMESAKE_ON_ROSTER }];
   const erasure = liveErasure(
     {
-      global_persons: [{ ...PAUL_PROFILE, ...theirs.profile }],
+      global_persons: [
+        { ...PAUL_PROFILE, ...theirs.profile },
+        { ...PAUL_PROFILE, id: NAMESAKE_PROFILE, claimed_by_user_id: null },
+      ],
       persons,
       others: {
         registrations: [{ id: ENTRY, person_id: ROW }],

@@ -21,6 +21,8 @@ export interface ErasedPerson {
   ids: ReadonlySet<string>;
   /** Their whole names, as `sameNameKey` folds them. */
   names: ReadonlySet<string>;
+  /** Ids a draft holds beside their name and nobody has any more (`idsBesideTheirName`). */
+  goneIds: ReadonlySet<string>;
 }
 
 /**
@@ -57,17 +59,41 @@ function nameKeyIn({ name, givenName, familyName }: Action): string | null {
     : sameNameKey({ givenName: text(name), familyName: null });
 }
 
-/**
- * Is this object about them? By an id when it holds one of theirs. By the whole name when it is `listed`
- * (`PEOPLE_WITH_NO_ID`): a namesake there goes too, which is accepted; a name left behind is not.
- */
-function isAbout(node: Action, listed: boolean, { ids, names }: ErasedPerson): boolean {
-  const held = ID_KEYS.map((key) => node[key]);
-  if (held.some((id) => typeof id === 'string' && ids.has(id.toLowerCase()))) return true;
-  if (!listed) return false;
+const holdsTheirId = (node: Action, { ids }: ErasedPerson): boolean =>
+  ID_KEYS.map((key) => node[key]).some((id) => typeof id === 'string' && ids.has(id.toLowerCase()));
+
+function hasTheirName(node: Action, { names }: ErasedPerson): boolean {
   const key = nameKeyIn(node);
   return key !== null && names.has(key);
 }
+
+/**
+ * Is this object about them? By an id when it holds one of theirs. By the whole name when it is `listed`
+ * (`PEOPLE_WITH_NO_ID`), or when nobody has its `personId` any more: an organiser deleted their Person
+ * and added them again. A namesake there goes too, which is accepted; a name left behind is not. Another
+ * `personId` somebody has is somebody else.
+ */
+function isAbout(node: Action, listed: boolean, person: ErasedPerson): boolean {
+  if (holdsTheirId(node, person)) return true;
+  const { personId } = node;
+  const isNobodys =
+    typeof personId === 'string' ? person.goneIds.has(personId.toLowerCase()) : listed;
+  return isNobodys && hasTheirName(node, person);
+}
+
+/** Every object of the actions, at any depth. */
+function objectsIn(node: unknown): Action[] {
+  if (Array.isArray(node)) return node.flatMap(objectsIn);
+  return isRecord(node) ? [node, ...Object.values(node).flatMap(objectsIn)] : [];
+}
+
+/** Each `personId` beside their name that is not theirs: a namesake's, or that of a deleted Person. */
+export const idsBesideTheirName = (actions: unknown, person: ErasedPerson): string[] =>
+  objectsIn(actions).flatMap((node) => {
+    const { personId } = node;
+    if (typeof personId !== 'string' || holdsTheirId(node, person)) return [];
+    return hasTheirName(node, person) ? [personId.toLowerCase()] : [];
+  });
 
 /** The object with the marker for its name, and no club or HEMA Ratings id. Marked already: as it is. */
 function unnamed(node: Action, marker: string): Action {
