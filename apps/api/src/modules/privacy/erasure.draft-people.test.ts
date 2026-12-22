@@ -125,6 +125,32 @@ describe.each(DOORS)('%s', (_, erase) => {
     expect(w.actionsOf('list')).toEqual(addPeople({ givenName: MARKER, familyName: '' }));
     expect(w.actionsOf('taught')).toEqual(register({ personId: ROW, name: MARKER }));
   });
+
+  // The same, and Marie's list at another Event gives a third spelling beside their address.
+  it('looks for the name at their address beside a name a draft taught, in the Event of that list only', async () => {
+    const renamed = { given_name: MARKER, family_name: '' };
+    const typed = addPeople({ givenName: 'Pol', familyName: 'M.' });
+    const w = world(
+      [
+        draft('taught', 'e-1', register(entrant(ROW))),
+        draft('waiting', 'e-8', typed, { ...OPEN, people_emails: ['paul@example.test'] }),
+        draft('superseded', 'e-8', typed),
+        draft('by the taught name', 'e-8', addPeople({ givenName: 'Paul', familyName: 'Martin' })),
+        draft('elsewhere', 'e-2', typed),
+      ],
+      undefined,
+      {
+        row: { ...renamed, email: 'paul@example.test' },
+        profile: { ...renamed, display_name: MARKER },
+      },
+    );
+    await erase(w);
+    const gone = addPeople({ givenName: MARKER, familyName: '' });
+    for (const id of ['waiting', 'superseded', 'by the taught name'])
+      expect(w.actionsOf(id)).toEqual(gone);
+    expect(w.actionsOf('taught')).toEqual(register({ personId: ROW, name: MARKER }));
+    expect(w.actionsOf('elsewhere')).toEqual(typed);
+  });
 });
 
 describe('the drafts as they are read', () => {

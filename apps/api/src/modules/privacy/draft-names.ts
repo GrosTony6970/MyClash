@@ -167,11 +167,14 @@ type DraftRow = {
 };
 
 /**
- * Who they are to this draft. An account with no profile and no roster row gives no name: theirs is then the
- * one a list of the draft's Event gave at their address. It is looked for in no other Event.
+ * Who they are to this draft. When neither the roster nor a profile gives a name, theirs is also the one a
+ * list of the draft's Event gave at their address, beside any a draft taught. It is looked for in no other
+ * Event.
  */
 const namedIn = ({ event_id }: DraftRow, who: NamedInDrafts): ErasedPerson =>
-  who.names.size > 0 ? who : { ...who, names: who.entryNames.get(event_id) ?? who.names };
+  who.ownWords.size > 0
+    ? who
+    : { ...who, names: new Set([...who.names, ...(who.entryNames.get(event_id) ?? [])]) };
 
 /**
  * Adds the ids beside their name that no Person and no profile has any more: a draft holds a `personId` of
@@ -213,8 +216,9 @@ function changeOf(draft: DraftRow, who: NamedInDrafts) {
 
 /**
  * Takes the erased person out of the drafts of their Events, and closes the open ones that are about
- * them. `reach`: rows not known yet, added to `who` first; none when they are all known. The receipt counts the drafts closed beside those closed for an address, and the drafts that lost a name, each
- * once in an erasure.
+ * them. `reach`: rows not known yet, added to `who` first; none when they are all known. The receipt
+ * counts the drafts closed beside those closed for an address, and the drafts that lost a name, each once
+ * in an erasure.
  *
  * Every draft is read before the first write, not page by page: a name learned from the last page can stand
  * with no id on the first.

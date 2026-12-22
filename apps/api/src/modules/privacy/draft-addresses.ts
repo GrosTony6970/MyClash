@@ -50,7 +50,7 @@ export interface DraftErasure {
   eventIds: Set<string>;
   /**
    * By Event, the whole names at the places of their addresses, as `sameNameKey` folds them. Asked for only
-   * when nothing else gives them a name: a parent gives one address for two people.
+   * when no roster row and no profile gives a name: a parent gives one address for two people.
    */
   entryNames: Map<string, Set<string>>;
 }
