@@ -157,7 +157,7 @@ const ACCEPTED = {
   before: 'accepted before, and still so: ',
 } as const;
 
-const readableRule = (found: DraftTeamRule): ReadableTeamRule => ({
+export const readableRule = (found: DraftTeamRule): ReadableTeamRule => ({
   ...found,
   people: found.people.map((one) => readablePerson(one)),
   words: `${found.accepted ? ACCEPTED[found.accepted] : ''}${ruleWords(found)}`,

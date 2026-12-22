@@ -83,8 +83,11 @@ export type {
   ReadableTeamChange,
   ReadableTeamDeleteDraft,
   ReadableTeamDraft,
+  ReadableTeamDrawDraft,
   ReadableTeamRule,
   ReadableTeamsDraft,
+  ReportedTeam,
+  ReportedTeamDraw,
 } from './readable-teams';
 export * from './persons';
 export * from './platform-role';

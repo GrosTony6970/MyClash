@@ -38,7 +38,7 @@ export const askOf = (
 
 /** The tables, the rows under them, and the real owners reading and writing both. */
 export function teamWorld(world: World = {}, drafts: SupabaseRow[] = []) {
-  const { rows, tables, saveTeams } = teamTables({
+  const { rows, tables, rpcs } = teamTables({
     eventId: EVENT,
     tournamentId: TOURNAMENT_1,
     ...world,
@@ -50,7 +50,7 @@ export function teamWorld(world: World = {}, drafts: SupabaseRow[] = []) {
       audit_log: { data: null, error: null },
       ...tables,
     },
-    { save_teams: saveTeams },
+    rpcs,
   );
   const owners = realOwners(db.service);
   return { db, rows, tables, owners };

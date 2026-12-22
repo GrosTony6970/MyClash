@@ -38,7 +38,38 @@ beforeEach(() => {
   vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 });
 
-describe.each(['save_teams', 'delete_team'])('apply_draft of %s refuses', (kind) => {
+describe('the yes to a Team draw', () => {
+  const report = (made: object[] | null) => ({
+    ...{ done: [], skipped: [], notSaved: [] },
+    teams: { made, leftOut: [], ratingsNotRead: false },
+  });
+
+  it.each<[string, object[] | null, object]>([
+    ['answers the teams it made', [{ team: 'Team 1', seats: [], rules: [] }], {}],
+    // They are written: never "Apply stopped before it finished".
+    [
+      'whose teams could not be read back says that they are drawn, and where they are',
+      null,
+      {
+        note:
+          'The teams are drawn. MyClash could not read them back just now: read them with ' +
+          'tournament_teams.',
+      },
+    ],
+  ])('%s', async (_, made, more) => {
+    const draft = [{ kind: 'draw_teams' }];
+    getDraft.mockResolvedValue(savedDraft({ readable: draft }));
+    engineApply.mockResolvedValue({ status: 'applied', report: report(made) });
+    expect(await applyDraft(sealDraft(), caller, harness().deps)).toEqual({
+      result: 'Done',
+      draft,
+      report: report(made),
+      ...more,
+    });
+  });
+});
+
+describe.each(['save_teams', 'delete_team', 'draw_teams'])('apply_draft of %s refuses', (kind) => {
   it('a Tournament that is over, before the claim, in its words', async () => {
     expect(await said(kind, 'teams_over', false)).toBe('Refused: teams_over.');
   });

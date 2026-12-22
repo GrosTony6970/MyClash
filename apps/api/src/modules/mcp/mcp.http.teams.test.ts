@@ -9,11 +9,12 @@ import { from, rpc, useMcpDoor, type ToolResultBody } from './mcp.http.test-help
 useMcpDoor();
 
 const NILS = { name: 'Nils Faure' };
-const call = async (teams: object[]) => {
-  const args = { event: 'fal-2026', tournament: 'team-open', teams };
-  const res = await rpc('tools/call', { name: 'draft_teams', arguments: args });
+const ask = async (name: string, asked: object) => {
+  const args = { event: 'fal-2026', tournament: 'team-open', ...asked };
+  const res = await rpc('tools/call', { name, arguments: args });
   return ((await res.json()) as ToolResultBody).result;
 };
+const call = (teams: object[]) => ask('draft_teams', { teams });
 const tool = async (name: string) => {
   const body = (await (await rpc('tools/list')).json()) as {
     result: { tools: { name: string; description: string; inputSchema: object }[] };
@@ -71,6 +72,41 @@ describe('draft_teams over HTTP', () => {
     }
     for (const color of TOURNAMENT_COLORS) {
       expect(JSON.stringify(inputSchema)).toContain(`"${color}"`);
+    }
+  });
+});
+
+describe('draft_team_draw over HTTP', () => {
+  const RANDOM = { people: [NILS, NILS], order: 'random', language: 'en' };
+  it.each<[string, object, string]>([
+    ['one person', { people: [NILS] }, 'people'],
+    [
+      '201 people',
+      { people: Array(201).fill(NILS) as object[] },
+      'At most 200 people in one Team draw.',
+    ],
+    ['no order', { order: undefined }, 'order'],
+    ['a language no draw has', { language: 'de' }, 'language'],
+    // The size is the Tournament's: it is changed there first.
+    ['a size', { size: 4 }, 'size'],
+  ])('refuses %s, before the tool runs', async (_, over, words) => {
+    const result = await ask('draft_team_draw', { ...RANDOM, ...over });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain(words);
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('says to name who is drawn, never to guess the teams, and what to read out after the yes', async () => {
+    const { description } = await tool('draft_team_draw');
+    for (const words of [
+      'by name who is drawn',
+      'if they said "the others", read them back first',
+      'if they ask for another, change it first',
+      'nor who is with whom, before the yes: never guess it',
+      'After the yes, read out `report.teams`',
+      'tournament_teams has the teams',
+    ]) {
+      expect(description).toContain(words);
     }
   });
 });

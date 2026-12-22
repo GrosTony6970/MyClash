@@ -9,7 +9,13 @@ import { isOver } from '../../../common/live-status';
 import { readTournamentToEnter } from '../../organizer-ai-assistant/registrations-add-action';
 import { TEAMS_OVER } from '../../organizer-ai-assistant/team-kinds';
 import { readTeamsGround, type TeamsGround } from '../../organizer-ai-assistant/teams-save-ground';
-import { shownName } from '../../persons/person-by-name';
+import {
+  peopleByName,
+  shownName,
+  type AskedPerson,
+  type PeopleFound,
+  type PeopleProblemKind,
+} from '../../persons/person-by-name';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { draftGate, type DraftGate } from './draft-gate';
 import { isRefusal, type McpRefusal } from './mcp-answer';
@@ -17,6 +23,31 @@ import { noTournamentRefusal, readableTournamentIn, type McpEvent } from './read
 
 /** A team's name as a tool takes it: our own checks word what is wrong with it. */
 export const teamName = z.string().trim().min(1).max(120);
+
+/** A person as a tool takes them: our own checks word what is wrong with a name, and quote no address. */
+export const askedPerson = z.strictObject({
+  name: z.string().min(1).max(200),
+  club: z.string().max(300).optional(),
+});
+
+/** What to do about each problem of a name: somebody on a team is on the Event. */
+const ADVICE: Readonly<Record<PeopleProblemKind, string>> = {
+  missing: 'Add them first with draft_people, or correct the name.',
+  otherClub: 'Ask again with that club, or give no club.',
+  several: 'Say which one with `club`.',
+  twins: 'Put them on their team in MyClash.',
+  hidden: 'Put them on their team in MyClash.',
+};
+
+/** The people a list names on the Event (null: nobody found), and each problem with what to do about it. */
+export function onEvent(
+  { roster }: TeamsGround,
+  asked: readonly AskedPerson[],
+  eventName: string,
+): { people: PeopleFound['people']; problems: string[] } {
+  const { people, problems } = peopleByName(roster, asked, `on ${eventName}`);
+  return { people, problems: problems.map(({ kind, words }) => `${words} ${ADVICE[kind]}`) };
+}
 
 /** What a draft tool of one team is given. */
 export interface OneTeamArgs {

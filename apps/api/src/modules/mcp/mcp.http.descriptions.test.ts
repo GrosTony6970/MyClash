@@ -18,7 +18,7 @@ async function descriptions(): Promise<[string, string][]> {
 }
 
 /** The draft tools of the teams (slice S9): a client that cuts a text keeps its start. */
-const ASKS_FIRST = ['draft_teams', 'draft_team_delete'];
+const ASKS_FIRST = ['draft_teams', 'draft_team_delete', 'draft_team_draw'];
 
 describe('the descriptions of the MCP tools', () => {
   it.each(ASKS_FIRST)(

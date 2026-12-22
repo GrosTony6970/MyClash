@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReadableTeamDeleteDraft } from '@myclash/types';
+import type { ReadableTeamDeleteDraft, ReadableTeamDrawDraft } from '@myclash/types';
 import type { TeamOutStatus } from '@myclash/types/team-out';
 import type { Translator } from '@myclash/next-i18n/client';
 import { DetailList, namesOf } from './PeopleDraftLines';
@@ -26,6 +26,60 @@ const namedIn = (
   team: action.team ?? t('organizer.aiAssistant.readable.roundTeamNoName'),
   tournament: action.tournament ?? t('organizer.aiAssistant.readable.tournamentNoName'),
 });
+
+/** What a draw by rating makes, which nothing is left to chance of; at random, what is said of it instead. */
+function dealtLines({ byRating, leftOut }: ReadableTeamDrawDraft, t: Translator): string[] {
+  if (!byRating) {
+    return [
+      t('organizer.aiAssistant.readable.drawTeamsAfterYes'),
+      ...(leftOut > 0
+        ? [t('organizer.aiAssistant.readable.drawTeamsLeftOut', { count: leftOut })]
+        : []),
+    ];
+  }
+  const { teams, unrated, leftOut: out } = byRating;
+  return [
+    ...teams.map((team, at) =>
+      t('organizer.aiAssistant.readable.drawTeamsTeam', { n: at + 1, seats: namesOf(team, t) }),
+    ),
+    ...(out.length > 0
+      ? [t('organizer.aiAssistant.readable.drawTeamsOut', { names: namesOf(out, t) })]
+      : []),
+    ...(unrated > 0
+      ? [t('organizer.aiAssistant.readable.drawTeamsUnrated', { count: unrated })]
+      : []),
+  ];
+}
+
+/** Claude's draft of a Team draw (rulings 1078, 1080.10): how many, who, and what is known of the teams. */
+export function TeamDrawLines({ action, t }: { action: ReadableTeamDrawDraft; t: Translator }) {
+  const { order, people, size, teams, rules, language } = action;
+  const { tournament } = namedIn(action, t);
+  const counts = { tournament, people: people.length, size, teams };
+  const some = (key: string, referee: boolean | null) => {
+    const of = people.filter((one) => one.referee === referee);
+    return of.length > 0 ? [t(key, { names: namesOf(of, t) })] : [];
+  };
+  return (
+    <>
+      {order === 'random'
+        ? t('organizer.aiAssistant.readable.drawTeamsRandom', counts)
+        : t('organizer.aiAssistant.readable.drawTeamsByRating', counts)}
+      <DetailList
+        lines={[
+          t('organizer.aiAssistant.readable.drawTeamsPeople', { names: namesOf(people, t) }),
+          ...some('organizer.aiAssistant.readable.drawTeamsReferees', true),
+          ...some('organizer.aiAssistant.readable.drawTeamsNoProfile', null),
+          ...dealtLines(action, t),
+          ...(rules ? [t('organizer.aiAssistant.readable.drawTeamsRules')] : []),
+          language === 'fr'
+            ? t('organizer.aiAssistant.readable.drawTeamsNamedFr')
+            : t('organizer.aiAssistant.readable.drawTeamsNamedEn'),
+        ]}
+      />
+    </>
+  );
+}
 
 /** Claude's draft that deletes a team: who is on it, and the Pools it leaves. */
 export function TeamDeleteLines({ action, t }: { action: ReadableTeamDeleteDraft; t: Translator }) {

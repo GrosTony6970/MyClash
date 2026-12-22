@@ -1,3 +1,5 @@
+import type { ReportedTeamDraw } from './readable-teams';
+
 /**
  * What the Apply of one of Claude's people drafts did, person by person (slice S6, ruling 1061.6; the
  * referee list, slice S8).
@@ -29,6 +31,8 @@ export interface DraftReport {
    * this many assignments could not be sent.
    */
   lock?: { notTold: number };
+  /** A Team draw (slice S9), whose lists above are empty too: the teams it made. */
+  teams?: ReportedTeamDraw;
 }
 
 /** One place of a Pool by its role, and who was to take it; null: nobody. A name is absent when it cannot be shown. */

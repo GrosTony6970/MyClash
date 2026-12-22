@@ -15,6 +15,9 @@ import {
   type World,
 } from '../organizer-ai-assistant/teams-save.fixtures';
 import { deleteTeamAction, readableTeamDelete } from '../organizer-ai-assistant/team-delete-action';
+import { EVENT } from '../organizer-ai-assistant/organizer-ai-assistant.row-drafts.fixtures';
+import { drawTeamsAction } from '../organizer-ai-assistant/team-draw-action';
+import { readableTeamDraw } from '../organizer-ai-assistant/team-draw-draft';
 import type { TeamsDraft } from '../organizer-ai-assistant/teams-save-draft';
 import { idsBesideTheirName, withoutPerson, type ErasedPerson } from './draft-name-walk';
 
@@ -104,6 +107,27 @@ describe('an erasure over a draft of teams', () => {
       team: 'Paul Petit',
       members: [{ name: 'Marc Duval' }, { name: MARKER }, { name: 'Anna Costa' }],
     });
+  });
+
+  it('takes somebody out of a draw by rating, wherever it names them', async () => {
+    const rated = { nils: 1700, zoe: 1600, jeanLyon: 1500 };
+    const { db, owners, ground } = await teamGround({ rated });
+    const built = await drawTeamsAction({ db, owners, eventId: EVENT }, ground, {
+      personIds: [P.nils, P.zoe, P.jeanLyon, P.jeanParis],
+      order: 'byRating',
+      language: 'fr',
+    });
+    const { action } = built as { action: Record<string, unknown> };
+    for (const who of ['nils', 'jeanParis'] as const) {
+      const { actions, isNamed } = withoutPerson([action], erasing(who));
+      expect(isNamed).toBe(true);
+      const words = readableTeamDraw((actions as Record<string, unknown>[])[0]!);
+      expect(words.kind).toBe('draw_teams');
+      const said = JSON.stringify(words);
+      // In the list of who is drawn, then on a team or among those who stay out.
+      expect(said.split(MARKER)).toHaveLength(3);
+      expect(said).not.toContain(who === 'nils' ? 'Nils' : 'Paris Escrime');
+    }
   });
 
   // An organiser deleted their Person and added them again: the draft holds an id nobody has.

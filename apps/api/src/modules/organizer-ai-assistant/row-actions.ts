@@ -3,7 +3,7 @@
  * venues (slice S4; rulings 1049, 1050, 1057), its Tournaments (slice S5; rulings 1058, 1059.3) and
  * its people and their Registrations (slice S6; ruling 1061), a Tournament's later pool rounds
  * (slice S7; ruling 1062), its referees (slice S8; ruling 1063), and the teams of a team Tournament (slice
- * S9; ruling 1080): their list, and the delete of one. Most name the row they change; `create_lices` and `add_people` hold a list of new
+ * S9; ruling 1080): their list, the delete of one, and a draw. Most name the row they change; `create_lices` and `add_people` hold a list of new
  * ones, `register` a list of people to enter, `unregister` one of people to take out and `save_teams` one
  * of teams.
  * Each draft holds one action (`ONE_EVENT_ACTION`), of one kind and its own draft type, so a draft
@@ -14,7 +14,8 @@
  * (`lice-actions.ts`, `lice-delete-action.ts`, `venue-link-action.ts`, the Tournament kinds,
  * `people-add-action.ts`, `registrations-add-action.ts`, `registrations-remove-action.ts`,
  * `pool-round-prepare-action.ts`, `pool-round-draw-action.ts`, `referee-roster-action.ts`, `pool-crew-action.ts`,
- * `auto-assign-action.ts`, `referee-lock-action.ts`, `teams-save-action.ts`, `team-delete-action.ts`). The draft engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has
+ * `auto-assign-action.ts`, `referee-lock-action.ts`, `teams-save-action.ts`, `team-delete-action.ts`,
+ * `team-draw-action.ts`). The draft engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has
  * none, `assertActionsEditable`); it asks `misfit` before Apply's claim and again after it, just before
  * Apply's write. The MCP tools build their actions and ask their refusals of the same files. A kind with
  * no entry is no row action yet: the draft check refuses it as unsupported.
@@ -57,6 +58,7 @@ import { UPDATE_REFEREES } from './referee-roster-action';
 import { REGISTER } from './registrations-add-action';
 import { UNREGISTER } from './registrations-remove-action';
 import { DELETE_TEAM } from './team-delete-action';
+import { DRAW_TEAMS } from './team-draw-action';
 import { SAVE_TEAMS } from './teams-save-action';
 import { DELETE_TOURNAMENT } from './tournament-delete-action';
 import { UPDATE_TOURNAMENT } from './tournament-settings-action';
@@ -84,7 +86,8 @@ type RowActionKind =
   | 'lock_referee_plan'
   | 'unlock_referee_plan'
   | 'save_teams'
-  | 'delete_team';
+  | 'delete_team'
+  | 'draw_teams';
 
 /**
  * The owners a row action is checked against and applied through; each asks its own role bar, but
@@ -166,6 +169,7 @@ const ROW_KINDS: Partial<Record<RowActionKind, RowKind>> = {
   unlock_referee_plan: UNLOCK_REFEREE_PLAN,
   save_teams: SAVE_TEAMS,
   delete_team: DELETE_TEAM,
+  draw_teams: DRAW_TEAMS,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */

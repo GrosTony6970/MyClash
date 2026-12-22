@@ -2162,6 +2162,12 @@ export const organizer = {
         'Le message de 1 affectation n’a pas pu être envoyé. Déverrouillez les arbitres puis verrouillez-les à nouveau pour l’envoyer.',
       lockNotTold:
         'Les messages de {count} affectations n’ont pas pu être envoyés. Déverrouillez les arbitres puis verrouillez-les à nouveau pour les envoyer.',
+      teamsDrawn: 'Équipes tirées : {count}',
+      teamDrawn: '{team} : {names}',
+      teamsDrawnNotRead:
+        "Les équipes sont tirées. Elles n'ont pas pu être relues à l'instant : regardez la page Équipes.",
+      teamsRatingsNotRead:
+        "HEMA Ratings n'a pas pu être lu, donc les personnes tirées n'ont aucune note prise. Appuyez plus tard sur « Relire les notes ».",
       crewNotSet: 'Non désigné. Redemandez dans un nouveau brouillon : {places}',
       noPlace: "Il n'y avait plus de place pour : {names}",
       notSaved: "Échec de l'enregistrement, à redemander dans un nouveau brouillon : {names}",
@@ -2462,6 +2468,23 @@ export const organizer = {
         "Dans l'équipe : {names}. Ces personnes restent à l'événement, sans équipe dans ce tournoi.",
       deleteTeamNobody: "Personne n'est dans cette équipe.",
       deleteTeamPools: 'Elle quitte : {pools}',
+      drawTeamsRandom:
+        'Tirer au sort des équipes de {tournament}. Personnes : {people} → équipes de {size} : {teams}.',
+      drawTeamsByRating:
+        'Tirer des équipes de {tournament} par note. Personnes : {people} → équipes de {size} : {teams}.',
+      drawTeamsPeople: 'Dans le tirage : {names}',
+      drawTeamsReferees: 'Dans la liste des arbitres, et dans le tirage aussi : {names}',
+      drawTeamsNoProfile:
+        'Sans profil MyClash, donc MyClash ne peut pas savoir si ces personnes arbitrent : {names}',
+      drawTeamsLeftOut: "Hors des équipes : {count}, au sort, quand vous l'appliquez.",
+      drawTeamsAfterYes: "Qui va avec qui est tiré au sort quand vous l'appliquez.",
+      drawTeamsUnrated: 'Sans note : {count}. Ces personnes sont réparties en dernier, par nom.',
+      drawTeamsTeam: 'Équipe {n} du tirage : {seats}',
+      drawTeamsOut: "Hors des équipes, les dernières de l'ordre : {names}",
+      drawTeamsRules:
+        "Ce tournoi a des règles d'équipe. Une équipe tirée qui en enfreint une est créée quand même, et marquée.",
+      drawTeamsNamedEn: 'Les équipes ont un nom en anglais, « Team » et un numéro.',
+      drawTeamsNamedFr: 'Les équipes ont un nom en français, « Équipe » et un numéro.',
       plan: 'Affecter les arbitres de l’événement. Ce qui change, et ce qui reste vide :',
       planUnit: '{unit}, {time}',
       planUnitNoTime: '{unit}, pas encore d’horaire',

@@ -111,7 +111,7 @@ export function draftTeam(
   accepts: readonly ShownFinding[],
 ): DraftTeam {
   const { ask, stored, name, size, places, savesRoster } = plan;
-  const { withoutProfile, drawn } = ground;
+  const { profiles, drawn } = ground;
   const people = peopleChanges(ground, plan);
   // The roster judged; that of a team whose people stay as they are is the one the Teams tab shows.
   const findings = (savesRoster ? checked.composition : stored?.composition)?.findings ?? [];
@@ -132,7 +132,7 @@ export function draftTeam(
       size,
       members: [...places].map(([personId, position]) => ({
         position,
-        globalPersonId: withoutProfile.has(personId) ? null : personId,
+        globalPersonId: profiles.get(personId) ?? null,
       })),
     }),
     ratingsNotRead: checked.ratingsNotRead,

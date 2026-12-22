@@ -5,6 +5,7 @@ import type { DraftType } from '@/components/ai/assistant-draft';
 import { PeopleReportLines } from '@/components/ai/PeopleDraftLines';
 import { CrewReportLines } from '@/components/ai/RefereeDraftLines';
 import { LockReportLines } from '@/components/ai/RefereePlanDraftLines';
+import { TeamDrawReportLines } from '@/components/ai/TeamReportLines';
 
 interface Props {
   message: string | null;
@@ -15,10 +16,11 @@ interface Props {
   error: string | null;
 }
 
-/** What an Apply reports: the places of a Pool, a lock of the referees, or a list of people. */
+/** What an Apply reports: the places of a Pool, a lock of the referees, drawn teams, or a list of people. */
 function ReportLines({ report, type }: { report: DraftReport; type?: DraftType }) {
   if (report.crew) return <CrewReportLines crew={report.crew} />;
   if (report.lock) return <LockReportLines lock={report.lock} />;
+  if (report.teams) return <TeamDrawReportLines draw={report.teams} />;
   return <PeopleReportLines report={report} type={type} />;
 }
 

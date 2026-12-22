@@ -16,6 +16,7 @@ import { readableRoster } from './referee-roster-draft';
 import { readableRegister } from './registrations-add-action';
 import { readableUnregister } from './registrations-remove-action';
 import { readableTeamDelete } from './team-delete-action';
+import { readableTeamDraw } from './team-draw-draft';
 import { readableTeams } from './teams-save-draft';
 import type { DraftSource } from './tournament-create-action';
 import {
@@ -138,6 +139,7 @@ const NAMERS: Record<string, (a: Action, n: Names, source: DraftSource) => Reada
   // Claude's drafts of teams (slice S9): the names the action stored, never a rating of a person.
   save_teams: readableTeams,
   delete_team: readableTeamDelete,
+  draw_teams: readableTeamDraw,
 };
 
 function nameAction(action: unknown, names: Names, source: DraftSource): ReadableDraftAction {

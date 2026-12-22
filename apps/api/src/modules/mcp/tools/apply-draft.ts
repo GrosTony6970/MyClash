@@ -120,7 +120,13 @@ export interface ApplyDraftAnswer {
   draft: ReadableDraftAction[];
   /** A people draft's, or a referee list's: who was written, skipped or not saved, by name (ruling 1061.6). */
   report?: DraftReport;
+  /** A Team draw whose teams could not be read back. */
+  note?: string;
 }
+
+/** The draw is written before its teams are read: a read that fails never says that Apply stopped. */
+const TEAMS_NOT_READ =
+  'The teams are drawn. MyClash could not read them back just now: read them with tournament_teams.';
 
 /** `apply_draft`: the draft as it was shown, applied as the Apply button of MyClash applies it. */
 export async function applyDraft(
@@ -149,7 +155,12 @@ export async function applyDraft(
           claimed = true;
         },
       });
-      return { result: 'Done' as const, draft: shown.readable, ...(report ? { report } : {}) };
+      return {
+        result: 'Done' as const,
+        draft: shown.readable,
+        ...(report ? { report } : {}),
+        ...(report?.teams?.made === null ? { note: TEAMS_NOT_READ } : {}),
+      };
     } catch (error) {
       const refusal = applyRefusal(error, event, claimed, kinds);
       if (refusal) return refusal;

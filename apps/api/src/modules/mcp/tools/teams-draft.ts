@@ -19,12 +19,7 @@ import {
   type TeamAsk,
 } from '../../organizer-ai-assistant/teams-save-draft';
 import type { TeamsGround } from '../../organizer-ai-assistant/teams-save-ground';
-import {
-  peopleByName,
-  shownName,
-  type AskedPerson,
-  type PeopleProblemKind,
-} from '../../persons/person-by-name';
+import { shownName, type AskedPerson } from '../../persons/person-by-name';
 import type { McpCaller, McpToolDeps } from '../mcp-server';
 import {
   DRAFT_ANNOTATIONS,
@@ -34,7 +29,7 @@ import {
   type DraftAnswer,
 } from './draft-gate';
 import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
-import { teamByName, teamName, teamTournament } from './team-gate';
+import { askedPerson as person, onEvent, teamByName, teamName, teamTournament } from './team-gate';
 
 export interface AskedTeam {
   name: string;
@@ -67,15 +62,6 @@ const personsOf = ({ people, seats, reserves, remove, captain }: AskedTeam): Ask
   ...(captain ? [captain] : []),
 ];
 
-/** What to do about each problem of a name: somebody on a team is on the Event. */
-const ADVICE: Readonly<Record<PeopleProblemKind, string>> = {
-  missing: 'Add them first with draft_people, or correct the name.',
-  otherClub: 'Ask again with that club, or give no club.',
-  several: 'Say which one with `club`.',
-  twins: 'Put them on their team in MyClash.',
-  hidden: 'Put them on their team in MyClash.',
-};
-
 /** The ids of the teams the list names (null: to make; undefined: found by nobody), and what is wrong. */
 function teamsNamed(ground: TeamsGround, asked: readonly AskedTeam[]) {
   const problems: string[] = [];
@@ -102,7 +88,7 @@ function teamsNamed(ground: TeamsGround, asked: readonly AskedTeam[]) {
 /** The list as the builder takes it, by ids, with every problem of a name. */
 function asksOf(ground: TeamsGround, asked: readonly AskedTeam[], eventName: string) {
   const { ids, problems } = teamsNamed(ground, asked);
-  const found = peopleByName(ground.roster, asked.flatMap(personsOf), `on ${eventName}`);
+  const found = onEvent(ground, asked.flatMap(personsOf), eventName);
   let next = 0;
   // Somebody who was not found is left out: the refusal says it, and nothing is planned around them.
   const take = (count: number) =>
@@ -141,7 +127,7 @@ function asksOf(ground: TeamsGround, asked: readonly AskedTeam[], eventName: str
   });
   return {
     asks,
-    problems: [...problems, ...found.problems.map(({ kind, words }) => `${words} ${ADVICE[kind]}`)],
+    problems: [...problems, ...found.problems],
   };
 }
 
@@ -163,11 +149,6 @@ export async function draftTeams(
   return saveDraft(gate, [built.action], caller, deps);
 }
 
-/** Plain capped strings: our own checks word what is wrong with a name, and quote no address. */
-const person = z.strictObject({
-  name: z.string().min(1).max(200),
-  club: z.string().max(300).optional(),
-});
 /** A team has at most 10 seats and Reserves: no list of people of one team is longer. */
 const people = z.array(person).max(10);
 const size = z.number().int().min(1).max(10);

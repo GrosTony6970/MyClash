@@ -2172,6 +2172,12 @@ export const organizer = {
       lockNotTold:
         'The messages of {count} assignments could not be sent. Unlock the referees and lock them again to send them.',
       crewNotSet: 'Not set. Ask for them again in a new draft: {places}',
+      teamsDrawn: 'Teams drawn: {count}',
+      teamDrawn: '{team}: {names}',
+      teamsDrawnNotRead:
+        'The teams are drawn. They could not be read back just now: look at the Teams page.',
+      teamsRatingsNotRead:
+        'HEMA Ratings could not be read, so the drawn people have no rating taken. Press "Refresh ratings" later.',
       noPlace: 'No place was left for: {names}',
       notSaved: 'Could not be saved, ask for them again in a new draft: {names}',
       withoutProfile: 'Added without a fighter profile: {names}',
@@ -2467,6 +2473,24 @@ export const organizer = {
         'On the team: {names}. They stay on the Event, on no team of this Tournament.',
       deleteTeamNobody: 'Nobody is on this team.',
       deleteTeamPools: 'It leaves: {pools}',
+      // A Team draw (ruling 1078): the translator has no plurals, so each count stands after a colon.
+      drawTeamsRandom:
+        'Draw teams of {tournament} at random. People: {people} → teams of {size}: {teams}.',
+      drawTeamsByRating:
+        'Draw teams of {tournament} by rating. People: {people} → teams of {size}: {teams}.',
+      drawTeamsPeople: 'Drawn: {names}',
+      drawTeamsReferees: 'On the referee list, and drawn too: {names}',
+      drawTeamsNoProfile:
+        'No MyClash profile, so MyClash cannot tell whether they referee: {names}',
+      drawTeamsLeftOut: 'Left out: {count}, drawn at random when you apply it.',
+      drawTeamsAfterYes: 'Who is with whom is drawn when you apply it.',
+      drawTeamsUnrated: 'With no rating: {count}. They are dealt last, by name.',
+      drawTeamsTeam: 'Team {n} of the draw: {seats}',
+      drawTeamsOut: 'Left out, the last of the order: {names}',
+      drawTeamsRules:
+        'This Tournament has team rules. A drawn team that breaks one is made all the same, and marked.',
+      drawTeamsNamedEn: 'The teams are named in English, "Team" and a number.',
+      drawTeamsNamedFr: 'The teams are named in French, "Équipe" and a number.',
       // A plan of auto-assign: each Pool, Swiss round or bracket bout where something changes.
       plan: 'Fill the referees of the Event. What changes, and what stays empty:',
       planUnit: '{unit}, {time}',

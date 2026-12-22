@@ -84,5 +84,44 @@ export interface ReadableTeamDeleteDraft {
   pools: (string | null)[];
 }
 
+/**
+ * Claude's draft of a Team draw. At random, who will be with whom is dealt after the yes, so nothing here
+ * says it; by rating nothing is left to chance, so `byRating` holds the teams.
+ */
+export interface ReadableTeamDrawDraft {
+  kind: 'draw_teams';
+  tournament?: string | undefined;
+  order: 'random' | 'byRating';
+  /** The language of the names it gives the teams. */
+  language: 'en' | 'fr';
+  /** Seats of a team, how many teams, and how many people stay out of a whole one. */
+  size: number;
+  teams: number;
+  leftOut: number;
+  /** Everybody the draw takes, by name; on the referee list, or null: MyClash cannot tell. */
+  people: Array<ReadablePerson & { referee: boolean | null }>;
+  /** The Tournament has team rules: a drawn team that breaks one is made all the same. */
+  rules: boolean;
+  /** `teams`: each one's people by seat. `unrated`: how many have no rating, dealt last, by name. */
+  byRating?: { unrated: number; teams: ReadablePerson[][]; leftOut: ReadablePerson[] };
+}
+
 /** Every draft of Claude's of the teams of a team Tournament. */
-export type ReadableTeamDraft = ReadableTeamsDraft | ReadableTeamDeleteDraft;
+export type ReadableTeamDraft =
+  ReadableTeamsDraft | ReadableTeamDeleteDraft | ReadableTeamDrawDraft;
+
+/** A team a draw made, as the report of its Apply says it: who sits where, and the rules it does not meet. */
+export interface ReportedTeam {
+  team?: string | undefined;
+  seats: Array<{ seat: number; person: ReadablePerson | null }>;
+  rules: ReadableTeamRule[];
+}
+
+/** What a Team draw did. */
+export interface ReportedTeamDraw {
+  /** The teams it made. Null: they are made, and MyClash could not read them back. */
+  made: ReportedTeam[] | null;
+  leftOut: ReadablePerson[];
+  /** HEMA Ratings could not be read: the drawn people have no rating taken. */
+  ratingsNotRead: boolean;
+}

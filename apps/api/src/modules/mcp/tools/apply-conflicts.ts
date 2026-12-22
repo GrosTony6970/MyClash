@@ -57,8 +57,8 @@ const TEAM_CONFLICTS = new Set<string>([TEAMS_OVER.code, TEAMS_CHANGED_MEANWHILE
  * the Pool that moved under its first write, which wrote nothing. A plan of auto-assign
  * (`auto-assign-action.ts`): the referees locked since, before the claim or in the write itself, which then
  * wrote nothing. A draft of teams (`teams-save-action.ts`): its Tournament over, before the claim, or
- * something that moved under its one write, which then wrote nothing; so does the delete of one
- * (`team-delete-action.ts`).
+ * something that moved under its one write, which then wrote nothing; so do the delete of one
+ * (`team-delete-action.ts`) and a Team draw (`team-draw-action.ts`).
  */
 const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string, Set<string>>([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
@@ -94,6 +94,7 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string,
   ['auto_assign_referees', new Set(['referee_board_locked'])],
   ['save_teams', TEAM_CONFLICTS],
   ['delete_team', TEAM_CONFLICTS],
+  ['draw_teams', TEAM_CONFLICTS],
 ]);
 
 /**

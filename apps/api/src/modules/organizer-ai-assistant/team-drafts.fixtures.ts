@@ -9,7 +9,9 @@ import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { RosterTables } from '../teams/roster-write.fixtures';
 import { teamsWrite } from '../teams/save-teams.fixtures';
+import { TeamDrawService } from '../teams/team-draw.service';
 import { TeamRostersService } from '../teams/team-rosters.service';
+import { snapshotOf } from '../teams/teams.members.composition.fixtures';
 import { TeamsService } from '../teams/teams.service';
 
 const uuid = (block: string, n: number) =>
@@ -78,12 +80,16 @@ export interface TeamWorld {
   drawn?: boolean;
   /** The Pools that Lyon A is in, by name: the Tournament is drawn. */
   pools?: string[];
+  /** Who is on the referee list of the Event. */
+  referees?: Who[];
+  /** The longsword ratings of today, by person: each of them has a HEMA Ratings id. None: no snapshot. */
+  rated?: Partial<Record<Who, number>>;
   /** Columns of a person over their row. */
   people?: Partial<Record<Who, SupabaseRow>>;
   exceptions?: SupabaseRow[];
 }
 
-function personRow(who: Who, { eventId, people }: TeamWorld): SupabaseRow {
+function personRow(who: Who, { eventId, people, rated }: TeamWorld): SupabaseRow {
   const [given_name, family_name, club] = PEOPLE[who];
   return {
     id: P[who],
@@ -92,7 +98,7 @@ function personRow(who: Who, { eventId, people }: TeamWorld): SupabaseRow {
     family_name,
     club_id: club,
     clubs: club ? { name: club } : null,
-    hema_ratings_id: null,
+    hema_ratings_id: rated?.[who] === undefined ? null : `h-${who}`,
     gender_category: null,
     claimed_by_user_id: null,
     global_person_id: `g-${P[who]}`,
@@ -152,7 +158,24 @@ function rowsOf(world: TeamWorld): RosterTables {
   };
 }
 
-/** The tables of a world, for a Supabase double, and `save_teams` over the same rows. */
+/** `draw_teams` (0326) over the rows: each team it is sent, all of them or none. */
+const drawWrite = (rows: RosterTables) => (args: SupabaseRow) => {
+  const made = (args['p_teams'] as SupabaseRow[]).map(({ members, ratings: _, ...team }, at) => ({
+    ...team,
+    id: uuid('b', at + 1),
+    tournament_id: args['p_tournament_id'],
+    color: null,
+    logo_url: null,
+    out_status: null,
+    team_slots: (members as { person_id: string; position: number }[]).map((member) =>
+      slotOf(member.person_id, member.position),
+    ),
+  }));
+  rows.teams.push(...made);
+  return { data: made.map(({ id }) => id) as never, error: null };
+};
+
+/** The tables of a world, for a Supabase double, and `save_teams` and `draw_teams` over the same rows. */
 export function teamTables(world: TeamWorld) {
   const rows = rowsOf(world);
   const tables: Record<string, TableSeed> = {
@@ -172,9 +195,20 @@ export function teamTables(world: TeamWorld) {
       error: null,
     },
     bracket_slots: { data: [], error: null },
-    hema_ratings_snapshots: { rows: [] },
+    hema_ratings_snapshots: world.rated ? snapshotOf(world.rated as never) : { rows: [] },
+    weapon_catalog: {
+      rows: [{ name: 'Longsword', active: true, hema_ratings_names: ['longsword'] }],
+    },
+    event_referees: {
+      rows: (world.referees ?? []).map((who) => ({
+        id: `ref-${who}`,
+        event_id: world.eventId,
+        person_id: `g-${P[who]}`,
+      })),
+    },
   };
-  return { rows, tables, saveTeams: teamsWrite(rows, slotOf) };
+  const rpcs = { save_teams: teamsWrite(rows, slotOf), draw_teams: drawWrite(rows) };
+  return { rows, tables, rpcs };
 }
 
 /** The real owners of the teams, over a double of the database. */
@@ -184,5 +218,6 @@ export function teamOwners(service: unknown) {
   return {
     teams: new TeamsService(supabase, ratings),
     teamRosters: new TeamRostersService(supabase, ratings),
+    teamDraw: new TeamDrawService(supabase, ratings),
   };
 }

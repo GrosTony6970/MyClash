@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ReadableTeamDraft } from '@myclash/types';
@@ -11,22 +12,63 @@ import { DraftActionsView } from './DraftActionsView';
 type Locale = 'en' | 'fr';
 const MARKER = 'Removed profile 1a2b3c4d';
 
-/** The sentence of the draft, then each of its lines. */
-function lines(locale: Locale, action: ReadableTeamDraft): string[] {
-  const html = renderToStaticMarkup(
-    <I18nProvider locale={locale}>
-      <DraftActionsView actions={[action]} />
-    </I18nProvider>,
-  );
+/** The sentence, then each of its lines. */
+function shown(locale: Locale, page: ReactNode): string[] {
+  const html = renderToStaticMarkup(<I18nProvider locale={locale}>{page}</I18nProvider>);
   return html
     .replace(/<(li|ul)\b[^>]*>/g, '\n')
     .replace(/<[^>]+>/g, '')
     .replaceAll('&#x27;', "'")
+    .replaceAll('&quot;', '"')
     .split('\n')
     .map((text) => text.trim())
     .filter(Boolean);
 }
+const lines = (locale: Locale, action: ReadableTeamDraft) =>
+  shown(locale, <DraftActionsView actions={[action]} />);
 const FAULTY = /\[|undefined|null|\{/;
+
+describe('the words of a Team draw', () => {
+  const RANDOM: Extract<ReadableTeamDraft, { kind: 'draw_teams' }> = {
+    kind: 'draw_teams',
+    tournament: 'Team Open',
+    ...{ order: 'random', language: 'fr', size: 2, teams: 1, leftOut: 1, rules: true },
+    people: [
+      { name: 'Marc Duval', referee: true },
+      { name: 'Nils Faure', referee: false },
+      { name: 'Zoé Lambert', referee: null },
+    ],
+  };
+
+  it('at random: how many, of what size, who, and that who is with whom comes after', () => {
+    expect(lines('en', RANDOM)).toEqual([
+      'Draw teams of Team Open at random. People: 3 → teams of 2: 1.',
+      'Drawn: Marc Duval, Nils Faure, Zoé Lambert',
+      'On the referee list, and drawn too: Marc Duval',
+      'No MyClash profile, so MyClash cannot tell whether they referee: Zoé Lambert',
+      'Who is with whom is drawn when you apply it.',
+      'Left out: 1, drawn at random when you apply it.',
+      'This Tournament has team rules. A drawn team that breaks one is made all the same, and marked.',
+      'The teams are named in French, "Équipe" and a number.',
+    ]);
+    expect(lines('fr', RANDOM).join()).not.toMatch(FAULTY);
+  });
+
+  it('by rating: the teams, who stays out, and how many have no rating', () => {
+    const [marc, nils, zoe] = RANDOM.people.map(({ name }) => ({ name: name! }));
+    const byRating = { unrated: 1, teams: [[marc!, nils!]], leftOut: [zoe!] };
+    const draw = { ...RANDOM, order: 'byRating' as const, rules: false, byRating };
+    const said = lines('en', draw);
+    expect(said[0]).toBe('Draw teams of Team Open by rating. People: 3 → teams of 2: 1.');
+    expect(said.slice(4)).toEqual([
+      'Team 1 of the draw: Marc Duval, Nils Faure',
+      'Left out, the last of the order: Zoé Lambert',
+      'With no rating: 1. They are dealt last, by name.',
+      'The teams are named in French, "Équipe" and a number.',
+    ]);
+    expect(lines('fr', { ...draw, language: 'en' }).join()).not.toMatch(FAULTY);
+  });
+});
 
 describe('the words of a delete of a team', () => {
   const DELETE: ReadableTeamDraft = {

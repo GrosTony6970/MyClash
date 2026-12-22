@@ -12,11 +12,15 @@ import { teamRuleFindingText } from '@myclash/types/team-rule-text';
 import type { Translator } from '@myclash/next-i18n/client';
 import { statusLabel } from '@myclash/ui';
 import { DetailList, namesOf } from './PeopleDraftLines';
-import { outLine, TeamDeleteLines } from './TeamActionDraftLines';
+import { outLine, TeamDeleteLines, TeamDrawLines } from './TeamActionDraftLines';
 
-/** Claude's drafts of the teams of a team Tournament (slice S9): teams made or changed, or one deleted. */
+/** Claude's drafts of the teams of a team Tournament (slice S9): teams made or changed, one deleted, a draw. */
 export type TeamDraft = ReadableTeamDraft;
-const TEAM_KINDS: ReadonlySet<string> = new Set<TeamDraft['kind']>(['save_teams', 'delete_team']);
+const TEAM_KINDS: ReadonlySet<string> = new Set<TeamDraft['kind']>([
+  'save_teams',
+  'delete_team',
+  'draw_teams',
+]);
 export const isTeamDraft = (action: ReadableDraftAction): action is TeamDraft =>
   TEAM_KINDS.has(action.kind);
 
@@ -159,7 +163,7 @@ const RULE_WORDS = {
 } as const;
 
 /** A team rule the team does not meet, and whether the yes accepts it. */
-function ruleLine(found: ReadableTeamRule, team: string, t: Translator): string {
+export function ruleLine(found: ReadableTeamRule, team: string, t: Translator): string {
   const rule = teamRuleFindingText(t, found, namesOf(found.people, t));
   return t(
     found.accepted ? RULE_WORDS[found.accepted] : 'organizer.aiAssistant.readable.teamRule',
@@ -216,9 +220,7 @@ function SavedTeamsLines({ action, t }: { action: ReadableTeamsDraft; t: Transla
 
 /** A draft of the teams, in its own words. */
 export function TeamLines({ action, t }: { action: TeamDraft; t: Translator }) {
-  return action.kind === 'delete_team' ? (
-    <TeamDeleteLines action={action} t={t} />
-  ) : (
-    <SavedTeamsLines action={action} t={t} />
-  );
+  if (action.kind === 'delete_team') return <TeamDeleteLines action={action} t={t} />;
+  if (action.kind === 'draw_teams') return <TeamDrawLines action={action} t={t} />;
+  return <SavedTeamsLines action={action} t={t} />;
 }
