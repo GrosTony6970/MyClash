@@ -250,6 +250,17 @@ describe('what the last forfeit ends', () => {
     ['nothing said of a format that cannot be read', lastOf({ phases: [POOL], format: {} }), null],
     ['nothing, when no Match is forfeited', { ...lastOf({ phases: [POOL] }), bouts: [] }, null],
     [
+      'the Pools of round 1, with round 2 prepared: the bracket waits',
+      lastOf(
+        {
+          phases: [{ ...POOL, round: 1 }, { ...POOL, id: 'p-pool-2', round: 2 }, BRACKET],
+          format: { ...TIERS, cuts: [{ goOn: 2, by: 'overall', tiers: null }] },
+        },
+        [bout('m-r2', 'later', 'later-2', { phase_id: 'p-pool-2' })],
+      ),
+      'pools',
+    ],
+    [
       'the Upper Pools of round 2, with a Lower Match left',
       lastOf({
         phases: [{ ...POOL, round: 1 }, { ...POOL, id: 'p-pool-2', round: 2 }, BRACKET],
