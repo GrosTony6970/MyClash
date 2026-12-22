@@ -38,7 +38,7 @@ const ONE_TEAM_PER_PERSON = 'team_slots_one_team_per_person';
  * note's first: 0311 writes it with the row, and its key is checked at once. The row's own (0281) is
  * checked at commit: it refuses the delete of a Person a save has just named.
  */
-const PERSON_KEYS = ['bout_name_arrivals_person_id_fkey', 'team_slots_person_id_fkey'];
+const PERSON_KEYS = /(?:bout_name_arrivals|team_slots)_person_id_fkey/;
 const CHECK_VIOLATION = '23514';
 const TEAM_NOT_FOUND = 'team_not_found:';
 
@@ -47,10 +47,7 @@ const TEAM_NOT_FOUND = 'team_not_found:';
  * write, or a members write naming a Person under their delete. PostgREST names the key only in the text.
  */
 export function isTeamPersonKeyViolation(error: NonNullable<DbError>): boolean {
-  return (
-    error.code === FOREIGN_KEY_VIOLATION &&
-    PERSON_KEYS.some((key) => Boolean(error.message?.includes(key)))
-  );
+  return error.code === FOREIGN_KEY_VIOLATION && PERSON_KEYS.test(error.message ?? '');
 }
 
 /** The names a refusal carries, for a client to word in its language. */
