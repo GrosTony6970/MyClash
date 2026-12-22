@@ -12,14 +12,22 @@ import { nextBackupRun, readBackupHistory, readBackupSchedule } from './backup-c
 
 export const HISTORY_SHOWN = 15;
 
-/** The printed answer: the schedule, its next run, and the newest records first, without `error`. */
-export function describeBackupHistory({ schedule, history, now = new Date() }) {
+/**
+ * The printed answer: the schedule, its next run, and the newest records first, without `error`. The
+ * runner's `GET /backup-history` gives the same with more records (`backup-history-answer.mjs`).
+ */
+export function describeBackupHistory({
+  schedule,
+  history,
+  now = new Date(),
+  shown = HISTORY_SHOWN,
+}) {
   return {
     schedule,
     nextRunAt: nextBackupRun(schedule, now),
     historyTotal: history.length,
     history: history
-      .slice(-HISTORY_SHOWN)
+      .slice(-shown)
       .reverse()
       .map((record) => ({
         kind: record.kind ?? null,
@@ -27,6 +35,8 @@ export function describeBackupHistory({ schedule, history, now = new Date() }) {
         startedAt: record.startedAt ?? null,
         finishedAt: record.finishedAt ?? null,
         scheduled: Boolean(record.scheduled),
+        dueAt: record.dueAt ?? null,
+        bucketUsed: record.bucketUsed ?? null,
         backupId: record.backupId ?? null,
         source: record.source ?? null,
         code: record.code ?? null,

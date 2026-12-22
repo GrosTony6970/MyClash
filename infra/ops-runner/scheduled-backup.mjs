@@ -7,7 +7,7 @@ import { nextBackupRun, previousBackupRun, shouldRunScheduledBackup } from './ba
  * starts; when the next slot of the schedule in force arrives first, the night is recorded as a
  * failed backup.
  *
- * `start()` resolves `'running'` once the lock is TAKEN (not when the backup ends), `'busy'`, or
+ * `start(slot)` (its `slotAt` is when the night was due) resolves `'running'` once the lock is TAKEN (not when the backup ends), `'busy'`, or
  * `'failed'` (the lock could not be written: a run that failed, recorded with its own cause).
  * One attempt at a time: a tick that lands during an attempt does nothing.
  * The pending slot lives in memory, and `resume` finds it again at start from the history: a
@@ -24,13 +24,13 @@ export function createScheduledBackup({ start, recordMissed }) {
      * since it (no run, no failure, no missed night). Its window is still open by definition: the
      * next slot has not come. The next tick tries it, even when that tick is past the slot's minute
      * (a runner started at 03:00:45 first ticks at 03:01:15); a tick in the slot's own minute takes
-     * the same slot over, once. A slot older than the schedule's last change was never due under it.
+     * the same slot over, once. A slot older than the last change of its times was never due under it.
      */
     resume(schedule, history, now = new Date()) {
       const slot = previousBackupRun(schedule, now);
       if (slot === null) return;
       const slotAt = new Date(slot);
-      if (schedule.updatedAt && Date.parse(schedule.updatedAt) > slotAt.getTime()) return;
+      if (schedule.timingSince && Date.parse(schedule.timingSince) > slotAt.getTime()) return;
       const seen = history.some(
         (record) => record?.scheduled === true && Date.parse(record.startedAt) >= slotAt.getTime(),
       );
@@ -51,7 +51,7 @@ export function createScheduledBackup({ start, recordMissed }) {
       if (!pending) return 'idle';
       inFlight = true;
       try {
-        const result = await start();
+        const result = await start(pending);
         // 'busy' and 'deploy' wait: the night keeps its last refusal, the cause of a missed one.
         // 'failed' ran and failed for its own cause (its history line says it): no retry.
         if (result === 'busy' || result === 'deploy') pending.refusal = result;
@@ -88,6 +88,7 @@ export function missedBackupRecord(slot, now) {
     kind: 'backup',
     status: 'failed',
     startedAt: slot.slotAt.toISOString(),
+    dueAt: slot.slotAt.toISOString(),
     finishedAt: now.toISOString(),
     scheduled: true,
     // The screen words the code (en + fr); the sentence is for the log and an old screen.

@@ -31,7 +31,11 @@ export const DEFAULT_BACKUP_SCHEDULE = Object.freeze({
   retentionCountCloud: 60,
   timezoneLabel: 'UTC',
   updatedAt: null,
+  timingSince: null,
 });
+
+/** What says when a backup is due: a change of one of them moves `timingSince`. */
+const TIMING_FIELDS = ['enabled', 'frequency', 'hourUtc', 'minuteUtc', 'dayOfWeek', 'dayOfMonth'];
 
 export function parseBackupFilename(filename) {
   const base = path.basename(filename);
@@ -140,11 +144,17 @@ export async function readBackupSchedule(rootDir) {
   }
 }
 
+/**
+ * `timingSince` is ours, never the caller's: the save that last changed when a backup is due.
+ * `updatedAt` moves on every save, "keep the last N" included, and a night missed before such a save
+ * was still due.
+ */
 export async function writeBackupSchedule(rootDir, input) {
-  const schedule = normalizeBackupSchedule({
-    ...input,
-    updatedAt: new Date().toISOString(),
-  });
+  const previous = await readBackupSchedule(rootDir);
+  const updatedAt = new Date().toISOString();
+  const schedule = normalizeBackupSchedule({ ...input, updatedAt });
+  const moved = TIMING_FIELDS.some((field) => schedule[field] !== previous[field]);
+  schedule.timingSince = moved ? updatedAt : previous.timingSince;
   const filePath = backupSchedulePath(rootDir);
   await mkdir(path.dirname(filePath), { recursive: true });
   await writeFile(filePath, `${JSON.stringify(schedule, null, 2)}\n`, 'utf8');
@@ -212,7 +222,14 @@ export function normalizeBackupSchedule(input = {}) {
         ? input.timezoneLabel.trim()
         : 'UTC',
     updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : null,
+    timingSince: timingSinceOf(input),
   };
+}
+
+/** A file written before this field has none: its last save is the best it knows. */
+function timingSinceOf({ timingSince, updatedAt }) {
+  const known = timingSince === undefined ? updatedAt : timingSince;
+  return typeof known === 'string' ? known : null;
 }
 
 /**
@@ -458,12 +475,24 @@ export function backupHistoryPath(rootDir) {
 
 /** The ring of finished backups and restores, oldest first; `[]` when it is missing or torn. */
 export async function readBackupHistory(rootDir) {
+  return (await readBackupHistoryState(rootDir)).records;
+}
+
+/** The same, and whether it was read: `none` before the first run, `failed` for a torn file. */
+export async function readBackupHistoryState(rootDir) {
+  let text;
   try {
-    const parsed = JSON.parse(await readFile(backupHistoryPath(rootDir), 'utf8'));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+    text = await readFile(backupHistoryPath(rootDir), 'utf8');
+  } catch (error) {
+    return { historyRead: error.code === 'ENOENT' ? 'none' : 'failed', records: [] };
   }
+  try {
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) return { historyRead: 'ok', records: parsed };
+  } catch {
+    // A torn file: said below, as one that holds no list is.
+  }
+  return { historyRead: 'failed', records: [] };
 }
 
 function addArtifacts(map, location, artifacts) {

@@ -42,6 +42,7 @@ function start(deps, kind, createCommand, body = {}) {
     source: body.location,
     backupId: body.backupId,
     scheduled: Boolean(body.scheduled),
+    dueAt: body.dueAt ?? null,
     logTail: [],
   };
   // A scheduled try that meets the lock held is retried every tick: it is listed only once it

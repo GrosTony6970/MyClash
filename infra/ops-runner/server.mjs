@@ -16,10 +16,16 @@ import {
   parseAwsS3List,
   parseBackupFilename,
   readBackupHistory,
+  readBackupHistoryState,
   readBackupSchedule,
   readBucket,
   writeBackupSchedule,
 } from './backup-core.mjs';
+import {
+  BACKUP_HISTORY_LIMIT,
+  backupHistoryAnswer,
+  historyRecord,
+} from './backup-history-answer.mjs';
 import { createContainerActions, createDeployRunning } from './container-actions.mjs';
 import { readContainerDetail } from './container-detail.mjs';
 import { readContainerLog, readContainers } from './container-logs.mjs';
@@ -62,10 +68,6 @@ const UPLOAD_MAX_BYTES = (() => {
   console.warn(`BACKUP_UPLOAD_MAX_BYTES is not a byte count; using ${DEFAULT_UPLOAD_MAX_BYTES}.`);
   return DEFAULT_UPLOAD_MAX_BYTES;
 })();
-// Keep the outcome of the last N backup/restore runs so the dashboard can
-// report whether the most recent backup actually succeeded (the artifact
-// list alone can't tell success from a stale older set).
-const BACKUP_HISTORY_LIMIT = 50;
 /**
  * Artifact shapes a batched `aws s3 rm --recursive` is allowed to touch. Kept
  * in lockstep with BACKUP_FILENAME_PATTERN / expectedBackupArtifactFilenames:
@@ -112,7 +114,9 @@ const operationRunner = createOperationRunner({
   sanitize: sanitizeError,
 });
 const scheduledBackup = createScheduledBackup({
-  start: () => startOperation('backup', backupCommand, { scheduled: true }).started,
+  start: (slot) =>
+    startOperation('backup', backupCommand, { scheduled: true, dueAt: slot.slotAt.toISOString() })
+      .started,
   recordMissed: (slot, now) =>
     appendBackupHistory(missedBackupRecord(slot, now)).catch((error) =>
       console.warn(`[schedule] could not record a missed night: ${sanitizeError(error)}`),
@@ -198,6 +202,11 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/backups') {
       sendJson(res, 200, await backupsResponse());
+      return;
+    }
+    // What the ops dashboard judges each due backup from (backup-history-answer.mjs).
+    if (req.method === 'GET' && url.pathname === '/backup-history') {
+      sendJson(res, 200, await backupHistoryResponse());
       return;
     }
     if (req.method === 'GET' && url.pathname === '/schedule') {
@@ -354,6 +363,23 @@ async function backupsResponse() {
   };
 }
 
+async function backupHistoryResponse() {
+  const { backups: sets, cloudRead } = await backupsResponse();
+  const { historyRead, records: history } = await readBackupHistoryState(ROOT_DIR);
+  const running = [...operations.values()].find(
+    (op) => op.kind === 'backup' && op.status === 'running',
+  );
+  return backupHistoryAnswer({
+    schedule: backupSchedule,
+    history,
+    historyRead,
+    sets,
+    cloudConfigured: s3Configured(),
+    cloudRead,
+    running,
+  });
+}
+
 function scheduleResponse() {
   return {
     ...backupSchedule,
@@ -363,7 +389,7 @@ function scheduleResponse() {
 
 /**
  * Record the outcome of a finished operation to a small bounded ring on
- * disk, written atomically (temp + rename) so a concurrent /status read
+ * disk (the files alone can't tell a success from a stale older set), written atomically (temp + rename) so a concurrent /status read
  * never sees a torn file.
  *
  * Two writers can land together: an operation ending under the lock, and the scheduler
@@ -378,18 +404,7 @@ function appendBackupHistory(operation) {
 }
 
 async function writeBackupHistory(operation) {
-  const record = {
-    id: operation.id,
-    kind: operation.kind,
-    status: operation.status,
-    startedAt: operation.startedAt,
-    finishedAt: operation.finishedAt ?? new Date().toISOString(),
-    scheduled: Boolean(operation.scheduled),
-    backupId: operation.backupId ?? null,
-    source: operation.source ?? null,
-    error: operation.error ?? null,
-    code: operation.code ?? null,
-  };
+  const record = historyRecord(operation, { bucketUsed: s3Configured() });
   const history = await readBackupHistory(ROOT_DIR);
   history.push(record);
   const trimmed = history.slice(-BACKUP_HISTORY_LIMIT);
