@@ -129,7 +129,8 @@ function namesHeld(draft: AddressedDraft, held: ReadonlySet<unknown>): Set<strin
  * The write that closes a draft with an address of `held`, its entries replaced; null when it has none.
  * One of the same whole name as such an entry goes too when no address says who it is, an entry with none or
  * somebody skipped: the names' pass misses them when the account has no profile, or the list spells the name
- * another way. An entry with another address is somebody else.
+ * another way. This write leaves an entry with another address, and the others of the list; the look for
+ * the names that follows then takes a namesake among them too, for the list no longer holds an address.
  */
 function closedWithout(draft: AddressedDraft, held: ReadonlySet<unknown>, marker: string) {
   const emails = draft.people_emails ?? [];
