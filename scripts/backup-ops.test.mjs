@@ -48,9 +48,15 @@ test('delete-all wipes the cloud in ONE batched aws call, fenced to backup artif
     /if \(result\.code !== 0\) \{\s*\n\s*throw new Error\(trimAwsError/,
     'a failed batched delete must throw, not be swallowed',
   );
+  // The listing itself throws; only the reads turn that into `cloudRead: 'failed'` (readBucket).
   assert.match(
     server,
-    /listCloudArtifacts\(\{ throwOnFailure: true \}\)/,
+    /async function listCloudArtifacts\(\) \{[^}]*spawnCaptureWithRetry[\s\S]*?throw new Error\(reason\);/,
+    'a listing that failed must throw',
+  );
+  assert.match(
+    server,
+    /async function deleteAllCloudBackups\(\) \{\s*const artifacts = await listCloudArtifacts\(\);/,
     'a delete must not read an unreachable bucket as an empty one',
   );
 });

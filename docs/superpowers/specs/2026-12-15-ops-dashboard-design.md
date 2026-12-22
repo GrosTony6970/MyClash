@@ -1730,9 +1730,10 @@ the records without their error texts.
 
 - `backup.sh` deletes the partial file when the dump or the archive fails. From then on, a file in
   `backups/nightly` is a whole one. Its own commit.
-- `listCloudArtifacts` answers `{ read, artifacts }`, `read` one of `ok`, `failed`, `off` (no bucket
-  configured). `throwOnFailure` stays for the callers that delete. The infra gate pins two of these
-  calls by their text (`scripts/check-infra-review.mjs`): it follows.
+- `listCloudArtifacts` always throws when the bucket does not answer, so a caller that deletes never
+  reads it as empty. The reads go through `readBucket`: `cloudRead` is `ok`, `failed` or `off` (no
+  bucket configured), with the files. The infra gate pins these calls by their text
+  (`scripts/check-infra-review.mjs`).
 - `/status` and `/backups` gain `cloudRead`. In `/status`, `lastBackup.cloudAvailable` is `null` when
   `cloudRead` is `failed`.
 - `setOfRun(run, sets)` (`backup-core.mjs`): the server-made set whose timestamp falls between the
