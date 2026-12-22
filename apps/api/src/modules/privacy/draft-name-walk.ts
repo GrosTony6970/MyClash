@@ -8,6 +8,7 @@
  * with none must be named in `PEOPLE_WITH_NO_ID`, or an erased person's name stays in it.
  */
 import { removedProfileCode } from '@myclash/types/removed-profile';
+import { storedHemaRatingsId } from '../identity/hema-ratings-number';
 import { sameNameKey } from '../identity/same-name';
 import { isRecord } from '../organizer-ai-assistant/draft-report';
 
@@ -21,7 +22,7 @@ export interface ErasedPerson {
   ids: ReadonlySet<string>;
   /** Their whole names, as `sameNameKey` folds them. */
   names: ReadonlySet<string>;
-  /** Their HEMA Ratings ids: a person to add has one. */
+  /** Their HEMA Ratings ids, as a profile stores one (`storedHemaRatingsId`): a person to add has one. */
   hemaRatingsIds: ReadonlySet<unknown>;
   /** Ids a draft holds beside their name and nobody has any more (`idsBesideTheirName`). */
   goneIds: ReadonlySet<string>;
@@ -69,7 +70,10 @@ const holdsTheirId = (node: Action, { ids }: ErasedPerson): boolean =>
 /** Has it their whole name, or their HEMA Ratings id (a name typed wrong, and corrected since)? */
 function looksLikeThem(node: Action, { names, hemaRatingsIds }: ErasedPerson): boolean {
   const key = nameKeyIn(node);
-  return (key !== null && names.has(key)) || hemaRatingsIds.has(node['hemaRatingsId']);
+  // A draft holds the number as it was typed: "0990001" is 990001.
+  const typed = node['hemaRatingsId'];
+  const number = typeof typed === 'string' ? storedHemaRatingsId(typed) : null;
+  return (key !== null && names.has(key)) || (number !== null && hemaRatingsIds.has(number));
 }
 
 /**

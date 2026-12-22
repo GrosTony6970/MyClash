@@ -148,13 +148,18 @@ describe('the erased person in a draft, by the whole name where there is no id',
         kind: 'add_people',
         people: [
           { givenName: 'Paul', familyName: 'Martn', hemaRatingsId: '1234' },
+          // As a list may write it: a profile stores it with no zero in front.
+          { givenName: 'Paul', familyName: 'Martn', hemaRatingsId: ' 01234 ' },
           { givenName: 'Paul', familyName: 'Martn', hemaRatingsId: '12345' },
         ],
       },
     ]);
     const other = { givenName: 'Paul', familyName: 'Martn', hemaRatingsId: '12345' };
     expect(actions).toEqual([
-      { kind: 'add_people', people: [{ givenName: MARKER, familyName: '' }, other] },
+      {
+        kind: 'add_people',
+        people: [...Array(2).fill({ givenName: MARKER, familyName: '' }), other],
+      },
     ]);
   });
 
