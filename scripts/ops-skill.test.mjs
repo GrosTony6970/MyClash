@@ -72,6 +72,7 @@ describe('the round', () => {
         'host',
         'container-detail',
         'health-history',
+        'backup-history',
         'logs/api?errors=1&lines=200',
         'logs/worker?errors=1&lines=200',
       ],
@@ -165,7 +166,7 @@ describe('the round', () => {
       request,
       save: async (name) => saved.push(name),
     });
-    assert.equal(calls, 10); // Eight health reads, the live-Event read, one log.
+    assert.equal(calls, 11); // Nine health reads, the live-Event read, one log.
     assert.equal(result.end, 'done');
     assert.equal(result.lines[1], '500 error');
     assert.equal(saved.includes('runtime-health'), false);

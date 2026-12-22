@@ -3,6 +3,7 @@ import { DEFAULT_ALERT_SETTINGS } from '../admin/dto/runtime-health.dto';
 import { AdminSystemActionsService } from '../admin/system-actions.service';
 import { AgentLogsService } from './agent-logs.service';
 import { maskHealthHistory } from './mask';
+import { maskBackupHistory } from './mask-backup-history';
 import { OpsAgentController } from './ops-agent.controller';
 
 /** Slice 4's doubles: the live-Event read, the system actions, the backup's trigger. */
@@ -106,6 +107,10 @@ function readDoubles() {
     }),
   };
   const backups = {
+    getHistory: vi.fn().mockResolvedValue({
+      historyRead: 'ok',
+      history: [{ kind: 'backup', status: 'failed', error: 'marker-error' }],
+    }),
     getStatus: vi.fn().mockResolvedValue({
       generatedAt: 'g',
       cloudConfigured: false,
@@ -198,6 +203,14 @@ describe('OpsAgentController', () => {
     const renewed = await controller.renewCertificates('agent-user');
     expect(systemActions.renewCertificates).toHaveBeenCalledWith('agent-user');
     expect(renewed).toMatchObject({ service: 'traefik', action: 'renew-certs', scheduled: true });
+  });
+
+  it('the backup history goes out masked: no error text', async () => {
+    const { controller, backups } = build();
+    const answer = await controller.backupHistory();
+    expect(answer).toEqual(maskBackupHistory(await backups.getHistory()));
+    expect(answer.history[0]).toMatchObject({ kind: 'backup', status: 'failed' });
+    expect(JSON.stringify(answer)).not.toContain('marker-error');
   });
 
   it('health history reads the 7 days the table keeps, masked, with no recipient', async () => {

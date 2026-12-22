@@ -94,6 +94,14 @@ export class AdminBackupsService {
   }
 
   /**
+   * The facts the ops dashboard judges each due backup from, untyped: the agent door copies them
+   * field by field (`maskBackupHistory`). No console screen reads it.
+   */
+  async getHistory(): Promise<Record<string, unknown>> {
+    return this.ops.get<Record<string, unknown>>('/backup-history');
+  }
+
+  /**
    * A backup started by hand: the console's button and the ops agent's door. One audit row whose
    * actor is the caller; a held lock is the runner's 409 `ops_busy`, and writes none.
    */

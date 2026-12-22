@@ -158,8 +158,7 @@ describe('the History in the run', () => {
   });
 
   it('the round reads health-history after container-detail', () => {
-    assert.equal(HEALTH_READS.at(-1), 'health-history');
-    assert.equal(HEALTH_READS.at(-2), 'container-detail');
+    assert.equal(HEALTH_READS[HEALTH_READS.indexOf('container-detail') + 1], 'health-history');
   });
 
   it('SKILL.md names the read, and a failed one as a note', () => {
@@ -167,7 +166,7 @@ describe('the History in the run', () => {
     assert.ok(skill.includes("`health-history` (the monitor's readings of the last 7 days"));
     assert.ok(
       skill.includes(
-        'A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history` or a log read',
+        'A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history`, `backup-history` or a log read',
       ),
     );
   });
