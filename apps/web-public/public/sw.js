@@ -10,9 +10,10 @@ self.addEventListener('push', (event) => {
   }
 
   const title = payload.title || 'MyClash';
+  // No tag: each message is a notification of its own, so it stays in the tray and rings (finding
+  // F1, ruled). A tag per severity made a second alert silently replace the first.
   const options = {
     body: payload.body || 'You have a new MyClash notification.',
-    tag: payload.severity ? `myclash-${payload.severity}` : undefined,
     data: {
       url: payload.url || '/',
       severity: payload.severity || 'info',
