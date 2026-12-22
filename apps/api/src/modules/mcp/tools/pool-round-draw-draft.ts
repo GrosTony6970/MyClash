@@ -207,7 +207,7 @@ const DESCRIPTION =
   'Only a round not prepared takes `poolCount` or `targetSize`, and `lower` for the Lower Pools. ' +
   'A tie for the last places: it refuses and names them; ask the person who goes on, never ' +
   'choose, then call with `goesOn` or `goesOnLower` (`club` when two share a name). `again`: true ' +
-  'only to redraw a round. Refused once a bout of it has started, ended or been ' +
+  'only when the round is drawn and the person asked for it. Refused once a bout of it has started, ended or been ' +
   'forfeited. Tell who goes on, in order (`goOn`; `goOnLower`: the Lower level, one alone there ' +
   'has no Pool and no bout), any `club` (a shared name; null: none), the Pools (`size` in seats, ' +
   '`tier`), `how`, and the `note`. No `name`, or two entries alike: MyClash cannot show or tell ' +

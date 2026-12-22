@@ -112,6 +112,7 @@ describe('the pool round drafts over HTTP', () => {
       'ask the person who goes on, never choose',
       'one alone there has no Pool and no bout',
       'a Pool that stays may take that name',
+      'only when the round is drawn and the person asked for it',
       'seats changed by hand are lost',
       '`dutiesGone`: referee duties that go',
       'No `name`, or two entries alike: MyClash cannot show or tell them apart',
