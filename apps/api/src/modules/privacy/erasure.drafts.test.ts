@@ -2,7 +2,8 @@
  * Both erasures close the open people drafts that hold the person's address (slice S6, rulings 1053,
  * 1061.10), and take the entry at its place out (ruling 1067). The story: Marie gave Claude a list with
  * Léa's address, and has not answered. Léa is not at the Event yet, so nothing but the address finds the
- * draft. Léa erases their account. The receipt says how many drafts, and holds no address.
+ * draft. Léa erases their account. The receipt says how many drafts, and holds no address. That draft then
+ * leads to its Event: what else names Léa there loses the name too.
  */
 import { describe, expect, it } from 'vitest';
 import { failCall } from '../../common/testing/failing-call';
@@ -49,6 +50,15 @@ const waiting = (id: string, ...addresses: string[]): SupabaseRow => ({
   people_emails: ['tom@example.test', ...addresses],
   proposed_actions_json: [{ kind: 'add_people', people: [TOM, ...addresses.map(() => HERS)] }],
 });
+/** A draft of an Event that no address of Léa's leads to: a namesake's, for all MyClash knows. */
+const atAnother = (draft: SupabaseRow): SupabaseRow => ({ ...draft, event_id: 'e-9' });
+/** An answered or superseded draft: it holds no address, and only its Event leads to it. */
+const answered = (id: string, actions: unknown): SupabaseRow => ({
+  ...waiting(id),
+  status: 'rejected',
+  people_emails: null,
+  proposed_actions_json: actions,
+});
 
 type Extra = {
   account?: AccountAnswer;
@@ -61,7 +71,14 @@ function world(drafts: SupabaseRow[], { account, claimed = [], after }: Extra = 
   const erasure = liveErasure(
     {
       global_persons: [
-        { id: GP_LEA, claimed_by_user_id: LEA, merged_into_id: null, email: 'lea@example.test' },
+        {
+          id: GP_LEA,
+          claimed_by_user_id: LEA,
+          merged_into_id: null,
+          email: 'lea@example.test',
+          given_name: 'Léa',
+          family_name: 'Roux-Test',
+        },
         {
           id: 'gp-duplicate',
           claimed_by_user_id: null,
@@ -101,18 +118,18 @@ const DOORS = [
 
 describe.each(DOORS)('%s', (_, erase) => {
   it('closes the drafts of the addresses it clears, a merged profile’s too, and takes the entry out', async () => {
-    const drafts = [
+    const other = atAnother(waiting('nobody of hers', 'ana@example.test'));
+    const w = world([
       waiting('hers', 'lea@example.test'),
       waiting('old', 'lea.old@example.test'),
-      waiting('nobody of hers', 'ana@example.test'),
-    ];
-    const w = world(drafts);
+      { ...other },
+    ]);
     const counts = await erase(w);
 
     expect(w.db.writes[0]).toMatchObject({ table: DRAFTS, row: { people_emails: null } });
     expect(w.find('hers')).toMatchObject(closed());
     expect(w.find('old')).toMatchObject(closed());
-    expect(w.find('nobody of hers')).toEqual(waiting('nobody of hers', 'ana@example.test'));
+    expect(w.find('nobody of hers')).toEqual(other);
     expect(counts).toMatchObject({ [DRAFTS]: 2, [`${DRAFTS}.names`]: 2 });
     expect(JSON.stringify(counts)).not.toContain('@');
     expect(Object.values(counts).every((count) => typeof count === 'number')).toBe(true);
@@ -123,6 +140,40 @@ describe.each(DOORS)('%s', (_, erase) => {
     const w = world([waiting('twice', 'lea@example.test', 'lea.old@example.test')]);
     expect(await erase(w)).toMatchObject({ [DRAFTS]: 1 });
     expect(w.find('twice')).toMatchObject(closed(2));
+  });
+
+  // Marie wrote them twice, the second time in full: that row was skipped, with no address of its own.
+  it('takes them out of the skipped of the list too, by the name of their profile', async () => {
+    const list = (person: unknown, name: string) => [
+      {
+        kind: 'add_people',
+        people: [TOM, person],
+        skipped: [{ name, reason: 'repeated_in_list' }],
+      },
+    ];
+    const typed = { givenName: 'L.', familyName: 'Roux' };
+    const w = world([
+      {
+        ...waiting('d', 'lea@example.test'),
+        proposed_actions_json: list(typed, 'Léa Roux-Test'),
+      },
+    ]);
+    expect(await erase(w)).toMatchObject({ [DRAFTS]: 1, [`${DRAFTS}.names`]: 1 });
+    expect(w.find('d')['proposed_actions_json']).toEqual(list(GONE, GONE.givenName));
+  });
+
+  // Marie gave the list again: the first draft was superseded, its addresses wiped and its names kept.
+  it('takes them out of the draft the waiting one superseded, and of no other Event', async () => {
+    const list = [{ kind: 'add_people', people: [TOM, HERS] }];
+    const w = world([
+      answered('first', list),
+      waiting('second', 'lea@example.test'),
+      atAnother(answered('other', list)),
+    ]);
+    expect(await erase(w)).toMatchObject({ [DRAFTS]: 1, [`${DRAFTS}.names`]: 2 });
+    expect(w.find('first')['proposed_actions_json']).toEqual(closed().proposed_actions_json);
+    expect(w.find('second')).toMatchObject(closed());
+    expect(w.find('other')['proposed_actions_json']).toEqual(list);
   });
 
   it('closes a draft saved while it ran', async () => {
@@ -136,8 +187,9 @@ describe.each(DOORS)('%s', (_, erase) => {
     expect(w.find('late')).toMatchObject(closed());
   });
 
-  // Marie says yes while Léa is erased: the Apply wins whole, and its claim wipes the addresses.
-  it('leaves a draft applied between its read and its write as the Apply left it', async () => {
+  // Marie says yes while Léa is erased: the Apply wins, and its claim wipes the addresses. The read led to
+  // the Event before the write was lost.
+  it('a draft applied between its read and its write stays applied, and loses the name', async () => {
     const applied = {
       status: 'applied',
       applied_at: '2026-12-01T10:00:09+00:00',
@@ -149,8 +201,13 @@ describe.each(DOORS)('%s', (_, erase) => {
         if (table === DRAFTS && op === 'read' && nth === 1) Object.assign(w.find('d'), applied);
       },
     });
-    expect(await erase(w)).toMatchObject({ [DRAFTS]: 0 });
-    expect(w.find('d')).toEqual({ ...waiting('d', 'lea@example.test'), ...applied });
+    expect(await erase(w)).toMatchObject({ [DRAFTS]: 0, [`${DRAFTS}.names`]: 1 });
+    expect(w.find('d')).toEqual({
+      ...waiting('d', 'lea@example.test'),
+      ...applied,
+      updated_at: '2026-12-01T10:00:09.001Z',
+      proposed_actions_json: closed().proposed_actions_json,
+    });
   });
 
   it('a close that fails stops it with nothing written, so a retry finds the addresses', async () => {
@@ -198,10 +255,12 @@ describe('an account deletion alone', () => {
 
   it('an address the account never confirmed closes none: only those its deletion clears do', async () => {
     const unproven = { email: 'typed@example.test', email_confirmed_at: null };
-    const drafts = [waiting('typed', 'typed@example.test'), waiting('hers', 'lea@example.test')];
-    const w = world(drafts, { account: { ...VERIFIED, data: unproven } });
+    const typed = atAnother(waiting('typed', 'typed@example.test'));
+    const w = world([{ ...typed }, waiting('hers', 'lea@example.test')], {
+      account: { ...VERIFIED, data: unproven },
+    });
     await w.service.redactSubject(LEA);
-    expect(w.find('typed')).toEqual(waiting('typed', 'typed@example.test'));
+    expect(w.find('typed')).toEqual(typed);
     expect(w.find('hers')).toMatchObject(closed());
   });
 });

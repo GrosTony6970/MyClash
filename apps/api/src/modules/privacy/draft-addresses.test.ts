@@ -43,9 +43,13 @@ const OPEN = [
   { method: 'is', args: ['applied_at', null] },
 ];
 const MARKER = 'Removed profile 1a2b3c4d';
-const erased = () => ({ marker: MARKER, renamed: new Set<string>() });
+const erased = () => ({
+  marker: MARKER,
+  renamed: new Set<string>(),
+  eventIds: new Set<string>(),
+});
 const THEN = '2026-12-20T09:00:00.5+00:00';
-const COLUMNS = 'id, updated_at, people_emails, proposed_actions_json';
+const COLUMNS = 'id, event_id, updated_at, people_emails, proposed_actions_json';
 
 /** A list Marie gave Claude: Paul, Nils with no address, and somebody at the third place. */
 const list = (id: string, third: string, entry: SupabaseRow) => ({

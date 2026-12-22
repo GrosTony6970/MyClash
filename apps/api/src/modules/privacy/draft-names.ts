@@ -6,7 +6,8 @@
  * draft is its `closedDraft`, and the write on a draft as it was read its `writeDraftAsRead`, one owner each.
  *
  * Which drafts: every draft of the Events where they have a Person, or are on the referee list or have a
- * role (a referee may have no Person there). Who is them in it: `draft-name-walk.ts`.
+ * role (a referee may have no Person there), or where an open draft held their address
+ * (`closeDraftsHolding` adds those). Who is them in it: `draft-name-walk.ts`.
  *
  * An erasure asks twice, as for the addresses: before it clears what finds them, and once more when its
  * passes are done, for a draft saved meanwhile. The races: an answer to a draft, or another person's
@@ -45,7 +46,6 @@ export interface NamedInDrafts extends ErasedPerson, DraftErasure {
   names: Set<string>;
   hemaRatingsIds: Set<unknown>;
   goneIds: Set<string>;
-  eventIds: Set<string>;
 }
 
 /** Nothing known yet but what replaces the name: made from the profile, or the account that has none. */

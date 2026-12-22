@@ -44,6 +44,8 @@ export interface DraftErasure {
   marker: string;
   /** The drafts that lost the name: one that is written twice is one draft in the receipt. */
   renamed: Set<string>;
+  /** The Events whose drafts may name the person: the names are looked for in each. */
+  eventIds: Set<string>;
 }
 
 /** Drafts whose addresses hold this one: jsonb, so the value is JSON text, not a Postgres array. */
@@ -100,11 +102,12 @@ export async function writeDraftAsRead<
 
 interface AddressedDraft {
   id: string;
+  event_id: string;
   updated_at: string;
   people_emails: PeopleEmails | null;
   proposed_actions_json: Action[];
 }
-const ADDRESSED = 'id, updated_at, people_emails, proposed_actions_json';
+const ADDRESSED = 'id, event_id, updated_at, people_emails, proposed_actions_json';
 
 /** The write that closes a draft with an address of `held`, its entries replaced; null when it has none. */
 function closedWithout(draft: AddressedDraft, held: ReadonlySet<unknown>, marker: string) {
@@ -123,6 +126,10 @@ function closedWithout(draft: AddressedDraft, held: ReadonlySet<unknown>, marker
  * Closes every open draft that holds one of the addresses, and puts the marker in place of the person's name
  * there. The receipt's counts. A draft that holds an address is open: the database refuses any other
  * (0334). An organiser has one at an Event, so an address is in a few.
+ *
+ * The Event of each is added to `who` before the write, whatever the write finds: the person may be nowhere
+ * else there. The names' pass, which every caller runs after this one, then takes them out of what no address
+ * leads to: the skipped of the same list, the list this one superseded, a draft an Apply won.
  */
 export async function closeDraftsHolding(
   db: Db,
@@ -140,6 +147,7 @@ export async function closeDraftsHolding(
       .contains(...holding(address));
     if (error) throw databaseFailed(`the read of ${DRAFTS}`, error);
     for (const draft of (data ?? []) as unknown as AddressedDraft[]) {
+      who.eventIds.add(draft.event_id);
       const closing = (read: AddressedDraft) => closedWithout(read, held, who.marker);
       if (!(await writeDraftAsRead(db, draft, ADDRESSED, closing))) continue;
       closed += 1;
