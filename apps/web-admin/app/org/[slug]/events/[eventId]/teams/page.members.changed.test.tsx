@@ -2,7 +2,7 @@ import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiRequest } from '@myclash/api-client';
 import type * as ApiClient from '@myclash/api-client';
-import { type } from '../archived-page.fixtures';
+import { EVENT_ID, type } from '../archived-page.fixtures';
 import {
   LYON,
   READS,
@@ -57,6 +57,8 @@ const PAUL = member('p-paul', 'Paul Roux', null);
 const LOADED = { ...LYON, members: [ANNA, BEN] };
 const ANNS = { ...LYON, name: 'Lyon Lions', size: 4, members: [ANNA, BEN, PAUL] };
 const CHANGED = refused(409, 'CONFLICT', { reason: 'team_changed', params: {} });
+/** What a member search reads when it opens. */
+const PERSONS = `/api/v1/events/${EVENT_ID}/persons`;
 /** A roster as the members write's `expected`. */
 const asExpected = (team: typeof LOADED | typeof ANNS) => ({
   size: team.size,
@@ -77,7 +79,7 @@ async function openLyon(
   locale?: 'fr',
 ) {
   const next = () => (answers.length > 1 ? answers.shift()! : answers[0]!);
-  await open({ ...READS, [TEAMS]: [LOADED] }, next, locale);
+  await open({ ...READS, [TEAMS]: [LOADED], [PERSONS]: [] }, next, locale);
   await press(locale ? 'Modifier' : 'Edit');
   const read = vi.mocked(apiRequest).getMockImplementation()!;
   vi.mocked(apiRequest).mockImplementation(async (base, path, init) =>
@@ -136,6 +138,25 @@ describe('a team another organiser changed while the dialog was open', () => {
       '7',
       '4',
     ]);
+  });
+
+  // Marc looks for somebody for seat 3, leaves the search open, and saves another change. Meanwhile
+  // Ann put Paul there: a pick in that search would name two people on one seat.
+  it.each([
+    ['a seat', 'Add', 2],
+    ['the Reserves', 'Add a reserve', null],
+  ])('a search left open on %s is closed', async (_, button, row) => {
+    const paulOnThree = { ...LOADED, members: [ANNA, BEN, { ...PAUL, position: 3 }] };
+    await openLyon([CHANGED], { ok: true, data: [paulOnThree] } as Answer);
+    const seats = () => field('team-seats').querySelectorAll(':scope > li');
+    await press(button, row === null ? dialog()! : seats()[row]!);
+    expect(field('team-person-picker')).not.toBeNull();
+    await captain('p-anna');
+    // An edit leaves it open: only the new team closes it.
+    expect(field('team-person-picker')).not.toBeNull();
+    await save();
+    expect(seats()[2]!.textContent).toContain('Paul Roux');
+    expect(field('team-person-picker')).toBeNull();
   });
 
   it('says it in French', async () => {

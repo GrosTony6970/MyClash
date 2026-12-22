@@ -54,23 +54,25 @@ function useEventPeople(eventId: string) {
  * The picker, open on one place at a time: a seat by its number, or the Reserves (null). A pick
  * names the Person there and closes it. Closed, it gives the focus back to the button that opened
  * it (`from`): a seat's button stays the same element, Add then Remove, so the focus lands on it.
+ * It is open for the team it was opened on (`target.loaded`): once a refused save replaces that team,
+ * the place may be somebody's, and a pick there would name two people on one seat.
  */
 function useMemberPicker({ loaded, teams, form, onChange }: TeamMembersProps) {
   const { eventId } = useParams<{ eventId: string }>();
   const people = useEventPeople(eventId);
-  const [target, setTarget] = useState<{ position: number | null } | null>(null);
+  const [target, setTarget] = useState<{ position: number | null; loaded: Team } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const open = (position: number | null, from: HTMLElement) => {
     opener.current = from;
     people.load();
-    setTarget({ position });
+    setTarget({ position, loaded });
   };
   const close = () => {
     setTarget(null);
     opener.current?.focus();
   };
   const pickerAt = (position: number | null) =>
-    target?.position === position ? (
+    target?.loaded === loaded && target.position === position ? (
       <PersonPicker
         people={people.people}
         error={people.error}
