@@ -6622,25 +6622,27 @@ Five details that matter:
   finds none. A draft missed that way, or saved later, waits for its answer, or for the daily
   clean-up. The whole draft is closed (ruling 1061.10). The addresses are stored by place, so the entry
   at the place of the person's address is taken for them: its name, club and HEMA Ratings id go in the
-  same write (ruling 1067), even at an Event they were never added to. So does the name of anyone skipped
-  in that list who has the same whole name. When a parent gave one address for two people, the entry at
-  that place is the first of them, for the second was skipped: so its name is looked for in no other
-  draft. The others of the list stay. The draft leads to its Event, where the names below are then looked
-  for: in the skipped, in the list this one superseded, in a draft an Apply won meanwhile. The
-  write is on the draft as it was read (`writeDraftAsRead`), else the draft is read again: an Apply at
+  same write (ruling 1067), even at an Event they were never added to. So does whoever has the same whole
+  name in that list and no address there: an entry with none, or somebody skipped. An entry with another
+  address stays, and so do the others of the list. When a parent gave one address for two people, the entry
+  at that place is the first of them, for the second was skipped: so its name is looked for in no other
+  draft, unless neither the roster nor a profile gives a name. It is then all there is, and is looked for
+  in the other drafts of that Event, and of no other. The draft leads to its Event, where the names below
+  are then looked for: in the skipped, in the list this one superseded, in a draft an Apply won meanwhile.
+  The write is on the draft as it was read (`writeDraftAsRead`), else the draft is read again: an Apply at
   the same time wins or loses whole. The receipt counts the drafts and holds no address. The daily sweep
-  (`RetentionService.runSweep`, 05:00 UTC) closes the same way every `people_add` draft created more
-  than a day ago and still open. It does so before it reads the retention settings, so the switch
-  cannot stop it, and a failure is reported and does not stop the sweep. The draft keeps one neutral
-  code for both causes (§26.4), so the words never say why. Marie can still guess: a draft of one
-  person, closed before the day is over, was closed because this person left.
-- **A name in the drafts** (ruling 1067; `privacy/draft-names.ts`, who is who in `draft-name-walk.ts`). Both
-  erasures replace the person's name in the stored actions of every draft, open or closed, of the Events
-  where they have a Person, are on the referee list or have a referee role, or where an open draft holds
-  their address, by "Removed profile 1a2b3c4d" (`pseudonymFor`), and take out the club and the HEMA
-  Ratings id beside it. The results keep the name
-  after a deletion (ruling 106); the drafts do not. An `assign_referee` action holds no name: its words
-  read the referee list, and say the marker for a deleted account (`readReferees`).
+  (`RetentionService.runSweep`, 05:00 UTC) closes the same way every `people_add` draft created more than a
+  day ago and still open. It does so before it reads the retention settings, so the switch cannot stop it,
+  and a failure is reported and does not stop the sweep. The draft keeps one neutral code for both causes
+  (§26.4), so the words never say why. Marie can still guess: a draft of one person, closed before the day
+  is over, was closed because this person left.
+- **A name in the drafts** (ruling 1067; `privacy/draft-names.ts`, who is who in `draft-name-walk.ts`).
+  Both erasures replace the person's name in the stored actions of every draft, open or closed, of the
+  Events where they have a Person, are on the referee list or have a referee role, or where an open draft
+  holds their address, by "Removed profile 1a2b3c4d" (`pseudonymFor`), and take out the club and the HEMA
+  Ratings id beside it. The results keep the name after a deletion (ruling 106); the drafts do not. An
+  `assign_referee` action holds no name: its words read the referee list, and say the marker for a deleted
+  account (`readReferees`).
   - **Who is them.** Any id a draft keeps, wherever it stands: the Person (`personId` of a Registration
     draft), the profile (`personId` of a referee draft, `userId`), the Registration (`registrationId`,
     `entrantId`). With no id, a name is a person's only in the lists that hold people
@@ -6652,30 +6654,38 @@ Five details that matter:
     name; one with none goes too (accepted). The names are those of the roster and of the profile, and
     those a draft gives beside an id of theirs ("Paul Martn", corrected since) when they share a word with
     one of the first (`common/fold.ts`): an organiser can type a new person over the row of somebody who
-    cancelled, and the row keeps its id, so another name there is somebody else's. **A new kind of action
+    cancelled, and the row keeps its id, so another name there may be somebody else's. When the roster and
+    the profile give no name (an anonymisation tried again), any name beside an id of theirs counts, even
+    that of whoever had the row before: a name left behind is the worse harm. **A new kind of action
     holds `personId` beside each person's name.**
   - **How.** An open draft about them is closed in the same write (`closedDraft`). Each write is on the
     draft as it was read (`updated_at`), else the draft is read again; a closed draft's date moves by one
-    millisecond. It runs before what finds the person is cleared, and once more after the passes, as for
-    the addresses. Every draft is read before the first write, and those that teach a name are written
-    last, so a try that fails half-way leaves the name where the next one learns it. The receipt counts
-    `organizer_ai_assistant_drafts` (closed) and `organizer_ai_assistant_drafts.names` (a name replaced), a
-    draft once in each.
-    The page says the marker in the reader's language.
+    millisecond. It runs straight after the drafts that hold an address are closed, before what finds
+    the person is cleared, and once more after the passes, as for the addresses. Every draft is read before
+    the first write, and those that teach a name are written last, so a try that fails half-way leaves the
+    name where the next one learns it. The receipt counts `organizer_ai_assistant_drafts` (closed) and
+    `organizer_ai_assistant_drafts.names` (a name replaced), a draft once in each. The page says the marker
+    in the reader's language wherever a draft names a person (`personName`); the name of a Club, a team or
+    a piste stands as it was typed.
   - **What it does not reach.** The free text of a draft (`prompt`, `summary`, the warnings of
     `validation_state`) and the in-app chat's messages: an organiser or an AI wrote them. A draft of an
     Event where every link to the person (the Person, the referee list, the referee roles) was deleted
     before, or to which they were never added, once no open draft there holds their address: nothing leads
-    there. An erasure that fails after it closed the draft with their address, and before the names go,
-    loses such an Event for the next try. A name spelled in a way the roster and the profile do not know, or
-    the name of an account with no profile, in the other drafts of an Event only the address led to. A
+    there. An erasure that fails between the close of the draft with their address and the end of the
+    look for the names right after it loses such an Event for the next try. A spelling that neither the
+    roster, nor the profile, nor a draft beside an id of theirs gives, in any Event. A
     former name that shares no word with the ones they have now, where the draft holds no id. A draft saved
     after the erasure: it stores the name again if the roster
     still has it, as it does after a deletion. When an anonymisation fails half-way and is run again, the
-    roster and the profile say only the marker, so a draft saved between the two that holds no id can keep
-    the name. A deletion that is run again still knows the name, but no longer a spelling the drafts
-    taught, a HEMA Ratings id it cleared, or a linked row whose address it cleared. The HEMA Ratings id of
-    a row that lands after a deletion's last pass is not known either: only its name and its id are.
+    roster and the profile say only the marker, so a draft saved between the two that holds no id keeps the
+    name, unless another draft gives it beside an id of theirs. A deletion that is run again still knows
+    the name, but no longer a spelling the drafts taught, a HEMA Ratings id it cleared, or a linked row
+    whose address it cleared. The HEMA Ratings id of a row that lands after a deletion's last pass is not
+    known either: only its name and its id are.
+  - **Whom it can take too.** Somebody else can leave the old lists when a row changed hands. A name beside
+    the id is learned when the two share a family name, or a particle ("de", "van"). A row typed over keeps
+    the HEMA Ratings id of whoever had it before, and their entries go by it. And when "Paul Martin" is
+    typed over a row that Anna's account claims, the deletion of that account takes Paul's name for Anna's.
 - **A people draft in "Download my data"**. A person whose confirmed address an open draft holds gets
   their own entry in `events.csv` (name, club, HEMA Ratings id, address, Event, date), and nobody else
   of the list. The organiser who wrote a draft of the three people types gets its type, its dates and
