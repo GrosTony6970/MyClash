@@ -11,7 +11,7 @@ import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
 import { storedKind } from '../events/tournament-kind';
 import { acceptanceRowsOf } from './composition/accept';
 import { compositionFor, judgementsOf } from './composition/composition-read';
-import { assertCreateSizeFits } from './composition/create-check';
+import { createSizeBreaks } from './composition/create-check';
 import {
   judgeMembers,
   type AcceptanceSent,
@@ -75,7 +75,7 @@ async function listTournamentOf(db: SupabaseClient, id: string): Promise<ListTou
   return tournament;
 }
 
-/** A new team's size: its own or the Tournament's, one its `size` rule takes. */
+/** A new team's size: its own or the Tournament's. */
 function sizeOfNew(sent: { name: string; size?: number }, tournament: ListTournament): number {
   const size = sent.size ?? tournament.team_default_size;
   if (size == null) {
@@ -84,11 +84,6 @@ function sizeOfNew(sent: { name: string; size?: number }, tournament: ListTourna
       message: 'This Tournament has no default team size: give the team a size.',
       params: { team: sent.name },
     });
-  }
-  try {
-    assertCreateSizeFits(tournament.team_rules, size);
-  } catch (error) {
-    throw coded(error, sent.name);
   }
   return size;
 }
@@ -159,7 +154,10 @@ const withoutContactPeople = (composition: TeamComposition | null) =>
     findings: composition.findings.map((found) => ({ ...found, ...shownFindingOf(found) })),
   };
 
-/** Every team of the list, judged. The teams that break a rule nobody accepts are refused together. */
+/**
+ * Every team of the list, judged. The teams that break a rule nobody accepts are refused together, each
+ * with its findings: a new team with nobody on it is judged for its size alone, as a create.
+ */
 async function judged(
   deps: MembersCheckDeps,
   tournament: ListTournament,
@@ -172,6 +170,8 @@ async function judged(
     const { sent, stored, name, called, size } = team;
     const base = { teamId: sent.teamId, name, called, size };
     if (!sent.roster) {
+      const findings = stored ? [] : createSizeBreaks(tournament.team_rules, size);
+      if (findings.length > 0) breaking.push({ team: called, findings });
       const accepts = await acceptedAlone(deps.db, team, userId);
       checked.push({ ...base, composition: null, ratingsNotRead: false, ratings: [], accepts });
       continue;

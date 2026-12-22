@@ -203,11 +203,27 @@ describe('each refusal of a list', () => {
     expect(gone!.kept).not.toContain(NANTES);
   });
 
-  it('a new team whose size a `size` rule refuses: no acceptance is offered', async () => {
-    const world = { ...WORLD, tournament: { team_rules: [{ kind: 'size', min: 4, max: 5 }] } };
-    const refusal = await checking(world, [made('Tours')]);
-    expect(refusal).toMatchObject({ code: 'team_composition', params: { team: 'Tours' } });
-    expect(refusal!['findings']).toMatchObject([{ kind: 'size', acceptable: false }]);
+  it('new teams whose size a `size` rule refuses, beside a team that breaks another: one list', async () => {
+    const world = {
+      teams: [...WORLD.teams, { id: NANTES, size: 2, seats: [] }],
+      tournament: { team_rules: [{ kind: 'size', min: 3, max: 5 }, FROM_ONE_CLUB] },
+    };
+    const refusal = await checking(world, [
+      made('Tours', { size: 2 }),
+      made('Nice', { size: 2, roster: people(['david']) }),
+      made('Metz', { roster: people(['hugo', 'ines', 'eva']) }),
+      made('Brest'),
+      // A stored team of that size, given a seed: its size is not asked.
+      { teamId: NANTES, seed: 1 },
+    ]);
+    expect(refusal).toMatchObject({ code: 'team_composition', status: 409 });
+    const size = { kind: 'size', status: 'breaks', acceptable: false };
+    expect(refusal!['teams']).toMatchObject([
+      { team: 'Tours', findings: [size] },
+      { team: 'Nice', findings: [size, { kind: 'club_same' }] },
+      { team: 'Metz', findings: [{ kind: 'club_same' }] },
+    ]);
+    expect(refusal).not.toHaveProperty('findings');
   });
 });
 
