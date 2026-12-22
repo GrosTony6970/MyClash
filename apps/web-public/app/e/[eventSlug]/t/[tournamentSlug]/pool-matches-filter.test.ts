@@ -34,6 +34,11 @@ describe('matchesQuery', () => {
     expect(matchesQuery(accented, 'remi')).toBe(true);
   });
 
+  it('finds Łukasz typed as "lukasz" (the shared search fold)', () => {
+    const polish: FilterableMatch = { ...row, blueFighterName: 'Łukasz Nowak' };
+    expect(matchesQuery(polish, 'lukasz')).toBe(true);
+  });
+
   it('returns false when nothing matches', () => {
     expect(matchesQuery(row, 'zzz')).toBe(false);
   });

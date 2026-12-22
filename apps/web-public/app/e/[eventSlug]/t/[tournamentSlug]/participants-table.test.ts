@@ -56,4 +56,9 @@ describe('filterParticipants', () => {
     const r = row({ displayName: 'Dan', clubAbbrev: 'REGHT' });
     expect(ids(filterParticipants([r], 'reght'))).toEqual(['Dan']);
   });
+
+  it('finds Søren typed as "soren" (the shared search fold)', () => {
+    const r = row({ displayName: 'Søren Kjær' });
+    expect(ids(filterParticipants([r], 'soren'))).toEqual(['Søren Kjær']);
+  });
 });

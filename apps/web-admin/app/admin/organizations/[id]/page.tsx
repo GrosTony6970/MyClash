@@ -11,6 +11,7 @@ import {
   useToast,
   StatusBadge,
   statusLabel,
+  normalizeForSearch,
 } from '@myclash/ui';
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
@@ -90,13 +91,7 @@ const ASSIGNABLE_ROLES = [
   'read_only',
 ];
 
-function normalizeSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
+const normalizeSearch = (value: string) => normalizeForSearch(value).trim();
 
 function memberMatchesSearch(member: Member, search: string): boolean {
   const normalizedSearch = normalizeSearch(search);

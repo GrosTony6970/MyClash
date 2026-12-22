@@ -1,10 +1,11 @@
 /**
  * Normalized substring search for the public Pool Matches list. Matches
  * a query against the round code, both fighter names, both club labels,
- * status, and lice name. Trim + lowercase + accent-fold so "remi"
- * matches "Rémi". Empty queries keep every row. Dependency-free + pure
- * so it can be unit-tested; mirrors `filter-participants.ts`.
+ * status, and lice name. Trimmed and folded with the web apps' one search
+ * fold, so "remi" matches "Rémi" and "soren" matches "Søren". Empty queries
+ * keep every row. Pure; mirrors `filter-participants.ts`.
  */
+import { normalizeForSearch as normalize } from '@myclash/ui';
 
 export interface FilterableMatch {
   roundCode: string;
@@ -14,10 +15,6 @@ export interface FilterableMatch {
   blueClubAbbrev: string | null;
   status: string;
   liceName: string | null;
-}
-
-function normalize(value: string): string {
-  return value.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase();
 }
 
 export function matchesQuery(m: FilterableMatch, rawQuery: string): boolean {

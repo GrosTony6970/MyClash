@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { LeagueRankingDimensions as RankingDimensions } from '@myclash/types';
 import { FALLBACK_FFAMHE_2026 } from '@myclash/rules/results';
-import { fuzzyMatch } from '../../league-utils';
+import { fuzzyMatch } from '@myclash/ui';
 import { LeagueRequestsPanel } from '../../../../../src/components/league/LeagueRequestsPanel';
 import { LeagueFreshnessBadge } from './LeagueFreshnessBadge';
 import { RecomputePreflight } from './RecomputePreflight';

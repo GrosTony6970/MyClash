@@ -17,17 +17,26 @@ const SPELLED_OUT: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Lowercase `text` with œ æ ø ł ß spelled out (oe ae o l ss): the letters an accent strip leaves as
+ * they are. The one table of them, for slugs and for the web apps' search fold.
+ */
+export function spellOutLetters(text: string): string {
+  // The class holds exactly the table's keys, so every match has its spelling.
+  return text.replace(/[œæøłß]/g, (letter) => SPELLED_OUT[letter]!);
+}
+
+/**
  * `text` in slug characters, as it is typed: lowercase, accents dropped ("é" is "e"), œ æ ø ł ß
  * spelled out, and every run of other characters one hyphen. Both ends are left as they are: a
  * form that filters a slug box as it is typed keeps "sabre-", which is "sabre-open" half typed.
  */
 export function slugCharacters(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[œæøłß]/g, (letter) => SPELLED_OUT[letter] ?? letter)
-    .replace(/[^a-z0-9]+/g, '-');
+  return spellOutLetters(
+    text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, ''),
+  ).replace(/[^a-z0-9]+/g, '-');
 }
 
 /** `slug` without a hyphen at either end. */

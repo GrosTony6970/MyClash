@@ -1,8 +1,9 @@
 /**
- * Pure sort + filter for the public Participants table. Dependency-free so it
- * unit-tests cleanly; mirrors the `filter-participants.ts` / natural-compare
- * patterns elsewhere in web-public.
+ * Pure sort + filter for the public Participants table; mirrors the
+ * `filter-participants.ts` / natural-compare patterns elsewhere in web-public.
+ * The search folds names with the web apps' one search fold.
  */
+import { normalizeForSearch as normalize } from '@myclash/ui';
 
 export type SortKey = 'name' | 'club' | 'rating';
 export type SortDir = 'asc' | 'desc';
@@ -11,10 +12,6 @@ interface NameClub {
   displayName: string;
   clubName: string | null;
   clubAbbrev: string | null;
-}
-
-function normalize(value: string): string {
-  return value.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase();
 }
 
 /**
