@@ -5,26 +5,30 @@ import type { BracketSlotData } from './types';
  * Per-slot vertical-position computation for the bracket layout.
  *
  * The classic bracket alignment puts every child slot at the
- * **vertical midpoint of its two parent slots** so the operator's
- * eye can trace the path from the first-round cards up through the
- * final. `flex justify-around` only produces that effect when the
- * first-round count is a power of 2; the moment a play-in round or
- * a bye-padded first main round shows up (e.g. 14-fighter →
- * 7 play-ins → 4 QF, or 18-fighter → 2 play-ins → 8 R1), uniform
- * distribution breaks.
+ * **vertical midpoint of its parent slots** so the operator's eye can
+ * trace the path from the first cards up through the final.
  *
- * Algorithm:
- *   1. Anchor on the **widest round** (most slots; tie → earliest) —
- *      uniform pitch. The widest round defines the column height; a
- *      play-in round is narrower than the first main round, so the
- *      old "anchor on roundNumbers[0]" crushed the main round into
- *      the play-in round's height and the cards overlapped.
- *   2. Forward (rounds after the anchor): each slot at the average of
- *      its parents' centers (`edge.to === slot.id`).
- *   3. Backward (rounds before the anchor, e.g. play-ins): each slot
- *      at the center of the child it feeds (`edge.from === slot.id`).
- *   4. Orphans / colliding children fall back to uniform spacing
- *      across the column height so cards never overlap.
+ * Algorithm — lay the tree out from its leaves:
+ *   1. Walk each tree from its root (a slot that feeds no drawn slot,
+ *      normally the final), visiting a slot's parents in edge order.
+ *   2. A slot with no parent is a leaf and takes the next row, one
+ *      pitch below the last. A play-in, or a first-round bout with no
+ *      play-in, is a leaf.
+ *   3. Every other slot sits at the mean of its parents' centers.
+ *
+ * Each slot then lies inside the band of rows its own leaves hold, and two
+ * slots of one round hold different leaves. So two cards of a round are at
+ * least one pitch apart, a round reads top to bottom in tree order, and no
+ * two connector lines between the same columns cross.
+ *
+ * Why not anchor on the widest round: the generator numbers play-ins by
+ * seed, not by where they sit in the tree. When the play-in round was the
+ * widest it became the anchor, and at 12-15 or 24-31 entrants cards landed
+ * on top of each other (old-code review finding G1).
+ *
+ * A round where no slot has an edge has no tree to follow: its slots take
+ * rows from the top, one pitch apart. The finals lane of a double
+ * elimination with no reset is one such round, its Grand Final alone.
  *
  * Pure: no React, no DOM. Co-located with the edge-pairing helper
  * because both consume the same `edges` shape.
@@ -33,8 +37,54 @@ import type { BracketSlotData } from './types';
 export interface ComputeSlotPositionsResult {
   /** Map of slot id → vertical center in pixels. */
   positions: Map<string, number>;
-  /** Column height in pixels — anchored to the widest round's count. */
+  /** Column height in pixels: one pitch per row of the longest column, never under 200. */
   columnHeight: number;
+}
+
+const MIN_COLUMN_HEIGHT_PX = 200;
+
+/** Each drawn slot's parents, in edge order, from the winner edges between drawn slots. */
+function parentsOf(drawn: ReadonlySet<string>, edges: readonly ConnectorEdge[]) {
+  const parents = new Map<string, string[]>();
+  const feedsAnother = new Set<string>();
+  for (const edge of edges) {
+    if (edge.kind === 'bronze' || !drawn.has(edge.from) || !drawn.has(edge.to)) continue;
+    parents.set(edge.to, [...(parents.get(edge.to) ?? []), edge.from]);
+    feedsAnother.add(edge.from);
+  }
+  return { parents, feedsAnother };
+}
+
+/** Lays out the trees of the linked rounds into `positions`; returns the number of leaf rows used. */
+function placeTrees(
+  linkedRounds: readonly BracketSlotData[][],
+  { parents, feedsAnother }: ReturnType<typeof parentsOf>,
+  positions: Map<string, number>,
+  pitchPx: number,
+): number {
+  let rows = 0;
+  const place = (id: string): number => {
+    const known = positions.get(id);
+    if (known != null) return known;
+    // Mark the slot before its parents, so a malformed ref loop cannot recurse forever.
+    positions.set(id, Number.NaN);
+    const parentCenters = (parents.get(id) ?? []).map(place).filter((c) => !Number.isNaN(c));
+    const center =
+      parentCenters.length > 0
+        ? parentCenters.reduce((a, b) => a + b, 0) / parentCenters.length
+        : (rows++ + 0.5) * pitchPx;
+    positions.set(id, center);
+    return center;
+  };
+
+  // Roots, last round first: the final's tree takes the top rows. A slot of a
+  // linked round that has no edge of its own is a root and a leaf, below.
+  for (const slots of [...linkedRounds].reverse()) {
+    for (const slot of slots) if (!feedsAnother.has(slot.id)) place(slot.id);
+  }
+  // A ref loop has no root; place what the roots did not reach.
+  for (const slots of linkedRounds) for (const slot of slots) place(slot.id);
+  return rows;
 }
 
 export function computeSlotPositions(
@@ -44,83 +94,19 @@ export function computeSlotPositions(
   pitchPx: number,
 ): ComputeSlotPositionsResult {
   const positions = new Map<string, number>();
+  const rounds = roundNumbers.map((r) => slotsByRound.get(r) ?? []);
+  const drawn = new Set(rounds.flat().map((s) => s.id));
+  const links = parentsOf(drawn, edges);
+  const linked = (s: BracketSlotData) => links.parents.has(s.id) || links.feedsAnother.has(s.id);
+  const linkedRounds = rounds.filter((slots) => slots.some(linked));
+  const unlinkedRounds = rounds.filter((slots) => !slots.some(linked));
 
-  if (roundNumbers.length === 0) {
-    return { positions, columnHeight: Math.max(0, 200) };
+  const rows = placeTrees(linkedRounds, links, positions, pitchPx);
+  for (const slots of unlinkedRounds) {
+    slots.forEach((slot, i) => positions.set(slot.id, (i + 0.5) * pitchPx));
   }
 
-  // 1. Anchor on the widest round — uniform pitch.
-  let anchorIdx = 0;
-  let maxCount = -1;
-  for (let r = 0; r < roundNumbers.length; r++) {
-    const count = (slotsByRound.get(roundNumbers[r]!) ?? []).length;
-    if (count > maxCount) {
-      maxCount = count;
-      anchorIdx = r;
-    }
-  }
-  const anchorSlots = slotsByRound.get(roundNumbers[anchorIdx]!) ?? [];
-  anchorSlots.forEach((slot, i) => {
-    positions.set(slot.id, (i + 0.5) * pitchPx);
-  });
-  const columnHeight = Math.max(anchorSlots.length * pitchPx, 200);
-
-  // Distribute a round's slots evenly across the column height — the
-  // fallback when relationship-based placement isn't possible.
-  const distributeEvenly = (slots: BracketSlotData[]) => {
-    if (slots.length === 0) return;
-    const span = columnHeight / slots.length;
-    slots.forEach((slot, i) => positions.set(slot.id, (i + 0.5) * span));
-  };
-
-  // 2. Forward — rounds after the anchor sit at their parents' midpoint.
-  for (let r = anchorIdx + 1; r < roundNumbers.length; r++) {
-    const slots = slotsByRound.get(roundNumbers[r]!) ?? [];
-    const orphans: BracketSlotData[] = [];
-    for (const slot of slots) {
-      const parentCenters: number[] = [];
-      for (const edge of edges) {
-        if (edge.to !== slot.id || edge.kind === 'bronze') continue;
-        const c = positions.get(edge.from);
-        if (c != null) parentCenters.push(c);
-      }
-      if (parentCenters.length > 0) {
-        positions.set(slot.id, parentCenters.reduce((a, b) => a + b, 0) / parentCenters.length);
-      } else {
-        orphans.push(slot);
-      }
-    }
-    distributeEvenly(orphans);
-  }
-
-  // 3. Backward — rounds before the anchor (play-ins) align to the
-  //    child each slot feeds. If two slots would land on the same
-  //    center (e.g. refs absent and position-pairing collapsed them)
-  //    or any slot has no child, distribute the whole round evenly so
-  //    nothing overlaps.
-  for (let r = anchorIdx - 1; r >= 0; r--) {
-    const slots = slotsByRound.get(roundNumbers[r]!) ?? [];
-    const candidate = new Map<string, number>();
-    let safe = true;
-    for (const slot of slots) {
-      const childCenters: number[] = [];
-      for (const edge of edges) {
-        if (edge.from !== slot.id || edge.kind === 'bronze') continue;
-        const c = positions.get(edge.to);
-        if (c != null) childCenters.push(c);
-      }
-      if (childCenters.length === 0) {
-        safe = false;
-        break;
-      }
-      candidate.set(slot.id, childCenters.reduce((a, b) => a + b, 0) / childCenters.length);
-    }
-    if (safe && new Set(candidate.values()).size === candidate.size) {
-      for (const [id, c] of candidate) positions.set(id, c);
-    } else {
-      distributeEvenly(slots);
-    }
-  }
-
+  const widestUnlinked = Math.max(0, ...unlinkedRounds.map((slots) => slots.length));
+  const columnHeight = Math.max(Math.max(rows, widestUnlinked) * pitchPx, MIN_COLUMN_HEIGHT_PX);
   return { positions, columnHeight };
 }

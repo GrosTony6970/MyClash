@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { doubleElimBracket, singleElimBracket } from '@myclash/rules/scheduling';
 import { computeSlotPositions } from './compute-slot-positions';
+import { computeBracketEdges, type BracketEdgeOptions } from './compute-bracket-edges';
 import type { ConnectorEdge } from './BracketConnectors';
 import type { BracketSlotData } from './types';
 
@@ -120,12 +122,12 @@ describe('computeSlotPositions', () => {
     expect(positions.get('qf4')).toBe(6.5 * PITCH);
   });
 
-  it('anchors an 18-fighter play-in bracket on the widest round (no overlap)', () => {
+  it('gives an 18-fighter play-in bracket one row per leaf (no overlap)', () => {
     // 18 → R0 = 2 play-ins, R1 = 8, R2 = 4, R3 = 2, R4 = 1.
-    // The play-in round is NOT the widest, so anchoring on it (old
-    // behaviour) crushed R1's 8 cards into 2×PITCH → overlap. The
-    // anchor must be R1 (8 slots); play-ins then align to the R1
-    // match each one actually feeds (via ref-derived edges).
+    // Anchoring on the play-in round (an old behaviour) crushed R1's
+    // 8 cards into 2×PITCH → overlap. The leaves are the 6 R1 matches
+    // with no play-in and the 2 play-ins, so R1 spans 8 rows and each
+    // play-in sits level with the R1 match it feeds (ref-derived edges).
     const slots = [
       slot('pi1', 0, 1),
       slot('pi2', 0, 2),
@@ -176,7 +178,7 @@ describe('computeSlotPositions', () => {
       PITCH,
     );
 
-    // Anchored on R1 (8 slots), not R0 (2).
+    // Eight leaf rows, not R0's two.
     expect(columnHeight).toBe(8 * PITCH);
     // R1: uniform pitch across the full column.
     for (let i = 0; i < 8; i++) {
@@ -190,39 +192,167 @@ describe('computeSlotPositions', () => {
     expect(positions.get('c1')).toBe(2 * PITCH);
     expect(positions.get('c2')).toBe(6 * PITCH);
     expect(positions.get('d1')).toBe(4 * PITCH);
-    // Play-ins (before the anchor) align to the R1 match they feed.
+    // Play-ins align to the R1 match they feed.
     expect(positions.get('pi1')).toBe(positions.get('a1'));
     expect(positions.get('pi2')).toBe(positions.get('a8'));
   });
 
-  it('distributes orphan slots evenly when a round has no parent edges', () => {
-    // Round 2 has no slot with edges from round 1 — uniform fallback.
+  it('gives a round with no edges rows from the top, one pitch apart', () => {
+    // No slot has an edge: no tree to follow. The Grand Final alone in its
+    // lane is this case, and it stays where it always was, at the top.
     const slots = [slot('r1a', 1, 1), slot('r1b', 1, 2), slot('r2a', 2, 1), slot('r2b', 2, 2)];
     const edges: ConnectorEdge[] = [];
 
     const { positions, columnHeight } = computeSlotPositions(byRound(slots), [1, 2], edges, PITCH);
 
-    // Orphans share the column height evenly (= columnHeight / N each).
-    const span = columnHeight / 2;
-    expect(positions.get('r2a')).toBe(0.5 * span);
-    expect(positions.get('r2b')).toBe(1.5 * span);
+    expect(positions.get('r2a')).toBe(0.5 * PITCH);
+    expect(positions.get('r2b')).toBe(1.5 * PITCH);
+    expect(columnHeight).toBe(200);
   });
 
   it('ignores bronze-edge contributions when computing midpoints', () => {
     // A bronze edge from SF -> bronze match should NOT contribute
     // to the bronze match's parent-midpoint placement here (bronze
-    // is laid out separately in the renderer). The orphan fallback
-    // catches it.
+    // is laid out separately in the renderer). With no winner edge the
+    // round has no tree, so it takes the top row.
     const slots = [slot('sf1', 2, 1), slot('sf2', 2, 2), slot('bronze', 3, 99)];
     const edges: ConnectorEdge[] = [
       { from: 'sf1', to: 'bronze', kind: 'bronze' },
       { from: 'sf2', to: 'bronze', kind: 'bronze' },
     ];
 
-    const { positions, columnHeight } = computeSlotPositions(byRound(slots), [2, 3], edges, PITCH);
+    const { positions } = computeSlotPositions(byRound(slots), [2, 3], edges, PITCH);
 
-    // Bronze is the only slot in round 3 → orphan fallback gives
-    // it the column midpoint.
-    expect(positions.get('bronze')).toBe(columnHeight / 2);
+    // Counted as parents, the bronze edges would put it at the SF midpoint (PITCH).
+    expect(positions.get('bronze')).toBe(0.5 * PITCH);
+  });
+
+  it('places every slot of a malformed ref loop instead of recursing forever', () => {
+    // Two slots that each name the other as a parent: no root to start from.
+    const slots = [slot('a', 1, 1), slot('b', 2, 1)];
+    const edges: ConnectorEdge[] = [
+      { from: 'a', to: 'b', kind: 'winner' },
+      { from: 'b', to: 'a', kind: 'winner' },
+    ];
+
+    const { positions } = computeSlotPositions(byRound(slots), [1, 2], edges, PITCH);
+
+    expect(positions.get('a')).toBe(0.5 * PITCH);
+    expect(positions.get('b')).toBe(0.5 * PITCH);
+  });
+});
+
+// ── Brackets as the generator builds them ───────────────────────────────────
+//
+// The cases above are hand-built. The generator numbers its play-ins by seed,
+// not by where they sit in the tree, so a hand-built play-in round in tree
+// order hid cards drawn on top of each other at 12-15 and 24-31 entrants.
+// These build every size with the real generator and lay each lane out the
+// way BracketView does.
+
+interface GeneratedSlot {
+  round: number;
+  position: number;
+  homeSource: string;
+  awaySource: string;
+  sourceAType: string;
+}
+
+function fromGenerator(g: GeneratedSlot, lane: string): BracketSlotData {
+  return {
+    ...slot(`${lane}R${g.round}P${g.position}`, g.round, g.position),
+    source_a_ref: g.homeSource,
+    source_b_ref: g.awaySource,
+  };
+}
+
+/** What is wrong with one lane's layout: cards too close, a round out of order, lines that cross. */
+function layoutFaults(label: string, slots: BracketSlotData[], options?: BracketEdgeOptions) {
+  const lanes = byRound(slots);
+  const rounds = [...lanes.keys()].sort((a, b) => a - b);
+  const edges = computeBracketEdges(slots, rounds, options);
+  const { positions, columnHeight } = computeSlotPositions(lanes, rounds, edges, PITCH);
+  const roundOf = new Map(slots.map((s) => [s.id, s.round]));
+  const y = (id: string) => positions.get(id) ?? Number.NaN;
+  const faults: string[] = [];
+
+  for (const [round, roundSlots] of lanes) {
+    const ys = roundSlots.map((s) => y(s.id));
+    if (ys.some((v) => !(v > 0 && v <= columnHeight)))
+      faults.push(`${label} R${round}: off the column`);
+    const sorted = [...ys].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) {
+      const gap = sorted[i]! - sorted[i - 1]!;
+      if (gap < PITCH) faults.push(`${label} R${round}: two cards ${gap}px apart`);
+    }
+    // A play-in round is numbered by seed, so only the main rounds read top to bottom by position.
+    if (round > 0 && ys.some((v, i) => i > 0 && v <= ys[i - 1]!)) {
+      faults.push(`${label} R${round}: out of order`);
+    }
+  }
+  for (const a of edges) {
+    for (const b of edges) {
+      const sameColumns =
+        roundOf.get(a.from) === roundOf.get(b.from) && roundOf.get(a.to) === roundOf.get(b.to);
+      if (sameColumns && (y(a.from) - y(b.from)) * (y(a.to) - y(b.to)) < 0) {
+        faults.push(`${label}: line ${a.from}→${a.to} crosses ${b.from}→${b.to}`);
+      }
+    }
+  }
+  return faults;
+}
+
+describe('computeSlotPositions on generated brackets', () => {
+  it('draws every single-elimination size from 2 to 64 without overlap or crossing lines', () => {
+    const faults: string[] = [];
+    for (let n = 2; n <= 64; n++) {
+      // BracketView takes the bronze match out of the columns (extractBronzeMatch).
+      const slots = singleElimBracket(n)
+        .slots.filter((s) => s.sourceAType !== 'loser_of')
+        .map((s) => fromGenerator(s, ''));
+      faults.push(...layoutFaults(`single n=${n}`, slots));
+      // A slot read with no refs: compute-bracket-edges pairs by position instead.
+      const bare = slots.map((s) => ({ ...s, source_a_ref: null, source_b_ref: null }));
+      faults.push(...layoutFaults(`single n=${n} no refs`, bare));
+    }
+    expect(faults).toEqual([]);
+  });
+
+  it('draws every double-elimination lane from 4 to 64 without overlap or crossing lines', () => {
+    const variants = [
+      { name: 'gold', from: 4, options: {} },
+      { name: 'gold+reset', from: 4, options: { grandFinalReset: true } },
+      { name: 'repechage 4', from: 4, options: { repechageEntrySize: 4 } },
+      { name: 'bronze', from: 4, options: { secondChanceTarget: 'bronze' as const } },
+      // The generator needs a second-chance field of 8 to play no bronze match.
+      {
+        name: 'bronze, no match',
+        from: 8,
+        options: { secondChanceTarget: 'bronze' as const, bronzeMatch: false },
+      },
+    ];
+    const faults: string[] = [];
+    let laidOut = 0;
+    for (const { name, from, options } of variants) {
+      for (let n = from; n <= 64; n++) {
+        const b = doubleElimBracket(n, options);
+        const gfRound = b.wbRounds + b.lbRounds + 1;
+        // The three lanes, split as DoubleElimLayout splits them.
+        const wb = b.slots.filter((s) => s.round <= b.wbRounds).map((s) => fromGenerator(s, 'WB'));
+        const lb = b.slots
+          .filter((s) => s.round > b.wbRounds && s.round < gfRound)
+          .map((s) => fromGenerator(s, 'LB'));
+        const gf = b.slots.filter((s) => s.round >= gfRound).map((s) => fromGenerator(s, 'GF'));
+        const label = `double ${name} n=${n}`;
+        faults.push(...layoutFaults(`${label} WB`, wb, { refPrefix: 'WB' }));
+        faults.push(
+          ...layoutFaults(`${label} LB`, lb, { refPrefix: 'LB', roundOffset: b.wbRounds }),
+        );
+        faults.push(...layoutFaults(`${label} GF`, gf));
+        laidOut += 1;
+      }
+    }
+    expect(laidOut).toBe(4 * 61 + 57);
+    expect(faults).toEqual([]);
   });
 });
