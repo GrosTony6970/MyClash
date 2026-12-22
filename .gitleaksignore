@@ -4,3 +4,8 @@
 # A fake id ('abcd…', a UUID-shaped test string) in the AI-assistant draft test, flagged as
 # generic-api-key by the push scan of the #109 merge commit.
 9e46126313f20d63c3cf4d5aad94584a7709f32b:apps/api/src/modules/organizer-ai-assistant/readable-draft.test.ts:generic-api-key:298
+
+# A made-up signing key ('test-guest-secret-…') in the guest session test, which signs tokens of
+# another type and algorithm to prove they are refused; flagged as generic-api-key by the push scan
+# of 3a342936d (CI run 51012844070).
+3a342936d0baaf0b37cb57e66b350591f3890970:apps/api/src/modules/auth/guest-sessions.test.ts:generic-api-key:71
