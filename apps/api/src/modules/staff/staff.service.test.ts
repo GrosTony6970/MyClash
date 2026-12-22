@@ -153,10 +153,10 @@ describe('StaffService.getPublicMatchDisplay', () => {
           pool_id: POOL,
           lice_id: LICE,
           pools: { id: POOL, name: 'Pool A', sort_order: 0 },
-          red: side('reg-r', 'Anthony', {
+          red: side('reg-r', 'Anatole', {
             club: { name: 'Lyon AMHE', logo_url: 'https://cdn.example/lyon.png' },
             // Photo lives on the linked global identity, not the local person.
-            photo: 'https://cdn.example/anthony.jpg',
+            photo: 'https://cdn.example/anatole.jpg',
           }),
           // persons.club_id is populated eagerly by createPerson() and
           // applyGlobalPersonDecision() — no global_persons fallback needed
@@ -185,7 +185,7 @@ describe('StaffService.getPublicMatchDisplay', () => {
         logoUrl: null,
       });
       // Fighter photos resolve from the linked global identity; null when unlinked.
-      expect(payload['redFighterPhotoUrl']).toBe('https://cdn.example/anthony.jpg');
+      expect(payload['redFighterPhotoUrl']).toBe('https://cdn.example/anatole.jpg');
       expect(payload['blueFighterPhotoUrl']).toBeNull();
       // Pool matches carry poolName, not a round token.
       expect(payload['roundToken']).toBeNull();

@@ -10,8 +10,8 @@ import {
 import { InstructorDashboard } from './InstructorDashboard';
 
 /**
- * Anthony teaches "Demo Workshop 3". On the event's Workshops page its card said "You teach this
- * workshop" on a dead button. Now the button is a link to his own page, which opens that
+ * An instructor teaches "Demo Workshop 3". On the event's Workshops page its card said "You teach this
+ * workshop" on a dead button. Now the button is a link to their own page, which opens that
  * Workshop's Edit panel (operator, 2026-11-23).
  */
 vi.mock('next/link', () => ({

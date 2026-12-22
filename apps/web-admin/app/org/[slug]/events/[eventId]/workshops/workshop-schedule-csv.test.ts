@@ -14,7 +14,7 @@ const workshops: CsvWorkshop[] = [
     category: 'Longsword',
     level: 'beginner',
     capacity: 20,
-    instructorNames: ['Rémi Arbache'],
+    instructorNames: ['Rémi Arquefer'],
     sessions: [
       {
         startsAt: '2027-06-01T07:00:00.000Z', // 09:00 Paris
@@ -84,15 +84,15 @@ describe('workshopScheduleToCsv', () => {
   // "8/20" in one cell read as a date in French Excel (ruled 2026-10-15: two number columns).
   it('formats 24h times in the event tz, and the places booked and the capacity as two numbers', () => {
     expect(lines[2]).toBe(
-      '2027-06-01,Main Hall,Mat B,09:00,10:30,Longsword Basics,Rémi Arbache,Longsword,beginner,8,20',
+      '2027-06-01,Main Hall,Mat B,09:00,10:30,Longsword Basics,Rémi Arquefer,Longsword,beginner,8,20',
     );
   });
 
   it('for French Excel, splits on ; and quotes the instructors cell, whose names it joins with ;', () => {
-    const two = [{ ...workshops[0]!, instructorNames: ['Rémi Arbache', 'Ana Roux'] }];
+    const two = [{ ...workshops[0]!, instructorNames: ['Rémi Arquefer', 'Ana Roux'] }];
     const french = workshopScheduleToCsv(two, venues, TZ, HEADERS, REMOVED, CSV_EXCEL_FR);
     expect(french.slice(1).split('\r\n')[1]).toBe(
-      '2027-06-01;Main Hall;Mat B;09:00;10:30;Longsword Basics;"Rémi Arbache; Ana Roux";Longsword;beginner;8;20',
+      '2027-06-01;Main Hall;Mat B;09:00;10:30;Longsword Basics;"Rémi Arquefer; Ana Roux";Longsword;beginner;8;20',
     );
   });
 
@@ -111,8 +111,8 @@ describe('workshopScheduleToCsv', () => {
       .split('\r\n')
       .slice(1);
     expect(rows).toEqual([
-      '2027-06-01,Main Hall,Mat B,09:00,10:30,Longsword Basics,Rémi Arbache,Longsword,beginner,8,20',
-      '2027-06-02,Main Hall,Mat B,14:00,15:30,Longsword Basics,Rémi Arbache,Longsword,beginner,5,20',
+      '2027-06-01,Main Hall,Mat B,09:00,10:30,Longsword Basics,Rémi Arquefer,Longsword,beginner,8,20',
+      '2027-06-02,Main Hall,Mat B,14:00,15:30,Longsword Basics,Rémi Arquefer,Longsword,beginner,5,20',
     ]);
   });
 
@@ -124,7 +124,7 @@ describe('workshopScheduleToCsv', () => {
       .slice(1)
       .split('\r\n')[1];
     expect(line).toBe(
-      '2027-06-01,Lieu supprimé,Espace supprimé,09:00,10:30,Longsword Basics,Rémi Arbache,Longsword,beginner,8,20',
+      '2027-06-01,Lieu supprimé,Espace supprimé,09:00,10:30,Longsword Basics,Rémi Arquefer,Longsword,beginner,8,20',
     );
   });
 
@@ -135,7 +135,7 @@ describe('workshopScheduleToCsv', () => {
       .slice(1)
       .split('\r\n')[1];
     expect(line).toBe(
-      '2027-06-01,Main Hall,Mat B,09:00,10:30,Longsword Basics (Annulée),Rémi Arbache,Longsword,beginner,8,20',
+      '2027-06-01,Main Hall,Mat B,09:00,10:30,Longsword Basics (Annulée),Rémi Arquefer,Longsword,beginner,8,20',
     );
   });
 });

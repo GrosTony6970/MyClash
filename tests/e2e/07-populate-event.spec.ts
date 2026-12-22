@@ -23,7 +23,7 @@ import { clashesOf, commitments, windowClashes, type ScheduleRead } from './_sch
  *     spread evenly across both days (3/day), each 2h, with a 12:00–14:00 midday
  *     break, each with a randomly-picked instructor; all published — and a random
  *     set of attendees enrolled per workshop (most seats filled, some waitlisted),
- *     including Anthony and every tester each in a workshop they don't teach
+ *     including the lead, the scripted pair and every tester each in a workshop they don't teach
  *   - the testers named in E2E_POPULATE_TESTERS ("Given Family", `;`-separated)
  *     fight in BOTH tournaments and attend a workshop; the run fails if one isn't
  *   - every club of the roster made (or found), verified, and given back to its people
@@ -238,32 +238,32 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
     );
     persons = await listPersons();
   }
-  const anthony =
-    persons.find((p) => /garnier/i.test(p.familyName) && /anthony/i.test(p.givenName)) ??
-    persons[0];
-  // Testers (E2E_POPULATE_TESTERS) fight BOTH tournaments and attend a workshop.
   // Each name must match exactly one person: a typo stops the run rather than
-  // silently leaving a tester out.
+  // silently leaving someone out.
+  const peopleIn = (variable: 'E2E_POPULATE_CAST' | 'E2E_POPULATE_TESTERS'): Person[] =>
+    linkedNames(process.env[variable]).map((name) => {
+      const hits = persons.filter((p) => fold(`${p.givenName} ${p.familyName}`) === fold(name));
+      if (hits.length !== 1) {
+        throw new Error(`${variable}: "${name}" matches ${hits.length} people, not 1`);
+      }
+      return hits[0]!;
+    });
+  // The cast (E2E_POPULATE_CAST): the lead, then the two scripted competitors. Blank: the first
+  // person of the roster leads, and nobody is scripted.
+  const [lead = persons[0], castA = null, castB = null] = peopleIn('E2E_POPULATE_CAST');
+  // Testers (E2E_POPULATE_TESTERS) fight BOTH tournaments and attend a workshop.
   const testers = [
-    ...new Map(
-      linkedNames(process.env.E2E_POPULATE_TESTERS).map((name) => {
-        const hits = persons.filter((p) => fold(`${p.givenName} ${p.familyName}`) === fold(name));
-        if (hits.length !== 1) {
-          throw new Error(`E2E_POPULATE_TESTERS: "${name}" matches ${hits.length} people, not 1`);
-        }
-        return [hits[0]!.id, hits[0]!] as const;
-      }),
-    ).values(),
+    ...new Map(peopleIn('E2E_POPULATE_TESTERS').map((p) => [p.id, p] as const)).values(),
   ];
-  const testersNotAnthony = testers.filter((p) => p.id !== anthony.id);
+  const testersNotLead = testers.filter((p) => p.id !== lead.id);
   // Ends of the Longsword-only and Sidesword-only slices of `rest` (below).
-  const aEnd = 31 - testersNotAnthony.length;
+  const aEnd = 31 - testersNotLead.length;
   const bEnd = aEnd + 17 - testers.length;
   // Outside `step()`, which swallows errors: a short roster stops here, right after the import,
   // before any Club, Club link or Pool is made. The slices take `bEnd + 18` people from `rest`;
-  // Anthony and the testers other than him are not in `rest`, so the roster needs them too
+  // The lead and the other testers are not in `rest`, so the roster needs them too
   // (67 people, less one per tester).
-  const need = bEnd + 19 + testersNotAnthony.length;
+  const need = bEnd + 19 + testersNotLead.length;
   expect(
     persons.length,
     `spec 07 needs ${need} people for its Pools, referees and instructors; the roster ${csv} gave ${persons.length}`,
@@ -382,42 +382,39 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
   // Testers leave `rest` BEFORE it is sliced, so the pure referees and the
   // instructors below stay non-fighters; the fighter-only slices shrink by as
   // many testers as each tournament gains, keeping both at 32.
-  const rest = persons.filter((p) => p.id !== anthony.id && !testers.some((t) => t.id === p.id));
+  const rest = persons.filter((p) => p.id !== lead.id && !testers.some((t) => t.id === p.id));
   // 15 people deliberately compete in BOTH tournaments AND referee — overlap that
   // exercises the referee-assignment model (a competitor who is also an official,
-  // e.g. someone refereeing a pool they don't fight in). Anthony fights Longsword
+  // e.g. someone refereeing a pool they don't fight in). The lead fights Longsword
   // and is also a referee.
   const shared = rest.slice(0, 15); // in Longsword + Sidesword + referees
   const aOnly = rest.slice(15, aEnd); // 16 − testers → Longsword only
   const bOnly = rest.slice(aEnd, bEnd); // 17 − testers → Sidesword only
   // 12 PURE (non-fighting) referees — the max concurrent slots in any window
   // (4 lices × 3 roles). They're free in every window (pools day 1, bracket day 2),
-  // so 12 are exactly enough to fill every position; the 15 shared + Anthony also
+  // so 12 are exactly enough to fill every position; the 15 shared + the lead also
   // referee but fight the day-1 pools, so they can't cover those parallel windows.
   const refOnly = rest.slice(bEnd, bEnd + 12); // 12 → referee only (free all day)
   const instructors = rest.slice(bEnd + 12, bEnd + 18); // 6 → workshop instructors
   const extras = rest.slice(bEnd + 18); // leftover roster → tournament waiting lists
-  const fightersA = [anthony, ...shared, ...aOnly, ...testersNotAnthony]; // 32, Longsword (incl. Anthony)
+  const fightersA = [lead, ...shared, ...aOnly, ...testersNotLead]; // 32, Longsword (incl. the lead)
   const fightersB = [...shared, ...bOnly, ...testers]; // 32, Sidesword
-  const referees = [anthony, ...shared, ...refOnly]; // 28 (Anthony + 15 shared + 12 pure)
+  const referees = [lead, ...shared, ...refOnly]; // 28 (the lead + 15 shared + 12 pure)
   console.log(
     `  → ${persons.length} persons: ${fightersA.length}+${fightersB.length} fighters, ${referees.length} referees, ${instructors.length} instructors ` +
-      `(${shared.length} fight both tournaments AND referee; Anthony fights + referees)`,
+      `(${shared.length} fight both tournaments AND referee; the lead fights + referees)`,
   );
 
-  // ── Scripted competitors: David Perchais + Robin Rabechault ───────────────────
+  // ── Scripted competitors: the second and third of the cast ───────────────────
   // Each competes in Longsword (eliminated at the quarter-final), referees the
   // Longsword semi-final, and is an instructor. Force each into the Longsword
   // roster + the referee list (deduped; keep Longsword ≤32 by dropping a plain
   // filler). Whether they also fight Sidesword is up to E2E_POPULATE_TESTERS.
-  const david =
-    persons.find((p) => /perchais/i.test(p.familyName) && /david/i.test(p.givenName)) ?? null;
-  const robin = persons.find((p) => /rabechault/i.test(p.familyName)) ?? null;
-  const scripted = [david, robin].filter((p): p is Person => p !== null);
+  const scripted = [castA, castB].filter((p): p is Person => p !== null);
   for (const s of scripted) {
     if (!fightersA.some((p) => p.id === s.id)) {
       const dropIdx = fightersA.findIndex(
-        (p) => p.id !== anthony.id && !scripted.some((x) => x.id === p.id),
+        (p) => p.id !== lead.id && !scripted.some((x) => x.id === p.id),
       );
       if (dropIdx >= 0) fightersA.splice(dropIdx, 1);
       fightersA.push(s);
@@ -735,8 +732,8 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
   // Capture the scripted fighters' Longsword registration ids and force them into
   // DIFFERENT pools (so both can sweep → overall ranks 1-2 → opposite bracket
   // halves → they never meet before the final). Must run before any pool scores.
-  let davidRegId: string | null = null;
-  let robinRegId: string | null = null;
+  let castARegId: string | null = null;
+  let castBRegId: string | null = null;
   if (long.id && scripted.length) {
     const regs = (await (
       await reqOk(await get(`tournaments/${long.id}/registrations`))
@@ -744,17 +741,16 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
       id: string;
       persons?: { given_name?: string; family_name?: string } | null;
     }>;
-    const regIdOf = (fam: RegExp, giv?: RegExp): string | null =>
+    const regIdOf = (p: Person): string | null =>
       regs.find(
         (r) =>
-          r.persons &&
-          fam.test(r.persons.family_name ?? '') &&
-          (!giv || giv.test(r.persons.given_name ?? '')),
+          fold(`${r.persons?.given_name ?? ''} ${r.persons?.family_name ?? ''}`) ===
+          fold(`${p.givenName} ${p.familyName}`),
       )?.id ?? null;
-    davidRegId = david ? regIdOf(/perchais/i, /david/i) : null;
-    robinRegId = robin ? regIdOf(/rabechault/i) : null;
+    castARegId = castA ? regIdOf(castA) : null;
+    castBRegId = castB ? regIdOf(castB) : null;
 
-    await step('scripted: David & Robin into different pools', async () => {
+    await step('scripted: the pair into different pools', async () => {
       const pwm = (await (
         await reqOk(await get(`tournaments/${long.id}/pools-with-matches`))
       ).json()) as Array<{
@@ -775,19 +771,19 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
               ),
             )
           : undefined;
-      const davidPool = poolOf(davidRegId);
-      const robinPool = poolOf(robinRegId);
-      const sharePool = davidPool && robinPool && pid(davidPool) === pid(robinPool);
-      if (sharePool && robinRegId) {
-        const other = pwm.find((p) => pid(p) !== pid(davidPool!));
+      const castAPool = poolOf(castARegId);
+      const castBPool = poolOf(castBRegId);
+      const sharePool = castAPool && castBPool && pid(castAPool) === pid(castBPool);
+      if (sharePool && castBRegId) {
+        const other = pwm.find((p) => pid(p) !== pid(castAPool!));
         if (other) {
           await reqOk(
-            await post(`pools/${pid(other)}/members`, { data: { registrationId: robinRegId } }),
+            await post(`pools/${pid(other)}/members`, { data: { registrationId: castBRegId } }),
           );
         }
       }
       console.log(
-        `    ↳ David reg=${davidRegId?.slice(0, 8) ?? '—'}, Robin reg=${robinRegId?.slice(0, 8) ?? '—'}` +
+        `    ↳ castA reg=${castARegId?.slice(0, 8) ?? '—'}, castB reg=${castBRegId?.slice(0, 8) ?? '—'}` +
           `${sharePool ? ' (moved apart)' : ''}`,
       );
       return true;
@@ -928,14 +924,14 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
   }
   console.log(`  ✓ granted ${rSkill} referee skills (all 3 roles each → interchangeable)`);
 
-  // ── Scripted referees: David & Robin referee a Longsword SF ──────────────────────
+  // ── Scripted referees: the scripted pair referee a Longsword SF ──────────────────────
   // No Sidesword pool: a tester fights the Sidesword pools, which all run at once,
   // and nobody referees while they fight (hard rule 8).
   // The Longsword semi-final (round 3) match rows already exist (generate-bracket)
   // with lice_id still null — required by the match-scope CHECK — and both lose their
   // QF so they never fight the SF. Done before fillReferees to avoid double-booking.
   if (scripted.length && long.id) {
-    await step('scripted: David & Robin referee a Longsword semi-final', async () => {
+    await step('scripted: the pair referee a Longsword semi-final', async () => {
       const lsRes = await get(`tournaments/${long.id}/bracket`);
       const lsBracket = lsRes.ok()
         ? ((await lsRes.json()) as { slots: Array<{ round: number; matchId: string | null }> })
@@ -947,7 +943,7 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
         const g = refId(scripted[i]);
         const sf = sfMatchIds[i % Math.max(sfMatchIds.length, 1)];
         if (sf) {
-          // Longsword semi-final (round 3) — David/Robin lost their QF so they never
+          // Longsword semi-final (round 3) — the scripted pair lost their QF so they never
           // fight it. Role-scoped per-match referee (person_id = global id); the
           // service now writes lice_id null itself, so no pre-null needed.
           const r = await put(`matches/${sf}/referee-role-assignments`, {
@@ -1119,7 +1115,7 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
     if (!red || !blue || m.status === 'completed') return; // bye or already played
 
     // ── Scripted competitors sweep their Longsword pool (8–3 wins → top-2 seed). ──
-    const poolScriptedRegIds = [davidRegId, robinRegId].filter((x): x is string => Boolean(x));
+    const poolScriptedRegIds = [castARegId, castBRegId].filter((x): x is string => Boolean(x));
     const scriptedSide: 'red' | 'blue' | null = poolScriptedRegIds.includes(red)
       ? 'red'
       : poolScriptedRegIds.includes(blue)
@@ -1335,7 +1331,7 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
     ).json()) as Array<{ matches?: PwmMatch[] }>;
     const matches = pools.flatMap((p) => p.matches ?? []);
     if (allowDoubleOut) {
-      const scriptedRegIds = [davidRegId, robinRegId].filter((x): x is string => Boolean(x));
+      const scriptedRegIds = [castARegId, castBRegId].filter((x): x is string => Boolean(x));
       doubleOutMatchIds = new Set(
         matches
           .filter(
@@ -1612,12 +1608,12 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
         if (!s.matchId || !s.redRegistrationId || !s.blueRegistrationId) continue; // bye / unresolved
         if (s.status === 'completed') continue;
         try {
-          // Longsword scripting: David & Robin win the round-of-16 (round 1) and
+          // Longsword scripting: the scripted pair win the round-of-16 (round 1) and
           // lose the quarter-final (round 2) → eliminated at the QF. They're in
           // opposite halves, so no slot ever holds both.
           let forcedWinnerReg: string | null = null;
           if (name.startsWith('Longsword')) {
-            const bracketScriptedRegIds = [davidRegId, robinRegId].filter((x): x is string =>
+            const bracketScriptedRegIds = [castARegId, castBRegId].filter((x): x is string =>
               Boolean(x),
             );
             const inSlot = bracketScriptedRegIds.find(
@@ -1917,9 +1913,9 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
   }
   console.log(`  ✓ ${wMade}/6 workshops published`);
 
-  // ── Extra instructors: David, Robin, Anthony (all also fighters / referees). ────
-  await step('instructors: David, Robin, Anthony', async () => {
-    const extraInstructors = [david, robin, anthony].filter((p): p is Person => p !== null);
+  // ── Extra instructors: the cast (all also fighters / referees). ────
+  await step('instructors: the cast', async () => {
+    const extraInstructors = [castA, castB, lead].filter((p): p is Person => p !== null);
     for (let i = 0; i < extraInstructors.length; i++) {
       const p = extraInstructors[i];
       await post(`events/${eventId}/instructors/${p.id}`);
@@ -1933,7 +1929,7 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
   });
 
   // ── Workshop attendees: fill most of each workshop's seats with a random subset
-  //    of the roster, and guarantee Anthony, David, Robin and every tester each
+  //    of the roster, and guarantee the cast and every tester each
   //    a seat in a workshop they don't teach. Uses the organizer enroll endpoint
   //    (POST workshop-sessions/:id/enrollments/:personId). The enroll service's
   //    instructor-self-enrollment guard 403s a teacher's own session — those are
@@ -1960,7 +1956,7 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
       : [];
   };
   await step('workshop enrollments (fill most seats)', async () => {
-    // Anthony, David, Robin and every tester MUST attend — so they are seated
+    // The cast and every tester MUST attend — so they are seated
     // FIRST, before the random fill can take the seats, each in a workshop they
     // don't teach (their own session 403s and is skipped). Try the LAST session
     // first (Sunday 16:00–18:00): it clashes least with their bouts. Only a
@@ -1968,7 +1964,7 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
     // Every person with an email too, and each in a session clear of their own commitments
     // (their schedule read: bouts, Pools, brackets, duties), so the seat makes no clash.
     const attendees = new Map(
-      [anthony, david, robin, ...testers, ...emailPeople]
+      [lead, castA, castB, ...testers, ...emailPeople]
         .filter((x): x is Person => x !== null)
         .map((p) => [p.id, p] as const),
     );

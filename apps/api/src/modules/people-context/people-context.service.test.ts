@@ -120,8 +120,8 @@ describe('PeopleContextService.enrich', () => {
       data: [
         {
           id: 'gp-1',
-          slug: 'alex-goches',
-          display_name: 'Alex Goches',
+          slug: 'alex-gobelame',
+          display_name: 'Alex Gobelame',
           photo_url: null,
           country_code: 'FR',
           hema_ratings_id: '123',
@@ -232,7 +232,7 @@ describe('PeopleContextService.enrich', () => {
 
     expect(ctx).toMatchObject({
       globalPersonId: 'gp-1',
-      displayName: 'Alex Goches',
+      displayName: 'Alex Gobelame',
       clubName: 'BEC Escrime',
       license: '123',
       isFollowing: true,

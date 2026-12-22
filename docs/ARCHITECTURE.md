@@ -2008,7 +2008,7 @@ Sort fighters by:
 
 Spot-checked against `https://lyonamhe.fr/resultat_fal2026.html` Pool ranking, e.g.:
 
-> Thibaud Jacquier-Bret: V=4, Pts+=37, Pts−=10, Dbl=2, Score=4.6
+> First of the Longsword Pool ranking: V=4, Pts+=37, Pts−=10, Dbl=2, Score=4.6
 > SCORE = (4 × 3 + 37) / (10 + 2×1/3) = 49 / 10.67 = 4.59 ≈ **4.6** ✓
 
 Implementation must reproduce these scores byte-for-byte.

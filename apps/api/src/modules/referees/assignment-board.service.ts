@@ -1914,7 +1914,7 @@ export class AssignmentBoardService {
    * `personId` resolves to `persons.global_person_id`, the id-space the
    * referee candidates come from (`event_referees.person_id`). Projecting the
    * event-scoped `persons.id` would compare two unrelated UUID spaces and
-   * silently never match — the Denis-Allaume bug.
+   * silently never match — the unmatched-referee bug.
    */
   private async loadSwissMembers(
     registrationIds: string[],
@@ -2047,7 +2047,7 @@ export class AssignmentBoardService {
       // compares it with the referee candidate's `personId`, sourced from
       // `event_referees.person_id` — a `global_persons.id`. Projecting the event-scoped
       // `persons.id` here would cross two unrelated UUID spaces and silently never match (the
-      // Denis-Allaume bug). A team's seat is not a person: its members come from the team map.
+      // unmatched-referee bug). A team's seat is not a person: its members come from the team map.
       personId: person?.global_person_id ?? null,
       personName: label.name,
       clubLabel: label.club?.name ?? null,

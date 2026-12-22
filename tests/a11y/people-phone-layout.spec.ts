@@ -3,12 +3,12 @@ import { PUBLIC, signInAsLea } from './me-stub';
 
 /**
  * Léa opens People on her phone. In a search result, "Follow" and "Add to group" stood beside the
- * fighter's name and squeezed it to "Yan…"; in her group's header, Rename and Delete squeezed the
+ * fighter's name and squeezed it to "Yve…"; in her group's header, Rename and Delete squeezed the
  * group's name to one letter. On a phone the buttons now sit on their own line, under the name.
  */
 test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
 
-const NAME = 'Yane Li Ah Chong-Dubourgnon';
+const NAME = 'Yves Lo Eh Fictif-Longuenom';
 const GROUP = 'Club de Lyon — compétiteurs';
 
 async function openPeople(page: Page, tab: 'search' | 'groups') {
@@ -21,7 +21,7 @@ async function openPeople(page: Page, tab: 'search' | 'groups') {
       json: [
         {
           id: 'gp-1',
-          slug: 'yane',
+          slug: 'yves',
           display_name: NAME,
           photo_url: null,
           country_code: 'FR',

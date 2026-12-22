@@ -5,7 +5,7 @@
  *
  * Layout (left → right):
  *   ← Back to match list
- *   [ MATCH-CODE pill ] / Tony Garnier vs Jane Doe / ⚙ Corrections
+ *   [ MATCH-CODE pill ] / John Doe vs Jane Doe / ⚙ Corrections
  *   ↗ External display
  *   [ NEXT-MATCH tile ]
  *

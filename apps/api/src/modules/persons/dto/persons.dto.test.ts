@@ -44,7 +44,7 @@ describe('person schemas accept null for FE-clearable optional fields', () => {
   it('updatePersonSchema accepts null email / clubId / hemaRatingsId (clear-to-empty)', () => {
     const r = updatePersonSchema.safeParse({
       givenName: 'Clément',
-      familyName: 'Calliau',
+      familyName: 'Calibourne',
       email: null,
       clubId: null,
       hemaRatingsId: null,

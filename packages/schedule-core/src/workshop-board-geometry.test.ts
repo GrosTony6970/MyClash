@@ -112,7 +112,7 @@ describe('buildWorkshopSessionBlocks', () => {
         category: 'Longsword',
         level: 'beginner',
         capacity: 20,
-        instructorNames: ['Rémi Arbache'],
+        instructorNames: ['Rémi Arquefer'],
         sessions: [
           {
             id: 's1',
@@ -133,7 +133,7 @@ describe('buildWorkshopSessionBlocks', () => {
       category: 'Longsword',
       level: 'beginner',
       capacity: 20,
-      instructorNames: ['Rémi Arbache'],
+      instructorNames: ['Rémi Arquefer'],
       confirmedCount: 8,
     });
   });

@@ -93,7 +93,7 @@ export function RefereesTab({ eventId, tournamentId, isReadOnly }: Props) {
     [allBoardPools, activeTournamentId],
   );
 
-  /** The referee-name filter: "bellini" keeps the bouts Bellini holds any slot on.
+  /** The referee-name filter: "bellelame" keeps the bouts Bellelame holds any slot on.
    *  Kept across tournament tabs, to find the same referee in the other one. */
   const [query, setQuery] = useState('');
   const shownPools = useMemo(

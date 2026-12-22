@@ -92,7 +92,7 @@ function makeChain(result: unknown) {
 
 // Distinct UUIDs per id-space so the fixture can't accidentally
 // "work" when the production code compares the wrong space. The
-// originating Denis-Allaume bug hid behind a fixture where
+// originating unmatched-referee bug hid behind a fixture where
 // `persons.id === global_persons.id`.
 const FIGHTER_REF_PERSONS_ID = 'persons-row-fighter-ref'; // event-scoped persons.id
 const FIGHTER_REF_GLOBAL_ID = 'person-ref-a'; // global_persons.id, candidate side
@@ -497,7 +497,7 @@ describe('AssignmentBoardService', () => {
   });
 
   it('blocks the fighter-in-pool as a referee proposal even when persons.id differs from global_persons.id', async () => {
-    // Regression: the originating Denis-Allaume bug. The fighter's
+    // Regression: the originating unmatched-referee bug. The fighter's
     // event-scoped persons.id (FIGHTER_REF_PERSONS_ID) is distinct
     // from their global_persons.id (FIGHTER_REF_GLOBAL_ID); the
     // referee candidate side keys on the latter. Pre-fix code
