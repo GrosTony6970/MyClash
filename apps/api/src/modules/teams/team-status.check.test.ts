@@ -4,6 +4,7 @@
  * refuses, with nothing written.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { filtersFor, selectsFor } from '../../common/testing/supabase-chain';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import { rejectionOf } from './teams.members.composition.fixtures';
 import { liveTeamDoor, type LiveWorld } from './live-team-door.fixtures';
@@ -260,6 +261,16 @@ describe('what the last forfeit ends', () => {
   ])('%s', async (_, world, ends) => {
     const { service } = liveTeamDoor(world);
     expect(await service.checkOut(T, LYON, OUT, USER)).toMatchObject({ ends });
+  });
+
+  it('reads the format, the rounds, and each Match with the level of its Pool', async () => {
+    const { service, db } = liveTeamDoor(lastOf({ phases: [POOL] }));
+    await service.checkOut(T, LYON, OUT, USER);
+    const { from } = db.service;
+    expect(selectsFor(from, 'tournaments')).toContain('format_json');
+    expect(selectsFor(from, 'phases')).toContain('id, type, round');
+    expect(selectsFor(from, 'matches')).toContain('id, phase_id, status, pools(tier)');
+    expect(filtersFor(from, 'matches', 'in')).toContainEqual(['phase_id', ['p-pool']]);
   });
 
   it('Bring back: a Match left to fight again ends nothing; all forfeited again, the Pools', async () => {

@@ -5,7 +5,12 @@
 import { HttpException, Logger } from '@nestjs/common';
 import type { DraftReport } from '@myclash/types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  selectsFor,
+  writesTo,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
 import { EVENT_CHANGED } from './event-actions';
 import { resetHarness, TOURNAMENT_1 } from './organizer-ai-assistant.harness';
 import { DRAFTS, EVENT } from './organizer-ai-assistant.row-drafts.fixtures';
@@ -89,6 +94,19 @@ describe('the draft of a draw at random', () => {
     expect(all).toEqual(expect.arrayContaining(named));
     expect(seated).toHaveLength(3);
   });
+});
+
+// The double ignores what a read asks for: a column left out would read as "nobody referees".
+it('reads the referee list by the Event, and the team rules with the Tournament', async () => {
+  const { db, owners, ground } = await teamGround({ referees: ['nils'] });
+  const from = (db as unknown as Pick<ReturnType<typeof applying>['db']['service'], 'from'>).from;
+  const ask = { personIds: FOUR.map((who) => P[who]), order: 'random', language: 'en' } as const;
+  await drawTeamsAction({ db, owners, eventId: EVENT }, ground, ask);
+  expect(new Set(selectsFor(from, 'event_referees'))).toEqual(new Set(['id, person_id']));
+  expect(filtersFor(from, 'event_referees', 'in')[0]).toEqual(['event_id', [EVENT]]);
+  expect(selectsFor(from, 'tournaments')[0]).toBe(
+    'id, name, status, team_default_size, max_participants, seat_weapons, team_rules',
+  );
 });
 
 describe('the draft of a draw by rating', () => {
