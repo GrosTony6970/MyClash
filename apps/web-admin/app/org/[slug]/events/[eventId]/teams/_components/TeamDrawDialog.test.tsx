@@ -171,6 +171,27 @@ describe('Draw teams', () => {
     );
   });
 
+  it.each([
+    [
+      'en',
+      'Draw',
+      'One of the people ticked was just deleted. The list is up to date: draw again.',
+    ],
+    [
+      'fr',
+      'Tirer',
+      "Une des personnes cochées vient d'être supprimée. La liste est à jour : relancez le tirage.",
+    ],
+  ] as const)(
+    'a person deleted meanwhile: no team to open again (%s)',
+    async (locale, draw, words) => {
+      const gone = refused(409, 'CONFLICT', { reason: 'team_member_gone' });
+      await openDraw(DRAW_READS, gone, locale);
+      await press(draw, dialog()!);
+      expect(dialog()?.textContent).toContain(words);
+    },
+  );
+
   it('ratings not read: the sentence, in French under French', async () => {
     const reads = { ...DRAW_READS, [CANDIDATES]: { ...LIST, ratingsRead: false } };
     await openDraw(reads, DRAWN, 'fr');

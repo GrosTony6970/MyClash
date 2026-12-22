@@ -7,7 +7,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import type { DrawCandidates, TeamDrawAnswer } from '@myclash/types/team-view';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { moved, sentIds, type DrawForm } from './team-draw-form';
-import { teamRefusal } from './team-refusal';
+import { teamDrawRefusal } from './team-refusal';
 
 const apiUrl = getPublicApiUrl();
 type Mode = DrawForm['mode'];
@@ -118,7 +118,7 @@ export function useDrawPress(
       setBusy(false);
     });
     if (!r.ok) {
-      setRefused(teamRefusal(r, t, t('organizer.teams.draw.error')));
+      setRefused(teamDrawRefusal(r, t, t('organizer.teams.draw.error')));
       on.refused();
       return;
     }

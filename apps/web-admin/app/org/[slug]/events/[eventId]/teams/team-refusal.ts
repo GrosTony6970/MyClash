@@ -170,6 +170,15 @@ export function teamAcceptRefusal(
 }
 
 /**
+ * The sentence for a refused Team draw: no team is open there, and its list is read again after a refusal,
+ * so a Person deleted meanwhile (`team_member_gone`) has a sentence of its own; else `teamRefusal`.
+ */
+export function teamDrawRefusal(r: ApiFailure, t: Translate, fallback: string): string | null {
+  if (conflictReason(r) === 'team_member_gone') return t('organizer.teams.refusal.drawMemberGone');
+  return teamRefusal(r, t, fallback);
+}
+
+/**
  * The sentence for a refused Take out or Bring back (Call 84): forfeit rules that cannot be read
  * (`forfeit_rules_invalid`) in the team's own words, as no forfeit was recorded here; an Event over
  * (`event_results_frozen`) as a correction words it, as the Fighter's Withdraw does; else

@@ -432,6 +432,8 @@ export const organizer = {
         'Les poules ou le tableau de ce tournoi sont tirés : on ne peut plus tirer les équipes.',
       drawFull: "Ces équipes dépassent le nombre maximum d'équipes de ce tournoi.",
       drawTooFew: 'Les personnes cochées ne forment aucune équipe entière.',
+      drawMemberGone:
+        "Une des personnes cochées vient d'être supprimée. La liste est à jour : relancez le tirage.",
     },
     // L'onglet « Règles d'équipe » des paramètres et la ligne d'après un enregistrement (7a, T9).
     rules: {

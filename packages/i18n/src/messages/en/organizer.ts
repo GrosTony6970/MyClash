@@ -430,6 +430,8 @@ export const organizer = {
         'The Pools or the bracket of this tournament are drawn: teams can no longer be drawn.',
       drawFull: 'These teams do not fit under the maximum number of teams of this tournament.',
       drawTooFew: 'The people ticked make no whole team.',
+      drawMemberGone:
+        'One of the people ticked was just deleted. The list is up to date: draw again.',
     },
     // The "Team rules" settings tab and the line a settings save gives (slice 7a, T9).
     rules: {
