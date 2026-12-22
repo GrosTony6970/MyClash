@@ -127,7 +127,7 @@ describe('the Teams screen’s seats warning', () => {
     await fill('team-size', '4');
     await press('Save', dialog()!);
 
-    expect(sent.map((write) => write.method)).toEqual(['PUT', 'PATCH']);
+    expect(sent.map((write) => write.method)).toEqual(['PUT']);
     expect(regionDrawn()).toEqual(EMPTY_REGION);
   });
 });

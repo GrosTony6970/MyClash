@@ -106,7 +106,7 @@ describe('the Teams page', () => {
   });
 
   // The size unchanged, the members write is not sent: a rename during a bout is taken (call 19).
-  it('saves a team: every field, a cleared colour and seed sent as null', async () => {
+  it('saves a team: what changed, a cleared colour and seed sent as null', async () => {
     await open();
     await press('Edit');
     expect(field<HTMLInputElement>('team-size').value).toBe('3');
@@ -126,10 +126,20 @@ describe('the Teams page', () => {
     expect(body().textContent).toContain('Team saved.');
   });
 
-  it('saves a new size through the members write first, then the other fields', async () => {
+  it('Save with nothing changed sends nothing, and closes', async () => {
+    await open();
+    await press('Edit');
+    await press('Save', dialog()!);
+    expect(sent).toEqual([]);
+    expect(dialog()).toBeNull();
+    expect(body().textContent).toContain('Team saved.');
+  });
+
+  it('saves a new size through the members write first, then the other fields that changed', async () => {
     await open();
     await press('Edit');
     await fill('team-size', '4');
+    await fill('team-seed', '2');
     await press('Save', dialog()!);
 
     expect(sent).toEqual([
@@ -147,7 +157,7 @@ describe('the Teams page', () => {
       {
         method: 'PATCH',
         path: `${TEAMS}/team-1`,
-        body: { name: 'Lyon Blades', color: 'blue', seed: 1 },
+        body: { seed: 2 },
       },
     ]);
     expect(body().textContent).toContain('Team saved.');
@@ -243,6 +253,7 @@ describe('the Teams page', () => {
   ])('says the 409 %s in words, in the dialog', async (reason, sentence) => {
     await open(READS, refused(409, 'CONFLICT', { reason }));
     await press('Edit');
+    await fill('team-name', 'Lyon Steel');
     await press('Save', dialog()!);
     expect(dialog()?.textContent).toContain(sentence);
     expect(body().textContent).not.toContain('An English reason');

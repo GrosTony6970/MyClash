@@ -738,7 +738,8 @@ What is **not** derivable from the DDL, and so belongs here:
   (`team_roster_is`), and refuses `team_changed` unless they are the same, or the live rows are the
   ones sent already. The members body asks for it (`expected`), so of two saves from one read the
   second is refused; the web dialog then takes the team as read again. A logo, a name or a colour
-  written in between refuses nothing. `release_person_team_rows` (0298, again in 0304) is the
+  written in between refuses nothing, and the dialog sends only the name, colour and seed that differ
+  from the team it loaded, so it does not undo one. `release_person_team_rows` (0298, again in 0304) is the
   force delete's: a row that a hit, a card, a protest, a line-up or an Order names stays,
   retired, with no Person (ruling 1181), and the Person's other rows go. Since 0304 it first locks
   the Person's teams `for update`, in id order, and it deletes her frozen ratings. A Person on two teams of

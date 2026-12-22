@@ -69,18 +69,6 @@ export function createBody(form: TeamForm): Record<string, unknown> {
   };
 }
 
-/**
- * A save's body: every field but the size, a blank colour or seed sent as null, which clears it.
- * An existing team's size changes with its members (`membersBody`).
- */
-export function updateBody(form: TeamForm): Record<string, unknown> {
-  return {
-    name: form.name.trim(),
-    color: form.color || null,
-    seed: numberOrNull(form.seed),
-  };
-}
-
 /** The form's fields as a save means them: a blank size is the one loaded, a blank other is none. */
 const fieldsOf = (loaded: Team, form: TeamForm) => ({
   name: form.name.trim(),
@@ -88,6 +76,21 @@ const fieldsOf = (loaded: Team, form: TeamForm) => ({
   color: form.color || null,
   seed: numberOrNull(form.seed),
 });
+
+/**
+ * A save's body: the name, the colour and the seed that differ from the team as loaded; a blank colour
+ * or seed is null, which clears it. A field left as it was is not sent: sent, it would undo another
+ * organiser's rename. Empty: nothing to save. An existing team's size changes with its members
+ * (`membersBody`).
+ */
+export function updateBody(loaded: Team, form: TeamForm): Record<string, unknown> {
+  const { name, color, seed } = fieldsOf(loaded, form);
+  return {
+    ...(name !== loaded.name ? { name } : {}),
+    ...(color !== loaded.color ? { color } : {}),
+    ...(seed !== loaded.seed ? { seed } : {}),
+  };
+}
 
 /**
  * The form once the dialog's loaded team is replaced (`before` by `now`): a field the organiser did

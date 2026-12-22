@@ -120,8 +120,8 @@ describe('a team another organiser changed while the dialog was open', () => {
       captainPersonId: 'p-anna',
       expected: asExpected(ANNS),
     });
-    // No write puts the old name back.
-    expect(JSON.stringify(sent.slice(2))).not.toContain('Lyon Blades');
+    // No write puts the old name back: nothing else changed, so nothing else is sent.
+    expect(sent).toHaveLength(2);
     expect(dialog()).toBeNull();
   });
 
@@ -173,7 +173,16 @@ it('after a taken members write and a refused name write, an unchanged field tak
   expect([value('team-name'), value('team-seed')]).toEqual(['Lyon Lions', '7']);
   await save();
   expect(sent.map((write) => write.method)).toEqual(['PUT', 'PATCH', 'PATCH']);
-  expect(JSON.stringify(sent[2]!.body)).not.toContain('Lyon Blades');
+  expect(sent[2]!.body).toEqual({ seed: 7 });
+});
+
+// Ann renames Lyon "Lyon Lions" and touches no member, so Marc's save is not stale: it is taken.
+it('a Captain change after a rename by another organiser sends no name: the new one stays', async () => {
+  await openLyon([taken], { ok: true, data: [{ ...LOADED, name: 'Lyon Lions' }] } as Answer);
+  await captain('p-anna');
+  await save();
+  expect(sent.map((write) => write.method)).toEqual(['PUT']);
+  expect(dialog()).toBeNull();
 });
 
 it('the fields are closed while a save is on its way, and open again after a refusal', async () => {

@@ -114,9 +114,10 @@ const inTurn = (...answers: Answer[]) => {
 const seatRows = () => [...field('team-seats').querySelectorAll(':scope > li')];
 const dialogHas = (label: string) =>
   [...dialog()!.querySelectorAll('button')].some((b) => b.textContent === label);
-/** Paris names Zoé on seat 3 and saves. */
-async function nameZoe() {
+/** Paris names Zoé on seat 3, takes `name` when one is given, and saves. */
+async function nameZoe(name?: string) {
   await press('Edit');
+  if (name) await fill('team-name', name);
   await press('Add', seatRows()[2]!);
   await fill('team-person-search', 'zo');
   await press('Zoé Lefèvre', field('team-person-picker'));
@@ -140,7 +141,7 @@ describe('a roster save refused for a team rule', () => {
     // The form stays as typed.
     expect(seatRows()[2]!.textContent).toContain('Zoé Lefèvre');
     await press('Save and accept', dialog()!);
-    const [first, again, rest] = sent;
+    const [first, again] = sent;
     expect(first).toEqual({
       method: 'PUT',
       path: MEMBERS,
@@ -167,7 +168,8 @@ describe('a roster save refused for a team rule', () => {
         ],
       },
     });
-    expect(rest?.method).toBe('PATCH');
+    // Its name, colour and seed are as loaded: no other write.
+    expect(sent).toHaveLength(2);
     expect(dialog()).toBeNull();
   });
 
@@ -253,7 +255,7 @@ describe('Call 36: Lyon has fought, so its size can be accepted', () => {
     await captainAnna();
     expect(dialog()?.textContent).toContain('Size 4: from 3 to 3.');
     await press('Save and accept', dialog()!);
-    expect(sent.map((write) => write.method)).toEqual(['PUT', 'PUT', 'PATCH']);
+    expect(sent.map((write) => write.method)).toEqual(['PUT', 'PUT']);
     expect(sent[1]!.body).toEqual({
       ...(sent[0]!.body as object),
       accept: [
@@ -298,14 +300,14 @@ describe('HEMA Ratings could not be read at the save', () => {
   const notice = 'HEMA Ratings could not be read. The new members have no rating taken';
 
   it('the panel says so, until the next taken save', async () => {
-    await open(PARIS_READS, inTurn(answered(true), taken, answered(false), taken));
+    await open(PARIS_READS, inTurn(answered(true), answered(false)));
     await nameZoe();
     expect(dialog()).toBeNull();
     expect(body().textContent).toContain(`${notice}: press "Refresh ratings" later.`);
     await press('Edit');
     await act(async () => type(field<HTMLSelectElement>('team-captain'), 'p-yann'));
     await press('Save', dialog()!);
-    expect(sent.map((write) => write.method)).toEqual(['PUT', 'PATCH', 'PUT', 'PATCH']);
+    expect(sent.map((write) => write.method)).toEqual(['PUT', 'PUT']);
     expect(body().textContent).not.toContain(notice);
   });
 
@@ -316,7 +318,7 @@ describe('HEMA Ratings could not be read at the save', () => {
     const withZoe = [...PARIS.members, member('p-zoe', 'Zoé Lefèvre', 3)];
     const saved = { ok: true, data: { ...PARIS, members: withZoe, ratingsNotRead: true } };
     await open(PARIS_READS, inTurn(saved as Answer, nameTaken, taken));
-    await nameZoe();
+    await nameZoe('Paris Steel');
     expect(dialog()).not.toBeNull();
     expect(body().textContent).toContain(notice);
     await press('Save', dialog()!);

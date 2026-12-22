@@ -107,7 +107,7 @@ async function pick(open: () => Promise<void>, query: string, name: string) {
 }
 
 describe('the members of a team', () => {
-  it('names a seat, a reserve and the captain: the members write first, then the rest', async () => {
+  it('names a seat, a reserve and the captain: the members write first, then the new name', async () => {
     await open(NAMED_READS);
     await press('Edit');
     expect(seatRows().map((row) => row.textContent)).toEqual([
@@ -122,6 +122,7 @@ describe('the members of a team', () => {
     expect(reserveRows().map((row) => row.textContent)).toEqual(['Chloé PetitRemove']);
     // Any named member can be captain, a Reserve too (ruling 1121).
     await act(async () => type(field<HTMLSelectElement>('team-captain'), 'p-chloe'));
+    await fill('team-name', 'Lyon Steel');
     await press('Save', dialog()!);
 
     expect(sent).toEqual([
@@ -146,7 +147,7 @@ describe('the members of a team', () => {
       {
         method: 'PATCH',
         path: `${TEAMS}/team-1`,
-        body: { name: 'Lyon Blades', color: 'blue', seed: 1 },
+        body: { name: 'Lyon Steel' },
       },
     ]);
   });

@@ -68,11 +68,20 @@ const READ = {
 describe('the team bodies', () => {
   // The size changes with the members, through their own write (slice 1c-2a, call 3).
   it('a save sends no size and no member', () => {
-    expect(updateBody({ ...form('4'), color: 'red', seed: '3' })).toEqual({
-      name: 'Lyon',
+    expect(updateBody(lyon, { ...form('4'), color: 'red', seed: '3' })).toEqual({
       color: 'red',
       seed: 3,
     });
+  });
+
+  it('a save sends each field that changed, a cleared one as null, and no other', () => {
+    const seeded: Team = { ...lyon, color: 'red', seed: 3 };
+    const same = { ...form('3'), color: 'red', seed: '3' };
+    expect(updateBody(seeded, same)).toEqual({});
+    expect(updateBody(seeded, { ...same, name: ' Lyon ', seed: '03' })).toEqual({});
+    expect(updateBody(seeded, { ...same, name: 'Lyon Steel' })).toEqual({ name: 'Lyon Steel' });
+    expect(updateBody(seeded, { ...same, color: '' })).toEqual({ color: null });
+    expect(updateBody(seeded, { ...same, seed: '' })).toEqual({ seed: null });
   });
 
   // Call 22: a new team names its members once it exists.
