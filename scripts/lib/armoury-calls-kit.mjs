@@ -151,7 +151,7 @@ export async function attempt(tx, body) {
   try {
     return { rows: await tx.savepoint((sp) => body(sp)) };
   } catch (error) {
-    return { code: error.code, message: error.message };
+    return { code: error.code, message: error.message, detail: error.detail };
   }
 }
 

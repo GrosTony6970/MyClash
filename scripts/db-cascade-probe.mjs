@@ -58,6 +58,8 @@
  *     deadlock), and no web role executes it; its rows go with the club delete;
  *   - a roster save that says what it read (0342, `lib/team-roster-expected-probe.mjs`): a stale one
  *     is refused, also two from one read at once; a logo or a name written in between refuses nothing;
+ *   - several teams saved in one call (0344, `lib/save-teams-probe.mjs`): a swap, a chain, names that
+ *     change hands; one refusal writes nothing of the list; three races;
  *   - what it keeps (0298, `lib/team-roster-history-probe.mjs`): an unchanged row by its id; a row an
  *     entry names, or of a team with a bout completed, in play, started or past its planned time, is
  *     retired; the others are deleted; what a
@@ -175,6 +177,7 @@ import { teamRosterHistoryCases } from './lib/team-roster-history-probe.mjs';
 import { teamRosterCases } from './lib/team-roster-probe.mjs';
 import { teamRulesCases } from './lib/team-rules-probe.mjs';
 import { teamRatingsRefreshCases } from './lib/team-ratings-refresh-probe.mjs';
+import { saveTeamsCases } from './lib/save-teams-probe.mjs';
 import { swapSidesCases } from './lib/swap-sides-probe.mjs';
 import { swapStampsCases } from './lib/swap-stamps-probe.mjs';
 
@@ -196,7 +199,7 @@ const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
 const seedPath = fileURLToPath(
   new URL('../packages/db/fixtures/cascade-probe-seed.sql', import.meta.url),
 );
-const EXPECTED_CHECKS = 658;
+const EXPECTED_CHECKS = 686;
 
 let checks = 0;
 const failures = [];
@@ -279,6 +282,7 @@ try {
     await ordersWriteCases({ databaseUrl, watch: sql, check, event: EVENT });
     await armouryCallsCases({ databaseUrl, watch: sql, check, event: EVENT });
     await drawTeamsCases({ databaseUrl, watch: sql, check, event: EVENT });
+    await saveTeamsCases({ databaseUrl, watch: sql, check, event: EVENT });
     await nameArrivalsCases({ watch: sql, check, event: EVENT });
     await refereeDutySwapCases({ databaseUrl, watch: sql, check, event: EVENT });
     await refereeRoleWriteCases({ databaseUrl, watch: sql, check, event: EVENT });
