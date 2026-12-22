@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { logReason } from '../../common/log-reason';
+import { logReason, OwnWordsError } from '../../common/log-reason';
 import {
   fetchHemaRatingsDetailHtml,
   fetchHemaRatingsProfile,
@@ -95,4 +95,15 @@ describe('the download of a fighter page', () => {
     expect(long.sent()).toBeLessThan(15);
     expect(long.cancelled()).toBe(true);
   });
+
+  it.each(['12/../../events/details/7', '12?x=1', 'abc', ''])(
+    'asks for no page when the number is %j',
+    async (id) => {
+      const fetched = vi.fn();
+      vi.stubGlobal('fetch', fetched);
+      const failure = await fetchHemaRatingsDetailHtml(id).catch((error: unknown) => error);
+      expect(failure).toEqual(new OwnWordsError('a HEMA Ratings number holds digits only'));
+      expect(fetched).not.toHaveBeenCalled();
+    },
+  );
 });

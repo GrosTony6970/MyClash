@@ -50,10 +50,12 @@ async function readPage(response: Response): Promise<string> {
 export class HemaRatingsNoPageError extends OwnWordsError {}
 
 /**
- * The one download of a fighter's page: the ratings and the bouts are both read from it. Its errors
- * never hold the address: the fighter's number is in it, and a log line may print them.
+ * The one download of a fighter's page: the ratings and the bouts are both read from it. A roster
+ * row's number can be any text, and only digits may go into the address. Its errors never hold the
+ * address: the fighter's number is in it, and a log line may print them.
  */
 export async function fetchHemaRatingsDetailHtml(id: string): Promise<string> {
+  if (!/^\d+$/.test(id)) throw new OwnWordsError('a HEMA Ratings number holds digits only');
   const url = `https://hemaratings.com/fighters/details/${id}/`;
   const response = await fetch(url, {
     headers: { 'User-Agent': HEMA_RATINGS_USER_AGENT, Accept: 'text/html' },
