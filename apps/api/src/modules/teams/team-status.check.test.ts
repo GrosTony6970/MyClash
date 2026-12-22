@@ -153,6 +153,21 @@ describe('Bring back', () => {
     expect((await service.setOut(T, LYON, BACK, USER)).forfeited).toBe(2);
   });
 
+  it('a Match cut short between two other teams that are out is counted once', async () => {
+    const two: LiveWorld = {
+      teams: [
+        team(LYON, 'withdrawn', LYON_SINCE),
+        team(PARIS, 'withdrawn', PARIS_SINCE),
+        team(NICE, 'withdrawn', '2026-12-10T09:51:00.000Z'),
+      ],
+      bouts: [forfeited('m-paris', PARIS), forfeited('m-nice', NICE), bout('m-cut', PARIS, NICE)],
+      forfeits: [record('m-paris', PARIS), record('m-nice', NICE)],
+    };
+    const { service } = liveTeamDoor(two);
+    expect((await service.checkBack(T, LYON, 'withdrawn', USER)).forfeitedAgain).toBe(3);
+    expect((await service.setOut(T, LYON, BACK, USER)).forfeited).toBe(3);
+  });
+
   it('a Tournament that is full: refused, as the press', async () => {
     const { service, db } = liveTeamDoor({ ...world, cap: 2 });
     const refused = await rejectionOf(service.checkBack(T, LYON, 'withdrawn', USER));

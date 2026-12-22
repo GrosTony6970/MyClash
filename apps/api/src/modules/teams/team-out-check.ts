@@ -67,15 +67,17 @@ export async function outCheckOf(db: Client, team: TeamOut): Promise<OutCheck> {
 export async function backCheckOf(db: Client, team: TeamOut): Promise<BackCheck> {
   const records = await liveStatusRecords(db, team);
   const putBack = await boutsPutBackBy(db, records);
-  let forfeitedAgain = 0;
+  // One Match once: two other teams that are out can both be on one left unfought, and the first
+  // forfeits it.
+  const forfeitedAgain = new Set<string>();
   for (const opponent of await outOpponentTeams(db, team.id, putBack)) {
-    const side = teamSideOf(opponent);
-    forfeitedAgain += (await boutsForfeitedOnceBack(db, side, opponent.facing)).length;
+    const bouts = await boutsForfeitedOnceBack(db, teamSideOf(opponent), opponent.facing);
+    for (const id of bouts) forfeitedAgain.add(id);
   }
   return {
     name: team.name,
     broughtBack: records.length,
     putNothingBack: records.length - putBack.length,
-    forfeitedAgain,
+    forfeitedAgain: forfeitedAgain.size,
   };
 }
