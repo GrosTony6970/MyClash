@@ -19,6 +19,7 @@ import {
   bout,
   LYON,
   NANTES,
+  P,
   PARIS,
   rosterRead,
   setup,
@@ -104,6 +105,25 @@ describe('a refusal calls a stored team by the name it has', () => {
 
 /** The database's own refusal, after the check passed. */
 describe('refused by the database', () => {
+  it('a person who lands on a team the list only renames: that team is the other one', async () => {
+    const world = setup(WORLD);
+    const list = [
+      { teamId: PARIS, name: 'Paris Lions' },
+      changed(WORLD, LYON, people(['anna', 'david'])),
+    ];
+    // Another organiser gives David a seat on Paris while the list is judged.
+    const check = world.rosters.check.bind(world.rosters);
+    world.rosters.check = async (...args) => {
+      const checked = await check(...args);
+      const slots = world.tables.teams[1]!['team_slots'] as Array<Record<string, unknown>>;
+      slots.push({ ...slots[0]!, id: 'slot-david', person_id: P.david, position: 3 });
+      return checked;
+    };
+    const refusal = await refusalOf(world.rosters.save(T, list, USER));
+    expect(refusal).toMatchObject({ code: 'team_member_elsewhere' });
+    expect(refusal!['params']).toEqual({ personName: 'david Test', teamName: 'Paris' });
+  });
+
   const refusing = (message: string, detail: Record<string, unknown>) => {
     const error = { code: '23514', message, details: JSON.stringify(detail) } as never;
     return setup({ ...WORLD, rpc: { save_teams: () => ({ data: null, error }) } });
