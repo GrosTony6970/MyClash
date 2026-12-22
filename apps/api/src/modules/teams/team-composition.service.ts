@@ -76,6 +76,21 @@ export class TeamCompositionService {
    */
   async refreshRatings(tournamentId: string): Promise<TeamRatingsRefreshAnswer> {
     const db = this.supabase.service;
+    const { weapon, rosters, hemaIds } = await this.toRefresh(tournamentId);
+    const byHemaId = await this.hemaRatings.resolveWeightedRatings([...new Set(hemaIds)], weapon);
+    const before = await judgementsOf(db, rosters);
+    const { data, error } = await db.rpc('refresh_team_member_ratings', {
+      p_tournament_id: tournamentId,
+      p_ratings: ratingsToSend(rosters, weapon, byHemaId),
+    });
+    if (error) throw databaseFailed('the call of refresh_team_member_ratings', error);
+    const after = await judgementsOf(db, rosters);
+    return { members: data as number, acceptedMoved: acceptedMovedOf(rosters, before, after) };
+  }
+
+  /** Every refusal of a refresh before its write, and what it will read again. */
+  private async toRefresh(tournamentId: string) {
+    const db = this.supabase.service;
     const weapon = await ratedWeaponOf(db, tournamentId);
     await assertNotDrawn(db, tournamentId);
     const rosters = await pagedReadOrFault('a paged read of the team rosters', () =>
@@ -89,15 +104,13 @@ export class TeamCompositionService {
     if (hemaIds.length > 0 && !(await snapshotHeld(this.hemaRatings))) {
       throw hemaRatingsNotSynced();
     }
-    const byHemaId = await this.hemaRatings.resolveWeightedRatings([...new Set(hemaIds)], weapon);
-    const before = await judgementsOf(db, rosters);
-    const { data, error } = await db.rpc('refresh_team_member_ratings', {
-      p_tournament_id: tournamentId,
-      p_ratings: ratingsToSend(rosters, weapon, byHemaId),
-    });
-    if (error) throw databaseFailed('the call of refresh_team_member_ratings', error);
-    const after = await judgementsOf(db, rosters);
-    return { members: data as number, acceptedMoved: acceptedMovedOf(rosters, before, after) };
+    return { weapon, rosters, hemaIds };
+  }
+
+  /** How many people `refreshRatings` will read again, or the refusal it will answer. */
+  async checkRefresh(tournamentId: string): Promise<{ members: number }> {
+    const { rosters } = await this.toRefresh(tournamentId);
+    return { members: rosters.reduce((sum, roster) => sum + roster.members.length, 0) };
   }
 
   /** The team, its composition as these acceptances leave it. */
