@@ -265,6 +265,20 @@ test('rule 4 covers the re-exporter, not only the pad workspaces', () => {
   assert.ok(files.some((f) => f.includes('apps/web-staff/src/')));
 });
 
+test('rule 4 reads what a package ships: its source, not its tests', () => {
+  // A test in packages/ui may build a bracket with the generators; it never
+  // reaches the pad, because the package ships only what tsconfig.build.json
+  // compiles.
+  const files = padImportSurface().map((f) => f.split('\\').join('/'));
+  const shipped = (f) => f.includes('packages/ui/src/') || f.includes(`${RE_EXPORTER}/src/`);
+
+  assert.ok(files.some((f) => f.endsWith('packages/ui/src/components/BracketView.tsx')));
+  assert.deepEqual(
+    files.filter((f) => shipped(f) && /\.test\.tsx?$/u.test(f)),
+    [],
+  );
+});
+
 // ── The real repo ────────────────────────────────────────────────────────────
 
 test('the repo is pure right now', () => {

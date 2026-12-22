@@ -2290,7 +2290,10 @@ Which entries "Who fights?" offers (`offeredIn`, call 47) is the pad's own
 quality:package-purity` parses these rows and refuses any value that reaches the
 pad from `@myclash/rules` without one — whether imported directly or re-exported
 through `@myclash/types`, which every pad surface imports freely. Type-only
-imports are ignored: a type erases at compile time and cannot be called.
+imports are ignored: a type erases at compile time and cannot be called. In a
+package with a `tsconfig.build.json` (`packages/ui`, `@myclash/types`) the gate reads
+only what that build compiles, so a colocated test may import a generator to build
+its fixture; the pad app itself is read whole, tests included.
 
 That rule exists because the extraction created the risk it closes. The formula
 evaluator used to be unreachable from the pad by accident of packaging — it sat

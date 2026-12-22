@@ -277,10 +277,21 @@ export function findUnallowedPadArithmetic(
  * Every file from which a value could reach the pad: the pad-reachable
  * workspaces themselves, plus `@myclash/types`, which they all import freely and
  * which therefore re-exports straight onto the pad.
+ *
+ * A package with a `tsconfig.build.json` reaches the pad through its `dist`, so
+ * its surface is what that build compiles — the same answer rule 2 uses, and for
+ * the same reason: a colocated test may import a generator to build a fixture,
+ * and a test never ships. A workspace with no build config (the pad app itself)
+ * is walked whole, tests included.
  */
 export function padImportSurface(workspaces = [...PAD_REACHABLE, RE_EXPORTER]) {
   const files = [];
   for (const workspace of workspaces) {
+    const buildConfig = join(root, workspace, 'tsconfig.build.json');
+    if (existsSync(buildConfig)) {
+      files.push(...emitProgramFiles(buildConfig, root));
+      continue;
+    }
     for (const dir of ['src', 'app']) {
       const absolute = join(root, workspace, dir);
       if (!existsSync(absolute)) continue;
