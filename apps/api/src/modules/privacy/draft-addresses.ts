@@ -6,8 +6,9 @@
  *
  * Either closes the WHOLE draft (ruling 1061.10), in one conditional write. Her later yes then answers
  * "ask for a new one". An erasure takes the person's entry out in the same write (ruling 1067): the
- * addresses are stored by place, so the entry at the place of theirs is theirs for sure, whatever its name,
- * and once the addresses are gone nothing says so. The others of the list stay.
+ * addresses are stored by place, so the entry at the place of theirs is taken for them, whatever its name,
+ * and once the addresses are gone nothing says so. When a parent gave one address for two people, it is the
+ * first of them: the second was skipped, and has no place. The others of the list stay.
  *
  * Race: an Apply landing at the same time wins or loses whole. Its claim wipes the addresses and moves
  * `updated_at`, so the write finds no row, and the draft, read again, holds none; or the write comes first,
@@ -97,7 +98,7 @@ export async function writeDraftAsRead<
     if (again.error) throw databaseFailed(`the read of ${DRAFTS}`, again.error);
     draft = again.data as Draft | null;
   }
-  throw new OwnWordsError('a draft kept changing while a name was taken out of it');
+  throw new OwnWordsError('a draft kept changing while a person was taken out of it');
 }
 
 interface AddressedDraft {

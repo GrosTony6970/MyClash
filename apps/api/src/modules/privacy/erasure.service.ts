@@ -140,7 +140,9 @@ export class ErasureService {
   /**
    * One read's worth of `redactSubject`, the claims apart. A linked row is found by its address, so the
    * address goes last, after what goes by the row: a retry after a failure finds the row again. The HEMA
-   * Ratings id goes with it: a draft may know the person by it. The
+   * Ratings id goes with it: a draft may know the person by it. Race: an organiser gives a linked row another
+   * address between the two writes. The row is no longer the account's, so the last write leaves it: it keeps
+   * the new address and the HEMA Ratings id, and has lost what the first cleared. The
    * people drafts that hold an address of the account go first (`held`, `closeDraftsOfAccount`).
    */
   private async redactReach(
