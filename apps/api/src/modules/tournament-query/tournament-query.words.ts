@@ -23,7 +23,7 @@ import {
   type StatusLabelDomain,
 } from '@myclash/types/word-keys';
 import type { EntrantKind } from '../events/tournament-kind';
-import { FIND_FIGHTERS_MOST } from './tournament-query.tools';
+import { FIND_MOST } from './tournament-query.tools';
 import type { RankMetric, ToolResult } from './tournament-query.types';
 
 type KeysOf<Namespace extends string> = Extract<KnownTranslationKey, `${Namespace}.${string}`>;
@@ -193,17 +193,27 @@ export function table(
   };
 }
 
+/** How to see the rest of a cut list: more rows, or a closer question. People are asked by name. */
+const SEE_THE_REST = {
+  people: { more: 'queryAnswers.note.askMore', closer: 'queryAnswers.note.askPrecise' },
+  matches: {
+    more: 'queryAnswers.note.askMoreMatches',
+    closer: 'queryAnswers.note.askPreciseMatches',
+  },
+} as const satisfies Record<string, { more: QueryKey; closer: QueryKey }>;
+
 /**
- * The notes of a list `find_fighters` cuts at `max` rows: what it shows (`said`), then how to see
- * the rest. A call that asked for the most already can only ask with a more precise name.
+ * The notes of a list `find_fighters` or `find_matches` cuts at `max` rows: what it shows (`said`),
+ * then how to see the rest. A call that asked for the most already can only ask a closer question.
  */
-export function cutNotes(t: QueryWords, said: string[], max: number): string[] {
-  return [
-    ...said,
-    max < FIND_FIGHTERS_MOST
-      ? t('queryAnswers.note.askMore', { most: FIND_FIGHTERS_MOST })
-      : t('queryAnswers.note.askPrecise'),
-  ];
+export function cutNotes(
+  t: QueryWords,
+  said: string[],
+  max: number,
+  of: keyof typeof SEE_THE_REST = 'people',
+): string[] {
+  const ask = SEE_THE_REST[of];
+  return [...said, max < FIND_MOST ? t(ask.more, { most: FIND_MOST }) : t(ask.closer)];
 }
 
 /** An answer with no row: its note says why, the notes after it say more. */

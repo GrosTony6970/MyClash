@@ -65,6 +65,10 @@ export const queryAnswers = {
       'La liste est coupée. Lignes affichées : {shown} sur {total}. Équipes trouvées en tout : {teams}.',
     cutLastTeam: "L'équipe {team} n'est pas complète dans cette liste.",
     askMore: 'Demandez-en plus ({most} au maximum), ou un nom plus précis.',
+    cutMatches: 'La liste est coupée. Combats affichés : {shown} sur {total}.',
+    askMoreMatches:
+      'Demandez-en plus ({most} au maximum), ou précisez une poule, une lice, un statut ou un nom.',
+    askPreciseMatches: 'Reposez la question en précisant une poule, une lice, un statut ou un nom.',
   },
   column: {
     match: 'Combat',

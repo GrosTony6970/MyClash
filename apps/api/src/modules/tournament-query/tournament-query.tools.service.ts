@@ -36,7 +36,7 @@ import {
   versus,
   type QueryWords,
 } from './tournament-query.words';
-import { FIND_FIGHTERS_MOST } from './tournament-query.tools';
+import { FIND_MOST } from './tournament-query.tools';
 import type {
   MatchStatus,
   PhaseFilter,
@@ -342,7 +342,7 @@ export class TournamentQueryToolsService {
     args: Record<string, unknown>,
     t: QueryWords,
   ) {
-    const max = limit(args['limit'], 50, FIND_FIGHTERS_MOST);
+    const max = limit(args['limit'], 50, FIND_MOST);
     if (tournament.entrantKind === 'team') {
       return teamListing(await this.rosters(tournament.tournamentId), args, max, t);
     }
@@ -419,15 +419,21 @@ export class TournamentQueryToolsService {
       found = named;
     }
     const side = found?.side;
-    const rows = (await this.matches(tournament.tournamentId))
+    const max = limit(args['limit'], 50, FIND_MOST);
+    const matching = (await this.matches(tournament.tournamentId))
       .filter((match) => optionalEquals(match.lice_number, args['ring_number']))
       .filter((match) => optionalEquals(match.pool_name, args['pool']))
       .filter((match) => !side || onSide(match, side))
-      .filter((match) => this.matchesMatchStatus(match, args['status']))
-      .slice(0, limit(args['limit'], 50, 200));
+      .filter((match) => this.matchesMatchStatus(match, args['status']));
+    const rows = matching.slice(0, max);
 
     // A member's name found her team's bouts: the notes say whose.
-    const notes = found?.notes;
+    let notes = found?.notes;
+    if (rows.length < matching.length) {
+      const cut = { shown: rows.length, total: matching.length };
+      const said = [...(notes ?? []), t('queryAnswers.note.cutMatches', cut)];
+      notes = cutNotes(t, said, max, 'matches');
+    }
     if (rows.length === 0) {
       return empty(t, 'queryAnswers.empty.matches', 'find_matches', args, notes);
     }

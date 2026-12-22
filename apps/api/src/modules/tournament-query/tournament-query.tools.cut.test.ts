@@ -1,11 +1,16 @@
 /**
- * `find_fighters` shows fewer rows than it found, and says so: how many there are in all, the team the
- * cut falls inside, and how to see the rest. In silence, Claude took 50 rows for the whole Tournament.
+ * `find_fighters` and `find_matches` show fewer rows than they found, and say so: how many there are in
+ * all, the team the cut falls inside, and how to see the rest. In silence, Claude took 50 rows for the
+ * whole Tournament.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   awaitableChain,
   fighterRows,
+  poolBout,
+  REG_ADA,
+  REG_GRACE_H,
+  teamBouts,
   teamRows,
   teamTournament,
   tournament,
@@ -20,19 +25,27 @@ const service = new TournamentQueryToolsService(
   {} as never,
 );
 let fighters: unknown[];
+let bouts: unknown[];
 
 beforeEach(() => {
   fighters = fighterRows;
-  fromMock.mockImplementation((table: string) =>
-    awaitableChain({ data: table === 'teams' ? teamRows() : fighters, error: null }),
-  );
+  bouts = [];
+  fromMock.mockImplementation((table: string) => {
+    const data: Record<string, unknown[]> = {
+      teams: teamRows(),
+      vw_tournament_query_fighters: fighters,
+      vw_tournament_query_matches: bouts,
+    };
+    return awaitableChain({ data: data[table] ?? [], error: null });
+  });
 });
 
 const notesOf = async (
   of: typeof tournament,
   args: Record<string, unknown>,
   locale: 'en' | 'fr' = 'en',
-) => (await service.execute(of, 'find_fighters', args, queryWords(locale))).metadata.notes;
+  tool = 'find_fighters',
+) => (await service.execute(of, tool, args, queryWords(locale))).metadata.notes;
 
 const ASK_MORE = 'Ask for more (200 at most), or with a more precise name.';
 
@@ -105,5 +118,47 @@ describe('teams', () => {
   it('says nothing when it shows every row', async () => {
     expect(await asked({})).toBeUndefined();
     expect(await asked({ limit: 6 })).toBeUndefined();
+  });
+});
+
+describe('Matches', () => {
+  const asked = (args: Record<string, unknown>, locale?: 'fr') =>
+    notesOf(tournament, args, locale, 'find_matches');
+  const many = (n: number, from: number, extra = {}) =>
+    Array.from({ length: n }, (_, at) => poolBout(uuid(from + at), REG_ADA, REG_GRACE_H, extra));
+
+  it('says how many match in all, counted after the filters', async () => {
+    bouts = [...many(80, 1000), ...many(3, 2000, { pool_name: 'Pool B' })];
+    expect(await asked({ pool: 'Pool A' })).toEqual([
+      'The list is cut: 50 of 80 matches.',
+      'Ask for more (200 at most), or for one pool, lice, status or name.',
+    ]);
+    expect(await asked({ pool: 'Pool B', limit: 2 }, 'fr')).toEqual([
+      'La liste est coupée. Combats affichés : 2 sur 3.',
+      'Demandez-en plus (200 au maximum), ou précisez une poule, une lice, un statut ou un nom.',
+    ]);
+  });
+
+  it('a call that asked for the most is told a closer question only', async () => {
+    bouts = many(201, 1000);
+    expect(await asked({ limit: 200 })).toEqual([
+      'The list is cut: 200 of 201 matches.',
+      'Ask again for one pool, lice, status or name.',
+    ]);
+  });
+
+  it('keeps the note that says whose matches a member leads to', async () => {
+    bouts = teamBouts();
+    const notes = await notesOf(teamTournament, { fighter: 'Bea', limit: 1 }, 'en', 'find_matches');
+    expect(notes).toEqual([
+      "Bea Roux fights for Lyon: these are the team's matches.",
+      'The list is cut: 1 of 4 matches.',
+      'Ask for more (200 at most), or for one pool, lice, status or name.',
+    ]);
+  });
+
+  it('says nothing when it shows every Match', async () => {
+    bouts = many(50, 1000);
+    expect(await asked({})).toBeUndefined();
   });
 });

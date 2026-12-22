@@ -63,8 +63,8 @@ const TEXT: QueryToolArgSpec = { kind: 'string' };
 const NEEDED_TEXT: QueryToolArgSpec = { kind: 'string', required: true };
 const NEEDED_WEAPON: QueryToolArgSpec = { kind: 'weapon', required: true };
 
-/** The most rows `find_fighters` shows, the highest `limit` it takes. */
-export const FIND_FIGHTERS_MOST = 200;
+/** The most rows `find_fighters` and `find_matches` show, the highest `limit` they take. */
+export const FIND_MOST = 200;
 
 export const QUERY_TOOL_SPECS: QueryToolSpec[] = [
   {
@@ -80,7 +80,7 @@ export const QUERY_TOOL_SPECS: QueryToolSpec[] = [
       weapon: WEAPON,
       name_contains: TEXT,
       status: { kind: 'enum', values: ['active', 'eliminated', 'any'] },
-      limit: { kind: 'number', min: 1, max: FIND_FIGHTERS_MOST },
+      limit: { kind: 'number', min: 1, max: FIND_MOST },
     },
   },
   {
@@ -101,7 +101,7 @@ export const QUERY_TOOL_SPECS: QueryToolSpec[] = [
       fighter: TEXT,
       weapon: WEAPON,
       status: { kind: 'enum', values: ['pending', 'in_progress', 'complete', 'any'] },
-      limit: { kind: 'number', min: 1, max: 200 },
+      limit: { kind: 'number', min: 1, max: FIND_MOST },
     },
   },
   {

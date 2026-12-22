@@ -76,6 +76,10 @@ export const queryAnswers = {
     // The cut falls inside the last team listed.
     cutLastTeam: '{team} is not complete in this list.',
     askMore: 'Ask for more ({most} at most), or with a more precise name.',
+    // find_matches shows fewer rows than it found. The noun follows {total}, which is 2 or more.
+    cutMatches: 'The list is cut: {shown} of {total} matches.',
+    askMoreMatches: 'Ask for more ({most} at most), or for one pool, lice, status or name.',
+    askPreciseMatches: 'Ask again for one pool, lice, status or name.',
   },
   // A table's column, a card's line, an item's or a metric's label.
   column: {
