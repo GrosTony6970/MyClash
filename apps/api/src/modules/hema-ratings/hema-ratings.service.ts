@@ -11,6 +11,7 @@ import { databaseFailed, isFailedRead } from '../../common/database-failed';
 import { isFlagEnabledDirect } from '../../common/feature-flag-direct';
 import { applyReachable } from '../fighters/directory-predicate';
 import { SupabaseService } from '../supabase/supabase.service';
+import { cleanHtmlText, decodeHtml } from './hema-ratings-html';
 import { ratingNamesOf, readWeaponNames } from './weapon-names';
 import {
   buildNameRatingIndex,
@@ -27,12 +28,8 @@ const HEMA_RATINGS_USER_AGENT =
   'MyClash/1.0 (HEMA event management platform; contact: admin@myclash.fr)';
 const HEMA_RATINGS_INDEX_URL = 'https://hemaratings.com/fighters/';
 
-/**
- * Fetch + parse a single fighter's HEMA Ratings profile from the upstream
- * detail page. Exposed at module scope so both the daily-sync worker and
- * the admin "refresh this fighter" endpoint share the same fetch path.
- */
-export async function fetchHemaRatingsProfile(id: string): Promise<HemaRatingsProfile> {
+/** The one download of a fighter's page: the ratings and the bouts are both read from it. */
+export async function fetchHemaRatingsDetailHtml(id: string): Promise<string> {
   const url = `https://hemaratings.com/fighters/details/${id}/`;
   const response = await fetch(url, {
     headers: { 'User-Agent': HEMA_RATINGS_USER_AGENT, Accept: 'text/html' },
@@ -41,7 +38,16 @@ export async function fetchHemaRatingsProfile(id: string): Promise<HemaRatingsPr
   if (!response.ok) {
     throw new Error(`hemaratings.com returned HTTP ${response.status} for ${url}`);
   }
-  return parseHemaRatingsDetailHtml(id, await response.text());
+  return response.text();
+}
+
+/**
+ * Fetch + parse a single fighter's HEMA Ratings profile from the upstream
+ * detail page. Exposed at module scope so both the daily-sync worker and
+ * the admin "refresh this fighter" endpoint share the same fetch path.
+ */
+export async function fetchHemaRatingsProfile(id: string): Promise<HemaRatingsProfile> {
+  return parseHemaRatingsDetailHtml(id, await fetchHemaRatingsDetailHtml(id));
 }
 
 export interface HemaRatingsSearchResult {
@@ -159,16 +165,6 @@ function scoreFighter(fighter: SnapshotFighter, query: string): number {
   return tokens.reduce((sum, token) => sum + (haystack.includes(token) ? 10 : 0), 0);
 }
 
-function decodeHtml(value: string): string {
-  return value
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ');
-}
-
 function htmlToLines(html: string): string[] {
   return decodeHtml(
     html
@@ -179,43 +175,6 @@ function htmlToLines(html: string): string[] {
     .split(/\n+/)
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
-}
-
-/**
- * Read-side defence against the snapshot's HTML residue. The sync
- * worker's parseHtml strips tags BEFORE decoding entities, so escaped
- * anchors in the upstream listing survive in three shapes by the time
- * they reach storage:
- *
- *   1. Well-formed pairs    — `<a href="...">X</a>`.
- *   2. Leading attribute    — `href="...">X` (the opening `<a ` was
- *                              consumed by the parser, leaving the
- *                              attribute tail and its closing `>`).
- *   3. Trailing orphan tag  — `X <a` (the closing `>` of the tag never
- *                              made it through, so the regex can't
- *                              recognize it as a tag).
- *
- * Real-world cases combine 2 + 3 around the visible text, e.g.
- *   `href="/fighters/details/5716/"> De Feu et d'Acier <a`
- * which the old single-pass `/<[^>]+>/g` regex left untouched. Four
- * passes here, in order:
- *
- *   - Decode entities first so post-decode `<` / `>` get caught by
- *     subsequent strips.
- *   - Strip a leading `attr="value">` fragment — gated on the
- *     `attr=` prefix so a legitimate `Bigger > Smaller`-style value
- *     isn't truncated.
- *   - Strip well-formed tags (the original behaviour).
- *   - Strip a trailing `<tag…` fragment — gated on `<` followed by an
- *     alphabetic char so `I <3 fencing` isn't mangled.
- */
-function cleanHtmlText(html: string): string {
-  return decodeHtml(html)
-    .replace(/^\s*[a-zA-Z-]+\s*=\s*"[^"]*"\s*>\s*/g, '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/<[a-zA-Z][^>]*$/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 function monthToIso(month: string | undefined): string | null {

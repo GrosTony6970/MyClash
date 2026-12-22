@@ -45,6 +45,8 @@
     "src/common/testing/**/*.ts",
     "src/modules/photos/testing/**/*.ts",
     "src/modules/exports/hema-ratings.fixtures.ts",
+    // An invented HEMA Ratings fighter page. Imported by tests and nothing else.
+    "src/modules/hema-ratings/hema-ratings-results.fixtures.ts",
     "src/modules/staff/live-board.fixtures.ts",
     "src/modules/swiss/swiss.fixtures.ts",
     // The standings' field, shared by their two test files, split out at the 400-line cap.

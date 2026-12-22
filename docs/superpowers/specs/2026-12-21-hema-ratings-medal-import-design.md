@@ -25,8 +25,7 @@ that and turn it into medals.
 - MyClash already downloads this same page for each tracked fighter
   (`fetchHemaRatingsProfile`, `apps/api/src/modules/hema-ratings/hema-ratings.service.ts:34`) and
   reads only the ratings table.
-- Page 1: 27 events. Page 2: 182 fights in 20 events, 2018 to 2026. A draft reader found on page 2:
-  2 gold, 4 silver, 1 bronze, 1 fourth place, 16 entries with no medal, 1 it could not decide.
+- Two pages, 2026-12-22: every section held as many fights as its title announces.
 
 **The difficulty is the Stage column.** Each event's organiser types it freely. The same round is
 written `Semifinals`, `Semifinal`, `semi Final`, `1/2` or `Final 1/2`. A first draft that read
@@ -156,14 +155,22 @@ The page's markup, as read on 2026-12-21 (names invented here):
 - The heading id is `heading_tournament_<section>_<eventId>`. Its text is
   `<Month YYYY> - <event name>`.
 - The Stage text sits on its own line inside the `<td>`. The Outcome is `WIN`, `LOSS` or `DRAW`.
+- Read on 2026-12-22: a bout can also end in `DOUBLE LOSS`; accents are numeric entities (`&#233;`);
+  a table can have a seventh column with no title (a video link). The columns are found by their
+  titles.
 - An opponent with no rating reads `Unrated` and has an empty win chance.
 - One event can appear under two weapon sections.
+- The last section can be `Non-rated results`: one table, Division | Event | Stage | Opponent |
+  Outcome, where the event reads `<name> (May 2016)` with no number. Its rows are read like the
+  others.
+- Some pages open with tables of selected bouts (`heading_patreon_…`). They are copies of bouts
+  listed below, and are not read.
 
 One `ResultEntry` per event and Division:
 
 ```ts
 interface ResultEntry {
-  eventId: string; // HEMA Ratings' event number
+  eventId: string; // HEMA Ratings' event number; in the non-rated table, the event's text
   eventName: string;
   year: number;
   division: string; // as written: "Mixed Steel Longsword"
@@ -171,65 +178,108 @@ interface ResultEntry {
 }
 ```
 
-The Opponent cell is skipped by the pattern. It is never captured.
+`DRAW` is a bout nobody won: `DOUBLE LOSS` and an outcome MyClash does not know read so too. A table
+with a row that does not fit its column titles gives no entry. A bout whose stage is too long to read
+keeps an empty stage and is not counted as parsed. In a cell, the tags go first and the entities are
+decoded after, so a stage written `Final &lt;1/4&gt;` keeps its words.
 
-**A count that must agree.** `counts` holds, per weapon section, the number of fights parsed and
-the number the section's title announces. When they differ, the API logs a warning with both
-numbers and still answers. On page 2 the draft parsed 182 of 183. The builder reads the operator's
-own page once (the read the feasibility check already made), finds the missing row, and keeps no
-copy: the fixture is written by hand from the shape above.
+The Opponent cell is stepped over. It is never captured.
+
+**A count that must agree.** `counts` holds, per section, the number of fights parsed and the number
+the section's title announces. When they differ, in either direction, the API logs a warning with
+both numbers and still answers. No copy of a real page is kept: the fixture is written by hand from
+the shape above.
 
 `fetchHemaRatingsProfile` is split so one function owns the download
 (`fetchHemaRatingsDetailHtml(id)`, same User-Agent, same 30-second limit) and the two parsers read
 its answer.
 
-### 2. The round reader — same file
+### 2. The round reader — `medal-stage.ts`, beside it
 
 `classifyStage(text): { kind: StageKind; known: boolean }`, where `StageKind` is
 `'final' | 'bronze' | 'semi' | 'earlier' | 'pool' | 'consolation' | 'bracket' | 'unknown'`.
 
 **Two ways to match, and they do not carry the same weight.**
 
-- **Known:** the text, with case and spaces folded, is in the table below. `known` is true.
+- **Known:** the text, with case and spaces folded, is in the table below. `known` is true. A number
+  that ends the text after a letter names the bout or the group (`Semifinal 2`, `Pool4`): the text is
+  looked up as written first, then without it. Never for a final: `Final 16` is a round of 16.
+- **A plain pool is known too:** one pool word ("pool", "poule", "group", "groupe", their plurals,
+  "gruppe", "girone", "grupo", "grupa"), then "set" or "no" if the text has it, then exactly one number
+  or one letter: `Poule 3`, `Poule A`, `Groupe B`, `Pool4`, `Pool Set 2`, `Pool No 3`. Nothing else: no
+  fraction, no ordinal, no letter with a number, no second part, no dash. Any other text read as a pool
+  is a pool not known: `Pool 1/2`, `Pool 1/4`, `Poule 8e`, `Pool R16`, `Pool S/F`.
 - **Loose:** the text is not in the table but holds a word of one kind. `known` is false. A loose
-  match can never give a sure medal. `Losers Bracket Final` or `Final Pool` may be read as a final
-  by its word, but the proposal is unsure and starts not ticked.
+  match can never give a sure medal.
 
-The order of the checks is the design. Each line is a trap that was met on a real page:
+The known texts are looked up first. For the loose words the order of the checks is the design:
 
 1. **Consolation first.** `Consolation Semifinals`, `Consolation Bracket`: not the medal bracket.
    Loose words: "consolation", "loser", "placement", "repechage".
-2. **Bronze.** `Bronze Medal Match`, `Bronze final`, `bronze Final`. Loose: "bronze", "3rd",
-   "third", "petite finale".
-3. **A fraction names the round wherever it stands.** `1/2` and `Final 1/2` are semi-finals.
-   `1/4`, `Final 1/4`, `Final 1/8`, `1/8`, `1/16`, `1/8 FINAL`, `1/8 Final`, `1/4 FINAL`,
-   `1/16 FINAL`, `1/16 Final`, `1/32 FINAL`, `1/16th Finals`, `1/8th Finals` are earlier rounds.
-4. **Semi.** `Semifinals`, `Semifinal`, `semi Final`. Loose: "semi", "demi".
-5. **Earlier rounds.** `Quarterfinal`, `Quarterfinals`, `quarter Final`, `Eighth-Finals`,
-   `Eighthfinal`, `Top 8`, `Top 16`, `Top 32`, `Top 64`, `8th`, `16th`, `Final 16th`.
-6. **Pool.** `Pools`, `Pool 1`, `POOL 8`, `1 Pool`, `Pool 01`, `Pool Set 1`, `pool 7`, `Pool D`.
+2. **Semi.** `Semifinals`, `Semifinal`, `semi Final`, `Semi-final`, `Semifinal 1`, `Semifinal 2`,
+   `1/2`, `Final 1/2`. Loose: "semi", "demi", so `Poule demi-finale` is a semi-final.
+3. **Earlier rounds.** `Quarterfinal`, `Quarterfinals`, `quarter Final`, `Quarter Finals`,
+   `Quarterfinal 1` to `4`, `Eighth-Finals`, `Eighthfinal`, `Eighthfinal 1` to `8`,
+   `Sixteenthfinal 1` to `16`, `Sixteenth Final`, `16th-finals`, `Final 16th`, `8th`, `16th`,
+   `Top 8`, `Top 16`, `Top 32`, `Top 64`, `Best 16`, `Best 32`, `Best 64`, `Round of 64`, `1/4`,
+   `Final 1/4`, `Final 1/8`, `1/8`, `1/16`, `1/8 FINAL`, `1/8 Final`, `1/4 FINAL`, `1/16 FINAL`,
+   `1/16 Final`, `1/32 FINAL`, `1/16th Finals`, `1/8th Finals`.
+   Loose: "quart", "eighth", "sixteenth", "huitième", "seizième".
+4. **A fraction names the round wherever it stands:** loose `1/2` is a semi-final, `1/4` to `1/64` an
+   earlier round. One exception, read before it: a pool word with no fraction in front of it
+   (`Elimination pool 1/2`) is a pool. `1/2 Pool 1` is a semi-final.
+5. **Pool.** `Pools`, `Pool`, `Pool 1`, `POOL 8`, `1 Pool`, `Pool 01`, `Pool Set 1`, `pool 7`, `Pool D`,
+   `Pool4`, `Pool 28`, `Elimination Pool`, `Elimination pools`, `Final Pool`, `Finals pool`,
+   `First phase pools`, `Second phase pools`, `Playoff pools`, `Big pools`, `Phase2.Pool1`, `Group 7`.
    Loose: "pool", "poule", "group". Pool is read before final, so `Final Pool` is a pool.
-7. **Final.** `Gold Medal Match`, `Final`. Loose: "gold", "final", "finale".
-8. **Bracket with no round.** `Elimination Bracket`.
-9. **Unknown.** Anything else, for example a bare `67`.
+6. **Bronze.** `Bronze Medal Match`, `Bronze final`, `bronze Final`, `Third place`. Loose: "bronze",
+   "petite finale", "small final", "3rd", "third", "3e", "3ème", "troisième" (`3rd/4th place`,
+   `Match for 3rd`), but not before "round", "phase", "stage", "tour" or "elimination". It is read after the rounds: `3rd quarterfinal`, `3rd Semi Final` and
+   `Bronze Pool` give their own round.
+7. **Bracket with no round.** `Elimination Bracket`, `Elimination`, `Elimination round 1` to `5`.
+   Loose: "elimination".
+8. **Final.** `Gold Medal Match`, `Gold Match`, `Gold Final`, `Gold`, `Final`. Loose: "gold",
+   "final", "finale", and only when every other word is one of "medal", "match", "bout", "fight",
+   "grand", "big", "the". Any other word or number may name another round (`32nd finals`,
+   `Pre-final`, `Final 5-6`, `Viertelfinale`), so the text is then unknown.
+9. **Unknown.** Anything else, for example a bare `67`, `Round 1`, `Swiss competition 1` or an empty
+   text.
 
 The test is one table: every stage text above, with the kind and the `known` flag it must give. A
 new text met later is one new row.
 
-### 3. The medal rule — same file
+### 3. The medal rule — `medal-stage.ts`
 
-`proposeMedal(entry): { rank: 1 | 2 | 3; sure: boolean } | null`
+`proposeMedal(entry): { rank: 1 | 2 | 3; sure: boolean; fight: { stage; outcome } } | null`; `fight` is
+the bout the proposal rests on.
 
-| What the entry holds                                                                           | Proposal                                                                             |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Exactly one `final` fight, `WIN`                                                               | Gold; sure when the stage text is known                                              |
-| Exactly one `final` fight, `LOSS`                                                              | Silver; sure when the stage text is known                                            |
-| No final; exactly one `bronze` fight, `WIN`                                                    | Bronze; sure when the stage text is known                                            |
-| No final; a `bronze` fight, `LOSS`                                                             | Nothing (fourth place)                                                               |
-| No final, no bronze fight; a `semi` fight, `LOSS`                                              | Bronze, **unsure** (ruled 2026-12-22): not ticked, "The event lists no bronze match" |
-| A final or bronze fight that is a `DRAW`; or several `final` fights (a final played as a pool) | Nothing. No rank can be read; the Fighter types it                                   |
-| A `semi` fight, `WIN`, and no final row                                                        | Nothing. The page is incomplete; the Fighter types it                                |
-| Only `bracket`, `unknown`, `pool`, `earlier` or `consolation` fights                           | Nothing                                                                              |
+| What the entry holds                                                                           | Proposal                                                                                                                     |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Exactly one `final` fight, `WIN`                                                               | Gold; sure when the stage text is known and the bouts add up (below)                                                         |
+| Exactly one `final` fight, `LOSS`                                                              | Silver; sure on the same terms                                                                                               |
+| No final; exactly one `bronze` fight, `WIN`                                                    | Bronze; sure on the same terms                                                                                               |
+| A medal of the three rows above whose bouts do not add up                                      | The same medal, **unsure**                                                                                                   |
+| No final; a `bronze` fight, `LOSS`                                                             | Nothing (fourth place)                                                                                                       |
+| No final, no bronze fight; a `semi` fight, `LOSS`                                              | Bronze, **unsure** (ruled 2026-12-22): not ticked, "The event lists no bronze match"                                         |
+| One `final` fight, `WIN`, and `semi` fights with none won; no `bronze` fight                   | Bronze, **unsure** (ruling 1503). Met on a real page: that "Final" is probably the match for the third place                 |
+| The same, but the `final` fight is a `LOSS`                                                    | Nothing (fourth place)                                                                                                       |
+| One `final` fight, `WIN` or `LOSS`, `semi` fights with none won, and a `bronze` fight          | The `bronze` fight decides alone and the "Final" is ignored: one `WIN` gives bronze, **unsure**; anything else gives nothing |
+| Several `bronze` fights; or `semi` fights not all lost, with no final and no bronze            | Nothing                                                                                                                      |
+| A final or bronze fight that is a `DRAW`; or several `final` fights (a final played as a pool) | Nothing. No rank can be read; the Fighter types it                                                                           |
+| A `semi` fight, `WIN`, and no final row                                                        | Nothing. The page is incomplete; the Fighter types it                                                                        |
+| Only `bracket`, `unknown`, `pool`, `earlier` or `consolation` fights                           | Nothing                                                                                                                      |
+
+**The bouts add up** when nothing beside the medal's own bout contradicts it:
+
+- no `unknown` and no `consolation` fight in the entry, won or lost (`Halbfinale`, `Final 2`);
+- no `pool` fight whose text is not known, won or lost: `Halbfinale Pool 1`, `Poule 8e` or `Pool 1/2`
+  may be a round of the bracket. Only a text of the table or a plain pool (section 2) is known;
+- every `earlier` and `bracket` fight is a `WIN`;
+- for gold and silver, every `semi` fight is a `WIN` and there is no `bronze` fight;
+- for bronze, no `semi` fight is a `WIN`. A lost semi-final is normal.
+
+A known pool never matters, won or lost. In a double elimination a finalist may have lost a round: the medal is
+then shown, unsure.
 
 A missing proposal costs the Fighter one typed row. A wrong sure one puts a false medal on a public
 profile. So every doubtful case gives nothing or an unsure line.
@@ -272,10 +322,20 @@ In `fighters.controller.ts`, declared with the other `me/…` routes.
   `hema_ratings_id_taken` (`identity/hema-ratings-number.ts:25-28`).
 - **A number that is not digits:** refused before any download.
 - **The kill switch:** when `disable_hema_sync` is on, the door does not call HEMA Ratings, as the
-  other person-triggered reads do (`hema-ratings.service.ts:436-438`).
-- **HEMA Ratings does not answer, answers an error, or the switch is on:**
+  other person-triggered reads do. It answers a 503 with the code `hema_ratings_off`. That is an
+  answer made on purpose, so it is not reported as a fault (ruling 340).
+- **HEMA Ratings has no page for the number (it answers 404):** a named 409, `hema_ratings_no_page`.
+  It is a mistyped number, not a fault, and the screen sends the Fighter to the number box.
+- **HEMA Ratings does not answer, answers another error, or sends more than 10 MB:**
   `OperationalUnavailableException` (`common/operational-exception.ts:20`), so the sentence reaches
   the screen. A plain 5xx is scrubbed.
+- **A page we cannot read is never "no medal found".** A fighter's page is known by its headings,
+  "Ratings" and "Match results". With neither, or with results listed and no section title or no bout
+  we can read, the door answers a 503 and logs one fixed sentence. That 503 has the code
+  `hema_ratings_unreadable` and, unlike the kill switch's, is reported as a fault. With "Ratings" and
+  no results, the Fighter has no bout: an empty list.
+- **A bout may be missing:** when a section holds fewer bouts than its title announces, or its title
+  gives no number we can read, no proposal of the page is sure.
 - **Throttle:** per account, 5 calls an hour, with the named-throttler pattern of
   `common/throttling/throttler-options.ts:119-127`. It counts before the handler, so a refused call
   spends one of the five.
@@ -296,8 +356,8 @@ interface MedalProposal {
 }
 ```
 
-Sorted by year, newest first. A proposal whose year is before 2000 is left out: the medal table
-refuses it (`fighters.dto.ts:24-35`). The route writes nothing.
+Sorted by year, newest first. A proposal whose year is before 2000 or after this year is left out:
+the medal table refuses it (`fighters.dto.ts:24-35`). The route writes nothing.
 
 ### 6. The screen — the "Imported medals" block of the Fighter's profile
 
@@ -336,7 +396,8 @@ Add podiums from tournaments not run in the app.
 - "Add N medals" appends the ticked lines to the form's medal rows. **It saves nothing.** The
   Fighter can still edit or remove a row, and the existing Save sends the whole list as today.
 - While the call runs the button shows a spinner and cannot be pressed twice. An empty answer says
-  "No medal found on your HEMA Ratings page", not an empty box.
+  "No medal found on your HEMA Ratings page", not an empty box. A page MyClash could not read says so,
+  and that she can still add her medals by hand: to try later would not help.
 - Every string is a key in `en` and `fr` (hard rule 6). The stage text and the outcome are shown as
   the organiser wrote them: they are data, not interface text.
 

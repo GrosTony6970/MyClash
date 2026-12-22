@@ -54,7 +54,12 @@ export const EXEMPT = {};
  * are modules with no production caller yet, which is a different smell worth
  * seeing rather than silencing wholesale.
  */
-export const TEST_ONLY_ALLOWED = {};
+export const TEST_ONLY_ALLOWED = {
+  'apps/api/src/modules/hema-ratings/hema-ratings-results.ts':
+    "reads the bouts of a HEMA Ratings fighter page. The Fighter's medal-proposals route calls it from the next commits; remove this line there.",
+  'apps/api/src/modules/hema-ratings/medal-stage.ts':
+    'tells which of those bouts are medals. Same caller to come; remove this line with it.',
+};
 
 const TEST_FILE = /\.(test|spec)\.tsx?$/;
 const TEST_RUNNER = /^(vitest|@vitest\/.+|node:test|jest|@jest\/.+)$/;
