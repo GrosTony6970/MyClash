@@ -760,12 +760,14 @@ export class ProgrammeService {
       maybeInsertMidday();
       const poolMin = sheetLengthFor('pool', cfg, t.id);
       // Pools run strict one-per-lice, so wall-clock = the busiest lice, not
-      // ceil(total / lices). liceCount reflects the lices actually occupied.
+      // ceil(total / lices), with each Pool's mid-Pool rest as Generate lays it.
+      // liceCount reflects the lices actually occupied.
       const { minutes: neededMin, licesUsed } = poolBottleneckMinutes(
         perPoolCounts,
         parallelLice,
         poolMin,
         cfg.matchGapSeconds,
+        sheetRestFor(cfg, t.id),
       );
       const alloc = Math.min(Math.ceil(neededMin), dayEndMin - cursor);
       push(

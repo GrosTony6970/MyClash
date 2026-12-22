@@ -6,11 +6,12 @@ import { overBlockMinutes } from './over-block';
 
 /**
  * S4, ruling 76: Marie draws her Pools. Their bouts need more time than the Pools block Suggest
- * reserved: the draw says by how many minutes. Ten-minute bouts, no gap, measured as Suggest sizes
- * a block. Nothing is refused, nothing moves.
+ * reserved: the draw says by how many minutes. Ten-minute bouts, no gap and no rest unless a case
+ * says so, measured as Suggest sizes a block. Nothing is refused, nothing moves.
  */
 const EVENT = 'event-1';
-const T = 't-1';
+// A UUID: the stored sheet's Tournament rows refuse any other id, and a refused sheet answers null.
+const T = '00000000-0000-4000-8000-0000000000a1';
 
 const block = (phase: string, from: string, to: string, round = 1): SupabaseRow => ({
   id: `${phase}-${from}`,
@@ -28,24 +29,24 @@ const bracketBout = (id: string, round: number): SupabaseRow => ({
   bracket_slots: { round },
 });
 
+const sheet = (over: SupabaseRow = {}): SupabaseRow => ({
+  event_id: EVENT,
+  config_json: {
+    poolMatchDurationMinutes: 10,
+    eliminationMatchDurationMinutes: 10,
+    // Longer than an elimination bout: a bracket is measured at both lengths.
+    finalsMatchDurationMinutes: 20,
+    swissMatchDurationMinutes: 10,
+    matchGapSeconds: 0,
+    minRestMinutes: 0,
+    ...over,
+  },
+});
+
 function world(blocks: SupabaseRow[], over: Record<string, { rows: SupabaseRow[] }> = {}) {
   return mockSupabase({
     event_programme_blocks: { rows: blocks },
-    event_programme_configs: {
-      rows: [
-        {
-          event_id: EVENT,
-          config_json: {
-            poolMatchDurationMinutes: 10,
-            eliminationMatchDurationMinutes: 10,
-            // Longer than an elimination bout: a bracket is measured at both lengths.
-            finalsMatchDurationMinutes: 20,
-            swissMatchDurationMinutes: 10,
-            matchGapSeconds: 0,
-          },
-        },
-      ],
-    },
+    event_programme_configs: { rows: [sheet()] },
     lices: { rows: [{ id: 'l1', event_id: EVENT }] },
     pools: { rows: [{ id: 'pool-1', phase_id: 'p1', sort_order: 0 }] },
     matches: { rows: [poolBout('a1'), poolBout('a2'), poolBout('a3')] },
@@ -78,6 +79,19 @@ describe('overBlockMinutes (ruling 76)', () => {
   it('two blocks of one part are added', async () => {
     const db = world([block('pool', '09:00', '09:10'), block('pool', '10:00', '10:10')]);
     expect(await overBlockMinutes(db.service as never, T, POOLS)).toEqual({ minutes: 10 });
+  });
+
+  it("a Pool takes its Tournament's rest in its middle, as Generate lays it", async () => {
+    // C3: three bouts of ten minutes and one ten-minute rest after the first: 40 minutes.
+    const rested = (over: SupabaseRow) => ({ event_programme_configs: { rows: [sheet(over)] } });
+    const db = world([block('pool', '09:00', '09:30')], rested({ minRestMinutes: 10 }));
+    expect(await overBlockMinutes(db.service as never, T, POOLS)).toEqual({ minutes: 10 });
+    // The Tournament's own rest wins over the Event's: 20 minutes, so 50 needed.
+    const own = world(
+      [block('pool', '09:00', '09:30')],
+      rested({ minRestMinutes: 10, tournaments: [{ tournamentId: T, minRestMinutes: 20 }] }),
+    );
+    expect(await overBlockMinutes(own.service as never, T, POOLS)).toEqual({ minutes: 20 });
   });
 
   it('a bracket against its bracket and Finals blocks together, each bout at its own length', async () => {

@@ -6,6 +6,7 @@ import {
   selectsFor,
   type SupabaseRow,
 } from '../../common/testing/supabase-chain';
+import type { ProgrammeConfigDto } from './dto/programme.dto';
 import { ProgrammeService } from './programme.service';
 
 /**
@@ -72,7 +73,7 @@ function world(over: Record<string, { rows: SupabaseRow[] } | { data: null; erro
   });
 }
 
-async function suggest(supabase: ReturnType<typeof world>) {
+async function suggest(supabase: ReturnType<typeof world>, over: Partial<ProgrammeConfigDto> = {}) {
   const programme = new ProgrammeService(
     supabase as never,
     { assertOrgRole: vi.fn().mockResolvedValue(undefined) } as never,
@@ -99,6 +100,7 @@ async function suggest(supabase: ReturnType<typeof world>) {
       breakBetweenSessionsMinutes: 0,
       refereeMeetingDurationMinutes: 0,
       arrivalAndGearCheckMinutes: 0,
+      ...over,
     },
     'user-1',
   );
@@ -130,6 +132,24 @@ describe('Suggest before the draw (ruling 74)', () => {
       ['t-1', 'finals', 1, 10],
     ]);
     expect(tournamentWarnings).toEqual([]);
+  });
+
+  it("a Pools bar holds each Pool's mid-Pool rest, as Generate lays it (C3)", async () => {
+    const supabase = world({
+      tournaments: { rows: [tournament('t-1', { max_participants: 12 })] },
+    });
+
+    const { blocks } = await suggest(supabase, { minRestMinutes: 10 });
+
+    // 2 Pools of 15 bouts, one a piste: 150, and the rest each Pool takes in its middle: 160.
+    expect(parts(blocks)[0]).toEqual(['t-1', 'pool', 1, 160]);
+
+    // The Tournament's own rest wins over the Event's.
+    const own = await suggest(supabase, {
+      minRestMinutes: 10,
+      tournaments: [{ tournamentId: 't-1', minRestMinutes: 20 }],
+    });
+    expect(parts(own.blocks)[0]).toEqual(['t-1', 'pool', 1, 170]);
   });
 
   it('no cap: those registered', async () => {

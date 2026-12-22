@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Logger } from '@nestjs/common';
 import { databaseFailed } from '../../common/database-failed';
-import { finalRoundOf, sheetLengthFor } from '../schedule/planned-length';
+import { finalRoundOf, sheetLengthFor, sheetRestFor } from '../schedule/planned-length';
 import { computeNeededMin, swissBoutCount } from './needed-minutes';
 import { poolBottleneckMinutes } from './pool-bottleneck';
 import { poolRoundCounts } from './pool-round-counts';
@@ -70,7 +70,11 @@ async function measure(db: SupabaseClient, tournamentId: string, part: DrawnPart
   ]);
   const len = (kind: Parameters<typeof sheetLengthFor>[0]) =>
     sheetLengthFor(kind, sheet, tournamentId);
-  const needed = await neededMinutes(db, part, lices, len, sheet.matchGapSeconds);
+  const needed = await neededMinutes(db, part, lices, len, {
+    gapSec: sheet.matchGapSeconds,
+    // A Pool takes its Tournament's mid-Pool rest, as Generate lays it.
+    restMin: sheetRestFor(sheet, tournamentId),
+  });
   const allocated = blocks.reduce(
     (sum, b) => sum + minutesOf(b.end_time) - minutesOf(b.start_time),
     0,
@@ -108,7 +112,7 @@ async function neededMinutes(
   part: DrawnPart,
   lices: number,
   len: (kind: 'pool' | 'swiss' | 'elimination' | 'finals') => number,
-  gapSec: number,
+  { gapSec, restMin }: { gapSec: number; restMin: number },
 ): Promise<number> {
   if (part.kind === 'swiss') {
     return computeNeededMin(
@@ -120,7 +124,8 @@ async function neededMinutes(
   }
   if (part.kind === 'pool') {
     const [counts] = await poolRoundCounts(db, [{ id: part.phaseId, round: part.round }]);
-    return poolBottleneckMinutes(counts?.perPoolCounts ?? [], lices, len('pool'), gapSec).minutes;
+    return poolBottleneckMinutes(counts?.perPoolCounts ?? [], lices, len('pool'), gapSec, restMin)
+      .minutes;
   }
   const rounds = await bracketRounds(db, part.phaseId);
   const final = finalRoundOf(rounds);
