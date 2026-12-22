@@ -1,5 +1,6 @@
 'use client';
 
+import { apiRequest } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 
 export interface NotificationsSummary {
@@ -35,18 +36,17 @@ export function useNotificationsSummary(
     let cancelled = false;
 
     async function tick() {
-      try {
-        const res = await fetch(`${apiUrl}/api/v1/admin/notifications/summary`, {
-          credentials: 'include',
-        });
-        if (!cancelled && res.ok) {
-          setSummary((await res.json()) as NotificationsSummary);
-        }
-      } catch {
-        // Best-effort — the bell is informational, not transactional.
-        // A transient network hiccup shouldn't reset the displayed
-        // count, so swallow the error and let the next interval try.
-      }
+      // Through the shared client: a login past its hour is renewed once and the read retried.
+      // A raw fetch kept the last count forever once the login lapsed (old-code review D2).
+      const r = await apiRequest<NotificationsSummary>(
+        apiUrl,
+        '/api/v1/admin/notifications/summary',
+      );
+      if (cancelled) return;
+      if (r.ok) setSummary(r.data);
+      // Still refused: the count is no longer known, so none is shown. A network hiccup keeps
+      // the last count: the bell is informational, and the next interval tries again.
+      else if (r.kind === 'unauthenticated') setSummary(null);
     }
 
     void tick();

@@ -1,5 +1,6 @@
 'use client';
 
+import { apiRequest } from '@myclash/api-client';
 import { useCallback, useEffect, useState } from 'react';
 
 // Broadcasts carry no server-side read-state, so "unread" is tracked client-side:
@@ -41,22 +42,19 @@ export function useUnreadBroadcasts(apiUrl: string): number {
 
   const recompute = useCallback(
     async (signal?: AbortSignal) => {
-      try {
-        const res = await fetch(`${apiUrl}/api/v1/notifications/broadcasts`, {
-          credentials: 'include',
-          signal,
-        });
-        if (!res.ok) return; // 401 (signed out) / offline → leave count as-is
-        const list = (await res.json()) as BroadcastLite[];
-        const lastSeen = readLastSeen();
-        const count = list.filter((b) => {
-          const created = Date.parse(b.createdAt);
-          return Number.isFinite(created) && created > lastSeen;
-        }).length;
-        setUnread(count);
-      } catch {
-        // ignore — network/abort; keep the previous count
-      }
+      // Through the shared client: a login past its hour is renewed once and the read retried.
+      // A raw fetch read the 401 as "signed out", so the badge stayed empty after an idle hour
+      // (old-code review F2). Still refused (really signed out) or offline: the count stays.
+      const r = await apiRequest<BroadcastLite[]>(apiUrl, '/api/v1/notifications/broadcasts', {
+        signal,
+      });
+      if (!r.ok) return;
+      const lastSeen = readLastSeen();
+      const count = r.data.filter((b) => {
+        const created = Date.parse(b.createdAt);
+        return Number.isFinite(created) && created > lastSeen;
+      }).length;
+      setUnread(count);
     },
     [apiUrl],
   );
