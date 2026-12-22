@@ -173,6 +173,20 @@ describe('buildNameRatingIndex', () => {
     });
   });
 
+  // One of the two is rated in Longsword. The person on the list may be the other one.
+  it('drops a shared name when only one of the two is rated in this weapon', () => {
+    const rated = fighter({ id: '1', name: 'John Smith' });
+    const other = fighter({ id: '2', name: 'Smith John', ratings: [row({ weapon: 'Sabre' })] });
+    const unrated = fighter({ id: '3', name: 'John Smith', ratings: [] });
+    for (const list of [
+      [rated, other],
+      [other, rated],
+      [rated, unrated],
+    ]) {
+      expect(buildNameRatingIndex(list, ['Longsword'], NOW).size).toBe(0);
+    }
+  });
+
   it('drops a normalized name shared by 2+ fighters (ambiguous)', () => {
     const idx = buildNameRatingIndex(
       [

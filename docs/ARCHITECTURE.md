@@ -4606,7 +4606,8 @@ asks for it:
   1510). Every rating the API looks up by weapon goes through this link
   (`ratingNamesOf`, `hema-ratings/weapon-names.ts`): draws, seeding, team rules and the ratings on
   the participants list. The medal proposals below read it too. The
-  participants list rates a person who has a number by that number alone, never by name (ruling 1509). A weapon that is not in the catalogue
+  participants list rates a person who has a number by that number alone, never by name (ruling 1509);
+  a person with none is found by name, when one person only has that name on HEMA Ratings. A weapon that is not in the catalogue
   matches by its own name alone. A catalogue that cannot be read stops a draw by rating, as a
   snapshot that cannot be read does; a screen that only shows ratings then matches by the weapon's
   own name. A super admin or a platform admin edits the names on `/admin/weapons`, and a name that another weapon has is

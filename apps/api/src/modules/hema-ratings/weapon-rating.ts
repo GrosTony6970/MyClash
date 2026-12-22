@@ -97,8 +97,8 @@ export function normalizePersonName(name: string): string {
 
 /**
  * Normalized-name → WeaponRating index for one weapon, by its `names`. A normalized name shared
- * by 2+ fighters is excluded (ambiguous → no rating rather than a wrong one),
- * as are fighters with no qualifying rating for the weapon.
+ * by 2+ fighters is excluded, rated in this weapon or not (ambiguous → no rating rather than a
+ * wrong one), as are fighters with no qualifying rating for the weapon.
  */
 export function buildNameRatingIndex(
   fighters: SnapshotFighter[],
@@ -106,20 +106,18 @@ export function buildNameRatingIndex(
   now: Date,
 ): Map<string, WeaponRating> {
   const index = new Map<string, WeaponRating>();
-  const ambiguous = new Set<string>();
+  const seen = new Set<string>();
 
   for (const fighter of fighters) {
-    if (!fighter.name) continue;
-    const rating = pickWeaponRating(fighter.ratings ?? [], names, now);
-    if (!rating) continue;
-    const key = normalizePersonName(fighter.name);
-    if (!key || ambiguous.has(key)) continue;
-    if (index.has(key)) {
+    const key = normalizePersonName(fighter.name ?? '');
+    if (!key) continue;
+    if (seen.has(key)) {
       index.delete(key);
-      ambiguous.add(key);
       continue;
     }
-    index.set(key, rating);
+    seen.add(key);
+    const rating = pickWeaponRating(fighter.ratings ?? [], names, now);
+    if (rating) index.set(key, rating);
   }
 
   return index;
