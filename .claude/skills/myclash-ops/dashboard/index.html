@@ -454,7 +454,7 @@
       const b = s.backups;
       if (!ok(b)) return [['Backups', NOT_READ]];
       const l = b.last;
-      return [['Bucket configured', b.cloudConfigured == null ? 'unknown' : b.cloudConfigured ? 'yes' : 'no'], ['Last backup', l ? `${l.status}, ${when(l.timestamp)}` : 'none'], ['Copy in the bucket', l ? (l.cloudAvailable ? 'yes' : 'no') : null]];
+      return [['Bucket configured', b.cloudConfigured == null ? 'unknown' : b.cloudConfigured ? 'yes' : 'no'], ['Last backup', l ? `${l.status}, ${when(l.timestamp)}` : 'none'], ['Copy in the bucket', l ? bucketCopy(b) : null]];
     },
     docker: (s) => {
       const cd = s.containerDetail;
@@ -470,6 +470,9 @@
       return [['Names answering', `${rows.filter((r) => r.verdict === 'ok').length} of ${rows.length}`], ['Addresses', outsideAddresses(rows).join(', ') || 'none'], ['Certificates', certificatesSeen(rows)], ...(unreached.length ? [['The cloud may not reach', unreached.join(', ')]] : [])];
     },
   };
+  /** A bucket that did not answer is not an empty one (slice 5): its copies are not read, never "no". */
+  const bucketUnread = (b) => b.cloudRead === 'failed';
+  const bucketCopy = (b) => (bucketUnread(b) ? NOT_READ : b.last.cloudAvailable ? 'yes' : 'no');
   /** The last backup's word: one that succeeded but left no copy in the bucket it uses is "no copy" (ruling 1031). */
   const backupWord = (b) => (b.cloudConfigured && b.last.status === 'success' && b.last.cloudAvailable === false ? 'no copy' : b.last.status);
   /**
@@ -481,7 +484,7 @@
     if (id === 'healthchecks') { const ping = s?.health?.workerPing; return ping?.read === 'ok' ? (ping.failing ? 'failing' : 'answering') : null; }
     if (id === 'photo-bucket') return (s ? healthPart(s, 'photoStorage')?.status : null) ?? null;
     // The box is the bucket (ruling 1031): a backup that succeeded with no copy in it is "no copy".
-    if (id === 'backup-bucket') { const b = s?.backups; if (!(ok(b) && b.cloudConfigured && b.last)) return null; return backupWord(b); }
+    if (id === 'backup-bucket') { const b = s?.backups; if (!(ok(b) && b.cloudConfigured && b.last)) return null; return bucketUnread(b) ? 'unread' : backupWord(b); }
     if (id === 'internet') return internetState(s);
     return null;
   }
@@ -514,7 +517,7 @@
         internet: internetState(s),
         ...outsideCounts(s),
         // The reads whose failure the badge counts (ruling 1034): a part not read is no "healthy".
-        unread: [...['health', 'containers', 'backups', 'certificates'].filter((part) => !ok(s[part])), ...(s.run?.report === 'ok' ? [] : ['report'])],
+        unread: [...['health', 'containers', 'backups', 'certificates'].filter((part) => !ok(s[part])), ...(ok(s.backups) && bucketUnread(s.backups) ? ['the backup bucket'] : []), ...(s.run?.report === 'ok' ? [] : ['report'])],
         diskFreeGb: gb(disk?.availBytes),
         diskSizeGb: gb(disk?.sizeBytes),
         dbSizeMb: typeof db?.sizeBytes === 'number' ? Math.round(db.sizeBytes / 1e5) / 10 : null,
@@ -665,7 +668,7 @@
       ['Last backup', l ? `${l.status}, ${when(l.timestamp)}` : 'none'],
       ['Finished', l?.finishedAt ? when(l.finishedAt) : 'not finished'],
       ['Copy on the VPS', l ? (l.localAvailable ? 'yes' : 'no') : null],
-      ['Copy in the cloud bucket', l ? (l.cloudAvailable ? 'yes' : 'no') : null],
+      ['Copy in the cloud bucket', l ? bucketCopy(b) : null],
       ['Cloud bucket configured', b.cloudConfigured ? 'yes' : 'no'],
       ['Running now', r ? `${r.kind}, ${r.status}, since ${when(r.startedAt)}` : 'nothing'],
     ];

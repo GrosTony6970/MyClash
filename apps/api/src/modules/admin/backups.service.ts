@@ -69,6 +69,7 @@ export class AdminBackupsService {
     return {
       generatedAt: new Date().toISOString(),
       cloudConfigured: false,
+      cloudRead: 'off',
       lastBackup: last
         ? {
             timestamp: last.timestamp,
@@ -87,6 +88,7 @@ export class AdminBackupsService {
     }
     return {
       generatedAt: new Date().toISOString(),
+      cloudRead: 'off',
       backups: await this.readLocalBackups(),
     };
   }

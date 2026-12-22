@@ -335,46 +335,95 @@ export async function enforceLocalRetention(rootDir, retentionCount) {
 }
 
 /**
- * Derive the `lastBackup` status block from the run history and the newest
- * artifact set. Kept pure (no I/O) so it can be unit-tested.
+ * Derive the `lastBackup` status block from the run history and the sets that exist. Kept pure
+ * (no I/O) so it can be unit-tested.
  *
- * The whole block comes from a SINGLE history record — timestamp, status and
- * error are always from the same run, so we never pair one run's status with a
- * different run's artifact. Restore safety-net backups are recorded as
- * `kind:'restore'` and are intentionally excluded (they're a restore
- * side-effect, not a real backup run). Falls back to the newest artifact with
- * `status:'unknown'` only until the first run has been recorded.
+ * The whole block comes from a SINGLE history record: its time, its status, its error, and the
+ * copies of the files it made itself (`setOfRun`), so a failed run never shows an older run's
+ * copies. A copy is the database and the images both. `cloudAvailable` is `null` when the bucket
+ * did not answer: that is unknown, not "no". Restore safety-net backups are recorded as
+ * `kind:'restore'` and are intentionally excluded (they're a restore side-effect, not a real backup
+ * run). Falls back to the newest set with `status:'unknown'` only until the first run has been
+ * recorded.
  */
-export function deriveLastBackup(history, newestBackup) {
+export function deriveLastBackup(history, sets, cloudRead = 'ok') {
+  const copies = (set) => ({
+    localAvailable: isWhole(set?.local),
+    cloudAvailable: cloudRead === 'failed' ? null : isWhole(set?.cloud),
+  });
   const lastBackupRun =
     [...(history ?? [])].reverse().find((entry) => entry && entry.kind === 'backup') ?? null;
 
   if (lastBackupRun) {
     return {
-      timestamp:
-        lastBackupRun.finishedAt ?? lastBackupRun.startedAt ?? newestBackup?.timestamp ?? '',
+      timestamp: lastBackupRun.finishedAt ?? lastBackupRun.startedAt ?? '',
       status: lastBackupRun.status ?? 'unknown',
       finishedAt: lastBackupRun.finishedAt ?? null,
       error: lastBackupRun.error ?? null,
       // A failure the screen words itself (a missed night, ruling 217); null for the others.
       code: lastBackupRun.code ?? null,
-      localAvailable: newestBackup?.local?.available ?? false,
-      cloudAvailable: newestBackup?.cloud?.available ?? false,
+      ...copies(setOfRun(lastBackupRun, sets)),
     };
   }
 
+  const newestBackup = newestServerBackup(sets);
   if (newestBackup) {
     return {
       timestamp: newestBackup.timestamp,
       status: 'unknown',
       finishedAt: null,
       error: null,
-      localAvailable: newestBackup.local?.available ?? false,
-      cloudAvailable: newestBackup.cloud?.available ?? false,
+      ...copies(newestBackup),
     };
   }
 
   return null;
+}
+
+/** A set's timestamp (`20261222T030002Z`) as milliseconds, or NaN. */
+export function backupSetTime(timestamp) {
+  if (!BACKUP_TIMESTAMP_PATTERN.test(String(timestamp))) return Number.NaN;
+  return Date.parse(
+    String(timestamp).replace(/^(....)(..)(..)T(..)(..)(..)Z$/, '$1-$2-$3T$4:$5:$6Z'),
+  );
+}
+
+/** A place (the VPS or the bucket) of a set that holds its database and its images both. */
+export function isWhole(place) {
+  const kinds = new Set((place?.artifacts ?? []).map((artifact) => artifact.kind));
+  return kinds.has('db') && kinds.has('storage');
+}
+
+/**
+ * The set a recorded run made: `backup.sh` stamps its files with the second it starts in, so the
+ * stamp falls between the run's start, cut to the second, and its end. The ops lock runs one job at
+ * a time, so two runs never share a set. A missed night ran nothing, though its record spans the
+ * whole day; an upload is a file someone brought.
+ */
+export function setOfRun(run, sets) {
+  const start = Math.floor(Date.parse(run?.startedAt ?? '') / 1000) * 1000;
+  const end = Date.parse(run?.finishedAt ?? '');
+  if (String(run?.code ?? '').startsWith('scheduled_backup_missed')) return null;
+  return (
+    sets.find((set) => {
+      const at = backupSetTime(set.timestamp);
+      return !set.upload && at >= start && at <= end;
+    }) ?? null
+  );
+}
+
+/**
+ * The bucket's files, and whether the bucket was read: `off` when none is configured, `failed` when
+ * the listing failed (`list` has logged why). Without that word a bucket that did not answer looks
+ * like an empty one, and every backup like one with no copy.
+ */
+export async function readBucket(configured, list) {
+  if (!configured) return { cloudRead: 'off', artifacts: [] };
+  try {
+    return { cloudRead: 'ok', artifacts: await list() };
+  } catch {
+    return { cloudRead: 'failed', artifacts: [] };
+  }
 }
 
 /**

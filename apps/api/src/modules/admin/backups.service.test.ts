@@ -47,6 +47,8 @@ describe('AdminBackupsService', () => {
     expect(status.lastBackup).toEqual(
       expect.objectContaining({ timestamp: '20260505T030000Z', localAvailable: true }),
     );
+    // With no ops runner there is no bucket to read.
+    expect([result.cloudRead, status.cloudRead]).toEqual(['off', 'off']);
   });
 
   it('requires the ops runner for mutating operations', async () => {
