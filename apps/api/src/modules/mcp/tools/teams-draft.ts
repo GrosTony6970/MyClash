@@ -212,8 +212,8 @@ const DESCRIPTION =
   'say it. Never guess where somebody goes: when a seat holder is displaced, it asks; ask the person. ' +
   'Somebody on another team is taken off it in the same draft. Say of each team its `rules` in their ' +
   '`words` ("accepted although" is what the yes accepts), and, when so: `out`; `inNoPool`: the Pools or ' +
-  'the bracket are drawn, and this new team is in none; `mayMoveReferees`: whoever comes and referees at ' +
-  'the time of a Match of the team loses that duty; `ratingsNotRead`; `notFullyChecked`: MyClash cannot ' +
+  'the bracket are drawn, and this new team is in none; `mayMoveReferees`: whoever comes or changes seat, ' +
+  'and referees at the time of a Match of the team, loses that duty; `ratingsNotRead`; `notFullyChecked`: MyClash cannot ' +
   'check the whole team against the referees; `rulesUnreadable`: no team was judged.';
 
 export function registerTeamsDraft(server: McpServer, caller: McpCaller, deps: McpToolDeps): void {

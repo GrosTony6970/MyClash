@@ -137,6 +137,7 @@ export function draftTeam(
     }),
     ratingsNotRead: checked.ratingsNotRead,
     inNoPool: stored === null && drawn,
-    mayMoveReferees: stored !== null && drawn && people.joins.length > 0,
+    // A move writes the member anew, as an arrival does: their duties are looked at again (0311).
+    mayMoveReferees: stored !== null && drawn && people.joins.length + people.moves.length > 0,
   };
 }

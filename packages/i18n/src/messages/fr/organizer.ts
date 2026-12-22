@@ -2452,7 +2452,7 @@ export const organizer = {
       teamInNoPool:
         "{team} : les poules ou le tableau sont déjà tirés, donc cette nouvelle équipe n'y est pas tant que vous ne la placez pas",
       teamMayMoveReferees:
-        "{team} : si une personne qui arrive devait arbitrer à l'heure d'un assaut de cette équipe, MyClash lui retire cet arbitrage",
+        "{team} : si une personne qui arrive ou change de place devait arbitrer à l'heure d'un assaut de cette équipe, MyClash lui retire cet arbitrage",
       teamNotFullyChecked:
         "{team} : MyClash ne peut pas vérifier toute l'équipe face aux arbitres (une place vide, ou un membre sans profil MyClash). Cela ne bloque rien.",
       deleteTeam: "Supprimer l'équipe {team} de {tournament}. C'est définitif.",

@@ -128,6 +128,21 @@ describe('the team a draft shows after its change', () => {
   });
 });
 
+describe('a referee duty that a change of the team can take away', () => {
+  it.each<[string, Partial<TeamAsk>, boolean]>([
+    // Marc and Paul trade seats: the database writes both anew, and looks at their duties again.
+    ['two members trade seats', { seats: [seat(1, P.paul), seat(2, P.marc)] }, true],
+    ['a Reserve takes a seat', { seats: [seat(3, P.anna)], reservesAdd: [P.hugo] }, true],
+    ['the Captain alone changes', { captain: P.paul }, false],
+    ['somebody leaves', { remove: [P.anna] }, false],
+  ])('%s', async (_, ask, may) => {
+    const [team] = wordsOf(await draftOf({ drawn: true }, lyon(ask))).teams;
+    expect(team!.mayMoveReferees).toBe(may);
+    const [undrawn] = wordsOf(await draftOf({}, lyon(ask))).teams;
+    expect(undrawn!.mayMoveReferees).toBe(false);
+  });
+});
+
 /** Each case: the ask, in a world, and what is said. Ruling 1080.5: a question is never answered here. */
 const REFUSED: [string, World, TeamAsk[], RegExp][] = [
   [

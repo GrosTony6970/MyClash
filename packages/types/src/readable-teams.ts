@@ -58,7 +58,7 @@ export interface ReadableSavedTeam {
   ratingsNotRead: boolean;
   /** The Pools or the bracket are drawn: this new team is in none. */
   inNoPool: boolean;
-  /** Somebody joins a team that is drawn: a duty at the time of one of its Matches is taken away. */
+  /** Somebody joins a team that is drawn, or changes seat: a duty at the time of its Matches goes. */
   mayMoveReferees: boolean;
 }
 

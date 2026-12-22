@@ -102,7 +102,7 @@ describe('the words of a draft of teams', () => {
       'Lyon A after this, in reserve: Hugo Blanc',
       'Lyon A after this, Captain: Hugo Blanc',
       'Lyon A is accepted although: Women on the seats: 0; at least 1.',
-      'Lyon A: if somebody who comes was to referee at the time of a bout of this team, MyClash takes that duty away',
+      'Lyon A: if somebody who comes or changes seat was to referee at the time of a bout of this team, MyClash takes that duty away',
       'Lyon A: MyClash cannot check the whole team against the referees (an empty seat, or a member with no MyClash profile). This blocks nothing.',
     ]);
   });
@@ -111,6 +111,9 @@ describe('the words of a draft of teams', () => {
     const lines = draft('fr', CHANGED);
     expect(lines[0]).toBe('Enregistrer ces équipes de Team Open, toutes ou aucune :');
     expect(lines).toContain('Lyon A, qui arrive : Jean Martin (Lyon AMHE) (place 1)');
+    expect(lines).toContain(
+      "Lyon A : si une personne qui arrive ou change de place devait arbitrer à l'heure d'un assaut de cette équipe, MyClash lui retire cet arbitrage",
+    );
     expect(lines).toContain(
       'Lyon A est acceptée malgré ceci : Femmes sur les places : 0 ; au moins 1.',
     );

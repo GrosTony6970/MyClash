@@ -2457,7 +2457,7 @@ export const organizer = {
       teamInNoPool:
         '{team}: the Pools or the bracket are drawn already, so this new team is in none of them until you place it',
       teamMayMoveReferees:
-        '{team}: if somebody who comes was to referee at the time of a bout of this team, MyClash takes that duty away',
+        '{team}: if somebody who comes or changes seat was to referee at the time of a bout of this team, MyClash takes that duty away',
       teamNotFullyChecked:
         '{team}: MyClash cannot check the whole team against the referees (an empty seat, or a member with no MyClash profile). This blocks nothing.',
       deleteTeam: 'Delete the team {team} of {tournament}. This cannot be undone.',

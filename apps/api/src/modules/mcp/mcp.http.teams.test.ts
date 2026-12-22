@@ -62,6 +62,7 @@ describe('draft_teams over HTTP', () => {
       'whoever you do not name stays',
       'Never guess where somebody goes',
       'the Pools or the bracket are drawn, and this new team is in none',
+      'whoever comes or changes seat, and referees at the time of a Match of the team, loses that duty',
       'one for another Tournament does not',
     ]) {
       expect(description).toContain(words);
