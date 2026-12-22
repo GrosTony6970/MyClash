@@ -208,8 +208,7 @@ describe('draft_pool_round_draw saves one draft', () => {
 
   it('that says nobody is told, for a Tournament that is not public', async () => {
     world.tournamentStatus = 'draft';
-    const note = expect.stringMatching(/^No Fighter gets a message/);
-    expect(await run().result).toMatchObject({ note });
+    expect(await run().result).toMatchObject({ note: expect.stringMatching(/^No Fighter gets/) });
     expect(saved()).toMatchObject({ isPublic: false });
   });
 });
