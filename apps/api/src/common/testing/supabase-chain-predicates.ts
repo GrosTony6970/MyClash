@@ -83,8 +83,8 @@ export const likeRow = (column: string, pattern: string) => {
  *
  * An absent or null cell matches none of them. `col = 'x'` over NULL evaluates
  * to NULL, which is not TRUE, and so does `col <> 'x'` — a null row is excluded
- * by `neq` as well, which is the half people expect to be symmetric and is not.
- * `is` is the exception: it is the operator that can see a null.
+ * by `neq` as well, which is the half people expect to be symmetric and is not,
+ * and by `not.in` for the same reason. `is` is the exception: it is the operator that can see a null.
  */
 function orRow(term: OrTerm): (row: SupabaseRow) => boolean {
   const { column, operator, negated, value } = term;
@@ -95,7 +95,7 @@ function orRow(term: OrTerm): (row: SupabaseRow) => boolean {
   const present = (row: SupabaseRow) => (row[column] ?? null) !== null;
   if (operator === 'in') {
     const wanted = value as string[];
-    return (row) => present(row) && wanted.includes(String(row[column]));
+    return (row) => present(row) && wanted.includes(String(row[column])) !== negated;
   }
   const matches = (row: SupabaseRow) => String(row[column]) === value;
   return operator === 'eq'

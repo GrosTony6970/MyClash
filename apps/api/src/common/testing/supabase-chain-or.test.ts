@@ -70,6 +70,20 @@ describe('a quoted value in an or filter', () => {
     ]);
   });
 
+  it('keeps the cells outside a not.in list, a null one left out as Postgres does', async () => {
+    const rows = [
+      { id: 'a', reason: 'time_limit' },
+      { id: 'b', reason: 'forfeit' },
+      { id: 'c', reason: null },
+    ];
+    const asked = async (filter: string) => {
+      const { data } = await supabaseFrom({ matches: { rows } })('matches').select().or(filter);
+      return (data as { id: string }[]).map((row) => row.id);
+    };
+    expect(await asked('reason.not.in.(forfeit,black_card)')).toEqual(['a']);
+    expect(await asked('reason.is.null,reason.not.in.(forfeit,black_card)')).toEqual(['a', 'c']);
+  });
+
   it('refuses an ilike pattern that ends on a backslash, as the ilike filter does', async () => {
     const asking = (filter: string) => supabaseFrom(RULESETS)('matches').select().or(filter);
     expect(await asking('version.eq.1.0.0,code.ilike.%Lyon\\')).toMatchObject({

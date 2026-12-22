@@ -13,7 +13,7 @@
  * assertions.
  *
  * ── What is modelled, and what throws ───────────────────────────────────────
- * `eq`, `neq`, `is`, `in` and `ilike`, plus `not` in front of `is`, and a
+ * `eq`, `neq`, `is`, `in` and `ilike`, plus `not` in front of `is` and `in`, and a
  * double-quoted value under `eq` and `neq`. Everything else throws, in the same spirit as UNSIMULATED: a filter that quietly matched
  * more rows than Postgres would lets a test assert less than it appears to.
  *
@@ -70,7 +70,7 @@ const OPERATORS: ReadonlySet<string> = new Set<OrOperator>(['eq', 'neq', 'is', '
 export interface OrTerm {
   column: string;
   operator: OrOperator;
-  /** Only ever true for `is` — `not` in front of anything else throws. */
+  /** Only ever true for `is` and `in` — `not` in front of anything else throws. */
   negated: boolean;
   /** `null`/`true`/`false` for `is`, a string list for `in`, else the raw text. */
   value: unknown;
@@ -152,7 +152,7 @@ function parseTerm(term: string): OrTerm {
   const raw = rest.slice(nextDot + 1);
 
   if (!OPERATORS.has(operator)) throw refuse(term, `operator "${operator}"`);
-  if (negated && operator !== 'is') throw refuse(term, `not.${operator}`);
+  if (negated && operator !== 'is' && operator !== 'in') throw refuse(term, `not.${operator}`);
   if (raw.startsWith('"')) {
     return {
       column,

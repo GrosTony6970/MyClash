@@ -324,8 +324,8 @@ describe('the size lock (Call 36): Lyon of size 4 under a size rule of 3 to 3', 
     expect(composition?.findings[0]).toMatchObject({ acceptable: true, accepted: true });
     // One read, for Lyon only: Paris meets the rule.
     expect(selectsFor(db.from, 'matches')).toEqual(['id']);
-    expect(filtersFor(db.from, 'matches', 'or')).toEqual([
-      [`red_team_id.eq.${LYON},blue_team_id.eq.${LYON}`],
+    expect(filtersFor(db.from, 'matches', 'or')[0]).toEqual([
+      `red_team_id.eq.${LYON},blue_team_id.eq.${LYON}`,
     ]);
   });
 

@@ -438,7 +438,7 @@ What is **not** derivable from the DDL, and so belongs here:
   otherwise), slugs the name (`-2` on a collision, `team-N` for a name too short), counts the
   teams still in against `max_participants` (an out team frees its place, ruling 1366;
   `teamsUnderCap`, `apps/api/src/modules/teams/team-cap.ts`), and answers 409 `tournament_full`,
-  `team_name_taken`, `team_size_locked` (a bout of the team has started), `team_in_bouts` (a
+  `team_name_taken`, `team_size_locked` (a bout of the team was fought), `team_in_bouts` (a
   delete while a bout names the team) and `team_back_full` (a Bring back while the teams still in
   fill the cap). `team_slots` holds both its numbered Slots, each with an optional Person
   of the Event, and its Reserves, each with a Person and no number. The database bounds `size`
@@ -860,7 +860,8 @@ What is **not** derivable from the DDL, and so belongs here:
     both keys are unchanged (ruling 1220, Call 34). A stale row is not deleted: it counts for
     nothing, and the next acceptance of its kind replaces it. Only `breaks` and `missing` can be
     accepted. `size` can be accepted only once the team's size is locked, when a Match of the team
-    has started (Call 36). One owner says which kinds can be accepted, `acceptableKindsFor`
+    was fought (Call 36): running, paused, or completed, but not by a forfeit or a black card before
+    any Start (an opponent that goes home locks nobody; a result put by hand does). One owner says which kinds can be accepted, `acceptableKindsFor`
     (`@myclash/types/team-rules`). One owner says whether the size is locked, `isTeamSizeLocked`
     (`apps/api/src/modules/teams/team-size-lock.ts`), which `team_size_locked` reads too. The lock
     is read only for a team whose size breaks. Each finding carries `acceptable`, the API's answer;
