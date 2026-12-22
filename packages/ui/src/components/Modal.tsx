@@ -4,6 +4,7 @@ import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialogLayer } from '../hooks/useDialogLayer';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAccentScope } from './accent-scope';
 
 /**
  * Modal — the shared accessible dialog shell for admin/public overlays.
@@ -87,6 +88,7 @@ export function Modal(props: ModalProps) {
   } = props;
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  const accent = useAccentScope();
   useFocusTrap(open, dialogRef, returnFocus);
   // Escape reaches this window only when no question is open over it.
   useDialogLayer(open, () => {
@@ -98,6 +100,7 @@ export function Modal(props: ModalProps) {
   return createPortal(
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- backdrop click-to-close; Escape + the Cancel/Close button provide keyboard exit
     <div
+      data-accent={accent}
       className={
         props.placement === 'side'
           ? SIDE_BACKDROP

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { createPortal } from 'react-dom';
 import { useDialogLayer } from '../hooks/useDialogLayer';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAccentScope } from './accent-scope';
 import {
   DIALOG_BACKDROP,
   DIALOG_CANCEL,
@@ -82,6 +83,7 @@ export function PromptDialog({
   const dialogRef = useRef<HTMLFormElement>(null);
   const [value, setValue] = useState(initialValue);
   const titleId = useId();
+  const accent = useAccentScope();
 
   useFocusTrap(open, dialogRef);
 
@@ -109,6 +111,7 @@ export function PromptDialog({
 
   return createPortal(
     <div
+      data-accent={accent}
       className={DIALOG_BACKDROP}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onCancel();

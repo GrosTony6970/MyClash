@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialogLayer } from '../hooks/useDialogLayer';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAccentScope } from './accent-scope';
 import { Button } from './Button';
 
 export type AiKeyProvider = 'anthropic' | 'openai' | 'mistral' | 'google';
@@ -76,6 +77,7 @@ export function AiKeyFormDialog({
 }: AiKeyFormDialogProps) {
   const dialogRef = useRef<HTMLFormElement>(null);
   const titleId = useId();
+  const accent = useAccentScope();
   const [label, setLabel] = useState('');
   const [provider, setProvider] = useState<AiKeyProvider>('anthropic');
   const [model, setModel] = useState<string>('');
@@ -131,6 +133,7 @@ export function AiKeyFormDialog({
 
   return createPortal(
     <div
+      data-accent={accent}
       className="fixed inset-0 z-overlay flex items-center justify-center bg-slate-950/40 p-4 dialog-enter"
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onCancel();

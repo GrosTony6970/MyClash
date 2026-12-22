@@ -26,6 +26,8 @@ Mobile-first. One column of attention. Generous margins. `max-w-6xl` for content
 
 **`/me` is the proof that the two scopes are independent.** `PublicPersonalShell.tsx` sets `data-accent="personal"` on the outer `min-h-screen` wrapper (`:209` while it loads, `:223`) but `data-theme="dark"` only on the sidebar (`:225`) and the mobile drawer (`:307`). So the content area is a _light_ surface wearing a _blue_ accent, framed by _dark_ chrome. Three facts, two switches, no coupling.
 
+A dialog is drawn in `<body>`, outside that wrapper. `app/me/layout.tsx` gives the accent to `AccentScope` (`@myclash/ui`), and `Modal`, `ConfirmDialog`, `PromptDialog` and `AiKeyFormDialog` put it on their own root, so a window opened from `/me` is blue too (ruling 1521).
+
 > The ratified UX contract (§5) described `/me/*` as wholesale dark. That was never what shipped. `/DESIGN.md` and this file describe the code.
 
 Auth pages are the one place both switches are on at once — that's what makes login feel like the door to the personal space rather than a page of the public site. `/login` is the shared `AuthPanel` with `accent="personal"`; the two password pages are `PasswordPanel`, which sets both attributes itself. The two pages a Google sign-in passes through are not part of that door: they are a centred sentence on the light page.
