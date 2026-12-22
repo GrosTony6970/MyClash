@@ -18,6 +18,9 @@ export function liceSpanFromDelta(input: {
   liceCount: number;
 }): number[] {
   const { kind, liceIndices, deltaCols, liceCount } = input;
+  // No movement keeps the pistes as they are: rebuilding the range below turned a click on the
+  // handle into a write (a round on pistes 1 and 3 spread over 1, 2 and 3).
+  if (deltaCols === 0) return [...liceIndices];
   const min = liceIndices[0] ?? 0;
   if (kind === 'bracket') {
     const max = liceIndices[liceIndices.length - 1] ?? min;
@@ -39,7 +42,8 @@ export function respaceMatchesEvenly(input: {
   const { startSlot, endSlot, count } = input;
   if (count <= 0) return [];
   if (count === 1) return [startSlot];
-  if (endSlot <= startSlot) return Array.from({ length: count }, () => startSlot);
-  const step = (endSlot - startSlot) / count;
+  // At least one slot apart: two bouts at one start on one piste cannot both be fought. A span too
+  // short for its bouts runs past its end rather than stacking them.
+  const step = Math.max(1, (endSlot - startSlot) / count);
   return Array.from({ length: count }, (_, i) => startSlot + Math.floor(i * step));
 }
