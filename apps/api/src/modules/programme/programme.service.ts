@@ -14,6 +14,7 @@ import type {
   ProgrammeSuggestion,
   SuggestConfig,
 } from '@myclash/types';
+import { hhmmToMinutes } from '@myclash/time';
 import { SupabaseService } from '../supabase/supabase.service';
 import { readEntrantCounts } from '../events/entrant-counts';
 import { computeNeededMin, swissBoutCount } from './needed-minutes';
@@ -91,11 +92,6 @@ import {
   assertWorkshopsBelongToEvent,
 } from '../events/in-event';
 import { databaseFailed } from '../../common/database-failed';
-
-function timeToMin(t: string): number {
-  const [h, m] = t.split(':').map(Number);
-  return (h ?? 0) * 60 + (m ?? 0);
-}
 
 /**
  * `HH:MM` for a minute-of-day, CLAMPED into the day.
@@ -650,9 +646,9 @@ export class ProgrammeService {
       suggestedEndTime: string;
       overflowMinutes: number;
     }> = [];
-    let cursor = timeToMin(cfg.dayStartTime);
-    const dayEndMin = timeToMin(cfg.dayEndTime);
-    const middayStartMin = timeToMin(cfg.middayBreakStart);
+    let cursor = hhmmToMinutes(cfg.dayStartTime);
+    const dayEndMin = hhmmToMinutes(cfg.dayEndTime);
+    const middayStartMin = hhmmToMinutes(cfg.middayBreakStart);
     const middayEndMin = middayStartMin + cfg.middayBreakMinutes;
     let dayIndex = 0;
     let sortOrder = 0;
@@ -679,13 +675,15 @@ export class ProgrammeService {
       };
       blocks.push(b);
       if (neededMin > 0) {
-        const allocated = timeToMin(partial.endTime) - timeToMin(partial.startTime);
+        const allocated = hhmmToMinutes(partial.endTime) - hhmmToMinutes(partial.startTime);
         if (allocated < neededMin) {
           const overflow = Math.ceil(neededMin - allocated);
           warnings.push({
             blockId: b.id,
             message: `Needs ${overflow} more minutes`,
-            suggestedEndTime: clampedMinToTime(timeToMin(partial.startTime) + Math.ceil(neededMin)),
+            suggestedEndTime: clampedMinToTime(
+              hhmmToMinutes(partial.startTime) + Math.ceil(neededMin),
+            ),
             overflowMinutes: overflow,
           });
         }
@@ -696,7 +694,7 @@ export class ProgrammeService {
       cursor += min;
       if (cursor >= dayEndMin) {
         dayIndex++;
-        cursor = timeToMin(cfg.dayStartTime);
+        cursor = hhmmToMinutes(cfg.dayStartTime);
         middayInserted = false;
       }
     };
@@ -995,8 +993,8 @@ export class ProgrammeService {
       const block = blockOfRow(rawBlock as Record<string, unknown>, false);
       if (dayFilter && !dayFilter.has(block.dayIndex)) continue;
 
-      const storedStartMin = timeToMin(block.startTime);
-      const storedDurationMin = Math.max(0, timeToMin(block.endTime) - storedStartMin);
+      const storedStartMin = hhmmToMinutes(block.startTime);
+      const storedDurationMin = Math.max(0, hhmmToMinutes(block.endTime) - storedStartMin);
       const prevEnd = cursorByDay[block.dayIndex];
       const effStartMin = prevEnd == null ? storedStartMin : Math.max(storedStartMin, prevEnd);
       const allocatedEndMin = effStartMin + storedDurationMin;
@@ -1290,7 +1288,7 @@ export class ProgrammeService {
     // The bar as stored decides the move; the answer is read with its mark, last.
     const block = blockOfRow(blockRow as Record<string, unknown>, false);
 
-    const deltaMin = timeToMin(dto.newStartTime) - timeToMin(block.startTime);
+    const deltaMin = hhmmToMinutes(dto.newStartTime) - hhmmToMinutes(block.startTime);
     if (deltaMin === 0) {
       const read = await blockReader(this.supabase.service, eventId);
       return {
@@ -1300,7 +1298,7 @@ export class ProgrammeService {
       };
     }
 
-    const newEndTime = clampedMinToTime(timeToMin(block.endTime) + deltaMin);
+    const newEndTime = clampedMinToTime(hhmmToMinutes(block.endTime) + deltaMin);
 
     // The bar's day, so the cascade shifts only that day's bouts, and the
     // Event's zone, the clock both the bar's "HH:MM" and its bouts are read on.
@@ -1318,7 +1316,7 @@ export class ProgrammeService {
           movedBlockId: blockId,
           movedBlockLabel: englishName(block),
           deltaMin,
-          oldStartMin: timeToMin(block.startTime),
+          oldStartMin: hhmmToMinutes(block.startTime),
           blockDateIso,
           zone,
           dayBlocks,
@@ -1374,7 +1372,7 @@ export class ProgrammeService {
       ({ dayBlocks, matches }) =>
         planDayDelay({
           deltaMin: dto.deltaMinutes,
-          fromMin: timeToMin(dto.fromTime),
+          fromMin: hhmmToMinutes(dto.fromTime),
           blockDateIso,
           zone,
           dayBlocks,
@@ -1453,8 +1451,8 @@ export class ProgrammeService {
       return {
         id: b.id,
         label: englishName(b),
-        startMin: timeToMin(b.startTime),
-        endMin: timeToMin(b.endTime),
+        startMin: hhmmToMinutes(b.startTime),
+        endMin: hhmmToMinutes(b.endTime),
       };
     });
   }
@@ -1568,7 +1566,7 @@ export class ProgrammeService {
     // window must still be start < end.
     const nextStart = dto.newStartTime ?? block.startTime;
     const nextEnd = dto.newEndTime ?? block.endTime;
-    if (timeToMin(nextEnd) <= timeToMin(nextStart)) {
+    if (hhmmToMinutes(nextEnd) <= hhmmToMinutes(nextStart)) {
       throw new BadRequestException(
         `Block "${englishName(block)}" end (${nextEnd}) must be after start (${nextStart})`,
       );
@@ -1901,8 +1899,8 @@ export class ProgrammeService {
     const { firstDay, zone } = await readEventClock(this.supabase.service, eventId, this.logger);
     const day = this.dayOfBar(firstDay, blockRow.day_index as number);
     // A real day and a minute ≥ 0 always place: the `!` narrows, it hides no case.
-    const startIso = barInstant(day, timeToMin(blockRow.start_time as string), zone)!;
-    const endIso = barInstant(day, timeToMin(blockRow.end_time as string), zone)!;
+    const startIso = barInstant(day, hhmmToMinutes(blockRow.start_time as string), zone)!;
+    const endIso = barInstant(day, hhmmToMinutes(blockRow.end_time as string), zone)!;
 
     // 3. Unschedule matches whose scheduled_at falls inside the window.
     //    Scope through tournaments → phases of THIS event so the update
@@ -2335,7 +2333,7 @@ export class ProgrammeService {
 
   private validateBlocks(blocks: SaveProgrammeDto['blocks']): void {
     for (const block of blocks) {
-      if (timeToMin(block.endTime) <= timeToMin(block.startTime)) {
+      if (hhmmToMinutes(block.endTime) <= hhmmToMinutes(block.startTime)) {
         throw new BadRequestException(`Block "${sentName(block)}" must end after it starts`);
       }
       if ((block.competitionRound ?? 1) !== 1 && block.competitionPhase !== 'pool') {

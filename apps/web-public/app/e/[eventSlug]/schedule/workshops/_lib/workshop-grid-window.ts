@@ -7,7 +7,7 @@
  * testable apart from the loader that consumes it.
  */
 
-import { minutesIntoDayInZone } from '@myclash/time';
+import { hhmmToMinutes, minutesIntoDayInZone } from '@myclash/time';
 import { computeGridEndSlot, computeGridStartHour } from '@myclash/schedule-core';
 
 /**
@@ -31,7 +31,7 @@ export function deriveStartHour(
     .map((iso) => minutesIntoDayInZone(iso, tz))
     .filter((min): min is number => min !== null);
   const breakMinutes = breakStartHHMM
-    .map((hhmm) => Number(hhmm.slice(0, 2)) * 60)
+    .map((hhmm) => hhmmToMinutes(hhmm))
     .filter((min) => Number.isFinite(min));
   return computeGridStartHour([...sessionMinutes, ...breakMinutes]);
 }

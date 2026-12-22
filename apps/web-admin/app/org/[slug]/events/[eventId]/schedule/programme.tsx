@@ -13,14 +13,8 @@ import { useConfirm } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest } from '@myclash/api-client';
 import { eachDay, initialDay } from '@myclash/schedule-core';
-import { DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
-import {
-  minToTime,
-  nextBlockStartTime,
-  plannerDay,
-  resequenceDay,
-  timeToMin,
-} from './programme-timeline';
+import { DEFAULT_EVENT_TIMEZONE, hhmmToMinutes } from '@myclash/time';
+import { minToTime, nextBlockStartTime, plannerDay, resequenceDay } from './programme-timeline';
 import { loadPlannerBlocks } from './schedule-reads';
 import { savedBlockOf } from './programme-payload';
 import { mutateSchedule, refusalText } from './schedule-mutations';
@@ -385,7 +379,7 @@ export function ProgrammePlanner({
     // Continue right after the day's last block (30-min default span) rather
     // than always jumping back to the day start.
     const startTime = nextBlockStartTime(blocks, activeDay, config.dayStartTime);
-    const endTime = minToTime(timeToMin(startTime) + 30);
+    const endTime = minToTime(hhmmToMinutes(startTime) + 30);
     const newBlock: ProgrammeBlock = {
       id,
       eventId,

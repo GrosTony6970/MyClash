@@ -1,3 +1,5 @@
+import { hhmmToMinutes } from '@myclash/time';
+
 /**
  * A ticked day's from–to on the roster, between the two time boxes and the minutes the API
  * stores (ruling 146: one window per day, minutes into the day on the Event's clock).
@@ -33,11 +35,6 @@ export function daysBody(
 const hhmm = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 
-const minutesOf = (text: string) => {
-  const [h, m] = text.split(':').map(Number);
-  return h! * 60 + m!;
-};
-
 /** The two boxes' text (canonical `HH:MM`, or '' for the day's edge) for a stored window. */
 export function windowText(window: DayWindow): { from: string; until: string } {
   if (window.fromMinute === null) return { from: '', until: '' };
@@ -49,8 +46,8 @@ export function windowText(window: DayWindow): { from: string; until: string } {
 
 /** The window two boxes say, or null when it does not run forward. */
 export function windowOfText(from: string, until: string): DayWindow | null {
-  const fromMinute = from === '' ? 0 : minutesOf(from);
-  const toMinute = until === '' ? DAY_MINUTES : minutesOf(until);
+  const fromMinute = from === '' ? 0 : hhmmToMinutes(from);
+  const toMinute = until === '' ? DAY_MINUTES : hhmmToMinutes(until);
   if (fromMinute >= toMinute) return null;
   if (fromMinute === 0 && toMinute === DAY_MINUTES) return WHOLE_DAY;
   return { fromMinute, toMinute };

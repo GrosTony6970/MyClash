@@ -3214,13 +3214,9 @@ still see a draft season's standings.
 
 ### 9.1 What is broadcast
 
-| Channel                | Payload                                                    | Subscribers                             |
-| ---------------------- | ---------------------------------------------------------- | --------------------------------------- |
-| `event:{id}`           | high-level events (match started, ended, podium published) | public app, admin                       |
-| `event:{id}:standings` | pool standings deltas                                      | public app, admin                       |
-| `lice:{id}:current`    | current/next match on a Lice                               | public app, admin, accompanist views    |
-| `match:{id}:exchanges` | new exchange, voided exchange, score update                | public app, scorekeeper (other devices) |
-| `match:{id}:clock`     | clock state changes                                        | public app, scorekeeper                 |
+Row changes, and nothing else: the API sends no message of its own. A screen opens a channel under
+a name it picks (`match:{id}:live`, `lice:{id}:current`, `schedule-{eventId}`…). The name is only a
+label: the table and the filter of each binding decide what the screen hears.
 
 ### 9.2 Mechanism
 
@@ -3337,7 +3333,7 @@ sequenceDiagram
   participant RT as supabase-realtime
   participant S as Spectator / admin (reader)
 
-  S->>RT: subscribe match:{id}:exchanges
+  S->>RT: subscribe match:{id}:live
   Note over S,RT: wss://app.${DOMAIN}/realtime/v1/websocket<br/>Traefik rewrites → /socket/websocket
   W->>A: POST exchange
   A->>DB: INSERT inside a transaction

@@ -11,7 +11,7 @@
  */
 
 import { requestLoginHeader } from '@/lib/login-cookie';
-import { zonedDay } from '@myclash/time';
+import { hhmmToMinutes, zonedDay } from '@myclash/time';
 import {
   buildScheduleBlocks,
   computeGridEndSlot,
@@ -164,8 +164,7 @@ async function fetchJson<T>(url: string): Promise<T | null> {
 
 /** End slot for a break's HH:MM end, rounded UP, at least one slot past start. */
 function breakEndSlot(hhmm: string, startSlot: number): number {
-  const [h, m] = hhmm.split(':').map((s) => Number(s));
-  const endMin = (h ?? 0) * 60 + (m ?? 0) - GRID_START_HOUR * 60;
+  const endMin = hhmmToMinutes(hhmm) - GRID_START_HOUR * 60;
   return Math.max(startSlot + 1, Math.max(0, Math.ceil(endMin / SLOT_MINUTES)));
 }
 

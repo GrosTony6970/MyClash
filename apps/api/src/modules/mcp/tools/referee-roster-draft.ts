@@ -11,6 +11,7 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { hhmmToMinutes } from '@myclash/time';
 import { fold } from '../../../common/fold';
 import { rosterAction, type RosterAsk } from '../../organizer-ai-assistant/referee-roster-action';
 import {
@@ -106,15 +107,16 @@ function whoIsMeant(
   };
 }
 
-/** Minutes into the day of `HH:MM`; 24:00 is its end. */
-const minuteOf = (hhmm: string): number => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
-
 /** The days as the owner takes them, or null when a date is twice or a start is not before its end. */
 function daysOf(days: readonly AskedDay[]): DaysAsked | null {
   const asked = days.map(({ date, from, to }) =>
     from === undefined && to === undefined
       ? { date }
-      : { date, fromMinute: minuteOf(from ?? '00:00'), toMinute: minuteOf(to ?? '24:00') },
+      : {
+          date,
+          fromMinute: hhmmToMinutes(from ?? '00:00'),
+          toMinute: hhmmToMinutes(to ?? '24:00'),
+        },
   );
   return availabilityDaysSchema.safeParse(asked).data ?? null;
 }

@@ -14,6 +14,7 @@
  * Pure: no React, no I/O.
  */
 import { SLOT_MINUTES } from '@myclash/schedule-core';
+import { hhmmToMinutes } from '@myclash/time';
 
 export interface DayBlockInput {
   dayIndex: number;
@@ -28,16 +29,9 @@ export interface BlockSlots {
   span: number;
 }
 
-/** Minutes since midnight for `HH:MM`, tolerating the `HH:MM:SS` Postgres form. */
-export function hhmmToMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map((s) => Number(s));
-  return (h ?? 0) * 60 + (m ?? 0);
-}
-
 /**
- * The exact inverse: `HH:MM` for minutes since midnight.
- *
- * Lives beside `hhmmToMinutes` so the pair cannot drift. Not a slot conversion
+ * `HH:MM` for minutes since midnight, the inverse of `hhmmToMinutes`
+ * (`@myclash/time`) within one day. Not a slot conversion
  * — the axis origin is nowhere in it, which is what the whole-day delay needs:
  * a wall-clock time to cut the day at, not a row on the grid.
  */

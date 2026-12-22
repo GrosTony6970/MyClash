@@ -118,6 +118,10 @@
       "types": "./dist/person-assignments.d.ts",
       "default": "./dist/person-assignments.js"
     },
+    "./pool-bout-order": {
+      "types": "./dist/pool-bout-order.d.ts",
+      "default": "./dist/pool-bout-order.js"
+    },
     "./pool-standings": {
       "types": "./dist/pool-standings.d.ts",
       "default": "./dist/pool-standings.js"

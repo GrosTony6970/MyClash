@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '@myclash/api-client';
-import { formatInZone, localeToBcp47, minutesIntoDayInZone } from '@myclash/time';
+import { formatInZone, hhmmToMinutes, localeToBcp47, minutesIntoDayInZone } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
 import { displayName, type StoredBlockName } from '@/lib/block-name';
 import { nameOrUnknown } from '@myclash/ui';
@@ -44,8 +44,7 @@ interface LiveState {
 function minutesRemaining(endTime: string, nowIso: string, tz: string): number {
   const nowMinutes = minutesIntoDayInZone(nowIso, tz);
   if (nowMinutes === null) return 0;
-  const [h, m] = endTime.split(':').map(Number);
-  return (h ?? 0) * 60 + (m ?? 0) - nowMinutes;
+  return hhmmToMinutes(endTime) - nowMinutes;
 }
 
 export function LiveNowBanner({ eventId }: { eventId: string }) {

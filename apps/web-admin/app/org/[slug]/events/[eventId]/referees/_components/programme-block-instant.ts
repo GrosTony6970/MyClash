@@ -1,5 +1,5 @@
 import { barDay, barInstant } from '@myclash/schedule-core';
-import { hhmmToMinutes } from '../../schedule/programme-block-slots';
+import { hhmmToMinutes } from '@myclash/time';
 
 /**
  * Where a programme block sits in time: its Event day (`YYYY-MM-DD`) and the

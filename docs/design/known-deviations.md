@@ -178,17 +178,16 @@ It shares the product palette **by copy, not by import**. Of the thirteen colour
 
 ---
 
-## D6 — Three input styles
+## D6 — Two input styles
 
 **Rule broken:** Components — build from `@myclash/ui`.
 
-| Style                     | What                                                                                                                                                                | Where                                                                                                                                                                                                                                                                                                        |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@myclash/ui` `Input`     | **Dark** field (`bg-gray-900 border-gray-700 text-white`, red-600 focus). Uses `gray-*` while the whole system uses `slate-*`/`stone-*`. Predates the token system. | **Nowhere.** Exported from the barrel, rendered by no app or package (2026-11-17). This row used to say "~15 uses in light admin pages".                                                                                                                                                                     |
-| `@myclash/ui` `FormField` | The light admin-red field. The intended one.                                                                                                                        | 20 call sites in 10 files (2026-12-17; see D5): the design-system page, three organiser Workshops panels, the Teams screen's team fields and members, the Team rules tab, its weapon pickers and its Armoury rows, and the gender select of the Person dialogs. Every other admin form hand-rolls its field. |
-| raw tokenized inputs      | No shared component; hand-rolled `border border-border bg-surface … focus:ring-accent`                                                                              | `/me` pages, e.g. `apps/web-public/app/me/events/[eventSlug]/workshops/page.tsx:378`, and the admin forms `FormField` never reached                                                                                                                                                                          |
+| Style                     | What                                                                                   | Where                                                                                                                                                                                                                                                                                                        |
+| ------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@myclash/ui` `FormField` | The light admin-red field. The intended one.                                           | 20 call sites in 10 files (2026-12-17; see D5): the design-system page, three organiser Workshops panels, the Teams screen's team fields and members, the Team rules tab, its weapon pickers and its Armoury rows, and the gender select of the Person dialogs. Every other admin form hand-rolls its field. |
+| raw tokenized inputs      | No shared component; hand-rolled `border border-border bg-surface … focus:ring-accent` | `/me` pages, e.g. `apps/web-public/app/me/events/[eventSlug]/workshops/page.tsx:378`, and the admin forms `FormField` never reached                                                                                                                                                                          |
 
-The third row keeps growing, which is the cost of leaving the decision open. Each of these is a
+The second row keeps growing, which is the cost of leaving the decision open. Each of these is a
 field helper local to one feature, written since the entry was opened:
 
 - **FightBook's `Field` + `inputClass`** — `apps/web-public/src/components/fightbook/AskSparFields.tsx:8-24`
@@ -211,7 +210,8 @@ sentence-case `text-xs`, except the gender select (slice 7b, 2026-12-09), which 
 (`persons/_components/GenderSelect.tsx`) with its uppercase label. The select's box matches its
 neighbours' (`rounded-lg py-1.5 focus:ring-accent`); only the label differs.
 
-**Why not fixed:** needs a real decision (extend `FormField` to cover dark and the public app? retire `Input`?), not a sweep.
+**Why not fixed:** needs a real decision (extend `FormField` to cover dark and the public app?), not a sweep. The
+dark `Input` of `@myclash/ui`, the third style, was drawn by no page and was deleted on 2026-12-22.
 
 ---
 
@@ -470,7 +470,7 @@ split the tag over several lines and were not counted):
 
 - **`packages/ui`:** `AuthPanel.tsx:158` (`text-4xl font-black`), the title of every sign-in page —
   exactly the dark-page case `web-public.md` forbids.
-- **web-public:** `src/components/PasswordPanel.tsx:15`, `app/auth/oauth/callback/page.tsx:172,193`,
+- **web-public:** `src/components/PasswordPanel.tsx:15`, `app/auth/oauth/callback/page.tsx:180,201`,
   `app/auth/signed-in/page.tsx:29`, `src/components/NotFoundCard.tsx:62`,
   `src/components/RouteErrorCard.tsx:36`.
 - **web-staff:** `app/login/page.tsx:59`, `app/lices/page.tsx:183,204`,
@@ -535,16 +535,16 @@ is unreachable.
 
 ---
 
-## D21 — 25 files of `packages/ui` are exempt from the raw-palette lint
+## D21 — 23 files of `packages/ui` are exempt from the raw-palette lint
 
 **Rule broken:** Components — shared components read tokens, not raw palette classes (D5).
 
-`packages/ui/eslint.config.mjs:31-57` lists 25 files in `PRE_EXISTING_PALETTE_DEBT`, a ratchet that
-"may only shrink": `no-raw-palette-color` does not run on them. D5 and D6 name five of them
-(`Button`, `FormField`, `FoilMark`, `AdminPageHeader`, `Input`). The other 20 are open debt this register did
+`packages/ui/eslint.config.mjs:31-55` lists 23 files in `PRE_EXISTING_PALETTE_DEBT`, a ratchet that
+"may only shrink": `no-raw-palette-color` does not run on them. D5 names four of them
+(`Button`, `FormField`, `FoilMark`, `AdminPageHeader`). The other 19 are open debt this register did
 not record: `TVScoreboard`, `MatchTimeline`, `LiceWaitingDisplay`, `BracketView`,
 `bracket/MatchCard`, `bracket/MedalPodium`, `bout-flow-geometry.ts`, `AiKeyFormDialog`,
-`BulkActionBar`, `CountryCombobox`, `Divider`, `HelpTooltip`, `MaintenanceBanner`, `MetricCard`,
+`BulkActionBar`, `CountryCombobox`, `HelpTooltip`, `MaintenanceBanner`, `MetricCard`,
 `Pill`, `RowActionButton`, `SortableHeader`, `StatusHelp`, `Toast` and `utils/status-pill.ts`.
 
 The last one matters most: `status-pill.ts` is where `StatusBadge` gets every colour it paints, so

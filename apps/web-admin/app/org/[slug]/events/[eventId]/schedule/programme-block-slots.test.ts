@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeGridStartHour } from '@myclash/schedule-core';
-import { blockSlots, hhmmToMinutes, programmeBlocksForDay } from './programme-block-slots';
+import { hhmmToMinutes } from '@myclash/time';
+import { blockSlots, programmeBlocksForDay } from './programme-block-slots';
 
 const GRID_START = 8;
 

@@ -1,4 +1,3 @@
-import { blockDeleteAction } from './schedule-block-actions';
 import type { MatchPosition } from './useScheduleUndo';
 
 /**
@@ -18,6 +17,9 @@ import type { MatchPosition } from './useScheduleUndo';
  * A run is NOT a programme bar. The bar family (break, admin slot, workshop
  * band) writes to its own resource and lives in ./programme-bar-requests.
  */
+
+/** The kinds that hold bouts (a "run"), not a programme bar. */
+const RUN_KINDS = new Set(['pool', 'bracket', 'other']);
 
 /** What the inline × on a run header does. */
 export interface RunUnschedulePlan {
@@ -48,7 +50,6 @@ export interface RunUnschedulePlan {
 export function runUnschedulePlan(args: {
   block: {
     kind: string;
-    key: string;
     label: string;
     matches: ReadonlyArray<{ id: string }>;
   };
@@ -56,20 +57,16 @@ export function runUnschedulePlan(args: {
   matches: ReadonlyArray<{ id: string } & MatchPosition>;
 }): RunUnschedulePlan | null {
   const { block, matches } = args;
-  const action = blockDeleteAction({
-    kind: block.kind,
-    matchIds: block.matches.map((m) => m.id),
-    blockId: block.key,
-  });
-  if (action.kind !== 'unschedule') return null;
+  if (!RUN_KINDS.has(block.kind)) return null;
 
-  const ids = new Set(action.matchIds);
+  const matchIds = block.matches.map((m) => m.id);
+  const ids = new Set(matchIds);
   const prior = matches
     .filter((m) => ids.has(m.id))
     .map((m) => ({ id: m.id, liceId: m.liceId, scheduledAt: m.scheduledAt }));
   if (prior.length === 0) return null;
 
-  return { label: block.label, matchIds: action.matchIds, prior };
+  return { label: block.label, matchIds, prior };
 }
 
 /**

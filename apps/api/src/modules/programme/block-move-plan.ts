@@ -1,4 +1,4 @@
-import { utcToZonedParts } from '@myclash/time';
+import { hhmmToMinutes, utcToZonedParts } from '@myclash/time';
 import { shiftBlocksFrom, type CascadeBlock } from './block-cascade';
 
 /**
@@ -18,7 +18,7 @@ import { shiftBlocksFrom, type CascadeBlock } from './block-cascade';
  *    controls state one rule.
  *
  * 2. **A shift across midnight was half applied.** The bars clamp — `minToTime`
- *    at 23:59 and `cascadeBlockShift` at 00:00 — while the bouts are plain
+ *    at 23:59 and `shiftBlocksFrom` at 00:00 — while the bouts are plain
  *    millisecond arithmetic and roll onto the next day. So a big enough drag
  *    left the bars stacked on the edge of the day and the bouts beyond it,
  *    permanently disagreeing, with nothing on the board to say so. Half a shift
@@ -113,8 +113,7 @@ export interface MidnightRefusal {
 function onEventClock(ms: number, zone: string): { day: string; hhmm: string; min: number } {
   // A finite instant in a zone `eventZone` vouched for always reads.
   const parts = utcToZonedParts(new Date(ms).toISOString(), zone)!;
-  const [h = 0, m = 0] = parts.hhmm.split(':').map(Number);
-  return { ...parts, min: h * 60 + m };
+  return { ...parts, min: hhmmToMinutes(parts.hhmm) };
 }
 
 /**
@@ -284,9 +283,8 @@ export function planBlockMove(input: {
   dayBlocks: MoveDayBlock[];
   matches: MoveCandidateMatch[];
 }): BlockMovePlan {
-  // A drag whose bar is not among the day's rows cascades no bars, which is
-  // what `cascadeBlockShift` has always decided. Hiding them from the plan
-  // keeps it from refusing a cascade that was never going to happen.
+  // A drag whose bar is not among the day's rows cascades no bars. Hiding them
+  // from the plan keeps it from refusing a cascade that is not going to happen.
   const movedIsOnTheDay = input.dayBlocks.some((b) => b.id === input.movedBlockId);
   return planTimeShift({
     action: { kind: 'move', bar: input.movedBlockLabel },

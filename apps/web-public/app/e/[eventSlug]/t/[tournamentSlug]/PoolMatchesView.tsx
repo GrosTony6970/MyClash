@@ -28,6 +28,7 @@ import {
   resolveMatchWinner,
   type TournamentSideColor,
 } from '@myclash/types';
+import { comparePoolBouts } from '@myclash/types/pool-bout-order';
 import { knownBoardOf, type ListBoard } from '@myclash/types/screen-board';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
@@ -37,7 +38,6 @@ import { useI18n } from '@myclash/next-i18n/client';
 import type { PoolTier } from '@myclash/types/tournament-format';
 import { poolNameWithTier } from '@/lib/pool-tier-name';
 import { roundTitleAt } from './pool-sections';
-import { naturalCompare } from './pool-matches-sort';
 import { matchesQuery } from './pool-matches-filter';
 
 /**
@@ -260,7 +260,7 @@ export function PoolMatchesView({
     );
   }
 
-  // Natural-sort each pool's matches (M1, M2, … M10) then apply the
+  // Sort each pool's matches by bout number (M1, M2, … M10) then apply the
   // search filter. When a query is active, drop pools left with no
   // matching rows so the results collapse to what's relevant.
   const q = query.trim();
@@ -268,7 +268,7 @@ export function PoolMatchesView({
     .map((pool) => ({
       ...pool,
       matches: [...pool.matches]
-        .sort((a, b) => naturalCompare(a.roundCode, b.roundCode))
+        .sort((a, b) => comparePoolBouts(a.roundCode, b.roundCode))
         .filter((m) => matchesQuery(m, query)),
     }))
     .filter((pool) => (q ? pool.matches.length > 0 : true));

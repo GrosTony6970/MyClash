@@ -19,9 +19,10 @@ import {
   statusLabel,
   useToast,
 } from '@myclash/ui';
-import { localeToBcp47, minutesIntoDayInZone, zonedDay } from '@myclash/time';
+import { hhmmToMinutes, localeToBcp47, minutesIntoDayInZone, zonedDay } from '@myclash/time';
 import { hhmmInZone } from './conflict-detection';
 import { resolveBlockAccent, type CsvFormat } from '@myclash/types';
+import { comparePoolBouts } from '@myclash/types/pool-bout-order';
 import { placeMultiWithShift } from './place-with-shift';
 import { computeHeaderRuns, type HeaderRunItem } from './compute-header-runs';
 import { POOL_HEADER_SPAN, rowShiftForSlot } from './pool-header-layout';
@@ -41,7 +42,7 @@ import type {
 } from './schedule-types';
 import { blockLiceChange, liceSelectionChanged, runUnschedulePlan } from './block-run-plans';
 import { newBreakDraftFromCell } from './new-break-draft';
-import { hhmmToMinutes, minutesToHHMM, programmeBlocksForDay } from './programme-block-slots';
+import { minutesToHHMM, programmeBlocksForDay } from './programme-block-slots';
 import { previewDayDelay, suggestDayDelay } from './day-delay';
 import { RunningLateDialog } from './RunningLateDialog';
 import { clampPanelWidth } from './panel-width';
@@ -700,17 +701,10 @@ export function ScheduleGrid({
     if (!activeDay) return false;
     setGroupScheduleError(null);
 
-    // 1. Gather the group's matches in stable order. Numeric label
-    //    sort matches the BE scheduler's ordering after the
-    //    schedule overhaul; falls back to existing scheduledAt when
-    //    label is missing.
-    const matchNumeric = (m: ScheduleMatch): number => {
-      const match = /(\d+)$/.exec(m.matchNumberLabel ?? '');
-      return match ? Number.parseInt(match[1]!, 10) : Number.POSITIVE_INFINITY;
-    };
+    // 1. Gather the group's matches in the order the scheduler lays them.
     const groupMatches = matches
       .filter((m) => groupMatchIds.has(m.id))
-      .sort((a, b) => matchNumeric(a) - matchNumeric(b));
+      .sort((a, b) => comparePoolBouts(a.matchNumberLabel, b.matchNumberLabel));
     if (groupMatches.length === 0) return true;
 
     // 2. Current occupants of the target lice on the active day,

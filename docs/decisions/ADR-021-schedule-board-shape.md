@@ -4,9 +4,8 @@
 **Status:** Accepted
 
 > **Note (2026-11-17):** On this date two parts of the Decision are not in the code. The referee
-> board has no route of its own:
-> `apps/web-admin/app/org/[slug]/events/[eventId]/referee-assignments/page.tsx` redirects to
-> `/referees#assignments`, and Assignments is the fourth tab of `referees/page.tsx`. The schedule
+> board has no route of its own: Assignments is a tab of `referees/page.tsx`
+> (`/referees#assignments`; the old `/referee-assignments` address was removed on 2026-12-22). The schedule
 > grid has no column per room: a Workshop shows there as a bar across the pistes, and its sessions
 > are on the Workshops board. The other parts of the Decision were not checked for this note.
 

@@ -47,6 +47,14 @@ describe('planRoundWrites', () => {
     expect(six.removeBouts).toEqual(['p6-b11', 'p6-b12', 'p6-b13', 'p6-b14', 'p6-b15']);
   });
 
+  it('a bout with no number is the one that goes: the numbered bouts keep their places', () => {
+    const drawn = prepared(5, 3);
+    const extra = { ...drawn, bouts: [{ boutId: 'p5-extra', label: '' }, ...drawn.bouts] };
+    const [five] = planRoundWrites([extra], sizes(3), 5).pools;
+    expect(five!.bouts.map((bout) => bout.boutId)).toEqual(['p5-b1', 'p5-b2', 'p5-b3']);
+    expect(five!.removeBouts).toEqual(['p5-extra']);
+  });
+
   it('4 to 5 Fighters: one bout added, and every label written again, M01 to M10', () => {
     const plan = planRoundWrites([prepared(5, 4)], sizes(5), 5);
     const five = plan.pools[0]!;

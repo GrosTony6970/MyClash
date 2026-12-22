@@ -5,7 +5,6 @@ const placed = (id: string, liceId: string, scheduledAt: string) => ({ id, liceI
 
 const pool = {
   kind: 'pool',
-  key: 'pool:p1',
   label: 'Pool A',
   matches: [{ id: 'm1' }, { id: 'm2' }],
 };
@@ -31,6 +30,12 @@ describe('runUnschedulePlan', () => {
     });
   });
 
+  it.each(['bracket', 'other'])('unschedules a run of kind %s too', (kind) => {
+    const matches = [placed('m1', 'lice-1', '2026-08-15T09:00:00Z')];
+    const block = { kind, label: 'Final', matches: [{ id: 'm1' }] };
+    expect(runUnschedulePlan({ block, matches })?.matchIds).toEqual(['m1']);
+  });
+
   /**
    * A programme bar's × DELETES the bar instead. Returning a plan here would
    * unschedule the fights sitting under a break and leave the break in place.
@@ -38,7 +43,7 @@ describe('runUnschedulePlan', () => {
   it('declines a programme bar, whose × deletes rather than unschedules', () => {
     expect(
       runUnschedulePlan({
-        block: { kind: 'break', key: 'b-1', label: 'Lunch', matches: [{ id: 'm1' }] },
+        block: { kind: 'break', label: 'Lunch', matches: [{ id: 'm1' }] },
         matches: [placed('m1', 'lice-1', '2026-08-15T12:00:00Z')],
       }),
     ).toBeNull();

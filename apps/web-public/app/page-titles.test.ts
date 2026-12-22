@@ -44,7 +44,6 @@ function hasTitle(page: string): boolean {
 const NO_TITLE: Record<string, 'redirect' | 'tv'> = {
   // It sends the visitor elsewhere: nobody reads its tab.
   'e/[eventSlug]/lice/[liceName]/page.tsx': 'redirect',
-  'me/events/[eventSlug]/overview/page.tsx': 'redirect',
   'me/fighter/page.tsx': 'redirect',
   'me/referee/page.tsx': 'redirect',
   'notifications/page.tsx': 'redirect',

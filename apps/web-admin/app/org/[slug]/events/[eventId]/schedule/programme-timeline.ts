@@ -1,16 +1,12 @@
+import { hhmmToMinutes } from '@myclash/time';
 import type { ProgrammeBlock } from '@myclash/types';
 
 /**
  * Client-side time layout for the Configure-schedule drawer. The
  * server-side `programme.service.ts` lays blocks out on "Generate
- * schedule"; these mirror the same `HH:MM`↔minutes math so adding a block
- * or reordering can keep the times correct without a round-trip.
+ * schedule"; these keep the times correct when a block is added or moved,
+ * without a round-trip.
  */
-
-export function timeToMin(t: string): number {
-  const [h, m] = t.split(':').map(Number);
-  return (h ?? 0) * 60 + (m ?? 0);
-}
 
 export function minToTime(min: number): string {
   const clamped = Math.max(0, Math.min(min, 23 * 60 + 59));
@@ -45,12 +41,12 @@ export function resequenceDay(
   const day = blocks.filter((b) => b.dayIndex === dayIndex);
   if (day.length === 0) return blocks;
 
-  let cursor = Math.min(...day.map((b) => timeToMin(b.startTime)));
-  if (!Number.isFinite(cursor)) cursor = timeToMin(dayStartTime);
+  let cursor = Math.min(...day.map((b) => hhmmToMinutes(b.startTime)));
+  if (!Number.isFinite(cursor)) cursor = hhmmToMinutes(dayStartTime);
 
   const next = new Map<string, { startTime: string; endTime: string }>();
   for (const b of day) {
-    const duration = Math.max(0, timeToMin(b.endTime) - timeToMin(b.startTime));
+    const duration = Math.max(0, hhmmToMinutes(b.endTime) - hhmmToMinutes(b.startTime));
     next.set(b.id, { startTime: minToTime(cursor), endTime: minToTime(cursor + duration) });
     cursor += duration;
   }
