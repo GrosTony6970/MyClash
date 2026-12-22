@@ -465,7 +465,7 @@
     "apps/web-admin/app/login/signin-forms.tsx:12",
     "apps/web-admin/app/login/signup-forms.tsx:74",
     "apps/web-admin/app/org/[slug]/_components/LogoCropperModal.tsx:30",
-    "apps/web-admin/app/org/[slug]/events/[eventId]/TournamentQueryPanel.tsx:391",
+    "apps/web-admin/app/org/[slug]/events/[eventId]/TournamentQueryPanel.tsx:405",
     "apps/web-admin/app/org/[slug]/events/[eventId]/TournamentQueryPanel.tsx:71",
     "apps/web-admin/app/org/[slug]/events/[eventId]/_components/ArchivedBanner.tsx:27",
     "apps/web-admin/app/org/[slug]/events/[eventId]/_components/EventLogoCard.tsx:41",
