@@ -2337,7 +2337,7 @@ export interface paths {
     delete: operations['WeaponsAdminController_delete'];
     options?: never;
     head?: never;
-    /** Rename or (de)activate a weapon catalog entry (super admin) */
+    /** Rename, (de)activate or link a weapon catalog entry to HEMA Ratings (super admin) */
     patch: operations['WeaponsAdminController_update'];
     trace?: never;
   };
@@ -12122,6 +12122,7 @@ export interface components {
     UpdateWeaponDto: {
       name?: string;
       active?: boolean;
+      hemaRatingsNames?: string[];
     };
     UpdateAlertSettingsDto: {
       enabled?: boolean;

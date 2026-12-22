@@ -22,7 +22,16 @@ interface WeaponRow {
   name: string;
   active: boolean;
   usageCount: number;
+  /** Absent from the answer of an API older than this page, for the minutes of a deploy. */
+  hema_ratings_names?: string[];
 }
+
+/** The box holds the names separated by commas; an emptied box is no name. */
+const namesIn = (text: string) =>
+  text
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
 
 const apiUrl = getPublicApiUrl();
 
@@ -37,6 +46,7 @@ export default function AdminWeaponsPage() {
 
   const [addOpen, setAddOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<WeaponRow | null>(null);
+  const [namesTarget, setNamesTarget] = useState<WeaponRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<WeaponRow | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
 
@@ -97,12 +107,12 @@ export default function AdminWeaponsPage() {
     }
   }
 
-  async function renameWeapon(id: string, name: string) {
+  async function saveWeapon(id: string, body: { name: string } | { hemaRatingsNames: string[] }) {
     setActionBusy(true);
     try {
       const r = await apiRequest(apiUrl, `/api/v1/admin/weapons/${id}`, {
         method: 'PATCH',
-        body: { name },
+        body,
       });
       if (!r.ok) {
         const message = failureMessage(r, t, t('admin.common.somethingWentWrong'));
@@ -111,6 +121,7 @@ export default function AdminWeaponsPage() {
       }
       toast.success(t('admin.weapons.updated'));
       setRenameTarget(null);
+      setNamesTarget(null);
       refresh();
     } finally {
       setActionBusy(false);
@@ -183,6 +194,7 @@ export default function AdminWeaponsPage() {
           <DataTableHead>
             <DataTableCell as="th">{t('admin.weapons.nameHeader')}</DataTableCell>
             <DataTableCell as="th">{t('admin.weapons.slugHeader')}</DataTableCell>
+            <DataTableCell as="th">{t('admin.weapons.hemaNamesHeader')}</DataTableCell>
             <DataTableCell as="th">{t('admin.weapons.statusHeader')}</DataTableCell>
             <DataTableCell as="th">{t('admin.weapons.usageHeader')}</DataTableCell>
             <DataTableCell as="th" className="text-right">
@@ -194,6 +206,7 @@ export default function AdminWeaponsPage() {
               <DataTableRow key={w.id}>
                 <DataTableCell className="font-medium text-foreground">{w.name}</DataTableCell>
                 <DataTableCell mono>{w.slug}</DataTableCell>
+                <DataTableCell>{(w.hema_ratings_names ?? []).join(', ') || '—'}</DataTableCell>
                 <DataTableCell>
                   {w.active ? (
                     <span className="inline-flex items-center rounded-full bg-success/10 px-2 py-0.5 text-xs font-semibold text-success">
@@ -214,6 +227,13 @@ export default function AdminWeaponsPage() {
                       onClick={() => setRenameTarget(w)}
                     >
                       {t('admin.weapons.rename')}
+                    </RowActionButton>
+                    <RowActionButton
+                      variant="edit"
+                      disabled={actionBusy}
+                      onClick={() => setNamesTarget(w)}
+                    >
+                      {t('admin.weapons.editHemaNames')}
                     </RowActionButton>
                     <RowActionButton
                       variant={w.active ? 'warning' : 'success'}
@@ -257,9 +277,25 @@ export default function AdminWeaponsPage() {
         cancelLabel={t('admin.weapons.cancel')}
         busy={actionBusy}
         onConfirm={(v) => {
-          if (renameTarget) void renameWeapon(renameTarget.id, v.trim());
+          if (renameTarget) void saveWeapon(renameTarget.id, { name: v.trim() });
         }}
         onCancel={() => setRenameTarget(null)}
+      />
+
+      <PromptDialog
+        fieldLabel={t('admin.weapons.hemaNamesHeader')}
+        open={namesTarget !== null}
+        title={t('admin.weapons.hemaNamesTitle', { name: namesTarget?.name ?? '' })}
+        description={t('admin.weapons.hemaNamesHint')}
+        initialValue={(namesTarget?.hema_ratings_names ?? []).join(', ')}
+        allowEmpty
+        confirmLabel={t('admin.weapons.saveHemaNames')}
+        cancelLabel={t('admin.weapons.cancel')}
+        busy={actionBusy}
+        onConfirm={(v) => {
+          if (namesTarget) void saveWeapon(namesTarget.id, { hemaRatingsNames: namesIn(v) });
+        }}
+        onCancel={() => setNamesTarget(null)}
       />
 
       <ConfirmDialog

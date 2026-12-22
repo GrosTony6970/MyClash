@@ -3,7 +3,13 @@ import { HemaRatingsService, parseHemaRatingsDetailHtml } from './hema-ratings.s
 import { Logger } from '@nestjs/common';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  mockSupabase,
+  queriedTables,
+  selectsFor,
+  supabaseChain,
+} from '../../common/testing/supabase-chain';
 
 function makeLatestSnapshotChain(result: unknown) {
   const chain = {
@@ -17,6 +23,17 @@ function makeLatestSnapshotChain(result: unknown) {
   chain.limit.mockReturnValue(chain);
   return chain;
 }
+
+/** A rating asks two tables: the catalogue answers its own rows, never the snapshot. */
+const besideWeapons = (snapshotChain: unknown) =>
+  vi.fn((table: string) =>
+    table === 'weapon_catalog'
+      ? supabaseChain({
+          data: [{ name: 'Longsword', hema_ratings_names: ['Longsword'] }],
+          error: null,
+        })
+      : snapshotChain,
+  );
 
 /**
  * Chain that supports BOTH read (`.select().order().limit().maybeSingle()`)
@@ -519,9 +536,7 @@ describe('HemaRatingsService', () => {
         ],
       },
     ];
-    const from = vi
-      .fn()
-      .mockReturnValue(makeLatestSnapshotChain({ data: { fighters }, error: null }));
+    const from = besideWeapons(makeLatestSnapshotChain({ data: { fighters }, error: null }));
     const service = new HemaRatingsService({ service: { from } } as never);
 
     const resolved = await service.resolveWeightedRatings(['1', '2'], 'long sword', {
@@ -530,6 +545,66 @@ describe('HemaRatingsService', () => {
 
     expect(resolved.get('1')).toBe(1500);
     expect(resolved.has('2')).toBe(false);
+  });
+
+  // HEMA Ratings heads the ratings of "Sword & Buckler" with "Sword and Buckler".
+  describe('a weapon HEMA Ratings writes another way', () => {
+    const now = new Date('2026-05-02T00:00:00.000Z');
+    const buckler = () => {
+      const db = mockSupabase({
+        hema_ratings_snapshots: {
+          rows: [
+            {
+              synced_at: '2026-05-01T00:00:00.000Z',
+              fighters: [
+                {
+                  id: 10458,
+                  name: 'Invented Fencer',
+                  ratings: [
+                    {
+                      weapon: 'Sword and Buckler',
+                      category: 'Mixed Steel Sword and Buckler',
+                      rank: 163,
+                      weightedRating: 1500,
+                      lastCompeted: '2026-01-01',
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        weapon_catalog: {
+          rows: [
+            { name: 'Longsword', hema_ratings_names: ['Longsword'] },
+            { name: 'Sword & Buckler', hema_ratings_names: ['Sword and Buckler'] },
+          ],
+        },
+      });
+      return { db, service: new HemaRatingsService(db as never) };
+    };
+
+    it('rates a Fighter by the linked name, for one read of the catalogue', async () => {
+      const { db, service } = buckler();
+
+      await expect(
+        service.resolveWeightedRatings(['10458'], 'Sword & Buckler', { now }),
+      ).resolves.toEqual(new Map([['10458', 1500]]));
+      expect(selectsFor(db.from, 'weapon_catalog')).toEqual(['name, hema_ratings_names']);
+    });
+
+    it('rates by number and by name alike, for one read of the catalogue', async () => {
+      const { db, service } = buckler();
+      const rating = { weightedRating: 1500, rank: 163 };
+
+      await expect(
+        service.resolveWeaponRatings(['10458'], ['Invented Fencer'], 'Sword & Buckler', { now }),
+      ).resolves.toEqual({
+        byId: new Map([['10458', rating]]),
+        byName: new Map([['fencer invented', rating]]),
+      });
+      expect(selectsFor(db.from, 'weapon_catalog')).toEqual(['name, hema_ratings_names']);
+    });
   });
 
   // G1 (ruling 1145): a failed snapshot read is a fault, never "nobody is rated".
@@ -572,7 +647,7 @@ describe('HemaRatingsService', () => {
 
     it('bestEffort answers unrated and logs the code in words, never the text', async () => {
       const warn = vi.spyOn(Logger.prototype, 'warn');
-      const from = vi.fn().mockReturnValue(failed('57014'));
+      const from = besideWeapons(failed('57014'));
       const service = new HemaRatingsService({ service: { from } } as never);
 
       await expect(
@@ -600,12 +675,13 @@ describe('HemaRatingsService', () => {
     });
 
     it('no snapshot row yet is still "nobody is rated", and no weapon reads nothing', async () => {
-      const from = vi.fn().mockReturnValue(makeLatestSnapshotChain({ data: null, error: null }));
+      const from = besideWeapons(makeLatestSnapshotChain({ data: null, error: null }));
       const service = new HemaRatingsService({ service: { from } } as never);
 
-      await expect(service.resolveWeightedRatings(['1'], 'longsword')).resolves.toEqual(new Map());
       await expect(service.resolveWeightedRatings(['1'], null)).resolves.toEqual(new Map());
-      expect(from).toHaveBeenCalledTimes(1);
+      expect(from).not.toHaveBeenCalled();
+      await expect(service.resolveWeightedRatings(['1'], 'longsword')).resolves.toEqual(new Map());
+      expect(queriedTables(from as never)).toEqual(['hema_ratings_snapshots', 'weapon_catalog']);
     });
   });
 

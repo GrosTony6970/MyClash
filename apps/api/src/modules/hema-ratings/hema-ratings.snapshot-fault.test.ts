@@ -2,8 +2,10 @@
  * A failed HEMA Ratings snapshot read stops a "by rating" draw (G1, ruling 1145). It used to read
  * as "nobody is rated", so the Pools or the bracket came out in seed order and the organiser was
  * told nothing. Driven through the real ratings service over a snapshot read that fails, so the
- * throw is proved at the door the draw uses, not at a mock of it.
+ * throw is proved at the door the draw uses, not at a mock of it. A failed read of the weapon
+ * catalogue, where the weapon's HEMA Ratings names are, stops it in the same way.
  */
+import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
@@ -13,6 +15,8 @@ import { withStampedRules } from '../phases/match-rules.fixtures';
 import { HemaRatingsService } from './hema-ratings.service';
 
 beforeEach(quietFailedCalls);
+
+const FAILED_READ = { data: null, error: { message: 'secret db text', code: '57014' } };
 
 const PERSON = { hema_ratings_id: 'hA', global_persons: null };
 const TOURNAMENT: SupabaseRow = {
@@ -36,8 +40,9 @@ const registration = (id: string, seed: number): SupabaseRow => ({
 function makeService(seed: Parameters<typeof withStampedRules>[0]) {
   const supabase = mockSupabase(
     ...withStampedRules({
+      hema_ratings_snapshots: FAILED_READ,
+      weapon_catalog: { rows: [{ name: 'Longsword', hema_ratings_names: ['Longsword'] }] },
       ...seed,
-      hema_ratings_snapshots: { data: null, error: { message: 'secret db text', code: '57014' } },
     }),
   );
   const service = new PhasesService(
@@ -68,6 +73,27 @@ describe('a "by rating" draw whose ratings snapshot read fails', () => {
 
     expect(error).toBeInstanceOf(OwnWordsError);
     expect((error as Error).message).toBe(FAULT);
+    expect(supabase.writes).toEqual([]);
+  });
+
+  it('a Pool draw refuses when the weapon catalogue cannot be read, and writes nothing', async () => {
+    const { service, supabase } = makeService({
+      phases: { rows: [], returning: { id: 'phase-new' } },
+      tournaments: { rows: [TOURNAMENT] },
+      registrations: { rows: [registration('rA', 1), registration('rB', 2)] },
+      pools: { rows: [], returning: { id: 'pool-new' } },
+      pool_members: { rows: [] },
+      matches: { rows: [] },
+      hema_ratings_snapshots: { rows: [{ synced_at: '2026-12-01', fighters: [] }] },
+      weapon_catalog: FAILED_READ,
+    });
+
+    const error = await service
+      .generatePools('tournament-1', { poolCount: 2 }, false)
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(OwnWordsError);
+    expect((error as Error).message).toBe('the read of weapon_catalog: query_canceled (57014)');
     expect(supabase.writes).toEqual([]);
   });
 
@@ -163,5 +189,49 @@ describe('a "by rating" draw whose ratings snapshot read fails', () => {
     expect(error).toBeInstanceOf(OwnWordsError);
     expect((error as Error).message).toBe(FAULT);
     expect(supabase.writes).toEqual([]);
+  });
+});
+
+describe('a best-effort rating whose weapon catalogue read fails', () => {
+  const now = new Date('2026-12-22T00:00:00.000Z');
+  const rated = (id: string, weapon: string) => ({
+    id,
+    name: `Invented ${id}`,
+    ratings: [
+      { weapon, category: 'Open', rank: 3, weightedRating: 1500, lastCompeted: '2026-10-01' },
+    ],
+  });
+
+  it("matches the weapon's own name, and logs the code in words, never the text", async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn');
+    const supabase = mockSupabase({
+      hema_ratings_snapshots: {
+        rows: [
+          {
+            synced_at: '2026-12-01',
+            fighters: [rated('own', 'Rapier'), rated('linked', 'Single Rapier')],
+          },
+        ],
+      },
+      weapon_catalog: FAILED_READ,
+    });
+    const ratings = new HemaRatingsService(supabase as never);
+    const options = { now, bestEffort: true };
+
+    await expect(
+      ratings.resolveWeightedRatings(['own', 'linked'], 'Rapier', options),
+    ).resolves.toEqual(new Map([['own', 1500]]));
+    await expect(
+      ratings.resolveWeaponRatings(['own', 'linked'], [], 'Rapier', options),
+    ).resolves.toEqual({
+      byId: new Map([['own', { weightedRating: 1500, rank: 3 }]]),
+      byName: new Map(),
+    });
+
+    expect(warn.mock.calls.map((call) => String(call[0]))).toEqual(
+      Array(2).fill(
+        "ratings matched on the weapon's own name, the weapon catalogue could not be read: the read of weapon_catalog: query_canceled (57014)",
+      ),
+    );
   });
 });
