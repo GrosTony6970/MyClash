@@ -97,6 +97,7 @@ describe('the MCP door, over HTTP', () => {
       'rank_fighters',
       'reject_draft',
       'tournament_standings',
+      'tournament_teams',
       'whoami',
     ]);
   });

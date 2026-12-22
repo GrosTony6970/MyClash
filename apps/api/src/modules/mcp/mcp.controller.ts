@@ -31,6 +31,7 @@ import { AssignmentsService } from '../registrations/assignments.service';
 import { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import { ScheduleGridService } from '../schedule/schedule-grid.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { TeamsService } from '../teams/teams.service';
 import { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
 import { McpDoor } from './mcp-door.decorator';
 import { mcpCallerOf } from './mcp-door.guard';
@@ -79,6 +80,7 @@ export class McpController {
     private readonly rulesets: SelectableRulesetsService,
     private readonly assignments: AssignmentsService,
     private readonly boutWrites: BoutWritesService,
+    private readonly teams: TeamsService,
     config: ConfigService,
   ) {
     // Derived once: the tools never read the environment. No secret, no key: a write preview
@@ -150,6 +152,7 @@ export class McpController {
       rulesets: this.rulesets,
       assignments: this.assignments,
       boutWrites: this.boutWrites,
+      teams: this.teams,
     };
   }
 

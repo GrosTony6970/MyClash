@@ -8721,8 +8721,8 @@ delete photos it knows nothing of.
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
 This section describes what slices 1 to 4 and S1 to S8 built: sign-in, and a door with
-fifty-five tools. Twenty-eight read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
-of §28.5c, the three help tools of §28.5e, `event_people` of §28.5i and `event_referees` of §28.5k),
+fifty-six tools. Twenty-nine read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
+of §28.5c, the three help tools of §28.5e, `event_people` of §28.5i, `event_referees` of §28.5k and `tournament_teams`, the teams),
 and twenty-seven write: the
 apply of §28.5c, the four draft tools with `apply_draft` and `reject_draft` of §28.5d, the three
 Event tools of §28.5f, the four piste and venue tools of §28.5g, the Tournament status, settings and

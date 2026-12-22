@@ -13,6 +13,7 @@ import { RefereesModule } from '../referees/referees.module';
 import { RegistrationsModule } from '../registrations/registrations.module';
 import { RulesetsModule } from '../rulesets/rulesets.module';
 import { ScheduleModule } from '../schedule/schedule.module';
+import { TeamsModule } from '../teams/teams.module';
 import { TournamentQueryModule } from '../tournament-query/tournament-query.module';
 import { ConnectedAppsController } from './connected-apps.controller';
 import { ConnectedAppsService } from './connected-apps.service';
@@ -39,8 +40,9 @@ import { ProtectedResourceController } from './protected-resource.controller';
     RulesetsModule,
     ScheduleModule,
     TournamentQueryModule,
-    // Last: first, it would load the API's routes, and so the generated client, in another order.
+    // Last: first, they would load the API's routes, and so the generated client, in another order.
     BoutWritesModule,
+    TeamsModule,
   ],
   controllers: [
     ProtectedResourceController,
