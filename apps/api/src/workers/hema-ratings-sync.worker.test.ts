@@ -4,6 +4,7 @@ import { warningsOf } from '../common/testing/quiet-failed-calls';
 import { mockSupabase } from '../common/testing/supabase-chain';
 import { fetchHemaRatingsProfile } from '../modules/hema-ratings/hema-ratings.service';
 import type * as HemaRatingsServiceModule from '../modules/hema-ratings/hema-ratings.service';
+import { linkedHemaRatingsIds } from './hema-ratings-linked-ids';
 import { HemaRatingsSyncWorker } from './hema-ratings-sync.worker';
 
 vi.mock('../modules/hema-ratings/hema-ratings.service', async (importOriginal) => ({
@@ -120,8 +121,8 @@ describe('HemaRatingsSyncWorker — the ids it fetches ratings for', () => {
     const worker = new HemaRatingsSyncWorker(makeQueue(), supabase as never, makeFlags());
 
     const profiles = await (
-      worker as unknown as { fetchLinkedProfiles(): Promise<Map<string, unknown>> }
-    ).fetchLinkedProfiles();
+      worker as unknown as { fetchLinkedProfiles(ids: string[]): Promise<Map<string, unknown>> }
+    ).fetchLinkedProfiles(await linkedHemaRatingsIds(supabase as never));
 
     const fetched = vi.mocked(fetchHemaRatingsProfile).mock.calls.map(([id]) => id);
     expect(fetched.sort()).toEqual(['100', '200', '300', '500']);
@@ -143,8 +144,8 @@ describe('HemaRatingsSyncWorker — the ids it fetches ratings for', () => {
     const worker = new HemaRatingsSyncWorker(makeQueue(), supabase as never, makeFlags());
 
     const profiles = await (
-      worker as unknown as { fetchLinkedProfiles(): Promise<Map<string, unknown>> }
-    ).fetchLinkedProfiles();
+      worker as unknown as { fetchLinkedProfiles(ids: string[]): Promise<Map<string, unknown>> }
+    ).fetchLinkedProfiles(await linkedHemaRatingsIds(supabase as never));
 
     expect([...profiles.keys()]).toEqual(['990004']);
     expect(warnings()).toEqual([
