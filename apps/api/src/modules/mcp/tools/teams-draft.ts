@@ -12,16 +12,13 @@ import { TEAM_RULE_KINDS, type TeamRuleKind } from '@myclash/types/team-rules';
 import { TOURNAMENT_COLORS } from '@myclash/types/word-keys';
 import { z } from 'zod';
 import { fold } from '../../../common/fold';
-import { isOver } from '../../../common/live-status';
-import { readTournamentToEnter } from '../../organizer-ai-assistant/registrations-add-action';
 import { teamsAction } from '../../organizer-ai-assistant/teams-save-action';
 import {
   MAX_PEOPLE_PER_DRAFT,
   MAX_TEAMS_PER_DRAFT,
   type TeamAsk,
 } from '../../organizer-ai-assistant/teams-save-draft';
-import { readTeamsGround, type TeamsGround } from '../../organizer-ai-assistant/teams-save-ground';
-import { TEAMS_OVER } from '../../organizer-ai-assistant/teams-save-words';
+import type { TeamsGround } from '../../organizer-ai-assistant/teams-save-ground';
 import {
   peopleByName,
   shownName,
@@ -37,7 +34,7 @@ import {
   type DraftAnswer,
 } from './draft-gate';
 import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
-import { noTournamentRefusal, readableTournamentIn, type McpEvent } from './readable-event';
+import { teamByName, teamTournament } from './team-gate';
 
 export interface AskedTeam {
   name: string;
@@ -60,31 +57,6 @@ export interface DraftTeamsArgs {
   teams: AskedTeam[];
 }
 
-/** The team Tournament the teams are of, or why they are not changed from here. */
-export async function teamTournament(
-  event: McpEvent,
-  tournamentSlug: string,
-  caller: McpCaller,
-  deps: McpToolDeps,
-): Promise<TeamsGround | McpRefusal> {
-  const found = await readableTournamentIn(event, tournamentSlug, caller, deps);
-  if (isRefusal(found)) return found;
-  const db = deps.supabase.service;
-  const now = await readTournamentToEnter(db, event.id, found.tournamentId);
-  // Deleted between the two reads: the same refusal as a Tournament the Event never had.
-  if (!now) return noTournamentRefusal(tournamentSlug, event);
-  if (now.entrantKind !== 'team') {
-    return {
-      refusal:
-        `${shownName(now.name) ?? 'This Tournament'} takes Fighters one by one, so it has no teams: ` +
-        'draft_registrations registers people in it.',
-    };
-  }
-  if (isOver(now.status)) return { refusal: TEAMS_OVER.message };
-  const ground = await readTeamsGround(db, deps, event.id, now.id);
-  return ground ?? noTournamentRefusal(tournamentSlug, event);
-}
-
 /** Every person an asked team names, in one fixed order: `personOf` takes them back in it. */
 const personsOf = ({ people, seats, reserves, remove, captain }: AskedTeam): AskedPerson[] => [
   ...(people ?? []),
@@ -105,12 +77,7 @@ const ADVICE: Readonly<Record<PeopleProblemKind, string>> = {
 };
 
 /** The ids of the teams the list names (null: to make; undefined: found by nobody), and what is wrong. */
-function teamsNamed({ teams, tournament }: TeamsGround, asked: readonly AskedTeam[]) {
-  const names = teams.map(({ name }) => shownName(name)).filter((name) => name !== null);
-  const there =
-    names.length === 0
-      ? `${shownName(tournament.name) ?? 'This Tournament'} has no team yet.`
-      : `Its teams: ${names.join(', ')}.`;
+function teamsNamed(ground: TeamsGround, asked: readonly AskedTeam[]) {
   const problems: string[] = [];
   const seen = new Set<string>();
   const ids = asked.map(({ name, create }) => {
@@ -120,12 +87,10 @@ function teamsNamed({ teams, tournament }: TeamsGround, asked: readonly AskedTea
     }
     seen.add(fold(name.trim()));
     if (create) return null;
-    const own = teams.filter((team) => fold(team.name.trim()) === fold(name.trim()));
-    if (own.length === 1) return own[0]!.id;
+    const found = teamByName(ground, name);
+    if ('team' in found) return found.team.id;
     problems.push(
-      own.length > 1
-        ? `Several teams have the name ${shown}: change them on the Teams page of MyClash.`
-        : `No team ${shown} here. ${there} For a new team, give \`create\`: true.`,
+      found.several ? found.words : `${found.words} For a new team, give \`create\`: true.`,
     );
     return undefined;
   });

@@ -7,8 +7,7 @@ import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 import { ConflictException } from '@nestjs/common';
 import { refusalCodeOf } from '../../../common/refusal-code';
 import { ROUND_REFUSALS } from '../../organizer-ai-assistant/pool-round-action';
-import { TEAMS_CHANGED_MEANWHILE } from '../../organizer-ai-assistant/teams-save-action';
-import { TEAMS_OVER } from '../../organizer-ai-assistant/teams-save-words';
+import { TEAMS_CHANGED_MEANWHILE, TEAMS_OVER } from '../../organizer-ai-assistant/team-kinds';
 import type { McpRefusal } from './mcp-answer';
 
 /**

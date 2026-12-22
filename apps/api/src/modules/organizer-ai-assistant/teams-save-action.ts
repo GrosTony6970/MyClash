@@ -16,19 +16,14 @@
  * nobody (1080.8): a failed draft keeps that message, and so does the audit log, where an erasure does not
  * look. The names are in its `params`.
  */
-import { ConflictException, type HttpException } from '@nestjs/common';
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { isOver } from '../../common/live-status';
-import { refusalCodeOf } from '../../common/refusal-code';
 import type { TeamToSave } from '../teams/team-rosters.types';
-import { ownerRefusal, sameAction } from './pool-round-action';
-import type { RowKind, RowMisfit, RowOwners } from './row-actions';
+import type { RowKind } from './row-actions';
+import { teamsGroundMisfit, teamsWritten } from './team-kinds';
 import { draftTeam } from './teams-save-build';
 import { teamsFaults, type DraftTeam, type TeamAsk, type TeamsDraft } from './teams-save-draft';
-import { readTeamsGround, type TeamsGround } from './teams-save-ground';
+import type { TeamsGround } from './teams-save-ground';
 import { acceptFaults, judged, standingFaults, type TeamsAsk } from './teams-save-judge';
 import { planTeams } from './teams-save-plan';
-import { TEAMS_OVER } from './teams-save-words';
 
 type Action = Record<string, unknown>;
 
@@ -66,22 +61,6 @@ export async function teamsAction(
   };
 }
 
-async function teamsMisfit(
-  db: SupabaseClient,
-  eventId: string,
-  action: Action,
-  owners: RowOwners,
-  actorUserId: string,
-): Promise<RowMisfit | null> {
-  const { tournamentId, teams } = action as TeamsDraft;
-  const ground = await readTeamsGround(db, owners, eventId, tournamentId);
-  if (!ground) return { changed: true };
-  if (isOver(ground.tournament.status)) return { conflict: { ...TEAMS_OVER } };
-  const asks = teams.map(({ ask }) => ask);
-  const built = await teamsAction({ db, owners, actorUserId }, ground, asks);
-  return 'action' in built && sameAction(action, built.action) ? null : { changed: true };
-}
-
 /** What a stored team sends to the save: the roster of the words, over the roster they were made from. */
 function storedToSave(one: DraftTeam): TeamToSave {
   const { ask, name, newName, color, seed, size, savesRoster, expected } = one;
@@ -117,36 +96,16 @@ function storedToSave(one: DraftTeam): TeamToSave {
   };
 }
 
-/** A save refused after the yes: nothing was written, and the message names nobody (ruling 1080.8). */
-export const TEAMS_CHANGED_MEANWHILE = {
-  code: 'teams_changed_meanwhile',
-  message:
-    'Something about these teams or their people changed while this draft was applied, so none of it was ' +
-    'saved. Read the teams again, then ask for a new draft.',
-} as const;
-
-/**
- * Apply's write. The race: a roster, a name, a Match or a rule that moves between Apply's last check and the
- * write. The owner refuses the whole list then, and its refusal, which may name a person, is one of ours.
- */
-async function saveTeams(
-  { teamRosters }: RowOwners,
-  actorUserId: string,
-  { tournamentId, teams }: TeamsDraft,
-): Promise<unknown> {
-  try {
-    return await teamRosters.save(tournamentId, teams.map(storedToSave), actorUserId);
-  } catch (error) {
-    if (!ownerRefusal(error)) throw error;
-    const { params } = (error as HttpException).getResponse() as { params?: Action };
-    const why = { ...params, reason: refusalCodeOf(error) };
-    throw new ConflictException({ ...TEAMS_CHANGED_MEANWHILE, params: why });
-  }
-}
-
 export const SAVE_TEAMS: RowKind = {
   faults: teamsFaults,
-  misfit: teamsMisfit,
-  apply: (owners, _eventId, actorUserId, action) =>
-    saveTeams(owners, actorUserId, action as TeamsDraft),
+  misfit: (db, eventId, action, owners, actorUserId) => {
+    const asks = (action as TeamsDraft).teams.map(({ ask }) => ask);
+    return teamsGroundMisfit(db, eventId, action, owners, (ground) =>
+      teamsAction({ db, owners, actorUserId }, ground, asks),
+    );
+  },
+  apply: ({ teamRosters }, _eventId, actorUserId, action) => {
+    const { tournamentId, teams } = action as TeamsDraft;
+    return teamsWritten(() => teamRosters.save(tournamentId, teams.map(storedToSave), actorUserId));
+  },
 };

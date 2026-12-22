@@ -13,10 +13,10 @@ import {
 } from './organizer-ai-assistant.harness';
 import { DRAFTS, EVENT } from './organizer-ai-assistant.row-drafts.fixtures';
 import { LYON_A, P, PARIS_B } from './team-drafts.fixtures';
-import { TEAMS_CHANGED_MEANWHILE, teamsAction } from './teams-save-action';
+import { TEAMS_CHANGED_MEANWHILE, TEAMS_OVER } from './team-kinds';
+import { teamsAction } from './teams-save-action';
 import type { TeamAsk } from './teams-save-draft';
 import { readTeamsGround } from './teams-save-ground';
-import { TEAMS_OVER } from './teams-save-words';
 import { applying, askOf, draftOf, rostersOf, teamWorld, type World } from './teams-save.fixtures';
 
 /**
