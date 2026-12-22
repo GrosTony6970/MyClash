@@ -31,6 +31,7 @@ import {
   PARIS,
   rejectionOf,
   rosterKeyOfBody,
+  rosterRead,
   setup,
   shown,
   T,
@@ -57,7 +58,8 @@ afterEach(() => {
 
 function accept(world: World, findings: ShownFinding[], tournamentId = T, team = LYON) {
   const { db, composition } = setup(world);
-  return { db, accepted: composition.accept(tournamentId, team, findings, USER) };
+  const sent = { findings, expected: rosterRead(world, team) };
+  return { db, accepted: composition.accept(tournamentId, team, sent, USER) };
 }
 
 type Db = ReturnType<typeof setup>['db'];
@@ -199,7 +201,8 @@ describe('Lyon breaks the cap: Marc accepts it as it is', () => {
     quietFailedCalls();
     const { db, composition } = setup(LYON_OVER);
     const made = failCall(db.from, { table: 'team_rule_exceptions', verb: 'upsert' });
-    const error = await rejectionOf(composition.accept(T, LYON, [OVER_CAP], USER));
+    const sent = { findings: [OVER_CAP], expected: rosterRead(LYON_OVER, LYON) };
+    const error = await rejectionOf(composition.accept(T, LYON, sent, USER));
     expect(made()).toBe(true);
     expect(error).toBeInstanceOf(OwnWordsError);
     expect((error as Error).message).toBe(lostOf('the write of team_rule_exceptions'));
@@ -260,7 +263,8 @@ describe('a women rule (slice 7b): Nantes names three men under "at least 1 woma
 
   it('the body passes the pipe, and the acceptance of what breaks is stored', async () => {
     const women = shown('women', { count: 0, min: 1 });
-    const body = (await PIPE.transform({ findings: [women] }, BODY)) as AcceptTeamRulesDto;
+    const sent = { findings: [women], expected: rosterRead(nantes, NANTES) };
+    const body = (await PIPE.transform(sent, BODY)) as AcceptTeamRulesDto;
     const { db, accepted } = accept(nantes, body.findings, T, NANTES);
     expect((await accepted).composition?.verdict).toBe('accepted');
     expect(upsertsOf(db)).toEqual([

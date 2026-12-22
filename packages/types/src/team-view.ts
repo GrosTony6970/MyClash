@@ -1,7 +1,7 @@
 /**
  * A team of a team Tournament as the API answers it (`GET tournaments/:id/teams`, and the members
- * write `PUT tournaments/:id/teams/:teamId/members`). Types, and Team draw's one bound, on a subpath: it ships to no page
- * through the package root.
+ * write `PUT tournaments/:id/teams/:teamId/members`). Types, the comparison of two rosters, and Team draw's
+ * one bound, on a subpath: it ships to no page through the package root.
  *
  * A member is a named Person of the Event: on a numbered Slot (`position`), or a Reserve (no
  * position). A Slot with nobody on it has no member (docs/HIERARCHY.md, Team).
@@ -46,6 +46,26 @@ export interface TeamWire {
   /** Null while the team is in; else the organiser's word for it out (ruling 1341). */
   outStatus: TeamOutStatus | null;
 }
+
+/** A team's size and members as somebody read them: what a write sends as `expected` (ruling 1080). */
+export interface RosterAsRead {
+  size: number;
+  members: readonly Pick<TeamMemberWire, 'personId' | 'position' | 'captain'>[];
+}
+
+/** Who holds which Slot, who is a Reserve and who is Captain, as a set: the wire's order says nothing. */
+const rosterKey = ({ members }: RosterAsRead) =>
+  [...new Set(members.map((m) => `${m.position ?? 'reserve'}:${m.personId}:${m.captain}`))]
+    .sort()
+    .join('|');
+
+/**
+ * Whether two readings of a team hold the same size and the same roster: whether a save must send its
+ * members (the web), and whether the team accepted is the one shown (the API). A roster save is
+ * compared by the database, under its lock (`team_roster_is`, 0342), by the same rule.
+ */
+export const isSameRoster = (a: RosterAsRead, b: RosterAsRead): boolean =>
+  a.size === b.size && rosterKey(a) === rosterKey(b);
 
 /**
  * The members write's answer: the team as read after the save, and whether HEMA Ratings could not

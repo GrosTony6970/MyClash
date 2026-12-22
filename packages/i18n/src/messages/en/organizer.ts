@@ -520,6 +520,7 @@ export const organizer = {
         notSynced:
           'HEMA Ratings has not been read yet on this server. Try again after the nightly update.',
         ruleHolds: 'This rule holds now: there is nothing to accept.',
+        teamChanged: 'This team changed since you opened it: here it is now. Nothing was accepted.',
         findingChanged:
           'This rule no longer says what you saw. The list was read again: check it, then accept.',
         notAcceptable: 'This team has not fought yet: change its size with "Edit".',

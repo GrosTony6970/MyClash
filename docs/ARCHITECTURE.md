@@ -871,8 +871,10 @@ What is **not** derivable from the DDL, and so belongs here:
     `composition/accept.ts`, ruling 1080): the same limit with another person over it is another
     finding. The members write's `accept` rides in
     the same database call as the roster (`p_accepts`). "Accept as it is" is
-    `POST tournaments/:tournamentId/teams/:teamId/accept { findings }`: it refuses 409
-    `team_rules_unreadable`, then, kind by kind, `team_rule_holds` (no open finding of that kind)
+    `POST tournaments/:tournamentId/teams/:teamId/accept { findings, expected }`: `expected` is the
+    size and the members the row showed, because a finding may name nobody ("2 of one Club"). It
+    refuses 409 `team_rules_unreadable`, then `team_changed` when the team judged is not that one
+    (`isSameRoster`, `@myclash/types/team-view`, which the web reads too), then, kind by kind, `team_rule_holds` (no open finding of that kind)
     and `team_rule_not_acceptable` (a `size` finding before the lock), and `team_finding_changed`
     (still open, but not as shown). On both doors a kind whose
     acceptance still holds writes nothing (`isLeftToAccept`). Both doors write the same audit

@@ -1,4 +1,5 @@
 import type { ShownFinding } from '@myclash/types/team-rules';
+import type { RosterAsRead } from '@myclash/types/team-view';
 import {
   mockSupabase,
   type ChainResult,
@@ -220,8 +221,8 @@ export function setup(world: World) {
 /** A members body but for the roster it read (`asRead`). */
 export type RosterBody = Omit<ReplaceTeamMembersDto, 'expected'>;
 
-/** The body with `expected`: `team` as the world seeds it, so as a screen just loaded it. */
-export function asRead(world: World, team: string, body: RosterBody): ReplaceTeamMembersDto {
+/** `team` as the world seeds it, so as a screen just loaded it. */
+export function rosterRead(world: World, team: string): RosterAsRead {
   const { size, seats, reserves = [] } = world.teams.find((seed) => seed.id === team)!;
   const member = (name: Name, position: number | null) => ({
     personId: P[name],
@@ -232,7 +233,13 @@ export function asRead(world: World, team: string, body: RosterBody): ReplaceTea
     ...seats.map((name, index) => member(name, index + 1)),
     ...reserves.map((name) => member(name, null)),
   ];
-  return { ...body, expected: { size, members } };
+  return { size, members };
+}
+
+/** The body with `expected`: `team` as a screen just loaded it. */
+export function asRead(world: World, team: string, body: RosterBody): ReplaceTeamMembersDto {
+  const { size, members } = rosterRead(world, team);
+  return { ...body, expected: { size, members: [...members] } };
 }
 
 /** A members body: `seats[i]` on seat `i + 1`, then the Reserves; no Captain. */

@@ -5,6 +5,9 @@ import {
   type TeamRuleFinding,
   type TeamRuleKind,
 } from '@myclash/types/team-rules';
+import { isSameRoster, type RosterAsRead } from '@myclash/types/team-view';
+import type { AcceptTeamRulesDto } from '../dto/teams.dto';
+import { teamChanged } from '../team-member-refusals';
 import {
   teamFindingChanged,
   teamRuleHolds,
@@ -41,9 +44,9 @@ const isOpen = (
   found?.status === 'breaks' || found?.status === 'missing';
 
 /**
- * What is left to accept, for both doors (this route and the members write's `accept`): a finding
- * that may be accepted now and is not accepted yet. One whose acceptance still holds this roster,
- * this rule and this status is accepted already: nothing is written for it again.
+ * What the members write's `accept` may still take: a finding that may be accepted now and is not
+ * accepted yet. One whose acceptance still holds this roster, this rule and this status is accepted
+ * already: nothing is written for it again.
  */
 export const isLeftToAccept = (found: TeamRuleFinding): boolean =>
   found.acceptable && !found.accepted;
@@ -71,44 +74,49 @@ export function isAsShown(found: TeamRuleFinding, shown: ShownFinding): boolean 
 }
 
 /**
- * One row per finding left to accept, with the keys and the status of this judgement. Refused, before
- * any row, when the stored rules cannot be read (409 `team_rules_unreadable`, Call 10: "this rule
- * holds" would be false); then, kind by kind: a finding that breaks or misses data but may not be
+ * One row per finding left to accept, with the keys and the status of this judgement. A kind accepted
+ * already gives no row, whoever accepted it. Refused, before any row, when the stored rules cannot be
+ * read (409 `team_rules_unreadable`, Call 10: "this rule holds" would be false), and when `roster`,
+ * the one judged, is not the one the findings were shown for (409 `team_changed`, ruling 1080): a
+ * finding that names nobody ("2 of one Club") reads the same with somebody else on the team, and the
+ * rows are keyed on this roster. Then, kind by kind: a finding that breaks or misses data but may not be
  * accepted now (a `size` finding before the team fought, 409 `team_rule_not_acceptable`), a kind
  * with no such finding, the team meeting the rule or the Tournament holding none of that kind
  * (409 `team_rule_holds`), and a finding still open that is not the one shown (409
- * `team_finding_changed`). A kind accepted already gives no row (`isLeftToAccept`).
+ * `team_finding_changed`).
  */
 export function acceptanceRowsOf(
   judgement: TeamJudgement,
-  shown: readonly ShownFinding[],
+  roster: RosterAsRead,
+  shown: Pick<AcceptTeamRulesDto, 'findings' | 'expected'>,
   by: { teamId: string; userId: string; at: string },
 ): AcceptanceWrite[] {
   const { rules, facts, composition } = judgement;
   if (rules === null) throw teamRulesUnreadable();
-  return shown.flatMap((sent) => {
+  const foundOf = (kind: TeamRuleKind) =>
+    composition?.findings.find((finding) => finding.kind === kind);
+  const left = shown.findings.filter(({ kind }) => !foundOf(kind)?.accepted);
+  if (left.length > 0 && !isSameRoster(roster, shown.expected)) throw teamChanged();
+  return left.map((sent) => {
     const { kind } = sent;
-    const found = composition?.findings.find((finding) => finding.kind === kind);
+    const found = foundOf(kind);
     if (!isOpen(found)) throw teamRuleHolds(kind);
     if (!found.acceptable) throw teamRuleNotAcceptable(kind);
-    if (!isLeftToAccept(found)) return [];
     if (!isAsShown(found, sent)) throw teamFindingChanged(kind);
     // One rule per kind (`teamRulesOf`), and a finding is judged from its own rule.
     const keys = acceptanceKeysOf(
       rules.find((held) => held.kind === kind)!,
       facts,
     );
-    return [
-      {
-        team_id: by.teamId,
-        kind,
-        status: found.status,
-        roster_key: keys.rosterKey,
-        rule_key: keys.ruleKey,
-        accepted_by_user_id: by.userId,
-        accepted_at: by.at,
-      },
-    ];
+    return {
+      team_id: by.teamId,
+      kind,
+      status: found.status,
+      roster_key: keys.rosterKey,
+      rule_key: keys.ruleKey,
+      accepted_by_user_id: by.userId,
+      accepted_at: by.at,
+    };
   });
 }
 

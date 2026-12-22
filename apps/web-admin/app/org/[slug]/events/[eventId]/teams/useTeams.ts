@@ -15,6 +15,7 @@ import { conflictReason } from '@/lib/named-refusal';
 import {
   membersBody,
   membersChanged,
+  rosterAsRead,
   teamTournamentOf,
   updateBody,
   type Team,
@@ -226,9 +227,12 @@ export function useTeams(tournamentId: string) {
       send<TeamDrawAnswer>('/draw', { method: 'POST', body }),
     /** "Refresh ratings" (slice 7a, Call 7): its answer, and the list read again. */
     refreshRatings: () => send<TeamRatingsRefreshAnswer>('/refresh-ratings', { method: 'POST' }),
-    /** "Accept as it is" (slice 7a, Call 15): the findings accepted, as the row showed them. */
-    accept: (teamId: string, findings: ShownFinding[]) =>
-      write(`/${teamId}/accept`, { method: 'POST', body: { findings } }),
+    /** "Accept as it is" (slice 7a, Call 15): the findings accepted and the roster, as the row showed them. */
+    accept: (team: Team, findings: ShownFinding[]) =>
+      write(`/${team.id}/accept`, {
+        method: 'POST',
+        body: { findings, expected: rosterAsRead(team) },
+      }),
     /**
      * Take a team out, or bring it back (`outStatus` null; slice 8, Call 84): `expected` is its
      * status as the list read it. Its answer, and the list read again, taken or refused.

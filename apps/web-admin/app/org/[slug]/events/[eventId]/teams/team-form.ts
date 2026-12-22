@@ -1,7 +1,12 @@
 import { seatWeaponsOf, type SeatWeapons } from '@myclash/types/seat-weapons';
 import { armouryOf, type ArmouryWeapon } from '@myclash/types/armoury';
 import { teamRulesOf, type TeamRule } from '@myclash/types/team-rules';
-import type { TeamMemberWire, TeamWire } from '@myclash/types/team-view';
+import {
+  isSameRoster,
+  type RosterAsRead,
+  type TeamMemberWire,
+  type TeamWire,
+} from '@myclash/types/team-view';
 import { teamDuelsOf, type TeamDuels } from '@/lib/duel-seats';
 import { personName, rosterAddCandidates, type EventPerson } from '@/lib/event-person-search';
 import { numberOrNull, textOf } from '../tournaments/_shared/entrant-kind';
@@ -111,13 +116,6 @@ export function formAfter(typed: TeamForm, before: Team, now: Team): TeamForm {
   };
 }
 
-/** Who holds which seat, who is a Reserve, who is captain: in no order. */
-const rosterKey = (members: readonly TeamMemberWire[]) =>
-  members
-    .map((m) => `${m.position ?? 'reserve'}:${m.personId}:${m.captain ? 'captain' : ''}`)
-    .sort()
-    .join('|');
-
 /**
  * Whether the save must send the members write: the size, the seats, the Reserves or the captain
  * differ from the roster as the dialog loaded it. Never compared with the list as it is now: the
@@ -125,14 +123,24 @@ const rosterKey = (members: readonly TeamMemberWire[]) =>
  * organiser's (call 19). A blank size keeps the stored one.
  */
 export function membersChanged(loaded: Team, form: TeamForm): boolean {
-  const size = numberOrNull(form.size);
-  if (size != null && size !== loaded.size) return true;
-  return rosterKey(loaded.members) !== rosterKey(form.members);
+  return !isSameRoster(loaded, { size: fieldsOf(loaded, form).size, members: form.members });
+}
+
+/** `team` as a write's `expected`: the server refuses the write when the team is not that one now. */
+export function rosterAsRead(team: Team): RosterAsRead {
+  return {
+    size: team.size,
+    members: team.members.map(({ personId, position, captain }) => ({
+      personId,
+      position,
+      captain,
+    })),
+  };
 }
 
 /**
  * The members write's body: the size typed (blank keeps the loaded one), the roster edited, and the
- * one loaded (`expected`): the server refuses the save when the team is not that one any more.
+ * one loaded (`expected`).
  */
 export function membersBody(loaded: Team, form: TeamForm): Record<string, unknown> {
   const seats = form.members.flatMap((m) =>
@@ -143,14 +151,7 @@ export function membersBody(loaded: Team, form: TeamForm): Record<string, unknow
     seats: seats.sort((a, b) => a.position - b.position),
     reserves: form.members.filter((m) => m.position === null).map((m) => m.personId),
     captainPersonId: form.members.find((m) => m.captain)?.personId ?? null,
-    expected: {
-      size: loaded.size,
-      members: loaded.members.map(({ personId, position, captain }) => ({
-        personId,
-        position,
-        captain,
-      })),
-    },
+    expected: rosterAsRead(loaded),
   };
 }
 

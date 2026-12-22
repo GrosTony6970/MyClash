@@ -317,6 +317,15 @@ describe('a refused refresh, in the reader’s words, never the server’s Engli
 /** "Accept as it is" on a row (slice 7a T11; Calls 15, 34, 36). */
 describe('"Accept as it is" on Lyon’s row', () => {
   const ACCEPT = `${TEAMS}/team-1/accept`;
+  /** Lyon's row as it is drawn: the roster the press accepts. */
+  const ROSTER = {
+    size: 3,
+    members: ['p-anna', 'p-ben', 'p-chloe'].map((personId, index) => ({
+      personId,
+      position: index + 1,
+      captain: false,
+    })),
+  };
 
   it('sends the findings of the rules it breaks as shown, then reads the list again: "Accepted"', async () => {
     let accepted = false;
@@ -338,7 +347,11 @@ describe('"Accept as it is" on Lyon’s row', () => {
     const { kind, status, numbers, personIds } = OVER_CAP;
     await press('Accept as it is', rowOf('Lyon'));
     expect(sent).toEqual([
-      { method: 'POST', path: ACCEPT, body: { findings: [{ kind, status, numbers, personIds }] } },
+      {
+        method: 'POST',
+        path: ACCEPT,
+        body: { findings: [{ kind, status, numbers, personIds }], expected: ROSTER },
+      },
     ]);
     expect(listReads()).toBe(before + 1);
     expect(rowOf('Lyon').textContent).toContain('Accepted by the organiser');
@@ -352,6 +365,11 @@ describe('"Accept as it is" on Lyon’s row', () => {
     // The roster or the rules changed in another tab: the rule holds now.
     ['team_rule_holds', 'This rule holds now: there is nothing to accept.'],
     ['team_finding_changed', 'This rule no longer says what you saw. The list was read again'],
+    // Another organiser saved the team since the row was read: no pick was lost, as a save's are.
+    [
+      'team_changed',
+      'This team changed since you opened it: here it is now. Nothing was accepted.',
+    ],
     // The rules broken in another tab: said as such, not as "the rule holds".
     [
       'team_rules_unreadable',
@@ -374,6 +392,16 @@ describe('"Accept as it is" on Lyon’s row', () => {
     await press('Accept as it is', rowOf('Lyon'));
     expect(body().textContent).toContain('This team was deleted meanwhile: reload the page.');
     expect(body().textContent).not.toContain(GONE_ID);
+  });
+
+  it('a team changed since, read in French, and the list is read again', async () => {
+    await open(reads([CAP], 'Longsword', [LYON_OVER]), conflict('team_changed'), 'fr');
+    const before = listReads();
+    await press('Accepter telle quelle', rowOf('Lyon'));
+    expect(body().textContent).toContain(
+      "Cette équipe a changé depuis que vous l'avez ouverte : la voici maintenant. Rien n'a été accepté.",
+    );
+    expect(listReads()).toBe(before + 1);
   });
 
   // The French names the button the row shows, « Modifier ».

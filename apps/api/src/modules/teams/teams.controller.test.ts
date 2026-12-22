@@ -119,6 +119,7 @@ const MEMBERS = {
 } as ReplaceTeamMembersDto;
 const ACCEPT: AcceptTeamRulesDto = {
   findings: [{ kind: 'team_rating_total', status: 'breaks', numbers: {}, personIds: [] }],
+  expected: { size: 3, members: [] },
 };
 const OUT = { outStatus: 'withdrawn', expected: null } as SetTeamOutDto;
 const DRAW = { personIds: [LYON], mode: 'order', locale: 'en' } as DrawTeamsDto;
@@ -162,7 +163,7 @@ const ROUTES: Route[] = [
     bar: 'change',
     call: (r, t = TOURNAMENT_A) => controller.accept(t, LYON, ACCEPT, r),
     // The editor's own id: the acceptance is stored as hers.
-    handed: [TOURNAMENT_A, LYON, ACCEPT.findings, 'u-editor-a'],
+    handed: [TOURNAMENT_A, LYON, ACCEPT, 'u-editor-a'],
   },
   {
     // "Refresh ratings": a read-only member is refused here, so no snapshot is read and nothing

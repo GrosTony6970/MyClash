@@ -23,9 +23,12 @@ const body = (accept: unknown[]) => ({
   accept,
 });
 
+/** The body of "Accept as it is": the findings, and the roster they were shown for. */
+const acceptBody = (findings: unknown[]) => ({ findings, expected: { size: 1, members: [] } });
+
 describe.each([
   ['"Save and accept"', (list: unknown[]) => ReplaceTeamMembersDto.schema.safeParse(body(list))],
-  ['"Accept as it is"', (findings: unknown[]) => AcceptTeamRulesDto.schema.safeParse({ findings })],
+  ['"Accept as it is"', (list: unknown[]) => AcceptTeamRulesDto.schema.safeParse(acceptBody(list))],
 ])('the findings of %s', (_, parse) => {
   const ok = (list: unknown[]) => parse(list).success;
 
@@ -49,8 +52,19 @@ describe.each([
 });
 
 it('"Accept as it is" needs one finding at least; a save may accept none', () => {
-  expect(AcceptTeamRulesDto.schema.safeParse({ findings: [] }).success).toBe(false);
+  expect(AcceptTeamRulesDto.schema.safeParse(acceptBody([])).success).toBe(false);
   expect(ReplaceTeamMembersDto.schema.safeParse(body([])).success).toBe(true);
+});
+
+// Without it, a finding that names nobody accepts a team the organiser never saw.
+it('"Accept as it is" asks for the roster the findings were shown for', () => {
+  const findings = [shown('club_same')];
+  const paths = (sent: unknown) =>
+    AcceptTeamRulesDto.schema.safeParse(sent).error?.issues.map((issue) => issue.path.join('.'));
+  expect(paths(acceptBody(findings))).toBeUndefined();
+  expect(paths({ findings })).toEqual(['expected']);
+  expect(paths({ findings, expected: { size: 1 } })).toEqual(['expected.members']);
+  expect(paths({ findings, expected: { members: [] } })).toEqual(['expected.size']);
 });
 
 describe('the members body', () => {

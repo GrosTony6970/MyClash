@@ -62,6 +62,25 @@ const shownFindings = z
     'A kind of rule is sent twice',
   );
 
+/** The size and the members as the caller read them, in any order (`RosterAsRead`, ruling 1080). */
+const rosterAsRead = z
+  .object({
+    size,
+    members: z
+      .array(
+        z
+          .object({
+            personId: z.uuid(),
+            /** Null for a Reserve. */
+            position: z.number().int().min(1).max(10).nullable(),
+            captain: z.boolean(),
+          })
+          .strict(),
+      )
+      .max(20),
+  })
+  .strict();
+
 /**
  * The whole roster of a team, saved at once (0291 `replace_team_members`): its size, the Persons on
  * its numbered Slots ("seats" on screen), its Reserves, and its Captain, any named member (ruling
@@ -72,8 +91,8 @@ const shownFindings = z
  * the size, more than 10 seats and Reserves, a Person of another Event or of another team) is the
  * database's to refuse, by name (call 4).
  *
- * `expected`: the size and the members as the caller read them, in any order. Not the ones of now: 409
- * `team_changed` (0342), so a save never undoes another organiser's.
+ * `expected` is not the roster of now: 409 `team_changed` (0342), so a save never undoes another
+ * organiser's.
  */
 const replaceTeamMembersSchema = z
   .object({
@@ -84,23 +103,7 @@ const replaceTeamMembersSchema = z
     reserves: z.array(z.uuid()).max(10),
     /** Null for no Captain. */
     captainPersonId: z.uuid().nullable(),
-    expected: z
-      .object({
-        size,
-        members: z
-          .array(
-            z
-              .object({
-                personId: z.uuid(),
-                /** Null for a Reserve. */
-                position: z.number().int().min(1).max(10).nullable(),
-                captain: z.boolean(),
-              })
-              .strict(),
-          )
-          .max(20),
-      })
-      .strict(),
+    expected: rosterAsRead,
     /** "Save and accept" (slice 7a, Call 15). */
     accept: shownFindings.optional(),
   })
@@ -124,10 +127,15 @@ const replaceTeamMembersSchema = z
   });
 export class ReplaceTeamMembersDto extends createZodDto(replaceTeamMembersSchema) {}
 
-/** "Accept as it is" (slice 7a T7, Call 15), for the team's roster of now: at least one finding. */
+/**
+ * "Accept as it is" (slice 7a T7, Call 15): at least one finding, and the roster it was shown for. A
+ * finding may name nobody ("2 of one Club"), so the roster says whether the team is still the one
+ * accepted: 409 `team_changed` when it is not.
+ */
 const acceptTeamRulesSchema = z
   .object({
     findings: shownFindings.refine((list) => list.length > 0, 'Send at least one finding'),
+    expected: rosterAsRead,
   })
   .strict();
 export class AcceptTeamRulesDto extends createZodDto(acceptTeamRulesSchema) {}

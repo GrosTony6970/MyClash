@@ -14,6 +14,7 @@ import {
   LYON,
   OTHER,
   rejectionOf,
+  rosterRead,
   setup,
   shown,
   T,
@@ -86,9 +87,11 @@ describe('the opponent goes home', () => {
 
   // Nobody fought, so the size is changed, not accepted.
   it('a size rule Lyon breaks may not be accepted yet', async () => {
-    const { composition } = setup(world(FORFEITED, [{ kind: 'size', min: 3, max: 3 }]));
+    const now = world(FORFEITED, [{ kind: 'size', min: 3, max: 3 }]);
+    const { composition } = setup(now);
     const size = shown('size', { size: 4, min: 3, max: 3 });
-    const error = await rejectionOf(composition.accept(T, LYON, [size], USER));
+    const sent = { findings: [size], expected: rosterRead(now, LYON) };
+    const error = await rejectionOf(composition.accept(T, LYON, sent, USER));
     expect((error as ConflictException).getResponse()).toMatchObject({
       reason: 'team_rule_not_acceptable',
     });

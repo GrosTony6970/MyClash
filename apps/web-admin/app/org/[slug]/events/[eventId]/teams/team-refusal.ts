@@ -21,7 +21,8 @@ const TEAM_REFUSALS: RefusalKeys = {
     team_size_locked: 'organizer.teams.refusal.sizeLocked',
     team_in_bouts: 'organizer.teams.refusal.inBouts',
     entrant_kind_mismatch: 'organizer.teams.refusal.kindMismatch',
-    // The team is not the one the dialog loaded: it then shows the team of now.
+    // The team is not the one the dialog loaded: it then shows the team of now. "Accept as it is"
+    // has its own words for it (`teamAcceptRefusal`).
     team_changed: 'organizer.teams.refusal.changed',
     team_member_gone: 'organizer.teams.refusal.memberGone',
     team_member_of_event: 'organizer.teams.refusal.memberOfEvent',
@@ -149,6 +150,17 @@ export function teamRefusal(r: ApiFailure, t: Translate, fallback: string): stri
 export function teamWriteRefusal(r: ApiFailure, t: Translate, fallback: string): string | null {
   if (r.kind === 'http' && r.status === 404) return t('organizer.teams.refusal.teamGone');
   return teamRefusal(r, t, fallback);
+}
+
+/**
+ * The sentence for a refused "Accept as it is": a team that is not the one its row showed
+ * (`team_changed`) lost no pick, as a save does; else `teamWriteRefusal`.
+ */
+export function teamAcceptRefusal(r: ApiFailure, t: Translate, fallback: string): string | null {
+  if (conflictReason(r) === 'team_changed') {
+    return t('organizer.teams.composition.refusal.teamChanged');
+  }
+  return teamWriteRefusal(r, t, fallback);
 }
 
 /**

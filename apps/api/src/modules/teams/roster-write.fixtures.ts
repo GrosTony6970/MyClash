@@ -1,3 +1,4 @@
+import { isSameRoster } from '@myclash/types/team-view';
 import type { ChainResult } from '../../common/testing/supabase-chain';
 
 /**
@@ -26,12 +27,18 @@ const liveOf = (team: Row) =>
     (slot) => slot.retired_at === null && slot.person_id !== null,
   );
 
+const rosterOf = (size: number, members: readonly Member[]) => ({
+  size,
+  members: members.map((m) => ({
+    personId: m.person_id,
+    position: m.position,
+    captain: m.is_captain ?? false,
+  })),
+});
+
 /** `team_roster_is` (0342): the size and the members, as a set. */
-function rosterIs(team: Row, size: unknown, members: readonly Member[]): boolean {
-  const keyOf = (rows: readonly Member[]) =>
-    rows.map((m) => `${m.person_id}:${m.position}:${m.is_captain ?? false}`).sort();
-  return team['size'] === size && keyOf(liveOf(team)).join() === keyOf(members).join();
-}
+const rosterIs = (team: Row, size: number, members: readonly Member[]) =>
+  isSameRoster(rosterOf(team['size'] as number, liveOf(team)), rosterOf(size, members));
 
 const refused = (message: string, detail: Row): ChainResult => ({
   data: null,

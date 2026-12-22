@@ -10,6 +10,7 @@ import { DuelSeatsLines } from '../../tournaments/_shared/DuelSeatsWarning';
 import { createBody, type Team, type TeamForm, type TeamTournament } from '../team-form';
 import {
   ratingsRefreshRefusal,
+  teamAcceptRefusal,
   teamOutRefusal,
   teamRefusal,
   teamWriteRefusal,
@@ -40,15 +41,14 @@ function saveRefusal(write: TeamSave, ofTeam: boolean, t: Translate): string | n
 
 /**
  * "Accept as it is" on a row (Calls 15, 36): the list read again; a refusal in the reader's words
- * (`team_rule_holds`, `team_rule_not_acceptable`, `team_finding_changed`, the rules unreadable); a
- * taken one clears the last outcome.
+ * (`teamAcceptRefusal`); a taken one clears the last outcome.
  */
 function useAcceptAsItIs(teams: Pick<ReturnType<typeof useTeams>, 'accept'>, say: Say) {
   const { t } = useI18n();
   return async (team: Team, findings: ShownFinding[]) => {
-    const done = await teams.accept(team.id, findings);
+    const done = await teams.accept(team, findings);
     const error = t('organizer.teams.saveError');
-    const refused = done.ok ? null : teamWriteRefusal(done.failure, t, error);
+    const refused = done.ok ? null : teamAcceptRefusal(done.failure, t, error);
     say(refused ? errorOutcome(refused) : null);
   };
 }

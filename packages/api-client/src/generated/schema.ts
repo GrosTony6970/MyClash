@@ -7404,7 +7404,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Accept a team as it is, for the team rules it breaks or misses data on, each as it was shown (409 team_rule_holds, team_rule_not_acceptable, team_finding_changed, team_rules_unreadable) */
+    /** Accept a team as it is, for the team rules it breaks or misses data on, each as it was shown and for the roster it was shown for (409 team_changed, team_rule_holds, team_rule_not_acceptable, team_finding_changed, team_rules_unreadable) */
     post: operations['TeamsController_accept'];
     delete?: never;
     options?: never;
@@ -13673,6 +13673,15 @@ export interface components {
         };
         personIds: string[];
       }[];
+      expected: {
+        size: number;
+        members: {
+          /** Format: uuid */
+          personId: string;
+          position: number | null;
+          captain: boolean;
+        }[];
+      };
     };
     SetTeamOutDto: {
       /** @enum {string|null} */

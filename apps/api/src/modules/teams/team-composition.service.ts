@@ -1,5 +1,4 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { ShownFinding } from '@myclash/types/team-rules';
 import type { TeamRatingsRefreshAnswer, TeamWire } from '@myclash/types/team-view';
 import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
@@ -14,6 +13,7 @@ import {
   ratingsToSend,
 } from './composition/refresh';
 import { snapshotHeld } from './composition/snapshot-held';
+import type { AcceptTeamRulesDto } from './dto/teams.dto';
 import { hemaRatingsNotSynced } from './team-refusals';
 import { teamRostersOf, teamWireOf, type TeamRoster } from './team-roster-read';
 
@@ -25,12 +25,12 @@ import { teamRostersOf, teamWireOf, type TeamRoster } from './team-roster-read';
  *
  * The team is judged by the Teams list's own reader (`judgementsOf`), so each finding carries
  * `acceptable` (Call 36) and the keys stored are those of this read (`acceptanceRowsOf`). Each
- * finding is accepted only as the organiser was shown it (`isAsShown`, ruling 1080). One
- * upsert on `(team_id, kind)` writes every kind accepted; then the audit line, best effort, the
+ * finding is accepted only as the organiser was shown it, and for the roster it was shown for
+ * (`isAsShown`, `isSameRoster`, ruling 1080). One upsert on `(team_id, kind)` writes every kind accepted; then the audit line, best effort, the
  * same line "Save and accept" writes (`writeAcceptanceAudit`, Call 45).
  *
- * A kind accepted already, whose acceptance still holds, is left as it is (`isLeftToAccept`, as the
- * members write does): no write, no audit line. When nothing is left, the answer is the team judged.
+ * A kind accepted already, whose acceptance still holds, is left as it is (as the members write
+ * does): no write, no audit line. When nothing is left, the answer is the team judged.
  *
  * THE RACES, named (the plan's races 4 and 5): a roster save that lands between this read and the
  * write changes the roster key, so the acceptance counts for nothing and the row shows "Breaks a
@@ -104,13 +104,13 @@ export class TeamCompositionService {
   async accept(
     tournamentId: string,
     teamId: string,
-    shown: readonly ShownFinding[],
+    shown: AcceptTeamRulesDto,
     userId: string,
   ): Promise<TeamWire> {
     const db = this.supabase.service;
     const roster = await this.rosterOf(tournamentId, teamId);
     const judgement = compositionFor(await judgementsOf(db, [roster]), teamId);
-    const rows = acceptanceRowsOf(judgement, shown, {
+    const rows = acceptanceRowsOf(judgement, roster, shown, {
       teamId,
       userId,
       at: new Date().toISOString(),
