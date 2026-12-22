@@ -33,18 +33,24 @@ type MemberReason = keyof typeof MEMBER_REFUSALS;
 
 /** 0281's unique index: one live team per Person in a Tournament. */
 const ONE_TEAM_PER_PERSON = 'team_slots_one_team_per_person';
-/** 0281's key from a row to its Person (the default name of the inline key), checked at commit. */
-const PERSON_KEY = 'team_slots_person_id_fkey';
+/**
+ * The two keys from a member to their Person. A save that names a Person deleted meanwhile meets the
+ * note's first: 0311 writes it with the row, and its key is checked at once. The row's own (0281) is
+ * checked at commit: it refuses the delete of a Person a save has just named.
+ */
+const PERSON_KEYS = ['bout_name_arrivals_person_id_fkey', 'team_slots_person_id_fkey'];
 const CHECK_VIOLATION = '23514';
 const TEAM_NOT_FOUND = 'team_not_found:';
 
 /**
- * A row of `team_slots` and its Person disagree at commit (23503 on the deferred key): a Person
- * deleted under a members write, or a members write naming a Person under their delete. PostgREST
- * names the key only in the text.
+ * A member and their Person disagree (23503 on one of the two keys): a Person deleted under a members
+ * write, or a members write naming a Person under their delete. PostgREST names the key only in the text.
  */
 export function isTeamPersonKeyViolation(error: NonNullable<DbError>): boolean {
-  return error.code === FOREIGN_KEY_VIOLATION && Boolean(error.message?.includes(PERSON_KEY));
+  return (
+    error.code === FOREIGN_KEY_VIOLATION &&
+    PERSON_KEYS.some((key) => Boolean(error.message?.includes(key)))
+  );
 }
 
 /** The names a refusal carries, for a client to word in its language. */
@@ -83,7 +89,7 @@ const logger = new Logger('TeamRefusals');
  * - Two saves of two teams that name the same Person at once both pass the function's check: the
  *   unique index refuses the second (23505). One read finds the clash, for the names; when it finds
  *   none (the other team changed since), the refusal names nobody.
- * - A Person deleted after the checks fails the deferred key at commit (23503).
+ * - A Person deleted after the checks fails a key (23503, `PERSON_KEYS`).
  * - The team deleted during the save: 404, as a read of it would answer.
  *
  * A Person's name is read only within the Event of the Tournament of the URL:

@@ -237,7 +237,11 @@ describe('refused by the database', () => {
     ],
     [
       'a person deleted at that moment',
-      { code: '23503', message: 'constraint "team_slots_person_id_fkey"' },
+      {
+        code: '23503',
+        message:
+          'insert or update on table "bout_name_arrivals" violates foreign key constraint "bout_name_arrivals_person_id_fkey"',
+      },
       'team_member_gone',
       {},
     ],

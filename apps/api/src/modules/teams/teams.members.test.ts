@@ -352,11 +352,11 @@ describe('replaceMembers refusals, by name with their params', () => {
     expect(body).toMatchObject({ reason: 'team_member_elsewhere', params: {} });
   });
 
-  it('a Person deleted after the checks fails the key at commit: team_member_gone', async () => {
+  it('a Person deleted after the checks fails the key of the note of 0311: team_member_gone', async () => {
     const { body } = await refused(
       raised(
         '23503',
-        'insert or update on table "team_slots" violates foreign key constraint "team_slots_person_id_fkey"',
+        'insert or update on table "bout_name_arrivals" violates foreign key constraint "bout_name_arrivals_person_id_fkey"',
       ),
     );
     expect(body).toEqual({
