@@ -1,5 +1,5 @@
 /**
- * The double of `save_teams` refuses what the real function refuses (0344), with its code and its words:
+ * The double of `save_teams` refuses what the real function refuses (0346), with its code and its words:
  * each line below was read from a replay of the migrations. Without these, a caller that sends such a list
  * reads green. The real function's own cases are the cascade probe's.
  */

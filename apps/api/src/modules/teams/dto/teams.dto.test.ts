@@ -128,7 +128,7 @@ describe('the members body', () => {
     expect(issues({ size: 3, seats: [], reserves: [] })).toEqual(['captainPersonId', 'expected']);
   });
 
-  // The roster the screen loaded (0342): without it a stale save would be taken in silence.
+  // The roster the screen loaded (0344): without it a stale save would be taken in silence.
   it('asks for the roster as read: a Reserve has no number, each mark is said', () => {
     const read = (member: Record<string, unknown>) =>
       issues(body({ expected: { size: 3, members: [member] } }));

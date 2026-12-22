@@ -1,5 +1,5 @@
 /**
- * Several teams saved in one call (migration 0344, `save_teams`): all or none. Run by the cascade probe
+ * Several teams saved in one call (migration 0346, `save_teams`): all or none. Run by the cascade probe
  * (`db-cascade-probe.mjs`) on its disposable replay. Every call as the service role (the API's client);
  * each case rolled back, but the races (`save-teams-race.mjs`).
  *

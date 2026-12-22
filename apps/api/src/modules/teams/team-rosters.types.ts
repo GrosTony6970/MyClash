@@ -3,7 +3,7 @@ import type { RosterAsRead } from '@myclash/types/team-view';
 import type { AcceptanceSent, RatingSent } from './composition/members-check';
 
 /**
- * Several teams of one Tournament saved at once (`TeamRostersService`; migration 0344 `save_teams`,
+ * Several teams of one Tournament saved at once (`TeamRostersService`; migration 0346 `save_teams`,
  * ruling 1080.2): what a caller sends for each team, and what the check answers.
  *
  * LEFT TO THE CALLER'S SCHEMA. The owner does not ask these, and the database answers the first two with

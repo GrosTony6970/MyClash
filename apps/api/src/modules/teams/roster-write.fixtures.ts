@@ -2,7 +2,7 @@ import { isSameRoster } from '@myclash/types/team-view';
 import type { ChainResult } from '../../common/testing/supabase-chain';
 
 /**
- * `replace_team_members` played on seeded rows, as 0342 last defines it: its refusals, in its order
+ * `replace_team_members` played on seeded rows, as 0344 last defines it: its refusals, in its order
  * and with its words, then 0304's writes (the roster, the frozen ratings, the acceptances). The real
  * function is held by the cascade probe (`scripts/lib/team-roster-*.mjs`).
  */
@@ -37,7 +37,7 @@ const rosterOf = (size: number, members: readonly Member[]) => ({
   })),
 });
 
-/** `team_roster_is` (0342): the size and the members, as a set; no size or no list is no roster. */
+/** `team_roster_is` (0344): the size and the members, as a set; no size or no list is no roster. */
 export const rosterIs = (team: Row, size?: number | null, members?: readonly Member[] | null) =>
   typeof size === 'number' &&
   Array.isArray(members) &&

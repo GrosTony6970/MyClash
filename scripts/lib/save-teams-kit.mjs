@@ -1,5 +1,5 @@
 /**
- * What the cases of `save_teams` (migration 0344) share: the rows, the rosters they start from, and the
+ * What the cases of `save_teams` (migration 0346) share: the rows, the rosters they start from, and the
  * call. For `save-teams-probe.mjs`, which runs the cases, and `save-teams-race.mjs`, the races.
  */
 import { asService } from './armoury-calls-kit.mjs';

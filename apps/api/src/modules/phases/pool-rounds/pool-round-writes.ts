@@ -45,7 +45,7 @@ const DEADLOCK = '40P01';
 
 /**
  * Writes a round that exists, under its lock; with no draw, its Pools and bouts only. Its seats lock
- * their teams in seat order, and a list of teams being saved locks them by id (0344, THE RACES): when
+ * their teams in seat order, and a list of teams being saved locks them by id (0346, THE RACES): when
  * Postgres ends this one, the round is planned again, as for a plan that is stale.
  */
 export async function writePoolRound(

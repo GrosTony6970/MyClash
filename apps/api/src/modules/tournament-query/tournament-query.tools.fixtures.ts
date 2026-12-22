@@ -44,7 +44,7 @@ export const tournament: TournamentContext = {
 };
 
 // The projection vw_tournament_query_referees actually has, confirmed against a
-// replayed database: 0063 replaced user_id with person_id, 0343 added the
+// replayed database: 0063 replaced user_id with person_id, 0345 added the
 // assignment's id. Nothing here may carry a user_id field — a fixture that invents one cannot catch the bug that
 // made this tool return "no assignments" for every judge.
 export const refereeRows = [

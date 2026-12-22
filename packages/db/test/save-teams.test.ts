@@ -1,5 +1,5 @@
 /**
- * Several teams saved in one call (migration 0344, `save_teams`). Read from the migration's text: no roster
+ * Several teams saved in one call (migration 0346, `save_teams`). Read from the migration's text: no roster
  * rule is written a second time, the steps are in the one order that writes a swap, and no web role runs
  * it. What the running database does is `pnpm db:cascade-probe`'s (`save-teams-probe.mjs`): what is taken,
  * what is refused, and the races.
@@ -10,14 +10,14 @@ import { describe, expect, it } from 'vitest';
 import { allSql, flat, matches } from './migration-sql';
 
 const own = flat(
-  readFileSync(join(__dirname, '..', 'migrations', '0344_save_teams.sql'), 'utf8').replace(
+  readFileSync(join(__dirname, '..', 'migrations', '0346_save_teams.sql'), 'utf8').replace(
     /--[^\n]*/g,
     '',
   ),
 );
 const NAME = 'public.save_teams(uuid, jsonb)';
 
-describe('save_teams of 0344', () => {
+describe('save_teams of 0346', () => {
   it('writes no Slot and no rating of its own: both passes call the roster write', () => {
     const writes = own.match(/(?:insert into|update|delete from) public\.\w+/g);
     expect(writes).toEqual([

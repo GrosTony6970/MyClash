@@ -741,7 +741,7 @@ What is **not** derivable from the DDL, and so belongs here:
   member it names, and inserts each acceptance sent or replaces the stored one of its team and kind
   ("Team rules" below). A rating goes in with `on conflict (team_id, person_id) do update … where`
   the stored weapon differs from the sent one: a member keeps the rating of the day she was named,
-  and a row of another weapon is replaced. Migration 0342 makes it again with one more parameter,
+  and a row of another weapon is replaced. Migration 0344 makes it again with one more parameter,
   `p_expected`, null by default: the size and the members the caller read. Under its lock on the team,
   before every other check, the function compares them as a set with the live rows
   (`team_roster_is`), and refuses `team_changed` unless they are the same, or the live rows are the
@@ -933,7 +933,7 @@ What is **not** derivable from the DDL, and so belongs here:
       reads it once more. Only a Tournament with a rule then reads its Teams list.
   - **Races, named** (the slice plan's list). A rule saved between the members check and the
     roster write does not stop that roster. Two saves of one team from one read: the later is refused
-    (`team_changed`, 0342); read one after the other, the first named wins the rating. A refresh and a roster save: the save holds its team
+    (`team_changed`, 0344); read one after the other, the first named wins the rating. A refresh and a roster save: the save holds its team
     `for update` and the refresh takes `for share`, so one waits; the refresh never writes a member
     who left. An acceptance and a roster save: the save wins, and the acceptance counts for
     nothing. The list's four reads are not one transaction: the next read is whole. A refresh and

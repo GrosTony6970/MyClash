@@ -98,7 +98,7 @@ const rosterAsRead = z
  * the size, more than 10 seats and Reserves, a Person of another Event or of another team) is the
  * database's to refuse, by name (call 4).
  *
- * `expected` is not the roster of now: 409 `team_changed` (0342), so a save never undoes another
+ * `expected` is not the roster of now: 409 `team_changed` (0344), so a save never undoes another
  * organiser's.
  */
 const replaceTeamMembersSchema = z
@@ -185,7 +185,7 @@ const drawCandidatesQuerySchema = z
   .strict();
 export class DrawCandidatesQueryDto extends createZodDto(drawCandidatesQuerySchema) {}
 
-/** The body's `expected` as 0342's `p_expected` takes it. */
+/** The body's `expected` as 0344's `p_expected` takes it. */
 export function expectedRoster({ expected }: { expected: RosterAsRead }) {
   return {
     size: expected.size,

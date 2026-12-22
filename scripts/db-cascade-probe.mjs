@@ -56,9 +56,9 @@
  *     its JSON detail, a Slot move and a size cut in one call, the same Person named by two teams
  *     at once (one 23505), two teams naming two Persons in opposite order at once (one 23505, no
  *     deadlock), and no web role executes it; its rows go with the club delete;
- *   - a roster save that says what it read (0342, `lib/team-roster-expected-probe.mjs`): a stale one
+ *   - a roster save that says what it read (0344, `lib/team-roster-expected-probe.mjs`): a stale one
  *     is refused, also two from one read at once; a logo or a name written in between refuses nothing;
- *   - several teams saved in one call (0344, `lib/save-teams-probe.mjs`): a swap, a chain, names that
+ *   - several teams saved in one call (0346, `lib/save-teams-probe.mjs`): a swap, a chain, names that
  *     change hands; one refusal writes nothing of the list; three races;
  *   - what it keeps (0298, `lib/team-roster-history-probe.mjs`): an unchanged row by its id; a row an
  *     entry names, or of a team with a bout completed, in play, started or past its planned time, is

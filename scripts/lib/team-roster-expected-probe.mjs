@@ -1,5 +1,5 @@
 /**
- * A roster save that says what it read (migration 0342, `replace_team_members` with `p_expected`): a
+ * A roster save that says what it read (migration 0344, `replace_team_members` with `p_expected`): a
  * stale one is refused. Run by the cascade probe (`db-cascade-probe.mjs`) on its disposable replay.
  * Every call as the service role (the API's client); each case rolled back, but the race.
  *

@@ -13,7 +13,7 @@ import { pickTeamSlug } from './team-slug';
 
 /**
  * Several teams of a Tournament, new and existing, saved in one call, all or none (ruling 1080.2;
- * `save_teams`, migration 0344): what the assistant writes a roster with. The caller's role and the
+ * `save_teams`, migration 0346): what the assistant writes a roster with. The caller's role and the
  * state of the Tournament are the caller's to ask.
  *
  * Every refusal has a `code`, and holds a name in `params` only (ruling 1080.8).
@@ -87,7 +87,7 @@ export class TeamRostersService {
   }
 }
 
-/** `p_teams`: each team with the parts it changes, as the PRESENCE of a key decides (0344). */
+/** `p_teams`: each team with the parts it changes, as the PRESENCE of a key decides (0346). */
 function elementsOf(
   teams: readonly TeamToSave[],
   checked: readonly CheckedTeam[],

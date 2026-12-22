@@ -195,7 +195,7 @@ export class TeamsService {
    * 1c-2a calls 2 to 5): it locks the team, refuses by name, then replaces the live members.
    *
    * THE RACE of two saves from one read: `expected`, the roster the caller read, is compared under
-   * that lock (0342), and a stale save is a 409 `team_changed`. One case is asked here, before the
+   * that lock (0344), and a stale save is a 409 `team_changed`. One case is asked here, before the
    * size lock: the caller read another size and sends that one back. Told "its size cannot change"
    * they would never learn that somebody else changed it.
    *

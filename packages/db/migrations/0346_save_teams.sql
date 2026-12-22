@@ -1,7 +1,7 @@
--- 0344: several teams of a Tournament saved in one call, all or none (slice S9 of the MCP server's Event
+-- 0346: several teams of a Tournament saved in one call, all or none (slice S9 of the MCP server's Event
 -- setup; ruling 1080.2, the plan's Task 5a).
 --
--- "Move Paul to Paris B and Tom to Lyon A." The roster write (0291, 0342) saves one team, and refuses a
+-- "Move Paul to Paris B and Tom to Lyon A." The roster write (0291, 0344) saves one team, and refuses a
 -- Person who is on another one. So Paul cannot join Paris before he leaves Lyon, and Tom cannot join Lyon
 -- before he leaves Paris: no order of two saves writes this. And a new team was two writes, the team and
 -- then its members: the second refused left an empty team that held a name and a place.
@@ -12,13 +12,13 @@
 --   `id` absent: a new team, which needs `name`, `slug` and `size`. Otherwise only what changes is sent, and
 --   the PRESENCE of a key decides, as null clears a colour or a seed. `members` comes with `size`; they,
 --   `ratings` and `accepts` are the roster write's own (0304). `expected` is the roster the caller read
---   (0342): a team that exists and sends `members` or `accepts` sends it, and is refused without it.
+--   (0344): a team that exists and sends `members` or `accepts` sends it, and is refused without it.
 --
 -- THE STEPS, in one transaction:
 --   1. The Tournament's row is locked, and refused when it is not a team Tournament.
 --   2. The teams that exist are locked in id order; one that is not of this Tournament is refused.
 --   3. Each `expected` is compared before anything is written. Exactly: "already equal to the one sent"
---      (0342) is not asked, as `accepts` alone sends no roster.
+--      (0344) is not asked, as `accepts` alone sends no roster.
 --   4. The cap, only when the list makes a team: a Tournament over its cap still takes a swap.
 --   5. The names, colours and seeds, before any insert: a new team may take a name just left. A renamed
 --      team takes its id as its name first, so two teams can swap their names.
@@ -112,7 +112,7 @@ begin
       detail = jsonb_build_object('teamId', v_id)::text;
   end if;
 
-  -- 3. The rosters read. No `expected` is no roster, so it is refused too (0342, `team_roster_is`).
+  -- 3. The rosters read. No `expected` is no roster, so it is refused too (0344, `team_roster_is`).
   select (e.team ->> 'id')::uuid into v_id
     from jsonb_array_elements(v_teams) as e(team)
    where not (e.team ->> 'isNew')::boolean
@@ -217,7 +217,7 @@ end;
 $$;
 
 comment on function public.save_teams(uuid, jsonb) is
-  'Saves several teams of a team Tournament in one call, new and existing, or none: names, colours, seeds, rosters through the roster write, acceptances. Refuses a roster that is not the one read, and new teams over the cap. Answers one id per element, in order (0344).';
+  'Saves several teams of a team Tournament in one call, new and existing, or none: names, colours, seeds, rosters through the roster write, acceptances. Refuses a roster that is not the one read, and new teams over the cap. Answers one id per element, in order (0346).';
 
 revoke all on function public.save_teams(uuid, jsonb) from public;
 revoke execute on function public.save_teams(uuid, jsonb) from anon, authenticated;
@@ -234,11 +234,11 @@ begin
                     and not has_function_privilege('anon', p.oid, 'execute')
                     and not has_function_privilege('authenticated', p.oid, 'execute')
                     and has_function_privilege('service_role', p.oid, 'execute')) then
-    raise exception '0344: save_teams is not VOLATILE SECURITY INVOKER with a pinned search_path, or is open to a web role';
+    raise exception '0346: save_teams is not VOLATILE SECURITY INVOKER with a pinned search_path, or is open to a web role';
   end if;
   if (select count(*) from pg_proc p
        where p.pronamespace = 'public'::regnamespace and p.proname = 'save_teams') <> 1 then
-    raise exception '0344: save_teams has more than one signature';
+    raise exception '0346: save_teams has more than one signature';
   end if;
 end
 $$;

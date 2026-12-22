@@ -81,7 +81,7 @@ function detailOf(details: string | null | undefined): Record<string, unknown> {
 }
 
 /**
- * What a refused `save_teams` (0344) answers, nothing being written. Two saves that wait on each other
+ * What a refused `save_teams` (0346) answers, nothing being written. Two saves that wait on each other
  * (40P01), and a slug lost twice, are "ask again". The function's own refusals are named by their prefix;
  * a name taken is the create's; every other one is the roster write's. In `team_member_elsewhere` the
  * detail's team is the OTHER one, by the name this call gave it and took back.

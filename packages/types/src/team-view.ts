@@ -62,7 +62,7 @@ const rosterKey = ({ members }: RosterAsRead) =>
 /**
  * Whether two readings of a team hold the same size and the same roster: whether a save must send its
  * members (the web), and whether the team accepted is the one shown (the API). A roster save is
- * compared by the database, under its lock (`team_roster_is`, 0342), by the same rule.
+ * compared by the database, under its lock (`team_roster_is`, 0344), by the same rule.
  */
 export const isSameRoster = (a: RosterAsRead, b: RosterAsRead): boolean =>
   a.size === b.size && rosterKey(a) === rosterKey(b);

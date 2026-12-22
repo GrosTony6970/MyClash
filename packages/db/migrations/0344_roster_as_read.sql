@@ -1,4 +1,4 @@
--- 0342: a roster save says what it read, and a stale one is refused (slice S9 of the MCP server's Event
+-- 0344: a roster save says what it read, and a stale one is refused (slice S9 of the MCP server's Event
 -- setup; ruling 1080, the plan's Task 1a).
 --
 -- Marc opens Lyon A at 9:58. At 10:00 Ann adds Paul as a Reserve. At 10:01 Marc makes Anna the Captain
@@ -78,7 +78,7 @@ as $$
 $$;
 
 comment on function public.team_roster_is(uuid, integer, jsonb) is
-  'Whether a team''s size and its live members (Person, Slot number, Captain) are exactly these, in any order; false for a null size, and for members that are no list (0342).';
+  'Whether a team''s size and its live members (Person, Slot number, Captain) are exactly these, in any order; false for a null size, and for members that are no list (0344).';
 
 drop function if exists public.replace_team_members(uuid, integer, jsonb, jsonb, jsonb);
 
@@ -291,7 +291,7 @@ end;
 $$;
 
 comment on function public.replace_team_members(uuid, integer, jsonb, jsonb, jsonb, jsonb) is
-  'Replaces a team''s live members and its size in one call, or refuses with a named reason (0291). Keeps unchanged rows and retires those with history (0298). Stores the ratings frozen for its new members and the acceptances sent with it (0304). Refuses a save whose expected roster is not the live one (0342).';
+  'Replaces a team''s live members and its size in one call, or refuses with a named reason (0291). Keeps unchanged rows and retires those with history (0298). Stores the ratings frozen for its new members and the acceptances sent with it (0304). Refuses a save whose expected roster is not the live one (0344).';
 
 revoke all on function public.team_roster_is(uuid, integer, jsonb) from public;
 revoke all on function public.replace_team_members(uuid, integer, jsonb, jsonb, jsonb, jsonb) from public;
@@ -325,11 +325,11 @@ begin
                         and not has_function_privilege('authenticated', p.oid, 'execute')
                         and has_function_privilege('service_role', p.oid, 'execute'));
   if wrong is not null then
-    raise exception '0342: a function is missing, has the wrong volatility, is not SECURITY INVOKER, has no pinned search_path, or is open to a web role: %', wrong;
+    raise exception '0344: a function is missing, has the wrong volatility, is not SECURITY INVOKER, has no pinned search_path, or is open to a web role: %', wrong;
   end if;
   if (select count(*) from pg_proc p
        where p.pronamespace = 'public'::regnamespace and p.proname = 'replace_team_members') <> 1 then
-    raise exception '0342: the roster write has more than one signature';
+    raise exception '0344: the roster write has more than one signature';
   end if;
 end
 $$;

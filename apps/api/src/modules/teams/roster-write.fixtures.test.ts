@@ -1,5 +1,5 @@
 /**
- * The double of `replace_team_members` refuses what the real function refuses (0342): a team that is
+ * The double of `replace_team_members` refuses what the real function refuses (0344): a team that is
  * no more, a Person of another Event, and half a roster read. Without these, a test that breaks either rule reads green.
  */
 import { ConflictException, NotFoundException } from '@nestjs/common';

@@ -11,7 +11,7 @@ import {
 } from './roster-write.fixtures';
 
 /**
- * `save_teams` played on seeded rows, as 0344 defines it: its steps in their order, its refusals with
+ * `save_teams` played on seeded rows, as 0346 defines it: its steps in their order, its refusals with
  * their words, and nothing left of a call it refuses. The rosters go through the double of the roster
  * write, as the real one's go through the real one. The real function is held by the cascade probe
  * (`scripts/lib/save-teams-probe.mjs`).

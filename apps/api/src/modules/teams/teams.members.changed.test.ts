@@ -1,5 +1,5 @@
 /**
- * A stale roster save is refused (0342, ruling 1080): the real `replaceMembers` over the double of
+ * A stale roster save is refused (0344, ruling 1080): the real `replaceMembers` over the double of
  * the function, which refuses `team_changed` as the real one does.
  *
  * The story: Marc opens Lyon, a team of 3 with Anna and Ben. Meanwhile another organiser changes it.

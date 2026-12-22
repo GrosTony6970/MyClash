@@ -18,7 +18,7 @@ export function teamBoutRunningRefusal(): ConflictException {
 }
 
 /**
- * The function's refusals (0291, 0342), each raised as `check_violation` with the reason first in the
+ * The function's refusals (0291, 0344), each raised as `check_violation` with the reason first in the
  * message and its names in `details` (a JSON object). `team_not_found:` is not here: it is a 404.
  */
 const MEMBER_REFUSALS = {
@@ -60,7 +60,7 @@ export function memberRefusal(
   return new ConflictException({ reason, message: MEMBER_REFUSALS[reason], params });
 }
 
-/** The team is not as the caller read it (0342): another organiser saved it since. */
+/** The team is not as the caller read it (0344): another organiser saved it since. */
 export const teamChanged = (): ConflictException => memberRefusal('team_changed', {});
 
 /**
@@ -72,7 +72,7 @@ export interface MembersSave {
   tournamentId: string;
   teamId: string | null;
   personIds: readonly string[];
-  /** The stored teams of a list saved at once (`save_teams`, 0344): none of them is "another team". */
+  /** The stored teams of a list saved at once (`save_teams`, 0346): none of them is "another team". */
   listed?: readonly string[];
 }
 

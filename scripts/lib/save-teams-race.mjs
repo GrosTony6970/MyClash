@@ -1,5 +1,5 @@
 /**
- * The races of `save_teams` (migration 0344), on two connections, committed: the first call holds its
+ * The races of `save_teams` (migration 0346), on two connections, committed: the first call holds its
  * locks while the second starts.
  *
  *   - Two calls that swap Jon and Kim between Red and Blue, each from the same read, their lists in

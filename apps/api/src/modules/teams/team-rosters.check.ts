@@ -49,7 +49,7 @@ import { isTeamSizeLocked } from './team-size-lock';
  * - a new team: its name; the cap; a size, against a `size` rule; with people, the members' checks too.
  *
  * THE RACES, named: a Match that starts, or a rule saved, between the check and the write, as in
- * `replaceMembers`. What else changes meanwhile the function refuses (0344): it compares each roster and
+ * `replaceMembers`. What else changes meanwhile the function refuses (0346): it compares each roster and
  * counts the cap again under its locks.
  */
 

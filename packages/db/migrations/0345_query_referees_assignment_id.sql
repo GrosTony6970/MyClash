@@ -1,4 +1,4 @@
--- 0343: the referees view of the query tools carries the id of each assignment.
+-- 0345: the referees view of the query tools carries the id of each assignment.
 --
 -- Ann asks "how many duties has Marc?" in an Event of 1100 referee assignments. The API reads
 -- `vw_tournament_query_referees`, PostgREST stops at 1000 rows and says nothing, and the answer is short.
@@ -46,13 +46,13 @@ declare
 begin
   if not exists (select 1 from pg_class c
                   where c.oid = view_oid and 'security_invoker=on' = any(c.reloptions)) then
-    raise exception '0343: vw_tournament_query_referees runs as its owner (security_invoker is off)';
+    raise exception '0345: vw_tournament_query_referees runs as its owner (security_invoker is off)';
   end if;
 
   -- Any column: a grant of one column reads too, and has_table_privilege does not see it.
   if has_any_column_privilege('anon', view_oid, 'select')
      or has_any_column_privilege('authenticated', view_oid, 'select') then
-    raise exception '0343: vw_tournament_query_referees is readable by a web role';
+    raise exception '0345: vw_tournament_query_referees is readable by a web role';
   end if;
 end
 $$;
