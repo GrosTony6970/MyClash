@@ -21,7 +21,8 @@
  * itself again through the cloud's proxy first; `MYCLASH_OUTSIDE_VIEW=off` skips those calls. With
  * `MYCLASH_UPTIME_PAGE=<status page id>` it also reads that UptimeRobot page's feed (`uptime-feed.mjs`,
  * slice 3c). The round's `health-history.json` becomes `history`, one row per UTC hour
- * (`dashboard-history.mjs`, slice 4).
+ * (`dashboard-history.mjs`, slice 4), and `backup-history.json` becomes `backupNights`, one row per
+ * due backup (`dashboard-backups.mjs`, slice 5).
  *
  * Plain Node on purpose: the cloud run is a fresh clone with no `node_modules` and no build.
  * Exit codes: 0 written, 2 usage error, 1 a crash (a folder that does not exist).
@@ -40,6 +41,7 @@ import {
   liveDeps,
   publicNames,
 } from './outside-view.mjs';
+import { backupNightsPart } from './dashboard-backups.mjs';
 import { historyPart } from './dashboard-history.mjs';
 import { splitSections } from './report-html.mjs';
 import { uptimeFeed, uptimePart } from './uptime-feed.mjs';
@@ -507,6 +509,7 @@ export function buildSnapshot(files, options) {
     versions,
     inventory: inventoryPart(versions, host),
     backups: backupsPart(backupFiles(files).state),
+    backupNights: backupNightsPart(backupFiles(files).history),
     certificates: parts.certificates,
     host,
     logs: parts.logs,
