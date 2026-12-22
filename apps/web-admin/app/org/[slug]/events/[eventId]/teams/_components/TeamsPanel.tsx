@@ -4,7 +4,7 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { Button, EmptyState, useConfirm } from '@myclash/ui';
 import { useRef, useState } from 'react';
 import type { TeamOutStatus } from '@myclash/types/team-out';
-import { holdsRatingRule, type TeamRuleKind } from '@myclash/types/team-rules';
+import { holdsRatingRule, type ShownFinding } from '@myclash/types/team-rules';
 import { PageAlert, errorOutcome, successOutcome, type Outcome } from '@/components/PageAlert';
 import { DuelSeatsLines } from '../../tournaments/_shared/DuelSeatsWarning';
 import { createBody, type Team, type TeamForm, type TeamTournament } from '../team-form';
@@ -40,13 +40,13 @@ function saveRefusal(write: TeamSave, ofTeam: boolean, t: Translate): string | n
 
 /**
  * "Accept as it is" on a row (Calls 15, 36): the list read again; a refusal in the reader's words
- * (`team_rule_holds`, `team_rule_not_acceptable`, the rules unreadable); a taken one clears the
- * last outcome.
+ * (`team_rule_holds`, `team_rule_not_acceptable`, `team_finding_changed`, the rules unreadable); a
+ * taken one clears the last outcome.
  */
 function useAcceptAsItIs(teams: Pick<ReturnType<typeof useTeams>, 'accept'>, say: Say) {
   const { t } = useI18n();
-  return async (team: Team, kinds: TeamRuleKind[]) => {
-    const done = await teams.accept(team.id, kinds);
+  return async (team: Team, findings: ShownFinding[]) => {
+    const done = await teams.accept(team.id, findings);
     const error = t('organizer.teams.saveError');
     const refused = done.ok ? null : teamWriteRefusal(done.failure, t, error);
     say(refused ? errorOutcome(refused) : null);
@@ -117,7 +117,7 @@ function useTeamActions(tournamentId: string, say: Say) {
   const [ratingsNotRead, setRatingsNotRead] = useState(false);
 
   /** `loaded`: the team as the dialog loaded it; null for a new one. `accept`: "Save and accept". */
-  async function submit(loaded: Team | null, form: TeamForm, accept?: TeamRuleKind[]) {
+  async function submit(loaded: Team | null, form: TeamForm, accept?: ShownFinding[]) {
     const done: TeamSave = loaded
       ? await teams.save(loaded, form, accept)
       : await teams.create(createBody(form));

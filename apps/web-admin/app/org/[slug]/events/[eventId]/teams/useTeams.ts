@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiRequest, type ApiFailure, type ApiResult } from '@myclash/api-client';
 import type { Locale } from '@myclash/i18n/runtime';
 import type { TeamOutAnswer, TeamOutStatus } from '@myclash/types/team-out';
-import type { TeamRuleKind } from '@myclash/types/team-rules';
+import type { ShownFinding } from '@myclash/types/team-rules';
 import type {
   TeamDrawAnswer,
   TeamMembersAnswer,
@@ -167,14 +167,14 @@ interface SaveWrites {
  * members write was taken. Two writes, each whole: a refused second one leaves the members saved,
  * and its answer carries the team as that first write left it. THE RACE of two organisers on one
  * roster: the server refuses the later save (`team_changed`), and the answer carries the team as the
- * read after it holds it. `accept`: the kinds of team rule
- * the organiser accepts as they are ("Save and accept", Call 15), sent with the members.
+ * read after it holds it. `accept`: the findings the
+ * organiser accepts as they are ("Save and accept", Call 15), as shown, sent with the members.
  */
 async function saveTeam(
   { sendAndRead, write }: SaveWrites,
   loaded: Team,
   form: TeamForm,
-  accept?: TeamRuleKind[],
+  accept?: ShownFinding[],
 ): Promise<TeamSave> {
   let membersSaved: TeamMembersAnswer | undefined;
   if (membersChanged(loaded, form)) {
@@ -213,7 +213,7 @@ export function useTeams(tournamentId: string) {
   return {
     ...list,
     create: (body: Record<string, unknown>) => write('', { method: 'POST', body }),
-    save: (loaded: Team, form: TeamForm, accept?: TeamRuleKind[]) =>
+    save: (loaded: Team, form: TeamForm, accept?: ShownFinding[]) =>
       saveTeam({ sendAndRead, write }, loaded, form, accept),
     remove: (teamId: string) => write(`/${teamId}`, { method: 'DELETE' }),
     /** "Draw teams" (slice 5): the new teams and who is left over, and the list read again. */
@@ -221,9 +221,9 @@ export function useTeams(tournamentId: string) {
       send<TeamDrawAnswer>('/draw', { method: 'POST', body }),
     /** "Refresh ratings" (slice 7a, Call 7): its answer, and the list read again. */
     refreshRatings: () => send<TeamRatingsRefreshAnswer>('/refresh-ratings', { method: 'POST' }),
-    /** "Accept as it is" (slice 7a, Call 15): the kinds accepted for the roster of now. */
-    accept: (teamId: string, kinds: TeamRuleKind[]) =>
-      write(`/${teamId}/accept`, { method: 'POST', body: { kinds } }),
+    /** "Accept as it is" (slice 7a, Call 15): the findings accepted, as the row showed them. */
+    accept: (teamId: string, findings: ShownFinding[]) =>
+      write(`/${teamId}/accept`, { method: 'POST', body: { findings } }),
     /**
      * Take a team out, or bring it back (`outStatus` null; slice 8, Call 84): `expected` is its
      * status as the list read it. Its answer, and the list read again, taken or refused.

@@ -19,6 +19,7 @@ import {
   rejectionOf,
   rosterKeyOfBody,
   setup,
+  shown,
   T,
   USER,
   type RosterBody,
@@ -120,7 +121,10 @@ describe('Nantes names three men under "at least 1 woman"', () => {
   });
 
   it('"Save and accept": saved, the acceptance of the women rule rides with it', async () => {
-    const { db, saved } = save(NANTES_MEN, NANTES, { ...NANTES_BODY, accept: ['women'] });
+    const { db, saved } = save(NANTES_MEN, NANTES, {
+      ...NANTES_BODY,
+      accept: [shown('women', { count: 0, min: 1 })],
+    });
     expect((await saved).composition?.verdict).toBe('accepted');
     expect(argsOf(db)?.['p_accepts']).toEqual([
       {
@@ -149,7 +153,7 @@ describe('Paris and Zoé (rulings 1219, 1224, 1319)', () => {
   it('her claimed profile says woman: the check reads it, nothing to accept, and Paris meets', async () => {
     const { db, saved } = save(paris(claimedProfile('woman')), PARIS, {
       ...PARIS_BODY,
-      accept: ['women'],
+      accept: [shown('women', { count: 0, min: 1 })],
     });
     expect((await saved).composition?.verdict).toBe('meets');
     expect(argsOf(db)?.['p_accepts']).toEqual([]);

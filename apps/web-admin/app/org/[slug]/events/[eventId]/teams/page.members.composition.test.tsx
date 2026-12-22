@@ -130,7 +130,7 @@ async function captainAnna() {
 }
 
 describe('a roster save refused for a team rule', () => {
-  it('says the rule and offers "Save and accept", which sends the same members plus the kind', async () => {
+  it('says the rule and offers "Save and accept", which sends the same members plus the finding', async () => {
     await open(PARIS_READS, inTurn(composition([CLUB]), taken));
     await nameZoe();
     expect(dialog()?.textContent).toContain(
@@ -159,9 +159,37 @@ describe('a roster save refused for a team rule', () => {
     expect(again).toEqual({
       method: 'PUT',
       path: MEMBERS,
-      body: { ...(first!.body as object), accept: ['club_same'] },
+      // The finding as the dialog showed it, not its kind alone (ruling 1080).
+      body: {
+        ...(first!.body as object),
+        accept: [
+          { kind: 'club_same', status: 'breaks', numbers: { best: 2, min: 3 }, personIds: [] },
+        ],
+      },
     });
     expect(rest?.method).toBe('PATCH');
+    expect(dialog()).toBeNull();
+  });
+
+  // The finding moved between the dialog and "Save and accept": Marc reads the one of now, and the
+  // next acceptance is for that one.
+  it('refused again with another finding: shows it, and offers again', async () => {
+    const above = (max: number, personIds: string[]) =>
+      finding({ kind: 'member_rating', numbers: { max }, personIds });
+    const both = ['p-xavier', 'p-zoe'];
+    await open(
+      PARIS_READS,
+      inTurn(composition([above(1600, ['p-zoe'])]), composition([above(1600, both)]), taken),
+    );
+    await nameZoe();
+    await press('Save and accept', dialog()!);
+    expect(dialog()?.textContent).toContain('Xavier Blanc, Zoé Lefèvre');
+    await press('Save and accept', dialog()!);
+    const accepts = sent.map((write) => (write.body as { accept?: unknown[] }).accept);
+    const shown = (personIds: string[]) => [
+      { kind: 'member_rating', status: 'breaks', numbers: { max: 1600 }, personIds },
+    ];
+    expect(accepts.slice(0, 3)).toEqual([undefined, shown(['p-zoe']), shown(both)]);
     expect(dialog()).toBeNull();
   });
 
@@ -220,13 +248,18 @@ describe('a roster save refused for a team rule', () => {
 });
 
 describe('Call 36: Lyon has fought, so its size can be accepted', () => {
-  it('its size finding acceptable: the line, and "Save and accept" sends accept: [size]', async () => {
+  it('its size finding acceptable: the line, and "Save and accept" sends it', async () => {
     await open({ ...READS, [TEAMS]: [LYON_FOUGHT] }, inTurn(composition([SIZE(true)]), taken));
     await captainAnna();
     expect(dialog()?.textContent).toContain('Size 4: from 3 to 3.');
     await press('Save and accept', dialog()!);
     expect(sent.map((write) => write.method)).toEqual(['PUT', 'PUT', 'PATCH']);
-    expect(sent[1]!.body).toEqual({ ...(sent[0]!.body as object), accept: ['size'] });
+    expect(sent[1]!.body).toEqual({
+      ...(sent[0]!.body as object),
+      accept: [
+        { kind: 'size', status: 'breaks', numbers: { size: 4, min: 3, max: 3 }, personIds: [] },
+      ],
+    });
   });
 
   it('the same refusal with the size not acceptable: the line, and no "Save and accept"', async () => {

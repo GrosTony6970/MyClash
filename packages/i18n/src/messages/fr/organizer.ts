@@ -526,6 +526,8 @@ export const organizer = {
         notSynced:
           "HEMA Ratings n'a pas encore été lu sur ce serveur. Réessayez après la mise à jour de la nuit.",
         ruleHolds: "Cette règle est respectée maintenant : il n'y a rien à accepter.",
+        findingChanged:
+          'Cette règle ne dit plus ce que vous avez vu. La liste a été relue : vérifiez-la, puis acceptez.',
         notAcceptable:
           "Cette équipe n'a pas encore combattu : changez sa taille avec « Modifier ».",
         tournamentGone: 'Ce tournoi a été supprimé entre-temps : rechargez la page.',

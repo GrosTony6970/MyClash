@@ -5,7 +5,7 @@ import { statusPillTone, type StatusSemantic } from '@myclash/ui';
 import type { TeamComposition, TeamRuleFinding } from '@myclash/types/team-rules';
 import { openEventPage, type OpenedPage } from '../../archived-page.fixtures';
 import { LYON } from '../teams-page.fixtures';
-import { TeamRulesCell, type AcceptKinds } from './TeamRulesCell';
+import { TeamRulesCell, type AcceptFindings } from './TeamRulesCell';
 
 /**
  * Call 38: the five verdicts on five of `StatusBadge`'s seven tones, `packages/ui` untouched.
@@ -41,7 +41,7 @@ const TONES: Array<[TeamComposition['verdict'], StatusSemantic, string]> = [
 
 async function cellOf(
   composition: TeamComposition,
-  onAccept?: AcceptKinds,
+  onAccept?: AcceptFindings,
   locale: 'en' | 'fr' = 'en',
 ) {
   page = await openEventPage(
@@ -179,10 +179,12 @@ describe('"Accept as it is"', () => {
     found({ kind: 'size', numbers: { size: 4, min: 3, max: 3 }, acceptable });
   const accept = () =>
     [...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Accept as it is');
-  const spy = () => vi.fn<AcceptKinds>(async () => undefined);
+  const kindsSent = (onAccept: ReturnType<typeof spy>) =>
+    onAccept.mock.calls.flatMap(([findings]) => findings.map((finding) => finding.kind));
+  const spy = () => vi.fn<AcceptFindings>(async () => undefined);
 
   // The API marks `acceptable` (a `breaks` or `missing` finding only): the cell reads it alone.
-  it('sends the kinds the API says acceptable and not accepted, and no other', async () => {
+  it('sends the findings the API says acceptable and not accepted, and no other', async () => {
     const onAccept = spy();
     const findings = [
       found({}),
@@ -198,7 +200,7 @@ describe('"Accept as it is"', () => {
     ];
     await cellOf({ verdict: 'breaks', findings, rulesUnreadable: false }, onAccept);
     await act(async () => accept()!.click());
-    expect(onAccept.mock.calls).toEqual([[['club_mixed', 'team_rating_total']]]);
+    expect(kindsSent(onAccept)).toEqual(['club_mixed', 'team_rating_total']);
   });
 
   // Call 36: Lyon fought with 4 seats, then the size rule became 3 to 3.
@@ -207,7 +209,30 @@ describe('"Accept as it is"', () => {
     await cellOf({ verdict: 'breaks', findings: [sizeOf(true)], rulesUnreadable: false }, onAccept);
     expect(document.body.textContent).toContain('Size 4: from 3 to 3.');
     await act(async () => accept()!.click());
-    expect(onAccept.mock.calls).toEqual([[['size']]]);
+    expect(onAccept.mock.calls).toEqual([
+      [[{ kind: 'size', status: 'breaks', numbers: { size: 4, min: 3, max: 3 }, personIds: [] }]],
+    ]);
+  });
+
+  // The row names who has no known gender to an editor; the acceptance does not send it.
+  it('sends the people of a finding, but nobody for the women rule', async () => {
+    const onAccept = spy();
+    const findings = [
+      found({ kind: 'member_rating', numbers: { max: 1600 }, personIds: ['p-1'] }),
+      found({
+        kind: 'women',
+        status: 'missing',
+        numbers: { count: 0, min: 1 },
+        personIds: ['p-2'],
+        reason: 'gender_unknown',
+      }),
+    ];
+    await cellOf({ verdict: 'breaks', findings, rulesUnreadable: false }, onAccept);
+    await act(async () => accept()!.click());
+    expect(onAccept.mock.calls[0]![0].map(({ kind, personIds }) => [kind, personIds])).toEqual([
+      ['member_rating', ['p-1']],
+      ['women', []],
+    ]);
   });
 
   it('a size the team can still change: no button, its dialog changes it', async () => {

@@ -1,5 +1,16 @@
-import type { TeamComposition, TeamRuleFinding, TeamRuleKind } from '@myclash/types/team-rules';
-import { teamRuleHolds, teamRuleNotAcceptable, teamRulesUnreadable } from '../team-refusals';
+import {
+  isContactRuleKind,
+  type ShownFinding,
+  type TeamComposition,
+  type TeamRuleFinding,
+  type TeamRuleKind,
+} from '@myclash/types/team-rules';
+import {
+  teamFindingChanged,
+  teamRuleHolds,
+  teamRuleNotAcceptable,
+  teamRulesUnreadable,
+} from '../team-refusals';
 import type { TeamJudgement } from './composition-read';
 import { compositionOf } from './evaluate';
 import { acceptanceKeysOf } from './keys';
@@ -37,26 +48,51 @@ const isOpen = (
 export const isLeftToAccept = (found: TeamRuleFinding): boolean =>
   found.acceptable && !found.accepted;
 
+const samePersons = (a: readonly string[], b: readonly string[]) =>
+  [...new Set(a)].sort().join() === [...new Set(b)].sort().join();
+
+function sameNumbers(a: Record<string, number>, b: Record<string, number>): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
+
 /**
- * One row per kind left to accept, with the keys and the status of this judgement. Refused, before
+ * Whether `found` is the finding the organiser was shown (ruling 1080): its kind, its status, its
+ * numbers key by key and the people it names as a set. The one comparison of every door that accepts.
+ * A contact finding (the women rule) is compared without its people, which no door sends.
+ */
+export function isAsShown(found: TeamRuleFinding, shown: ShownFinding): boolean {
+  return (
+    found.kind === shown.kind &&
+    found.status === shown.status &&
+    sameNumbers(found.numbers, shown.numbers) &&
+    (isContactRuleKind(found.kind) || samePersons(found.personIds, shown.personIds))
+  );
+}
+
+/**
+ * One row per finding left to accept, with the keys and the status of this judgement. Refused, before
  * any row, when the stored rules cannot be read (409 `team_rules_unreadable`, Call 10: "this rule
  * holds" would be false); then, kind by kind: a finding that breaks or misses data but may not be
- * accepted now (a `size` finding before the team fought, 409 `team_rule_not_acceptable`), and a
- * kind with no such finding, the team meeting the rule or the Tournament holding none of that kind
- * (409 `team_rule_holds`). A kind accepted already gives no row (`isLeftToAccept`).
+ * accepted now (a `size` finding before the team fought, 409 `team_rule_not_acceptable`), a kind
+ * with no such finding, the team meeting the rule or the Tournament holding none of that kind
+ * (409 `team_rule_holds`), and a finding still open that is not the one shown (409
+ * `team_finding_changed`). A kind accepted already gives no row (`isLeftToAccept`).
  */
 export function acceptanceRowsOf(
   judgement: TeamJudgement,
-  kinds: readonly TeamRuleKind[],
+  shown: readonly ShownFinding[],
   by: { teamId: string; userId: string; at: string },
 ): AcceptanceWrite[] {
   const { rules, facts, composition } = judgement;
   if (rules === null) throw teamRulesUnreadable();
-  return kinds.flatMap((kind) => {
+  return shown.flatMap((sent) => {
+    const { kind } = sent;
     const found = composition?.findings.find((finding) => finding.kind === kind);
     if (!isOpen(found)) throw teamRuleHolds(kind);
     if (!found.acceptable) throw teamRuleNotAcceptable(kind);
     if (!isLeftToAccept(found)) return [];
+    if (!isAsShown(found, sent)) throw teamFindingChanged(kind);
     // One rule per kind (`teamRulesOf`), and a finding is judged from its own rule.
     const keys = acceptanceKeysOf(
       rules.find((held) => held.kind === kind)!,

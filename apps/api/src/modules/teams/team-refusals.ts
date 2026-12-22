@@ -142,6 +142,15 @@ export function teamRuleHolds(kind: string): ConflictException {
   });
 }
 
+/** The finding is not the one the organiser was shown: other numbers, or another person (ruling 1080). */
+export function teamFindingChanged(kind: string): ConflictException {
+  return new ConflictException({
+    reason: 'team_finding_changed',
+    message: 'This rule no longer says what was shown: read the team again.',
+    kind,
+  });
+}
+
 /** A `size` finding before a bout of the team started: the size changes in its dialog (Call 36). */
 export function teamRuleNotAcceptable(kind: string): ConflictException {
   return new ConflictException({

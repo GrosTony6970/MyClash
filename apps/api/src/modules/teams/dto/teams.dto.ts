@@ -40,6 +40,29 @@ const updateTeamSchema = z
 export class UpdateTeamDto extends createZodDto(updateTeamSchema) {}
 
 /**
+ * What the organiser accepts as it is, each finding as she was shown it (`ShownFinding`, ruling 1080):
+ * the API takes one only when it is still that one. The widest set of kinds: it takes a kind only when
+ * its finding is acceptable for this team now (Call 36). One rule per kind, so one finding.
+ */
+const shownFindings = z
+  .array(
+    z
+      .object({
+        kind: z.enum(acceptableKindsFor(true)),
+        status: z.enum(['breaks', 'missing']),
+        numbers: z.record(z.string(), z.number()),
+        /** None for the women rule: who has no known gender is not sent. */
+        personIds: z.array(z.uuid()).max(20),
+      })
+      .strict(),
+  )
+  .max(TEAM_RULE_BOUNDS.rules.max)
+  .refine(
+    (list) => new Set(list.map((shown) => shown.kind)).size === list.length,
+    'A kind of rule is sent twice',
+  );
+
+/**
  * The whole roster of a team, saved at once (0291 `replace_team_members`): its size, the Persons on
  * its numbered Slots ("seats" on screen), its Reserves, and its Captain, any named member (ruling
  * 1121). A Slot not sent is empty.
@@ -78,15 +101,8 @@ const replaceTeamMembersSchema = z
           .max(20),
       })
       .strict(),
-    /**
-     * The kinds of team rule the organiser accepts as they are ("Save and accept", slice 7a Call
-     * 15). The widest set: the save takes a kind only when its finding is acceptable for this team
-     * now (Call 36).
-     */
-    accept: z
-      .array(z.enum(acceptableKindsFor(true)))
-      .max(TEAM_RULE_BOUNDS.rules.max)
-      .optional(),
+    /** "Save and accept" (slice 7a, Call 15). */
+    accept: shownFindings.optional(),
   })
   .strict()
   .superRefine((body, ctx) => {
@@ -108,17 +124,10 @@ const replaceTeamMembersSchema = z
   });
 export class ReplaceTeamMembersDto extends createZodDto(replaceTeamMembersSchema) {}
 
-/**
- * "Accept as it is" (slice 7a T7, Call 15): the kinds of team rule the organiser accepts for the
- * team's roster of now, at least one. The widest set (Call 36): the service takes a kind only when
- * its finding is acceptable for this team now.
- */
+/** "Accept as it is" (slice 7a T7, Call 15), for the team's roster of now: at least one finding. */
 const acceptTeamRulesSchema = z
   .object({
-    kinds: z
-      .array(z.enum(acceptableKindsFor(true)))
-      .min(1)
-      .max(TEAM_RULE_BOUNDS.rules.max),
+    findings: shownFindings.refine((list) => list.length > 0, 'Send at least one finding'),
   })
   .strict();
 export class AcceptTeamRulesDto extends createZodDto(acceptTeamRulesSchema) {}

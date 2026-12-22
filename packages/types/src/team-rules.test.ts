@@ -6,6 +6,7 @@ import {
   breakingVerdictOf,
   holdsRatingRule,
   isContactRuleKind,
+  shownFindingOf,
   teamRuleIssuesOf,
   teamRuleNumbersOf,
   teamRulesOf,
@@ -226,6 +227,32 @@ describe('breakingVerdictOf, the verdict a warning counts', () => {
     expect(breakingVerdictOf(of('incomplete'))).toBeNull();
     expect(breakingVerdictOf(of('meets'))).toBeNull();
     expect(breakingVerdictOf(null)).toBeNull();
+  });
+});
+
+describe('shownFindingOf, what an acceptance sends (ruling 1080)', () => {
+  const found = {
+    kind: 'member_rating',
+    status: 'breaks',
+    numbers: { max: 1600 },
+    personIds: ['p-marc'],
+    reason: null,
+    acceptable: true,
+    accepted: false,
+  } as const;
+
+  it('sends the kind, the status, the numbers and the people', () => {
+    expect(shownFindingOf({ ...found, personIds: [...found.personIds] })).toEqual({
+      kind: 'member_rating',
+      status: 'breaks',
+      numbers: { max: 1600 },
+      personIds: ['p-marc'],
+    });
+  });
+
+  it('sends nobody for the women rule', () => {
+    const women = { ...found, kind: 'women', personIds: ['p-zoe'] } as const;
+    expect(shownFindingOf({ ...women, personIds: [...women.personIds] }).personIds).toEqual([]);
   });
 });
 

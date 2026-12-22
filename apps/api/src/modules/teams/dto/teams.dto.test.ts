@@ -1,13 +1,20 @@
 /**
- * The members body's `accept` list ("Save and accept", slice 7a Call 15) is bounded by the one
- * owner of the bounds (Call 40), as "Accept as it is" is: one rule per kind, so at most as many
- * kinds as there are.
+ * The members body's `accept` list ("Save and accept", slice 7a Call 15) and the body of "Accept as
+ * it is": the findings as shown (ruling 1080), one per kind, so at most as many as there are kinds
+ * (the one owner of the bounds, Call 40).
  */
-import { TEAM_RULE_BOUNDS } from '@myclash/types/team-rules';
+import { TEAM_RULE_KINDS } from '@myclash/types/team-rules';
 import { describe, expect, it } from 'vitest';
-import { DrawTeamsDto, ReplaceTeamMembersDto } from './teams.dto';
+import { AcceptTeamRulesDto, DrawTeamsDto, ReplaceTeamMembersDto } from './teams.dto';
 
-const body = (accept: string[]) => ({
+const shown = (kind: string, over: Record<string, unknown> = {}) => ({
+  kind,
+  status: 'breaks',
+  numbers: { best: 2, min: 3 },
+  personIds: [],
+  ...over,
+});
+const body = (accept: unknown[]) => ({
   size: 1,
   seats: [],
   reserves: [],
@@ -16,16 +23,34 @@ const body = (accept: string[]) => ({
   accept,
 });
 
-describe('ReplaceTeamMembersDto: accept', () => {
-  it('takes as many kinds as the bound, and refuses one more', () => {
-    const at = Array.from({ length: TEAM_RULE_BOUNDS.rules.max }, () => 'club_same');
-    expect(ReplaceTeamMembersDto.schema.safeParse(body(at)).success).toBe(true);
-    expect(ReplaceTeamMembersDto.schema.safeParse(body([...at, 'size'])).success).toBe(false);
+describe.each([
+  ['"Save and accept"', (list: unknown[]) => ReplaceTeamMembersDto.schema.safeParse(body(list))],
+  ['"Accept as it is"', (findings: unknown[]) => AcceptTeamRulesDto.schema.safeParse({ findings })],
+])('the findings of %s', (_, parse) => {
+  const ok = (list: unknown[]) => parse(list).success;
+
+  it('takes one of each kind, and refuses a kind twice or outside the closed list', () => {
+    const each = TEAM_RULE_KINDS.map((kind) => shown(kind));
+    expect(ok(each)).toBe(true);
+    expect(ok([...each, shown('size')])).toBe(false);
+    expect(ok([shown('size'), shown('size')])).toBe(false);
+    expect(ok([shown('age')])).toBe(false);
   });
 
-  it('refuses a kind outside the closed list', () => {
-    expect(ReplaceTeamMembersDto.schema.safeParse(body(['age'])).success).toBe(false);
+  it('asks for the finding whole: a kind alone is no longer an acceptance', () => {
+    expect(ok(['club_same'])).toBe(false);
+    for (const part of ['status', 'numbers', 'personIds']) {
+      expect(ok([shown('club_same', { [part]: undefined })]), part).toBe(false);
+    }
+    expect(ok([shown('club_same', { status: 'missing' })])).toBe(true);
+    expect(ok([shown('club_same', { status: 'meets' })])).toBe(false);
+    expect(ok([shown('member_rating', { personIds: ['Anna'] })])).toBe(false);
   });
+});
+
+it('"Accept as it is" needs one finding at least; a save may accept none', () => {
+  expect(AcceptTeamRulesDto.schema.safeParse({ findings: [] }).success).toBe(false);
+  expect(ReplaceTeamMembersDto.schema.safeParse(body([])).success).toBe(true);
 });
 
 describe('the members body', () => {

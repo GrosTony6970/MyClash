@@ -13,6 +13,7 @@ import {
   bodyOf,
   PARIS,
   setup,
+  shown,
   T,
   USER,
   type World,
@@ -25,7 +26,9 @@ const CLUBS: World = {
 const PARIS_BODY = bodyOf(3, ['paul', 'rose', 'victor']);
 const FAILED: ChainResult = { data: null, error: { code: '57014', message: 'secret' } as never };
 
-function save(world: World, accept?: ['club_same']) {
+const SHOWN = [shown('club_same', { best: 2, min: 3 })];
+
+function save(world: World, accept?: typeof SHOWN) {
   const { db, teams } = setup(world);
   return {
     db,
@@ -35,7 +38,7 @@ function save(world: World, accept?: ['club_same']) {
 
 describe('"Save and accept" and the audit log (Call 45)', () => {
   it('writes the line of "Accept as it is": the Tournament, the team by name, the kinds', async () => {
-    const { db, saved } = save(CLUBS, ['club_same']);
+    const { db, saved } = save(CLUBS, SHOWN);
     expect((await saved).composition?.verdict).toBe('accepted');
     expect(writesTo(db, 'audit_log').map((write) => write.row)).toEqual([
       {
@@ -56,7 +59,7 @@ describe('"Save and accept" and the audit log (Call 45)', () => {
 
   it('a failed audit write: the save stands, and the log says so in words', async () => {
     const said = warningsOf('TeamAcceptanceAudit');
-    const { db, saved } = save({ ...CLUBS, audit: FAILED }, ['club_same']);
+    const { db, saved } = save({ ...CLUBS, audit: FAILED }, SHOWN);
     expect((await saved).composition?.verdict).toBe('accepted');
     expect(db.rpc).toHaveBeenCalledTimes(1);
     expect(said()).toEqual([

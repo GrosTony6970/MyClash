@@ -13,7 +13,7 @@ import type { HemaRatingsService } from '../../hema-ratings/hema-ratings.service
 import type { ReplaceTeamMembersDto } from '../dto/teams.dto';
 import { teamCompositionRefusal } from '../team-refusals';
 import { isTeamSizeLocked } from '../team-size-lock';
-import { isLeftToAccept } from './accept';
+import { isAsShown, isLeftToAccept } from './accept';
 import { compositionOf, sizeBreaksOf } from './evaluate';
 import {
   teamFactsOf,
@@ -47,8 +47,9 @@ import { snapshotHeld } from './snapshot-held';
  *   Ratings id is unrated whatever the snapshot says: her row is sent in every case. With nobody
  *   to rate, or nobody with an id, no snapshot is read.
  * - A finding that breaks refuses the save (409 `team_composition`), unless it is accepted, or the
- *   body accepts it and it may be accepted now (`acceptable`, Call 36). `missing` and `incomplete`
- *   never refuse (1219).
+ *   body accepts it as it is now (`isAsShown`: the same numbers and people) and it may be accepted now
+ *   (`acceptable`, Call 36). `missing` and `incomplete` never refuse (1219). A finding sent that
+ *   matches none of now refuses nothing and stores nothing: its rule may be gone.
  *
  * THE RACE, named (the plan's races 1, 9, 10): the check reads, then the function writes. A rule
  * saved in between does not stop this roster; the function's own refusals come after this one.
@@ -233,8 +234,9 @@ async function acceptsOf(
     sizeBreaksOf(rules, facts) &&
     (await isTeamSizeLocked(db, save.team.id));
   const { findings } = compositionOf(rules, facts, held, sizeLocked)!;
-  const asked = new Set<string>(save.dto.accept ?? []);
-  const takes = (found: TeamRuleFinding) => isLeftToAccept(found) && asked.has(found.kind);
+  const shown = save.dto.accept ?? [];
+  const takes = (found: TeamRuleFinding) =>
+    isLeftToAccept(found) && shown.some((sent) => isAsShown(found, sent));
   const breaking = findings.filter((found) => found.status === 'breaks' && !found.accepted);
   if (breaking.some((found) => !takes(found))) throw teamCompositionRefusal(breaking);
   // One rule per kind (`teamRulesOf`): the finding's own rule, by its kind.

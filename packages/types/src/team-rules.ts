@@ -240,6 +240,22 @@ export interface TeamRuleFinding {
   accepted: boolean;
 }
 
+/**
+ * A finding as the organiser was shown it, sent back with her acceptance (ruling 1080): the API accepts
+ * what it finds only when it is still this one. The same limit with another person over it is another
+ * finding.
+ */
+export type ShownFinding = Pick<TeamRuleFinding, 'kind' | 'status' | 'numbers' | 'personIds'>;
+
+/**
+ * What an acceptance of `finding` sends. A finding on a contact field (the women rule) sends nobody:
+ * who has no known gender is said to nobody it need not be.
+ */
+export function shownFindingOf(finding: TeamRuleFinding): ShownFinding {
+  const { kind, status, numbers, personIds } = finding;
+  return { kind, status, numbers, personIds: isContactRuleKind(kind) ? [] : personIds };
+}
+
 /** A team's roster judged against its Tournament's team rules. */
 export interface TeamComposition {
   verdict: TeamVerdict | 'accepted';

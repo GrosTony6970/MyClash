@@ -7404,7 +7404,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Accept a team as it is, for the team rules it breaks or misses data on (409 team_rule_holds, team_rule_not_acceptable, team_rules_unreadable) */
+    /** Accept a team as it is, for the team rules it breaks or misses data on, each as it was shown (409 team_rule_holds, team_rule_not_acceptable, team_finding_changed, team_rules_unreadable) */
     post: operations['TeamsController_accept'];
     delete?: never;
     options?: never;
@@ -13637,26 +13637,42 @@ export interface components {
           captain: boolean;
         }[];
       };
-      accept?: (
-        | 'size'
-        | 'reserves'
-        | 'club_same'
-        | 'club_mixed'
-        | 'women'
-        | 'member_rating'
-        | 'team_rating_total'
-      )[];
+      accept?: {
+        /** @enum {string} */
+        kind:
+          | 'size'
+          | 'reserves'
+          | 'club_same'
+          | 'club_mixed'
+          | 'women'
+          | 'member_rating'
+          | 'team_rating_total';
+        /** @enum {string} */
+        status: 'breaks' | 'missing';
+        numbers: {
+          [key: string]: number;
+        };
+        personIds: string[];
+      }[];
     };
     AcceptTeamRulesDto: {
-      kinds: (
-        | 'size'
-        | 'reserves'
-        | 'club_same'
-        | 'club_mixed'
-        | 'women'
-        | 'member_rating'
-        | 'team_rating_total'
-      )[];
+      findings: {
+        /** @enum {string} */
+        kind:
+          | 'size'
+          | 'reserves'
+          | 'club_same'
+          | 'club_mixed'
+          | 'women'
+          | 'member_rating'
+          | 'team_rating_total';
+        /** @enum {string} */
+        status: 'breaks' | 'missing';
+        numbers: {
+          [key: string]: number;
+        };
+        personIds: string[];
+      }[];
     };
     SetTeamOutDto: {
       /** @enum {string|null} */

@@ -863,11 +863,16 @@ What is **not** derivable from the DDL, and so belongs here:
     (`@myclash/types/team-rules`). One owner says whether the size is locked, `isTeamSizeLocked`
     (`apps/api/src/modules/teams/team-size-lock.ts`), which `team_size_locked` reads too. The lock
     is read only for a team whose size breaks. Each finding carries `acceptable`, the API's answer;
-    the web never decides it. Two doors write an acceptance. The members write's `accept` rides in
+    the web never decides it. Two doors write an acceptance. Each sends the findings as the
+    organiser was shown them (kind, status, numbers and people; no people for the women rule), and
+    one comparison takes a finding only when it is still that one (`isAsShown`,
+    `composition/accept.ts`, ruling 1080): the same limit with another person over it is another
+    finding. The members write's `accept` rides in
     the same database call as the roster (`p_accepts`). "Accept as it is" is
-    `POST tournaments/:tournamentId/teams/:teamId/accept { kinds }`: it refuses 409
+    `POST tournaments/:tournamentId/teams/:teamId/accept { findings }`: it refuses 409
     `team_rules_unreadable`, then, kind by kind, `team_rule_holds` (no open finding of that kind)
-    and `team_rule_not_acceptable` (a `size` finding before the lock). On both doors a kind whose
+    and `team_rule_not_acceptable` (a `size` finding before the lock), and `team_finding_changed`
+    (still open, but not as shown). On both doors a kind whose
     acceptance still holds writes nothing (`isLeftToAccept`). Both doors write the same audit
     line, `tournament.team_rules.accept`, through one helper, `writeAcceptanceAudit`
     (`composition/accept-audit.ts`, Call 45). Its payload is `{ team, kinds }`: the team's name and
@@ -879,7 +884,7 @@ What is **not** derivable from the DDL, and so belongs here:
     `replace_team_members` (Call 18). The check reads the sent Persons within the Tournament's
     Event only: a Person of another Event counts as no Club and unrated, and the function then
     refuses her by name. A finding that `breaks`, is not accepted and is not in the body's
-    `accept` refuses 409 `team_composition` with the findings that break, each with its
+    `accept` as it is now refuses 409 `team_composition` with the findings that break, each with its
     `acceptable`. `missing` and `incomplete` never refuse (ruling 1219). A create is judged on its
     size alone, and never as acceptable (`composition/create-check.ts`). The save reads the
     Tournament once, with no rule too: the rules must be read to know there are none (Call 17).

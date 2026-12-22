@@ -5,7 +5,7 @@ import { Button, Modal } from '@myclash/ui';
 import { useState } from 'react';
 import type { ApiFailure } from '@myclash/api-client';
 import type { SeatWeapons } from '@myclash/types/seat-weapons';
-import type { TeamRuleKind } from '@myclash/types/team-rules';
+import { shownFindingOf, type ShownFinding } from '@myclash/types/team-rules';
 import { PageAlert, errorOutcome } from '@/components/PageAlert';
 import { findingLine } from '../composition-words';
 import { formAfter, formOf, type Team, type TeamForm } from '../team-form';
@@ -28,10 +28,10 @@ interface TeamDialogProps {
   seatWeapons: SeatWeapons;
   onClose: () => void;
   /**
-   * Sends the form, with the team as the dialog loaded it (null for a new one) and the kinds of
-   * team rule accepted as they are ("Save and accept"); the dialog closes once it is taken.
+   * Sends the form, with the team as the dialog loaded it (null for a new one) and the findings
+   * accepted as they are ("Save and accept"); the dialog closes once it is taken.
    */
-  onSubmit: (form: TeamForm, loaded: Team | null, accept?: TeamRuleKind[]) => Promise<TeamSave>;
+  onSubmit: (form: TeamForm, loaded: Team | null, accept?: ShownFinding[]) => Promise<TeamSave>;
   /** An existing team's logo writes; none for a new team, which takes its logo once it exists. */
   onLogo:
     { upload: (file: File) => Promise<TeamWrite>; remove: () => Promise<TeamWrite> } | undefined;
@@ -40,13 +40,13 @@ interface TeamDialogProps {
 }
 
 /**
- * What a refused write says, and the kinds "Save and accept" sends (none: no such button) for the
- * form those findings judged (`form`). An edit makes a new form, so the offer goes with it (Calls
+ * What a refused write says, and the findings "Save and accept" sends (none: no such button) for the
+ * form they judged (`form`). An edit makes a new form, so the offer goes with it (Calls
  * 15, 34): an acceptance is only ever sent for the roster whose findings the organiser saw.
  */
 interface Refused {
   text: string | null;
-  accept?: TeamRuleKind[] | null;
+  accept?: ShownFinding[] | null;
   form?: TeamForm;
 }
 
@@ -73,7 +73,7 @@ function refusedSave(
   const acceptable = ofTeam && findings.every((finding) => finding.acceptable);
   return {
     text: [t('organizer.teams.composition.refused'), ...lines].join(' '),
-    accept: acceptable ? findings.map((finding) => finding.kind) : null,
+    accept: acceptable ? findings.map(shownFindingOf) : null,
     form,
   };
 }
@@ -96,7 +96,7 @@ function useTeamForm(props: TeamDialogProps) {
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<Refused | null>(null);
 
-  async function submit(accept?: TeamRuleKind[]) {
+  async function submit(accept?: ShownFinding[]) {
     setBusy(true);
     const done = await onSubmit(form, loaded, accept);
     setBusy(false);
@@ -168,9 +168,9 @@ function DialogFooter(props: {
   busy: boolean;
   isNew: boolean;
   canSave: boolean;
-  accept: TeamRuleKind[] | null;
+  accept: ShownFinding[] | null;
   onCancel: () => void;
-  onSave: (accept?: TeamRuleKind[]) => void;
+  onSave: (accept?: ShownFinding[]) => void;
 }) {
   const { busy, accept, onSave } = props;
   const { t } = useI18n();

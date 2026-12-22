@@ -38,6 +38,7 @@ const TEAM_REFUSALS: RefusalKeys = {
     // "Accept as it is" (slice 7a T11; Call 36). `team_rules_unreadable` above answers it too.
     team_rule_holds: 'organizer.teams.composition.refusal.ruleHolds',
     team_rule_not_acceptable: 'organizer.teams.composition.refusal.notAcceptable',
+    team_finding_changed: 'organizer.teams.composition.refusal.findingChanged',
     // A roster that breaks a team rule: the dialog words its findings after its own lead-in
     // (`compositionRefusal`); this full sentence when none can be read.
     team_composition: 'organizer.teams.composition.refusedNoDetail',

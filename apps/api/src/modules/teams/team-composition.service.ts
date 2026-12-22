@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { TeamRuleKind } from '@myclash/types/team-rules';
+import type { ShownFinding } from '@myclash/types/team-rules';
 import type { TeamRatingsRefreshAnswer, TeamWire } from '@myclash/types/team-view';
 import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
@@ -24,7 +24,8 @@ import { teamRostersOf, teamWireOf, type TeamRoster } from './team-roster-read';
  * (404 otherwise).
  *
  * The team is judged by the Teams list's own reader (`judgementsOf`), so each finding carries
- * `acceptable` (Call 36) and the keys stored are those of this read (`acceptanceRowsOf`). One
+ * `acceptable` (Call 36) and the keys stored are those of this read (`acceptanceRowsOf`). Each
+ * finding is accepted only as the organiser was shown it (`isAsShown`, ruling 1080). One
  * upsert on `(team_id, kind)` writes every kind accepted; then the audit line, best effort, the
  * same line "Save and accept" writes (`writeAcceptanceAudit`, Call 45).
  *
@@ -103,13 +104,13 @@ export class TeamCompositionService {
   async accept(
     tournamentId: string,
     teamId: string,
-    kinds: readonly TeamRuleKind[],
+    shown: readonly ShownFinding[],
     userId: string,
   ): Promise<TeamWire> {
     const db = this.supabase.service;
     const roster = await this.rosterOf(tournamentId, teamId);
     const judgement = compositionFor(await judgementsOf(db, [roster]), teamId);
-    const rows = acceptanceRowsOf(judgement, [...new Set(kinds)], {
+    const rows = acceptanceRowsOf(judgement, shown, {
       teamId,
       userId,
       at: new Date().toISOString(),

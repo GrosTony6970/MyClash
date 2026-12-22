@@ -318,7 +318,7 @@ describe('a refused refresh, in the reader’s words, never the server’s Engli
 describe('"Accept as it is" on Lyon’s row', () => {
   const ACCEPT = `${TEAMS}/team-1/accept`;
 
-  it('sends the kinds of the rules it breaks, then reads the list again: "Accepted"', async () => {
+  it('sends the findings of the rules it breaks as shown, then reads the list again: "Accepted"', async () => {
     let accepted = false;
     const lyon = () => ({
       ...LYON_OVER,
@@ -335,9 +335,10 @@ describe('"Accept as it is" on Lyon’s row', () => {
       answer,
     );
     const before = listReads();
+    const { kind, status, numbers, personIds } = OVER_CAP;
     await press('Accept as it is', rowOf('Lyon'));
     expect(sent).toEqual([
-      { method: 'POST', path: ACCEPT, body: { kinds: ['team_rating_total'] } },
+      { method: 'POST', path: ACCEPT, body: { findings: [{ kind, status, numbers, personIds }] } },
     ]);
     expect(listReads()).toBe(before + 1);
     expect(rowOf('Lyon').textContent).toContain('Accepted by the organiser');
@@ -350,6 +351,7 @@ describe('"Accept as it is" on Lyon’s row', () => {
     ['team_rule_not_acceptable', 'This team has not fought yet: change its size with "Edit".'],
     // The roster or the rules changed in another tab: the rule holds now.
     ['team_rule_holds', 'This rule holds now: there is nothing to accept.'],
+    ['team_finding_changed', 'This rule no longer says what you saw. The list was read again'],
     // The rules broken in another tab: said as such, not as "the rule holds".
     [
       'team_rules_unreadable',

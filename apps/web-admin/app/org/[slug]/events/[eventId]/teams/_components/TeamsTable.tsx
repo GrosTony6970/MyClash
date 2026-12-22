@@ -9,7 +9,7 @@ import {
   TournamentColorDot,
 } from '@myclash/ui';
 import { teamOutStatusOf } from '@myclash/types/team-out';
-import type { TeamRuleKind } from '@myclash/types/team-rules';
+import type { ShownFinding } from '@myclash/types/team-rules';
 import type { Team } from '../team-form';
 import { TeamLogo } from './TeamLogoField';
 import { TeamOutBadge } from './TeamOutBadge';
@@ -22,7 +22,7 @@ interface TeamsTableProps {
   onEdit: (team: Team) => void;
   onDelete: (team: Team) => void;
   /** "Accept as it is" on a row (slice 7a, Call 15). */
-  onAccept: (team: Team, kinds: TeamRuleKind[]) => Promise<void>;
+  onAccept: (team: Team, findings: ShownFinding[]) => Promise<void>;
   /** "Take out" on a team still in, "Bring back" on one out (slice 8, Call 84). */
   onTakeOut: (team: Team) => void;
   onBringBack: (team: Team) => void;
@@ -95,7 +95,7 @@ function TeamRow(props: TeamsTableProps & { team: Team; judged: boolean }) {
         <DataTableCell>
           <TeamRulesCell
             team={team}
-            onAccept={readOnly ? undefined : (kinds) => onAccept(team, kinds)}
+            onAccept={readOnly ? undefined : (findings) => onAccept(team, findings)}
           />
         </DataTableCell>
       )}

@@ -3,7 +3,12 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import { Button, StatusBadge, type StatusSemantic } from '@myclash/ui';
 import { useId, useState } from 'react';
-import type { TeamComposition, TeamRuleFinding, TeamRuleKind } from '@myclash/types/team-rules';
+import {
+  shownFindingOf,
+  type ShownFinding,
+  type TeamComposition,
+  type TeamRuleFinding,
+} from '@myclash/types/team-rules';
 import { findingLine, VERDICT_WORD } from '../composition-words';
 import type { Team } from '../team-form';
 
@@ -19,18 +24,18 @@ export const VERDICT_SEMANTIC: Record<TeamComposition['verdict'], StatusSemantic
   accepted: 'ready',
 };
 
-/** "Accept as it is" for these kinds, then the list read again; resolves once it is answered. */
-export type AcceptKinds = (kinds: TeamRuleKind[]) => Promise<void>;
+/** "Accept as it is" for these findings, then the list read again; resolves once it is answered. */
+export type AcceptFindings = (findings: ShownFinding[]) => Promise<void>;
 
 /**
- * The kinds "Accept as it is" sends (Calls 15, 36): the rules the API says may be accepted now,
- * not accepted yet. The API owns which (`acceptable`: a `breaks` or `missing` finding of a kind
- * `acceptableKindsFor` takes); the web never narrows it again.
+ * The findings "Accept as it is" sends, as the row shows them (Calls 15, 36): the rules the API says
+ * may be accepted now, not accepted yet. The API owns which (`acceptable`: a `breaks` or `missing`
+ * finding of a kind `acceptableKindsFor` takes); the web never narrows it again.
  */
-function kindsToAccept(composition: TeamComposition): TeamRuleKind[] {
+function findingsToAccept(composition: TeamComposition): ShownFinding[] {
   return composition.findings
     .filter((finding) => finding.acceptable && !finding.accepted)
-    .map((finding) => finding.kind);
+    .map(shownFindingOf);
 }
 
 /**
@@ -42,7 +47,7 @@ function kindsToAccept(composition: TeamComposition): TeamRuleKind[] {
  * who may not read a gender (C12) is one line that names no rule. "Accept as it is" when a rule may
  * be accepted and the Event takes writes (`onAccept`; none when read-only).
  */
-export function TeamRulesCell({ team, onAccept }: { team: Team; onAccept?: AcceptKinds }) {
+export function TeamRulesCell({ team, onAccept }: { team: Team; onAccept?: AcceptFindings }) {
   const { t } = useI18n();
   const { composition } = team;
   if (!composition) return null;
@@ -52,7 +57,7 @@ export function TeamRulesCell({ team, onAccept }: { team: Team; onAccept?: Accep
     return finding.accepted ? `${line} ${t('organizer.teams.composition.acceptedLine')}` : line;
   };
   const lines = [...new Set(open.map(lineOf))];
-  const kinds = kindsToAccept(composition);
+  const findings = findingsToAccept(composition);
   return (
     <div className="space-y-1">
       <StatusBadge semantic={VERDICT_SEMANTIC[composition.verdict]} size="sm">
@@ -68,19 +73,19 @@ export function TeamRulesCell({ team, onAccept }: { team: Team; onAccept?: Accep
           {t('organizer.teams.composition.withheld')}
         </p>
       )}
-      {onAccept && kinds.length > 0 && <AcceptAsItIs kinds={kinds} onAccept={onAccept} />}
+      {onAccept && findings.length > 0 && <AcceptAsItIs findings={findings} onAccept={onAccept} />}
     </div>
   );
 }
 
 /** The row's "Accept as it is", one press at a time, its help read with it. */
-function AcceptAsItIs({ kinds, onAccept }: { kinds: TeamRuleKind[]; onAccept: AcceptKinds }) {
+function AcceptAsItIs(props: { findings: ShownFinding[]; onAccept: AcceptFindings }) {
   const { t } = useI18n();
   const help = useId();
   const [busy, setBusy] = useState(false);
   async function accept() {
     setBusy(true);
-    await onAccept(kinds).finally(() => setBusy(false));
+    await props.onAccept(props.findings).finally(() => setBusy(false));
   }
   return (
     <div className="space-y-1 pt-1">

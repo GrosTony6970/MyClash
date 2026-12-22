@@ -30,6 +30,7 @@ import {
   rejectionOf,
   rosterKeyOfBody,
   setup,
+  shown,
   snapshotOf,
   T,
   USER,
@@ -173,6 +174,7 @@ describe('ruling 1219: a rule that breaks refuses; an open floor does not', () =
     ],
   };
   const PARIS_BODY = bodyOf(3, ['paul', 'rose', 'victor']);
+  const TWO_OF_3 = shown('club_same', { best: 2, min: 3 });
   const BROKEN = {
     kind: 'club_same',
     status: 'breaks',
@@ -200,7 +202,7 @@ describe('ruling 1219: a rule that breaks refuses; an open floor does not', () =
   });
 
   it('C15: the same Paris save accepting club_same: saved, the acceptance rides with it', async () => {
-    const { db, saved } = save(clubs, PARIS, { ...PARIS_BODY, accept: ['club_same'] });
+    const { db, saved } = save(clubs, PARIS, { ...PARIS_BODY, accept: [TWO_OF_3] });
     const answer = await saved;
     expect(argsOf(db)?.['p_accepts']).toEqual([
       {
@@ -219,7 +221,7 @@ describe('ruling 1219: a rule that breaks refuses; an open floor does not', () =
     const held = { id: 'x', team_id: PARIS, kind: 'club_same', status: 'breaks', ...key };
     const { db, saved } = save({ ...clubs, exceptions: [held] }, PARIS, {
       ...PARIS_BODY,
-      accept: ['club_same'],
+      accept: [TWO_OF_3],
     });
     expect((await saved).composition?.verdict).toBe('accepted');
     expect(argsOf(db)?.['p_accepts']).toEqual([]);
@@ -228,7 +230,7 @@ describe('ruling 1219: a rule that breaks refuses; an open floor does not', () =
   it('the acceptance carries the key of its own rule, wherever the list holds it', async () => {
     const rules = [{ kind: 'reserves', max: 1 }, CLUB_SAME_3];
     const second = { ...clubs, tournament: { team_rules: rules } };
-    const { db, saved } = save(second, PARIS, { ...PARIS_BODY, accept: ['club_same'] });
+    const { db, saved } = save(second, PARIS, { ...PARIS_BODY, accept: [TWO_OF_3] });
     await saved;
     expect(argsOf(db)?.['p_accepts']).toMatchObject([
       { kind: 'club_same', rule_key: 'club_same|min=3' },
@@ -238,7 +240,8 @@ describe('ruling 1219: a rule that breaks refuses; an open floor does not', () =
   it('accepting only a rule Paris meets changes nothing: 409', async () => {
     const rules = [CLUB_SAME_3, { kind: 'reserves', max: 1 }];
     const both = { ...clubs, tournament: { team_rules: rules } };
-    const { db, saved } = save(both, PARIS, { ...PARIS_BODY, accept: ['reserves'] });
+    const met = shown('reserves', { count: 0, max: 1 });
+    const { db, saved } = save(both, PARIS, { ...PARIS_BODY, accept: [met] });
     expect((await conflictOf(saved))['reason']).toBe('team_composition');
     expect(db.rpc).not.toHaveBeenCalled();
   });
@@ -253,6 +256,7 @@ describe("Call 36: Lyon's size, once a bout of Lyon has started", () => {
   });
   /** Size 4 kept, the Reserve David swapped for Eva. */
   const SWAP = bodyOf(4, [...SEATS], ['eva']);
+  const SIZE_4 = shown('size', { size: 4, min: 3, max: 3 });
   const sizeFinding = (acceptable: boolean) => ({
     kind: 'size',
     status: 'breaks',
@@ -271,7 +275,7 @@ describe("Call 36: Lyon's size, once a bout of Lyon has started", () => {
   });
 
   it('the same body accepting size: saved, its acceptance stored, the chip accepted', async () => {
-    const { db, saved } = save(world('completed'), LYON, { ...SWAP, accept: ['size'] });
+    const { db, saved } = save(world('completed'), LYON, { ...SWAP, accept: [SIZE_4] });
     const answer = await saved;
     expect(argsOf(db)?.['p_accepts']).toEqual([
       {
@@ -288,7 +292,7 @@ describe("Call 36: Lyon's size, once a bout of Lyon has started", () => {
   it('before any bout (scheduled): not acceptable, and accepting it changes nothing', async () => {
     const first = save(world('scheduled'), LYON, SWAP);
     expect((await conflictOf(first.saved))['findings']).toEqual([sizeFinding(false)]);
-    const again = save(world('scheduled'), LYON, { ...SWAP, accept: ['size'] });
+    const again = save(world('scheduled'), LYON, { ...SWAP, accept: [SIZE_4] });
     expect((await conflictOf(again.saved))['findings']).toEqual([sizeFinding(false)]);
     expect(again.db.rpc).not.toHaveBeenCalled();
   });
@@ -323,7 +327,8 @@ describe('the ratings a save takes', () => {
       ],
       snapshot: snapshotOf({ anna: 1350, chloe: 1700, ben: 1700 }, 'rapier'),
     };
-    const { db, saved } = save(rapier, LYON, { ...WITH_BEN, accept: ['team_rating_total'] });
+    const over = shown('team_rating_total', { total: 4500, max: 4400, count: 3 });
+    const { db, saved } = save(rapier, LYON, { ...WITH_BEN, accept: [over] });
     const answer = await saved;
     expect(argsOf(db)?.['p_ratings']).toEqual([
       { person_id: P.anna, weapon: 'rapier', rating: 1350 },

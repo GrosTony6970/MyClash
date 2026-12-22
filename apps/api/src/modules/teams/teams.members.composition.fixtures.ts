@@ -1,3 +1,4 @@
+import type { ShownFinding } from '@myclash/types/team-rules';
 import {
   mockSupabase,
   type ChainResult,
@@ -250,6 +251,14 @@ export const rosterKeyOfBody = (body: RosterBody) =>
     size: body.size,
     members: [...body.seats, ...body.reserves.map((personId) => ({ position: null, personId }))],
   });
+
+/** A finding as the organiser was shown it, sent back with her acceptance. */
+export const shown = (
+  kind: ShownFinding['kind'],
+  numbers: Record<string, number>,
+  personIds: string[] = [],
+  status: 'breaks' | 'missing' = 'breaks',
+) => ({ kind, status, numbers, personIds });
 
 /** A bout of `team` as red, in `status`. */
 export const bout = (team: string, status: string) => ({

@@ -6,8 +6,8 @@
  * The story: Marc runs a team Tournament (longsword). Lyon, Paris and Nantes are named.
  */
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import type { ShownFinding } from '@myclash/types/team-rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { problemOf } from '../../common/api-exception.filter';
 import {
   filtersFor,
   queriedTables,
@@ -32,6 +32,7 @@ import {
   rejectionOf,
   rosterKeyOfBody,
   setup,
+  shown,
   T,
   USER,
   type World,
@@ -54,9 +55,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function accept(world: World, kinds: string[], tournamentId = T, team = LYON) {
+function accept(world: World, findings: ShownFinding[], tournamentId = T, team = LYON) {
   const { db, composition } = setup(world);
-  return { db, accepted: composition.accept(tournamentId, team, kinds as never, USER) };
+  return { db, accepted: composition.accept(tournamentId, team, findings, USER) };
 }
 
 type Db = ReturnType<typeof setup>['db'];
@@ -92,11 +93,13 @@ const LYON_OVER: World = {
     frozen(LYON, 'ben', 'longsword', 1500),
   ],
 };
+/** What Lyon's row shows. */
+const OVER_CAP = shown('team_rating_total', { total: 4650, max: 4500, count: 3 });
 const LYON_KEY = rosterKeyOfBody(bodyOf(3, ['anna', 'chloe', 'ben']));
 
 describe('Lyon breaks the cap: Marc accepts it as it is', () => {
   it('stores one acceptance with the status, the keys and the user of this read', async () => {
-    const { db, accepted } = accept(LYON_OVER, ['team_rating_total']);
+    const { db, accepted } = accept(LYON_OVER, [OVER_CAP]);
     await accepted;
     expect(upsertsOf(db)).toEqual([
       [
@@ -117,7 +120,7 @@ describe('Lyon breaks the cap: Marc accepts it as it is', () => {
   });
 
   it('writes the audit line: the Tournament, the team by name, the kinds, no person id', async () => {
-    const { db, accepted } = accept(LYON_OVER, ['team_rating_total']);
+    const { db, accepted } = accept(LYON_OVER, [OVER_CAP]);
     await accepted;
     expect(writesTo(db, 'audit_log').map((write) => write.row)).toEqual([
       {
@@ -131,7 +134,7 @@ describe('Lyon breaks the cap: Marc accepts it as it is', () => {
   });
 
   it('answers the team, its chip accepted', async () => {
-    const { accepted } = accept(LYON_OVER, ['team_rating_total']);
+    const { accepted } = accept(LYON_OVER, [OVER_CAP]);
     const team = await accepted;
     expect(team).toMatchObject({ id: LYON, name: 'Lyon', size: 3 });
     expect(team.composition).toMatchObject({
@@ -144,7 +147,7 @@ describe('Lyon breaks the cap: Marc accepts it as it is', () => {
   });
 
   it('reads the team by its id, then the Teams list’s own reads, each by its whole select', async () => {
-    const { db, accepted } = accept(LYON_OVER, ['team_rating_total']);
+    const { db, accepted } = accept(LYON_OVER, [OVER_CAP]);
     await accepted;
     // Each paged read asks for a page of rows, then the empty page that ends it.
     expect(queriedTables(db.from)).toEqual([
@@ -178,12 +181,6 @@ describe('Lyon breaks the cap: Marc accepts it as it is', () => {
     expect(selectsFor(db.from, 'persons')).toEqual(['id, club_id', 'id, club_id']);
   });
 
-  it('a kind sent twice is one row', async () => {
-    const { db, accepted } = accept(LYON_OVER, ['team_rating_total', 'team_rating_total']);
-    await accepted;
-    expect((upsertsOf(db)[0]?.[0] as unknown[]).length).toBe(1);
-  });
-
   it('accepted already, and the acceptance still holds: no write, no audit line, the chip accepted', async () => {
     const held = {
       id: 'x-cap',
@@ -193,7 +190,7 @@ describe('Lyon breaks the cap: Marc accepts it as it is', () => {
       roster_key: LYON_KEY,
       rule_key: 'team_rating_total|max=4500|unratedAs=1000|count=3',
     };
-    const { db, accepted } = accept({ ...LYON_OVER, exceptions: [held] }, ['team_rating_total']);
+    const { db, accepted } = accept({ ...LYON_OVER, exceptions: [held] }, [OVER_CAP]);
     expect((await accepted).composition?.verdict).toBe('accepted');
     expectNothingWritten(db);
   });
@@ -202,7 +199,7 @@ describe('Lyon breaks the cap: Marc accepts it as it is', () => {
     quietFailedCalls();
     const { db, composition } = setup(LYON_OVER);
     const made = failCall(db.from, { table: 'team_rule_exceptions', verb: 'upsert' });
-    const error = await rejectionOf(composition.accept(T, LYON, ['team_rating_total'], USER));
+    const error = await rejectionOf(composition.accept(T, LYON, [OVER_CAP], USER));
     expect(made()).toBe(true);
     expect(error).toBeInstanceOf(OwnWordsError);
     expect((error as Error).message).toBe(lostOf('the write of team_rule_exceptions'));
@@ -211,7 +208,7 @@ describe('Lyon breaks the cap: Marc accepts it as it is', () => {
 
   it('a failed audit write: the acceptance stands, and the log says so in words', async () => {
     const said = warningsOf('TeamAcceptanceAudit');
-    const { db, accepted } = accept({ ...LYON_OVER, audit: FAILED }, ['team_rating_total']);
+    const { db, accepted } = accept({ ...LYON_OVER, audit: FAILED }, [OVER_CAP]);
     expect((await accepted).composition?.verdict).toBe('accepted');
     expect(upsertsOf(db)).toHaveLength(1);
     expect(said()).toEqual([
@@ -228,8 +225,21 @@ describe('Call 34: Paul has no rating taken, so the cap misses data', () => {
     ratings: [frozen(PARIS, 'rose', 'longsword', 1400), frozen(PARIS, 'victor', 'longsword', 1400)],
   };
 
+  const PAUL_NOT_TAKEN = shown(
+    'team_rating_total',
+    { total: 2800, max: 4500, count: 3 },
+    [P.paul],
+    'missing',
+  );
+
+  it('shown over the cap, and now missing a rating: 409 team_finding_changed', async () => {
+    const { db, accepted } = accept(paris, [{ ...PAUL_NOT_TAKEN, status: 'breaks' }], T, PARIS);
+    expect((await conflictOf(accepted))['reason']).toBe('team_finding_changed');
+    expectNothingWritten(db);
+  });
+
   it("accepted with the finding's own status: missing", async () => {
-    const { db, accepted } = accept(paris, ['team_rating_total'], T, PARIS);
+    const { db, accepted } = accept(paris, [PAUL_NOT_TAKEN], T, PARIS);
     const team = await accepted;
     expect(upsertsOf(db)[0]?.[0]).toMatchObject([
       { team_id: PARIS, kind: 'team_rating_total', status: 'missing' },
@@ -249,8 +259,9 @@ describe('a women rule (slice 7b): Nantes names three men under "at least 1 woma
   };
 
   it('the body passes the pipe, and the acceptance of what breaks is stored', async () => {
-    const body = (await PIPE.transform({ kinds: ['women'] }, BODY)) as AcceptTeamRulesDto;
-    const { db, accepted } = accept(nantes, body.kinds, T, NANTES);
+    const women = shown('women', { count: 0, min: 1 });
+    const body = (await PIPE.transform({ findings: [women] }, BODY)) as AcceptTeamRulesDto;
+    const { db, accepted } = accept(nantes, body.findings, T, NANTES);
     expect((await accepted).composition?.verdict).toBe('accepted');
     expect(upsertsOf(db)).toEqual([
       [
@@ -272,20 +283,8 @@ describe('a women rule (slice 7b): Nantes names three men under "at least 1 woma
 });
 
 describe('what cannot be accepted', () => {
-  it('a kind outside the closed list, none, or eight: 400 through the API’s own pipe', async () => {
-    const answerOf = (kinds: string[]) =>
-      Promise.resolve(PIPE.transform({ kinds }, BODY)).then(
-        () => 'taken',
-        (error: unknown) => problemOf(error).statusCode,
-      );
-    expect(await answerOf(['club_same'])).toBe('taken');
-    expect(await answerOf(['age'])).toBe(400);
-    expect(await answerOf([])).toBe(400);
-    expect(await answerOf(Array.from({ length: 8 }, () => 'size'))).toBe(400);
-  });
-
   it('a rule Lyon meets: 409 team_rule_holds, nothing written', async () => {
-    const { db, accepted } = accept(LYON_OVER, ['club_same']);
+    const { db, accepted } = accept(LYON_OVER, [shown('club_same', { best: 2, min: 3 })]);
     expect(await conflictOf(accepted)).toEqual({
       reason: 'team_rule_holds',
       message: 'This team breaks no team rule of this kind: there is nothing to accept.',
@@ -296,7 +295,7 @@ describe('what cannot be accepted', () => {
 
   it('a Tournament that holds no team rule at all: 409 team_rule_holds, nothing written', async () => {
     const none = { ...LYON_OVER, tournament: { team_rules: [] } };
-    const { db, accepted } = accept(none, ['team_rating_total']);
+    const { db, accepted } = accept(none, [OVER_CAP]);
     expect(await conflictOf(accepted)).toEqual({
       reason: 'team_rule_holds',
       message: 'This team breaks no team rule of this kind: there is nothing to accept.',
@@ -306,14 +305,14 @@ describe('what cannot be accepted', () => {
   });
 
   it('a rule the Tournament does not hold: 409 team_rule_holds, nothing written', async () => {
-    const { db, accepted } = accept(LYON_OVER, ['reserves']);
+    const { db, accepted } = accept(LYON_OVER, [shown('reserves', { count: 2, max: 1 })]);
     expect((await conflictOf(accepted))['reason']).toBe('team_rule_holds');
     expectNothingWritten(db);
   });
 
   it('stored rules that cannot be read (an archive restored raw): 409, nothing written', async () => {
     const raw = { ...LYON_OVER, tournament: { team_rules: {} } };
-    const { db, accepted } = accept(raw, ['club_same']);
+    const { db, accepted } = accept(raw, [shown('club_same', { best: 2, min: 3 })]);
     expect(await conflictOf(accepted)).toEqual({
       reason: 'team_rules_unreadable',
       message: 'The stored team rules cannot be read. Save new ones to replace them.',
@@ -323,7 +322,7 @@ describe('what cannot be accepted', () => {
 
   it("another Tournament's team: 404, nothing written", async () => {
     const other = '66666666-6666-4666-8666-666666666666';
-    const { db, accepted } = accept(LYON_OVER, ['team_rating_total'], other);
+    const { db, accepted } = accept(LYON_OVER, [OVER_CAP], other);
     expect(await rejectionOf(accepted)).toBeInstanceOf(NotFoundException);
     expectNothingWritten(db);
   });
@@ -336,8 +335,10 @@ describe("Call 36: Lyon's size, a size rule 3 to 3 saved after its bouts started
     matches: [bout(LYON, status)],
   });
 
+  const SIZE_4 = shown('size', { size: 4, min: 3, max: 3 });
+
   it('a completed Pool bout: size 4 is accepted, the row exactly, the chip accepted', async () => {
-    const { db, accepted } = accept(world('completed'), ['size']);
+    const { db, accepted } = accept(world('completed'), [SIZE_4]);
     const team = await accepted;
     expect(upsertsOf(db)[0]?.[0]).toEqual([
       {
@@ -354,7 +355,7 @@ describe("Call 36: Lyon's size, a size rule 3 to 3 saved after its bouts started
   });
 
   it('no bout started (scheduled): 409 team_rule_not_acceptable, nothing written', async () => {
-    const { db, accepted } = accept(world('scheduled'), ['size']);
+    const { db, accepted } = accept(world('scheduled'), [SIZE_4]);
     expect(await conflictOf(accepted)).toEqual({
       reason: 'team_rule_not_acceptable',
       message: 'This team has not fought yet: change its size in its dialog.',
