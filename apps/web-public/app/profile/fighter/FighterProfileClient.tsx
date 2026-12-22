@@ -16,6 +16,7 @@ import { getDateFormat } from '@myclash/types';
 import { Avatar, Button, Card, ClubCombobox, type ClubOption, type ClubValue } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { AvatarCropper } from './AvatarCropper';
+import { CountryField } from './CountryField';
 import { GenderField } from './GenderField';
 import { InsightCard } from './InsightCard';
 import { NoLinkedProfile } from './NoLinkedProfile';
@@ -582,7 +583,7 @@ export function FighterProfileClient({
         displayName: form.displayName,
         givenName: form.givenName,
         familyName: form.familyName,
-        countryCode: form.nationality || undefined,
+        countryCode: form.nationality || null,
         dateOfBirth: dateOfBirthIso,
         genderCategory: form.gender || null,
         bio: form.bio || undefined,
@@ -727,10 +728,10 @@ export function FighterProfileClient({
             maxLength={100}
             hint={t('publicApp.fighterProfile.aliasHint')}
           />
-          <Field
+          <CountryField
             label={t('publicApp.fighterProfile.nationality')}
             value={form.nationality}
-            onChange={(value) => updateField('nationality', value.toUpperCase().slice(0, 2))}
+            onChange={(value) => updateField('nationality', value)}
           />
           <Field
             label={t('publicApp.fighterProfile.givenName')}

@@ -41,6 +41,20 @@ describe('getCountryOptions', () => {
   });
 });
 
+describe('formatCountryName never throws', () => {
+  // Intl.DisplayNames.of() throws a RangeError on a malformed code. A Fighter could save `F`, and
+  // every page that showed them then threw (old-code review finding G2).
+  it('answers the code itself for a code that is not two letters of a country', () => {
+    for (const code of ['F', 'FRA', '1!', 'ZZ', 'é1']) {
+      expect(formatCountryName(code, 'en'), code).toBe(code);
+    }
+  });
+
+  it('reads a lower-case code as the country', () => {
+    expect(formatCountryName('fr', 'en')).toBe('France');
+  });
+});
+
 describe('formatCountryName', () => {
   it('returns null for null / undefined / empty input', () => {
     expect(formatCountryName(null, 'en')).toBeNull();
@@ -51,12 +65,5 @@ describe('formatCountryName', () => {
   it('returns the localised name for a valid code', () => {
     expect(formatCountryName('FR', 'en')).toBe('France');
     expect(formatCountryName('DE', 'fr')).toBe('Allemagne');
-  });
-
-  it('returns the raw code if Intl does not know it (defensive)', () => {
-    // 'ZZ' is an explicitly reserved "unknown" code in ISO 3166.
-    // Intl.DisplayNames may or may not return a localised label;
-    // either way we should not throw.
-    expect(() => formatCountryName('ZZ', 'en')).not.toThrow();
   });
 });

@@ -13,6 +13,7 @@ import { ARMOURY_COUNT_MAX, ARMOURY_NAME_MAX, ARMOURY_TYPES_MAX } from '@myclash
 import { teamRulesSchema } from '../../teams/composition/team-rules.schema';
 import { tournamentFormatSchema } from '../tournament-format';
 import { settingsAuditSchema } from './rules-audit.schema';
+import { countryCodeSchema } from '../../../common/country-code';
 
 /**
  * A day of an Event (DATE since 0223): `format: date` for the OpenAPI client, and a day Postgres
@@ -52,8 +53,7 @@ export const createEventSchema = z
     startDate: calendarDay,
     endDate: calendarDay,
     city: z.string().max(500).nullable().optional(),
-    // ISO 3166-1 alpha-2 country code
-    country: z.string().min(2).max(2).nullable().optional(),
+    country: countryCodeSchema.nullable().optional(),
     // None: the Event is on DEFAULT_EVENT_TIMEZONE (Paris).
     timezone: eventTimezone.optional(),
     // Nullish: the FE edit form sends `publicLandingMd: value || null`, so a
@@ -80,8 +80,7 @@ export const updateEventSchema = z
       .regex(/^[a-z0-9-]+$/, 'Slug must be lowercase letters, digits, and hyphens')
       .optional(),
     city: z.string().max(500).nullable().optional(),
-    // ISO 3166-1 alpha-2 country code
-    country: z.string().min(2).max(2).nullable().optional(),
+    country: countryCodeSchema.nullable().optional(),
     startDate: calendarDay.optional(),
     endDate: calendarDay.optional(),
     timezone: eventTimezone.optional(),

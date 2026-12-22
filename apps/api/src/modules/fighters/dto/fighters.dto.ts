@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import { GENDER_CATEGORIES } from '@myclash/types/gender';
 import { MAX_FIGHTER_WEAPONS } from '../fighter-weapon-names';
+import { countryCodeSchema } from '../../../common/country-code';
 
 const createFighterSchema = z
   .object({
@@ -9,7 +10,7 @@ const createFighterSchema = z
     familyName: z.string().trim().min(1).max(100),
     displayName: z.string().trim().min(1).max(200),
     clubId: z.uuid().optional(),
-    countryCode: z.string().max(2).optional(),
+    countryCode: countryCodeSchema.optional(),
     hemaRatingsId: z.string().optional(),
     photoUrl: z.string().optional(),
     bio: z.string().max(2000).optional(),
@@ -40,7 +41,7 @@ const updateFighterSchema = z
     familyName: z.string().trim().min(1).max(100).optional(),
     displayName: z.string().trim().min(1).max(200).optional(),
     clubId: z.uuid().optional(),
-    countryCode: z.string().max(2).optional(),
+    countryCode: countryCodeSchema.nullable().optional(),
     hemaRatingsId: z.string().optional(),
     photoUrl: z.string().optional(),
     bio: z.string().max(2000).optional(),

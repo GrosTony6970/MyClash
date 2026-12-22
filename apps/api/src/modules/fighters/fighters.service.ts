@@ -680,7 +680,7 @@ export class FightersService {
         given_name: dto.givenName.trim(),
         family_name: dto.familyName.trim(),
         club_id: dto.clubId ?? null,
-        country_code: dto.countryCode?.toUpperCase() ?? null,
+        country_code: dto.countryCode ?? null,
         hema_ratings_id: storedHemaRatingsId(dto.hemaRatingsId),
         photo_url: dto.photoUrl ?? null,
         bio: dto.bio ?? null,
@@ -706,7 +706,7 @@ export class FightersService {
     if (dto.familyName !== undefined) updates['family_name'] = dto.familyName.trim();
     if (dto.displayName !== undefined) updates['display_name'] = dto.displayName.trim();
     if (dto.clubId !== undefined) updates['club_id'] = dto.clubId;
-    if (dto.countryCode !== undefined) updates['country_code'] = dto.countryCode.toUpperCase();
+    if (dto.countryCode !== undefined) updates['country_code'] = dto.countryCode;
     if (dto.hemaRatingsId !== undefined)
       updates['hema_ratings_id'] = storedHemaRatingsId(dto.hemaRatingsId);
     if (dto.photoUrl !== undefined) updates['photo_url'] = dto.photoUrl;

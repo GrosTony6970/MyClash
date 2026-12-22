@@ -1071,6 +1071,21 @@ describe('update() directory listing', () => {
     expect(written()['listed_in_directory']).toBe(true);
     expect(written()['search_indexable']).toBe(true);
   });
+
+  it('writes a country, clears it on null, and leaves it alone when absent', async () => {
+    await service.update('gp-1', { countryCode: 'DE' } as never);
+    expect(written()['country_code']).toBe('DE');
+
+    vi.clearAllMocks();
+    fromMock.mockReturnValue(makeAwaitableChain({ data: { id: 'gp-1' }, error: null }));
+    await service.update('gp-1', { countryCode: null } as never);
+    expect(written()).toHaveProperty('country_code', null);
+
+    vi.clearAllMocks();
+    fromMock.mockReturnValue(makeAwaitableChain({ data: { id: 'gp-1' }, error: null }));
+    await service.update('gp-1', { bio: 'hello' } as never);
+    expect(written()).not.toHaveProperty('country_code');
+  });
 });
 
 describe('listPublicDirectory', () => {

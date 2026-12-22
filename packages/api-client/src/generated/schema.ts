@@ -13245,7 +13245,7 @@ export interface components {
       displayName?: string;
       /** Format: uuid */
       clubId?: string;
-      countryCode?: string;
+      countryCode?: string | null;
       hemaRatingsId?: string;
       photoUrl?: string;
       bio?: string;
@@ -13314,7 +13314,7 @@ export interface components {
       displayName?: string;
       /** Format: uuid */
       clubId?: string;
-      countryCode?: string;
+      countryCode?: string | null;
       hemaRatingsId?: string;
       photoUrl?: string;
       bio?: string;

@@ -274,8 +274,20 @@ const ISO_ALPHA_2: readonly string[] = [
   'ZW',
 ];
 
-function getIsoAlpha2(): readonly string[] {
-  return ISO_ALPHA_2;
+const KNOWN_CODES = new Set(ISO_ALPHA_2);
+const regionNamesCache = new Map<string, Intl.DisplayNames>();
+
+/**
+ * The name of a known code in `locale`. One formatter per locale: a directory of 200 Fighters asks
+ * 200 times. `of()` answers a string for every code of the list; the `?? code` is its type's.
+ */
+function regionName(code: string, locale: string): string {
+  let names = regionNamesCache.get(locale);
+  if (!names) {
+    names = new Intl.DisplayNames([locale], { type: 'region' });
+    regionNamesCache.set(locale, names);
+  }
+  return names.of(code) ?? code;
 }
 
 const optionsCache = new Map<string, CountryOption[]>();
@@ -283,15 +295,12 @@ const optionsCache = new Map<string, CountryOption[]>();
 export function getCountryOptions(locale: string): CountryOption[] {
   const cached = optionsCache.get(locale);
   if (cached) return cached;
-  const dn = new Intl.DisplayNames([locale], { type: 'region' });
-  const codes = getIsoAlpha2();
-  const sorted = codes
-    .filter((code) => !PINNED_COUNTRIES.includes(code))
-    .map((code) => ({ code, name: dn.of(code) ?? code, pinned: false }))
+  const sorted = ISO_ALPHA_2.filter((code) => !PINNED_COUNTRIES.includes(code))
+    .map((code) => ({ code, name: regionName(code, locale), pinned: false }))
     .sort((a, b) => a.name.localeCompare(b.name, locale));
   const pinned = PINNED_COUNTRIES.map((code) => ({
     code,
-    name: dn.of(code) ?? code,
+    name: regionName(code, locale),
     pinned: true,
   }));
   const result = [...pinned, ...sorted];
@@ -299,7 +308,13 @@ export function getCountryOptions(locale: string): CountryOption[] {
   return result;
 }
 
+/**
+ * The country's name in `locale`, or the code itself when it is not two letters of a country.
+ * Never throws: `Intl.DisplayNames.of()` throws a RangeError on a malformed code, and one stored
+ * `F` used to break every page that showed it.
+ */
 export function formatCountryName(code: string | null | undefined, locale: string): string | null {
   if (!code) return null;
-  return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
+  const upper = code.toUpperCase();
+  return KNOWN_CODES.has(upper) ? regionName(upper, locale) : code;
 }
