@@ -35,6 +35,7 @@ import {
   type WinnerOfBout,
 } from '../matches/bracket-slot-sides';
 import type { TournamentBracketSlotWire } from '@myclash/types/bracket-side';
+import { comparePoolBouts } from '@myclash/types/pool-bout-order';
 import type { ListBoard } from '@myclash/types/screen-board';
 import { teamOutStatusOf } from '@myclash/types/team-out';
 import { boutsOfSlots } from '../matches/bouts-of-slots';
@@ -130,7 +131,6 @@ import {
   type MatchRulesetStamp,
 } from './match-ruleset';
 import { computePoolReschedule } from './pool-reschedule';
-import { poolMatchSortKey } from './pool-match-sort';
 import {
   buildR1SeedingPlan,
   diffR1SeedingPlan,
@@ -3728,9 +3728,7 @@ export class PhasesService {
     // Re-sort each pool by the numeric M-suffix so the Matches tab
     // renders LSW-P1-…-M1, M2, M3, …, M10, M11.
     for (const arr of matchesByPool.values()) {
-      arr.sort(
-        (a, b) => poolMatchSortKey(a.match_number_label) - poolMatchSortKey(b.match_number_label),
-      );
+      arr.sort((a, b) => comparePoolBouts(a.match_number_label, b.match_number_label));
     }
 
     return (

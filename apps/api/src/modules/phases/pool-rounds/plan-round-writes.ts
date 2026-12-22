@@ -1,4 +1,5 @@
 import { bergerSchedule } from '@myclash/rules/scheduling';
+import { comparePoolBouts } from '@myclash/types/pool-bout-order';
 import type { PoolTier } from '@myclash/types/tournament-format';
 
 /**
@@ -89,10 +90,7 @@ export function planRoundWrites(
     const kept = sorted[i];
     const berger = bergerSchedule(pool.size, { liceLabel: '1', poolLabel: String(number) });
     const seats = pool.entrantIds;
-    // Labels of one Pool share their padding: text order is bout order.
-    const bouts = [...(kept?.bouts ?? [])].sort((a, b) =>
-      a.label < b.label ? -1 : a.label > b.label ? 1 : 0,
-    );
+    const bouts = [...(kept?.bouts ?? [])].sort((a, b) => comparePoolBouts(a.label, b.label));
     return {
       poolId: kept?.poolId ?? null,
       name: kept && !NUMBERED.test(kept.name) ? kept.name : `Pool ${number}`,

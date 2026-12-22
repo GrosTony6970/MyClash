@@ -209,6 +209,25 @@ describe('listPoolsWithMatches — a failed read is a fault, not "no Pools"', ()
     ]);
   });
 
+  // SQL answers the labels as text, so M10 comes before M2.
+  it("lists a Pool's bouts by their number, a bout with none last", async () => {
+    const bouts = [null, 'L1-P1-M10', 'L1-P1-M2', 'M1'].map((label, n) => ({
+      match_id: `m-${n}`,
+      tournament_id: T,
+      phase_id: 'phase-1',
+      phase_type: 'pool',
+      pool_id: 'pool-1',
+      status: 'scheduled',
+      match_number_label: label,
+    }));
+    const { service } = makeService(seed({ vw_tournament_query_matches: { rows: bouts } }));
+
+    const [first] = await service.listPoolsWithMatches(T);
+
+    const listed = first!.matches as Array<{ match_number_label: string | null }>;
+    expect(listed.map((m) => m.match_number_label)).toEqual(['M1', 'L1-P1-M2', 'L1-P1-M10', null]);
+  });
+
   it.each([
     { read: 'phases', what: 'the read of phases: query_canceled (57014)' },
     { read: 'tournaments', what: 'the read of tournaments: query_canceled (57014)' },

@@ -18,6 +18,7 @@
 
 import { boutsBeforeRest } from './lay-run';
 import { groupBracketBranches } from '@myclash/rules/scheduling';
+import { comparePoolBouts } from '@myclash/types/pool-bout-order';
 import { sideKey } from '@myclash/types/side-key';
 
 /**
@@ -250,15 +251,6 @@ export function scheduleMatches(
     return sa - sb;
   });
 
-  // Numeric label parse: extracts the trailing integer from a label
-  // like "M1", "L1-PA-M19", "P2-M28". Lets us iterate matches as M1
-  // → M2 → M3 instead of the default string sort M1 → M10 → M2.
-  // Falls back to Infinity so unlabelled matches sink to the end.
-  function matchNumericOrder(m: SchedulerMatch): number {
-    const match = /(\d+)$/.exec(m.matchNumberLabel ?? '');
-    return match ? Number.parseInt(match[1]!, 10) : Number.POSITIVE_INFINITY;
-  }
-
   // Every bout with its piste, in the order they are placed.
   const queue: Array<{ match: SchedulerMatch; lice: SchedulerLice; restAfter: boolean }> = [];
   for (let unitIdx = 0; unitIdx < units.length; unitIdx++) {
@@ -276,7 +268,9 @@ export function scheduleMatches(
     const orderedMatches =
       poolAffinity === 'bracket-branch'
         ? unit.matches
-        : [...unit.matches].sort((a, b) => matchNumericOrder(a) - matchNumericOrder(b));
+        : [...unit.matches].sort((a, b) =>
+            comparePoolBouts(a.matchNumberLabel, b.matchNumberLabel),
+          );
 
     // Only a Pool breaks, and only in the middle of its own queue.
     const boutsBefore = unit.poolId != null ? boutsBeforeRest(orderedMatches.length) : 0;
