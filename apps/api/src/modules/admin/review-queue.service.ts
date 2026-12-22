@@ -7,7 +7,7 @@
  * appropriate type-specific handler.
  */
 
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { EventsService } from '../events/events.service';
@@ -610,7 +610,67 @@ export class ReviewQueueService {
       targetId,
     );
 
-    // Cascade-delete via direct Supabase (bypasses status guards — super-admin approval IS the bypass)
+    // Claim the request before deleting anything: the organiser may cancel it between the read
+    // above and here, and a cancelled request must delete nothing.
+    const now = new Date().toISOString();
+    await this.claimPendingDeletion(id, actorUserId, now);
+    try {
+      await this.deleteTarget(targetType, targetId);
+    } catch (error) {
+      await this.releaseDeletionClaim(id);
+      throw error;
+    }
+    await this.leaguesService.rerankAfterDelete(leagueIds, `${targetType} ${targetId}`);
+
+    const { error: updateErr } = await this.supabase.service
+      .from('deletion_requests')
+      .update({ approved_executed_at: new Date().toISOString() })
+      .eq('id', id);
+    if (updateErr) throw databaseFailed('the write of deletion_requests', updateErr);
+
+    await this.writeAuditLog(actorUserId, 'deletion.approve', targetType, targetId, {
+      requestId: id,
+      reason: req['reason'],
+    });
+  }
+
+  /** pending → approved, only while still pending; anything else is a request decided meanwhile. */
+  private async claimPendingDeletion(id: string, actorUserId: string, now: string): Promise<void> {
+    const { data, error } = await this.supabase.service
+      .from('deletion_requests')
+      .update({
+        status: 'approved',
+        reviewed_by_user_id: actorUserId,
+        reviewed_at: now,
+        updated_at: now,
+      })
+      .eq('id', id)
+      .eq('status', 'pending')
+      .select('id');
+    if (error) throw databaseFailed('the write of deletion_requests', error);
+    if ((data ?? []).length === 0) {
+      throw new ConflictException('This request was decided meanwhile: nothing was deleted.');
+    }
+  }
+
+  /** A claim whose delete failed goes back to pending, so it can be reviewed again. */
+  private async releaseDeletionClaim(id: string): Promise<void> {
+    const { error } = await this.supabase.service
+      .from('deletion_requests')
+      .update({
+        status: 'pending',
+        reviewed_by_user_id: null,
+        reviewed_at: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+      .eq('status', 'approved')
+      .is('approved_executed_at', null);
+    if (error) throw databaseFailed('the write of deletion_requests', error);
+  }
+
+  /** Cascade-delete via direct Supabase (bypasses status guards — super-admin approval IS the bypass). */
+  private async deleteTarget(targetType: string, targetId: string): Promise<void> {
     if (targetType === 'event') {
       // The cascade takes the Workshops' instructor lines; their photos go first.
       await deleteInstructorPhotosOf(this.supabase.service, { eventId: targetId });
@@ -628,25 +688,6 @@ export class ReviewQueueService {
     } else {
       throw new BadRequestException(`Unknown target_type: ${targetType}`);
     }
-    await this.leaguesService.rerankAfterDelete(leagueIds, `${targetType} ${targetId}`);
-
-    const now = new Date().toISOString();
-    const { error: updateErr } = await this.supabase.service
-      .from('deletion_requests')
-      .update({
-        status: 'approved',
-        reviewed_by_user_id: actorUserId,
-        reviewed_at: now,
-        approved_executed_at: now,
-        updated_at: now,
-      })
-      .eq('id', id);
-    if (updateErr) throw databaseFailed('the write of deletion_requests', updateErr);
-
-    await this.writeAuditLog(actorUserId, 'deletion.approve', targetType, targetId, {
-      requestId: id,
-      reason: req['reason'],
-    });
   }
 
   private async approveClubReview(id: string, actorUserId: string): Promise<void> {
@@ -703,7 +744,8 @@ export class ReviewQueueService {
     }
 
     const now = new Date().toISOString();
-    const { error: updateErr } = await this.supabase.service
+    // Only while still pending: an organiser's cancel, or another reviewer, may come first.
+    const { data: rejected, error: updateErr } = await this.supabase.service
       .from(table)
       .update({
         status: 'rejected',
@@ -713,8 +755,15 @@ export class ReviewQueueService {
         ...(table === 'deletion_requests' ? { reviewed_at: now } : {}),
         updated_at: now,
       })
-      .eq('id', id);
+      .eq('id', id)
+      .eq('status', 'pending')
+      .select('id');
     if (updateErr) throw databaseFailed(`the write of ${table}`, updateErr);
+    if ((rejected ?? []).length === 0) {
+      throw new ConflictException(
+        'This request was decided meanwhile: it can no longer be rejected.',
+      );
+    }
 
     await this.writeAuditLog(actorUserId, auditAction, auditEntityType, id, {
       rejectionReason,

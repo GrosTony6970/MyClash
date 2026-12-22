@@ -11,7 +11,7 @@
  *   5. reject persists rejection_reason and writes audit log.
  */
 
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { ReviewQueueService } from './review-queue.service';
 
@@ -150,6 +150,26 @@ function makeMockUserDirectory() {
     resolveUsers: vi.fn().mockResolvedValue(new Map()),
   };
 }
+
+/**
+ * One write to a request table: every filter chains and is recorded, and `.select()` or awaiting
+ * the chain answers `result`. A claim answers the rows it changed: none when the request was
+ * decided meanwhile.
+ */
+function requestWrite(result: { data: unknown; error: unknown }) {
+  const filters: unknown[][] = [];
+  const chain = {
+    filters,
+    eq: vi.fn((...args: unknown[]) => (filters.push(['eq', ...args]), chain)),
+    is: vi.fn((...args: unknown[]) => (filters.push(['is', ...args]), chain)),
+    select: vi.fn(async () => result),
+    then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+      Promise.resolve(result).then(resolve, reject),
+  };
+  return chain;
+}
+
+const CLAIMED = { data: [{ id: 'req-1' }], error: null };
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
@@ -431,7 +451,7 @@ describe('ReviewQueueService', () => {
     });
 
     const eventsDeleteEq = vi.fn().mockResolvedValue({ data: null, error: null });
-    const requestsUpdateEq = vi.fn().mockResolvedValue({ data: null, error: null });
+    const writes: Array<{ row: Record<string, unknown>; filters: unknown[][] }> = [];
 
     const fromMock = vi.fn((table: string) => {
       if (table === 'deletion_requests') {
@@ -439,7 +459,11 @@ describe('ReviewQueueService', () => {
           select: vi.fn().mockReturnThis(),
           eq: vi.fn().mockReturnThis(),
           maybeSingle: vi.fn().mockResolvedValue({ data: deletionRow, error: null }),
-          update: vi.fn().mockReturnValue({ eq: requestsUpdateEq }),
+          update: vi.fn((row: Record<string, unknown>) => {
+            const write = requestWrite(CLAIMED);
+            writes.push({ row, filters: write.filters });
+            return write;
+          }),
         };
       }
       if (table === 'events') {
@@ -472,8 +496,14 @@ describe('ReviewQueueService', () => {
     // Event was deleted
     expect(eventsDeleteEq).toHaveBeenCalledWith('id', 'event-99');
 
-    // Deletion request was flipped to approved
-    expect(requestsUpdateEq).toHaveBeenCalledWith('id', 'req-1');
+    // The request was claimed as approved while still pending, then stamped as executed.
+    expect(writes[0]!.row).toMatchObject({ status: 'approved', reviewed_by_user_id: 'actor-user' });
+    expect(writes[0]!.filters).toEqual([
+      ['eq', 'id', 'req-1'],
+      ['eq', 'status', 'pending'],
+    ]);
+    expect(writes[1]!.row).toEqual({ approved_executed_at: expect.any(String) });
+    expect(writes[1]!.filters).toEqual([['eq', 'id', 'req-1']]);
   });
 
   // ── 4b. the deleted target's League points leave the League tables (ruling 94) ──
@@ -507,8 +537,30 @@ describe('ReviewQueueService', () => {
       return { from: () => bucket };
     };
 
-    /** Every step in the order it ran: the League read, the delete, the re-rank, the flip. */
-    function build(targetType: 'event' | 'tournament', leagues = makeMockLeaguesService()) {
+    /** The request table: its read answers `row`; each write is a step, a claim answers `claim`. */
+    const requestTable = (
+      row: Record<string, unknown>,
+      steps: string[],
+      claim: { data: unknown; error: unknown },
+    ) => ({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: row, error: null }),
+      update: vi.fn((written: Record<string, unknown>) => {
+        steps.push(written['status'] ? `claim ${String(written['status'])}` : 'executed');
+        return requestWrite(written['status'] === 'approved' ? claim : CLAIMED);
+      }),
+    });
+
+    /**
+     * Every step in the order it ran: the League read, the claim, the delete, the re-rank, the
+     * stamp. `claim` is what the conditional write answers; `deleteFails` makes the delete fail.
+     */
+    function build(
+      targetType: 'event' | 'tournament',
+      leagues = makeMockLeaguesService(),
+      { claim = CLAIMED, deleteFails = false } = {},
+    ) {
       const steps: string[] = [];
       leagues.leaguesHoldingResultsOf.mockImplementation(async (target: string, id: string) => {
         steps.push(`read ${target} ${id}`);
@@ -519,19 +571,7 @@ describe('ReviewQueueService', () => {
       });
       const row = makeDeletionRow({ target_type: targetType, target_id: 'target-9' });
       const fromMock = vi.fn((table: string) => {
-        if (table === 'deletion_requests') {
-          return {
-            select: vi.fn().mockReturnThis(),
-            eq: vi.fn().mockReturnThis(),
-            maybeSingle: vi.fn().mockResolvedValue({ data: row, error: null }),
-            update: vi.fn().mockReturnValue({
-              eq: vi.fn(async () => {
-                steps.push('approved');
-                return { data: null, error: null };
-              }),
-            }),
-          };
-        }
+        if (table === 'deletion_requests') return requestTable(row, steps, claim);
         const workshopTable = workshopTables(steps)[table];
         if (workshopTable) return workshopTable;
         if (table === 'events' || table === 'tournaments') {
@@ -539,7 +579,7 @@ describe('ReviewQueueService', () => {
             delete: vi.fn().mockReturnValue({
               eq: vi.fn(async (_col: string, id: string) => {
                 steps.push(`delete ${table} ${id}`);
-                return { data: null, error: null };
+                return { data: null, error: deleteFails ? { message: 'refused' } : null };
               }),
             }),
           };
@@ -564,12 +604,14 @@ describe('ReviewQueueService', () => {
       await approve();
       expect(steps).toEqual([
         'read event target-9',
+        // Claimed before anything is deleted: a cancel in between must delete nothing.
+        'claim approved',
         // Its Workshops' instructor photos go before the cascade takes their lines (3.6).
         'read workshops event_id target-9',
         'remove workshop_instructors/wi-1/photo-1.jpg',
         'delete events target-9',
         'rerank league-a,league-b after event target-9',
-        'approved',
+        'executed',
       ]);
     });
 
@@ -578,9 +620,10 @@ describe('ReviewQueueService', () => {
       await approve();
       expect(steps).toEqual([
         'read tournament target-9',
+        'claim approved',
         'delete tournaments target-9',
         'rerank league-a,league-b after tournament target-9',
-        'approved',
+        'executed',
       ]);
     });
 
@@ -590,6 +633,24 @@ describe('ReviewQueueService', () => {
       await expect(approve()).rejects.toThrow('read failed');
       expect(steps).toEqual([]);
     });
+
+    it('an approval that a cancel overtook deletes nothing, 409', async () => {
+      // Read as pending; by the claim it is cancelled, so the conditional write changes no row.
+      const { approve, steps } = build('event', undefined, { claim: { data: [], error: null } });
+      await expect(approve()).rejects.toThrow(ConflictException);
+      expect(steps).toEqual(['read event target-9', 'claim approved']);
+    });
+
+    it('a delete that fails puts the claim back to pending', async () => {
+      const { approve, steps } = build('tournament', undefined, { deleteFails: true });
+      await expect(approve()).rejects.toThrow();
+      expect(steps).toEqual([
+        'read tournament target-9',
+        'claim approved',
+        'delete tournaments target-9',
+        'claim pending',
+      ]);
+    });
   });
 
   // ── 5. reject persists rejection_reason and writes audit log ─────────────────
@@ -597,7 +658,7 @@ describe('ReviewQueueService', () => {
   it('reject persists rejection_reason and writes audit log', async () => {
     const pendingRow = { status: 'pending' };
 
-    const updateEq = vi.fn().mockResolvedValue({ data: null, error: null });
+    const rejectWrite = requestWrite(CLAIMED);
     let capturedUpdate: Record<string, unknown> | null = null;
     let capturedAudit: Record<string, unknown> | null = null;
 
@@ -609,7 +670,7 @@ describe('ReviewQueueService', () => {
           maybeSingle: vi.fn().mockResolvedValue({ data: pendingRow, error: null }),
           update: vi.fn((payload: Record<string, unknown>) => {
             capturedUpdate = payload;
-            return { eq: updateEq };
+            return rejectWrite;
           }),
         };
       }
@@ -644,12 +705,43 @@ describe('ReviewQueueService', () => {
       reviewed_by_user_id: 'actor-user',
     });
 
+    // Only while still pending: the write itself holds the condition.
+    expect(rejectWrite.filters).toEqual([
+      ['eq', 'id', 'req-1'],
+      ['eq', 'status', 'pending'],
+    ]);
+
     // Audit log was written
     expect(capturedAudit).toMatchObject({
       action: 'deletion.reject',
       actor_user_id: 'actor-user',
       entity_id: 'req-1',
     });
+  });
+
+  it('a reject that a cancel or another reviewer overtook is refused, 409', async () => {
+    const fromMock = vi.fn((table: string) =>
+      table === 'deletion_requests'
+        ? {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
+            maybeSingle: vi.fn().mockResolvedValue({ data: { status: 'pending' }, error: null }),
+            update: vi.fn(() => requestWrite({ data: [], error: null })),
+          }
+        : { insert: vi.fn().mockResolvedValue({ data: null, error: null }) },
+    );
+    service = new ReviewQueueService(
+      { service: { from: fromMock } } as never,
+      makeMockEventsService() as never,
+      makeMockExchangeEditService() as never,
+      makeMockLeaguesService() as never,
+      makeMockMembershipRequestsService() as never,
+      makeMockUserDirectory() as never,
+    );
+
+    await expect(service.reject('deletion', 'req-1', 'actor-user', 'Not needed.')).rejects.toThrow(
+      ConflictException,
+    );
   });
 
   // ── countPending — drives the sidebar badge + bell pill ────────────────────

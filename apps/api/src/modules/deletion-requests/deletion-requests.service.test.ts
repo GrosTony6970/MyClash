@@ -285,7 +285,7 @@ describe('DeletionRequestsService — cancel', () => {
     const fetchChain = makeChain({ data: BASE_REQUEST_ROW, error: null });
     fetchChain.maybeSingle.mockResolvedValue({ data: BASE_REQUEST_ROW, error: null });
 
-    const updateChain = makeResolvedChain({ data: null, error: null });
+    const updateChain = makeResolvedChain({ data: [{ id: 'req-uuid-1' }], error: null });
 
     fromMock
       .mockReturnValueOnce(fetchChain) // fetch request
@@ -301,6 +301,19 @@ describe('DeletionRequestsService — cancel', () => {
 
     const updateCall = (updateChain as unknown as { update: ReturnType<typeof vi.fn> }).update;
     expect(updateCall).toHaveBeenCalledWith(expect.objectContaining({ status: 'cancelled' }));
+    // The write itself holds the condition, so an approval between the read and here wins.
+    expect(updateChain.eq).toHaveBeenCalledWith('status', 'pending');
+    expect(updateChain.select).toHaveBeenCalledWith('id');
+  });
+
+  it('a cancel that an approval overtook is refused, 409, and says so', async () => {
+    const fetchChain = makeChain({ data: BASE_REQUEST_ROW, error: null });
+    fetchChain.maybeSingle.mockResolvedValue({ data: BASE_REQUEST_ROW, error: null });
+    // Read as pending; by the write it is approved, so the conditional write changes no row.
+    const updateChain = makeResolvedChain({ data: [], error: null });
+    fromMock.mockReturnValueOnce(fetchChain).mockReturnValueOnce(updateChain);
+
+    await expect(service.cancel('req-uuid-1', 'user-uuid-1')).rejects.toThrow(ConflictException);
   });
 
   it('throws BadRequestException when request is already approved', async () => {

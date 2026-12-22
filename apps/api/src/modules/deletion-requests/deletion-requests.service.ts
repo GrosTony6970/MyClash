@@ -183,13 +183,20 @@ export class DeletionRequestsService {
     // 3. Authorize: actor must be org admin
     await this.organizations.assertOrgRole(req['organization_id'] as string, actorUserId, 'admin');
 
-    // 4. Update
-    const { error: updateErr } = await this.supabase.service
+    // 4. Update, only while still pending: a reviewer may approve it between the read and here.
+    const { data: cancelled, error: updateErr } = await this.supabase.service
       .from('deletion_requests')
       .update({ status: 'cancelled', updated_at: new Date().toISOString() })
-      .eq('id', requestId);
+      .eq('id', requestId)
+      .eq('status', 'pending')
+      .select('id');
 
     if (updateErr) throw databaseFailed('the write of deletion_requests', updateErr);
+    if ((cancelled ?? []).length === 0) {
+      throw new ConflictException(
+        'This request was decided meanwhile: it can no longer be cancelled.',
+      );
+    }
   }
 
   // ── listForOrganization ───────────────────────────────────────────────────────
