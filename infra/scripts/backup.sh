@@ -143,7 +143,9 @@ elif [[ "$MC_DB_STATE" == running ]]; then
       BACKUP_OK=0
     fi
   else
-    log_err "pg_dump failed"
+    # gzip closed the half file properly, so it passes `gzip -t`, the only check before a restore.
+    log_err "pg_dump failed — discarding what it wrote"
+    rm -f "$PG_FILE"
     BACKUP_OK=0
   fi
 else
@@ -173,7 +175,8 @@ if docker volume inspect "$STORAGE_VOLUME" &>/dev/null; then
       BACKUP_OK=0
     fi
   else
-    log_err "Storage archive failed"
+    log_err "Storage archive failed — discarding what it wrote"
+    rm -f "$STORAGE_FILE"
     BACKUP_OK=0
   fi
 else
