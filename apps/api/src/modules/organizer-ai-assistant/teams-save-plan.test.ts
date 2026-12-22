@@ -172,6 +172,13 @@ const REFUSED: [string, World, TeamAsk[], RegExp][] = [
     /^Tom Berger is on Paris B: take them off it in the same draft, with `remove` on that team\.$/,
   ],
   [
+    // Lyon A is in the list, and Paul stays on it: nobody took him off.
+    'a person who stays on another team of the list',
+    {},
+    [lyon({ captain: P.anna }), paris({ seats: [seat(3, P.paul)] })],
+    /^Paul Petit is on Lyon A: take them off it in the same draft, with `remove` on that team\.$/,
+  ],
+  [
     'a person on a team that is out',
     { paris: { seats: ['lea', 'tom'], over: { out_status: 'withdrawn' } } },
     [nice({ people: [P.tom] })],
