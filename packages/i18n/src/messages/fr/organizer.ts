@@ -2087,8 +2087,7 @@ export const organizer = {
     draftNotFound: "Ce brouillon n'appartient pas à cet événement.",
     draftClosed:
       'Ce brouillon est déjà appliqué, appliqué en partie ou rejeté, peut-être dans un autre onglet. Il ne peut plus changer.',
-    closedByMyClash:
-      'MyClash a fermé ce brouillon et en a retiré des données personnelles. Demandez-en un nouveau.',
+    closedByMyClash: 'MyClash a fermé ce brouillon. Demandez-en un nouveau.',
     scheduleCollision:
       "Un combat de ce brouillon chevauche un autre combat sur sa piste. Rien n'a été déplacé.",
     eventChanged:

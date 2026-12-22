@@ -2548,7 +2548,7 @@ export const admin = {
       pending: 'Pas terminé : le coût est une estimation.',
       failed: "L'appel a échoué.",
     },
-    draftClosedByMyClash: 'MyClash a fermé ce brouillon et en a retiré des données personnelles.',
+    draftClosedByMyClash: 'MyClash a fermé ce brouillon.',
     resolve: 'Marquer comme traité',
     resolveError: 'Impossible de marquer cette entrée comme traitée.',
     panel: {

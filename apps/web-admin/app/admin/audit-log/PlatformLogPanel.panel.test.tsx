@@ -147,11 +147,7 @@ describe('the Platform tab', () => {
       'Not finished: the cost is an estimate.',
     ],
     ['a paid AI call that failed', { ...USAGE, usageStatus: 'failed' }, 'The call failed.'],
-    [
-      'a people draft MyClash closed',
-      CLOSED_DRAFT,
-      'MyClash closed this draft and removed personal data from it.',
-    ],
+    ['a people draft MyClash closed', CLOSED_DRAFT, 'MyClash closed this draft.'],
   ])('%s says so in its row and in the panel', async (_, entry, words) => {
     feedItems = [entry, USAGE];
     act(() => root.unmount());
