@@ -144,6 +144,8 @@ async function signIn(page: Page): Promise<void> {
       },
     }),
   );
+  // The shell's unread count reads a list; the catch-all `{}` is none (as `me-stub.ts` stubs it).
+  await page.route('**/api/v1/notifications/broadcasts', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/v1/me/events', (route) =>
     route.fulfill({
       json: [
