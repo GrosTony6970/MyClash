@@ -10,7 +10,7 @@
 #      checkout (lib/pull-reexec.sh, ruling 400): every later step is the new code
 #   3. Validate environment (.env, config files, JSON syntax)
 #      (the pad's offline cache follows the commit by itself: see the note below)
-#   4. Generate VAPID keys if missing (web push)
+#   4. Say what step 3 did to the VAPID keys (web push): made, repaired or kept
 #   5. Pre-deploy DB backup (pg_dump → backups/pre-deploy/)
 #   6. Record the system version manifest
 #   7. docker compose build
@@ -508,19 +508,14 @@ mc_require_cert_mode
 # ── VAPID / Web Push keys ─────────────────────────────────────────
 hdr "Web Push (VAPID) keys"
 
-require_cmd node
-
-VAPID_RESULT=$(node scripts/ensure-vapid-env.mjs .env "$LETSENCRYPT_EMAIL")
-set -a
-# shellcheck source=/dev/null
-source ./.env
-set +a
-
-if [[ "$VAPID_RESULT" == *'"generated":true'* ]]; then
-  ok "VAPID keys generated and saved to .env"
-else
-  ok "VAPID keys already configured"
-fi
+# ensure-prod-env made or repaired the pair above (scripts/ensure-vapid-env.mjs); this says what it did.
+VAPID_OUTCOME=$(ENV_RESULT="$ENV_RESULT" node -e "const v=JSON.parse(process.env.ENV_RESULT).vapid||{}; console.log(v.replacedPublicKey?'replaced':v.generated?'generated':v.repaired?'repaired':'kept')")
+case "$VAPID_OUTCOME" in
+  replaced) warn "VAPID_PRIVATE_KEY was missing: a new key pair was saved to .env. Every device must allow notifications again." ;;
+  generated) ok "VAPID keys generated and saved to .env" ;;
+  repaired) warn "VAPID keys repaired in .env (a short private key padded, or the public key rebuilt): push notifications can be sent again." ;;
+  *) ok "VAPID keys already configured" ;;
+esac
 
 # The cache of the scoring pad's service worker follows the deploy by itself: the
 # page registers <mount>/sw.js?v=<GIT_COMMIT served> (apps/web-staff worker-registration.ts).

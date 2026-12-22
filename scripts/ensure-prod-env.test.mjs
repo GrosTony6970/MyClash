@@ -171,6 +171,8 @@ test('creates .env from sample and replaces generated secrets/default URLs', asy
   assert.notEqual(values.get('PHOTO_TOKEN_SECRET'), values.get('PHOTO_DEVICE_JWT_SECRET'));
   assert.ok(values.get('VAPID_PUBLIC_KEY'));
   assert.ok(values.get('VAPID_PRIVATE_KEY'));
+  // The deploy reads the push keys' outcome from this result: it calls nothing else for them.
+  assert.deepEqual(result.vapid, { generated: true, replacedPublicKey: false, repaired: false });
 });
 
 test('generates matching Supabase anon and service-role JWTs', async () => {

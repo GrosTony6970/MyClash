@@ -77,8 +77,8 @@ them:
   drives `realtime-socket-probe.mjs`) and `check-api-boot.sh` (the API starts, and a broken start
   exits 1; `check-api-boot.mjs` reads its log). They are bash because they drive `docker compose`
   on the CI runner, and the Shellcheck job lints them.
-- **The VPS deploy** (`infra/scripts/deploy.sh`) calls `ensure-prod-env.mjs`,
-  `ensure-vapid-env.mjs`, `bootstrap-super-admin.mjs`, `create-demo-org.mjs` and
+- **The VPS deploy** (`infra/scripts/deploy.sh`) calls `ensure-prod-env.mjs` (which calls
+  `ensure-vapid-env.mjs`), `bootstrap-super-admin.mjs`, `create-demo-org.mjs` and
   `install-e2e-ai-key.mjs`; `generate-system-versions.mjs` is called through
   `infra/scripts/lib/system-versions.sh`.
 - **The E2E suite**: `run-e2e.mjs` is `pnpm test:e2e`, and `e2e-cleanup.mjs` is

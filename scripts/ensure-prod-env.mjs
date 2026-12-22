@@ -467,6 +467,11 @@ export async function ensureProdEnv(envPath = '.env', options = {}) {
   if (vapid.generated) {
     state.generated.push('VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY');
   }
+  state.vapid = {
+    generated: vapid.generated,
+    replacedPublicKey: vapid.replacedPublicKey,
+    repaired: vapid.repaired,
+  };
   if (isSampleOrMissing('VAPID_SUBJECT', state.values.get('VAPID_SUBJECT'))) {
     state.normalized.push('VAPID_SUBJECT');
   }
@@ -486,6 +491,7 @@ if (isCli) {
           generatedCredentials: result.generatedCredentials ?? [],
           prompted: [...new Set(result.prompted)],
           normalized: [...new Set(result.normalized)],
+          vapid: result.vapid,
         }),
       );
     })
