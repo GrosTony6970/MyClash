@@ -66,6 +66,8 @@ export interface ListSave {
   personIds: readonly string[];
   /** The stored teams of the list, by id: the name each has now. */
   teams: ReadonlyMap<string, string>;
+  /** Those of them whose roster the list saves: no other one is left out of the look for a clash. */
+  rosterIds: readonly string[];
 }
 
 const CHECK_VIOLATION = '23514';
@@ -103,7 +105,7 @@ export async function teamsSaveRefusal(
     return listRefusal('teams_full', { inCount, added, cap } as Params);
   }
   if (isNameTaken(error)) return coded(teamNameTaken());
-  const rosters = { ...save, teamId: null, listed: [...save.teams.keys()] };
+  const rosters = { ...save, teamId: null, listed: save.rosterIds };
   if (startsWith('team_member_elsewhere')) {
     const details = JSON.stringify({ ...detail, teamName: team ?? detail['teamName'] });
     return coded(await teamMembersRefusal(rosters, { ...error, details }));

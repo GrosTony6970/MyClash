@@ -64,7 +64,8 @@ export class TeamRostersService {
       const stored = checked.teams.flatMap(({ teamId, called }) =>
         teamId === null ? [] : [[teamId, called] as const],
       );
-      const save = { db, tournamentId, personIds, teams: new Map(stored) };
+      const rosterIds = teams.flatMap(({ teamId, roster }) => (teamId && roster ? [teamId] : []));
+      const save = { db, tournamentId, personIds, teams: new Map(stored), rosterIds };
       throw await teamsSaveRefusal(save, written.error);
     }
     const ids = written.data as string[];

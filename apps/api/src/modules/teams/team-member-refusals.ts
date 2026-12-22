@@ -72,7 +72,10 @@ export interface MembersSave {
   tournamentId: string;
   teamId: string | null;
   personIds: readonly string[];
-  /** The stored teams of a list saved at once (`save_teams`, 0346): none of them is "another team". */
+  /**
+   * The stored teams whose roster a list saves at once (`save_teams`, 0346): none of them is "another
+   * team". One the list only renames is.
+   */
   listed?: readonly string[];
 }
 

@@ -4,6 +4,7 @@
  * name (`team-rosters.save.test.ts`).
  */
 import { describe, expect, it } from 'vitest';
+import { filtersFor } from '../../common/testing/supabase-chain';
 import {
   BROKEN,
   changed,
@@ -122,6 +123,34 @@ describe('refused by the database', () => {
     const refusal = await refusalOf(world.rosters.save(T, list, USER));
     expect(refusal).toMatchObject({ code: 'team_member_elsewhere' });
     expect(refusal!['params']).toEqual({ personName: 'david Test', teamName: 'Paris' });
+  });
+
+  // The function's own check passed, and the unique index met the row: one read finds whose it is.
+  it('the same, caught by the index: that team is named too', async () => {
+    const error = { code: '23505', message: '"team_slots_one_team_per_person"' } as never;
+    const seated = [
+      {
+        id: 'slot-david',
+        tournament_id: T,
+        team_id: PARIS,
+        person_id: P.david,
+        retired_at: null,
+        teams: { name: 'Paris' },
+      },
+    ];
+    const world = setup({ ...WORLD, seated, rpc: { save_teams: () => ({ data: null, error }) } });
+    const list = [
+      { teamId: PARIS, name: 'Paris Lions' },
+      changed(WORLD, LYON, people(['anna', 'david'])),
+    ];
+    const refusal = await refusalOf(world.rosters.save(T, list, USER));
+    expect(refusal).toMatchObject({
+      code: 'team_member_elsewhere',
+      params: { personName: 'david Test', teamName: 'Paris' },
+    });
+    expect(filtersFor(world.db.from, 'team_slots', 'not')).toEqual([
+      ['team_id', 'in', `(${LYON})`],
+    ]);
   });
 
   const refusing = (message: string, detail: Record<string, unknown>) => {
