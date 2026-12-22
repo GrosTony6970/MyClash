@@ -6499,6 +6499,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/fighters/me/hema-ratings/medal-proposals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List the medals the claimed user's HEMA Ratings page shows */
+    get: operations['FightersController_myMedalProposals'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/fighters/merge/audit-log': {
     parameters: {
       query?: never;
@@ -24096,6 +24113,23 @@ export interface operations {
     };
   };
   FightersController_myRefereeStats: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  FightersController_myMedalProposals: {
     parameters: {
       query?: never;
       header?: never;

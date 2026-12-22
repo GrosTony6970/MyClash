@@ -22,6 +22,7 @@ import { InjectQueue, Processor } from '@nestjs/bullmq';
 import { Job, Queue } from 'bullmq';
 import { utcCron } from './cron-zone';
 import { SentryReportingWorkerHost } from './sentry-reporting-worker-host';
+import { logReason } from '../common/log-reason';
 import { AdminFeatureFlagsService } from '../modules/admin/admin-feature-flags.service';
 import { SupabaseService } from '../modules/supabase/supabase.service';
 import { linkedHemaRatingsIds } from './hema-ratings-linked-ids';
@@ -255,18 +256,23 @@ export class HemaRatingsSyncWorker extends SentryReportingWorkerHost implements 
     const ids = await linkedHemaRatingsIds(this.supabase);
 
     const profiles = new Map<string, HemaRatingsProfile>();
+    const failures = new Map<string, number>();
     for (const id of ids) {
       try {
         // Shared HTTP fetch + parse helper; same path the admin "refresh
         // single fighter" endpoint uses.
         profiles.set(id, await fetchHemaRatingsProfile(id));
       } catch (error) {
-        this.logger.warn(
-          `Failed to enrich HEMA Ratings profile ${id}: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
-        );
+        const reason = logReason(error);
+        failures.set(reason, (failures.get(reason) ?? 0) + 1);
       }
+    }
+    // One line, with no number: a fighter's number in a log is personal data.
+    if (failures.size > 0) {
+      const reasons = [...failures].map(([reason, count]) => `${reason} (${count})`).join(', ');
+      this.logger.warn(
+        `${ids.length - profiles.size} of ${ids.length} linked HEMA Ratings profiles not read: ${reasons}`,
+      );
     }
     return profiles;
   }

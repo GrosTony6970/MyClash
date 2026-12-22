@@ -424,7 +424,7 @@ describe('HemaRatingsService', () => {
     `;
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({ ok: true, status: 200, text: () => Promise.resolve(html) }),
+      vi.fn(async () => new Response(html)),
     );
     const chain = makeReadWriteSnapshotChain({
       data: { id: 'snap-1', fighters: [{ id: 6282, name: 'Old' }] },

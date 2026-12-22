@@ -18,7 +18,8 @@ export interface ResultEntry {
 /** A section's title says how many bouts it holds; `parsed` is how many were read. */
 export interface SectionCount {
   title: string;
-  announced: number;
+  /** Null when the title gives no number we can read: a bout may then be missing unseen. */
+  announced: number | null;
   parsed: number;
 }
 
@@ -44,6 +45,12 @@ const OUTCOMES = new Map<string, 'WIN' | 'LOSS' | 'DRAW'>([
   ['DRAW', 'DRAW'],
   ['DOUBLE LOSS', 'DRAW'],
 ]);
+
+/**
+ * The two titles of a fighter's page. The lengths are bounded, so a broken page is still read at
+ * once. The site's menu has a "Ratings" too, which is no heading.
+ */
+const PAGE_TITLE = /<h[1-6][^<>]{0,200}>\s{0,50}(ratings|match\s{1,9}results)\s{0,50}<\/h[1-6]>/gi;
 
 /** Far above any title or cell. A longer one is a broken page, and is not read. */
 const MAX_TEXT_HTML = 2000;
@@ -149,6 +156,17 @@ function addBouts(
 }
 
 /**
+ * What the page says of its fighter's results, before any is read. `none` is a fighter's page that
+ * lists none. `listed` also covers the bouts found under a title we do not know: they are there.
+ */
+export function resultsOnPage(html: string): 'listed' | 'none' | 'not a fighter page' {
+  const titles = [...html.matchAll(PAGE_TITLE)].map(([, title = '']) => title.toLowerCase());
+  if (titles.length === 0) return 'not a fighter page';
+  const listed = titles.some((title) => title !== 'ratings') || html.search(HEADING) >= 0;
+  return listed ? 'listed' : 'none';
+}
+
+/**
  * The bouts of a fighter's page, one entry for each event and Division. `counts` holds one line for
  * each section: when `announced` and `parsed` differ, the page has a shape this reader does not know.
  */
@@ -165,8 +183,8 @@ export function parseHemaRatingsResults(html: string): {
     const title = titleOf(part);
     const eventId = heading[1];
     if (!eventId) {
-      const [, name = title, announced = '0'] = SECTION_TITLE.exec(title) ?? [];
-      counts.push({ title: name, announced: Number(announced), parsed: 0 });
+      const [, name = title, announced] = SECTION_TITLE.exec(title) ?? [];
+      counts.push({ title: name, announced: announced ? Number(announced) : null, parsed: 0 });
     }
     const parsed = addBouts(entries, readBouts(part), (bout) =>
       eventId ? eventOfTitle(eventId, title) : eventOfCell(bout.event),

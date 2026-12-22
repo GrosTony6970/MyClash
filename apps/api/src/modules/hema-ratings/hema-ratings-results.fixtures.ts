@@ -141,8 +141,12 @@ ${other('Troph&#233;e Invent&#233; (June 2018)', 'Final', 'LOSS')}
 </table>
 </div></div>`;
 
+/** With no part, the page of a fighter with no bout. */
 const page = (...parts: string[]) =>
-  `<!DOCTYPE html><html><body><h2>Invented Fencer</h2>${parts.join('\n')}<footer><table><tr><td>x</td></tr></table></footer></body></html>`;
+  `<!DOCTYPE html><html><body><h2>Invented Fencer</h2>
+<h3>Ratings</h3>
+${parts.length > 0 ? '<h3>Match results</h3>' : ''}
+${parts.join('\n')}<footer><table><tr><td>x</td></tr></table></footer></body></html>`;
 
 /** Two weapon sections (the first announces one bout more than it holds) and the non-rated one. */
 export const RESULTS_PAGE = page(HIGHLIGHTS, LONGSWORD_SECTION, SABRE_SECTION, NON_RATED_SECTION);
@@ -155,4 +159,4 @@ export const pageWithRows = (rows: string, head = HEAD) =>
     ]),
   );
 
-export { bout, HEAD, LONGSWORD };
+export { bout, event, HEAD, LONGSWORD, page, section };

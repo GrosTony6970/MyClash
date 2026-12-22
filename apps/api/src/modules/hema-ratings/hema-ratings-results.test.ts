@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { parseHemaRatingsResults } from './hema-ratings-results';
-import { bout, HEAD, LONGSWORD, pageWithRows, RESULTS_PAGE } from './hema-ratings-results.fixtures';
+import { parseHemaRatingsResults, resultsOnPage } from './hema-ratings-results';
+import {
+  bout,
+  HEAD,
+  LONGSWORD,
+  page,
+  pageWithRows,
+  RESULTS_PAGE,
+  section,
+} from './hema-ratings-results.fixtures';
 
 const TEST_OPEN = { eventId: '900001', eventName: 'Open de Test - 2e édition', year: 2025 };
 
@@ -72,6 +80,12 @@ describe('parseHemaRatingsResults', () => {
       { title: "Mixed & Men's Steel Longsword", announced: 7, parsed: 6 },
       { title: "Mixed & Men's Steel Sabre", announced: 2, parsed: 2 },
       { title: 'Non-rated results', announced: 3, parsed: 3 },
+    ]);
+  });
+
+  it('says when a section title announces no number', () => {
+    expect(parseHemaRatingsResults(page(section(0, 'Longsword: 3 bouts', []))).counts).toEqual([
+      { title: 'Longsword: 3 bouts', announced: null, parsed: 0 },
     ]);
   });
 
@@ -147,9 +161,30 @@ describe('parseHemaRatingsResults', () => {
     ['rows never closed', pageWithRows('<tr><td>'.repeat(250_000))],
     ['a stage of open brackets', pageWithRows(bout([LONGSWORD, '<'.repeat(200_000), 'WIN']))],
     ['titles never closed', 'id="heading_unrated"<span class="event-title">'.repeat(45_000)],
+    ['headings never closed', '<h3 '.repeat(40_000)],
+    ['a heading of spaces', `<h3>${' '.repeat(2_000_000)}`],
   ])('reads a long broken page at once: %s', (_what, html) => {
     const start = performance.now();
     parseHemaRatingsResults(html);
+    resultsOnPage(html);
     expect(performance.now() - start).toBeLessThan(2000);
+  });
+});
+
+describe('resultsOnPage', () => {
+  it.each([
+    ['a fighter with bouts', RESULTS_PAGE, 'listed'],
+    ['a fighter with no bout', page(), 'none'],
+    ['a results heading with nothing under it', '<h3>Match results</h3>', 'listed'],
+    ['a heading written another way', '<h2 class="x">\n Match  results </h2>', 'listed'],
+    [
+      'bouts under a heading with another name',
+      RESULTS_PAGE.replace('<h3>Match results</h3>', '<h3>Bouts</h3>'),
+      'listed',
+    ],
+    ['an empty body', '', 'not a fighter page'],
+    ['another site', '<h1>Down for maintenance</h1><a href="/">Ratings</a>', 'not a fighter page'],
+  ])('reads %s', (_what, html, answer) => {
+    expect(resultsOnPage(html)).toBe(answer);
   });
 });

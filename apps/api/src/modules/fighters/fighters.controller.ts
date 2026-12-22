@@ -31,6 +31,7 @@ import {
   ADMIN_READ_THROTTLE,
   CATALOG_READ_THROTTLE,
 } from '../../common/throttling/throttle-profiles';
+import { ThrottleHemaMedals } from '../../common/throttling/throttle-hema-medals';
 import { getIdentity } from '../../common/auth/identity';
 import { hasPlatformTier, isPlatformStaff } from '../../common/auth/platform-role';
 import { PlatformRoleGuard } from '../admin/guards/platform-role.guard';
@@ -38,6 +39,7 @@ import { PlatformRole } from '../admin/guards/platform-role.decorator';
 import { SupabaseService } from '../supabase/supabase.service';
 import { NO_UPLOAD, readUpload, type UploadLimit } from '../../common/read-upload';
 import { FIGHTER_PHOTO_UPLOAD, FightersService, type FighterPhotoUpload } from './fighters.service';
+import { MedalProposalsService } from './medal-proposals.service';
 import { FighterMergeService } from './merge.service';
 import {
   CreateFighterDto,
@@ -82,6 +84,7 @@ export class FightersController {
     private readonly fighters: FightersService,
     private readonly fighterMerge: FighterMergeService,
     private readonly supabase: SupabaseService,
+    private readonly medalProposals: MedalProposalsService,
   ) {}
 
   /**
@@ -184,6 +187,21 @@ export class FightersController {
   async myRefereeStats(@Req() req: FastifyRequest) {
     const userId = await getClaimedUserId(req, this.supabase);
     return this.fighters.getMyRefereeStats(userId);
+  }
+
+  /**
+   * GET /api/v1/fighters/me/hema-ratings/medal-proposals
+   *
+   * Reads the page of the number on the caller's own profile, never one the request names, and
+   * writes nothing.
+   */
+  @Get('me/hema-ratings/medal-proposals')
+  @ThrottleHemaMedals()
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "List the medals the claimed user's HEMA Ratings page shows" })
+  async myMedalProposals(@Req() req: FastifyRequest) {
+    const userId = await getClaimedUserId(req, this.supabase);
+    return this.medalProposals.forUser(userId);
   }
 
   @Get('merge/audit-log')

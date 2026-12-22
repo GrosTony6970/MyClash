@@ -9,6 +9,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { databaseFailed, isFailedRead } from '../../common/database-failed';
 import { isFlagEnabledDirect } from '../../common/feature-flag-direct';
+import { OwnWordsError } from '../../common/log-reason';
 import { applyReachable } from '../fighters/directory-predicate';
 import { SupabaseService } from '../supabase/supabase.service';
 import { cleanHtmlText, decodeHtml } from './hema-ratings-html';
@@ -28,7 +29,30 @@ const HEMA_RATINGS_USER_AGENT =
   'MyClash/1.0 (HEMA event management platform; contact: admin@myclash.fr)';
 const HEMA_RATINGS_INDEX_URL = 'https://hemaratings.com/fighters/';
 
-/** The one download of a fighter's page: the ratings and the bouts are both read from it. */
+/** Far above the largest page seen (1.9 MB): a longer answer is no fighter's page. */
+const MAX_PAGE_MB = 10;
+
+/** The text of an answer, given up at the first piece above the limit. */
+async function readPage(response: Response): Promise<string> {
+  const pieces: Uint8Array[] = [];
+  let size = 0;
+  for await (const piece of response.body ?? []) {
+    size += piece.byteLength;
+    if (size > MAX_PAGE_MB * 1024 * 1024) {
+      throw new OwnWordsError(`hemaratings.com sent a page above ${MAX_PAGE_MB} MB`);
+    }
+    pieces.push(piece);
+  }
+  return new TextDecoder().decode(Buffer.concat(pieces));
+}
+
+/** HEMA Ratings has no page for the number: it answers 404 to one it does not know. */
+export class HemaRatingsNoPageError extends OwnWordsError {}
+
+/**
+ * The one download of a fighter's page: the ratings and the bouts are both read from it. Its errors
+ * never hold the address: the fighter's number is in it, and a log line may print them.
+ */
 export async function fetchHemaRatingsDetailHtml(id: string): Promise<string> {
   const url = `https://hemaratings.com/fighters/details/${id}/`;
   const response = await fetch(url, {
@@ -36,9 +60,10 @@ export async function fetchHemaRatingsDetailHtml(id: string): Promise<string> {
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
-    throw new Error(`hemaratings.com returned HTTP ${response.status} for ${url}`);
+    const Refusal = response.status === 404 ? HemaRatingsNoPageError : OwnWordsError;
+    throw new Refusal(`hemaratings.com returned HTTP ${response.status}`);
   }
-  return response.text();
+  return readPage(response);
 }
 
 /**
@@ -421,9 +446,8 @@ export class HemaRatingsService {
     // Defend against HTML residue in stored snapshot rows. The sync
     // worker's parseHtml strips tags before decoding entities, so any
     // escaped anchors in the upstream listing arrive here as live
-    // <a> tags or stray entity refs. cleanHtmlText (same file) strips
-    // tags then decodes entities — the right order for read-side
-    // sanitization regardless of how messy the stored value is.
+    // <a> tags or stray entity refs. cleanHtmlText (hema-ratings-html.ts)
+    // decodes entities first, then strips tags, so an escaped tag goes too.
     const base: HemaRatingsSearchResult = {
       id,
       name: cleanHtmlText(fighter.name ?? ''),

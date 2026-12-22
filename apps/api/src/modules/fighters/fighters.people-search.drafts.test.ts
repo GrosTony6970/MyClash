@@ -92,7 +92,7 @@ const rpc = vi.fn(async (_name: string, args: { p_limit: number }) => ({
 function search(query: Record<string, unknown> = { q: 'Martin' }) {
   const supabase = { service: { from: db.from, rpc } };
   const service = new FightersService(supabase as never, {} as never);
-  const controller = new FightersController(service, {} as never, supabase as never);
+  const controller = new FightersController(service, {} as never, supabase as never, {} as never);
   const req = { identity: { kind: 'claimed', userId: 'u-1', email: null } };
   return controller.list(query as never, req as never) as Promise<Array<{ id: string }>>;
 }

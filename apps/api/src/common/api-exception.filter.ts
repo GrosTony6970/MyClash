@@ -1,5 +1,6 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
 import { ADMIN_LOCKDOWN_CODE, READ_ONLY_MODE_CODE, SIGNUPS_DISABLED_CODE } from '@myclash/types';
+import { HEMA_RATINGS_OFF_CODE } from '@myclash/types/medal-proposals';
 import { AI_SWITCHED_OFF_CODE, AiSwitchedOffException } from './ai-switched-off.exception';
 import { OperationalUnavailableException } from './operational-exception';
 
@@ -15,6 +16,7 @@ const SWITCH_REFUSALS = new Set<string>([
   READ_ONLY_MODE_CODE,
   ADMIN_LOCKDOWN_CODE,
   SIGNUPS_DISABLED_CODE,
+  HEMA_RATINGS_OFF_CODE,
   AI_SWITCHED_OFF_CODE,
 ]);
 

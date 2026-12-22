@@ -70,6 +70,10 @@
       "types": "./dist/lineups.d.ts",
       "default": "./dist/lineups.js"
     },
+    "./medal-proposals": {
+      "types": "./dist/medal-proposals.d.ts",
+      "default": "./dist/medal-proposals.js"
+    },
     "./merge-clash": {
       "types": "./dist/merge-clash.d.ts",
       "default": "./dist/merge-clash.js"
