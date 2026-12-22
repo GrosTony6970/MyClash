@@ -44,6 +44,8 @@ interface World {
   teams?: Row[];
   snapshot?: TableSeed;
   draw?: (args: Row) => ChainResult;
+  /** The most rows the server answers to one read of the people and of the seats; none: no bound. */
+  maxRows?: number;
 }
 
 export function setup(world: World = {}) {
@@ -63,8 +65,11 @@ export function setup(world: World = {}) {
           },
         ],
       },
-      persons: { rows: world.people ?? [ANNA, BEN, YANN, HUGO] },
-      team_slots: { rows: world.slots ?? [] },
+      persons: { rows: world.people ?? [ANNA, BEN, YANN, HUGO], maxRows: world.maxRows },
+      team_slots: {
+        rows: (world.slots ?? []).map((slot, at) => ({ id: `slot-${at}`, ...slot })),
+        maxRows: world.maxRows,
+      },
       teams: { rows: teams },
       weapon_catalog: {
         rows: [

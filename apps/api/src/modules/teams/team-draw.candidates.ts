@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DrawCandidate, DrawCandidates } from '@myclash/types/team-view';
 import { databaseFailed } from '../../common/database-failed';
 import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
+import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { storedKind } from '../events/tournament-kind';
 import { catalogWeaponName } from '../fighters/weapon-catalog.util';
 import { personName } from '../referees/referee-match-assignments';
@@ -27,7 +28,8 @@ export interface DrawTournament {
 }
 
 type ClubName = { name: string };
-interface CandidateRow extends PersonRow {
+interface CandidateRow extends PersonRow, Record<string, unknown> {
+  id: string;
   given_name: string | null;
   family_name: string | null;
   clubs: ClubName | ClubName[] | null;
@@ -50,22 +52,33 @@ export async function drawTournamentOf(
   return row;
 }
 
-/** The Persons of the Event on no live Slot or Reserve of the Tournament (D16). */
+/**
+ * The Persons of the Event on no live Slot or Reserve of the Tournament (D16). Both reads are paged:
+ * PostgREST stops at 1000 rows and says nothing, so a Person past them would be missing from the list,
+ * or offered while they hold a seat.
+ */
 async function candidateRowsOf(
   db: SupabaseClient,
   eventId: string,
   tournamentId: string,
 ): Promise<CandidateRow[]> {
-  const persons = await db.from('persons').select(CANDIDATE_SELECT).eq('event_id', eventId);
-  if (persons.error) throw databaseFailed('the read of persons', persons.error);
-  const seated = await db
-    .from('team_slots')
-    .select('person_id')
-    .eq('tournament_id', tournamentId)
-    .is('retired_at', null);
-  if (seated.error) throw databaseFailed('the read of team_slots', seated.error);
-  const taken = new Set((seated.data ?? []).map((row) => (row as { person_id: string }).person_id));
-  return ((persons.data ?? []) as unknown as CandidateRow[]).filter((row) => !taken.has(row.id));
+  const persons = await readEveryRowOfListOrFault<CandidateRow>(
+    'the read of persons',
+    [eventId],
+    (piece) => db.from('persons').select(CANDIDATE_SELECT).in('event_id', piece),
+  );
+  const seated = await readEveryRowOfListOrFault<{ id: string; person_id: string }>(
+    'the read of team_slots',
+    [tournamentId],
+    (piece) =>
+      db
+        .from('team_slots')
+        .select('id, person_id')
+        .in('tournament_id', piece)
+        .is('retired_at', null),
+  );
+  const taken = new Set(seated.map((row) => row.person_id));
+  return persons.filter((row) => !taken.has(row.id));
 }
 
 const byText = (a: string | null, b: string | null) => (a ?? '').localeCompare(b ?? '');

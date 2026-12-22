@@ -52,9 +52,27 @@ describe('the draw candidates', () => {
   it('reads each Person with her club and both HEMA Ratings ids', async () => {
     const { db, drawing } = setup();
     await drawing.drawCandidates(T, undefined);
-    expect(selectsFor(db.from, 'persons')).toEqual([
-      'id, given_name, family_name, club_id, hema_ratings_id, global_persons(hema_ratings_id), clubs(name)',
-    ]);
+    const PERSON =
+      'id, given_name, family_name, club_id, hema_ratings_id, global_persons(hema_ratings_id), clubs(name)';
+    // A page of rows, then the empty page that ends the read.
+    expect(selectsFor(db.from, 'persons')).toEqual([PERSON, PERSON]);
+  });
+
+  // An Event of 1100 people: PostgREST answers 1000 and says nothing. Here it answers two.
+  it('lists every Person, and leaves out every one seated, past the rows of one answer', async () => {
+    const seat = (p: Row) => ({ tournament_id: T, person_id: p['id'], retired_at: null });
+    const { db, drawing } = setup({
+      people: [ANNA, BEN, YANN, HUGO, ...CROWD],
+      slots: CROWD.slice(0, 15).map(seat),
+      maxRows: 2,
+    });
+    const { people } = await drawing.drawCandidates(T, undefined);
+    expect(people.map((p) => p.personId).sort()).toEqual(
+      [ANNA, BEN, YANN, HUGO, ...CROWD.slice(15)].map((p) => p['id']).sort(),
+    );
+    expect(new Set(selectsFor(db.from, 'team_slots'))).toEqual(new Set(['id, person_id']));
+    expect(filtersFor(db.from, 'team_slots', 'in')[0]).toEqual(['tournament_id', [T]]);
+    expect(filtersFor(db.from, 'team_slots', 'is')[0]).toEqual(['retired_at', null]);
   });
 
   it('a snapshot that cannot be read: ratingsRead false, every rating null, name order', async () => {
