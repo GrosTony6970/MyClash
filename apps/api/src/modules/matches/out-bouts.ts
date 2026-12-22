@@ -124,10 +124,8 @@ export async function boutsUnfoughtBy(db: Client, side: OutSide): Promise<Row[]>
   );
 }
 
-/** The side's unfought bouts, but the ones put back by hand in this spell out. */
-async function boutsToTakeOut(db: Client, side: OutSide): Promise<Row[]> {
-  const bouts = await boutsUnfoughtBy(db, side);
-  if (bouts.length === 0) return [];
+/** The bouts the side's status forfeited that an organiser put back by hand in this spell out. */
+async function boutsPutBackByHand(db: Client, side: OutSide): Promise<Set<string>> {
   const putBack = rowsOf(
     'The bouts put back by hand',
     await db
@@ -140,8 +138,29 @@ async function boutsToTakeOut(db: Client, side: OutSide): Promise<Row[]> {
       // Never null while the side is out: a CHECK ties it to the status (0240, 0308).
       .gte('voided_at', side.outSince as string),
   );
-  const handled = new Set(putBack.map((row) => row['match_id'] as string));
+  return new Set(putBack.map((row) => row['match_id'] as string));
+}
+
+/** The side's unfought bouts, but the ones put back by hand in this spell out. */
+async function boutsToTakeOut(db: Client, side: OutSide): Promise<Row[]> {
+  const bouts = await boutsUnfoughtBy(db, side);
+  if (bouts.length === 0) return [];
+  const handled = await boutsPutBackByHand(db, side);
   return bouts.filter((bout) => !handled.has(bout['id'] as string));
+}
+
+/**
+ * The bouts `takeOutBouts` will forfeit for a side that is out, once `putBack` (bouts it fights, over
+ * now) are unfought again: the same two reads, asked before the write.
+ */
+export async function boutsForfeitedOnceBack(
+  db: Client,
+  side: OutSide,
+  putBack: readonly string[],
+): Promise<string[]> {
+  const unfought = (await boutsUnfoughtBy(db, side)).map((bout) => bout['id'] as string);
+  const handled = await boutsPutBackByHand(db, side);
+  return [...new Set([...unfought, ...putBack])].filter((id) => !handled.has(id));
 }
 
 /**
@@ -307,10 +326,31 @@ export async function bringBackRecords(
 }
 
 /**
- * One record voided, its bout put back. Three reasons to leave the bout alone, and the record voids
- * either way: a reserve has the side's place on it (ruling 1215), it is in play ('running' or
- * 'paused'), or it was fought again to a result of its own (the divergence check). A bout put back
- * has its clock reopened and its sheet read again (ruling 330). True when the bout was put back.
+ * Whether a record's bout goes back when the record is voided. Three reasons to leave the bout alone:
+ * a reserve has the side's place on it (ruling 1215), it is in play ('running' or 'paused', `live`), or
+ * it was fought again to a result of its own (the divergence check). Reads only.
+ */
+async function goesBack(db: Client, record: Row, live: ReadonlySet<string>): Promise<boolean> {
+  const matchId = record['match_id'] as string;
+  const diverged = await recordedResultDiverged(db, matchId, record);
+  return !isReplaced(record) && !live.has(matchId) && diverged !== true;
+}
+
+/** The bouts `bringBackRecords` will put back for these records: its own decision, with no write. */
+export async function boutsPutBackBy(db: Client, records: readonly Row[]): Promise<string[]> {
+  const matchIds = records.map((record) => record['match_id'] as string);
+  const live = await liveMatchIds(db, matchIds);
+  const putBack: string[] = [];
+  for (const [at, record] of records.entries()) {
+    if (await goesBack(db, record, live)) putBack.push(matchIds[at]!);
+  }
+  return putBack;
+}
+
+/**
+ * One record voided, and its bout put back when it goes back (`goesBack`); the record voids either way.
+ * A bout put back has its clock reopened and its sheet read again (ruling 330). True when the bout was
+ * put back.
  */
 async function putBackOutRecord(
   deps: BoutDeps,
@@ -320,9 +360,8 @@ async function putBackOutRecord(
   actor: ForfeitVoidActor,
 ): Promise<boolean> {
   const matchId = record['match_id'] as string;
-  const diverged = await recordedResultDiverged(deps.db, matchId, record);
   const previous = (record['previous_match_state'] as Row | null) ?? {};
-  const restored = !isReplaced(record) && !live.has(matchId) && diverged !== true;
+  const restored = await goesBack(deps.db, record, live);
   if (restored) await restoreMatchState(deps.db, matchId, previous, rulesets);
   await stampForfeitVoided(deps.db, record['id'] as string, actor, true);
   if (!restored) return false;

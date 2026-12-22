@@ -1,6 +1,6 @@
 import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import type { ForfeitRulesInForce } from '@myclash/types/forfeit-rules';
-import type { TeamOutAnswer } from '@myclash/types/team-out';
+import type { TeamOutAnswer, TeamOutStatus } from '@myclash/types/team-out';
 // Value imports ON PURPOSE: `import type` erases the DI metadata of a required parameter.
 import { ClockService } from '../matches/clock.service';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
@@ -27,6 +27,7 @@ import {
   type TeamOut,
   type TeamSpell,
 } from './team-out';
+import { backCheckOf, outCheckOf, type BackCheck, type OutCheck } from './team-out-check';
 import { teamOutSwitch, teamStatusChanged, teamWithdrawBoutRunning } from './team-refusals';
 
 /** How many times the bouts follow a status that moves while they do, before a 5xx. */
@@ -68,6 +69,44 @@ export class TeamStatusService {
     private readonly frozenResults: FrozenResultsGuard,
   ) {}
 
+  /** Every refusal of a press (Call 84 steps 1 to 6), before its first write: `setOut` and the checks. */
+  private async ready(
+    tournamentId: string,
+    teamId: string,
+    dto: SetTeamOutDto,
+    userId: string,
+  ): Promise<{ team: TeamOut; rules: ForfeitRulesInForce }> {
+    const team = await readTeamOut(this.supabase.service, tournamentId, teamId);
+    // On an Event that is over, a super admin's only: the Fighter's hand (context 8).
+    await this.frozenResults.assertTournamentResultsOpen(tournamentId, userId);
+    // Before any write: rules that do not parse refuse the press, never a team out unforfeited.
+    const rules = await this.rulesOf(tournamentId);
+    await this.refuseStaleOrBlocked(team, dto);
+    return { team, rules };
+  }
+
+  /** What `setOut` with this word will do, or the refusal it will answer: nothing is written. */
+  async checkOut(
+    tournamentId: string,
+    teamId: string,
+    dto: SetTeamOutDto & { outStatus: TeamOutStatus },
+    userId: string,
+  ): Promise<OutCheck> {
+    const { team } = await this.ready(tournamentId, teamId, dto, userId);
+    return outCheckOf(this.supabase.service, team);
+  }
+
+  /** What `setOut` to bring the team back will do, or the refusal it will answer (a full Tournament). */
+  async checkBack(
+    tournamentId: string,
+    teamId: string,
+    expected: TeamOutStatus,
+    userId: string,
+  ): Promise<BackCheck> {
+    const { team } = await this.ready(tournamentId, teamId, { outStatus: null, expected }, userId);
+    return backCheckOf(this.supabase.service, team);
+  }
+
   /** Take the team out, or bring it back (Call 84; its audit line, Call 88, after the write). */
   async setOut(
     tournamentId: string,
@@ -76,12 +115,7 @@ export class TeamStatusService {
     userId: string,
   ): Promise<TeamOutAnswer> {
     const db = this.supabase.service;
-    const team = await readTeamOut(db, tournamentId, teamId);
-    // On an Event that is over, a super admin's only: the Fighter's hand (context 8).
-    await this.frozenResults.assertTournamentResultsOpen(tournamentId, userId);
-    // Before any write: rules that do not parse refuse the press, never a team out unforfeited.
-    const rules = await this.rulesOf(tournamentId);
-    await this.refuseStaleOrBlocked(team, dto);
+    const { team, rules } = await this.ready(tournamentId, teamId, dto, userId);
     const written = await writeTeamOut(
       db,
       team,

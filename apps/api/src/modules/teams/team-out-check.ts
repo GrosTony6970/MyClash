@@ -1,0 +1,81 @@
+import { databaseFailed } from '../../common/database-failed';
+import { boutsForfeitedOnceBack, boutsPutBackBy, boutsUnfoughtBy } from '../matches/out-bouts';
+import type { SupabaseService } from '../supabase/supabase.service';
+import { liveStatusRecords, outOpponentTeams, teamSideOf, type TeamOut } from './team-out';
+
+/**
+ * What a press on "Take out" or "Bring back" will do, read before it (ruling 1080, the plan's Task 6): the
+ * counts of the words an organiser says yes to. No rule is here: which Matches a status forfeits, and
+ * which come back, is `matches/out-bouts.ts`, which the press asks too. A Match written between the count
+ * and the press moves the count; the caller compares them again before it presses.
+ */
+
+type Client = SupabaseService['service'];
+
+/** Take out, as it will be. */
+export interface OutCheck {
+  name: string;
+  /** The unfought Pool Matches it forfeits, in every round drawn so far. */
+  forfeits: number;
+  /** The Matches of the bracket that name the team and are not over: they stay (ruling 1340). */
+  bracketLeft: number;
+}
+
+/** Bring back, as it will be. */
+export interface BackCheck {
+  name: string;
+  /** The forfeits taken back: what the press answers as `broughtBack`. */
+  broughtBack: number;
+  /** Of those, the ones that put no Match back: in play, fought again, or a reserve's since. */
+  putNothingBack: number;
+  /**
+   * The Matches forfeited again at once, as their other team is out: what the press answers as
+   * `forfeited`. A prediction: the press reads the Matches once they are back.
+   */
+  forfeitedAgain: number;
+}
+
+/** The Matches of a bracket of the Tournament that name the team and are not over. */
+async function bracketMatchesLeft(db: Client, team: TeamOut): Promise<number> {
+  const phases = await db
+    .from('phases')
+    .select('id')
+    .eq('tournament_id', team.tournamentId)
+    .in('type', ['single_elim', 'double_elim']);
+  if (phases.error) throw databaseFailed('the read of phases', phases.error);
+  const ids = ((phases.data ?? []) as Array<{ id: string }>).map((phase) => phase.id);
+  if (ids.length === 0) return 0;
+  const { data, error } = await db
+    .from('matches')
+    .select('id')
+    .in('phase_id', ids)
+    .in('status', ['scheduled', 'running', 'paused'])
+    .or(`red_team_id.eq.${team.id},blue_team_id.eq.${team.id}`);
+  if (error) throw databaseFailed('the read of matches', error);
+  return (data ?? []).length;
+}
+
+export async function outCheckOf(db: Client, team: TeamOut): Promise<OutCheck> {
+  // The team goes out now, so no Match was put back by hand since: the press forfeits them all.
+  const [unfought, bracketLeft] = await Promise.all([
+    boutsUnfoughtBy(db, teamSideOf(team)),
+    bracketMatchesLeft(db, team),
+  ]);
+  return { name: team.name, forfeits: unfought.length, bracketLeft };
+}
+
+export async function backCheckOf(db: Client, team: TeamOut): Promise<BackCheck> {
+  const records = await liveStatusRecords(db, team);
+  const putBack = await boutsPutBackBy(db, records);
+  let forfeitedAgain = 0;
+  for (const opponent of await outOpponentTeams(db, team.id, putBack)) {
+    const side = teamSideOf(opponent);
+    forfeitedAgain += (await boutsForfeitedOnceBack(db, side, opponent.facing)).length;
+  }
+  return {
+    name: team.name,
+    broughtBack: records.length,
+    putNothingBack: records.length - putBack.length,
+    forfeitedAgain,
+  };
+}

@@ -161,29 +161,32 @@ export async function liveStatusRecords(db: Client, team: TeamSpell): Promise<Ro
 /**
  * The teams out of the Tournament that face `teamId` on these bouts. A bout put back faces two
  * teams, and the follow that put it back followed one: the other, out, still forfeits it (the
- * Fighter's `outOpponents`). Reads nothing when no bout was put back.
+ * Fighter's `outOpponents`), each with the bouts it faces it on (`facing`). Reads nothing when no bout
+ * was put back.
  */
 export async function outOpponentTeams(
   db: Client,
   teamId: string,
   matchIds: string[],
-): Promise<TeamSpell[]> {
+): Promise<Array<TeamSpell & { facing: string[] }>> {
   if (matchIds.length === 0) return [];
   const bouts = await db
     .from('matches')
     .select('id, red_team_id, blue_team_id')
     .in('id', [...new Set(matchIds)]);
   if (bouts.error) throw databaseFailed('the read of matches', bouts.error);
-  const others = new Set(
-    ((bouts.data ?? []) as Row[])
-      .flatMap((bout) => [bout['red_team_id'], bout['blue_team_id']])
-      .filter((id): id is string => typeof id === 'string' && id !== teamId),
-  );
+  const others = new Map<string, string[]>();
+  for (const bout of (bouts.data ?? []) as Row[]) {
+    for (const id of [bout['red_team_id'], bout['blue_team_id']]) {
+      if (typeof id !== 'string' || id === teamId) continue;
+      others.set(id, [...(others.get(id) ?? []), bout['id'] as string]);
+    }
+  }
   if (others.size === 0) return [];
   const { data, error } = await db
     .from('teams')
     .select('id, tournament_id, out_status, out_since')
-    .in('id', [...others])
+    .in('id', [...others.keys()])
     .not('out_status', 'is', null);
   if (error) throw databaseFailed('the read of teams', error);
   return ((data ?? []) as Omit<TeamOutRow, 'name'>[]).map((row) => ({
@@ -191,6 +194,7 @@ export async function outOpponentTeams(
     tournamentId: row.tournament_id,
     outStatus: teamOutStatusOf(row.out_status),
     outSince: row.out_since ?? null,
+    facing: others.get(row.id) ?? [],
   }));
 }
 
