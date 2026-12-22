@@ -2432,6 +2432,8 @@ export const organizer = {
       crewAsAsked: 'So already: {places}',
       // Claude's teams of a team Tournament (slice S9): each line starts with its team.
       saveTeams: 'Save these teams of {tournament}, all or none:',
+      teamNowCalled: '{team}, now {name}',
+      teamTheNewOne: '{team}, the new one',
       teamNew: '{team}: a new team, with this many seats: {count}',
       teamOut: '{team} is out of the tournament: {status}',
       teamNewName: '{team}: its new name is {name}',

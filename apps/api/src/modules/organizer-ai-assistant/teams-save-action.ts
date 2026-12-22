@@ -45,7 +45,7 @@ export async function teamsAction(
   if (faults.length > 0) return { refusals: faults };
   const result = await judged(ask, ground, plans);
   if ('refusal' in result) return { refusals: [result.refusal] };
-  const idle = acceptFaults(plans, result);
+  const idle = acceptFaults(ground, plans, result);
   if (idle.length > 0) return { refusals: idle };
   const { id, name } = ground.tournament;
   return {

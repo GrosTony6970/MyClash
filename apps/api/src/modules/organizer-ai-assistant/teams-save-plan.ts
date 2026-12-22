@@ -12,7 +12,7 @@ import { personWords, shownName, shownOf } from '../persons/person-by-name';
 import { isOverCap, MOST_MEMBERS, withNameTaken } from '../teams/team-rosters.list-checks';
 import type { TeamAsk } from './teams-save-draft';
 import type { TeamsGround } from './teams-save-ground';
-import { TEAM_FAULTS as SAY, teamCalled } from './teams-save-words';
+import { calledInList, TEAM_FAULTS as SAY, teamCalled } from './teams-save-words';
 
 /** A person's place on a team: a seat number, or null for a Reserve. */
 type Place = number | null;
@@ -21,6 +21,8 @@ export interface TeamPlan {
   ask: TeamAsk;
   /** Null: a team to make. */
   stored: TeamWire | null;
+  /** What the refusals call it (`calledInList`). */
+  called: string;
   /** Its name after the draft. */
   name: string;
   size: number;
@@ -141,12 +143,10 @@ const partsChange = ({ ask, stored, name }: TeamPlan): boolean =>
 /** One team as it will be, with every problem of it by itself. */
 function planOf(
   ground: TeamsGround,
-  ask: TeamAsk,
-  stored: TeamWire | null,
+  { ask, stored, called: team }: Pick<TeamPlan, 'ask' | 'stored' | 'called'>,
   say: Said,
   unsure: boolean,
 ): { plan: TeamPlan; faults: string[] } {
-  const team = shownName(stored?.name ?? ask.name) ?? 'this team';
   const size = ask.size ?? stored?.size ?? ground.tournament.defaultSize;
   const name = ask.newName ?? stored?.name ?? ask.name;
   // With no size nothing of its seats can be asked: it is the one problem said of them.
@@ -156,7 +156,16 @@ function planOf(
   const captain = captainAfter(ask, stored, places);
   const reserves = [...places.values()].filter((place) => place === null).length;
   const above = ask.seats.filter(({ seat }) => seat > seats).map(({ seat }) => seat);
-  const plan = { ask, stored, name, size: seats, places, captain, savesRoster: false };
+  const plan = {
+    ask,
+    stored,
+    called: team,
+    name,
+    size: seats,
+    places,
+    captain,
+    savesRoster: false,
+  };
   plan.savesRoster = rosterChanges(stored, plan);
   const faults = [
     ...(shownName(name) ? [] : [SAY.nameHidden()]),
@@ -183,7 +192,6 @@ function planOf(
 /** Each person has one team: once in the list, and on no other team of the Tournament after it. */
 function oneTeamFaults(plans: readonly TeamPlan[], ground: TeamsGround, say: Said): string[] {
   const inList = new Map(plans.flatMap((plan) => (plan.stored ? [[plan.stored.id, plan]] : [])));
-  const called = ({ stored, ask }: TeamPlan) => shownName(stored?.name ?? ask.name) ?? 'a team';
   const comes = (plan: TeamPlan, id: string) =>
     !membersOf(plan.stored).some(({ personId }) => personId === id);
   const newcomers = plans.flatMap((plan) =>
@@ -191,7 +199,16 @@ function oneTeamFaults(plans: readonly TeamPlan[], ground: TeamsGround, say: Sai
   );
   const faults = newcomers.flatMap(({ id, plan }) => {
     const twin = newcomers.find((one) => one.id === id && one.plan !== plan);
-    if (twin) return [SAY.twoTeams(say(id), [plan, twin.plan].map(called).sort().join(', '))];
+    if (twin)
+      return [
+        SAY.twoTeams(
+          say(id),
+          [plan, twin.plan]
+            .map(({ called }) => called)
+            .sort()
+            .join(', '),
+        ),
+      ];
     const other = ground.teams.find(
       (team) =>
         team.id !== plan.stored?.id &&
@@ -199,7 +216,8 @@ function oneTeamFaults(plans: readonly TeamPlan[], ground: TeamsGround, say: Sai
         (inList.get(team.id)?.places.has(id) ?? true),
     );
     if (!other) return [];
-    const where = shownName(other.name) ?? 'a team whose name cannot be shown';
+    const where =
+      inList.get(other.id)?.called ?? shownName(other.name) ?? 'a team whose name cannot be shown';
     return [SAY.elsewhere(say(id), teamCalled(where, other.outStatus))];
   });
   return [...new Set(faults)];
@@ -212,11 +230,9 @@ function listFaults(plans: readonly TeamPlan[], { teams, tournament }: TeamsGrou
   const added = plans.filter(({ stored }) => stored === null).length;
   const inCount = teams.filter(({ outStatus }) => outStatus === null).length;
   return [
-    ...withNameTaken(plans, others).map(({ stored, name }) => {
+    ...withNameTaken(plans, others).map(({ stored, called, name }) => {
       const shown = shownName(name) ?? 'you gave';
-      return stored
-        ? SAY.nameTaken(shownName(stored.name) ?? 'this team', shown)
-        : SAY.newNameTaken(shown);
+      return stored ? SAY.nameTaken(called, shown) : SAY.newNameTaken(shown);
     }),
     ...(isOverCap(inCount, added, tournament.cap)
       ? [SAY.overCap(inCount, added, tournament.cap!)]
@@ -239,7 +255,16 @@ export function planTeams(
   };
   const stored = asks.map(({ teamId }) => ground.teams.find(({ id }) => id === teamId) ?? null);
   if (asks.some(({ teamId }, at) => teamId !== null && stored[at] === null)) return null;
-  const all = asks.map((ask, at) => planOf(ground, ask, stored[at]!, say, unsure));
+  const called = calledInList(
+    asks.map(({ teamId, name, newName }, at) => ({
+      isNew: teamId === null,
+      name: stored[at]?.name ?? name,
+      newName,
+    })),
+  );
+  const all = asks.map((ask, at) =>
+    planOf(ground, { ask, stored: stored[at]!, called: called[at]! }, say, unsure),
+  );
   const plans = all.map(({ plan }) => plan);
   return {
     plans,

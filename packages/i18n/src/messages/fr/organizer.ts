@@ -2427,6 +2427,8 @@ export const organizer = {
       crewAsAsked: 'Déjà ainsi : {places}',
       // Les équipes de Claude (tranche S9) : chaque ligne commence par son équipe.
       saveTeams: 'Enregistrer ces équipes de {tournament}, toutes ou aucune :',
+      teamNowCalled: '{team}, désormais {name}',
+      teamTheNewOne: '{team}, la nouvelle',
       teamNew: '{team} : une nouvelle équipe, avec ce nombre de places : {count}',
       teamOut: '{team} est sortie du tournoi : {status}',
       teamNewName: '{team} : son nouveau nom est {name}',

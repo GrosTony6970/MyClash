@@ -82,10 +82,12 @@ function teamsNamed(ground: TeamsGround, asked: readonly AskedTeam[]) {
   const seen = new Set<string>();
   const ids = asked.map(({ name, create }) => {
     const shown = shownName(name.trim()) ?? 'the name you gave';
-    if (seen.has(fold(name.trim()))) {
+    // A team there is and one to make may have one name: the first is renamed in the same list.
+    const key = `${create ? 'new' : 'stored'}:${fold(name.trim())}`;
+    if (seen.has(key)) {
       problems.push(`${shown} is in the list twice: say everything about a team once.`);
     }
-    seen.add(fold(name.trim()));
+    seen.add(key);
     if (create) return null;
     const found = teamByName(ground, name);
     if ('team' in found) return found.team.id;

@@ -139,6 +139,48 @@ describe('draft_teams', () => {
     );
   });
 
+  // Two teams of one name: the first gives it up in the same draft.
+  it('renames a team and makes a new one of its old name, each told apart', async () => {
+    const list: AskedTeam[] = [
+      { name: 'Lyon A', newName: 'Lyon C' },
+      { name: 'Lyon A', create: true, people: [as('Nils Faure')] },
+    ];
+    const answer = (await run(list).result) as { draft: ReadableTeamsDraft[] };
+    expect(answer.draft[0]!.teams).toMatchObject([
+      { team: 'Lyon A', isNew: false, newName: 'Lyon C' },
+      { team: 'Lyon A', isNew: true },
+    ]);
+    resetWorld();
+    const words = await refused([
+      { ...list[0]!, seats: [{ seat: 3, person: as('Nils Faure') }] },
+      { ...list[1]!, people: [as('Zoé Lambert'), as('Marc Duval')], captain: as('Paul Petit') },
+    ]);
+    expect(words).toBe(
+      'Hugo Blanc has seat 3 of Lyon A, now Lyon C, which this takes: does Hugo Blanc leave the team, or ' +
+        'become a Reserve? Ask, then name them in `remove` or in `reserves.add`. ' +
+        'Paul Petit is not on the new Lyon A after this change, so they cannot be its Captain. ' +
+        'Marc Duval is on Lyon A, now Lyon C: take them off it in the same draft, with `remove` on ' +
+        'that team.',
+    );
+  });
+
+  it('a new team of a name there is, which nobody gives up, is refused; so is a team said twice', async () => {
+    expect(
+      await refused([
+        { name: 'Lyon A', seed: 1 },
+        { name: 'lyon a', create: true },
+      ]),
+    ).toBe(
+      'There is a team lyon a already: leave out `create` to change it, or ask for another name.',
+    );
+    expect(
+      await refused([
+        { name: 'Lyon A', seed: 1 },
+        { name: 'lyon a', color: 'red' },
+      ]),
+    ).toContain('lyon a is in the list twice: say everything about a team once.');
+  });
+
   it('says every problem of a list at once: teams, names, seats', async () => {
     const words = await refused([
       { name: 'Lille', seed: 1 },

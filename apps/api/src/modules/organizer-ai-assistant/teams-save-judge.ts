@@ -11,7 +11,6 @@ import {
   type TeamRuleKind,
 } from '@myclash/types/team-rules';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { shownName } from '../persons/person-by-name';
 import { runningTeamBouts } from '../teams/team-bout-running';
 import type { BrokenTeam } from '../teams/team-rosters.refusals';
 import type { TeamToSave, TeamsCheck } from '../teams/team-rosters.types';
@@ -55,10 +54,8 @@ export async function standingFaults(
   db: SupabaseClient,
   plans: readonly TeamPlan[],
 ): Promise<string[]> {
-  const saved = plans.flatMap(({ stored, savesRoster, size }) =>
-    stored && savesRoster
-      ? [{ ...stored, called: shownName(stored.name) ?? 'a team', size, had: stored.size }]
-      : [],
+  const saved = plans.flatMap(({ stored, called, savesRoster, size }) =>
+    stored && savesRoster ? [{ ...stored, called, size, had: stored.size }] : [],
   );
   const bouts = await runningTeamBouts(
     db,
@@ -74,26 +71,44 @@ export async function standingFaults(
   return faults;
 }
 
+/** What the organiser is asked: to accept what may be accepted, another size where nobody may accept it. */
+const ASK = {
+  accept:
+    'Tell the person which rule it is, and ask whether they accept the team as it is. Only after a clear ' +
+    'yes, call again with that rule in `accept` of that team.',
+  size:
+    'Tell the person which rule it is, and ask for another size (`size`): never ask whether they accept ' +
+    'this one.',
+  both:
+    'Tell the person which rules they are. Where nobody can accept the size, ask for another one (`size`). ' +
+    'For the others, ask whether they accept the team as it is: only after a clear yes, call again with ' +
+    'them in `accept` of that team.',
+} as const;
+
 /** The rules the teams break and nobody accepts: which, by whom, and what the organiser is asked. */
 function brokenWords(
   ground: TeamsGround,
+  plans: readonly TeamPlan[],
   broken: readonly BrokenTeam[],
   accepts: readonly (readonly ShownFinding[])[],
 ): string {
-  const teams = broken.map(({ at, team, findings }) => {
-    const open = findings.filter(({ kind }) => !accepts[at]!.some((one) => one.kind === kind));
+  const left = broken.map(({ at, findings }) => ({
+    team: plans[at]!.called,
+    open: findings.filter(({ kind }) => !accepts[at]!.some((one) => one.kind === kind)),
+  }));
+  const teams = left.map(({ team, open }) => {
     const words = open.map((found) => {
       const line = ruleWords(ruleOf(ground, found, false));
       return found.acceptable
         ? `${line} (\`${found.kind}\`: the person may accept it)`
         : `${line} (nobody can accept this before its first Match: change the size)`;
     });
-    return `${shownName(team) ?? 'A team'} breaks a team rule: ${words.join(' ')}`;
+    return `${team} breaks a team rule: ${words.join(' ')}`;
   });
-  return (
-    `${teams.join(' ')} Nothing is drafted. Tell the person which rule it is, and ask whether they accept ` +
-    'the team as it is. Only after a clear yes, call again with that rule in `accept` of that team.'
-  );
+  const all = left.flatMap(({ open }) => open);
+  const may = all.some(({ acceptable }) => acceptable);
+  const ask = all.every(({ acceptable }) => acceptable) ? ASK.accept : may ? ASK.both : ASK.size;
+  return `${teams.join(' ')} Nothing is drafted. ${ask}`;
 }
 
 type Judged = { check: TeamsCheck; accepts: ShownFinding[][] };
@@ -135,7 +150,7 @@ export async function judged(
     }
     const more = plans.map(({ ask }, at) => takenOf(ask.accept, findings[at]!, accepts[at]!));
     if (more.every((own) => own.length === 0)) {
-      return check ? { check, accepts } : { refusal: brokenWords(ground, broken, accepts) };
+      return check ? { check, accepts } : { refusal: brokenWords(ground, plans, broken, accepts) };
     }
     more.forEach((own, at) => accepts[at]!.push(...own));
   }
@@ -152,14 +167,36 @@ const takenOf = (
     .filter(({ kind }) => !had.some((one) => one.kind === kind))
     .map(shownFindingOf);
 
-/** What is asked to be accepted and the team does not break or miss: the yes would accept nothing. */
-export function acceptFaults(plans: readonly TeamPlan[], { check, accepts }: Judged): string[] {
+/** What is asked to be accepted and cannot be, or need not: why, rule by rule. */
+export function acceptFaults(
+  ground: TeamsGround,
+  plans: readonly TeamPlan[],
+  { check, accepts }: Judged,
+): string[] {
   if (check.rulesUnreadable && plans.some(({ ask }) => ask.accept.length > 0)) {
     return [SAY.acceptUnreadable()];
   }
-  return plans.flatMap(({ ask, stored, name }, at) => {
-    const idle = ask.accept.filter((kind) => !accepts[at]!.some((one) => one.kind === kind));
-    const team = shownName(stored?.name ?? name) ?? 'this team';
-    return idle.length > 0 ? [SAY.acceptNothing(team, idle.join(', '))] : [];
+  return plans.flatMap(({ ask, stored, called: team, savesRoster }, at) => {
+    const judgedNow = savesRoster ? check.teams[at]!.composition : stored?.composition;
+    const idle = ask.accept
+      .filter((kind) => !accepts[at]!.some((one) => one.kind === kind))
+      .map((kind) => ({ kind, found: judgedNow?.findings.find((one) => one.kind === kind) }));
+    const line = (found: TeamRuleFinding) => ruleWords(ruleOf(ground, found, false));
+    const said = idle.flatMap(({ found }) => {
+      if (found?.status === 'incomplete') return [SAY.acceptIncomplete(team, line(found))];
+      return found?.status === 'breaks' && !found.accepted
+        ? [SAY.acceptNever(team, line(found))]
+        : [];
+    });
+    const nothing = idle.filter(
+      ({ found }) =>
+        found?.status !== 'incomplete' && (found?.status !== 'breaks' || found.accepted),
+    );
+    return [
+      ...said,
+      ...(nothing.length > 0
+        ? [SAY.acceptNothing(team, nothing.map(({ kind }) => kind).join(', '))]
+        : []),
+    ];
   });
 }

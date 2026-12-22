@@ -139,6 +139,26 @@ describe('the words of a draft of teams', () => {
     errors.mockRestore();
   });
 
+  it('tell a renamed team from the new one that takes its name', () => {
+    const teams = [team({ newName: 'Lyon C' }), team({ isNew: true, team: 'LYON A' })];
+    const called = (locale: Locale) =>
+      draft(locale, ...teams)
+        .slice(1)
+        .map((line) => line.slice(0, line.indexOf(locale === 'fr' ? ' : ' : ': ')));
+    expect(called('en')).toEqual([
+      'Lyon A, now Lyon C',
+      'Lyon A, now Lyon C after this',
+      'LYON A, the new one',
+      'LYON A, the new one after this',
+    ]);
+    expect(called('fr')).toEqual([
+      'Lyon A, désormais Lyon C',
+      'Lyon A, désormais Lyon C ensuite',
+      'LYON A, la nouvelle',
+      'LYON A, la nouvelle ensuite',
+    ]);
+  });
+
   it('say an erased person in French, and leave a team its name', () => {
     const person = { name: MARKER };
     const lines = draft(

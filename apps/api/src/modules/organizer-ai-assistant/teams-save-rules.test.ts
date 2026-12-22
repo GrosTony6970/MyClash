@@ -72,10 +72,39 @@ describe('a rule that a team breaks', () => {
     expect(draft.teams[0]!.rules[0]!.people).toEqual([person('marc'), person('jeanLyon')]);
   });
 
-  it('a size before the first Match cannot be accepted: change the size', async () => {
+  // Asked "do you accept it?", she says yes, and is asked again for ever.
+  it('a size before the first Match cannot be accepted: another size is asked, never a yes', async () => {
     const world = ruled({ kind: 'size', min: 4 });
-    const [words] = await refusalsOf(world, paris({ seats: [seat(3, P.nils)], accept: ['size'] }));
-    expect(words).toContain('(nobody can accept this before its first Match: change the size)');
+    for (const accept of [[], ['size' as const]]) {
+      expect(await refusalsOf(world, paris({ seats: [seat(3, P.nils)], accept }))).toEqual([
+        'Paris B breaks a team rule: Size 3: from 4 to 10. (nobody can accept this before its first ' +
+          'Match: change the size) Nothing is drafted. Tell the person which rule it is, and ask for ' +
+          'another size (`size`): never ask whether they accept this one.',
+      ]);
+    }
+  });
+
+  it('a size nobody can accept beside a rule they may: each its own way out', async () => {
+    const world = ruled({ kind: 'size', min: 4 }, { kind: 'club_same', min: 3 });
+    expect(await refusalsOf(world, lyon(NILS_IN))).toEqual([
+      'Lyon A breaks a team rule: Size 3: from 4 to 10. (nobody can accept this before its first Match: ' +
+        'change the size) 2 of one Club on the seats: at least 3. (`club_same`: the person may accept ' +
+        'it) Nothing is drafted. Tell the person which rules they are. Where nobody can accept the ' +
+        'size, ask for another one (`size`). For the others, ask whether they accept the team as it ' +
+        'is: only after a clear yes, call again with them in `accept` of that team.',
+    ]);
+  });
+
+  it('a stored team accepted for a size nobody can accept, or a rule an empty seat can meet: why', async () => {
+    const world = ruled({ kind: 'size', min: 4 }, { kind: 'club_same', min: 3 });
+    expect(await refusalsOf(world, paris({ accept: ['size', 'club_same', 'women'] }))).toEqual([
+      'Paris B: Size 3: from 4 to 10. Nobody can accept this before its first Match: ask for another ' +
+        'size (`size`).',
+      'Paris B: 2 of one Club on the seats: at least 3. An empty seat can still meet this rule, so ' +
+        'there is nothing to accept.',
+      'Nothing to accept on Paris B for women: it meets that rule, it was accepted already, or the ' +
+        'Tournament has no such rule.',
+    ]);
   });
 
   it('a stored team is accepted by its name alone', async () => {

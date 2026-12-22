@@ -43,6 +43,24 @@ const colorWords = (color: string | null, t: Translator) =>
 const seedWords = (seed: number | null, t: Translator) =>
   seed === null ? t('organizer.aiAssistant.readable.teamNoSeed') : String(seed);
 
+/**
+ * What each team is called: its name, and more when another team of the draft has it. "Lyon A" renamed to
+ * "Lyon C" and a new "Lyon A" are two teams.
+ */
+function calledInDraft(teams: readonly ReadableSavedTeam[], t: Translator): string[] {
+  return teams.map(({ team, isNew, newName }, at) => {
+    if (team === undefined) return t('organizer.aiAssistant.readable.roundTeamNoName');
+    const twin = teams.some(
+      (one, i) =>
+        i !== at && one.team?.localeCompare(team, undefined, { sensitivity: 'base' }) === 0,
+    );
+    if (twin && isNew) return t('organizer.aiAssistant.readable.teamTheNewOne', { team });
+    return twin && newName !== undefined
+      ? t('organizer.aiAssistant.readable.teamNowCalled', { team, name: newName })
+      : team;
+  });
+}
+
 /** The name, the size, the colour and the seed: one line for each that changes. */
 function partLines(
   { out, isNew, newName, size, color, seed, after }: ReadableSavedTeam,
@@ -173,14 +191,15 @@ function noticeLines(one: ReadableSavedTeam, team: string, t: Translator) {
  */
 function SavedTeamsLines({ action, t }: { action: ReadableTeamsDraft; t: Translator }) {
   const { teams, rulesUnreadable } = action;
+  const called = calledInDraft(teams, t);
   const tournament = action.tournament ?? t('organizer.aiAssistant.readable.tournamentNoName');
   return (
     <>
       {t('organizer.aiAssistant.readable.saveTeams', { tournament })}
       <DetailList
         lines={[
-          ...teams.flatMap((one) => {
-            const team = one.team ?? t('organizer.aiAssistant.readable.roundTeamNoName');
+          ...teams.flatMap((one, at) => {
+            const team = called[at]!;
             return [
               ...partLines(one, team, t),
               ...peopleLines(one, team, t),

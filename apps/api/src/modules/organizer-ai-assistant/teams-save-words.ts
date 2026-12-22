@@ -4,6 +4,8 @@
  * (ruling 1080.8, `teams-save-action.ts`). Each says what to send instead.
  */
 import type { TeamOutStatus } from '@myclash/types/team-out';
+import { fold } from '../../common/fold';
+import { shownName } from '../persons/person-by-name';
 
 /** A team, or the Tournament's teams, moved while a draft was made. */
 export const TEAMS_MOVED = 'The teams of this Tournament changed just now. Ask again.';
@@ -11,6 +13,22 @@ export const TEAMS_MOVED = 'The teams of this Tournament changed just now. Ask a
 /** What a team that may be out is called. */
 export const teamCalled = (name: string, out: TeamOutStatus | null | undefined) =>
   out ? `${name} (${out}, and its people still count as on it)` : name;
+
+/**
+ * What each team of a list is called: its name, and more when a stored team and a new one of the list have
+ * the same. "Rename Lyon A to Lyon C, and make a new Lyon A" names two teams.
+ */
+export function calledInList(
+  teams: ReadonlyArray<{ isNew: boolean; name: string; newName?: string | undefined }>,
+): string[] {
+  return teams.map(({ isNew, name, newName }, at) => {
+    const shown = shownName(name.trim()) ?? 'this team';
+    const twin = teams.some((one, i) => i !== at && fold(one.name.trim()) === fold(name.trim()));
+    if (!twin) return shown;
+    if (isNew) return `the new ${shown}`;
+    return newName === undefined ? shown : `${shown}, now ${shownName(newName) ?? 'renamed'}`;
+  });
+}
 
 export const TEAM_FAULTS = {
   nameHidden: () => 'A name of a team cannot hold an email address or an id: ask for another name.',
@@ -60,6 +78,11 @@ export const TEAM_FAULTS = {
   acceptUnreadable: () =>
     'MyClash cannot read the team rules of this Tournament, so there is nothing to accept: look at its ' +
     'settings in MyClash.',
+  /** `line`: the finding, as the Teams tab words it. */
+  acceptNever: (team: string, line: string) =>
+    `${team}: ${line} Nobody can accept this before its first Match: ask for another size (\`size\`).`,
+  acceptIncomplete: (team: string, line: string) =>
+    `${team}: ${line} An empty seat can still meet this rule, so there is nothing to accept.`,
   acceptNothing: (team: string, kinds: string) =>
     `Nothing to accept on ${team} for ${kinds}: it meets that rule, it was accepted already, or the ` +
     'Tournament has no such rule.',
