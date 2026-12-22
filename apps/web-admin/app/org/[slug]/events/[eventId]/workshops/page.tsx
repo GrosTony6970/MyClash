@@ -44,7 +44,7 @@ import {
   workshopStatusSemantic,
   statusLabel,
 } from '@myclash/ui';
-import { TOURNAMENT_COLORS } from '../tournaments/_lib/tournament-colors';
+import { TOURNAMENT_COLORS } from '@myclash/types/word-keys';
 import { WorkshopScheduleBoard, type WorkshopBreak } from './WorkshopScheduleBoard';
 import { useInstructorClashes } from './use-instructor-clashes';
 import { changedTexts, formTexts, WorkshopTextFields } from './WorkshopTextFields';

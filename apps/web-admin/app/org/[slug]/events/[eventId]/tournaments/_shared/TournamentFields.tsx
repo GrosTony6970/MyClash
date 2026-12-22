@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import { statusLabel, TournamentColorDot } from '@myclash/ui';
 import { useWeaponOptions } from '@/hooks/useWeaponOptions';
-import { TOURNAMENT_COLORS } from '../_lib/tournament-colors';
+import { TOURNAMENT_COLORS } from '@myclash/types/word-keys';
 import { CapacityFields } from './CapacityFields';
 import { EntrantKindField } from './EntrantKindField';
 import { numberOrNull, textOf, type EntrantKind } from './entrant-kind';

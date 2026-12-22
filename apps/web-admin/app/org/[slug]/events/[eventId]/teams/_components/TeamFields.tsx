@@ -3,7 +3,7 @@
 import { useI18n } from '@myclash/next-i18n/client';
 import { seatWeaponOf, type SeatWeapons } from '@myclash/types/seat-weapons';
 import { FormField, TournamentColorDot, statusLabel } from '@myclash/ui';
-import { TOURNAMENT_COLORS } from '../../tournaments/_lib/tournament-colors';
+import { TOURNAMENT_COLORS } from '@myclash/types/word-keys';
 import { seatSize, type TeamForm } from '../team-form';
 import { SeatWeapon } from './SeatWeapon';
 

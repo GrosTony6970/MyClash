@@ -13,23 +13,30 @@ import type { StaffRole } from './staff-role';
 /** `tournaments.status`. */
 export type TournamentStatus = 'draft' | 'published' | 'running' | 'completed' | 'archived';
 
-/** The colours a screen can name (the accent palette of `@myclash/ui`). */
-export type ColorToken =
-  | 'red'
-  | 'blue'
-  | 'green'
-  | 'yellow'
-  | 'purple'
-  | 'orange'
-  | 'black'
-  | 'white'
-  | 'amber'
-  | 'violet'
-  | 'teal'
-  | 'gold'
-  | 'silver'
-  | 'bronze'
-  | 'slate';
+/**
+ * The colours a Tournament, a team or a Workshop is given, in the order a picker shows them: the one list,
+ * for the web's pickers and for Claude's drafts of teams.
+ */
+export const TOURNAMENT_COLORS = [
+  'red',
+  'blue',
+  'green',
+  'amber',
+  'violet',
+  'teal',
+  'orange',
+  'purple',
+  'yellow',
+  'gold',
+  'silver',
+  'bronze',
+  'slate',
+  'black',
+  'white',
+] as const;
+
+/** The colours a screen can name (the accent palette of `@myclash/ui`): each of them can be given. */
+export type ColorToken = (typeof TOURNAMENT_COLORS)[number];
 
 /** `events.status`: the five values of `events_status_check` (pinned by the ui test). */
 export type EventStatus = 'draft' | 'published' | 'running' | 'completed' | 'archived';
