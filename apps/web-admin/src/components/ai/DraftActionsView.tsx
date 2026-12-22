@@ -17,6 +17,7 @@ import { nameOrUnknown } from '@myclash/ui';
 import { FORMAT_CARD_WORDS } from '@/lib/format-card-words';
 import { photoModeLabel } from '@/components/photos/photo-mode-label';
 import { isListDraft, ListLines, type ListDraft } from './DraftListLines';
+import { personName } from './person-name';
 import { createSettingsParts, isTournamentDraft, tournamentParts } from './tournament-draft-parts';
 
 /**
@@ -381,7 +382,7 @@ function assignSentence(
     // A roster referee with no name on record reads "Unknown referee", never a blank or an id.
     referee: isMissing(action.referee)
       ? t('organizer.aiAssistant.readable.missing.referee')
-      : nameOrUnknown(action.referee.name, 'referee', t),
+      : personName(nameOrUnknown(action.referee.name, 'referee', t), t),
     role: isMissing(action.role)
       ? t('organizer.aiAssistant.readable.missing.role')
       : action.role.name,

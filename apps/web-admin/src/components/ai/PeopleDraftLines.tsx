@@ -7,9 +7,9 @@ import type {
   ReadablePerson,
   ReportedPerson,
 } from '@myclash/types';
-import { removedProfileCode } from '@myclash/types/removed-profile';
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import type { DraftType } from './assistant-draft';
+import { personName } from './person-name';
 
 type AddPeople = Extract<ReadableDraftAction, { kind: 'add_people' }>;
 type Register = Extract<ReadableDraftAction, { kind: 'register' }>;
@@ -20,14 +20,11 @@ type Named = { name?: string };
 
 /**
  * A person's name, with what is known of them in brackets. A name the API does not show (it held an id)
- * is said to be hidden. An erased person's stands as MyClash stored it, in English: said in the reader's
- * language (ruling 1067).
+ * is said to be hidden.
  */
 function personWords({ name }: Named, details: readonly string[], t: Translator): string {
-  const code = name === undefined ? null : removedProfileCode(name);
-  const shown = code
-    ? t('organizer.aiAssistant.readable.personErased', { code })
-    : (name ?? t('organizer.aiAssistant.readable.personNoName'));
+  const shown =
+    name === undefined ? t('organizer.aiAssistant.readable.personNoName') : personName(name, t);
   return details.length > 0 ? `${shown} (${details.join(', ')})` : shown;
 }
 
