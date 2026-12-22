@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runOAuthCodeOnce } from './single-flight';
+import { runOAuthCodeOnce } from './oauth-single-flight';
 
 describe('runOAuthCodeOnce', () => {
   it('runs one PKCE exchange and one server session POST for duplicate OAuth codes', async () => {

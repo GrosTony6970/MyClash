@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useI18n } from '@myclash/next-i18n/client';
 import { createOAuthSupabaseClient } from '../../../../src/lib/oauth-supabase';
 import { forgetSchedules } from '../../../../src/components/me/schedule-copy';
-import { runOAuthCodeOnce } from './single-flight';
+import { runOAuthCodeOnce } from '@myclash/api-client';
 
 type OAuthResponse = { next?: string };
 
