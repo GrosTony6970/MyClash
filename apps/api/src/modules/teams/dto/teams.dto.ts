@@ -41,8 +41,8 @@ export class UpdateTeamDto extends createZodDto(updateTeamSchema) {}
 
 /**
  * The id of a Person as the caller read it, in the letter case the database answers. Postgres takes
- * either case, but what was read is compared as text (`isAsShown`, `isSameRoster`): an id in capitals
- * was another person, and the team "changed" for ever.
+ * either case, but what was read is compared as text (`isAsShown`, `isSameRoster`, who a draw finds on a
+ * team or on the Event): an id in capitals was another person, and the team "changed" for ever.
  */
 const personIdAsRead = z.uuid().toLowerCase();
 
@@ -169,7 +169,7 @@ export class SetTeamOutDto extends createZodDto(setTeamOutSchema) {}
 const drawTeamsSchema = z
   .object({
     personIds: z
-      .array(z.uuid())
+      .array(personIdAsRead)
       .min(1)
       .max(TEAM_DRAW_MAX_PEOPLE)
       .refine((ids) => new Set(ids).size === ids.length, 'A Person is ticked twice'),

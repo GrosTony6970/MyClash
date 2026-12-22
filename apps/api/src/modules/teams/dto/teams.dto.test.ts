@@ -162,6 +162,13 @@ describe('DrawTeamsDto', () => {
     expect(draw(Array.from({ length: 201 }, (_, i) => id(i)))).toBe(false);
   });
 
+  it('takes an id in capitals as the same person: who is on a team is compared as text', () => {
+    const anna = '3f2a9c1e-0b7d-4e55-9a10-5c2b8e7d4f61';
+    const sent = { personIds: [anna.toUpperCase()], mode: 'order', locale: 'en' };
+    expect(DrawTeamsDto.schema.parse(sent).personIds).toEqual([anna]);
+    expect(draw([anna, anna.toUpperCase()])).toBe(false);
+  });
+
   it('refuses a Person ticked twice, and a mode it does not know', () => {
     expect(draw([id(1), id(2), id(1)])).toBe(false);
     expect(draw([id(1)], 'random')).toBe(true);
