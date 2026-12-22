@@ -8493,8 +8493,9 @@ model is told it (`entrant_kind`). The teams come from the one roster reader (`t
 Captain); a club or a country answers empty with a note, since a team has none. The status
 `eliminated` lists only the teams out of the Tournament, `active` only the others; an out team stays
 listed, its team cell marked "Lyon Blades (withdrawn)" (slice 8, Call 96; ruling 1343). When the
-limit cuts the list, a note says how many rows and teams there are in all, or how many Fighters in an
-individual Tournament. Slice 8
+limit cuts the list, notes say how many rows and teams there are in all, or how many Fighters in an
+individual Tournament, and which team the cut falls inside; the panel draws every answer's notes under
+it. Slice 8
 raised `MCP_SERVER_VERSION` to `1.6.0` (`mcp-server.ts`). `get_fighter_stats` counts a team's
 bouts; a member's name gives no card and a note naming her team, because a team Match gives no
 personal stats. `find_matches` finds a team's Matches, or a member's team's with a note.
