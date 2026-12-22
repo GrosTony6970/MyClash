@@ -72,9 +72,6 @@ function classifyError(phase: Phase, err: unknown): CallbackError {
   if (phase === 'posting') {
     return { phase, messageKey: 'auth.oauth.errors.network', cause };
   }
-  if (phase === 'exchanging') {
-    return { phase, messageKey: 'auth.oauth.errors.exchangeFailed', cause };
-  }
   if (phase === 'redirecting') {
     return { phase, messageKey: 'auth.oauth.errors.navigation', cause };
   }
@@ -90,8 +87,13 @@ function PublicOAuthCallback() {
   useEffect(() => {
     let cancelled = false;
 
+    function fail(failure: CallbackError) {
+      if (cancelled) return;
+      console.error('[oauth-callback]', failure.phase, failure.cause);
+      setError(failure);
+    }
+
     async function completeOAuth() {
-      let phase: Phase = 'validating';
       try {
         const code = searchParams.get('code');
         const personId = searchParams.get('personId');
@@ -111,51 +113,57 @@ function PublicOAuthCallback() {
           throw new ValidationError('auth.oauth.errors.personMissing');
         }
 
-        await runOAuthCodeOnce(code, async () => {
-          phase = 'exchanging';
-          const { data, error: exchangeError } =
-            await createOAuthSupabaseClient().auth.exchangeCodeForSession(code);
-          if (exchangeError || !data.session) {
-            throw exchangeError ?? new Error('No session returned from PKCE exchange');
-          }
-
-          phase = 'posting';
-          const apiUrl = getPublicApiUrl();
-          const response = await fetch(`${apiUrl}/api/v1/auth/oauth/session`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            signal: AbortSignal.timeout(15000),
-            body: JSON.stringify({
-              accessToken: data.session.access_token,
-              refreshToken: data.session.refresh_token ?? '',
-              mode,
-              ...(personId ? { personId } : {}),
-              next,
-            }),
-          });
-
-          if (!response.ok) {
-            throw new ServerRejectedError(response.status, response.statusText);
-          }
-
-          let result: OAuthResponse;
+        // The run that reads the answer may not be the run that did the work (React runs an effect
+        // twice in development), so the work names the step it failed at.
+        const failure = await runOAuthCodeOnce(code, async (): Promise<CallbackError | null> => {
+          let phase: Phase = 'exchanging';
           try {
-            result = (await response.json()) as OAuthResponse;
-          } catch (parseErr) {
-            throw new ParseFailedError(parseErr);
-          }
+            const { data, error: exchangeError } =
+              await createOAuthSupabaseClient().auth.exchangeCodeForSession(code);
+            if (exchangeError || !data.session) {
+              throw exchangeError ?? new Error('No session returned from PKCE exchange');
+            }
 
-          phase = 'redirecting';
-          // The phone is this person's now: a schedule it kept was somebody else's.
-          forgetSchedules();
-          router.replace(result.next ?? next);
+            phase = 'posting';
+            const apiUrl = getPublicApiUrl();
+            const response = await fetch(`${apiUrl}/api/v1/auth/oauth/session`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              signal: AbortSignal.timeout(15000),
+              body: JSON.stringify({
+                accessToken: data.session.access_token,
+                refreshToken: data.session.refresh_token ?? '',
+                mode,
+                ...(personId ? { personId } : {}),
+                next,
+              }),
+            });
+
+            if (!response.ok) {
+              throw new ServerRejectedError(response.status, response.statusText);
+            }
+
+            let result: OAuthResponse;
+            try {
+              result = (await response.json()) as OAuthResponse;
+            } catch (parseErr) {
+              // Only a body that is no JSON: a timeout or a cut line while it is read keeps its name.
+              throw parseErr instanceof SyntaxError ? new ParseFailedError(parseErr) : parseErr;
+            }
+
+            phase = 'redirecting';
+            // The phone is this person's now: a schedule it kept was somebody else's.
+            forgetSchedules();
+            router.replace(result.next ?? next);
+            return null;
+          } catch (err) {
+            return classifyError(phase, err);
+          }
         });
+        if (failure) fail(failure);
       } catch (err) {
-        if (cancelled) return;
-        const classified = classifyError(phase, err);
-        console.error('[oauth-callback]', classified.phase, classified.cause);
-        setError(classified);
+        fail(classifyError('validating', err));
       }
     }
 

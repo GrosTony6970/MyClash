@@ -470,7 +470,7 @@ split the tag over several lines and were not counted):
 
 - **`packages/ui`:** `AuthPanel.tsx:158` (`text-4xl font-black`), the title of every sign-in page —
   exactly the dark-page case `web-public.md` forbids.
-- **web-public:** `src/components/PasswordPanel.tsx:15`, `app/auth/oauth/callback/page.tsx:172,193`,
+- **web-public:** `src/components/PasswordPanel.tsx:15`, `app/auth/oauth/callback/page.tsx:180,201`,
   `app/auth/signed-in/page.tsx:29`, `src/components/NotFoundCard.tsx:62`,
   `src/components/RouteErrorCard.tsx:36`.
 - **web-staff:** `app/login/page.tsx:59`, `app/lices/page.tsx:183,204`,
