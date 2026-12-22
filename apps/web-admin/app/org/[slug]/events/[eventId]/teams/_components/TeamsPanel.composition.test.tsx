@@ -1,18 +1,25 @@
 import { act, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
-import type { TeamComposition, TeamRuleFinding } from '@myclash/types/team-rules';
 import { EVENT_ID } from '../../archived-page.fixtures';
 import {
+  CAP,
   LYON,
-  READS,
-  TEAMS,
+  LYON_OVER,
+  OVER_CAP,
   body,
   closePage,
+  conflict,
+  finding,
+  hasButton,
+  judged,
   listReads,
+  member,
   open,
   press,
+  reads,
   refused,
+  rowOf,
   sent,
   settle,
   type Answer,
@@ -43,40 +50,9 @@ vi.mock('@myclash/api-client', async (importOriginal) => ({
 
 afterEach(closePage);
 
-const LIST = `/api/v1/events/${EVENT_ID}/tournaments`;
 const REFRESH = '/api/v1/tournaments/tt-1/teams/refresh-ratings';
-const CAP = { kind: 'team_rating_total', max: 4500, unratedAs: 1200 };
 const CLUB_TEAM = { kind: 'club_same', min: 3 };
 
-const finding = (over: Partial<TeamRuleFinding>): TeamRuleFinding => ({
-  kind: 'team_rating_total',
-  status: 'breaks',
-  numbers: {},
-  personIds: [],
-  reason: null,
-  acceptable: true,
-  accepted: false,
-  ...over,
-});
-const judged = (verdict: TeamComposition['verdict'], findings: TeamRuleFinding[]) => ({
-  verdict,
-  findings,
-  rulesUnreadable: false,
-});
-const member = (personId: string, name: string, position: number | null) => ({
-  personId,
-  name,
-  position,
-  captain: false,
-  checked: true,
-});
-
-const OVER_CAP = finding({ numbers: { total: 4620, max: 4500, count: 3 } });
-const LYON_OVER = {
-  ...LYON,
-  members: [member('p-anna', 'Anna', 1), member('p-ben', 'Ben', 2), member('p-chloe', 'Chloé', 3)],
-  composition: judged('breaks', [OVER_CAP]),
-};
 const NANTES_OPEN = {
   ...LYON,
   id: 'team-3',
@@ -103,25 +79,8 @@ const PARIS_PAUL = {
   ]),
 };
 
-/** The team Tournament with `rules` and `weapon`, and `teams` (a list, or a read per call). */
-function reads(rules: unknown[], weapon: string | null, teams: unknown) {
-  const tournament = READS[LIST][1]!;
-  return {
-    ...READS,
-    [LIST]: [{ ...tournament, weapon, team_rules: rules }],
-    [TEAMS]: teams,
-  };
-}
-
-const rowOf = (name: string) =>
-  [...body().querySelectorAll<HTMLElement>('[data-testid="team-row"]')].find((row) =>
-    row.textContent?.includes(name),
-  )!;
 const headers = () => [...body().querySelectorAll('th')].map((th) => th.textContent);
-const hasButton = (label: string) =>
-  [...body().querySelectorAll('button')].some((b) => b.textContent === label);
 const refreshes = () => sent.filter((write) => write.path === REFRESH);
-const conflict = (reason: string) => refused(409, 'CONFLICT', { reason });
 const GONE_ID = '3f2a9c1e-0b7d-4e55-9a10-5c2b8e7d4f61';
 
 describe('each team’s verdict on the Teams screen', () => {

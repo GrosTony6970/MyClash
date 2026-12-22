@@ -1,18 +1,24 @@
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiClient from '@myclash/api-client';
-import type { TeamComposition, TeamRuleFinding } from '@myclash/types/team-rules';
 import { EVENT_ID } from '../../archived-page.fixtures';
 import {
-  LYON,
-  READS,
+  CAP,
+  LYON_OVER,
+  OVER_CAP,
   TEAMS,
   body,
   closePage,
+  conflict,
+  hasButton,
+  judged,
   listReads,
+  member,
   open,
   press,
+  reads,
   refused,
+  rowOf,
   sent,
   type Answer,
 } from '../teams-page.fixtures';
@@ -40,56 +46,6 @@ vi.mock('@myclash/api-client', async (importOriginal) => ({
 
 afterEach(closePage);
 
-const LIST = `/api/v1/events/${EVENT_ID}/tournaments`;
-const CAP = { kind: 'team_rating_total', max: 4500, unratedAs: 1200 };
-
-const finding = (over: Partial<TeamRuleFinding>): TeamRuleFinding => ({
-  kind: 'team_rating_total',
-  status: 'breaks',
-  numbers: {},
-  personIds: [],
-  reason: null,
-  acceptable: true,
-  accepted: false,
-  ...over,
-});
-const judged = (verdict: TeamComposition['verdict'], findings: TeamRuleFinding[]) => ({
-  verdict,
-  findings,
-  rulesUnreadable: false,
-});
-const member = (personId: string, name: string, position: number | null) => ({
-  personId,
-  name,
-  position,
-  captain: false,
-  checked: true,
-});
-
-const OVER_CAP = finding({ numbers: { total: 4620, max: 4500, count: 3 } });
-const LYON_OVER = {
-  ...LYON,
-  members: [member('p-anna', 'Anna', 1), member('p-ben', 'Ben', 2), member('p-chloe', 'Chloé', 3)],
-  composition: judged('breaks', [OVER_CAP]),
-};
-
-/** The team Tournament with `rules` and `weapon`, and `teams` (a list, or a read per call). */
-function reads(rules: unknown[], weapon: string | null, teams: unknown) {
-  const tournament = READS[LIST][1]!;
-  return {
-    ...READS,
-    [LIST]: [{ ...tournament, weapon, team_rules: rules }],
-    [TEAMS]: teams,
-  };
-}
-
-const rowOf = (name: string) =>
-  [...body().querySelectorAll<HTMLElement>('[data-testid="team-row"]')].find((row) =>
-    row.textContent?.includes(name),
-  )!;
-const hasButton = (label: string) =>
-  [...body().querySelectorAll('button')].some((b) => b.textContent === label);
-const conflict = (reason: string) => refused(409, 'CONFLICT', { reason });
 const GONE_ID = '3f2a9c1e-0b7d-4e55-9a10-5c2b8e7d4f61';
 
 /** "Accept as it is" on a row (slice 7a T11; Calls 15, 34, 36). */
