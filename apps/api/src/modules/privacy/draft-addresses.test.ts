@@ -75,6 +75,7 @@ const LEA = {
   hemaRatingsId: '1234',
   hasEmail: true,
 };
+const TOM = { givenName: 'Tom', familyName: 'Berger' };
 const asked = (from: ReturnType<typeof world>['from']) =>
   filtersFor(from, DRAFTS, 'contains').map(([, address]) => address);
 
@@ -128,6 +129,23 @@ describe('the drafts an erasure closes', () => {
     await closeDraftsHolding(db, ['lea@example.com'], erased());
     expect(writes[0]!.row).toMatchObject({
       proposed_actions_json: [{ skipped: skipped(MARKER, 'Léa Roux', 'Paul Blanc') }],
+    });
+  });
+
+  // A row with an address is compared by its address only, so a list keeps both rows.
+  it('lose an entry of her name with no address, before hers or after; one with another address stays', async () => {
+    const twin = { ...LEA, club: 'Lille' };
+    const people = [{ ...LEA, givenName: 'LEA', hasEmail: false }, LEA, LEA, twin, TOM];
+    const draft = {
+      ...list('d-1', '', LEA),
+      people_emails: [null, 'lea@example.com', null, 'other.lea@example.com', null],
+      proposed_actions_json: [{ kind: 'add_people', people, skipped: [] }],
+    };
+    const { db, writes } = world({ rows: [draft] });
+    await closeDraftsHolding(db, ['lea@example.com'], erased());
+    const gone = (hasEmail: boolean) => ({ givenName: MARKER, familyName: '', hasEmail });
+    expect(writes[0]!.row).toMatchObject({
+      proposed_actions_json: [{ people: [gone(false), gone(true), gone(true), twin, TOM] }],
     });
   });
 

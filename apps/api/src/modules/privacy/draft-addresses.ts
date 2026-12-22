@@ -8,7 +8,8 @@
  * "ask for a new one". An erasure takes the person's entry out in the same write (ruling 1067): the
  * addresses are stored by place, so the entry at the place of theirs is taken for them, whatever its name,
  * and once the addresses are gone nothing says so. When a parent gave one address for two people, it is the
- * first of them: the second was skipped, and has no place. The others of the list stay.
+ * first of them: the second was skipped, and has no place. Marie may have written the person twice, once
+ * with no address: an entry with none and the same whole name goes too. The others of the list stay.
  *
  * Race: an Apply landing at the same time wins or loses whole. Its claim wipes the addresses and moves
  * `updated_at`, so the write finds no row, and the draft, read again, holds none; or the write comes first,
@@ -112,8 +113,9 @@ const ADDRESSED = 'id, event_id, updated_at, people_emails, proposed_actions_jso
 
 /**
  * The write that closes a draft with an address of `held`, its entries replaced; null when it has none.
- * Somebody skipped has no address: one of the same whole name as such an entry goes too, for the names'
- * pass misses them when the account has no profile, or the list spells the name another way.
+ * One of the same whole name as such an entry goes too when no address says who it is, an entry with none or
+ * somebody skipped: the names' pass misses them when the account has no profile, or the list spells the name
+ * another way. An entry with another address is somebody else.
  */
 function closedWithout(draft: AddressedDraft, held: ReadonlySet<unknown>, marker: string) {
   const emails = draft.people_emails ?? [];
@@ -123,11 +125,12 @@ function closedWithout(draft: AddressedDraft, held: ReadonlySet<unknown>, marker
     if (!people) return action;
     const isTheirs = (_: Action, place: number) => held.has(emails[place]);
     const names = new Set(people.filter(isTheirs).map(nameKeyIn));
-    const skipped = ((action['skipped'] ?? []) as Action[]).map((skip) =>
-      names.has(nameKeyIn(skip)) ? unnamed(skip, marker) : skip,
-    );
-    const left = people.map((one, place) => (isTheirs(one, place) ? unnamed(one, marker) : one));
-    return { ...action, people: left, skipped };
+    const without = (one: Action, place?: number) => {
+      const email = place === undefined ? null : emails[place];
+      return held.has(email) || (!email && names.has(nameKeyIn(one))) ? unnamed(one, marker) : one;
+    };
+    const skipped = ((action['skipped'] ?? []) as Action[]).map((skip) => without(skip));
+    return { ...action, people: people.map(without), skipped };
   });
   return { patch: { ...closedDraft(), proposed_actions_json } };
 }
