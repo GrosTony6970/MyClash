@@ -21,7 +21,8 @@ import { TeamStatusService } from './team-status.service';
   // PhasesModule gives the team status door `MatchCompletionService`, and FrozenResultsModule its
   // over-Event guard (slice 8, Call 84). It exports `TeamStatusService` to `BoutWritesModule`
   // (the follow after a Pool write, slice 9), the only module above it besides the app's root:
-  // nothing this module imports reaches either (`module-graph.test.ts`).
+  // nothing this module imports reaches either (`module-graph.test.ts`). The four other owners it
+  // exports are the assistant's (slice S9 of the MCP server): each has a check door beside its write.
   imports: [
     OrganizationsModule,
     MatchesModule,
@@ -38,6 +39,12 @@ import { TeamStatusService } from './team-status.service';
     TeamDrawService,
     TeamRostersService,
   ],
-  exports: [TeamStatusService],
+  exports: [
+    TeamStatusService,
+    TeamsService,
+    TeamCompositionService,
+    TeamDrawService,
+    TeamRostersService,
+  ],
 })
 export class TeamsModule {}
