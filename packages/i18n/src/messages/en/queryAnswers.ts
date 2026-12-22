@@ -70,6 +70,11 @@ export const queryAnswers = {
       '{name} fights for {team}: a team match gives no personal stats. Ask about the team.',
     memberMatches: "{name} fights for {team}: these are the team's matches.",
     teamNoClub: 'In a team tournament a team has no club or country: ask about the teams.',
+    // find_fighters shows fewer rows than it found: 200 is the most it shows.
+    cutFighters:
+      'The list is cut: {shown} fighters of {total}. Ask for more (200 at most), or for a more precise name.',
+    cutTeams:
+      'The list is cut: {shown} rows of {total}. Matching teams in all: {teams}. Ask for more (200 at most), or for a more precise name.',
   },
   // A table's column, a card's line, an item's or a metric's label.
   column: {

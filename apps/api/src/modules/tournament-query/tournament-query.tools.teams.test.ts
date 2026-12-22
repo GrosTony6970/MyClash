@@ -107,6 +107,25 @@ describe('find_fighters in a team Tournament', () => {
     expect(paris.rows?.map((row) => row['Member'])).toEqual(['Dora Noir', 'Anna Vidal']);
   });
 
+  // 20 teams of 4 are 80 rows: cut at 50 in silence, Claude said that 12 teams exist.
+  it('says how many rows and teams there are in all when it shows fewer', async () => {
+    const cut = await run('find_fighters', { limit: 2 });
+
+    expect(cut.rows).toHaveLength(2);
+    expect(cut.metadata).toMatchObject({ row_count: 2 });
+    expect(cut.metadata.notes).toEqual([
+      'The list is cut: 2 rows of 6. Matching teams in all: 3. Ask for more (200 at most), or for a more precise name.',
+    ]);
+    // The teams counted are those that match: here the two with an Anna.
+    const annas = await run('find_fighters', { name_contains: 'anna', limit: 1 });
+    expect(annas.metadata.notes?.[0]).toContain('1 rows of 2. Matching teams in all: 2.');
+  });
+
+  it('says nothing when it shows every row', async () => {
+    expect((await run('find_fighters', {})).metadata.notes).toBeUndefined();
+    expect((await run('find_fighters', { limit: 6 })).metadata.notes).toBeUndefined();
+  });
+
   it.each([
     ['a club', { club_name: 'Alpha' }, 'In a team tournament a team has no club or country'],
     ['a country', { country: 'FR' }, 'In a team tournament a team has no club or country'],

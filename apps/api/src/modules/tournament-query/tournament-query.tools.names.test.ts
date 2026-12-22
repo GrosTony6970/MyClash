@@ -49,6 +49,24 @@ describe('TournamentQueryToolsService · a fighter, a pool and a judge by name',
     });
   });
 
+  it('find_fighters says how many fighters match in all when it shows fewer', async () => {
+    const asked = (args: Record<string, unknown>) =>
+      service.execute(tournament, 'find_fighters', args, en);
+
+    const cut = await asked({ limit: 2 });
+    expect(cut.items).toHaveLength(2);
+    expect(cut.metadata).toMatchObject({
+      row_count: 2,
+      notes: [
+        'The list is cut: 2 fighters of 3. Ask for more (200 at most), or for a more precise name.',
+      ],
+    });
+    // Counted after the filters: two fighters are named Grace.
+    const graces = await asked({ name_contains: 'grace', limit: 1 });
+    expect(graces.metadata.notes?.[0]).toContain('1 fighters of 2.');
+    expect((await asked({})).metadata.notes).toBeUndefined();
+  });
+
   it('get_fighter_stats finds one fighter by a piece of the name', async () => {
     const result = await service.execute(
       tournament,

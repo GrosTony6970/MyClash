@@ -44,7 +44,8 @@ interface Seated {
  * members) or a member (her row, which shows her team). The status `eliminated` keeps the teams out
  * of the Tournament, `active` the others; an out team stays listed otherwise, its cell marked with
  * its word (Call 96, ruling 1343). A club or a country is asked of a team that has none: the answer
- * is empty and says so.
+ * is empty and says so. When `max` cuts the list, a note says how many rows and teams there are in all:
+ * without it, 50 rows of 80 read as every team of the Tournament.
  */
 export function teamListing(
   rosters: TeamRoster[],
@@ -57,19 +58,24 @@ export function teamListing(
   }
   const text = String(args['name_contains'] ?? '').trim();
   const col = columnWords(t);
-  const rows = rosters
+  const listed = rosters
     .filter((team) => hasStatus(team, args['status']))
     .sort((a, b) => a.name.localeCompare(b.name))
-    .flatMap((team) => listedRows(team, text, t))
+    .map((team) => listedRows(team, text, t))
+    .filter((ofTeam) => ofTeam.length > 0);
+  const rows = listed
+    .flat()
     .slice(0, max)
     .map((row) => ({ [col.team]: row.team, [col.member]: row.member, [col.place]: row.place }));
   if (rows.length === 0) return empty(t, 'queryAnswers.empty.teams', 'find_fighters', args);
+  const cut = { shown: rows.length, total: listed.flat().length, teams: listed.length };
   return table(
     t('queryAnswers.title.matchingTeams'),
     [col.team, col.member, col.place],
     rows,
     'find_fighters',
     args,
+    cut.shown < cut.total ? [t('queryAnswers.note.cutTeams', cut)] : undefined,
   );
 }
 

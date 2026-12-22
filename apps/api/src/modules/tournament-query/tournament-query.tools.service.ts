@@ -330,15 +330,16 @@ export class TournamentQueryToolsService {
       const rosters = await this.rosters(tournament.tournamentId);
       return teamListing(rosters, args, limit(args['limit'], 50, 200), t);
     }
-    const rows = (await this.fighters(tournament.tournamentId))
+    const found = (await this.fighters(tournament.tournamentId))
       .filter((fighter) => optionalContains(fighter.display_name, args['name_contains']))
       .filter((fighter) => optionalContains(fighter.club_name, args['club_name']))
       .filter((fighter) => optionalEquals(fighter.country_code, args['country']))
       .filter((fighter) => optionalEquals(fighter.weapon, args['weapon']))
-      .filter((fighter) => this.matchesFighterStatus(fighter, args['status']))
-      .slice(0, limit(args['limit'], 50, 200));
+      .filter((fighter) => this.matchesFighterStatus(fighter, args['status']));
+    const rows = found.slice(0, limit(args['limit'], 50, 200));
 
     if (rows.length === 0) return empty(t, 'queryAnswers.empty.fighters', 'find_fighters', args);
+    const cut = { shown: rows.length, total: found.length };
     return {
       render_hint: 'list',
       title: t('queryAnswers.title.matchingFighters'),
@@ -348,7 +349,12 @@ export class TournamentQueryToolsService {
           [fighter.club_name, fighter.country_code].filter(Boolean).join(' · ') ||
           statusWord(t, 'registration', fighter.status),
       })),
-      metadata: { tool_name: 'find_fighters', arguments: args, row_count: rows.length },
+      metadata: {
+        tool_name: 'find_fighters',
+        arguments: args,
+        row_count: rows.length,
+        notes: cut.shown < cut.total ? [t('queryAnswers.note.cutFighters', cut)] : undefined,
+      },
     } satisfies ToolResult;
   }
 
