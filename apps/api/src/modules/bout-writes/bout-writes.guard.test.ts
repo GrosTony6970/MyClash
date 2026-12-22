@@ -40,6 +40,12 @@ const INSIDE: Readonly<Record<string, string>> = {
     "the draw's check asks what that preparation would make, inside the check BoutWritesService wraps",
 };
 
+/** A door of another owner that has a writer's name, and writes no Pool bout: each with its reason. */
+const NAMESAKES: Readonly<Record<string, string>> = {
+  'modules/organizer-ai-assistant/team-draw-action.ts owners.teamDraw.checkDraw(':
+    "a Team draw makes teams, before any Pool is drawn: its check is TeamDrawService's",
+};
+
 /** The API's source files: tests and their doubles (fixtures, harnesses, `testing/`) left out. */
 function sources(dir: string, found: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -74,7 +80,8 @@ describe('the writers of Pool bouts have one caller (Call 17)', () => {
     const found = new Set(
       calls.map((call) => `${call.at.replace(/:\d+$/, '')} ${call.receiver}.${call.writer}(`),
     );
-    expect(Object.keys(INSIDE).filter((key) => !found.has(key))).toEqual([]);
+    const allowed = Object.keys({ ...INSIDE, ...NAMESAKES });
+    expect(allowed.filter((key) => !found.has(key))).toEqual([]);
   });
 
   it('finds each writer called in its owner, so an empty scan cannot pass', () => {
@@ -86,7 +93,7 @@ describe('the writers of Pool bouts have one caller (Call 17)', () => {
     const strays = calls
       .filter((call) => !call.at.startsWith(`${OWNER}:`) && !RECEIVERS.has(call.receiver))
       .map((call) => `${call.at} ${call.receiver}.${call.writer}(`)
-      .filter((call) => !(call.replace(/:\d+ /, ' ') in INSIDE));
+      .filter((call) => !(call.replace(/:\d+ /, ' ') in { ...INSIDE, ...NAMESAKES }));
     expect(
       strays,
       'these call a Pool bout writer around BoutWritesService, so no out entrant is followed ' +
