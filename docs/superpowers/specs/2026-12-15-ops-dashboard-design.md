@@ -1949,5 +1949,12 @@ rulings register gains 1601 to 1605 and this track's block, 1601-1699.
 - The console: a page test for the line, and none of it when the bucket answered.
 - Each test seen red with its guard removed, the same number of tests collected. A local render at
   1440, 1100 and 420 px (dark) and 1440 px (light).
+- Done 2026-12-22: `backup-script-run.test.mjs` (3 new), `backup-core.test.mjs` and
+  `backup-history-answer.test.mjs`, `operation-runner.test.mjs`, `mask-backup-history.test.ts`, the
+  controller and route walls, `scripts/ops-skill-dashboard-backups{,-due,-run,-page}.test.mjs`, the
+  console's page test. Every guard broken in turn turned a test red (115 breaks). The real runner
+  booted on a temporary folder answered its three routes, a bucket that does not answer included. A
+  local render at 1440, 1100 and 420 px (dark) and 1440 px (light): no error, and no page of the
+  dashboard wider than a phone.
 - Live, after the operator's production deploy: one run reads `200 backup-history`; the page's nights
   agree with the console's list and with `myclash-backup-history` where it is installed.
