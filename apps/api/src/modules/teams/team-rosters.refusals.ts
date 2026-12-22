@@ -7,8 +7,9 @@ import { isNameTaken, isSlugTaken, teamNameTaken, type DbError } from './team-re
 
 /**
  * The refusals of a save of several teams (`TeamRostersService`). Each has a `code`, and `params` holds
- * the names it is about: `team`, the team of the list; `personName`; `teamName`, another team. The
- * message names nobody and no finding: a draft keeps the message of a refused apply, in its row and in
+ * the names it is about: `team`, the team of the list, by its stored name, as nothing is written (a new
+ * team by the one sent); `name`, the name it asked for and that is taken; `personName`; `teamName`,
+ * another team, by its stored name too. The message names nobody and no finding: a draft keeps the message of a refused apply, in its row and in
  * the audit log, where an erasure does not look (ruling 1080.8).
  */
 const LIST_REFUSALS = {
@@ -39,9 +40,9 @@ export function teamsCompositionRefusal(
 
 /**
  * `error` with a `code`, its `reason` when it has none (the other team doors carry only that), and the
- * team of the list it is about in `params`. Anything but a refusal of ours passes as it is.
+ * team of the list it is about in `params`, with `more`. Anything but a refusal of ours passes as it is.
  */
-export function coded(error: unknown, team?: string): unknown {
+export function coded(error: unknown, team?: string, more: Params = {}): unknown {
   if (!(error instanceof HttpException)) return error;
   const body = error.getResponse();
   if (typeof body !== 'object') return error;
@@ -50,7 +51,7 @@ export function coded(error: unknown, team?: string): unknown {
     {
       ...body,
       code: code ?? reason,
-      ...(team === undefined ? {} : { params: { ...params, team } }),
+      ...(team === undefined ? {} : { params: { ...params, ...more, team } }),
     },
     error.getStatus(),
   );
@@ -61,7 +62,7 @@ export interface ListSave {
   db: SupabaseClient;
   tournamentId: string;
   personIds: readonly string[];
-  /** The stored teams of the list, by id. */
+  /** The stored teams of the list, by id: the name each has now. */
   teams: ReadonlyMap<string, string>;
 }
 

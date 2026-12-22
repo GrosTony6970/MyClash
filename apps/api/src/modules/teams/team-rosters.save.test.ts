@@ -159,6 +159,14 @@ describe('an acceptance', () => {
     ]);
   });
 
+  it('of a team renamed in the same call: the audit line has its new name', async () => {
+    const world = setup(BROKEN);
+    await world.rosters.save(T, [{ ...alone[0]!, name: 'Lyon Lions' } as StoredTeamToSave], USER);
+    expect(writesTo(world.db, 'audit_log').map((write) => write.row)).toMatchObject([
+      { payload_json: { team: 'Lyon Lions' } },
+    ]);
+  });
+
   it('of what is accepted already sends the team with nothing to write', async () => {
     const world = setup(BROKEN);
     await world.rosters.save(T, alone, USER);

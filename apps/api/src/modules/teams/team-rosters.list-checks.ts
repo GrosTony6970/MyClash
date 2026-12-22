@@ -16,7 +16,10 @@ export interface ListedTeam {
   sent: TeamToSave;
   /** Null: a team to make. */
   stored: TeamRoster | null;
+  /** Its name after the save. */
   name: string;
+  /** What a refusal calls it: its stored name, as nothing is written then; a new team's is the one sent. */
+  called: string;
   size: number;
 }
 
@@ -61,22 +64,22 @@ export function assertNamesFree(
     if (team.stored?.name === team.name) continue;
     const names = [...others, ...listed.filter((one) => one !== team).map((one) => one.name)];
     if (names.some((name) => fold(name) === fold(team.name))) {
-      throw coded(teamNameTaken(), team.name);
+      throw coded(teamNameTaken(), team.called, { name: team.name });
     }
   }
 }
 
 /** The roster read is the one of now: another organiser's save is not undone. */
-export function assertAsRead({ sent, stored, name }: ListedTeam): void {
+export function assertAsRead({ sent, stored, called }: ListedTeam): void {
   if (stored === null || sent.teamId === null) return;
-  if (!sent.expected || !isSameRoster(stored, sent.expected)) throw coded(teamChanged(), name);
+  if (!sent.expected || !isSameRoster(stored, sent.expected)) throw coded(teamChanged(), called);
 }
 
 /** The most Slots and Reserves of a team together (0291). */
 const MOST_MEMBERS = 10;
 
 /** One roster by itself: each seat once and none above the size, at most 10, the Captain a member. */
-export function assertRosterHolds({ roster, size, name: team }: ListedRoster): void {
+export function assertRosterHolds({ roster, size, called: team }: ListedRoster): void {
   const positions = roster.seats.map((seat) => seat.position);
   const twice = positions.find((position, at) => positions.indexOf(position) !== at);
   if (twice !== undefined) throw listRefusal('team_seat_twice', { team, seat: twice });
@@ -109,7 +112,7 @@ export function assertOnePlaceEach(
   };
   const others = rosters.filter((team) => !saved.some((one) => one.sent.teamId === team.teamId));
   const placed = new Set<string>();
-  for (const { roster, name: team } of saved) {
+  for (const { roster, called: team } of saved) {
     for (const personId of peopleOf(roster)) {
       if (placed.has(personId)) {
         throw listRefusal('team_person_twice', { team, ...named(personId) });

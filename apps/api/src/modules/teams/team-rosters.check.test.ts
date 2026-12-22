@@ -56,14 +56,21 @@ const REFUSALS: Array<[string, World, List, string, Record<string, unknown>]> = 
     WORLD,
     [made('Pàris')],
     'team_name_taken',
-    { team: 'Pàris' },
+    { team: 'Pàris', name: 'Pàris' },
+  ],
+  [
+    'a stored team given a name taken: called by the one it has',
+    WORLD,
+    [{ teamId: LYON, name: 'Paris' }],
+    'team_name_taken',
+    { team: 'Lyon', name: 'Paris' },
   ],
   [
     'two new teams of one name',
     WORLD,
     [made('Tours'), made('tours')],
     'team_name_taken',
-    { team: 'Tours' },
+    { team: 'Tours', name: 'Tours' },
   ],
   [
     'a new team over the cap: an out team leaves its place',

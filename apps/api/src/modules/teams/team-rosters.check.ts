@@ -114,13 +114,13 @@ async function assertNotFighting(
     db,
     stored.map((team) => team.stored.teamId),
   );
-  for (const { stored: team, size, name } of stored) {
+  for (const { stored: team, size, called } of stored) {
     const { teamId } = team;
     if (bouts.some((bout) => bout.red_team_id === teamId || bout.blue_team_id === teamId)) {
-      throw coded(teamBoutRunningRefusal(), name);
+      throw coded(teamBoutRunningRefusal(), called);
     }
     if (size !== team.size && (await isTeamSizeLocked(db, teamId))) {
-      throw coded(teamSizeLocked(), name);
+      throw coded(teamSizeLocked(), called);
     }
   }
 }
@@ -128,11 +128,11 @@ async function assertNotFighting(
 /** "Accept as it is" on a team of the list: the rows to write, none for what is accepted already. */
 async function acceptedAlone(
   db: SupabaseClient,
-  { sent, stored, name }: ListedTeam,
+  { sent, stored, called }: ListedTeam,
   userId: string,
 ): Promise<AcceptanceSent[]> {
   if (!stored || !sent.accept?.length || sent.teamId === null) return [];
-  if (!sent.expected) throw coded(memberRefusal('team_changed', {}), name);
+  if (!sent.expected) throw coded(memberRefusal('team_changed', {}), called);
   const { teamId } = stored;
   try {
     return acceptanceRowsOf(
@@ -148,7 +148,7 @@ async function acceptedAlone(
       accepted_by_user_id,
     }));
   } catch (error) {
-    throw coded(error, name);
+    throw coded(error, called);
   }
 }
 
@@ -169,8 +169,8 @@ async function judged(
   const breaking: Array<{ team: string; findings: TeamRuleFinding[] }> = [];
   const checked: CheckedTeam[] = [];
   for (const team of listed) {
-    const { sent, stored, name, size } = team;
-    const base = { teamId: sent.teamId, name, size };
+    const { sent, stored, name, called, size } = team;
+    const base = { teamId: sent.teamId, name, called, size };
     if (!sent.roster) {
       const accepts = await acceptedAlone(deps.db, team, userId);
       checked.push({ ...base, composition: null, ratingsNotRead: false, ratings: [], accepts });
@@ -182,7 +182,7 @@ async function judged(
       dto: { size, seats, reserves, accept: sent.accept },
       userId,
     });
-    if (save.breaking.length > 0) breaking.push({ team: name, findings: save.breaking });
+    if (save.breaking.length > 0) breaking.push({ team: called, findings: save.breaking });
     const { ratingsNotRead, ratings, accepts } = save;
     const composition = withoutContactPeople(save.composition);
     checked.push({ ...base, composition, ratingsNotRead, ratings, accepts });
@@ -206,12 +206,14 @@ export async function checkTeams(
   const listed = teams.map((sent, at): ListedTeam => {
     const stored = storedTeams[at]!;
     if (sent.teamId === null) {
-      return { sent, stored: null, name: sent.name, size: sizeOfNew(sent, tournament) };
+      const { name } = sent;
+      return { sent, stored: null, name, called: name, size: sizeOfNew(sent, tournament) };
     }
     return {
       sent,
       stored,
       name: sent.name ?? stored!.name,
+      called: stored!.name,
       size: sent.roster?.size ?? stored!.size,
     };
   });
@@ -222,9 +224,9 @@ export async function checkTeams(
   const people = saved.flatMap((team) => peopleOf(team.roster));
   const names = await namesOnEvent(deps.db, tournament.event_id, people);
   assertOnePlaceEach(saved, rosters, (personId) => names.get(personId));
-  for (const { roster, name } of saved) {
+  for (const { roster, called } of saved) {
     if (peopleOf(roster).some((personId) => !names.has(personId))) {
-      throw coded(memberRefusal('team_member_gone', {}), name);
+      throw coded(memberRefusal('team_member_gone', {}), called);
     }
   }
   await assertNotFighting(deps.db, saved);

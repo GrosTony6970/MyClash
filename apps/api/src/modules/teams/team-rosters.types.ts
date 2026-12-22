@@ -46,6 +46,8 @@ export interface CheckedTeam {
   teamId: string | null;
   /** Its name after the save. */
   name: string;
+  /** What a refusal calls it: its stored name; a new team's is the one sent. */
+  called: string;
   size: number;
   /** The roster judged on the Team rules; null when no roster is sent, or with no rule. */
   composition: TeamComposition | null;
