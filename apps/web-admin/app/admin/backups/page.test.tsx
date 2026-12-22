@@ -181,6 +181,21 @@ describe('the backups screen and an uploaded night', () => {
     expect(text()).not.toContain('The scheduled backup did not run');
   });
 
+  it('says when the bucket did not answer, and nothing when it did', async () => {
+    const words = 'The backup bucket did not answer: its copies are not shown.';
+    page = await openEventPage(<AdminBackupsPage />, {
+      ...READS,
+      [BACKUPS]: { ...READS[BACKUPS], cloudRead: 'failed' },
+    });
+    expect(text()).toContain(words);
+    page.unmount();
+    page = await openEventPage(<AdminBackupsPage />, {
+      ...READS,
+      [BACKUPS]: { ...READS[BACKUPS], cloudRead: 'ok' },
+    });
+    expect(text()).not.toContain(words);
+  });
+
   it('deletes an uploaded night from its own button (ruling 218)', async () => {
     const remove = `DELETE ${BACKUPS}/${BOTH.id}?location=upload`;
     page = await openEventPage(<AdminBackupsPage />, READS, {
