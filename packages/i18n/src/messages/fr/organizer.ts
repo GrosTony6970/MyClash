@@ -404,7 +404,7 @@ export const organizer = {
       sizeRequired:
         "Ce tournoi n'a pas de taille d'équipe par défaut : donnez une taille à l'équipe.",
       changed:
-        "Cette équipe a changé depuis que vous l'avez ouverte : la voici maintenant. Vos changements de membres ne sont pas enregistrés.",
+        "Cette équipe a changé depuis que vous l'avez ouverte : la voici maintenant. Rien n'est encore enregistré : vérifiez les membres, puis enregistrez de nouveau.",
       changedNotRead:
         "Cette équipe a changé depuis que vous l'avez ouverte, et elle n'a pas pu être relue. Rien n'est enregistré. Appuyez sur Enregistrer pour réessayer.",
       memberGone: "Une personne nommée a été supprimée. Fermez puis rouvrez l'équipe.",
@@ -528,7 +528,7 @@ export const organizer = {
           "HEMA Ratings n'a pas encore été lu sur ce serveur. Réessayez après la mise à jour de la nuit.",
         ruleHolds: "Cette règle est respectée maintenant : il n'y a rien à accepter.",
         teamChanged:
-          "Cette équipe a changé depuis que vous l'avez ouverte : la voici maintenant. Rien n'a été accepté.",
+          "{team} a changé depuis la lecture de cette liste : voici sa composition actuelle. Rien n'a été accepté.",
         findingChanged:
           'Cette règle ne dit plus ce que vous avez vu. La liste a été relue : vérifiez-la, puis acceptez.',
         notAcceptable:

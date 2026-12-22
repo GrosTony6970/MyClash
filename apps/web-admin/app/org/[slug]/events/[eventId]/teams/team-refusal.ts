@@ -154,11 +154,17 @@ export function teamWriteRefusal(r: ApiFailure, t: Translate, fallback: string):
 
 /**
  * The sentence for a refused "Accept as it is": a team that is not the one its row showed
- * (`team_changed`) lost no pick, as a save does; else `teamWriteRefusal`.
+ * (`team_changed`) lost no pick, as a save does, and is named, as the sentence stands above every
+ * row; else `teamWriteRefusal`.
  */
-export function teamAcceptRefusal(r: ApiFailure, t: Translate, fallback: string): string | null {
+export function teamAcceptRefusal(
+  r: ApiFailure,
+  team: string,
+  t: Translate,
+  fallback: string,
+): string | null {
   if (conflictReason(r) === 'team_changed') {
-    return t('organizer.teams.composition.refusal.teamChanged');
+    return t('organizer.teams.composition.refusal.teamChanged', { team });
   }
   return teamWriteRefusal(r, t, fallback);
 }

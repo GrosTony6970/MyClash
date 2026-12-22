@@ -48,7 +48,7 @@ function useAcceptAsItIs(teams: Pick<ReturnType<typeof useTeams>, 'accept'>, say
   return async (team: Team, findings: ShownFinding[]) => {
     const done = await teams.accept(team, findings);
     const error = t('organizer.teams.saveError');
-    const refused = done.ok ? null : teamAcceptRefusal(done.failure, t, error);
+    const refused = done.ok ? null : teamAcceptRefusal(done.failure, team.name, t, error);
     say(refused ? errorOutcome(refused) : null);
   };
 }

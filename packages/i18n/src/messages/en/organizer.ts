@@ -404,7 +404,7 @@ export const organizer = {
       kindMismatch: 'This tournament takes individual fighters, not teams.',
       sizeRequired: 'This tournament has no default team size: give the team a size.',
       changed:
-        'This team changed since you opened it: here it is now. Your changes to the members are not saved.',
+        'This team changed since you opened it: here it is now. Nothing is saved yet: check the members and save again.',
       changedNotRead:
         'This team changed since you opened it, and it could not be read again. Nothing is saved. Press Save to try again.',
       memberGone: 'A person you named was deleted. Close and open the team again.',
@@ -520,7 +520,8 @@ export const organizer = {
         notSynced:
           'HEMA Ratings has not been read yet on this server. Try again after the nightly update.',
         ruleHolds: 'This rule holds now: there is nothing to accept.',
-        teamChanged: 'This team changed since you opened it: here it is now. Nothing was accepted.',
+        teamChanged:
+          '{team} changed since this list was read: here it is now. Nothing was accepted.',
         findingChanged:
           'This rule no longer says what you saw. The list was read again: check it, then accept.',
         notAcceptable: 'This team has not fought yet: change its size with "Edit".',

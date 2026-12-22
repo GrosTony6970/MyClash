@@ -146,7 +146,7 @@ describe('"Accept as it is" on Lyon’s row', () => {
     // Another organiser saved the team since the row was read: no pick was lost, as a save's are.
     [
       'team_changed',
-      'This team changed since you opened it: here it is now. Nothing was accepted.',
+      'Lyon Blades changed since this list was read: here it is now. Nothing was accepted.',
     ],
     // The rules broken in another tab: said as such, not as "the rule holds".
     [
@@ -177,9 +177,40 @@ describe('"Accept as it is" on Lyon’s row', () => {
     const before = listReads();
     await press('Accepter telle quelle', rowOf('Lyon'));
     expect(body().textContent).toContain(
-      "Cette équipe a changé depuis que vous l'avez ouverte : la voici maintenant. Rien n'a été accepté.",
+      "Lyon Blades a changé depuis la lecture de cette liste : voici sa composition actuelle. Rien n'a été accepté.",
     );
     expect(listReads()).toBe(before + 1);
+  });
+
+  // Paul came in reserve since Marc's list was read. The second press is for the team he now sees.
+  it('a team changed since: the second press sends the team of now, and is accepted', async () => {
+    const paul = member('p-paul', 'Paul', null);
+    const now = { ...LYON_OVER, members: [...LYON_OVER.members, paul] };
+    let lyon: unknown = LYON_OVER;
+    const answers = [
+      () => {
+        lyon = now;
+        return conflict('team_changed');
+      },
+      () => {
+        lyon = { ...now, composition: judged('accepted', [{ ...OVER_CAP, accepted: true }]) };
+        return { ok: true, data: lyon } as Answer;
+      },
+    ];
+    await open(
+      reads([CAP], 'Longsword', () => [lyon]),
+      () => answers.shift()!(),
+    );
+    await press('Accept as it is', rowOf('Lyon'));
+    expect(body().textContent).toContain('Nothing was accepted.');
+    await press('Accept as it is', rowOf('Lyon'));
+    const reserve = { personId: 'p-paul', position: null, captain: false };
+    expect(sent.map((write) => (write.body as { expected: unknown }).expected)).toEqual([
+      ROSTER,
+      { ...ROSTER, members: [...ROSTER.members, reserve] },
+    ]);
+    expect(rowOf('Lyon').textContent).toContain('Accepted by the organiser');
+    expect(body().textContent).not.toContain('Nothing was accepted.');
   });
 
   // The French names the button the row shows, « Modifier ».

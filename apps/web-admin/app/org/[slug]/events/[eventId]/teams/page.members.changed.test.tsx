@@ -100,7 +100,7 @@ describe('a team another organiser changed while the dialog was open', () => {
     expect(sent.map((write) => write.method)).toEqual(['PUT']);
     expect(sent[0]!.body).toMatchObject({ expected: asExpected(LOADED) });
     expect(dialog()?.textContent).toContain(
-      'This team changed since you opened it: here it is now. Your changes to the members are not saved.',
+      'This team changed since you opened it: here it is now. Nothing is saved yet: check the members and save again.',
     );
     expect([value('team-name'), value('team-size')]).toEqual(['Lyon Lions', '4']);
     expect(field('team-reserves').textContent).toContain('Paul Roux');
@@ -166,7 +166,7 @@ describe('a team another organiser changed while the dialog was open', () => {
     await captain('p-anna');
     await press('Enregistrer', dialog()!);
     expect(dialog()?.textContent).toContain(
-      "Cette équipe a changé depuis que vous l'avez ouverte : la voici maintenant. Vos changements de membres ne sont pas enregistrés.",
+      "Cette équipe a changé depuis que vous l'avez ouverte : la voici maintenant. Rien n'est encore enregistré : vérifiez les membres, puis enregistrez de nouveau.",
     );
   });
 
