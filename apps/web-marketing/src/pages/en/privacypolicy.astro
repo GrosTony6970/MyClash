@@ -8,7 +8,7 @@ import Legal from '../../layouts/Legal.astro';
   title={"Privacy Policy — MyClash"}
   description={"MyClash privacy policy — how we collect, use and protect your personal data in accordance with the GDPR."}
   heading={"Privacy Policy"}
-  updated={"Last updated: 9 December 2026"}
+  updated={"Last updated: 22 December 2026"}
 >
 <!-- 1 -->
 <h2>1. Who we are, and who is responsible for your data</h2>
@@ -188,6 +188,8 @@ import Legal from '../../layouts/Legal.astro';
     <tr><td>AI usage records</td><td><strong>365 days</strong></td></tr>
     <tr><td>Administrative audit trail</td><td>Kept — it is our record of who did what; personal data inside it is redacted when an account is erased</td></tr>
     <tr><td>Competition results</td><td>Kept, as the historical record of a public competition (see below)</td></tr>
+    <tr><td>Nightly copies of the public HEMA Ratings list (§7.2)</td><td><strong>7 days</strong>, then automatic deletion; longer only while new copies fail</td></tr>
+    <tr><td>History of public HEMA Ratings ratings (§7.2)</td><td>Kept, with no end date; deleting your account does not delete it</td></tr>
     <tr><td>Error reports</td><td>Per our error-tracking provider's retention (see §7)</td></tr>
   </tbody>
 </table>
@@ -237,7 +239,7 @@ import Legal from '../../layouts/Legal.astro';
 <p>One detail, for completeness: an error log contains the <strong>address of the page</strong> where it occurred, and some MyClash addresses include the name of a public profile — for instance <code>/fighters/jean-dupont</code>. That information is the same as what the page itself displays publicly. Nothing private travels with it.</p>
 
 <h3>7.2 HEMA Ratings</h3>
-<p>MyClash <strong>reads</strong> public ratings from <a href="https://hemaratings.com" target="_blank" rel="noopener">hemaratings.com</a> to enrich fighter profiles, and to check a team's rating rule: on the day a member is named on the team, and again when the organiser refreshes the ratings. When you press "Look on HEMA Ratings" on your own profile, MyClash also reads the results on your HEMA Ratings page (the one whose number is on your profile), to propose medals to you. You choose the ones to add. We keep only the medals you save, and nothing else from those results. We send nothing automatically. An organiser may export their results in the HEMA Ratings format, but it is <strong>the organiser</strong> who chooses to submit that file, under their own responsibility.</p>
+<p>MyClash <strong>reads</strong> public ratings from <a href="https://hemaratings.com" target="_blank" rel="noopener">hemaratings.com</a> to enrich fighter profiles, and to check a team's rating rule: on the day a member is named on the team, and again when the organiser refreshes the ratings. When you press "Look on HEMA Ratings" on your own profile, MyClash also reads the results on your HEMA Ratings page (the one whose number is on your profile), to propose medals to you. You choose the ones to add. We keep only the medals you save, and nothing else from those results. Every night, MyClash also <strong>copies</strong> the public list of fighters of hemaratings.com (name, club, HEMA Ratings number and, for some, nationality). This list includes people who are not on MyClash; it lets an organiser or a fighter find the right number. For the numbers recorded on MyClash, the copy also holds the ratings. We delete each copy after 7 days, or later if the next nights' copies fail. We <strong>keep</strong> the history of the ratings of the numbers recorded on MyClash. We send nothing automatically. An organiser may export their results in the HEMA Ratings format, but it is <strong>the organiser</strong> who chooses to submit that file, under their own responsibility.</p>
 
 <h3>7.3 Legal authorities</h3>
 <p>We may have to disclose data to the competent authorities upon lawful request, or to defend our rights.</p>

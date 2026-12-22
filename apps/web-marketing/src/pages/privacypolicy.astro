@@ -8,7 +8,7 @@ import Legal from '../layouts/Legal.astro';
   title={"Politique de Confidentialité — MyClash"}
   description={"Politique de confidentialité de MyClash — comment nous collectons, utilisons et protégeons vos données personnelles conformément au RGPD."}
   heading={"Politique de Confidentialité"}
-  updated={"Dernière mise à jour : 9 décembre 2026"}
+  updated={"Dernière mise à jour : 22 décembre 2026"}
 >
 <!-- 1 -->
 <h2>1. Qui sommes-nous, et qui est responsable de vos données ?</h2>
@@ -188,6 +188,8 @@ import Legal from '../layouts/Legal.astro';
     <tr><td>Traces d'utilisation de l'IA</td><td><strong>365 jours</strong></td></tr>
     <tr><td>Journal d'audit administratif</td><td>Conservé — c'est notre trace de qui a fait quoi ; les données personnelles qu'il contient sont expurgées lors d'une suppression de compte</td></tr>
     <tr><td>Résultats de compétition</td><td>Conservés, en tant qu'archive d'une compétition publique (voir ci-dessous)</td></tr>
+    <tr><td>Copies nocturnes de la liste publique de HEMA Ratings (§7.2)</td><td><strong>7 jours</strong>, puis suppression automatique ; plus longtemps seulement tant que les nouvelles copies échouent</td></tr>
+    <tr><td>Historique des notes publiques de HEMA Ratings (§7.2)</td><td>Conservé, sans date de fin ; la suppression de votre compte ne le supprime pas</td></tr>
     <tr><td>Rapports d'erreur</td><td>Selon la durée de conservation de notre prestataire (voir §7)</td></tr>
   </tbody>
 </table>
@@ -237,7 +239,7 @@ import Legal from '../layouts/Legal.astro';
 <p>Une précision, par souci d'exhaustivité : un journal d'erreur contient <strong>l'adresse de la page</strong> où elle s'est produite, et certaines adresses de MyClash comportent le nom d'un profil public — par exemple <code>/fighters/jean-dupont</code>. Cette information est la même que ce que la page affiche publiquement. Rien de privé ne l'accompagne.</p>
 
 <h3>7.2 HEMA Ratings</h3>
-<p>MyClash <strong>lit</strong> les classements publics de <a href="https://hemaratings.com" target="_blank" rel="noopener">hemaratings.com</a> pour enrichir les profils de combattants, et pour vérifier la règle de note d'une équipe : le jour où un membre est nommé dans l'équipe, et à nouveau quand l'organisateur relit les notes. Quand vous appuyez sur « Regarder sur HEMA Ratings » sur votre propre profil, MyClash lit aussi les résultats de votre page HEMA Ratings (celle dont le numéro figure sur votre profil), pour vous proposer des médailles. Vous choisissez celles à ajouter. Nous ne gardons que les médailles que vous enregistrez, et rien d'autre de ces résultats. Nous n'envoyons rien automatiquement. Un organisateur peut exporter ses résultats au format HEMA Ratings, mais c'est <strong>l'organisateur</strong> qui choisit de soumettre ce fichier, sous sa propre responsabilité.</p>
+<p>MyClash <strong>lit</strong> les classements publics de <a href="https://hemaratings.com" target="_blank" rel="noopener">hemaratings.com</a> pour enrichir les profils de combattants, et pour vérifier la règle de note d'une équipe : le jour où un membre est nommé dans l'équipe, et à nouveau quand l'organisateur relit les notes. Quand vous appuyez sur « Regarder sur HEMA Ratings » sur votre propre profil, MyClash lit aussi les résultats de votre page HEMA Ratings (celle dont le numéro figure sur votre profil), pour vous proposer des médailles. Vous choisissez celles à ajouter. Nous ne gardons que les médailles que vous enregistrez, et rien d'autre de ces résultats. Chaque nuit, MyClash <strong>copie</strong> aussi la liste publique des combattants de hemaratings.com (nom, club, numéro HEMA Ratings et, pour certains, nationalité). Cette liste contient des personnes qui ne sont pas sur MyClash ; elle permet à un organisateur ou à un combattant de trouver le bon numéro. Pour les numéros enregistrés sur MyClash, la copie contient aussi les notes. Nous supprimons chaque copie au bout de 7 jours, ou plus tard si les copies des nuits suivantes échouent. Nous <strong>conservons</strong> l'historique des notes des numéros enregistrés sur MyClash. Nous n'envoyons rien automatiquement. Un organisateur peut exporter ses résultats au format HEMA Ratings, mais c'est <strong>l'organisateur</strong> qui choisit de soumettre ce fichier, sous sa propre responsabilité.</p>
 
 <h3>7.3 Autorités légales</h3>
 <p>Nous pouvons être amenés à divulguer des données aux autorités compétentes sur réquisition légale, ou pour défendre nos droits.</p>

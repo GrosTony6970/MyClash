@@ -149,16 +149,16 @@ describe('LegalAcceptanceService', () => {
       expect(await service.pendingFor('user-1')).toEqual(['terms']);
     });
 
-    it('asks again for the privacy text of 2026-11-11, not for the terms (ruling 1265)', async () => {
-      // Slice 7b's privacy text supersedes 2026-11-11; the terms did not move.
+    it('asks again for the privacy text of 2026-12-09, not for the terms', async () => {
+      // The text about HEMA Ratings supersedes 2026-12-09; the terms did not move.
       fromMock.mockReturnValue(
         readChain({
           data: [
             { document_kind: 'terms', version: CURRENT.terms, accepted_at: '2026-11-20T00:00:00Z' },
             {
               document_kind: 'privacy',
-              version: '2026-11-11',
-              accepted_at: '2026-11-20T00:00:00Z',
+              version: '2026-12-09',
+              accepted_at: '2026-12-10T00:00:00Z',
             },
           ],
           error: null,
