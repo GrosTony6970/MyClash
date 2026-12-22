@@ -8,6 +8,9 @@
  *
  * Also how it reads `docker compose ps`: a failing `ps` (the daemon unreachable) is reported as
  * that failure, never as a stopped database.
+ *
+ * And what a failure leaves: `gzip` closes the file of a dump cut half-way properly, so `gzip -t`,
+ * the only check before a restore, passes on it. Such a file must not stay to be restored.
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -57,6 +60,22 @@ const COMPOSE_DOCKER = [
   '',
 ].join('\n');
 
+/** The database runs, the images' volume exists; the dump (`exec`) and the archive (`run`) each print
+ *  half their bytes, then exit as `DUMP_EXIT` and `ARCHIVE_EXIT` say. */
+const DUMPING_DOCKER = [
+  '#!/usr/bin/env bash',
+  'case " $* " in',
+  '  *" version "*) exit 0 ;;',
+  '  *" ps --status running --services ") echo db; exit 0 ;;',
+  '  *" exec -T db "*) echo "half a dump"; exit "$DUMP_EXIT" ;;',
+  '  *" volume inspect "*) exit 0 ;;',
+  '  " run "*) echo "half an archive"; exit "$ARCHIVE_EXIT" ;;',
+  'esac',
+  'exit 1',
+  '',
+].join('\n');
+const nightly = (root) => readdirSync(join(root, 'backups', 'nightly')).map((f) => f.split('-')[0]);
+
 function sandbox(docker = FAILING_DOCKER) {
   const root = mkdtempSync(join(tmpdir(), 'backup-sh-'));
   roots.push(root);
@@ -83,7 +102,7 @@ function copyAged(root, name, days) {
   return file;
 }
 
-function backup(root, psAnswer = '') {
+function backup(root, psAnswer = '', env = {}) {
   const result = spawnSync(
     BASH,
     [
@@ -97,6 +116,7 @@ function backup(root, psAnswer = '') {
         ...process.env,
         STUB_BIN: join(root, 'bin').replaceAll('\\', '/'),
         PS_ANSWER: psAnswer,
+        ...env,
       },
       encoding: 'utf8',
       timeout: 30_000,
@@ -154,4 +174,36 @@ test('a running database is dumped, whatever compose warns about', { skip }, () 
   // The stub's `exec` fails, so reaching pg_dump shows as its failure.
   assert.match(output, /pg_dump failed/u, output);
   assert.doesNotMatch(output, /not running|docker compose ps failed/u, output);
+});
+
+test('a dump that fails half-way leaves no database file, and the images stay', { skip }, () => {
+  const root = sandbox(DUMPING_DOCKER);
+  const output = backup(root, '', { DUMP_EXIT: '1', ARCHIVE_EXIT: '0' });
+  assert.match(output, /pg_dump failed/u, output);
+  assert.deepEqual(nightly(root), ['storage'], output);
+});
+
+test(
+  'an archive that fails half-way leaves no images file, and the database stays',
+  { skip },
+  () => {
+    const root = sandbox(DUMPING_DOCKER);
+    const output = backup(root, '', { DUMP_EXIT: '0', ARCHIVE_EXIT: '1' });
+    assert.match(output, /Storage archive failed/u, output);
+    assert.deepEqual(nightly(root), ['db'], output);
+  },
+);
+
+test('a failed upload is a failed backup that keeps both files on the server', { skip }, () => {
+  const root = sandbox(DUMPING_DOCKER);
+  writeFileSync(join(root, 'bin', 'aws'), FAILING_DOCKER, { mode: 0o755 });
+  const bucket = ['ACCESS_KEY', 'SECRET_KEY', 'BUCKET', 'ENDPOINT'];
+  writeFileSync(
+    join(root, '.env'),
+    ['POSTGRES_USER=postgres', ...bucket.map((k) => `BACKUP_SCW_${k}=x`), ''].join('\n'),
+  );
+  const output = backup(root, '', { DUMP_EXIT: '0', ARCHIVE_EXIT: '0' });
+  assert.match(output, /Upload failed/u, output);
+  assert.match(output, /Backup completed with errors/u, output);
+  assert.deepEqual(nightly(root).sort(), ['db', 'storage'], output);
 });
