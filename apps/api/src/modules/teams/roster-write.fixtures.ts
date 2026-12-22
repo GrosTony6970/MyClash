@@ -48,6 +48,54 @@ export const refused = (message: string, detail: Row): ChainResult => ({
   error: { code: '23514', message, details: JSON.stringify(detail), hint: null } as never,
 });
 
+/** What Postgres itself refuses, in its words. */
+export const violates = (code: string, message: string): ChainResult => ({
+  data: null,
+  error: { code, message, details: null, hint: null } as never,
+});
+
+/** 0281's column and check on a team's size. */
+export const sizeRefusal = (size: unknown): ChainResult | null => {
+  if (typeof size !== 'number') {
+    return violates(
+      '23502',
+      'null value in column "size" of relation "teams" violates not-null constraint',
+    );
+  }
+  return size >= 1 && size <= 10
+    ? null
+    : violates(
+        '23514',
+        'new row for relation "teams" violates check constraint "teams_size_range"',
+      );
+};
+
+/**
+ * What the write meets once every refusal of its own has passed: the size, one Captain (0281), and the
+ * key of the note a new row writes (0311). `deleted_meanwhile` on a Person's row: the check still sees
+ * them, and their delete commits before the row is written.
+ */
+function writeRefusal(team: Row, args: Row, tables: RosterTables): ChainResult | null {
+  const members = args['p_members'] as Member[];
+  const size = sizeRefusal(args['p_size']);
+  if (size) return size;
+  if (members.filter((m) => m.is_captain).length > 1) {
+    return violates(
+      '23505',
+      'duplicate key value violates unique constraint "team_slots_one_captain"',
+    );
+  }
+  const stays = (m: Member) =>
+    liveOf(team).some((s) => s.person_id === m.person_id && s.position === m.position);
+  const gone = tables.persons.filter((row) => row['deleted_meanwhile']).map((row) => row['id']);
+  return members.some((m) => !stays(m) && gone.includes(m.person_id))
+    ? violates(
+        '23503',
+        'insert or update on table "bout_name_arrivals" violates foreign key constraint "bout_name_arrivals_person_id_fkey"',
+      )
+    : null;
+}
+
 /** A named Person who is no more, or is of another Event than the Tournament's. */
 function strangerRefusal(team: Row, members: Member[], tables: RosterTables): ChainResult | null {
   const rowOf = (m: Member) => tables.persons.find((p) => p['id'] === m.person_id);
@@ -133,7 +181,7 @@ export function rosterWrite(
   return (args: Row): ChainResult => {
     const team = tables.teams.find((row) => row['id'] === args['p_team_id']);
     if (!team) return refused('team_not_found: no longer exists', { teamId: args['p_team_id'] });
-    const refusal = refusalOf(team, args, tables);
+    const refusal = refusalOf(team, args, tables) ?? writeRefusal(team, args, tables);
     if (refusal) return refusal;
     team['size'] = args['p_size'];
     team['team_slots'] = (args['p_members'] as Member[]).map((member) =>

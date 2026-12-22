@@ -3,6 +3,8 @@ import {
   refused,
   rosterIs,
   rosterWrite,
+  sizeRefusal,
+  violates,
   writeAcceptances,
   type Member,
   type RosterTables,
@@ -18,13 +20,35 @@ import {
 type Row = Record<string, unknown>;
 type Element = Row & { id: string; isNew: boolean };
 
-const taken = (key: string): ChainResult => ({
-  data: null,
-  error: {
-    code: '23505',
-    message: `duplicate key value violates unique constraint "${key}"`,
-  } as never,
-});
+const taken = (key: string) =>
+  violates('23505', `duplicate key value violates unique constraint "${key}"`);
+
+/** 0281's column and check on a team's name: 1 to 120 characters once trimmed. */
+function nameRefusal(name: unknown): ChainResult | null {
+  if (typeof name !== 'string') {
+    return violates(
+      '23502',
+      'null value in column "name" of relation "teams" violates not-null constraint',
+    );
+  }
+  const { length } = name.trim();
+  return length >= 1 && length <= 120
+    ? null
+    : violates(
+        '23514',
+        'new row for relation "teams" violates check constraint "teams_name_filled"',
+      );
+}
+
+/** What steps 5 to 7 meet in an element by itself: its name, members that are no list, a new team's size. */
+function elementRefusal(element: Element): ChainResult | null {
+  const name = element.isNew || 'name' in element ? nameRefusal(element['name']) : null;
+  if (name) return name;
+  if ('members' in element && !Array.isArray(element['members'])) {
+    return violates('22023', 'cannot call jsonb_to_recordset on a non-array');
+  }
+  return element.isNew ? sizeRefusal(element['size']) : null;
+}
 
 /** Steps 2 to 4: a team not of the Tournament, a roster that is not the one read, the cap. */
 function refusalOf(
@@ -128,7 +152,9 @@ export function teamsWrite(
       const isNew = sent['id'] === undefined;
       return { ...sent, id: isNew ? `team-new-${(made += 1)}` : String(sent['id']), isNew };
     });
-    const refusal = refusalOf(tournament, elements, tables.teams);
+    const refusal =
+      refusalOf(tournament, elements, tables.teams) ??
+      elements.map(elementRefusal).find((found) => found !== null);
     if (refusal) return refusal;
     writeTeams(tournament, elements, tables.teams);
     const failed = keyRefusal(tables.teams) ?? writeRosters(elements, tables, saveRoster);
