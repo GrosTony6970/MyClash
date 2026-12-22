@@ -2789,6 +2789,8 @@ export const admin = {
     operationBackup: 'Sauvegarde manuelle',
     operationRestore: 'Restauration',
     available: 'Sauvegardes disponibles',
+    cloudNotRead:
+      "Le stockage cloud des sauvegardes n'a pas répondu : ses copies ne sont pas affichées.",
     empty: 'Aucune sauvegarde trouvée.',
     timestamp: 'Horodatage',
     locations: 'Emplacements',

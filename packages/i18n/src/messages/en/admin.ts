@@ -2784,6 +2784,7 @@ export const admin = {
     operationBackup: 'Manual backup',
     operationRestore: 'Restore',
     available: 'Available backups',
+    cloudNotRead: 'The backup bucket did not answer: its copies are not shown.',
     empty: 'No backups found.',
     timestamp: 'Timestamp',
     locations: 'Locations',
