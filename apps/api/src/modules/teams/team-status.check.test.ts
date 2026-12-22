@@ -18,6 +18,7 @@ import {
   NICE,
   NOW,
   PARIS,
+  PARIS_BEFORE,
   PARIS_FORFEITED,
   T,
   USER,
@@ -112,7 +113,11 @@ describe('Bring back', () => {
       record('m-paris', PARIS),
       record('m-paris-2', PARIS),
       record('m-metz', METZ),
-      record('m-metz-2', METZ),
+      // Its send stopped before the stamp, and the Match was in play already: not "fought again".
+      record('m-metz-2', METZ, {
+        previous_match_state: { ...PARIS_BEFORE, status: 'paused' },
+        resulting_match_state: null,
+      }),
       record('m-metz-3', METZ, { replaced_at: NOW }),
       lyonsRecord({
         id: 'f-hand',
