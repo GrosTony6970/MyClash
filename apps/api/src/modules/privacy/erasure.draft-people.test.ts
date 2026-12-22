@@ -109,6 +109,22 @@ describe.each(DOORS)('%s', (_, erase) => {
     expect(await erase(w)).toMatchObject({ [DRAFTS]: 0, [`${DRAFTS}.names`]: 0 });
     expect(w.find('d')).toMatchObject({ ...OPEN, proposed_actions_json: actions });
   });
+
+  // The same, and two drafts were saved between the two tries: one names Paul beside the id, one does not.
+  it('learns the name from a draft when an earlier try replaced it everywhere else', async () => {
+    const renamed = { given_name: MARKER, family_name: '' };
+    const w = world(
+      [
+        draft('list', 'e-1', addPeople({ givenName: 'Paul', familyName: 'Martin' })),
+        draft('taught', 'e-1', register(entrant(ROW))),
+      ],
+      undefined,
+      { row: renamed, profile: { ...renamed, display_name: MARKER } },
+    );
+    await erase(w);
+    expect(w.actionsOf('list')).toEqual(addPeople({ givenName: MARKER, familyName: '' }));
+    expect(w.actionsOf('taught')).toEqual(register({ personId: ROW, name: MARKER }));
+  });
 });
 
 describe('the drafts as they are read', () => {

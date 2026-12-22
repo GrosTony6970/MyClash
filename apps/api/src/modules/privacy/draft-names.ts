@@ -131,11 +131,15 @@ function addOwnName(who: NamedInDrafts, name: string): void {
  * Adds a whole name a draft gives beside an id of theirs, when it shares a word with one of their own.
  * Whether it did. The story: Anna Blanc cancels, and Marie types "Paul Martin" over Anna's row, which keeps
  * its id. The old draft says "Anna Blanc" beside what is Paul's id now, and Anna stays in the old lists. The
- * word is of their OWN names, not of one a draft taught: "Paul Blanc" would bring in "Anna Blanc".
+ * word is of their OWN names, not of one a draft taught: "Paul Blanc" would bring in "Anna Blanc". With no
+ * own name known, any is learned: an anonymisation that stopped half-way has renamed the roster and the
+ * profile already, and the name of a draft saved since is all the next try has.
  */
 function addTaughtName(who: NamedInDrafts, name: string): boolean {
   const key = nameKey(name);
-  if (key === null || !wordsOf(key).some((word) => who.ownWords.has(word))) return false;
+  if (key === null) return false;
+  const { ownWords } = who;
+  if (ownWords.size > 0 && !wordsOf(key).some((word) => ownWords.has(word))) return false;
   who.names.add(key);
   return true;
 }
