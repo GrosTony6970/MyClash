@@ -278,6 +278,8 @@
     // An erasure over tables that keep its writes, shared by the reach's two test files (rulings
     // 1262, 1269). It imports vitest.
     "src/modules/privacy/erasure-live.fixtures.ts",
+    // Paul Martin and the drafts that name them, shared by the test files of ruling 1067.
+    "src/modules/privacy/erasure-drafts.fixtures.ts",
     // A sixth convention: an ordinary-looking module name. Its own header says
     // "Test-only: nothing in the running API parses the workflow (the container
     // has no .github/)" — it exists so gates.drift.test.ts can hold gates.ts to
