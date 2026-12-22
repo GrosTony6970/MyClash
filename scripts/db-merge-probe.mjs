@@ -30,9 +30,11 @@
  *   - one live profile holds a HEMA Ratings number (ruling 1270, 0299): the index, what a merge and
  *     its revert do with the number, and 0299's clean-up on profiles that share one, run again here
  *     (lib/merge-probe-hema-number.mjs);
+ *   - a Fighter's medals, clubs and weapons are each replaced in one write (0343): a refused row keeps
+ *     the saved list (lib/merge-probe-fighter-lists.mjs);
  *   - every refusal, in the words the API answers (P0001 = 400, P0002 = 404; 125);
  *   - a failure at the last step (the record) leaves nothing moved;
- *   - only the service role may call either function.
+ *   - only the service role may call any of these functions.
  * Each check counts itself; the probe fails when any fails, and when fewer ran than it declares.
  */
 import postgres from 'postgres';
@@ -70,6 +72,7 @@ import {
 import { erasedDuplicateStaysErased } from './lib/merge-probe-erasure.mjs';
 import { fightBookMovesWithTheMerge } from './lib/merge-probe-fightbook.mjs';
 import { dailyLimitMovesWithTheMerge } from './lib/merge-probe-fightbook-limit.mjs';
+import { listsReplacedInOneWrite } from './lib/merge-probe-fighter-lists.mjs';
 import { oneLiveProfilePerNumber } from './lib/merge-probe-hema-number.mjs';
 
 const databaseUrl = process.env['DATABASE_URL'];
@@ -83,7 +86,7 @@ if (!databaseUrl) {
 /** What the database said on the way: 0299 says how many numbers it cleared. */
 const heard = [];
 const sql = postgres(databaseUrl, { max: 1, onnotice: ({ message }) => heard.push(message) });
-const EXPECTED_CHECKS = 123;
+const EXPECTED_CHECKS = 147;
 
 // ── Refusals (ruling 125) ───────────────────────────────────────────────────
 async function refusalsBeforeAnyMerge(q) {
@@ -217,6 +220,9 @@ async function onlyTheServiceRole(tx) {
   const signatures = [
     'public.merge_fighters(uuid, uuid, uuid, text, jsonb, jsonb)',
     'public.revert_fighter_merge(uuid, uuid)',
+    'public.replace_fighter_manual_medals(uuid, jsonb)',
+    'public.replace_fighter_clubs(uuid, jsonb)',
+    'public.replace_fighter_weapons(uuid, jsonb)',
   ];
   const roles = [
     ['anon', false],
@@ -247,6 +253,7 @@ try {
       await dailyLimitMovesWithTheMerge(tx);
       await erasedDuplicateStaysErased(tx);
       await oneLiveProfilePerNumber(tx, heard);
+      await listsReplacedInOneWrite(tx);
       await refusals(tx);
       await allOrNothing(tx);
       await onlyTheServiceRole(tx);
@@ -262,7 +269,9 @@ try {
     console.error(`Merge probe FAILED (${failures.length}):\n  - ${failures.join('\n  - ')}`);
     process.exitCode = 1;
   } else {
-    console.log(`Merge probe passed: ${checks} checks of merge_fighters and revert_fighter_merge.`);
+    console.log(
+      `Merge probe passed: ${checks} checks of the fighter merge, its revert and the saved lists.`,
+    );
   }
 } catch (error) {
   console.error(`Merge probe could not run: ${error.message}`);

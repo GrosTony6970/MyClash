@@ -18,6 +18,7 @@ import {
   skipFightBookQrMintThrottle,
 } from './throttle-fightbook-qr-mint';
 import { FIGHTBOOK_SCAN_THROTTLER, skipFightBookScanThrottle } from './throttle-fightbook-scan';
+import { HEMA_MEDALS_THROTTLER, skipHemaMedalsThrottle } from './throttle-hema-medals';
 import {
   MCP_ANON_THROTTLER,
   MCP_THROTTLER,
@@ -32,6 +33,7 @@ import {
   FIGHTBOOK_CALL_THROTTLE,
   FIGHTBOOK_QR_MINT_THROTTLE,
   FIGHTBOOK_SCAN_THROTTLE,
+  HEMA_MEDALS_THROTTLE,
   MCP_ANON_THROTTLE,
   MCP_THROTTLE,
 } from './throttle-profiles';
@@ -59,6 +61,8 @@ import { isThrottleWhitelisted } from './throttle-whitelist';
  *                @ThrottleFightBookScan; keyed as fightbook-ask is, in a bucket apart from it.
  * `fightbook-qr-mint` — QR codes minted per hour per signed-in account, on routes
  *                marked @ThrottleFightBookQrMint; keyed as fightbook-ask is, in its own bucket.
+ * `hema-medals` — looks at one's own HEMA Ratings page per hour per signed-in account, on
+ *                routes marked @ThrottleHemaMedals; keyed as fightbook-ask is, in its own bucket.
  * `mcp`        — MCP requests per minute per signed-in account, on the MCP door
  *                (@ThrottleMcp, which `McpDoor` puts on its class); keyed as fightbook-ask
  *                is, in its own bucket. The door skips `global`: Claude calls from few IPs.
@@ -72,7 +76,7 @@ import { isThrottleWhitelisted } from './throttle-whitelist';
  * before its handler, and only a WRONG PIN may count there (operator, O3).
  * `@ThrottleByStaffAccount` is an interceptor (throttle-by-staff-account.ts).
  *
- * IPs in THROTTLE_IP_WHITELIST skip all three. The `global` limit keys off
+ * IPs in THROTTLE_IP_WHITELIST skip every throttler above. The `global` limit keys off
  * `req.ip`, which is only meaningful because the Fastify adapter trusts the
  * one local proxy (trust-proxy.ts); without it every client behind Traefik
  * shares one bucket.
@@ -151,6 +155,15 @@ export const throttlerOptions: ThrottlerModuleOptions = {
       getTracker: authAccountTracker,
       generateKey: (_context, tracker) => `${FIGHTBOOK_QR_MINT_THROTTLER}:${tracker}`,
       skipIf: skipFightBookQrMintThrottle,
+    },
+    {
+      name: HEMA_MEDALS_THROTTLER,
+      ttl: HEMA_MEDALS_THROTTLE.ttl,
+      limit: HEMA_MEDALS_THROTTLE.limit,
+      // The account, hashed, as for fightbook-ask; its own bucket by name.
+      getTracker: authAccountTracker,
+      generateKey: (_context, tracker) => `${HEMA_MEDALS_THROTTLER}:${tracker}`,
+      skipIf: skipHemaMedalsThrottle,
     },
     {
       name: MCP_THROTTLER,

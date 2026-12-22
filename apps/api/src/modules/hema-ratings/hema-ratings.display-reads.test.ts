@@ -5,9 +5,8 @@
  * service over a snapshot read that fails, so the best-effort read is proved at the door the
  * screen uses.
  */
-import { Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { warningsOf } from '../../common/testing/quiet-failed-calls';
 import {
   mockSupabase,
   selectsFor,
@@ -19,17 +18,26 @@ import { PhasesService } from '../phases/phases.service';
 import { withStampedRules } from '../phases/match-rules.fixtures';
 import { HemaRatingsService } from './hema-ratings.service';
 
-beforeEach(quietFailedCalls);
+/** What the ratings service warned of: the snapshot alone, never a table the test left out. */
+let warnings: () => string[];
+beforeEach(() => {
+  warnings = warningsOf(HemaRatingsService.name);
+});
+const SNAPSHOT_WARNING =
+  'ratings shown unrated, the snapshot could not be read: the read of hema_ratings_snapshots: query_canceled (57014)';
 
 const FAILED = { data: null, error: { message: 'secret db text', code: '57014' } };
 const PERSON = { hema_ratings_id: 'hA', global_persons: null };
 const NAMED = { given_name: 'F', family_name: 'Fighter', clubs: null };
 const TF = { ruleset_code: 'TF_v1', ruleset_version: '1.1.0' };
 const SNAPSHOT_SELECT = 'fighters, synced_at';
+const WEAPONS = { rows: [{ name: 'Longsword', hema_ratings_names: ['Longsword'] }] };
 
 /** A PhasesService whose ratings service is the real one over a failing snapshot read. */
 function phasesOver(seed: Record<string, TableSeed>) {
-  const supabase = mockSupabase(...withStampedRules({ hema_ratings_snapshots: FAILED, ...seed }));
+  const supabase = mockSupabase(
+    ...withStampedRules({ hema_ratings_snapshots: FAILED, weapon_catalog: WEAPONS, ...seed }),
+  );
   const service = new PhasesService(
     supabase as never,
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,
@@ -41,7 +49,6 @@ function phasesOver(seed: Record<string, TableSeed>) {
 
 describe('a failed ratings snapshot read, on a screen that only paints ratings', () => {
   it('the Pools page of Fighters answers, unrated, and says why in the log', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn');
     const member = {
       registration_id: 'rA',
       seed: 1,
@@ -65,11 +72,7 @@ describe('a failed ratings snapshot read, on a screen that only paints ratings',
 
     expect(result.pools[0]?.members.map((m) => m.hemaWeightedRating)).toEqual([null]);
     expect(selectsFor(supabase.from, 'hema_ratings_snapshots')).toEqual([SNAPSHOT_SELECT]);
-    const said = warn.mock.calls.map((call) => String(call[0]));
-    expect(said).toContain(
-      'ratings shown unrated, the snapshot could not be read: the read of hema_ratings_snapshots: query_canceled (57014)',
-    );
-    expect(said.join()).not.toContain('secret');
+    expect(warnings()).toEqual([SNAPSHOT_WARNING]);
   });
 
   it('the unassigned Fighters panel answers, unrated', async () => {
@@ -91,6 +94,7 @@ describe('a failed ratings snapshot read, on a screen that only paints ratings',
     const fighters = await service.listUnassignedFighters('tournament-1');
 
     expect(fighters.map((f) => f.hemaWeightedRating)).toEqual([null, null]);
+    expect(warnings()).toEqual([SNAPSHOT_WARNING]);
   });
 
   const slot = (name: string, position: number) => ({
@@ -156,6 +160,7 @@ describe('a failed ratings snapshot read, on a screen that only paints ratings',
     expect(result.pools[0]?.members.map((m) => [m.sideId, m.hemaWeightedRating])).toEqual([
       ['team-lyon', null],
     ]);
+    expect(warnings()).toEqual([SNAPSHOT_WARNING]);
   });
 
   it('the unassigned teams panel answers, unrated', async () => {
@@ -168,6 +173,7 @@ describe('a failed ratings snapshot read, on a screen that only paints ratings',
     const result = await service.listUnassignedEntrants('t-team');
 
     expect(result.map((s) => [s.sideId, s.hemaWeightedRating])).toEqual([['team-lyon', null]]);
+    expect(warnings()).toEqual([SNAPSHOT_WARNING]);
   });
 
   it('the public participants list answers, unrated', async () => {
@@ -180,6 +186,7 @@ describe('a failed ratings snapshot read, on a screen that only paints ratings',
     });
     const supabase = mockSupabase({
       hema_ratings_snapshots: FAILED,
+      weapon_catalog: WEAPONS,
       events: {
         data: { id: 'event-1', slug: 'fal', status: 'published', organization_id: 'org-1' },
         error: null,
@@ -225,5 +232,6 @@ describe('a failed ratings snapshot read, on a screen that only paints ratings',
 
     expect(rows).toHaveLength(2);
     expect(rows.map((row) => row.tournaments[0]?.hemaRating ?? null)).toEqual([null, null]);
+    expect(warnings()).toEqual([SNAPSHOT_WARNING]);
   });
 });

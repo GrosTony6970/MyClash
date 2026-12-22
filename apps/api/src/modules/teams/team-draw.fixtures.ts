@@ -82,8 +82,8 @@ export function setup(world: World = {}) {
       bracket_slots: { rows: world.slotted ?? [] },
       weapon_catalog: {
         rows: [
-          { name: 'Longsword', active: true },
-          { name: 'Rapier', active: true },
+          { name: 'Longsword', active: true, hema_ratings_names: ['Longsword'] },
+          { name: 'Rapier', active: true, hema_ratings_names: ['Single Rapier'] },
         ],
       },
       hema_ratings_snapshots: world.snapshot ?? snapshotOf({ anna: 1640, yann: 1580 } as never),

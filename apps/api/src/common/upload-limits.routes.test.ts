@@ -121,7 +121,7 @@ const ROUTES: Array<[string, number, string, 'file' | 'parts', Door]> = [
     15 * MIB,
     'Photo upload exceeds the 15 MB size limit.',
     'file',
-    (req) => new FightersController(any(), any(), authAs()).uploadMyPhoto(req),
+    (req) => new FightersController(any(), any(), authAs(), any()).uploadMyPhoto(req),
   ],
   [
     'POST global-persons/import/preview',

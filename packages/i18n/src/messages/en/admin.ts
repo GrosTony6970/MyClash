@@ -1188,7 +1188,7 @@ export const admin = {
     disableHemaSync: {
       title: 'Disable HEMA sync',
       description:
-        'Pause the daily 03:30 UTC HEMA Ratings cron and the per-fighter background sync triggered from the participant finder. Local snapshot reads + search keep working. Flip this when hemaratings.com is rate-limiting us or returning bad data.',
+        'Pause the daily 03:30 UTC HEMA Ratings cron, the per-fighter background sync triggered from the participant finder, and the medals a Fighter looks for on their own HEMA Ratings page. Local snapshot reads + search keep working. Flip this when hemaratings.com is rate-limiting us or returning bad data.',
     },
     disableEmail: {
       title: 'Disable email',
@@ -1841,6 +1841,11 @@ export const admin = {
     addTitle: 'Add a weapon',
     addPlaceholder: 'e.g. Longsword',
     renameTitle: 'Rename weapon',
+    hemaNamesHeader: 'HEMA Ratings names',
+    editHemaNames: 'Edit names',
+    hemaNamesTitle: 'HEMA Ratings names of {name}',
+    hemaNamesHint: 'As written on hemaratings.com, separated by commas.',
+    saveHemaNames: 'Save',
     nameHeader: 'Name',
     slugHeader: 'Slug',
     statusHeader: 'Status',

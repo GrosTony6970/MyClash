@@ -9,8 +9,11 @@ import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { databaseFailed, isFailedRead } from '../../common/database-failed';
 import { isFlagEnabledDirect } from '../../common/feature-flag-direct';
+import { OwnWordsError } from '../../common/log-reason';
 import { applyReachable } from '../fighters/directory-predicate';
 import { SupabaseService } from '../supabase/supabase.service';
+import { cleanHtmlText, decodeHtml } from './hema-ratings-html';
+import { ratingNamesOf, readWeaponNames } from './weapon-names';
 import {
   buildNameRatingIndex,
   normalizePersonName,
@@ -26,21 +29,52 @@ const HEMA_RATINGS_USER_AGENT =
   'MyClash/1.0 (HEMA event management platform; contact: admin@myclash.fr)';
 const HEMA_RATINGS_INDEX_URL = 'https://hemaratings.com/fighters/';
 
+/** Far above the largest page seen (1.9 MB): a longer answer is no fighter's page. */
+const MAX_PAGE_MB = 10;
+
+/** The text of an answer, given up at the first piece above the limit. */
+async function readPage(response: Response): Promise<string> {
+  const pieces: Uint8Array[] = [];
+  let size = 0;
+  for await (const piece of response.body ?? []) {
+    size += piece.byteLength;
+    if (size > MAX_PAGE_MB * 1024 * 1024) {
+      throw new OwnWordsError(`hemaratings.com sent a page above ${MAX_PAGE_MB} MB`);
+    }
+    pieces.push(piece);
+  }
+  return new TextDecoder().decode(Buffer.concat(pieces));
+}
+
+/** HEMA Ratings has no page for the number: it answers 404 to one it does not know. */
+export class HemaRatingsNoPageError extends OwnWordsError {}
+
 /**
- * Fetch + parse a single fighter's HEMA Ratings profile from the upstream
- * detail page. Exposed at module scope so both the daily-sync worker and
- * the admin "refresh this fighter" endpoint share the same fetch path.
+ * The one download of a fighter's page: the ratings and the bouts are both read from it. A roster
+ * row's number can be any text, and only digits may go into the address. Its errors never hold the
+ * address: the fighter's number is in it, and a log line may print them.
  */
-export async function fetchHemaRatingsProfile(id: string): Promise<HemaRatingsProfile> {
+export async function fetchHemaRatingsDetailHtml(id: string): Promise<string> {
+  if (!/^\d+$/.test(id)) throw new OwnWordsError('a HEMA Ratings number holds digits only');
   const url = `https://hemaratings.com/fighters/details/${id}/`;
   const response = await fetch(url, {
     headers: { 'User-Agent': HEMA_RATINGS_USER_AGENT, Accept: 'text/html' },
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) {
-    throw new Error(`hemaratings.com returned HTTP ${response.status} for ${url}`);
+    const Refusal = response.status === 404 ? HemaRatingsNoPageError : OwnWordsError;
+    throw new Refusal(`hemaratings.com returned HTTP ${response.status}`);
   }
-  return parseHemaRatingsDetailHtml(id, await response.text());
+  return readPage(response);
+}
+
+/**
+ * Fetch + parse a single fighter's HEMA Ratings profile from the upstream
+ * detail page. Exposed at module scope so both the daily-sync worker and
+ * the admin "refresh this fighter" endpoint share the same fetch path.
+ */
+export async function fetchHemaRatingsProfile(id: string): Promise<HemaRatingsProfile> {
+  return parseHemaRatingsDetailHtml(id, await fetchHemaRatingsDetailHtml(id));
 }
 
 export interface HemaRatingsSearchResult {
@@ -158,16 +192,6 @@ function scoreFighter(fighter: SnapshotFighter, query: string): number {
   return tokens.reduce((sum, token) => sum + (haystack.includes(token) ? 10 : 0), 0);
 }
 
-function decodeHtml(value: string): string {
-  return value
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ');
-}
-
 function htmlToLines(html: string): string[] {
   return decodeHtml(
     html
@@ -178,43 +202,6 @@ function htmlToLines(html: string): string[] {
     .split(/\n+/)
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
-}
-
-/**
- * Read-side defence against the snapshot's HTML residue. The sync
- * worker's parseHtml strips tags BEFORE decoding entities, so escaped
- * anchors in the upstream listing survive in three shapes by the time
- * they reach storage:
- *
- *   1. Well-formed pairs    — `<a href="...">X</a>`.
- *   2. Leading attribute    — `href="...">X` (the opening `<a ` was
- *                              consumed by the parser, leaving the
- *                              attribute tail and its closing `>`).
- *   3. Trailing orphan tag  — `X <a` (the closing `>` of the tag never
- *                              made it through, so the regex can't
- *                              recognize it as a tag).
- *
- * Real-world cases combine 2 + 3 around the visible text, e.g.
- *   `href="/fighters/details/5716/"> De Feu et d'Acier <a`
- * which the old single-pass `/<[^>]+>/g` regex left untouched. Four
- * passes here, in order:
- *
- *   - Decode entities first so post-decode `<` / `>` get caught by
- *     subsequent strips.
- *   - Strip a leading `attr="value">` fragment — gated on the
- *     `attr=` prefix so a legitimate `Bigger > Smaller`-style value
- *     isn't truncated.
- *   - Strip well-formed tags (the original behaviour).
- *   - Strip a trailing `<tag…` fragment — gated on `<` followed by an
- *     alphabetic char so `I <3 fencing` isn't mangled.
- */
-function cleanHtmlText(html: string): string {
-  return decodeHtml(html)
-    .replace(/^\s*[a-zA-Z-]+\s*=\s*"[^"]*"\s*>\s*/g, '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/<[a-zA-Z][^>]*$/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 function monthToIso(month: string | undefined): string | null {
@@ -393,6 +380,12 @@ export interface RatingOptions {
   bestEffort?: boolean;
 }
 
+/** Our own words only (`databaseFailed`'s message or its fixed refusal), never the database's. */
+function ownReason(error: unknown): string {
+  if (isFailedRead(error)) return error.message;
+  return error instanceof Error ? error.name : 'unknown';
+}
+
 @Injectable()
 export class HemaRatingsService {
   private readonly logger = new Logger(HemaRatingsService.name);
@@ -455,9 +448,8 @@ export class HemaRatingsService {
     // Defend against HTML residue in stored snapshot rows. The sync
     // worker's parseHtml strips tags before decoding entities, so any
     // escaped anchors in the upstream listing arrive here as live
-    // <a> tags or stray entity refs. cleanHtmlText (same file) strips
-    // tags then decodes entities — the right order for read-side
-    // sanitization regardless of how messy the stored value is.
+    // <a> tags or stray entity refs. cleanHtmlText (hema-ratings-html.ts)
+    // decodes entities first, then strips tags, so an escaped tag goes too.
     const base: HemaRatingsSearchResult = {
       id,
       name: cleanHtmlText(fighter.name ?? ''),
@@ -606,13 +598,14 @@ export class HemaRatingsService {
     if (!weapon || hemaRatingsIds.length === 0) return result;
 
     const snapshot = await this.latestSnapshotOrNone(options.bestEffort);
+    const weaponNames = await this.ratingNames(weapon, options.bestEffort);
     const wanted = new Set(hemaRatingsIds);
     const now = options.now ?? new Date();
 
     for (const fighter of snapshot.fighters) {
       const id = String(fighter.id);
       if (!wanted.has(id)) continue;
-      const rating = pickWeaponRating(fighter.ratings ?? [], weapon, now);
+      const rating = pickWeaponRating(fighter.ratings ?? [], weaponNames, now);
       if (rating) result.set(id, rating.weightedRating);
     }
 
@@ -637,6 +630,7 @@ export class HemaRatingsService {
     if (!weapon) return { byId, byName };
 
     const snapshot = await this.latestSnapshotOrNone(options.bestEffort);
+    const weaponNames = await this.ratingNames(weapon, options.bestEffort);
     const now = options.now ?? new Date();
 
     const wantedIds = new Set(hemaRatingsIds);
@@ -644,7 +638,7 @@ export class HemaRatingsService {
       for (const fighter of snapshot.fighters) {
         const id = String(fighter.id);
         if (!wantedIds.has(id)) continue;
-        const rating = pickWeaponRating(fighter.ratings ?? [], weapon, now);
+        const rating = pickWeaponRating(fighter.ratings ?? [], weaponNames, now);
         if (rating) byId.set(id, rating);
       }
     }
@@ -652,7 +646,7 @@ export class HemaRatingsService {
     if (names.length > 0) {
       // Ambiguity is computed across the WHOLE snapshot, then narrowed to the
       // requested names so the returned map stays small.
-      const fullIndex = buildNameRatingIndex(snapshot.fighters, weapon, now);
+      const fullIndex = buildNameRatingIndex(snapshot.fighters, weaponNames, now);
       for (const name of names) {
         const key = normalizePersonName(name);
         const rating = fullIndex.get(key);
@@ -845,14 +839,26 @@ export class HemaRatingsService {
     } catch (error) {
       if (error instanceof NotFoundException) return { fighters: [], syncedAt: '' };
       if (!bestEffort) throw error;
-      // Our own words only (`databaseFailed`'s message or its fixed refusal), never the database's.
-      const reason = isFailedRead(error)
-        ? error.message
-        : error instanceof Error
-          ? error.name
-          : 'unknown';
-      this.logger.warn(`ratings shown unrated, the snapshot could not be read: ${reason}`);
+      this.logger.warn(
+        `ratings shown unrated, the snapshot could not be read: ${ownReason(error)}`,
+      );
       return { fighters: [], syncedAt: '' };
+    }
+  }
+
+  /**
+   * The names a rating row of `weapon` may be headed by. A failed catalogue read throws, as the
+   * snapshot's does: a weapon HEMA Ratings writes another way would draw everybody as unrated.
+   */
+  private async ratingNames(weapon: string, bestEffort = false): Promise<string[]> {
+    try {
+      return ratingNamesOf(await readWeaponNames(this.supabase.service), weapon);
+    } catch (error) {
+      if (!bestEffort) throw error;
+      this.logger.warn(
+        `ratings matched on the weapon's own name, the weapon catalogue could not be read: ${ownReason(error)}`,
+      );
+      return [weapon];
     }
   }
 

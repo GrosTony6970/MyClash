@@ -64,10 +64,15 @@ describe('a door that writes a number on a profile', () => {
     ],
   ];
 
-  it.each(DOORS)('%s: stores it trimmed, and a blank one as none', async (_, press) => {
+  // "01234" and "1234" are one number, and the index of 0299 compares texts.
+  it.each(DOORS)('%s: stores it trimmed, with no zero in front', async (_, press) => {
     for (const [typed, stored] of [
       [' 1234 ', '1234'],
       ['  ', null],
+      [' 0990001 ', '990001'],
+      ['0', '0'],
+      ['000', '0'],
+      ['0-old', '0-old'],
     ] as const) {
       const { db, service } = over({ rows: [EVE], returning: { id: 'gp-new' } });
       await press(service, typed);
@@ -130,7 +135,8 @@ describe('the Global Profiles import', () => {
     expect(report.failed).toEqual([{ index: 2, reason: 'not_saved' }]);
   });
 
-  const FILE = Buffer.from('given_name,family_name,hema_ratings_id\nLéa,Roux,1234\n');
+  // The file writes the number with zeros in front; a profile holds it without.
+  const FILE = Buffer.from('given_name,family_name,hema_ratings_id\nLéa,Roux,001234\n');
   const held = (givenName: string, familyName: string) => ({
     id: 'gp-x',
     given_name: givenName,

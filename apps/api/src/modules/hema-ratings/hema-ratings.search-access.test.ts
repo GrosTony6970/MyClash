@@ -118,9 +118,7 @@ describe('GET /hema-ratings/search (ruling 100): the kill switch', () => {
   let fetchSpy: Mock;
 
   beforeEach(() => {
-    fetchSpy = vi
-      .fn()
-      .mockResolvedValue({ ok: true, status: 200, text: () => Promise.resolve(MARIE_PAGE) });
+    fetchSpy = vi.fn(async () => new Response(MARIE_PAGE));
     vi.stubGlobal('fetch', fetchSpy);
   });
   afterEach(() => vi.unstubAllGlobals());

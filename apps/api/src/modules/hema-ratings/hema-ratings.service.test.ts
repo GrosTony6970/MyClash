@@ -3,7 +3,13 @@ import { HemaRatingsService, parseHemaRatingsDetailHtml } from './hema-ratings.s
 import { Logger } from '@nestjs/common';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { filtersFor, mockSupabase, selectsFor } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  mockSupabase,
+  queriedTables,
+  selectsFor,
+  supabaseChain,
+} from '../../common/testing/supabase-chain';
 
 function makeLatestSnapshotChain(result: unknown) {
   const chain = {
@@ -17,6 +23,17 @@ function makeLatestSnapshotChain(result: unknown) {
   chain.limit.mockReturnValue(chain);
   return chain;
 }
+
+/** A rating asks two tables: the catalogue answers its own rows, never the snapshot. */
+const besideWeapons = (snapshotChain: unknown) =>
+  vi.fn((table: string) =>
+    table === 'weapon_catalog'
+      ? supabaseChain({
+          data: [{ name: 'Longsword', hema_ratings_names: ['Longsword'] }],
+          error: null,
+        })
+      : snapshotChain,
+  );
 
 /**
  * Chain that supports BOTH read (`.select().order().limit().maybeSingle()`)
@@ -55,9 +72,9 @@ afterEach(() => {
 describe('HemaRatingsService', () => {
   it('parses current HEMA detail table layout with club, nationality, and all weighted ratings', () => {
     const parsed = parseHemaRatingsDetailHtml(
-      '6282',
+      '990002',
       `
-      <h1>Anthony Garnier</h1>
+      <h1>Camille Roussel</h1>
       <article>
         <table>
           <tbody>
@@ -162,9 +179,9 @@ describe('HemaRatingsService', () => {
 
   it('parses HEMA detail HTML rating rows with weighted rating and last competed month', () => {
     const parsed = parseHemaRatingsDetailHtml(
-      '10458',
+      '990001',
       `
-      <h2>Steven Gallagher</h2>
+      <h2>Oscar Lindqvist</h2>
       <p>Club <a>Smart HEMA Clubs</a></p>
       <p>Nationality United Kingdom</p>
       <h3>Ratings</h3>
@@ -183,11 +200,11 @@ describe('HemaRatingsService', () => {
     );
 
     expect(parsed).toEqual({
-      id: '10458',
-      name: 'Steven Gallagher',
+      id: '990001',
+      name: 'Oscar Lindqvist',
       club: 'Smart HEMA Clubs',
       nationality: 'United Kingdom',
-      detailsUrl: 'https://hemaratings.com/fighters/details/10458/',
+      detailsUrl: 'https://hemaratings.com/fighters/details/990001/',
       ratings: [
         {
           weapon: 'Longsword',
@@ -340,9 +357,9 @@ describe('HemaRatingsService', () => {
     // club go through cleanHtmlText on the way out.
     const fighters = [
       {
-        id: 6282,
+        id: 990002,
         name: 'Jean &amp; Dupont',
-        club: '<a href="/fighters/details/6282/">Lyon AMHE</a>',
+        club: '<a href="/fighters/details/990002/">Lyon AMHE</a>',
         nationality: 'France',
       },
     ];
@@ -355,11 +372,11 @@ describe('HemaRatingsService', () => {
 
     expect(results).toHaveLength(1);
     expect(results[0]).toEqual({
-      id: '6282',
+      id: '990002',
       name: 'Jean & Dupont',
       club: 'Lyon AMHE',
       nationality: 'France',
-      detailsUrl: 'https://hemaratings.com/fighters/details/6282/',
+      detailsUrl: 'https://hemaratings.com/fighters/details/990002/',
     });
   });
 
@@ -367,22 +384,22 @@ describe('HemaRatingsService', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
     const fighters = [
-      { id: 10458, name: 'Steven Gallagher', club: 'Smart HEMA Clubs', nationality: 'Ireland' },
+      { id: 990001, name: 'Oscar Lindqvist', club: 'Smart HEMA Clubs', nationality: 'Ireland' },
     ];
     const from = vi
       .fn()
       .mockReturnValue(makeLatestSnapshotChain({ data: { fighters }, error: null }));
     const service = new HemaRatingsService({ service: { from } } as never);
 
-    const results = await service.search('Gallagher', 5);
+    const results = await service.search('Lindqvist', 5);
 
     expect(results).toEqual([
       {
-        id: '10458',
-        name: 'Steven Gallagher',
+        id: '990001',
+        name: 'Oscar Lindqvist',
         club: 'Smart HEMA Clubs',
         nationality: 'Ireland',
-        detailsUrl: 'https://hemaratings.com/fighters/details/10458/',
+        detailsUrl: 'https://hemaratings.com/fighters/details/990001/',
       },
     ]);
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -390,7 +407,7 @@ describe('HemaRatingsService', () => {
 
   it('syncByHemaRatingsId fetches the profile and patches the snapshot', async () => {
     const html = `
-      <h1>Anthony Garnier</h1>
+      <h1>Camille Roussel</h1>
       <table>
         <tbody>
           <tr><td>Club</td><td>Lyon AMHE</td></tr>
@@ -407,21 +424,21 @@ describe('HemaRatingsService', () => {
     `;
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({ ok: true, status: 200, text: () => Promise.resolve(html) }),
+      vi.fn(async () => new Response(html)),
     );
     const chain = makeReadWriteSnapshotChain({
-      data: { id: 'snap-1', fighters: [{ id: 6282, name: 'Old' }] },
+      data: { id: 'snap-1', fighters: [{ id: 990002, name: 'Old' }] },
       error: null,
     });
     const from = vi.fn().mockReturnValue(chain);
     const service = new HemaRatingsService({ service: { from } } as never);
 
-    await service.syncByHemaRatingsId('6282');
+    await service.syncByHemaRatingsId('990002');
 
     expect(chain.update).toHaveBeenCalledTimes(1);
     const [updatePayload] = chain.update.mock.calls[0] as [{ fighters: unknown[] }];
     expect(updatePayload.fighters).toEqual([
-      expect.objectContaining({ id: 6282, name: 'Anthony Garnier', nationality: 'France' }),
+      expect.objectContaining({ id: 990002, name: 'Camille Roussel', nationality: 'France' }),
     ]);
   });
 
@@ -430,7 +447,7 @@ describe('HemaRatingsService', () => {
     const from = vi.fn().mockReturnValue(makeLatestSnapshotChain({ data: null, error: null }));
     const service = new HemaRatingsService({ service: { from } } as never);
 
-    await expect(service.syncByHemaRatingsId('6282')).resolves.toBeUndefined();
+    await expect(service.syncByHemaRatingsId('990002')).resolves.toBeUndefined();
   });
 
   it('returns empty list when no snapshot exists', async () => {
@@ -443,10 +460,10 @@ describe('HemaRatingsService', () => {
   it('returns enriched HEMA profile by id from latest snapshot', async () => {
     const fighters = [
       {
-        id: 10458,
-        name: 'Steven Gallagher',
+        id: 990001,
+        name: 'Oscar Lindqvist',
         club: 'Smart HEMA Clubs',
-        detailsUrl: 'https://hemaratings.com/fighters/details/10458/',
+        detailsUrl: 'https://hemaratings.com/fighters/details/990001/',
         ratings: [
           {
             weapon: 'Longsword',
@@ -466,12 +483,12 @@ describe('HemaRatingsService', () => {
     );
     const service = new HemaRatingsService({ service: { from } } as never);
 
-    await expect(service.getProfile('10458')).resolves.toEqual({
-      id: '10458',
-      name: 'Steven Gallagher',
+    await expect(service.getProfile('990001')).resolves.toEqual({
+      id: '990001',
+      name: 'Oscar Lindqvist',
       club: 'Smart HEMA Clubs',
       nationality: null,
-      detailsUrl: 'https://hemaratings.com/fighters/details/10458/',
+      detailsUrl: 'https://hemaratings.com/fighters/details/990001/',
       syncedAt: '2026-05-02T00:00:00.000Z',
       ratings: [
         {
@@ -519,9 +536,7 @@ describe('HemaRatingsService', () => {
         ],
       },
     ];
-    const from = vi
-      .fn()
-      .mockReturnValue(makeLatestSnapshotChain({ data: { fighters }, error: null }));
+    const from = besideWeapons(makeLatestSnapshotChain({ data: { fighters }, error: null }));
     const service = new HemaRatingsService({ service: { from } } as never);
 
     const resolved = await service.resolveWeightedRatings(['1', '2'], 'long sword', {
@@ -530,6 +545,66 @@ describe('HemaRatingsService', () => {
 
     expect(resolved.get('1')).toBe(1500);
     expect(resolved.has('2')).toBe(false);
+  });
+
+  // HEMA Ratings heads the ratings of "Sword & Buckler" with "Sword and Buckler".
+  describe('a weapon HEMA Ratings writes another way', () => {
+    const now = new Date('2026-05-02T00:00:00.000Z');
+    const buckler = () => {
+      const db = mockSupabase({
+        hema_ratings_snapshots: {
+          rows: [
+            {
+              synced_at: '2026-05-01T00:00:00.000Z',
+              fighters: [
+                {
+                  id: 990001,
+                  name: 'Invented Fencer',
+                  ratings: [
+                    {
+                      weapon: 'Sword and Buckler',
+                      category: 'Mixed Steel Sword and Buckler',
+                      rank: 163,
+                      weightedRating: 1500,
+                      lastCompeted: '2026-01-01',
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        weapon_catalog: {
+          rows: [
+            { name: 'Longsword', hema_ratings_names: ['Longsword'] },
+            { name: 'Sword & Buckler', hema_ratings_names: ['Sword and Buckler'] },
+          ],
+        },
+      });
+      return { db, service: new HemaRatingsService(db as never) };
+    };
+
+    it('rates a Fighter by the linked name, for one read of the catalogue', async () => {
+      const { db, service } = buckler();
+
+      await expect(
+        service.resolveWeightedRatings(['990001'], 'Sword & Buckler', { now }),
+      ).resolves.toEqual(new Map([['990001', 1500]]));
+      expect(selectsFor(db.from, 'weapon_catalog')).toEqual(['name, hema_ratings_names']);
+    });
+
+    it('rates by number and by name alike, for one read of the catalogue', async () => {
+      const { db, service } = buckler();
+      const rating = { weightedRating: 1500, rank: 163 };
+
+      await expect(
+        service.resolveWeaponRatings(['990001'], ['Invented Fencer'], 'Sword & Buckler', { now }),
+      ).resolves.toEqual({
+        byId: new Map([['990001', rating]]),
+        byName: new Map([['fencer invented', rating]]),
+      });
+      expect(selectsFor(db.from, 'weapon_catalog')).toEqual(['name, hema_ratings_names']);
+    });
   });
 
   // G1 (ruling 1145): a failed snapshot read is a fault, never "nobody is rated".
@@ -562,7 +637,7 @@ describe('HemaRatingsService', () => {
       const from = vi.fn().mockReturnValue(failed('57014'));
       const service = new HemaRatingsService({ service: { from } } as never);
 
-      const error = await service.getProfile('10458').catch((e: unknown) => e);
+      const error = await service.getProfile('990001').catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(OwnWordsError);
       expect((error as Error).message).toBe(
@@ -572,7 +647,7 @@ describe('HemaRatingsService', () => {
 
     it('bestEffort answers unrated and logs the code in words, never the text', async () => {
       const warn = vi.spyOn(Logger.prototype, 'warn');
-      const from = vi.fn().mockReturnValue(failed('57014'));
+      const from = besideWeapons(failed('57014'));
       const service = new HemaRatingsService({ service: { from } } as never);
 
       await expect(
@@ -600,12 +675,13 @@ describe('HemaRatingsService', () => {
     });
 
     it('no snapshot row yet is still "nobody is rated", and no weapon reads nothing', async () => {
-      const from = vi.fn().mockReturnValue(makeLatestSnapshotChain({ data: null, error: null }));
+      const from = besideWeapons(makeLatestSnapshotChain({ data: null, error: null }));
       const service = new HemaRatingsService({ service: { from } } as never);
 
-      await expect(service.resolveWeightedRatings(['1'], 'longsword')).resolves.toEqual(new Map());
       await expect(service.resolveWeightedRatings(['1'], null)).resolves.toEqual(new Map());
-      expect(from).toHaveBeenCalledTimes(1);
+      expect(from).not.toHaveBeenCalled();
+      await expect(service.resolveWeightedRatings(['1'], 'longsword')).resolves.toEqual(new Map());
+      expect(queriedTables(from as never)).toEqual(['hema_ratings_snapshots', 'weapon_catalog']);
     });
   });
 
@@ -628,7 +704,7 @@ describe('HemaRatingsService', () => {
           display_name: 'Jean Dupont',
           given_name: 'Jean',
           family_name: 'Dupont',
-          hema_ratings_id: '6282',
+          hema_ratings_id: '990002',
           photo_url: null,
           club_id: 'club-1',
           clubs: { name: 'Lyon AMHE' },
@@ -638,7 +714,7 @@ describe('HemaRatingsService', () => {
         synced_at: '2026-05-25T00:00:00.000Z',
         fighters: [
           {
-            id: 6282,
+            id: 990002,
             name: 'Jean Dupont',
             club: 'Lyon AMHE',
             nationality: 'France',
@@ -677,7 +753,7 @@ describe('HemaRatingsService', () => {
       const result = await service.listTrackedFighters();
       expect(result).toHaveLength(1);
       expect(result[0]!.globalPersonId).toBe('gp-1');
-      expect(result[0]!.hemaRatingsId).toBe('6282');
+      expect(result[0]!.hemaRatingsId).toBe('990002');
       expect(result[0]!.clubName).toBe('Lyon AMHE');
       expect(result[0]!.ratings).toHaveLength(2);
       expect(result[0]!.lastCompeted).toBe('2025-10-01');
@@ -740,7 +816,7 @@ describe('HemaRatingsService', () => {
     it('listTrackedFighters lists live profiles only', async () => {
       const row = (id: string, over = {}) => ({
         id,
-        hema_ratings_id: '6282',
+        hema_ratings_id: '990002',
         clubs: null,
         ...over,
       });

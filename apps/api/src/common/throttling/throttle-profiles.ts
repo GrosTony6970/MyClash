@@ -132,6 +132,15 @@ export const FIGHTBOOK_QR_MINT_THROTTLE = {
 } as const;
 
 /**
+ * Looks at one's own HEMA Ratings page per hour per signed-in account (see ThrottleHemaMedals). Each
+ * one downloads the whole page from hemaratings.com, which is somebody else's server.
+ */
+export const HEMA_MEDALS_THROTTLE = {
+  limit: 5,
+  ttl: 3_600_000,
+} as const;
+
+/**
  * MCP requests per minute per signed-in account (see ThrottleMcp). The global 120 a minute, moved
  * from the address to the account: every person's Claude shares Anthropic's addresses.
  */

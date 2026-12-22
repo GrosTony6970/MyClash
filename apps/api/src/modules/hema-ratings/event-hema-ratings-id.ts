@@ -1,3 +1,5 @@
+import { storedHemaRatingsId } from '../identity/hema-ratings-number';
+
 /**
  * A roster person as the rating readers embed it:
  * `persons(hema_ratings_id, global_persons(hema_ratings_id))`. `persons` holds
@@ -11,8 +13,8 @@ export interface RatedPerson {
 
 /**
  * The HEMA Ratings id an Event uses for one of its people: the roster row's
- * own, else the one on the global profile the row is linked to. Trimmed; blank
- * counts as absent on either row.
+ * own, else the one on the global profile the row is linked to. Read as a profile
+ * stores it (`storedHemaRatingsId`); blank counts as absent on either row.
  *
  * The roster row comes first (operator rulings 39 and 42, 2026-09-22). It is
  * what the organiser typed for THIS Event, and since ruling 35 nothing copies
@@ -28,5 +30,8 @@ export interface RatedPerson {
  * address or none keeps it (ruling 1269).
  */
 export function eventHemaRatingsId(person: RatedPerson | null | undefined): string | null {
-  return person?.hema_ratings_id?.trim() || person?.global_persons?.hema_ratings_id?.trim() || null;
+  return (
+    storedHemaRatingsId(person?.hema_ratings_id) ??
+    storedHemaRatingsId(person?.global_persons?.hema_ratings_id)
+  );
 }

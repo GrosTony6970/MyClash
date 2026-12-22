@@ -17,9 +17,14 @@ import { Avatar, Button, Card, ClubCombobox, type ClubOption, type ClubValue } f
 import { useI18n } from '@myclash/next-i18n/client';
 import { AvatarCropper } from './AvatarCropper';
 import { CountryField } from './CountryField';
+import { changedDirectoryChoices } from './directory-choices';
 import { GenderField } from './GenderField';
+import { HemaRatingsNumberField } from './HemaRatingsNumberField';
+import { hemaNumberProblem, hemaNumberToSend, refusedForTakenNumber } from './hema-ratings-number';
 import { InsightCard } from './InsightCard';
+import { MedalImport } from './MedalImport';
 import { NoLinkedProfile } from './NoLinkedProfile';
+import { answersNoProfile, ProfileLoadFailed } from './ProfileLoadFailed';
 import {
   formFromProfile,
   type FighterProfile,
@@ -217,6 +222,7 @@ const emptyForm: FormState = {
   instagramUrl: '',
   youtubeUrl: '',
   practicingSince: '',
+  hemaRatingsId: '',
   visibility: {},
   // Mirrors the column defaults (0187): listed unless you say otherwise,
   // never indexed until you ask.
@@ -257,6 +263,9 @@ export function FighterProfileClient({
   const [form, setForm] = useState<FormState>(emptyForm);
   // What the server last gave (load or save): the form is dirty when it differs.
   const [savedForm, setSavedForm] = useState<FormState | null>(null);
+  // A save failed, and may have stored a part of it: the server writes the profile, then its lists.
+  // `savedForm` is then not what the server holds, until a load or a save succeeds.
+  const [serverUnknown, setServerUnknown] = useState(false);
   const dirty = formIsDirty(form, savedForm);
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -267,10 +276,28 @@ export function FighterProfileClient({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The profile did not load for another reason than "none is linked to this account".
+  const [loadFailed, setLoadFailed] = useState(false);
   // The year of the last Save press: from then on the form's problems show beside their fields,
   // read live from the form (a removed medal row cannot leave its message on the next row).
   const [checkedYear, setCheckedYear] = useState<number | null>(null);
   const problems = checkedYear === null ? null : profileFormProblems(form, checkedYear);
+  const numberToSend = hemaNumberToSend(
+    form.hemaRatingsId,
+    savedForm?.hemaRatingsId ?? '',
+    serverUnknown,
+  );
+  // The number the last save was refused for: another profile holds it.
+  const [takenNumber, setTakenNumber] = useState<string | null>(null);
+  const numberProblem = hemaNumberProblem(numberToSend, takenNumber);
+  // Beside Save: the reason itself, unless the box still holds that number and says it in red. The
+  // Fighter may have typed another one, even while the save was out: the reason names the refused one.
+  const takenWords = (number = '') =>
+    t('publicApp.fighterProfile.errors.hemaNumberTakenNamed', { number });
+  const saveError =
+    numberProblem === 'taken' && error === takenWords(numberToSend)
+      ? t('publicApp.fighterProfile.errors.fixBeforeSaving')
+      : error;
   const yearRange =
     checkedYear === null
       ? ''
@@ -335,9 +362,9 @@ export function FighterProfileClient({
   }, [apiUrl]);
 
   // No synchronous setLoading(true) here: the initial mount relies on the
-  // `loading` state's initial `true`, and the claim re-load sets it from its
-  // async callback below. Keeping it out of `load` lets the mount effect call
-  // load() without tripping set-state-in-effect.
+  // `loading` state's initial `true`, and `loadAgain` below (a claim, "Try again")
+  // sets it. Keeping it out of `load` lets the mount effect call load() without
+  // tripping set-state-in-effect.
   const load = useCallback(() => {
     Promise.all([
       fetchRenewingLogin(apiUrl, '/api/v1/fighters/me/dashboard', { credentials: 'include' }),
@@ -347,7 +374,9 @@ export function FighterProfileClient({
         if (!dashboardResponse.ok) {
           // Logged in but no Fighter profile linked yet → offer the
           // confirm-to-claim step rather than a dead-end error.
-          await loadClaimable();
+          const noProfile = answersNoProfile(dashboardResponse.status);
+          if (noProfile) await loadClaimable();
+          setLoadFailed(!noProfile);
           setError(t('publicApp.fighterProfile.loadError'));
           return;
         }
@@ -361,8 +390,10 @@ export function FighterProfileClient({
         const loaded = formFromProfile(nextDashboard.profile, dateFormat.format);
         setForm(loaded);
         setSavedForm(loaded);
+        setServerUnknown(false);
       })
       .catch(() => {
+        setLoadFailed(true);
         setError(t('publicApp.fighterProfile.loadError'));
       })
       .finally(() => {
@@ -563,7 +594,7 @@ export function FighterProfileClient({
     // (quick-win M1): sending it would clear the year or delete the medal on the server.
     const thisYear = new Date().getFullYear();
     setCheckedYear(thisYear);
-    if (hasProblems(profileFormProblems(form, thisYear))) {
+    if (hasProblems(profileFormProblems(form, thisYear)) || numberProblem === 'notDigits') {
       setMessage(null);
       setError(t('publicApp.fighterProfile.errors.fixBeforeSaving'));
       return;
@@ -574,6 +605,7 @@ export function FighterProfileClient({
     setSaving(true);
     setMessage(null);
     setError(null);
+    setTakenNumber(null);
     fetchRenewingLogin(apiUrl, '/api/v1/fighters/me/profile', {
       method: 'PATCH',
       credentials: 'include',
@@ -593,12 +625,10 @@ export function FighterProfileClient({
         instagramUrl: form.instagramUrl.trim() || null,
         youtubeUrl: form.youtubeUrl.trim() || null,
         practicingSinceYear: practicingSince ? Number(practicingSince) : null,
+        // Undefined is left out of the body.
+        hemaRatingsId: numberToSend,
         publicVisibility: form.visibility,
-        listedInDirectory: form.listedInDirectory,
-        // Never send an indexed-but-unlisted pair: the DTO rejects it and
-        // the CHECK constraint would too. The UI already forces the toggle
-        // off, so this is the second of two guards, not the only one.
-        searchIndexable: form.listedInDirectory && form.searchIndexable,
+        ...changedDirectoryChoices(form, serverUnknown ? null : savedForm),
         mainClub: form.mainClub ? toClubInput(form.mainClub) : undefined,
         secondaryClubs: form.secondaryClubs.map(toClubInput),
         previousClubs: form.previousClubs.map(toClubInput),
@@ -615,7 +645,12 @@ export function FighterProfileClient({
       }),
     })
       .then(async (response) => {
-        if (!response.ok) throw new Error('save');
+        if (!response.ok) {
+          if (!(await refusedForTakenNumber(response))) throw new Error('save');
+          setTakenNumber(numberToSend ?? null);
+          setError(takenWords(numberToSend));
+          return;
+        }
         const profile = (await response.json()) as FighterProfile;
         setDashboard((current) => (current ? { ...current, profile } : current));
         const saved = formFromProfile(profile, dateFormat.format);
@@ -623,9 +658,12 @@ export function FighterProfileClient({
         // a slow answer): only an untouched form takes the server's copy.
         setForm((current) => (current === sent ? saved : current));
         setSavedForm(saved);
+        setServerUnknown(false);
         setMessage(t('publicApp.fighterProfile.saveSuccess'));
       })
       .catch(() => {
+        // Not after the refusal of a taken number: it writes nothing.
+        setServerUnknown(true);
         setError(t('publicApp.fighterProfile.saveError'));
       })
       .finally(() => {
@@ -639,6 +677,15 @@ export function FighterProfileClient({
     );
   }
 
+  const loadAgain = () => {
+    setLoading(true);
+    load();
+  };
+
+  if (error && !dashboard && loadFailed) {
+    return <ProfileLoadFailed error={error} onRetry={loadAgain} />;
+  }
+
   if (error && !dashboard) {
     return (
       <NoLinkedProfile
@@ -648,8 +695,7 @@ export function FighterProfileClient({
         onClaimed={() => {
           // Claiming links the global profile → the dashboard now resolves.
           setClaimable([]);
-          setLoading(true);
-          load();
+          loadAgain();
         }}
         onRefused={() => void loadClaimable()}
       />
@@ -769,6 +815,11 @@ export function FighterProfileClient({
             placeholder={t('publicApp.fighterProfile.practicingSincePlaceholder')}
             error={problems?.practicingSince ? yearRange : undefined}
           />
+          <HemaRatingsNumberField
+            value={form.hemaRatingsId}
+            onChange={(value) => updateField('hemaRatingsId', value)}
+            problem={checkedYear === null ? null : numberProblem}
+          />
         </div>
 
         <label className="mt-3 block text-sm" htmlFor="fighter-profile-bio">
@@ -882,6 +933,16 @@ export function FighterProfileClient({
           <p className="mb-2 text-xs text-muted">
             {t('publicApp.fighterProfile.medalsImportHint')}
           </p>
+          <MedalImport
+            apiUrl={apiUrl}
+            savedNumber={serverUnknown ? null : (dashboard?.profile.hema_ratings_id ?? null)}
+            typedNumber={form.hemaRatingsId}
+            rows={form.medals}
+            weapons={weapons}
+            onAdd={(added) =>
+              setForm((current) => ({ ...current, medals: [...current.medals, ...added] }))
+            }
+          />
           <div className="space-y-2">
             {form.medals.map((medal, index) => {
               const rowProblems = problems?.medals[index] ?? [];
@@ -1112,9 +1173,9 @@ export function FighterProfileClient({
             {t('actions.save')}
           </Button>
           {message && <p className="text-sm text-success">{message}</p>}
-          {error && (
+          {saveError && (
             <p role="alert" className="text-sm text-danger">
-              {error}
+              {saveError}
             </p>
           )}
         </div>

@@ -19,7 +19,7 @@ const SABRE = '2c3d4e5f-6071-4b82-9ca3-b4c5d6e7f809';
 const GONE = '3d4e5f60-7182-4c93-8db4-c5d6e7f8091a';
 
 function profileSave() {
-  const db = mockSupabase({
+  const tables = {
     global_persons: { rows: [{ id: PAUL, claimed_by_user_id: 'user-paul' }] },
     // A hidden weapon is still on the list a fighter picks from (ruling 702).
     weapon_catalog: {
@@ -28,7 +28,9 @@ function profileSave() {
         { id: SABRE, name: 'Sabre', active: false },
       ],
     },
-    fighter_weapons: { rows: [] },
+  };
+  const db = mockSupabase(tables, {
+    replace_fighter_weapons: () => ({ data: null, error: null }),
   });
   const service = new FightersService(db as never, {} as never);
   const seams = service as unknown as {
@@ -55,11 +57,17 @@ describe("a fighter's weapons come from the catalog (ruling 695)", () => {
 
     expect(selectsFor(db.from, 'weapon_catalog')).toEqual(['id']);
     expect(filtersFor(db.from, 'weapon_catalog', 'in')).toEqual([['id', [SABRE, LONGSWORD]]]);
-    const writes = writesTo(db, 'fighter_weapons');
-    expect(writes.map((w) => w.op)).toEqual(['delete', 'insert']);
-    expect(writes[1]?.row).toEqual([
-      expect.objectContaining({ weapon_id: SABRE, favorite: true, sort_order: 0 }),
-      expect.objectContaining({ weapon_id: LONGSWORD, favorite: false, sort_order: 1 }),
+    expect(db.rpc.mock.calls).toEqual([
+      [
+        'replace_fighter_weapons',
+        {
+          p_global_person_id: PAUL,
+          p_weapons: [
+            expect.objectContaining({ weapon_id: SABRE, favorite: true }),
+            expect.objectContaining({ weapon_id: LONGSWORD, favorite: false }),
+          ],
+        },
+      ],
     ]);
   });
 
@@ -70,6 +78,7 @@ describe("a fighter's weapons come from the catalog (ruling 695)", () => {
     );
     expect(update).not.toHaveBeenCalled();
     expect(db.writes).toEqual([]);
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 
   it('refuses the same weapon twice before it writes anything', async () => {
@@ -79,13 +88,16 @@ describe("a fighter's weapons come from the catalog (ruling 695)", () => {
     );
     expect(update).not.toHaveBeenCalled();
     expect(db.writes).toEqual([]);
+    expect(db.rpc).not.toHaveBeenCalled();
   });
 
   it('clears the weapons on an empty list without asking the catalog', async () => {
     const { db, save } = profileSave();
     await save([]);
     expect(selectsFor(db.from, 'weapon_catalog')).toEqual([]);
-    expect(writesTo(db, 'fighter_weapons').map((w) => w.op)).toEqual(['delete']);
+    expect(db.rpc.mock.calls).toEqual([
+      ['replace_fighter_weapons', { p_global_person_id: PAUL, p_weapons: [] }],
+    ]);
   });
 
   it('never writes the catalog', async () => {

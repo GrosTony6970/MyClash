@@ -613,7 +613,8 @@ jobs:
 
       # FightBook floor tools (0270): two picks of one open call, two scans of one QR code, and a
       # pick or a scan against a block, AT ONCE on two connections (one waits on the other, seen
-      # in pg_blocking_pids). It commits rows (its fixture, deleted at its end whatever happened).
+      # in pg_blocking_pids). It also runs two Saves at once of one Fighter's medals (0343), which
+      # is not FightBook's. It commits rows (its fixture, deleted at its end whatever happened).
       - name: Probe FightBook races
         if: ${{ !cancelled() && steps.replay.outcome == 'success' }}
         env:

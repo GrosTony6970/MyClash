@@ -2337,7 +2337,7 @@ export interface paths {
     delete: operations['WeaponsAdminController_delete'];
     options?: never;
     head?: never;
-    /** Rename or (de)activate a weapon catalog entry (super admin) */
+    /** Rename, (de)activate or link a weapon catalog entry to HEMA Ratings (super admin) */
     patch: operations['WeaponsAdminController_update'];
     trace?: never;
   };
@@ -6491,6 +6491,23 @@ export interface paths {
     };
     /** Get the claimed user referee statistics */
     get: operations['FightersController_myRefereeStats'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/fighters/me/hema-ratings/medal-proposals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List the medals the claimed user's HEMA Ratings page shows */
+    get: operations['FightersController_myMedalProposals'];
     put?: never;
     post?: never;
     delete?: never;
@@ -12122,6 +12139,7 @@ export interface components {
     UpdateWeaponDto: {
       name?: string;
       active?: boolean;
+      hemaRatingsNames?: string[];
     };
     UpdateAlertSettingsDto: {
       enabled?: boolean;
@@ -24129,6 +24147,23 @@ export interface operations {
     };
   };
   FightersController_myRefereeStats: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  FightersController_myMedalProposals: {
     parameters: {
       query?: never;
       header?: never;

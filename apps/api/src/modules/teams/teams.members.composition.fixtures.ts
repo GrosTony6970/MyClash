@@ -210,6 +210,7 @@ export function setup(world: World) {
       pool_members: { rows: world.pooled ?? [] },
       bracket_slots: { rows: world.slotted ?? [] },
       hema_ratings_snapshots: world.snapshot ?? snapshotOf({}),
+      weapon_catalog: { rows: [{ name: 'Longsword', hema_ratings_names: ['Longsword'] }] },
       audit_log: world.audit ?? { data: null, error: null },
     },
     {

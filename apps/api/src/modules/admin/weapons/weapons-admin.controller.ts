@@ -41,7 +41,9 @@ export class WeaponsAdminController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Rename or (de)activate a weapon catalog entry (super admin)' })
+  @ApiOperation({
+    summary: 'Rename, (de)activate or link a weapon catalog entry to HEMA Ratings (super admin)',
+  })
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateWeaponDto,

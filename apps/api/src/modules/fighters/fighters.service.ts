@@ -83,7 +83,12 @@ import {
   type ProfileRecentMatch,
   type RecentMatchRow,
 } from './recent-matches';
-import { databaseFailed, isPastTheEnd, isUniqueViolation } from '../../common/database-failed';
+import {
+  databaseFailed,
+  isFailedRead,
+  isPastTheEnd,
+  isUniqueViolation,
+} from '../../common/database-failed';
 import { GLOBAL_PERSON_EMAIL_KEY } from '../identity/global-person-resolver.service';
 import {
   GLOBAL_PERSON_HEMA_KEY,
@@ -825,37 +830,16 @@ export class FightersService {
     // Before anything is written: a refused weapon refuses the whole save (ruling 695).
     if (dto.weapons) await this.assertCatalogWeapons(dto.weapons.map((weapon) => weapon.weaponId));
 
-    const mainClubId = dto.mainClub ? await this.resolveClubInput(dto.mainClub) : dto.clubId;
-    const updateDto: UpdateFighterDto = {
-      givenName: dto.givenName,
-      familyName: dto.familyName,
-      displayName: dto.displayName,
-      clubId: mainClubId ?? undefined,
-      countryCode: dto.countryCode,
-      hemaRatingsId: dto.hemaRatingsId,
-      photoUrl: dto.photoUrl,
-      bio: dto.bio,
-      dateOfBirth: dto.dateOfBirth,
-      alias: dto.alias,
-      websiteUrl: dto.websiteUrl,
-      instagramUrl: dto.instagramUrl,
-      youtubeUrl: dto.youtubeUrl,
-      practicingSinceYear: dto.practicingSinceYear,
-      genderCategory: dto.genderCategory,
-      publicVisibility: dto.publicVisibility,
-    };
-    await this.update(dto.fighterId, updateDto);
+    // The lists have writes of their own; every other field goes to `update`, a new one too.
+    const { fighterId, mainClub, secondaryClubs, previousClubs, weapons, medals, ...fields } = dto;
+    const mainClubId = mainClub ? await this.resolveClubInput(mainClub) : dto.clubId;
+    await this.update(fighterId, { ...fields, clubId: mainClubId ?? undefined });
 
-    if (dto.secondaryClubs !== undefined || dto.previousClubs !== undefined || dto.mainClub) {
-      await this.replaceFighterClubs(
-        dto.fighterId,
-        dto.mainClub,
-        dto.secondaryClubs,
-        dto.previousClubs,
-      );
+    if (secondaryClubs !== undefined || previousClubs !== undefined || mainClub) {
+      await this.replaceFighterClubs(fighterId, mainClub, secondaryClubs, previousClubs);
     }
-    if (dto.weapons !== undefined) await this.replaceFighterWeapons(dto.fighterId, dto.weapons);
-    if (dto.medals !== undefined) await this.replaceFighterMedals(dto.fighterId, dto.medals);
+    if (weapons !== undefined) await this.replaceFighterWeapons(fighterId, weapons);
+    if (medals !== undefined) await this.replaceFighterMedals(fighterId, medals);
 
     return this.getMyProfile(userId);
   }
@@ -963,9 +947,7 @@ export class FightersService {
   }
 
   async getMyRefereeStats(userId: string) {
-    const profile = await this.getMyProfile(userId);
-    const personId = String((profile as Row)['id']);
-    return this.getRefereeStatsForPerson(personId, true);
+    return this.getRefereeStatsForPerson(await this.resolveMyGlobalPersonId(userId), true);
   }
 
   async listMatchesPaginated(
@@ -1381,12 +1363,11 @@ export class FightersService {
     const id = String(row['id']);
     return {
       ...row,
-      clubs: await this.getFighterClubLinks(id),
-      weapons: await this.getFighterWeaponLinks(id),
+      clubs: await this.noneIfUnread(this.getFighterClubLinks(id)),
+      weapons: await this.noneIfUnread(this.getFighterWeaponLinks(id)),
       // Manual/imported podiums are publicly readable (RLS grants SELECT); surface
-      // them by slug so the shared stats panel shows the same medals as /me. Returns
-      // [] gracefully if the fighter_manual_medals table isn't present yet.
-      medals: await this.getFighterMedalLinks(id),
+      // them by slug so the shared stats panel shows the same medals as /me.
+      medals: await this.noneIfUnread(this.getFighterMedalLinks(id)),
       // Live + recent completed matches for the profile's "recent results" strip.
       recentMatches: await this.getRecentMatchesForProfile(id),
     };
@@ -1510,18 +1491,31 @@ export class FightersService {
     }
   }
 
-  private async getFighterClubLinks(fighterId: string) {
+  /**
+   * The public page goes on without a list that cannot be read (`databaseFailed` has logged it). The
+   * Fighter's own page may not: it sends its lists back on Save, and an empty one deletes the rows.
+   */
+  private async noneIfUnread(read: Promise<Row[]>): Promise<Row[]> {
+    try {
+      return await read;
+    } catch (error) {
+      if (isFailedRead(error)) return [];
+      throw error;
+    }
+  }
+
+  private async getFighterClubLinks(fighterId: string): Promise<Row[]> {
     const { data, error } = await this.supabase.service
       .from('fighter_clubs')
       .select('role, sort_order, clubs(id, slug, name, city, country_code)')
       .eq('global_person_id', fighterId)
       .order('sort_order', { ascending: true });
 
-    if (error) return [];
+    if (error) throw databaseFailed('the read of fighter_clubs', error);
     return data ?? [];
   }
 
-  private async getFighterWeaponLinks(fighterId: string) {
+  private async getFighterWeaponLinks(fighterId: string): Promise<Row[]> {
     const { data, error } = await this.supabase.service
       .from('fighter_weapons')
       .select('favorite, sort_order, level, style, weapon_catalog(id, slug, name)')
@@ -1529,11 +1523,11 @@ export class FightersService {
       .order('favorite', { ascending: false })
       .order('sort_order', { ascending: true });
 
-    if (error) return [];
+    if (error) throw databaseFailed('the read of fighter_weapons', error);
     return data ?? [];
   }
 
-  private async getFighterMedalLinks(fighterId: string) {
+  private async getFighterMedalLinks(fighterId: string): Promise<Row[]> {
     const { data, error } = await this.supabase.service
       .from('fighter_manual_medals')
       .select('competition, year, rank, weapon')
@@ -1541,7 +1535,7 @@ export class FightersService {
       .order('year', { ascending: false })
       .order('sort_order', { ascending: true });
 
-    if (error) return [];
+    if (error) throw databaseFailed('the read of fighter_manual_medals', error);
     return data ?? [];
   }
 
@@ -1576,8 +1570,8 @@ export class FightersService {
     secondaryClubs: Array<{ clubId?: string; clubName?: string }> = [],
     previousClubs: Array<{ clubId?: string; clubName?: string }> = [],
   ): Promise<void> {
-    await this.supabase.service.from('fighter_clubs').delete().eq('global_person_id', fighterId);
-    const rows: Row[] = [];
+    // Every club first: one that cannot be made leaves the saved list as it is.
+    const clubs: Row[] = [];
     const add = async (
       role: 'main' | 'secondary' | 'previous',
       input: { clubId?: string; clubName?: string } | undefined,
@@ -1586,21 +1580,23 @@ export class FightersService {
       if (!input) return;
       const clubId = await this.resolveClubInput(input);
       if (!clubId) return;
-      rows.push({ global_person_id: fighterId, club_id: clubId, role, sort_order: sortOrder });
+      clubs.push({ club_id: clubId, role, sort_order: sortOrder });
     };
 
     await add('main', mainClub, 0);
     for (const [index, club] of secondaryClubs.entries()) await add('secondary', club, index);
     for (const [index, club] of previousClubs.entries()) await add('previous', club, index);
-    if (rows.length === 0) return;
 
-    const { error } = await this.supabase.service.from('fighter_clubs').insert(rows);
-    if (error) throw databaseFailed('the write of fighter_clubs', error);
+    const { error } = await this.supabase.service.rpc('replace_fighter_clubs', {
+      p_global_person_id: fighterId,
+      p_clubs: clubs,
+    });
+    if (error) throw databaseFailed('the call of replace_fighter_clubs', error);
   }
 
   /**
    * Refuses an id that is not in the catalog (ruling 695), and one given twice (the unique pair
-   * would fail the insert after the delete).
+   * would refuse the list after the rest of the profile is saved).
    */
   private async assertCatalogWeapons(ids: string[]): Promise<void> {
     if (ids.length === 0) return;
@@ -1628,39 +1624,32 @@ export class FightersService {
       style?: string | null;
     }>,
   ): Promise<void> {
-    await this.supabase.service.from('fighter_weapons').delete().eq('global_person_id', fighterId);
-    const rows: Row[] = weapons.map((weapon, index) => ({
-      global_person_id: fighterId,
-      weapon_id: weapon.weaponId,
-      favorite: Boolean(weapon.favorite),
-      level: weapon.level ?? null,
-      style: weapon.style?.trim() || null,
-      sort_order: index,
-    }));
-    if (rows.length === 0) return;
-    const { error } = await this.supabase.service.from('fighter_weapons').insert(rows);
-    if (error) throw databaseFailed('the write of fighter_weapons', error);
+    const { error } = await this.supabase.service.rpc('replace_fighter_weapons', {
+      p_global_person_id: fighterId,
+      p_weapons: weapons.map((weapon) => ({
+        weapon_id: weapon.weaponId,
+        favorite: Boolean(weapon.favorite),
+        level: weapon.level ?? null,
+        style: weapon.style?.trim() || null,
+      })),
+    });
+    if (error) throw databaseFailed('the call of replace_fighter_weapons', error);
   }
 
   private async replaceFighterMedals(
     fighterId: string,
     medals: Array<{ competition: string; year: number; rank: number; weapon: string }>,
   ): Promise<void> {
-    await this.supabase.service
-      .from('fighter_manual_medals')
-      .delete()
-      .eq('global_person_id', fighterId);
-    const rows: Row[] = medals.map((medal, index) => ({
-      global_person_id: fighterId,
-      competition: medal.competition,
-      year: medal.year,
-      rank: medal.rank,
-      weapon: medal.weapon,
-      sort_order: index,
-    }));
-    if (rows.length === 0) return;
-    const { error } = await this.supabase.service.from('fighter_manual_medals').insert(rows);
-    if (error) throw databaseFailed('the write of fighter_manual_medals', error);
+    const { error } = await this.supabase.service.rpc('replace_fighter_manual_medals', {
+      p_global_person_id: fighterId,
+      p_medals: medals.map(({ competition, year, rank, weapon }) => ({
+        competition,
+        year,
+        rank,
+        weapon,
+      })),
+    });
+    if (error) throw databaseFailed('the call of replace_fighter_manual_medals', error);
   }
 
   private async fetchCareerRegistrations(
@@ -2433,7 +2422,8 @@ export class FightersService {
       const dupByName = nameMatches.get(key);
       // The number's profile under another name is another person's (ruling 1270): overwriting it
       // would give it this row's name. The commit answers for the number.
-      const numbered = row.hema_ratings_id ? hemaMatches.get(row.hema_ratings_id) : undefined;
+      const number = storedHemaRatingsId(row.hema_ratings_id);
+      const numbered = number ? hemaMatches.get(number) : undefined;
       const rowName = { givenName: row.given_name, familyName: row.family_name };
       const dupByHema = numbered && sameName(numbered.name, rowName) ? numbered.profile : undefined;
       const duplicate = dupByName ?? dupByHema ?? null;

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { OwnWordsError } from '../common/log-reason';
+import { warningsOf } from '../common/testing/quiet-failed-calls';
 import { mockSupabase } from '../common/testing/supabase-chain';
 import { fetchHemaRatingsProfile } from '../modules/hema-ratings/hema-ratings.service';
 import type * as HemaRatingsServiceModule from '../modules/hema-ratings/hema-ratings.service';
@@ -109,6 +111,8 @@ describe('HemaRatingsSyncWorker — the ids it fetches ratings for', () => {
           { event_id: 'e-live', hema_ratings_id: ' 300 ' },
           // Also on a profile: fetched once.
           { event_id: 'e-live', hema_ratings_id: '100' },
+          // The same number with a zero in front: one page, one entry in the snapshot.
+          { event_id: 'e-live', hema_ratings_id: '0200' },
           { event_id: 'e-live', hema_ratings_id: null },
         ],
       },
@@ -122,5 +126,29 @@ describe('HemaRatingsSyncWorker — the ids it fetches ratings for', () => {
     const fetched = vi.mocked(fetchHemaRatingsProfile).mock.calls.map(([id]) => id);
     expect(fetched.sort()).toEqual(['100', '200', '300', '500']);
     expect([...profiles.keys()].sort()).toEqual(['100', '200', '300', '500']);
+  });
+
+  it('says how many pages were not read, and why, never whose', async () => {
+    const warnings = warningsOf(HemaRatingsSyncWorker.name);
+    const noPage = new OwnWordsError('hemaratings.com returned HTTP 404');
+    vi.mocked(fetchHemaRatingsProfile)
+      .mockRejectedValueOnce(noPage)
+      .mockRejectedValueOnce(new TypeError('no answer for /fighters/details/990002/'))
+      .mockRejectedValueOnce(noPage);
+    const ids = ['990001', '990002', '990003', '990004'];
+    const supabase = mockSupabase({
+      global_persons: { rows: ids.map((id) => ({ hema_ratings_id: id })) },
+      events: { rows: [] },
+    });
+    const worker = new HemaRatingsSyncWorker(makeQueue(), supabase as never, makeFlags());
+
+    const profiles = await (
+      worker as unknown as { fetchLinkedProfiles(): Promise<Map<string, unknown>> }
+    ).fetchLinkedProfiles();
+
+    expect([...profiles.keys()]).toEqual(['990004']);
+    expect(warnings()).toEqual([
+      '3 of 4 linked HEMA Ratings profiles not read: hemaratings.com returned HTTP 404 (2), TypeError (1)',
+    ]);
   });
 });

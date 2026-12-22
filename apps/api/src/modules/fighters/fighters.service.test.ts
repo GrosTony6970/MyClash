@@ -230,19 +230,19 @@ describe('FightersService', () => {
       fighterChain.maybeSingle.mockResolvedValue({
         data: {
           id: 'fighter-1',
-          slug: 'steven-gallagher',
-          display_name: 'Steven Gallagher',
-          hema_ratings_id: '10458',
+          slug: 'oscar-lindqvist',
+          display_name: 'Oscar Lindqvist',
+          hema_ratings_id: '990001',
         },
         error: null,
       });
       fromMock.mockReturnValue(fighterChain);
       const hemaRatings = {
         getProfile: vi.fn().mockResolvedValue({
-          id: '10458',
-          name: 'Steven Gallagher',
+          id: '990001',
+          name: 'Oscar Lindqvist',
           club: 'Smart HEMA Clubs',
-          detailsUrl: 'https://hemaratings.com/fighters/details/10458/',
+          detailsUrl: 'https://hemaratings.com/fighters/details/990001/',
           syncedAt: '2026-05-02T00:00:00.000Z',
           ratings: [
             {
@@ -261,12 +261,12 @@ describe('FightersService', () => {
         hemaRatings as never,
       );
 
-      const result = await service.getBySlug('steven-gallagher');
+      const result = await service.getBySlug('oscar-lindqvist');
 
       expect(result).toMatchObject({
-        hema_ratings_id: '10458',
+        hema_ratings_id: '990001',
         hemaRatings: {
-          id: '10458',
+          id: '990001',
           syncedAt: '2026-05-02T00:00:00.000Z',
           ratings: [{ weapon: 'Longsword', weightedRating: 1583.2 }],
         },
@@ -305,7 +305,7 @@ describe('FightersService', () => {
           id: 'global-1',
           display_name: 'Jean Dupont',
           club_id: 'club-1',
-          hema_ratings_id: '10458',
+          hema_ratings_id: '990001',
           is_fighter: true,
         },
         error: null,
@@ -317,7 +317,7 @@ describe('FightersService', () => {
         familyName: 'Dupont',
         displayName: '',
         clubId: 'club-1',
-        hemaRatingsId: '10458',
+        hemaRatingsId: '990001',
         isFighter: true,
         isReferee: false,
         isWorkshopParticipant: false,
@@ -327,7 +327,7 @@ describe('FightersService', () => {
         expect.objectContaining({
           display_name: 'Jean Dupont',
           club_id: 'club-1',
-          hema_ratings_id: '10458',
+          hema_ratings_id: '990001',
           is_fighter: true,
           // Public whatever its entries (ruling 176a).
           made_outside_roster: true,
@@ -382,14 +382,14 @@ describe('FightersService', () => {
 
       const result = await service.updateGlobalPerson('global-1', {
         displayName: 'Jean D.',
-        hemaRatingsId: '10458',
+        hemaRatingsId: '990001',
         isReferee: true,
       });
 
       expect(updateChain.update).toHaveBeenCalledWith(
         expect.objectContaining({
           display_name: 'Jean D.',
-          hema_ratings_id: '10458',
+          hema_ratings_id: '990001',
           is_referee: true,
         }),
       );
@@ -439,48 +439,6 @@ describe('FightersService', () => {
           displayName: 'Not Mine',
         }),
       ).rejects.toThrow(ForbiddenException);
-    });
-
-    it('replaces imported medals on profile update for the owner', async () => {
-      const medalsChain = makeChain({ data: [], error: null });
-      medalsChain.insert.mockResolvedValue({ data: null, error: null });
-      const genericChain = makeChain({
-        data: { id: 'fighter-1', claimed_by_user_id: 'user-1', display_name: 'Me' },
-        error: null,
-      });
-      fromMock.mockImplementation((table: string) =>
-        table === 'fighter_manual_medals' ? medalsChain : genericChain,
-      );
-
-      await service.updateMyProfile('user-1', {
-        fighterId: 'fighter-1',
-        displayName: 'Me',
-        medals: [
-          { competition: 'Swordfish', year: 2019, rank: 1, weapon: 'Longsword' },
-          { competition: 'Fechtschule', year: 2021, rank: 3, weapon: 'Rapier' },
-        ],
-      });
-
-      expect(medalsChain.delete).toHaveBeenCalled();
-      expect(medalsChain.eq).toHaveBeenCalledWith('global_person_id', 'fighter-1');
-      expect(medalsChain.insert).toHaveBeenCalledWith([
-        expect.objectContaining({
-          global_person_id: 'fighter-1',
-          competition: 'Swordfish',
-          year: 2019,
-          rank: 1,
-          weapon: 'Longsword',
-          sort_order: 0,
-        }),
-        expect.objectContaining({
-          global_person_id: 'fighter-1',
-          competition: 'Fechtschule',
-          year: 2021,
-          rank: 3,
-          weapon: 'Rapier',
-          sort_order: 1,
-        }),
-      ]);
     });
 
     describe('the gender a Fighter sets on her profile (Call 53)', () => {
@@ -1472,7 +1430,10 @@ describe("a referee's protests faced", () => {
   it('counts them per Match in her own history, on the Match she led', async () => {
     const db = seededSupabase(tables());
     const service = new FightersService(db as never, {} as never);
-    vi.spyOn(service, 'getMyProfile').mockResolvedValue({ id: 'gp-anna' } as never);
+    vi.spyOn(
+      service as unknown as { resolveMyGlobalPersonId: () => Promise<string> },
+      'resolveMyGlobalPersonId',
+    ).mockResolvedValue('gp-anna');
     const stats = await service.getMyRefereeStats('user-anna');
     // Her bouts are read page after page by their id (the assessed bout first); the
     // history lists them as planned (`dutiesInPlannedOrder`), and the screen keeps that order.
@@ -1503,7 +1464,10 @@ describe("a referee's protests faced", () => {
       match_protests: { data: null, error: { message: 'protest read refused' } },
     });
     const service = new FightersService(db as never, {} as never);
-    vi.spyOn(service, 'getMyProfile').mockResolvedValue({ id: 'gp-anna' } as never);
+    vi.spyOn(
+      service as unknown as { resolveMyGlobalPersonId: () => Promise<string> },
+      'resolveMyGlobalPersonId',
+    ).mockResolvedValue('gp-anna');
     const warn = vi.spyOn(logOf(service), 'warn').mockImplementation(() => undefined);
     const stats = await service.getMyRefereeStats('user-anna');
     expect(stats.history?.map((entry) => entry.protests)).toEqual([0, 0]);

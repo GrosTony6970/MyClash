@@ -8,6 +8,7 @@ import {
 import { SupabaseService } from '../../supabase/supabase.service';
 import { insertAuditLog } from '../../../common/audit-log';
 import { slugify } from '../../fighters/weapon-import.util';
+import { weaponNameKey } from '../../hema-ratings/weapon-names';
 import type { CreateWeaponDto, UpdateWeaponDto } from './dto/weapons-admin.dto';
 import { databaseFailed, isUniqueViolation } from '../../../common/database-failed';
 
@@ -16,6 +17,8 @@ export interface WeaponCatalogRow {
   slug: string;
   name: string;
   active: boolean;
+  /** Every spelling HEMA Ratings writes this weapon by, beside `name`. */
+  hema_ratings_names: string[];
   created_at: string;
   updated_at: string;
 }
@@ -77,7 +80,7 @@ export class WeaponsAdminService {
     // tournament/workshop validation resolves by name, and a renamed entry can
     // keep a slug that no longer matches slugify(name), so a slug-only guard
     // would let two same-named rows coexist.
-    await this.assertNameAvailable(name);
+    await this.assertNamesAvailable([name]);
 
     const { data, error } = await this.supabase.service
       .from('weapon_catalog')
@@ -104,15 +107,19 @@ export class WeaponsAdminService {
 
     // Renaming to a name another entry already uses would create a same-name
     // duplicate (validation resolves by name), so guard it here too.
+    const taking = [...(dto.hemaRatingsNames ?? [])];
     if (dto.name !== undefined && dto.name.trim().toLowerCase() !== existing.name.toLowerCase()) {
-      await this.assertNameAvailable(dto.name, id);
+      taking.push(dto.name.trim());
     }
+    if (taking.length > 0) await this.assertNamesAvailable(taking, id);
 
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
     // Slug stays immutable (a fighter import still matches a renamed weapon's
-    // old spelling by it) — only the display name and active flag are editable.
+    // old spelling by it) — only the display name, the active flag and the
+    // HEMA Ratings names are editable.
     if (dto.name !== undefined) updates['name'] = dto.name.trim();
     if (dto.active !== undefined) updates['active'] = dto.active;
+    if (dto.hemaRatingsNames !== undefined) updates['hema_ratings_names'] = dto.hemaRatingsNames;
 
     const { data, error } = await this.supabase.service
       .from('weapon_catalog')
@@ -129,6 +136,10 @@ export class WeaponsAdminService {
       active: row.active,
       changedFields: Object.keys(updates).filter((k) => k !== 'updated_at'),
       from_name: existing.name,
+      ...(dto.hemaRatingsNames !== undefined && {
+        from_hema_ratings_names: existing.hema_ratings_names,
+        hema_ratings_names: dto.hemaRatingsNames,
+      }),
     });
     return row;
   }
@@ -149,20 +160,32 @@ export class WeaponsAdminService {
   }
 
   /**
-   * Throw ConflictException if another catalog row already uses `name`
-   * (case-insensitive, trimmed). `exceptId` excludes the row being renamed.
+   * Throw ConflictException if another catalog row already has one of `names`,
+   * as its own name or as a HEMA Ratings name: one spelling leads to one weapon
+   * (`weaponNameKey`). `exceptId` excludes the row being saved.
    * The catalog is tiny (~25 rows), so a full fetch + JS compare is cheap and
    * avoids ilike wildcard pitfalls.
    */
-  private async assertNameAvailable(name: string, exceptId?: string): Promise<void> {
-    const wanted = name.trim().toLowerCase();
-    const { data, error } = await this.supabase.service.from('weapon_catalog').select('id, name');
+  private async assertNamesAvailable(names: readonly string[], exceptId?: string): Promise<void> {
+    const { data, error } = await this.supabase.service
+      .from('weapon_catalog')
+      .select('id, name, hema_ratings_names');
     if (error) throw databaseFailed('the read of weapon_catalog', error);
-    const clash = ((data ?? []) as Array<{ id: string; name: string }>).find(
-      (r) => r.name.trim().toLowerCase() === wanted && r.id !== exceptId,
-    );
-    if (clash) {
-      throw new ConflictException(`A weapon named "${name.trim()}" already exists`);
+    const holders = new Map<string, string>();
+    for (const row of (data ?? []) as Pick<
+      WeaponCatalogRow,
+      'id' | 'name' | 'hema_ratings_names'
+    >[]) {
+      if (row.id === exceptId) continue;
+      for (const held of [row.name, ...row.hema_ratings_names]) {
+        holders.set(weaponNameKey(held), row.name);
+      }
+    }
+    for (const name of names) {
+      const holder = holders.get(weaponNameKey(name));
+      if (holder !== undefined) {
+        throw new ConflictException(`"${name}" is already a name of the weapon "${holder}"`);
+      }
     }
   }
 

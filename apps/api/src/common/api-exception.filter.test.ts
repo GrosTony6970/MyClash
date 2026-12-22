@@ -343,7 +343,7 @@ describe('ApiExceptionFilter, what it reports (ruling 340)', () => {
     return report.mock.calls.length;
   };
 
-  it.each(['read_only_mode', 'admin_lockdown', 'signups_disabled'])(
+  it.each(['read_only_mode', 'admin_lockdown', 'signups_disabled', 'hema_ratings_off'])(
     'does not report the refusal of a switch: %s',
     (code) => {
       expect(reported(new OperationalUnavailableException({ code, message: 'On purpose.' }))).toBe(

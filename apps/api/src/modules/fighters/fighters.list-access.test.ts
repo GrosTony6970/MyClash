@@ -39,7 +39,7 @@ describe('GET /fighters (ruling 99)', () => {
 
   beforeEach(() => {
     list = vi.fn().mockResolvedValue([]);
-    controller = new FightersController({ list } as never, {} as never, {} as never);
+    controller = new FightersController({ list } as never, {} as never, {} as never, {} as never);
   });
 
   const search = (req: unknown) => controller.list(QUERY as never, req as never);

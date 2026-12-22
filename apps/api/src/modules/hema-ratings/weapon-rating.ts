@@ -33,23 +33,24 @@ function normalizeToken(value: string): string {
 }
 
 /**
- * Best rating for `weapon` from a fighter's rows: weapon-token match, must have
+ * Best rating from a fighter's rows headed by one of a weapon's `names`
+ * (`ratingNamesOf`): weapon-token match, must have
  * competed within the last 2 years, newest `lastCompeted` wins. Mirrors the
  * recency rule HemaRatingsService.resolveWeightedRatings already applies for
  * pool seeding. Returns null when nothing qualifies.
  */
 export function pickWeaponRating(
   rows: RatingRow[],
-  weapon: string | null | undefined,
+  names: readonly string[],
   now: Date,
 ): WeaponRating | null {
-  if (!weapon || rows.length === 0) return null;
-  const target = normalizeToken(weapon);
+  if (rows.length === 0) return null;
+  const targets = new Set(names.map(normalizeToken));
   const staleBefore = new Date(now);
   staleBefore.setFullYear(staleBefore.getFullYear() - 2);
 
   const candidates = rows
-    .filter((r) => normalizeToken(r.weapon) === target)
+    .filter((r) => targets.has(normalizeToken(r.weapon)))
     .filter((r) => {
       if (!r.lastCompeted) return false;
       const at = new Date(r.lastCompeted);
@@ -84,13 +85,13 @@ export function normalizePersonName(name: string): string {
 }
 
 /**
- * Normalized-name → WeaponRating index for one weapon. A normalized name shared
+ * Normalized-name → WeaponRating index for one weapon, by its `names`. A normalized name shared
  * by 2+ fighters is excluded (ambiguous → no rating rather than a wrong one),
  * as are fighters with no qualifying rating for the weapon.
  */
 export function buildNameRatingIndex(
   fighters: SnapshotFighter[],
-  weapon: string | null | undefined,
+  names: readonly string[],
   now: Date,
 ): Map<string, WeaponRating> {
   const index = new Map<string, WeaponRating>();
@@ -98,7 +99,7 @@ export function buildNameRatingIndex(
 
   for (const fighter of fighters) {
     if (!fighter.name) continue;
-    const rating = pickWeaponRating(fighter.ratings ?? [], weapon, now);
+    const rating = pickWeaponRating(fighter.ratings ?? [], names, now);
     if (!rating) continue;
     const key = normalizePersonName(fighter.name);
     if (!key || ambiguous.has(key)) continue;
