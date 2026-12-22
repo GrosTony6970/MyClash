@@ -65,18 +65,18 @@ clubs (`namedBest`, the referee preview's pattern).
 
 ## 3. What exists, and what each slice adds
 
-| Step (organiser guide order)                                               | Today                      | Slice                        |
-| -------------------------------------------------------------------------- | -------------------------- | ---------------------------- |
-| Apply / reject a draft in the chat                                         | link to MyClash            | **S1**                       |
-| Questions about MyClash: formats, Pool sizes, rulesets                     | —                          | **S2**                       |
-| Create the Event; edit its settings; publish / back to draft               | —                          | **S3**                       |
-| Pistes (create, rename, delete); link a club venue                         | —                          | **S4**                       |
-| Tournament: full settings at creation; edit; delete                        | create only, card only     | **S5**                       |
-| People: add to the Event; register in / take out of a Tournament           | —                          | **S6**                       |
-| Draw Pools; pool rounds 2-3 (prepare, draw); bracket; schedule             | round 1, bracket, schedule | **S7**                       |
-| Referees: roster and skills; Pool crews; auto-assign; lock ("send anyway") | one Match swap             | **S8**                       |
-| Teams of a team Tournament                                                 | —                          | **S9** (ask before building) |
-| Staff logins                                                               | —                          | never (ruling 1048)          |
+| Step (organiser guide order)                                               | Today                      | Slice               |
+| -------------------------------------------------------------------------- | -------------------------- | ------------------- |
+| Apply / reject a draft in the chat                                         | link to MyClash            | **S1**              |
+| Questions about MyClash: formats, Pool sizes, rulesets                     | —                          | **S2**              |
+| Create the Event; edit its settings; publish / back to draft               | —                          | **S3**              |
+| Pistes (create, rename, delete); link a club venue                         | —                          | **S4**              |
+| Tournament: full settings at creation; edit; delete                        | create only, card only     | **S5**              |
+| People: add to the Event; register in / take out of a Tournament           | —                          | **S6**              |
+| Draw Pools; pool rounds 2-3 (prepare, draw); bracket; schedule             | round 1, bracket, schedule | **S7**              |
+| Referees: roster and skills; Pool crews; auto-assign; lock ("send anyway") | one Match swap             | **S8**              |
+| Teams of a team Tournament                                                 | —                          | **S9**              |
+| Staff logins                                                               | —                          | never (ruling 1048) |
 
 Each slice is its own branch and worktree, landed on `main` when green (ruling 1013's way),
 before the next starts. Its tasks are planned in detail at its start from this design.
@@ -218,10 +218,20 @@ an argument of the lock's tool, given only after the organiser's answer.
   the words listed (ruling 138); and `unlock_referee_plan`.
 - Hard rule 8 is the checker's, at every one of these doors; nothing here judges a referee.
 
-### S9 — Teams (ask before building)
+### S9 — Teams (built; ARCHITECTURE §28.5l, §26.4, §5.2; rulings 1076 to 1081)
 
-Team create, members and reserves, the team draw. Listed, not designed: the operator decides
-when.
+As built: everything on the Teams tab but the logos (ruling 1076). `tournament_teams` reads the teams. The
+draft kinds are `save_teams` (teams made or changed, one list, all or none: a swap of two people is one draft),
+`draw_teams`, `delete_team`, `set_team_out` (out as withdrawn or disqualified, and back) and
+`refresh_team_ratings`. The owners are their own pre-check, as in S7 and S8, and were mended first: a stale
+roster save is refused, an acceptance is of the finding shown, and the size lock asks whether a Match was
+fought.
+
+- A broken team rule is asked about before anything is drafted (ruling 1077).
+- A draw at random says how many, of what size and who, and is dealt after the yes; there is no preview of the
+  teams (ruling 1078). By rating, the teams are shown.
+- A team is taken out with its forfeits counted, and brought back with what comes back and what does not.
+- What a person's HEMA Ratings are read and stored for is on the privacy page (rulings 1079, 1081).
 
 ## 4b. Decisions after the cold review (2026-12-18) — they override §2-§4 where they differ
 

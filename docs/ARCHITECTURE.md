@@ -1127,6 +1127,32 @@ What is **not** derivable from the DDL, and so belongs here:
     another weapon read again (asked first after a move; who is unticked stays unticked), "Ticked:
     7 → teams of 3: 2. Left out: 1, the last of the order." "Draw" waits for one whole team, at
     most 200 ticked and the newest list read; a refused draw reads the list again.
+- **Several teams saved at once** (slice S9 of the connector; ruling 1080.2; migration 0346). "Move Paul to
+  Paris B and Tom to Lyon A" is no order of two roster writes: each refuses a Person who is on another team.
+  `TeamRostersService` (`apps/api/src/modules/teams/team-rosters.service.ts`) takes a list of teams, new and
+  existing, each with only the parts that change, and Claude is its one caller (§28.5l).
+  - `check` reads and judges the list and writes nothing; `save` runs the same check, then the function. A
+    name, a colour or a seed asks no roster check, and is saved while the team fights; a roster asks the
+    running Match, the size lock and the team rules, as the members write; an acceptance alone asks that the
+    finding is still the one shown, on the roster read. Every refusal has a `code`, and a name only in its
+    `params`.
+  - **One function**, `save_teams(p_tournament_id, p_teams)` (SECURITY INVOKER, search_path pinned, service
+    role only), all or none: the Tournament FOR UPDATE; its existing teams in id order; each `expected`
+    roster compared exactly, before anything is written (`team_changed`); the cap, only when the list makes a
+    team (`teams_full`); the names, so that two teams can swap theirs; whoever leaves a team leaves it; the
+    new teams; then every roster through `replace_team_members`. It takes a drawn Tournament, as "New team"
+    on the tab does: the new team is in no Pool.
+- **What a press will do, asked before it** (slice S9; ruling 1080). Each door that Claude drafts has a check
+  door that is its own first half: every refusal, then the numbers of the words, and no write.
+  `TeamsService.checkRemove` (who is on the team, the Pools it leaves), `TeamDrawService.checkDraw` (how many
+  teams and how many people left over; by rating the teams too, refused with no weapon of the catalog or no
+  ratings read), `TeamStatusService.checkOut` (the Pool Matches it forfeits, the bracket Matches that stay) and
+  `checkBack` (the forfeits taken back, those that put nothing back, the Matches forfeited again at once, and
+  whether the bracket is filled), `TeamCompositionService.checkRefresh` (how many people). `checkOut` and
+  `checkBack` also say what the last forfeit `ends` (`team-out-ends.ts`): the Pools, the Pools the bracket is
+  seeded from (the gate of `populateBracket`: no bracket Match started, and with levels and places the Upper
+  Pools alone), or the Tournament when its format ends with its Pools. It is a prediction: the numbers of
+  `checkBack` and `ends` are of Matches as the press will leave them.
 - **Rule 8 sees a team through its members** (slice 1c-2a, ADR-016). Every named member of a team
   fights the whole team Match, a Reserve too (ruling 1106). The referee board reads a member
   through their Global Person (`apps/api/src/modules/referees/team-fighters.ts`), in Pools and in
@@ -8472,6 +8498,19 @@ Tournament only; the four others are of the whole Event. All but the unlock hold
 drafts (`PEOPLE_TYPES`): nobody edits their actions, and the organiser's data export leaves them out. Each
 stored person has a `personId` beside the name. §28.5k has the kinds.
 
+**Claude's team draft types** (slice S9, rulings 1049, 1050, 1076 to 1078, 1080; migration `0347`).
+`CLAUDE_DRAFT_TYPES` gains `teams_save` (action `save_teams`, `teams-save-action.ts` and the
+`teams-save-….ts` files beside it), `team_delete` (`delete_team`, `team-delete-action.ts`), `team_draw`
+(`draw_teams`, `team-draw-action.ts`), `team_out` (`set_team_out`, `team-out-action.ts`) and
+`team_ratings_refresh` (`refresh_team_ratings`, `team-ratings-action.ts`), each an entry of `ROW_KINDS`. What
+they share is `team-kinds.ts`: the Tournament over (`teams_over`), the comparison with the action built again,
+and a write refused after the claim (`teams_changed_meanwhile`). Five owners join `RowOwners`: `teams`,
+`teamRosters`, `teamDraw`, `teamStatus` and `teamComposition`. A new draft of each supersedes the older one of
+its own type and Tournament only. The first three hold people by name, so they are people drafts
+(`PEOPLE_TYPES`): nobody edits their actions, and the organiser's data export leaves them out. Each person
+stands as `personId` beside the name, so an erasure finds them (§12.1); a team of the same name keeps its own.
+A draw and a refresh answer a `report` (`report.teams`, `report.ratings`), stored nowhere. §28.5l has the kinds.
+
 **The addresses of a people draft are apart from its actions** (`draft-emails.ts`, ruling 1061.1). `people_emails` (jsonb, nullable) holds one entry per person of the action, in order, null for none; NULL when nobody has one. The save takes the addresses out of the action and stores `hasEmail` in their place; Apply puts them back in memory only. Every write that closes a draft sets `people_emails: null`: the claim, the reject, the supersede, and MyClash's own close (§12.1). The CHECK `organizer_ai_assistant_drafts_people_emails_open` makes it a rule of the database: addresses only on a `people_add` draft that is open (`draft`, `ready` or `failed`, with no `applied_at`), so a close that forgets them is refused. A draft its check refused is saved without them.
 
 **A draft in words** (rulings 993, 995). Every draft the API answers (the list, `GET …/drafts/:draftId`, a create, an edit, and the chat conversation's proposals) carries `readable` beside the raw `proposedActions`. `readableDraftActions` (`organizer-ai-assistant/readable-draft.ts`) names each id: the Tournament's name, the Match's round code, the Lice's name, the start with the Event's zone, the Pool's number, the phase's type, the referee's and the role's names. It makes one read per kind of id for all the drafts of an answer, each scoped to the Event. An id the Event does not have (a Match deleted since, another Event's Tournament) reads as `{ missing: true }`, never as the id. A value that is not uuid-shaped (a model that passed `"matchId": "LSW-P2-M04"`) is never sent to the database, and reads as missing too: one such value in an `.in()` list fails the whole read (22P02), and the list would answer 500. The draft check (`validateActionShape`, through `checkIds`) refuses such a value in any id field, so the draft saves `failed` with a sentence that names the field, not the value; Apply checks again, so an older draft that holds one is refused before any read. The ids the check keeps are stored lower-cased, as the database answers them. A failed read throws; it never reads as missing. The type is `ReadableDraftAction` in `@myclash/types`, so the API, web-admin and Claude read one shape. Each draft also answers `applyStarted`: whether an Apply of it started.
@@ -8723,15 +8762,15 @@ delete photos it knows nothing of.
 
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
-This section describes what slices 1 to 4 and S1 to S8 built: sign-in, and a door with
-fifty-seven tools. Twenty-nine read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
-of §28.5c, the three help tools of §28.5e, `event_people` of §28.5i, `event_referees` of §28.5k and `tournament_teams`, the teams),
-and twenty-eight write: the
+This section describes what slices 1 to 4 and S1 to S9 built: sign-in, and a door with
+sixty-two tools. Twenty-nine read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
+of §28.5c, the three help tools of §28.5e, `event_people` of §28.5i, `event_referees` of §28.5k and `tournament_teams` of §28.5l),
+and thirty-three write: the
 apply of §28.5c, the four draft tools with `apply_draft` and `reject_draft` of §28.5d, the three
 Event tools of §28.5f, the four piste and venue tools of §28.5g, the Tournament status, settings and
 delete tools of §28.5h, `draft_people`, `draft_registrations` and `draft_unregistrations` of
 §28.5i, `draft_pool_round_prepare` and `draft_pool_round_draw` of §28.5j, the five referee drafts of
-§28.5k, and `draft_teams`, of the teams.
+§28.5k, and the six team drafts of §28.5l.
 
 ### 28.1 Addresses
 
@@ -8862,18 +8901,18 @@ Every refusal logs the host it would have sent the person to.
 - **Read-only (maintenance) mode lets the door through** (operator ruling 985). Every MCP call is a
   `POST`, a question included, so `read-only.interceptor.ts` passes the door's exact path
   (`/api/v1/mcp`, nothing beside it) without reading the switch. So the door itself never refuses
-  in maintenance, and each tool that writes asks the switch itself. Twenty-eight tools write:
+  in maintenance, and each tool that writes asks the switch itself. Thirty-three tools write:
   `apply_referee_assignment` (§28.5c), the four draft tools with `apply_draft` and `reject_draft`
   (§28.5d), `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), the four
   piste and venue tools (§28.5g), `draft_tournament_status`, `draft_tournament_settings` and
   `draft_tournament_delete` (§28.5h), `draft_people`, `draft_registrations` and
   `draft_unregistrations` (§28.5i), `draft_pool_round_prepare` and `draft_pool_round_draw`
-  (§28.5j), the five referee drafts (§28.5k), and `draft_teams`. Each calls `assertNotReadOnly` first, as the sign-up doors under
+  (§28.5j), the five referee drafts (§28.5k), and the six team drafts (§28.5l). Each calls `assertNotReadOnly` first, as the sign-up doors under
   `auth/` do. It does so before it reads anything: apply before it opens its confirmation, a draft
   tool before it reads the Event. In maintenance it answers the maintenance refusal: "MyClash is in
   maintenance: nothing can change right now." (`maintenanceRefusal`,
   `tools/referee-write-gate.ts:31-47`). `mcp.http.writes.test.ts` fails when any other listed tool is
-  not marked `readOnlyHint`. It proves that each of the twenty-eight refuses in maintenance and writes
+  not marked `readOnlyHint`. It proves that each of the thirty-three refuses in maintenance and writes
   nothing, and that a draft tool, `apply_draft` and `reject_draft` read nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
@@ -9286,9 +9325,9 @@ card show). A Tournament with no rule has no such key. It blocks nothing. Slice 
 (`mcp-server.ts`). Every description ends with the same words (`DRAFT_NEXT`): the tool
 changes nothing in the Event; Claude tells the person what the draft does and asks; on yes it
 calls `apply_draft`, on no `reject_draft`, never either without their answer; a new draft of the
-same kind replaces this one; the tools are for the organisation's admins. `draft_teams` says the first of
-them at its start: a client may cut a text at 2048 characters, which no description reaches
-(`mcp.http.descriptions.test.ts`).
+same kind replaces this one; the tools are for the organisation's admins. The team drafts (§28.5l)
+say the first of them at their start: a client may cut a text at 2048 characters, which no description
+reaches (`mcp.http.descriptions.test.ts`).
 
 **The gate, in order** (`draftGate`, `draft-gate.ts:88-108`):
 
@@ -9420,7 +9459,7 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the twenty-eight writing
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the thirty-three writing
   tools (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`,
   `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), `draft_pistes`,
   `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g),
@@ -9428,7 +9467,8 @@ The calls made (the operator may overrule):
   `draft_people`, `draft_registrations` and `draft_unregistrations` (§28.5i),
   `draft_pool_round_prepare` and `draft_pool_round_draw` (§28.5j), and `draft_referee_roster`,
   `draft_pool_crew`, `draft_auto_assign_referees`, `draft_referee_lock` and `draft_referee_unlock`
-  (§28.5k), and `draft_teams`; the last twenty-one are
+  (§28.5k), and `draft_teams`, `draft_team_delete`, `draft_team_draw`, `draft_team_out`,
+  `draft_team_back` and `draft_team_ratings_refresh` (§28.5l); the last twenty-six are
   `DRAFT_ANNOTATIONS` too (a delete draft deletes nothing: Apply does).
 
 The races, named (`draft-gate.ts:11-18`):
@@ -9458,7 +9498,8 @@ The races, named (`draft-gate.ts:11-18`):
   `applyDraft` or `updateDraft(…, { status: 'rejected' }, …)`. `apply_draft` reads the draft's words
   before it applies, so a failed read after the write cannot report a made change as a failure,
   and answers `{ result: 'Done', draft }`, with a `report` for a draft that writes several things one by
-  one or tells people (`REPORTING_KINDS`, `draft-report.ts`); `reject_draft` answers
+  one, tells people, or deals after the yes (`REPORTING_KINDS`, `draft-report.ts`), and a `note` for a Team
+  draw whose teams could not be read back; `reject_draft` answers
   `{ result: 'Rejected' }`.
 - **As shown, or not at all.** Both pass `expectedUpdatedAt`: the draft engine refuses a draft
   changed since it was shown before any claim (`draft_closed`, "This draft changed since it was
@@ -9474,7 +9515,8 @@ The races, named (`draft-gate.ts:11-18`):
   codes for its two drafts (§28.5j: `round_already_drawn` and `round_changed_meanwhile` for a
   prepare; the five of ruling 1062.9 for a draw), and the referee drafts' (§28.5k: `referee_board_locked`
   for the list, a Pool and auto-assign, `referee_has_refereed` for the list, `referee_pool_changed` for a
-  Pool);
+  Pool), and the team drafts' (§28.5l: `teams_over` and `teams_changed_meanwhile` for each, and
+  `team_out_stopped` and `team_back_stopped` for a team taken out or brought back);
   after the claim, each refuses before any write. The engine's `onClaimed` hook tells before the claim from after it.
   - Before the claim, a 400 passes ("MyClash cannot apply this draft: …") only when its words hold
     no uuid (`containsUuidShape`, `common/uuid-shape.ts`). It is mostly the draft's own check, but
@@ -10127,6 +10169,66 @@ Named, not built:
 - A Swiss duty whose round moves to another piste is another unit: the next lock tells its referee again.
 - In MyClash only: taking a single role away, ticking Tournaments, ratings, the Event's own roles, the places
   of Staffing, the rule switches.
+
+### 28.5l Teams from Claude (S9)
+
+Zoé tells Claude "Lyon A is Marc, Paul and Hugo, Anna in reserve, Marc is captain", "move Paul to Paris B and
+Tom to Lyon A", "draw the other 18 at random", then "Lyon B is going home". Each is a draft in words with a
+confirmation (§28.5d), and nothing changes before her "yes" (rulings 1049, 1050, 1076 to 1078, 1080; design
+`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S9). Code: the tools in `modules/mcp/tools/`
+(`tournament-teams.ts`, `teams-draft.ts`, `team-delete-draft.ts`, `team-draw-draft.ts`, `team-out-drafts.ts`,
+`team-ratings-draft.ts`; `team-gate.ts` is what they ask first); the kinds in the draft engine (§26.4),
+`organizer-ai-assistant/`; the owners in `modules/teams/` (§5.2, "Several teams saved at once" and "What a
+press will do, asked before it"). S9 raised `MCP_SERVER_VERSION` to `1.19.0`.
+
+| Tool                         | Input (`event`, `tournament` are slugs)                                                               | Saves                                                    |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `tournament_teams`           | `event`, `tournament`, `limit?`, `offset?`                                                            | nothing: it reads, for the organisation's members        |
+| `draft_teams`                | `event`, `tournament`, `teams`: 1 to 32, new (`create`) or changed, at most 200 people named          | one `save_teams` (type `teams_save`)                     |
+| `draft_team_draw`            | `event`, `tournament`, `people` (2 to 200), `order`: `random` or `byRating`, `language`: `en` or `fr` | one `draw_teams` (type `team_draw`)                      |
+| `draft_team_delete`          | `event`, `tournament`, `team`                                                                         | one `delete_team` (type `team_delete`)                   |
+| `draft_team_out`             | `event`, `tournament`, `team`, `status?`: `withdrawn` or `disqualified`                               | one `set_team_out` (type `team_out`)                     |
+| `draft_team_back`            | `event`, `tournament`, `team`                                                                         | one `set_team_out` (type `team_out`)                     |
+| `draft_team_ratings_refresh` | `event`, `tournament`                                                                                 | one `refresh_team_ratings` (type `team_ratings_refresh`) |
+
+- **The owner is its own pre-check** (ruling 1080.1, as 1062 and 1063). One builder makes the action, for the
+  tool and for Apply; Apply builds it again and compares the two whole. A count that moved is another change: 4
+  Matches forfeited in the words and 5 at the yes is "ask again".
+- **Changes in, the whole team out** (1080.4, 1080.5). `draft_teams` takes who comes, who goes and who moves;
+  whoever is not named stays. The answer and the draft hold the change and the team after it, each empty seat
+  too. A seat holder whose seat is taken, and who is named nowhere, is a question. All that is wrong with a list
+  is said in one refusal. Somebody who comes onto a drawn team, or changes seat there, may lose a referee duty at
+  the time of one of its Matches (0311), and the words say so.
+- **A broken team rule** (1077, 1080.6) refuses first, with the rule and who breaks it; `accept` names the rule
+  after the organiser's answer, and the draft stores the finding they were shown. A size nobody can accept yet
+  is never asked about: another size is. The women rule names nobody, in the answer, in the draft and in a report
+  (1080.7).
+- **A Team draw** (1078, 1080.10). At random the words are how many people, how many teams, of what size, and who
+  is drawn, by name, in name order; who is with whom is dealt after the yes, and nothing in the draft could tell
+  it. By rating the draft holds the teams, and never a rating. Both say who of them is on the referee list, and
+  whose profile MyClash does not have. Apply answers `report.teams`: each new team by seat, the rules it does not
+  meet, who stayed out. That read comes after the write: when it fails, `made` is null and the answer says that
+  the teams are drawn and to read them with `tournament_teams`, never that Apply stopped.
+- **Out and back** (1076; the owner is §5.2, "A team can be out of its Tournament"). Withdrawn or disqualified is
+  asked when it was not said, and never picked. The words are the counts of `checkOut` or `checkBack`, and what
+  the last forfeit ends only when it ends something: with a bracket to seed they also say that whoever referees
+  at the time of a bracket Match they come into loses that duty. A press that fails once the status is written
+  answers the repair, `team_out_stopped` or `team_back_stopped` (`STOPPED`); the status is read again to know
+  it. One the owner refused before its write answers `teams_changed_meanwhile`.
+- **Delete** names who is on the team and the Pools it leaves; a team that a Match or the bracket names is taken
+  out instead. **The ratings read again** say how many people, and the report which teams accepted as they are
+  have other numbers now.
+- **No name after the yes** (1080.8). A failed draft keeps its message, and so does the audit log, where an
+  erasure does not look: each refusal after the claim names nobody, and the names are in its `params`.
+- **A Tournament that is over** refuses each draft (`teams_over`). The doors of the web ask no Tournament status.
+
+Named, not built:
+
+- Logos, the team rules, the weapon of each number, the Armoury, line-ups and Orders stay in MyClash.
+- Somebody on a team that is out joins another one only once they leave the first: the same draft does both.
+- The ratings are written, then the teams are judged: when that judgement fails, Apply says that part of it may
+  have run. A new draft writes the same ratings again.
+- Somebody who comes onto a team between Apply's last check and its delete leaves it without a word.
 
 ### 28.6 Connected apps
 
