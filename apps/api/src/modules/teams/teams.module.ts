@@ -10,6 +10,7 @@ import { TeamCompositionService } from './team-composition.service';
 import { TeamDrawService } from './team-draw.service';
 import { TeamsController } from './teams.controller';
 import { TeamsService } from './teams.service';
+import { TeamRostersService } from './team-rosters.service';
 import { TeamStatusService } from './team-status.service';
 
 @Module({
@@ -35,6 +36,7 @@ import { TeamStatusService } from './team-status.service';
     PublicTeamsService,
     TeamStatusService,
     TeamDrawService,
+    TeamRostersService,
   ],
   exports: [TeamStatusService],
 })

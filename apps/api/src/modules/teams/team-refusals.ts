@@ -51,18 +51,25 @@ export function teamInBouts(): ConflictException {
   });
 }
 
+/** Another team of the Tournament has the name. */
+export function teamNameTaken(): ConflictException {
+  return new ConflictException({
+    reason: 'team_name_taken',
+    message: 'Another team of this Tournament has this name.',
+  });
+}
+
+/** The save was refused by the key on a team's name. */
+export const isNameTaken = (error: NonNullable<DbError>): boolean =>
+  error.code === UNIQUE_VIOLATION && Boolean(error.message?.includes(NAME_KEY));
+
 /**
  * What a refused insert or save of a team answers: the name taken in the Tournament (409
  * `team_name_taken`), the Tournament of the other kind (409, `entrantKindRefusal`), else what
  * `databaseFailed` answers.
  */
 export function teamWriteRefusal(error: NonNullable<DbError>): Error {
-  if (error.code === UNIQUE_VIOLATION && error.message?.includes(NAME_KEY)) {
-    return new ConflictException({
-      reason: 'team_name_taken',
-      message: 'Another team of this Tournament has this name.',
-    });
-  }
+  if (isNameTaken(error)) return teamNameTaken();
   return entrantKindRefusal(error) ?? databaseFailed('the write of teams', error);
 }
 

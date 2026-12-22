@@ -9,7 +9,7 @@ import type { ChainResult } from '../../common/testing/supabase-chain';
 
 type Row = Record<string, unknown>;
 
-interface Member {
+export interface Member {
   person_id: string;
   position: number | null;
   is_captain?: boolean;
@@ -38,12 +38,12 @@ const rosterOf = (size: number, members: readonly Member[]) => ({
 });
 
 /** `team_roster_is` (0342): the size and the members, as a set; no size or no list is no roster. */
-const rosterIs = (team: Row, size?: number, members?: readonly Member[]) =>
-  size !== undefined &&
-  members !== undefined &&
+export const rosterIs = (team: Row, size?: number | null, members?: readonly Member[] | null) =>
+  typeof size === 'number' &&
+  Array.isArray(members) &&
   isSameRoster(rosterOf(team['size'] as number, liveOf(team)), rosterOf(size, members));
 
-const refused = (message: string, detail: Row): ChainResult => ({
+export const refused = (message: string, detail: Row): ChainResult => ({
   data: null,
   error: { code: '23514', message, details: JSON.stringify(detail), hint: null } as never,
 });
@@ -64,7 +64,8 @@ function strangerRefusal(team: Row, members: Member[], tables: RosterTables): Ch
 function refusalOf(team: Row, args: Row, tables: RosterTables): ChainResult | null {
   const members = args['p_members'] as Member[];
   const size = args['p_size'] as number;
-  const expected = args['p_expected'] as { size?: number; members?: Member[] } | null | undefined;
+  const expected = args['p_expected'] as
+    { size?: number | null; members?: Member[] | null } | null | undefined;
   if (
     expected &&
     !rosterIs(team, expected.size, expected.members) &&
@@ -115,7 +116,7 @@ function writeRatings(teamId: unknown, args: Row, ratings: Row[]) {
 }
 
 /** THE WRITE of 0304, c: one row per team and kind. */
-function writeAcceptances(teamId: unknown, args: Row, exceptions: Row[]) {
+export function writeAcceptances(teamId: unknown, args: Row, exceptions: Row[]) {
   for (const { kind, status, roster_key, rule_key } of args['p_accepts'] as Row[]) {
     const row = exceptions.find((e) => e['team_id'] === teamId && e['kind'] === kind);
     const keys = { status, roster_key, rule_key };

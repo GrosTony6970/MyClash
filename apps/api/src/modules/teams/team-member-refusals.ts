@@ -50,7 +50,7 @@ export function isTeamPersonKeyViolation(error: NonNullable<DbError>): boolean {
 /** The names a refusal carries, for a client to word in its language. */
 type Params = Record<string, string | number>;
 
-function memberRefusal(reason: MemberReason, params: Params): ConflictException {
+export function memberRefusal(reason: MemberReason, params: Params): ConflictException {
   return new ConflictException({ reason, message: MEMBER_REFUSALS[reason], params });
 }
 
@@ -66,6 +66,8 @@ export interface MembersSave {
   tournamentId: string;
   teamId: string | null;
   personIds: readonly string[];
+  /** The stored teams of a list saved at once (`save_teams`, 0344): none of them is "another team". */
+  listed?: readonly string[];
 }
 
 const logger = new Logger('TeamRefusals');
@@ -152,7 +154,11 @@ async function clashOf(save: MembersSave): Promise<Params> {
     .select('person_id, teams(name)')
     .eq('tournament_id', save.tournamentId)
     .in('person_id', [...save.personIds]);
-  const { data, error } = await (save.teamId === null ? slots : slots.neq('team_id', save.teamId))
+  const others = save.teamId === null ? slots : slots.neq('team_id', save.teamId);
+  const listed = save.listed ?? [];
+  const { data, error } = await (
+    listed.length === 0 ? others : others.not('team_id', 'in', `(${listed.join(',')})`)
+  )
     .is('retired_at', null)
     .limit(1);
   if (error) {

@@ -3,8 +3,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   holdsRatingRule,
   teamRulesOf,
+  type TeamComposition,
   type TeamRule,
   type TeamRuleFinding,
+  type ShownFinding,
 } from '@myclash/types/team-rules';
 import { isFailedRead } from '../../../common/database-failed';
 import { storedReason } from '../../../common/log-reason';
@@ -25,7 +27,14 @@ import {
 import { acceptanceKeysOf } from './keys';
 import { isClubRule, type RulesOf } from './composition-read';
 import { gendersAtSave, isWomenRule } from './gender-facts';
-import { acceptancesOf, frozenOf, personsOf, tournamentOf, type PersonRow } from './members-reads';
+import {
+  acceptancesOf,
+  frozenOf,
+  personsOf,
+  tournamentOf,
+  type PersonRow,
+  type TournamentRow,
+} from './members-reads';
 import { snapshotHeld } from './snapshot-held';
 
 /**
@@ -50,6 +59,9 @@ import { snapshotHeld } from './snapshot-held';
  *   body accepts it as it is now (`isAsShown`: the same numbers and people) and it may be accepted now
  *   (`acceptable`, Call 36). `missing` and `incomplete` never refuse (1219). A finding sent that
  *   matches none of now refuses nothing and stores nothing: its rule may be gone.
+ * - A team not made yet (`team.id` null, `save_teams`) is judged by the same rules: it has no frozen
+ *   rating, no stored acceptance and no bout, so none is read, and a `size` finding is never
+ *   acceptable.
  *
  * THE RACE, named (the plan's races 1, 9, 10): the check reads, then the function writes. A rule
  * saved in between does not stop this roster; the function's own refusals come after this one.
@@ -88,24 +100,44 @@ export interface MembersCheckDeps {
 }
 
 export interface MembersSaveToJudge {
-  tournamentId: string;
-  team: { id: string; size: number };
-  dto: ReplaceTeamMembersDto;
+  /** The team as stored; `id` and `size` null: a team not made yet. */
+  team: { id: string; size: number } | { id: null; size: null };
+  dto: Pick<ReplaceTeamMembersDto, 'size' | 'seats' | 'reserves'> & { accept?: ShownFinding[] };
   userId: string;
+}
+
+/** The check of one roster, before anything is refused. */
+export interface MembersJudgement extends MembersCheck {
+  /** The roster's composition as stored acceptances leave it; null with no rule that can be read. */
+  composition: TeamComposition | null;
+  /** The rules it breaks and does not accept, when the save is to be refused for them; else none. */
+  breaking: TeamRuleFinding[];
 }
 
 export async function judgeMembersSave(
   deps: MembersCheckDeps,
-  save: MembersSaveToJudge,
+  save: MembersSaveToJudge & { tournamentId: string },
 ): Promise<MembersCheck> {
   const tournament = await tournamentOf(deps.db, save.tournamentId);
+  const judged = await judgeMembers(deps, tournament, save);
+  if (judged.breaking.length > 0) throw teamCompositionRefusal(judged.breaking);
+  return judged;
+}
+
+/** `judgeMembersSave` on a Tournament read already, answering what it would refuse. */
+export async function judgeMembers(
+  deps: MembersCheckDeps,
+  tournament: TournamentRow,
+  save: MembersSaveToJudge,
+): Promise<MembersJudgement> {
   const rules = teamRulesOf(tournament.team_rules);
   const read: RulesOf = {
     rules,
     tournament: { weapon: tournament.weapon, ruleset_config: tournament.ruleset_config },
   };
   if (rules === null || rules.length === 0) {
-    return { ratings: [], accepts: [], ratingsNotRead: false, tournament: read };
+    const nothing = { ratings: [], accepts: [], ratingsNotRead: false, tournament: read };
+    return { ...nothing, composition: null, breaking: [] };
   }
   const { dto } = save;
   const sent = [...dto.seats.map((seat) => seat.personId), ...dto.reserves];
@@ -131,8 +163,8 @@ export async function judgeMembersSave(
   };
   const rated = await ratingsOf(deps, rules, input, save.team.id, persons);
   const facts = teamFactsOf({ ...input, frozen: rated.frozen, fresh: rated.fresh });
-  const accepts = await acceptsOf(deps.db, rules, facts, save);
-  return { ratings: rated.sent, accepts, ratingsNotRead: rated.notRead, tournament: read };
+  const accepted = await acceptsOf(deps.db, rules, facts, save);
+  return { ratings: rated.sent, ratingsNotRead: rated.notRead, tournament: read, ...accepted };
 }
 
 interface Rated {
@@ -150,14 +182,14 @@ async function ratingsOf(
   deps: MembersCheckDeps,
   rules: readonly TeamRule[],
   input: TeamFactsInput,
-  teamId: string,
+  teamId: string | null,
   persons: readonly PersonRow[],
 ): Promise<Rated> {
   const { weapon } = teamFactsOf(input);
   if (!holdsRatingRule(rules) || weapon === null) {
     return { frozen: [], fresh: new Map(), sent: [], notRead: false };
   }
-  const frozen = await frozenOf(deps.db, teamId);
+  const frozen = teamId === null ? [] : await frozenOf(deps.db, teamId);
   // One row per member (0304 upserts on (team, person): a second row in one call fails it).
   const toRate = [...new Set(toRateOf(teamFactsOf({ ...input, frozen })))];
   if (toRate.length === 0) return { frozen, fresh: new Map(), sent: [], notRead: false };
@@ -218,7 +250,7 @@ export async function freshRatingsOf(
 }
 
 /**
- * The acceptances this save sends, or the 409 when a rule breaks and is not accepted. The size
+ * The acceptances this save sends, and the rules it breaks when one is not accepted. The size
  * lock is read only when the body keeps the stored size and a `size` rule breaks (Call 36): a
  * save that changes the size reached here only because no bout of the team has started.
  */
@@ -226,29 +258,32 @@ async function acceptsOf(
   db: SupabaseClient,
   rules: readonly TeamRule[],
   facts: TeamFacts,
-  save: MembersSaveToJudge,
-): Promise<AcceptanceSent[]> {
-  const held = await acceptancesOf(db, save.team.id);
+  { team, dto, userId }: MembersSaveToJudge,
+): Promise<Pick<MembersJudgement, 'accepts' | 'composition' | 'breaking'>> {
+  const held = team.id === null ? [] : await acceptancesOf(db, team.id);
   const sizeLocked =
-    save.dto.size === save.team.size &&
+    team.id !== null &&
+    dto.size === team.size &&
     sizeBreaksOf(rules, facts) &&
-    (await isTeamSizeLocked(db, save.team.id));
-  const { findings } = compositionOf(rules, facts, held, sizeLocked)!;
-  const shown = save.dto.accept ?? [];
+    (await isTeamSizeLocked(db, team.id));
+  const composition = compositionOf(rules, facts, held, sizeLocked)!;
+  const { findings } = composition;
+  const shown = dto.accept ?? [];
   const takes = (found: TeamRuleFinding) =>
     isLeftToAccept(found) && shown.some((sent) => isAsShown(found, sent));
   const breaking = findings.filter((found) => found.status === 'breaks' && !found.accepted);
-  if (breaking.some((found) => !takes(found))) throw teamCompositionRefusal(breaking);
   // One rule per kind (`teamRulesOf`): the finding's own rule, by its kind.
   const ruleOf = (found: TeamRuleFinding) => rules.find((rule) => rule.kind === found.kind)!;
-  return findings.filter(takes).map((found) => {
+  const accepts = findings.filter(takes).map((found) => {
     const keys = acceptanceKeysOf(ruleOf(found), facts);
     return {
       kind: found.kind,
       status: found.status,
       roster_key: keys.rosterKey,
       rule_key: keys.ruleKey,
-      accepted_by_user_id: save.userId,
+      accepted_by_user_id: userId,
     };
   });
+  const refused = breaking.some((found) => !takes(found));
+  return { accepts, composition, breaking: refused ? breaking : [] };
 }

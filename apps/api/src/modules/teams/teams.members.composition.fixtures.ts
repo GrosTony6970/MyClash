@@ -10,7 +10,9 @@ import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { rosterKeyOf } from './composition/keys';
 import type { ReplaceTeamMembersDto } from './dto/teams.dto';
 import { rosterWrite } from './roster-write.fixtures';
+import { teamsWrite } from './save-teams.fixtures';
 import { TeamCompositionService } from './team-composition.service';
+import { TeamRostersService } from './team-rosters.service';
 import { TeamsService } from './teams.service';
 
 /**
@@ -79,6 +81,8 @@ export interface TeamSeed {
   size: number;
   seats: Name[];
   reserves?: Name[];
+  /** Its word while it is out of the Tournament. */
+  out?: 'withdrawn' | 'disqualified';
 }
 
 const teamRow = (team: TeamSeed) => ({
@@ -90,6 +94,7 @@ const teamRow = (team: TeamSeed) => ({
   seed: null,
   color: null,
   logo_url: null,
+  out_status: team.out ?? null,
   team_slots: [
     ...team.seats.map((name, index) => slotOf(P[name], index + 1)),
     ...(team.reserves ?? []).map((name) => slotOf(P[name], null)),
@@ -148,6 +153,8 @@ export interface World {
   exceptions?: Row[];
   matches?: Row[];
   snapshot?: TableSeed;
+  /** `team_slots` rows as a clash read finds them, each with its team's name. */
+  seated?: Row[];
   /** What a write of `audit_log` answers ("Accept as it is", T7); taken by default. */
   audit?: ChainResult;
   /** `pool_members` and `bracket_slots` rows ("Refresh ratings" is refused once drawn, T8). */
@@ -164,6 +171,8 @@ const personRows = (people: World['people'] = {}) =>
   Object.entries(PEOPLE).map(([name, person]) => ({
     id: person.id,
     event_id: EV,
+    given_name: name,
+    family_name: 'Test',
     club_id: person.club,
     hema_ratings_id: hemaIdOf(name),
     gender_category: null,
@@ -197,6 +206,7 @@ export function setup(world: World) {
       team_member_ratings: { rows: ratings },
       team_rule_exceptions: { rows: exceptions },
       matches: { rows: world.matches ?? [] },
+      team_slots: { rows: world.seated ?? [] },
       pool_members: { rows: world.pooled ?? [] },
       bracket_slots: { rows: world.slotted ?? [] },
       hema_ratings_snapshots: world.snapshot ?? snapshotOf({}),
@@ -204,6 +214,7 @@ export function setup(world: World) {
     },
     {
       replace_team_members: rosterWrite(tables, slotOf),
+      save_teams: teamsWrite(tables, slotOf),
       refresh_team_member_ratings: refreshWrite(teams, ratings),
       ...world.rpc,
     },
@@ -214,6 +225,8 @@ export function setup(world: World) {
     db,
     teams: new TeamsService(service, ratingsRead),
     composition: new TeamCompositionService(service, ratingsRead),
+    rosters: new TeamRostersService(service, ratingsRead),
+    tables,
     exceptions,
   };
 }

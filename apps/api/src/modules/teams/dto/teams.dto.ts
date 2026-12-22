@@ -1,7 +1,7 @@
 import { SUPPORTED_LOCALES, type Locale } from '@myclash/i18n';
 import { TEAM_OUT_STATUSES } from '@myclash/types/team-out';
 import { acceptableKindsFor, TEAM_RULE_BOUNDS } from '@myclash/types/team-rules';
-import { TEAM_DRAW_MAX_PEOPLE } from '@myclash/types/team-view';
+import { TEAM_DRAW_MAX_PEOPLE, type RosterAsRead } from '@myclash/types/team-view';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
@@ -186,7 +186,7 @@ const drawCandidatesQuerySchema = z
 export class DrawCandidatesQueryDto extends createZodDto(drawCandidatesQuerySchema) {}
 
 /** The body's `expected` as 0342's `p_expected` takes it. */
-export function expectedRoster({ expected }: ReplaceTeamMembersDto) {
+export function expectedRoster({ expected }: { expected: RosterAsRead }) {
   return {
     size: expected.size,
     members: expected.members.map((member) => ({
@@ -198,7 +198,9 @@ export function expectedRoster({ expected }: ReplaceTeamMembersDto) {
 }
 
 /** The body as 0291's `p_members` takes it: one row per named member, a Reserve with no position. */
-export function memberRows(body: ReplaceTeamMembersDto) {
+export function memberRows(
+  body: Pick<ReplaceTeamMembersDto, 'seats' | 'reserves' | 'captainPersonId'>,
+) {
   const row = (personId: string, position: number | null) => ({
     person_id: personId,
     position,
