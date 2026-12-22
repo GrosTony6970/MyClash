@@ -403,9 +403,10 @@ export const organizer = {
       kindMismatch: 'Ce tournoi accueille des combattants individuels, pas des équipes.',
       sizeRequired:
         "Ce tournoi n'a pas de taille d'équipe par défaut : donnez une taille à l'équipe.",
-      changed: 'Un autre organisateur a modifié cette équipe : la voici maintenant.',
+      changed:
+        "Cette équipe a changé depuis que vous l'avez ouverte : la voici maintenant. Vos changements de membres ne sont pas enregistrés.",
       changedNotRead:
-        "Un autre organisateur a modifié cette équipe, et elle n'a pas pu être relue. Rien n'est enregistré. Appuyez sur Enregistrer pour réessayer.",
+        "Cette équipe a changé depuis que vous l'avez ouverte, et elle n'a pas pu être relue. Rien n'est enregistré. Appuyez sur Enregistrer pour réessayer.",
       memberGone: "Une personne nommée a été supprimée. Fermez puis rouvrez l'équipe.",
       memberOfEvent: "Une personne nommée n'est pas dans cet événement.",
       seatAboveSize: "Une place au-delà de la taille de l'équipe est occupée : videz-la d'abord.",

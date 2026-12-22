@@ -403,9 +403,10 @@ export const organizer = {
         'A bout or the bracket names this team. Remove the team from its Pool and the bracket first.',
       kindMismatch: 'This tournament takes individual fighters, not teams.',
       sizeRequired: 'This tournament has no default team size: give the team a size.',
-      changed: 'Another organiser changed this team: here it is now.',
+      changed:
+        'This team changed since you opened it: here it is now. Your changes to the members are not saved.',
       changedNotRead:
-        'Another organiser changed this team, and it could not be read again. Nothing is saved. Press Save to try again.',
+        'This team changed since you opened it, and it could not be read again. Nothing is saved. Press Save to try again.',
       memberGone: 'A person you named was deleted. Close and open the team again.',
       memberOfEvent: 'A person you named is not on this event.',
       seatAboveSize: 'A seat above the team size holds a person: empty it first.',
