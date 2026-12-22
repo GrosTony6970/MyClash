@@ -17,7 +17,10 @@ import type { RefereeLockService } from '../referees/referee-lock.service';
 import type { AssignmentsService } from '../registrations/assignments.service';
 import type { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import type { ScheduleGridService } from '../schedule/schedule-grid.service';
+import type { TeamCompositionService } from '../teams/team-composition.service';
+import type { TeamDrawService } from '../teams/team-draw.service';
 import type { TeamRostersService } from '../teams/team-rosters.service';
+import type { TeamStatusService } from '../teams/team-status.service';
 import type { TeamsService } from '../teams/teams.service';
 import type { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
 import { registerChatApplyTools } from './tools/apply-draft';
@@ -97,6 +100,10 @@ export interface McpToolDeps extends EventAuthzDeps {
   /** The Teams list's owner, and the save of several teams: a draft asks its check, never its write. */
   teams: TeamsService;
   teamRosters: TeamRostersService;
+  /** Their draw, whether one is out, and their ratings: a draft asks a check, never a write. */
+  teamDraw: TeamDrawService;
+  teamStatus: TeamStatusService;
+  teamComposition: TeamCompositionService;
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */

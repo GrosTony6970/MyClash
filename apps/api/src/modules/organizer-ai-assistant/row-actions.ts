@@ -38,7 +38,10 @@ import type { QualificationsService } from '../referees/qualifications.service';
 import type { RefereeLockService } from '../referees/referee-lock.service';
 import type { AssignmentsService } from '../registrations/assignments.service';
 import type { RegistrationsService } from '../registrations/registrations.service';
+import type { TeamCompositionService } from '../teams/team-composition.service';
+import type { TeamDrawService } from '../teams/team-draw.service';
 import type { TeamRostersService } from '../teams/team-rosters.service';
+import type { TeamStatusService } from '../teams/team-status.service';
 import type { TeamsService } from '../teams/teams.service';
 import type { VenuesService } from '../venues/venues.service';
 import { AUTO_ASSIGN_REFEREES } from './auto-assign-action';
@@ -106,6 +109,10 @@ export interface RowOwners {
   /** The teams of a team Tournament: their list, and several of them saved at once. */
   teams: TeamsService;
   teamRosters: TeamRostersService;
+  /** Their draw, whether one is out, and their ratings: each has a check beside its write. */
+  teamDraw: TeamDrawService;
+  teamStatus: TeamStatusService;
+  teamComposition: TeamCompositionService;
 }
 
 /**

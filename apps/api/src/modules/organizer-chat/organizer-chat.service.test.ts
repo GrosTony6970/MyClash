@@ -66,6 +66,9 @@ function assistantOn(supabase: object, organizations: object = {}) {
     none,
     none,
     none,
+    none,
+    none,
+    none,
   );
 }
 

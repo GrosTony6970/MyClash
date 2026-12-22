@@ -164,6 +164,9 @@ describe('the assistant asks a double elimination of a Tournament made with no f
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
     );
 
     await expect(assistant.applyDraft('event-1', 'draft-1', 'user-1')).rejects.toMatchObject({

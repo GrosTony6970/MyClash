@@ -19,7 +19,10 @@ import { AssignmentBoardService } from '../referees/assignment-board.service';
 import { QualificationsService } from '../referees/qualifications.service';
 import { RefereeLockService } from '../referees/referee-lock.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { TeamCompositionService } from '../teams/team-composition.service';
+import { TeamDrawService } from '../teams/team-draw.service';
 import { TeamRostersService } from '../teams/team-rosters.service';
+import { TeamStatusService } from '../teams/team-status.service';
 import { TeamsService } from '../teams/teams.service';
 import { VenuesService } from '../venues/venues.service';
 import { insertAuditLog } from '../../common/audit-log';
@@ -409,15 +412,20 @@ export class OrganizerAIAssistantService {
     // The owners of the teams: Claude's drafts of them are checked and applied through them (S9).
     private readonly teams: TeamsService,
     private readonly teamRosters: TeamRostersService,
+    private readonly teamDraw: TeamDrawService,
+    private readonly teamStatus: TeamStatusService,
+    private readonly teamComposition: TeamCompositionService,
   ) {}
 
   /** The owners Claude's row drafts are checked against and applied through (S4 to S9). */
   private rowOwners(): RowOwners {
     const { lices, venues, events, persons, registrations, assignments, boutWrites } = this;
-    const { qualifications, refereeBoard, refereeLock, teams, teamRosters } = this;
+    const { qualifications, refereeBoard, refereeLock } = this;
+    const { teams, teamRosters, teamDraw, teamStatus, teamComposition } = this;
     return {
       ...{ lices, venues, events, persons, registrations, assignments, boutWrites },
-      ...{ qualifications, refereeBoard, refereeLock, teams, teamRosters },
+      ...{ qualifications, refereeBoard, refereeLock },
+      ...{ teams, teamRosters, teamDraw, teamStatus, teamComposition },
     };
   }
 

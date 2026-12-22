@@ -50,6 +50,14 @@ const FAL = {
   organizations: { slug: 'salle-lyon' },
 };
 
+/** The roster's owner; nobody of the list has a profile yet. */
+function personsOver(supabase: never): PersonsService {
+  const resolver = {
+    resolveOrCreateGlobalPerson: vi.fn().mockResolvedValue({ id: 'gp', mintReason: null }),
+  };
+  return new PersonsService(supabase, new CsvImportService(), {} as never, resolver as never);
+}
+
 function myClash(drafts: SupabaseRow[] = []) {
   const db = mockSupabase({
     feature_flags: { rows: [{ key: 'read_only_mode', enabled: false }] },
@@ -69,15 +77,6 @@ function myClash(drafts: SupabaseRow[] = []) {
   const service = { ...db.service, auth: { admin: { oauth: { getClient } } } };
   const supabase = { service } as never;
   const orgs = { assertOrgRole } as never;
-  const resolver = {
-    resolveOrCreateGlobalPerson: vi.fn().mockResolvedValue({ id: 'gp', mintReason: null }),
-  };
-  const persons = new PersonsService(
-    supabase,
-    new CsvImportService(),
-    {} as never,
-    resolver as never,
-  );
   const none = {} as never;
   const assistant = new OrganizerAIAssistantService(
     supabase,
@@ -90,7 +89,10 @@ function myClash(drafts: SupabaseRow[] = []) {
     none,
     none,
     none,
-    persons,
+    personsOver(supabase),
+    none,
+    none,
+    none,
     none,
     none,
     none,
