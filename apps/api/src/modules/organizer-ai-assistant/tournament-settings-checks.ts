@@ -23,6 +23,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TournamentFormat } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 import { kindTriggerRefusal } from '../../common/entrant-kind-refusal';
+import { refusalCodeOf } from '../../common/refusal-code';
 import type { UpdateTournamentDto } from '../events/dto/events.dto';
 import type { EventsService } from '../events/events.service';
 import { tournamentClockOf } from '../events/tournament-clock';
@@ -90,9 +91,8 @@ async function triggerMisfit(
 function ownerMisfit(refused: unknown): RowMisfit {
   if (refused instanceof NotFoundException) return { changed: true };
   if (refused instanceof ConflictException || refused instanceof BadRequestException) {
-    const body = refused.getResponse() as { code?: unknown; reason?: unknown; message?: unknown };
-    const code = body.code ?? body.reason;
-    if (typeof code === 'string') return { conflict: { code, message: String(body.message) } };
+    const code = refusalCodeOf(refused);
+    if (code !== null) return { conflict: { code, message: refused.message } };
     if (refused instanceof BadRequestException) return { changed: true };
   }
   throw refused;

@@ -5,6 +5,7 @@
  */
 import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 import { ConflictException } from '@nestjs/common';
+import { refusalCodeOf } from '../../../common/refusal-code';
 import { ROUND_REFUSALS } from '../../organizer-ai-assistant/pool-round-action';
 import type { McpRefusal } from './mcp-answer';
 
@@ -90,12 +91,11 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 /**
  * An allowed conflict in its own words: one any draft passes, or one of a kind `kinds` holds (the
  * draft's actions, as shown). Some owners name their refusal `reason`, not `code` (review M1): both
- * are read. Only `message` passes, never the rest of the body.
+ * are read (`refusalCodeOf`). Only `message` passes, never the rest of the body.
  */
 export function ourConflict(error: unknown, kinds: readonly string[] = []): McpRefusal | null {
   if (!(error instanceof ConflictException)) return null;
-  const body = error.getResponse() as { code?: unknown; reason?: unknown; message?: unknown };
-  const code = String(body.code ?? body.reason);
+  const code = refusalCodeOf(error) ?? '';
   const ours = OUR_CONFLICTS.has(code) || kinds.some((kind) => KIND_CONFLICTS.get(kind)?.has(code));
-  return ours ? { refusal: String(body.message) } : null;
+  return ours ? { refusal: error.message } : null;
 }

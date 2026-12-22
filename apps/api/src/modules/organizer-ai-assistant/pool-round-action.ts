@@ -16,12 +16,7 @@
  * is one of ours too, and never says that nothing was changed: a draw prepares the round first when nobody
  * has, and may then refuse.
  */
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-  type HttpException,
-} from '@nestjs/common';
+import { ConflictException, HttpException } from '@nestjs/common';
 import { isDeepStrictEqual } from 'node:util';
 import type { ReadablePoolRound } from '@myclash/types';
 import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
@@ -30,6 +25,7 @@ import { z } from 'zod';
 import { isPublicTournamentEmbed } from '../../common/auth/competition-visibility';
 import { databaseFailed } from '../../common/database-failed';
 import { isOver } from '../../common/live-status';
+import { refusalCodeOf } from '../../common/refusal-code';
 import { storedKind } from '../events/tournament-kind';
 import { shownName } from '../persons/person-by-name';
 import type { RoundLosses } from '../phases/pool-rounds/round-checks';
@@ -92,15 +88,11 @@ const isOurs = (code: string): code is RoundRefusal => Object.hasOwn(ROUND_REFUS
  * read too (`databaseFailed`'s 400): that is no refusal, and says nothing of the round.
  */
 export function ownerRefusal(error: unknown): { code: string; message: string } | null {
-  const refused =
-    error instanceof ConflictException ||
-    error instanceof BadRequestException ||
-    error instanceof NotFoundException;
-  if (!refused) return null;
-  const { code } = (error as HttpException).getResponse() as { code?: unknown };
-  return code === DATABASE_REFUSED_CODE
-    ? null
-    : { code: String(code), message: (error as Error).message };
+  // By its status: the owner of the teams answers a plain `HttpException`, of no class (`coded`).
+  if (!(error instanceof HttpException) || ![400, 404, 409].includes(error.getStatus()))
+    return null;
+  const code = refusalCodeOf(error) ?? '';
+  return code === DATABASE_REFUSED_CODE ? null : { code, message: error.message };
 }
 
 /** The stored action and one built now, as the database stores both, whatever their keys' order. */

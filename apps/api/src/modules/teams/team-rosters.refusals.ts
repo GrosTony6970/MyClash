@@ -2,6 +2,7 @@ import { ConflictException, HttpException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TeamRuleFinding } from '@myclash/types/team-rules';
 import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
+import { refusalCodeOf } from '../../common/refusal-code';
 import { teamMembersRefusal } from './team-member-refusals';
 import { isNameTaken, isSlugTaken, teamNameTaken, type DbError } from './team-refusals';
 
@@ -47,11 +48,11 @@ export function coded(error: unknown, team?: string, more: Params = {}): unknown
   if (!(error instanceof HttpException)) return error;
   const body = error.getResponse();
   if (typeof body !== 'object') return error;
-  const { code, reason, params } = body as { code?: string; reason?: string; params?: Params };
+  const { params } = body as { params?: Params };
   return new HttpException(
     {
       ...body,
-      code: code ?? reason,
+      code: refusalCodeOf(error) ?? undefined,
       ...(team === undefined ? {} : { params: { ...params, ...more, team } }),
     },
     error.getStatus(),
