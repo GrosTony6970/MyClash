@@ -1,10 +1,11 @@
 import { inListChunks } from '../common/postgrest-in-list';
+import { storedHemaRatingsId } from '../modules/identity/hema-ratings-number';
 import type { SupabaseService } from '../modules/supabase/supabase.service';
 
 /**
  * The HEMA Ratings ids the nightly sync fetches ratings for: every id on a
  * global profile, and every id typed on a roster row of an Event that has not
- * ended (operator ruling 41, 2026-09-22). Trimmed, once each.
+ * ended (operator ruling 41, 2026-09-22). As a profile stores it, once each.
  *
  * An entry no longer copies the typed id onto the profile (ruling 35) and the
  * Event's readers take the roster row's id first (ruling 39), so without the
@@ -41,7 +42,9 @@ export async function linkedHemaRatingsIds(supabase: SupabaseService): Promise<s
 
   return Array.from(
     new Set(
-      rows.map((row) => row.hema_ratings_id?.trim()).filter((id): id is string => Boolean(id)),
+      rows
+        .map((row) => storedHemaRatingsId(row.hema_ratings_id))
+        .filter((id): id is string => id !== null),
     ),
   );
 }

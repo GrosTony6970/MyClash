@@ -111,6 +111,8 @@ describe('HemaRatingsSyncWorker — the ids it fetches ratings for', () => {
           { event_id: 'e-live', hema_ratings_id: ' 300 ' },
           // Also on a profile: fetched once.
           { event_id: 'e-live', hema_ratings_id: '100' },
+          // The same number with a zero in front: one page, one entry in the snapshot.
+          { event_id: 'e-live', hema_ratings_id: '0200' },
           { event_id: 'e-live', hema_ratings_id: null },
         ],
       },
