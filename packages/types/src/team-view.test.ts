@@ -12,6 +12,11 @@ describe('isSameRoster, one roster read twice (ruling 1080)', () => {
     expect(isSameRoster(LYON, { size: 3, members: [CHLOE, ANNA, BEN] })).toBe(true);
   });
 
+  // As `team_roster_is` (0342), which compares sets.
+  it('counts a member sent twice once', () => {
+    expect(isSameRoster(LYON, { size: 3, members: [...LYON.members, ANNA] })).toBe(true);
+  });
+
   it.each([
     ['the size', { ...LYON, size: 4 }],
     ['a member more', { ...LYON, members: [...LYON.members, { ...CHLOE, personId: 'p-dan' }] }],

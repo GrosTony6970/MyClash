@@ -3,7 +3,7 @@ import type { TeamRatingsRefreshAnswer, TeamWire } from '@myclash/types/team-vie
 import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { SupabaseService } from '../supabase/supabase.service';
-import { acceptanceRowsOf, acceptedComposition } from './composition/accept';
+import { acceptanceRowsOf, acceptedComposition, type ShownOnRow } from './composition/accept';
 import { writeAcceptanceAudit } from './composition/accept-audit';
 import { compositionFor, judgementsOf } from './composition/composition-read';
 import {
@@ -13,7 +13,6 @@ import {
   ratingsToSend,
 } from './composition/refresh';
 import { snapshotHeld } from './composition/snapshot-held';
-import type { AcceptTeamRulesDto } from './dto/teams.dto';
 import { hemaRatingsNotSynced } from './team-refusals';
 import { teamRostersOf, teamWireOf, type TeamRoster } from './team-roster-read';
 
@@ -26,8 +25,9 @@ import { teamRostersOf, teamWireOf, type TeamRoster } from './team-roster-read';
  * The team is judged by the Teams list's own reader (`judgementsOf`), so each finding carries
  * `acceptable` (Call 36) and the keys stored are those of this read (`acceptanceRowsOf`). Each
  * finding is accepted only as the organiser was shown it, and for the roster it was shown for
- * (`isAsShown`, `isSameRoster`, ruling 1080). One upsert on `(team_id, kind)` writes every kind accepted; then the audit line, best effort, the
- * same line "Save and accept" writes (`writeAcceptanceAudit`, Call 45).
+ * (`isAsShown`, `isSameRoster`, ruling 1080). One upsert on `(team_id, kind)` writes every kind
+ * accepted; then the audit line, best effort, the same line "Save and accept" writes
+ * (`writeAcceptanceAudit`, Call 45).
  *
  * A kind accepted already, whose acceptance still holds, is left as it is (as the members write
  * does): no write, no audit line. When nothing is left, the answer is the team judged.
@@ -104,7 +104,7 @@ export class TeamCompositionService {
   async accept(
     tournamentId: string,
     teamId: string,
-    shown: AcceptTeamRulesDto,
+    shown: ShownOnRow,
     userId: string,
   ): Promise<TeamWire> {
     const db = this.supabase.service;

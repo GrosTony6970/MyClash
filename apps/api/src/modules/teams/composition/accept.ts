@@ -6,7 +6,6 @@ import {
   type TeamRuleKind,
 } from '@myclash/types/team-rules';
 import { isSameRoster, type RosterAsRead } from '@myclash/types/team-view';
-import type { AcceptTeamRulesDto } from '../dto/teams.dto';
 import { teamChanged } from '../team-member-refusals';
 import {
   teamFindingChanged,
@@ -36,6 +35,12 @@ export interface AcceptanceWrite {
   accepted_by_user_id: string;
   /** As the roster write sets it on a new acceptance (0304 `accepted_at = now()`). */
   accepted_at: string;
+}
+
+/** What "Accept as it is" sends: the findings as the row showed them, and the roster it showed. */
+export interface ShownOnRow {
+  findings: readonly ShownFinding[];
+  expected: RosterAsRead;
 }
 
 const isOpen = (
@@ -88,7 +93,7 @@ export function isAsShown(found: TeamRuleFinding, shown: ShownFinding): boolean 
 export function acceptanceRowsOf(
   judgement: TeamJudgement,
   roster: RosterAsRead,
-  shown: Pick<AcceptTeamRulesDto, 'findings' | 'expected'>,
+  shown: ShownOnRow,
   by: { teamId: string; userId: string; at: string },
 ): AcceptanceWrite[] {
   const { rules, facts, composition } = judgement;

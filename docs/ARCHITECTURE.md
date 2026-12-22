@@ -877,7 +877,7 @@ What is **not** derivable from the DDL, and so belongs here:
     (`isSameRoster`, `@myclash/types/team-view`, which the web reads too), then, kind by kind, `team_rule_holds` (no open finding of that kind)
     and `team_rule_not_acceptable` (a `size` finding before the lock), and `team_finding_changed`
     (still open, but not as shown). On both doors a kind whose
-    acceptance still holds writes nothing (`isLeftToAccept`). Both doors write the same audit
+    acceptance still holds writes nothing. Both doors write the same audit
     line, `tournament.team_rules.accept`, through one helper, `writeAcceptanceAudit`
     (`composition/accept-audit.ts`, Call 45). Its payload is `{ team, kinds }`: the team's name and
     the kinds, no person. It is best effort: an acceptance never fails because the line was not
