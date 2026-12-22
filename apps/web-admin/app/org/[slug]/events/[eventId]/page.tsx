@@ -26,7 +26,7 @@ import {
   type AppLocale,
 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
-import { statusToggle } from '@myclash/types';
+import { statusToggle, type EventKind } from '@myclash/types';
 import { TournamentQueryPanel } from './TournamentQueryPanel';
 import { useEventStatus } from './_hooks/useEventStatus';
 import { useBusyRows } from './_hooks/useBusyRows';
@@ -73,6 +73,7 @@ interface EventInfo {
   city: string | null;
   country: string | null;
   logoUrl: string | null;
+  eventKind: EventKind;
 }
 
 interface DashboardStats {
@@ -267,9 +268,9 @@ export default function EventDetailPage() {
    * dialog's primary action is "publish anyway".
    */
   function requestVisibilityToggle() {
-    const status = stats?.event?.status;
-    if (!status) return;
-    const { mode } = eventVisibility(status);
+    const event = stats?.event;
+    if (!event) return;
+    const { mode } = eventVisibility(event);
     if (!mode) return; // only draft ↔ published is toggleable
     if (mode === 'publish' && readiness && outstandingChecks > 0) {
       setPublishConfirm(true);
@@ -279,9 +280,9 @@ export default function EventDetailPage() {
   }
 
   async function applyVisibilityToggle() {
-    const status = stats?.event?.status;
-    if (!status) return;
-    const { mode } = eventVisibility(status);
+    const event = stats?.event;
+    if (!event) return;
+    const { mode } = eventVisibility(event);
     if (!mode) return;
     setVisibilityBusy(true);
     setStatsError(null);
@@ -398,7 +399,7 @@ export default function EventDetailPage() {
   }
 
   const event = stats?.event;
-  const vis = event ? eventVisibility(event.status) : null;
+  const vis = event ? eventVisibility(event) : null;
   // Both sides are calendar days, so the gap is diffed day-to-day rather than
   // instant-to-midnight — which is what makes "starts today" exact all day.
   const startGap = useMemo(

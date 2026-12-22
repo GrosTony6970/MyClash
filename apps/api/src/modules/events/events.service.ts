@@ -1048,6 +1048,7 @@ export class EventsService {
       city?: string | null;
       country?: string | null;
       logo_url?: string | null;
+      event_kind?: string | null;
     };
     await this.orgs.assertOrgRole(event.organization_id, userId, 'scorekeeper');
 
@@ -1141,6 +1142,8 @@ export class EventsService {
         city: event.city ?? null,
         country: event.country ?? null,
         logoUrl: event.logo_url ?? null,
+        // The overview card says whether the public sees the Event: a test Event is hidden.
+        eventKind: asEventKind(event.event_kind),
       },
       totals: {
         tournaments: tournaments.length,

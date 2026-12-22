@@ -4,40 +4,13 @@
  * `event-authz.ts`, which keeps the write-side role checks.
  */
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { asEventKind, isPubliclyVisible } from '@myclash/types';
+import { isPublicEvent } from '@myclash/types';
 import type { EventAuthzDeps } from './event-authz';
 import { ANONYMOUS_USER_ID } from './request-user';
 import { databaseFailed } from '../database-failed';
 
-/**
- * The only event status whose contents are org-only.
- *
- * `matches_select` (0002_rls.sql:523-533) and `listEvents`
- * (events.service.ts:186) both exclude `archived` as well. This does NOT:
- * a past event's public page is the reason to keep the event around, and the
- * lock archiving applies is a WRITE lock — EventReadOnlyGuard — not a curtain.
- * The divergence is the decision, not an oversight.
- *
- * `status` defaults to 'draft' (events.service.ts:563), so an event is org-only
- * from creation until it is published, which is the whole point.
- */
-const HIDDEN_EVENT_STATUSES = new Set(['draft']);
-
-/**
- * Is this Event on the public pages: not a draft, and not a TEST Event
- * (`event_kind`, rulings 97, 101)? The one owner, for a typed row and for a
- * PostgREST embed alike. A row read without `event_kind` counts as a standard
- * Event (`asEventKind` is fail-visible), so every reader must select it.
- */
-export function isPublicEvent(
-  event: { status?: unknown; event_kind?: unknown } | null | undefined,
-): boolean {
-  return (
-    !!event &&
-    !HIDDEN_EVENT_STATUSES.has(String(event.status ?? '')) &&
-    isPubliclyVisible(asEventKind(event.event_kind))
-  );
-}
+// The rule moved to @myclash/types so the organiser app reads it too (old-code review E1).
+export { isPublicEvent };
 
 export interface EventVisibilityRow {
   status: string;

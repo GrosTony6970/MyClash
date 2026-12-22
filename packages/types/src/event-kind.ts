@@ -141,3 +141,33 @@ export function allowsRatingsExport(kind: EventKind): boolean {
 export function announcesOnPublish(kind: EventKind): boolean {
   return kind === 'standard';
 }
+
+/**
+ * The only event status whose contents are org-only.
+ *
+ * `matches_select` (0002_rls.sql:523-533) and the API's `listEvents`
+ * (apps/api events.service.ts) both exclude `archived` as well. This does NOT:
+ * a past event's public page is the reason to keep the event around, and the
+ * lock archiving applies is a WRITE lock — EventReadOnlyGuard — not a curtain.
+ * The divergence is the decision, not an oversight.
+ *
+ * `status` defaults to 'draft' (the API's event create), so an event is org-only
+ * from creation until it is published, which is the whole point.
+ */
+const HIDDEN_EVENT_STATUSES = new Set(['draft']);
+
+/**
+ * Is this Event on the public pages: not a draft, and not a TEST Event
+ * (`event_kind`, rulings 97, 101)? The one owner, for a typed row and for a
+ * PostgREST embed alike. A row read without `event_kind` counts as a standard
+ * Event (`asEventKind` is fail-visible), so every reader must select it.
+ */
+export function isPublicEvent(
+  event: { status?: unknown; event_kind?: unknown } | null | undefined,
+): boolean {
+  return (
+    !!event &&
+    !HIDDEN_EVENT_STATUSES.has(String(event.status ?? '')) &&
+    isPubliclyVisible(asEventKind(event.event_kind))
+  );
+}

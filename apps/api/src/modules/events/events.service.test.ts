@@ -502,6 +502,7 @@ describe('EventsService', () => {
             end_date: '2026-06-02',
             city: 'Lyon',
             country: 'FR',
+            event_kind: 'test',
           },
           error: null,
         }),
@@ -558,6 +559,8 @@ describe('EventsService', () => {
     assertOrgRole.mockResolvedValue(undefined);
 
     await expect(service.getEventDashboardStats('event-1', 'user-1')).resolves.toMatchObject({
+      // The overview card says a TEST Event is hidden from the public (old-code review E1).
+      event: { status: 'published', eventKind: 'test' },
       totals: {
         tournaments: 1,
         registeredFighters: 1,
@@ -581,6 +584,9 @@ describe('EventsService', () => {
     });
     expect(assertOrgRole).toHaveBeenCalledWith('org-1', 'user-1', 'scorekeeper');
     expect(vi.mocked(readWorkshopTotals)).toHaveBeenCalledWith({ from: fromMock }, 'event-1');
+    // The mock answers whatever it holds: the read itself must ask for the kind.
+    const eventRead = fromMock.mock.results[0]!.value as { select: ReturnType<typeof vi.fn> };
+    expect(eventRead.select).toHaveBeenCalledWith(expect.stringContaining('event_kind'));
   });
 
   it('getEventUniqueParticipantCounts dedupes fighters by global identity + distinct qualified referees', async () => {
