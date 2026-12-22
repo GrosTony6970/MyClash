@@ -43,7 +43,7 @@ const workshop = (over: Partial<Row> = {}): Row => ({
   capacity: 12,
   durationMinutes: 120,
   status: 'published',
-  instructors: [{ displayName: 'Mahmoud Fakhfakh' }, { displayName: 'David Perchais' }],
+  instructors: [{ displayName: 'Maël Faussegarde' }, { displayName: 'Damien Percelame' }],
   venueId: null,
   venue: null,
   sessions: [],
@@ -67,7 +67,7 @@ describe('workshopSearchHaystack + fuzzyMatch', () => {
   });
 
   it('matches on an instructor name alone', () => {
-    expect(matchesQuery('perchais', workshop())).toBe(true);
+    expect(matchesQuery('percelame', workshop())).toBe(true);
   });
 
   it('is diacritic- and case-insensitive', () => {
@@ -79,11 +79,11 @@ describe('workshopSearchHaystack + fuzzyMatch', () => {
   it('AND-matches every token, in any order, across title and instructors', () => {
     const row = workshop({
       title: 'Demo Workshop 3',
-      instructors: [{ displayName: 'Léo Ferrand' }, { displayName: 'Anthony Garnier' }],
+      instructors: [{ displayName: 'Léo Ferrand' }, { displayName: 'Anatole Gardefine' }],
     });
-    expect(matchesQuery('garnier ferrand', row)).toBe(true);
-    expect(matchesQuery('workshop garnier', row)).toBe(true);
-    expect(matchesQuery('garnier felenczak', row)).toBe(false);
+    expect(matchesQuery('gardefine ferrand', row)).toBe(true);
+    expect(matchesQuery('workshop gardefine', row)).toBe(true);
+    expect(matchesQuery('gardefine inconnu', row)).toBe(false);
   });
 
   it('keeps every row for an empty or whitespace query', () => {

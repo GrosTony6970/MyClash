@@ -80,11 +80,11 @@ describe('pickWeaponRating', () => {
 
 describe('normalizePersonName', () => {
   it('folds case + accents and is order-insensitive', () => {
-    expect(normalizePersonName('Rémi Arbache')).toBe(normalizePersonName('ARBACHE  rémi'));
+    expect(normalizePersonName('Rémi Arquefer')).toBe(normalizePersonName('ARQUEFER  rémi'));
   });
   it('treats punctuation as separators consistently', () => {
-    expect(normalizePersonName('Jean-François Biras')).toBe(
-      normalizePersonName('biras jean francois'),
+    expect(normalizePersonName('Jean-François Bisaigre')).toBe(
+      normalizePersonName('bisaigre jean francois'),
     );
   });
 });
@@ -99,14 +99,17 @@ describe('buildNameRatingIndex', () => {
       [
         fighter({
           id: '1',
-          name: 'Rémi Arbache',
+          name: 'Rémi Arquefer',
           ratings: [row({ weightedRating: 1583, rank: 7 })],
         }),
       ],
       ['Longsword'],
       NOW,
     );
-    expect(idx.get(normalizePersonName('Remi Arbache'))).toEqual({ weightedRating: 1583, rank: 7 });
+    expect(idx.get(normalizePersonName('Remi Arquefer'))).toEqual({
+      weightedRating: 1583,
+      rank: 7,
+    });
   });
 
   it('drops a normalized name shared by 2+ fighters (ambiguous)', () => {

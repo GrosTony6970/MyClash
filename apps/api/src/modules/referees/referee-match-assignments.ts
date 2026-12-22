@@ -19,7 +19,7 @@
  * reaches the same space through `persons.global_person_id` — NOT `persons.id`,
  * which is the per-event identity and belongs to a different space entirely.
  * Projecting the wrong one produces a map that matches nothing, so the board
- * simply never warns and looks healthy. That is the shape of the Denis-Allaume
+ * simply never warns and looks healthy. That is the shape of the unmatched-referee
  * bug, and `conflict-check.controller.ts` carries a note pointing at it.
  *
  * The other half of the rule matters just as much: a row whose person cannot be

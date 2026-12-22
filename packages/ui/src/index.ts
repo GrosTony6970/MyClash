@@ -143,6 +143,7 @@ export type { StatusHelpDomain, StatusHelpKeys } from './utils/status-help';
 
 export { ConfirmDialog } from './components/ConfirmDialog';
 export type { ConfirmDialogProps } from './components/ConfirmDialog';
+export { AccentScope } from './components/accent-scope';
 export { Modal } from './components/Modal';
 export type { ModalProps, ModalSize } from './components/Modal';
 

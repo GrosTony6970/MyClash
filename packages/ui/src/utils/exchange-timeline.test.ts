@@ -326,11 +326,11 @@ describe('exchangeOptionLabel', () => {
       exchangeOptionLabel({
         number: 4,
         timeLabel: '00:36',
-        fighterLabel: 'Anthony Garnier',
+        fighterLabel: 'Anatole Gardefine',
         typeLabel: 'AB',
         delta: '+1',
       }),
-    ).toBe('#4 · 00:36 · Anthony Garnier · AB +1');
+    ).toBe('#4 · 00:36 · Anatole Gardefine · AB +1');
   });
 
   it('still shows a +0 delta', () => {

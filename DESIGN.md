@@ -471,7 +471,7 @@ Build from `@myclash/ui`. What each component is _for_ — the class lists live 
 - **`DataTable`** — hairline separators, no header fill, small-caps muted header, `hover:bg-background`. A timetable, not a spreadsheet.
 - **The cut line** — in the standings of a pool round with a cut, one table row under the last place that goes on: a 2px `border-accent` rule and a small accent caption ("Above the line: go on to round 2"), with "not final" in `text-muted` until the round is over. By Pool place, each Pool draws its own sure line, and the place shared between Pools says "some of these go on". When the next round has levels, the table draws one line per part, each saying where it leads ("Above the line: the Upper Pools of round 2", then "… the Lower Pools of round 2"). A table sorted or searched by the reader draws none: the line belongs to the ranking's order. Where it goes is one owner's, `cutMarks` (`@myclash/ui`); the row is one too, `CutLineRow` (`@myclash/ui`), which the admin Standings tab and the public standings both draw, each with its own words and cell padding (`dense` for the public table).
 - **`AdminPageHeader`** — the signature: eyebrow in small-caps accent, FoilMark hairline beneath, H1 in Fraunces, subtitle in Geist.
-- **`Modal` / `ConfirmDialog` / `PromptDialog`** — portal, focus trap, Escape. Never `window.confirm`.
+- **`Modal` / `ConfirmDialog` / `PromptDialog`** — portal, focus trap, Escape. They take the accent of the page that opens them (`AccentScope`). Never `window.confirm`.
 - **`EmptyState`** — every zero-state. Carries the FoilMark.
 - **`TVScoreboard`** — the corners come from the tournament's configured `sideColors` via `sideColorsFor()`. Not yours to restyle, and not yours to hardcode.
 

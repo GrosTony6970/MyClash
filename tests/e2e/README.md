@@ -250,15 +250,25 @@ demo Event before then, or the bout reminders of the linked people and their
 followers fire.
 
 Each workshop also gets a **random set of attendees** enrolled (most seats filled,
-some waitlisted), with David / Robin / Anthony each guaranteed a seat in a workshop
+some waitlisted), with the cast (below) and every tester guaranteed a seat in a workshop
 they don't teach — via the organizer enroll endpoint
 `POST /workshop-sessions/:id/enrollments/:personId` (workshop_lead+).
+
+**The cast.** `E2E_POPULATE_CAST` (`"Given Family"`, separated by `;`, in `.env.e2e`
+only) names up to three roster people, in order: the lead, who fights Longsword and
+referees, then two competitors whose bouts are scripted (out at the quarter-final,
+then referees of a semi-final). Blank, the first person of the roster leads and
+nobody is scripted. Each name must match exactly one person.
 
 **Testers.** The people named in `E2E_POPULATE_TESTERS` (`"Given Family"`,
 separated by `;`, in `.env.e2e` only) fight in **both** tournaments and are seated
 first in a workshop they don't teach. Each name must match exactly one roster
 person, and the run ends by checking that every tester holds a seat (not a
-waiting-list place) in both tournaments and a confirmed workshop seat.
+waiting-list place) in both tournaments and a confirmed workshop seat. Each tester
+also becomes an **editor of the organisation**. That needs their email, so name them
+in `E2E_POPULATE_LINKED` too, a MyClash account on that email, and an
+`E2E_ADMIN_EMAIL` login that owns the organisation. When one is missing, the run prints a
+`✗ editor of the organisation` line and goes on.
 
 The Event takes photos (`photoMode: 'live'`). Before publishing, the run repairs
 the referee duties its own build order made impossible (hard rule 8): a bracket

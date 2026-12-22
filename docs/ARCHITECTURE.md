@@ -2050,7 +2050,7 @@ Sort fighters by:
 
 Spot-checked against `https://lyonamhe.fr/resultat_fal2026.html` Pool ranking, e.g.:
 
-> Thibaud Jacquier-Bret: V=4, Pts+=37, Pts−=10, Dbl=2, Score=4.6
+> First of the Longsword Pool ranking: V=4, Pts+=37, Pts−=10, Dbl=2, Score=4.6
 > SCORE = (4 × 3 + 37) / (10 + 2×1/3) = 49 / 10.67 = 4.59 ≈ **4.6** ✓
 
 Implementation must reproduce these scores byte-for-byte.
@@ -4648,7 +4648,7 @@ asks for it:
   the participants list. The medal proposals below read it too. A weapon that is not in the catalogue
   matches by its own name alone. A catalogue that cannot be read stops a draw by rating, as a
   snapshot that cannot be read does; a screen that only shows ratings then matches by the weapon's
-  own name. A super admin edits the names on `/admin/weapons`, and a name that another weapon has is
+  own name. A super admin or a platform admin edits the names on `/admin/weapons`, and a name that another weapon has is
   refused (409). The weapon tabs of a profile in web-public do not read the link: they match by a
   rule of their own (`matchHemaRating`).
 - **Medal proposals.** `GET /fighters/me/hema-ratings/medal-proposals`
@@ -5949,7 +5949,7 @@ short. Find ignores `listed_in_directory`: the FightBook switch is the one contr
 shows the fighter's photo, club and up to 3 declared weapons, favourites first
 (`modules/fighters/fighter-weapon-names.ts`, which throws when its read fails).
 
-**Only super admins add catalog weapons (rulings 695, 702, 703).** Find's filter and the ask form
+**Only super admins and platform admins add catalog weapons (rulings 695, 702, 703, 1520).** Find's filter and the ask form
 list the catalog's active weapons, so no other door may create one. A fighter declares at most 20
 weapons (`MAX_FIGHTER_WEAPONS`), each a catalog id: the profile save refuses an id that is not in
 the catalog ("Pick a weapon from the list"), or given twice, before it writes any part of the
@@ -5957,7 +5957,7 @@ profile. The list a fighter picks from is the whole catalog, hidden weapons incl
 a weapon off Find, the ask form, Tournaments and Workshops only. Both CSV imports match each name
 to the catalog by name, then by slug (a rename keeps the slug), and skip a name that matches
 nothing (`weapon-import.util.ts`). The Global Profiles preview names the skipped weapons on their
-row; the organiser's roster import skips them silently. Super admins add, rename, hide and delete weapons on
+row; the organiser's roster import skips them silently. They add, rename, hide and delete weapons on
 `/admin/weapons`, and type there the names HEMA Ratings writes each one by (§11.2).
 
 **The button never sits in public page data.** The public fighter page and the people lookup are

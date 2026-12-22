@@ -1,7 +1,7 @@
 /**
  * TF_v1 score.ts — 100% unit test coverage
  * Includes the §6.4 reference cross-check:
- *   Thibaud Jacquier-Bret: V=4, Pts+=37, Pts−=10, Dbl=2, Score=4.6
+ *   First of the Longsword Pool ranking: V=4, Pts+=37, Pts−=10, Dbl=2, Score=4.6
  *   SCORE = (4×3 + 37) / (10 + 2×1/3) = 49 / 10.67 ≈ 4.59 → rounds to 4.6
  */
 import { describe, it, expect } from 'vitest';
@@ -81,7 +81,7 @@ describe('computeScore', () => {
   });
 
   // ── §6.4 Reference cross-check ────────────────────────────────────────────
-  it('§6.4 reference: Thibaud Jacquier-Bret V=4 Pts+=37 Pts−=10 Dbl=2 → Score≈4.59', () => {
+  it('§6.4 reference: first of the Longsword Pool ranking, V=4 Pts+=37 Pts−=10 Dbl=2 → Score≈4.59', () => {
     // SCORE = (4×3 + 37) / (10 + 2×(2-1)/3) = 49 / (10 + 2/3) = 49 / 10.667 ≈ 4.594
     const score = computeScore({ wins: 4, targetPoints: 37, timesHit: 10, doubles: 2 });
     expect(score).toBeCloseTo(4.594, 2);

@@ -36,7 +36,7 @@ function slot(over: Partial<BracketSlotData> = {}): BracketSlotData {
     round: 1,
     position: 0,
     redFighterName: 'Marie Dubois',
-    blueFighterName: 'Jean Biras',
+    blueFighterName: 'Jean Bisaigre',
     redScore: 6,
     blueScore: 4,
     status: 'completed',
@@ -47,7 +47,7 @@ function slot(over: Partial<BracketSlotData> = {}): BracketSlotData {
     // The card crowns the stored winner, never the higher score.
     winnerSideId: 'reg-marie',
     red: fighter('reg-marie', 'Marie Dubois'),
-    blue: fighter('reg-jean', 'Jean Biras'),
+    blue: fighter('reg-jean', 'Jean Bisaigre'),
     ...over,
   };
 }

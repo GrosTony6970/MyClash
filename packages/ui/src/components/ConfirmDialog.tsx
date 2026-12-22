@@ -4,6 +4,7 @@ import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDialogLayer } from '../hooks/useDialogLayer';
 import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useAccentScope } from './accent-scope';
 import {
   DIALOG_BACKDROP,
   DIALOG_CANCEL,
@@ -55,6 +56,7 @@ export function ConfirmDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   // Its own id: a question can open over another one.
   const titleId = useId();
+  const accent = useAccentScope();
   useFocusTrap(open, dialogRef);
   useDialogLayer(open, () => {
     if (!busy) onCancel();
@@ -67,6 +69,7 @@ export function ConfirmDialog({
 
   return createPortal(
     <div
+      data-accent={accent}
       className={DIALOG_BACKDROP}
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onCancel();

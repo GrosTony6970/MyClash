@@ -12,7 +12,7 @@ function m(over: Partial<CsvMatch>): CsvMatch {
     matchNumberLabel: 'M1',
     tournamentName: 'Longsword Open',
     poolName: 'Pool 1',
-    redFighterName: 'Paul Amestoy',
+    redFighterName: 'Paul Amorceau',
     blueFighterName: 'Maxime Bertrand',
     status: 'scheduled',
     ...over,
@@ -83,7 +83,7 @@ describe('scheduleToCsv', () => {
     expect(lines[1]).toContain('2027-06-21');
     expect(lines[1]).toContain('Lice 1');
     expect(lines[1]).toContain('LSW-P1-M1');
-    expect(lines[1]).toContain('Paul Amestoy');
+    expect(lines[1]).toContain('Paul Amorceau');
   });
 
   it('for French Excel, splits on ; and leaves a comma of a name bare', () => {

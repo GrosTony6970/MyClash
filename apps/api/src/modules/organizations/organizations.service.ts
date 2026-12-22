@@ -22,7 +22,12 @@ import type {
   UpdateOrganizationDto,
 } from './dto/organizations.dto';
 import { roleAtLeast, rolesAtLeast, type OrgRole } from '@myclash/types';
-import { databaseFailed, isPastTheEnd, reportDatabaseFault } from '../../common/database-failed';
+import {
+  databaseFailed,
+  isPastTheEnd,
+  isUniqueViolation,
+  reportDatabaseFault,
+} from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
 
 /** Page size for the public organiser directory, and its hard cap. */
@@ -474,6 +479,7 @@ export class OrganizationsService {
     }));
   }
 
+  /** Add a member, or give the new role to someone who is one already — owner only. */
   async addMember(orgId: string, dto: AddMemberDto, requestingUserId: string) {
     await this.assertOrgRole(orgId, requestingUserId, 'owner');
 
@@ -496,15 +502,35 @@ export class OrganizationsService {
 
     const { data, error } = await this.supabase.service
       .from('organization_members')
-      .upsert({
-        organization_id: orgId,
-        user_id: userId,
-        role: dto.role,
-      })
+      .insert({ organization_id: orgId, user_id: userId, role: dto.role })
       .select('*')
       .single();
 
+    if (isUniqueViolation(error)) return this.changeMemberRole(orgId, userId, dto.role);
     if (error) throw databaseFailed('the write of organization_members', error);
+    return data;
+  }
+
+  /**
+   * A new role for a member, never for the owner: an owner who adds their own address would leave the
+   * organization with nobody to run it. The filter is in the write, so an ownership given at the same
+   * moment is not lost.
+   */
+  private async changeMemberRole(orgId: string, userId: string, role: AddMemberDto['role']) {
+    const { data, error } = await this.supabase.service
+      .from('organization_members')
+      .update({ role })
+      .eq('organization_id', orgId)
+      .eq('user_id', userId)
+      .neq('role', 'owner')
+      .select('*')
+      .maybeSingle();
+    if (error) throw databaseFailed('the write of organization_members', error);
+    if (!data) {
+      throw new BadRequestException(
+        'The owner keeps their role — reassign ownership first (super admin).',
+      );
+    }
     return data;
   }
 

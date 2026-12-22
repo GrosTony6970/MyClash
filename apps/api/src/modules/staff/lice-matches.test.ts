@@ -22,8 +22,8 @@ const row = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   pools: null,
   bracket_slots: null,
   swiss_rounds: null,
-  red: { persons: { given_name: 'Adrián', family_name: 'Dader Laguna' } },
-  blue: { persons: { given_name: 'Valentin', family_name: 'Arrois' } },
+  red: { persons: { given_name: 'Adrián', family_name: 'Dardo Lanzafina' } },
+  blue: { persons: { given_name: 'Valentin', family_name: 'Armefine' } },
   ...over,
 });
 
@@ -156,7 +156,7 @@ describe('mapLiceMatchRow', () => {
     expect(mapped).toMatchObject({
       redFighterName: null,
       redColour: null,
-      blueFighterName: 'Valentin Arrois',
+      blueFighterName: 'Valentin Armefine',
     });
   });
 
@@ -177,8 +177,8 @@ describe('mapLiceMatchRow', () => {
       status: 'completed',
       poolId: 'p1',
       weapon: 'sidesword',
-      redFighterName: 'Adrián Dader Laguna',
-      blueFighterName: 'Valentin Arrois',
+      redFighterName: 'Adrián Dardo Lanzafina',
+      blueFighterName: 'Valentin Armefine',
       redScore: 7,
       blueScore: 3,
       tournamentName: 'Sidesword Open',

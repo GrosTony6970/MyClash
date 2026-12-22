@@ -73,8 +73,8 @@ describe('StaffService.getAssignedLiceMatches', () => {
     pools: null,
     bracket_slots: null,
     swiss_rounds: null,
-    red: { persons: { given_name: 'Adrián', family_name: 'Dader Laguna' } },
-    blue: { persons: { given_name: 'Valentin', family_name: 'Arrois' } },
+    red: { persons: { given_name: 'Adrián', family_name: 'Dardo Lanzafina' } },
+    blue: { persons: { given_name: 'Valentin', family_name: 'Armefine' } },
     ...over,
   });
 

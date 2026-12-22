@@ -156,8 +156,8 @@ describe('the round headings', () => {
 describe('the referee-name filter', () => {
   beforeEach(async () => {
     await render([
-      bout('LSW-B-R16-M1', null, [slot('assessor', 'Mathieu Bellini')]),
-      bout('LSW-B-R16-M2', null, [slot('table', 'François Berdou')]),
+      bout('LSW-B-R16-M1', null, [slot('assessor', 'Mathis Bellelame')]),
+      bout('LSW-B-R16-M2', null, [slot('table', 'François Bergarde')]),
       bout('LSW-B-R16-M3', null, [slot('main', null)]),
     ]);
   });
@@ -181,7 +181,7 @@ describe('the referee-name filter', () => {
   });
 
   it('keeps only the bouts the named referee holds a slot on', async () => {
-    await search('bellini');
+    await search('bellelame');
     expect(shownCodes()).toEqual(['LSW-B-R16-M1']);
   });
 

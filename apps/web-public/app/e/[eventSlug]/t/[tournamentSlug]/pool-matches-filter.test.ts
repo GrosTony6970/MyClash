@@ -3,9 +3,9 @@ import { matchesQuery, type FilterableMatch } from './pool-matches-filter';
 
 const row: FilterableMatch = {
   roundCode: 'LSW-P1-M2',
-  redFighterName: 'Thomas Adrien',
-  blueFighterName: 'Anthony Garnier',
-  redClubAbbrev: 'Compagnie Excalibur Yvelines',
+  redFighterName: 'Thibaut Adroitelame',
+  blueFighterName: 'Anatole Gardefine',
+  redClubAbbrev: 'Compagnie des Lames Fictives',
   blueClubAbbrev: 'Lyon AMHE',
   status: 'completed',
   liceName: 'Lice 1',
@@ -18,8 +18,8 @@ describe('matchesQuery', () => {
   });
 
   it('matches a fighter name case-insensitively', () => {
-    expect(matchesQuery(row, 'adrien')).toBe(true);
-    expect(matchesQuery(row, 'GARNIER')).toBe(true);
+    expect(matchesQuery(row, 'adroitelame')).toBe(true);
+    expect(matchesQuery(row, 'GARDEFINE')).toBe(true);
   });
 
   it('matches the round code, status, lice, and club', () => {
@@ -30,7 +30,7 @@ describe('matchesQuery', () => {
   });
 
   it('folds accents so an unaccented query matches an accented name', () => {
-    const accented: FilterableMatch = { ...row, redFighterName: 'Rémi Arbache' };
+    const accented: FilterableMatch = { ...row, redFighterName: 'Rémi Arquefer' };
     expect(matchesQuery(accented, 'remi')).toBe(true);
   });
 

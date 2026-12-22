@@ -323,8 +323,8 @@ describe('PersonsService.findGlobalPersonMatch — narrow query', () => {
         {
           id: 'gp-42',
           given_name: 'Adrián',
-          family_name: 'Dader Laguna',
-          display_name: 'Adrián Dader Laguna',
+          family_name: 'Dardo Lanzafina',
+          display_name: 'Adrián Dardo Lanzafina',
           clubs: { name: 'Gaudiosa Esgrima Histórica', abbreviation: null },
         },
       ],
@@ -339,7 +339,7 @@ describe('PersonsService.findGlobalPersonMatch — narrow query', () => {
       makeResolver() as never,
     );
 
-    const match = (await invoke(service, 'Adrián', 'Dader Laguna')) as { id: string } | null;
+    const match = (await invoke(service, 'Adrián', 'Dardo Lanzafina')) as { id: string } | null;
 
     expect(match).not.toBeNull();
     expect(match!.id).toBe('gp-42');
@@ -348,7 +348,7 @@ describe('PersonsService.findGlobalPersonMatch — narrow query', () => {
     expect(ilikeCalls.length).toBeGreaterThan(0);
     const familyCall = ilikeCalls.find((c) => c.args[0] === 'family_name');
     expect(familyCall).toBeDefined();
-    expect(String(familyCall!.args[1])).toContain('Dader');
+    expect(String(familyCall!.args[1])).toContain('Dardo');
   });
 
   it('prefers HEMA-ID exact lookup when the CSV row carries a hema_ratings_id', async () => {

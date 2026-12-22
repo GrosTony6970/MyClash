@@ -128,18 +128,18 @@ async function type(value: string) {
 }
 
 const ROWS = [
-  row('Denis Allaume', 0, { matchesReffed: 5 }),
-  row('Anthony Garnier', 0, {
+  row('Denis Allefer', 0, { matchesReffed: 5 }),
+  row('Anatole Gardefine', 0, {
     matchesReffed: 3,
     cards: { yellow: 1, red: 1, black: 0 },
     averageTimeMsByRole: { arbitre_declarant: 0, arbitre_assesseur: 0, arbitre_table: 0 },
   }),
-  row('Egon Beyrens', 0, {
+  row('Edgar Beyrefort', 0, {
     matchesReffed: 4,
     cards: { yellow: 5, red: 2, black: 0 },
     averageTimeMsByRole: { arbitre_declarant: 454_000, arbitre_assesseur: 0, arbitre_table: 0 },
   }),
-  row('François Berdou', 0, { matchesReffed: 1 }),
+  row('François Bergarde', 0, { matchesReffed: 1 }),
 ];
 
 describe('RefereeWorkloadTable sorting', () => {
@@ -148,17 +148,17 @@ describe('RefereeWorkloadTable sorting', () => {
     const apiOrder = names();
     await clickHead('colMatches');
     expect(names()).toEqual([
-      'Denis Allaume',
-      'Egon Beyrens',
-      'Anthony Garnier',
-      'François Berdou',
+      'Denis Allefer',
+      'Edgar Beyrefort',
+      'Anatole Gardefine',
+      'François Bergarde',
     ]);
     await clickHead('colMatches');
     expect(names()).toEqual([
-      'François Berdou',
-      'Anthony Garnier',
-      'Egon Beyrens',
-      'Denis Allaume',
+      'François Bergarde',
+      'Anatole Gardefine',
+      'Edgar Beyrefort',
+      'Denis Allefer',
     ]);
     await clickHead('colMatches');
     expect(names()).toEqual(apiOrder);
@@ -168,27 +168,27 @@ describe('RefereeWorkloadTable sorting', () => {
     await mount(ROWS);
     await clickHead('colReferee');
     expect(names()).toEqual([
-      'Anthony Garnier',
-      'Denis Allaume',
-      'Egon Beyrens',
-      'François Berdou',
+      'Anatole Gardefine',
+      'Denis Allefer',
+      'Edgar Beyrefort',
+      'François Bergarde',
     ]);
   });
 
   it('sorts the cards on their total', async () => {
     await mount(ROWS);
     await clickHead('colCards');
-    expect(names().slice(0, 2)).toEqual(['Egon Beyrens', 'Anthony Garnier']);
+    expect(names().slice(0, 2)).toEqual(['Edgar Beyrefort', 'Anatole Gardefine']);
   });
 
   it('keeps a role time never held last in both directions', async () => {
     await mount(ROWS);
     await clickHead('colAvgLead');
-    expect(names().at(-1)).toBe('Anthony Garnier');
-    expect(names()[0]).toBe('Egon Beyrens');
+    expect(names().at(-1)).toBe('Anatole Gardefine');
+    expect(names()[0]).toBe('Edgar Beyrefort');
     await clickHead('colAvgLead');
-    expect(names().at(-1)).toBe('Anthony Garnier');
-    expect(names().at(-2)).toBe('Egon Beyrens');
+    expect(names().at(-1)).toBe('Anatole Gardefine');
+    expect(names().at(-2)).toBe('Edgar Beyrefort');
   });
 });
 
@@ -196,7 +196,7 @@ describe('RefereeWorkloadTable name search', () => {
   it('finds a name without its accents', async () => {
     await mount(ROWS);
     await type('francois');
-    expect(names()).toEqual(['François Berdou']);
+    expect(names()).toEqual(['François Bergarde']);
   });
 
   it('says so when nobody matches, and Clear brings every row back', async () => {

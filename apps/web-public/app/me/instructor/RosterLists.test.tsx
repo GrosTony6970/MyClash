@@ -37,7 +37,7 @@ describe("the instructor's roster", () => {
                 personId: 'p-1',
                 guest: true,
                 checkedInAt: null,
-                persons: { id: 'p-1', givenName: 'Yane', familyName: 'Li Ah Chong', clubs: null },
+                persons: { id: 'p-1', givenName: 'Yves', familyName: 'Lo Eh Fictif', clubs: null },
               },
             ]}
             busyId={null}
@@ -51,7 +51,7 @@ describe("the instructor's roster", () => {
     const line = container.querySelector('li')!;
     expect(line.className).toContain('flex-col');
     const [name, controls] = [...line.children];
-    expect(name!.textContent).toContain('Yane Li Ah Chong');
+    expect(name!.textContent).toContain('Yves Lo Eh Fictif');
     expect(name!.querySelector('button, input')).toBeNull();
     expect(controls!.querySelector('input[type="checkbox"]')).not.toBeNull();
     expect(controls!.querySelector('button')!.textContent).toBe('Refuse');

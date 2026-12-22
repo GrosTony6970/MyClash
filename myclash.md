@@ -118,7 +118,7 @@ Three tiers: super admin, platform admin and platform viewer (read only).
 - Approve community-submitted rulesets.
 - Audit log review.
 - Moderate any Event's photos, and read the FightBook safety reports that belong to no club.
-- Manage the weapon catalogue (super admins only).
+- Manage the weapon catalogue (super admins and platform admins).
 - Backups and restore, data retention, and a system page with the health of the database, disk, photo storage, Redis and each job queue.
 
 ---

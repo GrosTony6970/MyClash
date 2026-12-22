@@ -58,7 +58,7 @@ describe('TF_v1 golden test — FAL 2026 Sidesword (18 fighters)', () => {
 // ── §6.4 reference spot-check ─────────────────────────────────────────────────
 
 describe('§6.4 reference spot-check', () => {
-  it('Thibaud Jacquier-Bret: SCORE = (4×3+37)/(10+2×1/3) ≈ 4.59 → 4.6', () => {
+  it('first of the Longsword Pool ranking: SCORE = (4×3+37)/(10+2×1/3) ≈ 4.59 → 4.6', () => {
     // ARCHITECTURE.md §6.4 explicit cross-check
     const numerator = 4 * 3 + 37; // 49
     const denominator = 10 + doublePenalty(2); // 10 + 2/3 ≈ 10.667
