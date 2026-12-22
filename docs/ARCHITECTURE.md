@@ -417,6 +417,15 @@ What is **not** derivable from the DDL, and so belongs here:
   sequence that `postgres` or `supabase_admin` makes in `public` starts closed. For the functions
   those two make, PUBLIC's default stays only in `realtime`, for Realtime's own functions (ruling
   838). A read rule that calls a NEW helper grants it to `anon` by name.
+- **A Fighter's medals, clubs and weapons are each replaced whole.** The profile's Save writes the
+  profile's own fields first, then each list it was sent. Each list has a database function
+  (`replace_fighter_manual_medals`, `replace_fighter_clubs`, `replace_fighter_weapons`, `0343`). In
+  one transaction it takes the old list off and puts the new one in, so a refused row leaves the
+  saved list as it was. It locks the profile's row first: two Saves of one Fighter wait for each
+  other, and the last list stands alone. The whole Save is not one transaction: a list can fail after
+  the fields are saved. Both CSV imports save weapons through the same function. The Fighter's own
+  page sends every list back on Save, so a list that cannot be read fails that page. The public
+  profile shows that list empty.
 - **A side of a Match is a Registration or a Team** (ADR-022). `tournaments.entrant_kind` is
   `individual` (the default) or `team`, and `tournaments.team_default_size` pre-fills the size of a
   new team. The kind changes only while the Tournament holds no entrant (its read's
@@ -828,10 +837,11 @@ What is **not** derivable from the DDL, and so belongs here:
     she has a row of the weapon in force (`teamFactsOf`, the one rule for the list and the save).
     The members check rates exactly the members not taken, strictly (`resolveWeightedRatings`),
     and the roster write stores exactly those; a row of another weapon is replaced. When the
-    snapshot read fails (Call 33), or before the first HEMA Ratings sync of a stack (no snapshot
-    row, Call 42, `composition/snapshot-held.ts`), the save writes no rating row. Those members
-    stay "no rating taken" (`missing`), the save is taken, and the answer carries
-    `ratingsNotRead: true`. A row that said "unrated" would be false then.
+    read of the snapshot (Call 33) or of the weapon catalogue (§11.2) fails, or before the first HEMA
+    Ratings sync of a stack (no snapshot row, Call 42, `composition/snapshot-held.ts`), the save
+    writes no rating row for a member who has a HEMA Ratings number. Those members stay "no rating
+    taken" (`missing`), the save is taken, and the answer carries `ratingsNotRead: true`. A row that
+    said "unrated" would be false then.
   - **"Refresh ratings"**: `POST tournaments/:tournamentId/teams/refresh-ratings`, `editor` and up
     (`TeamCompositionService`, `composition/refresh.ts`). It refuses, in this order, 409
     `entrant_kind_mismatch`, `team_rules_unreadable`, `team_rule_no_rating` (no rating rule or no
@@ -1086,13 +1096,13 @@ What is **not** derivable from the DDL, and so belongs here:
   - **The API**: `GET tournaments/:id/teams/draw-candidates?weapon=` (any member): the Persons of
     the Event on no live Slot or Reserve of the Tournament, rated today in the weapon asked (else
     the Tournament's, in the catalog spelling) through `freshRatingsOf` (the members check's one
-    snapshot read), the rated high to low, then by name; a snapshot that cannot be read answers
-    `ratingsRead: false` and name order. `POST tournaments/:id/teams/draw` (editor, refused on a
+    snapshot read), the rated high to low, then by name; a snapshot or a weapon catalogue that
+    cannot be read answers `ratingsRead: false` and name order. `POST tournaments/:id/teams/draw` (editor, refused on a
     completed Event; `TEAM_DRAW_MAX_PEOPLE`, 200, at most): "Team N" in the language the body
     names (`locale`, the organiser's screen; "Équipe N" in French, ruling 1425), after the highest
     drawn name held in any language (`teams/drawn-name/`, the API's one owner of that key), a free
     slug, the seed its rank in the deal after the highest seed held, each member's
-    rating under a rating rule (`ratingsNotRead` when the snapshot could not be read, as a roster
+    rating under a rating rule (`ratingsNotRead` when the ratings could not be read, as a roster
     save says it); no team rule refuses it (D15): the Teams list marks a faulty drawn team, and
     "Accept as it is" takes it. Two draws at once meet on the name key first: the names are read
     again and written once more.
@@ -4568,7 +4578,8 @@ organiser's board reads the tablet's waiting entries. It is not a network partit
 
 ### 11.1 Scope (v1)
 
-**Pull-only.** MyClash periodically syncs from HEMA Ratings:
+**Pull-only.** MyClash syncs from HEMA Ratings every day, and reads one fighter's page when a person
+asks for it:
 
 - Fighter index (name, club, country, current rating).
 - Allows organizers to give a roster person a HEMA Ratings ID for their Event. It stays on the roster
@@ -4576,11 +4587,47 @@ organiser's board reads the tablet's waiting entries. It is not a network partit
   admin changes. A profile created for a new person takes it at creation, unless a live profile of
   another name holds it (ruling 1270, §5.1).
 - Surface current rating on fighter profiles and in admin registration UI ("this fighter is rated 1450 longsword").
+- Proposes medals to a Fighter, when they press "Look on HEMA Ratings" on their own profile. MyClash
+  reads the page of the number on that profile. The Fighter picks the medals to add (§11.2).
 
 ### 11.2 Mechanism
 
 - Daily BullMQ cron job pulls the public dataset.
 - Stored in `hema_ratings_snapshots` with timestamp.
+- **Which rating is a weapon's.** `weapon_catalog.hema_ratings_names` (`0342`) holds the names HEMA
+  Ratings writes a weapon by: "Sword and Buckler" for Sword & Buckler. A rating row is the weapon's
+  when its heading is the weapon's own name or one of these names. Case, accents, spaces and
+  punctuation do not count. Of the rows that match, the one competed most recently is taken, and none
+  older than two years. Every rating the API looks up by weapon goes through this link
+  (`ratingNamesOf`, `hema-ratings/weapon-names.ts`): draws, seeding, team rules and the ratings on
+  the participants list. The medal proposals below read it too. A weapon that is not in the catalogue
+  matches by its own name alone. A catalogue that cannot be read stops a draw by rating, as a
+  snapshot that cannot be read does; a screen that only shows ratings then matches by the weapon's
+  own name. A super admin edits the names on `/admin/weapons`, and a name that another weapon has is
+  refused (409). The weapon tabs of a profile in web-public do not read the link: they match by a
+  rule of their own (`matchHemaRating`).
+- **Medal proposals.** `GET /fighters/me/hema-ratings/medal-proposals`
+  (`fighters/medal-proposals.service.ts`) reads the page of the number on the caller's own profile;
+  the request names no number. It answers a list and writes nothing. The Fighter ticks medals, they
+  join the form, and the profile's Save writes them as it writes typed ones. Nothing else of this
+  read is kept, and an opponent's name is never taken out of the page. No screen says that a medal
+  is checked: the number is the Fighter's own word (ruling 1270).
+  - **What makes a medal** (`hema-ratings/medal-stage.ts`). Each organiser types the name of a round
+    freely. A medal is sure only when the text of its bout is a known one, the Fighter's other bouts
+    in that Division at that event all fit it, and no bout of the page is missing. Any doubt gives a
+    medal to check, or none. A medal to check is never ticked for the Fighter. Nor is one that may
+    already count from MyClash (an Event of theirs has the same name and year), nor one whose
+    Division is linked to no weapon: the Fighter picks the weapon first.
+  - **The refusals.** 401 with no login, 404 with no claimed profile. 409 `hema_ratings_id_missing`:
+    the profile has no number, or one that is not digits. 409 `hema_ratings_no_page`: HEMA Ratings
+    has no page for the number (it answered 404), which is a number to correct and no fault, so
+    nothing is reported. 503 `hema_ratings_off`: a super admin switched HEMA Ratings off
+    (`disable_hema_sync`), and this one is not reported as a fault (§12.1).
+    503 `hema_ratings_unreadable`: the page came and MyClash cannot read it, which is never answered
+    as "no medal". 503 with no code of its own: HEMA Ratings did not answer in 30 seconds, answered
+    another error, or sent more than 10 MB. 429 after 5 calls an hour per account, refused ones
+    counted (§14.3).
+  - Design: `docs/superpowers/specs/2026-12-21-hema-ratings-medal-import-design.md`.
 - `global_persons.hema_ratings_id` is a profile's own link, and one live profile holds a number
   (ruling 1270; `global_persons_hema_ratings_id_live_idx`, 0299, over the trimmed number of profiles
   not merged away, deleted or erased). First come keeps it: an owner, a new profile and a super admin's
@@ -4588,9 +4635,14 @@ organiser's board reads the tablet's waiting entries. It is not a network partit
   same reason, and a profile minted from a roster row leaves the number out. A super admin moves one:
   he merges the two profiles, or clears it on the first. A merge keeps the survivor's number, or gives
   it the other one when it has none; the revert gives that one back, and it leaves the survivor
-  (ruling 1271), unless another live profile took it meanwhile. An Event reads the roster row's
-  `persons.hema_ratings_id` first, then the profile's (`eventHemaRatingsId`), and the daily job fetches
-  ratings for both: every profile's id, and the roster ids of Events not yet ended. An erasure and an
+  (ruling 1271), unless another live profile took it meanwhile. A Fighter types their own number in a
+  box on their profile (ruling 1502), and an empty box clears it. That save
+  (`PATCH /fighters/me/profile`) takes digits only, 10 at most; the other doors take any
+  text. Every door drops the zeros in front of a number before it is stored, so "0990001" is not a
+  second number beside "990001" (`storedHemaRatingsId`); a roster row keeps what was typed. An
+  Event reads the roster row's `persons.hema_ratings_id` first, then the profile's
+  (`eventHemaRatingsId`), and the daily job fetches ratings for both: every profile's id, and the
+  roster ids of Events not yet ended. An erasure and an
   anonymisation clear the profile's and that of the roster rows they reach (ruling 1260, §12 lists
   them): there the person reads as unrated, and the HEMA Ratings file keeps their line with a blank id.
   After an account deletion a linked, unclaimed row with another address or none keeps it (ruling
@@ -5861,7 +5913,7 @@ a weapon off Find, the ask form, Tournaments and Workshops only. Both CSV import
 to the catalog by name, then by slug (a rename keeps the slug), and skip a name that matches
 nothing (`weapon-import.util.ts`). The Global Profiles preview names the skipped weapons on their
 row; the organiser's roster import skips them silently. Super admins add, rename, hide and delete weapons on
-`/admin/weapons`.
+`/admin/weapons`, and type there the names HEMA Ratings writes each one by (§11.2).
 
 **The button never sits in public page data.** The public fighter page and the people lookup are
 open to signed-out visitors, so they carry no FightBook state: `fighters.service.test.ts` pins the
@@ -6453,7 +6505,7 @@ MyClash uses a **two-tier identity model**: organizer-created Persons (the canon
 
 **Guest session** — created when a participant types their name, finds themselves in the roster, and confirms. Lives in `guest_sessions`, bound to one Person, stored as a signed httpOnly cookie + server row. Lasts until event end + 7 days.
 
-**Claimed account** — created when the participant clicks a magic link sent to the email the organizer registered. Joins `persons.claimed_by_user_id` to a Supabase `auth.users` row. Persists across events and devices. An account holds one roster row at an Event: the database refuses a second (`persons_event_id_claimed_by_user_id_key`, 0220, ruling 296), because "which roster row is the caller here" reads one row. A claim that meets that refusal is an answer, not a silent success (ruling 300): `completeClaim` hands back `already_at_event`, `POST /me/claim-persons` counts it in `alreadyAtEvent` beside `claimed`, the emailed link redirects with `claimRefused=already_at_event`, the Google claim signs her in and answers the same claim page with the reason, for this refusal and for the check's four (ruling 307, `claimFromLink`), and any other failed claim write is a server error. Every claim door decides by the row's holder alone (ruling 580): the emailed link, the Google claim, "This is me" and joining an Event by oneself through one check (`claimRefusal`), the profile back-fill (`syncClaimedPersonRows`) by its own `claimed_by_user_id IS NULL` write; a row says `claimed` exactly when an account holds it, and the database refuses a status that disagrees (`persons_claim_status_holder_check`, 0262). The claim's write lands only on the row its check passed: held by nobody else (ruling 581) and still carrying the address the check read (ruling 582). A write that misses reads the row again and answers the change that won, `not_found`, `email_mismatch` or `held_by_another`, or `check_failed` when that read finds nothing wrong (ruling 583, `lostClaimReason`); a second read that fails answers as a failed first check does: `check_failed` with the database's words in the log at the link and the Google claim (ruling 60), a server error at "This is me", never "0 claimed". The profile back-fill's write requires the address it read too, one write per address as stored (ruling 582). Joining an Event by oneself looks at the list once more when its claim misses, and answers 409 `ROSTER_CHANGED` when the second claim misses too (ruling 582). A roster row that `POST /me/claim-persons` cannot read is a server error too, never "0 claimed". A row at an Event where the account already holds one is not offered in `claimable`. Both pages that claim by a tap say the link's sentence (`claimTapRefusalKey`) outside the row it is about, because the refused row leaves the list: the personal space above its card, the profile page in `NoLinkedProfile`. An account is on many rosters, so `/me` hands it no roster row: its name there is its profile's (`user.profile_name`, ruling 298). `/me` answers a server error, never "no role, no club", when the read of the account's platform role, clubs or League grant fails (ruling 295): the admin shells keep the page (`IdentityUnverifiedBanner`), and the landing pages (`/dashboard`, the pad's first page and its pistes page) say they could not check, with a Retry (ruling 295a). The admin sign-in door (password and Google, `hasAdminAccess`) fails the same way on those three reads: a server error, and "no access" only when the reads worked and found nothing (ruling 301); its two screens never say "not allowed" for a server error (`sign-in-failure.ts`): the password form says the shared sentence, the Google callback says the sign-in could not be completed. The maintenance lockdown refuses with its own code, `admin_lockdown`, on a 503 that keeps its words (`adminLockdownRefusal`, thrown by the sign-in door and by `LockdownInterceptor`; ruling 308): both screens say the lockdown for that code only, and a 503 with another code or with none is a server fault. The interceptor works from a list of address prefixes, matched against the route the router matched (`matched-route.ts`), never the raw address: the router decodes `%6F` and reads an absolute-form target as its path, and a check of the raw text let both past the lockdown. It locks `/admin/`, `/orgs/` and `/global-persons` whole, and only a save under `/events/`, `/tournaments/`, `/organizations`, `/clubs` and `/leagues`: a read there passes for everybody, so a signed-in Fighter on the public site and an account on the pad read what a visitor reads (rulings 327, 327a). It is not a lock of every save: routes with no prefix of their own (the roster, Pools, the schedule, Workshops, and the pad's scoring, which must stay open) are outside the list, and it stays so (ruling 333): the full stop is the second switch, read-only mode. `ReadOnlyInterceptor` refuses a save of anybody but a super admin (a pad's and a guest's too) with a 503 that keeps its words and carries the code `read_only_mode` (ruling 334). Six address prefixes pass: `/auth/` (an account's sign-in and its password reset; the doors there that make an account or a club refuse on their own, with the same refusal, ruling 341: the organizer sign-up form, its mailed link, which is a GET the interceptor never meets and is not spent, the Google sign-up and a Fighter's sign-up, through `assertNotReadOnly`; a sign-in link is mailed only to an address that already holds an account, because the auth server makes an account for a new address when it is asked for one: the door asks `linkWouldMakeAccount` of `modules/auth/read-only-link.ts` first and answers a new address as it answers any address, ruling 347; the auth server still makes an account at Google before the API is asked, so a refused Google sign-up leaves an account with no club; its own sign-up address `/auth/v1/signup`, which asks nothing of the API, is refused at the edge for everyone), the pad's `/staff-auth/` (a PIN's sign-in and sign-out, ruling 336), the pad's beat `/staff/heartbeat` (ruling 339: the Live board reads a pad's waiting hits from it, and a refused beat left the board on its last numbers, a green dot over a pad that held hits; each beat writes the pad's own `event_staff_accounts` line and its device report), a referee's call `/staff/attention` (ruling 952), `/public/` and `/health`. One exact path passes too: the MCP door `/api/v1/mcp`, because every MCP call is a `POST`, a question included; its tools only read, and a tool that writes refuses on its own (ruling 985, §28). A PIN sign-in still writes its `last_login_at`. `failureMessage` says that code in the reader's language. The refusal of a switch (`read_only_mode`, `admin_lockdown`, `signups_disabled`) is an answer, not a fault: the exception filter does not report it to Sentry (ruling 340, `SWITCH_REFUSALS`), and still reports every other 5xx, an ops-runner failure included. The pad keeps its hits in order, counts no failed attempt, and its bar says maintenance with a Retry, not "offline" (ruling 335, `classifySyncFailure`). A 401 the API wrote at the password form reads "Wrong email or password" (ruling 309, `passwordLoginMessage`), and the password door answers that 401 only when the auth server refused the password: an auth server that is silent, throttled or failing is a server error. The guards keep their fail-closed reader. An offline pad opens the piste it last had, or its sign-in screen when it remembers none (§10.4).
+**Claimed account** — created when the participant clicks a magic link sent to the email the organizer registered. Joins `persons.claimed_by_user_id` to a Supabase `auth.users` row. Persists across events and devices. An account holds one roster row at an Event: the database refuses a second (`persons_event_id_claimed_by_user_id_key`, 0220, ruling 296), because "which roster row is the caller here" reads one row. A claim that meets that refusal is an answer, not a silent success (ruling 300): `completeClaim` hands back `already_at_event`, `POST /me/claim-persons` counts it in `alreadyAtEvent` beside `claimed`, the emailed link redirects with `claimRefused=already_at_event`, the Google claim signs her in and answers the same claim page with the reason, for this refusal and for the check's four (ruling 307, `claimFromLink`), and any other failed claim write is a server error. Every claim door decides by the row's holder alone (ruling 580): the emailed link, the Google claim, "This is me" and joining an Event by oneself through one check (`claimRefusal`), the profile back-fill (`syncClaimedPersonRows`) by its own `claimed_by_user_id IS NULL` write; a row says `claimed` exactly when an account holds it, and the database refuses a status that disagrees (`persons_claim_status_holder_check`, 0262). The claim's write lands only on the row its check passed: held by nobody else (ruling 581) and still carrying the address the check read (ruling 582). A write that misses reads the row again and answers the change that won, `not_found`, `email_mismatch` or `held_by_another`, or `check_failed` when that read finds nothing wrong (ruling 583, `lostClaimReason`); a second read that fails answers as a failed first check does: `check_failed` with the database's words in the log at the link and the Google claim (ruling 60), a server error at "This is me", never "0 claimed". The profile back-fill's write requires the address it read too, one write per address as stored (ruling 582). Joining an Event by oneself looks at the list once more when its claim misses, and answers 409 `ROSTER_CHANGED` when the second claim misses too (ruling 582). A roster row that `POST /me/claim-persons` cannot read is a server error too, never "0 claimed". A row at an Event where the account already holds one is not offered in `claimable`. Both pages that claim by a tap say the link's sentence (`claimTapRefusalKey`) outside the row it is about, because the refused row leaves the list: the personal space above its card, the profile page in `NoLinkedProfile`. An account is on many rosters, so `/me` hands it no roster row: its name there is its profile's (`user.profile_name`, ruling 298). `/me` answers a server error, never "no role, no club", when the read of the account's platform role, clubs or League grant fails (ruling 295): the admin shells keep the page (`IdentityUnverifiedBanner`), and the landing pages (`/dashboard`, the pad's first page and its pistes page) say they could not check, with a Retry (ruling 295a). The admin sign-in door (password and Google, `hasAdminAccess`) fails the same way on those three reads: a server error, and "no access" only when the reads worked and found nothing (ruling 301); its two screens never say "not allowed" for a server error (`sign-in-failure.ts`): the password form says the shared sentence, the Google callback says the sign-in could not be completed. The maintenance lockdown refuses with its own code, `admin_lockdown`, on a 503 that keeps its words (`adminLockdownRefusal`, thrown by the sign-in door and by `LockdownInterceptor`; ruling 308): both screens say the lockdown for that code only, and a 503 with another code or with none is a server fault. The interceptor works from a list of address prefixes, matched against the route the router matched (`matched-route.ts`), never the raw address: the router decodes `%6F` and reads an absolute-form target as its path, and a check of the raw text let both past the lockdown. It locks `/admin/`, `/orgs/` and `/global-persons` whole, and only a save under `/events/`, `/tournaments/`, `/organizations`, `/clubs` and `/leagues`: a read there passes for everybody, so a signed-in Fighter on the public site and an account on the pad read what a visitor reads (rulings 327, 327a). It is not a lock of every save: routes with no prefix of their own (the roster, Pools, the schedule, Workshops, and the pad's scoring, which must stay open) are outside the list, and it stays so (ruling 333): the full stop is the second switch, read-only mode. `ReadOnlyInterceptor` refuses a save of anybody but a super admin (a pad's and a guest's too) with a 503 that keeps its words and carries the code `read_only_mode` (ruling 334). Six address prefixes pass: `/auth/` (an account's sign-in and its password reset; the doors there that make an account or a club refuse on their own, with the same refusal, ruling 341: the organizer sign-up form, its mailed link, which is a GET the interceptor never meets and is not spent, the Google sign-up and a Fighter's sign-up, through `assertNotReadOnly`; a sign-in link is mailed only to an address that already holds an account, because the auth server makes an account for a new address when it is asked for one: the door asks `linkWouldMakeAccount` of `modules/auth/read-only-link.ts` first and answers a new address as it answers any address, ruling 347; the auth server still makes an account at Google before the API is asked, so a refused Google sign-up leaves an account with no club; its own sign-up address `/auth/v1/signup`, which asks nothing of the API, is refused at the edge for everyone), the pad's `/staff-auth/` (a PIN's sign-in and sign-out, ruling 336), the pad's beat `/staff/heartbeat` (ruling 339: the Live board reads a pad's waiting hits from it, and a refused beat left the board on its last numbers, a green dot over a pad that held hits; each beat writes the pad's own `event_staff_accounts` line and its device report), a referee's call `/staff/attention` (ruling 952), `/public/` and `/health`. One exact path passes too: the MCP door `/api/v1/mcp`, because every MCP call is a `POST`, a question included; its tools only read, and a tool that writes refuses on its own (ruling 985, §28). A PIN sign-in still writes its `last_login_at`. `failureMessage` says that code in the reader's language. The refusal of a switch (`read_only_mode`, `admin_lockdown`, `signups_disabled`, `hema_ratings_off`, `ai_switched_off`) is an answer, not a fault: the exception filter does not report it to Sentry (ruling 340, `SWITCH_REFUSALS`), and still reports every other 5xx, an ops-runner failure included. The pad keeps its hits in order, counts no failed attempt, and its bar says maintenance with a Retry, not "offline" (ruling 335, `classifySyncFailure`). A 401 the API wrote at the password form reads "Wrong email or password" (ruling 309, `passwordLoginMessage`), and the password door answers that 401 only when the auth server refused the password: an auth server that is silent, throttled or failing is a server error. The guards keep their fail-closed reader. An offline pad opens the piste it last had, or its sign-in screen when it remembers none (§10.4).
 
 The progression is opt-in at every step, and most participants stop at Guest:
 
@@ -7267,6 +7319,7 @@ all of them.
 | Club sign-up, password-reset request                                                                                                                                                           | 5 req/hour/IP                                        |
 | FightBook **per account** — spar requests, open calls, QR scans: a bucket each                                                                                                                 | 20 req/hour                                          |
 | FightBook QR codes minted **per account**                                                                                                                                                      | 60 req/hour                                          |
+| Medal proposals from HEMA Ratings **per account** (§11.2)                                                                                                                                      | 5 req/hour                                           |
 | Admin reads — `/admin/users`, fighter merge audit-log, the staff live board                                                                                                                    | 600 req/min/IP                                       |
 | Public live reads — a Match and its exchanges, penalties, protests and line-ups, who scored on a team bout, a team's page, the Event live state, a piste's current bout, the public photo list | 600 req/min/IP                                       |
 | Catalog reads — `/clubs`, `/global-persons`                                                                                                                                                    | 300 req/min/IP                                       |
@@ -7292,13 +7345,14 @@ a request the other lets through. `web` only redirects and keeps the default.
 Two limits worth knowing about: the throttler store is in-memory, so counters are
 per API container and reset on every redeploy; and there is no edge-level
 (Traefik) rate limiting, so the Nest guard is the only limiter in front of the API.
-Five limits key on the signed-in account, not the address: the current-password row above
+Seven throttlers key on the signed-in account, not the address: the current-password row above
 (ruling 359, `throttle-by-account.ts`: keyed on the account of the request's login, its signature
-checked, so a whole venue on one address does not share it) and the four FightBook rows, keyed
-the same way, each in its own bucket. The two 60-an-hour and 600-a-minute rows are sized for a
-hall: every phone on the venue's wifi shares one address (`throttle-profiles.ts`). The staff PIN
-row is an interceptor, not a throttler (`throttle-by-staff-account.ts`), because it counts only
-wrong PINs. There are no per-org limiters, and scoring writes get the default.
+checked, so a whole venue on one address does not share it), the four of FightBook, the one of the
+medal proposals and the MCP door's `mcp` (§28.5), keyed the same way, each in its own bucket. The
+two 60-an-hour and 600-a-minute rows are sized for a hall: every phone on the venue's wifi shares
+one address (`throttle-profiles.ts`). The staff PIN row is an interceptor, not a throttler
+(`throttle-by-staff-account.ts`), because it counts only wrong PINs. There are no per-org limiters,
+and scoring writes get the default.
 
 ---
 

@@ -76,7 +76,7 @@ import { isThrottleWhitelisted } from './throttle-whitelist';
  * before its handler, and only a WRONG PIN may count there (operator, O3).
  * `@ThrottleByStaffAccount` is an interceptor (throttle-by-staff-account.ts).
  *
- * IPs in THROTTLE_IP_WHITELIST skip all three. The `global` limit keys off
+ * IPs in THROTTLE_IP_WHITELIST skip every throttler above. The `global` limit keys off
  * `req.ip`, which is only meaningful because the Fastify adapter trusts the
  * one local proxy (trust-proxy.ts); without it every client behind Traefik
  * shares one bucket.

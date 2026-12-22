@@ -73,6 +73,7 @@ It is designed around three convictions:
 - **FightBook**: find a sparring partner. Switch it on, then ask a fighter for a spar from their profile, from the Event people page, or from "Find a partner". Answer requests in an Inbox, keep agreed spars in "My spars", mark "We sparred", send a thank-you with stars, keep a private note, star your favourites, block a fighter, and report a safety problem. At a running Event: say "Free to spar now", post an open call, or log a spar by scanning the other fighter's QR code. A daily limit caps the spars you accept, and a reminder comes 10 minutes before each one.
 - **Photos**: send photos to one of your own Events from your personal space, see their status, and delete them.
 - A public fighter profile, listed in the fighter directory or hidden from it, as you choose.
+- **Medals from HEMA Ratings**: type your HEMA Ratings number on your profile, then ask MyClash to look for your medals on your HEMA Ratings page. You tick the ones to add; nothing is added without you.
 - Download all your data, or delete your account.
 - **My Schedule**: unified view of fights, refereeing, workshops with conflict markers.
 - Push notifications for upcoming matches, workshops, schedule changes.
@@ -211,7 +212,7 @@ Three tiers: super admin, platform admin and platform viewer (read only).
 ## Data sources
 
 - **Internal**: per-event data (organizer-created); per-exchange match data (scorekeeper-created); user profiles.
-- **External (read-only)**: HEMA Ratings dataset, pulled daily, for fighter rating display and pool skill balancing.
+- **External (read-only)**: HEMA Ratings dataset, pulled daily, for fighter rating display and pool skill balancing. A Fighter's own page is also read when they ask for their medals.
 - **External (write, organizer-mediated)**: HEMA Ratings export — organizers download a formatted file and submit it to HEMA Ratings curators manually.
 
 ---

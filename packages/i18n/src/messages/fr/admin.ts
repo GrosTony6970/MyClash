@@ -1181,7 +1181,7 @@ export const admin = {
     disableHemaSync: {
       title: 'Désactiver le sync HEMA',
       description:
-        'Mettre en pause le cron HEMA Ratings quotidien (03:30 UTC) ET le sync ponctuel par combattant depuis le finder. La lecture locale du snapshot et la recherche continuent. À activer si hemaratings.com limite les requêtes ou renvoie des données corrompues.',
+        "Mettre en pause le cron HEMA Ratings quotidien (03:30 UTC), le sync ponctuel par combattant depuis le finder et la recherche de médailles d'un combattant sur sa propre page HEMA Ratings. La lecture locale du snapshot et la recherche continuent. À activer si hemaratings.com limite les requêtes ou renvoie des données corrompues.",
     },
     disableEmail: {
       title: 'Désactiver les emails',
