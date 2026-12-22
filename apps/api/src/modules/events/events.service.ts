@@ -2748,8 +2748,8 @@ export class EventsService {
 
     let query = this.supabase.service.from('clubs').select('*').is('archived_at', null);
     if (scope === 'event') query = query.in('id', clubIds) as typeof query;
-    if (q?.trim()) {
-      const value = q.trim();
+    const value = sanitizePostgrestFilterValue(q ?? '');
+    if (value) {
       query = query.or(`name.ilike.%${value}%,abbreviation.ilike.%${value}%`) as typeof query;
     }
     const { data, error } = await query.order('name', { ascending: true });
