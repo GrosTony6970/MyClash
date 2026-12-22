@@ -26,6 +26,7 @@ import { logReason } from '../common/log-reason';
 import { AdminFeatureFlagsService } from '../modules/admin/admin-feature-flags.service';
 import { SupabaseService } from '../modules/supabase/supabase.service';
 import { linkedHemaRatingsIds } from './hema-ratings-linked-ids';
+import { deleteOldCopies } from './hema-ratings-old-copies';
 import {
   fetchHemaRatingsProfile,
   HEMA_RATINGS_QUEUE_NAME,
@@ -86,9 +87,14 @@ export class HemaRatingsSyncWorker extends SentryReportingWorkerHost implements 
 
     try {
       const fighters = await this.fetchFighters();
+      // The readers take the newest copy: an empty one would leave every Fighter unrated.
+      if (fighters.length === 0) {
+        throw new Error('hemaratings.com listed no fighter: no copy stored');
+      }
       this.logger.log(`Fetched ${fighters.length} fighters from hemaratings.com`);
 
-      const linkedProfiles = await this.fetchLinkedProfiles();
+      const linkedIds = await linkedHemaRatingsIds(this.supabase);
+      const linkedProfiles = await this.fetchLinkedProfiles(linkedIds);
       this.logger.log(`Enriched ${linkedProfiles.size} linked HEMA Ratings profiles`);
 
       const enriched = fighters.map((fighter) => {
@@ -126,6 +132,10 @@ export class HemaRatingsSyncWorker extends SentryReportingWorkerHost implements 
       // must not fail the sync itself.
       await this.captureRatingHistory(linkedProfiles);
       await this.backfillHistoryIfEmpty();
+      // Not after a night that read no rating page: the last copy with ratings must stay.
+      if (linkedIds.length === 0 || linkedProfiles.size > 0) {
+        await deleteOldCopies(this.supabase, this.logger);
+      }
     } catch (error) {
       // Log + rethrow so BullMQ surfaces the failure to the retry pipeline
       // (attempts + exponential back-off configured on the queue). Without
@@ -252,9 +262,7 @@ export class HemaRatingsSyncWorker extends SentryReportingWorkerHost implements 
     return fighters;
   }
 
-  private async fetchLinkedProfiles(): Promise<Map<string, HemaRatingsProfile>> {
-    const ids = await linkedHemaRatingsIds(this.supabase);
-
+  private async fetchLinkedProfiles(ids: string[]): Promise<Map<string, HemaRatingsProfile>> {
     const profiles = new Map<string, HemaRatingsProfile>();
     const failures = new Map<string, number>();
     for (const id of ids) {

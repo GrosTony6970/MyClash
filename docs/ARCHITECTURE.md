@@ -4609,7 +4609,10 @@ asks for it:
 ### 11.2 Mechanism
 
 - Daily BullMQ cron job pulls the public dataset.
-- Stored in `hema_ratings_snapshots` with timestamp.
+- Stored in `hema_ratings_snapshots` with timestamp. The readers take the newest copy, so a night
+  whose list is empty stores nothing and fails (the job runs again). After a good night the copies
+  older than 7 days are deleted (ruling 1519, `hema-ratings-old-copies.ts`; the privacy policy says
+  the number). A night that read no rating page deletes nothing.
 - **Which rating is a weapon's.** `weapon_catalog.hema_ratings_names` (`0342`) holds the names HEMA
   Ratings writes a weapon by: "Sword and Buckler" for Sword & Buckler. A rating row is the weapon's
   when its heading is the weapon's own name or one of these names. Case, accents, spaces and
