@@ -22,6 +22,7 @@ import { GenderField } from './GenderField';
 import { HemaRatingsNumberField } from './HemaRatingsNumberField';
 import { hemaNumberProblem, hemaNumberToSend, refusedForTakenNumber } from './hema-ratings-number';
 import { InsightCard } from './InsightCard';
+import { MedalImport } from './MedalImport';
 import { NoLinkedProfile } from './NoLinkedProfile';
 import { answersNoProfile, ProfileLoadFailed } from './ProfileLoadFailed';
 import {
@@ -932,6 +933,16 @@ export function FighterProfileClient({
           <p className="mb-2 text-xs text-muted">
             {t('publicApp.fighterProfile.medalsImportHint')}
           </p>
+          <MedalImport
+            apiUrl={apiUrl}
+            savedNumber={serverUnknown ? null : (dashboard?.profile.hema_ratings_id ?? null)}
+            typedNumber={form.hemaRatingsId}
+            rows={form.medals}
+            weapons={weapons}
+            onAdd={(added) =>
+              setForm((current) => ({ ...current, medals: [...current.medals, ...added] }))
+            }
+          />
           <div className="space-y-2">
             {form.medals.map((medal, index) => {
               const rowProblems = problems?.medals[index] ?? [];
