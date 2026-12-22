@@ -4,7 +4,7 @@ import { localeToBcp47 } from '@myclash/time';
 import { EventCrumb, OrgCrumb } from '@/components/Crumbs';
 import { Fragment, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import type { CompensationReport, CsvFormat } from '@myclash/types';
+import { slugFromName, type CompensationReport, type CsvFormat } from '@myclash/types';
 import { CompensationTopNav } from '../../../../../../src/components/CompensationTopNav';
 import { useI18n } from '@myclash/next-i18n/client';
 import {
@@ -45,17 +45,7 @@ interface EventSettings {
   minCompensationAmount: number | null;
 }
 
-function slugify(name: string): string {
-  return (
-    name
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60) || 'plan'
-  );
-}
+const slugify = (name: string) => slugFromName(name, 60) || 'plan';
 
 export default function CompensationPage() {
   const { locale, t } = useI18n();

@@ -10,6 +10,8 @@
  * (Written without an example call on purpose — the sweep reads comments too,
  * and a sample key in this sentence is a key it will demand you define.)
  */
+import { slugCharacters, slugFromName } from '@myclash/types';
+
 export type AuthFormCode =
   | 'legal_required'
   | 'email_invalid'
@@ -34,21 +36,12 @@ export const ORG_NAME_MIN_LENGTH = 2;
 export const ORG_NAME_MAX_LENGTH = 100;
 
 export function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '') // strip accents
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, SLUG_MAX_LENGTH);
+  return slugFromName(name, SLUG_MAX_LENGTH);
 }
 
 /** Everything a slug input may contain, filtered as it is typed. */
 export function normalizeSlugInput(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '')
-    .slice(0, SLUG_MAX_LENGTH);
+  return slugCharacters(raw).slice(0, SLUG_MAX_LENGTH);
 }
 
 export interface AccountStepInput {

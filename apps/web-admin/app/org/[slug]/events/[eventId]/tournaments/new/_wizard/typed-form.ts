@@ -3,18 +3,12 @@
  * and, until the organiser picks one, the weapon.
  */
 
+import { slugCharacters } from '@myclash/types';
 import type { TournamentFieldsValue } from '../../_shared/TournamentFields';
 import { matchWeapon } from './weapon-match';
 
 /** Letters, digits and single hyphens, as the API takes a link name. A hyphen may end it. */
-const slugTyped = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+/, '')
-    .slice(0, 50);
+const slugTyped = (text: string) => slugCharacters(text).replace(/^-+/, '').slice(0, 50);
 
 /** A link name ready to send: no hyphen at either end. */
 export const slugify = (text: string) => slugTyped(text).replace(/-+$/, '');

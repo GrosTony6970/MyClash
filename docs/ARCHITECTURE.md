@@ -1704,9 +1704,16 @@ broke both. One owner says whether an address is free (`apps/api/src/modules/eve
 the Event's create and edit and the archive restore ask it. A taken address is a 409
 `event_slug_taken` with `details.suggestion`, the first free of the address with the club's own
 address, then with 2 to 9; the unique index refuses the race the check cannot see, and that 23505
-answers the same 409. The new-Event form words it in the reader's language. One owner makes an
-address from a name, for the form and for Claude (`eventSlugFromName`, `packages/types/src/event-slug.ts`,
-at most 100 characters).
+answers the same 409. The new-Event form words it in the reader's language. An Event's address
+from a name is `eventSlugFromName` (`packages/types/src/event-slug.ts`, at most 100 characters),
+for the form and for Claude.
+
+**One owner makes a slug from a name** (`packages/types/src/slug.ts`): `slugFromName` drops accents
+("Épée" is `epee`), spells out œ æ ø ł ß, and makes each run of other characters one hyphen;
+`slugCharacters` does the same to a slug box as it is typed and keeps a hyphen at the end.
+`SLUG_PATTERN` is the one pattern the API's schemas hold a slug to. Every form that suggests a slug
+(Event, Workshop, Tournament, League, club, scoring system, file names) and the API's League slug
+call them, each with its own cap.
 
 **Swiss is a first-class format**, alongside pools, single-elim and double-elim — not a variant of
 one. It has its own tables (`swiss_rounds`, `swiss_entrants`), its own module
@@ -4757,6 +4764,9 @@ A Match's time for conflict detection is its planned window, `[scheduled_at, sch
   private profile bio never; nothing from a deleted, merged-away or erased profile (577). Whoever
   may open the page reads them, a draft Event's insiders included (575); an instructor who hides
   their Workshops is dropped whole. Anonymising a person renames them on these lines too (578).
+- A Workshop's slug (`/e/[eventSlug]/w/[workshopSlug]`) is set when the Workshop is created and
+  never changes, so a link already shared keeps working: the update schema has no `slug`, and the
+  edit form shows it read-only. The create schema holds it to `SLUG_PATTERN`.
 - Anonymous browsing allowed; a booking needs an account or a guest session.
 
 ### 11bis.6 Organizer admin

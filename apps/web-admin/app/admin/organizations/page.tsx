@@ -19,6 +19,7 @@ import {
   type SortableHeaderProps,
 } from '@myclash/ui';
 import { localeToBcp47 } from '@myclash/time';
+import { slugFromName } from '@myclash/types';
 import { useAddressFilters } from '@/hooks/useAddressFilters';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -66,16 +67,7 @@ function readStatusFilter(raw: string): StatusFilter {
   return STATUS_FILTERS.find((status) => status === raw) ?? 'all';
 }
 
-function slugify(value: string) {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 50);
-}
+const slugify = (value: string) => slugFromName(value, 50);
 
 export default function AdminOrganizationsPage() {
   const { t, locale } = useI18n();

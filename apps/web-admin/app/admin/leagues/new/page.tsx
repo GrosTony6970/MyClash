@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import type { LeagueRankingDimensions as RankingDimensions } from '@myclash/types';
-import { FFAMHE_POINTS, fuzzyMatch, toSlug } from '../league-utils';
+import { slugFromName, type LeagueRankingDimensions as RankingDimensions } from '@myclash/types';
+import { FFAMHE_POINTS, fuzzyMatch } from '../league-utils';
 import { useI18n } from '@myclash/next-i18n/client';
 import { statusLabel, useToast } from '@myclash/ui';
 import { apiRequest, failureMessage } from '@myclash/api-client';
@@ -128,7 +128,7 @@ export default function NewLeaguePage() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- derives slug from name until the user manually overrides it
-    if (!slugDetached) setSlug(toSlug(name));
+    if (!slugDetached) setSlug(slugFromName(name));
   }, [name, slugDetached]);
 
   // Load lookup data. Both pickers stay empty on a refusal, as before: this

@@ -1,22 +1,18 @@
 /**
- * Pure helpers for the workshop create form's "slug auto-tracks name"
+ * Pure helper for the workshop create form's "slug auto-tracks name"
  * binding. Pulled out of the component so the lock-after-one-letter
- * regression has a precise vitest pin.
+ * regression has a precise vitest pin. How a name becomes a slug is
+ * `slugFromName`'s (`@myclash/types`), shared with every other form.
  */
 
-export function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
+import { slugFromName } from '@myclash/types';
 
 /**
  * Decides the slug a name-keystroke should produce on the workshop
  * create form.
  *
  * Auto-tracks the name as long as the current slug still matches
- * what `slugify(prevName)` would have produced. The moment the
+ * what `slugFromName(prevName)` would have produced. The moment the
  * operator types something in the slug field that diverges from
  * that auto-form, this function returns the operator's slug
  * verbatim so subsequent name keystrokes don't overwrite it.
@@ -28,8 +24,8 @@ export function slugify(name: string): string {
  * permanently ignored.
  */
 export function nextSlugFromName(prevSlug: string, prevName: string, newName: string): string {
-  if (!prevSlug || prevSlug === slugify(prevName)) {
-    return slugify(newName);
+  if (!prevSlug || prevSlug === slugFromName(prevName)) {
+    return slugFromName(newName);
   }
   return prevSlug;
 }

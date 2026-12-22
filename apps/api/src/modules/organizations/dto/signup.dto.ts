@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { SLUG_PATTERN } from '@myclash/types';
 import { acceptedLegalShape } from '../../../common/legal/accepted-legal.schema';
 
 /** Reserved slugs that cannot be used as organization slugs. */
@@ -37,7 +38,7 @@ export const signupClubShape = {
     .string()
     .min(3)
     .max(50)
-    .regex(/^[a-z0-9-]+$/, 'Slug must contain only lowercase letters, digits, and hyphens'),
+    .regex(SLUG_PATTERN, 'Slug must contain only lowercase letters, digits, and hyphens'),
 };
 export const signupClubSchema = z.object(signupClubShape);
 
@@ -84,7 +85,7 @@ const checkSlugSchema = z
       .string()
       .min(3)
       .max(50)
-      .regex(/^[a-z0-9-]+$/, 'Slug must contain only lowercase letters, digits, and hyphens'),
+      .regex(SLUG_PATTERN, 'Slug must contain only lowercase letters, digits, and hyphens'),
   })
   .strict();
 export class CheckSlugDto extends createZodDto(checkSlugSchema) {}

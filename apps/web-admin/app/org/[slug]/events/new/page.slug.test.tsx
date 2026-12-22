@@ -36,6 +36,12 @@ describe('the address made from the name', () => {
     act(() => type(byId<HTMLInputElement>('wizard-event-name'), `${'a'.repeat(99)} b`));
     expect(byId<HTMLInputElement>('wizard-event-slug').value).toBe('a'.repeat(99));
   });
+
+  it('keeps an accented letter typed in the address box as its plain letter', async () => {
+    page = await openEventPage(<NewEventPage />, { '/api/v1/organizations/org-1/venues': [] });
+    act(() => type(byId<HTMLInputElement>('wizard-event-slug'), 'Épée Lyon'));
+    expect(byId<HTMLInputElement>('wizard-event-slug').value).toBe('epee-lyon');
+  });
 });
 
 const byTestId = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;

@@ -3629,6 +3629,7 @@ export const organizer = {
     newWorkshopTitle: 'New workshop',
     titleLabel: 'Title *',
     slugLabel: 'Slug *',
+    slugFixed: 'The slug stays as it was created, so links already shared keep working.',
     weaponLabel: 'Weapon',
     categoryLabel: 'Category',
     categoryPlaceholder: 'Technique, Sparring…',

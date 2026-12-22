@@ -1,23 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FFAMHE_POINTS, fuzzyMatch, toSlug } from './league-utils';
-
-describe('toSlug', () => {
-  it('lowercases and replaces spaces with hyphens', () => {
-    expect(toSlug('France League 2026')).toBe('france-league-2026');
-  });
-  it('strips French diacritics', () => {
-    expect(toSlug('Ligue HÉMA')).toBe('ligue-hema');
-  });
-  it('collapses consecutive non-alphanumeric chars into one hyphen', () => {
-    expect(toSlug('Hello  World!')).toBe('hello-world');
-  });
-  it('trims leading and trailing hyphens', () => {
-    expect(toSlug('  Hello ')).toBe('hello');
-  });
-  it('handles empty string', () => {
-    expect(toSlug('')).toBe('');
-  });
-});
+import { FFAMHE_POINTS, fuzzyMatch } from './league-utils';
 
 describe('fuzzyMatch', () => {
   it('matches when all query chars appear in order', () => {

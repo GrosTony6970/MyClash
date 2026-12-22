@@ -7,7 +7,13 @@ import {
 } from '@myclash/rulesets';
 import { EVERY_BOUNDS } from '@myclash/rulesets/team-swap-bounds';
 import { canonicalZone } from '@myclash/time';
-import { EVENT_KINDS, EVENT_SLUG_MAX, isCalendarDay, PHOTO_MODES } from '@myclash/types';
+import {
+  EVENT_KINDS,
+  EVENT_SLUG_MAX,
+  isCalendarDay,
+  PHOTO_MODES,
+  SLUG_PATTERN,
+} from '@myclash/types';
 import { SEAT_WEAPONS_MAX } from '@myclash/types/seat-weapons';
 import { ARMOURY_COUNT_MAX, ARMOURY_NAME_MAX, ARMOURY_TYPES_MAX } from '@myclash/types/armoury';
 import { teamRulesSchema } from '../../teams/composition/team-rules.schema';
@@ -49,7 +55,7 @@ export const createEventSchema = z
       .string()
       .min(2)
       .max(EVENT_SLUG_MAX)
-      .regex(/^[a-z0-9-]+$/, 'Slug must be lowercase letters, digits, and hyphens'),
+      .regex(SLUG_PATTERN, 'Slug must be lowercase letters, digits, and hyphens'),
     startDate: calendarDay,
     endDate: calendarDay,
     city: z.string().max(500).nullable().optional(),
@@ -77,7 +83,7 @@ export const updateEventSchema = z
       .string()
       .min(2)
       .max(EVENT_SLUG_MAX)
-      .regex(/^[a-z0-9-]+$/, 'Slug must be lowercase letters, digits, and hyphens')
+      .regex(SLUG_PATTERN, 'Slug must be lowercase letters, digits, and hyphens')
       .optional(),
     city: z.string().max(500).nullable().optional(),
     country: countryCodeSchema.nullable().optional(),
@@ -395,7 +401,7 @@ export const createTournamentSchema = z
       .string()
       .min(2)
       .max(100)
-      .regex(/^[a-z0-9-]+$/, 'Slug must be lowercase letters, digits, and hyphens'),
+      .regex(SLUG_PATTERN, 'Slug must be lowercase letters, digits, and hyphens'),
     // Nullish (not just optional) so the FE can send null to mean "no weapon",
     // matching the settings/resume clear path and the sibling clearable fields.
     weapon: z.string().nullish(),

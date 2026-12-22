@@ -3,7 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Button, CountryCombobox, formatCountryName, useLeaveGuard } from '@myclash/ui';
-import { EVENT_KINDS, eventSlugFromName } from '@myclash/types';
+import { EVENT_KINDS, eventSlugFromName, SLUG_PATTERN, slugCharacters } from '@myclash/types';
 import { IsoDatePicker } from '../../../../../src/components/IsoDatePicker';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useOrganizerSelectedEvent } from '../../../../../src/components/organizer-event-context';
@@ -146,7 +146,7 @@ function reducer(state: WizardState, action: Action): WizardState {
 
 function validateStep1(s: WizardState, t: (key: string) => string): string | null {
   if (!s.name.trim()) return t('organizer.newEvent.validation.nameRequired');
-  if (!s.slug.trim() || !/^[a-z0-9-]+$/u.test(s.slug)) {
+  if (!s.slug.trim() || !SLUG_PATTERN.test(s.slug)) {
     return t('organizer.newEvent.validation.invalidSlug');
   }
   if (!s.startDate) return t('organizer.newEvent.validation.startRequired');
@@ -253,7 +253,7 @@ function Step1({
               dispatch({
                 type: 'SET_FIELD',
                 field: 'slug',
-                value: event.target.value.toLowerCase().replace(/[^a-z0-9-]/gu, ''),
+                value: slugCharacters(event.target.value),
               })
             }
             placeholder={t('organizer.newEvent.slugPlaceholder')}

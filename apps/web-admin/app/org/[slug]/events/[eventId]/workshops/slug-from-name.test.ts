@@ -1,17 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { nextSlugFromName, slugify } from './slug-from-name';
-
-describe('slugify', () => {
-  it('lowercases + replaces non-alphanumerics with dashes + trims dashes', () => {
-    expect(slugify('Halberd Counter Cut!')).toBe('halberd-counter-cut');
-  });
-
-  it('returns empty string for an empty input', () => {
-    expect(slugify('')).toBe('');
-  });
-});
+import { nextSlugFromName } from './slug-from-name';
 
 describe('nextSlugFromName', () => {
+  it('keeps an accented letter of the name as its plain letter (finding E5)', () => {
+    expect(nextSlugFromName('', '', 'Épée longue')).toBe('epee-longue');
+    expect(nextSlugFromName('epee', 'Épée', 'Épée longue')).toBe('epee-longue');
+  });
+
   it('seeds the slug from the new name when no prior slug exists', () => {
     // First keystroke. The empty-prev-slug branch generates from the
     // new typed value so the slug pops into existence on key 1.

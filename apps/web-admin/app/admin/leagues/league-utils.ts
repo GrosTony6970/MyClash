@@ -17,15 +17,6 @@ export const FFAMHE_POINTS: Record<number, number> = {
   16: 1,
 };
 
-export function toSlug(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
 export function fuzzyMatch(query: string, target: string): boolean {
   const q = query
     .normalize('NFD')

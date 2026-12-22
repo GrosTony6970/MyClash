@@ -37,6 +37,7 @@ import {
 } from '@nestjs/swagger';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { SLUG_PATTERN } from '@myclash/types';
 import type { FastifyRequest } from 'fastify';
 import { ParticipantIdentityService } from '../auth/participant-identity.service';
 import { BroadcastNotificationsService } from '../notifications/broadcast-notifications.service';
@@ -72,7 +73,8 @@ async function getUserId(req: FastifyRequest, supabase: SupabaseService): Promis
 
 const createWorkshopSchema = z
   .object({
-    slug: z.string(),
+    // The Workshop's link name, fixed once created (finding E5: any text was taken).
+    slug: z.string().regex(SLUG_PATTERN, 'Slug must be lowercase letters, digits, and hyphens'),
     title: z.string(),
     // A line on the catalogue card, and what a learner should know or bring (ruling 557).
     shortDescription: z.string().max(SHORT_DESCRIPTION_MAX).nullish(),

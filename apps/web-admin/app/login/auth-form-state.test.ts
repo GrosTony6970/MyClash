@@ -103,6 +103,10 @@ describe('slug derivation', () => {
   });
 
   it('keeps typed input to the alphabet the URL allows', () => {
-    expect(normalizeSlugInput('Lyon AMHE_2026!')).toBe('lyonamhe2026');
+    expect(normalizeSlugInput('Lyon AMHE_2026!')).toBe('lyon-amhe-2026-');
+  });
+
+  it('keeps a typed accented letter as its plain letter', () => {
+    expect(normalizeSlugInput('Épée')).toBe('epee');
   });
 });

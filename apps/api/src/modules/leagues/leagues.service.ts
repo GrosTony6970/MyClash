@@ -14,7 +14,7 @@ import {
 import type { UploadLimit } from '../../common/read-upload';
 import { storageFailed } from '../../common/storage-answer';
 import { ensurePublicBucket } from '../../common/storage-bucket';
-import { asEventKind, countsTowardStats, escapeHtml } from '@myclash/types';
+import { asEventKind, countsTowardStats, escapeHtml, slugFromName } from '@myclash/types';
 import { storedKind } from '../events/tournament-kind';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -2182,12 +2182,11 @@ export class LeaguesService {
   }
 
   /**
-   * A slug not yet taken by another league: the toSlug of the name, then the
-   * name + season year, then a numbered suffix on that — mirroring the admin
-   * toSlug helper with a season/-2 de-dup suffix on conflict.
+   * A slug not yet taken by another league: the slug of the name (`slugFromName`, the same
+   * helper the new-League form uses), then the name + season year, then a numbered suffix on that.
    */
   private async generateUniqueLeagueSlug(name: string, seasonYear: number): Promise<string> {
-    const base = slugifyLeagueName(name) || 'league';
+    const base = slugFromName(name) || 'league';
     const { data, error } = await this.supabase.service
       .from('leagues')
       .select('slug')
@@ -2583,20 +2582,6 @@ export class LeaguesService {
     if (error) throw databaseFailed(`the read of ${table}`, error);
     return (data ?? []) as Row[];
   }
-}
-
-/**
- * Slugify a league name — the API-side twin of the admin `toSlug`
- * (apps/web-admin/app/admin/leagues/league-utils.ts): NFD-strip accents,
- * lowercase, non-alphanumerics to hyphens, trim leading/trailing hyphens.
- */
-function slugifyLeagueName(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }
 
 /**

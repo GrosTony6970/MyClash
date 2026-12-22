@@ -2191,7 +2191,7 @@ describe('LeaguesService.clone', () => {
     ]);
   });
 
-  it('uses the bare toSlug when the base slug is free', async () => {
+  it("uses the name's bare slug when it is free", async () => {
     const { service, leaguesInsert } = build({
       source: { id: 'L1', name: 'Nouvelle Ligue', scoring_system: 'custom', scoring_config: {} },
     });

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { AdminPageHeader, useToast } from '@myclash/ui';
+import { slugFromName } from '@myclash/types';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -58,15 +59,8 @@ interface Props {
   initial?: ScoringSystemFormValues;
 }
 
-function slugify(input: string): string {
-  return input
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 50);
-}
+/** A scoring system's code: a slug with underscores for hyphens. */
+const slugify = (input: string) => slugFromName(input, 50).replaceAll('-', '_');
 
 const DEFAULT_RANKS = Array.from({ length: 16 }, (_, i) => i + 1);
 

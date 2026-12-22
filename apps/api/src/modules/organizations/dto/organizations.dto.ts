@@ -1,6 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
-import { ORG_MENU_PROFILES } from '@myclash/types';
+import { ORG_MENU_PROFILES, SLUG_PATTERN } from '@myclash/types';
 
 const createOrganizationSchema = z
   .object({
@@ -9,7 +9,7 @@ const createOrganizationSchema = z
       .string()
       .min(3)
       .max(50)
-      .regex(/^[a-z0-9-]+$/, 'Slug must be lowercase letters, digits, and hyphens'),
+      .regex(SLUG_PATTERN, 'Slug must be lowercase letters, digits, and hyphens'),
     contactEmail: z.email().optional(),
   })
   .strict();

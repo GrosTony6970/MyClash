@@ -1,7 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { SLUG_PATTERN } from '@myclash/types';
 
-const SLUG = /^[a-z0-9-]+$/;
 const SLUG_MSG = 'Slug must contain only lowercase letters, digits, and hyphens';
 
 const listOrgsQuerySchema = z
@@ -20,7 +20,7 @@ export class ListOrgsQueryDto extends createZodDto(listOrgsQuerySchema) {}
 const createOrganizationSchema = z
   .object({
     name: z.string().min(2).max(100),
-    slug: z.string().min(3).max(50).regex(SLUG, SLUG_MSG),
+    slug: z.string().min(3).max(50).regex(SLUG_PATTERN, SLUG_MSG),
     ownerEmail: z.email().optional(),
     ownerDisplayName: z.string().min(2).max(100).optional(),
     ownerUserId: z.uuid().optional(),
@@ -31,7 +31,7 @@ export class CreateOrganizationDto extends createZodDto(createOrganizationSchema
 const updateOrganizationSchema = z
   .object({
     name: z.string().min(2).max(100).optional(),
-    slug: z.string().min(3).max(50).regex(SLUG, SLUG_MSG).optional(),
+    slug: z.string().min(3).max(50).regex(SLUG_PATTERN, SLUG_MSG).optional(),
   })
   .strict();
 export class UpdateOrganizationDto extends createZodDto(updateOrganizationSchema) {}

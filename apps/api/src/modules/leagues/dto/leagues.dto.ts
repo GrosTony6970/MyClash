@@ -1,5 +1,6 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { SLUG_PATTERN } from '@myclash/types';
 
 // NOTE: these used to be `z.custom<LeagueScoringConfig>()` etc. (straight
 // @IsObject/@IsArray migrations). z.custom cannot be represented in JSON
@@ -28,11 +29,7 @@ const leagueScoringConfigSchema = z.object({
 const createLeagueSchema = z
   .object({
     name: z.string().min(2).max(200),
-    slug: z
-      .string()
-      .min(2)
-      .max(100)
-      .regex(/^[a-z0-9-]+$/),
+    slug: z.string().min(2).max(100).regex(SLUG_PATTERN),
     seasonYear: z.number().int().min(2000).max(2100),
     description: z.string().optional(),
     logoUrl: z.string().optional(),

@@ -74,6 +74,7 @@ import { Time24Input } from '@/components/Time24Input';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { PROFILE_NOT_LIVE_CODE } from '@myclash/types/profile-not-live';
+import { slugCharacters, slugFromName } from '@myclash/types';
 import { getPublicApiUrl } from '@/lib/api-url';
 
 interface NamedRef {
@@ -568,7 +569,7 @@ export default function WorkshopsAdminPage() {
   }
 
   async function handleSubmit() {
-    if (!form.title.trim() || !form.slug.trim()) {
+    if (!form.title.trim() || !slugFromName(form.slug)) {
       setFormError(t('admin.common.titleAndSlugRequired'));
       return;
     }
@@ -665,7 +666,8 @@ export default function WorkshopsAdminPage() {
         method: 'POST',
         body: {
           title: form.title.trim(),
-          slug: form.slug.trim(),
+          // A link name typed in the box may still end in a hyphen ("sabre-").
+          slug: slugFromName(form.slug),
           category: form.category.trim() || null,
           level: form.level.trim() || null,
           weapon: form.weapon.trim() || undefined,
@@ -1355,27 +1357,34 @@ export default function WorkshopsAdminPage() {
                 setForm((f) => ({
                   ...f,
                   title,
-                  slug: nextSlugFromName(f.slug, f.title, title),
+                  // A saved Workshop's link name is fixed: the save never sends it (finding E8).
+                  slug: editingId ? f.slug : nextSlugFromName(f.slug, f.title, title),
                 }));
               }}
               className="w-full border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-foreground-secondary mb-1">
+            <label
+              htmlFor="workshop-slug"
+              className="block text-xs font-medium text-foreground-secondary mb-1"
+            >
               {t('organizer.workshopsPage.slugLabel')}
             </label>
             <input
+              id="workshop-slug"
               type="text"
               value={form.slug}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''),
-                }))
-              }
-              className="w-full border border-border rounded-lg px-3 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-accent"
+              readOnly={Boolean(editingId)}
+              aria-describedby={editingId ? 'workshop-slug-fixed' : undefined}
+              onChange={(e) => setForm((f) => ({ ...f, slug: slugCharacters(e.target.value) }))}
+              className={`w-full border border-border rounded-lg px-3 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-accent${editingId ? ' bg-background text-muted' : ''}`}
             />
+            {editingId && (
+              <p id="workshop-slug-fixed" className="mt-1 text-xs text-muted">
+                {t('organizer.workshopsPage.slugFixed')}
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-xs font-medium text-foreground-secondary mb-1">

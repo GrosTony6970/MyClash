@@ -3575,6 +3575,8 @@ export const organizer = {
     newWorkshopTitle: 'Nouvel atelier',
     titleLabel: 'Titre *',
     slugLabel: 'Slug *',
+    slugFixed:
+      'Le slug reste celui de la création : les liens déjà partagés continuent de fonctionner.',
     weaponLabel: 'Arme',
     categoryLabel: 'Catégorie',
     categoryPlaceholder: 'Technique, Sparring…',

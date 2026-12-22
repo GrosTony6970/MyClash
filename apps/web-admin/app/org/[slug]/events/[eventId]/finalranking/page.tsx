@@ -36,7 +36,7 @@ import { apiRequest } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { openPrintWindow } from '@/lib/print-window';
 import { downloadCsv } from '@/lib/csv-file';
-import type { CsvFormat } from '@myclash/types';
+import { slugFromName, type CsvFormat } from '@myclash/types';
 import { useTournamentChoice } from '@/hooks/useTournamentChoice';
 import { seatKindOf } from '../pools/pool-seats';
 
@@ -264,17 +264,7 @@ export default function FinalRankingPage() {
   );
 }
 
-function slugify(name: string): string {
-  return (
-    name
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60) || 'tournament'
-  );
-}
+const slugify = (name: string) => slugFromName(name, 60) || 'tournament';
 
 function medalFor(place: number): string {
   if (place === 1) return '🥇';
