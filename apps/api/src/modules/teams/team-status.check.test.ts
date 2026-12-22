@@ -71,7 +71,7 @@ describe('Take out', () => {
   it('counts the Pool Matches of every round it forfeits, and the bracket Matches it leaves', async () => {
     const { service, db } = liveTeamDoor(world);
     const check = await service.checkOut(T, LYON, OUT, USER);
-    expect(check).toEqual({ name: LYON, forfeits: 2, bracketLeft: 1 });
+    expect(check).toEqual({ name: LYON, forfeits: 2, bracketLeft: 1, ends: null });
     expect(db.writes).toEqual([]);
     const answer = await service.setOut(T, LYON, OUT, USER);
     expect(answer.forfeited).toBe(check.forfeits);
@@ -144,7 +144,12 @@ describe('Bring back', () => {
   it('both numbers are what the press then answers, with Paris out and a Match put back by hand', async () => {
     const { service, db, rows } = liveTeamDoor(world);
     const check = await service.checkBack(T, LYON, 'withdrawn', USER);
-    expect(check).toEqual({ name: LYON, broughtBack: 6, putNothingBack: 3, forfeitedAgain: 1 });
+    expect(check).toEqual({
+      name: LYON,
+      ...{ broughtBack: 6, putNothingBack: 3, forfeitedAgain: 1 },
+      ends: null,
+      bracketStays: false,
+    });
     expect(db.writes).toEqual([]);
 
     const answer = await service.setOut(T, LYON, BACK, USER);
@@ -187,6 +192,96 @@ describe('Bring back', () => {
     expect(refused).toMatchObject({ response: { reason: 'team_back_full' } });
     expect(await rejectionOf(service.setOut(T, LYON, BACK, USER))).toEqual(refused);
     expect(db.writes).toEqual([]);
+  });
+});
+
+/** One Match of Lyon is left in the last Pool, beside `more`. */
+const lastOf = (over: Partial<LiveWorld>, more: LiveWorld['bouts'] = []): LiveWorld => ({
+  teams: IN,
+  bouts: [
+    bout('m-1', LYON, PARIS),
+    bout('m-2', NICE, METZ, { status: 'completed', winner_team_id: NICE }),
+    ...more,
+  ],
+  forfeits: [],
+  ...over,
+});
+const POOL = { id: 'p-pool', tournament_id: T, type: 'pool', round: null };
+const BRACKET = { id: 'p-bracket', tournament_id: T, type: 'single_elim', round: null };
+const inBracket = (status: string) => bout('b-1', NICE, METZ, { phase_id: 'p-bracket', status });
+const POOLS_ONLY = {
+  start: 'pools',
+  poolRounds: 1,
+  cuts: [],
+  ranking: 'last-round',
+  ending: 'none',
+};
+/** Two rounds; round 2 has an Upper and a Lower Pool, and the bracket takes the Upper places alone. */
+const TIERS = {
+  ...{ start: 'pools', poolRounds: 2, ranking: 'last-round', ending: 'single_elim' },
+  cuts: [{ goOn: 2, by: 'overall', tiers: { lower: null, back: { way: 'places' } } }],
+};
+const tiered = (id: string, tier: string, over = {}) =>
+  bout(id, tier === 'upper' ? LYON : NICE, PARIS, {
+    ...{ phase_id: 'p-pool-2', pools: { tier } },
+    ...over,
+  });
+
+describe('what the last forfeit ends', () => {
+  it.each<[string, LiveWorld, string | null]>([
+    ['the Pools, with no bracket yet', lastOf({ phases: [POOL] }), 'pools'],
+    ['a Match is left to fight', lastOf({ phases: [POOL] }, [bout('m-3', PARIS, NICE)]), null],
+    [
+      'the Pools the bracket is seeded from',
+      lastOf({ phases: [POOL, BRACKET] }, [inBracket('scheduled')]),
+      'bracket',
+    ],
+    [
+      'the Pools, under a bracket that started: it is not seeded again',
+      lastOf({ phases: [POOL, BRACKET] }, [inBracket('completed')]),
+      'pools',
+    ],
+    [
+      'the Tournament, when its Pools are all of it',
+      lastOf({ phases: [POOL], format: POOLS_ONLY }),
+      'tournament',
+    ],
+    ['nothing said of a format that cannot be read', lastOf({ phases: [POOL], format: {} }), null],
+    ['nothing, when no Match is forfeited', { ...lastOf({ phases: [POOL] }), bouts: [] }, null],
+    [
+      'the Upper Pools of round 2, with a Lower Match left',
+      lastOf({
+        phases: [{ ...POOL, round: 1 }, { ...POOL, id: 'p-pool-2', round: 2 }, BRACKET],
+        format: TIERS,
+        bouts: [tiered('u-1', 'upper'), tiered('l-1', 'lower')],
+      }),
+      'bracket',
+    ],
+  ])('%s', async (_, world, ends) => {
+    const { service } = liveTeamDoor(world);
+    expect(await service.checkOut(T, LYON, OUT, USER)).toMatchObject({ ends });
+  });
+
+  it('Bring back: a Match left to fight again ends nothing; all forfeited again, the Pools', async () => {
+    const world = (niceOut: boolean): LiveWorld => ({
+      teams: [
+        team(LYON, 'withdrawn', LYON_SINCE),
+        team(PARIS, 'withdrawn', LYON_SINCE),
+        niceOut ? team(NICE, 'withdrawn', LYON_SINCE) : team(NICE),
+      ],
+      phases: [POOL, BRACKET],
+      bouts: [forfeited('m-paris', PARIS), forfeited('m-nice', NICE), inBracket('scheduled')],
+      forfeits: [record('m-paris', PARIS), record('m-nice', NICE)],
+      slots: [{ id: 's-1', 'phases.tournament_id': T, team_a_id: PARIS, team_b_id: null }],
+    });
+    const ofBack = async (niceOut: boolean) =>
+      liveTeamDoor(world(niceOut)).service.checkBack(T, LYON, 'withdrawn', USER);
+    expect(await ofBack(false)).toMatchObject({
+      forfeitedAgain: 1,
+      ends: null,
+      bracketStays: true,
+    });
+    expect(await ofBack(true)).toMatchObject({ forfeitedAgain: 2, ends: 'bracket' });
   });
 });
 

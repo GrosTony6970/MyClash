@@ -1,7 +1,9 @@
 import { databaseFailed } from '../../common/database-failed';
 import { boutsForfeitedOnceBack, boutsPutBackBy, boutsUnfoughtBy } from '../matches/out-bouts';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { bracketHoldsTeams } from './composition/refresh';
 import { liveStatusRecords, outOpponentTeams, teamSideOf, type TeamOut } from './team-out';
+import { pressEnds, type PressEnds } from './team-out-ends';
 
 /**
  * What a press on "Take out" or "Bring back" will do, read before it (ruling 1080, the plan's Task 6): the
@@ -19,6 +21,8 @@ export interface OutCheck {
   forfeits: number;
   /** The Matches of the bracket that name the team and are not over: they stay (ruling 1340). */
   bracketLeft: number;
+  /** What the last of those forfeits ends. */
+  ends: PressEnds;
 }
 
 /** Bring back, as it will be. */
@@ -33,6 +37,10 @@ export interface BackCheck {
    * `forfeited`. A prediction: the press reads the Matches once they are back.
    */
   forfeitedAgain: number;
+  /** What the last of them ends. */
+  ends: PressEnds;
+  /** The bracket holds teams already: it stays as it is, and the team is not put in it (Call 86). */
+  bracketStays: boolean;
 }
 
 /** The Matches of a bracket of the Tournament that name the team and are not over. */
@@ -61,7 +69,9 @@ export async function outCheckOf(db: Client, team: TeamOut): Promise<OutCheck> {
     boutsUnfoughtBy(db, teamSideOf(team)),
     bracketMatchesLeft(db, team),
   ]);
-  return { name: team.name, forfeits: unfought.length, bracketLeft };
+  const forfeited = new Set(unfought.map((bout) => bout['id'] as string));
+  const ends = await pressEnds(db, team.tournamentId, { forfeited });
+  return { name: team.name, forfeits: forfeited.size, bracketLeft, ends };
 }
 
 export async function backCheckOf(db: Client, team: TeamOut): Promise<BackCheck> {
@@ -79,5 +89,10 @@ export async function backCheckOf(db: Client, team: TeamOut): Promise<BackCheck>
     broughtBack: records.length,
     putNothingBack: records.length - putBack.length,
     forfeitedAgain: forfeitedAgain.size,
+    ends: await pressEnds(db, team.tournamentId, {
+      forfeited: forfeitedAgain,
+      putBack: new Set(putBack),
+    }),
+    bracketStays: await bracketHoldsTeams(db, team.tournamentId),
   };
 }

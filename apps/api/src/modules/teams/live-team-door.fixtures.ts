@@ -15,6 +15,10 @@ export interface LiveWorld {
   phases?: SupabaseRow[];
   /** `tournaments.max_participants`. */
   cap?: number;
+  /** `tournaments.format_json`; none: one pool round, then a bracket. */
+  format?: object;
+  /** `bracket_slots`, as the read of a drawn bracket filters them. */
+  slots?: SupabaseRow[];
 }
 
 type Filter = { method: string; args: readonly unknown[] };
@@ -55,9 +59,11 @@ function doorOver(rows: Rows, world: LiveWorld) {
             penalty_ruleset_id: null,
             forfeit_rules: null,
             max_participants: world.cap ?? null,
+            format_json: world.format ?? null,
           },
         ],
       },
+      bracket_slots: { rows: world.slots ?? [] },
     },
   });
 }

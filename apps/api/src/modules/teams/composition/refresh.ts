@@ -57,7 +57,14 @@ export async function isDrawn(db: SupabaseClient, tournamentId: string): Promise
     .not('team_id', 'is', null)
     .limit(1);
   if (pooled.error) throw databaseFailed('the read of pool_members', pooled.error);
-  if ((pooled.data ?? []).length > 0) return true;
+  return (pooled.data ?? []).length > 0 || bracketHoldsTeams(db, tournamentId);
+}
+
+/** Whether a slot of the Tournament's bracket holds a team. */
+export async function bracketHoldsTeams(
+  db: SupabaseClient,
+  tournamentId: string,
+): Promise<boolean> {
   const slotted = await db
     .from('bracket_slots')
     .select(SLOT_SELECT)
