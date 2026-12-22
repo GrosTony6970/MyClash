@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { TeamRatingsRefreshAnswer, TeamWire } from '@myclash/types/team-view';
 import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
@@ -13,7 +13,7 @@ import {
   ratingsToSend,
 } from './composition/refresh';
 import { snapshotHeld } from './composition/snapshot-held';
-import { hemaRatingsNotSynced } from './team-refusals';
+import { hemaRatingsNotSynced, teamGone } from './team-refusals';
 import { teamRostersOf, teamWireOf, type TeamRoster } from './team-roster-read';
 
 /**
@@ -150,7 +150,7 @@ export class TeamCompositionService {
       teamRostersOf(this.supabase.service, { teamIds: [teamId] }),
     );
     const roster = rosters.find((read) => read.tournamentId === tournamentId);
-    if (!roster) throw new NotFoundException(`Team ${teamId} not found`);
+    if (!roster) throw teamGone();
     return roster;
   }
 }

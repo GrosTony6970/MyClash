@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import type { TeamMembersAnswer, TeamWire } from '@myclash/types/team-view';
 import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
 import { PageReadFailed } from '../../common/read-every-row-by-id';
@@ -29,9 +29,11 @@ import { teamBoutRunningRefusal, teamChanged, teamMembersRefusal } from './team-
 import {
   isSlugTaken,
   teamDeleteRefusal,
+  teamGone,
   teamSizeLocked,
   teamWriteRefusal,
   tournamentFull,
+  tournamentGone,
 } from './team-refusals';
 import { databaseFailed } from '../../common/database-failed';
 
@@ -184,7 +186,7 @@ export class TeamsService {
       .select(TEAM_COLUMNS)
       .maybeSingle();
     if (error) throw teamWriteRefusal(error);
-    if (!data) throw new NotFoundException(`Team ${teamId} not found`);
+    if (!data) throw teamGone();
     return toView(data as TeamRow);
   }
 
@@ -262,7 +264,7 @@ export class TeamsService {
     check: MembersCheck,
   ): Promise<TeamMembersAnswer> {
     const [saved] = await this.rosters({ teamIds: [teamId] });
-    if (!saved) throw new NotFoundException(`Team ${teamId} not found`);
+    if (!saved) throw teamGone();
     const compositions = await compositionsOf(
       this.supabase.service,
       [saved],
@@ -293,12 +295,15 @@ export class TeamsService {
   /** A team in a Pool with no bout leaves its Pool by cascade (`pool_members`, 0282). */
   async remove(tournamentId: string, teamId: string): Promise<void> {
     await this.removable(tournamentId, teamId);
-    const { error } = await this.supabase.service
+    const { data, error } = await this.supabase.service
       .from('teams')
       .delete()
       .eq('id', teamId)
-      .eq('tournament_id', tournamentId);
+      .eq('tournament_id', tournamentId)
+      .select('id');
     if (error) throw teamDeleteRefusal(error);
+    // Another organiser deleted it since the read above: this call deleted nothing, and says so.
+    if ((data ?? []).length === 0) throw teamGone();
   }
 
   /**
@@ -317,7 +322,7 @@ export class TeamsService {
       .select('id')
       .maybeSingle();
     if (error) throw databaseFailed('the write of teams', error);
-    if (!data) throw new NotFoundException(`Team ${teamId} not found`);
+    if (!data) throw teamGone();
     return { url };
   }
 
@@ -341,7 +346,7 @@ export class TeamsService {
       .eq('id', tournamentId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of tournaments', error);
-    if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
+    if (!data) throw tournamentGone();
     return data as TournamentRow;
   }
 
@@ -354,7 +359,7 @@ export class TeamsService {
       .eq('tournament_id', tournamentId)
       .maybeSingle();
     if (error) throw databaseFailed('the read of teams', error);
-    if (!data) throw new NotFoundException(`Team ${teamId} not found`);
+    if (!data) throw teamGone();
     return data as TeamRow;
   }
 }

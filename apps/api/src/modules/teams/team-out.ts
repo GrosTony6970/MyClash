@@ -1,4 +1,4 @@
-import { Logger, NotFoundException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { teamOutStatusOf, type TeamOutStatus } from '@myclash/types/team-out';
 import { insertAuditLog } from '../../common/audit-log';
 import { databaseFailed } from '../../common/database-failed';
@@ -10,6 +10,7 @@ import { REPAIR_RECORD_COLUMNS } from '../matches/forfeit-side';
 import type { OutSide } from '../matches/out-bouts';
 import { orRefused } from '../phases/entrant-reads';
 import type { SupabaseService } from '../supabase/supabase.service';
+import { teamGone } from './team-refusals';
 
 /**
  * What is the team's own in "a team is out" (slice 8, Call 81): its status as the door reads and
@@ -64,7 +65,7 @@ interface TeamOutRow {
   out_since: string | null;
 }
 
-/** The team, when it is one of the Tournament's; else 404 (the shape of `teamOf`). */
+/** The team, when it is one of the Tournament's; else 404. */
 export async function readTeamOut(
   db: Client,
   tournamentId: string,
@@ -77,7 +78,7 @@ export async function readTeamOut(
     .eq('tournament_id', tournamentId)
     .maybeSingle();
   if (error) throw databaseFailed('the read of teams', error);
-  if (!data) throw new NotFoundException(`Team ${teamId} not found`);
+  if (!data) throw teamGone();
   return teamOutOf(data as TeamOutRow);
 }
 

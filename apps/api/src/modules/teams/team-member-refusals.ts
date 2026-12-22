@@ -1,8 +1,8 @@
-import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Logger } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
 import { personName } from '../referees/referee-match-assignments';
-import { FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION, type DbError } from './team-refusals';
+import { FOREIGN_KEY_VIOLATION, teamGone, UNIQUE_VIOLATION, type DbError } from './team-refusals';
 
 /**
  * The refusals of the members write (0291 `replace_team_members`, slice 1c-2a call 4), in the
@@ -91,7 +91,7 @@ export async function teamMembersRefusal(
   error: NonNullable<DbError> & { details?: string | null },
 ): Promise<Error> {
   if (error.code === CHECK_VIOLATION && error.message?.startsWith(TEAM_NOT_FOUND)) {
-    return new NotFoundException(`Team ${save.teamId} not found`);
+    return teamGone();
   }
   if (isTeamPersonKeyViolation(error)) {
     return memberRefusal('team_member_gone', {});

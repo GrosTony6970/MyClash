@@ -194,13 +194,21 @@ export function hemaRatingsNotSynced(): ConflictException {
 }
 
 /**
- * "Refresh ratings" on a Tournament deleted meanwhile (a screen left open): a 404 whose `code` a
- * screen words, and a message with no id in it.
+ * A team door on a Tournament deleted meanwhile (a screen left open): a 404 whose `code` a screen
+ * words, and a message with no id in it.
  */
 export function tournamentGone(): NotFoundException {
   return new NotFoundException({
     code: 'tournament_not_found',
     message: 'This Tournament no longer exists.',
+  });
+}
+
+/** The team is not one of the Tournament of the URL, or no more: a 404 that names no id. */
+export function teamGone(): NotFoundException {
+  return new NotFoundException({
+    code: 'team_not_found',
+    message: 'This team no longer exists.',
   });
 }
 

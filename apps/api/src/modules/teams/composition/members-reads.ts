@@ -1,7 +1,7 @@
-import { NotFoundException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../../common/database-failed';
 import type { RatedPerson } from '../../hema-ratings/event-hema-ratings-id';
+import { tournamentGone } from '../team-refusals';
 import type { TeamRuleAcceptance } from './evaluate';
 import type { FrozenRating } from './facts';
 import {
@@ -43,7 +43,7 @@ export async function tournamentOf(
     .eq('id', tournamentId)
     .maybeSingle();
   if (error) throw databaseFailed('the read of tournaments', error);
-  if (!data) throw new NotFoundException(`Tournament ${tournamentId} not found`);
+  if (!data) throw tournamentGone();
   return data as TournamentRow;
 }
 
