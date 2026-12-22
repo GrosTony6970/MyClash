@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AssignmentSummary, TeamSeat } from '@myclash/types/person-assignments';
 import { sideKey } from '@myclash/types/side-key';
 import { runningTeamBouts } from './team-bout-running';
-import { isTeamPersonKeyViolation } from './team-refusals';
+import { isTeamPersonKeyViolation } from './team-member-refusals';
 import { databaseFailed } from '../../common/database-failed';
 
 /**

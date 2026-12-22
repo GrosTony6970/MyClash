@@ -23,12 +23,11 @@ import { teamsUnderCap } from './team-cap';
 import { teamRostersOf, teamWireOf, type RosterScope, type TeamRoster } from './team-roster-read';
 import { isTeamSizeLocked } from './team-size-lock';
 import { pickTeamSlug } from './team-slug';
+import { teamBoutRunningRefusal, teamMembersRefusal } from './team-member-refusals';
 import {
   isSlugTaken,
-  teamBoutRunningRefusal,
   teamDeleteRefusal,
   teamInBouts,
-  teamMembersRefusal,
   teamSizeLocked,
   teamWriteRefusal,
   tournamentFull,

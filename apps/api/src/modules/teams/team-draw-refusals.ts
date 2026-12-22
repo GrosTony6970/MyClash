@@ -1,10 +1,10 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
-import { teamMembersRefusal, type MembersSave } from './team-refusals';
+import { teamMembersRefusal, type MembersSave } from './team-member-refusals';
 
 /**
  * The refusals of Team draw (slice 5), in the convention of the members write's
- * (`team-refusals.ts`): a 409 by its stable `reason`, a 400 by its `code`, each with an English
+ * (`team-member-refusals.ts`): a 409 by its stable `reason`, a 400 by its `code`, each with an English
  * `message` for a log.
  */
 

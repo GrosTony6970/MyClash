@@ -112,7 +112,7 @@ const TEXT_IS_THE_ANSWER: Record<string, number> = {
   'common/storage-bucket.ts': 1, // the file store, which has no such code
   'modules/clubs/clubs.service.ts': 1, // the file store
   'modules/leagues/leagues.service.ts': 1, // the file store
-  'modules/teams/team-refusals.ts': 1, // a function's own words, after its P0001
+  'modules/teams/team-member-refusals.ts': 1, // a function's own words, after its P0001
   'modules/workshops/workshop-instructor-photo.ts': 2, // the file store
 };
 
