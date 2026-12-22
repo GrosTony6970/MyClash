@@ -14,7 +14,9 @@ import {
 import { DRAFTS, EVENT } from './organizer-ai-assistant.row-drafts.fixtures';
 import { TOURNAMENT_OVER } from './registrations-add-action';
 import { LYON_A, P, PARIS_B } from './team-drafts.fixtures';
-import { TEAMS_CHANGED_MEANWHILE } from './teams-save-action';
+import { TEAMS_CHANGED_MEANWHILE, teamsAction } from './teams-save-action';
+import type { TeamAsk } from './teams-save-draft';
+import { readTeamsGround } from './teams-save-ground';
 import { applying, askOf, draftOf, rostersOf, teamWorld, type World } from './teams-save.fixtures';
 
 /**
@@ -228,6 +230,28 @@ describe('a save the owner refuses after the yes', () => {
     await expect(world.apply()).rejects.not.toMatchObject({
       response: { code: TEAMS_CHANGED_MEANWHILE.code },
     });
+  });
+});
+
+it('a rule accepted already is said, and is not accepted a second time', async () => {
+  const nils = askOf(LYON_A, 'Lyon A', {
+    remove: [P.paul],
+    seats: [seat(2, P.nils)],
+    accept: ['club_same'],
+  });
+  const world = applying(await draftOf(ONE_CLUB, nils), ONE_CLUB);
+  await world.apply();
+  const db = world.db.service as never;
+  const ground = (await readTeamsGround(db, world.owners, EVENT, TOURNAMENT_1))!;
+  const again = (over: Partial<TeamAsk>) =>
+    teamsAction({ db, owners: world.owners, actorUserId: 'user-1' }, ground, [
+      askOf(LYON_A, 'Lyon A', { seed: 1, ...over }),
+    ]);
+  expect(await again({ accept: ['club_same'] })).toMatchObject({
+    refusals: [expect.stringMatching(/^Nothing to accept on Lyon A for club_same/)],
+  });
+  expect(await again({})).toMatchObject({
+    action: { teams: [{ rules: [{ kind: 'club_same', accepted: 'before' }] }] },
   });
 });
 

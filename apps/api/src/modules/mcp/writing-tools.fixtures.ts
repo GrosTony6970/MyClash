@@ -27,6 +27,7 @@ export const WRITING_TOOLS = [
   'draft_referee_roster',
   'draft_referee_unlock',
   'draft_registrations',
+  'draft_teams',
   'draft_tournament',
   'draft_tournament_delete',
   'draft_tournament_settings',
@@ -79,6 +80,10 @@ export const DRAFT_CALLS: [string, object][] = [
     { event: 'fal-2026', tournament: 'longsword-open', maxEntrants: 64 },
   ],
   ['draft_tournament_delete', { event: 'fal-2026', tournament: 'longsword-open' }],
+  [
+    'draft_teams',
+    { event: 'fal-2026', tournament: 'team-open', teams: [{ name: 'Lyon A', seed: 1 }] },
+  ],
   ['draft_event', lyonOpen],
   ['draft_event_settings', { event: 'fal-2026', startDate: '2027-02-20' }],
   ['draft_event_status', { event: 'fal-2026', status: 'published' }],

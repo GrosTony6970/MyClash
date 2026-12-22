@@ -36,6 +36,7 @@ import { ScheduleGridService } from '../schedule/schedule-grid.service';
 import { StaffJwtService } from '../staff/staff-jwt.service';
 import { verifyAccessTokenLocally } from '../supabase/access-token';
 import { SupabaseService } from '../supabase/supabase.service';
+import { TeamRostersService } from '../teams/team-rosters.service';
 import { TeamsService } from '../teams/teams.service';
 import { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
 import { McpController } from './mcp.controller';
@@ -94,6 +95,7 @@ const UNUSED = [
   AssignmentsService,
   BoutWritesService,
   TeamsService,
+  TeamRostersService,
 ];
 
 /** The real guard and interceptor, and a double for every service the controller takes. */

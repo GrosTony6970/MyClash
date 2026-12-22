@@ -17,7 +17,21 @@ async function descriptions(): Promise<[string, string][]> {
   return body.result.tools.map(({ name, description }) => [name, description]);
 }
 
+/** The draft tools of the teams (slice S9): a client that cuts a text keeps its start. */
+const ASKS_FIRST = ['draft_teams'];
+
 describe('the descriptions of the MCP tools', () => {
+  it.each(ASKS_FIRST)(
+    '%s says in its first two sentences to ask, and what a yes calls',
+    async (tool) => {
+      const [, text] = (await descriptions()).find(([name]) => name === tool)!;
+      const start = text.split('. ').slice(0, 2).join('. ');
+      for (const words of ['then ask', 'on yes call apply_draft', 'never without their answer']) {
+        expect(start).toContain(words);
+      }
+    },
+  );
+
   it('are each under the length a client may cut them at', async () => {
     const all = await descriptions();
     expect(all.length).toBeGreaterThan(50);

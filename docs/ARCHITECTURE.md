@@ -8721,14 +8721,14 @@ delete photos it knows nothing of.
 A person adds MyClash to Claude as a custom connector and asks Claude about their own account.
 Design and rulings 963–966 (calls A–F): `docs/superpowers/archive/specs/2026-11-24-mcp-server-design.md`.
 This section describes what slices 1 to 4 and S1 to S8 built: sign-in, and a door with
-fifty-six tools. Twenty-nine read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
+fifty-seven tools. Twenty-nine read (`whoami`, the nine of §28.5a, the twelve of §28.5b, the preview
 of §28.5c, the three help tools of §28.5e, `event_people` of §28.5i, `event_referees` of §28.5k and `tournament_teams`, the teams),
-and twenty-seven write: the
+and twenty-eight write: the
 apply of §28.5c, the four draft tools with `apply_draft` and `reject_draft` of §28.5d, the three
 Event tools of §28.5f, the four piste and venue tools of §28.5g, the Tournament status, settings and
 delete tools of §28.5h, `draft_people`, `draft_registrations` and `draft_unregistrations` of
-§28.5i, `draft_pool_round_prepare` and `draft_pool_round_draw` of §28.5j, and the five referee drafts of
-§28.5k.
+§28.5i, `draft_pool_round_prepare` and `draft_pool_round_draw` of §28.5j, the five referee drafts of
+§28.5k, and `draft_teams`, of the teams.
 
 ### 28.1 Addresses
 
@@ -8859,18 +8859,18 @@ Every refusal logs the host it would have sent the person to.
 - **Read-only (maintenance) mode lets the door through** (operator ruling 985). Every MCP call is a
   `POST`, a question included, so `read-only.interceptor.ts` passes the door's exact path
   (`/api/v1/mcp`, nothing beside it) without reading the switch. So the door itself never refuses
-  in maintenance, and each tool that writes asks the switch itself. Twenty-seven tools write:
+  in maintenance, and each tool that writes asks the switch itself. Twenty-eight tools write:
   `apply_referee_assignment` (§28.5c), the four draft tools with `apply_draft` and `reject_draft`
   (§28.5d), `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), the four
   piste and venue tools (§28.5g), `draft_tournament_status`, `draft_tournament_settings` and
   `draft_tournament_delete` (§28.5h), `draft_people`, `draft_registrations` and
   `draft_unregistrations` (§28.5i), `draft_pool_round_prepare` and `draft_pool_round_draw`
-  (§28.5j), and the five referee drafts (§28.5k). Each calls `assertNotReadOnly` first, as the sign-up doors under
+  (§28.5j), the five referee drafts (§28.5k), and `draft_teams`. Each calls `assertNotReadOnly` first, as the sign-up doors under
   `auth/` do. It does so before it reads anything: apply before it opens its confirmation, a draft
   tool before it reads the Event. In maintenance it answers the maintenance refusal: "MyClash is in
   maintenance: nothing can change right now." (`maintenanceRefusal`,
   `tools/referee-write-gate.ts:31-47`). `mcp.http.writes.test.ts` fails when any other listed tool is
-  not marked `readOnlyHint`. It proves that each of the twenty-seven refuses in maintenance and writes
+  not marked `readOnlyHint`. It proves that each of the twenty-eight refuses in maintenance and writes
   nothing, and that a draft tool, `apply_draft` and `reject_draft` read nothing but the switch.
 - **`whoami`** (`modules/mcp/tools/whoami.ts`) is the first tool: the account's email, and the Events
   where the person fights, referees, teaches or attends a Workshop (the personal space's
@@ -9283,7 +9283,9 @@ card show). A Tournament with no rule has no such key. It blocks nothing. Slice 
 (`mcp-server.ts`). Every description ends with the same words (`DRAFT_NEXT`): the tool
 changes nothing in the Event; Claude tells the person what the draft does and asks; on yes it
 calls `apply_draft`, on no `reject_draft`, never either without their answer; a new draft of the
-same kind replaces this one; the tools are for the organisation's admins.
+same kind replaces this one; the tools are for the organisation's admins. `draft_teams` says the first of
+them at its start: a client may cut a text at 2048 characters, which no description reaches
+(`mcp.http.descriptions.test.ts`).
 
 **The gate, in order** (`draftGate`, `draft-gate.ts:88-108`):
 
@@ -9415,7 +9417,7 @@ The calls made (the operator may overrule):
   the app refuses. A slug the Event already has refuses by name before the save.
 - **Z. Annotations.** The four tools write a draft row and nothing in the Event (`DRAFT_ANNOTATIONS`):
   `readOnlyHint: false`, `destructiveHint: false` (nothing changes until Apply),
-  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the twenty-seven writing
+  `idempotentHint: false`, `openWorldHint: false`. The tool-list test names the twenty-eight writing
   tools (§28.5): these four, `apply_referee_assignment`, `apply_draft`, `reject_draft`,
   `draft_event`, `draft_event_settings` and `draft_event_status` (§28.5f), `draft_pistes`,
   `draft_piste_rename`, `draft_piste_delete` and `draft_venue_link` (§28.5g),
@@ -9423,7 +9425,7 @@ The calls made (the operator may overrule):
   `draft_people`, `draft_registrations` and `draft_unregistrations` (§28.5i),
   `draft_pool_round_prepare` and `draft_pool_round_draw` (§28.5j), and `draft_referee_roster`,
   `draft_pool_crew`, `draft_auto_assign_referees`, `draft_referee_lock` and `draft_referee_unlock`
-  (§28.5k); the last twenty are
+  (§28.5k), and `draft_teams`; the last twenty-one are
   `DRAFT_ANNOTATIONS` too (a delete draft deletes nothing: Apply does).
 
 The races, named (`draft-gate.ts:11-18`):

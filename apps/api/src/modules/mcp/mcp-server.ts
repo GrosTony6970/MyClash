@@ -17,6 +17,7 @@ import type { RefereeLockService } from '../referees/referee-lock.service';
 import type { AssignmentsService } from '../registrations/assignments.service';
 import type { SelectableRulesetsService } from '../rulesets/selectable-rulesets.service';
 import type { ScheduleGridService } from '../schedule/schedule-grid.service';
+import type { TeamRostersService } from '../teams/team-rosters.service';
 import type { TeamsService } from '../teams/teams.service';
 import type { TournamentQueryToolsService } from '../tournament-query/tournament-query.tools.service';
 import { registerChatApplyTools } from './tools/apply-draft';
@@ -39,8 +40,8 @@ import { registerRefereeLockDrafts } from './tools/referee-lock-drafts';
 import { registerRefereeRosterDraft } from './tools/referee-roster-draft';
 import { registerRegistrationDrafts } from './tools/registration-drafts';
 import { registerRemovalDrafts } from './tools/registration-removal-drafts';
+import { registerTeamTools } from './tools/team-tools';
 import { registerTournamentDrafts } from './tools/tournament-drafts';
-import { registerTournamentTeams } from './tools/tournament-teams';
 import { registerVenueDrafts } from './tools/venue-drafts';
 import { answer, confirmation, slug } from './tools/mcp-answer';
 import { previewRefereeAssignment } from './tools/preview-referee-assignment';
@@ -93,8 +94,9 @@ export interface McpToolDeps extends EventAuthzDeps {
   assignments: AssignmentsService;
   /** The pool rounds' owner: a round's draft asks its checks, and never its writes. */
   boutWrites: BoutWritesService;
-  /** The Teams list's owner. */
+  /** The Teams list's owner, and the save of several teams: a draft asks its check, never its write. */
   teams: TeamsService;
+  teamRosters: TeamRostersService;
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */
@@ -122,7 +124,6 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
   registerEventTools(server, caller, deps);
   registerEventPeople(server, caller, deps);
   registerEventReferees(server, caller, deps);
-  registerTournamentTeams(server, caller, deps);
   registerOrganiserTools(server, caller, deps);
   registerRefereeWriteTools(server, caller, deps);
   registerDraftTools(server, caller, deps);
@@ -140,6 +141,7 @@ export function buildMcpServer(caller: McpCaller, deps: McpToolDeps): McpServer 
   registerPoolCrewDraft(server, caller, deps);
   registerAutoAssignDraft(server, caller, deps);
   registerRefereeLockDrafts(server, caller, deps);
+  registerTeamTools(server, caller, deps);
   registerChatApplyTools(server, caller, deps);
   registerHelpTools(server, caller, deps);
   return server;

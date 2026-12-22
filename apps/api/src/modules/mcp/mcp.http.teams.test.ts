@@ -1,0 +1,82 @@
+/**
+ * The tools of the teams (slice S9) through the real HTTP stack: what their schema refuses before the tool
+ * runs, and what their descriptions say.
+ */
+import { TOURNAMENT_COLORS } from '@myclash/types/word-keys';
+import { describe, expect, it } from 'vitest';
+import { from, rpc, useMcpDoor, type ToolResultBody } from './mcp.http.test-helper';
+
+useMcpDoor();
+
+const NILS = { name: 'Nils Faure' };
+const call = async (teams: object[]) => {
+  const args = { event: 'fal-2026', tournament: 'team-open', teams };
+  const res = await rpc('tools/call', { name: 'draft_teams', arguments: args });
+  return ((await res.json()) as ToolResultBody).result;
+};
+const tool = async (name: string) => {
+  const body = (await (await rpc('tools/list')).json()) as {
+    result: { tools: { name: string; description: string; inputSchema: object }[] };
+  };
+  return body.result.tools.find((one) => one.name === name)!;
+};
+
+describe('draft_teams over HTTP', () => {
+  it.each<[string, object[], string]>([
+    ['no team', [], 'teams'],
+    [
+      '33 teams',
+      Array(33).fill({ name: 'Nice', seed: 1 }) as object[],
+      'At most 32 teams in one draft.',
+    ],
+    [
+      '201 people',
+      Array(21).fill({ name: 'Nice', create: true, people: Array(10).fill(NILS) }) as object[],
+      'At most 200 people in one draft of teams.',
+    ],
+    [
+      '11 people for a team',
+      [{ name: 'Nice', people: Array(11).fill(NILS) as object[] }],
+      'people',
+    ],
+    ['a size of 11', [{ name: 'Nice', size: 11 }], 'size'],
+    ['a seat 0', [{ name: 'Nice', seats: [{ seat: 0, person: NILS }] }], 'seat'],
+    // Whoever has the seat is never put off it by a silence.
+    ['a seat given to nobody', [{ name: 'Nice', seats: [{ seat: 1, person: null }] }], 'person'],
+    ['a colour MyClash does not have', [{ name: 'Nice', color: 'mauve' }], 'color'],
+    ['a rule MyClash does not have', [{ name: 'Nice', accept: ['anything'] }], 'accept'],
+    ['a field it does not know', [{ name: 'Nice', logo: 'x' }], 'logo'],
+    ['a name of spaces', [{ name: '   ' }], 'name'],
+  ])('refuses %s, before the tool runs', async (_, teams, words) => {
+    const result = await call(teams);
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain(words);
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('says to accept a rule only after a clear yes, and takes the colours of the pickers', async () => {
+    const { description, inputSchema } = await tool('draft_teams');
+    for (const words of [
+      'every seat, the empty ones too',
+      'name the rule and ask whether they accept the team as it is; only after a clear yes',
+      'whoever you do not name stays',
+      'Never guess where somebody goes',
+      'the Pools or the bracket are drawn, and this new team is in none',
+      'one for another Tournament does not',
+    ]) {
+      expect(description).toContain(words);
+    }
+    for (const color of TOURNAMENT_COLORS) {
+      expect(JSON.stringify(inputSchema)).toContain(`"${color}"`);
+    }
+  });
+});
+
+describe('tournament_teams over HTTP', () => {
+  it('says when its list is cut, and that it gives no rating of a person', async () => {
+    const { description } = await tool('tournament_teams');
+    expect(description).toContain('when `total` is more than you read, say so or read on');
+    expect(description).toContain('It never says a rating of a person');
+    expect(description).toContain('after a yes whose answer was lost');
+  });
+});

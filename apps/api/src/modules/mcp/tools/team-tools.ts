@@ -1,0 +1,10 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpCaller, McpToolDeps } from '../mcp-server';
+import { registerTeamsDraft } from './teams-draft';
+import { registerTournamentTeams } from './tournament-teams';
+
+/** The tools of the teams of a team Tournament (slice S9): the read, then the drafts. */
+export function registerTeamTools(server: McpServer, caller: McpCaller, deps: McpToolDeps): void {
+  registerTournamentTeams(server, caller, deps);
+  registerTeamsDraft(server, caller, deps);
+}

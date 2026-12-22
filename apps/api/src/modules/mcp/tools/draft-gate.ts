@@ -85,10 +85,17 @@ const FOR_ADMINS = " For the organisation's admins.";
 /** The end of every draft tool's description: what it changes, and what Claude does next. */
 export const DRAFT_NEXT = `${DRAFT_ASK} A new draft of the same kind replaces this one.${FOR_ADMINS}`;
 
+const REPLACED_PER_TOURNAMENT =
+  ' A new draft of the same kind for the same Tournament replaces this one; one for another Tournament ' +
+  `does not.${FOR_ADMINS}`;
+
 /** `DRAFT_NEXT` of a Tournament's own drafts, which supersede per Tournament (review M4). */
-export const TOURNAMENT_DRAFT_NEXT =
-  `${DRAFT_ASK} A new draft of the same kind for the same Tournament replaces this one; one for ` +
-  `another Tournament does not.${FOR_ADMINS}`;
+export const TOURNAMENT_DRAFT_NEXT = `${DRAFT_ASK}${REPLACED_PER_TOURNAMENT}`;
+
+/** The end of a Tournament's draft whose description says at its START to ask, and what a yes calls. */
+export const TOURNAMENT_DRAFT_END =
+  ' The `confirmation` is good for ten minutes, for the same person and app.' +
+  REPLACED_PER_TOURNAMENT;
 
 /** The notice of a draft whose Pool holds a team MyClash cannot fully check: a person's is a swap's. */
 const UNCHECKED_NOTICE =
