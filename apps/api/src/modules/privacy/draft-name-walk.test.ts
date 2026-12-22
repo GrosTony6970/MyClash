@@ -163,6 +163,17 @@ describe('the erased person in a draft, by the whole name where there is no id',
     ]);
   });
 
+  // A sheet that writes 0 for "none", and a profile that holds one: they are not one person.
+  it.each(['0', '000', ' 00 '])(
+    'a HEMA Ratings number of zeros (%s) is nobody’s',
+    (hemaRatingsId) => {
+      const people = [{ givenName: 'Zoé', familyName: 'Lambert', hemaRatingsId }];
+      const actions = [{ kind: 'add_people', people }];
+      const zero = { ...paul, hemaRatingsIds: new Set(['0']) };
+      expect(withoutPerson(actions, zero)).toEqual({ actions, isNamed: false });
+    },
+  );
+
   it('an entry deleted since goes by its name: nothing says whose the id was', () => {
     const { actions } = erase([
       { kind: 'unregister', entrants: [{ registrationId: OTHER, name: 'Paul Martin', bouts: 2 }] },

@@ -73,7 +73,9 @@ function looksLikeThem(node: Action, { names, hemaRatingsIds }: ErasedPerson): b
   // A draft holds the number as it was typed: "0990001" is 990001.
   const typed = node['hemaRatingsId'];
   const number = typeof typed === 'string' ? storedHemaRatingsId(typed) : null;
-  return (key !== null && names.has(key)) || (number !== null && hemaRatingsIds.has(number));
+  // A sheet writes 0 for "none": it is nobody's number, whoever else has it.
+  const isTheirs = number !== null && number !== '0' && hemaRatingsIds.has(number);
+  return (key !== null && names.has(key)) || isTheirs;
 }
 
 /**
