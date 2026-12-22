@@ -3018,6 +3018,10 @@ for (const expected of [
   // The backup history (ops dashboard slice 5): the door's read reaches this route only.
   "url.pathname === '/backup-history'",
   'historyRecord(operation, { bucketUsed: s3Configured() })',
+  // The history is read before the files, in both answers: a backup that ends while the bucket is
+  // listed would else read as one that left no copy.
+  'const history = await readBackupHistory(ROOT_DIR);\n  const { backups, cloudRead } = await backupsResponse();',
+  "op.status === 'running',\n  );\n  const { backups: sets, cloudRead } = await backupsResponse();",
   // The cloud listing is bounded and tried twice, and the healthcheck's route lists no bucket
   // (incident 2026-12-07: a slow bucket marked the runner unhealthy).
   'spawnCaptureWithRetry',

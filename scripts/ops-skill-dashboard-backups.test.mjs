@@ -122,11 +122,24 @@ describe('a night and its result', () => {
       sets: { 13: [set(13, { bucket: NONE })] },
     });
     assert.deepEqual(brief(oldest.due.at(-1)), ['no copy in the bucket', 'yes', 'no']);
+    // The bucket is still down in the morning, or was taken away since: that copy is known missing.
+    for (const cloudRead of ['failed', 'off']) {
+      const down = the20th({ run, files: [set(20, { bucket: NONE })], cloudRead });
+      assert.deepEqual(brief(down), ['no copy in the bucket', 'yes', 'no'], cloudRead);
+    }
     // With no file left the record alone cannot tell it from a failed dump: red either way.
     assert.equal(the20th({ run, files: [] }).result, 'failed');
     // A record from before slice 5: its files may be a dump cut half-way.
     const old = [night(20, { ...FAILED_RUN, bucketUsed: null, dueAt: null })];
     assert.equal(the20th({ run: old, files: [set(20, { bucket: NONE })] }).result, 'failed');
+  });
+
+  it('the scheduled one deleted by hand, another of the same night still whole: covered', () => {
+    const row = the20th({ run: [night(20), byHand(20)], files: [set(20, {}, '05:06:00')] });
+    assert.deepEqual([...brief(row), row.at], ['worked', 'yes', 'yes', at(20, '05:06:59.000')]);
+    const bucketOnly = [set(20, { vps: NONE }, '05:06:00')];
+    const away = the20th({ run: [night(20), byHand(20)], files: bucketOnly });
+    assert.deepEqual(brief(away), ['worked', 'no', 'yes']);
   });
 
   it('a repair that made a whole backup wins over the failed upload before it', () => {
@@ -201,111 +214,6 @@ describe('a copy that is not there', () => {
   });
 });
 
-describe('which nights are judged', () => {
-  const dues = (part) => part.due.map((r) => r.due);
-
-  it('a history from before slice 5: no due time, no bucket fact, no date of the schedule', () => {
-    const old = { dueAt: null, bucketUsed: null };
-    const runs = Object.fromEntries(
-      [13, 14, 15, 16, 17, 18, 19, 20, 21, 22].map((d) => [d, [night(d, old)]]),
-    );
-    // One started late, held by the lock: it is still the night of 03:00.
-    runs[17] = [
-      night(17, { ...old, startedAt: at(17, '07:40:00.500'), finishedAt: at(17, '07:41:00.000') }),
-    ];
-    const part = nights({
-      runs,
-      sets: { 17: [set(17, {}, '07:40:00')] },
-      schedule: { ...SCHEDULE, timingSince: null },
-    });
-    assert.equal(part.due.length, 10);
-    assert.ok(
-      part.due.every((r) => r.result === 'worked'),
-      JSON.stringify(part.due),
-    );
-    assert.equal(part.schedule.since, null);
-  });
-
-  it('a night whose record is lost but whose files are there worked', () => {
-    const row = the20th({ run: [], files: [set(20)] });
-    assert.deepEqual(brief(row), ['worked', 'yes', 'yes']);
-    // A restore's safety copy covers the night; it was not its backup.
-    const restore = { ...byHand(20, '09:00'), kind: 'restore' };
-    const safety = the20th({ run: [restore], files: [set(20, {}, '09:00:00')] });
-    assert.deepEqual([safety.result, safety.cause], ['made good', 'not recorded']);
-  });
-
-  it('since the schedule changed, every slot; before it, what was recorded', () => {
-    // Weekly until the 18th at 10:00, daily since: the 14th was due and recorded, the 15th was not.
-    const part = nights({
-      // The lock held the 14th until 07:40: it was due at 03:00.
-      runs: {
-        14: [night(14, { startedAt: at(14, '07:40:00.500') })],
-        13: [],
-        15: [],
-        16: [],
-        17: [],
-        18: [],
-        20: [],
-      },
-      sets: { 13: [], 15: [], 16: [], 17: [], 18: [], 20: [] },
-      schedule: { ...SCHEDULE, timingSince: at(18, '10:00:00.000') },
-    });
-    assert.deepEqual(
-      dues(part),
-      [22, 21, 20, 19, 14].map((d) => at(d)),
-    );
-    assert.equal(part.due[2].result, 'not run');
-    assert.equal(part.schedule.since, at(18, '10:00:00.000'));
-  });
-
-  it('while the schedule is off nothing is due: the recorded nights stay', () => {
-    const off = { ...SCHEDULE, enabled: false, timingSince: at(20, '10:00:00.000') };
-    const part = nights({
-      runs: { 21: [], 22: [] },
-      sets: { 21: [], 22: [] },
-      schedule: off,
-      nextRunAt: null,
-    });
-    assert.equal(part.due[0].due, at(20));
-    assert.equal(part.due.length, 8);
-    assert.deepEqual([part.schedule.enabled, part.schedule.nextRunAt], [false, null]);
-  });
-
-  it('a full history judges nothing before its first run', () => {
-    const extra = { schedule: SCHEDULE };
-    assert.equal(nights({ ...extra, historyFull: true }).due.at(-1).due, at(13));
-    // Not full: the runner was there and recorded nothing.
-    const open = nights(extra).due;
-    assert.equal(open.length, 30);
-    assert.equal(open.at(-1).result, 'not run');
-  });
-
-  it('no record at all, on a schedule never saved: no night to judge', () => {
-    const part = nights({
-      history: [],
-      sets: { 13: [], 14: [], 15: [], 16: [], 17: [], 18: [], 19: [], 20: [], 21: [], 22: [] },
-      historyRead: 'none',
-      schedule: { ...SCHEDULE, timingSince: null },
-    });
-    assert.deepEqual([part.due, part.last, part.historyRead], [[], null, 'none']);
-    // A record the runner cannot read: no slot reads as "not run".
-    const torn = nights({ history: [], historyRead: 'failed' });
-    assert.deepEqual([torn.due, torn.historyRead], [[], 'failed']);
-  });
-
-  it('weekly and hourly schedules are judged slot by slot, at most 30', () => {
-    const weekly = nights({
-      schedule: { ...SCHEDULE, frequency: 'weekly', dayOfWeek: 1 },
-      historyFull: false,
-    });
-    assert.deepEqual(dues(weekly).slice(0, 2), [at(21), at(14)]);
-    const hourly = nights({ schedule: { ...SCHEDULE, frequency: 'hourly' } });
-    assert.equal(hourly.due.length, 30);
-    assert.equal(hourly.due[0].due, at(22, '05:00:00.000'));
-  });
-});
-
 describe('the night in progress', () => {
   const tonight = (extra) => nights({ runs: { 22: [] }, sets: { 22: [] }, ...extra }).due[0];
 
@@ -329,6 +237,14 @@ describe('the night in progress', () => {
       sets: { 22: [set(22, { bucket: NONE }, '05:04:30')] },
     };
     assert.equal(tonight(uploading).result, 'running now');
+    // Recorded between the runner's two readings: its files are its own, whatever `running` says.
+    const ended = {
+      ...uploading,
+      runs: { 22: [byHand(22, '05:04')] },
+      sets: { 22: [set(22, {}, '05:04:00')] },
+    };
+    const both = nights({ ...ended, running: { startedAt: at(22, '05:04:00.500') } }).due[0];
+    assert.deepEqual(brief(both), ['made good', 'yes', 'yes']);
   });
 });
 

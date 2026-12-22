@@ -78,7 +78,7 @@ interface BackupStatus {
     error?: string | null;
     code?: string | null;
     localAvailable: boolean;
-    cloudAvailable: boolean;
+    cloudAvailable: boolean | null;
   } | null;
   runningOperation: BackupOperation | null;
 }

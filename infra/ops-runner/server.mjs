@@ -304,9 +304,10 @@ const scheduleTimer = setInterval(() => {
 }, 30_000);
 scheduleTimer.unref?.();
 
+/** The history before the files: a run recorded while the bucket is listed has none in the list. */
 async function statusResponse() {
-  const { backups, cloudRead } = await backupsResponse();
   const history = await readBackupHistory(ROOT_DIR);
+  const { backups, cloudRead } = await backupsResponse();
   const runningOperation = [...operations.values()].find((op) => op.status === 'running') ?? null;
   return {
     generatedAt: new Date().toISOString(),
@@ -363,12 +364,16 @@ async function backupsResponse() {
   };
 }
 
+/**
+ * In this order: the history, what runs, then the files (the bucket takes seconds to list). A backup
+ * that ends in between still reads as running, and never as one that left no copy.
+ */
 async function backupHistoryResponse() {
-  const { backups: sets, cloudRead } = await backupsResponse();
   const { historyRead, records: history } = await readBackupHistoryState(ROOT_DIR);
   const running = [...operations.values()].find(
     (op) => op.kind === 'backup' && op.status === 'running',
   );
+  const { backups: sets, cloudRead } = await backupsResponse();
   return backupHistoryAnswer({
     schedule: backupSchedule,
     history,
