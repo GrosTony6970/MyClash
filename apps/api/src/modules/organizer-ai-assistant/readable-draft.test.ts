@@ -3,6 +3,7 @@ import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { filtersFor, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import { expectNoRawIds } from '../mcp/tools/no-raw-ids.test-helper';
+import { pseudonymFor } from '../privacy/erasure-redaction';
 import { readableDraftActions } from './readable-draft';
 import {
   EVENT,
@@ -133,7 +134,7 @@ describe('readableDraftActions', () => {
     expect(select('phases')).toEqual(['id, type, round, tournaments(name, event_id)']);
     expect(filters('phases', 'in')).toEqual([['id', [PHASE]]]);
     expect(select('event_referees')).toEqual([
-      'person_id, global_persons(given_name, family_name, display_name)',
+      'person_id, global_persons(given_name, family_name, display_name, account_deleted_at)',
     ]);
     expect(filters('event_referees', 'eq')).toEqual([['event_id', EVENT]]);
     expect(filters('event_referees', 'in')).toEqual([['person_id', [PERSON]]]);
@@ -141,6 +142,20 @@ describe('readableDraftActions', () => {
     expect(filters('referee_skills', 'or')).toEqual([[`event_id.is.null,event_id.eq.${EVENT}`]]);
     expect(select('events')).toEqual(['timezone']);
     expect(filters('events', 'eq')).toEqual([['id', EVENT]]);
+  });
+
+  // The roster keeps the name of a deleted account, for the results: the history does not (ruling 1067).
+  it('names a referee whose account was deleted by the marker', async () => {
+    const paul = { given_name: 'Paul', family_name: 'Martin', display_name: 'Paul Martin' };
+    const global_persons = { ...paul, account_deleted_at: '2026-12-20T10:00:00+00:00' };
+    const rows = [{ event_id: EVENT, person_id: PERSON, global_persons }];
+    const db = seeded({ event_referees: { rows } });
+
+    const { actions } = await readableDraftActions(db.service as never, EVENT, [REFEREE_DRAFT]);
+    expect(actions[0]).toMatchObject([
+      { kind: 'assign_referee', referee: { name: pseudonymFor(PERSON) } },
+      { kind: 'assign_referee', referee: { name: pseudonymFor(PERSON) } },
+    ]);
   });
 
   it('carries a team spread through, and drops one the Pools page does not offer', async () => {

@@ -14,6 +14,7 @@ import { text } from '../../common/plain-text';
 import { inListChunks } from '../../common/postgrest-in-list';
 import { isUuidShape } from '../../common/uuid-shape';
 import { ROUND_CODE_EMBEDS, roundCodeFromMatchRow } from '../matches/round-code.helper';
+import { pseudonymFor } from '../privacy/erasure-redaction';
 import { eventSkills } from '../referees/event-skills';
 import { rosterDisplayName, type RosterPersonName } from '../referees/roster-display-name';
 
@@ -170,21 +171,31 @@ async function readPhases(db: SupabaseClient, eventId: string, ids: string[]) {
   return named;
 }
 
-/** A referee is a person on the Event's referee roster, named as the roster names them. */
+/** A referee's name as the roster reads it, and whether the person was erased. */
+type RefereeProfile = RosterPersonName & { account_deleted_at: string | null };
+
+/**
+ * A referee is a person on the Event's referee roster, named as the roster names them. A deleted account
+ * keeps its name on the roster, for the results: the drafts say the marker, as those that store a name do
+ * (ruling 1067).
+ */
 async function readReferees(db: SupabaseClient, eventId: string, ids: string[]) {
   const rows = await readByIds(ids, 'the read of event_referees', (chunk) =>
     db
       .from('event_referees')
-      .select('person_id, global_persons(given_name, family_name, display_name)')
+      .select(
+        'person_id, global_persons(given_name, family_name, display_name, account_deleted_at)',
+      )
       .eq('event_id', eventId)
       .in('person_id', chunk),
   );
   return new Map(
     rows.map((row) => {
       // A many-to-one embed has come back as an object and as a one-row array.
-      const embed = row['global_persons'] as RosterPersonName | RosterPersonName[] | null;
+      const embed = row['global_persons'] as RefereeProfile | RefereeProfile[] | null;
       const person = Array.isArray(embed) ? (embed[0] ?? null) : embed;
-      return [row['person_id'] as string, rosterDisplayName(person)];
+      const id = row['person_id'] as string;
+      return [id, person?.account_deleted_at ? pseudonymFor(id) : rosterDisplayName(person)];
     }),
   );
 }
