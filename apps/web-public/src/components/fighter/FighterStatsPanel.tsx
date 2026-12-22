@@ -117,11 +117,11 @@ export function FighterStatsPanel({ fighter, career, refereeStats }: FighterStat
   const hasMedals = medals.gold + medals.silver + medals.bronze > 0;
 
   // HEMA rank re-scopes with the weapon; on Global we surface the top-rated one.
-  const ratings = fighter?.hemaRatings?.ratings ?? [];
+  const ratings = (fighter?.hemaRatings?.byWeapon ?? []).map((one) => one.rating);
   const hema =
     statTab === 'global'
       ? ratings.length > 0
-        ? [...ratings].sort((a, b) => b.weightedRating - a.weightedRating)[0]
+        ? ratings.sort((a, b) => b.weightedRating - a.weightedRating)[0]
         : null
       : hemaRatingOfTab(statTab, fighter?.hemaRatings);
   const hemaHref =

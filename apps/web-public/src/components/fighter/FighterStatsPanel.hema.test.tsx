@@ -19,11 +19,15 @@ afterEach(() => {
 
 const single = { weapon: 'Single Rapier', rank: 5, weightedRating: 1500 };
 const dagger = { weapon: 'Rapier and Dagger', rank: 9, weightedRating: 1400 };
+/** A women's row of the same weapon: a draw reads the mixed one, so no tab shows this one. */
+const womens = { weapon: 'Single Rapier', rank: 2, weightedRating: 1600 };
 const fighter: FighterStatsPanelData['fighter'] = {
-  weapons: ['Rapier', 'Rapier & Dagger', 'Sabre'].map((name) => ({ weapon_catalog: { name } })),
+  weapons: ['Rapier', 'Rapier & Dagger', 'Sabre', 'Single Rapier'].map((name) => ({
+    weapon_catalog: { name },
+  })),
   hemaRatingsId: '990001',
   hemaRatings: {
-    ratings: [dagger, single],
+    ratings: [dagger, single, womens],
     byWeapon: [
       { weapon: 'Rapier & Dagger', rating: dagger },
       { weapon: 'Rapier', rating: single },
@@ -58,6 +62,16 @@ describe('the HEMA rank under a weapon tab', () => {
 
   it('shows the Rapier and Dagger rating under Rapier & Dagger', () => {
     expect(openTab('Rapier & Dagger')).toContain('#9');
+  });
+
+  it('shows the best of these ratings under Global, never one that no weapon tab shows', () => {
+    const text = openTab('Global');
+    expect(text).toContain('#5');
+    expect(text).not.toContain('#2');
+  });
+
+  it("shows it under a Tournament's own spelling, HEMA Ratings' name for the weapon", () => {
+    expect(openTab('Single Rapier')).toContain('#5');
   });
 
   it('shows none under a weapon with no rating', () => {

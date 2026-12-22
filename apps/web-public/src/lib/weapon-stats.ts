@@ -43,10 +43,10 @@ export interface FighterPlacement {
   totalRanked: number | null;
 }
 
-/** Weapon-name tokens for fuzzy matching: accent-folded, lowercased, split on
+/** Weapon-name tokens: accent-folded, lowercased, split on
  *  non-alphanumerics, with the connector word "and" dropped so "Rapier &
  *  Dagger" and "Rapier and Dagger" tokenize identically. */
-export function weaponTokens(value: string): Set<string> {
+function weaponTokens(value: string): Set<string> {
   return new Set(
     value
       .toLowerCase()
@@ -79,9 +79,12 @@ export interface HemaRatings {
   byWeapon: Array<{ weapon: string; rating: HemaRating }>;
 }
 
-/** The rating to show under a weapon tab (`weaponKey`), or null when there is none. */
+/** The rating to show under a weapon tab (`weaponKey`), or null when there is none. A Tournament's
+ *  weapon may be written as HEMA Ratings writes it, so the tab may have either name. */
 export function hemaRatingOfTab(tab: string, hema: HemaRatings | null | undefined) {
-  return hema?.byWeapon.find((one) => weaponKey(one.weapon) === tab)?.rating ?? null;
+  const named = (name: (one: HemaRatings['byWeapon'][number]) => string) =>
+    hema?.byWeapon.find((one) => weaponKey(name(one)) === tab)?.rating;
+  return named((one) => one.weapon) ?? named((one) => one.rating.weapon) ?? null;
 }
 
 /** Zeroed combat stats for a weapon with no in-app matches (e.g. one the fighter
