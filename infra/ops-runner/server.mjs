@@ -11,13 +11,13 @@ import {
   enforceLocalRetention,
   expectedBackupArtifactFilenames,
   listLocalBackupArtifacts,
-  newestServerBackup,
   newestSetBytes,
   nextBackupRun,
   parseAwsS3List,
   parseBackupFilename,
   readBackupHistory,
   readBackupSchedule,
+  readBucket,
   writeBackupSchedule,
 } from './backup-core.mjs';
 import { createContainerActions, createDeployRunning } from './container-actions.mjs';
@@ -296,13 +296,14 @@ const scheduleTimer = setInterval(() => {
 scheduleTimer.unref?.();
 
 async function statusResponse() {
-  const backups = (await backupsResponse()).backups;
+  const { backups, cloudRead } = await backupsResponse();
   const history = await readBackupHistory(ROOT_DIR);
   const runningOperation = [...operations.values()].find((op) => op.status === 'running') ?? null;
   return {
     generatedAt: new Date().toISOString(),
     cloudConfigured: s3Configured(),
-    lastBackup: deriveLastBackup(history, newestServerBackup(backups)),
+    cloudRead,
+    lastBackup: deriveLastBackup(history, backups, cloudRead),
     runningOperation,
   };
 }
@@ -341,10 +342,14 @@ async function hostResponse() {
 
 async function backupsResponse() {
   const localArtifacts = await listLocalBackupArtifacts(ROOT_DIR);
-  const cloudArtifacts = await listCloudArtifacts();
+  const { cloudRead, artifacts: cloudArtifacts } = await readBucket(
+    s3Configured(),
+    listCloudArtifacts,
+  );
   const uploadArtifacts = await listUploadArtifacts(ROOT_DIR);
   return {
     generatedAt: new Date().toISOString(),
+    cloudRead,
     backups: backupSetsFromArtifacts({ localArtifacts, cloudArtifacts, uploadArtifacts }),
   };
 }
@@ -401,14 +406,12 @@ async function maybeRunScheduledBackup(now = new Date()) {
 }
 
 /**
- * @param throwOnFailure callers that are about to DELETE must not read an
- *   unreachable bucket as an empty one — "0 cloud sets deleted, success" is a
- *   lie the operator cannot distinguish from a real wipe. Listing callers keep
- *   the lenient default so a cloud outage degrades the inventory view instead
- *   of breaking it.
+ * The bucket's backup files, for a caller that knows a bucket is configured. Throws when the bucket
+ * does not answer: a caller about to DELETE must not read an unreachable bucket as an empty one ("0
+ * cloud sets deleted, success"), and the reads say `cloudRead: 'failed'` (`readBucket`), so an
+ * outage degrades the inventory view instead of breaking it.
  */
-async function listCloudArtifacts({ throwOnFailure = false } = {}) {
-  if (!s3Configured()) return [];
+async function listCloudArtifacts() {
   const result = await spawnCaptureWithRetry(
     'aws',
     [
@@ -425,10 +428,9 @@ async function listCloudArtifacts({ throwOnFailure = false } = {}) {
     const reason = result.timedOut
       ? `the bucket did not answer within ${CLOUD_LIST_TIMEOUT_MS / 1000} s`
       : trimAwsError(result.stderr) || 'Could not list cloud backups.';
-    // The lenient callers show no cloud copy: this line is the only trace that the bucket failed.
+    // The reads show `cloudRead: 'failed'` and no more: this line is what says why.
     console.warn(`[backups] cloud listing failed after ${result.tries} tries: ${reason}`);
-    if (throwOnFailure) throw new Error(reason);
-    return [];
+    throw new Error(reason);
   }
   return parseAwsS3List(result.stdout)
     .map((entry) => {
@@ -506,7 +508,7 @@ async function enforceCloudRetention(retentionCount) {
   }
   // A bucket that did not answer is not an empty one: throw, so the caller's catch writes
   // `[retention] WARN` into the backup's own log instead of a silent no-op prune.
-  const artifacts = await listCloudArtifacts({ throwOnFailure: true });
+  const artifacts = await listCloudArtifacts();
   if (artifacts.length === 0) return { deletedSets: 0, deletedFiles: [] };
 
   const byTimestamp = new Map();
@@ -593,7 +595,7 @@ async function deleteAllLocalBackups() {
  * appeared to fail while quietly succeeding underneath.
  */
 async function deleteAllCloudBackups() {
-  const artifacts = await listCloudArtifacts({ throwOnFailure: true });
+  const artifacts = await listCloudArtifacts();
   if (artifacts.length === 0) return emptyWipe();
 
   const result = await spawnCapture('aws', [
@@ -730,7 +732,7 @@ async function deleteLocalBackupArtifacts(timestamp) {
 async function deleteS3BackupArtifacts(timestamp) {
   if (!s3Configured()) throw new Error('Scaleway S3 is not configured.');
   // A bucket that did not answer is not an empty one: say so, never "No backup artifacts found".
-  const artifacts = await listCloudArtifacts({ throwOnFailure: true });
+  const artifacts = await listCloudArtifacts();
   const candidates = artifacts
     .filter((artifact) => artifact.timestamp === timestamp)
     .map((artifact) => artifact.filename);

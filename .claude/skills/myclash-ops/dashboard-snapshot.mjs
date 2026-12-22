@@ -280,6 +280,7 @@ function backupsPart(b) {
   return {
     read: 'ok',
     cloudConfigured: bool(b.cloudConfigured),
+    cloudRead: word(b.cloudRead),
     last: last && {
       timestamp: time(last.timestamp),
       status: word(last.status),

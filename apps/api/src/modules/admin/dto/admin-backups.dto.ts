@@ -58,9 +58,14 @@ export interface BackupOperationDto {
   code?: string | null;
 }
 
+/** Whether the bucket was read: `off` when none is configured, `failed` when it did not answer. */
+export const BACKUP_CLOUD_READS = ['ok', 'failed', 'off'] as const;
+export type BackupCloudRead = (typeof BACKUP_CLOUD_READS)[number];
+
 export interface BackupStatusDto {
   generatedAt: string;
   cloudConfigured: boolean;
+  cloudRead: BackupCloudRead;
   lastBackup: {
     timestamp: string;
     status: 'success' | 'failed' | 'unknown';
@@ -74,13 +79,16 @@ export interface BackupStatusDto {
      */
     code?: string | null;
     localAvailable: boolean;
-    cloudAvailable: boolean;
+    /** `null` when the bucket did not answer: unknown, not "no". */
+    cloudAvailable: boolean | null;
   } | null;
   runningOperation: BackupOperationDto | null;
 }
 
 export interface BackupListResponseDto {
   generatedAt: string;
+  /** `failed`: no set shows a cloud copy, though the bucket may hold them all. */
+  cloudRead: BackupCloudRead;
   backups: BackupSetDto[];
 }
 

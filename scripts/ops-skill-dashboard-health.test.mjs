@@ -90,6 +90,17 @@ describe('the cells of the Overview wear their tone', () => {
     assert.equal(toneOf(noCopy, 'tile-backup'), 'warn');
     assert.equal(text(noCopy.$('#tile-backup .mc-big')), 'no copy');
     assert.equal(badge(noCopy).why, 'the last backup: no copy');
+    // A bucket that did not answer: the backup keeps its word, the general health says what was
+    // not read (ruling 1034).
+    const silent = overview(
+      calm((r) => {
+        r['backups.json'].cloudRead = 'failed';
+        r['backups.json'].lastBackup.cloudAvailable = null;
+      }),
+    );
+    assert.equal(text(silent.$('#tile-backup .mc-big')), 'success');
+    assert.equal(badge(silent).word, 'Degraded');
+    assert.equal(badge(silent).why, 'not read: the backup bucket');
     // With no bucket in use, a missing copy is no fault.
     const noBucket = calm((r) =>
       Object.assign(

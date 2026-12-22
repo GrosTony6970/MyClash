@@ -1,10 +1,12 @@
 import type { AgentActionResultDto, AgentBackupStartedDto } from './dto/agent-actions.dto';
-import type {
-  BackupActionResponseDto,
-  BackupLocation,
-  BackupOperationKind,
-  BackupOperationStatus,
-  BackupStatusDto,
+import {
+  BACKUP_CLOUD_READS,
+  type BackupActionResponseDto,
+  type BackupCloudRead,
+  type BackupLocation,
+  type BackupOperationKind,
+  type BackupOperationStatus,
+  type BackupStatusDto,
 } from '../admin/dto/admin-backups.dto';
 import type {
   MetricStatus,
@@ -62,13 +64,14 @@ const COMMIT = /^[0-9a-f]{40}$/u;
 export interface AgentBackupStatusDto {
   generatedAt: string;
   cloudConfigured: boolean;
+  cloudRead: BackupCloudRead | null;
   lastBackup: {
     timestamp: string;
     status: 'success' | 'failed' | 'unknown';
     finishedAt: string | null;
     code: string | null;
     localAvailable: boolean;
-    cloudAvailable: boolean;
+    cloudAvailable: boolean | null;
   } | null;
   runningOperation: {
     id: string;
@@ -103,6 +106,10 @@ export function maskVersions(
   };
 }
 
+/** Whether the backup bucket was read, by the runner's own three words; any other is `null`. */
+const cloudReadWord = (value: unknown): BackupCloudRead | null =>
+  BACKUP_CLOUD_READS.find((word) => word === value) ?? null;
+
 /**
  * Built field by field: the ops runner's JSON reaches `AdminBackupsService` untyped, so a spread
  * would pass on whatever it adds. The shell's log lines and both error texts stay out.
@@ -113,6 +120,7 @@ export function maskBackups(dto: BackupStatusDto): AgentBackupStatusDto {
   return {
     generatedAt: dto.generatedAt,
     cloudConfigured: dto.cloudConfigured,
+    cloudRead: cloudReadWord(dto.cloudRead),
     lastBackup: last
       ? {
           timestamp: last.timestamp,
