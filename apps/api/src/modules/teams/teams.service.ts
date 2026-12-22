@@ -21,6 +21,7 @@ import {
 } from './dto/teams.dto';
 import { runningTeamBouts } from './team-bout-running';
 import { teamsUnderCap } from './team-cap';
+import { assertInNoBoutOrSlot, removalCheckOf, type RemovalCheck } from './team-removal';
 import { teamRostersOf, teamWireOf, type RosterScope, type TeamRoster } from './team-roster-read';
 import { isTeamSizeLocked } from './team-size-lock';
 import { pickTeamSlug } from './team-slug';
@@ -28,7 +29,6 @@ import { teamBoutRunningRefusal, teamChanged, teamMembersRefusal } from './team-
 import {
   isSlugTaken,
   teamDeleteRefusal,
-  teamInBouts,
   teamSizeLocked,
   teamWriteRefusal,
   tournamentFull,
@@ -274,10 +274,25 @@ export class TeamsService {
     };
   }
 
+  /** The team, when it may be deleted: one of this Tournament, in no bout and no bracket slot. */
+  private async removable(tournamentId: string, teamId: string): Promise<TeamRow> {
+    const team = await this.teamOf(tournamentId, teamId);
+    await assertInNoBoutOrSlot(this.supabase.service, teamId);
+    return team;
+  }
+
+  /** What `remove` will take with the team, or the refusal it will answer: nothing is written. */
+  async checkRemove(
+    tournamentId: string,
+    teamId: string,
+  ): Promise<RemovalCheck & { name: string }> {
+    const { name } = await this.removable(tournamentId, teamId);
+    return { name, ...(await removalCheckOf(this.supabase.service, teamId)) };
+  }
+
   /** A team in a Pool with no bout leaves its Pool by cascade (`pool_members`, 0282). */
   async remove(tournamentId: string, teamId: string): Promise<void> {
-    await this.teamOf(tournamentId, teamId);
-    if (await this.isNamedByBoutOrSlot(teamId)) throw teamInBouts();
+    await this.removable(tournamentId, teamId);
     const { error } = await this.supabase.service
       .from('teams')
       .delete()
@@ -341,38 +356,5 @@ export class TeamsService {
     if (error) throw databaseFailed('the read of teams', error);
     if (!data) throw new NotFoundException(`Team ${teamId} not found`);
     return data as TeamRow;
-  }
-
-  /**
-   * Whether any bout names the team, in any status (its key refuses the delete at commit), or a
-   * bracket slot holds it. A slot's key is `ON DELETE SET NULL` (0282) and a bye slot has no bout,
-   * so without the slot read the team would leave the bracket with no word (call 15).
-   *
-   * THE RACE, accepted: the slot read and the delete are two statements. A populate or a slot
-   * override that runs between them places the team after the read said "no slot". The delete
-   * then succeeds, and the slot's `ON DELETE SET NULL` empties that side with no word. A bout
-   * does not have this gap: its key refuses the delete at commit (`teamDeleteRefusal`). Accepted
-   * because the window is two round trips wide (an organiser's delete against an organiser's
-   * populate or override, or the auto-populate after the last Pool bout), and a Fighter's delete
-   * has the same shape: it reads, then deletes, and its slot key nulls out too
-   * (`assignments.service.ts`, `forceDeleteRegistration`). The emptied side shows on the bracket,
-   * and a reseed or a slot override fills it again.
-   */
-  private async isNamedByBoutOrSlot(teamId: string): Promise<boolean> {
-    const bouts = await this.supabase.service
-      .from('matches')
-      .select('id')
-      .or(`red_team_id.eq.${teamId},blue_team_id.eq.${teamId}`)
-      .limit(1);
-    if (bouts.error) throw databaseFailed('the read of matches', bouts.error);
-    if ((bouts.data ?? []).length > 0) return true;
-
-    const slots = await this.supabase.service
-      .from('bracket_slots')
-      .select('id')
-      .or(`team_a_id.eq.${teamId},team_b_id.eq.${teamId}`)
-      .limit(1);
-    if (slots.error) throw databaseFailed('the read of bracket_slots', slots.error);
-    return (slots.data ?? []).length > 0;
   }
 }
