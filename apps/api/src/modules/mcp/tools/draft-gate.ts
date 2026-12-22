@@ -76,10 +76,10 @@ export const DRAFT_ANNOTATIONS = {
 
 /** What a draft changes, and what Claude does next: the start of `DRAFT_NEXT`. */
 const DRAFT_ASK =
-  ' Changes nothing in the Event: it saves a draft and answers what the draft does, in words, ' +
-  'with a `confirmation` (good for ten minutes, for the same person and app). Tell the person ' +
-  'what the draft does and ask them. On yes, call apply_draft with the `confirmation`; on no, ' +
-  'call reject_draft with it. Never call either without their answer.';
+  ' Changes nothing in the Event: it saves a draft and answers what it does, in words, with a ' +
+  '`confirmation` (ten minutes, same person and app). Tell the person what the draft does and ask ' +
+  'them. On yes, call apply_draft with the `confirmation`; on no, reject_draft; never either ' +
+  'without their answer.';
 const FOR_ADMINS = " For the organisation's admins.";
 
 /** The end of every draft tool's description: what it changes, and what Claude does next. */

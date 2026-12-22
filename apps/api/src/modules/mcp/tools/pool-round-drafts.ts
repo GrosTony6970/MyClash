@@ -60,26 +60,25 @@ export function registerPoolRoundDrafts(
     'draft_pool_round_prepare',
     {
       description:
-        'Draft pool round 2 or 3 of a Tournament prepared before the round before it ends: its Pools ' +
-        "and their bouts, with nobody in them, so that they get pistes and times. `event` is the Event's " +
-        "web address and `tournament` the Tournament's (from event_info, whose `format` says how many " +
-        'pool rounds it has). `poolCount`, or `targetSize` (3 to 12 to a Pool), not both; neither: Pools ' +
-        'of about eight. In a round with an Upper and a Lower level the pair sizes the Upper Pools, and ' +
-        '`lower` the Lower ones. Tell the person how many go on (`fighters`; teams when `teams` is ' +
-        'true), each Pool by its `name` with its `size` (seats) and its level (`tier`), and that nobody ' +
-        'is in them until the draw. A Pool with no `name` has one MyClash cannot show here: say so, and ' +
-        'tell the person to look on the Pools page. One more in `fighters` than seats: that one is alone in the Lower ' +
-        'level, with no Pool. `preparedPools` null: the round was not prepared, and no bout has a time ' +
-        'yet. Else it has that many Pools already: those that stay keep their pistes, times and referees, ' +
-        'and you say what the change costs, each only when there is some: the Pools that go ' +
-        '(`poolsGone`, by the name and level they have today: a Pool that stays may take that name), ' +
-        'the bouts that go and had a time or a piste (`placedBoutsGone`), the referee duties that go with ' +
-        'those Pools and bouts (`dutiesGone`), and the new bouts, which have none ' +
-        '(`newBoutsWithoutTime`). `renumbers`: the round after it is prepared too, and its Pools ' +
-        'take new numbers. Refused for a round that is drawn. Once it is applied, find_matches with a ' +
-        "Pool's name in `pool` gives its bouts' codes (50 unless you set its `limit`, up to 200), and " +
-        'draft_match_schedule places them, 50 at most ' +
-        'in one draft.' +
+        'Draft pool round 2 or 3 of a Tournament prepared before the round before it ends: its ' +
+        'Pools and their bouts, with nobody in them, so that they get pistes and times. `event` and ' +
+        '`tournament` are web addresses (event_info, its `format` says how many pool rounds). ' +
+        '`poolCount`, or `targetSize` (3 to 12 to a Pool), not both; neither: Pools of about ' +
+        'eight. With an Upper and a Lower level the pair sizes the Upper Pools, and `lower` the ' +
+        'Lower ones. Tell the person how many go on (`fighters`; teams when `teams` is true), each ' +
+        'Pool by its `name` with its `size` (seats) and `tier` (level), and that nobody is in ' +
+        'them until the draw. A Pool with no `name` has one MyClash cannot show here: send them to ' +
+        'the Pools page. One more in `fighters` than seats: that one is alone in the Lower level, ' +
+        'with no Pool. `preparedPools` null: the round was not prepared, and no bout has a time ' +
+        'yet. Else it has that many: those that stay keep their pistes, times and referees; say ' +
+        'what the change costs, when there is some: the Pools that go (`poolsGone`, by the name and ' +
+        'level they have today: a Pool that stays may take that name), the bouts that go and had a ' +
+        'time or a piste (`placedBoutsGone`), the referee duties that go with those Pools and bouts ' +
+        '(`dutiesGone`), and the new bouts without one (`newBoutsWithoutTime`). `renumbers`: ' +
+        'the round after it is prepared too, and its Pools take new numbers. Refused for a round ' +
+        "that is drawn. Once applied, find_matches with a Pool's name in `pool` gives its " +
+        "bouts' codes (50 unless you set its `limit`, up to 200), and draft_match_schedule places " +
+        'them, 50 at most in one draft.' +
         TOURNAMENT_DRAFT_NEXT,
       inputSchema: z.object(roundInput).refine(oneSize, ONE_SIZE),
       annotations: DRAFT_ANNOTATIONS,

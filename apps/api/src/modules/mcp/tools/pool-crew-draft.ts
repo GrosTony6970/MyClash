@@ -249,28 +249,24 @@ export function registerPoolCrewDraft(
     'draft_pool_crew',
     {
       description:
-        "Draft the referees of ONE Pool of a Tournament. `event` is the Event's web address and " +
-        "`tournament` the Tournament's (event_info); `pool` the Pool's name (find_matches). `places` is 1 " +
-        'to 6 of `{ role, referee }`, each role and each person once: `role` the name of a place of its ' +
-        'Pools (event_referees gives the names; a place that takes "Déclarant or Assesseur" is one ' +
-        'place: give one of its roles), `referee` `{ name, club? }` of somebody on the referee ' +
-        'list who has that role, or null to leave the place with nobody. With null, `role` may also be a ' +
-        'role of the Event whose place was taken out of the Pools in Staffing: whoever was left in it is ' +
-        'taken off. A place you do not name stays as ' +
-        'it is. Tell the person, place by place, in the order given: who takes it (`referee`), who goes ' +
-        'and from how many bouts (`leaving`); `own`, the bouts the referee is left out of because they ' +
-        'fight there, and who keeps the place on each (`keeps`; empty: nobody); `nobodyOn`, the bouts ' +
-        'where nobody is left; and each of the `warnings`, in its `words`: their yes goes over exactly ' +
-        'those. Each place is judged with the ones before it in it, so when two people of the Pool swap ' +
-        'their places, the first one shows that they hold two roles: that is true only until the second ' +
-        'one is written, so say it so. `unchanged`: places that are so ' +
-        'already. A `notice` says that MyClash cannot check a team of this Pool; say it too, it blocks ' +
-        'nothing. Somebody given with a `club` (null: no club) shares their name with another person: say ' +
-        'the club. Refused: a referee who fights, referees or teaches at that time, or is not available ' +
-        'then; somebody who is not on the referee list or has not the role (draft_referee_roster); a Pool ' +
-        'that has started, or whose places share a role: those are set in MyClash; and while the referees ' +
-        'are locked. One Pool at a time: draft the next one after their yes. After the yes, `report.crew` ' +
-        'says which places are `set`, and which are `notSet`: offer a new draft for those.' +
+        'Draft the referees of ONE Pool of a Tournament. `event` and `tournament` are web addresses ' +
+        "(event_info), `pool` the Pool's name (find_matches). `places` is 1 to 6 of `{ role, referee " +
+        '}`, each role and each person once: `role` names a place of its Pools (event_referees; of a ' +
+        'place that takes "Déclarant or Assesseur", give one), `referee` `{ name, club? }` is on the ' +
+        'referee list with that role, or null for nobody. With null, `role` may be one whose place was ' +
+        'taken out of the Pools in Staffing: whoever was left in it is taken off. A place not named ' +
+        'stays as it is. Tell the person, in the order given: who takes each place, who goes and from ' +
+        'how many bouts (`leaving`); `own`: bouts the referee fights, so is left out of, and who keeps ' +
+        'the place on each (`keeps`; empty: nobody); `nobodyOn`: bouts with nobody left; each of the ' +
+        '`warnings`, in its `words`: their yes goes over exactly those; `unchanged`: so already. Places ' +
+        'are judged one after the other: when two people swap, the first shows two roles, true only ' +
+        'until the second is written; say so. A `notice` says that MyClash cannot check a team of this ' +
+        'Pool: say it, it blocks nothing. A `club` (null: no club) means a shared name: say it. ' +
+        'Refused: a referee who fights, referees or teaches at that time, or is not available; who is ' +
+        'not on the list or lacks the role (draft_referee_roster); a Pool that has started, or whose ' +
+        'places share a role (set those in MyClash); locked referees. One Pool at a time: draft the ' +
+        'next one after their yes. Then `report.crew` says which places are `set` and which `notSet`: ' +
+        'offer a new draft for those.' +
         TOURNAMENT_DRAFT_NEXT,
       inputSchema: {
         event: slug,

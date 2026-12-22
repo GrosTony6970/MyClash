@@ -255,24 +255,24 @@ export function registerRefereeRosterDraft(
     'draft_referee_roster',
     {
       description:
-        "Draft changes of an Event's referee list: people put on it, roles given, days set, people taken " +
-        "off. `event` is the Event's web address (my_events). `people` is 1 to 60 of " +
-        '`{ name, club?, takeOff?, roles?, days? }`, each person once: `name` the whole name, in any ' +
-        'order; `club` only to tell two people of one name apart ("no club" for the one who has none); ' +
-        "`roles` the names of roles from event_referees, given beside those they have; `days` the Event's " +
-        'dates they can referee, `{ date, from?, to? }` with hours as HH:MM, in place of the days they ' +
-        'have (`[]`: every day); `takeOff` true to take them off the list with their assignments. A name ' +
-        'alone, or with roles or days, puts somebody on the list who is not there: they must be on the ' +
-        'Event (draft_people), and their MyClash profile is then marked as a referee. This tool takes no ' +
-        'single role away, ticks no Tournament and never says or sets a rating: that is done on the ' +
-        'Referees page. A role given, or given back after it was taken away, has no rating until then. Tell the person, by name: who is `added`, and the `rolesHeld` they have already ' +
-        'from an earlier time on the list; the `roles` given; the `days` before and after, and ' +
-        '`dutiesOutside`, how many of their assignments are outside the new days (they stay until somebody ' +
-        'changes them); who goes `off` and with how many assignments (`duties`); who is `unchanged`. ' +
-        'Somebody given with a `club` (null: no club) shares their name with another person: say the club. ' +
-        'Refused, all in one answer: a name that fits nobody or several people, a role the Event does not ' +
-        'have, more than three roles for one person, a date outside the Event, somebody to take off who has ' +
-        'refereed a bout, or who has assignments while the referees are locked.' +
+        "Draft changes of an Event's referee list: people put on it, roles given, days set, people " +
+        "taken off. `event` is the Event's web address (my_events). `people` is 1 to 60 of `{ name, " +
+        'club?, takeOff?, roles?, days? }`, each person once: `name` the whole name, in any order; ' +
+        '`club` only to tell two people of one name apart ("no club" for the one who has none); `roles` ' +
+        'names from event_referees, given beside those they have; `days` the dates of the Event they ' +
+        'can referee, `{ date, from?, to? }` with hours as HH:MM, in place of the days they have (`[]`: ' +
+        'every day); `takeOff` true takes them off with their assignments. Anybody else not on the list ' +
+        'is put on it: they must be on the Event (draft_people), and their MyClash profile is then ' +
+        'marked as a referee. This tool takes no single role away, ticks no Tournament and never says ' +
+        'or sets a rating: that is done on the Referees page, and a role given, or given back, has no ' +
+        'rating until then. Tell the person, by name: who is `added`, and the `rolesHeld` from an ' +
+        'earlier time on the list; the `roles` given; the `days` before and after, and `dutiesOutside`, ' +
+        'how many of their assignments are outside the new days (they stay until somebody changes ' +
+        'them); who goes `off` and with how many assignments (`duties`); who is `unchanged`. A `club` ' +
+        '(null: no club) means a shared name: say it. Refused, all in one answer: a name that fits ' +
+        'nobody or several people, a role the Event does not have, more than three roles for one ' +
+        'person, a date outside the Event, somebody to take off who has refereed a bout, or who has ' +
+        'assignments while the referees are locked.' +
         DRAFT_NEXT,
       inputSchema: {
         event: slug,

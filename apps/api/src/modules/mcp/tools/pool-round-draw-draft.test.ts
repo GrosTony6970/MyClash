@@ -159,7 +159,7 @@ describe('draft_pool_round_draw saves one draft', () => {
       status: 'ready',
       ...CONFIRMED,
       note: expect.stringMatching(
-        /off that duty within seconds.* A duty that has already started stays as it is, and the admins are told\.$/,
+        /^Each Fighter of the round before who is still in .* only those it moves\. .* off that duty within seconds.* A duty that has already started stays as it is, and the admins are told\.$/,
       ),
     });
     expectNoRawIds(answer);
@@ -176,7 +176,7 @@ describe('draft_pool_round_draw saves one draft', () => {
     world.phases = [ROUND_1];
     checkDrawRound.mockResolvedValue({ ...CHECK, prepared: false, newBoutsWithoutTime: 3 });
     const answer = await run({ targetSize: 4, lower: { poolCount: 1 } }).result;
-    expect(answer).not.toHaveProperty('note');
+    expect(answer).toHaveProperty('note', expect.stringMatching(/^Each Fighter .* it moves\.$/));
     expect(asked()).toEqual({ ...PAGE, targetSize: 4, lower: { poolCount: 1 } });
   });
 
@@ -208,7 +208,8 @@ describe('draft_pool_round_draw saves one draft', () => {
 
   it('that says nobody is told, for a Tournament that is not public', async () => {
     world.tournamentStatus = 'draft';
-    await run().result;
+    const note = expect.stringMatching(/^No Fighter gets a message/);
+    expect(await run().result).toMatchObject({ note });
     expect(saved()).toMatchObject({ isPublic: false });
   });
 });

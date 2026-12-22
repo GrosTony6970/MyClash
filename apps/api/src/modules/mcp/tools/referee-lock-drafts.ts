@@ -50,26 +50,25 @@ export async function draftRefereeUnlock(
 }
 
 const DRAFT_REFEREE_LOCK =
-  "Draft the lock of an Event's referees: their assignments no longer change, and each referee gets a " +
-  "message with theirs. `event` is the Event's web address (my_events). Tell the person how many " +
-  'assignments (`duties`) of how many `referees` are locked; who gets the lock message (`told`); who gets ' +
-  'none (`notTold`) and `why`: `no_account`: they have no MyClash account, so somebody must tell them; ' +
-  '`not_public`: their Tournament is not published, and they are told when it is; `nothing_to_come`: ' +
-  'every bout of theirs has started. `dutiesNotPublic`: how many assignments wait for a Tournament to ' +
-  'be published. Somebody told before, whose assignments did not change since, gets no second lock ' +
-  'message. The lock message names no time: whoever has bouts that moved by 15 minutes or more since ' +
-  'they were last told also gets a message with the new time, ten minutes after the lock or sooner ' +
-  'when that start is near, beside the lock message when their assignment changed too. `told` does ' +
-  'not name who gets only that message: nobody knows it before the lock, so say that such a message ' +
-  'can go to somebody not named. Say how many places still have nobody (`emptyPlaces`): the lock does not fill them. Somebody given ' +
-  'with a `club` (null: no club) shares their name with another person: say the club. An assignment ' +
-  'that breaks a rule with no exception (they fight, referee or teach at that time, or are not ' +
-  'available) refuses the lock, and the refusal lists each one: tell the person every one, with its ' +
-  'reason, and ask whether to change it or to send anyway. `sendAnyway`: true is their answer to that ' +
-  'question: never give it before you asked it and they said yes. The draft then lists exactly those ' +
-  'assignments (`impossible`), and their yes to the draft sends those and no other: when a new one ' +
-  'came, or a new reason, it refuses, and you ask again. Refused: nothing to lock, or `sendAnyway` ' +
-  'with no such assignment.' +
+  "Draft the lock of an Event's referees: their assignments no longer change, and each referee " +
+  "gets a message with theirs. `event` is the Event's web address (my_events). Tell the person " +
+  'how many assignments (`duties`) of how many `referees` are locked; who gets the lock message ' +
+  '(`told`); who does not (`notTold`) and `why`: `no_account`: somebody must tell them; ' +
+  '`not_public`: they are told when their Tournament is published; `nothing_to_come`: every bout ' +
+  'of theirs has started. `dutiesNotPublic`: assignments that wait for a Tournament to be ' +
+  'published. Somebody told before, whose assignments did not change, gets no second lock ' +
+  'message. The lock message names no time: whoever has bouts that moved by 15 minutes or more ' +
+  'since they were last told also gets a message with the new time, within ten minutes, beside ' +
+  'the lock message when their assignment changed too. Nobody knows before the lock who gets only ' +
+  'that one: say that such a message can go to somebody not named. Say how many places still have ' +
+  'nobody (`emptyPlaces`): the lock does not fill them. A `club` (null: no club) means a shared ' +
+  'name: say it. An assignment that breaks a rule with no exception (they fight, referee or teach ' +
+  'at that time, or are not available) refuses the lock: tell the person every one the refusal ' +
+  'lists, with its reason, and ask whether to change it or send anyway. `sendAnyway`: true is ' +
+  'their answer to that: never give it before you asked it and they said yes. The draft lists ' +
+  'exactly those (`impossible`), and their yes sends those and no other: at a new one, or a new ' +
+  'reason, it refuses, and you ask again. Refused: nothing to lock, or `sendAnyway` with no such ' +
+  'assignment.' +
   DRAFT_NEXT;
 
 const DRAFT_REFEREE_UNLOCK =

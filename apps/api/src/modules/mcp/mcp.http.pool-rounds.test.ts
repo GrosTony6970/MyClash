@@ -112,14 +112,13 @@ describe('the pool round drafts over HTTP', () => {
       'ask the person who goes on, never choose',
       'one alone there has no Pool and no bout',
       'a Pool that stays may take that name',
-      'seats changed by hand since the last draw are lost',
-      'the referee duties that go with those Pools and bouts (`dutiesGone`)',
-      'two entries alike, or a Pool with no `name`: MyClash cannot show them or tell them apart',
-      'each Fighter of the round before who is still in',
-      'no Fighter does (no member of a team), the Tournament is not public',
-      '`note` on the referees',
+      'seats changed by hand are lost',
+      '`dutiesGone`: referee duties that go',
+      'No `name`, or two entries alike: MyClash cannot show or tell them apart',
+      // Who gets a message, and what becomes of the referees, are in the answer's note.
+      'the `note`',
       'Who sits in which Pool is drawn at the yes',
-      'tell the person to look at the referees in MyClash',
+      'send them to the referees in MyClash',
       'one for another Tournament does not',
     ]) {
       expect(draw.description).toContain(words);

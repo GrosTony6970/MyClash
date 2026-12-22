@@ -85,6 +85,7 @@ describe('draft_pool_crew over HTTP', () => {
       'who keeps the place on each (`keeps`; empty: nobody)',
       '`nobodyOn`',
       'their yes goes over exactly those',
+      'true only until the second is written',
       'it blocks nothing',
       'One Pool at a time: draft the next one after their yes.',
       'one for another Tournament does not',
