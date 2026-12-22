@@ -4423,6 +4423,33 @@ rulings).
 | 1435   | —    | No guard between the two parts: levels open for teams with part 1; part 2 follows. (2026-12-18).                                                                                                                                       |
 | 1436   | —    | "Draw again" on a round placed at random keeps the first shuffle: only those a correction moves change seat and are told. (2026-12-18).                                                                                                |
 
+### Rulings — operator, 2026-12-21 and 2026-12-22: the review of the oldest code, and medals from HEMA Ratings
+
+A review of every file untouched since June, and the design it led to: a Fighter's medals read from
+their HEMA Ratings page. Numbers start at 1501 because 1101 to 1499 belong to the team Tournaments
+track (ruling 1401). 1501 to 1507: spec
+`docs/superpowers/specs/2026-12-21-hema-ratings-medal-import-design.md`. 1508 to 1510 are not built
+yet; 1511 to 1516 are.
+
+| Ruling | Story                                                                                           | Ruling                                                                                                                         |
+| ------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1501   | MyClash finds four medals on a Fighter's HEMA Ratings page.                                     | The Fighter chooses what to import. Nothing is written without their choice.                                                   |
+| 1502   | A Fighter has no box for their own HEMA Ratings number.                                         | Add the box to the Fighter's profile, with help on finding the number on hemaratings.com.                                      |
+| 1503   | A lost semi-final at an event with no bronze match.                                             | Show it, not ticked, as a possible bronze with "Check this one".                                                               |
+| 1504   | A gold that a MyClash Tournament already counts is on HEMA Ratings too.                         | Show it, not ticked, marked "may already count from MyClash".                                                                  |
+| 1505   | Reading bout results is a new use of the HEMA Ratings page.                                     | Permission: already agreed.                                                                                                    |
+| 1506   | The medal save deletes, then writes; a failed write loses every medal.                          | Fix it in this track, as its own slice.                                                                                        |
+| 1507   | The medal import spec as a whole.                                                               | Approved as written, the builder's calls included.                                                                             |
+| 1508   | A Fighter has a mixed and a women's Longsword rating. Which one seeds a Tournament?             | Mixed / open always. The women's one counts only when there is no mixed one.                                                   |
+| 1509   | A Fighter linked to a HEMA Ratings profile has no rating in this weapon.                        | Never look one up by name once linked: they read as unrated.                                                                   |
+| 1510   | "December 2024" is stored as 1 December, so a rating drops up to a month early.                 | Count to the month's end.                                                                                                      |
+| 1511   | "Pool 3 to piste 2", then "Lunch at 12:30": the second message replaced the first on the phone. | Each organiser message stays and rings.                                                                                        |
+| 1512   | The custom League points editor started from 16, 15, 14 …                                       | It starts from the FFAMHE table: 16, 13, 11, 10 …                                                                              |
+| 1513   | Two halls: Suggest counted every piste, Generate only the Tournament's hall.                    | Suggest reads the pistes as Generate does.                                                                                     |
+| 1514   | A renamed Workshop's address followed the title on screen, but the save never sent it.          | The address is fixed once the Workshop is created.                                                                             |
+| 1515   | Several copies of one behaviour.                                                                | One owner each: one order for a Pool's bouts, a bout with no number last; one search fold, œ ø ł ß included; one HH:MM reader. |
+| 1516   | Code nothing uses: a Realtime module, two components, ten redirect pages, root scripts.         | Delete it all.                                                                                                                 |
+
 ### Fixed since they were named
 
 44 bullets, among them the four "NOT fixed" bugs (`c7cedc92`, `538b0e96`, `6b30e5bc`,
