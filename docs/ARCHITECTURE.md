@@ -6623,8 +6623,9 @@ Five details that matter:
   clean-up. The whole draft is closed (ruling 1061.10). The addresses are stored by place, so the entry
   at the place of the person's address is taken for them: its name, club and HEMA Ratings id go in the
   same write (ruling 1067), even at an Event they were never added to. So does whoever has the same whole
-  name in that list and no address there: an entry with none, or somebody skipped. An entry with another
-  address stays, and so do the others of the list. When a parent gave one address for two people, the entry
+  name in that list and no address there: an entry with none, or somebody skipped. This write leaves an
+  entry with another address, and the others of the list; the look for the names below then takes a
+  namesake among them too, for the list no longer holds an address. When a parent gave one address for two people, the entry
   at that place is the first of them, for the second was skipped: so its name is looked for in no other
   draft, unless neither the roster nor a profile gives a name. It is then all there is, and is looked for
   in the other drafts of that Event, and of no other. The draft leads to its Event, where the names below
@@ -6661,7 +6662,8 @@ Five details that matter:
   - **How.** An open draft about them is closed in the same write (`closedDraft`). Each write is on the
     draft as it was read (`updated_at`), else the draft is read again; a closed draft's date moves by one
     millisecond. It runs straight after the drafts that hold an address are closed, before what finds
-    the person is cleared, and once more after the passes, as for the addresses. Every draft is read before
+    the person is cleared, and once more after the passes, as for the addresses; a deletion also looks
+    again before it clears the address of a roster row. Every draft is read before
     the first write, and those that teach a name are written last, so a try that fails half-way leaves the
     name where the next one learns it. The receipt counts `organizer_ai_assistant_drafts` (closed) and
     `organizer_ai_assistant_drafts.names` (a name replaced), a draft once in each. The page says the marker
@@ -6683,7 +6685,8 @@ Five details that matter:
     whose address it cleared. The HEMA Ratings id of a row that lands after a deletion's last pass is not
     known either: only its name and its id are.
   - **Whom it can take too.** Somebody else can leave the old lists when a row changed hands. A name beside
-    the id is learned when the two share a family name, or a particle ("de", "van"). A row typed over keeps
+    the id is learned when the two share a word: a given name, a family name, or a particle ("de", "van").
+    A row typed over keeps
     the HEMA Ratings id of whoever had it before, and their entries go by it. And when "Paul Martin" is
     typed over a row that Anna's account claims, the deletion of that account takes Paul's name for Anna's.
 - **A people draft in "Download my data"**. A person whose confirmed address an open draft holds gets
