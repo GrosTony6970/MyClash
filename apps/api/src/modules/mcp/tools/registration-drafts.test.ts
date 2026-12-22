@@ -231,7 +231,7 @@ describe('draft_registrations refuses, and saves nothing', () => {
   it('a team Tournament, and one that is over, before it reads anybody', async () => {
     world.entrantKind = 'team';
     expect(await refused(named('Tom Roux'))).toBe(
-      'Longsword Open is a team Tournament: its teams and their people are set in MyClash.',
+      'Longsword Open is a team Tournament: put people on its teams, or take them off, with draft_teams.',
     );
     world.entrantKind = 'individual';
     for (const status of ['completed', 'archived']) {

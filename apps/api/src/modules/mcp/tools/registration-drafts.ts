@@ -73,7 +73,7 @@ export async function individualTournament(
   if (!now) return noTournamentRefusal(tournamentSlug, event);
   if (now.entrantKind === 'team') {
     return {
-      refusal: `${titleOf(now)} is a team Tournament: its teams and their people are set in MyClash.`,
+      refusal: `${titleOf(now)} is a team Tournament: put people on its teams, or take them off, with draft_teams.`,
     };
   }
   return isOver(now.status) ? { refusal: over } : now;
@@ -203,7 +203,7 @@ export function registerRegistrationDrafts(
         '`{ name, club?, seed? }`: `name` the whole name, in any order (event_people gives them), ' +
         '`club` only to tell two people of one name apart ("no club" for the one who has none), ' +
         '`seed` only when the person gave one. Somebody not on the Event is added first with ' +
-        'draft_people. Not for a team Tournament, nor for one that has ended. Tell the person who ' +
+        'draft_people. Not for a team Tournament (draft_teams), nor for one that has ended. Tell the person who ' +
         'is registered, and who is left out and how they stand there already (`skipped`: ' +
         'registered, checked_in, waitlist, withdrawn or disqualified; this tool moves none of ' +
         'them, that is done in MyClash). Somebody given with a `club` (null: no club) shares their ' +

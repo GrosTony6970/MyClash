@@ -193,7 +193,7 @@ export function registerEventPeople(server: McpServer, caller: McpCaller, deps: 
         'my_events): each person with their `club` and the Tournaments they are in. A Tournament ' +
         'has a `status` (registered, checked_in, waitlist, withdrawn or disqualified), or, for a ' +
         'team Tournament, the `team` the person is on, with a `status` only when that team is out ' +
-        '(withdrawn or disqualified). An empty `tournaments` means they are on ' +
+        '(withdrawn or disqualified); tournament_teams has the teams whole. An empty `tournaments` means they are on ' +
         'the Event and in no Tournament. Filter by `tournament` (slug: who is in it, whatever ' +
         'their status) and by `search` (a part of a name or of a club). `limit` is 1 to 300 ' +
         '(default 100); `total` counts the people before it, and `offset` skips the ones already ' +

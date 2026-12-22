@@ -167,7 +167,8 @@ export function registerDraftTournament(
         'team Tournament: its team `size` (1 to 10) and `blindLineUp`; a team runs no Swiss, ' +
         'no double elimination and has no waiting list. `maxEntrants` caps the entrants, ' +
         '`maxWaitlist` the waiting list; `color` is its colour name. Say every setting to the ' +
-        'person. The Tournament is created as a draft: publish it with draft_tournament_status.' +
+        'person. The Tournament is created as a draft: publish it with draft_tournament_status. Its ' +
+        'teams come after it, with draft_teams.' +
         DRAFT_NEXT,
       inputSchema: {
         event: slug,

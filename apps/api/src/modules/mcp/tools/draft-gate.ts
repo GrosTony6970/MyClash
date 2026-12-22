@@ -61,7 +61,8 @@ export interface DraftAnswer {
 export const TEAM_RULES_NEXT =
   ' For a team Tournament the answer adds `teamsBreakingRules`: the teams that break a team rule ' +
   'or miss data (null: MyClash could not check them; absent: the Tournament has no team rule). ' +
-  'Name them to the person; they block nothing.';
+  'Name them to the person; they block nothing. tournament_teams says which rule, and draft_teams ' +
+  'changes a team or accepts it.';
 
 /**
  * The draft tools write a draft row and nothing in the Event (call Z); `draft_event` writes

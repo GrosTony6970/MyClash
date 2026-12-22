@@ -72,6 +72,24 @@ describe('draft_teams over HTTP', () => {
   });
 });
 
+describe('the older tools', () => {
+  it.each([
+    'draft_tournament',
+    'draft_registrations',
+    'draft_unregistrations',
+    'draft_pools',
+    'draft_bracket',
+  ])('%s sends to draft_teams for the teams of a team Tournament', async (name) => {
+    expect((await tool(name)).description).toContain('draft_teams');
+  });
+
+  it('event_people sends to tournament_teams', async () => {
+    expect((await tool('event_people')).description).toContain(
+      'tournament_teams has the teams whole',
+    );
+  });
+});
+
 describe('tournament_teams over HTTP', () => {
   it('says when its list is cut, and that it gives no rating of a person', async () => {
     const { description } = await tool('tournament_teams');
