@@ -13,10 +13,7 @@ import { TOURNAMENT_COLORS } from '@myclash/types/word-keys';
 import { z } from 'zod';
 import { fold } from '../../../common/fold';
 import { isOver } from '../../../common/live-status';
-import {
-  readTournamentToEnter,
-  TOURNAMENT_OVER,
-} from '../../organizer-ai-assistant/registrations-add-action';
+import { readTournamentToEnter } from '../../organizer-ai-assistant/registrations-add-action';
 import { teamsAction } from '../../organizer-ai-assistant/teams-save-action';
 import {
   MAX_PEOPLE_PER_DRAFT,
@@ -24,6 +21,7 @@ import {
   type TeamAsk,
 } from '../../organizer-ai-assistant/teams-save-draft';
 import { readTeamsGround, type TeamsGround } from '../../organizer-ai-assistant/teams-save-ground';
+import { TEAMS_OVER } from '../../organizer-ai-assistant/teams-save-words';
 import {
   peopleByName,
   shownName,
@@ -82,7 +80,7 @@ export async function teamTournament(
         'draft_registrations registers people in it.',
     };
   }
-  if (isOver(now.status)) return { refusal: TOURNAMENT_OVER.message };
+  if (isOver(now.status)) return { refusal: TEAMS_OVER.message };
   const ground = await readTeamsGround(db, deps, event.id, now.id);
   return ground ?? noTournamentRefusal(tournamentSlug, event);
 }

@@ -5,6 +5,12 @@
  */
 import type { TeamOutStatus } from '@myclash/types/team-out';
 
+/** The refusal of the teams of a Tournament that is over, by each tool and before Apply's claim. */
+export const TEAMS_OVER = {
+  code: 'teams_over',
+  message: 'This Tournament has ended or been archived: its teams can no longer be changed.',
+} as const;
+
 /** What a team that may be out is called. */
 export const teamCalled = (name: string, out: TeamOutStatus | null | undefined) =>
   out ? `${name} (${out}, and its people still count as on it)` : name;

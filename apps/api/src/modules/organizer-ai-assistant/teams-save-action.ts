@@ -22,13 +22,13 @@ import { isOver } from '../../common/live-status';
 import { refusalCodeOf } from '../../common/refusal-code';
 import type { TeamToSave } from '../teams/team-rosters.types';
 import { ownerRefusal, sameAction } from './pool-round-action';
-import { TOURNAMENT_OVER } from './registrations-add-action';
 import type { RowKind, RowMisfit, RowOwners } from './row-actions';
 import { draftTeam } from './teams-save-build';
 import { teamsFaults, type DraftTeam, type TeamAsk, type TeamsDraft } from './teams-save-draft';
 import { readTeamsGround, type TeamsGround } from './teams-save-ground';
 import { acceptFaults, judged, standingFaults, type TeamsAsk } from './teams-save-judge';
 import { planTeams } from './teams-save-plan';
+import { TEAMS_OVER } from './teams-save-words';
 
 type Action = Record<string, unknown>;
 
@@ -76,7 +76,7 @@ async function teamsMisfit(
   const { tournamentId, teams } = action as TeamsDraft;
   const ground = await readTeamsGround(db, owners, eventId, tournamentId);
   if (!ground) return { changed: true };
-  if (isOver(ground.tournament.status)) return { conflict: { ...TOURNAMENT_OVER } };
+  if (isOver(ground.tournament.status)) return { conflict: { ...TEAMS_OVER } };
   const asks = teams.map(({ ask }) => ask);
   const built = await teamsAction({ db, owners, actorUserId }, ground, asks);
   return 'action' in built && sameAction(action, built.action) ? null : { changed: true };

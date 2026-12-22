@@ -12,11 +12,11 @@ import {
   TOURNAMENT_1,
 } from './organizer-ai-assistant.harness';
 import { DRAFTS, EVENT } from './organizer-ai-assistant.row-drafts.fixtures';
-import { TOURNAMENT_OVER } from './registrations-add-action';
 import { LYON_A, P, PARIS_B } from './team-drafts.fixtures';
 import { TEAMS_CHANGED_MEANWHILE, teamsAction } from './teams-save-action';
 import type { TeamAsk } from './teams-save-draft';
 import { readTeamsGround } from './teams-save-ground';
+import { TEAMS_OVER } from './teams-save-words';
 import { applying, askOf, draftOf, rostersOf, teamWorld, type World } from './teams-save.fixtures';
 
 /**
@@ -182,7 +182,7 @@ describe('the Apply of a draft of teams that no longer fits', () => {
 
   it.each(['completed', 'archived'])('the Tournament is %s: it says so', async (status) => {
     const world = applying(await draftOf({}, ...SWAP), { tournament: { status } });
-    await expect(world.apply()).rejects.toMatchObject({ response: TOURNAMENT_OVER });
+    await expect(world.apply()).rejects.toMatchObject({ response: TEAMS_OVER });
     expect(world.db.writes).toEqual([]);
   });
 });

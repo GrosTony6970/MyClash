@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ReadableTeamsDraft } from '@myclash/types';
-import { TOURNAMENT_OVER } from '../../organizer-ai-assistant/registrations-add-action';
 import {
   LYON_A,
   P,
@@ -183,7 +182,9 @@ describe('draft_teams', () => {
   });
 
   it.each(['completed', 'archived'])('refuses a Tournament that is %s', async (status) => {
-    expect(await refused(SWAP, { tournament: { status } })).toBe(TOURNAMENT_OVER.message);
+    expect(await refused(SWAP, { tournament: { status } })).toBe(
+      'This Tournament has ended or been archived: its teams can no longer be changed.',
+    );
   });
 
   it('refuses a Tournament of Fighters, and one the Event does not have', async () => {

@@ -8,6 +8,7 @@ import { ConflictException } from '@nestjs/common';
 import { refusalCodeOf } from '../../../common/refusal-code';
 import { ROUND_REFUSALS } from '../../organizer-ai-assistant/pool-round-action';
 import { TEAMS_CHANGED_MEANWHILE } from '../../organizer-ai-assistant/teams-save-action';
+import { TEAMS_OVER } from '../../organizer-ai-assistant/teams-save-words';
 import type { McpRefusal } from './mcp-answer';
 
 /**
@@ -56,7 +57,7 @@ const OUR_CONFLICTS = new Set([
  * wrote nothing. A draft of teams (`teams-save-action.ts`): its Tournament over, before the claim, or
  * something that moved under its one write, which then wrote nothing.
  */
-const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string, Set<string>>([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
   [
     'update_tournament',
@@ -88,7 +89,7 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['update_referees', new Set(['referee_has_refereed', 'referee_board_locked'])],
   ['set_pool_crew', new Set(['referee_board_locked', 'referee_pool_changed'])],
   ['auto_assign_referees', new Set(['referee_board_locked'])],
-  ['save_teams', new Set(['tournament_over', TEAMS_CHANGED_MEANWHILE.code])],
+  ['save_teams', new Set([TEAMS_OVER.code, TEAMS_CHANGED_MEANWHILE.code])],
 ]);
 
 /**

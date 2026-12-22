@@ -154,19 +154,17 @@ describe('the words of a draft of teams', () => {
   });
 });
 
-describe('a draft of teams refused after the yes', () => {
-  it.each(['en', 'fr'] as const)('says that none was saved (%s)', (locale) => {
+describe('a draft of teams refused', () => {
+  it.each([
+    ['en', 'teams_changed_meanwhile', 'teamsChangedMeanwhile'],
+    ['fr', 'teams_changed_meanwhile', 'teamsChangedMeanwhile'],
+    ['en', 'teams_over', 'teamsOver'],
+    ['fr', 'teams_over', 'teamsOver'],
+  ] as const)('says why in the reader’s language (%s, %s)', (locale, code, key) => {
     const messages = getMessages(locale);
-    const failure = {
-      ok: false,
-      kind: 'http',
-      status: 409,
-      code: 'teams_changed_meanwhile',
-      detail: 'API',
-      details: null,
-    };
+    const failure = { ok: false, kind: 'http', status: 409, code, detail: 'API', details: null };
     expect(applyFailureMessage(failure as never, createTranslator(messages), 'x')).toBe(
-      messages.organizer.aiAssistant.teamsChangedMeanwhile,
+      messages.organizer.aiAssistant[key],
     );
   });
 });

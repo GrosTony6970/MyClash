@@ -40,7 +40,7 @@ beforeEach(() => {
 
 describe('apply_draft of teams refuses', () => {
   it('a Tournament that is over, before the claim, in its words', async () => {
-    expect(await said('save_teams', 'tournament_over', false)).toBe('Refused: tournament_over.');
+    expect(await said('save_teams', 'teams_over', false)).toBe('Refused: teams_over.');
   });
 
   // Not "Apply stopped before it finished": the one write is all or none, and it wrote none.

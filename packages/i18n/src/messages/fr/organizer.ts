@@ -2127,6 +2127,8 @@ export const organizer = {
       "Ce tour de poules a été tiré depuis l'affichage de ce brouillon. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
     roundChangedMeanwhile:
       "Ce tour de poules, ou ce dont il est fait, a changé pendant l'application de ce brouillon. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
+    teamsOver:
+      "Ce tournoi est terminé ou archivé : on ne peut plus changer ses équipes. Rien n'a été modifié.",
     teamsChangedMeanwhile:
       "Quelque chose a changé dans ces équipes ou chez leurs membres pendant l'application de ce brouillon : rien n'a été enregistré. Regardez la page Équipes, puis demandez un nouveau brouillon.",
     roundNotOver:

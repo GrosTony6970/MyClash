@@ -2135,6 +2135,8 @@ export const organizer = {
       'This pool round was drawn since this draft was shown. Look at the round on the Pools page, then ask for a new draft.',
     roundChangedMeanwhile:
       'This pool round, or what it is made from, changed while this draft was applied. Look at the round on the Pools page, then ask for a new draft.',
+    teamsOver:
+      'This Tournament has ended or been archived, so its teams can no longer be changed. Nothing was changed.',
     teamsChangedMeanwhile:
       'Something about these teams or their people changed while this draft was applied, so none of it was saved. Look at the Teams page, then ask for a new draft.',
     roundNotOver:
