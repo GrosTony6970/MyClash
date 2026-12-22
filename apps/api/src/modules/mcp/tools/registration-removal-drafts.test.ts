@@ -151,7 +151,7 @@ describe('draft_unregistrations refuses, and saves nothing', () => {
     );
     world.entrantKind = 'team';
     expect(await refused(named('Tom Roux'))).toBe(
-      'Longsword Open is a team Tournament: put people on its teams, or take them off, with draft_teams.',
+      'Longsword Open is a team Tournament: put people on its teams, or take them off, with draft_teams; a whole team goes out with draft_team_out.',
     );
     world.entrantKind = 'individual';
     for (const status of ['completed', 'archived']) {

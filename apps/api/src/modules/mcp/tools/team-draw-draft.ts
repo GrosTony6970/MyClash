@@ -81,7 +81,8 @@ const DESCRIPTION =
   '`referee` true: on the referee list, so name them; null: no MyClash profile, so MyClash cannot tell. ' +
   '`rules`: a team that breaks a team rule is made all the same. After the yes, read out `report.teams`: ' +
   'each team `made`, its people by seat, the `rules` it does not meet in their `words`, who is `leftOut`, ' +
-  'and `ratingsNotRead`. The answer is lost: tournament_teams has the teams.';
+  'and `ratingsNotRead` (later: draft_team_ratings_refresh). If that answer is lost, tournament_teams has ' +
+  'the teams.';
 
 export function registerTeamDrawDraft(
   server: McpServer,

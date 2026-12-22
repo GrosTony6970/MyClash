@@ -29,7 +29,7 @@ const DESCRIPTION =
   '`confirmation`, on no reject_draft, never without their answer. `event` and `tournament` are web ' +
   'addresses (event_info), and `team` its whole name (tournament_teams). A `club` beside a name: two ' +
   'people share it (null: no club); say it. `out`: it is out of the Tournament. A team that a Match or ' +
-  'the bracket names is refused: it is taken out instead, and stays in the results. One team per draft: ' +
+  'the bracket names is refused: it is taken out instead (draft_team_out), and stays in the results. One team per draft: ' +
   'draft the next one after their yes.';
 
 export function registerTeamDeleteDraft(

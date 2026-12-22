@@ -73,7 +73,7 @@ export async function individualTournament(
   if (!now) return noTournamentRefusal(tournamentSlug, event);
   if (now.entrantKind === 'team') {
     return {
-      refusal: `${titleOf(now)} is a team Tournament: put people on its teams, or take them off, with draft_teams.`,
+      refusal: `${titleOf(now)} is a team Tournament: put people on its teams, or take them off, with draft_teams; a whole team goes out with draft_team_out.`,
     };
   }
   return isOver(now.status) ? { refusal: over } : now;

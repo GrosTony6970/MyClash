@@ -173,6 +173,22 @@ describe('the older tools', () => {
     expect((await tool(name)).description).toContain('draft_teams');
   });
 
+  // Each where a person would ask for the other next.
+  it.each<[string, string[]]>([
+    ['draft_tournament', ['draft_team_draw']],
+    ['draft_unregistrations', ['draft_team_out']],
+    ['draft_teams', ['draft_team_draw', 'draft_team_delete', 'draft_team_ratings_refresh']],
+    ['draft_team_delete', ['draft_team_out', 'tournament_teams']],
+    ['draft_team_draw', ['draft_team_ratings_refresh', 'tournament_teams']],
+    [
+      'tournament_teams',
+      ['draft_teams', 'draft_team_draw', 'draft_team_out', 'draft_team_back', 'draft_team_delete'],
+    ],
+  ])('%s sends to %s', async (name, others) => {
+    const { description } = await tool(name);
+    for (const other of others) expect(description).toContain(other);
+  });
+
   it('event_people sends to tournament_teams', async () => {
     expect((await tool('event_people')).description).toContain(
       'tournament_teams has the teams whole',

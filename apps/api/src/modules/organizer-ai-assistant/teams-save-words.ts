@@ -68,7 +68,7 @@ export const TEAM_FAULTS = {
     `There is a team ${name} already: leave out \`create\` to change it, or ask for another name.`,
   overCap: (inCount: number, added: number, cap: number) =>
     `This Tournament takes at most ${cap} teams and has ${inCount}: ${added} more do not fit. Raise its ` +
-    'maximum with draft_tournament_settings, or make fewer.',
+    'maximum with draft_tournament_settings, take one out (draft_team_out), or make fewer.',
   running: (team: string) =>
     `A Match of ${team} is running, so its people and its size cannot change now.`,
   sizeLocked: (team: string) => `${team} has fought a Match, so its size cannot change any more.`,

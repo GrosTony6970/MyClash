@@ -178,7 +178,9 @@ export function registerTournamentTeams(
         'referees, for an empty seat or a member with no MyClash profile. `total` counts the teams; ' +
         '`limit` is 1 to 100 (default 50) and `offset` skips the ones already read: when `total` is ' +
         'more than you read, say so or read on. It never says a rating of a person. Read it before ' +
-        'you change a team, and after a yes whose answer was lost. A `name` MyClash cannot show is ' +
+        'you change a team (draft_teams), draw teams (draft_team_draw), take one out or bring it back ' +
+        '(draft_team_out, draft_team_back) or delete one (draft_team_delete), and after a yes whose ' +
+        'answer was lost. A `name` MyClash cannot show is ' +
         "null. For the organisation's members.",
       inputSchema: {
         event: slug,

@@ -196,8 +196,9 @@ const DESCRIPTION =
   'Take somebody off their other team in the same draft (`remove` there). Say of each team its `rules` in their ' +
   '`words` ("accepted although" is what the yes accepts), and, when so: `out`; `inNoPool`: the Pools or ' +
   'the bracket are drawn, and this new team is in none; `mayMoveReferees`: whoever comes or changes seat, ' +
-  'and referees at the time of a Match of the team, loses that duty; `ratingsNotRead`; `notFullyChecked`: MyClash cannot ' +
-  'check the whole team against the referees; `rulesUnreadable`: no team was judged.';
+  'and referees at the time of a Match of the team, loses that duty; `ratingsNotRead` (later: draft_team_ratings_refresh); `notFullyChecked`: MyClash cannot ' +
+  'check the whole team against the referees; `rulesUnreadable`: no team was judged. To draw teams: ' +
+  'draft_team_draw; to delete one: draft_team_delete.';
 
 export function registerTeamsDraft(server: McpServer, caller: McpCaller, deps: McpToolDeps): void {
   server.registerTool(

@@ -43,7 +43,7 @@ const inBouts = (team: string, out: boolean) =>
   `A Match or the bracket names ${team}, so it cannot be deleted. ` +
   (out
     ? 'It is out of the Tournament already, and it stays in its results.'
-    : 'Take it out of the Tournament instead: it then stays in the results, marked.');
+    : 'Take it out of the Tournament instead (draft_team_out): it then stays in the results, marked.');
 
 /** The `delete_team` action of a team as it is now, or why there is none. */
 export async function deleteTeamAction(

@@ -42,7 +42,7 @@ describe('draft_team_delete', () => {
   it('refuses a team that a Match names, and sends to taking it out', async () => {
     expect(await refused({ team: 'Lyon A' }, { matches: [MATCH] })).toBe(
       'A Match or the bracket names Lyon A, so it cannot be deleted. Take it out of the Tournament ' +
-        'instead: it then stays in the results, marked.',
+        'instead (draft_team_out): it then stays in the results, marked.',
     );
   });
 

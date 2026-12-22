@@ -113,7 +113,7 @@ export function registerRemovalDrafts(
         "and `tournament` the Tournament's (from event_info). `people` is 1 to 20 of " +
         '`{ name, club? }`, as for draft_registrations: the whole name of somebody entered there, ' +
         'the waiting list included, and `club` only to tell two people of one name apart. Not for a ' +
-        'team Tournament (draft_teams), nor for one that has ended. They leave the Tournament, its Pools and its ' +
+        'team Tournament (draft_teams; a whole team goes out with draft_team_out), nor for one that has ended. They leave the Tournament, its Pools and its ' +
         'bracket, and stay on the Event. Their bouts not yet fought are deleted: tell the person ' +
         'how many (`bouts`, of each and in all; two people of the list may share one). Deleting ' +
         'the last bout not yet fought can end the Tournament. Nobody moves up from the waiting ' +
