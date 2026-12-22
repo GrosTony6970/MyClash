@@ -143,6 +143,13 @@ overrides:
   # spawned). It ships in the API image through the MCP SDK, and arrives through eslint.
   # A caret: both ask for 7.x.
   cross-spawn: ^7.1.0
+  # >=1.53.1 clears GHSA-mc5p-3gj7-h877 (`template` compiles its options into code). Development
+  # only: @commitlint, which reads our own commit messages, asks ^1.46.0.
+  es-toolkit: ^1.53.1
+  # css-select 7 is the first to take domutils 4; domutils >=4.1.0 clears GHSA-42h4-gpjh-8xhf
+  # (excessive CPU on a deeply nested document). svgo 4.1.0 (^6.0.0), under astro, is its one
+  # consumer: it runs in the marketing build, on our own files. Goes once svgo asks for 7 itself.
+  'svgo>css-select': ^7.0.0
   picomatch: ^4.0.7
   # >=0.35.0 cleared GHSA-f88m-g3jw-g9cj (four inherited libvips CVEs); >=0.35.4
   # clears GHSA-rgj7-g3m4-5g8c (two more, in libheif). next asks ^0.35.5 and astro 7
