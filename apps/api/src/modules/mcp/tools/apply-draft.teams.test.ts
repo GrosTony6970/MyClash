@@ -77,7 +77,7 @@ describe('the yes to a Team draw', () => {
   });
 });
 
-describe.each(['save_teams', 'delete_team', 'draw_teams', 'set_team_out'])(
+describe.each(['save_teams', 'delete_team', 'draw_teams', 'set_team_out', 'refresh_team_ratings'])(
   'apply_draft of %s refuses',
   (kind) => {
     it('a Tournament that is over, before the claim, in its words', async () => {

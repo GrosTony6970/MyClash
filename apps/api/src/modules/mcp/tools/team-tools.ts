@@ -3,6 +3,7 @@ import type { McpCaller, McpToolDeps } from '../mcp-server';
 import { registerTeamDeleteDraft } from './team-delete-draft';
 import { registerTeamDrawDraft } from './team-draw-draft';
 import { registerTeamOutDrafts } from './team-out-drafts';
+import { registerTeamRatingsDraft } from './team-ratings-draft';
 import { registerTeamsDraft } from './teams-draft';
 import { registerTournamentTeams } from './tournament-teams';
 
@@ -13,4 +14,5 @@ export function registerTeamTools(server: McpServer, caller: McpCaller, deps: Mc
   registerTeamDeleteDraft(server, caller, deps);
   registerTeamDrawDraft(server, caller, deps);
   registerTeamOutDrafts(server, caller, deps);
+  registerTeamRatingsDraft(server, caller, deps);
 }

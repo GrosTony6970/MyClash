@@ -33,6 +33,11 @@ export interface DraftReport {
   lock?: { notTold: number };
   /** A Team draw (slice S9), whose lists above are empty too: the teams it made. */
   teams?: ReportedTeamDraw;
+  /**
+   * The ratings of the teams read again (slice S9), whose lists above are empty too: how many were written,
+   * and the teams accepted as they are whose numbers changed, by name (null: one that cannot be shown).
+   */
+  ratings?: { written: number; acceptedMoved: (string | null)[] };
 }
 
 /** One place of a Pool by its role, and who was to take it; null: nobody. A name is absent when it cannot be shown. */

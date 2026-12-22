@@ -131,9 +131,21 @@ export interface ReadableTeamOutDraft {
   ends: 'pools' | 'bracket' | 'tournament' | null;
 }
 
+/** Claude's draft that reads the ratings of everybody on a team again. No rating is in it. */
+export interface ReadableTeamRatingsDraft {
+  kind: 'refresh_team_ratings';
+  tournament?: string | undefined;
+  /** How many people are on a team. */
+  members: number;
+}
+
 /** Every draft of Claude's of the teams of a team Tournament. */
 export type ReadableTeamDraft =
-  ReadableTeamsDraft | ReadableTeamDeleteDraft | ReadableTeamDrawDraft | ReadableTeamOutDraft;
+  | ReadableTeamsDraft
+  | ReadableTeamDeleteDraft
+  | ReadableTeamDrawDraft
+  | ReadableTeamOutDraft
+  | ReadableTeamRatingsDraft;
 
 /** A team a draw made, as the report of its Apply says it: who sits where, and the rules it does not meet. */
 export interface ReportedTeam {

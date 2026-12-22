@@ -14,8 +14,8 @@ import { shownName, type ShownPerson } from '../persons/person-by-name';
 
 /**
  * The kinds that write a list of people, or of places, one by one and may miss some of them (ruling
- * 1061.6), the lock of the referees, whose messages may miss somebody, and a Team draw, which deals after
- * the yes (slice S9).
+ * 1061.6), the lock of the referees, whose messages may miss somebody, a Team draw, which deals after
+ * the yes, and the ratings of the teams read again (slice S9).
  * Their `apply` answers a `DraftReport`; the result of any other kind stays unread.
  */
 const REPORTING_KINDS: ReadonlySet<unknown> = new Set([
@@ -26,6 +26,7 @@ const REPORTING_KINDS: ReadonlySet<unknown> = new Set([
   'set_pool_crew',
   'lock_referee_plan',
   'draw_teams',
+  'refresh_team_ratings',
 ]);
 
 type Action = Record<string, unknown>;

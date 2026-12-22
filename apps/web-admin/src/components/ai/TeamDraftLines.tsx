@@ -12,11 +12,17 @@ import { teamRuleFindingText } from '@myclash/types/team-rule-text';
 import type { Translator } from '@myclash/next-i18n/client';
 import { statusLabel } from '@myclash/ui';
 import { DetailList, namesOf } from './PeopleDraftLines';
-import { outLine, TeamDeleteLines, TeamDrawLines, TeamOutLines } from './TeamActionDraftLines';
+import {
+  outLine,
+  TeamDeleteLines,
+  TeamDrawLines,
+  TeamOutLines,
+  TeamRatingsLines,
+} from './TeamActionDraftLines';
 
 /**
  * Claude's drafts of the teams of a team Tournament (slice S9): teams made or changed, a draw, one deleted,
- * taken out or brought back.
+ * taken out or brought back, and their ratings read again.
  */
 export type TeamDraft = ReadableTeamDraft;
 const TEAM_KINDS: ReadonlySet<string> = new Set<TeamDraft['kind']>([
@@ -24,6 +30,7 @@ const TEAM_KINDS: ReadonlySet<string> = new Set<TeamDraft['kind']>([
   'delete_team',
   'draw_teams',
   'set_team_out',
+  'refresh_team_ratings',
 ]);
 export const isTeamDraft = (action: ReadableDraftAction): action is TeamDraft =>
   TEAM_KINDS.has(action.kind);
@@ -227,5 +234,6 @@ export function TeamLines({ action, t }: { action: TeamDraft; t: Translator }) {
   if (action.kind === 'delete_team') return <TeamDeleteLines action={action} t={t} />;
   if (action.kind === 'draw_teams') return <TeamDrawLines action={action} t={t} />;
   if (action.kind === 'set_team_out') return <TeamOutLines action={action} t={t} />;
+  if (action.kind === 'refresh_team_ratings') return <TeamRatingsLines action={action} t={t} />;
   return <SavedTeamsLines action={action} t={t} />;
 }

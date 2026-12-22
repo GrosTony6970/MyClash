@@ -2176,6 +2176,8 @@ export const organizer = {
       lockNotTold:
         'The messages of {count} assignments could not be sent. Unlock the referees and lock them again to send them.',
       crewNotSet: 'Not set. Ask for them again in a new draft: {places}',
+      teamRatingsRead: 'Ratings read again: {count}',
+      teamRatingsLook: 'Look at the Teams page: a team may break a rule now.',
       teamsDrawn: 'Teams drawn: {count}',
       teamDrawn: '{team}: {names}',
       teamsDrawnNotRead:
@@ -2477,6 +2479,12 @@ export const organizer = {
         'On the team: {names}. They stay on the Event, on no team of this Tournament.',
       deleteTeamNobody: 'Nobody is on this team.',
       deleteTeamPools: 'It leaves: {pools}',
+      refreshTeamRatings:
+        'Read the ratings of the teams of {tournament} again from HEMA Ratings. People: {count}',
+      refreshTeamRatingsReplaced:
+        'Each rating taken when somebody came onto their team is replaced by the one of today.',
+      refreshTeamRatingsRules:
+        'Every team is then judged on the new ratings: one may break a rule, also a team accepted with a rating missing.',
       takeTeamOut: 'Take {team} out of {tournament}, shown as: {status}',
       bringTeamBack: 'Bring {team} back into {tournament}. It is out: {status}',
       teamOutForfeits:

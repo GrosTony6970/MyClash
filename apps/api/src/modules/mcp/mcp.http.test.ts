@@ -69,6 +69,7 @@ describe('the MCP door, over HTTP', () => {
       'draft_team_delete',
       'draft_team_draw',
       'draft_team_out',
+      'draft_team_ratings_refresh',
       'draft_teams',
       'draft_tournament',
       'draft_tournament_delete',

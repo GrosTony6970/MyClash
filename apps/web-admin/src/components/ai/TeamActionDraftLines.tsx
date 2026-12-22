@@ -4,6 +4,7 @@ import type {
   ReadableTeamDeleteDraft,
   ReadableTeamDrawDraft,
   ReadableTeamOutDraft,
+  ReadableTeamRatingsDraft,
 } from '@myclash/types';
 import type { TeamOutStatus } from '@myclash/types/team-out';
 import type { Translator } from '@myclash/next-i18n/client';
@@ -137,6 +138,31 @@ export function TeamOutLines({ action, t }: { action: ReadableTeamOutDraft; t: T
           ...(back ? broughtBackLines(back, t) : []),
           ...(ends ? [t(ENDS[ends])] : []),
           t('organizer.aiAssistant.readable.teamOutReferees'),
+        ]}
+      />
+    </>
+  );
+}
+
+/** Claude's draft that reads the ratings of everybody on a team again: how many people, and no rating. */
+export function TeamRatingsLines({
+  action,
+  t,
+}: {
+  action: ReadableTeamRatingsDraft;
+  t: Translator;
+}) {
+  const { tournament } = namedIn(action, t);
+  return (
+    <>
+      {t('organizer.aiAssistant.readable.refreshTeamRatings', {
+        tournament,
+        count: action.members,
+      })}
+      <DetailList
+        lines={[
+          t('organizer.aiAssistant.readable.refreshTeamRatingsReplaced'),
+          t('organizer.aiAssistant.readable.refreshTeamRatingsRules'),
         ]}
       />
     </>

@@ -24,6 +24,7 @@ const ASKS_FIRST = [
   'draft_team_draw',
   'draft_team_out',
   'draft_team_back',
+  'draft_team_ratings_refresh',
 ];
 
 describe('the descriptions of the MCP tools', () => {

@@ -31,6 +31,7 @@ export const WRITING_TOOLS = [
   'draft_team_delete',
   'draft_team_draw',
   'draft_team_out',
+  'draft_team_ratings_refresh',
   'draft_teams',
   'draft_tournament',
   'draft_tournament_delete',
@@ -90,6 +91,7 @@ export const DRAFT_CALLS: [string, object][] = [
   ],
   ['draft_team_delete', { event: 'fal-2026', tournament: 'team-open', team: 'Lyon A' }],
   ['draft_team_out', { event: 'fal-2026', tournament: 'team-open', team: 'Lyon A' }],
+  ['draft_team_ratings_refresh', { event: 'fal-2026', tournament: 'team-open' }],
   ['draft_team_back', { event: 'fal-2026', tournament: 'team-open', team: 'Lyon A' }],
   [
     'draft_team_draw',

@@ -11,6 +11,7 @@ import type { SupabaseService } from '../supabase/supabase.service';
 import type { RosterTables } from '../teams/roster-write.fixtures';
 import { teamsWrite } from '../teams/save-teams.fixtures';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
+import { TeamCompositionService } from '../teams/team-composition.service';
 import { TeamDrawService } from '../teams/team-draw.service';
 import { TeamRostersService } from '../teams/team-rosters.service';
 import { TeamStatusService } from '../teams/team-status.service';
@@ -253,6 +254,19 @@ const drawWrite = (rows: RosterTables) => (args: SupabaseRow) => {
   return { data: made.map(({ id }) => id) as never, error: null };
 };
 
+/** The functions of the database that write teams, over the rows. */
+const rpcsOver = (rows: RosterTables) => ({
+  save_teams: teamsWrite(rows, slotOf),
+  draw_teams: drawWrite(rows),
+  // 0304's: a row for each rating it is sent, and how many.
+  refresh_team_member_ratings: (args: SupabaseRow) => {
+    const sent = args['p_ratings'] as SupabaseRow[];
+    const written = sent.map((one, at) => ({ id: `r-${at}`, ...one }));
+    rows.ratings.splice(0, rows.ratings.length, ...written);
+    return { data: written.length as never, error: null };
+  },
+});
+
 /** The tables of a world, for a Supabase double, and `save_teams` and `draw_teams` over the same rows. */
 export function teamTables(world: TeamWorld) {
   const rows = rowsOf(world);
@@ -298,8 +312,7 @@ export function teamTables(world: TeamWorld) {
       })),
     },
   };
-  const rpcs = { save_teams: teamsWrite(rows, slotOf), draw_teams: drawWrite(rows) };
-  return { rows, tables, rpcs };
+  return { rows, tables, rpcs: rpcsOver(rows) };
 }
 
 /** The real owners of the teams, over a double of the database. */
@@ -310,6 +323,7 @@ export function teamOwners(service: unknown) {
     teams: new TeamsService(supabase, ratings),
     teamRosters: new TeamRostersService(supabase, ratings),
     teamDraw: new TeamDrawService(supabase, ratings),
+    teamComposition: new TeamCompositionService(supabase, ratings),
     // Its checks and refusals; what a press does to the Matches is its own tests'.
     teamStatus: new TeamStatusService(
       supabase,

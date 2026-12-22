@@ -59,7 +59,8 @@ const TEAM_CONFLICTS = new Set<string>([TEAMS_OVER.code, TEAMS_CHANGED_MEANWHILE
  * (`auto-assign-action.ts`): the referees locked since, before the claim or in the write itself, which then
  * wrote nothing. A draft of teams (`teams-save-action.ts`): its Tournament over, before the claim, or
  * something that moved under its one write, which then wrote nothing; so do the delete of one
- * (`team-delete-action.ts`) and a Team draw (`team-draw-action.ts`). A team taken out or
+ * (`team-delete-action.ts`), a Team draw (`team-draw-action.ts`) and the ratings read again
+ * (`team-ratings-action.ts`). A team taken out or
  * brought back (`team-out-action.ts`): the same two, and a press that stopped after it wrote the status, which
  * says how to repair it.
  */
@@ -98,6 +99,7 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string,
   ['save_teams', TEAM_CONFLICTS],
   ['delete_team', TEAM_CONFLICTS],
   ['draw_teams', TEAM_CONFLICTS],
+  ['refresh_team_ratings', TEAM_CONFLICTS],
   ['set_team_out', new Set([...TEAM_CONFLICTS, STOPPED.out.code, STOPPED.back.code])],
 ]);
 

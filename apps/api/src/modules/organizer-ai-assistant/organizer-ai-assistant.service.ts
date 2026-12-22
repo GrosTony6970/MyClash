@@ -161,6 +161,7 @@ const ID_FIELDS: Record<string, readonly string[]> = {
   delete_team: ['tournamentId', 'teamId'],
   draw_teams: ['tournamentId'],
   set_team_out: ['tournamentId', 'teamId'],
+  refresh_team_ratings: ['tournamentId'],
 };
 
 /**
@@ -263,6 +264,7 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   delete_team: 'team_delete',
   draw_teams: 'team_draw',
   set_team_out: 'team_out',
+  refresh_team_ratings: 'team_ratings_refresh',
 };
 
 /**
@@ -275,10 +277,7 @@ const draftTypeHolding = (kind: unknown): AssistantDraftType | undefined =>
     ? ACTION_KIND_TO_DRAFT_TYPE[String(kind)]
     : undefined;
 
-/**
- * What the draft check says of an action that its draft's type does not hold. A type of the teams (slice
- * S9) with no kind in `ACTION_KIND_TO_DRAFT_TYPE` holds none yet: no draft of it can be made.
- */
+/** What the draft check says of an action that its draft's type does not hold. */
 const ONLY_KIND: Record<AssistantDraftType, string> = {
   tournament_config: 'Tournament drafts can only create tournaments',
   pool_plan: 'Pool drafts can only generate pools',

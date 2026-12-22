@@ -149,6 +149,19 @@ describe('draft_team_out and draft_team_back over HTTP', () => {
   });
 });
 
+describe('draft_team_ratings_refresh over HTTP', () => {
+  it('says what is replaced, what to read out after the yes, and that no rating is given', async () => {
+    const { description } = await tool('draft_team_ratings_refresh');
+    for (const words of [
+      'is replaced by the one of today',
+      'After the yes, say `report.ratings`',
+      'The rating of a person is never given',
+    ]) {
+      expect(description).toContain(words);
+    }
+  });
+});
+
 describe('the older tools', () => {
   it.each([
     'draft_tournament',

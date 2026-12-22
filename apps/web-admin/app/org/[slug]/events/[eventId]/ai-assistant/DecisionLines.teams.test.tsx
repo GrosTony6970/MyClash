@@ -26,6 +26,23 @@ function shown(locale: Locale, page: ReactNode): string[] {
 }
 const FAULTY = /\[|undefined|null|\{/;
 
+describe('the report of the ratings read again', () => {
+  const after = (locale: Locale, acceptedMoved: (string | null)[]) => {
+    const report = { done: [], skipped: [], notSaved: [], ratings: { written: 12, acceptedMoved } };
+    return shown(locale, <DecisionLines message={null} report={report} error={null} />);
+  };
+
+  it('says how many, and the accepted teams whose numbers changed', () => {
+    expect(after('en', ['Lyon A', null])).toEqual([
+      'Ratings read again: 12',
+      'Accepted teams whose numbers moved: Lyon A, a team whose name cannot be shown.',
+      'Look at the Teams page: a team may break a rule now.',
+    ]);
+    expect(after('en', [])).toHaveLength(2);
+    expect(after('fr', ['Lyon A']).join()).not.toMatch(FAULTY);
+  });
+});
+
 describe('the report of a Team draw, beside "Draft applied."', () => {
   const report = (teams: ReportedTeamDraw) => ({
     ...{ done: [], skipped: [], notSaved: [] },

@@ -2166,6 +2166,9 @@ export const organizer = {
         'Le message de 1 affectation n’a pas pu être envoyé. Déverrouillez les arbitres puis verrouillez-les à nouveau pour l’envoyer.',
       lockNotTold:
         'Les messages de {count} affectations n’ont pas pu être envoyés. Déverrouillez les arbitres puis verrouillez-les à nouveau pour les envoyer.',
+      teamRatingsRead: 'Notes relues : {count}',
+      teamRatingsLook:
+        'Regardez la page Équipes : une équipe peut enfreindre une règle maintenant.',
       teamsDrawn: 'Équipes tirées : {count}',
       teamDrawn: '{team} : {names}',
       teamsDrawnNotRead:
@@ -2472,6 +2475,12 @@ export const organizer = {
         "Dans l'équipe : {names}. Ces personnes restent à l'événement, sans équipe dans ce tournoi.",
       deleteTeamNobody: "Personne n'est dans cette équipe.",
       deleteTeamPools: 'Elle quitte : {pools}',
+      refreshTeamRatings:
+        'Relire les notes des équipes de {tournament} dans HEMA Ratings. Personnes : {count}',
+      refreshTeamRatingsReplaced:
+        "Chaque note prise quand une personne est entrée dans son équipe est remplacée par celle d'aujourd'hui.",
+      refreshTeamRatingsRules:
+        "Chaque équipe est ensuite jugée sur les nouvelles notes : l'une d'elles peut enfreindre une règle, même une équipe acceptée avec une note manquante.",
       takeTeamOut: 'Sortir {team} de {tournament}, avec la mention : {status}',
       bringTeamBack: 'Faire revenir {team} dans {tournament}. Elle est sortie : {status}',
       teamOutForfeits:

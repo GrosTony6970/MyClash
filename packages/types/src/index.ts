@@ -85,6 +85,7 @@ export type {
   ReadableTeamDraft,
   ReadableTeamDrawDraft,
   ReadableTeamOutDraft,
+  ReadableTeamRatingsDraft,
   ReadableTeamRule,
   ReadableTeamsDraft,
   ReportedTeam,

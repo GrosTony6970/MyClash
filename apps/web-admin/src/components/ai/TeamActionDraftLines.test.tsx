@@ -131,6 +131,16 @@ describe('the words of a team taken out or brought back', () => {
   });
 });
 
+it('the words of the ratings read again: how many people, what is replaced, and no rating', () => {
+  const draft = { kind: 'refresh_team_ratings', tournament: 'Team Open', members: 12 } as const;
+  expect(lines('en', draft)).toEqual([
+    'Read the ratings of the teams of Team Open again from HEMA Ratings. People: 12',
+    'Each rating taken when somebody came onto their team is replaced by the one of today.',
+    'Every team is then judged on the new ratings: one may break a rule, also a team accepted with a rating missing.',
+  ]);
+  expect(lines('fr', draft).join()).not.toMatch(FAULTY);
+});
+
 describe('the words of a delete of a team', () => {
   const DELETE: ReadableTeamDraft = {
     kind: 'delete_team',
