@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { READ_PAGE } from '../../common/postgrest-in-list';
-import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
+import { PageReadFailed } from '../../common/read-every-row-by-id';
 import { SupabaseService } from '../supabase/supabase.service';
 import { matchSummaries } from '../matches/match-summaries';
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
@@ -8,6 +7,7 @@ import { poolTableRows } from '../pool-standings/pool-table-rows';
 import { teamRostersOf, type TeamRoster } from '../teams/team-roster-read';
 import { sideKey } from '@myclash/types/side-key';
 import { contains, namedBest } from './tournament-query.names';
+import { everyRowOf, inPlannedOrder } from './tournament-query.reads';
 import {
   addStats,
   computeStats,
@@ -44,7 +44,7 @@ import type {
   TournamentContext,
   TournamentToolContext,
 } from './tournament-query.types';
-import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
+import { databaseFailed } from '../../common/database-failed';
 
 type FighterRow = {
   tournament_id: string;
@@ -226,24 +226,14 @@ export class TournamentQueryToolsService {
     }
   }
 
-  /**
-   * Every Fighter of the Tournament, by name, then by Registration. Paged by Registration, the view's
-   * own key: PostgREST stops at 1000 rows and says nothing, and "1000 fighters in all" would be false.
-   */
+  /** Every Fighter of the Tournament, by name, then by Registration. */
   private async fighters(tournamentId: string): Promise<FighterRow[]> {
-    const { rows } = await pagedReadOrFault('the read of vw_tournament_query_fighters', () =>
-      readEveryRowById(async (after) => {
-        const page = this.supabase.service
-          .from('vw_tournament_query_fighters')
-          .select('*')
-          .eq('tournament_id', tournamentId)
-          .order('registration_id');
-        const { data, error } = await (
-          after === undefined ? page : page.gt('registration_id', after)
-        ).limit(READ_PAGE);
-        const read = (data ?? []) as FighterRow[];
-        return { data: read.map((row) => ({ ...row, id: row.registration_id })), error };
-      }),
+    const view = 'vw_tournament_query_fighters';
+    const rows = await everyRowOf<FighterRow>(
+      this.supabase.service,
+      view,
+      'tournament_id',
+      tournamentId,
     );
     return rows.sort((a, b) => a.display_name.localeCompare(b.display_name));
   }
@@ -298,21 +288,15 @@ export class TournamentQueryToolsService {
   }
 
   private async matches(tournamentId: string): Promise<MatchRow[]> {
-    const { data, error } = await this.supabase.service
-      .from('vw_tournament_query_matches')
-      .select('*')
-      .eq('tournament_id', tournamentId);
-    if (error) throw databaseFailed('the read of vw_tournament_query_matches', error);
-    return (data ?? []) as MatchRow[];
+    const view = 'vw_tournament_query_matches';
+    return inPlannedOrder(
+      await everyRowOf<MatchRow>(this.supabase.service, view, 'tournament_id', tournamentId),
+    );
   }
 
-  private async exchanges(tournamentId: string): Promise<ExchangeSummaryRow[]> {
-    const { data, error } = await this.supabase.service
-      .from('vw_tournament_query_exchange_summary')
-      .select('*')
-      .eq('tournament_id', tournamentId);
-    if (error) throw databaseFailed('the read of vw_tournament_query_exchange_summary', error);
-    return (data ?? []) as ExchangeSummaryRow[];
+  private exchanges(tournamentId: string): Promise<ExchangeSummaryRow[]> {
+    const view = 'vw_tournament_query_exchange_summary';
+    return everyRowOf(this.supabase.service, view, 'tournament_id', tournamentId);
   }
 
   private async programme(eventId: string, tournamentId: string): Promise<ProgrammeRow[]> {
@@ -327,12 +311,14 @@ export class TournamentQueryToolsService {
   }
 
   private async referees(tournament: TournamentContext): Promise<RefereeRow[]> {
-    const { data, error } = await this.supabase.service
-      .from('vw_tournament_query_referees')
-      .select('*')
-      .eq('event_id', tournament.eventId);
-    if (error) throw databaseFailed('the read of vw_tournament_query_referees', error);
-    return ((data ?? []) as RefereeRow[]).filter(
+    const view = 'vw_tournament_query_referees';
+    const rows = await everyRowOf<RefereeRow>(
+      this.supabase.service,
+      view,
+      'event_id',
+      tournament.eventId,
+    );
+    return rows.filter(
       (row) => !row.tournament_id || row.tournament_id === tournament.tournamentId,
     );
   }

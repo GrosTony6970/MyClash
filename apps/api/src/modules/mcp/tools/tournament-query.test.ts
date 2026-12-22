@@ -146,7 +146,7 @@ describe('the query panel tools in Claude', () => {
     };
     expect(answer.title).toBe('Matching matches');
     expect(answer.columns).toEqual(['Match', 'Pool', 'Lice', 'Fighters', 'Status', 'Scheduled']);
-    expect(answer.rows.map((row) => row['Status'])).toEqual(['Completed', 'Scheduled']);
+    expect(answer.rows.map((row) => row['Status'])).toEqual(['Scheduled', 'Completed']);
   });
 
   // Ruling 1142: a bout's time reads on the Event's wall clock, in English for Claude.
@@ -155,7 +155,7 @@ describe('the query panel tools in Claude', () => {
     const result = await call('find_matches', { pool: 'Pool A' });
 
     const answer = JSON.parse(textOf(result)) as { rows: Record<string, string>[] };
-    expect(answer.rows.map((row) => row['Scheduled'])).toEqual(['', '06:00']);
+    expect(answer.rows.map((row) => row['Scheduled'])).toEqual(['06:00', '']);
   });
 
   it('names the team Tournament in the descriptions of the tools whose entrant changes', () => {

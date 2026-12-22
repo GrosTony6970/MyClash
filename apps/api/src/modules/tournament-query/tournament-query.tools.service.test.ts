@@ -90,8 +90,9 @@ describe('TournamentQueryToolsService · get_judge_stats', () => {
   });
 
   describe('two referees share the text', () => {
-    const row = (person: string, name: string, pool: string) => ({
+    const row = (person: string, name: string, pool: string, n = 0) => ({
       ...refereeRows[0]!,
+      assignment_id: uuid(70 + n),
       person_id: person,
       judge_name: name,
       pool_id: pool,
@@ -99,8 +100,8 @@ describe('TournamentQueryToolsService · get_judge_stats', () => {
     });
     const both = [
       row(GP_JEAN, 'Marie Curie', POOL_A),
-      row(GP_JEAN, 'Marie Curie', POOL_B),
-      row(GP_MARIE, 'Marie Dupont', POOL_A),
+      row(GP_JEAN, 'Marie Curie', POOL_B, 1),
+      row(GP_MARIE, 'Marie Dupont', POOL_A, 2),
     ];
 
     beforeEach(() => {
@@ -141,7 +142,7 @@ describe('TournamentQueryToolsService · get_judge_stats', () => {
         awaitableChain({
           data:
             tableName === 'vw_tournament_query_referees'
-              ? [...both, row(uuid(99), 'Marie Curie-Sklodowska', POOL_B)]
+              ? [...both, row(uuid(99), 'Marie Curie-Sklodowska', POOL_B, 3)]
               : [],
           error: null,
         }),

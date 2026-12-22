@@ -44,11 +44,12 @@ export const tournament: TournamentContext = {
 };
 
 // The projection vw_tournament_query_referees actually has, confirmed against a
-// replayed database: 0063 replaced user_id with person_id. Nothing here may
-// carry a user_id field — a fixture that invents one cannot catch the bug that
+// replayed database: 0063 replaced user_id with person_id, 0343 added the
+// assignment's id. Nothing here may carry a user_id field — a fixture that invents one cannot catch the bug that
 // made this tool return "no assignments" for every judge.
 export const refereeRows = [
   {
+    assignment_id: uuid(61),
     tournament_id: tournament.tournamentId,
     event_id: tournament.eventId,
     person_id: GP_JEAN,
@@ -60,6 +61,7 @@ export const refereeRows = [
     status: 'confirmed',
   },
   {
+    assignment_id: uuid(62),
     tournament_id: tournament.tournamentId,
     event_id: tournament.eventId,
     person_id: GP_JEAN,
@@ -71,6 +73,7 @@ export const refereeRows = [
     status: 'confirmed',
   },
   {
+    assignment_id: uuid(63),
     tournament_id: tournament.tournamentId,
     event_id: tournament.eventId,
     person_id: GP_MARIE,
@@ -154,7 +157,7 @@ export const EVERY_TOOL_CALL: Array<[string, Record<string, unknown>]> = [
 /** What each view holds in a Tournament where every tool has rows to show. */
 export function everyToolTables(): Record<string, unknown[]> {
   const bracketBout = {
-    ...poolBout(M1, REG_ADA, REG_GRACE_H),
+    ...poolBout(uuid(36), REG_ADA, REG_GRACE_H),
     phase_type: 'single_elim',
     pool_id: null,
     pool_name: null,
