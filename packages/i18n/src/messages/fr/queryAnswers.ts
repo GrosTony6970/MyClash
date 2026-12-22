@@ -60,10 +60,11 @@ export const queryAnswers = {
     memberMatches: "{name} combat pour {team} : voici les combats de l'équipe.",
     teamNoClub:
       "Dans un tournoi par équipes, une équipe n'a ni club ni pays : posez la question sur les équipes.",
-    cutFighters:
-      'La liste est coupée : {shown} combattants sur {total}. Demandez-en plus (200 au maximum), ou un nom plus précis.',
+    cutFighters: 'La liste est coupée. Combattants affichés : {shown} sur {total}.',
     cutTeams:
-      'La liste est coupée : {shown} lignes sur {total}. Équipes trouvées en tout : {teams}. Demandez-en plus (200 au maximum), ou un nom plus précis.',
+      'La liste est coupée. Lignes affichées : {shown} sur {total}. Équipes trouvées en tout : {teams}.',
+    cutLastTeam: "L'équipe {team} n'est pas complète dans cette liste.",
+    askMore: 'Demandez-en plus ({most} au maximum), ou un nom plus précis.',
   },
   column: {
     match: 'Combat',

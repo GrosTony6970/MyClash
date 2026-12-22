@@ -5,6 +5,7 @@ import { formatMetric, ranked, type RankOptions, type StatLine } from './tournam
 import type { ToolResult } from './tournament-query.types';
 import {
   columnWords,
+  cutNotes,
   empty,
   entrantWords,
   metricWords,
@@ -44,8 +45,8 @@ interface Seated {
  * members) or a member (her row, which shows her team). The status `eliminated` keeps the teams out
  * of the Tournament, `active` the others; an out team stays listed otherwise, its cell marked with
  * its word (Call 96, ruling 1343). A club or a country is asked of a team that has none: the answer
- * is empty and says so. When `max` cuts the list, a note says how many rows and teams there are in all:
- * without it, 50 rows of 80 read as every team of the Tournament.
+ * is empty and says so. When `max` cuts the list, the notes say how many rows and teams there are in
+ * all: without them, 50 rows of 80 read as every team of the Tournament.
  */
 export function teamListing(
   rosters: TeamRoster[],
@@ -58,25 +59,34 @@ export function teamListing(
   }
   const text = String(args['name_contains'] ?? '').trim();
   const col = columnWords(t);
-  const listed = rosters
+  const found = rosters
     .filter((team) => hasStatus(team, args['status']))
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map((team) => listedRows(team, text, t))
-    .filter((ofTeam) => ofTeam.length > 0);
-  const rows = listed
-    .flat()
+    .flatMap((of) => listedRows(of, text, t).map((row) => ({ ...row, of })));
+  const rows = found
     .slice(0, max)
     .map((row) => ({ [col.team]: row.team, [col.member]: row.member, [col.place]: row.place }));
   if (rows.length === 0) return empty(t, 'queryAnswers.empty.teams', 'find_fighters', args);
-  const cut = { shown: rows.length, total: listed.flat().length, teams: listed.length };
   return table(
     t('queryAnswers.title.matchingTeams'),
     [col.team, col.member, col.place],
     rows,
     'find_fighters',
     args,
-    cut.shown < cut.total ? [t('queryAnswers.note.cutTeams', cut)] : undefined,
+    rows.length < found.length ? cutTeamNotes(found, max, t) : undefined,
   );
+}
+
+/**
+ * The notes of the rows `found`, cut at `max`: how many rows and teams there are in all, and the last
+ * team listed when more of its rows are past the cut.
+ */
+function cutTeamNotes(found: Array<{ of: TeamRoster }>, max: number, t: QueryWords): string[] {
+  const teams = new Set(found.map((row) => row.of)).size;
+  const said = [t('queryAnswers.note.cutTeams', { shown: max, total: found.length, teams })];
+  const last = found[max - 1]!.of;
+  if (last === found[max]!.of) said.push(t('queryAnswers.note.cutLastTeam', { team: last.name }));
+  return cutNotes(t, said, max);
 }
 
 /** `find_fighters`' `status` of a team: `eliminated` = out, `active` = in, else any. */

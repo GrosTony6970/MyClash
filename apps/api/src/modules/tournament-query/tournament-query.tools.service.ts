@@ -19,6 +19,7 @@ import {
 import { teamListing, teamNamed, teamRanking, type NamedEntrant } from './tournament-query.teams';
 import {
   columnWords,
+  cutNotes,
   empty,
   entrantWords,
   formatDuration,
@@ -34,6 +35,7 @@ import {
   versus,
   type QueryWords,
 } from './tournament-query.words';
+import { FIND_FIGHTERS_MOST } from './tournament-query.tools';
 import type {
   MatchStatus,
   PhaseFilter,
@@ -326,9 +328,9 @@ export class TournamentQueryToolsService {
     args: Record<string, unknown>,
     t: QueryWords,
   ) {
+    const max = limit(args['limit'], 50, FIND_FIGHTERS_MOST);
     if (tournament.entrantKind === 'team') {
-      const rosters = await this.rosters(tournament.tournamentId);
-      return teamListing(rosters, args, limit(args['limit'], 50, 200), t);
+      return teamListing(await this.rosters(tournament.tournamentId), args, max, t);
     }
     const found = (await this.fighters(tournament.tournamentId))
       .filter((fighter) => optionalContains(fighter.display_name, args['name_contains']))
@@ -336,7 +338,7 @@ export class TournamentQueryToolsService {
       .filter((fighter) => optionalEquals(fighter.country_code, args['country']))
       .filter((fighter) => optionalEquals(fighter.weapon, args['weapon']))
       .filter((fighter) => this.matchesFighterStatus(fighter, args['status']));
-    const rows = found.slice(0, limit(args['limit'], 50, 200));
+    const rows = found.slice(0, max);
 
     if (rows.length === 0) return empty(t, 'queryAnswers.empty.fighters', 'find_fighters', args);
     const cut = { shown: rows.length, total: found.length };
@@ -353,7 +355,10 @@ export class TournamentQueryToolsService {
         tool_name: 'find_fighters',
         arguments: args,
         row_count: rows.length,
-        notes: cut.shown < cut.total ? [t('queryAnswers.note.cutFighters', cut)] : undefined,
+        notes:
+          cut.shown < cut.total
+            ? cutNotes(t, [t('queryAnswers.note.cutFighters', cut)], max)
+            : undefined,
       },
     } satisfies ToolResult;
   }
