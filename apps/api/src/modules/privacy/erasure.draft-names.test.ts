@@ -139,6 +139,24 @@ describe.each(DOORS)('%s', (_, erase) => {
   });
 });
 
+// The row is linked, and no account claims it: once its address is cleared, a retry cannot find it.
+it('a deletion takes the name out of a draft saved since the first time, before the address goes', async () => {
+  quietFailedCalls();
+  const linked = { claimed_by_user_id: null, email: 'paul@example.test' };
+  const w: World = world(
+    [],
+    ({ op }) => {
+      if (op !== 'delete' || w.rows.length > 0) return;
+      w.rows.push(draft('late', 'e-1', register(entrant(ROW))));
+    },
+    { row: linked },
+  );
+  failCall(w.db.from, { table: 'global_persons', verb: 'update' });
+  await expect(w.service.redactSubject(PAUL)).rejects.toThrow('the write of global_persons');
+  expect(w.paul['email']).toBeNull();
+  expect(w.actionsOf('late')).toEqual(register({ personId: ROW, name: MARKER }));
+});
+
 // An import links a row to the account once the last read is done: only the write of the claims meets it.
 it('a deletion takes the name out of the Event of a row that landed last', async () => {
   const w: World = world([draft('d', 'e-7', register(entrant(LAST_ROW)))], ({ table, op }) => {

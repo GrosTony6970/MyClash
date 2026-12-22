@@ -33,7 +33,7 @@ import {
   withoutPerson,
   type ErasedPerson,
 } from './draft-name-walk';
-import { reachesNothing, type ErasureReach } from './erasure-reach';
+import type { ErasureReach } from './erasure-reach';
 import { pseudonymFor, type RedactionCounts } from './erasure-redaction';
 
 type Db = SupabaseService['service'];
@@ -209,8 +209,7 @@ function changeOf(draft: DraftRow, who: NamedInDrafts) {
 
 /**
  * Takes the erased person out of the drafts of their Events, and closes the open ones that are about
- * them. `reach`: rows not known yet, added to `who` first; none for a deletion's second time. The
- * receipt counts the drafts closed beside those closed for an address, and the drafts that lost a name, each
+ * them. `reach`: rows not known yet, added to `who` first; none when they are all known. The receipt counts the drafts closed beside those closed for an address, and the drafts that lost a name, each
  * once in an erasure.
  *
  * Every draft is read before the first write, not page by page: a name learned from the last page can stand
@@ -221,10 +220,7 @@ export async function eraseFromDrafts(
   who: NamedInDrafts,
   reach?: ErasureReach,
 ): Promise<RedactionCounts> {
-  if (reach) {
-    if (reachesNothing(reach)) return {};
-    await learn(db, who, reach);
-  }
+  if (reach) await learn(db, who, reach);
   const read = await readEveryRowOfListOrFault<DraftRow>(
     `the read of ${DRAFTS}`,
     [...who.eventIds],

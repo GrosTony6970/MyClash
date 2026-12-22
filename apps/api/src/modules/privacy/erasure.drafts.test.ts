@@ -6,7 +6,7 @@
  * leads to its Event: what else names Léa there loses the name too.
  */
 import { describe, expect, it } from 'vitest';
-import { failCall } from '../../common/testing/failing-call';
+import { failCall, LOST } from '../../common/testing/failing-call';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import type { RecordedWrite, SupabaseRow } from '../../common/testing/supabase-chain';
 import {
@@ -284,6 +284,13 @@ describe('a deletion of an account that gives no name', () => {
     expect(w.find('elsewhere')).toEqual(elsewhere);
   });
 
+  it('a failure after the close finds the name gone already', async () => {
+    const w = world([answered('first', list(ana)), second()], { account });
+    w.db.rpc.mockResolvedValueOnce(LOST);
+    await expect(w.service.redactSubject('u-ana')).rejects.toThrow();
+    expect(w.find('first')['proposed_actions_json']).toEqual(list(gone));
+  });
+
   // The Apply's claim wipes the addresses: the name was read before the write was lost.
   it('takes it out of a draft applied between its read and its write', async () => {
     const applied = { status: 'applied', people_emails: null, updated_at: '2026-12-01T10:00:09Z' };
@@ -303,6 +310,20 @@ describe('a deletion of an account that gives no name', () => {
 });
 
 describe('an account deletion alone', () => {
+  // The close wipes the address, the one thing that leads to this Event: a retry would not find it.
+  it('that fails after the close has taken the name out of the superseded draft; the retry ends it', async () => {
+    const list = [{ kind: 'add_people', people: [TOM, HERS], skipped: [] }];
+    const w = world([answered('first', list), waiting('second', 'lea@example.test')]);
+    w.db.rpc.mockResolvedValueOnce(LOST);
+    await expect(w.service.redactSubject(LEA)).rejects.toThrow();
+    expect(w.find('second')).toMatchObject(closed());
+    expect(w.find('first')['proposed_actions_json']).toEqual(closed().proposed_actions_json);
+    expect(await w.service.redactSubject(LEA)).toMatchObject({
+      [DRAFTS]: 0,
+      [`${DRAFTS}.names`]: 0,
+    });
+  });
+
   it('closes those of the rows it claims too, read before they are cleared', async () => {
     const claimed = [onRoster('p-3', 'gp-else', 'l.roux@example.test', LEA)];
     const w = world([waiting('hers', 'l.roux@example.test')], { claimed });

@@ -128,7 +128,7 @@ export class ErasureService {
     const late = beyond(wrote, { globalPersonIds: profiles, personIds: rows });
     counts = addCounts(counts, await redactAuditAbout(db, late));
     counts = addCounts(counts, await erasePersonRows(db, late.personIds));
-    counts = addCounts(counts, await eraseFromDrafts(db, named, late));
+    if (!reachesNothing(late)) counts = addCounts(counts, await eraseFromDrafts(db, named, late));
     addReach(wrote, late);
     return {
       ...counts,
@@ -143,7 +143,10 @@ export class ErasureService {
    * Ratings id goes with it: a draft may know the person by it. Race: an organiser gives a linked row another
    * address between the two writes. The row is no longer the account's, so the last write leaves it: it keeps
    * the new address and the HEMA Ratings id, and has lost what the first cleared. The
-   * people drafts that hold an address of the account go first (`held`, `closeDraftsOfAccount`).
+   * people drafts that hold an address of the account go first (`held`, `closeDraftsOfAccount`). The name
+   * leaves the drafts straight after, for once they are closed nothing leads a retry to an Event only the
+   * address led to; and again before the address goes, for a draft saved since. Race: a row another account
+   * claims, or that is given another address, after the read still gives its name and its id to the drafts.
    */
   private async redactReach(
     uid: string,
@@ -154,6 +157,7 @@ export class ErasureService {
     const db = this.supabase.service;
     const { globalPersonIds, personIds, addresses } = reach;
     const closed = await closeDraftsOfAccount(db, uid, globalPersonIds, held, named);
+    const first = await eraseFromDrafts(db, named, { globalPersonIds, personIds });
     const aimed = await deleteRowsAimedAt(db, globalPersonIds);
     const workshopLines = await redactWorkshopLines(db, globalPersonIds);
     // Not in deleteRowsAimedAt: the anonymisation runs that list, and keeps these.
@@ -168,7 +172,7 @@ export class ErasureService {
     const rows = await clear(personIds, cleared);
     // Device telemetry and frozen team ratings: deleted outright (ERASED_PERSON_ROWS).
     const personRows = await erasePersonRows(db, rows);
-    const names = await eraseFromDrafts(db, named, { globalPersonIds, personIds: rows });
+    const names = addCounts(first, await eraseFromDrafts(db, named));
     const audit = await redactAuditAbout(db, { globalPersonIds: [], personIds: rows });
     await clear(rows, { email, hema_ratings_id });
     const erased = deletedAccountProfile();
