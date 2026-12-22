@@ -502,7 +502,7 @@ outline` (`Button.tsx:3-4`). The `strong` _tokens_ exist and are used at call si
   and `cancel` (raw slate) are in the code and were absent from `DESIGN.md` until the 2026-11-17
   sweep named them. `gold` is described there and has no call site.
 - **The 44px field.** `components.input` gives the field `height: {spacing.touch-min}`. `FormField`
-  is `px-3 py-2 text-sm` with no minimum height (`FormField.tsx:48-53`), and `theme.css` defines no
+  is `px-3 py-2 text-sm` with no minimum height (`FormField.tsx:61-66`), and `theme.css` defines no
   `--spacing-touch-min`: the staff app writes the literal `min-h-[44px]` instead (60 sites).
 
 **Why not a one-line fix:** the radius touches every button on every surface, and the variant list

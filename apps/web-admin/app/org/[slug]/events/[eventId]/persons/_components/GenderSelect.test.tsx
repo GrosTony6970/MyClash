@@ -34,9 +34,12 @@ function open(locale: 'en' | 'fr', value: GenderCategory | '' = '') {
   return onChange;
 }
 
-/** The combobox named `name`: a single `select` is one, and its name is its `aria-label`. */
-const combobox = (name: string) =>
-  document.body.querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`);
+/** The select the label `name` points at, as a click on the label would focus it. */
+const combobox = (name: string) => {
+  const label = [...document.body.querySelectorAll('label')].find((l) => l.textContent === name);
+  const control = label ? document.getElementById(label.htmlFor) : null;
+  return control instanceof HTMLSelectElement ? control : null;
+};
 const options = (select: HTMLSelectElement) =>
   [...select.options].map((option) => [option.value, option.textContent]);
 

@@ -113,7 +113,7 @@ function Body({
   state: FightBookState;
 } & Pick<ReturnType<typeof useFightBook>, 'reload' | 'refresh' | 'update'>) {
   const { t } = useI18n();
-  if (state.status === 'loading') return <Spinner />;
+  if (state.status === 'loading') return <Spinner label={t('common.loading')} />;
   if (state.status === 'failed') {
     return <ReadFailed title={t('publicApp.fightBook.loadFailed')} onRetry={reload} />;
   }

@@ -321,10 +321,15 @@ export default function DesignSystemPage() {
             label={t('admin.designSystem.formDemo.countryLabel')}
             error={t('admin.designSystem.formDemo.countryError')}
           >
-            <select className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm">
-              <option>{t('admin.adminDesignReq.formDemoCountryFrance')}</option>
-              <option>{t('admin.adminDesignReq.formDemoCountryBelgium')}</option>
-            </select>
+            {(control) => (
+              <select
+                {...control}
+                className="mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm"
+              >
+                <option>{t('admin.adminDesignReq.formDemoCountryFrance')}</option>
+                <option>{t('admin.adminDesignReq.formDemoCountryBelgium')}</option>
+              </select>
+            )}
           </FormField>
         </div>
       </Section>

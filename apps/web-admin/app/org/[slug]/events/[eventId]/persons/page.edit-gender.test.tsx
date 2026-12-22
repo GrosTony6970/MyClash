@@ -59,7 +59,7 @@ describe("the edit window of Yann's entry", () => {
     )!;
     await act(async () => edit.click());
     const select = document.body.querySelector<HTMLSelectElement>(
-      '[role="dialog"] select[aria-label="Gender"]',
+      '[role="dialog"] select[data-testid="person-gender"]',
     )!;
     expect(select.value).toBe('man');
     expect(select.selectedOptions[0]!.textContent).toBe('Man');

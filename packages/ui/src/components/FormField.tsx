@@ -16,7 +16,13 @@ import * as React from 'react';
  * Three rendering modes:
  *   • Default → renders an `<input>` from props.
  *   • `multiline` → renders a `<textarea>`.
- *   • `children` prop set → wraps caller-provided control (e.g. `<select>`).
+ *   • `children` set → a function that draws the caller's control (e.g. a `<select>`) and spreads
+ *     the `FormFieldControl` it is handed on it, so the label points at it and its hint or error
+ *     describes it (finding G4: the label pointed at an id no element carried). The control must be
+ *     one a label can name: a native `input`, `select` or `textarea`.
+ *
+ * The shown hint or error describes the control (`aria-describedby`); an error is announced when it
+ * appears (`role="alert"`) and marks the control invalid. `required` reaches the control.
  */
 type BaseProps = {
   label: React.ReactNode;
@@ -26,20 +32,31 @@ type BaseProps = {
   className?: string;
 };
 
+/** What a wrapped control spreads on itself. */
+export interface FormFieldControl {
+  id: string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: true;
+  required?: boolean;
+}
+
+/** The field owns its control's id (the label points at it) and its invalid state (the error). */
+type OwnedByField = 'className' | 'id' | 'aria-invalid';
+
 type InputProps = BaseProps &
-  Omit<React.InputHTMLAttributes<HTMLInputElement>, 'className'> & {
+  Omit<React.InputHTMLAttributes<HTMLInputElement>, OwnedByField> & {
     multiline?: false;
     children?: undefined;
   };
 
 type TextareaProps = BaseProps &
-  Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'className'> & {
+  Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, OwnedByField> & {
     multiline: true;
     children?: undefined;
   };
 
 type WrappedProps = BaseProps & {
-  children: React.ReactNode;
+  children: (control: FormFieldControl) => React.ReactNode;
   multiline?: undefined;
 };
 
@@ -53,16 +70,27 @@ const controlClasses = [
 ].join(' ');
 
 function isWrappedProps(props: FormFieldProps): props is WrappedProps {
-  return 'children' in props && props.children !== undefined;
+  return typeof props.children === 'function';
 }
 
 function isTextareaProps(props: FormFieldProps): props is TextareaProps {
   return (props as TextareaProps).multiline === true;
 }
 
+/** The ids a control is described by: the caller's own first, then the shown hint or error. */
+const joinIds = (...ids: (string | undefined)[]): string | undefined =>
+  ids.filter(Boolean).join(' ') || undefined;
+
 export const FormField: React.FC<FormFieldProps> = (props) => {
   const { label, hint, error, required, className = '' } = props;
   const fieldId = React.useId();
+  const noteId = `${fieldId}-note`;
+  const control: FormFieldControl = {
+    id: fieldId,
+    'aria-describedby': error || hint ? noteId : undefined,
+    'aria-invalid': error ? true : undefined,
+    required,
+  };
 
   return (
     <div className={['block', className].join(' ')}>
@@ -75,7 +103,7 @@ export const FormField: React.FC<FormFieldProps> = (props) => {
       </label>
       {isWrappedProps(props) ? (
         // Caller-provided control (e.g. <select>, custom widget)
-        <div className="mt-1">{props.children}</div>
+        <div className="mt-1">{props.children(control)}</div>
       ) : isTextareaProps(props) ? (
         (() => {
           const {
@@ -89,9 +117,9 @@ export const FormField: React.FC<FormFieldProps> = (props) => {
           } = props;
           return (
             <textarea
-              id={fieldId}
               {...rest}
-              aria-invalid={error ? true : undefined}
+              {...control}
+              aria-describedby={joinIds(rest['aria-describedby'], control['aria-describedby'])}
               className={[controlClasses, 'min-h-[80px] resize-y'].join(' ')}
             />
           );
@@ -109,18 +137,24 @@ export const FormField: React.FC<FormFieldProps> = (props) => {
           } = props as InputProps;
           return (
             <input
-              id={fieldId}
               {...rest}
-              aria-invalid={error ? true : undefined}
+              {...control}
+              aria-describedby={joinIds(rest['aria-describedby'], control['aria-describedby'])}
               className={controlClasses}
             />
           );
         })()
       )}
+      {/* Keyed apart: an error that replaces the hint is a new node, which a screen reader
+          announces; a hint node gaining `role="alert"` is not reliably announced. */}
       {error ? (
-        <p className="mt-1 text-xs text-red-700">{error}</p>
+        <p key="error" id={noteId} role="alert" className="mt-1 text-xs text-red-700">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="mt-1 text-xs text-slate-500">{hint}</p>
+        <p key="hint" id={noteId} className="mt-1 text-xs text-slate-500">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

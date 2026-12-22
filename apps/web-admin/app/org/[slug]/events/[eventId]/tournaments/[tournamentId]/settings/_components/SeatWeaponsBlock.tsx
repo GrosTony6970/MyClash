@@ -113,19 +113,22 @@ function SeatWeaponPicker(props: {
   const names = kept && !active.includes(kept) ? [kept, ...active] : active;
   return (
     <FormField label={seat} error={props.error}>
-      <select
-        aria-label={t('organizer.teams.seatWeapons.pickerName', { seat })}
-        value={props.value ?? ''}
-        onChange={(e) => props.onChange(e.target.value)}
-        className="w-full border border-border rounded-lg bg-surface px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
-      >
-        <option value="">{t('common.none')}</option>
-        {names.map((name) => (
-          <option key={name} value={name}>
-            {name}
-          </option>
-        ))}
-      </select>
+      {(control) => (
+        <select
+          {...control}
+          aria-label={t('organizer.teams.seatWeapons.pickerName', { seat })}
+          value={props.value ?? ''}
+          onChange={(e) => props.onChange(e.target.value)}
+          className="w-full border border-border rounded-lg bg-surface px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
+        >
+          <option value="">{t('common.none')}</option>
+          {names.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      )}
     </FormField>
   );
 }

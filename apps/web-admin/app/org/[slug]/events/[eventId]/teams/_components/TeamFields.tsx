@@ -60,23 +60,25 @@ function ColorField({ value, onChange }: { value: string; onChange: (color: stri
   const { t } = useI18n();
   return (
     <FormField label={t('organizer.teams.color')}>
-      <span className="flex items-center gap-2">
-        <TournamentColorDot color={value || null} size="md" />
-        <select
-          aria-label={t('organizer.teams.color')}
-          data-testid="team-color"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="flex-1 rounded-md border border-border bg-surface px-3 py-2 text-sm"
-        >
-          <option value="">{t('organizer.teams.colorNone')}</option>
-          {TOURNAMENT_COLORS.map((c) => (
-            <option key={c} value={c}>
-              {statusLabel('color', c, t)}
-            </option>
-          ))}
-        </select>
-      </span>
+      {(control) => (
+        <span className="flex items-center gap-2">
+          <TournamentColorDot color={value || null} size="md" />
+          <select
+            {...control}
+            data-testid="team-color"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            className="flex-1 rounded-md border border-border bg-surface px-3 py-2 text-sm"
+          >
+            <option value="">{t('organizer.teams.colorNone')}</option>
+            {TOURNAMENT_COLORS.map((c) => (
+              <option key={c} value={c}>
+                {statusLabel('color', c, t)}
+              </option>
+            ))}
+          </select>
+        </span>
+      )}
     </FormField>
   );
 }

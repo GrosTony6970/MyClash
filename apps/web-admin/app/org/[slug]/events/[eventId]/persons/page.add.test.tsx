@@ -141,7 +141,7 @@ describe('adding walk-ins', () => {
   it('sends the gender Marc chose for Yann: its stored value, not its words', async () => {
     await openAdd();
     typeName('Yann', 'Morel');
-    act(() => type(inWindow<HTMLSelectElement>('select[aria-label="Gender"]'), 'man'));
+    act(() => type(inWindow<HTMLSelectElement>('select[data-testid="person-gender"]'), 'man'));
     await press('persons-add-another');
     expect(page.writes()).toEqual([ADD_PERSON]);
     const post = vi
@@ -153,10 +153,10 @@ describe('adding walk-ins', () => {
   it('"Save and add another" clears the gender: the next walk-in starts at "Not said"', async () => {
     await openAdd();
     typeName('Yann', 'Morel');
-    act(() => type(inWindow<HTMLSelectElement>('select[aria-label="Gender"]'), 'man'));
+    act(() => type(inWindow<HTMLSelectElement>('select[data-testid="person-gender"]'), 'man'));
     await press('persons-add-another');
     expect(dialogs()).toHaveLength(1);
-    expect(inWindow<HTMLSelectElement>('select[aria-label="Gender"]').value).toBe('');
+    expect(inWindow<HTMLSelectElement>('select[data-testid="person-gender"]').value).toBe('');
   });
 
   it('"Save and add another" keeps the Tournaments ticked and clears the person', async () => {

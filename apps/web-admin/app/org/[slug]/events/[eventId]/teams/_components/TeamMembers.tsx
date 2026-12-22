@@ -338,20 +338,22 @@ function CaptainField({ form, onChange }: { form: TeamForm; onChange: (form: Tea
   const { t } = useI18n();
   return (
     <FormField label={t('organizer.teams.captain')}>
-      <select
-        aria-label={t('organizer.teams.captain')}
-        data-testid="team-captain"
-        value={form.members.find((m) => m.captain)?.personId ?? ''}
-        onChange={(e) => onChange(withCaptain(form, e.target.value || null))}
-        className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm"
-      >
-        <option value="">{t('organizer.teams.captainNone')}</option>
-        {form.members.map((m) => (
-          <option key={m.personId} value={m.personId}>
-            {m.name}
-          </option>
-        ))}
-      </select>
+      {(control) => (
+        <select
+          {...control}
+          data-testid="team-captain"
+          value={form.members.find((m) => m.captain)?.personId ?? ''}
+          onChange={(e) => onChange(withCaptain(form, e.target.value || null))}
+          className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm"
+        >
+          <option value="">{t('organizer.teams.captainNone')}</option>
+          {form.members.map((m) => (
+            <option key={m.personId} value={m.personId}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      )}
     </FormField>
   );
 }
