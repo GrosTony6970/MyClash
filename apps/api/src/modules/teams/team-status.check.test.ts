@@ -268,7 +268,7 @@ describe('what the last forfeit ends', () => {
     await service.checkOut(T, LYON, OUT, USER);
     const { from } = db.service;
     expect(selectsFor(from, 'tournaments')).toContain('format_json');
-    expect(selectsFor(from, 'phases')).toContain('id, type, round');
+    expect(selectsFor(from, 'phases')).toContain('id, round, drawn_at, config_json');
     expect(selectsFor(from, 'matches')).toContain('id, phase_id, status, pools(tier)');
     expect(filtersFor(from, 'matches', 'in')).toContainEqual(['phase_id', ['p-pool']]);
   });

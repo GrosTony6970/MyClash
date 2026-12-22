@@ -4,6 +4,7 @@ import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks
 import { ELIMINATION_PHASES } from '../format-progress/bracket-over';
 import { lastPartOf } from '../format-progress/last-part';
 import { bracketTakesUpperOnly } from '../phases/entrant-reads';
+import { poolPhasesOf } from '../phases/pool-phases';
 import type { SupabaseService } from '../supabase/supabase.service';
 
 type Client = SupabaseService['service'];
@@ -21,7 +22,6 @@ export type PressEnds = 'pools' | 'bracket' | 'tournament' | null;
 
 const LEFT: ReadonlySet<string> = new Set(['scheduled', 'running', 'paused']);
 
-type PhaseRow = { id: string; type: string; round: number | null };
 type Tier = { tier: string | null };
 type BoutRow = { id: string; phase_id: string; status: string; pools: Tier | Tier[] | null };
 
@@ -32,15 +32,17 @@ async function readTournament(db: Client, tournamentId: string) {
     .eq('id', tournamentId)
     .maybeSingle();
   if (tournament.error) throw databaseFailed('the read of tournaments', tournament.error);
-  const phases = await db
+  const brackets = await db
     .from('phases')
-    .select('id, type, round')
-    .eq('tournament_id', tournamentId);
-  if (phases.error) throw databaseFailed('the read of phases', phases.error);
+    .select('id')
+    .eq('tournament_id', tournamentId)
+    .in('type', [...ELIMINATION_PHASES]);
+  if (brackets.error) throw databaseFailed('the read of phases', brackets.error);
   const { format_json } = (tournament.data ?? {}) as { format_json?: unknown };
   return {
     format: formatOrDamaged(format_json ?? null),
-    phases: (phases.data ?? []) as PhaseRow[],
+    pools: await poolPhasesOf(db, tournamentId),
+    brackets: ((brackets.data ?? []) as Array<{ id: string }>).map((phase) => phase.id),
   };
 }
 
@@ -57,11 +59,11 @@ export async function pressEnds(
   }: { forfeited: ReadonlySet<string>; putBack?: ReadonlySet<string> },
 ): Promise<PressEnds> {
   if (forfeited.size === 0) return null;
-  const { format, phases } = await readTournament(db, tournamentId);
-  if (format === 'damaged' || phases.length === 0) return null;
+  const { format, pools, brackets } = await readTournament(db, tournamentId);
+  if (format === 'damaged') return null;
   const bouts = await readEveryRowOfListOrFault<BoutRow>(
     'the read of matches',
-    phases.map((phase) => phase.id),
+    [...pools.map((phase) => phase.id), ...brackets],
     (piece) => db.from('matches').select('id, phase_id, status, pools(tier)').in('phase_id', piece),
   );
   const isLeft = ({ id, status }: BoutRow) =>
@@ -72,23 +74,17 @@ export async function pressEnds(
 
   const lastPart = lastPartOf(format);
   if (lastPart.kind === 'pools' && endsAll(bouts)) return 'tournament';
-  const isBracket = ({ type }: PhaseRow) => ELIMINATION_PHASES.some((one) => one === type);
-  const bracket = new Set(phases.filter(isBracket).map((phase) => phase.id));
   const started = bouts.some(
     ({ phase_id, status }) =>
-      bracket.has(phase_id) && status !== 'scheduled' && status !== 'voided',
+      brackets.includes(phase_id) && status !== 'scheduled' && status !== 'voided',
   );
   const tierOf = ({ pools }: BoutRow) => (Array.isArray(pools) ? pools[0] : pools)?.tier ?? null;
   const upperOnly = bracketTakesUpperOnly(format);
   const inRound = (round: number) => (bout: BoutRow) =>
-    phases.some(
-      (phase) =>
-        phase.id === bout.phase_id && phase.type === 'pool' && (phase.round ?? 1) === round,
-    );
+    pools.some((phase) => phase.id === bout.phase_id && phase.round === round);
   const seeding = bouts
     .filter(inRound(format.poolRounds))
     .filter((bout) => !upperOnly || tierOf(bout) === 'upper');
-  if (bracket.size > 0 && !started && endsAll(seeding)) return 'bracket';
-  const rounds = phases.filter(({ type }) => type === 'pool').map(({ round }) => round ?? 1);
-  return rounds.some((round) => endsAll(bouts.filter(inRound(round)))) ? 'pools' : null;
+  if (brackets.length > 0 && !started && endsAll(seeding)) return 'bracket';
+  return pools.some(({ round }) => endsAll(bouts.filter(inRound(round)))) ? 'pools' : null;
 }
