@@ -177,21 +177,21 @@ export function setup(world: World) {
   const ratings = [...(world.ratings ?? [])];
   const exceptions = [...(world.exceptions ?? [])];
   const persons = personRows(world.people);
+  const tournaments: Row[] = [
+    {
+      id: T,
+      event_id: EV,
+      entrant_kind: 'team',
+      weapon: 'longsword',
+      team_rules: [],
+      ruleset_config: {},
+      ...world.tournament,
+    },
+  ];
+  const tables = { tournaments, teams, persons, ratings, exceptions };
   const db = mockSupabase(
     {
-      tournaments: {
-        rows: [
-          {
-            id: T,
-            event_id: EV,
-            entrant_kind: 'team',
-            weapon: 'longsword',
-            team_rules: [],
-            ruleset_config: {},
-            ...world.tournament,
-          },
-        ],
-      },
+      tournaments: { rows: tournaments },
       teams: { rows: teams },
       persons: { rows: persons },
       team_member_ratings: { rows: ratings },
@@ -203,7 +203,7 @@ export function setup(world: World) {
       audit_log: world.audit ?? { data: null, error: null },
     },
     {
-      replace_team_members: rosterWrite({ teams, persons, ratings, exceptions }, slotOf),
+      replace_team_members: rosterWrite(tables, slotOf),
       refresh_team_member_ratings: refreshWrite(teams, ratings),
       ...world.rpc,
     },

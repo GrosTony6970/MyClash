@@ -16,6 +16,7 @@ interface Member {
 }
 
 export interface RosterTables {
+  tournaments: Row[];
   teams: Row[];
   persons: Row[];
   ratings: Row[];
@@ -45,6 +46,18 @@ const refused = (message: string, detail: Row): ChainResult => ({
   error: { code: '23514', message, details: JSON.stringify(detail), hint: null } as never,
 });
 
+/** A named Person who is no more, or is of another Event than the Tournament's. */
+function strangerRefusal(team: Row, members: Member[], tables: RosterTables): ChainResult | null {
+  const rowOf = (m: Member) => tables.persons.find((p) => p['id'] === m.person_id);
+  const gone = members.find((m) => !rowOf(m));
+  if (gone) return refused('team_member_gone: no longer exists', { personId: gone.person_id });
+  const event = tables.tournaments.find((t) => t['id'] === team['tournament_id'])!['event_id'];
+  const other = members.find((m) => rowOf(m)!['event_id'] !== event);
+  return other
+    ? refused('team_member_of_event: of another Event', { personId: other.person_id })
+    : null;
+}
+
 /** The first refusal of the function for this call, or null. */
 function refusalOf(team: Row, args: Row, tables: RosterTables): ChainResult | null {
   const members = args['p_members'] as Member[];
@@ -59,8 +72,8 @@ function refusalOf(team: Row, args: Row, tables: RosterTables): ChainResult | nu
       teamId: team['id'],
     });
   }
-  const gone = members.find((m) => !tables.persons.some((p) => p['id'] === m.person_id));
-  if (gone) return refused('team_member_gone: no longer exists', { personId: gone.person_id });
+  const stranger = strangerRefusal(team, members, tables);
+  if (stranger) return stranger;
   const above = members.find((m) => m.position !== null && m.position > size);
   if (above) {
     const { position, person_id: personId } = above;
@@ -115,7 +128,8 @@ export function rosterWrite(
   slotOf: (personId: string, position: number | null, captain: boolean) => Row,
 ) {
   return (args: Row): ChainResult => {
-    const team = tables.teams.find((row) => row['id'] === args['p_team_id'])!;
+    const team = tables.teams.find((row) => row['id'] === args['p_team_id']);
+    if (!team) return refused('team_not_found: no longer exists', { teamId: args['p_team_id'] });
     const refusal = refusalOf(team, args, tables);
     if (refusal) return refusal;
     team['size'] = args['p_size'];
