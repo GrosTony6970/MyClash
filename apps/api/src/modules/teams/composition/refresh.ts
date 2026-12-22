@@ -48,14 +48,8 @@ export async function ratedWeaponOf(db: SupabaseClient, tournamentId: string): P
   return weapon;
 }
 
-/**
- * Refused once a Pool of the Tournament holds a team or a bracket slot of it does (ruling 1223:
- * the ratings stay those of the draw). One row of each answers it.
- *
- * THE RACE, named (the plan's race 7): a draw that lands between these reads and the write leaves
- * ratings taken after it. The refresh wins; both are the organiser's own acts.
- */
-export async function assertNotDrawn(db: SupabaseClient, tournamentId: string): Promise<void> {
+/** Whether a Pool or a bracket slot of the Tournament holds a team. One row of each answers it. */
+export async function isDrawn(db: SupabaseClient, tournamentId: string): Promise<boolean> {
   const pooled = await db
     .from('pool_members')
     .select(POOL_SELECT)
@@ -63,7 +57,7 @@ export async function assertNotDrawn(db: SupabaseClient, tournamentId: string): 
     .not('team_id', 'is', null)
     .limit(1);
   if (pooled.error) throw databaseFailed('the read of pool_members', pooled.error);
-  if ((pooled.data ?? []).length > 0) throw ratingsFrozenByDraw();
+  if ((pooled.data ?? []).length > 0) return true;
   const slotted = await db
     .from('bracket_slots')
     .select(SLOT_SELECT)
@@ -71,7 +65,17 @@ export async function assertNotDrawn(db: SupabaseClient, tournamentId: string): 
     .or('team_a_id.not.is.null,team_b_id.not.is.null')
     .limit(1);
   if (slotted.error) throw databaseFailed('the read of bracket_slots', slotted.error);
-  if ((slotted.data ?? []).length > 0) throw ratingsFrozenByDraw();
+  return (slotted.data ?? []).length > 0;
+}
+
+/**
+ * Refused once drawn (ruling 1223: the ratings stay those of the draw).
+ *
+ * THE RACE, named (the plan's race 7): a draw that lands between these reads and the write leaves
+ * ratings taken after it. The refresh wins; both are the organiser's own acts.
+ */
+export async function assertNotDrawn(db: SupabaseClient, tournamentId: string): Promise<void> {
+  if (await isDrawn(db, tournamentId)) throw ratingsFrozenByDraw();
 }
 
 /** One row of `p_ratings`: the rating read today for a member (null: unrated). */

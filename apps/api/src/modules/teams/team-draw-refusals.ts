@@ -25,6 +25,40 @@ export function teamDrawTooFew(ticked: number, size: number): BadRequestExceptio
   });
 }
 
+/** The Pools or the bracket hold a team already. */
+export function teamDrawDrawn(): ConflictException {
+  return new ConflictException({
+    reason: 'team_draw_drawn',
+    message: 'The Pools or the bracket of this Tournament are drawn: no Team draw now.',
+  });
+}
+
+/** The teams the people make do not fit beside the teams still in. */
+export function teamDrawFull(params: Record<string, number>): ConflictException {
+  return new ConflictException({
+    reason: 'team_draw_full',
+    message: 'The drawn teams do not fit under the Tournament cap.',
+    params,
+  });
+}
+
+/** The order by rating needs a weapon of the catalog. */
+export function teamDrawNoWeapon(): ConflictException {
+  return new ConflictException({
+    reason: 'team_draw_no_weapon',
+    message:
+      'This Tournament has no weapon to read ratings of: draw at random, or give it a weapon.',
+  });
+}
+
+/** The order by rating needs the ratings: in name order it would not be that order. */
+export function teamDrawRatingsNotRead(): ConflictException {
+  return new ConflictException({
+    reason: 'team_draw_ratings_not_read',
+    message: 'HEMA Ratings could not be read: draw at random, or try again later.',
+  });
+}
+
 /** Two draws at once: one lost a name or a slug "Team N" to the other. The draw reads again. */
 export function isDrawNameTaken(error: DbError): boolean {
   return error.code === UNIQUE_VIOLATION && NAME_OR_SLUG_KEY.test(error.message ?? '');
@@ -58,18 +92,9 @@ export async function teamDrawRefusal(
   const startsWith = (prefix: string) =>
     error.code === CHECK_VIOLATION && Boolean(error.message?.startsWith(`${prefix}:`));
   if (startsWith('team_draw_drawn')) {
-    return new ConflictException({
-      reason: 'team_draw_drawn',
-      message: 'The Pools or the bracket of this Tournament are drawn: no Team draw now.',
-    });
+    return teamDrawDrawn();
   }
-  if (startsWith('team_draw_full')) {
-    return new ConflictException({
-      reason: 'team_draw_full',
-      message: 'The drawn teams do not fit under the Tournament cap.',
-      params: countsOf(error.details),
-    });
-  }
+  if (startsWith('team_draw_full')) return teamDrawFull(countsOf(error.details));
   if (startsWith('team_draw_not_team')) return entrantKindMismatch();
   // A name or a slug lost again after the one retry: said as a name taken, as a create's.
   if (isDrawNameTaken(error)) {

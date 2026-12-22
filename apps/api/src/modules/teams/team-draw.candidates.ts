@@ -15,7 +15,8 @@ import { tournamentGone } from './team-refusals';
  * A failed read is `databaseFailed`'s answer.
  */
 
-const TOURNAMENT_SELECT = 'event_id, entrant_kind, weapon, team_default_size, team_rules';
+const TOURNAMENT_SELECT =
+  'event_id, entrant_kind, weapon, team_default_size, max_participants, team_rules';
 export const CANDIDATE_SELECT =
   'id, given_name, family_name, club_id, hema_ratings_id, global_persons(hema_ratings_id), clubs(name)';
 
@@ -24,6 +25,7 @@ export interface DrawTournament {
   entrant_kind: unknown;
   weapon: string | null;
   team_default_size: number | null;
+  max_participants: number | null;
   team_rules: unknown;
 }
 

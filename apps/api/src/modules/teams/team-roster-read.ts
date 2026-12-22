@@ -90,6 +90,13 @@ interface TeamRow extends Record<string, unknown> {
   team_slots: SlotRow[] | null;
 }
 
+/** The team of `rosters` the person is a member of; an out team holds its members too. */
+export const teamHolding = (
+  rosters: readonly TeamRoster[],
+  personId: string,
+): TeamRoster | undefined =>
+  rosters.find((roster) => roster.members.some((member) => member.personId === personId));
+
 /** Which teams: every team of these Tournaments, or these teams. */
 export type RosterScope = { tournamentIds: readonly string[] } | { teamIds: readonly string[] };
 

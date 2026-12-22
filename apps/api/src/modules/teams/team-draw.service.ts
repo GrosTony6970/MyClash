@@ -6,7 +6,7 @@ import { shuffledWith } from '@myclash/rules/scheduling';
 import { holdsRatingRule, teamRulesOf } from '@myclash/types/team-rules';
 import type { DrawCandidates, TeamDrawAnswer } from '@myclash/types/team-view';
 import { insertAuditLog } from '../../common/audit-log';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
 import { databaseReason } from '../../common/log-reason';
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -17,12 +17,34 @@ import {
   type RatingSent,
 } from './composition/members-check';
 import { personsOf } from './composition/members-reads';
+import { isDrawn } from './composition/refresh';
 import { drawnTeamName, drawnTeamNumber } from './drawn-name/drawn-team-name';
 import type { DrawTeamsDto } from './dto/teams.dto';
 import { drawCandidatesOf, drawTournamentOf, type DrawTournament } from './team-draw.candidates';
 import { dealTeams } from './team-draw-deal';
-import { isDrawNameTaken, teamDrawRefusal, teamDrawTooFew } from './team-draw-refusals';
+import {
+  isDrawNameTaken,
+  teamDrawDrawn,
+  teamDrawFull,
+  teamDrawNoWeapon,
+  teamDrawRatingsNotRead,
+  teamDrawRefusal,
+  teamDrawTooFew,
+} from './team-draw-refusals';
+import { memberRefusal } from './team-member-refusals';
+import { teamHolding, teamRostersOf } from './team-roster-read';
 import { pickTeamSlug } from './team-slug';
+
+/** A draw, as it will be (`checkDraw`). */
+export interface TeamDrawCheck {
+  /** The Tournament's team size. */
+  size: number;
+  /** How many teams, and how many people stay out of a whole one. */
+  teams: number;
+  leftOver: number;
+  /** By rating only: the order to send, who is with whom, who stays out, and how many have no rating. */
+  byRating: { order: string[]; unrated: number; teams: string[][]; leftOver: string[] } | null;
+}
 
 /** One element of 0326's `p_teams`. */
 interface DrawnTeam {
@@ -71,7 +93,12 @@ export class TeamDrawService {
     return drawCandidatesOf(this.deps, tournamentId, weapon);
   }
 
-  async draw(tournamentId: string, dto: DrawTeamsDto, userId: string): Promise<TeamDrawAnswer> {
+  /**
+   * Every refusal of a draw that can be known before its write, and the teams these people make in this
+   * order: `draw` and `checkDraw`. `draw_teams` asks the drawn, the cap and the seats again under its
+   * lock, and has the last word.
+   */
+  private async dealt(tournamentId: string, order: readonly string[]) {
     const db = this.supabase.service;
     const tournament = await drawTournamentOf(db, tournamentId);
     const size = tournament.team_default_size;
@@ -82,10 +109,55 @@ export class TeamDrawService {
       });
     }
     assertCreateSizeFits(tournament.team_rules, size);
+    const { teams, leftOver } = dealTeams(order, size);
+    if (teams.length === 0) throw teamDrawTooFew(order.length, size);
+    if (await isDrawn(db, tournamentId)) throw teamDrawDrawn();
+    const rosters = await pagedReadOrFault('a paged read of the team rosters', () =>
+      teamRostersOf(db, { tournamentIds: [tournamentId] }),
+    );
+    const cap = tournament.max_participants ?? null;
+    const inCount = rosters.filter((roster) => roster.outStatus === null).length;
+    if (cap !== null && inCount + teams.length > cap) {
+      throw teamDrawFull({ inCount, drawn: teams.length, cap });
+    }
+    for (const personId of teams.flat()) {
+      const team = teamHolding(rosters, personId);
+      if (!team) continue;
+      const personName = team.members.find((member) => member.personId === personId)!.name;
+      throw memberRefusal('team_member_elsewhere', { personName, teamName: team.name });
+    }
+    return { tournament, size, teams, leftOver };
+  }
+
+  /**
+   * What a draw of these people will make, or the refusal it will answer: nothing is written. At random,
+   * the counts only: who stays out is dealt after the yes. By rating (the order of the tab's list), the
+   * teams too, as nothing is left to chance: `order` is what `draw` then takes, as it is.
+   */
+  async checkDraw(
+    tournamentId: string,
+    personIds: readonly string[],
+    by: 'random' | 'byRating',
+  ): Promise<TeamDrawCheck> {
+    const { size, teams, leftOver } = await this.dealt(tournamentId, personIds);
+    const counts = { size, teams: teams.length, leftOver: leftOver.length };
+    if (by === 'random') return { ...counts, byRating: null };
+    const { weapon, ratingsRead, people } = await this.drawCandidates(tournamentId, undefined);
+    if (weapon === null) throw teamDrawNoWeapon();
+    if (!ratingsRead) throw teamDrawRatingsNotRead();
+    const drawn = people.filter((person) => personIds.includes(person.personId));
+    // Whoever is on a team was refused by name above: who is missing here is no longer on the Event.
+    if (drawn.length < personIds.length) throw memberRefusal('team_member_gone', {});
+    const order = drawn.map((person) => person.personId);
+    const unrated = drawn.filter((person) => person.rating === null).length;
+    return { ...counts, byRating: { order, unrated, ...dealTeams(order, size) } };
+  }
+
+  async draw(tournamentId: string, dto: DrawTeamsDto, userId: string): Promise<TeamDrawAnswer> {
+    const db = this.supabase.service;
     const order =
       dto.mode === 'random' ? shuffledWith(dto.personIds, randomInt(2 ** 31)) : dto.personIds;
-    const { teams, leftOver } = dealTeams(order, size);
-    if (teams.length === 0) throw teamDrawTooFew(dto.personIds.length, size);
+    const { tournament, size, teams, leftOver } = await this.dealt(tournamentId, order);
     const { ratings, notRead } = await this.ratingsOf(tournament, teams.flat());
     const write = async () =>
       db.rpc('draw_teams', {

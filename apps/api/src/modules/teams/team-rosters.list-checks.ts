@@ -2,7 +2,7 @@ import { fold } from '../../common/fold';
 import { teamChanged, memberRefusal } from './team-member-refusals';
 import { teamNameTaken } from './team-refusals';
 import { isSameRoster } from '@myclash/types/team-view';
-import type { TeamRoster } from './team-roster-read';
+import { teamHolding, type TeamRoster } from './team-roster-read';
 import { coded, listRefusal } from './team-rosters.refusals';
 import type { RosterToSave, TeamToSave } from './team-rosters.types';
 
@@ -107,6 +107,7 @@ export function assertOnePlaceEach(
     const personName = nameOf(personId);
     return personName ? { personName } : {};
   };
+  const others = rosters.filter((team) => !saved.some((one) => one.sent.teamId === team.teamId));
   const placed = new Set<string>();
   for (const { roster, name: team } of saved) {
     for (const personId of peopleOf(roster)) {
@@ -114,9 +115,7 @@ export function assertOnePlaceEach(
         throw listRefusal('team_person_twice', { team, ...named(personId) });
       }
       placed.add(personId);
-      const elsewhere = rosters
-        .filter((other) => !saved.some((one) => one.sent.teamId === other.teamId))
-        .find((other) => other.members.some((member) => member.personId === personId));
+      const elsewhere = teamHolding(others, personId);
       if (elsewhere) {
         const params = { ...named(personId), teamName: elsewhere.name };
         throw coded(memberRefusal('team_member_elsewhere', params), team);

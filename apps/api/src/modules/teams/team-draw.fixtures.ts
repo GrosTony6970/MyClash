@@ -44,12 +44,19 @@ interface World {
   teams?: Row[];
   snapshot?: TableSeed;
   draw?: (args: Row) => ChainResult;
+  /** `pool_members` and `bracket_slots` rows: a row of either with a team is a draw made. */
+  pooled?: Row[];
+  slotted?: Row[];
   /** The most rows the server answers to one read of the people and of the seats; none: no bound. */
   maxRows?: number;
 }
 
 export function setup(world: World = {}) {
-  const teams = [...(world.teams ?? [])];
+  const teams: Row[] = (world.teams ?? []).map((team, at) => ({
+    id: `team-${at}`,
+    team_slots: [],
+    ...team,
+  }));
   const db = mockSupabase(
     {
       tournaments: {
@@ -71,6 +78,8 @@ export function setup(world: World = {}) {
         maxRows: world.maxRows,
       },
       teams: { rows: teams },
+      pool_members: { rows: world.pooled ?? [] },
+      bracket_slots: { rows: world.slotted ?? [] },
       weapon_catalog: {
         rows: [
           { name: 'Longsword', active: true },
