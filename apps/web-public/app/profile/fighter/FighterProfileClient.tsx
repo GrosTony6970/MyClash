@@ -32,7 +32,13 @@ import {
   type MedalFormRow,
 } from './profile-form';
 import { ShareProfile } from '@/components/fighter/ShareProfile';
-import { matchHemaRating, medalGlyph, placeHeadline, weaponKey } from '@/lib/weapon-stats';
+import {
+  hemaRatingOfTab,
+  medalGlyph,
+  placeHeadline,
+  weaponKey,
+  type HemaRatings,
+} from '@/lib/weapon-stats';
 import {
   hasProblems,
   medalRowIsEmpty,
@@ -170,13 +176,8 @@ interface DashboardResponse {
     protests?: FighterProtest[];
   };
   // Per-weapon HEMA Ratings, surfaced by getMyDashboard when a hema_ratings_id
-  // is linked. `ratings[].weapon` may not exactly match the tournament-derived
-  // byWeapon keys — matched case-insensitively at render, hidden on no match.
-  hemaRatings?: {
-    /** Outbound link to the fighter's hemaratings.com profile. */
-    detailsUrl?: string;
-    ratings: Array<{ weapon: string; rank: number | null; weightedRating: number }>;
-  } | null;
+  // is linked.
+  hemaRatings?: HemaRatings | null;
   refereeStats?: RefereeStats;
 }
 
@@ -1648,8 +1649,7 @@ function FighterStatsCard({
       scopedManual.filter((medal) => medal.rank === 3).length,
   };
 
-  const hema =
-    statTab === 'global' ? null : matchHemaRating(statTab, dashboard.hemaRatings?.ratings ?? []);
+  const hema = statTab === 'global' ? null : hemaRatingOfTab(statTab, dashboard.hemaRatings);
 
   const timeline = (career.stats.byYear ?? [])
     .filter((year) => year.year !== 'unknown' && year.matches > 0)

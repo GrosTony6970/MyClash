@@ -4,6 +4,8 @@
  * rating for a specific weapon — by linked id, or by name when no id is linked.
  */
 
+import type { WeaponNames } from './weapon-names';
+
 export interface WeaponRating {
   weightedRating: number;
   rank: number | null;
@@ -54,6 +56,15 @@ function stillCounts(row: RatingRow, now: Date): boolean {
 const isMixed = ({ category = '' }: RatingRow) =>
   /\b(?:mixed|open)\b/i.test(category.replace(/\([^()]*\)$/, '')) && !/\bwomen/i.test(category);
 
+/** The rows headed by one of `names`, the best first: mixed before women's, then the newest. */
+function rowsOfWeapon<T extends RatingRow>(rows: readonly T[], names: readonly string[]): T[] {
+  const targets = new Set(names.map(normalizeToken));
+  const competed = (r: RatingRow) => Date.parse(r.lastCompeted ?? '') || 0;
+  return rows
+    .filter((r) => targets.has(normalizeToken(r.weapon)))
+    .sort((a, b) => Number(isMixed(b)) - Number(isMixed(a)) || competed(b) - competed(a));
+}
+
 /**
  * Best rating from a fighter's rows headed by one of a weapon's `names` (`ratingNamesOf`):
  * weapon-token match, still counting (`stillCounts`). A mixed one comes before a women's one,
@@ -65,16 +76,34 @@ export function pickWeaponRating(
   names: readonly string[],
   now: Date,
 ): WeaponRating | null {
-  if (rows.length === 0) return null;
-  const targets = new Set(names.map(normalizeToken));
-  const [best] = rows
-    .filter((r) => targets.has(normalizeToken(r.weapon)) && stillCounts(r, now))
-    .sort(
-      (a, b) =>
-        Number(isMixed(b)) - Number(isMixed(a)) ||
-        Date.parse(b.lastCompeted!) - Date.parse(a.lastCompeted!),
-    );
+  const best = rowsOfWeapon(rows, names).find((r) => stillCounts(r, now));
   return best ? { weightedRating: best.weightedRating, rank: best.rank ?? null } : null;
+}
+
+/**
+ * A profile's ratings, one per weapon, under the catalogue's name of it ("Rapier" for a row headed
+ * "Single Rapier"), or under the row's own heading when no weapon is linked to it. It is the rating
+ * a draw reads (`pickWeaponRating`); a profile still shows one too old for a draw when there is no
+ * other.
+ */
+export function ratingsByWeapon<T extends RatingRow>(
+  rows: readonly T[],
+  catalog: readonly WeaponNames[],
+  now: Date,
+): Array<{ weapon: string; rating: T }> {
+  const weapons = new Map<string, readonly string[]>();
+  for (const { weapon } of rows) {
+    const heading = normalizeToken(weapon);
+    const known = catalog.find((one) =>
+      [one.name, ...one.hemaNames].some((name) => normalizeToken(name) === heading),
+    );
+    weapons.set(known?.name ?? weapon, known ? [known.name, ...known.hemaNames] : [weapon]);
+  }
+  return [...weapons].flatMap(([weapon, names]) => {
+    const mine = rowsOfWeapon(rows, names);
+    const rating = mine.find((r) => stillCounts(r, now)) ?? mine[0];
+    return rating ? [{ weapon, rating }] : [];
+  });
 }
 
 /**

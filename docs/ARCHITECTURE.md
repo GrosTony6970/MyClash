@@ -4611,8 +4611,9 @@ asks for it:
   matches by its own name alone. A catalogue that cannot be read stops a draw by rating, as a
   snapshot that cannot be read does; a screen that only shows ratings then matches by the weapon's
   own name. A super admin or a platform admin edits the names on `/admin/weapons`, and a name that another weapon has is
-  refused (409). The weapon tabs of a profile in web-public do not read the link: they match by a
-  rule of their own (`matchHemaRating`).
+  refused (409). The weapon tabs of a profile in web-public show the rating a draw reads: the
+  profile gives one per weapon, under the catalogue's name (`byWeapon`, `ratingsByWeapon`). They still
+  show one too old for a draw when there is no other.
 - **Medal proposals.** `GET /fighters/me/hema-ratings/medal-proposals`
   (`fighters/medal-proposals.service.ts`) reads the page of the number on the caller's own profile;
   the request names no number. It answers a list and writes nothing. The Fighter ticks medals, they

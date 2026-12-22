@@ -13,10 +13,11 @@ import { OwnWordsError } from '../../common/log-reason';
 import { applyReachable } from '../fighters/directory-predicate';
 import { SupabaseService } from '../supabase/supabase.service';
 import { cleanHtmlText, decodeHtml } from './hema-ratings-html';
-import { ratingNamesOf, readWeaponNames } from './weapon-names';
+import { ratingNamesOf, readWeaponNames, type WeaponNames } from './weapon-names';
 import {
   buildNameRatingIndex,
   normalizePersonName,
+  ratingsByWeapon,
   pickWeaponRating,
   type WeaponRating,
 } from './weapon-rating';
@@ -110,6 +111,8 @@ export interface HemaRatingsProfile {
 
 export interface HemaRatingsProfileResponse extends HemaRatingsProfile {
   syncedAt: string;
+  /** One rating per weapon, under the catalogue's name of the weapon (`ratingsByWeapon`). */
+  byWeapon: Array<{ weapon: string; rating: HemaRatingsRow }>;
 }
 
 export interface RatingHistorySeries {
@@ -548,6 +551,7 @@ export class HemaRatingsService {
       detailsUrl: profile.detailsUrl ?? `https://hemaratings.com/fighters/details/${id}/`,
       syncedAt: snapshot.syncedAt,
       ratings: profile.ratings,
+      byWeapon: ratingsByWeapon(profile.ratings, await this.weaponNames(true), new Date()),
     };
   }
 
@@ -851,14 +855,19 @@ export class HemaRatingsService {
    * snapshot's does: a weapon HEMA Ratings writes another way would draw everybody as unrated.
    */
   private async ratingNames(weapon: string, bestEffort = false): Promise<string[]> {
+    return ratingNamesOf(await this.weaponNames(bestEffort), weapon);
+  }
+
+  /** The catalogue's names; with `bestEffort`, none when the read fails. */
+  private async weaponNames(bestEffort: boolean): Promise<WeaponNames[]> {
     try {
-      return ratingNamesOf(await readWeaponNames(this.supabase.service), weapon);
+      return await readWeaponNames(this.supabase.service);
     } catch (error) {
       if (!bestEffort) throw error;
       this.logger.warn(
         `ratings matched on the weapon's own name, the weapon catalogue could not be read: ${ownReason(error)}`,
       );
-      return [weapon];
+      return [];
     }
   }
 

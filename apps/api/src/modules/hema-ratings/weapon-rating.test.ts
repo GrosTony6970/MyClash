@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   pickWeaponRating,
+  ratingsByWeapon,
   normalizePersonName,
   buildNameRatingIndex,
   type RatingRow,
@@ -136,6 +137,64 @@ describe('pickWeaponRating', () => {
       weightedRating: 1500,
       rank: null,
     });
+  });
+});
+
+describe('ratingsByWeapon', () => {
+  const catalog = [
+    { name: 'Longsword', hemaNames: ['Longsword'] },
+    { name: 'Rapier', hemaNames: ['Single Rapier'] },
+    { name: 'Rapier & Dagger', hemaNames: ['Rapier and Dagger'] },
+    { name: 'Sabre', hemaNames: [] },
+  ];
+  const shown = (rows: RatingRow[], weapons = catalog) =>
+    ratingsByWeapon(rows, weapons, NOW).map(({ weapon, rating }) => [
+      weapon,
+      rating.weapon,
+      rating.weightedRating,
+    ]);
+
+  it("puts each rating under the catalogue's name of its weapon", () => {
+    expect(
+      shown([
+        row({ weapon: 'Single Rapier', weightedRating: 1500 }),
+        row({ weapon: 'Rapier and Dagger', weightedRating: 1550 }),
+      ]),
+    ).toEqual([
+      ['Rapier', 'Single Rapier', 1500],
+      ['Rapier & Dagger', 'Rapier and Dagger', 1550],
+    ]);
+  });
+
+  it('keeps a weapon the catalogue does not hold, under its own name', () => {
+    expect(shown([row({ weapon: 'Rondel', weightedRating: 1300 })])).toEqual([
+      ['Rondel', 'Rondel', 1300],
+    ]);
+    expect(shown([row({ weapon: 'Single Rapier' })], [])).toEqual([
+      ['Single Rapier', 'Single Rapier', 1500],
+    ]);
+  });
+
+  it('gives one rating per weapon, the one that draws read', () => {
+    const womens = row({
+      category: "Women's Steel Longsword",
+      weightedRating: 1600,
+      lastCompeted: '2026-05-01',
+    });
+    const old = row({ category: 'Mixed Steel Longsword', lastCompeted: stale });
+    expect(shown([womens, row({ category: 'Mixed Steel Longsword' })])).toEqual([
+      ['Longsword', 'Longsword', 1500],
+    ]);
+    expect(shown([old, womens])).toEqual([['Longsword', 'Longsword', 1600]]);
+  });
+
+  it('still shows a rating too old for a draw when there is no other', () => {
+    expect(shown([row({ lastCompeted: stale, weightedRating: 1450 })])).toEqual([
+      ['Longsword', 'Longsword', 1450],
+    ]);
+    expect(shown([row({ lastCompeted: null, weightedRating: 1440 })])).toEqual([
+      ['Longsword', 'Longsword', 1440],
+    ]);
   });
 });
 

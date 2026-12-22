@@ -19,7 +19,7 @@ import { SparredLine } from '@/components/fightbook/SparredLine';
 import { ShareProfile } from '@/components/fighter/ShareProfile';
 import { ShareButton } from '@/components/ShareButton';
 import { historyBoutHref } from '@/lib/fighter-history';
-import type { FighterMedal, FighterPlacement } from '@/lib/weapon-stats';
+import type { FighterMedal, FighterPlacement, HemaRatings } from '@/lib/weapon-stats';
 import type { PublicSparLine } from '@myclash/types';
 
 interface Props {
@@ -98,6 +98,7 @@ interface HemaRatingsProfile {
   detailsUrl: string;
   syncedAt: string;
   ratings: HemaRatingsRating[];
+  byWeapon: HemaRatings['byWeapon'];
 }
 
 interface HemaRatingsRating {

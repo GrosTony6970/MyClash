@@ -475,7 +475,7 @@ describe('HemaRatingsService', () => {
         ],
       },
     ];
-    const from = vi.fn().mockReturnValue(
+    const from = besideWeapons(
       makeLatestSnapshotChain({
         data: { synced_at: '2026-05-02T00:00:00.000Z', fighters },
         error: null,
@@ -484,6 +484,7 @@ describe('HemaRatingsService', () => {
     const service = new HemaRatingsService({ service: { from } } as never);
 
     await expect(service.getProfile('990001')).resolves.toEqual({
+      byWeapon: [{ weapon: 'Longsword', rating: fighters[0]!.ratings[0] }],
       id: '990001',
       name: 'Oscar Lindqvist',
       club: 'Smart HEMA Clubs',
@@ -500,6 +501,34 @@ describe('HemaRatingsService', () => {
         },
       ],
     });
+  });
+
+  // A profile only shows ratings: a catalogue that cannot be read must not take the page down.
+  it('gives the profile under the HEMA Ratings names when the catalogue cannot be read', async () => {
+    quietFailedCalls();
+    const rating = {
+      weapon: 'Single Rapier',
+      category: 'Mixed Steel Single Rapier',
+      rank: 5,
+      weightedRating: 1500,
+      lastCompeted: '2026-03-01',
+    };
+    const db = mockSupabase({
+      hema_ratings_snapshots: {
+        rows: [
+          {
+            synced_at: '2026-05-02T00:00:00.000Z',
+            fighters: [{ id: 990001, name: 'Oscar Lindqvist', ratings: [rating] }],
+          },
+        ],
+      },
+      weapon_catalog: { data: null, error: { message: 'secret db text', code: '57014' } },
+    });
+    const service = new HemaRatingsService(db as never);
+
+    const profile = await service.getProfile('990001');
+
+    expect(profile.byWeapon).toEqual([{ weapon: 'Single Rapier', rating }]);
   });
 
   it('resolves same-weapon weighted ratings and ignores stale rows', async () => {

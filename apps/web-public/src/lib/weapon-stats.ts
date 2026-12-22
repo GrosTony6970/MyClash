@@ -63,27 +63,25 @@ export function weaponKey(value: string): string {
   return [...weaponTokens(value)].sort().join(' ');
 }
 
-/** The HEMA rating whose weapon best matches a tournament weapon string: a
- *  rating matches when all its weapon tokens appear in the tournament weapon's
- *  tokens (so "Longsword Open" matches "Longsword"); ties break to the most
- *  specific (most tokens). Returns null when nothing matches. */
-export function matchHemaRating<T extends { weapon: string }>(
-  tournamentWeapon: string,
-  ratings: readonly T[],
-): T | null {
-  const target = weaponTokens(tournamentWeapon);
-  if (target.size === 0) return null;
-  let best: T | null = null;
-  let bestSize = 0;
-  for (const rating of ratings) {
-    const tokens = weaponTokens(rating.weapon);
-    if (tokens.size === 0 || tokens.size <= bestSize) continue;
-    if ([...tokens].every((token) => target.has(token))) {
-      best = rating;
-      bestSize = tokens.size;
-    }
-  }
-  return best;
+/** A HEMA Ratings row; `weapon` is HEMA Ratings' name for it ("Single Rapier"). */
+export interface HemaRating {
+  weapon: string;
+  rank: number | null;
+  weightedRating: number;
+}
+
+/** A Fighter's HEMA Ratings, as the API gives them. */
+export interface HemaRatings {
+  /** Outbound link to the fighter's hemaratings.com profile. */
+  detailsUrl?: string;
+  ratings: HemaRating[];
+  /** One per weapon, under the name MyClash gives the weapon: the API picks it, as for a draw. */
+  byWeapon: Array<{ weapon: string; rating: HemaRating }>;
+}
+
+/** The rating to show under a weapon tab (`weaponKey`), or null when there is none. */
+export function hemaRatingOfTab(tab: string, hema: HemaRatings | null | undefined) {
+  return hema?.byWeapon.find((one) => weaponKey(one.weapon) === tab)?.rating ?? null;
 }
 
 /** Zeroed combat stats for a weapon with no in-app matches (e.g. one the fighter
