@@ -18,7 +18,7 @@ const SPELLED_OUT: Readonly<Record<string, string>> = {
 
 /**
  * Lowercase `text` with œ æ ø ł ß spelled out (oe ae o l ss): the letters an accent strip leaves as
- * they are. The one table of them, for slugs and for the web apps' search fold.
+ * they are. The one table of them: slugs, the web apps' search fold, and the API's name fold.
  */
 export function spellOutLetters(text: string): string {
   // The class holds exactly the table's keys, so every match has its spelling.

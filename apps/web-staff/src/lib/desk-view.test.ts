@@ -183,4 +183,14 @@ describe('countMatchingQuery', () => {
 
     expect(countMatchingQuery(roster, 'mart')).toBe(2);
   });
+
+  it('finds a name typed without its accents or its letters (the shared search fold)', () => {
+    const roster = [
+      person({ personId: 'a', givenName: 'René', familyName: 'Søgaard' }),
+      person({ personId: 'b', familyName: 'Zulu' }),
+    ];
+
+    expect(countMatchingQuery(roster, 'rene')).toBe(1);
+    expect(countMatchingQuery(roster, 'sogaard')).toBe(1);
+  });
 });

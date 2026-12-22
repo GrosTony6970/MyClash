@@ -146,4 +146,14 @@ describe('countMatchingQuery', () => {
 
     expect(countMatchingQuery(entries, 'mart')).toBe(2);
   });
+
+  it('finds a name typed without its accents or its letters (the shared search fold)', () => {
+    const entries = [
+      entry('rene', [weapon('longsword', 'pass')], 'Lefèvre'),
+      entry('strauss', [weapon('longsword', 'pass')], 'Strauß'),
+    ];
+
+    expect(countMatchingQuery(entries, 'lefevre')).toBe(1);
+    expect(countMatchingQuery(entries, 'strauss')).toBe(1);
+  });
 });

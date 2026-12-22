@@ -1,3 +1,4 @@
+import { normalizeForSearch } from '@myclash/ui';
 import type { RosterEntry } from './useDesk';
 
 /**
@@ -75,11 +76,11 @@ export function orderByName(entries: readonly RosterEntry[]): RosterEntry[] {
   return [...entries].sort(compareByName);
 }
 
-/** Does this person's name match what the volunteer typed? */
+/** Does this person's name match what the volunteer typed? Accents and case aside ("rene" finds René). */
 export function matchesQuery(person: RosterEntry, query: string): boolean {
-  const term = query.trim().toLowerCase();
+  const term = normalizeForSearch(query.trim());
   if (term.length < MIN_QUERY) return true;
-  return `${person.givenName} ${person.familyName}`.toLowerCase().includes(term);
+  return normalizeForSearch(`${person.givenName} ${person.familyName}`).includes(term);
 }
 
 /**

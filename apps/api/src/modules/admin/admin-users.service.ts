@@ -28,6 +28,7 @@ import { generateTemporaryPassword } from '../../common/temp-password';
 import { readPlatformTier } from '../../common/auth/platform-role';
 import { parsePlatformRole, type PlatformRole } from '@myclash/types';
 import { databaseFailed, reportDatabaseFault } from '../../common/database-failed';
+import { fold } from '../../common/fold';
 import { OwnWordsError, authServerReason } from '../../common/log-reason';
 import { accountServerReason, judgesTheAccount } from '../supabase/gotrue-failure';
 
@@ -1205,10 +1206,5 @@ function joinName(given: unknown, family: unknown): string {
     .join(' ');
 }
 
-function normalizeSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
+/** The server's one name fold (`common/fold.ts`), trimmed: "strauss" finds Strauß. */
+const normalizeSearch = (value: string) => fold(value).trim();

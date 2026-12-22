@@ -299,6 +299,19 @@ describe('AdminUsersService', () => {
     expect(listAuthAdminUsers).toHaveBeenCalledWith(1, 1000);
   });
 
+  it('finds a name typed without its accents or its letters (the server fold)', async () => {
+    db({ platformRoles: [], orgMembers: [] });
+    authUsers([
+      { id: 'user-anna', email: 'a@example.com', user_metadata: { display_name: 'Anna Strauß' } },
+      { id: 'user-rene', email: 'r@example.com', user_metadata: { display_name: 'René Lefèvre' } },
+    ]);
+
+    const ids = async (q: string) =>
+      (await service.listUsers({ scope: 'user', q })).users.map((u) => u.id);
+    expect(await ids('strauss')).toEqual(['user-anna']);
+    expect(await ids('lefevre')).toEqual(['user-rene']);
+  });
+
   it('narrows the search to the scope, not the whole account table', async () => {
     db({
       platformRoles: [],

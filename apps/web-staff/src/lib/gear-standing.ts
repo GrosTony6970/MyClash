@@ -1,4 +1,4 @@
-import type { StatusSemantic } from '@myclash/ui';
+import { normalizeForSearch, type StatusSemantic } from '@myclash/ui';
 import type { GearEntry } from './useGear';
 
 /**
@@ -76,11 +76,12 @@ export function countsByStanding(entries: readonly GearEntry[]): GearCounts {
 /** Below two characters a name search matches most of the roster. */
 const MIN_QUERY = 2;
 
+/** Accents and case aside, as at the desk ("rene" finds René). */
 export function matchesQuery(entry: GearEntry, query: string): boolean {
-  const term = query.trim().toLowerCase();
+  const term = normalizeForSearch(query.trim());
   if (term.length < MIN_QUERY) return true;
   const person = entry.person;
-  return `${person.givenName} ${person.familyName}`.toLowerCase().includes(term);
+  return normalizeForSearch(`${person.givenName} ${person.familyName}`).includes(term);
 }
 
 /** The rows one tab renders. Tab and search both apply. */
