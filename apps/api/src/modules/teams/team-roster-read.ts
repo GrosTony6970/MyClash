@@ -97,6 +97,14 @@ export const teamHolding = (
 ): TeamRoster | undefined =>
   rosters.find((roster) => roster.members.some((member) => member.personId === personId));
 
+/** Those of `personIds` who are a member of a team, each with the team's name. */
+export const seatedAmong = (rosters: readonly TeamRoster[], personIds: readonly string[]) =>
+  personIds.flatMap((personId) => {
+    const team = teamHolding(rosters, personId);
+    const member = team?.members.find((one) => one.personId === personId);
+    return team && member ? [{ personName: member.name, teamName: team.name }] : [];
+  });
+
 /** Which teams: every team of these Tournaments, or these teams. */
 export type RosterScope = { tournamentIds: readonly string[] } | { teamIds: readonly string[] };
 

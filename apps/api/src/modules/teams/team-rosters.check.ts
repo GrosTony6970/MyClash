@@ -8,9 +8,7 @@ import {
 } from '@myclash/types/team-rules';
 import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
 import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
-import { inListChunks } from '../../common/postgrest-in-list';
 import { storedKind } from '../events/tournament-kind';
-import { personName } from '../referees/referee-match-assignments';
 import { acceptanceRowsOf } from './composition/accept';
 import { compositionFor, judgementsOf } from './composition/composition-read';
 import { assertCreateSizeFits } from './composition/create-check';
@@ -19,7 +17,7 @@ import {
   type AcceptanceSent,
   type MembersCheckDeps,
 } from './composition/members-check';
-import type { TournamentRow } from './composition/members-reads';
+import { namesOnEvent, type TournamentRow } from './composition/members-reads';
 import { runningTeamBouts } from './team-bout-running';
 import { memberRefusal, teamBoutRunningRefusal } from './team-member-refusals';
 import { teamSizeLocked, tournamentGone } from './team-refusals';
@@ -75,26 +73,6 @@ async function listTournamentOf(db: SupabaseClient, id: string): Promise<ListTou
   const tournament = data as ListTournament;
   if (storedKind(tournament.entrant_kind) !== 'team') throw entrantKindMismatch();
   return tournament;
-}
-
-/** The names of those of `personIds` who are on the Event's list, by id. */
-async function namesOnEvent(
-  db: SupabaseClient,
-  eventId: string,
-  personIds: readonly string[],
-): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
-  for (const piece of inListChunks([...new Set(personIds)])) {
-    const { data, error } = await db
-      .from('persons')
-      .select('id, given_name, family_name')
-      .in('id', piece)
-      .eq('event_id', eventId);
-    if (error) throw databaseFailed('the read of persons', error);
-    type Person = { id: string; given_name: string | null; family_name: string | null };
-    for (const person of (data ?? []) as Person[]) names.set(person.id, personName(person));
-  }
-  return names;
 }
 
 /** A new team's size: its own or the Tournament's, one its `size` rule takes. */

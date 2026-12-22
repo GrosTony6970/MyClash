@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../../common/database-failed';
+import { inListChunks } from '../../../common/postgrest-in-list';
 import type { RatedPerson } from '../../hema-ratings/event-hema-ratings-id';
+import { personName } from '../../referees/referee-match-assignments';
 import { tournamentGone } from '../team-refusals';
 import type { TeamRuleAcceptance } from './evaluate';
 import type { FrozenRating } from './facts';
@@ -61,6 +63,26 @@ export async function personsOf(
     .eq('event_id', eventId);
   if (error) throw databaseFailed('the read of persons', error);
   return (data ?? []) as PersonRow[];
+}
+
+/** The names of those of `personIds` who are on the Event's list, by id. */
+export async function namesOnEvent(
+  db: SupabaseClient,
+  eventId: string,
+  personIds: readonly string[],
+): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  for (const piece of inListChunks([...new Set(personIds)])) {
+    const { data, error } = await db
+      .from('persons')
+      .select('id, given_name, family_name')
+      .in('id', piece)
+      .eq('event_id', eventId);
+    if (error) throw databaseFailed('the read of persons', error);
+    type Person = { id: string; given_name: string | null; family_name: string | null };
+    for (const person of (data ?? []) as Person[]) names.set(person.id, personName(person));
+  }
+  return names;
 }
 
 export async function frozenOf(db: SupabaseClient, teamId: string): Promise<FrozenRating[]> {

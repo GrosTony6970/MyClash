@@ -155,7 +155,7 @@ describe('the draw', () => {
   });
 
   it('"At random" deals the order shuffled with the seed drawn, and names the people left over', async () => {
-    const { db, drawing } = setup({ people: CROWD });
+    const { db, drawing } = setup({ people: [...CROWD, ANNA, BEN] });
     const twenty = [...order, ANNA['id'] as string, BEN['id'] as string];
     const answer = await drawing.draw(T, { personIds: twenty, mode: 'random', locale: 'en' }, USER);
     const shuffled = shuffledWith(twenty, 7);

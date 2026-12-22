@@ -16,7 +16,7 @@ import {
   type MembersCheckDeps,
   type RatingSent,
 } from './composition/members-check';
-import { personsOf } from './composition/members-reads';
+import { namesOnEvent, personsOf } from './composition/members-reads';
 import { isDrawn } from './composition/refresh';
 import { drawnTeamName, drawnTeamNumber } from './drawn-name/drawn-team-name';
 import type { DrawTeamsDto } from './dto/teams.dto';
@@ -29,10 +29,11 @@ import {
   teamDrawNoWeapon,
   teamDrawRatingsNotRead,
   teamDrawRefusal,
+  teamDrawSeated,
   teamDrawTooFew,
 } from './team-draw-refusals';
 import { memberRefusal } from './team-member-refusals';
-import { teamHolding, teamRostersOf } from './team-roster-read';
+import { seatedAmong, teamRostersOf } from './team-roster-read';
 import { pickTeamSlug } from './team-slug';
 
 /** A draw, as it will be (`checkDraw`). */
@@ -95,8 +96,9 @@ export class TeamDrawService {
 
   /**
    * Every refusal of a draw that can be known before its write, and the teams these people make in this
-   * order: `draw` and `checkDraw`. `draw_teams` asks the drawn, the cap and the seats again under its
-   * lock, and has the last word.
+   * order: `draw` and `checkDraw`. Everybody in `order` is asked, not only who is dealt: at random the
+   * draw deals another order than the check, so whoever stays out here can be on a team there.
+   * `draw_teams` asks the drawn, the cap and the seats again under its lock, and has the last word.
    */
   private async dealt(tournamentId: string, order: readonly string[]) {
     const db = this.supabase.service;
@@ -120,12 +122,11 @@ export class TeamDrawService {
     if (cap !== null && inCount + teams.length > cap) {
       throw teamDrawFull({ inCount, drawn: teams.length, cap });
     }
-    for (const personId of teams.flat()) {
-      const team = teamHolding(rosters, personId);
-      if (!team) continue;
-      const personName = team.members.find((member) => member.personId === personId)!.name;
-      throw memberRefusal('team_member_elsewhere', { personName, teamName: team.name });
-    }
+    const seated = seatedAmong(rosters, order);
+    if (seated.length > 0) throw teamDrawSeated(seated);
+    const onEvent = await namesOnEvent(db, tournament.event_id, order);
+    const gone = order.some((personId) => !onEvent.has(personId));
+    if (gone) throw memberRefusal('team_member_gone', {});
     return { tournament, size, teams, leftOver };
   }
 
@@ -146,7 +147,8 @@ export class TeamDrawService {
     if (weapon === null) throw teamDrawNoWeapon();
     if (!ratingsRead) throw teamDrawRatingsNotRead();
     const drawn = people.filter((person) => personIds.includes(person.personId));
-    // Whoever is on a team was refused by name above: who is missing here is no longer on the Event.
+    // Everybody was free and on the Event when `dealt` read them: who is missing here was deleted, or
+    // took a seat, between the two reads. The same check again says which.
     if (drawn.length < personIds.length) throw memberRefusal('team_member_gone', {});
     const order = drawn.map((person) => person.personId);
     const unrated = drawn.filter((person) => person.rating === null).length;

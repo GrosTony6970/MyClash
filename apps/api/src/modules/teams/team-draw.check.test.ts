@@ -4,7 +4,7 @@
  * before it calls the database.
  */
 import { describe, expect, it } from 'vitest';
-import { selectsFor } from '../../common/testing/supabase-chain';
+import { filtersFor, selectsFor } from '../../common/testing/supabase-chain';
 import { dealTeams } from './team-draw-deal';
 import {
   ANNA,
@@ -61,8 +61,9 @@ describe('checkDraw', () => {
     expect(await notRead.drawing.checkDraw(T, FOUR, 'random')).toMatchObject({ teams: 1 });
   });
 
-  it('by rating, a person who left the Event since: refused', async () => {
-    const { drawing } = setup({ people: [ANNA, BEN, YANN], snapshot: snapshotOf({}) });
+  it('by rating, a person who takes a seat between the two reads: refused, not left out in silence', async () => {
+    const slots = [{ tournament_id: T, person_id: BEN['id'], retired_at: null }];
+    const { drawing } = setup({ slots, snapshot: snapshotOf({}) });
     expect(await reasonOf(drawing.checkDraw(T, FOUR, 'byRating'))).toMatchObject({
       reason: 'team_member_gone',
     });
@@ -128,6 +129,71 @@ describe('a check and the draw refuse the same, before the database is called', 
     expect(await reasonOf(drawing.draw(T, body, USER))).toEqual(checked);
     expect(db.rpc).not.toHaveBeenCalled();
     expect(checked!['message']).not.toMatch(/Ben|Lyon/);
+  });
+
+  // Three of the four make the team; the last one stays out of the check's deal, and at random the draw
+  // deals another order.
+  const LAST = [ANNA, HUGO, YANN, BEN];
+  const both = async (world: object, by: 'random' | 'byRating') => {
+    const { db, drawing } = setup(world as never);
+    const checked = await reasonOf(drawing.checkDraw(T, ids(LAST), by));
+    const mode = by === 'random' ? 'random' : 'order';
+    const drawn = drawing.draw(T, { personIds: ids(LAST), mode, locale: 'en' }, USER);
+    expect(await reasonOf(drawn)).toEqual(checked);
+    expect(db.rpc).not.toHaveBeenCalled();
+    return checked;
+  };
+
+  it.each(['random', 'byRating'] as const)(
+    '%s: somebody on a team who would stay out is refused by name',
+    async (by) => {
+      const slots = [{ tournament_id: T, person_id: BEN['id'], retired_at: null }];
+      expect(await both({ teams: [LYON], slots }, by)).toMatchObject({
+        reason: 'team_member_elsewhere',
+        params: { personName: 'Ben Roux', teamName: 'Lyon' },
+      });
+    },
+  );
+
+  it.each(['random', 'byRating'] as const)(
+    '%s: somebody no longer on the Event who would stay out is refused',
+    async (by) => {
+      const away = { ...BEN, event_id: 'another-event' };
+      for (const people of [
+        [ANNA, HUGO, YANN],
+        [ANNA, HUGO, YANN, away],
+      ]) {
+        expect(await both({ people }, by)).toMatchObject({ reason: 'team_member_gone' });
+      }
+    },
+  );
+
+  it('two people on two teams are named in one refusal, the first as a members save names one', async () => {
+    const seat = (person: Row, position: number) => ({
+      ...LYON.team_slots[0]!,
+      id: `s-${String(person['id'])}`,
+      position,
+      person_id: person['id'],
+      persons: person,
+    });
+    const nice = { ...LYON, name: 'Nice', slug: 'nice', team_slots: [seat(YANN, 1)] };
+    expect(await both({ teams: [LYON, nice] }, 'byRating')).toMatchObject({
+      params: {
+        personName: 'Yann Petit',
+        teamName: 'Nice',
+        people: [
+          { personName: 'Yann Petit', teamName: 'Nice' },
+          { personName: 'Ben Roux', teamName: 'Lyon' },
+        ],
+      },
+    });
+  });
+
+  it('asks everybody ticked, on this Event', async () => {
+    const { db, drawing } = setup();
+    await drawing.checkDraw(T, FOUR, 'random');
+    expect(filtersFor(db.from, 'persons', 'in')).toEqual([['id', FOUR]]);
+    expect(filtersFor(db.from, 'persons', 'eq')).toEqual([['event_id', ANNA['event_id']]]);
   });
 
   it('an out team leaves its place under the cap', async () => {

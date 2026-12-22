@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
-import { teamMembersRefusal, type MembersSave } from './team-member-refusals';
+import { memberRefusal, teamMembersRefusal, type MembersSave } from './team-member-refusals';
 
 /**
  * The refusals of Team draw (slice 5), in the convention of the members write's
@@ -40,6 +40,16 @@ export function teamDrawFull(params: Record<string, number>): ConflictException 
     message: 'The drawn teams do not fit under the Tournament cap.',
     params,
   });
+}
+
+/**
+ * Some of the people ticked are on a team already. `params` names the first, as a members save's refusal
+ * does (the Teams tab says it), and everybody in `people`.
+ */
+export function teamDrawSeated(
+  people: ReadonlyArray<{ personName: string; teamName: string }>,
+): ConflictException {
+  return memberRefusal('team_member_elsewhere', { ...people[0]!, people });
 }
 
 /** The order by rating needs a weapon of the catalog. */

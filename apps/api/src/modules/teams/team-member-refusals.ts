@@ -50,7 +50,10 @@ export function isTeamPersonKeyViolation(error: NonNullable<DbError>): boolean {
 /** The names a refusal carries, for a client to word in its language. */
 type Params = Record<string, string | number>;
 
-export function memberRefusal(reason: MemberReason, params: Params): ConflictException {
+export function memberRefusal(
+  reason: MemberReason,
+  params: Readonly<Record<string, unknown>>,
+): ConflictException {
   return new ConflictException({ reason, message: MEMBER_REFUSALS[reason], params });
 }
 
