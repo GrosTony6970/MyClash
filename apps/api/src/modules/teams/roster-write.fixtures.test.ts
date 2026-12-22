@@ -1,6 +1,6 @@
 /**
  * The double of `replace_team_members` refuses what the real function refuses (0342): a team that is
- * no more, and a Person of another Event. Without these, a test that breaks either rule reads green.
+ * no more, a Person of another Event, and half a roster read. Without these, a test that breaks either rule reads green.
  */
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
@@ -33,15 +33,19 @@ describe('the double of the roster write', () => {
     expect(lyon!.members.map((member) => member.personId)).toEqual([P.anna, P.ben]);
   });
 
+  const SAVE = { p_team_id: LYON, p_size: 3, p_members: [], p_ratings: [], p_accepts: [] };
+
+  // Lyon has no member, as an `expected` with no list would read.
+  it.each([[{ size: 3 }], [{ members: [] }]])('the roster read %j is no roster', async (read) => {
+    const { db } = setup({ teams: [{ id: LYON, size: 3, seats: [] }] });
+    const sent = { ...SAVE, p_size: 4, p_expected: read };
+    const { error } = await db.service.rpc('replace_team_members', sent);
+    expect(error?.message).toMatch(/^team_changed:/);
+  });
+
   it('a team deleted during the save: the refusal that answers 404', async () => {
     const { db } = setup({ teams: [] });
-    const { error } = await db.service.rpc('replace_team_members', {
-      p_team_id: LYON,
-      p_size: 3,
-      p_members: [],
-      p_ratings: [],
-      p_accepts: [],
-    });
+    const { error } = await db.service.rpc('replace_team_members', SAVE);
     expect(error).toMatchObject({ code: '23514', details: JSON.stringify({ teamId: LYON }) });
     const save = { db: db.service as never, tournamentId: T, teamId: LYON, personIds: [] };
     expect(await teamMembersRefusal(save, error!)).toBeInstanceOf(NotFoundException);

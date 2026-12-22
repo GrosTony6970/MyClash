@@ -18,6 +18,8 @@
 --   As a SET: the order on the wire is by Slot, then by name, and says nothing. Each member is her
 --   Person, her Slot number (null: a Reserve) and the Captain mark. A live row with no Person is left out:
 --   `team_slots_seat_or_reserve` (0281) allows one, and no reader shows it (`rosterOf`).
+--   A `p_expected` with no `size` or no `members` is no roster, so it equals none, a team with no member
+--   included. Only a null `p_expected` asks nothing.
 --   NOT `teams.updated_at`: a logo sent from the open screen, a new name or a colour moves it, and a
 --   Person's force delete does not.
 --   A live roster equal to the one SENT passes too: it is the same save sent again, after its answer was
@@ -64,14 +66,16 @@ as $$
       from jsonb_to_recordset(p_members)
            as m(person_id uuid, position integer, is_captain boolean)
   )
-  -- EXCEPT reads two nulls as the same: two Reserves compare equal.
-  select exists (select 1 from public.teams tm where tm.id = p_team_id and tm.size = p_size)
+  -- EXCEPT reads two nulls as the same: two Reserves compare equal. A null list gives no row, as an
+  -- empty one does: it is asked by name. A null size matches no team.
+  select p_members is not null
+     and exists (select 1 from public.teams tm where tm.id = p_team_id and tm.size = p_size)
      and not exists (select * from live except select * from asked)
      and not exists (select * from asked except select * from live);
 $$;
 
 comment on function public.team_roster_is(uuid, integer, jsonb) is
-  'Whether a team''s size and its live members (Person, Slot number, Captain) are exactly these, in any order (0342).';
+  'Whether a team''s size and its live members (Person, Slot number, Captain) are exactly these, in any order; false for a null size or list (0342).';
 
 drop function if exists public.replace_team_members(uuid, integer, jsonb, jsonb, jsonb);
 

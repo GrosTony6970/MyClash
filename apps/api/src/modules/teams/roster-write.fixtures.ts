@@ -37,8 +37,10 @@ const rosterOf = (size: number, members: readonly Member[]) => ({
   })),
 });
 
-/** `team_roster_is` (0342): the size and the members, as a set. */
-const rosterIs = (team: Row, size: number, members: readonly Member[]) =>
+/** `team_roster_is` (0342): the size and the members, as a set; no size or no list is no roster. */
+const rosterIs = (team: Row, size?: number, members?: readonly Member[]) =>
+  size !== undefined &&
+  members !== undefined &&
   isSameRoster(rosterOf(team['size'] as number, liveOf(team)), rosterOf(size, members));
 
 const refused = (message: string, detail: Row): ChainResult => ({
@@ -62,7 +64,7 @@ function strangerRefusal(team: Row, members: Member[], tables: RosterTables): Ch
 function refusalOf(team: Row, args: Row, tables: RosterTables): ChainResult | null {
   const members = args['p_members'] as Member[];
   const size = args['p_size'] as number;
-  const expected = args['p_expected'] as { size: number; members: Member[] } | null | undefined;
+  const expected = args['p_expected'] as { size?: number; members?: Member[] } | null | undefined;
   if (
     expected &&
     !rosterIs(team, expected.size, expected.members) &&

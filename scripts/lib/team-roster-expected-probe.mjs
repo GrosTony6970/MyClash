@@ -11,6 +11,8 @@
  *   - the roster as read, in another order: saved; so is a save with no `p_expected`;
  *   - a member, a Slot number, the Captain or the size that differs: `team_changed`, 23514, its
  *     detail, and the roster stays; so for a roster read before a Person's force delete;
+ *   - a roster read with no `size` or no `members` is no roster: `team_changed`, on a team with no
+ *     member too;
  *   - a logo, a name or a colour written in between refuses nothing;
  *   - the same save sent again passes; a live row with no Person is left out of the compare;
  *   - the race, on two connections: two saves from one read, the second waits on the first, then is
@@ -161,6 +163,28 @@ async function refused(watch, check) {
   }
 }
 
+/** Half a roster read, sent for a team with no member: the one an empty list equals. */
+const HALF_READ = [
+  { what: 'no `members`', expected: { size: 3 } },
+  { what: 'no `size`', expected: { members: [] } },
+  { what: 'neither', expected: {} },
+];
+
+async function halfRead(watch, check) {
+  for (const { what, expected } of HALF_READ)
+    await rolledBackCase(
+      watch,
+      check,
+      `a roster read with ${what}, for a team with no member: refused 23514 team_changed`,
+      async (tx) => {
+        await asService(tx);
+        await save(tx, LYON, 3, [], null);
+        return after(tx, expected);
+      },
+      (value) => value.refused?.startsWith('23514 team_changed:') && value.roster.length === 0,
+    );
+}
+
 /** Two saves from one read, at once: Ann adds Fay in reserve, Marc makes Dan the Captain. */
 async function oneReadRace(conns, check) {
   const { b, waited } = await race(
@@ -212,6 +236,7 @@ export async function teamRosterExpectedCases({ databaseUrl, watch, check, event
     await seed(watch, event);
     await taken(watch, check);
     await refused(watch, check);
+    await halfRead(watch, check);
     await closed(watch, check);
     await oneReadRace(conns, check);
   } finally {
