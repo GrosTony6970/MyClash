@@ -192,9 +192,11 @@ function judge(window, context) {
     const copies = { vps: vpsWord(backup, context), bucket: bucketWord(backup, context) };
     // A set with no record in a window with none: the run's record is lost, the backup is not.
     const lostRecord = !backup.run && runs.length === 0 && !backup.set.restore;
+    const upload = backup.run !== undefined && !backup.run.ok;
     const place = [backup.set?.vps, backup.set?.bucket].find((p) => p && holdsAny(p));
     return {
       ...row,
+      cause: upload ? 'upload' : cause,
       result: coveredResult(copies, cause === null || lostRecord),
       at: iso(backup.end),
       ...copies,
@@ -235,6 +237,8 @@ function scheduleOf(answer) {
 
 /** A row per due time, each judged on what happened before the next one. */
 function rowsOf({ answer, schedule, runs, sets, now }, context) {
+  // A record the runner could not read is no record of a night that did not run.
+  if (answer.historyRead === 'failed') return [];
   const loose = looseSets(answer, runs, sets);
   const times = dueTimes({ schedule, runs, full: answer.historyFull === true, now });
   const runningAt = isObject(answer.running) ? ms(answer.running.startedAt) : Number.NaN;
