@@ -2,7 +2,7 @@
 
 /**
  * A list's filters, kept in the address so a reload lands on the same view. The one owner
- * of that (the workshop list, the roster, a Pool's bouts).
+ * of that (the workshop list, the roster, a Pool's bouts, the super admin's Organisations).
  *
  * The page reads ITS OWN copy, never the address. A `router.replace` that changes the query
  * of this server-rendered app is a round trip: the address, and `useSearchParams`, move only

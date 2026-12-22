@@ -1,5 +1,5 @@
 /**
- * The one door that writes query words into an Event page's address: its Tournament
+ * The one door that writes query words into a page's address: an Event page's Tournament
  * (`useTournamentChoice`) and a list's filters (`useAddressFilters`).
  *
  * The race: a `router.replace` that changes the query of this server-rendered app is a round

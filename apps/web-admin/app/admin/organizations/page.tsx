@@ -19,7 +19,7 @@ import {
   type SortableHeaderProps,
 } from '@myclash/ui';
 import { localeToBcp47 } from '@myclash/time';
-import { useUrlState } from '../../../src/hooks/useUrlState';
+import { useAddressFilters } from '@/hooks/useAddressFilters';
 import { useI18n } from '@myclash/next-i18n/client';
 import { apiRequest, failureMessage } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -58,6 +58,14 @@ interface CreateOrganizationResult {
   magicLinkSent: boolean;
 }
 
+const STATUS_FILTERS = ['all', 'active', 'suspended'] as const;
+type StatusFilter = (typeof STATUS_FILTERS)[number];
+
+/** The status filter the address names; one the page does not know reads as every status. */
+function readStatusFilter(raw: string): StatusFilter {
+  return STATUS_FILTERS.find((status) => status === raw) ?? 'all';
+}
+
 function slugify(value: string) {
   return value
     .normalize('NFD')
@@ -76,11 +84,9 @@ export default function AdminOrganizationsPage() {
   const [orgs, setOrgs] = useState<OrgListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useUrlState<string>('q', '');
-  const [statusFilter, setStatusFilter] = useUrlState<'all' | 'active' | 'suspended'>(
-    'status',
-    'all',
-  );
+  const [filters, setFilters] = useAddressFilters({ q: '', status: 'all' });
+  const search = filters.q;
+  const statusFilter = readStatusFilter(filters.status);
   const [refreshKey, setRefreshKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [createLoading, setCreateLoading] = useState(false);
@@ -616,12 +622,12 @@ export default function AdminOrganizationsPage() {
           type="search"
           placeholder={t('admin.organizations.searchPlaceholder')}
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => setFilters({ q: e.target.value })}
           className="w-56 rounded-md border border-border px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/30"
         />
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+          onChange={(e) => setFilters({ status: e.target.value })}
           className="rounded-md border border-border px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/30"
         >
           <option value="all">{t('admin.organizations.status.all')}</option>
