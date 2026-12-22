@@ -29,10 +29,16 @@ type Params = Record<string, string | number>;
 export const listRefusal = (code: keyof typeof LIST_REFUSALS, params: Params = {}) =>
   new ConflictException({ code, message: LIST_REFUSALS[code], params });
 
+/** A team of the list that breaks a Team rule nobody accepted, and the rules it breaks. */
+export interface BrokenTeam {
+  /** Its place in the list, from 0: a new team may take the name another one leaves. */
+  at: number;
+  team: string;
+  findings: readonly TeamRuleFinding[];
+}
+
 /** The teams that break a Team rule nobody accepted, each with the rules it breaks. */
-export function teamsCompositionRefusal(
-  teams: ReadonlyArray<{ team: string; findings: readonly TeamRuleFinding[] }>,
-): ConflictException {
+export function teamsCompositionRefusal(teams: readonly BrokenTeam[]): ConflictException {
   return new ConflictException({
     code: 'team_composition',
     message: 'A team breaks a team rule of its Tournament.',

@@ -59,7 +59,7 @@ async function readList(db: SupabaseClient, eventId: string): Promise<EventPerso
 }
 
 /** The Event's people, page after page, each with the profile they are linked to. */
-const readPeople = (db: SupabaseClient, eventId: string): Promise<PersonRow[]> =>
+export const readPeople = (db: SupabaseClient, eventId: string): Promise<PersonRow[]> =>
   readEveryRowOfListOrFault<PersonRow & Record<string, unknown>>(
     'the read of persons',
     [eventId],

@@ -226,9 +226,9 @@ describe('each refusal of a list', () => {
     expect(refusal).toMatchObject({ code: 'team_composition', status: 409 });
     const size = { kind: 'size', status: 'breaks', acceptable: false };
     expect(refusal!['teams']).toMatchObject([
-      { team: 'Tours', findings: [size] },
-      { team: 'Nice', findings: [size, { kind: 'club_same' }] },
-      { team: 'Metz', findings: [{ kind: 'club_same' }] },
+      { at: 0, team: 'Tours', findings: [size] },
+      { at: 1, team: 'Nice', findings: [size, { kind: 'club_same' }] },
+      { at: 2, team: 'Metz', findings: [{ kind: 'club_same' }] },
     ]);
     expect(refusal).not.toHaveProperty('findings');
   });

@@ -1,11 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  shownFindingOf,
-  teamRulesOf,
-  type TeamComposition,
-  type TeamRuleFinding,
-} from '@myclash/types/team-rules';
+import { shownFindingOf, teamRulesOf, type TeamComposition } from '@myclash/types/team-rules';
 import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
 import { entrantKindMismatch } from '../../common/entrant-kind-refusal';
 import { storedKind } from '../events/tournament-kind';
@@ -27,13 +22,19 @@ import {
   assertNamesFree,
   assertOnePlaceEach,
   assertRosterHolds,
+  isOverCap,
   peopleOf,
   storedTeamsOf,
   withRoster,
   type ListedRoster,
   type ListedTeam,
 } from './team-rosters.list-checks';
-import { coded, listRefusal, teamsCompositionRefusal } from './team-rosters.refusals';
+import {
+  coded,
+  listRefusal,
+  teamsCompositionRefusal,
+  type BrokenTeam,
+} from './team-rosters.refusals';
 import type { CheckedTeam, TeamToSave, TeamsCheck } from './team-rosters.types';
 import { isTeamSizeLocked } from './team-size-lock';
 
@@ -96,7 +97,7 @@ function assertUnderCap(
   const added = teams.filter((team) => team.teamId === null).length;
   if (added === 0 || cap === null) return;
   const inCount = rosters.filter((roster) => roster.outStatus === null).length;
-  if (inCount + added > cap) throw listRefusal('teams_full', { inCount, added, cap });
+  if (isOverCap(inCount, added, cap)) throw listRefusal('teams_full', { inCount, added, cap });
 }
 
 /** No Match of a team whose roster is saved runs, and a size that changes is not locked. */
@@ -192,14 +193,14 @@ async function judged(
   listed: readonly ListedTeam[],
   userId: string,
 ): Promise<CheckedTeam[]> {
-  const breaking: Array<{ team: string; findings: TeamRuleFinding[] }> = [];
+  const breaking: BrokenTeam[] = [];
   const checked: CheckedTeam[] = [];
-  for (const team of listed) {
+  for (const [at, team] of listed.entries()) {
     const { sent, stored, name, called, size } = team;
     const base = { teamId: sent.teamId, name, called, size };
     if (!sent.roster) {
       const findings = stored ? [] : createSizeBreaks(tournament.team_rules, size);
-      if (findings.length > 0) breaking.push({ team: called, findings });
+      if (findings.length > 0) breaking.push({ at, team: called, findings });
       checked.push({ ...base, composition: null, ratingsNotRead: false, ratings: [], accepts: [] });
       continue;
     }
@@ -209,7 +210,9 @@ async function judged(
       dto: { size, seats, reserves, accept: sent.accept },
       userId,
     });
-    if (save.breaking.length > 0) breaking.push({ team: called, findings: save.breaking });
+    if (save.breaking.length > 0) {
+      breaking.push({ at, team: called, findings: save.breaking });
+    }
     const { ratingsNotRead, ratings, accepts } = save;
     const composition = withoutContactPeople(save.composition);
     checked.push({ ...base, composition, ratingsNotRead, ratings, accepts });

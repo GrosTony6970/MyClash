@@ -49,24 +49,36 @@ export function storedTeamsOf(
   });
 }
 
+/** Do new teams go over the Tournament's maximum? An out team takes no place (ruling 1366). */
+export const isOverCap = (inCount: number, added: number, cap: number | null): boolean =>
+  cap !== null && added > 0 && inCount + added > cap;
+
 /**
- * A name that changes, or of a new team, is free once every team of the list has its final name: two
- * teams may swap theirs. Compared whole after `fold`, so "Élan" is taken by "elan". A name that does not
- * change is not asked, whatever another team is called.
+ * The teams of the list whose name another team has. A name that changes, or of a new team, is free once
+ * every team of the list has its final name: two teams may swap theirs. Compared whole after `fold`, so
+ * "Élan" is taken by "elan". A name that does not change is not asked, whatever another team is called.
+ * `others`: the names of the teams outside the list.
  */
+export function withNameTaken<T extends { name: string; stored: { name: string } | null }>(
+  listed: readonly T[],
+  others: readonly string[],
+): T[] {
+  return listed.filter((team) => {
+    if (team.stored?.name === team.name) return false;
+    const names = [...others, ...listed.filter((one) => one !== team).map((one) => one.name)];
+    return names.some((name) => fold(name) === fold(team.name));
+  });
+}
+
+/** Each name of the list is free (`withNameTaken`). */
 export function assertNamesFree(
   listed: readonly ListedTeam[],
   rosters: readonly TeamRoster[],
 ): void {
   const inList = new Set(listed.map((team) => team.sent.teamId));
   const others = rosters.filter((roster) => !inList.has(roster.teamId)).map((r) => r.name);
-  for (const team of listed) {
-    if (team.stored?.name === team.name) continue;
-    const names = [...others, ...listed.filter((one) => one !== team).map((one) => one.name)];
-    if (names.some((name) => fold(name) === fold(team.name))) {
-      throw coded(teamNameTaken(), team.called, { name: team.name });
-    }
-  }
+  const [taken] = withNameTaken(listed, others);
+  if (taken) throw coded(teamNameTaken(), taken.called, { name: taken.name });
 }
 
 /** The roster read is the one of now: another organiser's save is not undone. */
@@ -76,7 +88,7 @@ export function assertAsRead({ sent, stored, called }: ListedTeam): void {
 }
 
 /** The most Slots and Reserves of a team together (0291). */
-const MOST_MEMBERS = 10;
+export const MOST_MEMBERS = 10;
 
 /** One roster by itself: each seat once and none above the size, at most 10, the Captain a member. */
 export function assertRosterHolds({ roster, size, called: team }: ListedRoster): void {
