@@ -4600,7 +4600,8 @@ asks for it:
 - **Which rating is a weapon's.** `weapon_catalog.hema_ratings_names` (`0342`) holds the names HEMA
   Ratings writes a weapon by: "Sword and Buckler" for Sword & Buckler. A rating row is the weapon's
   when its heading is the weapon's own name or one of these names. Case, accents, spaces and
-  punctuation do not count. Of the rows that match, the one competed most recently is taken, and none
+  punctuation do not count. Of the rows that match, a mixed one comes before a women's one, whatever
+  their dates (ruling 1508); then the one competed most recently is taken, and none
   older than two years: HEMA Ratings gives a month, so a rating counts to that month's end (ruling
   1510). Every rating the API looks up by weapon goes through this link
   (`ratingNamesOf`, `hema-ratings/weapon-names.ts`): draws, seeding, team rules and the ratings on

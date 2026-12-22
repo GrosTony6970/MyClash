@@ -83,6 +83,52 @@ describe('pickWeaponRating', () => {
     expect(out).toEqual({ weightedRating: 1620, rank: 12 });
   });
 
+  // Ruling 1508: the mixed rating always; the women's one only when there is no mixed one.
+  describe("a Fighter with a mixed and a women's rating", () => {
+    const mixed = row({
+      category: "Mixed & Men's Steel Longsword",
+      weightedRating: 1400,
+      lastCompeted: '2025-02-01',
+    });
+    const womens = row({
+      category: "Women's Steel Longsword",
+      weightedRating: 1600,
+      lastCompeted: '2026-05-01',
+    });
+    const picked = (...rows: RatingRow[]) =>
+      pickWeaponRating(rows, ['Longsword'], NOW)?.weightedRating ?? null;
+
+    it('gets the mixed one, though the other is newer, in either order', () => {
+      expect(picked(mixed, womens)).toBe(1400);
+      expect(picked(womens, mixed)).toBe(1400);
+    });
+
+    it("gets the women's one when it is alone, or when the mixed one is too old to count", () => {
+      expect(picked(womens)).toBe(1600);
+      expect(picked(womens, { ...mixed, lastCompeted: stale })).toBe(1600);
+    });
+
+    it('gets the newest of two mixed ones', () => {
+      expect(picked(mixed, { ...mixed, weightedRating: 1450, lastCompeted: '2025-03-01' })).toBe(
+        1450,
+      );
+    });
+
+    // HEMA Ratings may word a category in a way we have not seen: only a mixed one goes first.
+    it.each([
+      ["Women's Open Steel Longsword"],
+      ['Underrepresented Genders Steel Longsword'],
+      ['Underrepresented Genders Steel Longsword (Open)'],
+      [''],
+    ])('puts "%s" after the mixed one', (category) => {
+      expect(picked({ ...womens, category }, mixed)).toBe(1400);
+    });
+
+    it('reads "Open" as mixed', () => {
+      expect(picked(womens, { ...mixed, category: 'Open' })).toBe(1400);
+    });
+  });
+
   it('allows a null rank', () => {
     expect(
       pickWeaponRating([row({ rank: null, weightedRating: 1500 })], ['Longsword'], NOW),

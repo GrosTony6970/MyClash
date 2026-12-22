@@ -47,9 +47,18 @@ function stillCounts(row: RatingRow, now: Date): boolean {
 }
 
 /**
+ * Is the row's category open to everyone ("Mixed & Men's Steel Longsword")? Told by what it is, not
+ * by what it is not: a wording we have never seen then comes after the mixed one. A bracket at the
+ * end ("(Adult Open)") says nothing of the category.
+ */
+const isMixed = ({ category = '' }: RatingRow) =>
+  /\b(?:mixed|open)\b/i.test(category.replace(/\([^()]*\)$/, '')) && !/\bwomen/i.test(category);
+
+/**
  * Best rating from a fighter's rows headed by one of a weapon's `names` (`ratingNamesOf`):
- * weapon-token match, still counting (`stillCounts`), newest `lastCompeted` first. Returns null
- * when nothing qualifies.
+ * weapon-token match, still counting (`stillCounts`). A mixed one comes before a women's one,
+ * whatever their dates (ruling 1508), then the newest `lastCompeted`. Returns null when nothing
+ * qualifies.
  */
 export function pickWeaponRating(
   rows: RatingRow[],
@@ -60,7 +69,11 @@ export function pickWeaponRating(
   const targets = new Set(names.map(normalizeToken));
   const [best] = rows
     .filter((r) => targets.has(normalizeToken(r.weapon)) && stillCounts(r, now))
-    .sort((a, b) => Date.parse(b.lastCompeted!) - Date.parse(a.lastCompeted!));
+    .sort(
+      (a, b) =>
+        Number(isMixed(b)) - Number(isMixed(a)) ||
+        Date.parse(b.lastCompeted!) - Date.parse(a.lastCompeted!),
+    );
   return best ? { weightedRating: best.weightedRating, rank: best.rank ?? null } : null;
 }
 
