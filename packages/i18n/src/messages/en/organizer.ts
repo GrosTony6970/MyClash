@@ -2220,6 +2220,11 @@ export const organizer = {
       referee_auto_assign: 'Auto-assigned referees',
       referee_lock: 'Referees locked',
       referee_unlock: 'Referees unlocked',
+      teams_save: 'Teams',
+      team_delete: 'Team deletion',
+      team_draw: 'Team draw',
+      team_out: 'Team out or back',
+      team_ratings_refresh: 'Team ratings read again',
     },
     readable: {
       none: 'This draft holds no action.',

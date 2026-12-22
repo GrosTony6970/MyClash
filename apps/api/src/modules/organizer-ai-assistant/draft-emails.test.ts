@@ -74,6 +74,9 @@ describe('assertActionsEditable', () => {
       'pool_crew',
       'referee_auto_assign',
       'referee_lock',
+      'teams_save',
+      'team_delete',
+      'team_draw',
     ]);
   });
 });

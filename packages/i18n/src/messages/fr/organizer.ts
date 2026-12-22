@@ -2211,6 +2211,11 @@ export const organizer = {
       referee_auto_assign: 'Affectation automatique des arbitres',
       referee_lock: 'Arbitres verrouillés',
       referee_unlock: 'Arbitres déverrouillés',
+      teams_save: 'Équipes',
+      team_delete: "Suppression d'une équipe",
+      team_draw: "Tirage d'équipes",
+      team_out: "Sortie ou retour d'une équipe",
+      team_ratings_refresh: 'Notes des équipes relues',
     },
     readable: {
       none: 'Ce brouillon ne contient aucune action.',

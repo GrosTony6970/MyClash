@@ -261,7 +261,10 @@ const draftTypeHolding = (kind: unknown): AssistantDraftType | undefined =>
     ? ACTION_KIND_TO_DRAFT_TYPE[String(kind)]
     : undefined;
 
-/** What the draft check says of an action that its draft's type does not hold. */
+/**
+ * What the draft check says of an action that its draft's type does not hold. A type of the teams (slice
+ * S9) with no kind in `ACTION_KIND_TO_DRAFT_TYPE` holds none yet: no draft of it can be made.
+ */
 const ONLY_KIND: Record<AssistantDraftType, string> = {
   tournament_config: 'Tournament drafts can only create tournaments',
   pool_plan: 'Pool drafts can only generate pools',
@@ -287,6 +290,11 @@ const ONLY_KIND: Record<AssistantDraftType, string> = {
   referee_auto_assign: 'Auto-assign drafts can only apply the plan of auto-assign',
   referee_lock: 'Referee lock drafts can only lock the referees',
   referee_unlock: 'Referee unlock drafts can only unlock the referees',
+  teams_save: 'Team drafts can only save teams',
+  team_delete: 'Team delete drafts can only delete a team',
+  team_draw: 'Team draw drafts can only draw teams',
+  team_out: 'Team status drafts can only take a team out or bring it back',
+  team_ratings_refresh: 'Rating drafts can only read the ratings of the teams again',
 };
 
 /** The types whose new draft supersedes the older drafts of its own Tournament only (review M4). */
@@ -299,6 +307,11 @@ const PER_TOURNAMENT_TYPES: readonly AssistantDraftType[] = [
   'pool_round_prepare',
   'pool_round_draw',
   'pool_crew',
+  'teams_save',
+  'team_delete',
+  'team_draw',
+  'team_out',
+  'team_ratings_refresh',
 ];
 
 /** How a caller of `createDraftFromAction` names the draft it saves. */
