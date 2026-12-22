@@ -24,6 +24,7 @@ describe('the double of the roster write', () => {
     const { teams } = setup({ ...WORLD, people: { paul: { event_id: 'another-event' } } });
     const sent = asRead(WORLD, LYON, bodyOf(3, ['anna', 'ben', 'paul']));
     const error = await rejectionOf(teams.replaceMembers(T, LYON, sent, USER));
+    expect(error).toBeInstanceOf(ConflictException);
     expect((error as ConflictException).getResponse()).toEqual({
       reason: 'team_member_of_event',
       message: 'A Person you named is not a Person of this Event.',
