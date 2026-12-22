@@ -9,8 +9,8 @@ import { ConflictException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { filtersFor, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import { GENDER_SELECT } from './composition/gender-facts';
-import type { ReplaceTeamMembersDto } from './dto/teams.dto';
 import {
+  asRead,
   bodyOf,
   EV,
   NANTES,
@@ -21,6 +21,7 @@ import {
   setup,
   T,
   USER,
+  type RosterBody,
   type World,
 } from './teams.members.composition.fixtures';
 
@@ -30,9 +31,9 @@ const CLUB_SELECT = 'id, club_id';
 const ZOE_ACCOUNT = '0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f';
 const MAN = { gender_category: 'man' };
 
-function save(world: World, team: string, body: ReplaceTeamMembersDto) {
+function save(world: World, team: string, body: RosterBody) {
   const { db, teams } = setup(world);
-  return { db, saved: teams.replaceMembers(T, team, body, USER) };
+  return { db, saved: teams.replaceMembers(T, team, asRead(world, team, body), USER) };
 }
 const argsOf = (db: ReturnType<typeof setup>['db']) => db.rpc.mock.calls[0]?.[1];
 

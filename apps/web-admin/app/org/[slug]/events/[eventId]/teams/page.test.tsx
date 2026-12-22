@@ -136,7 +136,13 @@ describe('the Teams page', () => {
       {
         method: 'PUT',
         path: `${TEAMS}/team-1/members`,
-        body: { size: 4, seats: [], reserves: [], captainPersonId: null },
+        body: {
+          size: 4,
+          seats: [],
+          reserves: [],
+          captainPersonId: null,
+          expected: { size: 3, members: [] },
+        },
       },
       {
         method: 'PATCH',

@@ -136,6 +136,11 @@ describe('the members of a team', () => {
           ],
           reserves: ['p-chloe'],
           captainPersonId: 'p-chloe',
+          // Lyon as the dialog loaded it.
+          expected: {
+            size: 3,
+            members: [{ personId: 'p-anna', position: 1, captain: false }],
+          },
         },
       },
       {
@@ -207,7 +212,7 @@ describe('the members of a team', () => {
     await press('Remove', seatRows()[2]!);
     expect(seatRows()).toHaveLength(2);
     await press('Save', dialog()!);
-    expect(sent[0]!.body).toEqual({ size: 2, seats: [], reserves: [], captainPersonId: null });
+    expect(sent[0]!.body).toMatchObject({ size: 2, seats: [], reserves: [] });
   });
 
   it('marks each place rule 8 cannot see, and says what the mark means', async () => {

@@ -732,7 +732,13 @@ What is **not** derivable from the DDL, and so belongs here:
   member it names, and inserts each acceptance sent or replaces the stored one of its team and kind
   ("Team rules" below). A rating goes in with `on conflict (team_id, person_id) do update … where`
   the stored weapon differs from the sent one: a member keeps the rating of the day she was named,
-  and a row of another weapon is replaced. `release_person_team_rows` (0298, again in 0304) is the
+  and a row of another weapon is replaced. Migration 0342 makes it again with one more parameter,
+  `p_expected`, null by default: the size and the members the caller read. Under its lock on the team,
+  before every other check, the function compares them as a set with the live rows
+  (`team_roster_is`), and refuses `team_changed` unless they are the same, or the live rows are the
+  ones sent already. The members body asks for it (`expected`), so of two saves from one read the
+  second is refused; the web dialog then takes the team as read again. A logo, a name or a colour
+  written in between refuses nothing. `release_person_team_rows` (0298, again in 0304) is the
   force delete's: a row that a hit, a card, a protest, a line-up or an Order names stays,
   retired, with no Person (ruling 1181), and the Person's other rows go. Since 0304 it first locks
   the Person's teams `for update`, in id order, and it deletes her frozen ratings. A Person on two teams of
@@ -867,7 +873,8 @@ What is **not** derivable from the DDL, and so belongs here:
     (`composition/accept-audit.ts`, Call 45). Its payload is `{ team, kinds }`: the team's name and
     the kinds, no person. It is best effort: an acceptance never fails because the line was not
     written. The members write writes it after the roster is stored, only when it accepted a kind.
-  - **The roster save** (`composition/members-check.ts`). The members write asks
+  - **The roster save** (`composition/members-check.ts`). The members write answers `team_changed`
+    first when neither the size read nor the size sent is the stored one. Then it asks
     `team_size_locked` and `team_bout_running` first, then the team rules check, then
     `replace_team_members` (Call 18). The check reads the sent Persons within the Tournament's
     Event only: a Person of another Event counts as no Club and unrated, and the function then

@@ -7,14 +7,15 @@ import {
 import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { rosterKeyOf } from './composition/keys';
 import type { ReplaceTeamMembersDto } from './dto/teams.dto';
+import { rosterWrite } from './roster-write.fixtures';
 import { TeamCompositionService } from './team-composition.service';
 import { TeamsService } from './teams.service';
 
 /**
  * A team Tournament for the composition stories (slice 7a: the members write T6, "Accept as it is"
  * T7, "Refresh ratings" T8): its Persons, their Clubs and HEMA Ratings ids, a ratings snapshot, and
- * `replace_team_members` and `refresh_team_member_ratings` played on the seeded rows as 0304 writes
- * them, so the answer read after a write shows what it stored.
+ * `replace_team_members` (`roster-write.fixtures.ts`) and `refresh_team_member_ratings` played on the
+ * seeded rows, so the answer read after a write shows what it stored.
  * Invented first names; a HEMA Ratings id is `h-` and the name.
  */
 
@@ -56,11 +57,11 @@ const nameOf = (personId: string) =>
 /** Zoé has no HEMA Ratings id: she is unrated whatever the snapshot says. */
 const hemaIdOf = (name: string) => (name === 'zoe' ? null : `h-${name}`);
 
-const slotOf = (personId: string, position: number | null) => ({
+const slotOf = (personId: string, position: number | null, captain = false) => ({
   id: `slot-${personId}`,
   position,
   person_id: personId,
-  is_captain: false,
+  is_captain: captain,
   retired_at: null,
   persons: {
     given_name: nameOf(personId),
@@ -111,42 +112,6 @@ export function snapshotOf(ratings: Partial<Record<Name, number>>, weapon = 'lon
     ratings: [{ weapon, rank: 1, weightedRating: rating, lastCompeted: today }],
   }));
   return { rows: [{ fighters, synced_at: `${today}T03:30:00Z` }] };
-}
-
-/** `replace_team_members` as 0304 writes: the roster, then THE WRITE a, b and c. */
-function rosterWrite(teams: Row[], ratings: Row[], exceptions: Row[]) {
-  return (args: Record<string, unknown>): ChainResult => {
-    const team = teams.find((row) => row['id'] === args['p_team_id'])!;
-    const members = args['p_members'] as { person_id: string; position: number | null }[];
-    team['size'] = args['p_size'];
-    team['team_slots'] = members.map((member) => slotOf(member.person_id, member.position));
-    const named = new Set(members.map((member) => member.person_id));
-    const own = (row: Row) => row['team_id'] === team['id'];
-    for (const row of ratings.filter((r) => own(r) && !named.has(String(r['person_id'])))) {
-      ratings.splice(ratings.indexOf(row), 1);
-    }
-    for (const sent of args['p_ratings'] as Row[]) {
-      if (!named.has(String(sent['person_id']))) continue;
-      const row = ratings.find((r) => own(r) && r['person_id'] === sent['person_id']);
-      if (!row)
-        ratings.push({ id: `r-new-${String(sent['person_id'])}`, team_id: team['id'], ...sent });
-      else if (row['weapon'] !== sent['weapon']) Object.assign(row, sent);
-    }
-    for (const { kind, status, roster_key, rule_key } of args['p_accepts'] as Row[]) {
-      const row = exceptions.find((e) => own(e) && e['kind'] === kind);
-      if (row) Object.assign(row, { status, roster_key, rule_key });
-      else
-        exceptions.push({
-          id: `x-${String(kind)}`,
-          team_id: team['id'],
-          kind,
-          status,
-          roster_key,
-          rule_key,
-        });
-    }
-    return { data: null, error: null };
-  };
 }
 
 /**
@@ -209,6 +174,7 @@ export function setup(world: World) {
   const teams = world.teams.map(teamRow) as Row[];
   const ratings = [...(world.ratings ?? [])];
   const exceptions = [...(world.exceptions ?? [])];
+  const persons = personRows(world.people);
   const db = mockSupabase(
     {
       tournaments: {
@@ -225,7 +191,7 @@ export function setup(world: World) {
         ],
       },
       teams: { rows: teams },
-      persons: { rows: personRows(world.people) },
+      persons: { rows: persons },
       team_member_ratings: { rows: ratings },
       team_rule_exceptions: { rows: exceptions },
       matches: { rows: world.matches ?? [] },
@@ -235,7 +201,7 @@ export function setup(world: World) {
       audit_log: world.audit ?? { data: null, error: null },
     },
     {
-      replace_team_members: rosterWrite(teams, ratings, exceptions),
+      replace_team_members: rosterWrite({ teams, persons, ratings, exceptions }, slotOf),
       refresh_team_member_ratings: refreshWrite(teams, ratings),
       ...world.rpc,
     },
@@ -250,8 +216,26 @@ export function setup(world: World) {
   };
 }
 
+/** A members body but for the roster it read (`asRead`). */
+export type RosterBody = Omit<ReplaceTeamMembersDto, 'expected'>;
+
+/** The body with `expected`: `team` as the world seeds it, so as a screen just loaded it. */
+export function asRead(world: World, team: string, body: RosterBody): ReplaceTeamMembersDto {
+  const { size, seats, reserves = [] } = world.teams.find((seed) => seed.id === team)!;
+  const member = (name: Name, position: number | null) => ({
+    personId: P[name],
+    position,
+    captain: false,
+  });
+  const members = [
+    ...seats.map((name, index) => member(name, index + 1)),
+    ...reserves.map((name) => member(name, null)),
+  ];
+  return { ...body, expected: { size, members } };
+}
+
 /** A members body: `seats[i]` on seat `i + 1`, then the Reserves; no Captain. */
-export function bodyOf(size: number, seats: Name[], reserves: Name[] = []): ReplaceTeamMembersDto {
+export function bodyOf(size: number, seats: Name[], reserves: Name[] = []): RosterBody {
   return {
     size,
     seats: seats.map((name, index) => ({ position: index + 1, personId: P[name] })),
@@ -261,7 +245,7 @@ export function bodyOf(size: number, seats: Name[], reserves: Name[] = []): Repl
 }
 
 /** The roster key of a body, as `rosterKeyOf` reads a roster. */
-export const rosterKeyOfBody = (body: ReplaceTeamMembersDto) =>
+export const rosterKeyOfBody = (body: RosterBody) =>
   rosterKeyOf({
     size: body.size,
     members: [...body.seats, ...body.reserves.map((personId) => ({ position: null, personId }))],

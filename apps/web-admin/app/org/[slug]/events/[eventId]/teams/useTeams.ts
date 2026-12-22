@@ -11,6 +11,7 @@ import type {
   TeamRatingsRefreshAnswer,
 } from '@myclash/types/team-view';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { conflictReason } from '@/lib/named-refusal';
 import {
   membersBody,
   membersChanged,
@@ -30,12 +31,20 @@ export type TeamWrite = { ok: true } | { ok: false; failure: ApiFailure };
  * A save's answer. A taken save that wrote members says whether HEMA Ratings could be read for them
  * (`ratingsNotRead`, Call 33; absent when it wrote none). A save refused after its members write
  * was taken carries that write's answer: the team as it left it, which the dialog compares its next
- * save with, and its `ratingsNotRead`.
+ * save with, and its `ratingsNotRead`. A save refused because another organiser changed the team
+ * (`team_changed`) carries the team as read again (`now`), null when it could not be read.
  */
 export type TeamSave =
   | { ok: true; ratingsNotRead?: boolean }
   | { ok: false; failure: ApiFailure }
-  | { ok: false; failure: ApiFailure; membersSaved: TeamMembersAnswer };
+  | { ok: false; failure: ApiFailure; membersSaved: TeamMembersAnswer }
+  | { ok: false; failure: ApiFailure; now: Team | null };
+
+/** The team a refused save leaves the dialog with, in place of the one it loaded; null: that one. */
+export function teamAfter(save: TeamSave): Team | null {
+  if ('membersSaved' in save) return save.membersSaved;
+  return 'now' in save ? save.now : null;
+}
 
 /**
  * Whether the members write a save took could not read HEMA Ratings (Call 33), taken or refused
@@ -75,6 +84,9 @@ export function useTeamTournaments(eventId: string) {
  * last Tournament can land after a switch. Only the newest read's answer is kept (every reload,
  * and every switch, takes a new number), and an answer read for another Tournament is never shown
  * as this one's.
+ *
+ * `reload` answers the teams it read, also when a newer read has taken its place on the screen; null
+ * when it could not read them.
  */
 export function useTeamList(tournamentId: string | null) {
   const [answer, setAnswer] = useState<{
@@ -83,16 +95,18 @@ export function useTeamList(tournamentId: string | null) {
     failure: ApiFailure | null;
   } | null>(null);
   const latestRead = useRef(0);
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (): Promise<Team[] | null> => {
     const read = ++latestRead.current;
-    if (tournamentId === null) return;
+    if (tournamentId === null) return null;
     const r = await apiRequest<Team[]>(apiUrl, `/api/v1/tournaments/${tournamentId}/teams`);
-    if (read !== latestRead.current) return;
+    const teams = r.ok ? r.data : null;
+    if (read !== latestRead.current) return teams;
     setAnswer((last) => ({
       tournamentId,
-      teams: r.ok ? r.data : last?.tournamentId === tournamentId ? last.teams : [],
+      teams: teams ?? (last?.tournamentId === tournamentId ? last.teams : []),
       failure: r.ok ? null : r,
     }));
+    return teams;
   }, [tournamentId]);
   useEffect(() => {
     void reload();
@@ -135,9 +149,15 @@ export function boutTeamsUnchecked(
 
 type Init = Parameters<typeof apiRequest>[2];
 
+/** A write's answer, and the list as read after it; null when it could not be read. */
+interface Sent<T> {
+  r: ApiResult<T>;
+  teams: Team[] | null;
+}
+
 /** The two writes a save sends, each followed by a read of the list (`useTeams`). */
 interface SaveWrites {
-  send: (path: string, init: Init) => Promise<ApiResult<TeamMembersAnswer>>;
+  sendAndRead: (path: string, init: Init) => Promise<Sent<TeamMembersAnswer>>;
   write: (path: string, init: Init) => Promise<TeamWrite>;
 }
 
@@ -145,11 +165,13 @@ interface SaveWrites {
  * An existing team's save (slice 1c-2a, call 19): its members first, only when they changed
  * against `loaded` (the team as the dialog loaded it), then its other fields, only once the
  * members write was taken. Two writes, each whole: a refused second one leaves the members saved,
- * and its answer carries the team as that first write left it. `accept`: the kinds of team rule
+ * and its answer carries the team as that first write left it. THE RACE of two organisers on one
+ * roster: the server refuses the later save (`team_changed`), and the answer carries the team as the
+ * read after it holds it. `accept`: the kinds of team rule
  * the organiser accepts as they are ("Save and accept", Call 15), sent with the members.
  */
 async function saveTeam(
-  { send, write }: SaveWrites,
+  { sendAndRead, write }: SaveWrites,
   loaded: Team,
   form: TeamForm,
   accept?: TeamRuleKind[],
@@ -157,8 +179,12 @@ async function saveTeam(
   let membersSaved: TeamMembersAnswer | undefined;
   if (membersChanged(loaded, form)) {
     const body = { ...membersBody(loaded, form), ...(accept ? { accept } : {}) };
-    const r = await send(`/${loaded.id}/members`, { method: 'PUT', body });
-    if (!r.ok) return { ok: false, failure: r };
+    const { r, teams } = await sendAndRead(`/${loaded.id}/members`, { method: 'PUT', body });
+    if (!r.ok) {
+      const refused = { ok: false, failure: r } as const;
+      if (conflictReason(r) !== 'team_changed') return refused;
+      return { ...refused, now: teams?.find((team) => team.id === loaded.id) ?? null };
+    }
     membersSaved = r.data;
   }
   const done = await write(`/${loaded.id}`, { method: 'PATCH', body: updateBody(form) });
@@ -174,11 +200,11 @@ async function saveTeam(
 export function useTeams(tournamentId: string) {
   const list = useTeamList(tournamentId);
   const base = `/api/v1/tournaments/${tournamentId}/teams`;
-  const send = async <T = Team>(path: string, init: Init) => {
+  const sendAndRead = async <T = Team>(path: string, init: Init): Promise<Sent<T>> => {
     const r = await apiRequest<T>(apiUrl, `${base}${path}`, init);
-    await list.reload();
-    return r;
+    return { r, teams: await list.reload() };
   };
+  const send = async <T = Team>(path: string, init: Init) => (await sendAndRead<T>(path, init)).r;
   const write = async (path: string, init: Init): Promise<TeamWrite> => {
     const r = await send(path, init);
     return r.ok ? { ok: true } : { ok: false, failure: r };
@@ -188,7 +214,7 @@ export function useTeams(tournamentId: string) {
     ...list,
     create: (body: Record<string, unknown>) => write('', { method: 'POST', body }),
     save: (loaded: Team, form: TeamForm, accept?: TeamRuleKind[]) =>
-      saveTeam({ send, write }, loaded, form, accept),
+      saveTeam({ sendAndRead, write }, loaded, form, accept),
     remove: (teamId: string) => write(`/${teamId}`, { method: 'DELETE' }),
     /** "Draw teams" (slice 5): the new teams and who is left over, and the list read again. */
     draw: (body: { personIds: string[]; mode: 'order' | 'random'; locale: Locale }) =>

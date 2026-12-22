@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { filtersFor, queriedTables, selectsFor } from '../../common/testing/supabase-chain';
 import { warningsOf } from '../../common/testing/quiet-failed-calls';
 import {
+  asRead,
   bodyOf,
   frozen,
   LYON,
@@ -33,7 +34,7 @@ const NO_SNAPSHOT: World = {
 
 function save(world: World, body = bodyOf(3, ['anna', 'chloe', 'ben'])) {
   const { db, teams } = setup(world);
-  return { db, saved: teams.replaceMembers(T, LYON, body, USER) };
+  return { db, saved: teams.replaceMembers(T, LYON, asRead(world, LYON, body), USER) };
 }
 
 describe('Call 42: no snapshot row yet at a members save', () => {

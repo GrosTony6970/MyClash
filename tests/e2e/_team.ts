@@ -277,16 +277,31 @@ export interface NamedTeam {
 }
 
 /**
- * Replace a team's members in one save (`PUT tournaments/:id/teams/:teamId/members`). Answers the
- * raw response: a refusal is a 409 whose `details` carry its `reason` and `params`.
+ * Replace a team's members in one save (`PUT tournaments/:id/teams/:teamId/members`). It reads the
+ * team first and sends it as `expected`, as a screen that just loaded it does: the server refuses a
+ * save whose `expected` is not the team of now. Answers the raw response: a refusal is a 409 whose
+ * `details` carry its `reason` and `params`.
  */
-export function putTeamMembers(
+export async function putTeamMembers(
   api: Api,
   tournamentId: string,
   teamId: string,
   members: TeamMembers,
 ): Promise<APIResponse> {
-  return api.put(`tournaments/${tournamentId}/teams/${teamId}/members`, { data: members });
+  const teams = await api.json<NamedTeam[]>(await api.get(`tournaments/${tournamentId}/teams`));
+  const team = teams.find((one) => one.id === teamId);
+  if (!team) throw new Error(`no team ${teamId} in the Tournament`);
+  const expected = {
+    size: team.size,
+    members: team.members.map(({ personId, position, captain }) => ({
+      personId,
+      position,
+      captain,
+    })),
+  };
+  return api.put(`tournaments/${tournamentId}/teams/${teamId}/members`, {
+    data: { ...members, expected },
+  });
 }
 
 /**

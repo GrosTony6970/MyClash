@@ -48,6 +48,9 @@ export class UpdateTeamDto extends createZodDto(updateTeamSchema) {}
  * and the Reserves, the Captain among them. What depends on the size or on other rows (a seat above
  * the size, more than 10 seats and Reserves, a Person of another Event or of another team) is the
  * database's to refuse, by name (call 4).
+ *
+ * `expected`: the size and the members as the caller read them, in any order. Not the ones of now: 409
+ * `team_changed` (0342), so a save never undoes another organiser's.
  */
 const replaceTeamMembersSchema = z
   .object({
@@ -58,6 +61,23 @@ const replaceTeamMembersSchema = z
     reserves: z.array(z.uuid()).max(10),
     /** Null for no Captain. */
     captainPersonId: z.uuid().nullable(),
+    expected: z
+      .object({
+        size,
+        members: z
+          .array(
+            z
+              .object({
+                personId: z.uuid(),
+                /** Null for a Reserve. */
+                position: z.number().int().min(1).max(10).nullable(),
+                captain: z.boolean(),
+              })
+              .strict(),
+          )
+          .max(20),
+      })
+      .strict(),
     /**
      * The kinds of team rule the organiser accepts as they are ("Save and accept", slice 7a Call
      * 15). The widest set: the save takes a kind only when its finding is acceptable for this team
@@ -140,6 +160,18 @@ const drawCandidatesQuerySchema = z
   .object({ weapon: z.string().trim().min(1).max(120).optional() })
   .strict();
 export class DrawCandidatesQueryDto extends createZodDto(drawCandidatesQuerySchema) {}
+
+/** The body's `expected` as 0342's `p_expected` takes it. */
+export function expectedRoster({ expected }: ReplaceTeamMembersDto) {
+  return {
+    size: expected.size,
+    members: expected.members.map((member) => ({
+      person_id: member.personId,
+      position: member.position,
+      is_captain: member.captain,
+    })),
+  };
+}
 
 /** The body as 0291's `p_members` takes it: one row per named member, a Reserve with no position. */
 export function memberRows(body: ReplaceTeamMembersDto) {

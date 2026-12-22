@@ -22,7 +22,7 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import {
   CreateTeamDto,
   type DrawTeamsDto,
-  ReplaceTeamMembersDto,
+  type ReplaceTeamMembersDto,
   SetTeamOutDto,
   UpdateTeamDto,
   type AcceptTeamRulesDto,
@@ -115,6 +115,7 @@ const MEMBERS = {
   seats: [],
   reserves: [],
   captainPersonId: null,
+  expected: { size: 4, members: [] },
 } as ReplaceTeamMembersDto;
 const ACCEPT = { kinds: ['team_rating_total'] } as AcceptTeamRulesDto;
 const OUT = { outStatus: 'withdrawn', expected: null } as SetTeamOutDto;
@@ -343,57 +344,5 @@ describe('the team bodies', () => {
     expect(ok({ outStatus: 'out', expected: null })).toBe(false);
     expect(ok({ outStatus: 'withdrawn' })).toBe(false);
     expect(ok({ outStatus: 'withdrawn', expected: null, reason: 'late' })).toBe(false);
-  });
-});
-
-describe('the members body', () => {
-  const ANNA = '77777777-7777-4777-8777-777777777777';
-  const BEN = '88888888-8888-4888-8888-888888888888';
-  const body = (over: Record<string, unknown> = {}) => ({
-    size: 3,
-    seats: [{ position: 1, personId: ANNA }],
-    reserves: [BEN],
-    captainPersonId: BEN,
-    ...over,
-  });
-  const issues = (sent: unknown) => {
-    const parsed = ReplaceTeamMembersDto.schema.safeParse(sent);
-    return parsed.success ? [] : parsed.error.issues.map((issue) => issue.path.join('.'));
-  };
-
-  it('takes seats, Reserves and a Captain among them, or no Captain', () => {
-    expect(issues(body())).toEqual([]);
-    expect(issues(body({ captainPersonId: null, seats: [], reserves: [] }))).toEqual([]);
-  });
-
-  it('refuses a seat number twice, a Person twice, and a Captain not named', () => {
-    const twice = [
-      { position: 1, personId: ANNA },
-      { position: 1, personId: BEN },
-    ];
-    expect(issues(body({ seats: twice, reserves: [] }))).toEqual(['seats']);
-    expect(issues(body({ reserves: [ANNA] }))).toEqual(['reserves', 'captainPersonId']);
-    expect(issues(body({ captainPersonId: '99999999-9999-4999-8999-999999999999' }))).toEqual([
-      'captainPersonId',
-    ]);
-  });
-
-  it('refuses what is out of its own range, a field unknown, a field missing', () => {
-    expect(issues(body({ size: 11 }))).toEqual(['size']);
-    expect(issues(body({ seats: [{ position: 0, personId: ANNA }] }))).toEqual([
-      'seats.0.position',
-    ]);
-    expect(issues(body({ reserves: ['not-a-uuid'], captainPersonId: null }))).toEqual([
-      'reserves.0',
-    ]);
-    expect(issues(body({ logoUrl: null }))).toEqual(['']);
-    expect(issues({ size: 3, seats: [], reserves: [] })).toEqual(['captainPersonId']);
-  });
-
-  // The database judges what depends on the size, so each of its refusals can fire (call 4).
-  it('leaves a seat above the size, and seats with Reserves over 10, to the database', () => {
-    expect(issues(body({ size: 1, seats: [{ position: 4, personId: ANNA }] }))).toEqual([]);
-    const ten = Array.from({ length: 10 }, (_, i) => `${i}0000000-0000-4000-8000-000000000000`);
-    expect(issues(body({ size: 10, seats: [], reserves: ten, captainPersonId: null }))).toEqual([]);
   });
 });

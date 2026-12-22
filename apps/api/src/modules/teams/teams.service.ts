@@ -10,9 +10,10 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { writeAcceptanceAudit } from './composition/accept-audit';
 import { compositionFor, compositionsOf } from './composition/composition-read';
 import { assertCreateSizeFits } from './composition/create-check';
-import { judgeMembersSave } from './composition/members-check';
+import { judgeMembersSave, type MembersCheck } from './composition/members-check';
 import { listForReader, type ContactQuestion } from './composition/withhold';
 import {
+  expectedRoster,
   memberRows,
   type CreateTeamDto,
   type ReplaceTeamMembersDto,
@@ -23,7 +24,7 @@ import { teamsUnderCap } from './team-cap';
 import { teamRostersOf, teamWireOf, type RosterScope, type TeamRoster } from './team-roster-read';
 import { isTeamSizeLocked } from './team-size-lock';
 import { pickTeamSlug } from './team-slug';
-import { teamBoutRunningRefusal, teamMembersRefusal } from './team-member-refusals';
+import { teamBoutRunningRefusal, teamChanged, teamMembersRefusal } from './team-member-refusals';
 import {
   isSlugTaken,
   teamDeleteRefusal,
@@ -191,6 +192,11 @@ export class TeamsService {
    * The team's whole roster and size, in one database call (0291 `replace_team_members`, slice
    * 1c-2a calls 2 to 5): it locks the team, refuses by name, then replaces the live members.
    *
+   * THE RACE of two saves from one read: `expected`, the roster the caller read, is compared under
+   * that lock (0342), and a stale save is a 409 `team_changed`. One case is asked here, before the
+   * size lock: the caller read another size and sends that one back. Told "its size cannot change"
+   * they would never learn that somebody else changed it.
+   *
    * Refused here first: a size change once a bout of the team has started (`team_size_locked`),
    * and any change while one runs (`team_bout_running`). Both read the bouts, then write: a bout
    * started between the two keeps the change. Named, not locked: Start does not lock the team. No
@@ -213,6 +219,7 @@ export class TeamsService {
   ): Promise<TeamMembersAnswer> {
     const team = await this.teamOf(tournamentId, teamId);
     const db = this.supabase.service;
+    if (dto.expected.size !== team.size && dto.size !== team.size) throw teamChanged();
     if (dto.size !== team.size && (await isTeamSizeLocked(db, teamId))) throw teamSizeLocked();
     if ((await runningTeamBouts(db, [teamId])).length > 0) throw teamBoutRunningRefusal();
     const check = await judgeMembersSave(
@@ -227,6 +234,7 @@ export class TeamsService {
       p_members: members,
       p_ratings: check.ratings,
       p_accepts: check.accepts,
+      p_expected: expectedRoster(dto),
     });
     if (error) {
       const personIds = members.map((member) => member.person_id);
@@ -241,11 +249,22 @@ export class TeamsService {
         kinds: check.accepts.map((sent) => sent.kind),
       });
     }
+    return this.membersAnswer(tournamentId, teamId, check);
+  }
+
+  /**
+   * The team as read after a members write, judged on the Tournament the check read (Call 43): one
+   * Tournament read per save.
+   */
+  private async membersAnswer(
+    tournamentId: string,
+    teamId: string,
+    check: MembersCheck,
+  ): Promise<TeamMembersAnswer> {
     const [saved] = await this.rosters({ teamIds: [teamId] });
     if (!saved) throw new NotFoundException(`Team ${teamId} not found`);
-    // Judged on the Tournament the check read (Call 43): one Tournament read per save.
     const compositions = await compositionsOf(
-      db,
+      this.supabase.service,
       [saved],
       new Map([[tournamentId, check.tournament]]),
     );

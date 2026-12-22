@@ -72,6 +72,8 @@ const BODY: ReplaceTeamMembersDto = {
   seats: [{ position: 1, personId: ANNA }],
   reserves: [BEN],
   captainPersonId: ANNA,
+  // Lyon as the editor's screen loaded it.
+  expected: { size: 3, members: [{ personId: ANNA, position: 1, captain: true }] },
 };
 
 /** A refusal of 0291, as supabase-js hands it over. */
@@ -133,6 +135,7 @@ describe('replaceMembers', () => {
           ],
           p_ratings: [],
           p_accepts: [],
+          p_expected: { size: 3, members: [{ person_id: ANNA, position: 1, is_captain: true }] },
         },
       ],
     ]);

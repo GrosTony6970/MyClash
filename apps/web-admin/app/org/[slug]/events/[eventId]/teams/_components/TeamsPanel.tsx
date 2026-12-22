@@ -24,9 +24,14 @@ import { TeamsTable } from './TeamsTable';
 type Say = (outcome: Outcome | null) => void;
 type Translate = ReturnType<typeof useI18n>['t'];
 
-/** A refused save in words, a members write taken first said too; `ofTeam`: see TeamDialog. */
+/**
+ * A refused save in words, a members write taken first said too; `ofTeam`: see TeamDialog. A team
+ * another organiser changed, that could not be read again, is said as such: the dialog still shows
+ * the old one.
+ */
 function saveRefusal(write: TeamSave, ofTeam: boolean, t: Translate): string | null {
   if (write.ok) return null;
+  if ('now' in write && write.now === null) return t('organizer.teams.refusal.changedNotRead');
   const worded = ofTeam ? teamWriteRefusal : teamRefusal;
   const refused = worded(write.failure, t, t('organizer.teams.saveError'));
   if (!refused || !('membersSaved' in write)) return refused;

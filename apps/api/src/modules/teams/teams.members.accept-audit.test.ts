@@ -8,7 +8,15 @@
 import { describe, expect, it } from 'vitest';
 import { writesTo, type ChainResult } from '../../common/testing/supabase-chain';
 import { warningsOf } from '../../common/testing/quiet-failed-calls';
-import { bodyOf, PARIS, setup, T, USER, type World } from './teams.members.composition.fixtures';
+import {
+  asRead,
+  bodyOf,
+  PARIS,
+  setup,
+  T,
+  USER,
+  type World,
+} from './teams.members.composition.fixtures';
 
 const CLUBS: World = {
   tournament: { team_rules: [{ kind: 'club_same', min: 3 }] },
@@ -19,7 +27,10 @@ const FAILED: ChainResult = { data: null, error: { code: '57014', message: 'secr
 
 function save(world: World, accept?: ['club_same']) {
   const { db, teams } = setup(world);
-  return { db, saved: teams.replaceMembers(T, PARIS, { ...PARIS_BODY, accept }, USER) };
+  return {
+    db,
+    saved: teams.replaceMembers(T, PARIS, asRead(world, PARIS, { ...PARIS_BODY, accept }), USER),
+  };
 }
 
 describe('"Save and accept" and the audit log (Call 45)', () => {

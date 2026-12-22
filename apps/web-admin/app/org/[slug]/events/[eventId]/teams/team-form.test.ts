@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EventPerson } from '@/lib/event-person-search';
 import {
   createBody,
+  formAfter,
   formOf,
   formUnprotected,
   memberCandidates,
@@ -53,6 +54,15 @@ const person = (id: string, name: string, globalPersonId: string | null): EventP
 });
 const ANNA = person('p-anna', 'Anna', 'gp-anna');
 const DAN = person('p-dan', 'Dan', null);
+
+/** Lyon's roster as the members write's `expected`. */
+const READ = {
+  size: 3,
+  members: [
+    { personId: 'p-ben', position: 2, captain: false },
+    { personId: 'p-chloe', position: null, captain: true },
+  ],
+};
 
 /** The team dialog's bodies, as `CreateTeamDto`, `UpdateTeamDto` and the members write take them. */
 describe('the team bodies', () => {
@@ -196,13 +206,38 @@ describe('the members write', () => {
       ],
       reserves: ['p-chloe'],
       captainPersonId: 'p-anna',
+      expected: READ,
     });
     expect(membersBody(lyon, form('', []))).toEqual({
       size: 3,
       seats: [],
       reserves: [],
       captainPersonId: null,
+      expected: READ,
     });
+  });
+});
+
+// The loaded team is replaced after a refused save: the form follows it, field by field.
+describe('the form once the loaded team is replaced', () => {
+  const now: Team = { ...lyon, name: 'Lyon Lions', size: 4, color: 'red', seed: 2, members: [] };
+
+  it('takes each value of now for a field left as loaded, a blank size too, and the roster of now', () => {
+    const next = { name: 'Lyon Lions', size: '4', color: 'red', seed: '2', members: [] };
+    expect(formAfter(form('3'), lyon, now)).toEqual(next);
+    expect(formAfter({ ...form(''), name: ' Lyon ' }, lyon, now)).toEqual(next);
+  });
+
+  it('keeps each field changed, as typed', () => {
+    const typed = { name: 'Lyon Steel', size: '5', color: 'blue', seed: '07' };
+    expect(formAfter({ ...form('5'), ...typed }, lyon, now)).toEqual({ ...typed, members: [] });
+    // Cleared is a change too.
+    const cleared = formAfter(
+      { ...form('3'), color: '', seed: '' },
+      { ...lyon, seed: 1, color: 'green' },
+      now,
+    );
+    expect([cleared.color, cleared.seed]).toEqual(['', '']);
   });
 });
 

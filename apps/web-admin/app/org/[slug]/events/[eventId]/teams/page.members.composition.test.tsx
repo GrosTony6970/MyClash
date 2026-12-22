@@ -61,6 +61,11 @@ const member = (personId: string, name: string, position: number | null) => ({
   captain: false,
   checked: true,
 });
+const asRead = ({ personId, position, captain }: ReturnType<typeof member>) => ({
+  personId,
+  position,
+  captain,
+});
 const PARIS = {
   ...LYON,
   name: 'Paris',
@@ -148,6 +153,7 @@ describe('a roster save refused for a team rule', () => {
         ],
         reserves: [],
         captainPersonId: null,
+        expected: { size: 3, members: PARIS.members.map(asRead) },
       },
     });
     expect(again).toEqual({

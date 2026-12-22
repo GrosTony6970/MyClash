@@ -8,9 +8,9 @@ import type { SeatWeapons } from '@myclash/types/seat-weapons';
 import type { TeamRuleKind } from '@myclash/types/team-rules';
 import { PageAlert, errorOutcome } from '@/components/PageAlert';
 import { findingLine } from '../composition-words';
-import { formOf, type Team, type TeamForm } from '../team-form';
+import { formAfter, formOf, type Team, type TeamForm } from '../team-form';
 import { compositionRefusal } from '../team-refusal';
-import type { TeamSave, TeamWrite } from '../useTeams';
+import { teamAfter, type TeamSave, type TeamWrite } from '../useTeams';
 import { SeatList, TeamFields } from './TeamFields';
 import { TeamLogoField } from './TeamLogoField';
 import { TeamMembers } from './TeamMembers';
@@ -79,16 +79,17 @@ function refusedSave(
 }
 
 /**
- * Create or edit a team: name, size, colour, seed, its seats, and an existing team's members and
- * logo. A new team shows its numbered empty seats: it names its members once it exists, as it
- * takes its logo (call 22). A refusal stays in the dialog, in words, with the form as typed.
+ * The dialog's form and its save.
  *
- * `loaded` is the team as the dialog opened it, replaced only by a members write it had taken. A
- * save is compared with it, never with `team`: the list behind the dialog is read again while it is
- * open (a logo upload, another write), and that is not what was edited.
+ * `loaded` is the team as the dialog opened it, replaced only by a refused save: by the members write
+ * it had taken before the refusal, or by the team of now when another organiser changed it
+ * (`teamAfter`). The form follows it (`formAfter`). A save is compared with `loaded`, never with
+ * `team`: the list behind the dialog is read again while it is open (a logo upload, another write), and
+ * that is not what was edited. The fields are closed while a save is on its way (`busy`): the form its
+ * answer replaces is the form it sent.
  */
-export function TeamDialog(props: TeamDialogProps) {
-  const { team, teams, defaultSize, seatWeapons, onClose, onSubmit, onLogo, refusalOf } = props;
+function useTeamForm(props: TeamDialogProps) {
+  const { team, defaultSize, onClose, onSubmit, refusalOf } = props;
   const { t } = useI18n();
   const [form, setForm] = useState<TeamForm>(() => formOf(team, defaultSize));
   const [loaded, setLoaded] = useState<Team | null>(team);
@@ -99,11 +100,27 @@ export function TeamDialog(props: TeamDialogProps) {
     setBusy(true);
     const done = await onSubmit(form, loaded, accept);
     setBusy(false);
-    if (!done.ok && 'membersSaved' in done) setLoaded(done.membersSaved);
     if (done.ok) return onClose();
+    const now = teamAfter(done);
+    if (loaded && now) {
+      setLoaded(now);
+      setForm(formAfter(form, loaded, now));
+    }
     const ofTeam = loaded !== null;
     setRefused(refusedSave(done.failure, refusalOf(done, ofTeam), form, ofTeam, t));
   }
+  return { form, setForm, loaded, busy, refused, setRefused, submit };
+}
+
+/**
+ * Create or edit a team: name, size, colour, seed, its seats, and an existing team's members and
+ * logo. A new team shows its numbered empty seats: it names its members once it exists, as it
+ * takes its logo (call 22). A refusal stays in the dialog, in words, with the form as typed.
+ */
+export function TeamDialog(props: TeamDialogProps) {
+  const { team, teams, seatWeapons, onClose, onLogo, refusalOf } = props;
+  const { t } = useI18n();
+  const { form, setForm, loaded, busy, refused, setRefused, submit } = useTeamForm(props);
 
   const footer = (
     <DialogFooter
@@ -118,8 +135,16 @@ export function TeamDialog(props: TeamDialogProps) {
   return (
     <Modal open onClose={onClose} busy={busy} title={titleOf(team, t)} footer={footer}>
       <div className="space-y-4">
-        <TeamFields form={form} onChange={setForm} />
-        <Seats loaded={loaded} teams={teams} form={form} onChange={setForm} weapons={seatWeapons} />
+        <fieldset disabled={busy} className="min-w-0 space-y-4" data-testid="team-form">
+          <TeamFields form={form} onChange={setForm} />
+          <Seats
+            loaded={loaded}
+            teams={teams}
+            form={form}
+            onChange={setForm}
+            weapons={seatWeapons}
+          />
+        </fieldset>
         {team && onLogo && (
           <TeamLogoField
             name={team.name}

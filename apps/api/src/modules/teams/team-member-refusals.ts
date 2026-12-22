@@ -18,10 +18,11 @@ export function teamBoutRunningRefusal(): ConflictException {
 }
 
 /**
- * 0291's refusals, each raised as `check_violation` with the reason first in the message and its
- * names in `details` (a JSON object). `team_not_found:` is not here: it is a 404.
+ * The function's refusals (0291, 0342), each raised as `check_violation` with the reason first in the
+ * message and its names in `details` (a JSON object). `team_not_found:` is not here: it is a 404.
  */
 const MEMBER_REFUSALS = {
+  team_changed: 'This team changed since it was read: read it again.',
   team_member_gone: 'A Person you named was deleted: reload the team.',
   team_member_of_event: 'A Person you named is not a Person of this Event.',
   team_seat_above_size: 'A named seat is above the size: empty it first.',
@@ -52,6 +53,9 @@ type Params = Record<string, string | number>;
 function memberRefusal(reason: MemberReason, params: Params): ConflictException {
   return new ConflictException({ reason, message: MEMBER_REFUSALS[reason], params });
 }
+
+/** The team is not as the caller read it (0342): another organiser saved it since. */
+export const teamChanged = (): ConflictException => memberRefusal('team_changed', {});
 
 /**
  * The save the database refused: which team, of which Tournament, naming which Persons. A Team

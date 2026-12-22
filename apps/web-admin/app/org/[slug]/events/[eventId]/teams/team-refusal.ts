@@ -21,6 +21,8 @@ const TEAM_REFUSALS: RefusalKeys = {
     team_size_locked: 'organizer.teams.refusal.sizeLocked',
     team_in_bouts: 'organizer.teams.refusal.inBouts',
     entrant_kind_mismatch: 'organizer.teams.refusal.kindMismatch',
+    // The team is not the one the dialog loaded: it then shows the team of now.
+    team_changed: 'organizer.teams.refusal.changed',
     team_member_gone: 'organizer.teams.refusal.memberGone',
     team_member_of_event: 'organizer.teams.refusal.memberOfEvent',
     team_seat_above_size: 'organizer.teams.refusal.seatAboveSize',

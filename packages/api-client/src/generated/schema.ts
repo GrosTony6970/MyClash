@@ -13628,6 +13628,15 @@ export interface components {
       reserves: string[];
       /** Format: uuid */
       captainPersonId: string | null;
+      expected: {
+        size: number;
+        members: {
+          /** Format: uuid */
+          personId: string;
+          position: number | null;
+          captain: boolean;
+        }[];
+      };
       accept?: (
         | 'size'
         | 'reserves'

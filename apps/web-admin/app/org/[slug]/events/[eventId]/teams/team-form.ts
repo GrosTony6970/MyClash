@@ -81,6 +81,33 @@ export function updateBody(form: TeamForm): Record<string, unknown> {
   };
 }
 
+/** The form's fields as a save means them: a blank size is the one loaded, a blank other is none. */
+const fieldsOf = (loaded: Team, form: TeamForm) => ({
+  name: form.name.trim(),
+  size: numberOrNull(form.size) ?? loaded.size,
+  color: form.color || null,
+  seed: numberOrNull(form.seed),
+});
+
+/**
+ * The form once the dialog's loaded team is replaced (`before` by `now`): a field the organiser did
+ * not change takes the new team's value, a field they changed stays as typed. Left as they were, the
+ * unchanged ones would undo another organiser's rename at the next save. The roster is the new one.
+ */
+export function formAfter(typed: TeamForm, before: Team, now: Team): TeamForm {
+  const meant = fieldsOf(before, typed);
+  const next = formOf(now, null);
+  const kept = (field: keyof typeof meant) =>
+    meant[field] === before[field] ? next[field] : typed[field];
+  return {
+    name: kept('name'),
+    size: kept('size'),
+    color: kept('color'),
+    seed: kept('seed'),
+    members: now.members,
+  };
+}
+
 /** Who holds which seat, who is a Reserve, who is captain: in no order. */
 const rosterKey = (members: readonly TeamMemberWire[]) =>
   members
@@ -100,16 +127,27 @@ export function membersChanged(loaded: Team, form: TeamForm): boolean {
   return rosterKey(loaded.members) !== rosterKey(form.members);
 }
 
-/** The members write's body: the size typed (blank keeps the loaded one), and the roster edited. */
+/**
+ * The members write's body: the size typed (blank keeps the loaded one), the roster edited, and the
+ * one loaded (`expected`): the server refuses the save when the team is not that one any more.
+ */
 export function membersBody(loaded: Team, form: TeamForm): Record<string, unknown> {
   const seats = form.members.flatMap((m) =>
     m.position === null ? [] : [{ position: m.position, personId: m.personId }],
   );
   return {
-    size: numberOrNull(form.size) ?? loaded.size,
+    size: fieldsOf(loaded, form).size,
     seats: seats.sort((a, b) => a.position - b.position),
     reserves: form.members.filter((m) => m.position === null).map((m) => m.personId),
     captainPersonId: form.members.find((m) => m.captain)?.personId ?? null,
+    expected: {
+      size: loaded.size,
+      members: loaded.members.map(({ personId, position, captain }) => ({
+        personId,
+        position,
+        captain,
+      })),
+    },
   };
 }
 

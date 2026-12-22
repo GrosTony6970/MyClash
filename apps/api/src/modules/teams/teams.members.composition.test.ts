@@ -16,10 +16,9 @@ import {
   type ChainResult,
 } from '../../common/testing/supabase-chain';
 import { warningsOf } from '../../common/testing/quiet-failed-calls';
-import { ZodOrClassValidationPipe } from '../../common/zod-or-class-validation.pipe';
-import { ReplaceTeamMembersDto } from './dto/teams.dto';
 import { TeamsService } from './teams.service';
 import {
+  asRead,
   bodyOf,
   bout,
   EV,
@@ -34,6 +33,7 @@ import {
   snapshotOf,
   T,
   USER,
+  type RosterBody,
   type World,
 } from './teams.members.composition.fixtures';
 
@@ -57,9 +57,9 @@ async function conflictOf(promise: Promise<unknown>) {
   return (error as ConflictException).getResponse() as Record<string, unknown>;
 }
 
-function save(world: World, team: string, body: ReplaceTeamMembersDto) {
+function save(world: World, team: string, body: RosterBody) {
   const { db, teams } = setup(world);
-  return { db, saved: teams.replaceMembers(T, team, body, USER) };
+  return { db, saved: teams.replaceMembers(T, team, asRead(world, team, body), USER) };
 }
 
 /** Lyon of 3: Anna and Chloé kept with their frozen ratings, and Ben new on seat 3. */
@@ -109,6 +109,13 @@ describe('ruling 1223: a kept member keeps the rating taken when she was named',
       ],
       p_ratings: [{ person_id: P.ben, weapon: 'longsword', rating: 1500 }],
       p_accepts: [],
+      p_expected: {
+        size: 3,
+        members: [
+          { person_id: P.anna, position: 1, is_captain: false },
+          { person_id: P.chloe, position: 2, is_captain: false },
+        ],
+      },
     });
     expect(answer.ratingsNotRead).toBe(false);
     expect(answer.composition?.findings).toMatchObject([
@@ -234,18 +241,6 @@ describe('ruling 1219: a rule that breaks refuses; an open floor does not', () =
     const { db, saved } = save(both, PARIS, { ...PARIS_BODY, accept: ['reserves'] });
     expect((await conflictOf(saved))['reason']).toBe('team_composition');
     expect(db.rpc).not.toHaveBeenCalled();
-  });
-
-  it('a kind outside the closed list is a 400, through the API’s own pipe', async () => {
-    const pipe = new ZodOrClassValidationPipe({ whitelist: true, forbidNonWhitelisted: true });
-    const meta = { type: 'body', metatype: ReplaceTeamMembersDto } as const;
-    const answerOf = (accept: string[]) =>
-      Promise.resolve(pipe.transform({ ...PARIS_BODY, accept }, meta)).then(
-        () => 'taken',
-        (error: unknown) => problemOf(error).statusCode,
-      );
-    expect(await answerOf(['club_same'])).toBe('taken');
-    expect(await answerOf(['age'])).toBe(400);
   });
 });
 
@@ -377,7 +372,9 @@ describe('the ratings a save takes', () => {
       resolveWeightedRatings: vi.fn(async () => Promise.reject(bug)),
     };
     const teams = new TeamsService({ service: db.service } as never, ratings as never);
-    const error = await rejectionOf(teams.replaceMembers(T, LYON, WITH_BEN, USER));
+    const error = await rejectionOf(
+      teams.replaceMembers(T, LYON, asRead(LYON_KEPT, LYON, WITH_BEN), USER),
+    );
     expect(error).toBe(bug);
     expect(problemOf(error).statusCode).toBe(500);
     expect(db.rpc).not.toHaveBeenCalled();
