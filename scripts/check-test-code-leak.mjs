@@ -54,10 +54,7 @@ export const EXEMPT = {};
  * are modules with no production caller yet, which is a different smell worth
  * seeing rather than silencing wholesale.
  */
-export const TEST_ONLY_ALLOWED = {
-  'apps/api/src/modules/realtime/channels.ts':
-    'the canonical Realtime channel-name contract (ARCHITECTURE.md §9.1). Clients build these names; no API code calls the helpers yet, so only its own test imports it. Production contract, not a test helper — do not exclude it from the build.',
-};
+export const TEST_ONLY_ALLOWED = {};
 
 const TEST_FILE = /\.(test|spec)\.tsx?$/;
 const TEST_RUNNER = /^(vitest|@vitest\/.+|node:test|jest|@jest\/.+)$/;

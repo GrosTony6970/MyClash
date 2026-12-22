@@ -241,7 +241,7 @@ describe('planBlockMove — the midnight refusal', () => {
 
 describe('planBlockMove — what the refusal buys', () => {
   /**
-   * `cascadeBlockShift` clamps a backward move at 00:00 and `clampedMinToTime`
+   * `shiftBlocksFrom` clamps a backward move at 00:00 and `clampedMinToTime`
    * clamps a forward one at 23:59. Past the refusal neither clamp can fire, so the
    * bars that come back are the raw arithmetic — which is the whole reason the
    * bars and the bouts can no longer disagree.
@@ -309,8 +309,8 @@ describe('planBlockMove — what the refusal buys', () => {
       matches: [],
     });
 
-    // `cascadeBlockShift` already declines an unknown block; refusing on a
-    // cascade that is not going to happen would be a phantom 400.
+    // An unknown bar cascades nothing; refusing on a cascade that is not going
+    // to happen would be a phantom 400.
     expect(plan.refusal).toBeNull();
     expect(plan.blockShifts).toEqual([]);
   });

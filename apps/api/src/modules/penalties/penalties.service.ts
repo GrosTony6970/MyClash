@@ -775,7 +775,7 @@ export class PenaltiesService {
   /**
    * List penalty rulesets relevant to an organization: the built-in (always
    * visible) + any rulesets owned by `orgId`. Used by the organizer-facing
-   * /org/[slug]/penalty-rulesets page and the tournament settings dropdown
+   * /org/[slug]/rulesets/penalty page and the tournament settings dropdown
    * to avoid showing other orgs' public rulesets.
    */
   async listRulesetsForOrg(orgId: string, userId?: string) {

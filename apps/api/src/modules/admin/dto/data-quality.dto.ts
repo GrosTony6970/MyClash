@@ -10,8 +10,6 @@ const updateDataQualityFindingSchema = z
   .strict();
 export class UpdateDataQualityFindingDto extends createZodDto(updateDataQualityFindingSchema) {}
 
-export type DataQualityScanMode = 'ai' | 'deterministic';
-
 const startDataQualityScanSchema = z
   .object({
     /**

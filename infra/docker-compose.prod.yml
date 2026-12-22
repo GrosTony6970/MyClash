@@ -943,8 +943,7 @@ services:
       - traefik.http.routers.myclash-auth-discovery.service=myclash-supabase-auth
       # Realtime REST: /realtime/v1/api/ping -> /api/ping, and nothing else. The
       # edge TLS check probes ping (it resolves the tenant from the Host, as the
-      # socket does); our apps call no other /api route (the API's RealtimeService
-      # would broadcast over REST, but nothing injects it). Every other one is
+      # socket does); our apps call no other /api route. Every other one is
       # Realtime's tenant management, which takes ANY token signed with
       # API_JWT_SECRET. That secret was the anon key's until ruling 424 gave it
       # its own, and this desk used to be open to the internet (ruling 420). The rest of /realtime/v1/api now falls to the
