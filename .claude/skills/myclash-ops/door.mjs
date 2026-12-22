@@ -47,6 +47,9 @@ export const HEALTH_READS = Object.freeze([
   // The monitor's readings of the last 7 days and the alert limits, for the dashboard's History
   // (slice 4): a failed read is a note.
   'health-history',
+  // The schedule, the recorded backups and what each set holds, for the dashboard's Backups page
+  // (slice 5): a failed read is a note.
+  'backup-history',
 ]);
 
 /** The door's routes, as `ops-agent.controller.ts` declares them (a test holds the two equal). */
@@ -186,6 +189,9 @@ function stopReason({ status, body }, isFirst) {
 /** Every file a run can write: fixed, not this run's reads, so a log service since dropped goes too. */
 const RUN_FILES = new Set([
   ...HEALTH_READS.map((name) => `${name}.json`),
+  // What `act backup` reads again once its backup is over.
+  'backups-after.json',
+  'backup-history-after.json',
   'events-live.json',
   'round.txt',
   'act.txt',
@@ -340,6 +346,26 @@ async function backupAfter(started, { request, sleep, now }) {
   }
 }
 
+/**
+ * Once a backup it started is over: the two backup reads again, for the dashboard, which then says
+ * this morning's repair and not only what the round found. Both or neither: one alone would make its
+ * two parts disagree. The round's own files stay as they are.
+ */
+async function keepAfterBackup({ request, save, note }, after) {
+  if (after === 'after still-running') return;
+  const answers = [];
+  for (const route of ['backups', 'backup-history']) {
+    const result = await request(route, { method: 'GET', timeout: READ_TIMEOUT_MS });
+    const outcome = describeOutcome(route, result);
+    if (!outcome.ok) {
+      await note(`not read again: ${route}, ${outcome.line}`);
+      return;
+    }
+    answers.push([`${route}-after`, result.body]);
+  }
+  for (const [name, body] of answers) await save(name, body);
+}
+
 /** What `act` reads after a renewal: each certificate's days left, once Traefik is back. */
 async function renewAfter({ request, sleep }) {
   await sleep(RENEW_SETTLE_MS);
@@ -364,7 +390,10 @@ async function pruneAfter({ request, sleep, now }, { started, cut }) {
   return `after ${disk.status} ${disk.usePercent}%`;
 }
 
-/** Each action's route, its long-action flag (a 300 s budget; a cut is read, not refused), and its after-read. */
+/**
+ * Each action's route, its long-action flag (a 300 s budget; a cut is read, not refused), its
+ * after-read, and what it keeps for the dashboard.
+ */
 const ACTIONS = {
   container: {
     route: (act) => `containers/${act.service}/${act.action}`,
@@ -375,6 +404,7 @@ const ACTIONS = {
     route: () => 'backups',
     long: false,
     after: (act, result, deps) => backupAfter(result, deps),
+    keep: keepAfterBackup,
   },
   renew: { route: () => 'tls/renew', long: false, after: (act, result, deps) => renewAfter(deps) },
   prune: {
@@ -416,7 +446,9 @@ export async function runAct(act, deps) {
     return { end };
   }
   // A long action cut on the way (D8) still reads what came of it.
-  await note(await action.after(act, result, deps, { started, cut: !ok }));
+  const after = await action.after(act, result, deps, { started, cut: !ok });
+  await note(after);
+  await action.keep?.(deps, after);
   await note('end done');
   return { end: 'done' };
 }

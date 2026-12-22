@@ -296,6 +296,18 @@ function backupsPart(b) {
   };
 }
 
+/**
+ * The run's two backup reads: those `act backup` made once its backup was over when it left both, so
+ * a night repaired this morning reads repaired; else the round's.
+ */
+function backupFiles(files) {
+  const after = [files['backups-after.json'], files['backup-history-after.json']];
+  const [state, history] = after.every(isObject)
+    ? after
+    : [files['backups.json'], files['backup-history.json']];
+  return { state, history };
+}
+
 function certificatesPart(t) {
   if (!isObject(t) || !Array.isArray(t.certificates)) return FAILED;
   return {
@@ -494,7 +506,7 @@ export function buildSnapshot(files, options) {
     containerDetail: parts.containerDetail,
     versions,
     inventory: inventoryPart(versions, host),
-    backups: backupsPart(files['backups.json']),
+    backups: backupsPart(backupFiles(files).state),
     certificates: parts.certificates,
     host,
     logs: parts.logs,
@@ -542,6 +554,9 @@ const JSON_FILES = [
   'host',
   'container-detail',
   'health-history',
+  'backup-history',
+  'backups-after',
+  'backup-history-after',
 ];
 const TEXT_FILES = ['round.txt', 'act.txt', 'report.txt'];
 

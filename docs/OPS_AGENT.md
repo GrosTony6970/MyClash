@@ -133,6 +133,7 @@ It sends no email and no push. When production's versions change after a Monday,
 | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Read the versions (not who deployed), runtime health, containers, backups (no log lines, no error texts), certificates and the host's disk. | The agent key opens only the `/ops-agent/*` routes.                                                                             |
 | Read each container's network addresses, published ports, CPU, memory, restarts and start time, and Docker's disk use, for the dashboard.   | The runner's `docker inspect` prints three named fields only (ruling 1026); the door copies field by field.                     |
+| Read the backup schedule, the last 50 recorded backups and what each backup set holds, for the dashboard's Backups page.                    | The door copies field by field: no file name, no path, no error text.                                                           |
 | Read the monitor's health readings of the last 7 days and the eight alert limits, for the dashboard's History.                              | The door copies field by field; of the alert settings only the limit numbers pass, never who receives the alerts (ruling 1043). |
 | Read whether an Event is live (status, a bout running or paused, or today between its dates; never a test Event).                           | Its own route; an unreadable answer counts as live.                                                                             |
 | Read the error lines of 14 services, scrubbed: no email, IP addresses cut in half, no pass code, no phone, no secret in a link.             | The door's scrub, and the log list (`db` and `supabase-meta` are not on it).                                                    |
@@ -215,8 +216,8 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Not built yet
 
-- The dashboard's later pages: history charts, the backup list, CI and platform figures, work
-  waiting for you, web traffic, the host's load and logins (ruling 1019).
+- The dashboard's later pages: CI and platform figures, work waiting for you, web traffic, the
+  host's load and logins (ruling 1019).
 - Housekeeping reads, and "resolve a query error" from the door.
 - Turning a production error into a fix commit. When it comes, a security fix is never pushed by an
   unattended run: it is emailed to you, and you decide.

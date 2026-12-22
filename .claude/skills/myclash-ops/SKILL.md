@@ -93,10 +93,11 @@ node .claude/skills/myclash-ops/door.mjs round /tmp/myclash-ops
 It reads, one after another: `versions`, `runtime-health`, `containers`, `events/live` (saved as
 `events-live.json`), `backups`, `tls`, `host`, `container-detail` (each container's network
 addresses, ports, CPU, memory and restarts, for the dashboard), `health-history` (the monitor's readings of the last 7 days
-and the alert limits, for the dashboard's History),
+and the alert limits, for the dashboard's History), `backup-history` (the backup schedule, the
+recorded backups and what each backup set holds, for the dashboard's Backups page),
 then the last 200 error lines of each log service of `AGENT_LOG_SERVICES`
 (`apps/api/src/modules/ops-agent/agent-log-services.ts`). It writes each 2xx answer to
-`/tmp/myclash-ops/<name>.json` (`versions.json` … `health-history.json`, `log-<service>.json`); a read that
+`/tmp/myclash-ops/<name>.json` (`versions.json` … `backup-history.json`, `log-<service>.json`); a read that
 failed leaves no file. It prints one line per read as it goes, and appends the same lines to
 `/tmp/myclash-ops/round.txt`: `200 <route> <n> bytes`, `401 key refused`, `503 <code>`,
 `<status> <code>`, or `unreachable <code>`. The last line says how the round ended:
@@ -120,16 +121,16 @@ Read the answers with `jq`.
 
 A **problem** waits for the operator and causes a push. A **note** goes in the email only.
 
-| What you read            | Problem                                                                                                     | Note                                                                                                                                                                                                                  |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The round                | Any last line but `end done`, or no `end` line; any non-2xx on `versions`, `runtime-health` or `containers` | A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history` or a log read                                                                                                              |
-| A repair (§7)            | It failed, or a symptom was held back (a live Event, a deploy, read-only, busy)                             | A container stopped on purpose (exit code 0 or 143)                                                                                                                                                                   |
-| `runtime-health.overall` | `critical` or `unavailable`                                                                                 | `warning` (name the metric); a disk `warning` is also a repair (§7)                                                                                                                                                   |
-| `containers[]`           | `state` is not `running` (but see the note), `health` is `unhealthy`, or an expected service is missing     | `exited` with exit code 0 or 143: stopped on purpose (ruling 887); `exited` with exit code `null`: unknown (§7)                                                                                                       |
-| `backups`                | `lastBackup.status` is `failed`, or `runningOperation.status` is `failed`                                   | No backup at all, `cloudConfigured: false`, last backup older than 8 days                                                                                                                                             |
-| `tls.certificates[]`     | `reachable: false`, or `daysUntilExpiry` below `tls.minDays` (whatever `health` says)                       | —                                                                                                                                                                                                                     |
-| Log error lines          | —                                                                                                           | The count per service, and up to 5 distinct lines each                                                                                                                                                                |
-| The deploy check         | `commit mismatch …` ("the deploy did not put its commit in the API container"), or `commit unread`          | `commit changed <commit>`: a later deploy or a rollback ran since, the deploy record names `<commit>` now; `commit ok, the deploy record names <commit>`: the API runs the announced commit, the record names another |
+| What you read            | Problem                                                                                                     | Note                                                                                                                                                                                                                       |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The round                | Any last line but `end done`, or no `end` line; any non-2xx on `versions`, `runtime-health` or `containers` | A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history`, `backup-history` or a log read                                                                                                 |
+| A repair (§7)            | It failed, or a symptom was held back (a live Event, a deploy, read-only, busy)                             | A container stopped on purpose (exit code 0 or 143)                                                                                                                                                                        |
+| `runtime-health.overall` | `critical` or `unavailable`                                                                                 | `warning` (name the metric); a disk `warning` is also a repair (§7)                                                                                                                                                        |
+| `containers[]`           | `state` is not `running` (but see the note), `health` is `unhealthy`, or an expected service is missing     | `exited` with exit code 0 or 143: stopped on purpose (ruling 887); `exited` with exit code `null`: unknown (§7)                                                                                                            |
+| `backups`                | `lastBackup.status` is `failed`, or `runningOperation.status` is `failed`                                   | No backup at all, `cloudConfigured: false`, `cloudRead: "failed"` (the bucket did not answer), last backup older than 8 days; in `backup-history`, `schedule.enabled: false` (no backup is due) or `historyRead: "failed"` |
+| `tls.certificates[]`     | `reachable: false`, or `daysUntilExpiry` below `tls.minDays` (whatever `health` says)                       | —                                                                                                                                                                                                                          |
+| Log error lines          | —                                                                                                           | The count per service, and up to 5 distinct lines each                                                                                                                                                                     |
+| The deploy check         | `commit mismatch …` ("the deploy did not put its commit in the API container"), or `commit unread`          | `commit changed <commit>`: a later deploy or a rollback ran since, the deploy record names `<commit>` now; `commit ok, the deploy record names <commit>`: the API runs the announced commit, the record names another      |
 
 The expected services are every service of `AGENT_LOG_SERVICES`, plus `db` and `supabase-meta`
 (`apps/api/src/modules/ops-agent/expected-services.ts`). All of them run all the time; none is a
@@ -223,7 +224,10 @@ node .claude/skills/myclash-ops/door.mjs act prune /tmp/myclash-ops
 ```
 
 Give the Bash tool its longest timeout (600000 ms) for each. Each prints the action's line, one
-`after …` line, then `end …`, and appends them to `/tmp/myclash-ops/act.txt`.
+`after …` line, then `end …`, and appends them to `/tmp/myclash-ops/act.txt`. Once its backup is
+over, `act backup` also reads `backups` and `backup-history` again into `backups-after.json` and
+`backup-history-after.json`, for the dashboard only; a `not read again: …` line changes nothing. The
+report still says what the round found, and the repair under "Done by Claude".
 
 - **Restartable** means the 12 services of the door's container route: `worker`, `web-admin`,
   `web-public`, `web-staff`, `web-marketing`, `redis`, `supabase-auth`, `supabase-realtime`,

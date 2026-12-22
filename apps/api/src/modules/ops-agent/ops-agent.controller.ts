@@ -51,9 +51,10 @@ import {
   type AgentHealthHistoryDto,
   type AgentVersionsDto,
 } from './mask';
+import { maskBackupHistory, type AgentBackupHistoryDto } from './mask-backup-history';
 
 /**
- * The ops agent's door: ten reads and four actions (the ops agent's design, section 2). Only the agent key opens
+ * The ops agent's door: eleven reads and four actions (the ops agent's design, section 2). Only the agent key opens
  * it (`AgentDoor`). Five read the platform's health; their error texts are withheld
  * (`withoutErrorText`, ruling 870). Three read the containers: their state; their detail (network
  * addresses, ports, CPU, memory, restarts, copied field by field, ruling 1026); and the last lines of
@@ -62,7 +63,8 @@ import {
  * gives the monitor's readings of the last 7 days (the ops dashboard's History, slice 4), copied
  * field by field, with only the eight limit numbers of the alert settings (ruling 1043): the
  * settings also list the email addresses of the people who receive alerts, and those never pass.
- * One read says whether an Event is live (rulings 882, 883). The actions (slice 4) restart or start one
+ * One gives the recorded backups and what each set holds (its Backups page, slice 5), without a
+ * file name or an error text. One read says whether an Event is live (rulings 882, 883). The actions (slice 4) restart or start one
  * listed container, never stop it; run a backup; renew the certificates; free disk space (slice
  * 4b: the build cache and the dangling images, ruling 884). Each writes its audit
  * row under the key's own account (`AgentActor`), and answers no shell output or error text.
@@ -121,6 +123,14 @@ export class OpsAgentController {
   @ApiOperation({ summary: 'Backup state, without shell output or error text' })
   async backups(): Promise<AgentBackupStatusDto> {
     return maskBackups(await this.backupsService.getStatus());
+  }
+
+  @Get('backup-history')
+  @ApiOperation({
+    summary: 'The backup schedule, the recorded backups and what each backup set holds',
+  })
+  async backupHistory(): Promise<AgentBackupHistoryDto> {
+    return maskBackupHistory(await this.backupsService.getHistory());
   }
 
   @Get('tls')
