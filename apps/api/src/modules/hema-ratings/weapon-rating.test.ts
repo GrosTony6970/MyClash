@@ -3,7 +3,7 @@ import {
   pickWeaponRating,
   ratingsByWeapon,
   normalizePersonName,
-  buildNameRatingIndex,
+  fightersByName,
   type RatingRow,
   type SnapshotFighter,
 } from './weapon-rating';
@@ -213,27 +213,20 @@ function fighter(p: Partial<SnapshotFighter> & { name: string }): SnapshotFighte
   return { id: p.id ?? '1', name: p.name, ratings: p.ratings ?? [row({})] };
 }
 
-describe('buildNameRatingIndex', () => {
-  it('indexes a uniquely-named, rated fighter by normalized name', () => {
-    const idx = buildNameRatingIndex(
-      [
-        fighter({
-          id: '1',
-          name: 'Rémi Arquefer',
-          ratings: [row({ weightedRating: 1583, rank: 7 })],
-        }),
-      ],
-      ['Longsword'],
-      NOW,
-    );
-    expect(idx.get(normalizePersonName('Remi Arquefer'))).toEqual({
-      weightedRating: 1583,
-      rank: 7,
-    });
+describe('fightersByName', () => {
+  const idsOf = (list: SnapshotFighter[], names: string[]) =>
+    [...fightersByName(list, names)].map(([key, found]) => [key, found.id]);
+
+  it('finds a fighter by the name, accents and word order aside', () => {
+    const list = [
+      fighter({ id: '1', name: 'Rémi Arquefer' }),
+      fighter({ id: '2', name: 'Bo Lund' }),
+    ];
+    expect(idsOf(list, ['Arquefer Remi'])).toEqual([['arquefer remi', '1']]);
   });
 
   // One of the two is rated in Longsword. The person on the list may be the other one.
-  it('drops a shared name when only one of the two is rated in this weapon', () => {
+  it('finds nobody for a name two fighters share, rated in the weapon or not', () => {
     const rated = fighter({ id: '1', name: 'John Smith' });
     const other = fighter({ id: '2', name: 'Smith John', ratings: [row({ weapon: 'Sabre' })] });
     const unrated = fighter({ id: '3', name: 'John Smith', ratings: [] });
@@ -241,29 +234,15 @@ describe('buildNameRatingIndex', () => {
       [rated, other],
       [other, rated],
       [rated, unrated],
+      [rated, other, unrated],
     ]) {
-      expect(buildNameRatingIndex(list, ['Longsword'], NOW).size).toBe(0);
+      expect(idsOf(list, ['John Smith'])).toEqual([]);
     }
   });
 
-  it('drops a normalized name shared by 2+ fighters (ambiguous)', () => {
-    const idx = buildNameRatingIndex(
-      [
-        fighter({ id: '1', name: 'John Smith', ratings: [row({ weightedRating: 1500 })] }),
-        fighter({ id: '2', name: 'John Smith', ratings: [row({ weightedRating: 1700 })] }),
-      ],
-      ['Longsword'],
-      NOW,
-    );
-    expect(idx.has(normalizePersonName('John Smith'))).toBe(false);
-  });
-
-  it('excludes fighters with no rating for the weapon', () => {
-    const idx = buildNameRatingIndex(
-      [fighter({ name: 'Rapier Only', ratings: [row({ weapon: 'Rapier' })] })],
-      ['Longsword'],
-      NOW,
-    );
-    expect(idx.size).toBe(0);
+  it('finds nobody for a blank name', () => {
+    expect(
+      idsOf([fighter({ id: '1', name: '' }), fighter({ id: '2', name: '?' })], ['', '!']),
+    ).toEqual([]);
   });
 });

@@ -11,6 +11,12 @@ export interface WeaponRating {
   rank: number | null;
 }
 
+/** People's ratings for one weapon: by HEMA Ratings id, and by `normalizePersonName`. */
+export interface WeaponRatings {
+  byId: Map<string, WeaponRating>;
+  byName: Map<string, WeaponRating>;
+}
+
 export interface RatingRow {
   weapon: string;
   category?: string;
@@ -125,29 +131,24 @@ export function normalizePersonName(name: string): string {
 }
 
 /**
- * Normalized-name → WeaponRating index for one weapon, by its `names`. A normalized name shared
- * by 2+ fighters is excluded, rated in this weapon or not (ambiguous → no rating rather than a
- * wrong one), as are fighters with no qualifying rating for the weapon.
+ * The snapshot's fighters who have one of `names`, by normalized name. A name shared by 2+ fighters
+ * finds nobody, whatever they are rated in: no rating rather than a wrong one.
  */
-export function buildNameRatingIndex(
-  fighters: SnapshotFighter[],
+export function fightersByName<T extends SnapshotFighter>(
+  fighters: readonly T[],
   names: readonly string[],
-  now: Date,
-): Map<string, WeaponRating> {
-  const index = new Map<string, WeaponRating>();
-  const seen = new Set<string>();
+): Map<string, T> {
+  const wanted = new Set(names.map(normalizePersonName).filter(Boolean));
+  const found = new Map<string, T>();
+  if (wanted.size === 0) return found;
 
+  const shared = new Set<string>();
   for (const fighter of fighters) {
     const key = normalizePersonName(fighter.name ?? '');
-    if (!key) continue;
-    if (seen.has(key)) {
-      index.delete(key);
-      continue;
-    }
-    seen.add(key);
-    const rating = pickWeaponRating(fighter.ratings ?? [], names, now);
-    if (rating) index.set(key, rating);
+    if (!wanted.has(key)) continue;
+    if (found.has(key)) shared.add(key);
+    found.set(key, fighter);
   }
-
-  return index;
+  for (const key of shared) found.delete(key);
+  return found;
 }

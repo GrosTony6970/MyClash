@@ -331,14 +331,14 @@ async function participantsOf(people: Record<string, SupabaseRow>, resolveWeapon
 
 describe("the public participants list and the HEMA Ratings export read the roster row's id first", () => {
   it('the public participants list', async () => {
-    const resolveWeaponRatings = vi.fn(async (ids: string[]) => ({
-      byId: new Map(
+    const resolveWeaponRatings = vi.fn(async (ids: string[]) => {
+      const byId = new Map(
         ids.flatMap((id) =>
           RATINGS.has(id) ? [[id, { weightedRating: RATINGS.get(id)!, rank: null }]] : [],
         ),
-      ),
-      byName: new Map(),
-    }));
+      );
+      return new Map([['longsword', { byId, byName: new Map() }]]);
+    });
 
     const { supabase, ratings } = await participantsOf(
       { pA: PERSON_A, pB: PERSON_B, pC: PERSON_C },
@@ -346,12 +346,7 @@ describe("the public participants list and the HEMA Ratings export read the rost
     );
 
     expect(ratings.map((rating) => rating?.weightedRating)).toEqual([1500, 1400, 1300]);
-    expect(resolveWeaponRatings).toHaveBeenCalledWith(
-      ['hA', 'hB', 'hC'],
-      expect.any(Array),
-      'longsword',
-      BEST,
-    );
+    expect(resolveWeaponRatings).toHaveBeenCalledWith(['hA', 'hB', 'hC'], [], ['longsword'], BEST);
     expect(selectsFor(supabase.from, 'persons')[0]).toContain(
       'hema_ratings_id, global_person_id, global_persons(hema_ratings_id)',
     );
@@ -363,10 +358,10 @@ describe("the public participants list and the HEMA Ratings export read the rost
     const key = normalizePersonName(`${NAMED.given_name} ${NAMED.family_name}`);
     const found = { weightedRating: 1900, rank: 1 };
 
-    const { ratings } = await participantsOf({ pA: PERSON_A, pU: UNRATED }, async () => ({
-      byId: new Map(),
-      byName: new Map([[key, found]]),
-    }));
+    const { ratings } = await participantsOf(
+      { pA: PERSON_A, pU: UNRATED },
+      async () => new Map([['longsword', { byId: new Map(), byName: new Map([[key, found]]) }]]),
+    );
 
     expect(ratings).toEqual([null, found]);
   });

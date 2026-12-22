@@ -222,11 +222,15 @@ describe('a best-effort rating whose weapon catalogue read fails', () => {
       ratings.resolveWeightedRatings(['own', 'linked'], 'Rapier', options),
     ).resolves.toEqual(new Map([['own', 1500]]));
     await expect(
-      ratings.resolveWeaponRatings(['own', 'linked'], [], 'Rapier', options),
-    ).resolves.toEqual({
-      byId: new Map([['own', { weightedRating: 1500, rank: 3 }]]),
-      byName: new Map(),
-    });
+      ratings.resolveWeaponRatings(['own', 'linked'], [], ['Rapier'], options),
+    ).resolves.toEqual(
+      new Map([
+        [
+          'Rapier',
+          { byId: new Map([['own', { weightedRating: 1500, rank: 3 }]]), byName: new Map() },
+        ],
+      ]),
+    );
 
     expect(warn.mock.calls.map((call) => String(call[0]))).toEqual(
       Array(2).fill(

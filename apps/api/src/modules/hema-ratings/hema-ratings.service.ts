@@ -15,11 +15,11 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { cleanHtmlText, decodeHtml } from './hema-ratings-html';
 import { ratingNamesOf, readWeaponNames, type WeaponNames } from './weapon-names';
 import {
-  buildNameRatingIndex,
-  normalizePersonName,
+  fightersByName,
   ratingsByWeapon,
   pickWeaponRating,
   type WeaponRating,
+  type WeaponRatings,
 } from './weapon-rating';
 
 /** The HEMA Ratings sync queue's one name and job: this service enqueues, the worker consumes. */
@@ -617,48 +617,42 @@ export class HemaRatingsService {
   }
 
   /**
-   * Resolve weapon ratings (weighted + rank) for a set of participants by BOTH
-   * their linked HEMA Ratings id AND their display name, in one snapshot pass.
-   * Name matching is conservative — a normalized name shared by 2+ fighters is
-   * excluded (see buildNameRatingIndex). Callers prefer `byId`, falling back to
-   * `byName` for participants with no linked id.
+   * The ratings (weighted + rank) of a list of people for each of `weapons`: `byId` for the linked
+   * ones, `byName` for `names`, the people with no id. A name shared by 2+ fighters finds nobody
+   * (`fightersByName`). The snapshot holds everybody on HEMA Ratings: it is read, and its names are
+   * compared, once for all the weapons.
    */
   async resolveWeaponRatings(
     hemaRatingsIds: string[],
     names: string[],
-    weapon: string | null | undefined,
+    weapons: readonly string[],
     options: RatingOptions = {},
-  ): Promise<{ byId: Map<string, WeaponRating>; byName: Map<string, WeaponRating> }> {
-    const byId = new Map<string, WeaponRating>();
-    const byName = new Map<string, WeaponRating>();
-    if (!weapon) return { byId, byName };
+  ): Promise<Map<string, WeaponRatings>> {
+    if (weapons.length === 0) return new Map();
 
     const snapshot = await this.latestSnapshotOrNone(options.bestEffort);
-    const weaponNames = await this.ratingNames(weapon, options.bestEffort);
+    const catalog = await this.weaponNames(options.bestEffort);
     const now = options.now ?? new Date();
 
     const wantedIds = new Set(hemaRatingsIds);
-    if (wantedIds.size > 0) {
-      for (const fighter of snapshot.fighters) {
-        const id = String(fighter.id);
-        if (!wantedIds.has(id)) continue;
-        const rating = pickWeaponRating(fighter.ratings ?? [], weaponNames, now);
-        if (rating) byId.set(id, rating);
-      }
-    }
+    const linked = new Map(
+      snapshot.fighters.map((f) => [String(f.id), f] as const).filter(([id]) => wantedIds.has(id)),
+    );
+    const named = fightersByName(snapshot.fighters, names);
 
-    if (names.length > 0) {
-      // Ambiguity is computed across the WHOLE snapshot, then narrowed to the
-      // requested names so the returned map stays small.
-      const fullIndex = buildNameRatingIndex(snapshot.fighters, weaponNames, now);
-      for (const name of names) {
-        const key = normalizePersonName(name);
-        const rating = fullIndex.get(key);
-        if (rating) byName.set(key, rating);
-      }
-    }
-
-    return { byId, byName };
+    return new Map(
+      weapons.map((weapon) => {
+        const headings = ratingNamesOf(catalog, weapon);
+        const rated = (people: Map<string, SnapshotFighter>) =>
+          new Map(
+            [...people].flatMap(([key, fighter]): Array<[string, WeaponRating]> => {
+              const rating = pickWeaponRating(fighter.ratings ?? [], headings, now);
+              return rating ? [[key, rating]] : [];
+            }),
+          );
+        return [weapon, { byId: rated(linked), byName: rated(named) }];
+      }),
+    );
   }
 
   // ── Admin surface ────────────────────────────────────────────────────────
@@ -859,7 +853,7 @@ export class HemaRatingsService {
   }
 
   /** The catalogue's names; with `bestEffort`, none when the read fails. */
-  private async weaponNames(bestEffort: boolean): Promise<WeaponNames[]> {
+  private async weaponNames(bestEffort = false): Promise<WeaponNames[]> {
     try {
       return await readWeaponNames(this.supabase.service);
     } catch (error) {
