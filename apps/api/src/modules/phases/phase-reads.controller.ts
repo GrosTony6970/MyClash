@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestj
 import type { FastifyRequest } from 'fastify';
 import { assertCanManagePool, assertTournamentMember } from '../../common/auth/event-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryText } from '../../common/query-value';
 import { PhasesService } from './phases.service';
 import { bracketEntrantsOf } from './entrant-reads';
 import { poolRoundStates, type RankingAfterRead } from './pool-rounds/round-states';
@@ -138,7 +139,7 @@ export class PhaseReadsController {
   async listUnassignedFighters(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
     @Req() req: FastifyRequest,
-    @Query('round') roundRaw?: string,
+    @Query('round', QueryValue(queryText(200))) roundRaw?: string,
   ) {
     await this.assertMember(req, tournamentId);
     return this.phases.listUnassignedEntrants(tournamentId, poolRoundOfQuery(roundRaw) ?? 1);

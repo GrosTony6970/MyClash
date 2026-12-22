@@ -6,6 +6,7 @@ import { StartDataQualityScanDto, UpdateDataQualityFindingDto } from './dto/data
 import { PlatformRoleGuard } from './guards/platform-role.guard';
 import { PlatformRole } from './guards/platform-role.decorator';
 import { getActorId } from '../../common/auth/actor';
+import { QueryValue, queryText } from '../../common/query-value';
 
 @ApiTags('super-admin')
 @ApiBearerAuth()
@@ -37,9 +38,9 @@ export class AIDataQualityController {
   @Get('findings')
   @ApiOperation({ summary: 'List super-admin data quality findings' })
   listFindings(
-    @Query('status') status?: string,
-    @Query('type') type?: string,
-    @Query('severity') severity?: string,
+    @Query('status', QueryValue(queryText(200))) status?: string,
+    @Query('type', QueryValue(queryText(200))) type?: string,
+    @Query('severity', QueryValue(queryText(200))) severity?: string,
   ) {
     return this.service.listFindings({ status: status as never, type, severity });
   }

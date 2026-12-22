@@ -39,7 +39,8 @@ export interface ListUsersQuery {
   scope?: UserListScope;
 }
 
-export type DeletePlatformUserMode = 'safe' | 'cleanup';
+export const DELETE_PLATFORM_USER_MODES = ['safe', 'cleanup'] as const;
+export type DeletePlatformUserMode = (typeof DELETE_PLATFORM_USER_MODES)[number];
 
 const TEMP_PASSWORD_WRITE = 'the write of admin_user_temp_passwords';
 

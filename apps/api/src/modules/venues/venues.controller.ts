@@ -1,6 +1,7 @@
 import { Public } from '../../common/auth/public.decorator';
 import { publicReader } from '../../common/auth/competition-visibility';
 import { requireRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryText } from '../../common/query-value';
 import {
   BadRequestException,
   Body,
@@ -252,7 +253,7 @@ export class VenuesController {
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
     @Param('kind') kind: string,
     @Req() req: FastifyRequest,
-    @Query('round') roundRaw?: string,
+    @Query('round', QueryValue(queryText(200))) roundRaw?: string,
   ) {
     const userId = await getUserId(req, this.supabase);
     if (!isPhaseVenueKind(kind)) {

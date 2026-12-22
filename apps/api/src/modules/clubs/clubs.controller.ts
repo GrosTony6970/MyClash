@@ -25,11 +25,18 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { QueryValue } from '../../common/query-value';
 import { CATALOG_READ_THROTTLE } from '../../common/throttling/throttle-profiles';
 import { PlatformRoleGuard } from '../admin/guards/platform-role.guard';
 import { PlatformRole } from '../admin/guards/platform-role.decorator';
 import { NO_UPLOAD, readUpload } from '../../common/read-upload';
-import { CLUB_LOGO_UPLOAD, ClubsService, type DeleteClubMode } from './clubs.service';
+import {
+  CLUB_LOGO_UPLOAD,
+  ClubsService,
+  DELETE_CLUB_MODES,
+  type DeleteClubMode,
+} from './clubs.service';
 import {
   BulkClubIdsDto,
   BulkClubUpdateDto,
@@ -288,7 +295,8 @@ export class ClubsController {
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   async delete(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('mode', new DefaultValuePipe('safe')) mode: DeleteClubMode,
+    @Query('mode', new DefaultValuePipe('safe'), QueryValue(z.enum(DELETE_CLUB_MODES)))
+    mode: DeleteClubMode,
   ) {
     return this.clubs.deleteClub(id, mode);
   }

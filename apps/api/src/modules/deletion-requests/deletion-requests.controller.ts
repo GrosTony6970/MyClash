@@ -27,6 +27,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import type { FastifyRequest } from 'fastify';
 import { AllowOnArchivedEvent } from '../../common/event-readonly/allow-on-archived.decorator';
+import { QueryValue, queryText, queryUuid } from '../../common/query-value';
 import { SupabaseService } from '../supabase/supabase.service';
 import { DeletionRequestsService } from './deletion-requests.service';
 
@@ -91,7 +92,7 @@ export class DeletionRequestsController {
   @ApiQuery({ name: 'status', required: false, type: 'string' })
   async listForOrganization(
     @Param('orgId', ParseUUIDPipe) orgId: string,
-    @Query('status') status: string | undefined,
+    @Query('status', QueryValue(queryText(200))) status: string | undefined,
     @Req() req: FastifyRequest,
   ) {
     const userId = await getUserId(req, this.supabase);
@@ -103,8 +104,9 @@ export class DeletionRequestsController {
   @ApiQuery({ name: 'targetType', required: true, enum: ['event', 'tournament'] })
   @ApiQuery({ name: 'targetId', required: true, type: 'string', format: 'uuid' })
   async getActive(
-    @Query('targetType') targetType: 'event' | 'tournament',
-    @Query('targetId') targetId: string,
+    @Query('targetType', QueryValue(z.enum(['event', 'tournament'])))
+    targetType: 'event' | 'tournament',
+    @Query('targetId', QueryValue(queryUuid)) targetId: string,
     @Req() req: FastifyRequest,
   ) {
     const userId = await getUserId(req, this.supabase);

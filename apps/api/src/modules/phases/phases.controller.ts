@@ -23,6 +23,7 @@ import {
 import { PhasesService } from './phases.service';
 import { poolRoundOfQuery } from './pool-phases';
 import { resolveRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryFlag, queryText, queryWholeNumber } from '../../common/query-value';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
   GenerateBracketDto,
@@ -136,7 +137,7 @@ export class PhasesController {
   @ApiQuery({ name: 'round', enum: ['1', '2', '3'], required: false })
   async deleteAllPools(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
-    @Query('round') roundRaw: string | undefined,
+    @Query('round', QueryValue(queryText(200))) roundRaw: string | undefined,
     @Req() req: FastifyRequest,
   ) {
     const userId = await resolveRequestUserId(req, this.supabase);
@@ -151,7 +152,7 @@ export class PhasesController {
   @ApiQuery({ name: 'round', enum: ['1', '2', '3'], required: false })
   async addEmptyPool(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
-    @Query('round') roundRaw: string | undefined,
+    @Query('round', QueryValue(queryText(200))) roundRaw: string | undefined,
     @Req() req: FastifyRequest,
   ) {
     const round = poolRoundOfQuery(roundRaw);
@@ -184,7 +185,7 @@ export class PhasesController {
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
     @Body() dto: GenerateBracketDto,
     @Req() req: FastifyRequest,
-    @Query('force') force?: string,
+    @Query('force', QueryValue(queryFlag)) force?: string,
   ) {
     // The actor was never resolved here at all, so `?force=true` — which deletes
     // the phase and everything cascading from it — ran for anyone the global
@@ -279,7 +280,7 @@ export class PhasesController {
   async deleteBracket(
     @Param('phaseId', ParseUUIDPipe) phaseId: string,
     @Req() req: FastifyRequest,
-    @Query('discardScoredResults') discard?: string,
+    @Query('discardScoredResults', QueryValue(queryWholeNumber)) discard?: string,
   ) {
     const userId = await resolveRequestUserId(req, this.supabase);
     // Digits only: `Number()` also reads '1e3', '0x2' and ' 3 '.

@@ -27,6 +27,7 @@ import { mayReadContactFields } from '../../common/auth/contact-fields';
 import { assertCanManageEvent, assertEventMember } from '../../common/auth/event-authz';
 import { assertCanManagePerson, assertPersonEventMember } from '../../common/auth/person-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryFlag, queryText } from '../../common/query-value';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { AllowOnArchivedEvent } from '../../common/event-readonly/allow-on-archived.decorator';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -236,8 +237,8 @@ export class PersonsController {
   async delete(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: FastifyRequest,
-    @Query('force') force?: string,
-    @Query('eventId') eventId?: string,
+    @Query('force', QueryValue(queryFlag)) force?: string,
+    @Query('eventId', QueryValue(queryText(200))) eventId?: string,
   ) {
     const personEventId = await assertCanManagePerson(
       this.authz,

@@ -18,8 +18,14 @@ import {
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import { QueryValue } from '../../common/query-value';
 import { ADMIN_READ_THROTTLE } from '../../common/throttling/throttle-profiles';
-import { AdminUsersService, type DeletePlatformUserMode } from './admin-users.service';
+import {
+  AdminUsersService,
+  DELETE_PLATFORM_USER_MODES,
+  type DeletePlatformUserMode,
+} from './admin-users.service';
 import {
   AddOrgMembershipDto,
   CreatePlatformUserDto,
@@ -150,7 +156,8 @@ export class UsersAdminController {
   @ApiOperation({ summary: 'Delete user (super admin)' })
   async deletePlatformUser(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('mode', new DefaultValuePipe('safe')) mode: DeletePlatformUserMode,
+    @Query('mode', new DefaultValuePipe('safe'), QueryValue(z.enum(DELETE_PLATFORM_USER_MODES)))
+    mode: DeletePlatformUserMode,
     @Req() req: FastifyRequest,
   ) {
     return this.service.deletePlatformUser(

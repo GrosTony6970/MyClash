@@ -47,6 +47,7 @@ import { publicReader } from '../../common/auth/competition-visibility';
 import { Public } from '../../common/auth/public.decorator';
 import { AllowOnArchivedEvent } from '../../common/event-readonly/allow-on-archived.decorator';
 import { requireRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryFlag, queryText } from '../../common/query-value';
 import { NO_UPLOAD, readUpload } from '../../common/read-upload';
 import { WORKSHOP_LOGO_UPLOAD } from './workshop-assets';
 import { PREREQUISITES_MAX, SHORT_DESCRIPTION_MAX } from './workshop-text';
@@ -268,7 +269,7 @@ export class WorkshopsController {
   @ApiParam({ name: 'slug', type: 'string' })
   async getPublicBySlug(
     @Param('slug') slug: string,
-    @Query('eventSlug') eventSlug: string,
+    @Query('eventSlug', QueryValue(queryText(200))) eventSlug: string,
     @Req() req: FastifyRequest,
   ) {
     // Stays @Public() — anonymous browsing is the norm here. The guard's reader
@@ -568,7 +569,7 @@ export class WorkshopsController {
   async enroll(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: FastifyRequest,
-    @Query('again') again?: string,
+    @Query('again', QueryValue(queryFlag)) again?: string,
   ) {
     const personId = await this.resolvePersonId(req, id);
     return this.enrollment.enrollOwn(id, personId, again === 'true');

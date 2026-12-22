@@ -17,6 +17,7 @@ import type { FastifyRequest } from 'fastify';
 import { AIProvidersService } from '../ai-providers/ai-providers.service';
 import { CreateAiKeyDto, UpdateAiKeyDto } from '../ai-providers/dto/ai-key.dto';
 import { requireRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryText } from '../../common/query-value';
 import { SupabaseService } from '../supabase/supabase.service';
 import { GeneratedContentService } from './generated-content.service';
 
@@ -87,7 +88,10 @@ export class MeAIController {
 
   @Get('insight')
   @ApiOperation({ summary: "Get the caller's cached performance insight" })
-  async getInsight(@Req() req: FastifyRequest, @Query('locale') locale?: string) {
+  async getInsight(
+    @Req() req: FastifyRequest,
+    @Query('locale', QueryValue(queryText(20))) locale?: string,
+  ) {
     const userId = await requireRequestUserId(req, this.supabase);
     const gpid = await this.gpidForUser(userId);
     if (!gpid) return null;
@@ -96,7 +100,10 @@ export class MeAIController {
 
   @Post('insight/generate')
   @ApiOperation({ summary: 'Generate/regenerate the caller performance insight (own key)' })
-  async generateInsight(@Req() req: FastifyRequest, @Query('locale') locale?: string) {
+  async generateInsight(
+    @Req() req: FastifyRequest,
+    @Query('locale', QueryValue(queryText(20))) locale?: string,
+  ) {
     const userId = await requireRequestUserId(req, this.supabase);
     const gpid = await this.requireGpidForUser(userId);
     return this.content.generate(INSIGHT, gpid, normLocale(locale), userId);
@@ -104,7 +111,10 @@ export class MeAIController {
 
   @Post('insight/publish')
   @ApiOperation({ summary: 'Show the insight on the public profile' })
-  async publishInsight(@Req() req: FastifyRequest, @Query('locale') locale?: string) {
+  async publishInsight(
+    @Req() req: FastifyRequest,
+    @Query('locale', QueryValue(queryText(20))) locale?: string,
+  ) {
     const userId = await requireRequestUserId(req, this.supabase);
     const gpid = await this.requireGpidForUser(userId);
     return this.content.setPublished(INSIGHT, gpid, normLocale(locale), userId, true);
@@ -112,7 +122,10 @@ export class MeAIController {
 
   @Post('insight/unpublish')
   @ApiOperation({ summary: 'Hide the insight from the public profile' })
-  async unpublishInsight(@Req() req: FastifyRequest, @Query('locale') locale?: string) {
+  async unpublishInsight(
+    @Req() req: FastifyRequest,
+    @Query('locale', QueryValue(queryText(20))) locale?: string,
+  ) {
     const userId = await requireRequestUserId(req, this.supabase);
     const gpid = await this.requireGpidForUser(userId);
     return this.content.setPublished(INSIGHT, gpid, normLocale(locale), userId, false);

@@ -41,6 +41,7 @@ import {
   publicReader,
 } from '../../common/auth/competition-visibility';
 import { resolveRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryText, queryWholeNumber } from '../../common/query-value';
 import { AllowOnArchivedEvent } from '../../common/event-readonly/allow-on-archived.decorator';
 import { lateRoundPressOf } from './round-advance';
 import { matchNotFound } from './pad-refusals';
@@ -179,7 +180,7 @@ export class MatchesController {
   @ApiParam({ name: 'poolId', type: 'string', format: 'uuid' })
   async clearPoolScheduleForDay(
     @Param('poolId', ParseUUIDPipe) poolId: string,
-    @Query('day') day: string,
+    @Query('day', QueryValue(queryText(40))) day: string,
     @Req() req: FastifyRequest,
   ) {
     if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) {
@@ -318,7 +319,7 @@ export class MatchesController {
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   async listMatchAuditLog(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('limit') limit: string | undefined,
+    @Query('limit', QueryValue(queryWholeNumber)) limit: string | undefined,
     @Req() req: FastifyRequest,
   ) {
     await this.staff.authorizeMatchRecordRead(req, id);

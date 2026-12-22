@@ -42,6 +42,7 @@ import { FighterMergeService } from './merge.service';
 import {
   CreateFighterDto,
   CreateGlobalPersonDto,
+  FighterCareerQueryDto,
   FighterQueryDto,
   GlobalPersonQueryDto,
   ImportCommitDto,
@@ -54,6 +55,7 @@ import {
   UpdateGlobalPersonDto,
 } from './dto/fighters.dto';
 import { getActorId } from '../../common/auth/actor';
+import { QueryValue, queryFlag, queryText, queryWholeNumber } from '../../common/query-value';
 import { requireRequestUserId } from '../../common/auth/request-user';
 import { assertCanManageWorkshopEnrollment } from '../../common/auth/workshop-authz';
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -199,10 +201,10 @@ export class FightersController {
   @ApiOperation({ summary: 'Get paginated match history for a fighter (public)' })
   async listMatches(
     @Param('slug') slug: string,
-    @Query('limit') limit?: string,
-    @Query('offset') offset?: string,
-    @Query('eventId') eventId?: string,
-    @Query('year') year?: string,
+    @Query('limit', QueryValue(queryWholeNumber)) limit?: string,
+    @Query('offset', QueryValue(queryWholeNumber)) offset?: string,
+    @Query('eventId', QueryValue(queryText(200))) eventId?: string,
+    @Query('year', QueryValue(queryWholeNumber)) year?: string,
   ) {
     const parsedLimit = Math.min(Math.max(1, Number(limit) || 20), 100);
     const parsedOffset = Math.max(0, Number(offset) || 0);
@@ -218,7 +220,7 @@ export class FightersController {
   @Public()
   @Get(':slug/career')
   @ApiOperation({ summary: 'Get public Fighter career history and statistics' })
-  async career(@Param('slug') slug: string, @Query() query: { year?: string; weapon?: string }) {
+  async career(@Param('slug') slug: string, @Query() query: FighterCareerQueryDto) {
     return this.fighters.getCareerBySlug(slug, query);
   }
 
@@ -337,7 +339,7 @@ export class WeaponsController {
     required: false,
     description: 'When "true", only return active catalog entries (for pickers).',
   })
-  async list(@Query('active') active?: string) {
+  async list(@Query('active', QueryValue(queryFlag)) active?: string) {
     return this.fighters.listWeapons(active === 'true');
   }
 }

@@ -14,6 +14,7 @@ import { RuntimeHealthAlertSettingsService } from './runtime-health-alert-settin
 import { RuntimeHealthSamplesService } from './runtime-health-samples.service';
 import { OpsAgentTraceReader } from './runtime-health/agent-trace-reader';
 import { getActorId } from '../../common/auth/actor';
+import { QueryValue, queryText } from '../../common/query-value';
 
 const DEFAULT_SERIES_HOURS = 24;
 
@@ -46,7 +47,9 @@ export class RuntimeHealthAdminController {
   @Get('series')
   @ApiOperation({ summary: 'Retained runtime-health samples for the trend view' })
   @ApiQuery({ name: 'hours', required: false, description: 'Window size; clamped to retention.' })
-  getSeries(@Query('hours') hours?: string): Promise<RuntimeHealthSeriesResponseDto> {
+  getSeries(
+    @Query('hours', QueryValue(queryText(200))) hours?: string,
+  ): Promise<RuntimeHealthSeriesResponseDto> {
     // Parsed permissively and clamped in the service rather than validated into
     // a 400: this backs a chart's range selector, and a nonsense value should
     // draw the default window, not break the card.

@@ -2,7 +2,8 @@ import type { ArchiveImages } from './archive-images';
 import type { ArchiveRow } from './archive.table-spec';
 import type { ArchiveKey } from './archive.tables';
 
-export type ArchiveInclude = 'structure' | 'scoring';
+export const ARCHIVE_INCLUDES = ['structure', 'scoring'] as const;
+export type ArchiveInclude = (typeof ARCHIVE_INCLUDES)[number];
 export type ArchiveScope = 'event' | 'tournament';
 
 export interface ArchiveOptions {

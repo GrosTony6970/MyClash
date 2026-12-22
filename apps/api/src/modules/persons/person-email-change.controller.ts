@@ -13,6 +13,7 @@ import {
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../../common/auth/public.decorator';
+import { QueryValue, queryText } from '../../common/query-value';
 import { RequestPersonEmailChangeDto } from './dto/person-email-change.dto';
 import { PersonEmailChangeService } from './person-email-change.service';
 
@@ -56,7 +57,10 @@ export class PersonEmailChangeController {
     summary: 'Confirm an email-change token sent to the new email address (public; token)',
   })
   @ApiResponse({ status: 302, description: 'Redirect to the sign-in page with the outcome' })
-  async confirm(@Query('token') token: string, @Res() reply: FastifyReply): Promise<void> {
+  async confirm(
+    @Query('token', QueryValue(queryText(512))) token: string,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
     void reply.redirect(await this.emailChange.pageAfterConfirm(token));
   }
 }

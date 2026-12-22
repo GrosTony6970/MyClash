@@ -16,6 +16,7 @@ import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import { PlatformRoleGuard } from './guards/platform-role.guard';
 import { PlatformRole } from './guards/platform-role.decorator';
 import { getActorId } from '../../common/auth/actor';
+import { QueryValue, queryWholeNumber } from '../../common/query-value';
 
 /**
  * Super-admin surface for the HEMA Ratings sync system.
@@ -46,7 +47,7 @@ export class HemaRatingsAdminController {
 
   @Get('sync-history')
   @ApiOperation({ summary: 'Recent HEMA Ratings sync runs (newest first)' })
-  getSyncHistory(@Query('limit') limit?: string) {
+  getSyncHistory(@Query('limit', QueryValue(queryWholeNumber)) limit?: string) {
     const parsed = limit ? parseInt(limit, 10) : 10;
     return this.hemaRatings.getSyncHistory(Number.isFinite(parsed) ? parsed : 10);
   }

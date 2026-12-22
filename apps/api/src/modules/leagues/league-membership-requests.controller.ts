@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
+import { QueryValue, queryText } from '../../common/query-value';
 import { SupabaseService } from '../supabase/supabase.service';
 import {
   CreateLeagueMembershipRequestBodyDto,
@@ -86,7 +87,7 @@ export class LeagueMembershipRequestsController {
   @ApiOperation({ summary: 'List org-join requests for a league (league admin)' })
   async listByLeague(
     @Param('leagueId', ParseUUIDPipe) leagueId: string,
-    @Query('status') status: string | undefined,
+    @Query('status', QueryValue(queryText(200))) status: string | undefined,
     @Req() req: FastifyRequest,
   ) {
     const userId = await getUserId(req, this.supabase);

@@ -19,6 +19,7 @@ import { PlatformRoleGuard } from './guards/platform-role.guard';
 import { PlatformRole } from './guards/platform-role.decorator';
 import { ReviewQueueService } from './review-queue.service';
 import { getActorId } from '../../common/auth/actor';
+import { QueryValue, queryText } from '../../common/query-value';
 
 // ── DTOs ─────────────────────────────────────────────────────────────────────
 
@@ -55,7 +56,10 @@ export class ReviewQueueController {
     required: false,
     description: 'pending (default) | all | approved | rejected | ...',
   })
-  async list(@Query('type') type?: string, @Query('status') status?: string) {
+  async list(
+    @Query('type', QueryValue(queryText(200))) type?: string,
+    @Query('status', QueryValue(queryText(200))) status?: string,
+  ) {
     return this.service.listAll(type ?? null, status ?? null);
   }
 

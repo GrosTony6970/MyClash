@@ -13,6 +13,7 @@ import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Public } from '../../common/auth/public.decorator';
+import { QueryValue, queryText } from '../../common/query-value';
 import { SupabaseService } from '../supabase/supabase.service';
 import { FollowsService } from '../follows/follows.service';
 import { PeopleContextService } from './people-context.service';
@@ -35,7 +36,10 @@ export class MePeopleController {
   @Get('me/people/context')
   @ApiOperation({ summary: 'Live tournament context for a set of global persons' })
   @ApiQuery({ name: 'globalPersonIds', required: true, description: 'Comma-separated UUIDs' })
-  async context(@Query('globalPersonIds') raw: string | undefined, @Req() req: FastifyRequest) {
+  async context(
+    @Query('globalPersonIds', QueryValue(queryText(10000))) raw: string | undefined,
+    @Req() req: FastifyRequest,
+  ) {
     const ids = (raw ?? '')
       .split(',')
       .map((s) => s.trim())

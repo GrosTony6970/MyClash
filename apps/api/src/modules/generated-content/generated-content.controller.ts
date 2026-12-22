@@ -2,6 +2,7 @@ import { Controller, Get, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import type { FastifyRequest } from 'fastify';
 import { requireRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryText } from '../../common/query-value';
 import { SupabaseService } from '../supabase/supabase.service';
 import { Public } from '../../common/auth/public.decorator';
 import { publicReader } from '../../common/auth/competition-visibility';
@@ -28,7 +29,7 @@ export class GeneratedContentController {
     @Param('type') type: string,
     @Param('entityId', ParseUUIDPipe) entityId: string,
     @Req() req: FastifyRequest,
-    @Query('locale') locale?: string,
+    @Query('locale', QueryValue(queryText(20))) locale?: string,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
     return this.service.generate(type, entityId, normLocale(locale), userId);
@@ -40,7 +41,7 @@ export class GeneratedContentController {
     @Param('type') type: string,
     @Param('entityId', ParseUUIDPipe) entityId: string,
     @Req() req: FastifyRequest,
-    @Query('locale') locale?: string,
+    @Query('locale', QueryValue(queryText(20))) locale?: string,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
     return this.service.get(type, entityId, normLocale(locale), userId);
@@ -52,7 +53,7 @@ export class GeneratedContentController {
     @Param('type') type: string,
     @Param('entityId', ParseUUIDPipe) entityId: string,
     @Req() req: FastifyRequest,
-    @Query('locale') locale?: string,
+    @Query('locale', QueryValue(queryText(20))) locale?: string,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
     return this.service.setPublished(type, entityId, normLocale(locale), userId, true);
@@ -64,7 +65,7 @@ export class GeneratedContentController {
     @Param('type') type: string,
     @Param('entityId', ParseUUIDPipe) entityId: string,
     @Req() req: FastifyRequest,
-    @Query('locale') locale?: string,
+    @Query('locale', QueryValue(queryText(20))) locale?: string,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
     return this.service.setPublished(type, entityId, normLocale(locale), userId, false);
@@ -85,7 +86,7 @@ export class PublicGeneratedContentController {
     @Param('type') type: string,
     @Param('entityId', ParseUUIDPipe) entityId: string,
     @Req() req: FastifyRequest,
-    @Query('locale') locale?: string,
+    @Query('locale', QueryValue(queryText(20))) locale?: string,
   ) {
     return this.service.getPublished(type, entityId, normLocale(locale), publicReader(req));
   }

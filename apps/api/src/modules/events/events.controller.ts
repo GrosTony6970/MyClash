@@ -41,6 +41,7 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { RulesetResolver } from '../matches/ruleset-resolver.service';
 import { requireRequestUserId } from '../../common/auth/request-user';
 import { NO_UPLOAD, readUpload } from '../../common/read-upload';
+import { QueryValue, queryFlag, queryText } from '../../common/query-value';
 import { EVENT_HERO_UPLOAD, EVENT_LOGO_UPLOAD } from './event-assets';
 import { EventsService } from './events.service';
 import { ClockReconciliationService } from './clock-reconciliation.service';
@@ -269,7 +270,7 @@ export class EventsController {
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   async deleteEvent(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('mode') mode: string | undefined,
+    @Query('mode', QueryValue(queryText(200))) mode: string | undefined,
     @Req() req: FastifyRequest,
   ) {
     const userId = await getUserId(req, this.supabase);
@@ -364,7 +365,7 @@ export class EventsController {
   async listParticipants(
     @Param('eventSlug') eventSlug: string,
     @Req() req: FastifyRequest,
-    @Query('includeStaff') includeStaff?: string,
+    @Query('includeStaff', QueryValue(queryFlag)) includeStaff?: string,
   ) {
     return this.events.listPublicParticipants(eventSlug, publicReader(req), {
       includeStaff: includeStaff === 'true',
@@ -492,8 +493,8 @@ export class EventsController {
   @ApiParam({ name: 'id', type: 'string', format: 'uuid' })
   async previewRepinRuleset(
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('rulesetCode') rulesetCode: string,
-    @Query('rulesetVersion') rulesetVersion: string | undefined,
+    @Query('rulesetCode', QueryValue(queryText(200))) rulesetCode: string,
+    @Query('rulesetVersion', QueryValue(queryText(200))) rulesetVersion: string | undefined,
     @Req() req: FastifyRequest,
   ) {
     const userId = await getUserId(req, this.supabase);

@@ -23,6 +23,7 @@ import type { FastifyRequest } from 'fastify';
 import { assertCanManagePhase, assertCanManagePool } from '../../common/auth/event-authz';
 import { assertCanManageTournament } from '../../common/auth/registration-authz';
 import { resolveRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryFlag } from '../../common/query-value';
 import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-completed.decorator';
 import { CreateMatchDto } from '../matches/dto/matches.dto';
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -84,7 +85,7 @@ export class BoutWritesController {
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
     @Body() dto: GeneratePoolsDto,
     @Req() req: FastifyRequest,
-    @Query('force') force?: string,
+    @Query('force', QueryValue(queryFlag)) force?: string,
   ) {
     const userId = await resolveRequestUserId(req, this.supabase);
     await assertCanManageTournament(

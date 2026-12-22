@@ -13,7 +13,8 @@ export const UPLOAD_SESSION_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type BackupArtifactKind = 'db' | 'storage';
-export type BackupLocation = 'local' | 's3' | 'upload';
+export const BACKUP_LOCATIONS = ['local', 's3', 'upload'] as const;
+export type BackupLocation = (typeof BACKUP_LOCATIONS)[number];
 export type BackupOperationKind = 'backup' | 'restore';
 export type BackupOperationStatus = 'queued' | 'running' | 'success' | 'failed';
 
@@ -179,7 +180,7 @@ export interface BackupDeleteResponseDto {
 
 const restoreBackupSchema = z
   .object({
-    location: z.enum(['local', 's3', 'upload']),
+    location: z.enum(BACKUP_LOCATIONS),
     backupId: z
       .string()
       .regex(new RegExp(`${BACKUP_TIMESTAMP_PATTERN.source}|${UPLOAD_ID_PATTERN.source}`)),

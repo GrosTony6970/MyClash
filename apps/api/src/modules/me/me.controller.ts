@@ -16,6 +16,7 @@ import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swa
 import type { FastifyRequest } from 'fastify';
 import type { PublicReader } from '../../common/auth/competition-visibility';
 import { getStaffSession } from '../../common/auth/identity';
+import { QueryValue, queryWholeNumber } from '../../common/query-value';
 import { SupabaseService } from '../supabase/supabase.service';
 import { UpcomingResponseDto } from './dto/upcoming-response.dto';
 import { withOwnPhotos } from './me-event-photos';
@@ -73,7 +74,7 @@ export class MeController {
   @ApiOkResponse({ type: UpcomingResponseDto })
   async upcoming(
     @Req() req: FastifyRequest,
-    @Query('limit') limit?: string,
+    @Query('limit', QueryValue(queryWholeNumber)) limit?: string,
   ): Promise<UpcomingAnswer> {
     const reader = await resolveReader(req, this.supabase);
     const parsed = Number.parseInt(limit ?? '5', 10);

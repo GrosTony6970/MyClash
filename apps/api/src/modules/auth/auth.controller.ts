@@ -22,6 +22,7 @@ import {
   PublicSignupDto,
 } from './dto/public-auth.dto';
 import { Public } from '../../common/auth/public.decorator';
+import { QueryValue, queryText, queryUuid } from '../../common/query-value';
 import { RequestMagicLinkDto } from './dto/request-magic-link.dto';
 
 // Every route here is part of the pre-session bootstrap — magic link, OAuth
@@ -240,10 +241,10 @@ export class AuthController {
   @ApiQuery({ name: 'personId', required: false })
   @ApiQuery({ name: 'next', required: false })
   async callback(
-    @Query('token_hash') tokenHash: string,
-    @Query('type') type: string = 'login',
-    @Query('personId') personId: string | undefined,
-    @Query('next') next: string | undefined,
+    @Query('token_hash', QueryValue(queryText(512))) tokenHash: string,
+    @Query('type', QueryValue(queryText(200))) type: string = 'login',
+    @Query('personId', QueryValue(queryUuid)) personId: string | undefined,
+    @Query('next', QueryValue(queryText(2048))) next: string | undefined,
     @Res() reply: FastifyReply,
   ): Promise<void> {
     await this.authService.handleCallback(tokenHash, type, personId, next, reply);

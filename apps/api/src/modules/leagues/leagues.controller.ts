@@ -34,6 +34,7 @@ import { Public } from '../../common/auth/public.decorator';
 import { CsvDownloadQueryDto, csvDownload } from '../../common/csv-download';
 import { AllowOnArchivedEvent } from '../../common/event-readonly/allow-on-archived.decorator';
 import { NO_UPLOAD, readUpload } from '../../common/read-upload';
+import { QueryValue, queryText, queryUuid, queryWholeNumber } from '../../common/query-value';
 import { LEAGUE_LOGO_UPLOAD, LeaguesService } from './leagues.service';
 
 async function getUserId(req: FastifyRequest, supabase: SupabaseService): Promise<string> {
@@ -59,7 +60,7 @@ export class LeaguesController {
   @Public()
   @Get('leagues')
   @ApiOperation({ summary: 'List public leagues' })
-  async listPublic(@Query('seasonYear') seasonYear?: string) {
+  async listPublic(@Query('seasonYear', QueryValue(queryWholeNumber)) seasonYear?: string) {
     return this.leagues.listPublic(seasonYear ? Number(seasonYear) : undefined);
   }
 
@@ -185,7 +186,7 @@ export class LeaguesController {
   async listOrganizationLeagueAttachments(
     @Param('orgId', ParseUUIDPipe) orgId: string,
     @Req() req: FastifyRequest,
-    @Query('leagueId') leagueId?: string,
+    @Query('leagueId', QueryValue(queryUuid)) leagueId?: string,
   ) {
     const userId = await getUserId(req, this.supabase);
     return this.leagues.listOrganizationLeagueAttachments(orgId, userId, leagueId);
@@ -483,7 +484,7 @@ export class LeaguesController {
   })
   async listLeagueRequests(
     @Param('leagueId', ParseUUIDPipe) leagueId: string,
-    @Query('status') status: string | undefined,
+    @Query('status', QueryValue(queryText(200))) status: string | undefined,
     @Req() req: FastifyRequest,
   ) {
     const userId = await getUserId(req, this.supabase);

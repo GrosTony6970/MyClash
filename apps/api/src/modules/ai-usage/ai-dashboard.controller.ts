@@ -6,6 +6,7 @@ import { UpdateBudgetDto } from '../ai-providers/dto/update-budget.dto';
 import { UpdateAIFlagsDto } from '../ai-providers/dto/update-ai-flags.dto';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { resolveRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryText } from '../../common/query-value';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AIUsageService } from './ai-usage.service';
 
@@ -28,8 +29,8 @@ export class AIDashboardController {
   async orgUsage(
     @Param('orgId', ParseUUIDPipe) orgId: string,
     @Req() req: FastifyRequest,
-    @Query('from') from?: string,
-    @Query('to') to?: string,
+    @Query('from', QueryValue(queryText(40))) from?: string,
+    @Query('to', QueryValue(queryText(40))) to?: string,
   ) {
     const userId = await resolveRequestUserId(req, this.supabase);
     await this.orgs.assertOrgRole(orgId, userId, 'admin');

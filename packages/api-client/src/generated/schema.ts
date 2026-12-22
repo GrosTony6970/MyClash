@@ -24154,7 +24154,10 @@ export interface operations {
   };
   FightersController_career: {
     parameters: {
-      query?: never;
+      query?: {
+        year?: string;
+        weapon?: string;
+      };
       header?: never;
       path: {
         slug: string;

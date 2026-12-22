@@ -28,15 +28,17 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import { isPlatformStaff } from '../../common/auth/platform-role';
 import { ANONYMOUS_USER_ID, resolveRequestUserId } from '../../common/auth/request-user';
 import { CsvDownloadQueryDto, csvDownload } from '../../common/csv-download';
+import { QueryValue, queryText, queryUuid } from '../../common/query-value';
 import { readUpload } from '../../common/read-upload';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { ARCHIVE_UPLOAD } from './archive-file';
 import { ArchiveService } from './archive.service';
-import type { ArchiveInclude } from './archive.types';
+import { ARCHIVE_INCLUDES, type ArchiveInclude } from './archive.types';
 import { ExportsService } from './exports.service';
 
 @ApiTags('exports')
@@ -127,8 +129,9 @@ export class ExportsController {
   @ApiQuery({ name: 'include', enum: ['structure', 'scoring'], required: false })
   async eventArchive(
     @Param('eventId', ParseUUIDPipe) eventId: string,
-    @Query('format') format: 'zip' | 'json' = 'zip',
-    @Query('include') include: ArchiveInclude = 'scoring',
+    @Query('format', QueryValue(z.enum(['zip', 'json']))) format: 'zip' | 'json' = 'zip',
+    @Query('include', QueryValue(z.enum(ARCHIVE_INCLUDES)))
+    include: ArchiveInclude = 'scoring',
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
   ) {
@@ -147,8 +150,9 @@ export class ExportsController {
   @ApiQuery({ name: 'include', enum: ['structure', 'scoring'], required: false })
   async tournamentArchive(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
-    @Query('format') format: 'zip' | 'json' = 'zip',
-    @Query('include') include: ArchiveInclude = 'scoring',
+    @Query('format', QueryValue(z.enum(['zip', 'json']))) format: 'zip' | 'json' = 'zip',
+    @Query('include', QueryValue(z.enum(ARCHIVE_INCLUDES)))
+    include: ArchiveInclude = 'scoring',
     @Req() req: FastifyRequest,
     @Res() reply: FastifyReply,
   ) {
@@ -227,9 +231,9 @@ export class ExportsController {
     @Req() req: FastifyRequest,
     // The upload is multipart and its fields are not attached to the body, so the options travel
     // in the query string (use-archive-restore.ts). A body here was always empty.
-    @Query('targetOrganizationId') targetOrganizationId?: string,
-    @Query('targetEventId') targetEventId?: string,
-    @Query('confirmation') confirmation?: string,
+    @Query('targetOrganizationId', QueryValue(queryUuid)) targetOrganizationId?: string,
+    @Query('targetEventId', QueryValue(queryUuid)) targetEventId?: string,
+    @Query('confirmation', QueryValue(queryText(200))) confirmation?: string,
   ) {
     const userId = await this.mayRestore(req);
     const buffer = await readUploadedArchive(req);

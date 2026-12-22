@@ -12,6 +12,7 @@ import type { FastifyRequest } from 'fastify';
 import { poolRoundOfQuery } from '../phases/pool-phases';
 import { canReadTournament, publicReader } from '../../common/auth/competition-visibility';
 import { Public } from '../../common/auth/public.decorator';
+import { QueryValue, queryText } from '../../common/query-value';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { PoolRoundsService } from './pool-rounds.service';
@@ -49,8 +50,8 @@ export class PoolStandingsController {
   @ApiQuery({ name: 'round', enum: ['1', '2', '3'], required: false })
   async get(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
-    @Query('mode') modeRaw: string | undefined,
-    @Query('round') roundRaw: string | undefined,
+    @Query('mode', QueryValue(queryText(200))) modeRaw: string | undefined,
+    @Query('round', QueryValue(queryText(200))) roundRaw: string | undefined,
     @Req() req: FastifyRequest,
   ) {
     const round = poolRoundOfQuery(roundRaw);

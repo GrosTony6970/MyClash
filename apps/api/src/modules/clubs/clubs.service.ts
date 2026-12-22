@@ -28,7 +28,8 @@ export interface BulkClubActionResult {
   errors: { id: string; message: string }[];
 }
 
-export type DeleteClubMode = 'safe' | 'archive' | 'cleanup';
+export const DELETE_CLUB_MODES = ['safe', 'archive', 'cleanup'] as const;
+export type DeleteClubMode = (typeof DELETE_CLUB_MODES)[number];
 
 const CLUB_LOGO_BUCKET = 'event-assets';
 const CLUB_LOGO_MAX_BYTES = 10 * 1024 * 1024;

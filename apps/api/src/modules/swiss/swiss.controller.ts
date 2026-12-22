@@ -21,6 +21,7 @@ import {
 } from '../../common/auth/event-authz';
 import { assertCanManageTournament } from '../../common/auth/registration-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryFlag } from '../../common/query-value';
 import { assertCanSetSwissSides, SWISS_WRITE_ROLE } from '../../common/auth/swiss-authz';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -102,7 +103,7 @@ export class SwissController {
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
     @Body() dto: GenerateSwissDto,
     @Req() req: FastifyRequest,
-    @Query('force') force?: string,
+    @Query('force', QueryValue(queryFlag)) force?: string,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
     await assertCanManageTournament(this.authz, tournamentId, userId, SWISS_WRITE_ROLE);

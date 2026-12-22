@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { GENDER_CATEGORIES } from '@myclash/types/gender';
 import { MAX_FIGHTER_WEAPONS } from '../fighter-weapon-names';
 import { countryCodeSchema } from '../../../common/country-code';
+import { queryText, queryWholeNumber } from '../../../common/query-value';
 
 const createFighterSchema = z
   .object({
@@ -187,6 +188,12 @@ const publicFighterQuerySchema = z
   })
   .strict();
 export class PublicFighterQueryDto extends createZodDto(publicFighterQuerySchema) {}
+
+/** Query for GET /fighters/:slug/career: a year and a weapon narrow the career, as text. */
+const fighterCareerQuerySchema = z
+  .object({ year: queryWholeNumber.optional(), weapon: queryText(200).optional() })
+  .strict();
+export class FighterCareerQueryDto extends createZodDto(fighterCareerQuerySchema) {}
 
 const promoteFighterSchema = z.object({ personId: z.uuid() }).strict();
 export class PromoteFighterDto extends createZodDto(promoteFighterSchema) {}

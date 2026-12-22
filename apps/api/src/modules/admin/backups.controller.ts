@@ -25,7 +25,9 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import { getActorId } from '../../common/auth/actor';
+import { QueryValue } from '../../common/query-value';
 import { NO_UPLOAD, readUpload } from '../../common/read-upload';
 import { BackupUploadsService } from './backup-uploads.service';
 import { AdminBackupsService } from './backups.service';
@@ -42,6 +44,7 @@ import type {
   DeleteAllBackupsResponseDto,
 } from './dto/admin-backups.dto';
 import {
+  BACKUP_LOCATIONS,
   BackupChunkQueryDto,
   DeleteAllBackupsDto,
   RestoreBackupDto,
@@ -115,7 +118,8 @@ export class BackupsAdminController {
   @ApiQuery({ name: 'location', enum: ['local', 's3', 'upload'] })
   deleteBackup(
     @Param('backupId') backupId: string,
-    @Query('location') location: BackupLocation = 'local',
+    @Query('location', QueryValue(z.enum(BACKUP_LOCATIONS)))
+    location: BackupLocation = 'local',
   ): Promise<BackupDeleteResponseDto> {
     return this.backups.deleteBackup(backupId, location);
   }
@@ -181,8 +185,10 @@ export class BackupsAdminController {
   @ApiQuery({ name: 'artifact', enum: ['db', 'storage', 'bundle'] })
   async downloadBackup(
     @Param('backupId') backupId: string,
-    @Query('location') location: BackupLocation = 'local',
-    @Query('artifact') artifact: 'db' | 'storage' | 'bundle' = 'bundle',
+    @Query('location', QueryValue(z.enum(BACKUP_LOCATIONS)))
+    location: BackupLocation = 'local',
+    @Query('artifact', QueryValue(z.enum(['db', 'storage', 'bundle'])))
+    artifact: 'db' | 'storage' | 'bundle' = 'bundle',
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<StreamableFile> {
     const download = await this.backups.downloadBackup(backupId, location, artifact);

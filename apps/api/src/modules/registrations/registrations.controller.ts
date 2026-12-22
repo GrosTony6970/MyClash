@@ -23,6 +23,7 @@ import {
   assertCanManageTournament,
 } from '../../common/auth/registration-authz';
 import { requireRequestUserId } from '../../common/auth/request-user';
+import { QueryValue, queryFlag, queryText } from '../../common/query-value';
 import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-completed.decorator';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
@@ -76,7 +77,7 @@ export class RegistrationsController {
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Param('personId', ParseUUIDPipe) personId: string,
     @Req() req: FastifyRequest,
-    @Query('tournamentId') tournamentId?: string,
+    @Query('tournamentId', QueryValue(queryText(200))) tournamentId?: string,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
     if ((await assertCanManagePerson(this.authz, personId, userId, 'read_only')) !== eventId) {
@@ -185,7 +186,7 @@ export class RegistrationsController {
   async promote(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: FastifyRequest,
-    @Query('force') forceParam?: string,
+    @Query('force', QueryValue(queryFlag)) forceParam?: string,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);
     await assertCanManageRegistration(this.authz, id, userId);

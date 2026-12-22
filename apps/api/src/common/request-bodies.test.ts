@@ -19,6 +19,7 @@ import { GenerateProgrammeDto } from '../modules/programme/dto/programme.dto';
 import { ApplyRefereePlanDto } from '../modules/referees/assignment-board.controller';
 import { LockRefereeAssignmentsDto } from '../modules/referees/auto-assign.controller';
 import { ReorderWaitlistDto } from '../modules/registrations/dto/registrations.dto';
+import { QueryValue, queryFlag, queryWholeNumber } from './query-value';
 import { ZodOrClassValidationPipe } from './zod-or-class-validation.pipe';
 
 const SRC = join(__dirname, '..');
@@ -80,41 +81,67 @@ function notAZodDto(file: string, source: ts.SourceFile, name: string): string |
   return 'not a Zod DTO class';
 }
 
-/** Every `@Body(...)` parameter of a controller: where it is, and the type it is written with. */
-const bodies = parsed
-  .filter(({ file }) => file.endsWith('.controller.ts'))
-  .flatMap(({ file, source }) => {
-    const found: Array<{ where: string; type: string; fault: string | null }> = [];
-    eachNode(source, (node) => {
-      if (!ts.isParameter(node)) return;
-      const isBody = (ts.getDecorators(node) ?? []).some(
-        (d) =>
-          ts.isCallExpression(d.expression) && d.expression.expression.getText(source) === 'Body',
-      );
-      if (!isBody) return;
-      const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-      const type = node.type;
-      found.push({
-        where: `${relative(SRC, file).replace(/\\/g, '/')}:${line}`,
-        type: type?.getText(source) ?? '(none)',
-        fault:
+/** A pipe that validates one query key: `QueryValue(...)`, or one of Nest's own Parse pipes. */
+const VALIDATING_PIPE = /^(QueryValue\(|new Parse(UUID|Int|Bool|Enum|Float)Pipe\()/;
+
+type Read = { where: string; type: string; fault: string | null };
+
+/**
+ * Every `@Body(...)` or `@Query(...)` parameter of a controller, with why it is not validated, or
+ * null. A whole body or a whole query must be a Zod DTO; one query key must carry a validating pipe.
+ */
+function readsOf(decorator: 'Body' | 'Query'): Read[] {
+  return parsed
+    .filter(({ file }) => file.endsWith('.controller.ts'))
+    .flatMap(({ file, source }) => {
+      const found: Read[] = [];
+      eachNode(source, (node) => {
+        if (!ts.isParameter(node)) return;
+        const call = (ts.getDecorators(node) ?? [])
+          .map((d) => d.expression)
+          .find(
+            (e): e is ts.CallExpression =>
+              ts.isCallExpression(e) && e.expression.getText(source) === decorator,
+          );
+        if (!call) return;
+        const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+        const type = node.type;
+        const [key, ...pipes] = call.arguments;
+        const wholeFault =
           type && ts.isTypeReferenceNode(type)
             ? notAZodDto(file, source, type.typeName.getText(source))
-            : 'not a class',
+            : 'not a class';
+        const keyFault = pipes.some((pipe) => VALIDATING_PIPE.test(pipe.getText(source)))
+          ? null
+          : 'one key with no validating pipe';
+        found.push({
+          where: `${relative(SRC, file).replace(/\\/g, '/')}:${line}`,
+          type: `${decorator}(${key?.getText(source) ?? ''}) ${type?.getText(source) ?? '(none)'}`,
+          fault: key && decorator === 'Query' ? keyFault : wholeFault,
+        });
       });
+      return found;
     });
-    return found;
-  });
+}
 
-describe('every request body is a Zod DTO', () => {
-  it('finds the bodies and the DTO classes, so an empty sweep cannot pass', () => {
+const bodies = readsOf('Body');
+const queries = readsOf('Query');
+
+describe('every request body and query is validated', () => {
+  it('finds the bodies, the queries and the DTO classes, so an empty sweep cannot pass', () => {
     expect(zodDtoCount).toBeGreaterThan(250);
     expect(bodies.length).toBeGreaterThan(250);
+    expect(queries.length).toBeGreaterThan(100);
   });
 
   it('types every @Body() parameter with a createZodDto class, imported as a value', () => {
     const faults = bodies.filter((body) => body.fault !== null);
     expect(faults.map((b) => `${b.where} ${b.type}: ${b.fault}`)).toEqual([]);
+  });
+
+  it('validates every @Query(): a whole query is a Zod DTO, one key carries a Zod pipe', () => {
+    const faults = queries.filter((query) => query.fault !== null);
+    expect(faults.map((q) => `${q.where} ${q.type}: ${q.fault}`)).toEqual([]);
   });
 });
 
@@ -175,5 +202,30 @@ describe('the ten bodies of B2, through the real global pipe', () => {
 
   it('stores a Pool name trimmed', async () => {
     await expect(through(RenamePoolDto, { name: ' Pool A ' })).resolves.toEqual({ name: 'Pool A' });
+  });
+});
+
+describe('one query key, through QueryValue', () => {
+  const key = { type: 'query' as const, data: 'force' };
+  const flag = QueryValue(queryFlag);
+
+  it('passes one value as it came, and an absent key as absent', async () => {
+    expect(await flag.transform('true', key)).toBe('true');
+    expect(await flag.transform(undefined, key)).toBeUndefined();
+  });
+
+  it('refuses a repeated key, which arrives as a list, and an overlong value, 400', async () => {
+    await expect(async () => flag.transform(['true', 'false'], key)).rejects.toMatchObject({
+      status: 400,
+    });
+    await expect(async () => flag.transform('t'.repeat(11), key)).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it('a whole number is digits only, and stays text for the handler', async () => {
+    const number = QueryValue(queryWholeNumber);
+    expect(await number.transform('50', key)).toBe('50');
+    await expect(async () => number.transform('-1', key)).rejects.toMatchObject({ status: 400 });
   });
 });
