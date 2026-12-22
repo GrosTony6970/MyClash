@@ -86,6 +86,21 @@ describe.each(DOORS)('%s', (_, erase) => {
     expect(nameWrites(w.db.writes)).toHaveLength(2);
   });
 
+  // The entry at the address goes with the close, the one skipped with the names: two writes, one draft.
+  it('counts a draft that is written twice once', async () => {
+    const actions = (person: unknown, name: string) => [
+      { kind: 'add_people', people: [person], skipped: [{ name, reason: 'repeated_in_list' }] },
+    ];
+    const waiting = { ...OPEN, people_emails: ['paul@example.test'] };
+    const list = actions({ givenName: 'Pol', familyName: 'M.' }, 'Paul Martin');
+    const w = world([draft('twice', 'e-1', list, waiting)], undefined, {
+      row: { email: 'paul@example.test' },
+    });
+    expect(await erase(w)).toMatchObject({ [DRAFTS]: 1, [`${DRAFTS}.names`]: 1 });
+    expect(nameWrites(w.db.writes)).toHaveLength(2);
+    expect(w.actionsOf('twice')).toEqual(actions({ givenName: MARKER, familyName: '' }, MARKER));
+  });
+
   // The profile is written after the first time the drafts are asked: only the second time meets it.
   it('finds a draft saved while it ran', async () => {
     const w: World = world([], ({ table, op, nth }) => {

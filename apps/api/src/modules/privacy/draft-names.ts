@@ -24,7 +24,7 @@ import { storedHemaRatingsId } from '../identity/hema-ratings-number';
 import { sameNameKey } from '../identity/same-name';
 import { OPEN_STATUSES, type DraftStatus } from '../organizer-ai-assistant/draft-closed';
 import type { SupabaseService } from '../supabase/supabase.service';
-import { closedDraft, writeDraftAsRead } from './draft-addresses';
+import { closedDraft, writeDraftAsRead, type DraftErasure } from './draft-addresses';
 import {
   idsBesideTheirName,
   namesBesideTheirIds,
@@ -40,7 +40,7 @@ const DRAFTS = 'organizer_ai_assistant_drafts';
 const COLUMNS = 'id, status, applied_at, updated_at, proposed_actions_json';
 
 /** Who is erased, and the Events whose drafts may name them. It grows with what the erasure reaches. */
-export interface NamedInDrafts extends ErasedPerson {
+export interface NamedInDrafts extends ErasedPerson, DraftErasure {
   ids: Set<string>;
   names: Set<string>;
   hemaRatingsIds: Set<unknown>;
@@ -51,6 +51,7 @@ export interface NamedInDrafts extends ErasedPerson {
 /** Nothing known yet but what replaces the name: made from the profile, or the account that has none. */
 export const namedInDrafts = (ownId: string): NamedInDrafts => ({
   marker: pseudonymFor(ownId),
+  renamed: new Set(),
   ids: new Set(),
   names: new Set(),
   hemaRatingsIds: new Set(),
@@ -174,7 +175,8 @@ function changeOf(draft: DraftRow, who: NamedInDrafts) {
 /**
  * Takes the erased person out of the drafts of their Events, and closes the open ones that are about
  * them. `reach`: rows not known yet, added to `who` first; none for a deletion's second time. The
- * receipt counts the drafts closed beside those closed for an address, and the drafts that lost a name.
+ * receipt counts the drafts closed beside those closed for an address, and the drafts that lost a name, each
+ * once in an erasure.
  *
  * Every draft is read before the first write, not page by page: a name learned from the last page can stand
  * with no id on the first.
@@ -195,13 +197,14 @@ export async function eraseFromDrafts(
   );
   const drafts = learnNamesOf(who, read);
   await learnGoneIds(db, who, drafts);
-  const counts = { [DRAFTS]: 0, [`${DRAFTS}.names`]: 0 };
+  const before = who.renamed.size;
+  let closed = 0;
   for (const draft of drafts) {
     const change = await writeDraftAsRead(db, draft, COLUMNS, (now) => changeOf(now, who));
-    if (change?.isOpen) counts[DRAFTS]! += 1;
-    if (change?.isRenamed) counts[`${DRAFTS}.names`]! += 1;
+    if (change?.isOpen) closed += 1;
+    if (change?.isRenamed) who.renamed.add(draft.id);
   }
-  return counts;
+  return { [DRAFTS]: closed, [`${DRAFTS}.names`]: who.renamed.size - before };
 }
 
 /** The same for the profiles of one person and every roster row linked to them: what an anonymisation renames. */

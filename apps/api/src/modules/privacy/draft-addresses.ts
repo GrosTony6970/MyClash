@@ -38,6 +38,14 @@ type Action = Record<string, unknown>;
 
 const DRAFTS = 'organizer_ai_assistant_drafts';
 
+/** What the erasures of a draft share: the addresses' here, the names' in `draft-names.ts`. */
+export interface DraftErasure {
+  /** What stands in place of the name (`pseudonymFor`). */
+  marker: string;
+  /** The drafts that lost the name: one that is written twice is one draft in the receipt. */
+  renamed: Set<string>;
+}
+
 /** Drafts whose addresses hold this one: jsonb, so the value is JSON text, not a Postgres array. */
 const holding = (address: string) => ['people_emails', JSON.stringify([address])] as const;
 
@@ -112,15 +120,16 @@ function closedWithout(draft: AddressedDraft, held: ReadonlySet<unknown>, marker
 }
 
 /**
- * Closes every open draft that holds one of the addresses, and puts `marker` in place of the person's name
+ * Closes every open draft that holds one of the addresses, and puts the marker in place of the person's name
  * there. The receipt's counts. A draft that holds an address is open: the database refuses any other
  * (0334). An organiser has one at an Event, so an address is in a few.
  */
 export async function closeDraftsHolding(
   db: Db,
   addresses: Iterable<string>,
-  marker: string,
+  who: DraftErasure,
 ): Promise<RedactionCounts> {
+  const before = who.renamed.size;
   const held = new Set([...addresses].map(storedAddress));
   held.delete('');
   let closed = 0;
@@ -131,11 +140,13 @@ export async function closeDraftsHolding(
       .contains(...holding(address));
     if (error) throw databaseFailed(`the read of ${DRAFTS}`, error);
     for (const draft of (data ?? []) as unknown as AddressedDraft[]) {
-      const closing = (read: AddressedDraft) => closedWithout(read, held, marker);
-      if (await writeDraftAsRead(db, draft, ADDRESSED, closing)) closed += 1;
+      const closing = (read: AddressedDraft) => closedWithout(read, held, who.marker);
+      if (!(await writeDraftAsRead(db, draft, ADDRESSED, closing))) continue;
+      closed += 1;
+      who.renamed.add(draft.id);
     }
   }
-  return { [DRAFTS]: closed, [`${DRAFTS}.names`]: closed };
+  return { [DRAFTS]: closed, [`${DRAFTS}.names`]: who.renamed.size - before };
 }
 
 /** The addresses on the rows of `table` whose `column` is one of `ids`: a person's, so a few. */
@@ -161,14 +172,14 @@ export async function closeDraftsOfAccount(
   uid: string,
   globalPersonIds: readonly string[],
   held: Set<string>,
-  marker: string,
+  who: DraftErasure,
 ): Promise<RedactionCounts> {
   const own = [
     ...(await addressesOn(db, 'persons', 'claimed_by_user_id', [uid])),
     ...(await addressesOn(db, 'global_persons', 'id', globalPersonIds)),
   ];
   for (const address of own) held.add(address);
-  return closeDraftsHolding(db, held, marker);
+  return closeDraftsHolding(db, held, who);
 }
 
 /**
@@ -180,14 +191,14 @@ export async function closeDraftsOfProfiles(
   db: Db,
   globalPersonIds: readonly string[],
   held: Set<string>,
-  marker: string,
+  who: DraftErasure,
 ): Promise<RedactionCounts> {
   const own = [
     ...(await addressesOn(db, 'global_persons', 'id', globalPersonIds)),
     ...(await addressesOn(db, 'persons', 'global_person_id', globalPersonIds)),
   ];
   for (const address of own) held.add(address);
-  return closeDraftsHolding(db, held, marker);
+  return closeDraftsHolding(db, held, who);
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

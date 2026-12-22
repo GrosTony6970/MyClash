@@ -43,6 +43,7 @@ const OPEN = [
   { method: 'is', args: ['applied_at', null] },
 ];
 const MARKER = 'Removed profile 1a2b3c4d';
+const erased = () => ({ marker: MARKER, renamed: new Set<string>() });
 const THEN = '2026-12-20T09:00:00.5+00:00';
 const COLUMNS = 'id, updated_at, people_emails, proposed_actions_json';
 
@@ -78,7 +79,7 @@ describe('the drafts an erasure closes', () => {
     const drafts = [list('d-1', 'lea@example.com', LEA), list('d-2', 'tom@example.com', LEA)];
     const { db, writes, from } = world({ rows: drafts });
 
-    const counts = await closeDraftsHolding(db, [' Lea@Example.com '], MARKER);
+    const counts = await closeDraftsHolding(db, [' Lea@Example.com '], erased());
     expect(counts).toEqual({ [DRAFTS]: 1, [`${DRAFTS}.names`]: 1 });
 
     const now = expect.stringMatching(/^\d{4}-\d\d-\d\dT/);
@@ -112,11 +113,11 @@ describe('the drafts an erasure closes', () => {
     const { db, from } = world({ rows: [] });
 
     const none = { [DRAFTS]: 0, [`${DRAFTS}.names`]: 0 };
-    expect(await closeDraftsHolding(db, ['', '  '], MARKER)).toEqual(none);
+    expect(await closeDraftsHolding(db, ['', '  '], erased())).toEqual(none);
     expect(from).not.toHaveBeenCalled();
 
     const addresses = ['lea@example.com', 'LEA@example.com', 'l.roux@example.org'];
-    expect(await closeDraftsHolding(db, addresses, MARKER)).toEqual(none);
+    expect(await closeDraftsHolding(db, addresses, erased())).toEqual(none);
     expect(asked(from)).toEqual(['["lea@example.com"]', '["l.roux@example.org"]']);
   });
 
@@ -127,7 +128,7 @@ describe('the drafts an erasure closes', () => {
     quietFailedCalls();
     const { db, from } = world({ rows: [list('d-1', 'lea@example.com', LEA)] });
     failCall(from, { table: DRAFTS, verb });
-    await expect(closeDraftsHolding(db, ['lea@example.com'], MARKER)).rejects.toThrow(
+    await expect(closeDraftsHolding(db, ['lea@example.com'], erased())).rejects.toThrow(
       lostOf(`the ${what} of ${DRAFTS}`),
     );
   });
@@ -151,7 +152,7 @@ describe('the drafts an erasure closes', () => {
 
     const held = new Set(['first@example.com']);
     const ids = ['gp-lea', 'gp-duplicate'];
-    await closeDraftsOfProfiles(db, ids, held, MARKER);
+    await closeDraftsOfProfiles(db, ids, held, erased());
     // Kept for the erasure's second time, beside those of the pass before.
     const hers = ['lea@example.com', 'lea.old@example.com', 'l.roux@example.org'];
     expect([...held]).toEqual(['first@example.com', ...hers]);
@@ -181,7 +182,7 @@ describe('the drafts an erasure closes', () => {
     );
     const held = new Set(['lea@example.com']);
 
-    await closeDraftsOfAccount(db, 'u-lea', ['gp-lea', 'gp-duplicate'], held, MARKER);
+    await closeDraftsOfAccount(db, 'u-lea', ['gp-lea', 'gp-duplicate'], held, erased());
 
     const all = ['lea@example.com', 'l.roux@example.org', 'lea.roux@example.com'];
     expect([...held]).toEqual([...all, 'lea.old@example.com']);
@@ -197,8 +198,8 @@ describe('the drafts an erasure closes', () => {
     quietFailedCalls();
     const held = () => new Set(['lea@example.com']);
     for (const close of [
-      (db: never) => closeDraftsOfProfiles(db, ['gp-lea'], held(), MARKER),
-      (db: never) => closeDraftsOfAccount(db, 'u-lea', ['gp-lea'], held(), MARKER),
+      (db: never) => closeDraftsOfProfiles(db, ['gp-lea'], held(), erased()),
+      (db: never) => closeDraftsOfAccount(db, 'u-lea', ['gp-lea'], held(), erased()),
     ]) {
       const { db, from, writes } = world();
       failCall(from, { table, verb: 'select' });

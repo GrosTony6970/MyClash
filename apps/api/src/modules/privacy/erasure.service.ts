@@ -107,7 +107,7 @@ export class ErasureService {
       fresh = await findReach(db, account, read);
     }
     // For a draft saved meanwhile. Before the claims go: a retry finds the confirmed address only.
-    counts = addCounts(counts, await closeDraftsHolding(db, held, named.marker));
+    counts = addCounts(counts, await closeDraftsHolding(db, held, named));
     counts = addCounts(counts, await eraseFromDrafts(db, named));
     counts = addCounts(counts, await this.deleteOwnedRows(uid));
     // Governance trail: keep the row, scrub the personal values. The Event rows' went with their pass.
@@ -151,7 +151,7 @@ export class ErasureService {
   ) {
     const db = this.supabase.service;
     const { globalPersonIds, personIds, addresses } = reach;
-    const closed = await closeDraftsOfAccount(db, uid, globalPersonIds, held, named.marker);
+    const closed = await closeDraftsOfAccount(db, uid, globalPersonIds, held, named);
     const aimed = await deleteRowsAimedAt(db, globalPersonIds);
     const workshopLines = await redactWorkshopLines(db, globalPersonIds);
     // Not in deleteRowsAimedAt: the anonymisation runs that list, and keeps these.
@@ -303,7 +303,7 @@ export class ErasureService {
     let fresh = await withMergedAway(db, [globalPersonId]);
     for (let pass = 1; fresh.length > 0; pass += 1) {
       assertPassLeft(pass);
-      counts = addCounts(counts, await closeDraftsOfProfiles(db, fresh, held, named.marker));
+      counts = addCounts(counts, await closeDraftsOfProfiles(db, fresh, held, named));
       counts = addCounts(counts, await eraseProfilesFromDrafts(db, fresh, named));
       for (const id of fresh) {
         const written = await this.anonymiseProfile(id, pseudonym);
@@ -315,7 +315,7 @@ export class ErasureService {
       fresh = reached.filter((id) => !globalPersonIds.includes(id));
     }
     const reach = { globalPersonIds, personIds };
-    counts = addCounts(counts, await closeDraftsHolding(db, held, named.marker));
+    counts = addCounts(counts, await closeDraftsHolding(db, held, named));
     counts = addCounts(counts, await eraseFromDrafts(db, named, reach));
     return { counts, ...reach };
   }
