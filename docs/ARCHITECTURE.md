@@ -1095,7 +1095,7 @@ What is **not** derivable from the DDL, and so belongs here:
   - **One function**, `draw_teams(p_tournament_id, p_teams)` (SECURITY INVOKER, search_path pinned,
     service role only): the Tournament FOR UPDATE (two draws count the cap one after the other);
     refused `team_draw_not_team`, `team_draw_drawn` (a Pool or a bracket slot of it holds a team,
-    `assertNotDrawn`'s test) and `team_draw_full` (the teams still in plus the drawn ones over
+    `isDrawn`'s test; the API asks it, the cap and the seats first, `dealt`) and `team_draw_full` (the teams still in plus the drawn ones over
     `max_participants`); then per team its `teams` row and `replace_team_members`, the roster write
     every save uses, so a drawn team holds the Slot rows and frozen ratings a hand-made team saved
     that day holds. Any refusal rolls every team back.
