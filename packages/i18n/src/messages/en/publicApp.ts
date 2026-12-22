@@ -685,6 +685,10 @@ export const publicApp = {
     practicingSince: 'Practicing since (year)',
     practicingSincePlaceholder: 'e.g. 2015',
     practicingSinceLabel: 'Practicing since {year}',
+    hemaNumber: 'HEMA Ratings number',
+    hemaNumberHelp:
+      'Open your page on {site}. Your number is in its address: hemaratings.com/fighters/details/{number}/.',
+    hemaNumberHelpYours: 'your-number',
     weaponStyle: 'Style',
     weaponStylePlaceholder: 'e.g. KDF, Italian longsword…',
     shareProfile: 'Share profile',
@@ -829,6 +833,11 @@ export const publicApp = {
       dobFormat: 'Date of birth must match the placeholder format.',
       fixBeforeSaving: 'Nothing was saved. Fix the fields marked in red.',
       yearRange: 'Enter a year from {min} to {max}.',
+      hemaNumberDigits: 'Enter the number in digits only, 10 at most.',
+      hemaNumberTaken:
+        'This HEMA Ratings number is already on another profile. Write to a super admin.',
+      hemaNumberTakenNamed:
+        'HEMA Ratings number {number} is already on another profile. Write to a super admin.',
       medalCompetitionMissing: 'Name the competition.',
       medalYearMissing: 'Enter the year.',
       medalWeaponMissing: 'Choose the weapon of this medal.',

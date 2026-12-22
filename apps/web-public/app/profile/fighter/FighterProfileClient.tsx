@@ -18,6 +18,8 @@ import { useI18n } from '@myclash/next-i18n/client';
 import { AvatarCropper } from './AvatarCropper';
 import { CountryField } from './CountryField';
 import { GenderField } from './GenderField';
+import { HemaRatingsNumberField } from './HemaRatingsNumberField';
+import { changedHemaNumber, hemaNumberProblem, refusedForTakenNumber } from './hema-ratings-number';
 import { InsightCard } from './InsightCard';
 import { NoLinkedProfile } from './NoLinkedProfile';
 import { answersNoProfile, ProfileLoadFailed } from './ProfileLoadFailed';
@@ -218,6 +220,7 @@ const emptyForm: FormState = {
   instagramUrl: '',
   youtubeUrl: '',
   practicingSince: '',
+  hemaRatingsId: '',
   visibility: {},
   // Mirrors the column defaults (0187): listed unless you say otherwise,
   // never indexed until you ask.
@@ -274,6 +277,18 @@ export function FighterProfileClient({
   // read live from the form (a removed medal row cannot leave its message on the next row).
   const [checkedYear, setCheckedYear] = useState<number | null>(null);
   const problems = checkedYear === null ? null : profileFormProblems(form, checkedYear);
+  const changedNumber = changedHemaNumber(form.hemaRatingsId, savedForm?.hemaRatingsId ?? '');
+  // The number the last save was refused for: another profile holds it.
+  const [takenNumber, setTakenNumber] = useState<string | null>(null);
+  const numberProblem = hemaNumberProblem(changedNumber, takenNumber);
+  // Beside Save: the reason itself, unless the box still holds that number and says it in red. The
+  // Fighter may have typed another one, even while the save was out: the reason names the refused one.
+  const takenWords = (number = '') =>
+    t('publicApp.fighterProfile.errors.hemaNumberTakenNamed', { number });
+  const saveError =
+    numberProblem === 'taken' && error === takenWords(changedNumber)
+      ? t('publicApp.fighterProfile.errors.fixBeforeSaving')
+      : error;
   const yearRange =
     checkedYear === null
       ? ''
@@ -338,9 +353,9 @@ export function FighterProfileClient({
   }, [apiUrl]);
 
   // No synchronous setLoading(true) here: the initial mount relies on the
-  // `loading` state's initial `true`, and the claim re-load sets it from its
-  // async callback below. Keeping it out of `load` lets the mount effect call
-  // load() without tripping set-state-in-effect.
+  // `loading` state's initial `true`, and `loadAgain` below (a claim, "Try again")
+  // sets it. Keeping it out of `load` lets the mount effect call load() without
+  // tripping set-state-in-effect.
   const load = useCallback(() => {
     Promise.all([
       fetchRenewingLogin(apiUrl, '/api/v1/fighters/me/dashboard', { credentials: 'include' }),
@@ -569,7 +584,7 @@ export function FighterProfileClient({
     // (quick-win M1): sending it would clear the year or delete the medal on the server.
     const thisYear = new Date().getFullYear();
     setCheckedYear(thisYear);
-    if (hasProblems(profileFormProblems(form, thisYear))) {
+    if (hasProblems(profileFormProblems(form, thisYear)) || numberProblem === 'notDigits') {
       setMessage(null);
       setError(t('publicApp.fighterProfile.errors.fixBeforeSaving'));
       return;
@@ -580,6 +595,7 @@ export function FighterProfileClient({
     setSaving(true);
     setMessage(null);
     setError(null);
+    setTakenNumber(null);
     fetchRenewingLogin(apiUrl, '/api/v1/fighters/me/profile', {
       method: 'PATCH',
       credentials: 'include',
@@ -599,6 +615,8 @@ export function FighterProfileClient({
         instagramUrl: form.instagramUrl.trim() || null,
         youtubeUrl: form.youtubeUrl.trim() || null,
         practicingSinceYear: practicingSince ? Number(practicingSince) : null,
+        // Undefined, so left out of the body, when it was not touched.
+        hemaRatingsId: changedNumber,
         publicVisibility: form.visibility,
         listedInDirectory: form.listedInDirectory,
         // Never send an indexed-but-unlisted pair: the DTO rejects it and
@@ -621,7 +639,12 @@ export function FighterProfileClient({
       }),
     })
       .then(async (response) => {
-        if (!response.ok) throw new Error('save');
+        if (!response.ok) {
+          if (!(await refusedForTakenNumber(response))) throw new Error('save');
+          setTakenNumber(changedNumber ?? null);
+          setError(takenWords(changedNumber));
+          return;
+        }
         const profile = (await response.json()) as FighterProfile;
         setDashboard((current) => (current ? { ...current, profile } : current));
         const saved = formFromProfile(profile, dateFormat.format);
@@ -782,6 +805,11 @@ export function FighterProfileClient({
             }
             placeholder={t('publicApp.fighterProfile.practicingSincePlaceholder')}
             error={problems?.practicingSince ? yearRange : undefined}
+          />
+          <HemaRatingsNumberField
+            value={form.hemaRatingsId}
+            onChange={(value) => updateField('hemaRatingsId', value)}
+            problem={checkedYear === null ? null : numberProblem}
           />
         </div>
 
@@ -1126,9 +1154,9 @@ export function FighterProfileClient({
             {t('actions.save')}
           </Button>
           {message && <p className="text-sm text-success">{message}</p>}
-          {error && (
+          {saveError && (
             <p role="alert" className="text-sm text-danger">
-              {error}
+              {saveError}
             </p>
           )}
         </div>

@@ -37,6 +37,7 @@ export interface FighterProfile {
   instagram_url?: string | null;
   youtube_url?: string | null;
   practicing_since_year?: number | null;
+  hema_ratings_id?: string | null;
   public_visibility?: Record<string, boolean> | null;
   listed_in_directory?: boolean | null;
   search_indexable?: boolean | null;
@@ -68,6 +69,7 @@ export interface FormState {
   instagramUrl: string;
   youtubeUrl: string;
   practicingSince: string;
+  hemaRatingsId: string;
   visibility: Record<string, boolean>;
   listedInDirectory: boolean;
   searchIndexable: boolean;
@@ -123,6 +125,7 @@ export function formFromProfile(
     instagramUrl: profile.instagram_url ?? '',
     youtubeUrl: profile.youtube_url ?? '',
     practicingSince: profile.practicing_since_year ? String(profile.practicing_since_year) : '',
+    hemaRatingsId: profile.hema_ratings_id ?? '',
     visibility: profile.public_visibility ?? {},
     listedInDirectory: profile.listed_in_directory ?? true,
     searchIndexable: profile.search_indexable ?? false,

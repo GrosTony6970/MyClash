@@ -103,6 +103,21 @@ describe('the number links only a profile of the same name (ruling 1270)', () =>
     expect(log).not.toHaveBeenCalled();
   });
 
+  it('finds the profile of a number typed with a zero in front', async () => {
+    const own = profile('gp-lea', { hema_ratings_id: NUMBER });
+    const { answer } = resolve([BYSTANDER, own], [], { hemaRatingsId: `0${NUMBER}` });
+    await expect(answer).resolves.toMatchObject({ id: 'gp-lea', created: false });
+  });
+
+  // A roster row keeps the number as it was typed, and a second Event is often the same file.
+  it('finds her through a roster row typed with the same zero in front', async () => {
+    logged();
+    const typed = `0${NUMBER}`;
+    const row = { ...rowOn('gp-lea'), hema_ratings_id: typed };
+    const { answer } = resolve([BYSTANDER, profile('gp-lea')], [row], { hemaRatingsId: typed });
+    await expect(answer).resolves.toMatchObject({ id: 'gp-lea', created: false });
+  });
+
   it("gives Léa her own profile, without the number that is on Eve's, and says so", async () => {
     const log = logged();
     const { answer, inserted } = resolve([EVE]);

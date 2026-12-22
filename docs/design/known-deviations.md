@@ -200,7 +200,8 @@ field helper local to one feature, written since the entry was opened:
 - **The Fighter's gender select** — `apps/web-public/app/profile/fighter/GenderField.tsx`
   (slice 7b, 2026-12-09), on the tokens of the profile page's own local `Field`
   (`FighterProfileClient.tsx`). Hand-rolled on purpose: `FormField` on the public app is this
-  entry's open decision.
+  entry's open decision. The HEMA Ratings number box beside it, `HemaRatingsNumberField.tsx`
+  (2026-12-22), is the same.
 - **The runtime-health alert settings** —
   `apps/web-admin/app/admin/system-versions/RuntimeHealthCard.tsx:444`, a local `inputClass`.
 

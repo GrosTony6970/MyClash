@@ -3,6 +3,7 @@ import {
   latestProfileYear,
   PublicFighterQueryDto,
   UpdateFighterDto,
+  UpdateGlobalPersonDto,
   UpdateMyFighterProfileDto,
 } from './fighters.dto';
 
@@ -68,8 +69,8 @@ describe('a profile year is from 2000 to this year', () => {
  *
  * The reason this is tested rather than assumed: the rule is declared with
  * `.refine()` on updateFighterSchema, and updateMyFighterProfileSchema is built
- * from it with `.extend()`. `/fighters/me/profile` is the ONLY route the toggles
- * are sent to, so a refinement that does not survive `.extend()` is a refinement
+ * from it with `.safeExtend()`. `/fighters/me/profile` is the ONLY route the toggles
+ * are sent to, so a refinement that does not survive `.safeExtend()` is a refinement
  * that never runs anywhere it matters.
  */
 describe('indexable requires listed, at the DTO boundary', () => {
@@ -141,6 +142,39 @@ describe('PublicFighterQueryDto', () => {
 
   it('rejects an unknown parameter rather than ignoring it', () => {
     expect(parse({ evil: 'x' }).success).toBe(false);
+  });
+});
+
+/**
+ * The number goes into the address of the HEMA Ratings page we read. A Fighter types their own as
+ * digits; the organiser and super admin routes keep taking what they take.
+ */
+describe("a fighter's own HEMA Ratings number", () => {
+  const FIGHTER = '00000000-0000-4000-8000-000000000000';
+  const own = (hemaRatingsId: unknown) =>
+    UpdateMyFighterProfileDto.schema.safeParse({ fighterId: FIGHTER, hemaRatingsId }).success;
+
+  it('takes 1 to 10 digits, "" which clears it, and a save without it', () => {
+    for (const typed of ['7', '990001', '9900010001', '', undefined]) {
+      expect(own(typed), String(typed)).toBe(true);
+    }
+  });
+
+  it('refuses anything else', () => {
+    for (const typed of ['12/../x', '10 458', '99000100011', 'abc', '-1', '990001\n', null]) {
+      expect(own(typed), String(typed)).toBe(false);
+    }
+  });
+
+  it('leaves the other profile routes as they are', () => {
+    for (const typed of ['12/../x', '10 458', '99000100011', 'abc', '']) {
+      expect(UpdateFighterDto.schema.safeParse({ hemaRatingsId: typed }).success, typed).toBe(true);
+      expect(UpdateGlobalPersonDto.schema.safeParse({ hemaRatingsId: typed }).success, typed).toBe(
+        true,
+      );
+    }
+    expect(UpdateFighterDto.schema.safeParse({ hemaRatingsId: null }).success).toBe(false);
+    expect(UpdateGlobalPersonDto.schema.safeParse({ hemaRatingsId: null }).success).toBe(true);
   });
 });
 

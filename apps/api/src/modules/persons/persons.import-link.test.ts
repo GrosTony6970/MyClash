@@ -82,7 +82,8 @@ describe('PersonsService.importCsv — a "link" decision', () => {
 
   // Ruling 1270: the number is public, so Eve may have typed Léa's on her own profile.
   describe('a row with a HEMA Ratings number', () => {
-    const NUMBERED = Buffer.from('given_name,family_name,hema_ratings_id\nLéa,Martin,1234\n');
+    // The file writes the number with zeros in front; a profile holds it without.
+    const NUMBERED = Buffer.from('given_name,family_name,hema_ratings_id\nLéa,Martin,001234\n');
     const eve = { ...profile('gp-eve', 'Eve', 'Blanc'), hema_ratings_id: '1234' };
     const offered = async (globalPersons: TableSeed) => {
       const preview = await service(globalPersons).previewImport('ev-open', NUMBERED);

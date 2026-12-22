@@ -120,9 +120,15 @@ export class FighterMedalInputDto extends createZodDto(fighterMedalInputSchema) 
 // The nested club/weapon arrays were only shape-checked as arrays under
 // class-validator (no @ValidateNested), so the element schemas here stay
 // permissive and merely document the shape the service reads.
+// `safeExtend`: `extend` throws when it overwrites a key of a refined schema.
 const updateMyFighterProfileSchema = updateFighterSchema
-  .extend({
+  .safeExtend({
     fighterId: z.uuid(),
+    // It goes into the address of the HEMA Ratings page we read: digits, or '' to clear it.
+    hemaRatingsId: z
+      .string()
+      .regex(/^\d{0,10}$/, 'hemaRatingsId must be digits, 10 at most')
+      .optional(),
     mainClub: fighterClubInputSchema.optional(),
     secondaryClubs: z.array(fighterClubInputSchema).optional(),
     previousClubs: z.array(fighterClubInputSchema).optional(),

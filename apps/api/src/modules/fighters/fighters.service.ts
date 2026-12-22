@@ -2443,7 +2443,8 @@ export class FightersService {
       const dupByName = nameMatches.get(key);
       // The number's profile under another name is another person's (ruling 1270): overwriting it
       // would give it this row's name. The commit answers for the number.
-      const numbered = row.hema_ratings_id ? hemaMatches.get(row.hema_ratings_id) : undefined;
+      const number = storedHemaRatingsId(row.hema_ratings_id);
+      const numbered = number ? hemaMatches.get(number) : undefined;
       const rowName = { givenName: row.given_name, familyName: row.family_name };
       const dupByHema = numbered && sameName(numbered.name, rowName) ? numbered.profile : undefined;
       const duplicate = dupByName ?? dupByHema ?? null;

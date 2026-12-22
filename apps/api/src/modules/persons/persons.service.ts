@@ -26,6 +26,7 @@ import { freeRowOfAnotherAddress, syncRowsOfClaimedProfile } from '../auth/claim
 import { applyReachable } from '../fighters/directory-predicate';
 import { isLiveProfile, pickedProfileGone } from '../fighters/live-profile';
 import { GlobalPersonResolverService } from '../identity/global-person-resolver.service';
+import { storedHemaRatingsId } from '../identity/hema-ratings-number';
 import { sameName } from '../identity/same-name';
 import { replaceFighterWeaponsFromCell } from '../fighters/weapon-import.util';
 import { personDeleteRefusal, personInTeamRefusal } from '../teams/person-team-seats';
@@ -866,7 +867,7 @@ export class PersonsService {
         this.supabase.service
           .from('global_persons')
           .select(SELECT)
-          .eq('hema_ratings_id', hemaRatingsId),
+          .eq('hema_ratings_id', storedHemaRatingsId(hemaRatingsId)),
       ).limit(1);
       if (error) this.logger.warn(`import: number not looked up: ${databaseReason(error)}`);
       const hit = (data as unknown as GpRow[] | null)?.[0];

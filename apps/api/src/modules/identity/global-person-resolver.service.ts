@@ -203,10 +203,9 @@ export class GlobalPersonResolverService {
     }
     if (holder) this.refusedAddress(holder);
 
-    // The roster rows that carry the HEMA Ratings id, and a profile of this name.
-    const viaRoster = hemaRatingsId
-      ? await profileOfRosterHemaId(this.tiers, hemaRatingsId, name)
-      : null;
+    // The roster rows that carry the HEMA Ratings id, as typed: a row keeps its zeros in front.
+    const typedId = input.hemaRatingsId?.trim();
+    const viaRoster = typedId ? await profileOfRosterHemaId(this.tiers, typedId, name) : null;
     if (viaRoster) return { id: viaRoster, created: false, mintReason: null };
 
     // Before minting — the roster rows that carry this address and this name.
