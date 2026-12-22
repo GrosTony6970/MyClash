@@ -199,24 +199,24 @@ const named = z
   .optional();
 
 const DESCRIPTION =
-  'Draft the draw of pool round 2 or 3 of a Tournament, once each bout of the round before is ' +
-  'finished: the results say who goes on. `event` and `tournament` are web addresses ' +
-  '(event_info). `how`: balanced (ranking spread over the Pools), by-strength (the best together ' +
-  'in the first) or random; `keepMetApart` and `keepClubsApart` (not for teams) hold as far as ' +
-  'they can. Leave out what the person did not say: balanced and both apart, or as the last draw. ' +
-  'Only a round not prepared takes `poolCount` or `targetSize`, and `lower` for the Lower Pools. ' +
-  'A tie for the last places: it refuses and names them; ask the person who goes on, never ' +
-  'choose, then call with `goesOn` or `goesOnLower` (`club` when two share a name). `again`: true ' +
-  'only when the round is drawn and the person asked for it. Refused once a bout of it has started, ended or been ' +
-  'forfeited. Tell who goes on, in order (`goOn`; `goOnLower`: the Lower level, one alone there ' +
-  'has no Pool and no bout), any `club` (a shared name; null: none), the Pools (`size` in seats, ' +
-  '`tier`), `how`, and the `note`. No `name`, or two entries alike: MyClash cannot show or tell ' +
-  'them apart; see the Pools page. When so, say: `prepared` false: no bout has a time or a piste; ' +
-  "`poolsGone`, by today's name and level (a Pool that stays may take that name); " +
-  '`placedBoutsGone`: bouts that go and had a time or a piste; `dutiesGone`: referee duties that ' +
-  "go; `newBoutsWithoutTime`; `renumbers`: the next round's Pools take new numbers; `again`: " +
-  'seats changed by hand are lost. Who sits in which Pool is drawn at the yes: then read ' +
-  'tournament_standings (`round`), and send them to the referees in MyClash.';
+  'Draft the draw of pool round 2 or 3 of a Tournament, once the round before is finished: the ' +
+  'results say who goes on. `event` and `tournament` are web addresses (event_info). `how`: ' +
+  'balanced (ranking spread over the Pools), by-strength (the best together in the first) or ' +
+  'random; `keepMetApart`, `keepClubsApart` (not for teams) hold as far as they can. Leave ' +
+  'out what the person did not say: balanced and both apart, or as the last draw. Only a round ' +
+  'not prepared takes `poolCount` or `targetSize`, and `lower` for the Lower Pools. A tie for ' +
+  'the last places is refused, by name; ask the person who goes on, never choose, then call ' +
+  'with `goesOn` or `goesOnLower` (`club` when two share a name). `again`: true only when the ' +
+  'round is drawn and the person asked for it. Refused once a bout of it started, ended or was ' +
+  'forfeited. Tell who goes on, in order (`goOn`; `goOnLower`: the Lower level, one alone ' +
+  'there has no Pool and no bout), any `club` (a shared name; null: none), the Pools (`size` ' +
+  'in seats, `tier`), `how`, and the `note`. No `name`, or two entries alike: MyClash cannot ' +
+  'show or tell them apart; see the Pools page. When so, say: `prepared` false: no bout has a ' +
+  "time or a piste; `poolsGone`, by today's name and level (a Pool that stays may take that " +
+  'name); `placedBoutsGone`: bouts that go with a time or a piste; `dutiesGone`: referee ' +
+  "duties that go; `newBoutsWithoutTime`; `renumbers`: the next round's Pools take new " +
+  'numbers; `again`: seats changed by hand are lost. Who sits in which Pool is drawn at the ' +
+  'yes: then read tournament_standings (`round`), and send them to the referees in MyClash.';
 
 export function registerPoolRoundDraw(
   server: McpServer,
