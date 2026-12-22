@@ -105,11 +105,11 @@ export function liveErasure(
       answer((result) => {
         if (patch)
           for (const row of (result.data ?? []) as SupabaseRow[]) Object.assign(row, patch);
+        // A read answers a copy: what is written after it does not change what was read.
+        const answered = op === 'read' ? { ...result, data: structuredClone(result.data) } : result;
         const key = `${table}.${op}`;
         calls.set(key, (calls.get(key) ?? 0) + 1);
         after({ table, op, nth: calls.get(key)! });
-        // A read answers a copy: what is written after it does not change what was read.
-        const answered = op === 'read' ? { ...result, data: structuredClone(result.data) } : result;
         return ok(answered as never);
       }, ko)) as typeof chain.then;
     return chain;

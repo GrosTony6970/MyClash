@@ -178,6 +178,20 @@ describe.each(DOORS)('%s', (_, erase) => {
     expect(w.find('other')['proposed_actions_json']).toEqual(list);
   });
 
+  // A parent gave Léa's address for Tim: their profile says who they are, so Tim stays in the other list.
+  it('does not look elsewhere for the name at their address when their profile gives another', async () => {
+    const tim = { givenName: 'Tim', familyName: 'Roux-Test' };
+    const first = answered('first', [{ kind: 'add_people', people: [TOM, tim], skipped: [] }]);
+    const second = {
+      ...waiting('second', 'lea@example.test'),
+      proposed_actions_json: first['proposed_actions_json'],
+    };
+    const w = world([{ ...first }, second]);
+    await erase(w);
+    expect(w.find('second')).toMatchObject(closed());
+    expect(w.find('first')).toEqual(first);
+  });
+
   it('closes a draft saved while it ran', async () => {
     const w = world([], {
       after: ({ table, op, nth }, drafts) => {
@@ -226,39 +240,69 @@ describe.each(DOORS)('%s', (_, erase) => {
   });
 });
 
-describe('an account deletion alone', () => {
-  // Nothing but the address says who they are: the entry at its place gives the name of the one skipped.
-  it('of an account with no profile takes the skipped of the entry’s name out of that one draft', async () => {
-    const list = (person: unknown, ...names: string[]) => [
-      {
-        kind: 'add_people',
-        people: [TOM, person],
-        skipped: names.map((name) => ({ name, reason: 'repeated_in_list' })),
-      },
+/** Ana has an account, and neither a profile nor a roster row: only a list says their name. */
+describe('a deletion of an account that gives no name', () => {
+  const ana = { givenName: 'Ana', familyName: 'Costa-Test', club: 'Porto' };
+  const marker = pseudonymFor('u-ana');
+  const gone = { givenName: marker, familyName: '' };
+  const list = (person: unknown, ...names: string[]) => [
+    {
+      kind: 'add_people',
+      people: [TOM, person],
+      skipped: names.map((name) => ({ name, reason: 'repeated_in_list' })),
+    },
+  ];
+  const second = () => ({
+    ...waiting('second', 'ana@example.test'),
+    proposed_actions_json: list(ana, 'COSTA-TEST Ana', 'Tom Berger'),
+  });
+  const account = { ...VERIFIED, data: { ...VERIFIED.data, email: 'ana@example.test' } };
+
+  // Marie gave the list again: the first draft was superseded, and its addresses wiped.
+  it('looks for the name at their address in every draft of that Event, and of no other', async () => {
+    // Another Event their address leads to, where a list spells the name another way.
+    const elsewhere = atAnother(answered('elsewhere', list(ana, 'Ana Costa-Test')));
+    const typed = { ...second(), id: 'typed', proposed_actions_json: list({ givenName: 'A. C.' }) };
+    // An organiser added them, then deleted their Person: no row has that id.
+    const entered = (person: unknown) => [{ kind: 'register', entrants: [person], skipped: [] }];
+    const personId = '3b1f6c1e-0a55-4c2e-9a10-000000000005';
+    const drafts = [
+      answered('first', list(ana, 'Ana Costa-Test')),
+      answered('entered', entered({ personId, name: 'Ana Costa-Test' })),
+      second(),
+      { ...elsewhere },
+      atAnother(typed),
     ];
-    const ana = { givenName: 'Ana', familyName: 'Costa-Test', club: 'Porto' };
-    const before = answered('first', list(ana, 'Ana Costa-Test'));
-    const w = world(
-      [
-        {
-          ...waiting('d', 'ana@example.test'),
-          proposed_actions_json: list(ana, 'COSTA-TEST Ana', 'Tom Berger'),
-        },
-        { ...before },
-      ],
-      { account: { ...VERIFIED, data: { ...VERIFIED.data, email: 'ana@example.test' } } },
-    );
+    const w = world(drafts, { account });
     expect(await w.service.redactSubject('u-ana')).toMatchObject({
-      [DRAFTS]: 1,
-      [`${DRAFTS}.names`]: 1,
+      [DRAFTS]: 2,
+      [`${DRAFTS}.names`]: 4,
     });
-    const marker = pseudonymFor('u-ana');
-    const gone = { givenName: marker, familyName: '' };
-    expect(w.find('d')['proposed_actions_json']).toEqual(list(gone, marker, 'Tom Berger'));
-    // A parent can give one address for two people: that name is looked for in no other draft.
-    expect(w.find('first')).toEqual(before);
+    expect(w.find('entered')['proposed_actions_json']).toEqual(entered({ personId, name: marker }));
+    expect(w.find('second')['proposed_actions_json']).toEqual(list(gone, marker, 'Tom Berger'));
+    expect(w.find('first')['proposed_actions_json']).toEqual(list(gone, marker));
+    expect(w.find('elsewhere')).toEqual(elsewhere);
   });
 
+  // The Apply's claim wipes the addresses: the name was read before the write was lost.
+  it('takes it out of a draft applied between its read and its write', async () => {
+    const applied = { status: 'applied', people_emails: null, updated_at: '2026-12-01T10:00:09Z' };
+    const w: World = world([second()], {
+      account,
+      after: ({ table, op, nth }) => {
+        if (table === DRAFTS && op === 'read' && nth === 1)
+          Object.assign(w.find('second'), applied);
+      },
+    });
+    await w.service.redactSubject('u-ana');
+    expect(w.find('second')).toMatchObject({
+      status: 'applied',
+      proposed_actions_json: list(gone, marker, 'Tom Berger'),
+    });
+  });
+});
+
+describe('an account deletion alone', () => {
   it('closes those of the rows it claims too, read before they are cleared', async () => {
     const claimed = [onRoster('p-3', 'gp-else', 'l.roux@example.test', LEA)];
     const w = world([waiting('hers', 'l.roux@example.test')], { claimed });

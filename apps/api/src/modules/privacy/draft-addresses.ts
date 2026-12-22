@@ -48,6 +48,11 @@ export interface DraftErasure {
   renamed: Set<string>;
   /** The Events whose drafts may name the person: the names are looked for in each. */
   eventIds: Set<string>;
+  /**
+   * By Event, the whole names at the places of their addresses, as `sameNameKey` folds them. Asked for only
+   * when nothing else gives them a name: a parent gives one address for two people.
+   */
+  entryNames: Map<string, Set<string>>;
 }
 
 /** Drafts whose addresses hold this one: jsonb, so the value is JSON text, not a Postgres array. */
@@ -111,6 +116,15 @@ interface AddressedDraft {
 }
 const ADDRESSED = 'id, event_id, updated_at, people_emails, proposed_actions_json';
 
+/** The whole names of the entries at the places of `held`. */
+function namesHeld(draft: AddressedDraft, held: ReadonlySet<unknown>): Set<string> {
+  const isTheirs = (_: Action, place: number) => held.has(draft.people_emails?.[place]);
+  const entries = draft.proposed_actions_json.flatMap((action) =>
+    (peopleOf(action) ?? []).filter(isTheirs),
+  );
+  return new Set(entries.flatMap((entry) => nameKeyIn(entry) ?? []));
+}
+
 /**
  * The write that closes a draft with an address of `held`, its entries replaced; null when it has none.
  * One of the same whole name as such an entry goes too when no address says who it is, an entry with none or
@@ -120,11 +134,10 @@ const ADDRESSED = 'id, event_id, updated_at, people_emails, proposed_actions_jso
 function closedWithout(draft: AddressedDraft, held: ReadonlySet<unknown>, marker: string) {
   const emails = draft.people_emails ?? [];
   if (!emails.some((email) => held.has(email))) return null;
+  const names: ReadonlySet<unknown> = namesHeld(draft, held);
   const proposed_actions_json = draft.proposed_actions_json.map((action) => {
     const people = peopleOf(action);
     if (!people) return action;
-    const isTheirs = (_: Action, place: number) => held.has(emails[place]);
-    const names = new Set(people.filter(isTheirs).map(nameKeyIn));
     const without = (one: Action, place?: number) => {
       const email = place === undefined ? null : emails[place];
       return held.has(email) || (!email && names.has(nameKeyIn(one))) ? unnamed(one, marker) : one;
@@ -140,9 +153,10 @@ function closedWithout(draft: AddressedDraft, held: ReadonlySet<unknown>, marker
  * there. The receipt's counts. A draft that holds an address is open: the database refuses any other
  * (0334). An organiser has one at an Event, so an address is in a few.
  *
- * The Event of each is added to `who` before the write, whatever the write finds: the person may be nowhere
- * else there. The names' pass, which every caller runs after this one, then takes them out of what no address
- * leads to: the skipped of the same list, the list this one superseded, a draft an Apply won.
+ * The Event of each, and the name at the address, are added to `who` before the write, whatever the write
+ * finds: the person may be nowhere else there. The names' pass, which every caller runs after this one, then
+ * takes them out of what no address leads to: the skipped of the same list, the list this one superseded, a
+ * draft an Apply won.
  */
 export async function closeDraftsHolding(
   db: Db,
@@ -161,6 +175,8 @@ export async function closeDraftsHolding(
     if (error) throw databaseFailed(`the read of ${DRAFTS}`, error);
     for (const draft of (data ?? []) as unknown as AddressedDraft[]) {
       who.eventIds.add(draft.event_id);
+      const known = who.entryNames.get(draft.event_id) ?? [];
+      who.entryNames.set(draft.event_id, new Set([...known, ...namesHeld(draft, held)]));
       const closing = (read: AddressedDraft) => closedWithout(read, held, who.marker);
       if (!(await writeDraftAsRead(db, draft, ADDRESSED, closing))) continue;
       closed += 1;

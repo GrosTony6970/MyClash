@@ -39,7 +39,7 @@ import { pseudonymFor, type RedactionCounts } from './erasure-redaction';
 type Db = SupabaseService['service'];
 
 const DRAFTS = 'organizer_ai_assistant_drafts';
-const COLUMNS = 'id, status, applied_at, updated_at, proposed_actions_json';
+const COLUMNS = 'id, event_id, status, applied_at, updated_at, proposed_actions_json';
 
 /** Who is erased, and the Events whose drafts may name them. It grows with what the erasure reaches. */
 export interface NamedInDrafts extends ErasedPerson, DraftErasure {
@@ -61,6 +61,7 @@ export const namedInDrafts = (ownId: string): NamedInDrafts => ({
   hemaRatingsIds: new Set(),
   goneIds: new Set(),
   eventIds: new Set(),
+  entryNames: new Map(),
 });
 
 type Row = Record<string, string | null>;
@@ -154,6 +155,7 @@ function learnNamesOf(who: NamedInDrafts, drafts: readonly DraftRow[]): DraftRow
 
 type DraftRow = {
   id: string;
+  event_id: string;
   status: DraftStatus;
   applied_at: string | null;
   updated_at: string;
@@ -161,11 +163,20 @@ type DraftRow = {
 };
 
 /**
+ * Who they are to this draft. An account with no profile and no roster row gives no name: theirs is then the
+ * one a list of the draft's Event gave at their address. It is looked for in no other Event.
+ */
+const namedIn = ({ event_id }: DraftRow, who: NamedInDrafts): ErasedPerson =>
+  who.names.size > 0 ? who : { ...who, names: who.entryNames.get(event_id) ?? who.names };
+
+/**
  * Adds the ids beside their name that no Person and no profile has any more: a draft holds a `personId` of
  * either. An id that is no uuid names nobody, and is never sent.
  */
 async function learnGoneIds(db: Db, who: NamedInDrafts, drafts: readonly DraftRow[]) {
-  const beside = drafts.flatMap((draft) => idsBesideTheirName(draft.proposed_actions_json, who));
+  const beside = drafts.flatMap((draft) =>
+    idsBesideTheirName(draft.proposed_actions_json, namedIn(draft, who)),
+  );
   const ids = [...new Set(beside)];
   const held = new Set<string>();
   for (const table of ['persons', 'global_persons'] as const) {
@@ -181,7 +192,7 @@ async function learnGoneIds(db: Db, who: NamedInDrafts, drafts: readonly DraftRo
 
 /** The write a draft needs, or null when it is not about them or says nothing of them any more. */
 function changeOf(draft: DraftRow, who: NamedInDrafts) {
-  const { actions, isNamed } = withoutPerson(draft.proposed_actions_json, who);
+  const { actions, isNamed } = withoutPerson(draft.proposed_actions_json, namedIn(draft, who));
   if (!isNamed) return null;
   const isRenamed = JSON.stringify(actions) !== JSON.stringify(draft.proposed_actions_json);
   const isOpen = OPEN_STATUSES.includes(draft.status) && draft.applied_at === null;

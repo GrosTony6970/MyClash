@@ -159,7 +159,7 @@ it('an anonymisation takes the name out of the Event of a row that landed last',
   expect(w.actionsOf('d')).toEqual(register({ personId: LAST_ROW, name: MARKER }));
 });
 
-const COLUMNS = 'id, status, applied_at, updated_at, proposed_actions_json';
+const COLUMNS = 'id, event_id, status, applied_at, updated_at, proposed_actions_json';
 
 describe('the drafts an erasure writes', () => {
   const REACH = { globalPersonIds: [PROFILE], personIds: [ROW] };
