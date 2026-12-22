@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LYON_A, P, PARIS_B } from './team-drafts.fixtures';
-import { askOf, draftOf, refusalsOf, wordsOf, type World } from './teams-save.fixtures';
+import { askOf, build, draftOf, refusalsOf, wordsOf, type World } from './teams-save.fixtures';
 import type { TeamAsk } from './teams-save-draft';
 
 /**
@@ -293,6 +293,10 @@ describe('an ask that is refused', () => {
       'There is a team Nice alr',
       'A Match of Lyon A is run',
     ]);
+  });
+
+  it('a team that is not there any more is no draft, and no new team', async () => {
+    expect(await build({}, [askOf(P.nils, 'Lille', { people: [] })])).toEqual({ gone: true });
   });
 
   it('two teams may swap their names', async () => {

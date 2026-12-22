@@ -75,9 +75,14 @@ export async function standingFaults(
 }
 
 /** The rules the teams break and nobody accepts: which, by whom, and what the organiser is asked. */
-function brokenWords(ground: TeamsGround, broken: readonly BrokenTeam[]): string {
-  const teams = broken.map(({ team, findings }) => {
-    const words = findings.map((found) => {
+function brokenWords(
+  ground: TeamsGround,
+  broken: readonly BrokenTeam[],
+  accepts: readonly (readonly ShownFinding[])[],
+): string {
+  const teams = broken.map(({ at, team, findings }) => {
+    const open = findings.filter(({ kind }) => !accepts[at]!.some((one) => one.kind === kind));
+    const words = open.map((found) => {
       const line = ruleWords(ruleOf(ground, found, false));
       return found.acceptable
         ? `${line} (\`${found.kind}\`: the person may accept it)`
@@ -129,13 +134,8 @@ export async function judged(
       findings = plans.map((_, at) => broken.find((one) => one.at === at)?.findings ?? []);
     }
     const more = plans.map(({ ask }, at) => takenOf(ask.accept, findings[at]!, accepts[at]!));
-    const wanting = broken.filter(({ at, findings: own }) =>
-      own.some(({ kind }) => ![...accepts[at]!, ...more[at]!].some((one) => one.kind === kind)),
-    );
-    if (wanting.length > 0) return { refusal: brokenWords(ground, wanting) };
     if (more.every((own) => own.length === 0)) {
-      if (check) return { check, accepts };
-      return { refusal: brokenWords(ground, broken) };
+      return check ? { check, accepts } : { refusal: brokenWords(ground, broken, accepts) };
     }
     more.forEach((own, at) => accepts[at]!.push(...own));
   }

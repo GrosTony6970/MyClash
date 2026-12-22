@@ -224,9 +224,7 @@ describe('a save the owner refuses after the yes', () => {
 
   it('a database that failed is a failure, never "changed meanwhile"', async () => {
     quietFailedCalls();
-    const world = await refusing(
-      databaseFailed('the call of save_teams', { message: 'x' } as never),
-    );
+    const world = await refusing(databaseFailed('the call of save_teams', { code: '22P02' }));
     await expect(world.apply()).rejects.not.toMatchObject({
       response: { code: TEAMS_CHANGED_MEANWHILE.code },
     });

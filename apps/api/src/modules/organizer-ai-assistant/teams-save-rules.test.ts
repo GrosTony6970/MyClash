@@ -52,6 +52,12 @@ describe('a rule that a team breaks', () => {
     expect(left).toMatch(/^Nice breaks a team rule/);
   });
 
+  it('one of two rules accepted: only the other is asked', async () => {
+    const world = ruled({ kind: 'club_same', min: 3 }, { kind: 'reserves', max: 0 });
+    const [words] = await refusalsOf(world, lyon({ ...NILS_IN, accept: ['club_same'] }));
+    expect(words).toMatch(/^Lyon A breaks a team rule: 1 Reserves: at most 0\. \(`reserves`/);
+  });
+
   it('names who breaks it, each with their id beside the name in the draft', async () => {
     const world = {
       ...ruled({ kind: 'member_rating', max: 1600, unratedAs: 1700 }),
@@ -125,9 +131,13 @@ describe('the women rule (ruling 1080.7)', () => {
     );
   });
 
-  it('never says whose gender is not known', async () => {
-    const unknown = { ...world, people: { ...men, nils: { gender_category: null } } };
-    const draft = await draftOf(unknown, lyon(NILS_IN));
+  // Nils comes onto the team; or he is on it already, and the team takes a seed.
+  it.each<[string, World, Partial<TeamAsk>]>([
+    ['who comes', {}, NILS_IN],
+    ['who stays', { lyon: { seats: ['marc', 'nils', 'hugo'] } }, { seed: 1 }],
+  ])('never says whose gender is not known: %s', async (_, more, ask) => {
+    const unknown = { ...world, ...more, people: { ...men, nils: { gender_category: null } } };
+    const draft = await draftOf(unknown, lyon(ask));
     expect(draft.teams[0]!.rules).toEqual([
       {
         kind: 'women',

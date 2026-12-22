@@ -7,7 +7,6 @@ import { seatWeaponsOf, type SeatWeapons } from '@myclash/types/seat-weapons';
 import type { TeamWire } from '@myclash/types/team-view';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { databaseFailed } from '../../common/database-failed';
-import { storedKind } from '../events/tournament-kind';
 import type { EventPerson } from '../persons/person-by-name';
 import { isDrawn } from '../teams/composition/refresh';
 import { readPeople } from './referee-roster-ground';
@@ -33,7 +32,10 @@ export interface TeamsGround {
   drawn: boolean;
 }
 
-/** Null when the Event has no such team Tournament. */
+/**
+ * Null when the Event has no such Tournament. Its kind is not asked here: the tool says it, and the owner of
+ * the teams refuses a list for a Tournament of Fighters.
+ */
 export async function readTeamsGround(
   db: SupabaseClient,
   { teams }: Pick<RowOwners, 'teams'>,
@@ -42,7 +44,7 @@ export async function readTeamsGround(
 ): Promise<TeamsGround | null> {
   const { data, error } = await db
     .from('tournaments')
-    .select('id, name, status, entrant_kind, team_default_size, max_participants, seat_weapons')
+    .select('id, name, status, team_default_size, max_participants, seat_weapons')
     .eq('id', tournamentId)
     .eq('event_id', eventId)
     .maybeSingle();
@@ -51,12 +53,11 @@ export async function readTeamsGround(
     id: string;
     name: string;
     status: string;
-    entrant_kind: unknown;
     team_default_size: number | null;
     max_participants: number | null;
     seat_weapons: unknown;
   } | null;
-  if (!row || storedKind(row.entrant_kind) !== 'team') return null;
+  if (!row) return null;
   const [people, list, drawn] = await Promise.all([
     readPeople(db, eventId),
     // A draft is an admin's: they may read the finding of the women rule, which names nobody in a draft.
