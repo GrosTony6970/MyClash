@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as MatchRuleset from '../phases/match-ruleset';
 import { rejectionOf } from './teams.members.composition.fixtures';
 import { liveTeamDoor, type LiveWorld } from './live-team-door.fixtures';
+import { outCheckOf } from './team-out-check';
 import {
   BACK,
   bout,
@@ -74,6 +75,18 @@ describe('Take out', () => {
     expect(db.writes).toEqual([]);
     const answer = await service.setOut(T, LYON, OUT, USER);
     expect(answer.forfeited).toBe(check.forfeits);
+  });
+
+  it('a bracket Match started or halted since the door asked still counts: it stays too', async () => {
+    const inPlay = { phase_id: 'p-bracket', status: 'paused' };
+    const bouts = [
+      bout('b-1', LYON, NICE, inPlay),
+      bout('b-2', LYON, METZ, { ...inPlay, status: 'running' }),
+    ];
+    // The door refuses a Match in play, so only one that starts after it asked is met here.
+    const { db } = liveTeamDoor({ ...world, bouts });
+    const lyon = { id: LYON, name: LYON, tournamentId: T, outStatus: null, outSince: null };
+    expect(await outCheckOf(db.service as never, lyon)).toMatchObject({ bracketLeft: 2 });
   });
 });
 

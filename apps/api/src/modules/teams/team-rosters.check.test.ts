@@ -254,6 +254,13 @@ describe('what a part of a team asks', () => {
     expect(refusal).toMatchObject({ code: 'team_changed', params: { team: 'Lyon' } });
   });
 
+  it('two people who swap their seats once the team fought: the size stays, so its lock is not asked', async () => {
+    const fought = { ...bout(LYON, 'completed'), started_at: 'x', end_reason: null };
+    const world = { ...WORLD, matches: [fought] };
+    const list = [changed(world, LYON, people(['ben', 'anna', 'chloe']))];
+    expect(await checking(world, list)).toBeNull();
+  });
+
   it('a team whose name does not change is not asked for it', async () => {
     const world = { teams: [...WORLD.teams, { id: NANTES, size: 3, seats: [] }] };
     const { tables, rosters } = setup(world);
