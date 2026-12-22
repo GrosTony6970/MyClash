@@ -11,8 +11,8 @@
  *   - the roster as read, in another order: saved; so is a save with no `p_expected`;
  *   - a member, a Slot number, the Captain or the size that differs: `team_changed`, 23514, its
  *     detail, and the roster stays; so for a roster read before a Person's force delete;
- *   - a roster read with no `size` or no `members` is no roster: `team_changed`, on a team with no
- *     member too;
+ *   - a roster read with no `size` or no `members`, or with one of them null, is no roster:
+ *     `team_changed`, on a team with no member too, and nothing else raises;
  *   - a logo, a name or a colour written in between refuses nothing;
  *   - the same save sent again passes; a live row with no Person is left out of the compare;
  *   - the race, on two connections: two saves from one read, the second waits on the first, then is
@@ -168,6 +168,9 @@ const HALF_READ = [
   { what: 'no `members`', expected: { size: 3 } },
   { what: 'no `size`', expected: { members: [] } },
   { what: 'neither', expected: {} },
+  { what: '`members` null', expected: { size: 3, members: null } },
+  { what: '`members` that is no list', expected: { size: 3, members: {} } },
+  { what: '`size` null', expected: { size: null, members: [] } },
 ];
 
 async function halfRead(watch, check) {
