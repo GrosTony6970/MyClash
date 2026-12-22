@@ -164,11 +164,12 @@ interface SaveWrites {
 /**
  * An existing team's save (slice 1c-2a, call 19): its members first, only when they changed
  * against `loaded` (the team as the dialog loaded it), then the other fields that changed
- * (`updateBody`), only once the members write was taken. Nothing changed: nothing sent. Two writes, each whole: a refused second one leaves the members saved,
- * and its answer carries the team as that first write left it. THE RACE of two organisers on one
- * roster: the server refuses the later save (`team_changed`), and the answer carries the team as the
- * read after it holds it. `accept`: the findings the
- * organiser accepts as they are ("Save and accept", Call 15), as shown, sent with the members.
+ * (`updateBody`), only once the members write was taken. Nothing changed: nothing sent. Two writes,
+ * each whole: a refused second one leaves the members saved, and its answer carries the team as that
+ * first write left it. THE RACE of two organisers on one roster: the server refuses the later save
+ * (`team_changed`), and the answer carries the team as the read after it holds it. `accept`: the
+ * findings the organiser accepts as they are ("Save and accept", Call 15), as shown, sent with the
+ * members.
  */
 async function saveTeam(
   { sendAndRead, write }: SaveWrites,

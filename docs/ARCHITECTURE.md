@@ -920,8 +920,8 @@ What is **not** derivable from the DDL, and so belongs here:
       again for the page header, on any Tournament. On a team Tournament, `TeamsNowBreaking`
       reads it once more. Only a Tournament with a rule then reads its Teams list.
   - **Races, named** (the slice plan's list). A rule saved between the members check and the
-    roster write does not stop that roster. Two saves of one team: the later wins the roster, the
-    first named wins the rating. A refresh and a roster save: the save holds its team
+    roster write does not stop that roster. Two saves of one team from one read: the later is refused
+    (`team_changed`, 0342); read one after the other, the first named wins the rating. A refresh and a roster save: the save holds its team
     `for update` and the refresh takes `for share`, so one waits; the refresh never writes a member
     who left. An acceptance and a roster save: the save wins, and the acceptance counts for
     nothing. The list's four reads are not one transaction: the next read is whole. A refresh and
