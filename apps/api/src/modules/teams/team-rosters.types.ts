@@ -5,6 +5,13 @@ import type { AcceptanceSent, RatingSent } from './composition/members-check';
 /**
  * Several teams of one Tournament saved at once (`TeamRostersService`; migration 0344 `save_teams`,
  * ruling 1080.2): what a caller sends for each team, and what the check answers.
+ *
+ * LEFT TO THE CALLER'S SCHEMA. The owner does not ask these, and the database answers the first two with
+ * no name in it (`database_refused`), the last two not at all:
+ * - a size of 1 to 10, for a new team with nobody on it (with people, the owner asks);
+ * - a name of 1 to 120 characters once trimmed;
+ * - 1 to 32 teams, and at most 200 people in the list;
+ * - each id in lower case, as the database answers it: what was read is compared as text.
  */
 
 /** Who holds which Slot, the Reserves, and the Captain: the whole roster as it will be. */
@@ -18,7 +25,10 @@ export interface RosterToSave {
 interface TeamParts {
   color?: string | null;
   seed?: number | null;
-  /** The findings accepted, each as the organiser was shown it. */
+  /**
+   * The findings accepted, each as the organiser was shown it. A new team with no `roster` is judged for
+   * its size alone, which nobody can accept: refused there.
+   */
   accept?: ShownFinding[];
 }
 

@@ -171,6 +171,13 @@ const REFUSALS: Array<[string, World, List, string, Record<string, unknown>]> = 
     { team: 'Tours' },
   ],
   [
+    'an acceptance on a new team with nobody',
+    { ...WORLD, tournament: { team_rules: [FROM_ONE_CLUB] } },
+    [made('Tours', { accept: [SHOWN] })],
+    'team_accept_nobody',
+    { team: 'Tours' },
+  ],
+  [
     'a Match of the team that runs',
     { ...WORLD, matches: [bout(LYON, 'running')] },
     [changed(WORLD, LYON, people(['anna']))],

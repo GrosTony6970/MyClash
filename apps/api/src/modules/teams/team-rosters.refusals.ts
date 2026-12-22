@@ -18,6 +18,7 @@ const LIST_REFUSALS = {
   team_person_twice: 'A person has two places in the list.',
   team_seat_twice: 'A seat is given to two people.',
   team_captain_not_member: 'The Captain is not one of the members.',
+  team_accept_nobody: 'A new team with nobody on it has no rule to accept.',
   teams_full: 'The new teams do not fit under the maximum of this Tournament.',
   teams_save_busy: 'Another save was on its way, so nothing was written: ask again.',
 } as const;

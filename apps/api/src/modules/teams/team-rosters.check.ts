@@ -126,7 +126,8 @@ async function acceptedAlone(
   { sent, stored, called }: ListedTeam,
   userId: string,
 ): Promise<AcceptanceSent[]> {
-  if (!stored || !sent.accept?.length || sent.teamId === null) return [];
+  if (!sent.accept?.length) return [];
+  if (!stored || sent.teamId === null) throw listRefusal('team_accept_nobody', { team: called });
   if (!sent.expected) throw coded(memberRefusal('team_changed', {}), called);
   const { teamId } = stored;
   try {
