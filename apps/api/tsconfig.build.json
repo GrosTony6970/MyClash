@@ -110,6 +110,8 @@
     "src/modules/organizer-ai-assistant/pool-crew.fixtures.ts",
     "src/modules/organizer-ai-assistant/auto-assign.fixtures.ts",
     "src/modules/organizer-ai-assistant/lock-drafts.fixtures.ts",
+    // The writing tools of the MCP server by name, each draft tool with a call the SDK takes.
+    "src/modules/mcp/writing-tools.fixtures.ts",
     // The Live board's seeded tables, split out when its service test reached
     // the 400-line cap. It imports vitest.
     "src/modules/staff/staff.service.live-board.harness.ts",

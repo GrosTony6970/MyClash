@@ -17,14 +17,11 @@ import {
   useMcpDoor,
   type ToolResultBody,
 } from './mcp.http.test-helper';
+import { DRAFT_CALLS, lyonOpen, placements, WRITING_TOOLS } from './writing-tools.fixtures';
 
 useMcpDoor();
 
 const MAINTENANCE = 'MyClash is in maintenance: nothing can change right now.';
-
-const placements = [{ match: 'LSW-P2-M04', piste: 'Piste 2', start: '2026-12-05 14:30' }];
-
-const lyonOpen = { name: 'Lyon Open', startDate: '2027-02-13', endDate: '2027-02-14' };
 
 describe('the MCP tools that write, over HTTP', () => {
   // A new write tool must be named here, and proved below to refuse in maintenance, before it
@@ -35,35 +32,9 @@ describe('the MCP tools that write, over HTTP', () => {
       result: { tools: { name: string; annotations?: { readOnlyHint?: boolean } }[] };
     };
     const notReadOnly = body.result.tools.filter((t) => t.annotations?.readOnlyHint !== true);
-    expect(notReadOnly.map((t) => t.name).sort()).toEqual([
-      'apply_draft',
-      'apply_referee_assignment',
-      'draft_auto_assign_referees',
-      'draft_bracket',
-      'draft_event',
-      'draft_event_settings',
-      'draft_event_status',
-      'draft_match_schedule',
-      'draft_people',
-      'draft_piste_delete',
-      'draft_piste_rename',
-      'draft_pistes',
-      'draft_pool_crew',
-      'draft_pool_round_draw',
-      'draft_pool_round_prepare',
-      'draft_pools',
-      'draft_referee_lock',
-      'draft_referee_roster',
-      'draft_referee_unlock',
-      'draft_registrations',
-      'draft_tournament',
-      'draft_tournament_delete',
-      'draft_tournament_settings',
-      'draft_tournament_status',
-      'draft_unregistrations',
-      'draft_venue_link',
-      'reject_draft',
-    ]);
+    expect(notReadOnly.map((t) => t.name).sort()).toEqual(WRITING_TOOLS);
+    const drafts = WRITING_TOOLS.filter((name) => name.startsWith('draft_'));
+    expect(DRAFT_CALLS.map(([name]) => name).sort()).toEqual(drafts);
   });
 
   // Ruling 1045: the yes changes the Event, so claude.ai asks the person to allow it too; the no
@@ -78,39 +49,11 @@ describe('the MCP tools that write, over HTTP', () => {
     const writes = { readOnlyHint: false, idempotentHint: false, openWorldHint: false };
     expect(annotations('apply_draft')).toEqual({ ...writes, destructiveHint: true });
     expect(annotations('reject_draft')).toEqual({ ...writes, destructiveHint: false });
-    // It writes nothing: the create is apply_draft's. It is no read, so read-only mode hides it
-    // with the apply it leads to.
-    expect(annotations('draft_event')).toEqual({ ...writes, destructiveHint: false });
-    // A draft of the Event's settings: a draft row, nothing in the Event until apply_draft.
-    expect(annotations('draft_event_settings')).toEqual({ ...writes, destructiveHint: false });
-    expect(annotations('draft_event_status')).toEqual({ ...writes, destructiveHint: false });
-    // S4: a draft of the Event's pistes, nothing in the Event until apply_draft.
-    expect(annotations('draft_pistes')).toEqual({ ...writes, destructiveHint: false });
-    expect(annotations('draft_piste_rename')).toEqual({ ...writes, destructiveHint: false });
-    expect(annotations('draft_piste_delete')).toEqual({ ...writes, destructiveHint: false });
-    expect(annotations('draft_venue_link')).toEqual({ ...writes, destructiveHint: false });
-    // S6: a draft of people for the Event's roster, nobody on it until apply_draft.
-    expect(annotations('draft_people')).toEqual({ ...writes, destructiveHint: false });
-    expect(annotations('draft_registrations')).toEqual({ ...writes, destructiveHint: false });
-    expect(annotations('draft_unregistrations')).toEqual({ ...writes, destructiveHint: false });
-    // S7: a draft of a later pool round, no Pool until apply_draft.
-    expect(annotations('draft_pool_round_prepare')).toEqual({ ...writes, destructiveHint: false });
-    expect(annotations('draft_pool_round_draw')).toEqual({ ...writes, destructiveHint: false });
-    // S8: a draft of the referees, nobody on the list or on a Pool until apply_draft.
-    expect(annotations('draft_referee_roster')).toEqual({ ...writes, destructiveHint: false });
-    expect(annotations('draft_pool_crew')).toEqual({ ...writes, destructiveHint: false });
-    for (const name of [
-      'draft_auto_assign_referees',
-      'draft_referee_lock',
-      'draft_referee_unlock',
-    ]) {
-      expect(annotations(name)).toEqual({ ...writes, destructiveHint: false });
+    // A draft tool writes a draft and nothing in the Event; `draft_event` writes nothing at all. None is
+    // a read, so read-only mode hides them with the apply they lead to.
+    for (const [name] of DRAFT_CALLS) {
+      expect(annotations(name), name).toEqual({ ...writes, destructiveHint: false });
     }
-    // S5: a draft of a Tournament's status, nothing in the Event until apply_draft.
-    expect(annotations('draft_tournament_status')).toEqual({ ...writes, destructiveHint: false });
-    expect(annotations('draft_tournament_settings')).toEqual({ ...writes, destructiveHint: false });
-    // S5c: a draft of a Tournament's delete: the delete is apply_draft's.
-    expect(annotations('draft_tournament_delete')).toEqual({ ...writes, destructiveHint: false });
   });
 
   it.each(['apply_draft', 'reject_draft'])(
@@ -140,61 +83,19 @@ describe('the MCP tools that write, over HTTP', () => {
     expect(setRefereeRoleAssignment).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['draft_tournament', { event: 'fal-2026', name: 'Sabre Open', slug: 'sabre-open' }],
-    ['draft_pools', { event: 'fal-2026', tournament: 'longsword-open', poolCount: 4 }],
-    ['draft_bracket', { event: 'fal-2026', tournament: 'longsword-open', qualifyCount: 16 }],
-    ['draft_pool_round_prepare', { event: 'fal-2026', tournament: 'longsword-open', round: 2 }],
-    ['draft_pool_round_draw', { event: 'fal-2026', tournament: 'longsword-open', round: 2 }],
-    ['draft_match_schedule', { event: 'fal-2026', tournament: 'longsword-open', placements }],
-    ['draft_pistes', { event: 'fal-2026', pistes: [{ name: 'Piste 4' }] }],
-    ['draft_piste_rename', { event: 'fal-2026', piste: 'Piste 2', name: 'Finals piste' }],
-    ['draft_piste_delete', { event: 'fal-2026', piste: 'Piste 2' }],
-    ['draft_venue_link', { event: 'fal-2026', venue: 'Gymnase Jean Moulin' }],
-    ['draft_people', { event: 'fal-2026', people: [{ givenName: 'Léa', familyName: 'Martin' }] }],
-    ['draft_referee_roster', { event: 'fal-2026', people: [{ name: 'Léa Martin' }] }],
-    ['draft_auto_assign_referees', { event: 'fal-2026' }],
-    ['draft_referee_lock', { event: 'fal-2026', sendAnyway: true }],
-    ['draft_referee_unlock', { event: 'fal-2026' }],
-    [
-      'draft_pool_crew',
-      {
-        event: 'fal-2026',
-        tournament: 'longsword-open',
-        pool: 'Pool 2',
-        places: [{ role: 'Table', referee: null }],
-      },
-    ],
-    [
-      'draft_registrations',
-      { event: 'fal-2026', tournament: 'longsword-open', people: [{ name: 'Léa Martin' }] },
-    ],
-    [
-      'draft_unregistrations',
-      { event: 'fal-2026', tournament: 'longsword-open', people: [{ name: 'Léa Martin' }] },
-    ],
-    [
-      'draft_tournament_status',
-      { event: 'fal-2026', tournament: 'longsword-open', status: 'published' },
-    ],
-    [
-      'draft_tournament_settings',
-      { event: 'fal-2026', tournament: 'longsword-open', maxEntrants: 64 },
-    ],
-    ['draft_tournament_delete', { event: 'fal-2026', tournament: 'longsword-open' }],
-    ['draft_event', lyonOpen],
-    ['draft_event_settings', { event: 'fal-2026', startDate: '2027-02-20' }],
-    ['draft_event_status', { event: 'fal-2026', status: 'published' }],
-  ])('refuses %s while MyClash is read-only, before any other read', async (name, args) => {
-    door.readOnly = true;
-    const res = await rpc('tools/call', { name, arguments: args });
-    const body = (await res.json()) as ToolResultBody;
-    expect(body.result.isError).toBe(true);
-    expect(body.result.content[0].text).toBe(MAINTENANCE);
-    expect(from.mock.calls.map(([table]) => table)).toEqual(['feature_flags']);
-    expect(createDraftFromAction).not.toHaveBeenCalled();
-    expect(createEvent).not.toHaveBeenCalled();
-  });
+  it.each(DRAFT_CALLS)(
+    'refuses %s while MyClash is read-only, before any other read',
+    async (name, args) => {
+      door.readOnly = true;
+      const res = await rpc('tools/call', { name, arguments: args });
+      const body = (await res.json()) as ToolResultBody;
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0].text).toBe(MAINTENANCE);
+      expect(from.mock.calls.map(([table]) => table)).toEqual(['feature_flags']);
+      expect(createDraftFromAction).not.toHaveBeenCalled();
+      expect(createEvent).not.toHaveBeenCalled();
+    },
+  );
 
   // The confirmation carries the city: its cap keeps the worst confirmation under 4096.
   it('refuses a draft_event city over 100 characters, before the tool runs', async () => {
