@@ -34,7 +34,7 @@ import {
   type DraftAnswer,
 } from './draft-gate';
 import { answer, isRefusal, slug, type McpRefusal } from './mcp-answer';
-import { teamByName, teamTournament } from './team-gate';
+import { teamByName, teamName, teamTournament } from './team-gate';
 
 export interface AskedTeam {
   name: string;
@@ -169,7 +169,6 @@ const person = z.strictObject({
 /** A team has at most 10 seats and Reserves: no list of people of one team is longer. */
 const people = z.array(person).max(10);
 const size = z.number().int().min(1).max(10);
-const teamName = z.string().trim().min(1).max(120);
 
 const team = z.strictObject({
   name: teamName,

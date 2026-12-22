@@ -5,6 +5,9 @@
  */
 import type { TeamOutStatus } from '@myclash/types/team-out';
 
+/** A team, or the Tournament's teams, moved while a draft was made. */
+export const TEAMS_MOVED = 'The teams of this Tournament changed just now. Ask again.';
+
 /** What a team that may be out is called. */
 export const teamCalled = (name: string, out: TeamOutStatus | null | undefined) =>
   out ? `${name} (${out}, and its people still count as on it)` : name;

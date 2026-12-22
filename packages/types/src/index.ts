@@ -81,6 +81,8 @@ export type {
 export type {
   ReadableSavedTeam,
   ReadableTeamChange,
+  ReadableTeamDeleteDraft,
+  ReadableTeamDraft,
   ReadableTeamRule,
   ReadableTeamsDraft,
 } from './readable-teams';

@@ -2455,6 +2455,11 @@ export const organizer = {
         "{team} : si une personne qui arrive devait arbitrer à l'heure d'un assaut de cette équipe, MyClash lui retire cet arbitrage",
       teamNotFullyChecked:
         "{team} : MyClash ne peut pas vérifier toute l'équipe face aux arbitres (une place vide, ou un membre sans profil MyClash). Cela ne bloque rien.",
+      deleteTeam: "Supprimer l'équipe {team} de {tournament}. C'est définitif.",
+      deleteTeamMembers:
+        "Dans l'équipe : {names}. Ces personnes restent à l'événement, sans équipe dans ce tournoi.",
+      deleteTeamNobody: "Personne n'est dans cette équipe.",
+      deleteTeamPools: 'Elle quitte : {pools}',
       plan: 'Affecter les arbitres de l’événement. Ce qui change, et ce qui reste vide :',
       planUnit: '{unit}, {time}',
       planUnitNoTime: '{unit}, pas encore d’horaire',

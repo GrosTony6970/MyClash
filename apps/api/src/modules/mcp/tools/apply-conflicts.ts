@@ -29,6 +29,9 @@ const OUR_CONFLICTS = new Set([
   'lice_has_started_bouts',
 ]);
 
+/** What any draft of the teams says (slice S9): a Tournament that is over, and a write that wrote nothing. */
+const TEAM_CONFLICTS = new Set<string>([TEAMS_OVER.code, TEAMS_CHANGED_MEANWHILE.code]);
+
 /**
  * The conflicts one kind of draft says (slices S5, S6), passed only for a draft that holds
  * that kind: another kind's owner saying the same code is not ours to pass. A Tournament's Publish
@@ -54,7 +57,8 @@ const OUR_CONFLICTS = new Set([
  * the Pool that moved under its first write, which wrote nothing. A plan of auto-assign
  * (`auto-assign-action.ts`): the referees locked since, before the claim or in the write itself, which then
  * wrote nothing. A draft of teams (`teams-save-action.ts`): its Tournament over, before the claim, or
- * something that moved under its one write, which then wrote nothing.
+ * something that moved under its one write, which then wrote nothing; so does the delete of one
+ * (`team-delete-action.ts`).
  */
 const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string, Set<string>>([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
@@ -88,7 +92,8 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string,
   ['update_referees', new Set(['referee_has_refereed', 'referee_board_locked'])],
   ['set_pool_crew', new Set(['referee_board_locked', 'referee_pool_changed'])],
   ['auto_assign_referees', new Set(['referee_board_locked'])],
-  ['save_teams', new Set([TEAMS_OVER.code, TEAMS_CHANGED_MEANWHILE.code])],
+  ['save_teams', TEAM_CONFLICTS],
+  ['delete_team', TEAM_CONFLICTS],
 ]);
 
 /**

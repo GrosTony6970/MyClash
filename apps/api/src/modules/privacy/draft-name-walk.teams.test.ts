@@ -7,7 +7,14 @@ import {
   person,
   type Who,
 } from '../organizer-ai-assistant/team-drafts.fixtures';
-import { askOf, draftOf, wordsOf, type World } from '../organizer-ai-assistant/teams-save.fixtures';
+import {
+  askOf,
+  draftOf,
+  teamGround,
+  wordsOf,
+  type World,
+} from '../organizer-ai-assistant/teams-save.fixtures';
+import { deleteTeamAction, readableTeamDelete } from '../organizer-ai-assistant/team-delete-action';
 import type { TeamsDraft } from '../organizer-ai-assistant/teams-save-draft';
 import { idsBesideTheirName, withoutPerson, type ErasedPerson } from './draft-name-walk';
 
@@ -85,6 +92,18 @@ describe('an erasure over a draft of teams', () => {
     const { draft, isNamed } = erase(await stored(), erasing(who));
     expect(isNamed).toBe(true);
     expect(JSON.stringify(draft)).not.toContain(person(who).name);
+  });
+
+  it('takes a member of a team to delete, and leaves the team its name', async () => {
+    const { owners, ground } = await teamGround(WORLD);
+    const built = await deleteTeamAction(owners, ground, LYON_A);
+    const { action } = built as { action: Record<string, unknown> };
+    const { actions, isNamed } = withoutPerson([action], erasing('paul'));
+    expect(isNamed).toBe(true);
+    expect(readableTeamDelete((actions as Record<string, unknown>[])[0]!)).toMatchObject({
+      team: 'Paul Petit',
+      members: [{ name: 'Marc Duval' }, { name: MARKER }, { name: 'Anna Costa' }],
+    });
   });
 
   // An organiser deleted their Person and added them again: the draft holds an id nobody has.

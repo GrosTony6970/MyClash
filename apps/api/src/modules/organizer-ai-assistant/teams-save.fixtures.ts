@@ -56,12 +56,18 @@ export function teamWorld(world: World = {}, drafts: SupabaseRow[] = []) {
   return { db, rows, tables, owners };
 }
 
-/** What the builder answers of `asks`: the action, or the refusals. */
-export async function build(world: World, asks: TeamAsk[]) {
+/** The Tournament as a draft of its teams finds it, with who a builder asks. */
+export async function teamGround(world: World = {}) {
   const { db, owners } = teamWorld(world);
   const service = db.service as never;
   const ground = (await readTeamsGround(service, owners, EVENT, TOURNAMENT_1))!;
-  return teamsAction({ db: service, owners, actorUserId: 'user-1' }, ground, asks);
+  return { db: service, owners, ground };
+}
+
+/** What the builder answers of `asks`: the action, or the refusals. */
+export async function build(world: World, asks: TeamAsk[]) {
+  const { db, owners, ground } = await teamGround(world);
+  return teamsAction({ db, owners, actorUserId: 'user-1' }, ground, asks);
 }
 export async function draftOf(world: World, ...asks: TeamAsk[]): Promise<TeamsDraft> {
   const built = await build(world, asks);
@@ -78,13 +84,11 @@ export async function refusalsOf(world: World, ...asks: TeamAsk[]): Promise<stri
 export const wordsOf = (draft: TeamsDraft) => readableTeams(draft) as ReadableTeamsDraft;
 
 /**
- * The draft `made` in the world `before` (or as given), applied in the world `now`: the engine over the same
- * rows the owners read, so what the yes wrote shows in `rows`.
+ * The stored `draft` of a `type` of the teams, applied in the world `now`: the engine over the same rows the
+ * owners read, so what the yes wrote shows in `rows`.
  */
-export function applying(draft: TeamsDraft, now: World = {}) {
-  const world = teamWorld(now, [
-    { ...draftRow('teams_save', [draft]), tournament_id: TOURNAMENT_1 },
-  ]);
+export function applying(draft: object, now: World = {}, type = 'teams_save') {
+  const world = teamWorld(now, [{ ...draftRow(type, [draft]), tournament_id: TOURNAMENT_1 }]);
   mockSupabaseFrom.mockImplementation((table: string) => world.db.from(table));
   Object.assign(teamOwners, world.owners);
   return { ...world, apply: () => service().applyDraft(EVENT, 'draft-1', 'user-1') };

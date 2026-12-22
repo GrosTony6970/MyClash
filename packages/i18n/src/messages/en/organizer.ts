@@ -2460,6 +2460,11 @@ export const organizer = {
         '{team}: if somebody who comes was to referee at the time of a bout of this team, MyClash takes that duty away',
       teamNotFullyChecked:
         '{team}: MyClash cannot check the whole team against the referees (an empty seat, or a member with no MyClash profile). This blocks nothing.',
+      deleteTeam: 'Delete the team {team} of {tournament}. This cannot be undone.',
+      deleteTeamMembers:
+        'On the team: {names}. They stay on the Event, on no team of this Tournament.',
+      deleteTeamNobody: 'Nobody is on this team.',
+      deleteTeamPools: 'It leaves: {pools}',
       // A plan of auto-assign: each Pool, Swiss round or bracket bout where something changes.
       plan: 'Fill the referees of the Event. What changes, and what stays empty:',
       planUnit: '{unit}, {time}',

@@ -155,6 +155,7 @@ const ID_FIELDS: Record<string, readonly string[]> = {
   set_pool_crew: ['tournamentId', 'poolId'],
   // And those of the teams and their people (slice S9).
   save_teams: ['tournamentId'],
+  delete_team: ['tournamentId', 'teamId'],
 };
 
 /**
@@ -254,6 +255,7 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   lock_referee_plan: 'referee_lock',
   unlock_referee_plan: 'referee_unlock',
   save_teams: 'teams_save',
+  delete_team: 'team_delete',
 };
 
 /**

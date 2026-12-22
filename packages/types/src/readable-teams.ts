@@ -70,3 +70,19 @@ export interface ReadableTeamsDraft {
   rulesUnreadable: boolean;
   teams: ReadableSavedTeam[];
 }
+
+/** Claude's draft that deletes one team: who is on it, and what it leaves. */
+export interface ReadableTeamDeleteDraft {
+  kind: 'delete_team';
+  tournament?: string | undefined;
+  team?: string | undefined;
+  /** It is out of the Tournament. */
+  out?: TeamOutStatus;
+  /** They stay on the Event, on no team of the Tournament. */
+  members: ReadablePerson[];
+  /** The Pools it leaves, by name (null: one that cannot be shown). */
+  pools: (string | null)[];
+}
+
+/** Every draft of Claude's of the teams of a team Tournament. */
+export type ReadableTeamDraft = ReadableTeamsDraft | ReadableTeamDeleteDraft;

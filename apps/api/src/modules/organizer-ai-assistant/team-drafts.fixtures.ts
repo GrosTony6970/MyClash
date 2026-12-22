@@ -76,6 +76,8 @@ export interface TeamWorld {
   matches?: SupabaseRow[];
   /** A Pool of the Tournament holds a team. */
   drawn?: boolean;
+  /** The Pools that Lyon A is in, by name: the Tournament is drawn. */
+  pools?: string[];
   /** Columns of a person over their row. */
   people?: Partial<Record<Who, SupabaseRow>>;
   exceptions?: SupabaseRow[];
@@ -162,7 +164,13 @@ export function teamTables(world: TeamWorld) {
     matches: { rows: world.matches ?? [] },
     team_slots: { rows: [] },
     // Canned: the reads of a drawn Tournament filter on an embed, which a seeded table does not model.
-    pool_members: { data: world.drawn ? [{ team_id: LYON_A }] : [], error: null },
+    pool_members: {
+      data: [
+        ...(world.drawn ? [{ team_id: LYON_A }] : []),
+        ...(world.pools ?? []).map((name) => ({ team_id: LYON_A, pools: { name } })),
+      ],
+      error: null,
+    },
     bracket_slots: { data: [], error: null },
     hema_ratings_snapshots: { rows: [] },
   };

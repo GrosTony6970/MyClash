@@ -4,6 +4,7 @@ import type {
   ReadableDraftAction,
   ReadablePerson,
   ReadableSavedTeam,
+  ReadableTeamDraft,
   ReadableTeamRule,
   ReadableTeamsDraft,
 } from '@myclash/types';
@@ -11,11 +12,13 @@ import { teamRuleFindingText } from '@myclash/types/team-rule-text';
 import type { Translator } from '@myclash/next-i18n/client';
 import { statusLabel } from '@myclash/ui';
 import { DetailList, namesOf } from './PeopleDraftLines';
+import { outLine, TeamDeleteLines } from './TeamActionDraftLines';
 
-/** Claude's drafts of the teams of a team Tournament (slice S9): teams made or changed. */
-export type TeamDraft = ReadableTeamsDraft;
+/** Claude's drafts of the teams of a team Tournament (slice S9): teams made or changed, or one deleted. */
+export type TeamDraft = ReadableTeamDraft;
+const TEAM_KINDS: ReadonlySet<string> = new Set<TeamDraft['kind']>(['save_teams', 'delete_team']);
 export const isTeamDraft = (action: ReadableDraftAction): action is TeamDraft =>
-  action.kind === 'save_teams';
+  TEAM_KINDS.has(action.kind);
 
 const orNobody = (person: ReadablePerson | null, t: Translator) =>
   person ? namesOf([person], t) : t('organizer.aiAssistant.readable.crewNobody');
@@ -50,18 +53,7 @@ function partLines(
     ...(isNew
       ? [t('organizer.aiAssistant.readable.teamNew', { team, count: after.seats.length })]
       : []),
-    ...(out
-      ? [
-          t('organizer.aiAssistant.readable.teamOut', {
-            team,
-            status: t(
-              out === 'withdrawn'
-                ? 'organizer.teams.out.withdrawn'
-                : 'organizer.teams.out.disqualified',
-            ),
-          }),
-        ]
-      : []),
+    ...outLine(out, team, t),
     ...(newName === undefined
       ? []
       : [t('organizer.aiAssistant.readable.teamNewName', { team, name: newName })]),
@@ -179,7 +171,7 @@ function noticeLines(one: ReadableSavedTeam, team: string, t: Translator) {
  * Every line starts with its team: "seat 3: nobody" is said of several. A person's name goes through
  * `personName` (`namesOf`); a team's stands as it was typed.
  */
-export function TeamLines({ action, t }: { action: TeamDraft; t: Translator }) {
+function SavedTeamsLines({ action, t }: { action: ReadableTeamsDraft; t: Translator }) {
   const { teams, rulesUnreadable } = action;
   const tournament = action.tournament ?? t('organizer.aiAssistant.readable.tournamentNoName');
   return (
@@ -200,5 +192,14 @@ export function TeamLines({ action, t }: { action: TeamDraft; t: Translator }) {
         ]}
       />
     </>
+  );
+}
+
+/** A draft of the teams, in its own words. */
+export function TeamLines({ action, t }: { action: TeamDraft; t: Translator }) {
+  return action.kind === 'delete_team' ? (
+    <TeamDeleteLines action={action} t={t} />
+  ) : (
+    <SavedTeamsLines action={action} t={t} />
   );
 }

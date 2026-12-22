@@ -38,20 +38,20 @@ beforeEach(() => {
   vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 });
 
-describe('apply_draft of teams refuses', () => {
+describe.each(['save_teams', 'delete_team'])('apply_draft of %s refuses', (kind) => {
   it('a Tournament that is over, before the claim, in its words', async () => {
-    expect(await said('save_teams', 'teams_over', false)).toBe('Refused: teams_over.');
+    expect(await said(kind, 'teams_over', false)).toBe('Refused: teams_over.');
   });
 
   // Not "Apply stopped before it finished": the one write is all or none, and it wrote none.
   it('teams that changed under the write, after the claim, in its words', async () => {
-    expect(await said('save_teams', 'teams_changed_meanwhile', true)).toBe(
+    expect(await said(kind, 'teams_changed_meanwhile', true)).toBe(
       'Refused: teams_changed_meanwhile.',
     );
   });
 
   it('an owner’s own code, never in its words', async () => {
-    expect(await said('save_teams', 'team_member_elsewhere', true)).toContain(
+    expect(await said(kind, 'team_member_elsewhere', true)).toContain(
       'Apply stopped before it finished.',
     );
     expect(await said('register', 'teams_changed_meanwhile', false)).toBe(
