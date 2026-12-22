@@ -4601,7 +4601,8 @@ asks for it:
   Ratings writes a weapon by: "Sword and Buckler" for Sword & Buckler. A rating row is the weapon's
   when its heading is the weapon's own name or one of these names. Case, accents, spaces and
   punctuation do not count. Of the rows that match, the one competed most recently is taken, and none
-  older than two years. Every rating the API looks up by weapon goes through this link
+  older than two years: HEMA Ratings gives a month, so a rating counts to that month's end (ruling
+  1510). Every rating the API looks up by weapon goes through this link
   (`ratingNamesOf`, `hema-ratings/weapon-names.ts`): draws, seeding, team rules and the ratings on
   the participants list. The medal proposals below read it too. A weapon that is not in the catalogue
   matches by its own name alone. A catalogue that cannot be read stops a draw by rating, as a

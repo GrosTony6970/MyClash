@@ -56,6 +56,21 @@ describe('pickWeaponRating', () => {
     expect(pickWeaponRating([row({ lastCompeted: null })], ['Longsword'], NOW)).toBeNull();
   });
 
+  // HEMA Ratings gives a month, stored as its first day: "December 2024" is 2024-12-01 (ruling 1510).
+  it.each([
+    ['2026-12-01T00:00:00Z', 1500],
+    ['2026-12-02T00:00:00Z', 1500],
+    ['2026-12-31T23:59:59Z', 1500],
+    ['2027-01-01T00:00:00Z', null],
+  ])('counts a rating of December 2024 to the end of December 2026 (%s)', (now, rating) => {
+    const picked = pickWeaponRating(
+      [row({ lastCompeted: '2024-12-01' })],
+      ['Longsword'],
+      new Date(now),
+    );
+    expect(picked?.weightedRating ?? null).toBe(rating);
+  });
+
   it('picks the most recently competed row when several match', () => {
     const out = pickWeaponRating(
       [

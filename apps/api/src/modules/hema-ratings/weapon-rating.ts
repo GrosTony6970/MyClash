@@ -32,12 +32,24 @@ function normalizeToken(value: string): string {
     .replace(/[^a-z0-9]+/g, '');
 }
 
+const MONTHS_A_RATING_COUNTS = 24;
+
 /**
- * Best rating from a fighter's rows headed by one of a weapon's `names`
- * (`ratingNamesOf`): weapon-token match, must have
- * competed within the last 2 years, newest `lastCompeted` wins. Mirrors the
- * recency rule HemaRatingsService.resolveWeightedRatings already applies for
- * pool seeding. Returns null when nothing qualifies.
+ * Has the Fighter competed in the last two years? HEMA Ratings gives a month, stored as its first
+ * day, so months are compared, not days: a rating of December 2024 counts to the end of December
+ * 2026 (ruling 1510).
+ */
+function stillCounts(row: RatingRow, now: Date): boolean {
+  const at = new Date(row.lastCompeted ?? Number.NaN);
+  const months =
+    (now.getUTCFullYear() - at.getUTCFullYear()) * 12 + now.getUTCMonth() - at.getUTCMonth();
+  return months <= MONTHS_A_RATING_COUNTS;
+}
+
+/**
+ * Best rating from a fighter's rows headed by one of a weapon's `names` (`ratingNamesOf`):
+ * weapon-token match, still counting (`stillCounts`), newest `lastCompeted` first. Returns null
+ * when nothing qualifies.
  */
 export function pickWeaponRating(
   rows: RatingRow[],
@@ -46,23 +58,9 @@ export function pickWeaponRating(
 ): WeaponRating | null {
   if (rows.length === 0) return null;
   const targets = new Set(names.map(normalizeToken));
-  const staleBefore = new Date(now);
-  staleBefore.setFullYear(staleBefore.getFullYear() - 2);
-
-  const candidates = rows
-    .filter((r) => targets.has(normalizeToken(r.weapon)))
-    .filter((r) => {
-      if (!r.lastCompeted) return false;
-      const at = new Date(r.lastCompeted);
-      return !Number.isNaN(at.getTime()) && at >= staleBefore;
-    })
-    .sort(
-      (a, b) =>
-        (b.lastCompeted ? Date.parse(b.lastCompeted) : 0) -
-        (a.lastCompeted ? Date.parse(a.lastCompeted) : 0),
-    );
-
-  const best = candidates[0];
+  const [best] = rows
+    .filter((r) => targets.has(normalizeToken(r.weapon)) && stillCounts(r, now))
+    .sort((a, b) => Date.parse(b.lastCompeted!) - Date.parse(a.lastCompeted!));
   return best ? { weightedRating: best.weightedRating, rank: best.rank ?? null } : null;
 }
 
