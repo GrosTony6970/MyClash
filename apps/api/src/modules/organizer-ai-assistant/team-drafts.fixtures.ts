@@ -93,6 +93,7 @@ function personRow(who: Who, { eventId, people }: TeamWorld): SupabaseRow {
     hema_ratings_id: null,
     gender_category: null,
     claimed_by_user_id: null,
+    global_person_id: `g-${P[who]}`,
     global_persons: null,
     ...people?.[who],
   };

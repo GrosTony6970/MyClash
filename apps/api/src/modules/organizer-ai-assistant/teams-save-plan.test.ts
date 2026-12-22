@@ -99,6 +99,18 @@ describe('the team a draft shows after its change', () => {
     });
   });
 
+  it('a full team is checked against the referees, but for a member with no profile', async () => {
+    const swap = [
+      lyon({ remove: [P.paul], seats: [seat(2, P.nils)] }),
+      paris({ seats: [seat(3, P.paul)] }),
+    ];
+    const checked = async (world: World) =>
+      wordsOf(await draftOf(world, ...swap)).teams.map((team) => team.notFullyChecked);
+    expect(await checked({})).toEqual([false, false]);
+    // A Reserve counts too.
+    expect(await checked({ people: { anna: { global_person_id: null } } })).toEqual([true, false]);
+  });
+
   it('the weapon of each seat, a new team in no Pool, and the referees who may move', async () => {
     const world = { drawn: true, tournament: { seat_weapons: ['Longsword', null, 'Sabre'] } };
     const { teams } = wordsOf(
