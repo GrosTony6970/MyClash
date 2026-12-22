@@ -37,7 +37,7 @@
   },
   "devDependencies": {
     "@myclash/rules": "workspace:^",
-    "@supabase/supabase-js": "^2.119.0",
+    "@supabase/supabase-js": "^2.120.1",
     "lucide-react": "^1.72.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
