@@ -25,7 +25,8 @@ import { clashesOf, commitments, windowClashes, type ScheduleRead } from './_sch
  *     set of attendees enrolled per workshop (most seats filled, some waitlisted),
  *     including the lead, the scripted pair and every tester each in a workshop they don't teach
  *   - the testers named in E2E_POPULATE_TESTERS ("Given Family", `;`-separated)
- *     fight in BOTH tournaments and attend a workshop; the run fails if one isn't
+ *     fight in BOTH tournaments and attend a workshop; the run fails if one isn't.
+ *     Each becomes an editor of the organisation too; the run says so when one can't
  *   - every club of the roster made (or found), verified, and given back to its people
  *   - tournaments + event published
  *   - nobody with an email (the E2E_POPULATE_LINKED rows) has a clash on their own schedule:
@@ -379,6 +380,23 @@ test('populate: 2 tournaments + 25 referees + 6 workshops + publish', async ({
   console.log(
     `  → ${emailPeople.length} people with an email: their schedules are checked for clashes`,
   );
+  // The testers are editors of the test organisation (operator, 2026-12-22). Adding a member
+  // writes over the role they hold, so one with as many rights or more is left as they are.
+  const members = await step('read the members of the organisation', async () => {
+    const res = await reqOk(await get(`organizations/${orgId}/members`));
+    return (await res.json()) as Array<{ email: string | null; role: string }>;
+  });
+  for (const p of members ? testers : []) {
+    await step(`editor of the organisation: ${p.givenName} ${p.familyName}`, async () => {
+      const email = p.email?.toLowerCase();
+      if (!email) throw new Error('no email: name them in E2E_POPULATE_LINKED too');
+      const role = members?.find((m) => m.email?.toLowerCase() === email)?.role;
+      if (role && ['owner', 'admin', 'editor'].includes(role)) return;
+      await reqOk(
+        await post(`organizations/${orgId}/members`, { data: { email, role: 'editor' } }),
+      );
+    });
+  }
   // Testers leave `rest` BEFORE it is sliced, so the pure referees and the
   // instructors below stay non-fighters; the fighter-only slices shrink by as
   // many testers as each tournament gains, keeping both at 32.

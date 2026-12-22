@@ -264,7 +264,11 @@ nobody is scripted. Each name must match exactly one person.
 separated by `;`, in `.env.e2e` only) fight in **both** tournaments and are seated
 first in a workshop they don't teach. Each name must match exactly one roster
 person, and the run ends by checking that every tester holds a seat (not a
-waiting-list place) in both tournaments and a confirmed workshop seat.
+waiting-list place) in both tournaments and a confirmed workshop seat. Each tester
+also becomes an **editor of the organisation**. That needs their email, so name them
+in `E2E_POPULATE_LINKED` too, a MyClash account on that email, and an
+`E2E_ADMIN_EMAIL` login that owns the organisation. When one is missing, the run prints a
+`✗ editor of the organisation` line and goes on.
 
 The Event takes photos (`photoMode: 'live'`). Before publishing, the run repairs
 the referee duties its own build order made impossible (hard rule 8): a bracket
