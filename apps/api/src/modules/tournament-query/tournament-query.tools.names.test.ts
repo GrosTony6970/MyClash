@@ -171,7 +171,8 @@ describe('TournamentQueryToolsService · the fighter lookup', () => {
     await service.execute(tournament, 'get_fighter_stats', { fighter: 'Ada' }, en);
     await service.execute(tournament, 'find_matches', { fighter: 'Ada' }, en);
 
-    expect(fighterChains).toHaveLength(2);
+    // Two reads, each a page of rows, then the empty page that ends it.
+    expect(fighterChains).toHaveLength(4);
     for (const chain of fighterChains) {
       const spies = chain as unknown as Record<string, ReturnType<typeof vi.fn>>;
       expect(spies['select']).toHaveBeenCalledWith('*');

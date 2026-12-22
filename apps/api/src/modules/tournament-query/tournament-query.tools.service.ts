@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { PageReadFailed } from '../../common/read-every-row-by-id';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import { PageReadFailed, readEveryRowById } from '../../common/read-every-row-by-id';
 import { SupabaseService } from '../supabase/supabase.service';
 import { matchSummaries } from '../matches/match-summaries';
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
@@ -43,7 +44,7 @@ import type {
   TournamentContext,
   TournamentToolContext,
 } from './tournament-query.types';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
 
 type FighterRow = {
   tournament_id: string;
@@ -225,13 +226,26 @@ export class TournamentQueryToolsService {
     }
   }
 
+  /**
+   * Every Fighter of the Tournament, by name, then by Registration. Paged by Registration, the view's
+   * own key: PostgREST stops at 1000 rows and says nothing, and "1000 fighters in all" would be false.
+   */
   private async fighters(tournamentId: string): Promise<FighterRow[]> {
-    const { data, error } = await this.supabase.service
-      .from('vw_tournament_query_fighters')
-      .select('*')
-      .eq('tournament_id', tournamentId);
-    if (error) throw databaseFailed('the read of vw_tournament_query_fighters', error);
-    return (data ?? []) as FighterRow[];
+    const { rows } = await pagedReadOrFault('the read of vw_tournament_query_fighters', () =>
+      readEveryRowById(async (after) => {
+        const page = this.supabase.service
+          .from('vw_tournament_query_fighters')
+          .select('*')
+          .eq('tournament_id', tournamentId)
+          .order('registration_id');
+        const { data, error } = await (
+          after === undefined ? page : page.gt('registration_id', after)
+        ).limit(READ_PAGE);
+        const read = (data ?? []) as FighterRow[];
+        return { data: read.map((row) => ({ ...row, id: row.registration_id })), error };
+      }),
+    );
+    return rows.sort((a, b) => a.display_name.localeCompare(b.display_name));
   }
 
   /**
