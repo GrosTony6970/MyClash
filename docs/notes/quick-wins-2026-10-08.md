@@ -4428,8 +4428,8 @@ rulings).
 A review of every file untouched since June, and the design it led to: a Fighter's medals read from
 their HEMA Ratings page. Numbers start at 1501 because 1101 to 1499 belong to the team Tournaments
 track (ruling 1401). 1501 to 1507: spec
-`docs/superpowers/specs/2026-12-21-hema-ratings-medal-import-design.md`. 1508 to 1510 are not built
-yet; 1511 to 1516 are.
+`docs/superpowers/specs/2026-12-21-hema-ratings-medal-import-design.md`. 1508 to 1510 and 1517
+are not built yet; 1511 to 1516 are.
 
 | Ruling | Story                                                                                           | Ruling                                                                                                                         |
 | ------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -4449,6 +4449,7 @@ yet; 1511 to 1516 are.
 | 1514   | A renamed Workshop's address followed the title on screen, but the save never sent it.          | The address is fixed once the Workshop is created.                                                                             |
 | 1515   | Several copies of one behaviour.                                                                | One owner each: one order for a Pool's bouts, a bout with no number last; one search fold, œ ø ł ß included; one HH:MM reader. |
 | 1516   | Code nothing uses: a Realtime module, two components, ten redirect pages, root scripts.         | Delete it all.                                                                                                                 |
+| 1517   | The save of a Fighter's clubs and weapons deletes, then writes, as the medals did (1506).       | Fix all three together.                                                                                                        |
 
 ### Fixed since they were named
 

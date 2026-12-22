@@ -53,7 +53,7 @@ The spec lists seven slices. This plan builds them in another order, for two rea
 | Task | Spec slice | What it gives                                                            |
 | ---- | ---------- | ------------------------------------------------------------------------ |
 | 1    | 1          | The weapon link; a draw by rating finds "Sword and Buckler" (finding C1) |
-| 2    | 6          | The medal save is one write                                              |
+| 2    | 6          | Medals, clubs and weapons are each saved in one write                    |
 | 3    | 2          | The readers, with no route                                               |
 | 4    | 3          | The door                                                                 |
 | 5    | 5          | The Fighter's own number box                                             |
@@ -65,7 +65,7 @@ The spec lists seven slices. This plan builds them in another order, for two rea
 | File                                                             | Job                                                     |
 | ---------------------------------------------------------------- | ------------------------------------------------------- |
 | `packages/db/migrations/03NN_weapon_hema_ratings_names.sql`      | column and seed                                         |
-| `packages/db/migrations/03NN_replace_fighter_manual_medals.sql`  | the one write                                           |
+| `packages/db/migrations/03NN_replace_fighter_lists.sql`          | the one write                                           |
 | `apps/api/src/modules/hema-ratings/weapon-names.ts`              | a weapon's HEMA Ratings names; a Division's weapon      |
 | `apps/api/src/modules/hema-ratings/hema-ratings-html.ts`         | `decodeHtml`, `cleanHtmlText`, moved out of the service |
 | `apps/api/src/modules/hema-ratings/hema-ratings-results.ts`      | page reader                                             |
@@ -126,24 +126,28 @@ expect(weaponOfDivision(CATALOG, 'Mixed Steel Glaive')).toBeNull();
 - [ ] **Step 8: The screen.** The weapons table gains a column "HEMA Ratings names" (« Noms sur HEMA Ratings ») and a row action "Edit names" (« Modifier les noms ») that opens the existing `PromptDialog` with `allowEmpty`, names separated by commas. Hint: "As written on hemaratings.com, separated by commas." (« Tels qu'écrits sur hemaratings.com, séparés par des virgules. »). Test: `Sidesword, Single Sidesword` sends `['Sidesword', 'Single Sidesword']`; an emptied box sends `[]`.
 - [ ] **Step 9: `pnpm openapi:emit && pnpm openapi:client`**, gates, commit: `feat(weapons): link each weapon to its HEMA Ratings names; "Sword & Buckler" is rated`
 
-### Task 2: The medal save is one write, and a failed read never empties the form
+### Task 2: A Fighter's medals, clubs and weapons are each saved in one write, and a failed read never empties the form
 
 **Files:**
 
-- Create: `packages/db/migrations/03NN_replace_fighter_manual_medals.sql`, `packages/db/test/replace-fighter-manual-medals.test.ts`, `scripts/lib/merge-probe-medals.mjs`
-- Modify: `apps/api/src/modules/fighters/fighters.service.ts` (`replaceFighterMedals`, `getMyProfile`, the three `getFighter…Links`), `apps/api/src/modules/fighters/fighters.service.test.ts`, `scripts/db-merge-probe.mjs`, `scripts/README.md:67`, `CONTRIBUTING.md:23`
+- Create: `packages/db/migrations/03NN_replace_fighter_lists.sql`, `packages/db/test/replace-fighter-lists.test.ts`, `scripts/lib/merge-probe-fighter-lists.mjs`
+- Modify: `apps/api/src/modules/fighters/fighters.service.ts` (`replaceFighterMedals`, `replaceFighterClubs`, `replaceFighterWeapons`, `getMyProfile`, the three `getFighter…Links`), `apps/api/src/modules/fighters/fighters.service.test.ts`, `scripts/db-merge-probe.mjs`, `scripts/README.md:67`, `CONTRIBUTING.md:23`
 
 **Interfaces:**
 
 - Produces: `public.replace_fighter_manual_medals(p_global_person_id uuid, p_medals jsonb) returns void`; `p_medals` is `[{competition, year, rank, weapon}]`, and the list's order becomes `sort_order` from 0
+  - `public.replace_fighter_clubs(p_global_person_id uuid, p_clubs jsonb) returns void`; `p_clubs` is `[{club_id, role, sort_order}]` (the order counts per role, so it is sent)
+  - `public.replace_fighter_weapons(p_global_person_id uuid, p_weapons jsonb) returns void`; `p_weapons` is `[{weapon_id, favorite, level, style}]`, and the list's order becomes `sort_order` from 0
 
-- [ ] **Step 1: Function test**, on the migration text: `language sql`, `set search_path = public, pg_catalog`, not `security definer`; the delete and the insert both take the person from the parameter; `execute` revoked from public, anon and authenticated, granted to service_role.
-- [ ] **Step 2: Write it** on the model of `replace_league_rankings` (0190), with `jsonb_array_elements(…) with ordinality` for the order. Replay the migrations.
-- [ ] **Step 3: The database check CI runs.** `scripts/lib/merge-probe-medals.mjs`, called from `scripts/db-merge-probe.mjs` (it seeds profiles, runs as `service_role` and rolls back): a call with one good row and one of rank 4 is refused, and the old rows are still there; a good call replaces them in order. Add the signature to `onlyTheServiceRole` and raise `EXPECTED_CHECKS`. No new CI step.
-- [ ] **Step 4: Service test.** `updateMyProfile` with two medals calls `rpc('replace_fighter_manual_medals', { p_global_person_id, p_medals })` with both rows, in order, and never touches `from('fighter_manual_medals').delete`. A failed call throws `databaseFailed`. Run: red.
-- [ ] **Step 5: Replace the two calls by the one.**
+Ruling 1517 (2026-12-22) adds the clubs and the weapons to ruling 1506's medals.
+
+- [ ] **Step 1: Function test**, on the migration text, for each of the three: `language sql`, `set search_path = public, pg_catalog`, not `security definer`; the delete and the insert both take the person from the parameter; `execute` revoked from public, anon and authenticated, granted to service_role.
+- [ ] **Step 2: Write the three** on the model of `replace_league_rankings` (0190), with `jsonb_array_elements(…) with ordinality` for the order. Replay the migrations.
+- [ ] **Step 3: The database check CI runs.** `scripts/lib/merge-probe-fighter-lists.mjs`, called from `scripts/db-merge-probe.mjs` (it seeds profiles, runs as `service_role` and rolls back): for each function, a call with one good row and one bad one is refused and the old rows are still there; a good call replaces them in order. The bad rows: a medal of rank 4; a club of role `guest`; one weapon twice. Add the three signatures to `onlyTheServiceRole` and raise `EXPECTED_CHECKS`. No new CI step.
+- [ ] **Step 4: Service test.** `updateMyProfile` with two medals calls `rpc('replace_fighter_manual_medals', { p_global_person_id, p_medals })` with both rows, in order, and never touches `from('fighter_manual_medals').delete`. The same for clubs and weapons, with their own rows. A failed call throws `databaseFailed`. A club typed by name that cannot be made (`resolveClubInput` throws) calls no `rpc`: today the delete has already run by then. Run: red.
+- [ ] **Step 5: Replace each pair of calls by the one.** Every club is resolved before the write.
 - [ ] **Step 6: The read.** Today a failed read of the medals answers `[]`: the form loads with none, and the next Save deletes them all, with success. `getMyProfile` must fail instead, for medals, clubs and weapons, since the form sends all three back. The public profile (`:1384-1389`) keeps its empty list. Tests: each of the three reads failing → `getMyProfile` throws `databaseFailed`; the same failure on the public profile still answers the page.
-- [ ] **Step 7: Gates, commit:** `fix(fighters): a failed save or read keeps the medals that were there`
+- [ ] **Step 7: Gates, commit:** `fix(fighters): a failed save or read keeps a Fighter's medals, clubs and weapons`
 
 ### Task 3: The readers
 
@@ -261,7 +265,3 @@ Named, not in this plan:
 
 - The website matches a rating to a weapon by its own rule (`matchHemaRating`, `apps/web-public/src/lib/weapon-stats.ts:70`): the Rapier tab of a profile never shows a "Single Rapier" rating. It should read the link of Task 1; it fits the same later slice.
 - Two open tabs: the older tab's Save replaces the whole list, imported medals included. It is so today for every field of this form.
-
-## Open for the operator
-
-- **The same save fault on clubs and weapons.** Ana presses Save, and the write fails halfway: `replaceFighterClubs` and `replaceFighterWeapons` have already deleted her clubs or her weapons. Ruling 1506 names the medals only. Fix all three in Task 2 (two more functions of the same shape), or the medals alone?
