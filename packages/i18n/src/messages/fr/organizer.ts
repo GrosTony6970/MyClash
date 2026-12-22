@@ -2127,6 +2127,8 @@ export const organizer = {
       "Ce tour de poules a été tiré depuis l'affichage de ce brouillon. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
     roundChangedMeanwhile:
       "Ce tour de poules, ou ce dont il est fait, a changé pendant l'application de ce brouillon. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
+    teamsChangedMeanwhile:
+      "Quelque chose a changé dans ces équipes ou chez leurs membres pendant l'application de ce brouillon : rien n'a été enregistré. Regardez la page Équipes, puis demandez un nouveau brouillon.",
     roundNotOver:
       "Le tour de poules précédent n'est plus terminé, et tous ses combats doivent l'être avant un tirage. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
     laterRoundDrawn: 'Un tour de poules suivant est tiré : celui-ci ne peut plus changer.',
@@ -2421,6 +2423,36 @@ export const organizer = {
       crewWarning:
         '{role} : à confirmer pour {referee} : {reason}. Appliquer ce brouillon le confirme.',
       crewAsAsked: 'Déjà ainsi : {places}',
+      // Les équipes de Claude (tranche S9) : chaque ligne commence par son équipe.
+      saveTeams: 'Enregistrer ces équipes de {tournament}, toutes ou aucune :',
+      teamNew: '{team} : une nouvelle équipe, avec ce nombre de places : {count}',
+      teamOut: '{team} est sortie du tournoi : {status}',
+      teamNewName: '{team} : son nouveau nom est {name}',
+      teamSize: '{team} : places {before} → {after}',
+      teamColor: '{team} : couleur {before} → {after}',
+      teamSeed: '{team} : tête de série {before} → {after}',
+      teamNoSeed: 'aucune',
+      teamSeat: 'place {seat}',
+      teamReserve: 'remplaçant',
+      teamJoins: '{team}, qui arrive : {names}',
+      teamLeaves: '{team}, qui part : {names}',
+      teamMoves: '{team} : {name} change de place, {from} → {to}',
+      teamCaptain: '{team} : capitaine {before} → {after}',
+      teamAfter: '{team} ensuite : {seats}',
+      teamSeatHolder: 'place {seat} : {name}',
+      teamReserves: '{team} ensuite, remplaçants : {names}',
+      teamCaptainIs: '{team} ensuite, capitaine : {name}',
+      teamRule: '{team} : {rule}',
+      teamRuleAcceptedNow: '{team} est acceptée malgré ceci : {rule}',
+      teamRuleAcceptedBefore: '{team} a déjà été acceptée, et le reste, malgré ceci : {rule}',
+      teamRatingsNotRead:
+        "{team} : HEMA Ratings n'a pas pu être lu, donc les personnes qui arrivent n'ont aucune note prise. Appuyez plus tard sur « Relire les notes ».",
+      teamInNoPool:
+        "{team} : les poules ou le tableau sont déjà tirés, donc cette nouvelle équipe n'y est pas tant que vous ne la placez pas",
+      teamMayMoveReferees:
+        "{team} : si une personne qui arrive devait arbitrer à l'heure d'un assaut de cette équipe, MyClash lui retire cet arbitrage",
+      teamNotFullyChecked:
+        "{team} : MyClash ne peut pas vérifier toute l'équipe face aux arbitres (une place vide, ou un membre sans profil MyClash). Cela ne bloque rien.",
       plan: 'Affecter les arbitres de l’événement. Ce qui change, et ce qui reste vide :',
       planUnit: '{unit}, {time}',
       planUnitNoTime: '{unit}, pas encore d’horaire',

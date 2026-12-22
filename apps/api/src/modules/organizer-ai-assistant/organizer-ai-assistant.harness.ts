@@ -117,6 +117,9 @@ const registrations = { create: mockCreateRegistration };
 export const mockForceDeleteRegistration = vi.fn();
 const assignments = { forceDeleteRegistration: mockForceDeleteRegistration };
 
+/** The owners of the teams: a test of the drafts of teams puts the real ones here (slice S9). */
+export const teamOwners: { teams: unknown; teamRosters: unknown } = { teams: {}, teamRosters: {} };
+
 export function chain(
   result: { data?: unknown; error?: unknown } = { data: null, error: null },
 ): Chain {
@@ -174,6 +177,8 @@ export function service(placementOwner: unknown = placement) {
     assignments as never,
     qualifications as never,
     refereeLock as never,
+    teamOwners.teams as never,
+    teamOwners.teamRosters as never,
   );
 }
 

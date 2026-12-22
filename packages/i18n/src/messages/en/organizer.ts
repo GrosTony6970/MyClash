@@ -2135,6 +2135,8 @@ export const organizer = {
       'This pool round was drawn since this draft was shown. Look at the round on the Pools page, then ask for a new draft.',
     roundChangedMeanwhile:
       'This pool round, or what it is made from, changed while this draft was applied. Look at the round on the Pools page, then ask for a new draft.',
+    teamsChangedMeanwhile:
+      'Something about these teams or their people changed while this draft was applied, so none of it was saved. Look at the Teams page, then ask for a new draft.',
     roundNotOver:
       'The pool round before is not over any more, and every bout of it is finished before a draw. Look at the round on the Pools page, then ask for a new draft.',
     laterRoundDrawn: 'A later pool round is drawn, so this one can no longer change.',
@@ -2426,6 +2428,36 @@ export const organizer = {
       crewNobodyEvery: '{role}: nobody is left on any bout of this Pool',
       crewWarning: '{role}: to confirm for {referee}: {reason}. Applying this draft confirms it.',
       crewAsAsked: 'So already: {places}',
+      // Claude's teams of a team Tournament (slice S9): each line starts with its team.
+      saveTeams: 'Save these teams of {tournament}, all or none:',
+      teamNew: '{team}: a new team, with this many seats: {count}',
+      teamOut: '{team} is out of the tournament: {status}',
+      teamNewName: '{team}: its new name is {name}',
+      teamSize: '{team}: seats {before} → {after}',
+      teamColor: '{team}: colour {before} → {after}',
+      teamSeed: '{team}: seed {before} → {after}',
+      teamNoSeed: 'none',
+      teamSeat: 'seat {seat}',
+      teamReserve: 'in reserve',
+      teamJoins: '{team}, who comes: {names}',
+      teamLeaves: '{team}, who leaves: {names}',
+      teamMoves: '{team}: {name} moves, {from} → {to}',
+      teamCaptain: '{team}: Captain {before} → {after}',
+      teamAfter: '{team} after this: {seats}',
+      teamSeatHolder: 'seat {seat}: {name}',
+      teamReserves: '{team} after this, in reserve: {names}',
+      teamCaptainIs: '{team} after this, Captain: {name}',
+      teamRule: '{team}: {rule}',
+      teamRuleAcceptedNow: '{team} is accepted although: {rule}',
+      teamRuleAcceptedBefore: '{team} was accepted before, and still is, although: {rule}',
+      teamRatingsNotRead:
+        '{team}: HEMA Ratings could not be read, so those who come have no rating taken. Press "Refresh ratings" later.',
+      teamInNoPool:
+        '{team}: the Pools or the bracket are drawn already, so this new team is in none of them until you place it',
+      teamMayMoveReferees:
+        '{team}: if somebody who comes was to referee at the time of a bout of this team, MyClash takes that duty away',
+      teamNotFullyChecked:
+        '{team}: MyClash cannot check the whole team against the referees (an empty seat, or a member with no MyClash profile). This blocks nothing.',
       // A plan of auto-assign: each Pool, Swiss round or bracket bout where something changes.
       plan: 'Fill the referees of the Event. What changes, and what stays empty:',
       planUnit: '{unit}, {time}',

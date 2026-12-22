@@ -7,6 +7,7 @@ import { PEOPLE_DRAFT_CLOSED_CODE } from '@myclash/types/people-draft-closed';
 import { ConflictException } from '@nestjs/common';
 import { refusalCodeOf } from '../../../common/refusal-code';
 import { ROUND_REFUSALS } from '../../organizer-ai-assistant/pool-round-action';
+import { TEAMS_CHANGED_MEANWHILE } from '../../organizer-ai-assistant/teams-save-action';
 import type { McpRefusal } from './mcp-answer';
 
 /**
@@ -52,7 +53,8 @@ const OUR_CONFLICTS = new Set([
  * draft of a Pool's referees (`pool-crew-action.ts`): the referees locked since, or a bout or a referee of
  * the Pool that moved under its first write, which wrote nothing. A plan of auto-assign
  * (`auto-assign-action.ts`): the referees locked since, before the claim or in the write itself, which then
- * wrote nothing.
+ * wrote nothing. A draft of teams (`teams-save-action.ts`): its Tournament over, before the claim, or
+ * something that moved under its one write, which then wrote nothing.
  */
 const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
@@ -86,6 +88,7 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ['update_referees', new Set(['referee_has_refereed', 'referee_board_locked'])],
   ['set_pool_crew', new Set(['referee_board_locked', 'referee_pool_changed'])],
   ['auto_assign_referees', new Set(['referee_board_locked'])],
+  ['save_teams', new Set(['tournament_over', TEAMS_CHANGED_MEANWHILE.code])],
 ]);
 
 /**

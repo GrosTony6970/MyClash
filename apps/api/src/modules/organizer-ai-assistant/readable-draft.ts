@@ -15,6 +15,7 @@ import { readableLock, readableUnlock } from './referee-lock-draft';
 import { readableRoster } from './referee-roster-draft';
 import { readableRegister } from './registrations-add-action';
 import { readableUnregister } from './registrations-remove-action';
+import { readableTeams } from './teams-save-draft';
 import type { DraftSource } from './tournament-create-action';
 import {
   readableCreateTournament,
@@ -133,6 +134,8 @@ const NAMERS: Record<string, (a: Action, n: Names, source: DraftSource) => Reada
   auto_assign_referees: (a, n) => readableAutoAssign(a, n.zone),
   lock_referee_plan: readableLock,
   unlock_referee_plan: readableUnlock,
+  // Claude's drafts of teams (slice S9): the names the action stored, never a rating of a person.
+  save_teams: readableTeams,
 };
 
 function nameAction(action: unknown, names: Names, source: DraftSource): ReadableDraftAction {

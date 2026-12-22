@@ -19,6 +19,8 @@ import { AssignmentBoardService } from '../referees/assignment-board.service';
 import { QualificationsService } from '../referees/qualifications.service';
 import { RefereeLockService } from '../referees/referee-lock.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { TeamRostersService } from '../teams/team-rosters.service';
+import { TeamsService } from '../teams/teams.service';
 import { VenuesService } from '../venues/venues.service';
 import { insertAuditLog } from '../../common/audit-log';
 import { parseModelJson } from '../../common/model-json';
@@ -151,6 +153,8 @@ const ID_FIELDS: Record<string, readonly string[]> = {
   draw_pool_round: ['tournamentId'],
   // So are those of its referees (slice S8); a referee list draft names nobody but in its list.
   set_pool_crew: ['tournamentId', 'poolId'],
+  // And those of the teams and their people (slice S9).
+  save_teams: ['tournamentId'],
 };
 
 /**
@@ -222,7 +226,7 @@ interface DraftRow {
  * the rest are Claude's own: the Event (slice S3), its pistes and venues (slice S4), a Tournament's
  * settings, delete and status (slice S5), people and their Registrations (slice S6), a later pool
  * round (slice S7), the referee list, the referees of a Pool, the plan of auto-assign and the
- * lock of the referees (slice S8).
+ * lock of the referees (slice S8), and the teams of a team Tournament (slice S9).
  */
 const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   create_tournament: 'tournament_config',
@@ -249,6 +253,7 @@ const ACTION_KIND_TO_DRAFT_TYPE: Record<string, AssistantDraftType> = {
   auto_assign_referees: 'referee_auto_assign',
   lock_referee_plan: 'referee_lock',
   unlock_referee_plan: 'referee_unlock',
+  save_teams: 'teams_save',
 };
 
 /**
@@ -399,15 +404,18 @@ export class OrganizerAIAssistantService {
     private readonly qualifications: QualificationsService,
     // The owner of the lock, which tells the referees: Claude's lock and unlock apply through it (S8).
     private readonly refereeLock: RefereeLockService,
+    // The owners of the teams: Claude's drafts of them are checked and applied through them (S9).
+    private readonly teams: TeamsService,
+    private readonly teamRosters: TeamRostersService,
   ) {}
 
-  /** The owners Claude's row drafts are checked against and applied through (S4 to S8). */
+  /** The owners Claude's row drafts are checked against and applied through (S4 to S9). */
   private rowOwners(): RowOwners {
     const { lices, venues, events, persons, registrations, assignments, boutWrites } = this;
-    const { qualifications, refereeBoard, refereeLock } = this;
+    const { qualifications, refereeBoard, refereeLock, teams, teamRosters } = this;
     return {
       ...{ lices, venues, events, persons, registrations, assignments, boutWrites },
-      ...{ qualifications, refereeBoard, refereeLock },
+      ...{ qualifications, refereeBoard, refereeLock, teams, teamRosters },
     };
   }
 

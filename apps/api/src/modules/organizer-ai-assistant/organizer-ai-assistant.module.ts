@@ -10,6 +10,7 @@ import { MatchPlacementModule } from '../matches/match-placement.module';
 import { RefereesModule } from '../referees/referees.module';
 import { RegistrationsModule } from '../registrations/registrations.module';
 import { SupabaseModule } from '../supabase/supabase.module';
+import { TeamsModule } from '../teams/teams.module';
 import { VenuesModule } from '../venues/venues.module';
 import { OrganizerAIAssistantController } from './organizer-ai-assistant.controller';
 import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
@@ -39,6 +40,9 @@ import { OrganizerAIAssistantService } from './organizer-ai-assistant.service';
     // Neither module imports this one.
     PersonsModule,
     RegistrationsModule,
+    // Claude's drafts of teams (S9) are checked and applied through the teams' owners. TeamsModule imports
+    // nothing that reaches this one (`module-graph.test.ts`).
+    TeamsModule,
   ],
   controllers: [OrganizerAIAssistantController],
   providers: [OrganizerAIAssistantService],

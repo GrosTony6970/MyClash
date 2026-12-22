@@ -66,7 +66,8 @@ export function discardFailureMessage(
  * under the write (slice S7); a draw also with `round_not_over` when the round before is open again, and
  * `later_round_drawn`. None says that nothing was changed: a draw may have prepared the round first. A
  * draft of the referee list that takes off somebody who has refereed is refused with
- * `referee_has_refereed` (slice S8).
+ * `referee_has_refereed` (slice S8). A draft of teams whose save was refused after the yes is refused with
+ * `teams_changed_meanwhile`: none of its teams was saved (slice S9).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -112,8 +113,8 @@ export function applyFailureMessage(
 }
 
 /**
- * What holds somebody in their Tournament or on the referee list, and why a later pool round is not
- * written, by code. Whole literal keys, for the i18n sweep.
+ * What holds somebody in their Tournament or on the referee list, and why a later pool round or a list of
+ * teams is not written, by code. Whole literal keys, for the i18n sweep.
  */
 const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['registration_has_started_bouts', 'organizer.aiAssistant.removalStartedBouts'],
@@ -128,6 +129,7 @@ const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['round_changed_meanwhile', 'organizer.aiAssistant.roundChangedMeanwhile'],
   ['round_not_over', 'organizer.aiAssistant.roundNotOver'],
   ['later_round_drawn', 'organizer.aiAssistant.laterRoundDrawn'],
+  ['teams_changed_meanwhile', 'organizer.aiAssistant.teamsChangedMeanwhile'],
 ]);
 
 /** Per refusal code, the form's sentence and each field it refuses, by the name the API gives it. */

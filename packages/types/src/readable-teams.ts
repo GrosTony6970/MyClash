@@ -1,0 +1,72 @@
+/**
+ * Claude's drafts of the teams of a team Tournament by name (slice S9, ruling 1080): a part of
+ * `ReadableDraftAction`. Types only, as `readable-draft.ts`. No rating of a person, no address and no id: a
+ * person is their name, with their club when another person of the Event has that name.
+ */
+import type { ReadablePerson } from './readable-draft';
+import type { TeamOutStatus } from './team-out';
+import type { TeamRuleFinding } from './team-rules';
+
+/** A value of the team that changes. Null: none. */
+export interface ReadableTeamChange<T> {
+  before: T | null;
+  after: T | null;
+}
+
+/**
+ * A team rule that the team, as it will be, does not meet: what the yes accepts (`now`), what was accepted
+ * already and still holds (`before`), or neither. A rule on the women of the team names nobody.
+ */
+export interface ReadableTeamRule extends Pick<
+  TeamRuleFinding,
+  'kind' | 'status' | 'numbers' | 'reason'
+> {
+  people: ReadablePerson[];
+  accepted: 'now' | 'before' | null;
+  /** The same in English: "accepted although: Women on the seats: 0; at least 1." */
+  words: string;
+}
+
+/** One team of the draft: what changes, then the whole team after it. */
+export interface ReadableSavedTeam {
+  /** The name it has now, or a new team's. Absent when it cannot be shown. */
+  team?: string | undefined;
+  isNew: boolean;
+  /** It is out of the Tournament. */
+  out?: TeamOutStatus;
+  newName?: string;
+  color?: ReadableTeamChange<string>;
+  seed?: ReadableTeamChange<number>;
+  /** An existing team whose number of seats changes. */
+  size?: { before: number; after: number };
+  /** `seat` null: a Reserve. */
+  joins: Array<ReadablePerson & { seat: number | null }>;
+  leaves: Array<ReadablePerson & { seat: number | null }>;
+  moves: Array<ReadablePerson & { from: number | null; to: number | null }>;
+  /** The Captain changes. After null: nobody is. */
+  captain?: ReadableTeamChange<ReadablePerson>;
+  /** The team after the draft, every seat, the empty ones too (`person` null). */
+  after: {
+    seats: Array<{ seat: number; weapon?: string; person: ReadablePerson | null }>;
+    reserves: ReadablePerson[];
+    captain: ReadablePerson | null;
+  };
+  rules: ReadableTeamRule[];
+  /** MyClash cannot check the whole team against the referees: an empty seat, or no profile. */
+  notFullyChecked: boolean;
+  /** HEMA Ratings could not be read: those who join have no rating taken. */
+  ratingsNotRead: boolean;
+  /** The Pools or the bracket are drawn: this new team is in none. */
+  inNoPool: boolean;
+  /** Somebody joins a team that is drawn: a duty at the time of one of its Matches is taken away. */
+  mayMoveReferees: boolean;
+}
+
+/** Claude's draft of teams made or changed, as the draft stored it. All of them are saved, or none. */
+export interface ReadableTeamsDraft {
+  kind: 'save_teams';
+  tournament?: string | undefined;
+  /** The stored team rules cannot be read: no team was judged. */
+  rulesUnreadable: boolean;
+  teams: ReadableSavedTeam[];
+}

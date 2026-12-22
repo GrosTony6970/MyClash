@@ -247,7 +247,10 @@ function bySlotThenName(a: RosterMember, b: RosterMember): number {
  * name (fewer named Slots than the size), or a named member, Slot holder or Reserve, with no Global
  * Person. The one owner of this answer: every notice and mark follows it.
  */
-export function uncheckedTeam(roster: Pick<TeamRoster, 'size' | 'members'>): boolean {
+export function uncheckedTeam(roster: {
+  size: number;
+  members: readonly Pick<RosterMember, 'position' | 'globalPersonId'>[];
+}): boolean {
   const namedSlots = roster.members.filter((member) => member.position !== null).length;
   return (
     namedSlots < roster.size || roster.members.some((member) => member.globalPersonId === null)

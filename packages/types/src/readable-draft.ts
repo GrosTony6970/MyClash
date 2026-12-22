@@ -14,6 +14,7 @@ import type {
   ReadableRosterDraft,
   ReadableUnlockDraft,
 } from './readable-referees';
+import type { ReadableTeamsDraft } from './readable-teams';
 import type { FormatEnding, FormatStart, PoolRound } from './tournament-format';
 
 /**
@@ -320,6 +321,7 @@ export type ReadableDraftAction =
   | ReadableAutoAssignDraft
   | ReadableLockDraft
   | ReadableUnlockDraft
+  | ReadableTeamsDraft
   | { kind: 'unsupported' };
 
 /**

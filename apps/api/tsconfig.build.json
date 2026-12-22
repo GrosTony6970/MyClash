@@ -112,6 +112,7 @@
     "src/modules/organizer-ai-assistant/lock-drafts.fixtures.ts",
     // A team Tournament with its people, for Claude's tools and drafts of its teams (slice S9).
     "src/modules/organizer-ai-assistant/team-drafts.fixtures.ts",
+    "src/modules/organizer-ai-assistant/teams-save.fixtures.ts",
     // The writing tools of the MCP server by name, each draft tool with a call the SDK takes.
     "src/modules/mcp/writing-tools.fixtures.ts",
     // The Live board's seeded tables, split out when its service test reached

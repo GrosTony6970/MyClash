@@ -78,6 +78,12 @@ export type {
   ReadableRosterDraft,
   ReadableUnlockDraft,
 } from './readable-referees';
+export type {
+  ReadableSavedTeam,
+  ReadableTeamChange,
+  ReadableTeamRule,
+  ReadableTeamsDraft,
+} from './readable-teams';
 export * from './persons';
 export * from './platform-role';
 export * from './referee-availability';

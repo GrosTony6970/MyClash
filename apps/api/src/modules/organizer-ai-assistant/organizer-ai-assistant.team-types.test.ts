@@ -7,7 +7,6 @@ import { resetHarness, service, TOURNAMENT_1 } from './organizer-ai-assistant.ha
 import { draftRow, EVENT, seeded } from './organizer-ai-assistant.row-drafts.fixtures';
 
 const NOT_YET: [string, string][] = [
-  ['teams_save', 'save_teams'],
   ['team_delete', 'delete_team'],
   ['team_draw', 'draw_teams'],
   ['team_out', 'set_team_out'],

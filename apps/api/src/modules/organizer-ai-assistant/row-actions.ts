@@ -2,9 +2,10 @@
  * row-actions.ts — the frame of Claude's draft kinds that write rows of the Event: its pistes and
  * venues (slice S4; rulings 1049, 1050, 1057), its Tournaments (slice S5; rulings 1058, 1059.3) and
  * its people and their Registrations (slice S6; ruling 1061), a Tournament's later pool rounds
- * (slice S7; ruling 1062), and its referees (slice S8; ruling 1063). Most name the row they change;
- * `create_lices` and `add_people` hold a list of new ones, `register` a list of people to enter and
- * `unregister` one of people to take out.
+ * (slice S7; ruling 1062), its referees (slice S8; ruling 1063), and the teams of a team Tournament (slice
+ * S9; ruling 1080). Most name the row they change; `create_lices` and `add_people` hold a list of new
+ * ones, `register` a list of people to enter, `unregister` one of people to take out and `save_teams` one
+ * of teams.
  * Each draft holds one action (`ONE_EVENT_ACTION`), of one kind and its own draft type, so a draft
  * never supersedes another kind's. The Event's own kinds
  * (`event-actions.ts`, slice S3) change the Event itself and stay apart.
@@ -13,7 +14,7 @@
  * (`lice-actions.ts`, `lice-delete-action.ts`, `venue-link-action.ts`, the Tournament kinds,
  * `people-add-action.ts`, `registrations-add-action.ts`, `registrations-remove-action.ts`,
  * `pool-round-prepare-action.ts`, `pool-round-draw-action.ts`, `referee-roster-action.ts`, `pool-crew-action.ts`,
- * `auto-assign-action.ts`, `referee-lock-action.ts`). The draft engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has
+ * `auto-assign-action.ts`, `referee-lock-action.ts`, `teams-save-action.ts`). The draft engine asks `faults` at the save and at an edit of the draft's actions (the PATCH; a people draft has
  * none, `assertActionsEditable`); it asks `misfit` before Apply's claim and again after it, just before
  * Apply's write. The MCP tools build their actions and ask their refusals of the same files. A kind with
  * no entry is no row action yet: the draft check refuses it as unsupported.
@@ -37,6 +38,8 @@ import type { QualificationsService } from '../referees/qualifications.service';
 import type { RefereeLockService } from '../referees/referee-lock.service';
 import type { AssignmentsService } from '../registrations/assignments.service';
 import type { RegistrationsService } from '../registrations/registrations.service';
+import type { TeamRostersService } from '../teams/team-rosters.service';
+import type { TeamsService } from '../teams/teams.service';
 import type { VenuesService } from '../venues/venues.service';
 import { AUTO_ASSIGN_REFEREES } from './auto-assign-action';
 import { EVENT_CHANGED, EVENT_CHANGED_IN_APPLY, eventChanged } from './event-actions';
@@ -50,6 +53,7 @@ import { LOCK_REFEREE_PLAN, UNLOCK_REFEREE_PLAN } from './referee-lock-action';
 import { UPDATE_REFEREES } from './referee-roster-action';
 import { REGISTER } from './registrations-add-action';
 import { UNREGISTER } from './registrations-remove-action';
+import { SAVE_TEAMS } from './teams-save-action';
 import { DELETE_TOURNAMENT } from './tournament-delete-action';
 import { UPDATE_TOURNAMENT } from './tournament-settings-action';
 import { SET_TOURNAMENT_STATUS } from './tournament-status-action';
@@ -74,12 +78,13 @@ type RowActionKind =
   | 'set_pool_crew'
   | 'auto_assign_referees'
   | 'lock_referee_plan'
-  | 'unlock_referee_plan';
+  | 'unlock_referee_plan'
+  | 'save_teams';
 
 /**
  * The owners a row action is checked against and applied through; each asks its own role bar, but
  * the persons', the two of the Registrations (`assignments` takes one out), the pool rounds'
- * (`boutWrites`), the referee board's, its lock's and the roles of `qualifications`: their bar is the draft's own,
+ * (`boutWrites`), the referee board's, its lock's, the roles of `qualifications` and the teams': their bar is the draft's own,
  * org admin (`assertDraftAccess`). The Event's own service owns its Tournaments.
  */
 export interface RowOwners {
@@ -96,6 +101,9 @@ export interface RowOwners {
   refereeBoard: AssignmentBoardService;
   /** The lock of the referees, which tells them. */
   refereeLock: RefereeLockService;
+  /** The teams of a team Tournament: their list, and several of them saved at once. */
+  teams: TeamsService;
+  teamRosters: TeamRostersService;
 }
 
 /**
@@ -147,6 +155,7 @@ const ROW_KINDS: Partial<Record<RowActionKind, RowKind>> = {
   auto_assign_referees: AUTO_ASSIGN_REFEREES,
   lock_referee_plan: LOCK_REFEREE_PLAN,
   unlock_referee_plan: UNLOCK_REFEREE_PLAN,
+  save_teams: SAVE_TEAMS,
 };
 
 /** An own key only: a stored kind of `constructor` would find Object.prototype's. */

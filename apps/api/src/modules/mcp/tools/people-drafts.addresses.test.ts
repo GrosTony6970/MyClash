@@ -95,6 +95,8 @@ function myClash(drafts: SupabaseRow[] = []) {
     none,
     none,
     none,
+    none,
+    none,
   );
   return { db, deps: { supabase, orgs, assistant, confirmKey: key } as never };
 }

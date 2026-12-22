@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { sameNameKey } from '../identity/same-name';
+import {
+  LYON_A,
+  P,
+  PARIS_B,
+  person,
+  type Who,
+} from '../organizer-ai-assistant/team-drafts.fixtures';
+import { askOf, draftOf, wordsOf, type World } from '../organizer-ai-assistant/teams-save.fixtures';
+import type { TeamsDraft } from '../organizer-ai-assistant/teams-save-draft';
+import { idsBesideTheirName, withoutPerson, type ErasedPerson } from './draft-name-walk';
+
+/**
+ * A person erased from a stored draft of teams (slice S9; rulings 1067, 1080): wherever the draft names
+ * them, their name goes. A team that has their name keeps it.
+ */
+const MARKER = 'Removed profile 1a2b3c4d';
+const erasing = (who: Who, over: Partial<ErasedPerson> = {}): ErasedPerson => ({
+  marker: MARKER,
+  ids: new Set([P[who]]),
+  names: new Set([sameNameKey({ givenName: person(who).name, familyName: null })!]),
+  hemaRatingsIds: new Set(),
+  goneIds: new Set(),
+  ...over,
+});
+const erase = (draft: TeamsDraft, who: ErasedPerson) => {
+  const { actions, isNamed } = withoutPerson([draft], who);
+  return { draft: (actions as TeamsDraft[])[0]!, isNamed };
+};
+const seat = (n: number, personId: string) => ({ seat: n, personId });
+
+/** Paul leaves a team of his name, and comes onto Paris B, over a rating rule he breaks; Marc is Captain. */
+const WORLD: World = {
+  tournament: { team_rules: [{ kind: 'member_rating', max: 1600, unratedAs: 1700 }] },
+  lyon: {
+    seats: ['marc', 'paul'],
+    reserves: ['anna'],
+    captain: 'marc',
+    over: { name: 'Paul Petit' },
+  },
+};
+const stored = () =>
+  draftOf(
+    WORLD,
+    askOf(LYON_A, 'Paul Petit', {
+      remove: [P.paul],
+      captain: P.anna,
+      accept: ['member_rating'],
+    }),
+    askOf(PARIS_B, 'Paris B', { seats: [seat(3, P.paul)], accept: ['member_rating'] }),
+  );
+
+describe('an erasure over a draft of teams', () => {
+  it('takes the name of somebody who leaves, joins and breaks a rule; their team keeps it', async () => {
+    const before = await stored();
+    expect(JSON.stringify(before.teams[1])).toContain('Paul Petit');
+    const { draft, isNamed } = erase(before, erasing('paul'));
+    expect(isNamed).toBe(true);
+    expect(draft.teams[0]).toMatchObject({ name: 'Paul Petit', leaves: [{ name: MARKER }] });
+    expect(draft.teams[1]).toMatchObject({
+      name: 'Paris B',
+      joins: [{ name: MARKER }],
+      seats: [{ person: { name: 'Léa Roux' } }, {}, { person: { name: MARKER } }],
+    });
+    expect(draft.teams[1]!.rules[0]!.people.map(({ name }) => name)).toEqual([
+      'Léa Roux',
+      'Tom Berger',
+      MARKER,
+    ]);
+    // Only the team's own name is left.
+    expect(JSON.stringify(draft).split('Paul Petit')).toHaveLength(
+      JSON.stringify(before.teams[0]!.ask).split('Paul Petit').length + 1,
+    );
+    // The words still stand: the draft is a draft of teams.
+    expect(wordsOf(draft).kind).toBe('save_teams');
+    expect(JSON.stringify(wordsOf(draft).teams[1])).not.toContain('Paul Petit');
+  });
+
+  it.each<[string, Who]>([
+    ['the Captain of before', 'marc'],
+    ['a Reserve, the Captain after', 'anna'],
+    ['somebody who stays', 'tom'],
+  ])('takes the name of %s', async (_, who) => {
+    const { draft, isNamed } = erase(await stored(), erasing(who));
+    expect(isNamed).toBe(true);
+    expect(JSON.stringify(draft)).not.toContain(person(who).name);
+  });
+
+  // An organiser deleted their Person and added them again: the draft holds an id nobody has.
+  it('finds them by name beside an id nobody has any more, and leaves the team its name', async () => {
+    const before = await stored();
+    const again = erasing('paul', { ids: new Set() });
+    expect(new Set(idsBesideTheirName([before], again))).toEqual(new Set([P.paul]));
+    const { draft } = erase(before, { ...again, goneIds: new Set([P.paul]) });
+    expect(draft.teams[0]!.name).toBe('Paul Petit');
+    expect(JSON.stringify(draft.teams[1])).not.toContain('Paul Petit');
+  });
+});
