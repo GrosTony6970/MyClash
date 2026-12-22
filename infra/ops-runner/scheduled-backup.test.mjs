@@ -11,8 +11,8 @@ function harness(answers) {
   const attempts = [];
   const missed = [];
   const scheduler = createScheduledBackup({
-    start: async () => {
-      attempts.push(attempts.length);
+    start: async (slot) => {
+      attempts.push(slot.slotAt.toISOString());
       return answers[Math.min(attempts.length - 1, answers.length - 1)];
     },
     recordMissed: async (slot, now) => {
@@ -39,6 +39,8 @@ test('a busy night is retried every tick, past its minute, until it runs (ruling
   assert.equal(await scheduler.tick(DAILY, at(30, 5, 12, 0)), 'running');
   assert.equal(await scheduler.tick(DAILY, at(30, 5, 12, 30)), 'idle');
   assert.equal(attempts.length, 4);
+  // Each try, the last at 05:12, says the night was due at 03:00.
+  assert.deepEqual([...new Set(attempts)], ['2026-10-30T03:00:00.000Z']);
   assert.deepEqual(missed, []);
 });
 
@@ -116,6 +118,7 @@ test('a missed night is a failed scheduled backup in the history', () => {
   assert.equal(record.scheduled, true);
   assert.equal(record.code, 'scheduled_backup_missed');
   assert.equal(record.startedAt, '2026-10-30T03:00:00.000Z');
+  assert.equal(record.dueAt, '2026-10-30T03:00:00.000Z');
   assert.equal(record.finishedAt, '2026-10-31T03:00:10.000Z');
   assert.match(record.error, /did not run/u);
   assert.match(record.id, /^[0-9a-f-]{36}$/u);
@@ -176,9 +179,20 @@ test("at start late in the slot's minute, the first tick is past it and still ru
   assert.equal(attempts.length, 1);
 });
 
-test('at start, a slot older than the schedule last change is not caught up', async () => {
+test('at start, a missed night is caught up though "keep the last N" was saved since', async () => {
+  const saved = {
+    ...DAILY,
+    updatedAt: '2026-10-30T10:00:00.000Z',
+    timingSince: '2026-10-01T10:00:00.000Z',
+  };
+  const { scheduler } = harness(['running']);
+  scheduler.resume(saved, [], at(30, 12, 0));
+  assert.equal(await scheduler.tick(saved, at(30, 12, 0, 20)), 'running');
+});
+
+test('at start, a slot older than the last change of the times is not caught up', async () => {
   // Ran at 03:00 under the old schedule; changed at 10:00 to 04:00; restarted at 12:00.
-  const changed = { ...DAILY, hourUtc: 4, updatedAt: '2026-10-30T10:00:00.000Z' };
+  const changed = { ...DAILY, hourUtc: 4, timingSince: '2026-10-30T10:00:00.000Z' };
   const { scheduler, attempts } = harness(['running']);
   scheduler.resume(changed, [ran('2026-10-30T03:00:05.000Z')], at(30, 12, 0));
   assert.equal(await scheduler.tick(changed, at(30, 12, 0, 20)), 'idle');

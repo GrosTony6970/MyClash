@@ -3015,6 +3015,9 @@ for (const expected of [
   // The container detail (ops dashboard slice 3): the door's read reaches this route only.
   "url.pathname === '/container-detail'",
   'readContainerDetail(spawnCaptureWithTimeout, COMPOSE_FLAGS)',
+  // The backup history (ops dashboard slice 5): the door's read reaches this route only.
+  "url.pathname === '/backup-history'",
+  'historyRecord(operation, { bucketUsed: s3Configured() })',
   // The cloud listing is bounded and tried twice, and the healthcheck's route lists no bucket
   // (incident 2026-12-07: a slow bucket marked the runner unhealthy).
   'spawnCaptureWithRetry',

@@ -118,6 +118,8 @@ export interface BackupScheduleDto {
   retentionCountCloud: number;
   timezoneLabel: string;
   updatedAt: string | null;
+  /** The last change of when a backup is due; `updatedAt` moves on every save. */
+  timingSince: string | null;
   nextRunAt: string | null;
 }
 
