@@ -26,6 +26,7 @@ import {
   rosterRead,
   setup,
   shown,
+  snapshotOf,
   T,
   USER,
   type World,
@@ -308,6 +309,18 @@ describe('the Team rules of a list', () => {
       { kind: 'club_same', status: 'breaks', accepted_by_user_id: USER },
     ]);
     expect(selectsFor(db.from, 'team_rule_exceptions')).toEqual([]);
+    expect(selectsFor(db.from, 'team_member_ratings')).toEqual([]);
+  });
+
+  it('a new team under a rating rule: its people are rated today, and no frozen row is read', async () => {
+    const rule = { kind: 'member_rating', max: 1900, unratedAs: 1000 };
+    const { db, rosters } = setup({
+      ...WORLD,
+      tournament: { team_rules: [rule] },
+      snapshot: snapshotOf({ david: 1700 }),
+    });
+    const { teams } = await rosters.check(T, [made('Tours', { roster: people(['david']) })], USER);
+    expect(teams[0]!.ratings).toEqual([{ person_id: P.david, weapon: 'longsword', rating: 1700 }]);
     expect(selectsFor(db.from, 'team_member_ratings')).toEqual([]);
   });
 
