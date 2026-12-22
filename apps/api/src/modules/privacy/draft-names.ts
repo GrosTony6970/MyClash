@@ -21,11 +21,17 @@ import { databaseFailed } from '../../common/database-failed';
 import { OwnWordsError } from '../../common/log-reason';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { isUuidShape } from '../../common/uuid-shape';
+import { storedHemaRatingsId } from '../identity/hema-ratings-number';
 import { sameNameKey } from '../identity/same-name';
 import { OPEN_STATUSES, type DraftStatus } from '../organizer-ai-assistant/draft-closed';
 import type { SupabaseService } from '../supabase/supabase.service';
 import { closedDraft } from './draft-addresses';
-import { idsBesideTheirName, withoutPerson, type ErasedPerson } from './draft-name-walk';
+import {
+  idsBesideTheirName,
+  namesBesideTheirIds,
+  withoutPerson,
+  type ErasedPerson,
+} from './draft-name-walk';
 import { reachesNothing, type ErasureReach } from './erasure-reach';
 import { pseudonymFor, type RedactionCounts } from './erasure-redaction';
 
@@ -38,6 +44,7 @@ const COLUMNS = 'id, status, applied_at, updated_at, proposed_actions_json';
 export interface NamedInDrafts extends ErasedPerson {
   ids: Set<string>;
   names: Set<string>;
+  hemaRatingsIds: Set<unknown>;
   goneIds: Set<string>;
   eventIds: Set<string>;
 }
@@ -47,6 +54,7 @@ export const namedInDrafts = (ownId: string): NamedInDrafts => ({
   marker: pseudonymFor(ownId),
   ids: new Set(),
   names: new Set(),
+  hemaRatingsIds: new Set(),
   goneIds: new Set(),
   eventIds: new Set(),
 });
@@ -65,14 +73,17 @@ async function rowsAbout(
   return (data ?? []) as Row[];
 }
 
-/** Adds what drafts may know the reached rows by: read before an anonymisation renames them. */
+/** Adds what drafts may know the reached rows by: read before an erasure clears or renames it. */
 async function learn(db: Db, who: NamedInDrafts, reach: ErasureReach): Promise<void> {
   const { globalPersonIds: profiles, personIds } = reach;
   const persons = await rowsAbout('persons', personIds, (ids) =>
-    db.from('persons').select('event_id, given_name, family_name').in('id', ids),
+    db.from('persons').select('event_id, given_name, family_name, hema_ratings_id').in('id', ids),
   );
   const own = await rowsAbout('global_persons', profiles, (ids) =>
-    db.from('global_persons').select('display_name, given_name, family_name').in('id', ids),
+    db
+      .from('global_persons')
+      .select('display_name, given_name, family_name, hema_ratings_id')
+      .in('id', ids),
   );
   const entries = await rowsAbout('registrations', personIds, (ids) =>
     db.from('registrations').select('id').in('person_id', ids),
@@ -88,16 +99,33 @@ async function learn(db: Db, who: NamedInDrafts, reach: ErasureReach): Promise<v
     who.ids.add(id.toLowerCase());
   for (const { event_id } of [...persons, ...listed, ...roles])
     if (event_id) who.eventIds.add(event_id);
-  for (const { given_name, family_name, display_name } of [...persons, ...own]) {
+  for (const { given_name, family_name, display_name, hema_ratings_id } of [...persons, ...own]) {
     addName(who, `${given_name ?? ''} ${family_name ?? ''}`);
     addName(who, display_name ?? '');
+    const hemaRatingsId = storedHemaRatingsId(hema_ratings_id);
+    if (hemaRatingsId) who.hemaRatingsIds.add(hemaRatingsId);
   }
 }
 
-/** A whole name of theirs, but one an earlier try has replaced already. */
-function addName(who: NamedInDrafts, name: string): void {
+/** A whole name of theirs, but one an earlier try has replaced already. Whether it is one. */
+function addName(who: NamedInDrafts, name: string): boolean {
   const key = sameNameKey({ givenName: name, familyName: null });
-  if (key !== null && removedProfileCode(name) === null) who.names.add(key);
+  if (key === null || removedProfileCode(name) !== null) return false;
+  who.names.add(key);
+  return true;
+}
+
+/**
+ * Adds the names the drafts give them beside an id of theirs: "Paul Martn" of the first list, corrected on
+ * the roster since, stands with no id in another draft. The drafts, those that teach no name first: when a
+ * write fails half-way, the name is still where the next try learns it.
+ */
+function learnNamesOf(who: NamedInDrafts, drafts: readonly DraftRow[]): DraftRow[] {
+  const teaches = (draft: DraftRow) =>
+    namesBesideTheirIds(draft.proposed_actions_json, who).filter((name) => addName(who, name))
+      .length > 0;
+  const teaching = new Set(drafts.filter(teaches));
+  return [...drafts.filter((draft) => !teaching.has(draft)), ...teaching];
 }
 
 type DraftRow = {
@@ -172,6 +200,9 @@ async function eraseFrom(db: Db, read: DraftRow, who: NamedInDrafts) {
  * Takes the erased person out of the drafts of their Events, and closes the open ones that are about
  * them. `reach`: rows not known yet, added to `who` first; none for the erasure's second time. The
  * receipt counts the drafts closed beside those closed for an address, and the drafts that lost a name.
+ *
+ * Every draft is read before the first write, not page by page: a name learned from the last page can stand
+ * with no id on the first.
  */
 export async function eraseFromDrafts(
   db: Db,
@@ -182,11 +213,12 @@ export async function eraseFromDrafts(
     if (reachesNothing(reach)) return {};
     await learn(db, who, reach);
   }
-  const drafts = await readEveryRowOfListOrFault<DraftRow>(
+  const read = await readEveryRowOfListOrFault<DraftRow>(
     `the read of ${DRAFTS}`,
     [...who.eventIds],
     (piece) => db.from(DRAFTS).select(COLUMNS).in('event_id', piece),
   );
+  const drafts = learnNamesOf(who, read);
   await learnGoneIds(db, who, drafts);
   const counts = { [DRAFTS]: 0, [`${DRAFTS}.names`]: 0 };
   for (const draft of drafts) {

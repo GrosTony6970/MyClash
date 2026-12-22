@@ -21,6 +21,8 @@ export interface ErasedPerson {
   ids: ReadonlySet<string>;
   /** Their whole names, as `sameNameKey` folds them. */
   names: ReadonlySet<string>;
+  /** Their HEMA Ratings ids: a person to add has one. */
+  hemaRatingsIds: ReadonlySet<unknown>;
   /** Ids a draft holds beside their name and nobody has any more (`idsBesideTheirName`). */
   goneIds: ReadonlySet<string>;
 }
@@ -51,24 +53,23 @@ const peopleListsOf = ({ kind, entrantKind }: Action): readonly string[] =>
 /** What stands beside a name and describes the person. */
 const BESIDE_THE_NAME: ReadonlySet<string> = new Set(['club', 'hemaRatingsId']);
 
-/** The whole name an object holds, folded; null for none. */
-function nameKeyIn({ name, givenName, familyName }: Action): string | null {
-  const text = (value: unknown) => (typeof value === 'string' ? value : null);
-  return text(givenName) !== null || text(familyName) !== null
-    ? sameNameKey({ givenName: text(givenName), familyName: text(familyName) })
-    : sameNameKey({ givenName: text(name), familyName: null });
+/** The whole name an object holds; empty for none. */
+function nameIn({ name, givenName, familyName }: Action): string {
+  const parts = [givenName, familyName].filter((part) => typeof part === 'string');
+  return parts.length > 0 ? parts.join(' ') : typeof name === 'string' ? name : '';
 }
 
 const holdsTheirId = (node: Action, { ids }: ErasedPerson): boolean =>
   ID_KEYS.map((key) => node[key]).some((id) => typeof id === 'string' && ids.has(id.toLowerCase()));
 
-function hasTheirName(node: Action, { names }: ErasedPerson): boolean {
-  const key = nameKeyIn(node);
-  return key !== null && names.has(key);
+/** Has it their whole name, or their HEMA Ratings id (a name typed wrong, and corrected since)? */
+function looksLikeThem(node: Action, { names, hemaRatingsIds }: ErasedPerson): boolean {
+  const key = sameNameKey({ givenName: nameIn(node), familyName: null });
+  return (key !== null && names.has(key)) || hemaRatingsIds.has(node['hemaRatingsId']);
 }
 
 /**
- * Is this object about them? By an id when it holds one of theirs. By the whole name when it is `listed`
+ * Is this object about them? By an id when it holds one of theirs. By `looksLikeThem` when it is `listed`
  * (`PEOPLE_WITH_NO_ID`), or when nobody has its `personId` any more: an organiser deleted their Person
  * and added them again. A namesake there goes too, which is accepted; a name left behind is not. Another
  * `personId` somebody has is somebody else.
@@ -78,7 +79,7 @@ function isAbout(node: Action, listed: boolean, person: ErasedPerson): boolean {
   const { personId } = node;
   const isNobodys =
     typeof personId === 'string' ? person.goneIds.has(personId.toLowerCase()) : listed;
-  return isNobodys && hasTheirName(node, person);
+  return isNobodys && looksLikeThem(node, person);
 }
 
 /** Every object of the actions, at any depth. */
@@ -92,8 +93,14 @@ export const idsBesideTheirName = (actions: unknown, person: ErasedPerson): stri
   objectsIn(actions).flatMap((node) => {
     const { personId } = node;
     if (typeof personId !== 'string' || holdsTheirId(node, person)) return [];
-    return hasTheirName(node, person) ? [personId.toLowerCase()] : [];
+    return looksLikeThem(node, person) ? [personId.toLowerCase()] : [];
   });
+
+/** Every name the actions give them beside an id of theirs. An action's own `name` is its Tournament's. */
+export const namesBesideTheirIds = (actions: unknown, person: ErasedPerson): string[] =>
+  objectsIn(actions)
+    .filter((node) => !('kind' in node) && holdsTheirId(node, person))
+    .map(nameIn);
 
 /** The object with the marker for its name, and no club or HEMA Ratings id. Marked already: as it is. */
 function unnamed(node: Action, marker: string): Action {

@@ -175,7 +175,7 @@ describe('the Event rows an account deletion clears (rulings 1261, 1269)', () =>
     // `email` alone: the claimed rows', for the people drafts that hold one. The names and the Event:
     // for the drafts that name them.
     expect(new Set(selectsFor(db.from, 'persons'))).toEqual(
-      new Set(['id', 'id, email', 'email', 'event_id, given_name, family_name']),
+      new Set(['id', 'id, email', 'email', 'event_id, given_name, family_name, hema_ratings_id']),
     );
     expect(filtersFor(db.from, 'persons', 'in')[0]).toEqual(['global_person_id', [GP_LEA]]);
     expect(counts['persons']).toBe(3);
@@ -235,12 +235,14 @@ describe('the Event rows an account deletion clears (rulings 1261, 1269)', () =>
     expect(find(id)).toEqual({ ...kept(id), ...change });
   });
 
-  // A linked row is found by its address, so the address goes last: after its sessions.
+  // A linked row is found by its address, so the address goes last: after its sessions. A draft may know
+  // the person by the HEMA Ratings id, so that goes with it.
   it('a failed delete of the sessions leaves the linked row to be found again', async () => {
     const { service, db, find } = world();
     failCall(db.from, { table: 'guest_sessions', verb: 'delete' });
     await expect(service.redactSubject(LEA)).rejects.toThrow('guest_sessions');
-    expect(find('linked')).toMatchObject({ ...ERASED, email: kept('linked')['email'] });
+    const { email, hema_ratings_id } = kept('linked');
+    expect(find('linked')).toMatchObject({ ...ERASED, email, hema_ratings_id });
 
     await service.redactSubject(LEA);
     expect(find('linked')).toMatchObject(ERASED);

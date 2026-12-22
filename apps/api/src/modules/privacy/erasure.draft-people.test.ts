@@ -43,6 +43,25 @@ describe.each(DOORS)('%s', (_, erase) => {
     expect(w.actionsOf('made up')).toEqual(register({ personId: 'paul-1', name: MARKER }));
   });
 
+  // The first list said "Paul Martn"; the organiser corrected it on the roster since.
+  it('knows them by a name another draft gives beside their id, and by their HEMA Ratings id', async () => {
+    const typo = { givenName: 'Paul', familyName: 'Martn' };
+    const w = world([
+      draft('list', 'e-1', addPeople(typo)),
+      draft(
+        'numbered',
+        'e-1',
+        addPeople({ givenName: 'P.', familyName: 'M.', hemaRatingsId: '1234' }),
+      ),
+      draft('taught', 'e-2', register(entrant(ROW, 'Paul Martn'))),
+    ]);
+    await erase(w);
+    const gone = addPeople({ givenName: MARKER, familyName: '' });
+    expect(w.actionsOf('list')).toEqual(gone);
+    expect(w.actionsOf('numbered')).toEqual(gone);
+    expect(w.actionsOf('taught')).toEqual(register({ personId: ROW, name: MARKER }));
+  });
+
   it('knows them by the name their profile shows, beside the one on the roster', async () => {
     const list = addPeople({ givenName: 'Paulo', familyName: 'le Rouge' });
     const profile = { display_name: 'Paulo le Rouge' };
@@ -65,7 +84,7 @@ describe.each(DOORS)('%s', (_, erase) => {
   });
 });
 
-describe('the ids beside their name', () => {
+describe('the drafts as they are read', () => {
   const REACH = { globalPersonIds: [PROFILE], personIds: [ROW] };
   const run = (w: ReturnType<typeof world>) =>
     eraseFromDrafts(w.db.service as never, namedInDrafts(PROFILE), REACH);
@@ -75,7 +94,7 @@ describe('the ids beside their name', () => {
       draft('e', 'e-1', register(entrant(ROW), entrant(NAMESAKE), entrant('paul-1'))),
     ]);
 
-  it('are asked of both tables, once each, page after page, and no other id is', async () => {
+  it('the ids beside their name are asked of both tables, once each, page after page, and no other id is', async () => {
     const w = twice();
     await run(w);
     for (const table of ['persons', 'global_persons']) {
@@ -87,6 +106,23 @@ describe('the ids beside their name', () => {
       expect(filtersFor(w.db.from, table, 'order')).toEqual(asked.map(() => ['id']));
     }
     expect(filtersFor(w.db.from, 'persons', 'gt')).toEqual([['id', NAMESAKE]]);
+  });
+
+  it('a write that fails half-way leaves the name where the next try learns it', async () => {
+    quietFailedCalls();
+    const typo = { givenName: 'Paul', familyName: 'Martn' };
+    const w = world([
+      draft('a', 'e-1', register(entrant(ROW, 'Paul Martn'))),
+      draft('b', 'e-1', addPeople(typo)),
+      draft('c', 'e-1', addPeople(typo)),
+    ]);
+    const ask = w.db.from.getMockImplementation()!;
+    failCall(w.db.from, { table: DRAFTS, verb: 'update', nth: 2 });
+    await expect(run(w)).rejects.toThrow(`the write of ${DRAFTS}`);
+
+    w.db.from.mockImplementation(ask);
+    await run(w);
+    expect(JSON.stringify(w.rows)).not.toContain('Martn');
   });
 
   it.each(['persons', 'global_persons'])('a read of %s that fails is thrown', async (table) => {

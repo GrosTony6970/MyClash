@@ -140,7 +140,8 @@ export class ErasureService {
 
   /**
    * One read's worth of `redactSubject`, the claims apart. A linked row is found by its address, so the
-   * address goes last, after what goes by the row: a retry after a failure finds the row again. The
+   * address goes last, after what goes by the row: a retry after a failure finds the row again. The HEMA
+   * Ratings id goes with it: a draft may know the person by it. The
    * people drafts that hold an address of the account go first (`held`, `closeDraftsOfAccount`).
    */
   private async redactReach(
@@ -160,7 +161,7 @@ export class ErasureService {
       // Even with no claimed profile: the flags an unlinked account is the subject of.
       await eraseFightBookFlags(db, uid, globalPersonIds),
     );
-    const { email, ...cleared } = nulls(PERSON_NULLED);
+    const { email, hema_ratings_id, ...cleared } = nulls(PERSON_NULLED);
     const clear = (ids: string[], patch: Record<string, unknown>) =>
       updateUnlessAnotherHolds(db, 'persons', ids, uid, patch, addresses);
     const rows = await clear(personIds, cleared);
@@ -168,7 +169,7 @@ export class ErasureService {
     const personRows = await erasePersonRows(db, rows);
     const names = await eraseFromDrafts(db, named, { globalPersonIds, personIds: rows });
     const audit = await redactAuditAbout(db, { globalPersonIds: [], personIds: rows });
-    await clear(rows, { email });
+    await clear(rows, { email, hema_ratings_id });
     const erased = deletedAccountProfile();
     const profiles = await updateUnlessAnotherHolds(
       db,

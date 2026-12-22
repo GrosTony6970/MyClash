@@ -121,10 +121,10 @@ describe('the merged-away profiles an erasure reaches (ruling 1262)', () => {
     // `email` alone: the profiles' and the claimed rows', for the people drafts that hold one. The
     // names and the Event: for the drafts that name them.
     expect(new Set(selectsFor(db.from, 'global_persons'))).toEqual(
-      new Set(['id', 'email', 'display_name, given_name, family_name']),
+      new Set(['id', 'email', 'display_name, given_name, family_name, hema_ratings_id']),
     );
     expect(new Set(selectsFor(db.from, 'persons'))).toEqual(
-      new Set(['id', 'id, email', 'email', 'event_id, given_name, family_name']),
+      new Set(['id', 'id, email', 'email', 'event_id, given_name, family_name, hema_ratings_id']),
     );
     expect(counts['global_persons']).toBe(3);
     expect(counts['persons']).toBe(3);

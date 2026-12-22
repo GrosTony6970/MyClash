@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { sameNameKey } from '../identity/same-name';
 import { readableAddPeople } from '../organizer-ai-assistant/people-add-action';
 import { readableRoster } from '../organizer-ai-assistant/referee-roster-draft';
-import { idsBesideTheirName, withoutPerson } from './draft-name-walk';
+import { idsBesideTheirName, namesBesideTheirIds, withoutPerson } from './draft-name-walk';
 
 const ROW = '3b1f6c1e-0a55-4c2e-9a10-000000000001';
 const PROFILE = '3b1f6c1e-0a55-4c2e-9a10-000000000002';
@@ -19,6 +19,7 @@ const paul = {
   marker: MARKER,
   ids: new Set([ROW, PROFILE, ENTRY]),
   names: new Set([sameNameKey({ givenName: 'Paul', familyName: 'Martin' })!]),
+  hemaRatingsIds: new Set(['1234']),
   goneIds: new Set([DELETED]),
 };
 const erase = (actions: unknown) => withoutPerson(actions, paul);
@@ -82,6 +83,21 @@ describe('the erased person in a draft, by an id', () => {
     expect(idsBesideTheirName([action], paul)).toEqual([OTHER]);
   });
 
+  it('the names to learn stand beside an id of theirs, and none is a Tournament’s', () => {
+    const actions = [
+      { kind: 'assign_referee', userId: PROFILE, name: 'Longsword Open' },
+      {
+        kind: 'x',
+        people: [
+          { personId: ROW, name: 'Paul Martn' },
+          { registrationId: ENTRY, givenName: 'Paulo', familyName: 'Martin' },
+          { personId: OTHER, name: 'Anna Blanc' },
+        ],
+      },
+    ];
+    expect(namesBesideTheirIds(actions, paul)).toEqual(['Paul Martn', 'Paulo Martin']);
+  });
+
   it('an action that is about them by an id says so, and is not rewritten', () => {
     const action = [{ kind: 'assign_referee', userId: PROFILE, role: 'table', name: 'Open' }];
     expect(erase(action)).toEqual({ actions: action, isNamed: true });
@@ -123,6 +139,22 @@ describe('the erased person in a draft, by the whole name where there is no id',
         skipped: [{ name: MARKER, reason: 'already_on_roster' }],
         newClubs: [{ name: 'Lyon' }],
       },
+    ]);
+  });
+
+  it('a person to add whose name is typed wrong goes by the HEMA Ratings id', () => {
+    const { actions } = erase([
+      {
+        kind: 'add_people',
+        people: [
+          { givenName: 'Paul', familyName: 'Martn', hemaRatingsId: '1234' },
+          { givenName: 'Paul', familyName: 'Martn', hemaRatingsId: '12345' },
+        ],
+      },
+    ]);
+    const other = { givenName: 'Paul', familyName: 'Martn', hemaRatingsId: '12345' };
+    expect(actions).toEqual([
+      { kind: 'add_people', people: [{ givenName: MARKER, familyName: '' }, other] },
     ]);
   });
 

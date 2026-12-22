@@ -114,7 +114,8 @@ describe.each(DOORS)('%s', (_, erase) => {
     const ask = w.db.from.getMockImplementation()!;
     failCall(w.db.from, { table: DRAFTS, verb: 'select', columns: COLUMNS });
     await expect(erase(w)).rejects.toThrow(`the read of ${DRAFTS}`);
-    expect(w.paul).toMatchObject({ claimed_by_user_id: PAUL, email: PERSONAL.email, ...NAME });
+    const { email, hema_ratings_id } = PERSONAL;
+    expect(w.paul).toMatchObject({ claimed_by_user_id: PAUL, email, hema_ratings_id, ...NAME });
     expect(JSON.stringify(w.rows)).toContain('Paul Martin');
 
     w.db.from.mockImplementation(ask);
@@ -148,9 +149,12 @@ describe('the drafts an erasure writes', () => {
       selectsFor(w.db.from, table),
       filtersFor(w.db.from, table, 'in'),
     ];
-    expect(asked('persons')).toEqual([['event_id, given_name, family_name'], [['id', [ROW]]]]);
+    expect(asked('persons')).toEqual([
+      ['event_id, given_name, family_name, hema_ratings_id'],
+      [['id', [ROW]]],
+    ]);
     expect(asked('global_persons')).toEqual([
-      ['display_name, given_name, family_name'],
+      ['display_name, given_name, family_name, hema_ratings_id'],
       [['id', [PROFILE]]],
     ]);
     expect(asked('registrations')).toEqual([['id'], [['person_id', [ROW]]]]);

@@ -75,7 +75,7 @@ describe('an erasure deletes the frozen team ratings of the rows it reaches (Cal
       (write) =>
         write.table === 'persons' &&
         write.op === 'update' &&
-        JSON.stringify(write.row) === JSON.stringify({ email: null }),
+        JSON.stringify(write.row) === JSON.stringify({ email: null, hema_ratings_id: null }),
     );
     expect(ratings).toBeGreaterThanOrEqual(0);
     expect(address).toBeGreaterThan(ratings);
