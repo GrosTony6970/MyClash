@@ -3,7 +3,7 @@
  * answers in: everybody and every unit here is equal to another in all but the id. Nothing of the
  * board is stubbed: its reads answer from seeded tables, which are shuffled, embeds included.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { mockSupabase } from '../../common/testing/supabase-chain';
 import { AssignmentBoardService } from './assignment-board.service';
 import { SettingsService } from './settings.service';
@@ -169,15 +169,26 @@ async function planWith(seed: number) {
   };
 }
 
+// One test per shuffle: 25 plans in one test ran past the time a test gets on a loaded runner.
+const SEEDS = Array.from({ length: 24 }, (_, n) => n + 2);
+
 describe('auto-assign, two runs with nothing changed', () => {
-  it('gives the same plan whatever the order the database answers in', async () => {
-    const first = await planWith(1);
+  let first: Awaited<ReturnType<typeof planWith>>;
+  beforeAll(async () => {
+    first = await planWith(1);
+  });
+
+  it('plans units of all three kinds', () => {
     // Everything is here: two Tournaments, their Pools, their Swiss rounds and their brackets.
     expect(new Set(first.takes.map(([unit]) => String(unit).split('-')[0]))).toEqual(
       new Set(['pool', 'swiss', 'match']),
     );
-    for (let seed = 2; seed <= 25; seed++) {
-      expect(await planWith(seed), `shuffle ${seed}`).toEqual(first);
-    }
   });
+
+  it.each(SEEDS)(
+    'gives the same plan whatever the order the database answers in (shuffle %i)',
+    async (seed) => {
+      expect(await planWith(seed)).toEqual(first);
+    },
+  );
 });
