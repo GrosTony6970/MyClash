@@ -59,10 +59,9 @@ export interface DraftAnswer {
 
 /** What the Pools and bracket tools add to a team Tournament's answer (Call 25). */
 export const TEAM_RULES_NEXT =
-  ' For a team Tournament the answer adds `teamsBreakingRules`: the teams that break a team rule ' +
-  'or miss data (null: MyClash could not check them; absent: the Tournament has no team rule). ' +
-  'Name them to the person; they block nothing. tournament_teams says which rule, and draft_teams ' +
-  'changes a team or accepts it.';
+  ' For a team Tournament the answer adds `teamsBreakingRules`: those that break a team rule ' +
+  'or miss data (null: MyClash cannot check them; absent: no team rule). Name them: it blocks ' +
+  'nothing. tournament_teams says the rule; draft_teams changes or accepts one.';
 
 /**
  * The draft tools write a draft row and nothing in the Event (call Z); `draft_event` writes
