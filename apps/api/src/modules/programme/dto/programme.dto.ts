@@ -238,3 +238,11 @@ const createBlockSchema = z
   .strict()
   .refine(named.check, named.refusal);
 export class CreateBlockDto extends createZodDto(createBlockSchema) {}
+
+/** The optional body of Generate: the Event days to (re)generate, all of them when absent. */
+export class GenerateProgrammeDto extends createZodDto(
+  z
+    .object({ dayIndices: z.array(z.number().int().nonnegative()).max(366).optional() })
+    .strict()
+    .default({}),
+) {}

@@ -9,7 +9,6 @@
 
 import {
   BadRequestException,
-  Body,
   Controller,
   Get,
   Param,
@@ -37,7 +36,7 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { ARCHIVE_UPLOAD } from './archive-file';
 import { ArchiveService } from './archive.service';
-import type { ArchiveInclude, RestoreOptions } from './archive.types';
+import type { ArchiveInclude } from './archive.types';
 import { ExportsService } from './exports.service';
 
 @ApiTags('exports')
@@ -226,7 +225,8 @@ export class ExportsController {
   @ApiOperation({ summary: 'Restore an organizer archive as a new copy' })
   async restoreArchive(
     @Req() req: FastifyRequest,
-    @Body() body: RestoreOptions,
+    // The upload is multipart and its fields are not attached to the body, so the options travel
+    // in the query string (use-archive-restore.ts). A body here was always empty.
     @Query('targetOrganizationId') targetOrganizationId?: string,
     @Query('targetEventId') targetEventId?: string,
     @Query('confirmation') confirmation?: string,
@@ -234,10 +234,9 @@ export class ExportsController {
     const userId = await this.mayRestore(req);
     const buffer = await readUploadedArchive(req);
     return this.archives.restoreArchiveCopy(buffer, userId, {
-      ...(body ?? {}),
-      targetOrganizationId: targetOrganizationId ?? body?.targetOrganizationId,
-      targetEventId: targetEventId ?? body?.targetEventId,
-      confirmation: confirmation ?? body?.confirmation,
+      targetOrganizationId,
+      targetEventId,
+      confirmation,
     });
   }
 

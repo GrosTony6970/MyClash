@@ -12161,6 +12161,10 @@ export interface components {
       refereeId: string | null;
       confirm?: boolean;
     };
+    /** @default {} */
+    VoidMatchDto: {
+      discardDependentResults?: boolean;
+    };
     CreateMatchForfeitDto: {
       /** Format: uuid */
       forfeitingRegistrationId?: string;
@@ -12325,6 +12329,11 @@ export interface components {
       /** Format: uuid */
       groupId?: string | null;
     };
+    /** @default {} */
+    LinkEventTournamentsDto: {
+      /** Format: uuid */
+      groupId?: string | null;
+    };
     AddLeagueOrganizationRoleDto: {
       /** Format: uuid */
       organizationId: string;
@@ -12362,6 +12371,19 @@ export interface components {
       /** @enum {string} */
       status: 'approved' | 'rejected';
       reviewNote?: string;
+    };
+    RenamePoolDto: {
+      name: string;
+    };
+    SetPoolLiceDto: {
+      /** Format: uuid */
+      liceId?: string | null;
+    };
+    ReschedulePoolDto: {
+      /** Format: uuid */
+      liceId: string | null;
+      /** Format: date-time */
+      startAtIso: string;
     };
     PoolRefereeRoleDto: {
       role: string;
@@ -12457,6 +12479,14 @@ export interface components {
       enableOwnPoolSpanRule?: boolean;
       enableTwoRolesRule?: boolean;
       enableCapacityRule?: boolean;
+    };
+    /** @default {} */
+    LockRefereeAssignmentsDto: {
+      confirmedDuties?: string[];
+    };
+    /** @default {} */
+    ApplyRefereePlanDto: {
+      planKey?: string;
     };
     ManualAssignmentRequestDto: {
       poolId: string;
@@ -12562,6 +12592,10 @@ export interface components {
       refereeMeetingDurationMinutes: number;
       /** @default 90 */
       arrivalAndGearCheckMinutes: number;
+    };
+    /** @default {} */
+    GenerateProgrammeDto: {
+      dayIndices?: number[];
     };
     CreateBlockDto: {
       dayIndex: number;
@@ -13481,6 +13515,9 @@ export interface components {
     UpdateRegistrationStatusDto: {
       /** @enum {string} */
       status: 'registered' | 'checked_in' | 'done' | 'withdrawn' | 'disqualified';
+    };
+    ReorderWaitlistDto: {
+      orderedRegistrationIds: string[];
     };
     CreateOrganizerAIDraftDto: {
       /** @enum {string} */
@@ -18350,7 +18387,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VoidMatchDto'];
+      };
+    };
     responses: {
       200: {
         headers: {
@@ -19251,7 +19292,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LinkEventTournamentsDto'];
+      };
+    };
     responses: {
       201: {
         headers: {
@@ -19896,7 +19941,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RenamePoolDto'];
+      };
+    };
     responses: {
       200: {
         headers: {
@@ -19915,7 +19964,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SetPoolLiceDto'];
+      };
+    };
     responses: {
       200: {
         headers: {
@@ -19934,7 +19987,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReschedulePoolDto'];
+      };
+    };
     responses: {
       200: {
         headers: {
@@ -20716,7 +20773,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LockRefereeAssignmentsDto'];
+      };
+    };
     responses: {
       200: {
         headers: {
@@ -20868,7 +20929,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ApplyRefereePlanDto'];
+      };
+    };
     responses: {
       200: {
         headers: {
@@ -21296,7 +21361,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GenerateProgrammeDto'];
+      };
+    };
     responses: {
       200: {
         headers: {
@@ -25095,7 +25164,11 @@ export interface operations {
       };
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReorderWaitlistDto'];
+      };
+    };
     responses: {
       204: {
         headers: {

@@ -171,7 +171,7 @@ const ROUTES: Array<[string, number, string, 'file' | 'parts', Door]> = [
     50 * MIB,
     'Archive upload exceeds the 50 MB size limit.',
     'file',
-    (req) => exportsDoor().restoreArchive(req, {} as never),
+    (req) => exportsDoor().restoreArchive(req),
   ],
   [
     'POST events/:eventId/persons/import/preview',

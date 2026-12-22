@@ -312,3 +312,8 @@ const scheduleMatchSchema = z
   })
   .strict();
 export class ScheduleMatchDto extends createZodDto(scheduleMatchSchema) {}
+
+/** The optional body of voiding a Match: absent, it is `{}`. Most callers send none. */
+export class VoidMatchDto extends createZodDto(
+  z.object({ discardDependentResults: z.boolean().optional() }).strict().default({}),
+) {}

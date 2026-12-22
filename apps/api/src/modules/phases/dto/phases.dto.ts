@@ -135,3 +135,19 @@ const updateBracketSlotSchema = z
     }
   });
 export class UpdateBracketSlotDto extends createZodDto(updateBracketSlotSchema) {}
+
+// ── Pool bodies (old-code review B2: these took inline types, so nothing validated them) ──
+
+/** No length limit existed anywhere; 100 is far above any Pool name in use ("Pool A"). */
+export class RenamePoolDto extends createZodDto(
+  z.object({ name: z.string().trim().min(1).max(100) }).strict(),
+) {}
+
+/** Absent or null: the Pool's bouts leave their piste. */
+export class SetPoolLiceDto extends createZodDto(
+  z.object({ liceId: z.uuid().nullish() }).strict(),
+) {}
+
+export class ReschedulePoolDto extends createZodDto(
+  z.object({ liceId: z.uuid().nullable(), startAtIso: z.iso.datetime({ offset: true }) }).strict(),
+) {}

@@ -350,7 +350,7 @@ const CLOSED_DOORS: Door[] = [
   ['a round advanced', (d) => d.matches.advanceRound(MATCH, {}, d.req)],
   ['the colours swapped', (d) => d.matches.swapFighterColor(MATCH, d.req)],
   ['a bout reset', (d) => d.matches.resetMatch(MATCH, {} as never, d.req)],
-  ['a bout voided', (d) => d.matches.voidMatch(MATCH, d.req)],
+  ['a bout voided', (d) => d.matches.voidMatch(MATCH, d.req, {})],
   [
     'a forfeit recorded',
     (d) => d.matches.createForfeit(MATCH, { reason: 'injury' } as never, d.req),

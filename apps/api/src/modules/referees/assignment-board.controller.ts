@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -51,10 +50,15 @@ const manualAssignmentRequestSchema = z
 export class ManualAssignmentRequestDto extends createZodDto(manualAssignmentRequestSchema) {}
 
 /**
- * `planKey` names the plan the caller was shown (`plan.key` of the preview). An empty body is `{}`: a
- * Zod DTO cannot be optional, so the body is parsed in the route, as the lock's is.
+ * `planKey` names the plan the caller was shown (`plan.key` of the preview). An absent body is
+ * `{}`, so the apply still takes none; a malformed one is refused, 400, before the handler runs.
  */
-const applyBodySchema = z.object({ planKey: z.string().max(100).optional() }).strict();
+export class ApplyRefereePlanDto extends createZodDto(
+  z
+    .object({ planKey: z.string().max(100).optional() })
+    .strict()
+    .default({}),
+) {}
 
 const legacyManualAssignmentRequestSchema = manualAssignmentRequestSchema
   .extend({
@@ -198,13 +202,11 @@ export class AssignmentBoardController {
   @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
   async applyPreview(
     @Param('eventId', ParseUUIDPipe) eventId: string,
-    @Body() body: unknown,
+    @Body() body: ApplyRefereePlanDto,
     @Req() req: FastifyRequest,
   ) {
     await assertCanManageEvent(this.authz, eventId, await this.userId(req));
-    const parsed = applyBodySchema.safeParse(body ?? {});
-    if (!parsed.success) throw new BadRequestException('The apply takes { planKey?: string }');
-    return this.assignments.applyPreview(eventId, parsed.data);
+    return this.assignments.applyPreview(eventId, body);
   }
 
   @Post('events/:eventId/referee-assignments')

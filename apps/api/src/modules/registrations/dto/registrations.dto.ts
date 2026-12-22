@@ -34,3 +34,8 @@ const updateRegistrationStatusSchema = z
   })
   .strict();
 export class UpdateRegistrationStatusDto extends createZodDto(updateRegistrationStatusSchema) {}
+
+/** The whole waitlist of a Tournament, in its new order. A waitlist has no cap (maxWaitlist null). */
+export class ReorderWaitlistDto extends createZodDto(
+  z.object({ orderedRegistrationIds: z.array(z.uuid()) }).strict(),
+) {}

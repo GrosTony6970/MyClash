@@ -59,6 +59,7 @@ import {
   UpdateMatchDto,
   UpdateMatchStatusDto,
   VoidExchangeDto,
+  VoidMatchDto,
 } from './dto/matches.dto';
 
 const refereeRoleAssignmentSchema = z
@@ -246,13 +247,13 @@ export class MatchesController {
   async voidMatch(
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: FastifyRequest,
-    @Body() dto?: { discardDependentResults?: boolean },
+    @Body() dto: VoidMatchDto,
   ) {
     // organizer, not scoring: this is the only door out of a completed bout
     // besides a reset, and ARCHITECTURE.md has claimed [organizer+] for it all
     // along while the code checked nothing.
     const actor = await this.staff.authorizeMatchOrganizer(req, id);
-    return this.matches.voidMatch(id, actor, dto?.discardDependentResults === true);
+    return this.matches.voidMatch(id, actor, dto.discardDependentResults === true);
   }
 
   @Post('matches/:id/forfeit')

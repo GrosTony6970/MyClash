@@ -23,6 +23,7 @@ import { BlockOnCompletedEvent } from '../../common/event-readonly/block-on-comp
 import {
   CreateBlockDto,
   DelayDayDto,
+  GenerateProgrammeDto,
   MoveBlockDto,
   ProgrammeConfigDto,
   ResizeBlockDto,
@@ -170,9 +171,9 @@ export class ProgrammeController {
   async generate(
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Req() req: FastifyRequest,
-    @Body() dto?: { dayIndices?: number[] },
+    @Body() dto: GenerateProgrammeDto,
   ) {
-    return this.programme.generate(eventId, dto ?? {}, await this.callerOf(req));
+    return this.programme.generate(eventId, dto, await this.callerOf(req));
   }
 
   /** POST /api/v1/events/:eventId/programme/blocks */

@@ -125,3 +125,11 @@ const leagueStandingsQuerySchema = z
   })
   .strict();
 export class LeagueStandingsQueryDto extends createZodDto(leagueStandingsQuerySchema) {}
+
+/**
+ * The optional body of "link an Event's Tournaments to a League". Absent, it is `{}`: callers
+ * that link everything send no body, and a required schema would refuse them.
+ */
+export class LinkEventTournamentsDto extends createZodDto(
+  z.object({ groupId: z.uuid().nullish() }).strict().default({}),
+) {}

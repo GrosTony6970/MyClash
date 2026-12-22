@@ -24,7 +24,12 @@ import { PhasesService } from './phases.service';
 import { poolRoundOfQuery } from './pool-phases';
 import { resolveRequestUserId } from '../../common/auth/request-user';
 import { SupabaseService } from '../supabase/supabase.service';
-import { GenerateBracketDto } from './dto/phases.dto';
+import {
+  GenerateBracketDto,
+  RenamePoolDto,
+  ReschedulePoolDto,
+  SetPoolLiceDto,
+} from './dto/phases.dto';
 import { EditBracketConfigDto } from './dto/edit-bracket-config.dto';
 import { ReseedBracketDto } from './dto/reseed-bracket.dto';
 import { PopulateBracketDto } from './dto/populate-bracket.dto';
@@ -48,7 +53,7 @@ export class PhasesController {
   @ApiParam({ name: 'poolId', type: 'string', format: 'uuid' })
   async renamePool(
     @Param('poolId', ParseUUIDPipe) poolId: string,
-    @Body() dto: { name: string },
+    @Body() dto: RenamePoolDto,
     @Req() req: FastifyRequest,
   ) {
     const userId = await resolveRequestUserId(req, this.supabase);
@@ -62,7 +67,7 @@ export class PhasesController {
   @ApiParam({ name: 'poolId', type: 'string', format: 'uuid' })
   async setPoolLice(
     @Param('poolId', ParseUUIDPipe) poolId: string,
-    @Body() dto: { liceId: string | null },
+    @Body() dto: SetPoolLiceDto,
     @Req() req: FastifyRequest,
   ) {
     const userId = await resolveRequestUserId(req, this.supabase);
@@ -79,7 +84,7 @@ export class PhasesController {
   @ApiParam({ name: 'poolId', type: 'string', format: 'uuid' })
   async reschedulePool(
     @Param('poolId', ParseUUIDPipe) poolId: string,
-    @Body() dto: { liceId: string | null; startAtIso: string },
+    @Body() dto: ReschedulePoolDto,
     @Req() req: FastifyRequest,
   ) {
     const userId = await resolveRequestUserId(req, this.supabase);

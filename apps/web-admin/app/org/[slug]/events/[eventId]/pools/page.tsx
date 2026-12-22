@@ -912,6 +912,7 @@ export default function PoolsPage() {
                           <div className="flex items-center gap-2">
                             <input
                               value={renameDraft}
+                              maxLength={100}
                               onChange={(e) => setRenameDraft(e.target.value)}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') void saveRename(pool.id);

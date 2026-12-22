@@ -28,7 +28,11 @@ import { OrganizationsService } from '../organizations/organizations.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { RegistrationsService } from './registrations.service';
 import { AssignmentsService } from './assignments.service';
-import { CreateRegistrationDto, UpdateRegistrationStatusDto } from './dto/registrations.dto';
+import {
+  CreateRegistrationDto,
+  ReorderWaitlistDto,
+  UpdateRegistrationStatusDto,
+} from './dto/registrations.dto';
 
 /**
  * A tournament's entries: who is registered, on the waitlist, checked in.
@@ -202,7 +206,7 @@ export class RegistrationsController {
   @ApiParam({ name: 'tournamentId', type: 'string', format: 'uuid' })
   async reorderWaitlist(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
-    @Body() dto: { orderedRegistrationIds: string[] },
+    @Body() dto: ReorderWaitlistDto,
     @Req() req: FastifyRequest,
   ) {
     const userId = await requireRequestUserId(req, this.supabase);

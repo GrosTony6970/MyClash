@@ -10,7 +10,6 @@
  */
 
 import {
-  BadRequestException,
   Body,
   Controller,
   HttpCode,
@@ -21,6 +20,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 import type { FastifyRequest } from 'fastify';
 import { assertCanManageEvent } from '../../common/auth/event-authz';
@@ -31,11 +31,16 @@ import { RefereeLockService } from './referee-lock.service';
 
 /**
  * `confirmedDuties` sends the board over the Impossible duties the organiser SAW ("send
- * anyway", ADR-019, ruling 138): the keys the refusal listed. An empty body is `{}`: the
- * lock was always called with none (`21-referee-assign.spec.ts`), and a Zod DTO cannot be
- * optional, so the body is parsed here.
+ * anyway", ADR-019, ruling 138): the keys the refusal listed. An absent body is `{}`: the
+ * lock was always called with none (`21-referee-assign.spec.ts`). A malformed one is refused,
+ * 400, before the handler runs.
  */
-const lockBodySchema = z.object({ confirmedDuties: z.array(z.string()).optional() }).strict();
+export class LockRefereeAssignmentsDto extends createZodDto(
+  z
+    .object({ confirmedDuties: z.array(z.string()).optional() })
+    .strict()
+    .default({}),
+) {}
 
 @ApiTags('referees')
 @Controller()
@@ -81,15 +86,11 @@ export class AutoAssignController {
   @ApiParam({ name: 'eventId', type: 'string', format: 'uuid' })
   async lockAssignments(
     @Param('eventId', ParseUUIDPipe) eventId: string,
-    @Body() body: unknown,
+    @Body() body: LockRefereeAssignmentsDto,
     @Req() req: FastifyRequest,
   ) {
     await this.assertWriter(eventId, req);
-    const parsed = lockBodySchema.safeParse(body ?? {});
-    if (!parsed.success) {
-      throw new BadRequestException('The lock takes { confirmedDuties?: string[] }');
-    }
-    return this.lock.lock(eventId, parsed.data.confirmedDuties ?? []);
+    return this.lock.lock(eventId, body.confirmedDuties ?? []);
   }
 
   // ── Unlock assignments ────────────────────────────────────────────────────────

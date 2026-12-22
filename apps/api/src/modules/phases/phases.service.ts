@@ -2868,14 +2868,13 @@ export class PhasesService {
   }
 
   async renamePool(poolId: string, name: string, userId: string) {
-    const trimmed = name?.trim();
-    if (!trimmed) throw new BadRequestException('Pool name is required');
+    // RenamePoolDto trims the name and refuses a blank one.
     await this.assertPoolEditAuth(poolId, userId);
     await this.assertPoolEditable(poolId);
 
     const { data, error } = await this.supabase.service
       .from('pools')
-      .update({ name: trimmed })
+      .update({ name })
       .eq('id', poolId)
       .select('id, name')
       .single();

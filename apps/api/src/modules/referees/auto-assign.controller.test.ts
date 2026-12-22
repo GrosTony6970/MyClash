@@ -9,7 +9,8 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { failCall } from '../../common/testing/failing-call';
 import { mockSupabase, scopedTo, writesTo } from '../../common/testing/supabase-chain';
-import { AutoAssignController } from './auto-assign.controller';
+import { ZodOrClassValidationPipe } from '../../common/zod-or-class-validation.pipe';
+import { AutoAssignController, LockRefereeAssignmentsDto } from './auto-assign.controller';
 import { RefereeLockService } from './referee-lock.service';
 
 const clash = (code: string, matchId: string) => ({
@@ -103,7 +104,7 @@ describe('locking the referee board (ADR-019)', () => {
       conflicts: [entry('discouraged', 'Léa')],
     });
 
-    await expect(controller.lockAssignments('event-1', undefined, REQ)).resolves.toEqual({
+    await expect(controller.lockAssignments('event-1', {}, REQ)).resolves.toEqual({
       confirmed: 2,
       notificationsScheduled: 2,
       notTold: 0,
@@ -135,7 +136,7 @@ describe('locking the referee board (ADR-019)', () => {
     const { controller, notifications, follows, events } = makeController({
       toLock: [row('c'), row('b'), row('a', 'voided'), row('d', 'voided', 'director')],
     });
-    await expect(controller.lockAssignments('event-1', undefined, REQ)).resolves.toEqual({
+    await expect(controller.lockAssignments('event-1', {}, REQ)).resolves.toEqual({
       confirmed: 4,
       notificationsScheduled: 1,
       notTold: 0,
@@ -217,18 +218,19 @@ describe('locking the referee board (ADR-019)', () => {
     expect(writesTo(supabase, 'referee_assignments')).toEqual([]);
   });
 
-  it('refuses a body it does not know, 400, before anything is read or written', async () => {
-    const { controller, supabase, checkEvent } = makeController();
-    await expect(controller.lockAssignments('event-1', { confirm: true }, REQ)).rejects.toThrow(
-      new BadRequestException('The lock takes { confirmedDuties?: string[] }'),
+  it('refuses a body it does not know, 400, in the pipe before the handler runs', async () => {
+    const pipe = new ZodOrClassValidationPipe();
+    const body = { type: 'body' as const, metatype: LockRefereeAssignmentsDto };
+    await expect(pipe.transform({ confirm: true }, body)).rejects.toBeInstanceOf(
+      BadRequestException,
     );
-    expect(checkEvent).not.toHaveBeenCalled();
-    expect(writesTo(supabase, 'referee_assignments')).toEqual([]);
+    // No body at all is still a lock with nothing confirmed.
+    await expect(pipe.transform(undefined, body)).resolves.toEqual({});
   });
 
   it('a failed lock is a plain Error (a 5xx), never "nothing to lock"', async () => {
     const { controller } = makeController({ updateError: { message: 'connection reset' } });
-    const failure = controller.lockAssignments('event-1', undefined, REQ);
+    const failure = controller.lockAssignments('event-1', {}, REQ);
     await expect(failure).rejects.toThrow(
       'Could not lock the referee assignments: connection reset',
     );

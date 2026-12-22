@@ -76,7 +76,7 @@ const DOORS: Array<[string, (req: never) => Promise<unknown>, () => Mock]> = [
   ],
   [
     'POST /archive/restore',
-    (req) => controller.restoreArchive(req, {} as never),
+    (req) => controller.restoreArchive(req),
     () => archives.restoreArchiveCopy,
   ],
 ];
