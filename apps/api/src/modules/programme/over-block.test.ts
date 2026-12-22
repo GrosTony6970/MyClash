@@ -1,7 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
-import { mockSupabase, selectsFor, type SupabaseRow } from '../../common/testing/supabase-chain';
+import {
+  filtersFor,
+  mockSupabase,
+  selectsFor,
+  type SupabaseRow,
+} from '../../common/testing/supabase-chain';
 import { overBlockMinutes } from './over-block';
 
 /**
@@ -48,12 +53,19 @@ function world(blocks: SupabaseRow[], over: Record<string, { rows: SupabaseRow[]
     event_programme_blocks: { rows: blocks },
     event_programme_configs: { rows: [sheet()] },
     lices: { rows: [{ id: 'l1', event_id: EVENT }] },
+    tournament_phase_venues: { rows: [] },
     pools: { rows: [{ id: 'pool-1', phase_id: 'p1', sort_order: 0 }] },
     matches: { rows: [poolBout('a1'), poolBout('a2'), poolBout('a3')] },
     ...over,
   });
 }
 const POOLS = { kind: 'pool', phaseId: 'p1', round: 1 } as const;
+/** Two halls: Hall A has pistes 1 and 2, Hall B piste 3. */
+const HALLS: SupabaseRow[] = [
+  { id: 'l1', event_id: EVENT, venue_id: 'v-a' },
+  { id: 'l2', event_id: EVENT, venue_id: 'v-a' },
+  { id: 'l3', event_id: EVENT, venue_id: 'v-b' },
+];
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -114,6 +126,74 @@ describe('overBlockMinutes (ruling 76)', () => {
     });
     const over = await overBlockMinutes(db.service as never, T, { kind: 'bracket', phaseId: 'b1' });
     expect(over).toEqual({ minutes: 15 });
+  });
+
+  it("a bracket in its own hall is measured on that hall's pistes (C4)", async () => {
+    // Hall A has pistes 1 and 2, Hall B piste 3, and the bracket is in Hall B. Two semis (10
+    // minutes) and the final round's two bouts (20) on one piste: 60 needed, 15 reserved.
+    const db = world([block('bracket', '09:00', '09:10'), block('finals', '10:00', '10:05')], {
+      lices: {
+        rows: [
+          { id: 'l1', event_id: EVENT, venue_id: 'v-a' },
+          { id: 'l2', event_id: EVENT, venue_id: 'v-a' },
+          { id: 'l3', event_id: EVENT, venue_id: 'v-b' },
+        ],
+      },
+      tournament_phase_venues: {
+        rows: [{ tournament_id: T, phase_kind: 'bracket', round: 1, venue_id: 'v-b' }],
+      },
+      matches: {
+        rows: [
+          bracketBout('sf1', 1),
+          bracketBout('sf2', 1),
+          bracketBout('f', 2),
+          bracketBout('bronze', 2),
+        ],
+      },
+    });
+    const over = await overBlockMinutes(db.service as never, T, { kind: 'bracket', phaseId: 'b1' });
+    expect(over).toEqual({ minutes: 45 });
+    expect(selectsFor(db.from, 'lices')).toEqual(['id, name, sort_order, venue_id']);
+    expect(filtersFor(db.from, 'lices', 'eq')).toEqual([['event_id', EVENT]]);
+    expect(selectsFor(db.from, 'tournament_phase_venues')).toEqual([
+      'tournament_id, phase_kind, round, venue_id',
+    ]);
+    expect(filtersFor(db.from, 'tournament_phase_venues', 'in')).toEqual([['tournament_id', [T]]]);
+  });
+
+  it("a pool round in its own hall is measured on that hall's pistes (C4)", async () => {
+    // Two Pools of three bouts in round 2, which is in Hall B (one piste): 60 needed, 30 reserved.
+    // On every piste of the Event it would fit.
+    const bouts = ['pool-1', 'pool-2'].flatMap((pool) =>
+      [1, 2, 3].map((n) => ({ id: `${pool}-${n}`, pool_id: pool, phase_id: 'p1' })),
+    );
+    const db = world([block('pool', '09:00', '09:30', 2)], {
+      lices: { rows: HALLS },
+      tournament_phase_venues: {
+        rows: [{ tournament_id: T, phase_kind: 'pool', round: 2, venue_id: 'v-b' }],
+      },
+      pools: {
+        rows: [
+          { id: 'pool-1', phase_id: 'p1', sort_order: 0 },
+          { id: 'pool-2', phase_id: 'p1', sort_order: 1 },
+        ],
+      },
+      matches: { rows: bouts },
+    });
+    const part = { kind: 'pool', phaseId: 'p1', round: 2 } as const;
+    expect(await overBlockMinutes(db.service as never, T, part)).toEqual({ minutes: 30 });
+  });
+
+  it("a Swiss phase in its own hall is measured on that hall's pistes (C4)", async () => {
+    // 12 bouts on Hall B's one piste: 120 needed, 60 reserved. On three pistes it would fit.
+    const db = world([block('swiss', '09:00', '10:00')], {
+      lices: { rows: HALLS },
+      tournament_phase_venues: {
+        rows: [{ tournament_id: T, phase_kind: 'swiss', round: 1, venue_id: 'v-b' }],
+      },
+    });
+    const part = { kind: 'swiss', entrants: 8, roundCount: 3 } as const;
+    expect(await overBlockMinutes(db.service as never, T, part)).toEqual({ minutes: 60 });
   });
 
   it('a Swiss phase against its block: ⌊8/2⌋ bouts a round, three rounds', async () => {

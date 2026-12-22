@@ -652,11 +652,11 @@ describe('ProgrammeService', () => {
   });
 
   it('does not suggest workshop blocks (workshops live on their own board)', async () => {
-    // buildSuggestion reads lices then tournaments; with no tournaments it
+    // buildSuggestion reads tournaments then lices; with no tournaments it
     // builds only admin/break blocks — and never a workshop block.
     fromMock
-      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
-      .mockReturnValueOnce(makeChain({ data: [], error: null })); // tournaments
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // tournaments
+      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })); // lices
 
     const suggestion = await service.suggest('event-1', SUGGEST_DTO, CALLER);
 
@@ -668,8 +668,8 @@ describe('ProgrammeService', () => {
     // The programme save refuses a bar that ends where it starts, and the sheet
     // keeps the 0, so a zero-minute bar would fail every Suggest until changed.
     fromMock
-      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
-      .mockReturnValueOnce(makeChain({ data: [], error: null })); // tournaments
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // tournaments
+      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })); // lices
 
     const suggestion = await service.suggest(
       'event-1',
@@ -686,12 +686,13 @@ describe('ProgrammeService', () => {
     // `buildSuggestion`'s `?? poolMatchDurationMinutes` fallback was the only
     // path that ever ran and the day plan was always built on the pool clock.
     //
-    // Reads, in order: lices, tournaments, phases (stats), phases (bracket
+    // Reads, in order: tournaments, lices, phase venues, registrations, phases (stats), phases (bracket
     // loader, none here), swiss_entrants. `assertWriter` is stubbed in
     // beforeEach, so the authz read of `events` is not in this queue.
     fromMock
-      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
       .mockReturnValueOnce(makeChain({ data: [{ id: 't1', name: 'Longsword' }], error: null }))
+      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // tournament_phase_venues
       .mockReturnValueOnce(makeChain({ data: [], error: null })) // registrations (the head count, S4)
       .mockReturnValueOnce(
         makeChain({ data: [{ id: 'ph1', type: 'swiss', config_json: SWISS_CONFIG }], error: null }),
@@ -723,8 +724,9 @@ describe('ProgrammeService', () => {
     // (ADR-018), so an Event at 12 minutes and this Tournament at 20 plans the
     // block at 20. Same reads, in the same order, as the test above.
     fromMock
-      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
       .mockReturnValueOnce(makeChain({ data: [{ id: 't1', name: 'Longsword' }], error: null }))
+      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // tournament_phase_venues
       .mockReturnValueOnce(makeChain({ data: [], error: null })) // registrations (the head count, S4)
       .mockReturnValueOnce(
         makeChain({ data: [{ id: 'ph1', type: 'swiss', config_json: SWISS_CONFIG }], error: null }),
@@ -817,8 +819,9 @@ describe('ProgrammeService', () => {
     // The final round (gold + bronze) becomes its own 'finals' block at the
     // finals duration; the earlier rounds stay in the 'bracket' block.
     fromMock
-      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }, { id: 'l2' }], error: null })) // lices
       .mockReturnValueOnce(makeChain({ data: [{ id: 't1', name: 'Longsword' }], error: null })) // tournaments
+      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }, { id: 'l2' }], error: null })) // lices
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // tournament_phase_venues
       .mockReturnValueOnce(makeChain({ data: [], error: null })) // registrations (the head count, S4)
       .mockReturnValueOnce(makeChain({ data: [{ id: 'p1', type: 'single_elim' }], error: null })) // stats phases
       .mockReturnValueOnce(makeChain({ data: [{ id: 'p1', type: 'single_elim' }], error: null })) // loadBracketMatches phases
@@ -860,8 +863,9 @@ describe('ProgrammeService', () => {
 
   it('emits only a Finals block when the whole bracket is a single final match', async () => {
     fromMock
-      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
       .mockReturnValueOnce(makeChain({ data: [{ id: 't1', name: 'Rapier' }], error: null })) // tournaments
+      .mockReturnValueOnce(makeChain({ data: [{ id: 'l1' }], error: null })) // lices
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // tournament_phase_venues
       .mockReturnValueOnce(makeChain({ data: [], error: null })) // registrations (the head count, S4)
       .mockReturnValueOnce(makeChain({ data: [{ id: 'p1', type: 'single_elim' }], error: null })) // stats phases
       .mockReturnValueOnce(makeChain({ data: [{ id: 'p1', type: 'single_elim' }], error: null })) // loadBracketMatches phases
@@ -1355,7 +1359,8 @@ describe('ProgrammeService', () => {
       .mockReturnValueOnce(
         makeChain({ data: { start_date: '2026-05-21', timezone: ZONE }, error: null }),
       )
-      .mockReturnValueOnce(makeChain({ data: [], error: null })); // ← no lices
+      .mockReturnValueOnce(makeChain({ data: [], error: null })) // ← no lices
+      .mockReturnValueOnce(makeChain({ data: [], error: null })); // tournament_phase_venues
 
     await expect(service.generate('event-1', {}, CALLER)).rejects.toThrow(/lice/i);
   });

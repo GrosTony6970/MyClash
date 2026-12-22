@@ -216,6 +216,9 @@
     "src/modules/penalties/penalties.void-black-card.fixtures.ts",
     // The run window save's seeded tables, split out for the same reason.
     "src/modules/schedule/schedule-run.fixtures.ts",
+    // Suggest's world, shared by its estimate tests and its hall tests (C4), split out at the
+    // 400-line cap. It imports vitest.
+    "src/modules/programme/programme.estimate.fixtures.ts",
     // The person schedule's seeded rows, split out for the same reason.
     "src/modules/persons/public-schedule.fixtures.ts",
     // Rule 8's board units and inputs (ruling 1139), split out when its test reached the

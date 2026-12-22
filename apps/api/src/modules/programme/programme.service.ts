@@ -57,6 +57,7 @@ import {
   sheetRestFor,
   type MatchKind,
 } from '../schedule/planned-length';
+import { readPartLices } from './part-lices';
 import { poolBottleneckMinutes } from './pool-bottleneck';
 import { poolBarsAfter, poolRoundOverlapWarnings } from './pool-round-overlaps';
 import {
@@ -610,15 +611,6 @@ export class ProgrammeService {
   }
 
   private async buildSuggestion(eventId: string, cfg: SuggestConfig): Promise<ProgrammeSuggestion> {
-    // Load lice count for defaults
-    const { data: licesData } = await this.supabase.service
-      .from('lices')
-      .select('id')
-      .eq('event_id', eventId);
-    // Every Lice of the Event runs in parallel: the Event's Lices decide the
-    // count, and the sheet carries none (ADR-021).
-    const parallelLice = (licesData ?? []).length || 1;
-
     // Load tournaments: their cap, kind, status and format size the estimate of the parts not
     // drawn yet (S4, ruling 74). A failed read is a fault, never an empty Suggest.
     const { data: tournamentsData, error: tournamentsError } = await this.supabase.service
@@ -628,6 +620,13 @@ export class ProgrammeService {
       .order('sort_order', { ascending: true });
     if (tournamentsError) throw databaseFailed('the read of tournaments', tournamentsError);
     const tournaments = (tournamentsData ?? []) as SuggestTournament[];
+    // Each part is sized on the pistes Generate lays it on: its phase's venue, or every Lice of
+    // the Event (ADR-021). The sheet carries no piste count.
+    const pistes = await readPartLices(
+      this.supabase.service,
+      eventId,
+      tournaments.map((t) => t.id),
+    );
 
     // Each Tournament's parts: those with bouts as they are, the others estimated.
     const { stats: tournamentStats, warnings: tournamentWarnings } = await suggestStatsOf(
@@ -764,7 +763,7 @@ export class ProgrammeService {
       // liceCount reflects the lices actually occupied.
       const { minutes: neededMin, licesUsed } = poolBottleneckMinutes(
         perPoolCounts,
-        parallelLice,
+        pistes.sizedOn(t.id, 'pool', round),
         poolMin,
         cfg.matchGapSeconds,
         sheetRestFor(cfg, t.id),
@@ -818,12 +817,8 @@ export class ProgrammeService {
     ): void => {
       if (matchCount === 0) return;
       maybeInsertMidday();
-      const neededMin = computeNeededMin(
-        matchCount,
-        parallelLice,
-        durationMin,
-        cfg.matchGapSeconds,
-      );
+      const lices = pistes.sizedOn(t.id, phase, 1);
+      const neededMin = computeNeededMin(matchCount, lices, durationMin, cfg.matchGapSeconds);
       const alloc = Math.min(Math.ceil(neededMin), dayEndMin - cursor);
       push(
         {
@@ -835,7 +830,7 @@ export class ProgrammeService {
           competitionPhase: phase,
           estimated: !t.bracketDrawn,
           workshopId: null,
-          liceCount: parallelLice,
+          liceCount: lices,
           startTime: clampedMinToTime(cursor),
           endTime: clampedMinToTime(cursor + alloc),
         },
@@ -850,12 +845,8 @@ export class ProgrammeService {
       if (t.swissMatchCount === 0) continue;
       maybeInsertMidday();
       const swissMin = sheetLengthFor('swiss', cfg, t.id);
-      const neededMin = computeNeededMin(
-        t.swissMatchCount,
-        parallelLice,
-        swissMin,
-        cfg.matchGapSeconds,
-      );
+      const lices = pistes.sizedOn(t.id, 'swiss', 1);
+      const neededMin = computeNeededMin(t.swissMatchCount, lices, swissMin, cfg.matchGapSeconds);
       const alloc = Math.min(Math.ceil(neededMin), dayEndMin - cursor);
       push(
         {
@@ -868,8 +859,8 @@ export class ProgrammeService {
           estimated: !t.swissDrawn,
           workshopId: null,
           // A Swiss round spreads ACROSS pistes (no pool affinity), so the
-          // block claims every parallel lice rather than one per group.
-          liceCount: parallelLice,
+          // block claims every piste of its part rather than one per group.
+          liceCount: lices,
           startTime: clampedMinToTime(cursor),
           endTime: clampedMinToTime(cursor + alloc),
         },
@@ -932,17 +923,22 @@ export class ProgrammeService {
     // The bars' "HH:MM" are on the Event's clock, never the server's (ruling 411).
     const { firstDay, zone } = await readEventClock(this.supabase.service, eventId, this.logger);
 
-    const { data: licesData } = await this.supabase.service
-      .from('lices')
-      .select('id, name, sort_order, venue_id')
-      .eq('event_id', eventId)
-      .order('sort_order', { ascending: true });
-    const allLices = (licesData ?? []) as Array<{
-      id: string;
-      name: string;
-      sort_order: number | null;
-      venue_id: string | null;
-    }>;
+    // Each competition bar lands on its part's pistes: its phase's venue (a pool block on that
+    // round's Pools venue, a Swiss block on the Swiss venue, a bracket or Finals block on the
+    // Bracket venue), or every Lice of the Event. Suggest sizes the bars on the same pistes.
+    const competitionTournamentIds = [
+      ...new Set(
+        (blocksData ?? [])
+          .filter(
+            (b) =>
+              (b as Record<string, unknown>)['block_type'] === 'competition' &&
+              (b as Record<string, unknown>)['competition_id'],
+          )
+          .map((b) => String((b as Record<string, unknown>)['competition_id'])),
+      ),
+    ];
+    const pistes = await readPartLices(this.supabase.service, eventId, competitionTournamentIds);
+    const allLices = pistes.all;
 
     // Fail loud when the event has any competition block but no lices
     // configured. Without this the per-block loop below silently
@@ -955,39 +951,6 @@ export class ProgrammeService {
       throw new BadRequestException(
         'Event has no lices configured. Add at least one lice in Event setup before generating the grid.',
       );
-    }
-
-    // Per-phase venue assignment (multi-venue tournaments): a pool block lands on
-    // its tournament's Pools venue, a bracket/finals block on its Bracket venue.
-    // Keyed `${tournamentId}:${pool|bracket}` → venue_id; finals run with the
-    // bracket (no separate finals slot). Empty map ⇒ legacy single-venue behavior.
-    const phaseVenueByKey = new Map<string, string>();
-    const competitionTournamentIds = [
-      ...new Set(
-        (blocksData ?? [])
-          .filter(
-            (b) =>
-              (b as Record<string, unknown>)['block_type'] === 'competition' &&
-              (b as Record<string, unknown>)['competition_id'],
-          )
-          .map((b) => String((b as Record<string, unknown>)['competition_id'])),
-      ),
-    ];
-    if (competitionTournamentIds.length > 0) {
-      const { data: phaseVenueRows, error: phaseVenueErr } = await this.supabase.service
-        .from('tournament_phase_venues')
-        .select('tournament_id, phase_kind, round, venue_id')
-        .in('tournament_id', competitionTournamentIds);
-      if (phaseVenueErr) throw databaseFailed('the read of tournament_phase_venues', phaseVenueErr);
-      for (const r of (phaseVenueRows ?? []) as Array<{
-        tournament_id: string;
-        phase_kind: string;
-        round: number | null;
-        venue_id: string | null;
-      }>) {
-        const key = `${r.tournament_id}:${r.phase_kind}:${r.round ?? 1}`;
-        if (r.venue_id) phaseVenueByKey.set(key, r.venue_id);
-      }
     }
 
     // Tournaments that have a dedicated `finals` competition block. Only for
@@ -1057,22 +1020,10 @@ export class ProgrammeService {
             poolRound: block.competitionRound,
           },
         );
-        // Restrict this block's lices to its phase's assigned venue, if any
-        // (pool block → Pools venue; swiss block → Swiss venue;
-        // bracket/finals block → Bracket venue).
-        const phaseKind =
-          block.competitionPhase === 'pool'
-            ? 'pool'
-            : block.competitionPhase === 'swiss'
-              ? 'swiss'
-              : 'bracket';
-        const venueRound = phaseKind === 'pool' ? block.competitionRound : 1;
-        const phaseVenueId =
-          phaseVenueByKey.get(`${block.competitionId}:${phaseKind}:${venueRound}`) ?? null;
-        const candidateLices = phaseVenueId
-          ? allLices.filter((l) => l.venue_id === phaseVenueId)
-          : allLices;
-        const blockLices = candidateLices.slice(0, block.liceCount);
+        // A block with no phase is a bracket's, as it always read.
+        const blockLices = pistes
+          .of(block.competitionId, block.competitionPhase ?? 'bracket', block.competitionRound)
+          .slice(0, block.liceCount);
         if (matches.length === 0) {
           // Most often: the operator added a Pools block before
           // running the pool draw, so the `matches` table has no rows
@@ -1098,8 +1049,8 @@ export class ProgrammeService {
           continue;
         }
         if (blockLices.length === 0) {
-          // block.liceCount is 0 even though the event does have lices
-          // — invalid block, but logged so the operator sees it.
+          // block.liceCount is 0 even though the event does have lices, or
+          // the part's venue has none — logged so the operator sees it.
           blockDiagnostics.push({
             blockId: block.id,
             blockLabel: englishName(block),

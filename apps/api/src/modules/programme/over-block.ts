@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { databaseFailed } from '../../common/database-failed';
 import { finalRoundOf, sheetLengthFor, sheetRestFor } from '../schedule/planned-length';
 import { computeNeededMin, swissBoutCount } from './needed-minutes';
+import { readPartLices } from './part-lices';
 import { poolBottleneckMinutes } from './pool-bottleneck';
 import { poolRoundCounts } from './pool-round-counts';
 import { readProgrammeSheet } from './programme-sheet';
@@ -64,10 +65,12 @@ async function measure(db: SupabaseClient, tournamentId: string, part: DrawnPart
   const [first] = blocks;
   if (!first) return null;
   const eventId = first.event_id;
-  const [sheet, lices] = await Promise.all([
+  const [sheet, pistes] = await Promise.all([
     readProgrammeSheet(db, eventId),
-    liceCount(db, eventId),
+    readPartLices(db, eventId, [tournamentId]),
   ]);
+  // The part's pistes, as Suggest sized its block and Generate lays its bouts.
+  const lices = pistes.sizedOn(tournamentId, part.kind, part.kind === 'pool' ? part.round : 1);
   const len = (kind: Parameters<typeof sheetLengthFor>[0]) =>
     sheetLengthFor(kind, sheet, tournamentId);
   const needed = await neededMinutes(db, part, lices, len, {
@@ -98,13 +101,6 @@ async function blocksOfPart(
   return part.kind === 'pool'
     ? rows.filter((b) => (b.competition_round ?? 1) === part.round)
     : rows;
-}
-
-async function liceCount(db: SupabaseClient, eventId: string): Promise<number> {
-  const { data, error } = await db.from('lices').select('id').eq('event_id', eventId);
-  if (error) throw databaseFailed('the read of lices', error);
-  // Every Lice of the Event runs in parallel (ADR-021), as Suggest counts them.
-  return (data ?? []).length || 1;
 }
 
 async function neededMinutes(
