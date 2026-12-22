@@ -17,9 +17,10 @@ import { Avatar, Button, Card, ClubCombobox, type ClubOption, type ClubValue } f
 import { useI18n } from '@myclash/next-i18n/client';
 import { AvatarCropper } from './AvatarCropper';
 import { CountryField } from './CountryField';
+import { changedDirectoryChoices } from './directory-choices';
 import { GenderField } from './GenderField';
 import { HemaRatingsNumberField } from './HemaRatingsNumberField';
-import { changedHemaNumber, hemaNumberProblem, refusedForTakenNumber } from './hema-ratings-number';
+import { hemaNumberProblem, hemaNumberToSend, refusedForTakenNumber } from './hema-ratings-number';
 import { InsightCard } from './InsightCard';
 import { NoLinkedProfile } from './NoLinkedProfile';
 import { answersNoProfile, ProfileLoadFailed } from './ProfileLoadFailed';
@@ -261,6 +262,9 @@ export function FighterProfileClient({
   const [form, setForm] = useState<FormState>(emptyForm);
   // What the server last gave (load or save): the form is dirty when it differs.
   const [savedForm, setSavedForm] = useState<FormState | null>(null);
+  // A save failed, and may have stored a part of it: the server writes the profile, then its lists.
+  // `savedForm` is then not what the server holds, until a load or a save succeeds.
+  const [serverUnknown, setServerUnknown] = useState(false);
   const dirty = formIsDirty(form, savedForm);
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -277,16 +281,20 @@ export function FighterProfileClient({
   // read live from the form (a removed medal row cannot leave its message on the next row).
   const [checkedYear, setCheckedYear] = useState<number | null>(null);
   const problems = checkedYear === null ? null : profileFormProblems(form, checkedYear);
-  const changedNumber = changedHemaNumber(form.hemaRatingsId, savedForm?.hemaRatingsId ?? '');
+  const numberToSend = hemaNumberToSend(
+    form.hemaRatingsId,
+    savedForm?.hemaRatingsId ?? '',
+    serverUnknown,
+  );
   // The number the last save was refused for: another profile holds it.
   const [takenNumber, setTakenNumber] = useState<string | null>(null);
-  const numberProblem = hemaNumberProblem(changedNumber, takenNumber);
+  const numberProblem = hemaNumberProblem(numberToSend, takenNumber);
   // Beside Save: the reason itself, unless the box still holds that number and says it in red. The
   // Fighter may have typed another one, even while the save was out: the reason names the refused one.
   const takenWords = (number = '') =>
     t('publicApp.fighterProfile.errors.hemaNumberTakenNamed', { number });
   const saveError =
-    numberProblem === 'taken' && error === takenWords(changedNumber)
+    numberProblem === 'taken' && error === takenWords(numberToSend)
       ? t('publicApp.fighterProfile.errors.fixBeforeSaving')
       : error;
   const yearRange =
@@ -381,6 +389,7 @@ export function FighterProfileClient({
         const loaded = formFromProfile(nextDashboard.profile, dateFormat.format);
         setForm(loaded);
         setSavedForm(loaded);
+        setServerUnknown(false);
       })
       .catch(() => {
         setLoadFailed(true);
@@ -615,14 +624,10 @@ export function FighterProfileClient({
         instagramUrl: form.instagramUrl.trim() || null,
         youtubeUrl: form.youtubeUrl.trim() || null,
         practicingSinceYear: practicingSince ? Number(practicingSince) : null,
-        // Undefined, so left out of the body, when it was not touched.
-        hemaRatingsId: changedNumber,
+        // Undefined is left out of the body.
+        hemaRatingsId: numberToSend,
         publicVisibility: form.visibility,
-        listedInDirectory: form.listedInDirectory,
-        // Never send an indexed-but-unlisted pair: the DTO rejects it and
-        // the CHECK constraint would too. The UI already forces the toggle
-        // off, so this is the second of two guards, not the only one.
-        searchIndexable: form.listedInDirectory && form.searchIndexable,
+        ...changedDirectoryChoices(form, serverUnknown ? null : savedForm),
         mainClub: form.mainClub ? toClubInput(form.mainClub) : undefined,
         secondaryClubs: form.secondaryClubs.map(toClubInput),
         previousClubs: form.previousClubs.map(toClubInput),
@@ -641,8 +646,8 @@ export function FighterProfileClient({
       .then(async (response) => {
         if (!response.ok) {
           if (!(await refusedForTakenNumber(response))) throw new Error('save');
-          setTakenNumber(changedNumber ?? null);
-          setError(takenWords(changedNumber));
+          setTakenNumber(numberToSend ?? null);
+          setError(takenWords(numberToSend));
           return;
         }
         const profile = (await response.json()) as FighterProfile;
@@ -652,9 +657,12 @@ export function FighterProfileClient({
         // a slow answer): only an untouched form takes the server's copy.
         setForm((current) => (current === sent ? saved : current));
         setSavedForm(saved);
+        setServerUnknown(false);
         setMessage(t('publicApp.fighterProfile.saveSuccess'));
       })
       .catch(() => {
+        // Not after the refusal of a taken number: it writes nothing.
+        setServerUnknown(true);
         setError(t('publicApp.fighterProfile.saveError'));
       })
       .finally(() => {

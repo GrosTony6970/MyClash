@@ -198,6 +198,58 @@ describe('the HEMA Ratings number box', () => {
     expect(beside()).toBe(TAKEN_990002);
   });
 
+  it.each([
+    ['another number', '990002'],
+    ['an empty box', ''],
+  ])('%s put back after a failed save is sent, then left out again', async (_, tried) => {
+    let failing = true;
+    const saves = await openWith('990001', {
+      save: () =>
+        failing
+          ? answer(500, { status: 500 })({})
+          : answer(200, profileOf({ hema_ratings_id: '990001' }))({}),
+    });
+    type(box(), tried);
+    await press('Save');
+    failing = false;
+    type(box(), '990001');
+    await press('Save');
+    expect(saves[1]).toMatchObject({ hemaRatingsId: '990001' });
+
+    await press('Save');
+    expect(saves[2]).not.toHaveProperty('hemaRatingsId');
+  });
+
+  it('no number put back after a failed save clears the one it may have stored', async () => {
+    let failing = true;
+    const saves = await openWith(null, {
+      save: () =>
+        failing ? Promise.reject(new TypeError('Failed to fetch')) : answer(200, profileOf())({}),
+    });
+    type(box(), '990002');
+    await press('Save');
+    failing = false;
+    type(box(), '');
+    await press('Save');
+    expect(saves[1]).toMatchObject({ hemaRatingsId: '' });
+  });
+
+  it('an old number that is not digits blocks no save after a failed one either', async () => {
+    let failing = true;
+    const saves = await openWith('old-number', {
+      save: () =>
+        failing
+          ? answer(500, { status: 500 })({})
+          : answer(200, profileOf({ hema_ratings_id: 'old-number' }))({}),
+    });
+    await press('Save');
+    failing = false;
+    await press('Save');
+    expect(saves).toHaveLength(2);
+    expect(saves[1]).not.toHaveProperty('hemaRatingsId');
+    expect(page()).toContain('Profile saved.');
+  });
+
   it('any other refusal keeps the page’s own sentence', async () => {
     for (const save of [
       answer(409, { status: 409, detail: 'x', code: 'another_code' }),

@@ -830,37 +830,16 @@ export class FightersService {
     // Before anything is written: a refused weapon refuses the whole save (ruling 695).
     if (dto.weapons) await this.assertCatalogWeapons(dto.weapons.map((weapon) => weapon.weaponId));
 
-    const mainClubId = dto.mainClub ? await this.resolveClubInput(dto.mainClub) : dto.clubId;
-    const updateDto: UpdateFighterDto = {
-      givenName: dto.givenName,
-      familyName: dto.familyName,
-      displayName: dto.displayName,
-      clubId: mainClubId ?? undefined,
-      countryCode: dto.countryCode,
-      hemaRatingsId: dto.hemaRatingsId,
-      photoUrl: dto.photoUrl,
-      bio: dto.bio,
-      dateOfBirth: dto.dateOfBirth,
-      alias: dto.alias,
-      websiteUrl: dto.websiteUrl,
-      instagramUrl: dto.instagramUrl,
-      youtubeUrl: dto.youtubeUrl,
-      practicingSinceYear: dto.practicingSinceYear,
-      genderCategory: dto.genderCategory,
-      publicVisibility: dto.publicVisibility,
-    };
-    await this.update(dto.fighterId, updateDto);
+    // The lists have writes of their own; every other field goes to `update`, a new one too.
+    const { fighterId, mainClub, secondaryClubs, previousClubs, weapons, medals, ...fields } = dto;
+    const mainClubId = mainClub ? await this.resolveClubInput(mainClub) : dto.clubId;
+    await this.update(fighterId, { ...fields, clubId: mainClubId ?? undefined });
 
-    if (dto.secondaryClubs !== undefined || dto.previousClubs !== undefined || dto.mainClub) {
-      await this.replaceFighterClubs(
-        dto.fighterId,
-        dto.mainClub,
-        dto.secondaryClubs,
-        dto.previousClubs,
-      );
+    if (secondaryClubs !== undefined || previousClubs !== undefined || mainClub) {
+      await this.replaceFighterClubs(fighterId, mainClub, secondaryClubs, previousClubs);
     }
-    if (dto.weapons !== undefined) await this.replaceFighterWeapons(dto.fighterId, dto.weapons);
-    if (dto.medals !== undefined) await this.replaceFighterMedals(dto.fighterId, dto.medals);
+    if (weapons !== undefined) await this.replaceFighterWeapons(fighterId, weapons);
+    if (medals !== undefined) await this.replaceFighterMedals(fighterId, medals);
 
     return this.getMyProfile(userId);
   }
