@@ -197,7 +197,7 @@ alone are refused.
 - `draft_bracket` and `draft_match_schedule` exist; S7 only checks their words and refusals
   against the new format fields of S5.
 
-### S8 — Referees (built; ARCHITECTURE §28.5k, §11quater.2, §26.4; rulings 1063 to 1072)
+### S8 — Referees (built; ARCHITECTURE §28.5k, §11quater.2, §26.4, §11ter.3; rulings 1063 to 1075)
 
 As built: the owners are their own pre-check, as in S7. `event_referees` reads the list. A Pool's crew is one
 crew, role by role (ruling 1064), and what has started keeps its referee (1068), so the owners were mended

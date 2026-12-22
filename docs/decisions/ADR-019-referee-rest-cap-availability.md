@@ -211,14 +211,14 @@ and Paul nothing: his reminder had rung in the morning. The operator ruled that 
 - **Only a move of 15 minutes or more** of the bouts still to come, earlier or later: a ring often runs a few
   minutes late. A bout that ended is no move. The reminder of a duty under way follows the same rule
   (`schedule/duty-moves.ts`, the one owner); one that has not started follows any new start, as before.
-- **One ring, not two** (controller ruling K2): when the message and the reminder are due together, for the
+- **One ring, not two** (the review of slice S8): when the message and the reminder are due together, for the
   same start, the message goes alone, and only once it reached the referee; under way or not, one rule. A
   message switched off, or no message at all, leaves the reminder to ring. When the reminder has its own
   minute later, both go.
-- **The lock tells a move made while the plan was unlocked** (controller ruling K3), by the same message and
+- **The lock tells a move made while the plan was unlocked** (the review of slice S8), by the same message and
   rule, from what the referee was told. A duty whose rows changed gets the lock message, which names no time;
   when its start also moved by 15 minutes or more, the moved message goes too, at its own rule, and says when
-  (controller ruling K3b). With a smaller move, the lock message alone.
+  (the review of slice S8). With a smaller move, the lock message alone.
 - **Confirm is no longer the only sender** for a locked duty: a retime sends this message. A change of piste,
   person or role still waits for the next lock.
 - Not to the followers, not in a TEST Event, not for a draft Tournament. ARCHITECTURE §11ter.3 holds the

@@ -4921,7 +4921,7 @@ fighter, drops it (§11septies.10).
   Longsword Open · Pool 3 (Table) now continues at 15:00." and Zoé "… now starts at 16:00.", French
   first; with the day when it is not today's or not the old one's, with the zone's offset when the
   clock reads the old start (a change of the clocks: "now starts at 01:50 GMT-5." for a move from
-  01:50 of summer time, controller ruling K7, as a moved Workshop says it), and "was moved. Its new
+  01:50 of summer time, the review of slice S8, as a moved Workshop says it), and "was moved. Its new
   time is not set yet." when no bout of it has a time. The retime's seam asks it for the locked duties of the moved
   bouts, BEFORE it sets their alerts again (`MatchAlertRefresherService.refreshDuties`): no caller
   knows. The queue holds one message per duty and referee (`dutyAlertKey`), ten minutes after the
@@ -4938,7 +4938,7 @@ fighter, drops it (§11septies.10).
   the followers; only while the duty is locked, in a public Tournament of an Event that is not a TEST
   Event (as a moved Workshop's). A plan unlocked when it fires sends nothing, and a move made while
   unlocked queues nothing: the next lock asks it of each duty it tells, by the same rule, before it
-  sets the alerts again (`RefereeLockService.tell`, controller rulings K3, K3b). Marie unlocks, moves
+  sets the alerts again (`RefereeLockService.tell`, the review of slice S8). Marie unlocks, moves
   Pool 5 from 14:00 to 16:00 and locks again: ten minutes later Zoé reads "… now starts at 16:00.".
   The lock message ("Your referee assignment has been updated.") names no time, so it does not take
   the moved message's place: a duty whose rows changed AND whose start moved by 15 minutes or more
@@ -5003,7 +5003,7 @@ fighter, drops it (§11septies.10).
   `schedule/duty-moves.ts`); a bout that simply ended is no move. Any other is set, a duty under way that holds a new bout too, and rings at once
   when its minute has passed. A dropped alert rang for nobody, so the next door sets it again. So did a failed one
   (operator ruling 237): a job fails before any phone rings, or when no phone could be reached.
-- One ring, not two (controller ruling K2, after ruling 1073), by ONE rule, for a duty under way or
+- One ring, not two (the review of slice S8, after ruling 1073), by ONE rule, for a duty under way or
   not: a reminder whose minute has come still rings at once (a final placed at 13:55 for 14:00), unless
   the message that its duty moved is due within a minute of it, for the same start, and reached its
   referee: the worker then removes the reminder (`inPlaceOfTheReminder`). Paul at work, his Pool late,
@@ -5212,7 +5212,7 @@ use). So a bout given to somebody else changes one role of one bout.
   somebody else, cleared, or taken off with its person. When that is all there is, 409
   `referee_duty_started`. One bout is corrected on its own (`setBoutRole`), fought or not: on the Pools and
   bracket pages, and in the list of bouts of the Swiss page (ruling 1070). It refuses a role that no place
-  of the bout's unit takes (409 `referee_no_place`, controller ruling K4), as the judging of a bout does
+  of the bout's unit takes (409 `referee_no_place`, the review of slice S8), as the judging of a bout does
   for Claude's preview of a swap; a clear passes.
 - **Three doors give a role on a whole Pool**, and `AssignmentBoardService.setPoolRole` owns them: the
   Pools page, "Assign" and the assistant. It leaves out the bouts the person fights (hard rule 8) and those
@@ -9945,7 +9945,7 @@ to `1.18.0`.
   yes goes over exactly those. Refused: an Impossible place, in the checker's words; two roles of one place
   ("One place of Pool 3 takes Déclarant or Assesseur: give one of them."); somebody given a role in no
   place (a clear of such a role passes, and takes off whoever a place taken out in Staffing left in it:
-  controller ruling K5, as `setPoolRole`); a Pool that
+  the review of slice S8, as `setPoolRole`); a Pool that
   has started, or two places that take the same role: those are set in MyClash. When the first place is
   refused at the write, nothing was written; a later one stops there, and `report.crew` says which places
   stand.
@@ -9954,7 +9954,7 @@ to `1.18.0`.
   duties made by hand and the units that have started. The words and the plan's key come from one read, and
   the write takes the key (§11quater.2). Refused: a plan that changes nobody, and a draft of more than 500
   places, counting the places it holds (each that changes or stays empty), at the tool and at Apply alike
-  (controller ruling K6): an Event of 540 places where auto-assign changes two makes a draft.
+  (the review of slice S8): an Event of 540 places where auto-assign changes two makes a draft.
 - **The lock.** The words say how many duties of how many referees are locked, who gets the lock message, who
   does not and why (no account; a Tournament that is not public; nothing still to come), and how many places
   still have nobody. They also say that whoever's bouts moved by 15 minutes or more since they were last told
