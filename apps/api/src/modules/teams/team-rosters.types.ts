@@ -8,7 +8,8 @@ import type { AcceptanceSent, RatingSent } from './composition/members-check';
  *
  * LEFT TO THE CALLER'S SCHEMA. The owner does not ask these, and the database answers the first two with
  * no name in it (`database_refused`), the last two not at all:
- * - a size of 1 to 10, for a new team with nobody on it (with people, the owner asks);
+ * - a size of 1 to 10: a new team with nobody on it is not asked at all, a roster only that its seats and
+ *   Reserves are 10 at most;
  * - a name of 1 to 120 characters once trimmed;
  * - 1 to 32 teams, and at most 200 people in the list;
  * - each id in lower case, as the database answers it: what was read is compared as text.
