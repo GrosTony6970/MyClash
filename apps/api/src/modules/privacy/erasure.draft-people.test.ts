@@ -62,6 +62,33 @@ describe.each(DOORS)('%s', (_, erase) => {
     expect(w.actionsOf('taught')).toEqual(register({ personId: ROW, name: MARKER }));
   });
 
+  it('learns a name that shares one word with theirs, however that word is spelled', async () => {
+    const w = world(
+      [
+        draft('list', 'e-1', addPeople({ givenName: 'Soren', familyName: 'Brg' })),
+        draft('taught', 'e-1', register(entrant(ROW, 'Soren Brg'))),
+      ],
+      undefined,
+      { row: { given_name: 'Søren', family_name: 'Berg' } },
+    );
+    await erase(w);
+    expect(w.actionsOf('list')).toEqual(addPeople({ givenName: MARKER, familyName: '' }));
+  });
+
+  // Anna cancelled, and Marie typed "Paul Martin" over Anna's row: the row kept its id.
+  it('does not learn the name of whoever had their row before, not even by a name it learned', async () => {
+    const anna = { givenName: 'Anna', familyName: 'Blanc' };
+    const w = world([
+      draft('list', 'e-1', addPeople(anna, { givenName: 'Paul', familyName: 'Martn' })),
+      draft('taught', 'e-1', register(entrant(ROW, 'Paul MARTN'), entrant(ROW, 'Paul Blanc'))),
+      draft('was Anna', 'e-1', register(entrant(ROW, 'Anna Blanc'))),
+    ]);
+    await erase(w);
+    expect(w.actionsOf('list')).toEqual(addPeople(anna, { givenName: MARKER, familyName: '' }));
+    // The id itself is Paul's now: beside it, any name goes.
+    expect(w.actionsOf('was Anna')).toEqual(register({ personId: ROW, name: MARKER }));
+  });
+
   it('knows them by the name their profile shows, beside the one on the roster', async () => {
     const list = addPeople({ givenName: 'Paulo', familyName: 'le Rouge' });
     const profile = { display_name: 'Paulo le Rouge' };

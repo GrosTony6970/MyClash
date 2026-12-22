@@ -19,6 +19,7 @@
  */
 import { removedProfileCode } from '@myclash/types/removed-profile';
 import { databaseFailed } from '../../common/database-failed';
+import { fold } from '../../common/fold';
 import { readEveryRowOfListOrFault } from '../../common/read-every-row-in-chunks';
 import { isUuidShape } from '../../common/uuid-shape';
 import { storedHemaRatingsId } from '../identity/hema-ratings-number';
@@ -44,6 +45,8 @@ const COLUMNS = 'id, status, applied_at, updated_at, proposed_actions_json';
 export interface NamedInDrafts extends ErasedPerson, DraftErasure {
   ids: Set<string>;
   names: Set<string>;
+  /** The words of the names the roster and the profile give them: a name a draft gives must share one. */
+  ownWords: Set<string>;
   hemaRatingsIds: Set<unknown>;
   goneIds: Set<string>;
 }
@@ -54,6 +57,7 @@ export const namedInDrafts = (ownId: string): NamedInDrafts => ({
   renamed: new Set(),
   ids: new Set(),
   names: new Set(),
+  ownWords: new Set(),
   hemaRatingsIds: new Set(),
   goneIds: new Set(),
   eventIds: new Set(),
@@ -100,17 +104,37 @@ async function learn(db: Db, who: NamedInDrafts, reach: ErasureReach): Promise<v
   for (const { event_id } of [...persons, ...listed, ...roles])
     if (event_id) who.eventIds.add(event_id);
   for (const { given_name, family_name, display_name, hema_ratings_id } of [...persons, ...own]) {
-    addName(who, `${given_name ?? ''} ${family_name ?? ''}`);
-    addName(who, display_name ?? '');
+    addOwnName(who, `${given_name ?? ''} ${family_name ?? ''}`);
+    addOwnName(who, display_name ?? '');
     const hemaRatingsId = storedHemaRatingsId(hema_ratings_id);
     if (hemaRatingsId) who.hemaRatingsIds.add(hemaRatingsId);
   }
 }
 
-/** A whole name of theirs, but one an earlier try has replaced already. Whether it is one. */
-function addName(who: NamedInDrafts, name: string): boolean {
-  const key = sameNameKey({ givenName: name, familyName: null });
-  if (key === null || removedProfileCode(name) !== null) return false;
+/** A whole name as drafts are asked for it; null for none, or for one an earlier try has replaced already. */
+const nameKey = (name: string): string | null =>
+  removedProfileCode(name) === null ? sameNameKey({ givenName: name, familyName: null }) : null;
+
+/** The words of such a name, for a look at one word: "Soren" and "Søren" are one here. */
+const wordsOf = (key: string): string[] => fold(key).split(' ');
+
+/** Adds a whole name the roster or their profile gives them. */
+function addOwnName(who: NamedInDrafts, name: string): void {
+  const key = nameKey(name);
+  if (key === null) return;
+  who.names.add(key);
+  for (const word of wordsOf(key)) who.ownWords.add(word);
+}
+
+/**
+ * Adds a whole name a draft gives beside an id of theirs, when it shares a word with one of their own.
+ * Whether it did. The story: Anna Blanc cancels, and Marie types "Paul Martin" over Anna's row, which keeps
+ * its id. The old draft says "Anna Blanc" beside what is Paul's id now, and Anna stays in the old lists. The
+ * word is of their OWN names, not of one a draft taught: "Paul Blanc" would bring in "Anna Blanc".
+ */
+function addTaughtName(who: NamedInDrafts, name: string): boolean {
+  const key = nameKey(name);
+  if (key === null || !wordsOf(key).some((word) => who.ownWords.has(word))) return false;
   who.names.add(key);
   return true;
 }
@@ -122,7 +146,7 @@ function addName(who: NamedInDrafts, name: string): boolean {
  */
 function learnNamesOf(who: NamedInDrafts, drafts: readonly DraftRow[]): DraftRow[] {
   const teaches = (draft: DraftRow) =>
-    namesBesideTheirIds(draft.proposed_actions_json, who).filter((name) => addName(who, name))
+    namesBesideTheirIds(draft.proposed_actions_json, who).filter((name) => addTaughtName(who, name))
       .length > 0;
   const teaching = new Set(drafts.filter(teaches));
   return [...drafts.filter((draft) => !teaching.has(draft)), ...teaching];
