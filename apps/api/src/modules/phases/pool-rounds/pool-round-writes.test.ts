@@ -57,6 +57,18 @@ describe('a Pool level through the database calls', () => {
     expect(pools.map((pool) => pool.tier)).toEqual(['lower']);
   });
 
+  it('a write Postgres ends in a deadlock is planned again; any other fault is thrown', async () => {
+    const answering = (code: string) => {
+      const error = { code, message: 'x' } as never;
+      const db = mockSupabase({}, { write_pool_round: () => ({ data: null, error }) });
+      const writes = planRoundWrites([], [{ size: 2, entrantIds: null, tier: null }], 5);
+      const args = { phaseId: 'r2', seenDrawnAt: null, discard: 0, matchRulesId: 'c' };
+      return writePoolRound(db as never, { ...args, writes, draw: null });
+    };
+    expect(await answering('40P01')).toBe('stale');
+    await expect(answering('57014')).rejects.toThrow('the call of write_pool_round');
+  });
+
   it("the read of a round's Pools brings each Pool's tier back", async () => {
     const db = mockSupabase({
       pools: {

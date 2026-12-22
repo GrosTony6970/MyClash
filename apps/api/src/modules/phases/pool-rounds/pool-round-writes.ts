@@ -40,7 +40,14 @@ export type RoundWriteAnswer = 'done' | 'already_drawn' | 'not_over' | 'count_ch
 
 const ANSWERS: readonly string[] = ['done', 'already_drawn', 'not_over', 'count_changed', 'stale'];
 
-/** Writes a round that exists, under its lock; with no draw, its Pools and bouts only. */
+/** Two writes waited on each other and Postgres ended this one: nothing of it is written. */
+const DEADLOCK = '40P01';
+
+/**
+ * Writes a round that exists, under its lock; with no draw, its Pools and bouts only. Its seats lock
+ * their teams in seat order, and a list of teams being saved locks them by id (0344, THE RACES): when
+ * Postgres ends this one, the round is planned again, as for a plan that is stale.
+ */
 export async function writePoolRound(
   db: SupabaseClient,
   args: {
@@ -60,6 +67,7 @@ export async function writePoolRound(
     p_writes: args.writes,
     p_draw: args.draw,
   });
+  if (error?.code === DEADLOCK) return 'stale';
   if (error) throw databaseFailed('the call of write_pool_round', error);
   if (typeof data !== 'string' || !ANSWERS.includes(data)) {
     throw new Error(`write_pool_round answered ${String(data)}`);
