@@ -1,7 +1,11 @@
 /**
  * draft-name-walk.ts — takes an erased person out of the stored actions of a draft (ruling 1067). Pure:
- * no I/O. One walk for every kind of action, a kind made later too: it asks what an object holds, never
- * which kind it is in.
+ * no I/O. With an id, one walk serves every kind of action, wherever the object is. With no id, a name is
+ * a person's only in the lists of `PEOPLE_WITH_NO_ID`: elsewhere it is a new Club's, a piste's, a Pool's, a
+ * team's.
+ *
+ * A NEW KIND of action holds `personId` beside each person's name, and is served as it is. A list of people
+ * with none must be named in `PEOPLE_WITH_NO_ID`, or an erased person's name stays in it.
  */
 import { removedProfileCode } from '@myclash/types/removed-profile';
 import { sameNameKey } from '../identity/same-name';
@@ -26,6 +30,22 @@ export interface ErasedPerson {
  */
 const ID_KEYS = ['personId', 'userId', 'registrationId', 'entrantId'] as const;
 
+/**
+ * The lists of people a draft holds with no `personId`, by the kind of the action: somebody to add,
+ * somebody skipped, an entry (it may be deleted since, and nothing says whose it was), who goes on in a
+ * draw.
+ */
+const PEOPLE_WITH_NO_ID: ReadonlyMap<unknown, readonly string[]> = new Map([
+  ['add_people', ['people', 'skipped']],
+  ['register', ['skipped']],
+  ['unregister', ['entrants']],
+  ['draw_pool_round', ['goOn', 'goOnLower']],
+]);
+
+/** Those of one object; none when it is no action. The teams of a draw are not people. */
+const peopleListsOf = ({ kind, entrantKind }: Action): readonly string[] =>
+  entrantKind === 'team' ? [] : (PEOPLE_WITH_NO_ID.get(kind) ?? []);
+
 /** What stands beside a name and describes the person. */
 const BESIDE_THE_NAME: ReadonlySet<string> = new Set(['club', 'hemaRatingsId']);
 
@@ -38,15 +58,13 @@ function nameKeyIn({ name, givenName, familyName }: Action): string | null {
 }
 
 /**
- * Is this object about them? By an id when it holds one of theirs. By the whole name when it holds no
- * `personId` (a person to add, somebody skipped, an entry deleted since): a namesake there goes too,
- * which is accepted; a name left behind is not. An object with another `personId` is somebody else. The
- * `name` of an action itself (it has a `kind`) is its Tournament's.
+ * Is this object about them? By an id when it holds one of theirs. By the whole name when it is `listed`
+ * (`PEOPLE_WITH_NO_ID`): a namesake there goes too, which is accepted; a name left behind is not.
  */
-function isAbout(node: Action, { ids, names }: ErasedPerson): boolean {
+function isAbout(node: Action, listed: boolean, { ids, names }: ErasedPerson): boolean {
   const held = ID_KEYS.map((key) => node[key]);
   if (held.some((id) => typeof id === 'string' && ids.has(id.toLowerCase()))) return true;
-  if (typeof node['personId'] === 'string' || 'kind' in node) return false;
+  if (!listed) return false;
   const key = nameKeyIn(node);
   return key !== null && names.has(key);
 }
@@ -71,16 +89,17 @@ export function withoutPerson(
   person: ErasedPerson,
 ): { actions: unknown; isNamed: boolean } {
   let isNamed = false;
-  const walk = (node: unknown): unknown => {
-    if (Array.isArray(node)) return node.map(walk);
+  const walk = (node: unknown, listed: boolean): unknown => {
+    if (Array.isArray(node)) return node.map((entry) => walk(entry, listed));
     if (!isRecord(node)) return node;
+    const lists = peopleListsOf(node);
     const inside = Object.fromEntries(
-      Object.entries(node).map(([key, value]) => [key, walk(value)]),
+      Object.entries(node).map(([key, value]) => [key, walk(value, lists.includes(key))]),
     );
-    if (!isAbout(node, person)) return inside;
+    if (!isAbout(node, listed, person)) return inside;
     isNamed = true;
     // An action that is about one person by an id keeps its own name: a Tournament's.
     return 'kind' in node ? inside : unnamed(inside, person.marker);
   };
-  return { actions: walk(actions), isNamed };
+  return { actions: walk(actions, false), isNamed };
 }

@@ -109,9 +109,48 @@ describe('the erased person in a draft, by the whole name where there is no id',
     ]);
   });
 
-  it('a Tournament of that name keeps it: an action’s own name is its Tournament’s', () => {
-    const memorial = [{ kind: 'register', name: 'Paul Martin', entrants: [] }];
-    expect(erase(memorial)).toEqual({ actions: memorial, isNamed: false });
+  it('somebody skipped at a Registration, and whoever goes on in a draw, on either level', () => {
+    const PAUL_MARTIN = { name: 'Paul Martin', club: 'Lyon' };
+    const { actions } = erase([
+      { kind: 'register', entrants: [], skipped: [{ ...PAUL_MARTIN, reason: 'withdrawn' }] },
+      {
+        kind: 'draw_pool_round',
+        entrantKind: 'individual',
+        goOn: [{ entrantId: OTHER, ...PAUL_MARTIN }],
+        goOnLower: [{ entrantId: OTHER, ...PAUL_MARTIN }],
+      },
+    ]);
+    const gone = [{ entrantId: OTHER, name: MARKER }];
+    expect(actions).toEqual([
+      { kind: 'register', entrants: [], skipped: [{ name: MARKER, reason: 'withdrawn' }] },
+      { kind: 'draw_pool_round', entrantKind: 'individual', goOn: gone, goOnLower: gone },
+    ]);
+  });
+
+  // Paul Martin gave their name to a Tournament, a Club, a piste, a Pool and a team.
+  it.each([
+    ['a Tournament', { kind: 'register', name: 'Paul Martin', entrants: [] }],
+    [
+      'a Club to say',
+      {
+        kind: 'add_people',
+        people: [],
+        newClubs: [{ name: 'Paul Martin', like: 'Paul Martin' }],
+        knownClubs: [{ name: 'Paul Martin', is: 'Paul Martin' }],
+      },
+    ],
+    ['a piste', { kind: 'create_lices', lices: [{ name: 'Paul Martin' }] }],
+    [
+      'a Pool and a team of a draw',
+      {
+        kind: 'draw_pool_round',
+        entrantKind: 'team',
+        pools: [{ name: 'Paul Martin' }],
+        goOn: [{ entrantId: OTHER, name: 'Paul Martin' }],
+      },
+    ],
+  ])('%s of that name keeps it', (_, action) => {
+    expect(erase([action])).toEqual({ actions: [action], isNamed: false });
   });
 });
 
@@ -129,7 +168,7 @@ it('the history still reads: the marker is the name in the words of the draft', 
 it('a second time changes nothing, whichever marker stands there', () => {
   const once = erase([
     {
-      kind: 'x',
+      kind: 'add_people',
       people: [
         { personId: ROW, name: 'Paul Martin' },
         { givenName: 'Paul', familyName: 'Martin' },
