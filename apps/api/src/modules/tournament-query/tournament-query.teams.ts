@@ -9,6 +9,7 @@ import {
   empty,
   entrantWords,
   metricWords,
+  minMatchesNotes,
   severalPeople,
   table,
   type QueryKey,
@@ -127,7 +128,8 @@ function placeOf(member: RosterMember, t: QueryWords): string {
 /**
  * The team `fighter` names in `get_fighter_stats` and `find_matches`: a team by its name first.
  * Else a member: for her stats, no card, a note naming her team (no personal stats from team
- * bouts); for Matches, her team's, with that note. Members of several teams ask again.
+ * bouts); for Matches, her team's, with that note. Members of several teams ask again. Several
+ * members get one note for all, never one each: the answer lists them.
  */
 export function teamNamed(
   rosters: TeamRoster[],
@@ -147,17 +149,23 @@ export function teamNamed(
   }
   const seated = namedBest(seatsOf(rosters), (seat) => seat.member.name, text);
   if (seated.length === 0) return { answer: empty(t, 'queryAnswers.empty.teams', toolName, args) };
+  const several = seated.length > 1;
   if (toolName === 'get_fighter_stats') {
-    const notes = seated.map((seat) => noteOf(t, 'queryAnswers.note.noPersonalStats', seat));
-    return { answer: membersAnswer(seated, text, notes, toolName, args, t) };
+    const note = several
+      ? t('queryAnswers.note.noPersonalStatsSeveral')
+      : noteOf(t, 'queryAnswers.note.noPersonalStats', seated[0]!);
+    return { answer: membersAnswer(seated, text, [note], toolName, args, t) };
   }
   const theirTeams = [...new Set(seated.map((seat) => seat.team))];
   if (theirTeams.length > 1) {
     const notes = [t('queryAnswers.note.askPrecise')];
     return { answer: membersAnswer(seated, text, notes, toolName, args, t) };
   }
-  const notes = seated.map((seat) => noteOf(t, 'queryAnswers.note.memberMatches', seat));
-  return { side: theirTeams[0]!.teamId, name: theirTeams[0]!.name, notes };
+  const { teamId, name } = theirTeams[0]!;
+  const note = several
+    ? t('queryAnswers.note.membersMatches', { team: name })
+    : noteOf(t, 'queryAnswers.note.memberMatches', seated[0]!);
+  return { side: teamId, name, notes: [note] };
 }
 
 function seatsOf(rosters: TeamRoster[]): Seated[] {
@@ -206,7 +214,7 @@ export function teamRanking(
     [col.wins]: row.stats.wins,
     [words.column]: formatMetric(t, row.stats, options.metric),
   }));
-  const notes = [t('queryAnswers.note.minMatches', { n: options.minMatches })];
+  const notes = minMatchesNotes(t, options.minMatches);
   if (rows.length === 0) {
     return empty(t, 'queryAnswers.empty.teamRanking', 'rank_fighters', args, notes);
   }

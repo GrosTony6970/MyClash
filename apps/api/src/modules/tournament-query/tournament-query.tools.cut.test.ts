@@ -61,7 +61,7 @@ describe('fighters', () => {
     ]);
     expect(await asked({ limit: 1 }, 'fr')).toEqual([
       'La liste est coupée. Combattants affichés : 1 sur 3.',
-      'Demandez-en plus (200 au maximum), ou un nom plus précis.',
+      'Demandez-en plus (200 au maximum), ou reposez la question avec un nom plus précis.',
     ]);
   });
 
@@ -72,7 +72,7 @@ describe('fighters', () => {
     }));
     expect(await asked({ limit: 200 })).toEqual([
       'The list is cut: 200 of 201 fighters.',
-      'Ask again with a more precise name',
+      'Ask again with a more precise name.',
     ]);
     expect(await asked({ limit: 199 })).toEqual([
       'The list is cut: 199 of 201 fighters.',
@@ -98,8 +98,8 @@ describe('teams', () => {
     ]);
     expect(await asked({ limit: 5 }, 'fr')).toEqual([
       'La liste est coupée. Lignes affichées : 5 sur 6. Équipes trouvées en tout : 3.',
-      "L'équipe Paris n'est pas complète dans cette liste.",
-      'Demandez-en plus (200 au maximum), ou un nom plus précis.',
+      'Liste incomplète pour Paris.',
+      'Demandez-en plus (200 au maximum), ou reposez la question avec un nom plus précis.',
     ]);
   });
 

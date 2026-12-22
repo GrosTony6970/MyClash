@@ -216,6 +216,11 @@ export function cutNotes(
   return [...said, max < FIND_MOST ? t(ask.more, { most: FIND_MOST }) : t(ask.closer)];
 }
 
+/** The least number of bouts a ranking asks for, said when it asks for one at all. */
+export function minMatchesNotes(t: QueryWords, least: number): string[] | undefined {
+  return least > 0 ? [t('queryAnswers.note.minMatches', { n: least })] : undefined;
+}
+
 /** An answer with no row: its note says why, the notes after it say more. */
 export function empty(
   t: QueryWords,

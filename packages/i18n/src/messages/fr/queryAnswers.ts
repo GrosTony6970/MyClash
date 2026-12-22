@@ -53,18 +53,23 @@ export const queryAnswers = {
     minMatches: 'Combats disputés requis pour être classé : {n} au minimum',
     fewCompleted:
       "Estimation fondée sur moins de 3 combats terminés - elle s'affine après ~5 combats",
-    averageOver: 'Durée moyenne calculée sur les 30 derniers combats terminés',
-    askPrecise: 'Reposez la question avec un nom plus précis',
+    averageOver: 'Durée moyenne calculée sur les derniers combats terminés, 30 au plus',
+    askPrecise: 'Reposez la question avec un nom plus précis.',
     noPersonalStats:
       "{name} combat pour {team} : un combat par équipe ne donne pas de statistiques personnelles. Demandez celles de l'équipe.",
     memberMatches: "{name} combat pour {team} : voici les combats de l'équipe.",
+    noPersonalStatsSeveral:
+      "Ces personnes combattent en équipe : un combat par équipe ne donne pas de statistiques personnelles. Demandez celles d'une équipe.",
+    membersMatches:
+      'Plusieurs membres correspondent à ce nom. Voici les combats de leur équipe : {team}.',
     teamNoClub:
       "Dans un tournoi par équipes, une équipe n'a ni club ni pays : posez la question sur les équipes.",
     cutFighters: 'La liste est coupée. Combattants affichés : {shown} sur {total}.',
     cutTeams:
       'La liste est coupée. Lignes affichées : {shown} sur {total}. Équipes trouvées en tout : {teams}.',
-    cutLastTeam: "L'équipe {team} n'est pas complète dans cette liste.",
-    askMore: 'Demandez-en plus ({most} au maximum), ou un nom plus précis.',
+    cutLastTeam: 'Liste incomplète pour {team}.',
+    askMore:
+      'Demandez-en plus ({most} au maximum), ou reposez la question avec un nom plus précis.',
     cutMatches: 'La liste est coupée. Combats affichés : {shown} sur {total}.',
     askMoreMatches:
       'Demandez-en plus ({most} au maximum), ou précisez une poule, une lice, un statut ou un nom.',

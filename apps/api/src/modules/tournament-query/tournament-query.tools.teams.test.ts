@@ -291,7 +291,7 @@ describe('find_matches in a team Tournament', () => {
       { label: 'Anna Petit', value: 'Lyon' },
       { label: 'Anna Vidal', value: 'Paris' },
     ]);
-    expect(result.metadata.notes).toEqual(['Ask again with a more precise name']);
+    expect(result.metadata.notes).toEqual(['Ask again with a more precise name.']);
   });
 });
 
@@ -312,7 +312,7 @@ describe('the other tools in a team Tournament', () => {
     const result = await run('rank_fighters', { metric: 'wins' });
 
     expect(result.rows?.map((row) => row['Team'])).toEqual(['Lyon', 'Paris']);
-    expect(result.metadata.notes).toEqual(['Min 3 matches required for ranking eligibility']);
+    expect(result.metadata.notes).toEqual(['Matches required to be ranked: 3 at least']);
   });
 
   it('answers compare_clubs empty: a team has no club', async () => {

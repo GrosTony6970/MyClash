@@ -27,6 +27,7 @@ import {
   formatProjectedFinish,
   formatTime,
   metricWords,
+  minMatchesNotes,
   percent,
   scheduleLabel,
   severalPeople,
@@ -569,7 +570,7 @@ export class TournamentQueryToolsService {
         [words.column]: formatMetric(t, row.stats, options.metric),
       }),
     );
-    const notes = [t('queryAnswers.note.minMatches', { n: options.minMatches })];
+    const notes = minMatchesNotes(t, options.minMatches);
     if (rows.length === 0) {
       return empty(t, 'queryAnswers.empty.ranking', 'rank_fighters', args, notes);
     }
@@ -805,9 +806,11 @@ export class TournamentQueryToolsService {
     const matches = await this.matches(tournament.tournamentId);
     const completed = matches.filter((match) => match.status === 'completed').length;
     const remaining = matches.length - completed;
+    const endedAt = (match: MatchRow) => Date.parse(match.ended_at ?? '') || 0;
     const avgMs = average(
       matches
         .filter((match) => match.status === 'completed')
+        .sort((a, b) => endedAt(a) - endedAt(b))
         .map((match) => match.duration_active_ms ?? match.duration_total_ms ?? 0)
         .filter(Boolean)
         .slice(-30),
@@ -829,7 +832,7 @@ export class TournamentQueryToolsService {
       metadata: {
         tool_name: 'get_schedule_status',
         arguments: args,
-        notes: [t('queryAnswers.note.averageOver')],
+        notes: avgMs ? [t('queryAnswers.note.averageOver')] : undefined,
       },
     } satisfies ToolResult;
   }

@@ -391,12 +391,13 @@ export function TournamentQueryPanel(props: {
 
 /**
  * The notes of an answer, under it: a list that is cut, a ranking's least number of matches. The first
- * note of an empty answer is the answer (`ResultView`).
+ * note of an empty answer is the answer (`ResultView`). Keyed by place: an answer never reorders its
+ * notes, and two that read the same are two.
  */
 function ResultNotes({ result }: { result: ToolResult }) {
   const notes = result.metadata.notes ?? [];
-  return (result.render_hint === 'empty' ? notes.slice(1) : notes).map((note) => (
-    <p key={note} className="mt-2 text-sm text-foreground-secondary">
+  return (result.render_hint === 'empty' ? notes.slice(1) : notes).map((note, index) => (
+    <p key={index} className="mt-2 text-sm text-foreground-secondary">
       {note}
     </p>
   ));

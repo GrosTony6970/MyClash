@@ -60,15 +60,19 @@ export const queryAnswers = {
     teamRanking: 'No teams match the ranking criteria',
   },
   note: {
-    minMatches: 'Min {n} matches required for ranking eligibility',
+    minMatches: 'Matches required to be ranked: {n} at least',
     fewCompleted:
       'Estimate based on fewer than 3 completed matches - accuracy improves after ~5 matches',
-    averageOver: 'Average match duration computed over the last 30 completed matches',
-    askPrecise: 'Ask again with a more precise name',
+    averageOver: 'Average match duration over the last completed matches, at most 30',
+    askPrecise: 'Ask again with a more precise name.',
     // A team Match gives no personal stats: a member leads to her team (ruling 1110).
     noPersonalStats:
       '{name} fights for {team}: a team match gives no personal stats. Ask about the team.',
     memberMatches: "{name} fights for {team}: these are the team's matches.",
+    // Several members answer to the name: one note for all of them, the answer lists who and where.
+    noPersonalStatsSeveral:
+      'These people fight for a team: a team match gives no personal stats. Ask about one team.',
+    membersMatches: "Several members of {team} match this name: these are the team's matches.",
     teamNoClub: 'In a team tournament a team has no club or country: ask about the teams.',
     // find_fighters shows fewer rows than it found. The noun follows {total}, which is 2 or more.
     cutFighters: 'The list is cut: {shown} of {total} fighters.',

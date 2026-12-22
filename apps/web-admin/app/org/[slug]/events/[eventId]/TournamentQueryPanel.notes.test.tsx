@@ -67,6 +67,14 @@ describe('the notes of an answer', () => {
     expect(await paragraphsOf(answer, CUT)).toEqual(CUT);
   });
 
+  it('are drawn once each when two read the same, with no complaint of React', async () => {
+    const complaint = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const card = { render_hint: 'card', title: 'Schedule', card: { Status: 'Complete' } };
+    expect(await paragraphsOf(card, ['Same.', 'Same.'])).toEqual(['Same.', 'Same.']);
+    expect(complaint).not.toHaveBeenCalled();
+    complaint.mockRestore();
+  });
+
   it('are none when the answer has none', async () => {
     const list = {
       render_hint: 'list',
@@ -77,7 +85,7 @@ describe('the notes of an answer', () => {
   });
 
   it('of an empty answer: the first is the answer, the others follow, none twice', async () => {
-    const notes = ['No fighter is ranked.', 'Min 3 matches required for ranking eligibility'];
+    const notes = ['No fighter is ranked.', 'Matches required to be ranked: 3 at least'];
     expect(await paragraphsOf({ render_hint: 'empty', title: 'No results' }, notes)).toEqual(notes);
   });
 });
