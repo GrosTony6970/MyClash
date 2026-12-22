@@ -283,6 +283,7 @@ export function TournamentQueryPanel(props: {
                 result={response.result}
                 metricLabel={t('organizer.tournamentQuery.metric')}
               />
+              <ResultNotes result={response.result} />
               <button
                 type="button"
                 onClick={() => setMetadataOpen(!metadataOpen)}
@@ -386,6 +387,19 @@ export function TournamentQueryPanel(props: {
       </div>
     </section>
   );
+}
+
+/**
+ * The notes of an answer, under it: a list that is cut, a ranking's least number of matches. The first
+ * note of an empty answer is the answer (`ResultView`).
+ */
+function ResultNotes({ result }: { result: ToolResult }) {
+  const notes = result.metadata.notes ?? [];
+  return (result.render_hint === 'empty' ? notes.slice(1) : notes).map((note) => (
+    <p key={note} className="mt-2 text-sm text-foreground-secondary">
+      {note}
+    </p>
+  ));
 }
 
 function ResultView({ result, metricLabel }: { result: ToolResult; metricLabel: string }) {
