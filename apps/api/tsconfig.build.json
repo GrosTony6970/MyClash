@@ -146,6 +146,10 @@
     // The team status door's Pool and doubles (slice 8, D3), shared by its test files. It imports
     // vitest.
     "src/modules/teams/team-status.fixtures.ts",
+    // The team status door over tables that keep its writes, and the lists of teams saved at once
+    // (slice S9). Imported by tests and nothing else.
+    "src/modules/teams/live-team-door.fixtures.ts",
+    "src/modules/teams/team-rosters.fixtures.ts",
     // The Team draw's world (multi-weapon slice 5), split out when its service test reached the
     // 400-line cap (ruling 1425). Imported by tests and nothing else.
     "src/modules/teams/team-draw.fixtures.ts",
