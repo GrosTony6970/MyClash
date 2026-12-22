@@ -40,6 +40,13 @@ const updateTeamSchema = z
 export class UpdateTeamDto extends createZodDto(updateTeamSchema) {}
 
 /**
+ * The id of a Person as the caller read it, in the letter case the database answers. Postgres takes
+ * either case, but what was read is compared as text (`isAsShown`, `isSameRoster`): an id in capitals
+ * was another person, and the team "changed" for ever.
+ */
+const personIdAsRead = z.uuid().toLowerCase();
+
+/**
  * What the organiser accepts as it is, each finding as she was shown it (`ShownFinding`, ruling 1080):
  * the API takes one only when it is still that one. The widest set of kinds: it takes a kind only when
  * its finding is acceptable for this team now (Call 36). One rule per kind, so one finding.
@@ -52,7 +59,7 @@ const shownFindings = z
         status: z.enum(['breaks', 'missing']),
         numbers: z.record(z.string(), z.number()),
         /** None for the women rule: who has no known gender is not sent. */
-        personIds: z.array(z.uuid()).max(20),
+        personIds: z.array(personIdAsRead).max(20),
       })
       .strict(),
   )
@@ -70,7 +77,7 @@ const rosterAsRead = z
       .array(
         z
           .object({
-            personId: z.uuid(),
+            personId: personIdAsRead,
             /** Null for a Reserve. */
             position: z.number().int().min(1).max(10).nullable(),
             captain: z.boolean(),

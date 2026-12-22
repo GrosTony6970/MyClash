@@ -51,6 +51,22 @@ describe.each([
   });
 });
 
+// Postgres reads a uuid in either case; what was read is compared as text.
+it('the ids of what was read are taken in capitals too, as the database answers them', () => {
+  const id = '3f2a9c1e-0b7d-4e55-9a10-5c2b8e7d4f61';
+  const expected = {
+    size: 1,
+    members: [{ personId: id.toUpperCase(), position: 1, captain: false }],
+  };
+  const sent = [shown('member_rating', { personIds: [id.toUpperCase()] })];
+  const accepted = AcceptTeamRulesDto.schema.parse({ findings: sent, expected });
+  const saved = ReplaceTeamMembersDto.schema.parse({ ...body(sent), expected });
+  expect(accepted.expected.members[0]!.personId).toBe(id);
+  expect(accepted.findings[0]!.personIds).toEqual([id]);
+  expect(saved.expected.members[0]!.personId).toBe(id);
+  expect(saved.accept![0]!.personIds).toEqual([id]);
+});
+
 it('"Accept as it is" needs one finding at least; a save may accept none', () => {
   expect(AcceptTeamRulesDto.schema.safeParse(acceptBody([])).success).toBe(false);
   expect(ReplaceTeamMembersDto.schema.safeParse(body([])).success).toBe(true);
