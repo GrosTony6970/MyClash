@@ -28,7 +28,8 @@ test('the mail carries the code as ?token_hash=', () => {
 
 test('auth.controller.ts: the sign-in door reads the code from that query name', () => {
   const source = read('apps', 'api', 'src', 'modules', 'auth', 'auth.controller.ts');
-  assert.ok(source.includes(`@Query('${NAME}') tokenHash: string`));
+  // The key may carry a validating pipe (`QueryValue`); its name is what this test holds.
+  assert.match(source, new RegExp(`@Query\\('${NAME}'(, [^\\n]*)?\\) tokenHash: string`));
 });
 
 // The sign-up mails open a page that keeps the code and sends it to its door
