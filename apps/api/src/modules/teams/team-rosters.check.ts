@@ -120,14 +120,13 @@ async function assertNotFighting(
   }
 }
 
-/** "Accept as it is" on a team of the list: the rows to write, none for what is accepted already. */
+/** "Accept as it is" on a stored team: the rows to write, none for what is accepted already. */
 async function acceptedAlone(
   db: SupabaseClient,
   { sent, stored, called }: ListedTeam,
   userId: string,
 ): Promise<AcceptanceSent[]> {
-  if (!sent.accept?.length) return [];
-  if (!stored || sent.teamId === null) throw listRefusal('team_accept_nobody', { team: called });
+  if (!sent.accept?.length || !stored || sent.teamId === null) return [];
   if (!sent.expected) throw coded(memberRefusal('team_changed', {}), called);
   const { teamId } = stored;
   try {
@@ -155,9 +154,37 @@ const withoutContactPeople = (composition: TeamComposition | null) =>
     findings: composition.findings.map((found) => ({ ...found, ...shownFindingOf(found) })),
   };
 
+/** A new team with nobody on it: no roster, or one that names nobody. */
+const isNobodyOn = ({ sent, stored }: ListedTeam) =>
+  stored === null && (!sent.roster || peopleOf(sent.roster).length === 0);
+
+/**
+ * The acceptances sent alone, asked once no team of the list breaks a rule. One on a new team with nobody
+ * on it is refused, never dropped, unless the judge took it: a team of 2 seats can break a rule that asks
+ * for 3 people before anybody sits.
+ */
+async function withAcceptancesAlone(
+  db: SupabaseClient,
+  listed: readonly ListedTeam[],
+  checked: readonly CheckedTeam[],
+  userId: string,
+): Promise<CheckedTeam[]> {
+  const all: CheckedTeam[] = [];
+  for (const [at, team] of listed.entries()) {
+    const own = checked[at]!;
+    if (team.sent.accept?.length && isNobodyOn(team) && own.accepts.length === 0) {
+      throw listRefusal('team_accept_nobody', { team: team.called });
+    }
+    const { roster } = team.sent;
+    all.push(roster ? own : { ...own, accepts: await acceptedAlone(db, team, userId) });
+  }
+  return all;
+}
+
 /**
  * Every team of the list, judged. The teams that break a rule nobody accepts are refused together, each
- * with its findings: a new team with nobody on it is judged for its size alone, as a create.
+ * with its findings, before any acceptance sent alone is asked: a new team with no roster is judged for
+ * its size alone, as a create.
  */
 async function judged(
   deps: MembersCheckDeps,
@@ -173,8 +200,7 @@ async function judged(
     if (!sent.roster) {
       const findings = stored ? [] : createSizeBreaks(tournament.team_rules, size);
       if (findings.length > 0) breaking.push({ team: called, findings });
-      const accepts = await acceptedAlone(deps.db, team, userId);
-      checked.push({ ...base, composition: null, ratingsNotRead: false, ratings: [], accepts });
+      checked.push({ ...base, composition: null, ratingsNotRead: false, ratings: [], accepts: [] });
       continue;
     }
     const { seats, reserves } = sent.roster;
@@ -189,7 +215,7 @@ async function judged(
     checked.push({ ...base, composition, ratingsNotRead, ratings, accepts });
   }
   if (breaking.length > 0) throw teamsCompositionRefusal(breaking);
-  return checked;
+  return withAcceptancesAlone(deps.db, listed, checked, userId);
 }
 
 export async function checkTeams(
