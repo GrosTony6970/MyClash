@@ -182,8 +182,12 @@ fi
 # The map of web-admin's pages to their words is read from the app and from every package it imports
 # (ruling 1085). A word of a new group in one of them makes the map stale; the full script tests
 # above hold the same test.
-if [ -z "$SCRIPT_TESTS" ] && has '^(apps/web-admin|packages)/'; then
+if [ -n "$SCRIPT_TESTS" ]; then
+  skip admin-words "script-tests runs it"
+elif has '^(apps/web-admin|packages)/'; then
   gate admin-words node --import tsx --test scripts/lib/admin-word-routes.test.mjs
+else
+  skip admin-words "web-admin and the packages did not change"
 fi
 if has '^packages/db/migrations/'; then echo "note a migration changed: replay it (pnpm db:migrations:replay) and run the DB probes" >> "$OUT/summary.txt"; fi
 
