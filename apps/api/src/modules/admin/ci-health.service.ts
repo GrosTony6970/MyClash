@@ -26,6 +26,19 @@ const CACHE_TTL_MS = 10 * 60 * 1000;
 const DEFAULT_REPO = 'GrosTony6970/MyClash';
 const DEFAULT_BRANCH = 'main';
 
+/** Whose CI is read, and with which token. `||`, not `??`: compose passes a blank .env line as ''. */
+export function githubSettings(config: ConfigService): {
+  repo: string;
+  token: string | null;
+  branch: string;
+} {
+  return {
+    repo: config.get<string>('GITHUB_REPO')?.trim() || DEFAULT_REPO,
+    token: config.get<string>('GITHUB_TOKEN')?.trim() || null,
+    branch: config.get<string>('GITHUB_DEFAULT_BRANCH')?.trim() || DEFAULT_BRANCH,
+  };
+}
+
 /** GitHub step conclusions → the card's vocabulary. */
 function verdictFor(conclusion: string | null): CiGateVerdict {
   if (conclusion === 'success') return 'passed';
@@ -153,10 +166,7 @@ export class AdminCiHealthService {
   }
 
   private async fetchAnswer(): Promise<CiHealthResponseDto> {
-    // `||`, not `??`: compose passes a blank .env line as '', which `??` keeps.
-    const repo = this.config.get<string>('GITHUB_REPO')?.trim() || DEFAULT_REPO;
-    const token = this.config.get<string>('GITHUB_TOKEN')?.trim() || null;
-    const branch = this.config.get<string>('GITHUB_DEFAULT_BRANCH')?.trim() || DEFAULT_BRANCH;
+    const { repo, token, branch } = githubSettings(this.config);
     const client = this.clientFactory
       ? this.clientFactory(repo, token)
       : new GithubClient(repo, token);

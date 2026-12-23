@@ -19,8 +19,11 @@ export interface GithubRun {
   id: number;
   runNumber: number;
   sha: string;
+  /** `completed`, or a word for a run still to end (`queued`, `in_progress`). */
+  status: string | null;
   conclusion: string | null;
   createdAt: string;
+  updatedAt: string | null;
   url: string;
 }
 
@@ -41,6 +44,19 @@ export interface GithubReply<T> {
   rateLimitRemaining: number | null;
 }
 
+export type GithubFailure = 'timeout' | 'rate_limited' | 'refused' | 'unreachable';
+
+/** Why GitHub gave no answer: a sentence for the console's card, one word for the agent's door. */
+export class GithubError extends Error {
+  constructor(
+    readonly reason: GithubFailure,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }
@@ -58,8 +74,10 @@ function parseRun(raw: unknown): GithubRun | null {
     id: record['id'],
     runNumber: typeof record['run_number'] === 'number' ? record['run_number'] : 0,
     sha,
+    status: str(record['status']),
     conclusion: str(record['conclusion']),
     createdAt,
+    updatedAt: str(record['updated_at']),
     url: str(record['html_url']) ?? '',
   };
 }
@@ -84,9 +102,10 @@ function parseJob(raw: unknown): GithubJob | null {
  * A 403 with the budget at zero is the one failure the operator can actually
  * act on, so it says what to do rather than reporting a bare status code.
  */
-function refusalFor(status: number, rateLimitRemaining: number | null): Error {
+function refusalFor(status: number, rateLimitRemaining: number | null): GithubError {
   const exhausted = status === 403 && rateLimitRemaining === 0;
-  return new Error(
+  return new GithubError(
+    exhausted || status === 429 ? 'rate_limited' : 'refused',
     exhausted
       ? 'GitHub API rate limit exhausted; set GITHUB_TOKEN to raise it'
       : `GitHub answered ${status}`,
@@ -115,10 +134,10 @@ export class GithubClient {
         signal: controller.signal,
       });
     } catch (error) {
-      throw new Error(
-        error instanceof Error && error.name === 'AbortError'
-          ? 'GitHub did not answer within 8s'
-          : 'GitHub could not be reached',
+      const timedOut = error instanceof Error && error.name === 'AbortError';
+      throw new GithubError(
+        timedOut ? 'timeout' : 'unreachable',
+        timedOut ? 'GitHub did not answer within 8s' : 'GitHub could not be reached',
         { cause: error },
       );
     } finally {
@@ -138,13 +157,37 @@ export class GithubClient {
     try {
       body = await response.json();
     } catch (error) {
-      throw new Error('GitHub returned a body that is not JSON', { cause: error });
+      throw new GithubError('refused', 'GitHub returned a body that is not JSON', { cause: error });
     }
 
     return {
       data: body as T,
       rateLimitRemaining: Number.isFinite(rateLimitRemaining) ? rateLimitRemaining : null,
     };
+  }
+
+  /** The CI runs GitHub gives for `query`, newest first. */
+  private async runs(query: string): Promise<GithubReply<GithubRun[]>> {
+    const reply = await this.get<unknown>(
+      `/repos/${this.repo}/actions/workflows/ci.yml/runs?${query}`,
+    );
+    const runs = asRecord(reply.data)['workflow_runs'];
+    const parsed = (Array.isArray(runs) ? runs : []).map(parseRun);
+    return {
+      data: parsed.filter((run): run is GithubRun => run !== null),
+      rateLimitRemaining: reply.rateLimitRemaining,
+    };
+  }
+
+  /** The last 30 runs of the commits pushed to `branch`: a newer commit cancels an older run. */
+  async recentRuns(branch: string): Promise<GithubRun[]> {
+    const query = `branch=${encodeURIComponent(branch)}&event=push&per_page=30`;
+    return (await this.runs(query)).data;
+  }
+
+  /** The runs of one commit. */
+  async runsForCommit(sha: string): Promise<GithubRun[]> {
+    return (await this.runs(`head_sha=${sha}&event=push&per_page=10`)).data;
   }
 
   /** The most recent CI run on `branch`, or null when the workflow never ran. */
@@ -187,7 +230,10 @@ export class GithubClient {
       typeof record['total_count'] === 'number' ? record['total_count'] : rawJobs.length;
 
     if (total > rawJobs.length) {
-      throw new Error(`GitHub reported ${total} jobs but returned ${rawJobs.length}`);
+      throw new GithubError(
+        'refused',
+        `GitHub reported ${total} jobs but returned ${rawJobs.length}`,
+      );
     }
 
     const jobs: GithubJob[] = [];

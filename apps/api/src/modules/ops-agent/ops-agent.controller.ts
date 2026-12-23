@@ -29,6 +29,8 @@ import { AdminSystemVersionsService } from '../admin/system-versions.service';
 import { AdminTlsStatusService } from '../admin/tls-status.service';
 import { AgentActor } from './agent-actor.decorator';
 import { AgentDoor } from './agent-door.decorator';
+import { AgentActivityService } from './agent-activity.service';
+import { AgentCiService } from './agent-ci.service';
 import { AgentEventsLiveService } from './agent-events-live.service';
 import { AgentLogsService } from './agent-logs.service';
 import {
@@ -51,10 +53,12 @@ import {
   type AgentHealthHistoryDto,
   type AgentVersionsDto,
 } from './mask';
+import type { AgentActivityDto } from './mask-activity';
 import { maskBackupHistory, type AgentBackupHistoryDto } from './mask-backup-history';
+import type { AgentCiDto } from './mask-ci';
 
 /**
- * The ops agent's door: eleven reads and four actions (the ops agent's design, section 2). Only the agent key opens
+ * The ops agent's door: thirteen reads and four actions (the ops agent's design, section 2). Only the agent key opens
  * it (`AgentDoor`). Five read the platform's health; their error texts are withheld
  * (`withoutErrorText`, ruling 870). Three read the containers: their state; their detail (network
  * addresses, ports, CPU, memory, restarts, copied field by field, ruling 1026); and the last lines of
@@ -64,7 +68,8 @@ import { maskBackupHistory, type AgentBackupHistoryDto } from './mask-backup-his
  * field by field, with only the eight limit numbers of the alert settings (ruling 1043): the
  * settings also list the email addresses of the people who receive alerts, and those never pass.
  * One gives the recorded backups and what each set holds (its Backups page, slice 5), without a
- * file name or an error text. One read says whether an Event is live (rulings 882, 883). The actions (slice 4) restart or start one
+ * file name or an error text. Two serve its Activity and CI pages (slice 6): how much MyClash is
+ * used, as numbers only, and the CI runs of `main` and of the commit production runs. One read says whether an Event is live (rulings 882, 883). The actions (slice 4) restart or start one
  * listed container, never stop it; run a backup; renew the certificates; free disk space (slice
  * 4b: the build cache and the dangling images, ruling 884). Each writes its audit
  * row under the key's own account (`AgentActor`), and answers no shell output or error text.
@@ -91,6 +96,8 @@ export class OpsAgentController {
     private readonly agentTraces: OpsAgentTraceReader,
     private readonly samples: RuntimeHealthSamplesService,
     private readonly alertSettings: RuntimeHealthAlertSettingsService,
+    private readonly agentActivity: AgentActivityService,
+    private readonly agentCi: AgentCiService,
   ) {}
 
   @Get('runtime-health')
@@ -165,6 +172,20 @@ export class OpsAgentController {
       this.alertSettings.getSettings(),
     ]);
     return maskHealthHistory(series, settings);
+  }
+
+  @Get('activity')
+  @ApiOperation({
+    summary: 'How much MyClash is used: numbers for the last 12 weeks, never a name',
+  })
+  activity(): Promise<AgentActivityDto> {
+    return this.agentActivity.read();
+  }
+
+  @Get('ci')
+  @ApiOperation({ summary: 'The CI runs of main and of the commit production runs' })
+  ci(): Promise<AgentCiDto> {
+    return this.agentCi.read();
   }
 
   @Get('events/live')

@@ -59,7 +59,12 @@ export type AgentVersionsDto = Omit<SystemVersionsResponseDto, 'deploy'> & {
   runningCommit: string;
 };
 
-const COMMIT = /^[0-9a-f]{40}$/u;
+export const COMMIT = /^[0-9a-f]{40}$/u;
+
+/** The commit this API runs (`AgentVersionsDto.runningCommit`), or null when compose gave none. */
+export const runningCommitOf = (
+  env: Record<string, string | undefined> = process.env,
+): string | null => matching(env['GIT_COMMIT'], COMMIT);
 
 export interface AgentBackupStatusDto {
   generatedAt: string;
@@ -94,7 +99,6 @@ export function maskVersions(
   env: Record<string, string | undefined> = process.env,
 ): AgentVersionsDto {
   const { deployedBy: _deployedBy, ...deploy } = dto.deploy;
-  const commit = env['GIT_COMMIT'] ?? '';
   return {
     generatedAt: dto.generatedAt,
     deploy,
@@ -102,7 +106,7 @@ export function maskVersions(
       ...group,
       components: group.components.filter((component) => component.key !== 'deployedBy'),
     })),
-    runningCommit: COMMIT.test(commit) ? commit : 'unknown',
+    runningCommit: runningCommitOf(env) ?? 'unknown',
   };
 }
 
