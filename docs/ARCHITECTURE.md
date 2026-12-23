@@ -1155,7 +1155,9 @@ What is **not** derivable from the DDL, and so belongs here:
   `TournamentCompletionService.completesOnce` asks `lastPartOver` with an `asIf` (a Match save sends none), so
   a draft Tournament never completes. `fillsBracket` (`phases/bracket-fill-gate.ts`) runs the tests of
   `populateBracket`: `poolStatusOf` (a voided Match, or a Pool with no Match, and the Pools are not over),
-  `lastRoundGate`, the refusal of the levels, and a start in the play-in or round 1. `fillsAgain`: that bracket
+  `lastRoundGate`, the refusal of the levels, and a start in the play-in or round 1. Before the
+  levels, both ask `seedingSourceKind`: a bracket by rating, at random or by Swiss rank reads no result of the
+  Pools, so the levels never refuse it. `fillsAgain`: that bracket
   holds teams already, so one can take a seat and another lose its own; it is never said beside
   `bracketStays`. `team-out-ends.parity.test.ts` presses, and compares what was said with what the owners did.
 - **Rule 8 sees a team through its members** (slice 1c-2a, ADR-016). Every named member of a team

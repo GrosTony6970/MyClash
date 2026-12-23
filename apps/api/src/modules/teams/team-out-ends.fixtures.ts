@@ -28,6 +28,8 @@ const R1 = { id: 'r1', type: 'pool', round: 1, drawn_at: null };
 const PREPARED = { id: 'r2', type: 'pool', round: 2, drawn_at: null };
 const DRAWN = { ...PREPARED, drawn_at: NOW };
 const BRACKET = { id: 'p-bracket', type: 'single_elim', round: null, config_json: {} };
+/** What the bracket page stores of a fill by Pool place. */
+const BY_PLACE = { populateSeedingMode: 'by-pool-place' };
 
 const pool = (id: string, phase: string, tier: string | null = null): SupabaseRow => ({
   ...{ id, name: id, phase_id: phase, sort_order: 0, tier },
@@ -104,7 +106,9 @@ export function worldOf({ format, phases, pools, bouts, status, back, seated }: 
     })),
     forfeits: back ? [lyonsRecordOn('m-paris', PARIS), lyonsRecordOn('m-nice', NICE)] : [],
     ...(format && { format }),
-    slots: phases.includes(BRACKET) ? SLOTS.map((slot) => ({ ...slot, ...seated?.[slot.id] })) : [],
+    slots: phases.some(({ id }) => id === BRACKET.id)
+      ? SLOTS.map((slot) => ({ ...slot, ...seated?.[slot.id] }))
+      : [],
     tournament: {
       ...{ entrant_kind: 'team', status: status ?? 'running', scoring_config_json: null },
       ...{ ruleset_code: 'TF_v1', ruleset_version: '1.0.0', ruleset_config: {} },
@@ -342,16 +346,25 @@ export const CASES: [string, PressEnds, Story][] = [
       bouts: [FOUGHT_1, upper({ ...NO_LYON, ...WON }), lower(), ...bracketBouts(ALL_PLAYED)],
     },
   ],
-  [
-    'the last Match, and the Lower seats would take every seat: the bracket is not filled',
-    'round',
+  // The Lower Pools have bracket seats: only a bracket seeded from the Pools is refused for them.
+  ...(
+    [
+      ['seeded as by default', 4, 'round', {}],
+      ['at random', 4, 'bracket', { seedingStrategy: 'random' }],
+      ['by rating', 4, 'bracket', { seedingStrategy: 'by-rating' }],
+      ['at random, filled by place', 1, 'bracket', { seedingStrategy: 'random', ...BY_PLACE }],
+      ['by rank, filled by place', 1, 'round', { seedingStrategy: 'by-pool-rank', ...BY_PLACE }],
+    ] as const
+  ).map(([what, seats, ends, config_json]): [string, PressEnds, Story] => [
+    `the last Match, ${seats} of 4 seats for the Lower Pools, a bracket ${what}`,
+    ends,
     {
-      format: levels({ way: 'seats', seats: 4 }),
-      phases: [R1, DRAWN, BRACKET],
+      format: levels({ way: 'seats', seats }),
+      phases: [R1, DRAWN, { ...BRACKET, config_json }],
       pools: LEVELS,
       bouts: [FOUGHT_1, upper({ ...NO_LYON, ...WON }), lower(), ...bracketBouts()],
     },
-  ],
+  ]),
   // Brought back: Paris is out too, so Lyon's Match against it is forfeited again.
   ...([true, false] as const).flatMap((niceOut): [string, PressEnds, Story][] => {
     const bouts = [

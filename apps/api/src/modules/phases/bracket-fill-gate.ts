@@ -1,4 +1,4 @@
-import { parseSeed } from '@myclash/rules/results';
+import { parseSeed, seedingSourceKind } from '@myclash/rules/results';
 import type { PoolTier, TournamentFormat } from '@myclash/types/tournament-format';
 import { databaseFailed } from '../../common/database-failed';
 import { ELIMINATION_PHASES } from '../format-progress/bracket-over';
@@ -56,7 +56,8 @@ async function seedSlotsOf(db: Client, phaseId: string) {
  * Whether the fill after a Pool bout (`populateBracket`, 'system') would seat the bracket, with the
  * bouts of the last pool round as `bouts` says: asked before a press that ends some of them. The
  * tests are the fill's own: `poolStatusOf` over each Pool, `lastRoundGate`, `tiersSeatingRefusal`
- * and `startedOf`. The places of the Pools are not read: no gate asks one.
+ * for a bracket seeded from the Pools (`seedingSourceKind`), and `startedOf`. The places of the
+ * Pools are not read: no gate asks one.
  */
 export async function fillsBracket(
   db: Client,
@@ -93,7 +94,11 @@ export async function fillsBracket(
   };
   const slots = await seedSlotsOf(db, id);
   const seedingMode = knownSeedingMode(config_json?.['populateSeedingMode']) ?? 'overall';
-  if (tiersSeatingRefusal(after, { seatCount: seatCountOf(slots), seedingMode })) return false;
+  const strategy = (config_json?.['seedingStrategy'] as string | undefined) ?? 'snake';
+  const refused =
+    seedingSourceKind(strategy, true) === 'pool' &&
+    tiersSeatingRefusal(after, { seatCount: seatCountOf(slots), seedingMode });
+  if (refused) return false;
   const started = await startedOf(
     db,
     slots.map((slot) => slot.id),

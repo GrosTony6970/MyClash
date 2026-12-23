@@ -1551,7 +1551,7 @@ export class PhasesService {
       return { ok: false, reason: 'pools_not_finished', refusal: 'Pools have not finished yet' };
     }
 
-    if (strategy === 'by-rating' || strategy === 'random' || strategy === 'by-swiss-rank') {
+    if (seedingSourceKind(strategy, true) !== 'pool') {
       // Pools decided WHEN we populate; these strategies decide the order from
       // data that has nothing to do with pool results. `by-swiss-rank` is here
       // because a three-stage tournament (pools → Swiss → bracket) HAS a pool
