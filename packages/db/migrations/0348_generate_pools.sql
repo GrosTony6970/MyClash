@@ -8,7 +8,7 @@
 -- WHAT CHANGES. One function, `generate_pools(p_tournament, p_replaces, p_discard, p_match_rules, p_lice,
 -- p_config, p_pools)`: the delete of the phase it replaces (`p_replaces`, null on a first press), the new
 -- phase, its Pools, their seats and bouts, and the numbers of the prepared rounds after it, in one
--- transaction. Nothing calls it yet. `p_pools` is `[{ name, sortOrder, members: [entrant id], bouts: [{
+-- transaction. The API's Generate Pools is its one caller. `p_pools` is `[{ name, sortOrder, members: [entrant id], bouts: [{
 -- label, red, blue }] }]`: who sits where and who meets whom is the API's (`@myclash/rules`). An entrant id
 -- is a team's in a team Tournament, else a Registration's.
 --
