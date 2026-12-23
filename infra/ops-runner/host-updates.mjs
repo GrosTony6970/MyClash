@@ -12,10 +12,10 @@ export const UPDATES_TIMEOUT_MS = 10_000;
 const MAX_CHARS = 1_000_000;
 /** The packages of Docker's own source (`vps-bootstrap.sh` installs five of them). */
 const DOCKER = /^(docker-|containerd\.io$)/u;
-const LINE = /^([a-z0-9][a-z0-9+.-]*)\/(\S+) (\S+) [a-z0-9]+ \[upgradable from: [^\]\s]+\]$/u;
+const LINE = /^([a-z0-9][a-z0-9+.-]*)\/(\S+) \S+ [a-z0-9]+ \[upgradable from: [^\]\s]+\]$/u;
 
 /**
- * `apt/stable,stable-security 3.0.4 amd64 [upgradable from: 3.0.3]` → `{ name, to, kind }`. Throws
+ * `apt/stable,stable-security 3.0.4 amd64 [upgradable from: 3.0.3]` → `{ name, kind }`. Throws
  * on a line of another shape: a list that is not understood is not "no update".
  */
 export function parseUpgradable(stdout) {
@@ -26,9 +26,9 @@ export function parseUpgradable(stdout) {
     .map((line) => {
       const match = LINE.exec(line);
       if (!match) throw new Error('an update line of another shape');
-      const [, name, suites, to] = match;
+      const [, name, suites] = match;
       const security = suites.split(',').some((suite) => suite.endsWith('-security'));
-      return { name, to, kind: security ? 'security' : DOCKER.test(name) ? 'docker' : 'other' };
+      return { name, kind: security ? 'security' : DOCKER.test(name) ? 'docker' : 'other' };
     });
 }
 

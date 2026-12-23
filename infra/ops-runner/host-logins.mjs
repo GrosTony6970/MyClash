@@ -33,7 +33,8 @@ export const FAILED =
 const ACCOUNT = /^[a-z_][a-z0-9_.-]{0,31}\$?$/iu;
 const FINGERPRINT = /SHA256:[A-Za-z0-9+/]{43}/u;
 
-/** `ann=SHA256:…,bob=SHA256:…` → the pairs, and how many entries could not be read. */
+/** `ann=SHA256:…,bob=SHA256:…` → the pairs, how many entries could not be read, and whether
+ * there is a list at all. A list of typing mistakes is a list: with it every sign-in is checked. */
 export function parseKnownLogins(text) {
   const entries = String(text ?? '')
     .split(',')
@@ -44,7 +45,11 @@ export function parseKnownLogins(text) {
     const key = entry.slice(at + 1);
     return at > 0 && ACCOUNT.test(entry.slice(0, at)) && FINGERPRINT.exec(key)?.[0] === key;
   });
-  return { pairs: new Set(pairs), unreadable: entries.length - pairs.length };
+  return {
+    set: entries.length > 0,
+    pairs: new Set(pairs),
+    unreadable: entries.length - pairs.length,
+  };
 }
 
 /** `203.0.113.5` → `203.0.x.x`, `2001:db8::1` → `2001:db8:x`; anything else → null. */
@@ -77,8 +82,8 @@ export function parseAccepted(line) {
 }
 
 /** Whether a sign-in is on the operator's list; null when there is no list (ruling 1631). */
-function isKnown({ account, method, fingerprint }, { pairs }) {
-  if (pairs.size === 0) return null;
+function isKnown({ account, method, fingerprint }, { set, pairs }) {
+  if (!set) return null;
   return method === 'publickey' && pairs.has(`${account}=${fingerprint}`);
 }
 
@@ -124,6 +129,19 @@ async function firstLine(stream, args) {
     return false;
   });
   return first;
+}
+
+/**
+ * When the journal starts (ms), or null when it cannot say who signed in: an empty folder, or no
+ * line of sshd in a week. "Nobody signed in" would then be a guess.
+ */
+async function journalStart(stream, root, now) {
+  const week = now.getTime() - LOGIN_DAYS * 24 * HOUR_MS;
+  const [oldest, sshd] = await Promise.all([
+    firstLine(stream, journal(root, null, ['--output-fields=_PID'])),
+    firstLine(stream, journal(root, week, ['--output-fields=_PID', ...BY_SSHD])),
+  ]);
+  return oldest && sshd ? Number(oldest.__REALTIME_TIMESTAMP) / 1000 : null;
 }
 
 async function countFailures(stream, root, since) {
@@ -176,17 +194,14 @@ function rowsOf(found, list) {
 export async function readLogins({ stream, root = HOST_ROOT, now = new Date(), knownLogins }) {
   const list = parseKnownLogins(knownLogins);
   const since = now.getTime() - LOGIN_DAYS * 24 * HOUR_MS;
-  const about = { listSet: list.pairs.size > 0, listUnreadable: list.unreadable };
+  const about = { listSet: list.set, listUnreadable: list.unreadable };
   try {
-    const [oldest, sshd, found, failures] = await Promise.all([
-      firstLine(stream, journal(root, null, ['--output-fields=_PID'])),
-      firstLine(stream, journal(root, since, ['--output-fields=_PID', ...BY_SSHD])),
+    const [start, found, failures] = await Promise.all([
+      journalStart(stream, root, now),
       signIns(stream, root, since),
       countFailures(stream, root, since),
     ]);
-    // An empty folder, or an sshd that writes nothing: "nobody signed in" would be a guess.
-    if (!oldest || !sshd) return { read: 'failed', ...about };
-    const start = Number(oldest.__REALTIME_TIMESTAMP) / 1000;
+    if (start === null) return { read: 'failed', ...about };
     return {
       read: 'ok',
       ...about,
@@ -211,13 +226,13 @@ export async function readRecentStrangers({
   knownLogins,
 }) {
   const list = parseKnownLogins(knownLogins);
-  if (list.pairs.size === 0) return { read: 'ok', listSet: false, strangers: [] };
+  if (!list.set) return { read: 'ok', listSet: false, strangers: [] };
   try {
-    const [oldest, found] = await Promise.all([
-      firstLine(stream, journal(root, null, ['--output-fields=_PID'])),
+    const [start, found] = await Promise.all([
+      journalStart(stream, root, now),
       signIns(stream, root, now.getTime() - STRANGER_HOURS * HOUR_MS),
     ]);
-    if (!oldest) return { read: 'failed', listSet: true, strangers: [] };
+    if (start === null) return { read: 'failed', listSet: true, strangers: [] };
     const last = new Map();
     for (const signIn of found) {
       if (isKnown(signIn, list) !== false) continue;

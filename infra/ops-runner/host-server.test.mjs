@@ -151,7 +151,6 @@ describe('the waiting updates', () => {
         ['tzdata', 'other'],
       ],
     );
-    assert.equal(parseUpgradable(APT)[2].to, '5:29.10.2-1~debian.13~trixie');
     assert.deepEqual(parseUpgradable('Listing...\n\n'), []);
   });
 
@@ -228,7 +227,7 @@ describe('since when it waits', () => {
     const newer = 'Listing...\nbash/stable 5.2.38-1 amd64 [upgradable from: 5.2.36-1]\n';
     const later = await state(rootDir, root, newer, day(8));
     assert.deepEqual(later.updates.packages, [
-      { name: 'bash', to: '5.2.38-1', kind: 'other', since: NOW.toISOString() },
+      { name: 'bash', kind: 'other', since: NOW.toISOString() },
     ]);
     const back = await state(rootDir, root, APT, day(9));
     assert.equal(back.updates.packages[2].since, day(9).toISOString());

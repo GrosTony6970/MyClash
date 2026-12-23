@@ -245,6 +245,17 @@ describe('the light read of the 5-minute check', () => {
     assert.deepEqual(unset.answer, { read: 'ok', listSet: false, strangers: [] });
     assert.equal(unset.calls.length, 0);
     assert.equal((await recent([])).answer.read, 'failed');
+    // The journal is there, and sshd writes nothing in it (LogLevel QUIET).
+    const silent = await recent([line(2, 'x', { _EXE: '/usr/sbin/cron' })]);
+    assert.equal(silent.answer.read, 'failed');
+  });
+
+  it('a list with a typing mistake in it checks everybody, it does not switch the check off', async () => {
+    const entries = [...NOISE, line(1, byKey('ann', LISTED))];
+    const { answer } = await recent(entries, { knownLogins: `ann:${LISTED}` });
+    assert.deepEqual(answer.strangers, [{ account: 'ann', at: hoursAgo(1) }]);
+    const week = (await read(entries, { knownLogins: `ann:${LISTED}` })).answer;
+    assert.deepEqual([week.listSet, week.listUnreadable, week.rows[0].known], [true, 1, false]);
   });
 });
 
@@ -267,5 +278,9 @@ describe('the small parts', () => {
       ` ann=${LISTED} ,,b b=${LISTED},=x,c=${LISTED}x`,
     );
     assert.deepEqual([[...pairs], unreadable], [[`ann=${LISTED}`], 3]);
+    assert.deepEqual(
+      ['', ' , ', undefined, 'x'].map((text) => parseKnownLogins(text).set),
+      [false, false, false, true],
+    );
   });
 });
