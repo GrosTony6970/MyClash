@@ -26,7 +26,7 @@
  * `use-bout-flow-scrub` (pointer/keyboard) and `bout-flow-caption` (the text).
  */
 
-import * as React from 'react';
+import type * as React from 'react';
 import { useMemo } from 'react';
 import type { TournamentScoringConfig } from '@myclash/types';
 import type { BoutFlowSeries } from '../utils/bout-flow';

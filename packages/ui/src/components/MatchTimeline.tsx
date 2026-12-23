@@ -23,7 +23,7 @@
  * which does not stretch its children).
  */
 
-import * as React from 'react';
+import type * as React from 'react';
 import { useEffect, useRef } from 'react';
 import type { UnifiedEvent } from '../utils/exchange-timeline';
 import type { PenaltyCard } from '../types/match-events';

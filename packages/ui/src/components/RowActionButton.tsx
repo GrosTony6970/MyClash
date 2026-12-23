@@ -1,6 +1,6 @@
 'use client';
 
-import * as React from 'react';
+import type * as React from 'react';
 
 /**
  * RowActionButton — the bordered-pill style used by every per-row action

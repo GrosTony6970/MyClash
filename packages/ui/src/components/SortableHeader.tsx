@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 
 /**
  * Header cell content with a click-to-sort affordance for `<DataTableHead>`.

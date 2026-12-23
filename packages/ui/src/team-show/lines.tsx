@@ -16,7 +16,7 @@
  * line, each on its own, so a score or a count is never cut away (ruling 1304); the declared pair
  * (slice 5) and the top scorer's line (ruling 1302) wrap, every name whole.
  */
-import * as React from 'react';
+import type * as React from 'react';
 import { useMemo } from 'react';
 import type { TopScorer } from '@myclash/types/public-team';
 import { onPisteOf, type OnPiste } from '@myclash/types/lineups';

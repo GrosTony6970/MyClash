@@ -15,8 +15,8 @@ function cookieSecret(): string {
 /**
  * The request log, as a Fastify hook on every request, so it writes a line for '/' and for a path
  * outside the prefix too: a Nest middleware mounts under the prefix only. A request answered by
- * the adapter's own earlier hooks (a CORS preflight; a target that is not a path, `*api/…`) or
- * refused by the router (a malformed or over-long address) never reaches it: Fastify's own log
+ * the adapter's own earlier hooks (a CORS preflight) or refused by the router (a malformed or
+ * over-long address; a target that is not a path, `*api/…`) never reaches it: Fastify's own log
  * line records those.
  */
 function addRequestLog(app: NestFastifyApplication): void {

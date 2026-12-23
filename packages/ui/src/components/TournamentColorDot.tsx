@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 import { accentClassFor, type ColorToken } from '../utils/color-token';
 
 export interface TournamentColorDotProps {

@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 import { TeamChip } from '../team-chip';
 import type { PodiumData, PodiumFighter } from './types';
 

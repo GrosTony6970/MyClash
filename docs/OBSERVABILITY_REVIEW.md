@@ -97,9 +97,9 @@ PII rules:
   echoes the caller's own address to the caller; GoTrue's own log keeps a Referer with its query
   when it is on the redirect allow list (the Google sign-in callback's one-time PKCE code, useless
   without the verifier the browser keeps).
-- No API request-log line, by choice (Fastify's own line records each): a CORS preflight, an
-  address the router refuses (a broken percent escape, an over-long parameter) and a target that
-  is not a path (`*api/…`).
+- No API request-log line, by choice (Fastify's own line records each): a CORS preflight, and
+  an address the router refuses (a broken percent escape, an over-long parameter, a target that
+  is not a path: `*api/…`).
 - Auth, upload/import/export, AI, backup/archive, and tournament query routes are treated as sensitive and omit headers entirely.
   The check reads the path as sent, as the router decodes it, and the route it matched; a path
   that cannot be decoded counts as sensitive.

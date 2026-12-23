@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 
 /**
  * FoilMark — the signature heraldic accent of the Tournament Manual aesthetic.

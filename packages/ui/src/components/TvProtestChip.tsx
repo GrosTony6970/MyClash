@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 
 import type { MatchProtest } from '../types/match-events';
 import { liveProtestsOf, protestAtLimit, protestChipText } from '../utils/protest-chip';

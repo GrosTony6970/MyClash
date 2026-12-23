@@ -19,7 +19,7 @@
  * organiser's popup (`apps/web-admin/app/display`).
  */
 
-import * as React from 'react';
+import type * as React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { OnPiste } from '@myclash/types/lineups';

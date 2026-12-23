@@ -19,11 +19,11 @@
     "migrate": "node scripts/migrate.mjs"
   },
   "dependencies": {
-    "postgres": "^4.1.1"
+    "postgres": "^4.3.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.12",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }

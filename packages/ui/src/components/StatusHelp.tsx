@@ -1,6 +1,6 @@
 'use client';
 
-import * as React from 'react';
+import type * as React from 'react';
 import { HelpTooltip } from './HelpTooltip';
 import { hasStatusHelp, statusHelpKeys, type StatusHelpDomain } from '../utils/status-help';
 

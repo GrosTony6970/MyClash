@@ -1,5 +1,3 @@
-import * as React from 'react';
-
 /**
  * GoogleIcon — the official multi-colour Google "G" on a white rounded
  * tile. The tile keeps the logo legible on any button background (white,

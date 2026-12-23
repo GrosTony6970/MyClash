@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 import { tintBgClassFor, tintTextClassFor, type ColorToken } from '../utils/color-token';
 
 export interface SkillBadgeProps {

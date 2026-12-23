@@ -1,6 +1,5 @@
 'use client';
 
-import * as React from 'react';
 import type { Translator } from '../types/translator';
 import { isFreshnessAlarming, type Freshness } from '../hooks/realtime-freshness';
 

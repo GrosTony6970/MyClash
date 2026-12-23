@@ -3,7 +3,6 @@
  * count. The one pill of a running duel bout on every live surface: the hall TV draws it, and the
  * other live boards reuse it. The value is `liveBoardOf`'s (`@myclash/types/screen-board`).
  */
-import * as React from 'react';
 import type { DuelPillValue } from '@myclash/types/screen-board';
 
 export interface DuelPillProps {

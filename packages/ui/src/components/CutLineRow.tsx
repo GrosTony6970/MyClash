@@ -1,5 +1,3 @@
-import * as React from 'react';
-
 export interface CutLineRowProps {
   /** The table's number of columns: the line spans them all. */
   span: number;

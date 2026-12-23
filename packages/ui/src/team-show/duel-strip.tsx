@@ -5,7 +5,6 @@
  * the payload's closed rounds and line-up rows by the owners "who scored" lists with
  * (`closedDuelsOf`, `duelListOf`): nothing is kept between two reads.
  */
-import * as React from 'react';
 import { closedDuelsOf, duelListOf, type DuelTeam } from '@myclash/types/duels';
 import type { BoutDuel } from '@myclash/types/public-team';
 import { duelSideLabel } from '../on-piste';

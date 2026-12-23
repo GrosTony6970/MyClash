@@ -117,8 +117,8 @@ overrides:
   # (memory amplification from tiny request body chunks). >=5.12.10 clears GHSA-7qrp-hgc9-5878
   # (a denial of service from stream payloads kept after an HTTP/2 stream reset; the API serves no
   # HTTP/2, but the audit reads the version). A tilde: the fix is a patch of 5.12.
-  # The override REPLACES @nestjs/platform-fastify's own exact ask (12.5.0 asks for exactly
-  # 5.12.8; 11.2.6 asked for 5.11.3, inside the advisory range, which is why the pin was
+  # The override REPLACES @nestjs/platform-fastify's own exact ask (12.7.6 asks for exactly
+  # 5.12.10; 11.2.6 asked for 5.11.3, inside the advisory range, which is why the pin was
   # written), so raising Nest alone never moves fastify: the floor here must move with it.
   # The API's own `^5.12.10` asks for the same. Its other job is the ceiling: one fastify,
   # below 5.13, for both consumers.
@@ -138,7 +138,7 @@ overrides:
   'fast-uri@3': ~3.1.9
   # >=4.2.3 clears the same four advisories on the 4.x line. A tilde, as above. Through
   # fast-json-stringify 7 (^4.0.0), under fastify: it ships in the API image.
-  'fast-uri@4': ~4.2.3
+  'fast-uri@4': ~4.2.4
   # >=7.1.0 clears GHSA-ghv9-86vm-4v8m (command injection on Windows when a batch file is
   # spawned). It ships in the API image through the MCP SDK, and arrives through eslint.
   # A caret: both ask for 7.x.
@@ -166,7 +166,8 @@ overrides:
   # patched version does not reach it on its own.
   #
   # >=0.35.5 clears GHSA-wq5f-xc86-pv6w (librsvg, inherited again).
-  sharp: ^0.35.5
+  # ^0.35.6 since 2026-12-23: next 16.5.3 asks for it.
+  sharp: ^0.35.6
   # Transitive advisory floors. js-yaml is in the tree on two major lines at
   # once, so the key names the major — a bare `js-yaml` override would drag the
   # 5.x copy back to 4.x. That copy needs no pin now: its one consumer,
@@ -177,8 +178,9 @@ overrides:
   # >=9.7.0 clears GHSA-c96f-x56v-gq3h (<=9.6.0). fastify 5.12.8 asks ^9.10.0, but
   # @fastify/middie (^9.5.0) still admits a vulnerable version, so the pin stays. It is
   # 9.10.0, not the advisory's 9.7.0: an override replaces @nestjs/platform-fastify's own
-  # exact 9.10.0 ask, and `^9.7.0` kept the lockfile on 9.7.0 under Nest's router.
-  find-my-way: ^9.10.0
+  # exact 9.10.0 ask, and `^9.7.0` kept the lockfile on 9.7.0 under Nest's router. Nest 12.7.6
+  # asks for exactly 9.10.2, so the floor is 9.10.2.
+  find-my-way: ^9.10.2
   # >=4.28.7 clears GHSA-c83g-rgw3-j3cx (unbounded query-cache growth) and
   # GHSA-73wf-gq98-2v4g (a prototype write from custom stats). Every consumer's
   # range (babel's ^4.24.0, webpack's ^4.28.1) already allowed the fix while
@@ -203,7 +205,8 @@ overrides:
   # @astrojs/vite-plugin-astro peers ^8.3.3, and pnpm rewrites every vite range,
   # dependency or peer, to this pin, so no gate saw `~8.2.4` hold astro below its own
   # floor. The rolldown worry is gone: 8.3.8 asks rolldown ~1.2.18, the line astro pins.
-  'vite@8': ~8.3.8
+  # 8.4.5 since 2026-12-23: astro 7.5.3 asks ^8.4.2, so `~8.3.8` would hold it below its floor.
+  'vite@8': ~8.4.5
   # >=8.10.2 clears GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3 and
   # GHSA-vp8m-p9jh-q5pm. Nobody declares undici directly: jsdom (^8.9.0, test
   # tooling) and astro's unifont (^8.0.0, the web-marketing build) both allowed
@@ -211,25 +214,20 @@ overrides:
   # >=8.12.2 clears GHSA-xjj6-f33q-929c, GHSA-4w7w-5xrc-9h26, GHSA-2m5v-pch6-74hx
   # and GHSA-qrxm-fqhp-jwvm (a crash on stacked content-encodings, a cache shared
   # across a cross-origin redirect, TLS options dropped by an Agent, a TLS 1.2
-  # renegotiation loop). A tilde: the fix is a patch of 8.12.
-  # jsdom 31 asks ^8.12.3 itself; unifont's ^8.0.0 and the API's openai SDK (an optional
+  # renegotiation loop). ~8.14.1 since 2026-12-23: jsdom 31.2 asks ^8.14.1.
+  # (jsdom itself is held at ~31.2.0 in four package.json files: with 31.3.0, Vitest 5.1.2 cannot
+  # read a Blob and every CSV download test throws, vitest #12288. Raise it with the next Vitest.)
+  # unifont's ^8.0.0 and the API's openai SDK (an optional
   # peer, >=5 <9, for its x509 auth transport) still admit a vulnerable version, so the
   # pin stays.
-  'undici@8': ~8.12.2
+  'undici@8': ~8.14.1
   # >=4.6.6 clears GHSA-mrhx-c7xc-m3w5 (a large array that fails validation
   # collects one issue per item, with no cap, until the process runs out of
   # memory). The API validates every request body with zod (^4.4.3, which sat on
   # 4.4.3), so this one reaches a running service. The pin also holds the other
   # zod 4 consumers (astro, eslint-plugin-react-hooks, the AI SDKs). A tilde: the
-  # fix is a patch.
-  'zod@4': ~4.6.6
-  # Every @google/design.md release, 0.4.0 included, declares zod ^3, and zod 3
-  # has no fixed release. The tool BUNDLES its own zod 3.25.76 inside
-  # dist/linter/index.js and never loads this dependency, so moving it to zod 4
-  # changes nothing `designmd lint DESIGN.md` runs (operator ruling, 2026-10-28).
-  # It only stops the audit listing a package nothing imports. The bundled copy
-  # reads our own DESIGN.md. Delete this line when design.md declares zod 4.
-  '@google/design.md>zod': ~4.6.6
+  # fix is a patch. ~4.6.7 since 2026-12-23: astro 7.5.3 and design.md 0.5.0 ask ^4.6.7.
+  'zod@4': ~4.6.7
   # >=4.13.16 clears GHSA-4m76-xfj5-7975, GHSA-h7mg-cq63-vhpq, GHSA-3gg2-335m-rxc6,
   # GHSA-46wx-v44x-9hh2 and GHSA-4h7h-rv7c-7m2v; >=2.1.6 clears GHSA-qv5m-9pm6-hqp3 and
   # GHSA-jpvv-r467-5p4w. Both arrive through @modelcontextprotocol/sdk (hono ^4.11.4,
@@ -250,7 +248,10 @@ overrides:
   # automatic pong answers). The Mistral SDK (^8.18.0) and @google/genai (^8.21.0) ask for it,
   # and openai takes it as a peer: all three ship in the api image, which Trivy scans. A tilde:
   # the fix is the 8.23 line, and a caret could take a minor released the day before.
-  'ws@8': ~8.23.0
+  # >=8.23.4 clears four more denials of service (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr,
+  # GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w), named in the release notes of ws 8.23.2 to 8.23.4
+  # and Nest 12.7.5 and 12.7.6. On 2026-12-23 GitHub's database and `pnpm audit` list none of them.
+  'ws@8': ~8.23.4
   # minimatch is in the tree on four major lines, each consumer on the major it asks for
   # (operator rulings 783 and 792, 2026-11-15). A bare `minimatch` key once forced 9.0.9 on
   # all of them, against every consumer's own ask. A key per major holds only the consumers
@@ -306,7 +307,7 @@ overrides:
   # it (^3.4.17, which already allowed the fix while the lockfile sat on 3.4.17), a root
   # devDependency behind `pnpm docs:mermaid`: docs tooling. A tilde, as vite's: 3.5.1 is a
   # patch of the fixed line.
-  'dompurify@3': ~3.5.1
+  'dompurify@3': ~3.5.2
 
 # Advisories the Dependency audit does not fail on (operator ruling,
 # 2026-10-03). Each has NO fixed release to install and reaches no running

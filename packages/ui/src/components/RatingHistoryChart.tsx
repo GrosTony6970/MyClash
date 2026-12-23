@@ -1,5 +1,3 @@
-import * as React from 'react';
-
 export interface RatingHistoryPoint {
   /** ISO date (YYYY-MM-DD). */
   date: string;

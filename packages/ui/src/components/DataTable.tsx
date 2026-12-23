@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 
 /**
  * DataTable — the shared admin list table (Tournament Manual aesthetic).

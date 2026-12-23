@@ -8,7 +8,6 @@
  * nothing here decides a colour, which is what keeps a red/blue constant out.
  */
 
-import * as React from 'react';
 import type { BoutFlowPoint, BoutFlowSeries } from '../utils/bout-flow';
 import { legibleOn, styleForToken } from '../utils/side-color';
 import {

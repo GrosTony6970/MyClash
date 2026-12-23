@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 
 // No 'red'/'blue' variants: nothing consumed them, and a generic pill named
 // after a fighter's colour is how the hardcode spreads. A side-coloured chip
