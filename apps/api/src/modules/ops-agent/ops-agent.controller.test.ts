@@ -54,11 +54,12 @@ function build() {
   // Ruling 904: a silent run reads when the worker last pinged the outside watcher.
   const traces = { readWatcher: vi.fn().mockResolvedValue({ read: 'not_checked' }) };
   const history = historyDoubles();
-  // Slices 6 and 7: these services mask their own answer, so the controller passes it on as it is.
+  // Slices 6, 7 and 9: these services mask their own answer, so the controller passes it on as it is.
   const use = {
     activity: { read: vi.fn().mockResolvedValue({ activePeople: 18 }) },
     ci: { read: vi.fn().mockResolvedValue({ main: { read: 'ok' } }) },
     waiting: { read: vi.fn().mockResolvedValue({ generatedAt: 'now' }) },
+    server: { read: vi.fn().mockResolvedValue({ state: { read: 'failed' } }) },
   };
   const controller = new OpsAgentController(
     runtime as never,
@@ -75,6 +76,7 @@ function build() {
     use.activity as never,
     use.ci as never,
     use.waiting as never,
+    use.server as never,
   );
   const reads = { runtime, host, versions, backups, tls };
   return { controller, runner, eventsLive, systemActions, use, ...reads, ...history };
@@ -227,7 +229,8 @@ describe('OpsAgentController', () => {
     await expect(controller.activity()).resolves.toEqual({ activePeople: 18 });
     await expect(controller.ci()).resolves.toEqual({ main: { read: 'ok' } });
     await expect(controller.waiting()).resolves.toEqual({ generatedAt: 'now' });
-    expect(Object.values(use).map(({ read }) => read.mock.calls)).toEqual([[[]], [[]], [[]]]);
+    await expect(controller.server()).resolves.toEqual({ state: { read: 'failed' } });
+    expect(Object.values(use).map(({ read }) => read.mock.calls)).toEqual([[[]], [[]], [[]], [[]]]);
   });
 
   it('health history reads the 7 days the table keeps, masked, with no recipient', async () => {

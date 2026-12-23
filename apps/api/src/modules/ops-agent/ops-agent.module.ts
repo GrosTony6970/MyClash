@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { AdminModule } from '../admin/admin.module';
 import { githubSettings } from '../admin/ci-health.service';
 import { GithubClient } from '../admin/ci-health/github';
+import { OpsAgentTraceReader } from '../admin/runtime-health/agent-trace-reader';
 import { WaitingWorkService } from '../admin/waiting-work.service';
 import { AdminAgentKeysController } from './admin-agent-keys.controller';
 import { AgentActivityService } from './agent-activity.service';
@@ -11,6 +12,7 @@ import { AgentEventsLiveService } from './agent-events-live.service';
 import { AgentKeyGuard } from './agent-key.guard';
 import { AgentKeysService } from './agent-keys.service';
 import { AgentLogsService } from './agent-logs.service';
+import { AgentServerService } from './agent-server.service';
 import { AgentWaitingService } from './agent-waiting.service';
 import { OpsAgentController } from './ops-agent.controller';
 
@@ -40,6 +42,11 @@ import { OpsAgentController } from './ops-agent.controller';
     // useFactory: the constructor's options parameter is an interface, which Nest cannot inject
     // (admin.module.ts, AdminSystemActionsService).
     { provide: AgentLogsService, useFactory: () => new AgentLogsService() },
+    {
+      provide: AgentServerService,
+      useFactory: (traces: OpsAgentTraceReader) => new AgentServerService(traces),
+      inject: [OpsAgentTraceReader],
+    },
   ],
 })
 export class OpsAgentModule {}

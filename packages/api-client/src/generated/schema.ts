@@ -5445,6 +5445,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/ops-agent/server': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The server: load, memory, restart, updates, and who signed in over SSH, with half an address */
+    get: operations['OpsAgentController_server'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/ops-agent/events/live': {
     parameters: {
       query?: never;
@@ -22572,6 +22589,23 @@ export interface operations {
     };
   };
   OpsAgentController_waiting: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OpsAgentController_server: {
     parameters: {
       query?: never;
       header?: never;

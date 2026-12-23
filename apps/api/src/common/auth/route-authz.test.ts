@@ -72,6 +72,7 @@ describe('route authorization, API-wide', () => {
         'renewCertificates',
         'runBackup',
         'runtimeHealth',
+        'server',
         'tls',
         'versions',
         'waiting',
