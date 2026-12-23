@@ -25,6 +25,7 @@ import {
 
 const PAGES = [
   'overview',
+  'decisions',
   'health',
   'containers',
   'backups',

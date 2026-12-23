@@ -20,6 +20,7 @@
     </div>
     <nav class="mc-nav" id="mc-nav" aria-label="Dashboard pages">
       <a href="#overview"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg><span>Overview</span><span class="mc-badge" data-draw="nav-problems" data-source="nav" data-field="problems" data-row="0"></span></a>
+      <a href="#decisions"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span>Decisions</span><span class="mc-badge" data-draw="nav-decisions" data-source="nav"></span></a>
       <p class="mc-group">Server</p>
       <a href="#map"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg><span>Map</span></a>
       <a href="#health"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span>Health</span><span class="mc-badge" data-draw="nav-unhealthy" data-source="nav" data-field="unhealthy" data-row="0"></span></a>
@@ -63,7 +64,7 @@
 
   <section id="overview" class="mc-page">
     <h2 class="mc-h">Overview</h2>
-    <p class="mc-lead">The server as the MyClash ops run read it, after its email. Problems waiting for you: <b data-draw="problems-count" data-source="overview" data-field="problems" data-row="0" class="dash-skeleton">—</b>. Click a cell to open its page.</p>
+    <p class="mc-lead">The server as the MyClash ops run read it, after its email. Problems with the server: <b data-draw="problems-count" data-source="overview" data-field="problems" data-row="0" class="dash-skeleton">—</b>. Click a cell to open its page.</p>
     <p class="mc-lead" id="mc-verdict">The last run: <b data-draw="verdict" data-source="overview" data-field="verdict" data-row="0" class="dash-skeleton">—</b></p>
     <div class="mc-band" id="mc-event">
       <span data-draw="event-band" data-source="overview" data-field="eventLive" data-row="0"></span>
@@ -74,7 +75,7 @@
     <div class="mc-hub" id="mc-hub">
      <div class="mc-hub-grid">
       <div class="mc-hub-side mc-hub-left">
-      <a class="mc-cell" href="#mc-points" id="tile-problems" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="problems"></span><span class="mc-cell-label">Attention</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big dash-skeleton" data-draw="problems-count" data-source="overview" data-field="problems" data-row="0">—</span><span class="mc-cell-text">Problems waiting for you</span><span class="mc-cell-detail">health: <span data-draw="overall" data-source="overview" data-field="overall" data-row="0">—</span></span></a>
+      <a class="mc-cell" href="#mc-points" id="tile-problems" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="problems"></span><span class="mc-cell-label">Attention</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big dash-skeleton" data-draw="problems-count" data-source="overview" data-field="problems" data-row="0">—</span><span class="mc-cell-text">Problems with the server</span><span class="mc-cell-detail">health: <span data-draw="overall" data-source="overview" data-field="overall" data-row="0">—</span></span></a>
       <a class="mc-cell" href="#containers" id="tile-containers" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="containers"></span><span class="mc-cell-label">Containers</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="running" data-source="overview" data-field="containersRunning" data-row="0">—</span><span class="mc-unit"> / <span data-draw="total" data-source="overview" data-field="containersTotal" data-row="0">—</span></span></span><span class="mc-cell-text">Containers running</span><span class="mc-cell-detail">before the run's repairs</span></a>
       <a class="mc-cell" href="#host" id="tile-disk" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="disk"></span><span class="mc-cell-label">Storage</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="disk" data-source="overview" data-field="diskUsePercent" data-row="0">—</span><span class="mc-unit"> %</span></span><span class="mc-meter" aria-hidden="true" data-draw="disk-meter" data-source="overview tiles"></span><span class="mc-cell-pace" data-draw="disk-pace" data-source="pace">—</span><span class="mc-cell-text">System disk used</span><span class="mc-cell-detail"><span data-draw="disk-free" data-source="overview" data-field="diskFreeGb" data-row="0">—</span> GB free of <span data-draw="disk-size" data-source="overview" data-field="diskSizeGb" data-row="0">—</span> GB</span></a>
       <a class="mc-cell" href="#health" id="tile-db" data-embeddable><span data-draw="tile-tone" data-source="tiles" data-tile="db"></span><span class="mc-cell-label">PostgreSQL</span><span class="mc-needs-mark" hidden>Needs you</span><span class="mc-big"><span data-draw="db-size" data-source="overview" data-field="dbSizeMb" data-row="0">—</span><span class="mc-unit"> MB</span></span><span class="mc-cell-text">Database size</span><span class="mc-cell-detail"><span data-draw="db-connections" data-source="overview" data-field="dbConnections" data-row="0">—</span> connections</span></a>
@@ -105,6 +106,29 @@
     <div class="mc-attn" id="mc-problems"><p class="mc-eyebrow">To handle · <span data-draw="problems-count" data-source="overview" data-field="problems" data-row="0">—</span></p><ul class="mc-points" data-draw="problems" data-source="problems"></ul></div>
     <div class="mc-attn" id="mc-notes"><p class="mc-eyebrow">For information · <span data-draw="notes-count" data-source="overview" data-field="notes" data-row="0">—</span></p><ul class="mc-points" data-draw="notes" data-source="notes"></ul></div>
     <div class="mc-attn" id="mc-done"><p class="mc-eyebrow">Done by Claude · <span data-draw="done-count" data-source="overview" data-field="done" data-row="0">—</span></p><ul class="mc-points" data-draw="done" data-source="done"></ul></div>
+  </section>
+
+  <section id="decisions" class="mc-page" hidden>
+    <h2 class="mc-h">Decisions</h2>
+    <p class="mc-lead">Who waits for a decision, and since when. It is about people, not about the server: it never changes the health on the Overview.</p>
+    <span data-draw="decisions-state" data-source="decisions"></span>
+    <p data-decisions-when="missing" hidden>Not in this snapshot: the next run reads what waits.</p>
+    <p data-decisions-when="failed" hidden>Not read: the run could not read what waits; the round's notes say why.</p>
+    <div class="mc-decisions">
+      <p class="mc-use-lead" data-draw="decisions-lead" data-source="decisions" data-field="lead" data-row="0">—</p>
+      <p class="mc-muted" data-draw="decisions-late" data-source="decisions" data-field="late" data-row="0"></p>
+      <p data-draw="decisions-unread" data-source="decisions" data-field="unread" data-row="0"></p>
+      <div class="mc-scroll">
+        <table id="mc-decisions-table" data-source="decisionRows" data-row-key="id">
+          <thead><tr><th data-field="what">What waits</th><th data-field="count">How many</th><th data-field="oldest">The oldest</th><th data-field="who">Who can decide</th><th data-field="page">In the console</th></tr></thead>
+          <tbody data-draw="decisions-rows"></tbody>
+        </table>
+      </div>
+      <p data-draw="decisions-findings" data-source="decisions"></p>
+      <p class="mc-muted" data-draw="decisions-empty" data-source="decisions" data-field="empty" data-row="0"></p>
+      <p class="mc-muted">A safety report about a super admin is never counted here.</p>
+      <p class="mc-muted" data-draw="decisions-at" data-source="decisions" data-field="at" data-row="0"></p>
+    </div>
   </section>
 
   <section id="map" class="mc-page" hidden>
@@ -1331,6 +1355,43 @@
     },
   });
 
+  // What waits for a decision (slice 7). The run's script wrote the first line and each age in days:
+  // the morning email says the same words (dashboard-waiting.mjs).
+
+  const dayWords = (days) => (days === null ? null : days === 0 ? 'today' : many(days, 'day'));
+  dash.calc('decisionRows', {
+    inputs: ['snapshot'],
+    title: 'What waits for a decision',
+    description: 'Each list where somebody waits, the longest wait first: how many, since when, who can decide, and its page in the console.',
+    fn: (snapshot) => {
+      const waiting = obj(snapshot)?.waiting;
+      return ok(waiting) ? waiting.rows.map((r) => ({ id: r.id, what: r.label, count: r.count, oldest: dayWords(r.days), late: r.late, who: r.who, page: r.page, href: r.href })) : [];
+    },
+  });
+  dash.calc('decisions', {
+    inputs: ['snapshot'],
+    title: 'What waits, in short',
+    description: 'How many wait for a decision, how many of them for 3 days or more, the lists that were not read, and the open data findings, which are not in the number.',
+    fn: (snapshot) => {
+      const w = obj(snapshot)?.waiting;
+      if (!ok(w)) return [{ read: w ? 'failed' : 'missing', menu: w ? '?' : null, act: false }];
+      return [{
+        read: 'ok',
+        lead: `${w.headline}.`,
+        // One alone: the first line has said it.
+        late: w.lateCount > 0 && w.count > 1 ? `${w.lateCount} of them ${w.lateCount === 1 ? 'has' : 'have'} waited 3 days or more.` : '',
+        unread: w.notRead.length ? `Not read: ${w.notRead.join(', ')}. The number can be higher.` : '',
+        empty: w.empty.length ? `Nothing waits in: ${w.empty.join(', ')}.` : '',
+        at: `Read ${when(w.generatedAt)} (Paris).`,
+        findings: w.findings, findingsHref: w.findingsHref,
+        some: w.count > 0,
+        // A 0 of lists that were not all read is not known to be 0.
+        menu: w.count === 0 && w.notRead.length ? '?' : w.count,
+        act: w.late,
+      }];
+    },
+  });
+
   // The sidebar's counts, each from the calc that owns the figure. The CVE badge reads the Monday
   // analysis on its own, so a failed analysis blanks only that badge.
 
@@ -1338,10 +1399,10 @@
   /** The tones a cell can wear; any other word's tone (info, unknown) leaves it untoned. */
   const TONES = ['ok', 'warn', 'bad'];
   dash.calc('nav', {
-    inputs: ['overview', 'health', 'mapBoxes', 'logs', 'nights', 'ci'],
+    inputs: ['overview', 'health', 'mapBoxes', 'logs', 'nights', 'ci', 'decisions'],
     title: "The sidebar's counts",
-    description: 'Problems waiting, health parts that warn or fail, containers running, the due backups to look at of the last 7 days, the red CI checks of main, the fewest days left on a certificate, and services with error lines.',
-    fn: (overview, health, mapBoxes, logs, nights, ci) => {
+    description: 'Problems waiting, people who wait for a decision, health parts that warn or fail, containers running, the due backups to look at of the last 7 days, the red CI checks of main, the fewest days left on a certificate, and services with error lines.',
+    fn: (overview, health, mapBoxes, logs, nights, ci, decisions) => {
       const o = (overview ?? [])[0];
       if (!o) return [];
       return [{
@@ -1353,6 +1414,8 @@
         containersAct: (mapBoxes ?? []).some((b) => b.kind === 'service' && ACTION.has(b.tone)),
         backups: (nights ?? [])[0]?.week ?? null,
         ci: (ci ?? [])[0]?.menu ?? null,
+        decisions: (decisions ?? [])[0]?.menu ?? null,
+        decisionsAct: (decisions ?? [])[0]?.act ?? false,
         certDays: o.certDaysMin,
         certLow: typeof o.certDaysMin === 'number' && typeof o.certMinDays === 'number' && o.certDaysMin < o.certMinDays,
         logErrors: (logs ?? []).filter((l) => l.errorLines > 0).length,
@@ -1582,6 +1645,8 @@
     el.className = `mc-badge${row && act(row) ? ' mc-act' : ''}`;
   });
   badge('nav-problems', 'nav', 'problems', (r) => r.problems > 0, true);
+  // Orange when somebody waited 3 days (ruling 1616); the Overview never changes for it.
+  badge('nav-decisions', 'nav', 'decisions', (r) => r.decisionsAct, true);
   badge('nav-unhealthy', 'nav', 'unhealthy', (r) => r.unhealthy !== 0, true);
   badge('nav-running', 'nav', 'running', (r) => r.containersAct, false);
   // Shown, and never a colour (ruling 1603): a fresh backup is there.
@@ -1997,7 +2062,7 @@
     if (d.status !== 'ok') { el.replaceChildren(); return; }
     el.replaceChildren(...(d.data.length ? d.data.map((r) => item(r.text, tag != null)) : [item(empty)]));
   });
-  list('problems', 'problems', 'Nothing waits for you.', { word: 'Problem', tone: 'warn' });
+  list('problems', 'problems', 'No problem with the server.', { word: 'Problem', tone: 'warn' });
   list('notes', 'notes', 'No note.', { word: 'Note', tone: 'info' });
   // A row here may be a repair that did not heal, or one held back: its tag claims no outcome.
   list('done', 'done', 'Claude did nothing.', { word: 'Claude', tone: 'neutral' });
@@ -2163,6 +2228,16 @@
   });
 
   // The CI page.
+  pageState('decisions-state', 'decisions', 'decisions', '.mc-decisions');
+  for (const key of ['lead', 'late', 'unread', 'empty', 'at']) field(`decisions-${key}`, key, asText, 'decisions');
+  dash.draw('decisions-findings', (el) => {
+    const r = rowOf('decisions');
+    // A quiet morning is a sentence, not an empty table; the table is never this drawing's own.
+    el.parentElement?.querySelector('.mc-scroll').toggleAttribute('hidden', !r?.some);
+    el.replaceChildren(...(r?.findings > 0 ? [linkTo(r.findingsHref, `Data findings to look at: ${r.findings}`)] : []));
+  });
+  table('decisions-rows', 'decisionRows', (r) => [['what', r.what], ['count', r.count], ['oldest', r.oldest], ['who', r.who], ['page', { href: r.href, text: r.page }]], (r) => ({ oldest: r.late ? 'mc-warn' : '' }));
+
   pageState('ci-state', 'ci', 'ci', '.mc-ci');
   for (const key of ['lead', 'note']) field(`ci-${key}`, key, asText, 'ci');
   for (const key of ['main', 'production', 'waiting', 'green']) {
@@ -2305,7 +2380,7 @@
 
   // Pages on the hash; printing shows them all, so each one's drawings run first.
 
-  const PAGES = ['overview', 'map', 'health', 'containers', 'backups', 'certificates', 'uptime', 'history', 'activity', 'host', 'logs', 'cve', 'ci', 'run'];
+  const PAGES = ['overview', 'decisions', 'map', 'health', 'containers', 'backups', 'certificates', 'uptime', 'history', 'activity', 'host', 'logs', 'cve', 'ci', 'run'];
   // A cell that opens a page at one of its parts: the click only notes the part, since the page is
   // shown by the hashchange that follows the click.
   let scrollTo = null;

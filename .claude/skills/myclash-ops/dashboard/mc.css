@@ -167,7 +167,7 @@
   font-weight: var(--cds-font-weight-medium);
 }
 .mc-facts a,
-:is(.mc td, .mc-ci) a {
+:is(.mc td, .mc-ci, .mc-decisions) a {
   color: var(--mc-info, var(--color-fg));
   text-underline-offset: 3px;
 }
@@ -889,6 +889,12 @@ a.mc-cell:hover {
 /* No data is a gap: a mark there would read as a quiet week */
 .mc-use-bar.mc-use-none {
   height: 0;
+}
+.mc-decisions > p:empty {
+  margin: 0;
+}
+.mc-decisions > .mc-scroll {
+  margin: var(--cds-gap-md) 0;
 }
 .mc-ci .mc-hist-table,
 .mc-ci .mc-strip {
