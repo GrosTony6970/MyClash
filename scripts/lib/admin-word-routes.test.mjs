@@ -71,8 +71,8 @@ test('every group of the dictionary is on a page, or in the list of the other ap
   assert.deepEqual(
     lost,
     [],
-    `no page of web-admin names ${lost.join(', ')}. Delete the words, or, when another app reads ` +
-      'them, add the group to OTHER_GROUPS in this file.',
+    `the map gives ${lost.join(', ')} to no page of web-admin. Run: pnpm i18n:routes. Still red? ` +
+      'Delete the words, or, when another app reads them, add the group to OTHER_GROUPS here.',
   );
   const wrong = [
     ...OTHER_GROUPS.filter((group) => !groups.has(group)),

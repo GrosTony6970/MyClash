@@ -110,11 +110,26 @@ test('the walk follows @/ paths, import() and re-exports', () => {
   assert.deepEqual(findingsOf(appRoot), ['deep.tsx']);
 });
 
+test('an app that loads its words per page takes no surface and no namespace either', () => {
+  const appRoot = fixtureApp({
+    'app/global-error.tsx':
+      "'use client';\nimport { words } from '@myclash/i18n/words/error-page';\n" +
+      "import type { MessageTree } from '@myclash/i18n/messages/en/tv';\n",
+    'app/a/A.tsx': "'use client';\nimport { messages } from '@myclash/i18n/public';\n",
+    'app/b/B.tsx': "'use client';\nimport { tv } from '@myclash/i18n/messages/en/tv';\n",
+  });
+  const { findings } = i18nRootInClient(appRoot, { wordsPerPage: true });
+  assert.deepEqual(findings.map((path) => path.split('/').pop()).sort(), ['A.tsx', 'B.tsx']);
+  assert.deepEqual(findingsOf(appRoot), []);
+});
+
 test('no browser module of the three apps imports the @myclash/i18n root', () => {
   const apps = ['web-admin', 'web-public', 'web-staff'];
   const found = {};
   for (const app of apps) {
-    const { reached, findings } = i18nRootInClient(join(process.cwd(), 'apps', app));
+    const { reached, findings } = i18nRootInClient(join(process.cwd(), 'apps', app), {
+      wordsPerPage: app === 'web-admin',
+    });
     // Anti-vacuity: the walk reached the page every route of the app ships.
     assert.ok(
       reached.includes(`apps/${app}/app/global-error.tsx`),

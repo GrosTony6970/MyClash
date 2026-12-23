@@ -4088,8 +4088,8 @@ bouts is where an official sees that entries still wait.
 >   passes null. The build guard (`packages/ui/scripts/check-scan-subpath.mjs`) walks the root's
 >   `require` graph and refuses any file reached that requires `dist/team-show/`, the subpath by
 >   its name, `@myclash/types/team-swap`, `@myclash/types/lineups`, `@myclash/types/duels` or
->   `@myclash/types/seat-weapons`. The words are the namespace `tv`, on the public and admin surfaces
->   only.
+>   `@myclash/types/seat-weapons`. The words are the namespace `tv`, which the public site and the
+>   organiser site load, and the pad does not.
 > - **The points the TV counts** (call 23). A hit counts the points the server stored on it
 >   (`red_score_delta`, `blue_score_delta`), which the scorer's pricer wrote. The pad prices the
 >   same row with that pricer (`takenRowOf`), so survivor's count, and the used-up numbers "next"
@@ -7535,8 +7535,11 @@ Custom `@myclash/i18n` package (`packages/i18n/`) — not `next-intl` or `i18nex
 
 - `packages/i18n/src/messages/{en,fr}/<namespace>.ts` — **the data**, one module per namespace per locale (fr is a **full French translation**, not an `fr = en` alias). Each `fr` module is `satisfies DeepString<typeof en<Ns>>`, so a missing or extra key is a tsc error.
 - `packages/i18n/src/runtime.ts` — **the implementation, with none of the data**: `createTranslator`, `negotiateLocale`, `defaultLocale`, `LOCALE_COOKIE`, `SUPPORTED_LOCALES`. Anything that ships to a browser imports `@myclash/i18n/runtime`, because importing them from the package root drags every namespace along behind them.
-- `packages/i18n/src/surfaces/{staff,public,admin}.ts` — **per-surface bundles**, exported as `@myclash/i18n/staff` / `/public` / `/admin`. Each app's client provider imports its own; that is what stops all 6,418 keys reaching every bundle. Of 6,418: staff resolves 480, public 1,765, admin 5,257.
-- `packages/i18n/src/index.ts` — composes the lot and re-exports the runtime, so the package's public API is unchanged. Importing **this** pulls every namespace: correct on the server and in tests, wrong in a client module. The check `scripts/lib/i18n-root-in-client.mjs` (run by `pnpm test:scripts`) refuses a value import of the root in every module that a `'use client'` module of the three apps reaches, and in every module that `instrumentation-client.ts` reaches. `app/global-error.tsx` is included (it builds its English from the app's surface).
+- `packages/i18n/src/surfaces/{staff,public}.ts` — **per-surface bundles**, exported as `@myclash/i18n/staff` / `/public`. The pad and the public site each load their own, in both languages, on every page. The pad must hold all its words offline.
+- `packages/i18n/dist/words/{en,fr}/<group>.js` — **the organiser site's words, per page and in one language** (ruling 1085), exported as `@myclash/i18n/words/*`. A **group** is the second level of the dictionary: `organizer.swiss.title` is in `organizer.swiss` (`src/word-groups.ts`, the one owner of the cut). The build writes the files (`packages/i18n/scripts/write-words.mjs`); `core.js` holds the groups every page needs.
+- `packages/i18n/src/surfaces/admin-routes.ts` — **which page needs which groups**, written by `pnpm i18n:routes` from the import graph of every page of web-admin (`scripts/lib/admin-word-routes.mjs`). `pnpm test:scripts` is red when it is out of date.
+- `apps/web-admin/src/i18n/RouteWords.tsx` — sits under the root layout, reads the page from the address, and waits for `core` and the groups of the page before it draws. `loaded-words.ts` holds what the tab has loaded. A word of a group the map lacks shows `…`, is loaded, and is reported once to Sentry with its key and route. A refused file shows `app/global-error.tsx`, whose button reloads the page.
+- `packages/i18n/src/index.ts` — composes the lot and re-exports the runtime, so the package's public API is unchanged. Importing **this** pulls every namespace: correct on the server and in tests, wrong in a client module. The check `scripts/lib/i18n-root-in-client.mjs` (run by `pnpm test:scripts`) refuses a value import of the root in every module that a `'use client'` module of the three apps reaches, and in every module that `instrumentation-client.ts` reaches. `app/global-error.tsx` is included (it builds its English from the app's surface, and in web-admin from `words/error-page`). In web-admin the check also refuses the surfaces and `@myclash/i18n/messages/*`.
 - `apps/{web-public,web-admin,web-staff}/src/i18n/I18nProvider.tsx` — the React context provider is **per-app** (one copy in each Next.js app), not in the package.
 
 ### ESLint enforcement
@@ -7547,14 +7550,15 @@ Custom `no-literal-string` rule in `eslint-rules/no-literal-string.mjs` — fail
 
 ### Locale routing
 
-Each Next.js app wraps its root layout with its own `src/i18n/I18nProvider`, a six-line client module binding the shared provider from `@myclash/next-i18n/client` to that app's surface, and renders `<html lang={locale}>` from `resolveServerLocale()`. `defaultLocale` is `'en'` — EN is the source/default locale; the client `useI18n()` hook is locale-aware. Multi-locale URL routing is deferred to v2.
+Each Next.js app wraps its root layout with its own `src/i18n/I18nProvider` (web-admin: `RouteWords`, which waits for the page's words, then renders it), a client module binding the shared provider from `@myclash/next-i18n/client` to that app's words, and renders `<html lang={locale}>` from `resolveServerLocale()`. `defaultLocale` is `'en'` — EN is the source/default locale; the client `useI18n()` hook is locale-aware. Multi-locale URL routing is deferred to v2.
 
 ### Adding a string
 
 1. Add the key to `packages/i18n/src/messages/en/<namespace>.ts`
 2. Add the French translation at the matching path in `messages/fr/<namespace>.ts`; every key must exist in both — the FR module is typed against the EN one, and `packages/i18n/src/t-key-references.test.ts` fails on misses either way
 3. Use `t('key')` in the component via the `useI18n()` hook — never the module-level `t`, which is bound to `defaultLocale` and is banned in the apps, client and server, by `myclash/no-module-translator` (on the server, use `await getServerT()`)
-4. If the key belongs to a namespace a surface does not yet carry, add it to that surface in `packages/i18n/src/surfaces/`
+4. On the pad or the public site: if the key belongs to a namespace the surface does not yet carry, add it to that surface in `packages/i18n/src/surfaces/`
+5. On the organiser site: run `pnpm i18n:routes` when a page names a group it did not name before, and when a page is added, moved or deleted; then build `packages/i18n` and commit `surfaces/admin-routes.ts` with the change. A new sentence in a group the page already names needs nothing. Write the key as a whole string, or as a template that starts with its path (`organizer.events.statuses.${status}`): the script reads strings, and cannot see a key that comes from stored data
 
 ---
 

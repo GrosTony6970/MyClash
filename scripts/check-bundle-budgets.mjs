@@ -52,6 +52,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
+import { builtRoutes, weighWords } from './lib/admin-words-budget.mjs';
 import { entryJsFiles } from './lib/client-reference-manifest.mjs';
 import { walkAllFiles } from './lib/repo-scan.mjs';
 
@@ -94,32 +95,19 @@ export const budgets = [
     app: 'web-staff',
     budgetBytes: 335 * 1024,
   },
-  // Raised on 2026-10-20 (operator, ruling 55 "Admin budget"): 471,031 measured against 460 KiB
-  // (9 bytes free), and every admin page carries the whole admin dictionary, so the three
-  // sentences of the rules screens' read and save states went 55 bytes over. 470 KiB guards
-  // against real growth (a library on every page), not against one word.
-  // Raised on 2026-11-27 (operator, "Venues budget"): 482,705 measured against 470 KiB
-  // (1,425 bytes over) when the match-format screens gained the venues scoring fields and
-  // their EN+FR words. 475 KiB keeps the same guard against a library on every page.
-  // Raised on 2026-11-28 (operator, ruling 1122, 2026-11-27: "web-admin has 651 B left; 1c-2a adds
-  // ~20 EN/FR sentences; raise to 475 KiB in the task that goes over; no behaviour trimmed"): the
-  // Teams dialog's member words measured 481,478 against 470 KiB (481,280).
-  // Raised on 2026-11-30 (operator, ruling 1130, 2026-11-28: 500 KiB, in its own commit naming 1130
-  // when a gate goes red): the AI spending-limit refusal words (rulings 1172-1173, EN+FR) measured
-  // 486,590 against 475 KiB (486,400), 190 bytes over. 500 KiB (512,000) keeps the guard against a
-  // library on every page.
-  // Raised on 2026-12-16 (operator, wizard ruling 70): S3's format cards and their faults (EN+FR)
-  // measured 512,303 against 500 KiB, 303 bytes over. 525 KiB (537,600) keeps the guard against a
-  // library on every page; the root fix, a dictionary per page, is a slice of its own.
-  // Raised on 2026-12-23 (operator, ruling 1085): the drafts of teams from Claude (EN+FR) measured
-  // 537,779 against 525 KiB, 179 bytes over; words, not a library. 550 KiB (563,200). The operator
-  // ruled the root fix too: a dictionary per page, after which this goes down again.
+  // Every page of web-admin carried the whole dictionary, in English and in French. New sentences,
+  // never a library, raised this ceiling five times between 2026-10-20 and 2026-12-23: 460, 470,
+  // 475, 500, 525, 550 KiB. Ruling 1085 (operator, 2026-12-23) ended that: a page loads its own
+  // words, in one language (measured 538,147 before, 311,393 after). A new sentence now weighs on
+  // the pages that show it. Each ceiling below is the measure of that day plus 5%.
   {
     name: 'web-admin every page load',
     type: 'page-load',
     root: join('apps', 'web-admin'),
     app: 'web-admin',
-    budgetBytes: 550 * 1024,
+    budgetBytes: 320 * 1024,
+    // Weighed apart, and `core` in the page load too: `scripts/lib/admin-words-budget.mjs`.
+    words: { routes: builtRoutes, coreBytes: 14 * 1024, routeBytes: 78 * 1024 },
   },
 ];
 
@@ -315,21 +303,34 @@ export function checkPageLoadBudget(budget, { includeNext = false, requireBuild 
       ],
     };
   }
-  const files = [...weighed];
+  return pageLoadVerdict(budget, parts, [...weighed]);
+}
 
-  const total = gzipSize(files);
+/** The weight of a page load, with the words every page loads when the app splits them by page. */
+function pageLoadVerdict(budget, parts, files) {
+  const words = budget.words
+    ? weighWords({
+        name: budget.name,
+        chunksDir: join(budget.root, '.next', 'static', 'chunks'),
+        everyPage: new Set(files),
+        words: budget.words,
+      })
+    : { failures: [], logs: [], core: null };
+  if (!words.logs) return { failures: words.failures };
+
+  const total = gzipSize(files) + (words.core?.bytes ?? 0);
   const logs = [
     `${budget.name}: ${total} bytes gzip across ${files.length} chunk(s) ` +
       `(${parts.shell.length} shell + ${parts.layout.length} layout + ` +
-      `${parts.globalError.length} global-error, budget ${budget.budgetBytes}).`,
+      `${parts.globalError.length} global-error${words.core ? ', and the words of every page' : ''}, ` +
+      `budget ${budget.budgetBytes}).`,
+    ...words.logs,
   ];
+  const failures = [...words.failures];
   if (total > budget.budgetBytes) {
-    return {
-      failures: [`${budget.name} is ${total} bytes gzip, above ${budget.budgetBytes}.`],
-      logs,
-    };
+    failures.push(`${budget.name} is ${total} bytes gzip, above ${budget.budgetBytes}.`);
   }
-  return { logs };
+  return failures.length > 0 ? { failures, logs } : { logs };
 }
 
 // ── CLI ──────────────────────────────────────────────────────────────────────

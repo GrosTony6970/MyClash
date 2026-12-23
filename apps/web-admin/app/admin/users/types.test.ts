@@ -6,7 +6,7 @@ import { readError } from './types';
 /**
  * `readError` is the accounts console's one refusal sentence.
  *
- * The real translator is not reachable from here — `@myclash/i18n/admin` is a
+ * The real translator is not reachable from here — `@myclash/i18n` is a
  * built dictionary and this file is about the composition, not the catalogue —
  * so `t` echoes the key. A fallback is passed as an already-translated string
  * anyway, which is what the call sites do.

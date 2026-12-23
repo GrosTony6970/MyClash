@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiFailure } from '@myclash/api-client';
 import { en, fr } from '@myclash/i18n';
-import { messages } from '@myclash/i18n/admin';
+import { messages } from '@myclash/i18n';
 import { createTranslator } from '@myclash/i18n/runtime';
 import { swissFailureMessage, swissRefusal } from './swiss-refusal';
 

@@ -1,4 +1,4 @@
-import { messages } from '@myclash/i18n/admin';
+import { messages } from '@myclash/i18n';
 import { createTranslator } from '@myclash/i18n/runtime';
 import { DATABASE_REFUSED_CODE } from '@myclash/types/database-refused';
 import { describe, expect, it } from 'vitest';

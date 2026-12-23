@@ -14,10 +14,11 @@ import type { DeepString, Locale } from './message-tree.js';
  *
  * Importing from HERE pulls every namespace, which is correct on the server, in
  * this package's tests, and anywhere that walks the whole tree. Anything that
- * ships to a browser must import a surface (`@myclash/i18n/staff`, `/public`,
- * `/admin`) for the data and `@myclash/i18n/runtime` for `createTranslator`,
- * `negotiateLocale` and friends — importing them from here would drag the data
- * along behind them and undo the split.
+ * ships to a browser must import a surface (`@myclash/i18n/staff`, `/public`)
+ * for the data, or load its words per group as the organiser site does
+ * (`@myclash/i18n/words/*`, ruling 1085), and `@myclash/i18n/runtime` for
+ * `createTranslator`, `negotiateLocale` and friends — importing them from here
+ * would drag the data along behind them and undo the split.
  *
  * Adding a string: edit `messages/en/<namespace>.ts` and the matching `fr` file.
  * The FR module is typed against the EN one, so a missing key is a tsc error.

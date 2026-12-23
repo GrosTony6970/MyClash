@@ -7,11 +7,13 @@ import {
   negotiateLocale,
   type Locale,
 } from './index';
-import { messages as adminSurface } from './surfaces/admin';
 import { messages as publicSurface } from './surfaces/public';
 import { messages as staffSurface } from './surfaces/staff';
 import { rulesChange as enRulesChange } from './messages/en/rules-change';
 import { rulesChange as frRulesChange } from './messages/fr/rules-change';
+
+// The organiser site has no surface: a page loads its own groups of words, and
+// scripts/lib/admin-word-routes.test.mjs holds that no word of it is lost (ruling 1085).
 
 function collectKeys(value: unknown, prefix = ''): string[] {
   if (!value || typeof value !== 'object') return [prefix];
@@ -45,47 +47,41 @@ assert.equal('pad' in publicSurface.en, false);
 assert.equal('pad' in publicSurface.fr, false);
 
 // --- the programme's "Estimated" mark (S4, ruling 75) ---
-// The organiser's programme and the public timetable both show it: it lives in `common`, and both
-// surfaces carry it.
-for (const surface of [publicSurface, adminSurface]) {
-  assert.equal(surface.en.common.programme.estimated, 'Estimated');
-  assert.equal(surface.fr.common.programme.estimated, 'Estimé');
-  // The names of a block, given at display (ruling 85): both apps name blocks.
-  assert.deepEqual(surface.en.common.programme.blockNames, messages.en.common.programme.blockNames);
-  assert.deepEqual(surface.fr.common.programme.blockNames, messages.fr.common.programme.blockNames);
+// The organiser's programme and the public timetable both show it: it lives in `common`, and the
+// public surface carries it.
+assert.equal(publicSurface.en.common.programme.estimated, 'Estimated');
+assert.equal(publicSurface.fr.common.programme.estimated, 'Estimé');
+// The names of a block, given at display (ruling 85): both apps name blocks.
+for (const locale of ['en', 'fr'] as const) {
+  assert.deepEqual(
+    publicSurface[locale].common.programme.blockNames,
+    messages[locale].common.programme.blockNames,
+  );
 }
 
 // --- the hall TV's team lines (slice 4b, call 29) ---
-// The TV runs on the public site and in the organiser's popup, so both surfaces carry `tv`. The key
-// sweep resolves keys against the full dictionary only: a surface left without `tv` would print
-// `[tv.next]` with every other gate green. The pad shows nothing new (ruling 1250), so its surface
-// does not ship the words.
-for (const surface of [publicSurface, adminSurface]) {
-  assert.deepEqual(surface.en.tv, messages.en.tv);
-  assert.deepEqual(surface.fr.tv, messages.fr.tv);
-}
+// The TV runs on the public site and in the organiser's popup. The key sweep resolves keys against
+// the full dictionary only: a public surface left without `tv` would print `[tv.next]` with every
+// other gate green. The pad shows nothing new (ruling 1250), so its surface does not ship the words.
+assert.deepEqual(publicSurface.en.tv, messages.en.tv);
+assert.deepEqual(publicSurface.fr.tv, messages.fr.tv);
 assert.equal('tv' in staffSurface.en, false);
 assert.equal('tv' in staffSurface.fr, false);
 
 // --- the rules-change lines (common.rulesChange) ---
 // Read in a browser only by web-admin (the refusal dialog). The public notice renders on the
-// server, where `getServerT` reads `getMessages`. So the server dictionary and the admin surface
-// carry them, and the public and pad surfaces ship `common` without them (the bundle budgets).
+// server, where `getServerT` reads `getMessages`. So the dictionary carries them, and the public
+// and pad surfaces ship `common` without them (the bundle budgets).
 for (const [locale, lines] of [
   ['en', enRulesChange],
   ['fr', frRulesChange],
 ] as const) {
   assert.deepEqual(getMessages(locale).common.rulesChange, lines);
-  assert.deepEqual(adminSurface[locale].common.rulesChange, lines);
   for (const surface of [publicSurface, staffSurface]) {
     assert.equal('rulesChange' in surface[locale].common, false);
     assert.deepEqual({ ...surface[locale].common, rulesChange: lines }, messages[locale].common);
   }
 }
-assert.deepEqual(
-  collectKeys(adminSurface.fr.common.rulesChange).sort(),
-  collectKeys(adminSurface.en.common.rulesChange).sort(),
-);
 
 // --- negotiateLocale ---
 // Cookie is an explicit choice and wins over the header.

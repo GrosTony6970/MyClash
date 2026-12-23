@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '@myclash/i18n/runtime';
-import { messages } from '@myclash/i18n/admin';
+import { messages } from '@myclash/i18n';
 import { I18nProvider } from '@/i18n/I18nProvider';
 import type { AssistantDraft } from '@/components/ai/assistant-draft';
 import { DraftPanel } from './DraftPanel';

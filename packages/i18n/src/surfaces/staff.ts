@@ -32,8 +32,8 @@ import { test as frTest } from '../messages/fr/test.js';
 import { statusHelp as frStatusHelp } from '../messages/fr/statusHelp.js';
 
 export const messages: {
-  // Typed by name, not inferred (see surfaces/admin.ts). This comment sits in the type, which tsc
-  // erases. Placed above the declaration, a comment reaches the emitted JavaScript and renames the
+  // Typed by name, not inferred (see messages/en/index.ts). This comment sits in the type, which
+  // tsc erases. Placed above the declaration, a comment reaches the emitted JavaScript and renames the
   // pad's dictionary chunk (the chunk name appears to hash the module source, not the minified
   // bytes), and a moved pad build calls for the offline tests (rule 3).
   readonly en: {

@@ -1,4 +1,4 @@
-import { messages } from '@myclash/i18n/admin';
+import { messages } from '@myclash/i18n';
 import { createTranslator } from '@myclash/i18n/runtime';
 import { describe, expect, it } from 'vitest';
 

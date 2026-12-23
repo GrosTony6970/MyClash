@@ -4,7 +4,7 @@ import { ToastProvider } from '@myclash/ui';
 import { AppLegalFooter } from '../src/components/AppLegalFooter';
 import { LegalUpdateBanner } from './_components/LegalUpdateBanner';
 import { RuntimeBanner } from './_components/RuntimeBanner';
-import { I18nProvider } from '../src/i18n/I18nProvider';
+import { RouteWords } from '../src/i18n/RouteWords';
 import { getServerT, resolveServerLocale } from '@myclash/next-i18n/server';
 import '../src/styles/globals.css';
 
@@ -76,14 +76,14 @@ export default async function RootLayout({
         >
           {t('navigation.skipToMainContent')}
         </a>
-        <I18nProvider locale={locale}>
+        <RouteWords locale={locale}>
           <ToastProvider>
             <RuntimeBanner />
             <LegalUpdateBanner />
             {children}
             <AppLegalFooter placement="page" />
           </ToastProvider>
-        </I18nProvider>
+        </RouteWords>
       </body>
     </html>
   );

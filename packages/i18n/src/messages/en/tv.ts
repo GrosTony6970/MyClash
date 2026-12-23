@@ -1,7 +1,7 @@
 import type { MessageTree } from '../../message-tree.js';
 
 /**
- * The hall TV's team lines (slice 4b, call 29): the public and admin surfaces carry them, the pad's
+ * The hall TV's team lines (slice 4b, call 29): the public site and the organiser site load them, the pad
  * does not (ruling 1250: the pad shows nothing new).
  */
 export const tv = {

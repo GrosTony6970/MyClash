@@ -87,6 +87,27 @@ function groupsNamedIn(source, fileName, lookup) {
 /** `@myclash/ui/toast` → `@myclash/ui`; null for a specifier outside the workspace. */
 const packageOf = (specifier) => /^@myclash\/[\w-]+/.exec(specifier)?.[0] ?? null;
 
+/** The sources of a node: all of a package's, or the one module. */
+function sourcesOf(id, packagesRoot) {
+  if (!id.startsWith('@')) return [id];
+  const root = join(packagesRoot, id.slice('@myclash/'.length), 'src');
+  return walkRepoFiles(root, { extensions: ['.ts', '.tsx'] }).filter(isSource);
+}
+
+/** The groups these files name, each with the first file that names it, and what they import. */
+function readNode(files, lookup, nextOf) {
+  const node = { groups: new Map(), next: new Set() };
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8');
+    for (const group of groupsNamedIn(source, file, lookup)) {
+      if (!node.groups.has(group)) node.groups.set(group, file);
+    }
+    const imported = valueImportsOf(source, file).map((specifier) => nextOf(file, specifier));
+    for (const next of imported.filter(Boolean)) node.next.add(next);
+  }
+  return node;
+}
+
 /** Reads the graph: a node is an app module (its path) or a whole workspace package (its name). */
 function graphReader({ appRoot, packagesRoot, keys }) {
   const lookup = groupLookup(keys);
@@ -100,25 +121,11 @@ function graphReader({ appRoot, packagesRoot, keys }) {
   };
 
   return function read(id) {
-    if (nodes.has(id)) return nodes.get(id);
-    const files = id.startsWith('@')
-      ? walkRepoFiles(join(packagesRoot, id.slice('@myclash/'.length), 'src'), {
-          extensions: ['.ts', '.tsx'],
-        }).filter(isSource)
-      : [id];
-    const node = { groups: new Map(), next: new Set() };
-    nodes.set(id, node);
-    for (const file of files) {
-      const source = readFileSync(file, 'utf8');
-      for (const group of groupsNamedIn(source, file, lookup)) {
-        if (!node.groups.has(group)) node.groups.set(group, file);
-      }
-      for (const specifier of valueImportsOf(source, file)) {
-        const next = nextOf(id, file, specifier);
-        if (next) node.next.add(next);
-      }
+    if (!nodes.has(id)) {
+      const next = (file, specifier) => nextOf(id, file, specifier);
+      nodes.set(id, readNode(sourcesOf(id, packagesRoot), lookup, next));
     }
-    return node;
+    return nodes.get(id);
   };
 }
 

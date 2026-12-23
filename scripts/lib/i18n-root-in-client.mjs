@@ -7,7 +7,9 @@
  * chunks in every page's HTML, so every page of web-public loaded ~188 KB gzip and every page of
  * the pad ~235 KB gzip of words it never read, and the bundle budget did not weigh that chunk.
  * A browser module takes its translator from `@myclash/i18n/runtime` and its words from its
- * app's surface (`/public`, `/staff`, `/admin`).
+ * app's surface (`/public`, `/staff`). web-admin has no surface: a page loads its own groups of
+ * words, in one language (`/words/*`, ruling 1085). One value import of a surface, or of a
+ * namespace (`/messages/*`), would put back what that took away, so the scan refuses them there.
  *
  * "Browser module" is not a directive. Three web-public modules with no `'use client'` read the
  * root too: each renders on the server, and a client page also imports it, so it ships. So the
@@ -30,6 +32,7 @@ import ts from 'typescript';
 import { toRepoPath, walkRepoFiles } from './repo-scan.mjs';
 
 const ROOT = '@myclash/i18n';
+const SURFACES = [`${ROOT}/public`, `${ROOT}/staff`];
 // A block comment is matched unrolled (`[^*]*\*+(?:[^*/][^*]*\*+)*\/`): its body cannot hold a
 // `*/`, so a header splits into comments one way only. The lazy `[\s\S]*?\*\/` could run across
 // a `*/` into the next comment, and `'/*' + '*//*'.repeat(n)` then took 2^n tries (CodeQL js/redos).
@@ -104,14 +107,22 @@ export function resolveLocal(appRoot, from, specifier) {
   return null; // CSS, JSON, an asset
 }
 
+/** The root, and, in an app that loads its words per page, every other whole piece of it. */
+function bringsWords(specifier, wordsPerPage) {
+  if (specifier === ROOT) return true;
+  return (
+    wordsPerPage && (SURFACES.includes(specifier) || specifier.startsWith(`${ROOT}/messages/`))
+  );
+}
+
 /**
- * The app's browser modules (`reached`), and those among them that import the root
- * (`findings`), as repo paths.
+ * The app's browser modules (`reached`), and those among them that import the root, or with
+ * `wordsPerPage` any whole piece of the dictionary (`findings`), as repo paths.
  *
  * `reached` is returned so a test can prove the walk found something: a scan that reaches no
  * module finds no root import and passes, and that must never read as a clean bill.
  */
-export function i18nRootInClient(appRoot) {
+export function i18nRootInClient(appRoot, { wordsPerPage = false } = {}) {
   const sources = walkRepoFiles(appRoot, { extensions: ['.ts', '.tsx'] }).filter(
     (file) => !/\.(test|spec)\.tsx?$/.test(file) && !file.endsWith('.d.ts'),
   );
@@ -124,7 +135,7 @@ export function i18nRootInClient(appRoot) {
   while (queue.length > 0) {
     const file = queue.shift();
     for (const specifier of valueImportsOf(readFileSync(file, 'utf8'), file)) {
-      if (specifier === ROOT) {
+      if (bringsWords(specifier, wordsPerPage)) {
         findings.push(toRepoPath(file));
         continue;
       }

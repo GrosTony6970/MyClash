@@ -58,8 +58,8 @@ export const en: {
   publicApp,
   metadata,
   actions,
-  // `rulesChange` is composed here and in the admin surface, not in common.ts: the public and staff
-  // surfaces import common.ts, and no browser of theirs reads these lines (see rules-change.ts).
+  // `rulesChange` is composed here, not in common.ts: the public and staff surfaces import common.ts,
+  // and no browser of theirs reads these lines (see rules-change.ts).
   common: { ...common, rulesChange },
   navigation,
   offline,

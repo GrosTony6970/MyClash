@@ -33,7 +33,7 @@ import { legal as frLegal } from '../messages/fr/legal.js';
 import { tv as frTv } from '../messages/fr/tv.js';
 import { publicApp as frPublicApp } from '../messages/fr/publicApp.js';
 
-// Typed by name, not inferred (see surfaces/admin.ts).
+// Typed by name, not inferred (see messages/en/index.ts).
 export const messages: {
   readonly en: {
     readonly app: typeof enApp;
