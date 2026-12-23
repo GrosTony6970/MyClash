@@ -134,11 +134,17 @@
 #mc-top > :not(.mc-logo) {
   grid-column: 2;
 }
-/* The logo in one colour, the text's: its red is too dark for the dark theme. */
+/* The logo's own red and blue, drawn towards the text's colour: as they are, the dark theme hides
+   them. */
 .mc-logo {
   grid-row: 1 / 4;
   height: 112px;
-  fill: currentColor;
+}
+.mc-logo-letters {
+  fill: color-mix(in srgb, #c0332c 80%, var(--color-fg));
+}
+.mc-logo-sword {
+  fill: color-mix(in srgb, #3f66dd 75%, var(--color-fg));
 }
 .mc-eyebrow {
   margin: 0;
