@@ -22,6 +22,9 @@ const COUNTS: Record<WaitingListId, number | null> = {
   dataFindings: 10,
 };
 
+/** A table whose count never comes. */
+const SILENT = -1;
+
 function build(
   counts: Partial<Record<WaitingListId, number | null>> = {},
   failed: Record<string, number | null> = {},
@@ -44,11 +47,14 @@ function build(
   const queries: unknown[][] = [];
   const from = vi.fn((table: string) => ({
     select: (...columns: unknown[]) => ({
-      eq: (...filter: unknown[]) => {
-        queries.push([table, ...columns, ...filter]);
-        const count = tables[table] ?? null;
-        return Promise.resolve({ count, error: count === null ? { code: '42P01' } : null });
-      },
+      eq: (...filter: unknown[]) => ({
+        abortSignal: () => {
+          queries.push([table, ...columns, ...filter]);
+          const count = tables[table] ?? null;
+          if (count === SILENT) return new Promise(() => undefined);
+          return Promise.resolve({ count, error: count === null ? { code: '42P01' } : null });
+        },
+      }),
     }),
   }));
   const service = new NotificationsSummaryService(
@@ -71,7 +77,8 @@ describe('NotificationsSummaryService', () => {
     await expect(service.getSummary(asked('super_admin'))).resolves.toEqual({
       reviewQueue: 15,
       profileClaims: 6,
-      rulesetSharing: 15,
+      penaltyRulesets: 7,
+      scoringRulesets: 8,
       safetyReports: 9,
       aiFindings: 10,
       broadcastFailures: 20,
@@ -118,6 +125,24 @@ describe('NotificationsSummaryService', () => {
     expect(summary).toMatchObject({ reviewQueue: 12, notRead: ['reviewQueue'], total: 102 });
   });
 
+  it('gives a silent count 10 seconds, and still answers with the others', async () => {
+    vi.useFakeTimers();
+    try {
+      const { service } = build({}, { ai_data_quality_scans: SILENT });
+      const answer = service.getSummary(asked('super_admin'));
+      await vi.advanceTimersByTimeAsync(9_999);
+      await expect(Promise.race([answer, Promise.resolve('waiting')])).resolves.toBe('waiting');
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(answer).resolves.toMatchObject({
+        broadcastFailures: 20,
+        aiScanCrashes: null,
+        notRead: ['aiScanCrashes'],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('a source not read at all is null, never 0', async () => {
     const { service } = build(
       { penaltyRulesets: null, scoringRulesets: null, dataFindings: null },
@@ -126,12 +151,19 @@ describe('NotificationsSummaryService', () => {
     await expect(service.getSummary(asked('super_admin'))).resolves.toEqual({
       reviewQueue: 15,
       profileClaims: 6,
-      rulesetSharing: null,
+      penaltyRulesets: null,
+      scoringRulesets: null,
       safetyReports: 9,
       aiFindings: null,
       broadcastFailures: null,
       aiScanCrashes: null,
-      notRead: ['rulesetSharing', 'aiFindings', 'broadcastFailures', 'aiScanCrashes'],
+      notRead: [
+        'penaltyRulesets',
+        'scoringRulesets',
+        'aiFindings',
+        'broadcastFailures',
+        'aiScanCrashes',
+      ],
       total: 30,
     });
   });

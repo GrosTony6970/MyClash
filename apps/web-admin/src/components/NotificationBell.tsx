@@ -3,13 +3,18 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
-import type { NotificationSource, NotificationsSummary } from '../hooks/useNotificationsSummary';
+import type {
+  BellCounts,
+  NotificationSource,
+  NotificationsSummary,
+} from '../hooks/useNotificationsSummary';
 
 /** The bell's lines, in their order. `href: null` = a count with no page of its own. */
 const SOURCES: ReadonlyArray<{ source: NotificationSource; href: string | null }> = [
   { source: 'reviewQueue', href: '/admin/review-queue' },
   { source: 'profileClaims', href: '/admin/global-persons/pending-claims' },
-  { source: 'rulesetSharing', href: '/admin/rulesets' },
+  { source: 'penaltyRulesets', href: '/admin/rulesets/penalty' },
+  { source: 'scoringRulesets', href: '/admin/rulesets/scoring' },
   { source: 'safetyReports', href: '/admin/fightbook-flags' },
   { source: 'aiFindings', href: '/admin/data-quality' },
   { source: 'broadcastFailures', href: null },
@@ -95,13 +100,14 @@ function BellRow({
 }
 
 function BellRows({
-  summary,
+  summary: counts,
   onNavigate,
 }: {
-  summary: NotificationsSummary | null;
+  summary: BellCounts;
   onNavigate: () => void;
 }) {
   const { t } = useI18n();
+  const summary = typeof counts === 'object' ? counts : null;
   const rows = summary
     ? SOURCES.filter(({ source }) => summary[source] || summary.notRead.includes(source))
     : [];
@@ -128,22 +134,30 @@ function BellButton({
   dismissedUntil,
   onToggle,
 }: {
-  summary: NotificationsSummary | null;
+  summary: BellCounts;
   open: boolean;
   dismissedUntil: number;
   onToggle: () => void;
 }) {
   const { t } = useI18n();
-  const total = summary?.total ?? 0;
-  const unknown = total === 0 && (summary?.notRead.length ?? 0) > 0;
+  const counts = typeof summary === 'object' ? summary : null;
+  const total = counts?.total ?? 0;
+  const unknown = summary === 'not read' || (total === 0 && (counts?.notRead.length ?? 0) > 0);
   // eslint-disable-next-line react-hooks/purity -- Date.now() gates a transient "recently dismissed" badge; exact freshness on render is intentional and harmless
   const showBadge = (total > 0 || unknown) && Date.now() > dismissedUntil;
   const displayCount = total > 9 ? t('admin.notifications.count9Plus') : String(total);
+  // The label replaces the pill for a screen reader, so it says the same.
+  const state = unknown
+    ? t('admin.notifications.notRead')
+    : total > 0
+      ? t('admin.notifications.pendingCount', { count: total })
+      : null;
+  const name = t('admin.notifications.bellAriaLabel');
   return (
     <button
       type="button"
       onClick={onToggle}
-      aria-label={t('admin.notifications.bellAriaLabel')}
+      aria-label={state ? `${name}: ${state}` : name}
       aria-expanded={open}
       aria-haspopup="menu"
       className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface text-muted transition-colors hover:border-muted"
@@ -166,7 +180,7 @@ function BellMenu({
   onClose,
   onMarkSeen,
 }: {
-  summary: NotificationsSummary | null;
+  summary: BellCounts;
   onClose: () => void;
   onMarkSeen: () => void;
 }) {
@@ -200,10 +214,10 @@ function BellMenu({
  * local-only; a server-side per-user ack flag is a separate sprint (documented in the dropdown
  * footer hint).
  *
- * A source the API could not read says so, here and on the closed bell ("?"): a bell with no pill
- * means that nothing waits (operator ruling 1619).
+ * A source the API could not read says so, here and on the closed bell ("?"), and so does a first
+ * read that failed: a bell with no pill means that nothing waits (operator ruling 1619).
  */
-export function NotificationBell({ summary }: { summary: NotificationsSummary | null }) {
+export function NotificationBell({ summary }: { summary: BellCounts }) {
   const [open, setOpen] = useState(false);
   const [dismissedUntil, setDismissedUntil] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);

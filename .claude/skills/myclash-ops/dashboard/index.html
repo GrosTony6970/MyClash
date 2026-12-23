@@ -1358,7 +1358,7 @@
   // What waits for a decision (slice 7). The run's script wrote the first line and each age in days:
   // the morning email says the same words (dashboard-waiting.mjs).
 
-  const dayWords = (days) => (days === null ? null : days === 0 ? 'today' : many(days, 'day'));
+  const dayWords = (days) => (days === null ? null : days === 0 ? 'less than a day' : many(days, 'day'));
   dash.calc('decisionRows', {
     inputs: ['snapshot'],
     title: 'What waits for a decision',
@@ -1383,7 +1383,7 @@
         unread: w.notRead.length ? `Not read: ${w.notRead.join(', ')}. The number can be higher.` : '',
         empty: w.empty.length ? `Nothing waits in: ${w.empty.join(', ')}.` : '',
         at: `Read ${when(w.generatedAt)} (Paris).`,
-        findings: w.findings, findingsHref: w.findingsHref,
+        findings: w.findings === 0 ? null : w.findingsWords, findingsHref: w.findingsHref,
         some: w.count > 0,
         // A 0 of lists that were not all read is not known to be 0.
         menu: w.count === 0 && w.notRead.length ? '?' : w.count,
@@ -2227,17 +2227,18 @@
     el.replaceChildren(now, tip, chart);
   });
 
-  // The CI page.
+  // The Decisions page.
   pageState('decisions-state', 'decisions', 'decisions', '.mc-decisions');
   for (const key of ['lead', 'late', 'unread', 'empty', 'at']) field(`decisions-${key}`, key, asText, 'decisions');
   dash.draw('decisions-findings', (el) => {
     const r = rowOf('decisions');
     // A quiet morning is a sentence, not an empty table; the table is never this drawing's own.
     el.parentElement?.querySelector('.mc-scroll').toggleAttribute('hidden', !r?.some);
-    el.replaceChildren(...(r?.findings > 0 ? [linkTo(r.findingsHref, `Data findings to look at: ${r.findings}`)] : []));
+    el.replaceChildren(...(r?.findings ? [linkTo(r.findingsHref, r.findings)] : []));
   });
   table('decisions-rows', 'decisionRows', (r) => [['what', r.what], ['count', r.count], ['oldest', r.oldest], ['who', r.who], ['page', { href: r.href, text: r.page }]], (r) => ({ oldest: r.late ? 'mc-warn' : '' }));
 
+  // The CI page.
   pageState('ci-state', 'ci', 'ci', '.mc-ci');
   for (const key of ['lead', 'note']) field(`ci-${key}`, key, asText, 'ci');
   for (const key of ['main', 'production', 'waiting', 'green']) {

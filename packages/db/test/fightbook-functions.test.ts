@@ -50,6 +50,13 @@ describe('public.fightbook_flags_waiting', () => {
     expect(body).not.toContain('security definer');
   });
 
+  it('tells PostgREST to read the schema again, after the function', () => {
+    const after = flat(sql).split(
+      'function public.fightbook_flags_waiting(uuid[]) to service_role;',
+    )[1];
+    expect(after?.trim().startsWith("notify pgrst, 'reload schema';")).toBe(true);
+  });
+
   it('asks the one owner of "who must never read this report", and decides nothing itself', () => {
     expect(body).toContain('not public.fightbook_flag_shown(f.id, c.id, false)');
     expect(body).not.toContain('subject_');

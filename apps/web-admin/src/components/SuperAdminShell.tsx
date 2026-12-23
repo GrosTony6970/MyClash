@@ -77,6 +77,7 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
   // Open to every tier: the summary is a read, and a viewer watching the queue
   // is exactly what a read-only account is for.
   const notifications = useNotificationsSummary(apiUrl, platformRole !== null);
+  const counts = typeof notifications === 'object' ? notifications : null;
 
   // Escape closes the mobile drawer.
   useEffect(() => {
@@ -138,7 +139,7 @@ export function SuperAdminShell({ children }: { children: ReactNode }) {
               // An entry of MENU_COUNTS gets a numeric pill at the end of the row when
               // count > 0; every other entry is icon + label only.
               const source = MENU_COUNTS[item.href];
-              const count = (source && notifications?.[source]) ?? 0;
+              const count = (source && counts?.[source]) ?? 0;
               return (
                 <Link
                   key={item.href}

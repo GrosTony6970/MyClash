@@ -10,6 +10,7 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 import type { PlatformRole } from '@myclash/types';
+import { boundedCall } from '../../common/bounded-call';
 import { databaseReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
 import { WaitingWorkService, type WaitingListId } from './waiting-work.service';
@@ -19,11 +20,14 @@ const WAITING_SOURCES = {
   /** The five lists of the Review queue page. */
   reviewQueue: ['deletions', 'exchangeEdits', 'clubs', 'leagueTournaments', 'leagueMemberships'],
   profileClaims: ['profileClaims'],
-  rulesetSharing: ['penaltyRulesets', 'scoringRulesets'],
+  penaltyRulesets: ['penaltyRulesets'],
+  scoringRulesets: ['scoringRulesets'],
   safetyReports: ['safetyReports'],
   /** Open findings of high or critical severity. */
   aiFindings: ['dataFindings'],
 } as const satisfies Record<string, readonly WaitingListId[]>;
+/** As each waiting list has: one silent count never holds the others back. */
+const COUNT_LIMIT_MS = 10_000;
 type WaitingSource = keyof typeof WAITING_SOURCES;
 export type NotificationSource = WaitingSource | 'broadcastFailures' | 'aiScanCrashes';
 
@@ -31,7 +35,8 @@ export interface NotificationsSummary {
   /** What was read of each source; null when none of it was. */
   reviewQueue: number | null;
   profileClaims: number | null;
-  rulesetSharing: number | null;
+  penaltyRulesets: number | null;
+  scoringRulesets: number | null;
   /** For a super admin alone, who has the page: no other tier learns that reports exist. */
   safetyReports?: number | null;
   aiFindings: number | null;
@@ -95,10 +100,16 @@ export class NotificationsSummaryService {
 
   /** How many rows of `table` failed; null when the count could not be read. */
   private async countRows(table: string, statusColumn: string): Promise<number | null> {
-    const { count, error } = await this.supabase.service
-      .from(table)
-      .select('id', { count: 'exact', head: true })
-      .eq(statusColumn, 'failed');
+    const { count, error } = await boundedCall(
+      async (signal) =>
+        await this.supabase.service
+          .from(table)
+          .select('id', { count: 'exact', head: true })
+          .eq(statusColumn, 'failed')
+          .abortSignal(signal),
+      COUNT_LIMIT_MS,
+      (ms) => `no answer in ${ms} ms`,
+    ).catch(() => ({ count: null, error: null }));
     if (error || count === null) {
       this.logger.warn(`${table} not read: ${databaseReason(error ?? {})}`);
       return null;

@@ -1991,7 +1991,8 @@ export const admin = {
     source: {
       reviewQueue: 'File de revue',
       profileClaims: 'Revendications de profil',
-      rulesetSharing: 'Règlements à partager',
+      penaltyRulesets: 'Règlements de pénalités à partager',
+      scoringRulesets: 'Rulesets de score à partager',
       safetyReports: 'Signalements de sécurité',
       broadcastFailures: 'Envois échoués',
       aiFindings: 'Anomalies IA (haute / critique)',

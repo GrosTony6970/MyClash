@@ -48,7 +48,7 @@ import { activityPart } from './dashboard-activity.mjs';
 import { backupNightsPart } from './dashboard-backups.mjs';
 import { ciPart, gateLists } from './dashboard-ci.mjs';
 import { historyPart } from './dashboard-history.mjs';
-import { waitingHeadline, waitingPart } from './dashboard-waiting.mjs';
+import { findingsWords, waitingHeadline, waitingPart } from './dashboard-waiting.mjs';
 import { splitSections } from './report-html.mjs';
 import { uptimeFeed, uptimePart } from './uptime-feed.mjs';
 
@@ -535,7 +535,8 @@ const CONSOLE = `https://admin.${DOMAIN}`;
 /** What waits for a decision, with the page's first line and links to the console (slice 7). */
 function decisionsPart(answer) {
   const part = waitingPart(answer, CONSOLE);
-  return part.read === 'ok' ? { ...part, headline: waitingHeadline(part) } : part;
+  if (part.read !== 'ok') return part;
+  return { ...part, headline: waitingHeadline(part), findingsWords: findingsWords(part) };
 }
 
 /**

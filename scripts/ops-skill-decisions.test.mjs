@@ -91,12 +91,12 @@ describe('the snapshot’s part', () => {
 
   it('a list with no number is named as not read, and is not in "nothing waits in"', () => {
     const got = part({ profileClaims: null, dataFindings: null, clubs: [1, 1] });
-    assert.deepEqual(got.notRead, ['Fighter profile claims', 'Data findings']);
+    assert.deepEqual(got.notRead, ['Fighter profile claims']);
     assert.equal(got.empty.includes('Fighter profile claims'), false);
     assert.deepEqual([got.count, got.findings], [1, null]);
     // The door leaves a list out, or a number is not one: the same.
     const short = { generatedAt: WAITING_AT, lists: [{ id: 'clubs', count: 0 }, null] };
-    assert.equal(waitingPart(short, SITE).notRead.length, 9);
+    assert.equal(waitingPart(short, SITE).notRead.length, 8);
     const odd = { generatedAt: WAITING_AT, lists: [{ id: 'clubs', count: '2' }] };
     assert.deepEqual(waitingPart(odd, SITE), { read: 'failed' });
   });
@@ -148,11 +148,14 @@ describe('the sentences', () => {
     ]);
   });
 
-  it('one person, one day, today', () => {
+  it('one person, one day, less than a day', () => {
     assert.equal(waitingHeadline(part({ clubs: [1, 5] })), '1 decision waits, for 5 days');
     assert.deepEqual(lines({ clubs: [1, 1] }), ['1 waits, for 1 day.', '1 new club.']);
-    assert.deepEqual(lines({ clubs: [1, 0] }), ['1 waits, since today.', '1 new club.']);
-    assert.deepEqual(lines({ clubs: [3, 0] }), ['3 wait, the oldest since today.', '3 new clubs.']);
+    assert.deepEqual(lines({ clubs: [1, 0] }), ['1 waits, for less than a day.', '1 new club.']);
+    assert.deepEqual(lines({ clubs: [3, 0] }), [
+      '3 wait, the oldest for less than a day.',
+      '3 new clubs.',
+    ]);
   });
 
   it('a quiet morning says so, and findings alone leave it quiet (ruling 1620)', () => {
@@ -175,8 +178,14 @@ describe('the sentences', () => {
     assert.deepEqual(lines({ clubs: [1, 4], safetyReports: null, dataFindings: null }), [
       '1 waits, for 4 days.',
       '1 new club.',
-      'Not read: FightBook safety reports, Data findings.',
+      'Not read: FightBook safety reports.',
+      'Data findings: not read.',
     ]);
+  });
+
+  it('findings that were not read leave the number sure: they are never in it', () => {
+    assert.equal(waitingHeadline(part({ dataFindings: null })), 'Nothing waits for a decision');
+    assert.deepEqual(lines({ dataFindings: null }), ['Nothing waits.', 'Data findings: not read.']);
   });
 
   it('a failed read is "Not read", never "Nothing waits"', () => {
@@ -213,7 +222,7 @@ describe('the email', () => {
     for (const fine of [
       '4 wait, the oldest for 2 days.',
       '1 waits, for 1 day.',
-      '3 wait, the oldest since today.',
+      '3 wait, the oldest for less than a day.',
       'Nothing waits.',
       'Data findings to look at: 18.',
       'The backup is 9 days old.',
@@ -257,6 +266,7 @@ describe('the read in the run', () => {
   it('the skill tells the run to copy the lines, and that a wait is never a problem', () => {
     assert.match(SKILL, /node \.claude\/skills\/myclash-ops\/decisions\.mjs \/tmp\/myclash-ops/u);
     assert.match(SKILL, /3\. \*\*Verdict\*\*[^\n]*\n4\. \*\*Decisions\*\*/u);
+    assert.match(SKILL.replace(/\s+/gu, ' '), /fails or prints nothing, write `Not read\.`/u);
     assert.match(SKILL, /somebody who waits is never a problem/iu);
   });
 });

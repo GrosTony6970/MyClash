@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 export type NotificationSource =
   | 'reviewQueue'
   | 'profileClaims'
-  | 'rulesetSharing'
+  | 'penaltyRulesets'
+  | 'scoringRulesets'
   | 'safetyReports'
   | 'aiFindings'
   | 'broadcastFailures'
@@ -23,6 +24,9 @@ export type NotificationsSummary = Record<
   total: number;
 };
 
+/** What the bell has: the counts, a first read that failed, or no answer yet (null). */
+export type BellCounts = NotificationsSummary | 'not read' | null;
+
 const POLL_INTERVAL_MS = 60_000;
 
 /**
@@ -37,11 +41,8 @@ const POLL_INTERVAL_MS = 60_000;
  * The hook fetches once on mount + at every interval; consumers
  * default count to 0 while `null` so zero-state pills don't flash.
  */
-export function useNotificationsSummary(
-  apiUrl: string,
-  enabled: boolean,
-): NotificationsSummary | null {
-  const [summary, setSummary] = useState<NotificationsSummary | null>(null);
+export function useNotificationsSummary(apiUrl: string, enabled: boolean): BellCounts {
+  const [summary, setSummary] = useState<BellCounts>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -59,6 +60,8 @@ export function useNotificationsSummary(
       // Still refused: the count is no longer known, so none is shown. A network hiccup keeps
       // the last count: the bell is informational, and the next interval tries again.
       else if (r.kind === 'unauthenticated') setSummary(null);
+      // Nothing was ever read: a quiet bell would say that nothing waits (ruling 1619).
+      else setSummary((last) => last ?? 'not read');
     }
 
     void tick();

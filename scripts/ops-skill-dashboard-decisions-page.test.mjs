@@ -36,7 +36,7 @@ describe('the Decisions page', () => {
     assert.deepEqual(rows(p), [
       ['Fighter profile claims', '2', '5 days', 'You', 'Profile claims'],
       ['FightBook safety reports', '1', '4 days', 'You, or the club’s admins', 'Safety reports'],
-      ['New clubs', '1', 'today', 'You', 'Review queue'],
+      ['New clubs', '1', 'less than a day', 'You', 'Review queue'],
     ]);
     assert.deepEqual(pills(p), [
       ['5 days', 'mc-pill mc-warn'],
@@ -87,6 +87,16 @@ describe('the Decisions page', () => {
     assert.equal(said(p, 'decisions-findings'), 'Data findings to look at: 18');
     assert.deepEqual(menu(p), ['', false]);
     assert.equal(p.$('#decisions .mc-warn'), null);
+  });
+
+  it('findings that were not read are said on their own line, and make no number unsure', () => {
+    const p = page(waitingAnswer({ dataFindings: null, clubs: [2, 1] }));
+    assert.equal(said(p, 'decisions-findings'), 'Data findings: not read');
+    assert.equal(said(p, 'decisions-unread'), '');
+    assert.deepEqual(menu(p), ['2', false]);
+    const quiet = page(waitingAnswer({ dataFindings: null }));
+    assert.equal(said(quiet, 'decisions-lead'), 'Nothing waits for a decision.');
+    assert.deepEqual(menu(quiet), ['', false]);
   });
 
   it('names a list that was not read, and never says that it is empty', () => {

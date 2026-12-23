@@ -56,7 +56,7 @@ export const LISTS = Object.freeze([
   ),
 ]);
 /** What the nightly scan found: nobody waits for it, so it is outside the number (ruling 1620). */
-const FINDINGS = { id: 'dataFindings', label: 'Data findings', path: '/admin/data-quality' };
+const FINDINGS = { id: 'dataFindings', path: '/admin/data-quality' };
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const whole = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
@@ -68,8 +68,9 @@ function daysSince(since, at) {
   return Number.isFinite(ms) ? Math.max(0, Math.floor(ms / DAY_MS)) : null;
 }
 
-/** "for 5 days", "for 1 day", "since today". */
-const age = (days) => (days === 0 ? 'since today' : `for ${days} ${days === 1 ? 'day' : 'days'}`);
+/** "for 5 days", "for 1 day". Asked yesterday at noon and read at 6 is less than a day, not "today". */
+const age = (days) =>
+  days === 0 ? 'for less than a day' : `for ${days} ${days === 1 ? 'day' : 'days'}`;
 
 /** ", the oldest for 5 days", ", for 5 days" for one alone, or nothing when no date was read. */
 const oldest = (count, days) =>
@@ -109,10 +110,8 @@ export function waitingPart(answer, site) {
     findings,
     findingsHref: site + FINDINGS.path,
     empty: read.filter((one) => one.count === 0).map((one) => label(one.many)),
-    notRead: [
-      ...read.filter((one) => one.count === null).map((one) => label(one.many)),
-      ...(findings === null ? [FINDINGS.label] : []),
-    ],
+    // The lists of people alone: the findings are never in the number, so they never make it unsure.
+    notRead: read.filter((one) => one.count === null).map((one) => label(one.many)),
   };
 }
 
@@ -127,6 +126,10 @@ export function waitingHeadline(part) {
   return wait + oldest(part.count, part.days);
 }
 
+/** The findings' line, on the page and in the email; the caller leaves it out at 0. */
+export const findingsWords = (part) =>
+  part.findings === null ? 'Data findings: not read' : `Data findings to look at: ${part.findings}`;
+
 /** The lines of the email's "Decisions" section, in every case at least one (ruling 1615). */
 export function decisionLines(part) {
   if (part.read !== 'ok') return ['Not read.'];
@@ -138,7 +141,7 @@ export function decisionLines(part) {
         ]
       : [part.notRead.length > 0 ? 'Nothing waits in the lists that were read.' : 'Nothing waits.'];
   if (part.notRead.length > 0) lines.push(`Not read: ${part.notRead.join(', ')}.`);
-  if (part.findings > 0) lines.push(`Data findings to look at: ${part.findings}.`);
+  if (part.findings !== 0) lines.push(`${findingsWords(part)}.`);
   return lines;
 }
 

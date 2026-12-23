@@ -189,7 +189,8 @@ line per item. The sender colours the email from those names; it also sends your
    node .claude/skills/myclash-ops/decisions.mjs /tmp/myclash-ops
    ```
 
-   They change neither the verdict nor the subject.
+   They change neither the verdict nor the subject. If the command fails or prints nothing, write
+   `Not read.` and nothing else.
 
 5. **Problems (wait for you)** — one line each: what, which component, the figure.
 6. **Notes** — one line each.

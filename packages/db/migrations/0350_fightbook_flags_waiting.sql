@@ -28,3 +28,7 @@ $$;
 revoke all on function public.fightbook_flags_waiting(uuid[]) from public;
 revoke execute on function public.fightbook_flags_waiting(uuid[]) from anon, authenticated;
 grant execute on function public.fightbook_flags_waiting(uuid[]) to service_role;
+
+-- PostgREST serves a function it knows of: without a reload a deploy over a running stack
+-- answers "function not found" until its next restart, and the count reads "not read".
+notify pgrst, 'reload schema';

@@ -15,7 +15,8 @@ const SUMMARY = { reviewQueue: 2, aiFindings: 1, notRead: [], total: 3 };
 
 function Bell() {
   const summary = useNotificationsSummary(API, true);
-  return <output data-total={summary === null ? 'none' : String(summary.total)} />;
+  const total = typeof summary === 'object' ? summary?.total : summary;
+  return <output data-total={String(total ?? 'none')} />;
 }
 
 let container: HTMLDivElement;
@@ -69,6 +70,15 @@ describe('the super-admin bell after the login hour', () => {
 
     await act(async () => vi.advanceTimersByTimeAsync(60_000));
     await vi.waitFor(() => expect(shown()).toBe('none'));
+  });
+
+  it('says that it has no count when the first read fails, until one lands', async () => {
+    answer([() => json(500, {}), () => json(200, SUMMARY)]);
+    await act(async () => root.render(<Bell />));
+    await vi.waitFor(() => expect(shown()).toBe('not read'));
+
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    await vi.waitFor(() => expect(shown()).toBe('3'));
   });
 
   it('keeps the last count through a network failure', async () => {
