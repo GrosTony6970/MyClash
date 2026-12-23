@@ -197,8 +197,7 @@ describe('the Apply of a Tournament settings draft', () => {
         reason: 'format_drops_phase',
         phase: 'single_elim',
         phaseId: TOURNAMENT_1,
-        message:
-          'This Tournament has a single_elim phase, so its format keeps it: delete the phase first.',
+        message: 'This Tournament has a bracket, so its format keeps it: delete the bracket first.',
       }),
     );
     const db = world([draftRow('tournament_settings', [RENAME])], { rows: [longsword()] });
@@ -209,8 +208,7 @@ describe('the Apply of a Tournament settings draft', () => {
 
     expect((refused as ConflictException).getResponse()).toEqual({
       code: 'format_drops_phase',
-      message:
-        'This Tournament has a single_elim phase, so its format keeps it: delete the phase first.',
+      message: 'This Tournament has a bracket, so its format keeps it: delete the bracket first.',
     });
     expect(db.writes).toEqual([]);
   });

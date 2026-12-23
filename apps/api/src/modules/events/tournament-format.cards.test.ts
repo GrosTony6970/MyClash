@@ -21,6 +21,7 @@ vi.mock('../phases/match-ruleset', async (original) => ({
 const POOLS_SINGLE = withCard(DEFAULT_FORMAT, 'pools-single');
 const POOLS_ONLY = withCard(DEFAULT_FORMAT, 'pools-only');
 const POOLS_DOUBLE = withCard(DEFAULT_FORMAT, 'pools-double');
+const BRACKET_ONLY = withCard(DEFAULT_FORMAT, 'bracket-only');
 const STORED: Row = { ...ON_TF_1_0_0, entrant_kind: 'individual', format_json: POOLS_SINGLE };
 const TEAM: Row = { ...ON_TF_1_0_0, entrant_kind: 'team', team_default_size: 3, format_json: null };
 
@@ -55,6 +56,40 @@ describe('the save of a format with its start and ending', () => {
     });
     expect(selectsFor(h.db.from, 'phases')).toContain('id, type');
     expect(writesTo(h.db, 'tournaments')).toEqual([]);
+  });
+
+  // Claude reads the sentence out: it says what the Tournament has, and no code word.
+  it.each([
+    [
+      'single_elim',
+      { format: POOLS_ONLY },
+      'a bracket, so its format keeps it: delete the bracket first.',
+    ],
+    [
+      'double_elim',
+      { format: POOLS_ONLY },
+      'a bracket, so its format keeps it: delete the bracket first.',
+    ],
+    ['pool', { format: BRACKET_ONLY }, 'Pools, so its format keeps them: delete the Pools first.'],
+    [
+      'swiss',
+      { format: POOLS_ONLY },
+      'Swiss rounds, so its format keeps them: delete the Swiss rounds first.',
+    ],
+  ])('says in words that it has a %s phase', async (type, save, words) => {
+    const h = harness(
+      STORED,
+      {},
+      { phases: { rows: [{ id: 'ph-1', tournament_id: 't1', type }] }, matches: { rows: [] } },
+    );
+
+    const { body } = await refusal(h.svc.updateTournament('t1', save as never, 'u1'));
+
+    expect(body).toMatchObject({
+      reason: 'format_drops_phase',
+      phase: type,
+      message: `This Tournament has ${words}`,
+    });
   });
 
   it('says the bracket started once one of its bouts runs', async () => {

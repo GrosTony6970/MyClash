@@ -8,6 +8,7 @@ import {
   phaseTypesOf,
   formatOrDamaged,
   type FormatRule,
+  type PhaseType,
   type RoundTiers,
   type TournamentFormat,
 } from '@myclash/types/tournament-format';
@@ -153,6 +154,14 @@ export function sameFormat(stored: unknown, sent: TournamentFormat): boolean {
   );
 }
 
+/** What the Tournament has, in the words of the refusal below: Claude reads them out. */
+const DROPPED: Record<PhaseType, { has: string; it: 'it' | 'them'; name: string }> = {
+  pool: { has: 'Pools', it: 'them', name: 'Pools' },
+  swiss: { has: 'Swiss rounds', it: 'them', name: 'Swiss rounds' },
+  single_elim: { has: 'a bracket', it: 'it', name: 'bracket' },
+  double_elim: { has: 'a bracket', it: 'it', name: 'bracket' },
+};
+
 /**
  * Throws 409 `format_drops_phase` when `sent` no longer runs a phase the Tournament has (decision
  * 19): its type, its id, and for a bracket whether a bout of it started, so the Format tab can offer
@@ -169,11 +178,12 @@ async function assertKeepsPhases(
   const dropped = types.find((type) => !runs.includes(type));
   if (!dropped) return;
   const isBracket = bracket?.type === dropped;
+  const { has, it, name } = DROPPED[dropped];
   throw new ConflictException({
     reason: 'format_drops_phase',
     phase: dropped,
     ...(isBracket ? { phaseId: bracket.id, started: bracket.started } : {}),
-    message: `This Tournament has a ${dropped} phase, so its format keeps it: delete the phase first.`,
+    message: `This Tournament has ${has}, so its format keeps ${it}: delete the ${name} first.`,
   });
 }
 
