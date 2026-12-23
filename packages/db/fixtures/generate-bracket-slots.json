@@ -1,0 +1,126 @@
+{
+  "threeInABracketOfFour": [
+    {
+      "round": 1,
+      "position": 1,
+      "sourceAType": "seed",
+      "sourceARef": "seed 1",
+      "sourceBType": "bye",
+      "sourceBRef": "bye",
+      "bout": false,
+      "bronze": false
+    },
+    {
+      "round": 1,
+      "position": 2,
+      "sourceAType": "seed",
+      "sourceARef": "seed 2",
+      "sourceBType": "seed",
+      "sourceBRef": "seed 3",
+      "bout": true,
+      "bronze": false
+    },
+    {
+      "round": 2,
+      "position": 1,
+      "sourceAType": "winner_of",
+      "sourceARef": "winner of R1P1",
+      "sourceBType": "winner_of",
+      "sourceBRef": "winner of R1P2",
+      "bout": true,
+      "bronze": false
+    },
+    {
+      "round": 2,
+      "position": 2,
+      "sourceAType": "loser_of",
+      "sourceARef": "loser of R1P1",
+      "sourceBType": "loser_of",
+      "sourceBRef": "loser of R1P2",
+      "bout": true,
+      "bronze": true
+    }
+  ],
+  "fiveInDoubleElimination": [
+    {
+      "round": 0,
+      "position": 1,
+      "sourceAType": "seed",
+      "sourceARef": "seed 4",
+      "sourceBType": "seed",
+      "sourceBRef": "seed 5",
+      "bout": true,
+      "bronze": false
+    },
+    {
+      "round": 1,
+      "position": 1,
+      "sourceAType": "seed",
+      "sourceARef": "seed 1",
+      "sourceBType": "winner_of",
+      "sourceBRef": "winner of WBR0P1",
+      "bout": true,
+      "bronze": false
+    },
+    {
+      "round": 1,
+      "position": 2,
+      "sourceAType": "seed",
+      "sourceARef": "seed 2",
+      "sourceBType": "seed",
+      "sourceBRef": "seed 3",
+      "bout": true,
+      "bronze": false
+    },
+    {
+      "round": 2,
+      "position": 1,
+      "sourceAType": "winner_of",
+      "sourceARef": "winner of WBR1P1",
+      "sourceBType": "winner_of",
+      "sourceBRef": "winner of WBR1P2",
+      "bout": true,
+      "bronze": false
+    },
+    {
+      "round": 3,
+      "position": 1,
+      "sourceAType": "loser_of",
+      "sourceARef": "loser of WBR1P1",
+      "sourceBType": "loser_of",
+      "sourceBRef": "loser of WBR1P2",
+      "bout": true,
+      "bronze": false
+    },
+    {
+      "round": 4,
+      "position": 1,
+      "sourceAType": "winner_of",
+      "sourceARef": "winner of LBR1P1",
+      "sourceBType": "loser_of",
+      "sourceBRef": "loser of WBR2P1",
+      "bout": true,
+      "bronze": false
+    },
+    {
+      "round": 5,
+      "position": 1,
+      "sourceAType": "winner_of",
+      "sourceARef": "winner of WBR2P1",
+      "sourceBType": "winner_of",
+      "sourceBRef": "winner of LBR2P1",
+      "bout": true,
+      "bronze": false
+    },
+    {
+      "round": 6,
+      "position": 1,
+      "sourceAType": "loser_of",
+      "sourceARef": "loser of GF",
+      "sourceBType": "winner_of",
+      "sourceBRef": "winner of GF",
+      "bout": false,
+      "bronze": false
+    }
+  ]
+}

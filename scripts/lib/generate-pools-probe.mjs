@@ -39,7 +39,7 @@ async function fresh(q, event, slug, kind) {
 }
 
 /** The outcome of a call that must fail, inside a case: its error; what it left is read after it. */
-const failing = (tx, call) =>
+export const failing = (tx, call) =>
   tx.savepoint(call).then(
     (value) => ({ value }),
     (error) => ({ code: error.code, message: error.message }),

@@ -23,7 +23,7 @@ import { blockedBy, pidOf, race, settle } from './team-kind-race.mjs';
 const same = (found, wanted) => JSON.stringify(found) === JSON.stringify(wanted);
 
 /** A writer that takes `lock`, waits until `second` waits on it, then does `rest`: both outcomes. */
-async function crossed({ watch, connA, connB }, lock, rest, second) {
+export async function crossed({ watch, connA, connB }, lock, rest, second) {
   const bPid = await pidOf(connB);
   let b;
   let waited = false;

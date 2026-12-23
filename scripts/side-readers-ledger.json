@@ -1185,6 +1185,16 @@
       "hits": 1,
       "why": "the races of Generate Pools (0348) take one Fighter's seat away to make a reserve; the team races name teams by their own id"
     },
+    "scripts/lib/generate-bracket-probe.mjs": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "the probe of Generate Bracket (0351) reads every column of a slot, and asserts that both kinds of its sides are empty"
+    },
+    "scripts/lib/generate-bracket-race.mjs": {
+      "verdict": "side-key",
+      "hits": 2,
+      "why": "the races of Generate Bracket (0351) put a Fighter in the Pool bout a pad gives a card on, and two teams in the bout of an Armoury call, each in the columns of its kind"
+    },
     "packages/db/migrations/0328_team_pool_seats.sql": {
       "verdict": "side-key",
       "hits": 21,
