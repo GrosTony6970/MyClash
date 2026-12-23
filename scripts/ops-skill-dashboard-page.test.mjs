@@ -30,6 +30,8 @@ const PAGES = [
   'backups',
   'certificates',
   'history',
+  'activity',
+  'ci',
   'host',
   'logs',
   'cve',
