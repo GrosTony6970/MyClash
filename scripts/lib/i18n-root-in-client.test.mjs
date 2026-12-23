@@ -123,6 +123,31 @@ test('an app that loads its words per page takes no surface and no namespace eit
   assert.deepEqual(findingsOf(appRoot), []);
 });
 
+test('an app that loads its words per page names no word file and no namespace, in any import', () => {
+  const page = (line) => `'use client';\n${line}\n`;
+  const refused = {
+    'Import.tsx': "import { words } from '@myclash/i18n/words/fr/organizer.swiss';",
+    'Dynamic.tsx': "const load = () => import('@myclash/i18n/words/fr/organizer.swiss');",
+    'Backticks.tsx': 'const load = () => import(`@myclash/i18n/words/en/core`);',
+    'OneLanguage.tsx': 'const load = (g) => import(`@myclash/i18n/words/fr/${g}`);',
+    'ReExport.tsx': "export { words } from '@myclash/i18n/words/en/organizer.swiss';",
+    'Namespace.tsx': "const load = () => import('@myclash/i18n/messages/en/organizer');",
+    'NamespaceTemplate.tsx': 'const load = (l) => import(`@myclash/i18n/messages/${l}/organizer`);',
+    'NamespaceReExport.tsx': "export * from '@myclash/i18n/messages/en/organizer';",
+  };
+  const allowed = {
+    'app/global-error.tsx': page("import { words } from '@myclash/i18n/words/error-page';"),
+    'src/i18n/load-words.ts': page('import(`@myclash/i18n/words/${locale}/${file}`);'),
+  };
+  const pages = Object.entries(refused).map(([name, line]) => [`app/${name}`, page(line)]);
+  const appRoot = fixtureApp({ ...Object.fromEntries(pages), ...allowed });
+  const { findings } = i18nRootInClient(appRoot, { wordsPerPage: true });
+  assert.deepEqual(
+    findings.map((path) => path.split('/').pop()).sort(),
+    Object.keys(refused).sort(),
+  );
+});
+
 test('no browser module of the three apps imports the @myclash/i18n root', () => {
   const apps = ['web-admin', 'web-public', 'web-staff'];
   const found = {};
@@ -139,6 +164,8 @@ test('no browser module of the three apps imports the @myclash/i18n root', () =>
       reached.includes(`apps/${app}/instrumentation-client.ts`),
       `${app}: instrumentation-client not reached`,
     );
+    // The one reader of web-admin's word files is a browser module, and passes.
+    if (app === 'web-admin') assert.ok(reached.includes(`apps/${app}/src/i18n/load-words.ts`));
     found[app] = findings;
   }
   assert.deepEqual(found, Object.fromEntries(apps.map((app) => [app, []])));

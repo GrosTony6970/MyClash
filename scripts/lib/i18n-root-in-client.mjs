@@ -10,6 +10,9 @@
  * app's surface (`/public`, `/staff`). web-admin has no surface: a page loads its own groups of
  * words, in one language (`/words/*`, ruling 1085). One value import of a surface, or of a
  * namespace (`/messages/*`), would put back what that took away, so the scan refuses them there.
+ * It refuses a word file taken by a fixed name too: `/words/fr/organizer.swiss` gives an English
+ * reader French words. `src/i18n/load-words.ts` names them by a template that starts at the
+ * language; `/words/error-page` is English on purpose.
  *
  * "Browser module" is not a directive. Three web-public modules with no `'use client'` read the
  * root too: each renders on the server, and a client page also imports it, so it ships. So the
@@ -32,7 +35,9 @@ import ts from 'typescript';
 import { toRepoPath, walkRepoFiles } from './repo-scan.mjs';
 
 const ROOT = '@myclash/i18n';
-const SURFACES = [`${ROOT}/public`, `${ROOT}/staff`];
+const PIECES = ['/public', '/staff', '/messages/', '/words/'].map((path) => ROOT + path);
+/** What an app that loads its words per page may take: the head of its template, and one file. */
+const WORDS_PER_PAGE = [`${ROOT}/words/`, `${ROOT}/words/error-page`];
 // A block comment is matched unrolled (`[^*]*\*+(?:[^*/][^*]*\*+)*\/`): its body cannot hold a
 // `*/`, so a header splits into comments one way only. The lazy `[\s\S]*?\*\/` could run across
 // a `*/` into the next comment, and `'/*' + '*//*'.repeat(n)` then took 2^n tries (CodeQL js/redos).
@@ -65,6 +70,14 @@ function isTypeOnly(clause) {
   );
 }
 
+/** The name an `import()` gives: whole, or up to its first `${` when it names a package. */
+function dynamicSpecifier(argument) {
+  if (argument === undefined) return null;
+  if (ts.isStringLiteralLike(argument)) return argument.text;
+  if (!ts.isTemplateExpression(argument)) return null;
+  return argument.head.text.startsWith('@myclash/') ? argument.head.text : null;
+}
+
 /** The specifiers a module loads at run time: static imports, re-exports, `import()`. */
 export function valueImportsOf(source, fileName = 'module.tsx') {
   const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, false);
@@ -74,13 +87,9 @@ export function valueImportsOf(source, fileName = 'module.tsx') {
       specifiers.push(node.moduleSpecifier.text);
     } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && !isTypeOnlyExport(node)) {
       specifiers.push(node.moduleSpecifier.text);
-    } else if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-      node.arguments[0] &&
-      ts.isStringLiteral(node.arguments[0])
-    ) {
-      specifiers.push(node.arguments[0].text);
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const specifier = dynamicSpecifier(node.arguments[0]);
+      if (specifier !== null) specifiers.push(specifier);
     }
     ts.forEachChild(node, visit);
   };
@@ -110,9 +119,8 @@ export function resolveLocal(appRoot, from, specifier) {
 /** The root, and, in an app that loads its words per page, every other whole piece of it. */
 function bringsWords(specifier, wordsPerPage) {
   if (specifier === ROOT) return true;
-  return (
-    wordsPerPage && (SURFACES.includes(specifier) || specifier.startsWith(`${ROOT}/messages/`))
-  );
+  if (!wordsPerPage || WORDS_PER_PAGE.includes(specifier)) return false;
+  return PIECES.some((piece) => specifier.startsWith(piece));
 }
 
 /**
