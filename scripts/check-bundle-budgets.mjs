@@ -76,24 +76,28 @@ export const budgets = [
   // library on every page), not against a few sentences.
   // Raised on 2026-12-16 (operator, ruling 1029): Next.js 16.4.6 → 16.5.2 (GHSA-7v27-pfr2-q832,
   // ruling 1027) measured 373,876 against 365 KiB (116 bytes over), Next's own code. 370 KiB.
+  // Raised on 2026-12-23 (operator): Sentry 11.12 → 11.29 measured 391,449 against 370 KiB. It adds
+  // 15 KB to every page of the three apps: it ships as a few flat files now, and Turbopack cannot
+  // leave out the parts nobody calls. 390 KiB.
   {
     name: 'web-public every page load',
     type: 'page-load',
     root: join('apps', 'web-public'),
     app: 'web-public',
-    budgetBytes: 370 * 1024,
+    budgetBytes: 390 * 1024,
   },
   // The pad's raised on 2026-10-17 (operator, "Pad budget"): 327,694 measured
   // against 320 KiB when the end decision gained its editions, the headroom
   // spent by the offline bout. 330 KiB gives room for the rest of that slice.
   // Raised on 2026-12-16 (operator, ruling 1029): Next.js 16.5.2 measured 338,231 against
   // 330 KiB (311 bytes over), Next's own code. 335 KiB.
+  // Raised on 2026-12-23 (operator): Sentry 11.29 measured 354,919 against 335 KiB, as above. 355 KiB.
   {
     name: 'web-staff every page load',
     type: 'page-load',
     root: join('apps', 'web-staff'),
     app: 'web-staff',
-    budgetBytes: 335 * 1024,
+    budgetBytes: 355 * 1024,
   },
   // Every page of web-admin carried the whole dictionary, in English and in French. New sentences,
   // never a library, raised this ceiling five times between 2026-10-20 and 2026-12-23: 460, 470,
