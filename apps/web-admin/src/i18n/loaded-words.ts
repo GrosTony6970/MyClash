@@ -24,6 +24,8 @@ import { groupsOfRoute, isPageGroup, routeOf } from './route-words';
  * chunk stops lower, inside the shell; words have no lower place to stop, because the shell reads
  * them too. The refused promise is kept: React asks again at each try, and a promise thrown away
  * asked the server without end. "Try again" reloads the page, which starts this module afresh.
+ * On the server a refused file stays refused until a restart. The files are in the image with the
+ * code, so this is accepted.
  */
 type Branch = { [key: string]: string | Branch };
 
