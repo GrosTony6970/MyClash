@@ -8,6 +8,8 @@
  *     double elimination with a play-in and the reset: every column of the phase, the slots and the bouts,
  *     and the answer. The slots sent are the fixture that the API's own test reads too;
  *   - a slot without one of its keys, or with the generator's names: refused, and nothing stands;
+ *   - no slot at all, a type that is no bracket's, settings that are no object: refused on a redraw, and the
+ *     OLD bracket stands;
  *   - a slot or a bout that cannot be written: no phase stands, and on a redraw the OLD bracket stays, its
  *     bouts with their times, pistes, referees and the correction request that waits on one;
  *   - a redraw over one fought bout with its count: the old bracket goes, and the answer counts it;
@@ -24,6 +26,7 @@ import {
   drawnWorld,
   fought,
   generate,
+  JSON_NULL,
   SINGLE,
   standing,
 } from './generate-bracket-kit.mjs';
@@ -167,6 +170,32 @@ async function keysMissing(conns) {
         return { failed, rows: await standing(tx, w) };
       },
       ({ failed, rows }) => failed.code === 'P0004' && JSON.parse(rows).phases === null,
+    );
+}
+
+/** A call with nothing to write, on a redraw: the old bracket would go, and an empty one take its place. */
+async function nothingSent(conns) {
+  const cases = [
+    ['an empty list of slots', { slots: [] }],
+    ['no list of slots (SQL null)', { slots: null }],
+    ['no list of slots (JSON null)', { slots: JSON_NULL }],
+    ['the type of a Pool phase', { type: 'pool' }],
+    ['no type', { type: null }],
+    ['no settings (SQL null)', { config: null }],
+    ['no settings (JSON null)', { config: JSON_NULL }],
+  ];
+  for (const [what, sent] of cases)
+    await rolledBackCase(
+      conns,
+      conns.check,
+      `${what} on a redraw is refused, and the old bracket stands`,
+      async (tx) => {
+        const w = await drawnWorld(tx, conns.event, 'bracket-nothing');
+        const before = await standing(tx, w);
+        const failed = await failing(tx, (sp) => generate(sp, w, { ...sent, replaces: w.old }));
+        return { failed, before, after: await standing(tx, w) };
+      },
+      ({ failed, before, after }) => failed.code === 'P0004' && before === after,
     );
 }
 
@@ -346,6 +375,7 @@ export async function generateBracketCases(conns) {
     slots: DOUBLE,
   });
   await keysMissing(conns);
+  await nothingSent(conns);
   await failures(conns);
   await redraw(conns);
   await refusals(conns);

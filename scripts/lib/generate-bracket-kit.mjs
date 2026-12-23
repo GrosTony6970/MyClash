@@ -37,15 +37,22 @@ export async function bracketWorld(
   return { id, copy, event, slug };
 }
 
+/** JSON's null, for `slots` or `config`: the driver sends `null` as SQL's, and `json(null)` too. */
+export const JSON_NULL = Symbol('JSON null');
+const jsonOf = (q, value) => {
+  if (value === JSON_NULL) return q`'null'::jsonb`;
+  return value === null ? null : q.json(value);
+};
+
 /** The call as the API makes it; `replaces` is the phase it replaces, `discard` the count confirmed. */
 export const generate = async (
   q,
   w,
-  { slots = SINGLE, type = 'single_elim', replaces = null, discard = 0 } = {},
+  { slots = SINGLE, type = 'single_elim', replaces = null, discard = 0, config = CONFIG } = {},
 ) =>
   (
     await q`SELECT public.generate_bracket(${w.id}, ${replaces}, ${discard}, ${type}, ${w.copy},
-                                           ${q.json(CONFIG)}, ${q.json(slots)}) AS out`
+                                           ${jsonOf(q, config)}, ${jsonOf(q, slots)}) AS out`
   )[0].out;
 
 /** `bracketWorld` with the bracket of `SINGLE` in it; `old` is its phase, `bouts` its bouts by place. */

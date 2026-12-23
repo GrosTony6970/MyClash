@@ -12,8 +12,10 @@
 -- transaction. The API's Generate Bracket is its one caller. `p_slots` is `[{ round, position,
 -- sourceAType, sourceARef, sourceBType, sourceBRef, bout, bronze }]`, in the order of the rows. Who meets
 -- whom, which slot has a bout and which one is the bronze match are the API's (`@myclash/rules`): this
--- function holds no rule of a bracket. A slot without one of the eight keys is refused (P0004): the
--- `source_*` columns take null, so a key misspelt in the API would write slots that nobody feeds.
+-- function holds no rule of a bracket. What the API must have made is refused (P0004) before anything is
+-- deleted: no slot at all, a type that is no bracket's, settings that are no object, which would replace the
+-- bracket by one with nothing in it; and a slot without one of the eight keys: the `source_*` columns take
+-- null, so a key misspelt in the API would write slots that nobody feeds.
 --
 -- THE ANSWERS, each given before any change:
 --   { answer: 'stale' }          `p_replaces` is no longer this Tournament's bracket phase;
@@ -38,9 +40,9 @@
 -- What can still wait on this in a circle, and Postgres then ends one of the two (40P01, nothing of it
 -- written):
 --   - a referee swap (0341), which locks the duty, then its bout;
---   - one statement over several bouts or slots of the old bracket, in another order than by id: the clear
---     of the programme or of one of its blocks, the piste of several bouts, the delete of a piste or of an
---     entrant.
+--   - one statement over several bouts or slots of the old bracket, in another order than by id: the
+--     programme placed (`programme_place_bouts`, 0231), timed again (`programme_retime_bouts`, 0231) or
+--     cleared, whole or one block of it, the piste of several bouts, the delete of a piste or of an entrant.
 -- When it ends this one, the API says "somebody else was changing this Tournament". When it ends the
 -- other, that door answers its own fault, and its person presses again.
 --
@@ -73,11 +75,17 @@ declare
   fought    integer;
   new_phase uuid;
 begin
+  -- What the API must have made. Null-safe: a test that gives null raises nothing.
+  if jsonb_typeof(p_slots) is distinct from 'array' or p_slots = '[]'::jsonb
+     or (p_type in ('single_elim', 'double_elim')) is not true
+     or jsonb_typeof(p_config) is distinct from 'object' then
+    raise exception 'a bracket needs its slots, its type and its settings' using errcode = 'P0004';
+  end if;
   if exists (select 1 from jsonb_array_elements(p_slots) as s(slot)
               where not s.slot ?& array['round', 'position', 'sourceAType', 'sourceARef',
                                         'sourceBType', 'sourceBRef', 'bout', 'bronze']
-                 or jsonb_typeof(s.slot -> 'bout') <> 'boolean'
-                 or jsonb_typeof(s.slot -> 'bronze') <> 'boolean') then
+                 or jsonb_typeof(s.slot -> 'bout') is distinct from 'boolean'
+                 or jsonb_typeof(s.slot -> 'bronze') is distinct from 'boolean') then
     raise exception 'a slot of the bracket misses a key' using errcode = 'P0004';
   end if;
 
