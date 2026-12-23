@@ -99,6 +99,9 @@ describe('a step whose save is out', () => {
   });
 
   it('left by a link: its answer opens nothing, and leaves the address of the page alone', async () => {
+    // The answer makes the closed page read the Event list again. That read once went to the real
+    // network, and its failure landed after the test file had ended.
+    const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('real network'));
     await openHeld('');
     await act(async () => type(control('Name'), 'Sabre'));
     await press('Next');
@@ -106,5 +109,6 @@ describe('a step whose save is out', () => {
     window.history.replaceState(null, '', '/org/org/events/ev1/persons');
     await land();
     expect(window.location.search).toBe('');
+    expect(network).not.toHaveBeenCalled();
   });
 });

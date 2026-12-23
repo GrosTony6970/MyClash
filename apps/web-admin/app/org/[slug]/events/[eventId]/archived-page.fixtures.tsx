@@ -301,6 +301,18 @@ export function openArchivedPage(
   );
 }
 
+function closePage(root: Root, container: HTMLElement): void {
+  act(() => root.unmount());
+  container.remove();
+  // A save answered after the page closed can make it read again: the stand-in server still
+  // answers. The real network would answer late, once the test file and its window are gone.
+  const server = globalThis.fetch;
+  vi.unstubAllGlobals();
+  vi.stubGlobal('fetch', server);
+  // A page that keeps its tab in the address would open the next test on it.
+  window.history.replaceState(null, '', '/');
+}
+
 /**
  * The same page on an Event the test describes itself: `reads` holds the Event's
  * own read, and the club's list then holds that Event. A test that names
@@ -345,12 +357,6 @@ export async function openEventPage(
     writes: () => [...sent],
     pressEverything,
     settle,
-    unmount: () => {
-      act(() => root.unmount());
-      container.remove();
-      vi.unstubAllGlobals();
-      // A page that keeps its tab in the address would open the next test on it.
-      window.history.replaceState(null, '', '/');
-    },
+    unmount: () => closePage(root, container),
   };
 }
