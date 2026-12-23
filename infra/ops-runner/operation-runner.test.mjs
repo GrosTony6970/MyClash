@@ -65,6 +65,37 @@ test('a restore that worked deletes what it used, once, before its history line'
   ]);
 });
 
+test('a run reads as running until its result is recorded: no reader sees it over and unrecorded', async () => {
+  for (const exit of [0, 1]) {
+    const seen = [];
+    const operations = new Map();
+    const look = (when) => seen.push([when, ...[...operations.values()].map((op) => op.status)]);
+    const runner = createOperationRunner({
+      operations,
+      acquire: async () => ({}),
+      release: async () => look('released'),
+      run: async () => {
+        if (exit) throw new Error('bash exited with 1');
+      },
+      appendHistory: async (record) => {
+        look(`recording ${record.status}`);
+        assert.ok(record.finishedAt);
+      },
+      sanitize: (error) => error.message,
+    });
+    const { operation, started } = runner.start('backup', async () => ({
+      command: ['bash', 'infra/scripts/backup.sh'],
+      afterSuccess: async () => look('retention'),
+    }));
+    await started;
+    for (let i = 0; i < 10; i += 1) await new Promise((r) => setImmediate(r));
+    const end = exit ? 'failed' : 'success';
+    const retention = exit ? [] : [['retention', 'running']];
+    assert.deepEqual(seen, [...retention, [`recording ${end}`, 'running'], ['released', end]]);
+    assert.equal(operation.error, exit ? 'bash exited with 1' : undefined);
+  }
+});
+
 test('a restore that failed keeps the uploaded files (ruling 214)', async () => {
   const { runner, events } = harness({ exits: { 'db.sql.gz': 1 } });
   const started = runner.start(

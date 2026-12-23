@@ -21,7 +21,8 @@
  * itself again through the cloud's proxy first; `MYCLASH_OUTSIDE_VIEW=off` skips those calls. With
  * `MYCLASH_UPTIME_PAGE=<status page id>` it also reads that UptimeRobot page's feed (`uptime-feed.mjs`,
  * slice 3c). The round's `health-history.json` becomes `history`, one row per UTC hour
- * (`dashboard-history.mjs`, slice 4).
+ * (`dashboard-history.mjs`, slice 4), and `backup-history.json` becomes `backupNights`, one row per
+ * due backup (`dashboard-backups.mjs`, slice 5).
  *
  * Plain Node on purpose: the cloud run is a fresh clone with no `node_modules` and no build.
  * Exit codes: 0 written, 2 usage error, 1 a crash (a folder that does not exist).
@@ -40,6 +41,7 @@ import {
   liveDeps,
   publicNames,
 } from './outside-view.mjs';
+import { backupNightsPart } from './dashboard-backups.mjs';
 import { historyPart } from './dashboard-history.mjs';
 import { splitSections } from './report-html.mjs';
 import { uptimeFeed, uptimePart } from './uptime-feed.mjs';
@@ -280,6 +282,7 @@ function backupsPart(b) {
   return {
     read: 'ok',
     cloudConfigured: bool(b.cloudConfigured),
+    cloudRead: word(b.cloudRead),
     last: last && {
       timestamp: time(last.timestamp),
       status: word(last.status),
@@ -293,6 +296,18 @@ function backupsPart(b) {
       startedAt: time(running.startedAt),
     },
   };
+}
+
+/**
+ * The run's two backup reads: those `act backup` made once its backup was over when it left both, so
+ * a night repaired this morning reads repaired; else the round's.
+ */
+function backupFiles(files) {
+  const after = [files['backups-after.json'], files['backup-history-after.json']];
+  const [state, history] = after.every(isObject)
+    ? after
+    : [files['backups.json'], files['backup-history.json']];
+  return { state, history };
 }
 
 function certificatesPart(t) {
@@ -493,7 +508,8 @@ export function buildSnapshot(files, options) {
     containerDetail: parts.containerDetail,
     versions,
     inventory: inventoryPart(versions, host),
-    backups: backupsPart(files['backups.json']),
+    backups: backupsPart(backupFiles(files).state),
+    backupNights: backupNightsPart(backupFiles(files).history),
     certificates: parts.certificates,
     host,
     logs: parts.logs,
@@ -541,6 +557,9 @@ const JSON_FILES = [
   'host',
   'container-detail',
   'health-history',
+  'backup-history',
+  'backups-after',
+  'backup-history-after',
 ];
 const TEXT_FILES = ['round.txt', 'act.txt', 'report.txt'];
 

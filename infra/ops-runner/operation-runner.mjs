@@ -42,6 +42,7 @@ function start(deps, kind, createCommand, body = {}) {
     source: body.location,
     backupId: body.backupId,
     scheduled: Boolean(body.scheduled),
+    dueAt: body.dueAt ?? null,
     logTail: [],
   };
   // A scheduled try that meets the lock held is retried every tick: it is listed only once it
@@ -60,7 +61,7 @@ async function runLocked(deps, operation, createCommand, settle) {
   try {
     handle = await deps.acquire(operation);
   } catch (error) {
-    fail(deps, operation, error);
+    Object.assign(operation, failure(deps, error));
     if (error instanceof OpsLockBusyError) {
       settle(error instanceof DeployRunningError ? 'deploy' : 'busy');
       return;
@@ -73,6 +74,9 @@ async function runLocked(deps, operation, createCommand, settle) {
   deps.operations.set(operation.id, operation);
   settle('running');
 
+  // It stays `running` until its result is recorded: in between (the retention lists the bucket) a
+  // reader would find nothing running, and the last result still the one before.
+  let result = { status: 'success' };
   try {
     if (operation.kind === 'restore') {
       // The safety net: the state the restore is about to replace.
@@ -80,22 +84,24 @@ async function runLocked(deps, operation, createCommand, settle) {
     }
     const { command, afterSuccess } = await createCommand();
     await deps.run(operation, command);
-    operation.status = 'success';
     await afterSuccess?.(operation);
   } catch (error) {
-    fail(deps, operation, error);
+    result = failure(deps, error);
   } finally {
-    operation.finishedAt = new Date().toISOString();
-    await deps.appendHistory(operation).catch(() => undefined);
+    result.finishedAt = new Date().toISOString();
+    await deps.appendHistory({ ...operation, ...result }).catch(() => undefined);
+    Object.assign(operation, result);
     await deps.release(handle);
   }
 }
 
-function fail(deps, operation, error) {
-  operation.status = 'failed';
-  operation.error = deps.sanitize(error);
-  // A refusal's code (the lock's `ops_busy`) lets the screen word it; Node's own codes (ENOENT…)
-  // are not refusals and stay out, as in server.mjs's answer.
-  if (error?.statusCode && typeof error.code === 'string') operation.code = error.code;
-  operation.finishedAt = new Date().toISOString();
+function failure(deps, error) {
+  return {
+    status: 'failed',
+    error: deps.sanitize(error),
+    // A refusal's code (the lock's `ops_busy`) lets the screen word it; Node's own codes (ENOENT…)
+    // are not refusals and stay out, as in server.mjs's answer.
+    ...(error?.statusCode && typeof error.code === 'string' ? { code: error.code } : {}),
+    finishedAt: new Date().toISOString(),
+  };
 }

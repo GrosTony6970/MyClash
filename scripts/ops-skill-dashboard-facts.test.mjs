@@ -110,6 +110,19 @@ describe("the map's facts", () => {
     );
     assert.equal(boxes(noCopy).get('backup-bucket').state, 'no copy');
     assert.equal(boxes(noCopy).get('backup-bucket').tone, 'warn');
+    // A bucket that did not answer is not an empty one: grey and "unread", never "no copy".
+    const silent = snapshotOf(
+      roundWith((r) => {
+        r['backups.json'].cloudRead = 'failed';
+        r['backups.json'].lastBackup.cloudAvailable = null;
+      }),
+    );
+    assert.equal(boxes(silent).get('backup-bucket').state, 'unread');
+    assert.equal(boxes(silent).get('backup-bucket').tone, 'unknown');
+    assert.deepEqual(boxes(silent).get('backup-bucket').facts[2], [
+      'Copy in the bucket',
+      'not read',
+    ]);
     const unused = snapshotOf(roundWith((r) => (r['backups.json'].cloudConfigured = false)));
     assert.equal(boxes(unused).get('backup-bucket').tone, 'outside');
   });

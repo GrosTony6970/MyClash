@@ -138,6 +138,7 @@
   "backups.json": {
     "generatedAt": "2026-12-15T05:06:04Z",
     "cloudConfigured": true,
+    "cloudRead": "ok",
     "lastBackup": {
       "timestamp": "2026-12-15T02:00:00Z",
       "status": "success",

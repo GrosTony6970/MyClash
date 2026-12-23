@@ -13,46 +13,90 @@ import {
   nextBackupRun,
   previousBackupRun,
   normalizeBackupSchedule,
+  readBucket,
+  setOfRun,
   shouldRunScheduledBackup,
 } from './backup-core.mjs';
 
-const artifactSet = (ts, { local = true, cloud = false } = {}) => ({
+const place = (kinds) => ({
+  available: kinds.length > 0,
+  artifacts: kinds.map((kind) => ({ kind, sizeBytes: 10 })),
+});
+const BOTH = ['db', 'storage'];
+const artifactSet = (ts, { local = BOTH, cloud = [] } = {}) => ({
   timestamp: ts,
-  local: { available: local },
-  cloud: { available: cloud },
+  local: place(local),
+  cloud: place(cloud),
+});
+/** A recorded backup of 03:00:00.500 to 03:02:00 on 1 or 2 May. */
+const run = (day, extra = {}) => ({
+  kind: 'backup',
+  status: 'success',
+  startedAt: `2026-05-0${day}T03:00:00.500Z`,
+  finishedAt: `2026-05-0${day}T03:02:00.000Z`,
+  ...extra,
 });
 
 test('deriveLastBackup reports the last backup run as a coherent unit (status matches its own run)', () => {
-  // A good backup at T1 left an artifact; a later run at T2 FAILED before
-  // producing any artifact, so the newest artifact is still T1. The status
-  // must reflect the T2 failure with T2's own timestamp/error — never T1's
-  // artifact paired with T2's status.
-  const history = [
-    { kind: 'backup', status: 'success', finishedAt: '2026-05-01T03:00:00.000Z' },
-    { kind: 'backup', status: 'failed', finishedAt: '2026-05-02T03:00:00.000Z', error: 'db down' },
-  ];
-  const result = deriveLastBackup(history, artifactSet('20260501T030000Z'));
+  // A good backup at T1 left its files; a later run at T2 FAILED before producing any, so the
+  // newest files are still T1's. The status, the time, the error and the copies are all T2's.
+  const history = [run(1), run(2, { status: 'failed', error: 'db down' })];
+  const sets = [artifactSet('20260501T030000Z', { cloud: BOTH })];
+  const result = deriveLastBackup(history, sets);
   assert.equal(result.status, 'failed');
-  assert.equal(result.timestamp, '2026-05-02T03:00:00.000Z');
+  assert.equal(result.timestamp, '2026-05-02T03:02:00.000Z');
   assert.equal(result.error, 'db down');
-  assert.equal(result.localAvailable, true);
+  assert.deepEqual([result.localAvailable, result.cloudAvailable], [false, false]);
+  const good = deriveLastBackup(history.slice(0, 1), sets);
+  assert.deepEqual([good.localAvailable, good.cloudAvailable], [true, true]);
+});
+
+test('deriveLastBackup: half a set is no copy, and a bucket not read is unknown, never "no"', () => {
+  const half = [artifactSet('20260501T030000Z', { local: ['db'], cloud: BOTH })];
+  assert.equal(deriveLastBackup([run(1)], half).localAvailable, false);
+  assert.equal(deriveLastBackup([run(1)], half, 'failed').cloudAvailable, null);
+  assert.equal(deriveLastBackup([], half, 'failed').cloudAvailable, null);
+  assert.equal(deriveLastBackup([run(1)], half, 'ok').cloudAvailable, true);
+});
+
+test('setOfRun: the files stamped between the start (to the second) and the end of the run', () => {
+  const at = (hhmmss) => artifactSet(`20260501T${hhmmss}Z`);
+  const found = (hhmmss, extra) => setOfRun(run(1, extra), [at(hhmmss)]) !== null;
+  assert.equal(found('030000'), true, 'the second it started in');
+  assert.equal(found('030200'), true, 'the second it ended in');
+  assert.equal(found('025959'), false);
+  assert.equal(found('030201'), false);
+  // A missed night ran nothing: another backup of its day is not its own.
+  const missed = { code: 'scheduled_backup_missed_deploy', finishedAt: '2026-05-02T03:00:00.000Z' };
+  assert.equal(found('100000', missed), false);
+  assert.equal(found('030000', { finishedAt: null }), false);
+  assert.equal(setOfRun(run(1), [{ ...at('030000'), upload: {} }]), null, 'an upload is no backup');
+  assert.equal(setOfRun(run(1), [{ ...at('030000'), timestamp: 'junk' }]), null);
+});
+
+test('readBucket: read, not configured, and a failed listing are three answers', async () => {
+  const list = async () => ['a'];
+  const broken = async () => {
+    throw new Error('the bucket did not answer');
+  };
+  assert.deepEqual(await readBucket(true, list), { cloudRead: 'ok', artifacts: ['a'] });
+  assert.deepEqual(await readBucket(false, broken), { cloudRead: 'off', artifacts: [] });
+  assert.deepEqual(await readBucket(true, broken), { cloudRead: 'failed', artifacts: [] });
 });
 
 test('deriveLastBackup ignores restore safety-net backups (kind:restore)', () => {
   // After a restore, the safety-net produced the newest artifact (T2) but was
   // recorded as kind:restore. lastBackup must show the last real BACKUP run
   // (T1) with its own status, not T2's artifact paired with T1's status.
-  const history = [
-    { kind: 'backup', status: 'success', finishedAt: '2026-05-01T03:00:00.000Z' },
-    { kind: 'restore', status: 'success', finishedAt: '2026-05-02T09:00:00.000Z' },
-  ];
-  const result = deriveLastBackup(history, artifactSet('20260502T090000Z'));
+  const history = [run(1), { ...run(2), kind: 'restore' }];
+  const result = deriveLastBackup(history, [artifactSet('20260502T030001Z')]);
   assert.equal(result.status, 'success');
-  assert.equal(result.timestamp, '2026-05-01T03:00:00.000Z');
+  assert.equal(result.timestamp, '2026-05-01T03:02:00.000Z');
+  assert.equal(result.localAvailable, false, "the restore's copy is not the backup's");
 });
 
 test('deriveLastBackup falls back to the newest artifact as unknown before any run', () => {
-  assert.deepEqual(deriveLastBackup([], artifactSet('20260501T030000Z', { cloud: true })), {
+  assert.deepEqual(deriveLastBackup([], [artifactSet('20260501T030000Z', { cloud: BOTH })]), {
     timestamp: '20260501T030000Z',
     status: 'unknown',
     finishedAt: null,
@@ -64,8 +108,8 @@ test('deriveLastBackup falls back to the newest artifact as unknown before any r
 
 test('deriveLastBackup carries the code of a failure the screen words (a missed night)', () => {
   const missed = { kind: 'backup', status: 'failed', code: 'scheduled_backup_missed' };
-  assert.equal(deriveLastBackup([missed], null).code, 'scheduled_backup_missed');
-  assert.equal(deriveLastBackup([{ kind: 'backup', status: 'success' }], null).code, null);
+  assert.equal(deriveLastBackup([missed], []).code, 'scheduled_backup_missed');
+  assert.equal(deriveLastBackup([{ kind: 'backup', status: 'success' }], []).code, null);
 });
 
 test('an uploaded night never stands for the last backup', () => {
@@ -73,10 +117,11 @@ test('an uploaded night never stands for the last backup', () => {
   const nightly = { id: '20261029T030000Z', timestamp: '20261029T030000Z' };
   assert.equal(newestServerBackup([upload, nightly]), nightly);
   assert.equal(newestServerBackup([upload]), null);
+  assert.equal(deriveLastBackup([], [upload]), null);
 });
 
 test('deriveLastBackup returns null with no history and no artifacts', () => {
-  assert.equal(deriveLastBackup([], null), null);
+  assert.equal(deriveLastBackup([], []), null);
 });
 
 test('expectedBackupArtifactFilenames returns local and encrypted DB/storage candidates', () => {

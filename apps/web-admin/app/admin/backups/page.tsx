@@ -78,7 +78,7 @@ interface BackupStatus {
     error?: string | null;
     code?: string | null;
     localAvailable: boolean;
-    cloudAvailable: boolean;
+    cloudAvailable: boolean | null;
   } | null;
   runningOperation: BackupOperation | null;
 }
@@ -110,6 +110,8 @@ interface ScheduleForm {
 
 interface BackupListResponse {
   generatedAt: string;
+  /** `failed`: the bucket did not answer, so no backup below shows a cloud copy. */
+  cloudRead: 'ok' | 'failed' | 'off';
   backups: BackupSet[];
 }
 
@@ -131,6 +133,7 @@ export default function AdminBackupsPage() {
   const [pendingDeleteAll, setPendingDeleteAll] = useState(false);
   const [deleteAllToken, setDeleteAllToken] = useState('');
   const [backups, setBackups] = useState<BackupSet[]>([]);
+  const [bucketUnread, setBucketUnread] = useState(false);
   const [operation, setOperation] = useState<BackupOperation | null>(null);
   const [pendingRestore, setPendingRestore] = useState<{
     backup: BackupSet;
@@ -191,6 +194,7 @@ export default function AdminBackupsPage() {
         setSchedule(scheduleRes.data);
         setScheduleForm(scheduleToForm(scheduleRes.data));
         setBackups(backupsRes.data.backups);
+        setBucketUnread(backupsRes.data.cloudRead === 'failed');
         setOperation(statusRes.data.runningOperation);
         setError(null);
       })
@@ -694,6 +698,8 @@ export default function AdminBackupsPage() {
         onNotice={setNotice}
       />
 
+      {bucketUnread && <Alert tone="warning">{t('admin.backups.cloudNotRead')}</Alert>}
+
       <section className="rounded-lg border border-border">
         <div className="border-b border-border bg-background px-4 py-3">
           <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
@@ -892,15 +898,15 @@ function DeleteAllDialog({
   );
 }
 
-function Alert({ tone, children }: { tone: 'error' | 'success'; children: string }) {
+const ALERT_TONES = {
+  error: 'border-danger/30 bg-danger/10 text-danger',
+  warning: 'border-warning/30 bg-warning/10 text-warning',
+  success: 'border-success/30 bg-success/10 text-success',
+};
+
+function Alert({ tone, children }: { tone: keyof typeof ALERT_TONES; children: string }) {
   return (
-    <div
-      className={`mb-4 rounded-md border px-4 py-3 text-sm ${
-        tone === 'error'
-          ? 'border-danger/30 bg-danger/10 text-danger'
-          : 'border-success/30 bg-success/10 text-success'
-      }`}
-    >
+    <div className={`mb-4 rounded-md border px-4 py-3 text-sm ${ALERT_TONES[tone]}`}>
       {children}
     </div>
   );

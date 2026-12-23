@@ -57,6 +57,7 @@ describe('route authorization, API-wide', () => {
     const door = handlers.filter((h) => h.verdict === 'agent-door').map((h) => h.key);
     expect(door.sort()).toEqual(
       [
+        'backupHistory',
         'backups',
         'containerAction',
         'containerDetail',

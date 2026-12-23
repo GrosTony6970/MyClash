@@ -4374,6 +4374,11 @@ each the hour's worst reading; the pace of the disk (on the Storage cell and His
 database and of Redis (on History) is shown and never changes a colour; layout B, "Filling up"
 then "Load", one hover line across every chart; the door hands over the raw readings and the run's
 script makes the hours; the door sends the eight alert limit numbers, never the recipients.
+Rulings 1601 to 1605, 2026-12-22 (slice 5, in the spec): the Backups page answers "was every night
+covered?" first; layout C, the bad nights first and the full table folded; an older bad night is a
+count in the menu and changes no colour; a schedule that is off is orange at once; a backup whole on
+the VPS whose upload failed is covered, in orange. **Rulings 1601 to 1699 belong to the ops
+dashboard track.**
 
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 

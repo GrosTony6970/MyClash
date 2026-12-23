@@ -159,6 +159,7 @@ describe('buildSnapshot, a healthy round', () => {
       cloudAvailable: true,
     });
     assert.deepEqual([snap.backups.cloudConfigured, snap.backups.running], [true, null]);
+    assert.equal(snap.backups.cloudRead, 'ok');
     assert.deepEqual(snap.certificates, {
       read: 'ok',
       minDays: 14,

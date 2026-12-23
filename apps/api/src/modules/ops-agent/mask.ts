@@ -1,10 +1,12 @@
 import type { AgentActionResultDto, AgentBackupStartedDto } from './dto/agent-actions.dto';
-import type {
-  BackupActionResponseDto,
-  BackupLocation,
-  BackupOperationKind,
-  BackupOperationStatus,
-  BackupStatusDto,
+import {
+  BACKUP_CLOUD_READS,
+  type BackupActionResponseDto,
+  type BackupCloudRead,
+  type BackupLocation,
+  type BackupOperationKind,
+  type BackupOperationStatus,
+  type BackupStatusDto,
 } from '../admin/dto/admin-backups.dto';
 import type {
   MetricStatus,
@@ -62,13 +64,14 @@ const COMMIT = /^[0-9a-f]{40}$/u;
 export interface AgentBackupStatusDto {
   generatedAt: string;
   cloudConfigured: boolean;
+  cloudRead: BackupCloudRead | null;
   lastBackup: {
     timestamp: string;
     status: 'success' | 'failed' | 'unknown';
     finishedAt: string | null;
     code: string | null;
     localAvailable: boolean;
-    cloudAvailable: boolean;
+    cloudAvailable: boolean | null;
   } | null;
   runningOperation: {
     id: string;
@@ -103,6 +106,10 @@ export function maskVersions(
   };
 }
 
+/** Whether the backup bucket was read, by the runner's own three words; any other is `null`. */
+export const cloudReadWord = (value: unknown): BackupCloudRead | null =>
+  BACKUP_CLOUD_READS.find((word) => word === value) ?? null;
+
 /**
  * Built field by field: the ops runner's JSON reaches `AdminBackupsService` untyped, so a spread
  * would pass on whatever it adds. The shell's log lines and both error texts stay out.
@@ -113,6 +120,7 @@ export function maskBackups(dto: BackupStatusDto): AgentBackupStatusDto {
   return {
     generatedAt: dto.generatedAt,
     cloudConfigured: dto.cloudConfigured,
+    cloudRead: cloudReadWord(dto.cloudRead),
     lastBackup: last
       ? {
           timestamp: last.timestamp,
@@ -172,15 +180,15 @@ const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u;
 const DISK_TYPE = /^[A-Za-z ]{1,30}$/u;
 
-const asList = (value: unknown): Record<string, unknown>[] =>
+export const asList = (value: unknown): Record<string, unknown>[] =>
   Array.isArray(value)
     ? value.filter((v): v is Record<string, unknown> => v !== null && typeof v === 'object')
     : [];
-const matching = (value: unknown, pattern: RegExp): string | null =>
+export const matching = (value: unknown, pattern: RegExp): string | null =>
   typeof value === 'string' && pattern.test(value) ? value : null;
-const amount = (value: unknown): number | null =>
+export const amount = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
-const whole = (value: unknown): number | null =>
+export const whole = (value: unknown): number | null =>
   Number.isInteger(value) && (value as number) >= 0 ? (value as number) : null;
 const portNumber = (value: unknown): number | null =>
   Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 65535
@@ -303,7 +311,7 @@ export interface AgentHealthHistoryDto {
 }
 
 /** Any time Date can read, as ISO in Z form: PostgREST writes `+00:00`, never `Z`. */
-const isoTime = (value: unknown): string | null => {
+export const isoTime = (value: unknown): string | null => {
   const t = typeof value === 'string' ? Date.parse(value) : Number.NaN;
   return Number.isFinite(t) ? new Date(t).toISOString() : null;
 };

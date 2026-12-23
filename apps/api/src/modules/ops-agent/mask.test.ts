@@ -149,6 +149,7 @@ function backups(): BackupStatusDto {
   return {
     generatedAt: '2026-11-18T10:00:00Z',
     cloudConfigured: true,
+    cloudRead: 'ok',
     lastBackup: {
       timestamp: '20261118T030000Z',
       status: 'failed',
@@ -188,6 +189,7 @@ describe('maskBackups', () => {
     expect(maskBackups(backups())).toEqual({
       generatedAt: '2026-11-18T10:00:00Z',
       cloudConfigured: true,
+      cloudRead: 'ok',
       lastBackup: {
         timestamp: '20261118T030000Z',
         status: 'failed',
@@ -207,6 +209,16 @@ describe('maskBackups', () => {
         code: null,
       },
     });
+  });
+
+  it('says when the bucket did not answer, and passes no other word', () => {
+    const last = { ...backups().lastBackup!, cloudAvailable: null };
+    const unread = maskBackups({ ...backups(), cloudRead: 'failed', lastBackup: last });
+    expect(unread.cloudRead).toBe('failed');
+    expect(unread.lastBackup!.cloudAvailable).toBeNull();
+    expect(maskBackups({ ...backups(), cloudRead: 'off' }).cloudRead).toBe('off');
+    const odd = maskBackups({ ...backups(), cloudRead: 'marker-word' as never });
+    expect(odd.cloudRead).toBeNull();
   });
 
   it('passes "nothing running" and "no backup yet" through as null', () => {

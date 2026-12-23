@@ -69,6 +69,7 @@ export class AdminBackupsService {
     return {
       generatedAt: new Date().toISOString(),
       cloudConfigured: false,
+      cloudRead: 'off',
       lastBackup: last
         ? {
             timestamp: last.timestamp,
@@ -87,8 +88,17 @@ export class AdminBackupsService {
     }
     return {
       generatedAt: new Date().toISOString(),
+      cloudRead: 'off',
       backups: await this.readLocalBackups(),
     };
+  }
+
+  /**
+   * The facts the ops dashboard judges each due backup from, untyped: the agent door copies them
+   * field by field (`maskBackupHistory`). No console screen reads it.
+   */
+  async getHistory(): Promise<Record<string, unknown>> {
+    return this.ops.get<Record<string, unknown>>('/backup-history');
   }
 
   /**

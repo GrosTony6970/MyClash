@@ -1664,3 +1664,298 @@ numbers cross the door, in `health-history`, never the addresses (ruling 1043);
   turned its test red (API 11, snapshot 7, calcs 10, page 11, review fixes 7). A local render at
   1440, 1100 and 420 px (dark) and 1440 px (light): no error, no overflow at 420 px, the hover
   across nine lines, the tip "Mon 04:00 · 412 waiting".
+
+## Slice 5 — the Backups page: was every night covered? (design)
+
+### Why (slice 5)
+
+The Backups page shows the last backup only. If Tuesday's backup fails and Wednesday's works, then on
+Thursday Tuesday is forgotten. Asked what the page should tell him first, the operator answered
+(2026-12-22): **was every night covered?** The ops runner already keeps what answers it: the
+schedule, the backup files on the VPS and in the bucket, and the result of the last 50 backups and
+restores (`data/backup-history.json`). The console shows the first two; only a watched SSH session
+reads the third (`myclash-backup-history`).
+
+### Rulings (slice 5)
+
+This track numbers from 1601: the blocks 1101-1499 are the team Tournaments', and 1501-1516 the
+old-code review's.
+
+| Ruling | Story                                                                                                                                                        | Ruling                                                                                                                                                        |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1601   | It is 7 a.m. and he opens the page. It could lead with every night's result, with what can be restored now, or with the schedule.                            | **The page answers "was every night covered?" first.**                                                                                                        |
+| 1602   | Three layouts were shown in mockups: a bar and a full table (A), a calendar (B), a bar and then only the nights that went wrong, the full table folded (C).  | **Layout C.**                                                                                                                                                 |
+| 1603   | Tuesday's backup fails, Wednesday's works. On Thursday the Overview could stay green with a count in the menu, turn orange for 7 days, or say nothing.       | **The Overview stays green; the Backups entry of the side menu counts the bad nights of the last 7 days.**                                                    |
+| 1604   | Someone switches the schedule off and forgets it; the last backup still says "success". The dashboard could turn orange at once, or only say it on the page. | **Orange at once:** the Backups cell says "schedule off" and the general health says Degraded, until it is switched on again, even when it is off on purpose. |
+| 1605   | The backup is whole on the VPS, but the bucket is down, so no copy leaves the server; the runner records that night as failed. Is it covered?                | **Covered, in orange ("no copy in the bucket")**, listed and counted in the menu; red once the VPS no longer keeps it either.                                 |
+
+### What recon found
+
+Three faults, all fixed here, because a list of nights built on them would be wrong:
+
+1. **A bucket that does not answer reads as an empty bucket.** `listCloudArtifacts`
+   (`infra/ops-runner/server.mjs`) answers `[]` after two failed tries and leaves one line in the
+   runner's log. `/status` then says `cloudAvailable: false`, and the dashboard shows "no copy" in
+   orange (ruling 1031) while every copy is safe. The console's list shows no cloud copy either.
+2. **A failed backup borrows an older backup's copies.** `deriveLastBackup`
+   (`infra/ops-runner/backup-core.mjs`) takes the status from the last run and the copies from the
+   newest file set. When last night failed and left no file, the page says "failed" and "Copy on the
+   VPS: yes". Its own comment says it never pairs one run with another run's files, and its test
+   pins the wrong pairing.
+3. **A dump that fails half-way stays on the VPS and looks whole.** When `pg_dump` or the images'
+   `tar` fails, `infra/scripts/backup.sh` records the failure but leaves the partial file; gzip closed
+   it properly, so `gzip -t`, the only check before a restore, passes (reproduced 2026-12-22). The
+   console lists it and offers to restore it.
+
+Also found: a failed upload makes the whole run `failed` (`backup.sh` exits 1), so with a bucket in
+use "succeeded with no copy" only comes from a later deletion. `backup-core.mjs` imports only Node's
+own modules, so the run's script can import its slot arithmetic (`previousBackupRun`,
+`nextBackupRun`) as it already imports `container-actions.mjs`. `describeBackupHistory` (`backup-history-print.mjs`) already gives the schedule, the next run and
+the records without their error texts.
+
+### Approaches (slice 5)
+
+1. **A new runner read gives the facts; the run's script works out each night (chosen).** The runner
+   says what it recorded and what files exist; the script, tested in plain Node, says what that
+   means. The same split as slice 4 (ruling 1042). It needs a production redeploy.
+2. **Guess from the files alone**, through the console's `/backups` and `/schedule`. No runner
+   change, but a missing file cannot say whether the night failed, was missed, or was deleted by
+   hand, and that is the question of ruling 1601.
+3. **The dashboard remembers each morning's last backup.** No server change at all, but it never sees
+   a failure that a later backup covered before 06:05, and it starts empty.
+
+### Design (slice 5)
+
+**A. The runner.**
+
+- `backup.sh` deletes the partial file when the dump or the archive fails. From then on, a file in
+  `backups/nightly` is a whole one. Its own commit.
+- `listCloudArtifacts` always throws when the bucket does not answer, so a caller that deletes never
+  reads it as empty. The reads go through `readBucket`: `cloudRead` is `ok`, `failed` or `off` (no
+  bucket configured), with the files. The infra gate pins these calls by their text
+  (`scripts/check-infra-review.mjs`).
+- `/status` and `/backups` gain `cloudRead`. In `/status`, `lastBackup.cloudAvailable` is `null` when
+  `cloudRead` is `failed`.
+- `setOfRun(run, sets)` (`backup-core.mjs`): the server-made set whose timestamp falls between the
+  run's start (cut to the second, as the file name is) and its end. A missed night
+  (`scheduled_backup_missed*`) ran nothing: it has no set. The ops lock allows one job at a time, so
+  two runs never share a set. `deriveLastBackup` takes its copies from it: a failed run with no file
+  has none. With no recorded run, it still falls back to the newest set with status `unknown`.
+- **Each history record gains two facts**: `dueAt`, the slot a scheduled backup was due at (a night
+  held by the lock from 03:00 to 07:40 was due at 03:00; the scheduler hands its slot to `start`),
+  and `bucketUsed`, whether a bucket was configured when it ran. A record from before this slice has
+  neither: its due time is its start, and a bucket counts as used when one is configured now.
+- **The schedule file gains `timingSince`**: when the switch, the frequency or the time last changed.
+  `updatedAt` also moves when only "keeps the last N" is saved, which would wipe the judged nights.
+- New `GET /backup-history`, built in a new file `infra/ops-runner/backup-history-answer.mjs`:
+  `generatedAt`; what `describeBackupHistory` gives (it gains the number of records to show: 15 for
+  SSH as today, all 50 here); `historyRead` (`ok`; `none`, no file yet; `failed`, a file it cannot
+  read); `running` (a backup in progress: its start, or `null`); `cloudConfigured`; `cloudRead`; and
+  `sets`: per server-made set (never an upload), its `timestamp` and, for the VPS and for the bucket,
+  `database` and `images` (present or not) and `bytes`. No file name, no path, no error text.
+
+**B. The API.**
+
+- `AdminBackupsService.getHistory()` calls it (untyped, as `getContainerDetail` is). The door gains
+  `GET /ops-agent/backup-history`, through `maskBackupHistory` (`mask.ts`), field by field: the
+  schedule's fields; `nextRunAt`; each record's `kind`, `status`, `scheduled`, `startedAt`,
+  `finishedAt`, `dueAt`, `bucketUsed` and `code` (only the two missed-night codes, else `null`); the
+  sets above; `historyRead`, `running`, `cloudConfigured` and `cloudRead`. A value of the wrong shape
+  is `null`; a set with no valid timestamp is dropped.
+- `BackupStatusDto.lastBackup.cloudAvailable` becomes `boolean | null`; `BackupStatusDto` and
+  `BackupListResponseDto` gain `cloudRead`; `maskBackups` passes it.
+- **The console** (`/admin/backups`) says above its list, when `cloudRead` is `failed`, that the
+  bucket did not answer and its copies are not shown (English and French). Its own commit.
+- Walls and generated client as in slice 4: the public-routes list and count, `route-authz.test.ts`,
+  the controller and door-wall tests, `openapi:emit`, `openapi:client`.
+
+**C. The run.** `backup-history` joins `HEALTH_READS`. SKILL.md §3 names it. §4: a non-2xx on it is a
+note; so are `schedule.enabled: false`, `cloudRead: "failed"` and `historyRead: "failed"`. No new
+problem, repair or push. **After a backup it started, `act backup` reads `backups` and
+`backup-history` once more** and saves them as `backups-after.json` and `backup-history-after.json`.
+The snapshot uses those when they are there, so a night repaired at 06:08 reads "made good" that same
+morning, as a repaired container reads healed. The round's own files are not touched: the report still
+says what the round found.
+
+**D. The snapshot.** A new `dashboard-backups.mjs` turns the answer into `backupNights`: `read`,
+`readAt` (the runner's `generatedAt`), `historyRead`, `cloudRead`, `schedule` (enabled, frequency, next
+run, the two "keeps the last N", `timingSince`), `kept` (per place: how many sets, how many bytes),
+`due`, and `last`: the result of the last recorded backup, by the table below. The snapshot's `backups`
+gains `cloudRead`. A missing or unreadable file is `{ read: 'failed' }`.
+
+`due` holds the last 30 **due times**, newest first. A due time is a slot of the schedule, whatever
+its frequency; with the usual daily schedule it is a night. Its window runs to the next due time.
+
+- **From `timingSince` on, every slot is judged**, recorded or not. A schedule file from
+  before this slice takes its last save for it; one never saved is judged from the first record. When the 50 records are full, never from
+  before the oldest: what was dropped is not "not run".
+- **Before that, only what was recorded has a row**: an older schedule is not kept, so a gap there
+  cannot be told. The page says so ("The schedule was saved on 19 Dec: before that, only the backups
+  the server recorded show").
+- **While the schedule is off nothing is due**: the recorded rows stay, and the page says since when.
+- Each row holds the due time, the result, the cause, when the backup that counts ended, the copy in
+  each place and the size.
+
+| Result                  | When                                                                                                                               | Colour | Covered     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------- |
+| `worked`                | The scheduled backup succeeded                                                                                                     | green  | yes         |
+| `made good`             | It failed, was missed or never ran, and another backup succeeded before the next due time (the ops agent's repair, or one by hand) | orange | yes         |
+| `no copy in the bucket` | A whole backup is on the VPS but its bucket copy is missing: the upload failed (ruling 1605), or it was deleted since              | orange | yes         |
+| `no copy left`          | A whole backup was made, no place has it now, and at least one copy is missing                                                     | red    | no          |
+| `failed`                | The scheduled backup failed, left no whole backup, and nothing made it good                                                        | red    | no          |
+| `missed`                | It never started: another job or a deploy held it until the next due time (the cause is shown)                                     | red    | no          |
+| `not run`               | The window is over and the runner recorded nothing                                                                                 | red    | no          |
+| `not run yet`           | The window is still open and nothing is recorded or running                                                                        | orange | no          |
+| `running now`           | The window is still open and a backup is running                                                                                   | none   | not counted |
+
+- **A whole backup was made** when a run succeeded, or when a failed run with a `bucketUsed` left both
+  its database and its images on the VPS: only the upload can have failed then, because `backup.sh`
+  deletes partial files. Once the VPS copy has aged out, the record alone cannot tell that run from
+  one that made nothing: it reads `failed`, red like `no copy left` (ruling 1605). A run that succeeded counts before one that only left a whole backup.
+- With a whole backup in the window, its copies are judged first: `no copy left`, then
+  `no copy in the bucket`, then `made good`, then `worked`. With none: `running now`, then `failed` or
+  `missed` as recorded, then `not run yet` or `not run`.
+- **A copy that is not there is either `no longer kept` or missing.** It is `no longer kept`, which is
+  normal, when the place holds backups and all of them are newer: "keeps the last N" deletes the
+  oldest first. It is missing when the place holds an older one, or holds nothing. This does not
+  depend on N, so changing N, or deleting one recent backup by hand, turns no old night red.
+- The bucket copy of a run recorded `failed` with `bucketUsed: true` is always missing, never
+  `no longer kept`: its upload is what failed.
+- A copy reads `yes`, `database only`, `images only`, `no`, `no longer kept`, `not read` (the bucket
+  did not answer) or `not used` (that run had no bucket). A bucket that was not read, or not used,
+  never makes a night bad.
+
+**E. The page (layout C).**
+
+```text
+Backups                                                       times in Paris
+┌ COVERED ────────┬ NEXT BACKUP ────┬ ON THE VPS ─────┬ IN THE BUCKET ───┐
+│ 29 / 30         │ Wed 23, 04:00   │ 14              │ 58               │
+│ of the last due │ every day       │ keeps 14 · 80 MB│ keeps 60 · 290 MB│
+└─────────────────┴─────────────────┴─────────────────┴──────────────────┘
+[■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■]   one slot per due backup, oldest on the left
+Backups to look at
+  Fri 18 Dec, 04:00  (missed)     a deploy was running      VPS no   bucket no   —
+  Tue 15 Dec, 04:00  (made good)  failed; one worked 06:08  VPS yes  bucket yes  6.1 MB
+▸ Show every backup
+The last backup      (today's table, unchanged)
+```
+
+- **To look at**: every row whose colour is orange or red. None: "Nothing to look at: every due
+  backup worked." With no row at all it never says so: "No backup is recorded yet", or "The server
+  could not read its own record of the backups" (`historyRead`), and Covered shows "—". The folded
+  table holds all rows. Colours come from `WORD_TONE`, which gains the result words.
+- **Next backup**: the date from the runner's own `nextRunAt`; "schedule off" when it is off.
+- **In the bucket**: "not read" or "not used" instead of a count, when so.
+- **The menu (ruling 1603)**: a neutral count of the rows to look at whose due time is within 7 days
+  before `readAt`; empty at 0. The same rule as the list, never its own.
+- **The Overview (rulings 1604, 1605)**: when the last backup is recorded `failed` but `last` reads
+  `no copy in the bucket`, its word is `no copy` (orange), as the page says. Otherwise `backupStatus`
+  is `failed` if the last backup failed; else
+  `schedule off` (orange) if the schedule is off; else the word it has today. The general health gives
+  the reason "the backup schedule is off" on the Backups cell; when the last backup also failed, it
+  gives both. No other word of a night reaches the Overview (ruling 1603).
+- **A bucket not read**: the map's Backup bucket box says "unread" (grey) and never "no copy"; the
+  general health counts it among the parts not read (ruling 1034), so the day reads Degraded for the
+  true reason.
+- **Not read** (`backupNights` missing or failed, as before the redeploy): the page says so in one
+  sentence, hides the strip and lists, and keeps the last-backup table. The schedule's state is then
+  unknown and changes no colour.
+- The one-writer rules of slice 4 F hold: no drawing inside a drawing, none that hides itself.
+
+**F. Docs.** `ARCHITECTURE.md` §17.3, §17.4 (the runner's routes) and §17.8; `docs/OPS_AGENT.md`; the
+rulings register gains 1601 to 1605 and this track's block, 1601-1699.
+
+### My calls (slice 5)
+
+1. **30 due times**, not 30 days: with an hourly schedule 30 days would be 720 rows, and the runner
+   keeps 50 records.
+2. **"Made good" is orange, listed and counted in the menu**: the night is covered, but its scheduled
+   backup did fail, and one that fails every night and is repaired every morning must show.
+3. **With an hourly schedule the menu sees 30 backups, not 7 days**: the runner keeps 50 records. The
+   production schedule is daily.
+4. **The email still calls a failed upload a problem and tries a new backup**, as today: ruling 1605
+   colours the night, and a bucket that is down needs him.
+5. **The email gets notes, not problems**, for a schedule that is off or a bucket not read: ruling
+   1604 is about the dashboard's colour, and a push would repeat every morning for a choice.
+6. **A failed `backup-history` read degrades nothing**: a note only, as `health-history` is.
+   Otherwise every day before the redeploy would read Degraded.
+7. **A backup by hand on a good night has no row**; it counts in "On the VPS" and "In the bucket".
+8. **The console's line about the bucket is in this slice** (its own commit): it is the same fault, on
+   the screen he restores from.
+9. **"Covered" says a whole backup was made and a copy is not missing; nothing here tests a restore.**
+10. **Partial files left by failures before this slice stay on the VPS** until "keeps the last N"
+    deletes them. A night recorded `failed` before this slice that holds both files is therefore read
+    as `failed`, not as a failed upload: the record has no `bucketUsed`, which marks it as old.
+
+### After the build and the review (slice 5)
+
+- **A failed upload keeps its word while the bucket is still down** (review). "Not read" was asked
+  before "the upload failed", so the likeliest morning of ruling 1605 read "made good". That copy is
+  missing whatever the bucket answers now: the night, `last` and the Overview all say "no copy".
+- **A run stays `running` until its result is recorded** (review): `operation-runner.mjs` set
+  `success`, then ran the retention (which lists the bucket), then wrote the record. In between,
+  nothing ran and the last result was still the one before, so `act backup` could save a failure for
+  a repair that worked.
+- **The runner reads the history before the files** (review), in `/status` and `/backup-history`: a
+  backup that ended while the bucket was listed read as one that left no copy.
+- **Among the backups of one night, one that still has a whole copy counts first** (review): the
+  scheduled one deleted by hand no longer hides a whole one made the same day.
+- **A backup in progress is left out of the files**: its upload is still to come.
+- **A whole set with no record in a night with none reads `worked`**, "the server recorded nothing,
+  but a whole backup is there": a lost record and a backup made from a shell look the same.
+- **A record the runner cannot read judges no night**: its slots would all read "not run".
+- **A row's cause gains `upload`**, so the page can say which failure it was.
+- **"Next backup" is two lines** ("Wed 04:00", then "23 Dec · every day"): one line wrapped.
+- **On a phone, six pages were wider than the screen** (Map 987 px, Containers, CVE, Backups,
+  Certificates, Health): the main column grew with its widest table. One line of `mc.css`.
+- **A drawing under `hidden` runs when the attribute comes off** (the type's `one-writer.md`, read
+  again on 2026-12-22). This settles slice 4's open question too: a failed run followed by a good one
+  draws the charts, and here the bars and tables.
+- Named, not fixed: a schedule file from before this slice, saved since only for "keeps the last N",
+  dates its times from that save.
+
+### Left to the builder (slice 5)
+
+- Sizes, spacing and the strip's height within `mc.css`; the phone fold; the wording of each cause.
+- Whether the strip reuses the History strip's classes.
+
+### Verification (slice 5)
+
+- `infra/ops-runner/backup-script-run.test.mjs`: a dump and an archive that fail half-way leave no
+  file; a failed upload leaves both files on the VPS.
+- `infra/ops-runner/scheduled-backup.test.mjs` and the history writer: `dueAt` is the slot, not the
+  start, for a night retried hours later; `bucketUsed` in both states; `timingSince` moves with the
+  time and not with "keeps the last N".
+- `infra/ops-runner/backup-core.test.mjs` (or a new file, 400-line cap): `setOfRun` at the start
+  second, at the end, outside, for a missed night, for an upload; `deriveLastBackup` after a failed
+  run with no file says no copy (the test that pinned the opposite changes), and `null` for the
+  bucket when it was not read.
+- A new `infra/ops-runner/backup-history-answer.test.mjs`: 50 records, no `error`, no file name, sets
+  with a missing half, `cloudRead` and `historyRead` in their three states, a backup in progress.
+- `mask` tests: only named fields pass; an unknown code is `null`; an error text never passes. The
+  route and door walls. The select of the runner's route is asserted by its URL.
+- A new `scripts/ops-skill-dashboard-backups.test.mjs`: each result of the table above; the order of
+  precedence; the window's edges; the October and March changes; weekly and hourly schedules; a
+  schedule changed last week, and one switched off; no record, and a record it cannot read; a full
+  ring of 50; "no longer kept" against missing, after one recent backup is deleted by hand; a bucket
+  added last week; a failed upload while the VPS keeps it and after; an old failed record with both
+  files; a bucket not read makes no night bad; the `-after` files win over the round's.
+- `scripts/ops-skill-act.test.mjs`: `act backup` saves both second reads, and a failed second read
+  changes neither its result nor the round's files.
+- A new `scripts/ops-skill-dashboard-backups-page.test.mjs`: the four cells; the strip; the two
+  tables; the empty sentence; the menu's count against the list, at 7 days exactly; the Overview's
+  word and the ring for schedule off, failed and both; a bad older night changes no Overview tone;
+  the page with no `backupNights`; the map's box with a bucket not read.
+- The console: a page test for the line, and none of it when the bucket answered.
+- Each test seen red with its guard removed, the same number of tests collected. A local render at
+  1440, 1100 and 420 px (dark) and 1440 px (light).
+- Done 2026-12-22: `backup-script-run.test.mjs` (3 new), `backup-core.test.mjs` and
+  `backup-history-answer.test.mjs`, `operation-runner.test.mjs`, `mask-backup-history.test.ts`, the
+  controller and route walls, `scripts/ops-skill-dashboard-backups{,-due,-run,-page}.test.mjs`, the
+  console's page test. Every guard broken in turn turned a test red (115 breaks). The real runner
+  booted on a temporary folder answered its three routes, a bucket that does not answer included. A
+  local render at 1440, 1100 and 420 px (dark) and 1440 px (light): no error, and no page of the
+  dashboard wider than a phone.
+- Live, after the operator's production deploy: one run reads `200 backup-history`; the page's nights
+  agree with the console's list and with `myclash-backup-history` where it is installed.

@@ -90,7 +90,10 @@ call, and whether the outside watcher answers.
    never a problem or a push. The dashboard shows the verdict, every figure of the round, how many
    commits production is behind `main`, and a map of the stack (each container's address, ports,
    CPU, memory and restarts in its details; the database's size, the jobs waiting, the last backup
-   and Docker's disk on their boxes). The builder also looks up each public name and asks it for
+   and Docker's disk on their boxes). Its Backups page says for each of the last 30 due backups
+   whether it was covered (`dashboard-backups.mjs`, rulings 1601-1605): the ones to look at come
+   first, the menu counts those of the last 7 days, and a schedule that is off turns the Overview
+   orange. The builder also looks up each public name and asks it for
    its first page from outside the VPS, as a visitor does (`outside-view.mjs`, ruling 1030): a
    broken DNS record or a dead site shows on the map and the Certificates page. Only the names the
    cloud environment's network allows can be checked. Its address is in the task's prompt, never
@@ -133,6 +136,7 @@ It sends no email and no push. When production's versions change after a Monday,
 | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Read the versions (not who deployed), runtime health, containers, backups (no log lines, no error texts), certificates and the host's disk. | The agent key opens only the `/ops-agent/*` routes.                                                                             |
 | Read each container's network addresses, published ports, CPU, memory, restarts and start time, and Docker's disk use, for the dashboard.   | The runner's `docker inspect` prints three named fields only (ruling 1026); the door copies field by field.                     |
+| Read the backup schedule, the last 50 recorded backups and what each backup set holds, for the dashboard's Backups page.                    | The door copies field by field: no file name, no path, no error text.                                                           |
 | Read the monitor's health readings of the last 7 days and the eight alert limits, for the dashboard's History.                              | The door copies field by field; of the alert settings only the limit numbers pass, never who receives the alerts (ruling 1043). |
 | Read whether an Event is live (status, a bout running or paused, or today between its dates; never a test Event).                           | Its own route; an unreadable answer counts as live.                                                                             |
 | Read the error lines of 14 services, scrubbed: no email, IP addresses cut in half, no pass code, no phone, no secret in a link.             | The door's scrub, and the log list (`db` and `supabase-meta` are not on it).                                                    |
@@ -215,8 +219,8 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Not built yet
 
-- The dashboard's later pages: history charts, the backup list, CI and platform figures, work
-  waiting for you, web traffic, the host's load and logins (ruling 1019).
+- The dashboard's later pages: CI and platform figures, work waiting for you, web traffic, the
+  host's load and logins (ruling 1019).
 - Housekeeping reads, and "resolve a query error" from the door.
 - Turning a production error into a fix commit. When it comes, a security fix is never pushed by an
   unattended run: it is emailed to you, and you decide.
@@ -236,15 +240,15 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Where it lives
 
-| Part                                     | Path                                                                                       |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------ |
-| The agent's instructions                 | `.claude/skills/myclash-ops/SKILL.md`                                                      |
-| The round and the repairs (cloud side)   | `.claude/skills/myclash-ops/door.mjs`                                                      |
-| The report email                         | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                            |
-| The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`, `outside-view.mjs`, `uptime-feed.mjs` |
-| The dashboard's page, look and stack map | `.claude/skills/myclash-ops/dashboard/index.html`, `mc.css`, `topology.json`               |
-| The Monday CVE watch                     | `.claude/skills/myclash-cve-watch/SKILL.md`, `cve-watch.mjs`                               |
-| The agent door (API)                     | `apps/api/src/modules/ops-agent/`                                                          |
-| The alert wake-up and the watcher's ping | `apps/api/src/workers/ops-agent-wake.ts`, `apps/api/src/workers/watcher-ping.ts`           |
-| The ops runner                           | `infra/ops-runner/`                                                                        |
-| The key's seed on deploy                 | `scripts/bootstrap-ops-agent.mjs`, `infra/scripts/lib/ops-agent-seed.sh`                   |
+| Part                                     | Path                                                                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| The agent's instructions                 | `.claude/skills/myclash-ops/SKILL.md`                                                                                                        |
+| The round and the repairs (cloud side)   | `.claude/skills/myclash-ops/door.mjs`                                                                                                        |
+| The report email                         | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                                                                              |
+| The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`, `dashboard-history.mjs`, `dashboard-backups.mjs`, `outside-view.mjs`, `uptime-feed.mjs` |
+| The dashboard's page, look and stack map | `.claude/skills/myclash-ops/dashboard/index.html`, `mc.css`, `topology.json`                                                                 |
+| The Monday CVE watch                     | `.claude/skills/myclash-cve-watch/SKILL.md`, `cve-watch.mjs`                                                                                 |
+| The agent door (API)                     | `apps/api/src/modules/ops-agent/`                                                                                                            |
+| The alert wake-up and the watcher's ping | `apps/api/src/workers/ops-agent-wake.ts`, `apps/api/src/workers/watcher-ping.ts`                                                             |
+| The ops runner                           | `infra/ops-runner/`                                                                                                                          |
+| The key's seed on deploy                 | `scripts/bootstrap-ops-agent.mjs`, `infra/scripts/lib/ops-agent-seed.sh`                                                                     |

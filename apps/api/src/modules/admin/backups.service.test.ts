@@ -47,6 +47,22 @@ describe('AdminBackupsService', () => {
     expect(status.lastBackup).toEqual(
       expect.objectContaining({ timestamp: '20260505T030000Z', localAvailable: true }),
     );
+    // With no ops runner there is no bucket to read.
+    expect([result.cloudRead, status.cloudRead]).toEqual(['off', 'off']);
+  });
+
+  it("reads the backup history from the runner's own route, as it answers it", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ historyRead: 'ok' })));
+    const service = new AdminBackupsService({
+      opsRunnerUrl: 'http://ops-runner:4075',
+      opsRunnerSecret: 'secret',
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(await service.getHistory()).toEqual({ historyRead: 'ok' });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      'http://ops-runner:4075/backup-history',
+      expect.objectContaining({ method: 'GET' }),
+    );
   });
 
   it('requires the ops runner for mutating operations', async () => {

@@ -25,7 +25,7 @@
       <a href="#health"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span>Health</span><span class="mc-badge" data-draw="nav-unhealthy" data-source="nav" data-field="unhealthy" data-row="0"></span></a>
       <a href="#containers"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/></svg><span>Containers</span><span class="mc-badge" data-draw="nav-running" data-source="nav" data-field="running" data-row="0"></span></a>
       <a href="#host"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></svg><span>Host and storage</span></a>
-      <a href="#backups"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span>Backups</span></a>
+      <a href="#backups"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span>Backups</span><span class="mc-badge" data-draw="nav-backups" data-source="nav" data-field="backups" data-row="0"></span></a>
       <a href="#certificates"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg><span>Certificates</span><span class="mc-badge" data-draw="nav-cert" data-source="nav" data-field="certDays" data-row="0"></span></a>
       <a href="#uptime"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/></svg><span>Uptime</span></a>
       <a href="#history"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg><span>History</span></a>
@@ -156,7 +156,40 @@
 
   <section id="backups" class="mc-page" hidden>
     <h2 class="mc-h">Backups</h2>
-    <p class="mc-lead">The last backup, where its copies are, and any backup running when the run read it.</p>
+    <p class="mc-lead">Was every due backup covered? The last 30 times a backup was due, as the server recorded them. Times in Paris. "Covered" means a whole backup was made and a copy of it should still be there; nothing here tests a restore.</p>
+    <span data-draw="nights-state" data-source="nights"></span>
+    <p data-nights-when="missing" hidden>Not in this snapshot: the next run reads the backup history.</p>
+    <p data-nights-when="failed" hidden>Not read: the run could not read the backup history; the round's notes say why.</p>
+    <div class="mc-nights">
+      <div class="mc-strip">
+       <div class="mc-cells" id="mc-night-cells">
+        <div class="mc-cell"><span class="mc-cell-label">Covered</span><span class="mc-big" data-draw="night-covered" data-source="nights" data-field="covered" data-row="0">—</span><span class="mc-cell-text">Of the last due backups</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">Next backup</span><span class="mc-big" data-draw="night-next" data-source="nights" data-field="next" data-row="0">—</span><span class="mc-cell-text" data-draw="night-next-text" data-source="nights" data-field="nextText" data-row="0">—</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">On the VPS</span><span class="mc-big" data-draw="night-vps" data-source="nights" data-field="vps" data-row="0">—</span><span class="mc-cell-text" data-draw="night-vps-text" data-source="nights" data-field="vpsText" data-row="0">—</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">In the bucket</span><span class="mc-big" data-draw="night-bucket" data-source="nights" data-field="bucket" data-row="0">—</span><span class="mc-cell-text" data-draw="night-bucket-text" data-source="nights" data-field="bucketText" data-row="0">—</span></div>
+       </div>
+      </div>
+      <div class="mc-night-strip" data-draw="nights-strip" data-source="nightRows nights"></div>
+      <p class="mc-muted" data-draw="nights-note" data-source="nights" data-field="note" data-row="0"></p>
+      <h3>Backups to look at</h3>
+      <div class="mc-scroll">
+        <table id="mc-nights-look" data-source="nightsToLookAt" data-row-key="key">
+          <thead><tr><th data-field="due">Due</th><th data-field="result">Result</th><th data-field="story">What happened</th><th data-field="vps">On the VPS</th><th data-field="bucket">In the bucket</th><th data-field="size">Size</th></tr></thead>
+          <tbody data-draw="nights-look-rows"></tbody>
+        </table>
+      </div>
+      <details class="mc-hist-table">
+        <summary>Show every due backup</summary>
+        <div class="mc-scroll">
+          <table id="mc-nights-table" data-source="nightRows" data-row-key="key">
+            <thead><tr><th data-field="due">Due</th><th data-field="result">Result</th><th data-field="story">What happened</th><th data-field="vps">On the VPS</th><th data-field="bucket">In the bucket</th><th data-field="size">Size</th></tr></thead>
+            <tbody data-draw="nights-rows"></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+    <h3>The last backup</h3>
+    <p class="mc-lead">Where its copies are, and any backup running when the run read it.</p>
     <div class="mc-scroll">
       <table id="mc-backups-table" data-source="backups" data-row-key="what">
         <thead><tr><th data-field="what">What</th><th data-field="value">This morning</th></tr></thead>
@@ -338,7 +371,7 @@
     if (state === 'unknown' || state == null) return 'unknown';
     return 'bad';
   }
-  const WORD_TONE = { healthy: 'ok', success: 'ok', ok: 'ok', running: 'ok', answering: 'ok', warning: 'warn', starting: 'warn', critical: 'bad', unavailable: 'bad', unhealthy: 'bad', failed: 'bad', exited: 'bad', missing: 'bad', error: 'bad', failing: 'bad', expiringSoon: 'warn', staging: 'info', 'partly checked': 'info', 'no copy': 'warn', unread: 'unknown', not_configured: 'unknown', none: 'unknown', danger: 'bad', paused: 'unknown', green: 'ok', blue: 'info', yellow: 'warn', orange: 'warn', red: 'bad' };
+  const WORD_TONE = { healthy: 'ok', success: 'ok', ok: 'ok', running: 'ok', answering: 'ok', warning: 'warn', starting: 'warn', critical: 'bad', unavailable: 'bad', unhealthy: 'bad', failed: 'bad', exited: 'bad', missing: 'bad', error: 'bad', failing: 'bad', expiringSoon: 'warn', staging: 'info', 'partly checked': 'info', 'no copy': 'warn', unread: 'unknown', not_configured: 'unknown', none: 'unknown', danger: 'bad', paused: 'unknown', green: 'ok', blue: 'info', yellow: 'warn', orange: 'warn', red: 'bad', worked: 'ok', 'made good': 'warn', 'no copy in the bucket': 'warn', 'no copy left': 'bad', missed: 'bad', 'not run': 'bad', 'not run yet': 'warn', 'schedule off': 'warn' };
   /** The pill a word or a tone wears; a word with no tone wears none. */
   const toneClass = (w) => ({ ok: 'mc-ok', warn: 'mc-warn', bad: 'mc-bad', crit: 'mc-crit', info: 'mc-info', neutral: 'mc-neutral', stopped: 'mc-neutral', unknown: 'mc-neutral' })[WORD_TONE[w] ?? w] ?? '';
   /** This run's repair of a container, read after the containers were. */
@@ -454,7 +487,7 @@
       const b = s.backups;
       if (!ok(b)) return [['Backups', NOT_READ]];
       const l = b.last;
-      return [['Bucket configured', b.cloudConfigured == null ? 'unknown' : b.cloudConfigured ? 'yes' : 'no'], ['Last backup', l ? `${l.status}, ${when(l.timestamp)}` : 'none'], ['Copy in the bucket', l ? (l.cloudAvailable ? 'yes' : 'no') : null]];
+      return [['Bucket configured', b.cloudConfigured == null ? 'unknown' : b.cloudConfigured ? 'yes' : 'no'], ['Last backup', l ? `${l.status}, ${when(l.timestamp)}` : 'none'], ['Copy in the bucket', l ? bucketCopy(b) : null]];
     },
     docker: (s) => {
       const cd = s.containerDetail;
@@ -470,8 +503,21 @@
       return [['Names answering', `${rows.filter((r) => r.verdict === 'ok').length} of ${rows.length}`], ['Addresses', outsideAddresses(rows).join(', ') || 'none'], ['Certificates', certificatesSeen(rows)], ...(unreached.length ? [['The cloud may not reach', unreached.join(', ')]] : [])];
     },
   };
-  /** The last backup's word: one that succeeded but left no copy in the bucket it uses is "no copy" (ruling 1031). */
-  const backupWord = (b) => (b.cloudConfigured && b.last.status === 'success' && b.last.cloudAvailable === false ? 'no copy' : b.last.status);
+  /** A bucket that did not answer is not an empty one (slice 5): its copies are not read, never "no". */
+  const bucketUnread = (b) => b.cloudRead === 'failed';
+  const bucketCopy = (b) => (bucketUnread(b) ? NOT_READ : b.last.cloudAvailable ? 'yes' : 'no');
+  const nightsPart = (s) => (ok(s?.backupNights) ? s.backupNights : null);
+  /**
+   * The last backup's word: one that succeeded but left no copy in the bucket it uses is "no copy"
+   * (ruling 1031), and so is one whose upload alone failed: it is whole on the VPS (ruling 1605).
+   */
+  function backupWord(s) {
+    const b = s.backups;
+    if (b.last.status === 'failed' && nightsPart(s)?.last === 'no copy in the bucket') return 'no copy';
+    return b.cloudConfigured && b.last.status === 'success' && b.last.cloudAvailable === false ? 'no copy' : b.last.status;
+  }
+  /** Ruling 1604: known off, never merely not read. */
+  const scheduleOff = (s) => nightsPart(s)?.schedule?.enabled === false;
   /**
    * An outside box's state word, or null: the healthchecks.io ping, the photo bucket's status, the
    * backup bucket's last backup when the bucket is used. Its colour is that word's, by the one table
@@ -481,7 +527,7 @@
     if (id === 'healthchecks') { const ping = s?.health?.workerPing; return ping?.read === 'ok' ? (ping.failing ? 'failing' : 'answering') : null; }
     if (id === 'photo-bucket') return (s ? healthPart(s, 'photoStorage')?.status : null) ?? null;
     // The box is the bucket (ruling 1031): a backup that succeeded with no copy in it is "no copy".
-    if (id === 'backup-bucket') { const b = s?.backups; if (!(ok(b) && b.cloudConfigured && b.last)) return null; return backupWord(b); }
+    if (id === 'backup-bucket') { const b = s?.backups; if (!(ok(b) && b.cloudConfigured && b.last)) return null; return bucketUnread(b) ? 'unread' : backupWord(s); }
     if (id === 'internet') return internetState(s);
     return null;
   }
@@ -498,6 +544,7 @@
       const certs = ok(s.certificates) ? s.certificates.rows.map((c) => c.daysUntilExpiry).filter((d) => typeof d === 'number') : [];
       const last = ok(s.backups) ? s.backups.last : null;
       const db = ok(s.health) ? s.health.database : null;
+      const lastBackup = last ? backupWord(s) : ok(s.backups) ? 'none' : 'unread';
       return [{
         verdict: (s.run?.verdict ?? []).join(' ') || s.run?.subject || 'no report',
         roundEnd: s.run?.round?.end ?? 'missing',
@@ -514,13 +561,16 @@
         internet: internetState(s),
         ...outsideCounts(s),
         // The reads whose failure the badge counts (ruling 1034): a part not read is no "healthy".
-        unread: [...['health', 'containers', 'backups', 'certificates'].filter((part) => !ok(s[part])), ...(s.run?.report === 'ok' ? [] : ['report'])],
+        unread: [...['health', 'containers', 'backups', 'certificates'].filter((part) => !ok(s[part])), ...(ok(s.backups) && bucketUnread(s.backups) ? ['the backup bucket'] : []), ...(s.run?.report === 'ok' ? [] : ['report'])],
         diskFreeGb: gb(disk?.availBytes),
         diskSizeGb: gb(disk?.sizeBytes),
         dbSizeMb: typeof db?.sizeBytes === 'number' ? Math.round(db.sizeBytes / 1e5) / 10 : null,
         dbConnections: typeof db?.connectionsInUse === 'number' && typeof db.connectionsMax === 'number' ? `${db.connectionsInUse} of ${db.connectionsMax}` : null,
         deployedAt: s.deploy?.read === 'ok' ? s.deploy.deployedAt : null,
-        backupStatus: last ? backupWord(s.backups) : ok(s.backups) ? 'none' : 'unread',
+        lastBackup,
+        scheduleOff: scheduleOff(s),
+        // A failure is worse news than a schedule that is off; both are reasons of the general health.
+        backupStatus: scheduleOff(s) && lastBackup !== 'failed' ? 'schedule off' : lastBackup,
         backupAt: last?.timestamp ?? null,
         certDaysMin: certs.length ? Math.min(...certs) : null,
         certMinDays: ok(s.certificates) ? s.certificates.minDays : null,
@@ -665,10 +715,84 @@
       ['Last backup', l ? `${l.status}, ${when(l.timestamp)}` : 'none'],
       ['Finished', l?.finishedAt ? when(l.finishedAt) : 'not finished'],
       ['Copy on the VPS', l ? (l.localAvailable ? 'yes' : 'no') : null],
-      ['Copy in the cloud bucket', l ? (l.cloudAvailable ? 'yes' : 'no') : null],
+      ['Copy in the cloud bucket', l ? bucketCopy(b) : null],
       ['Cloud bucket configured', b.cloudConfigured ? 'yes' : 'no'],
       ['Running now', r ? `${r.kind}, ${r.status}, since ${when(r.startedAt)}` : 'nothing'],
     ];
+  });
+
+  // Was every due backup covered? (slice 5, rulings 1601-1605): the run's script judged each one
+  // (`dashboard-backups.mjs`); here are its words.
+
+  const PARIS_NIGHT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const nightText = (iso) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) ? PARIS_NIGHT.format(t) : 'unknown'; };
+  /** The next one in two parts, so a cell holds it: "Wed 04:00", then its date. */
+  const inParis = (iso, parts) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', ...parts }).format(t) : 'unknown'; };
+  /** A backup is a few MB: one decimal under 10 MB. */
+  const nightSize = (bytes) => (typeof bytes === 'number' && bytes < 1e7 ? `${(bytes / 1e6).toFixed(1)} MB` : sizeText(bytes));
+  /** Why the scheduled backup itself did not do it. */
+  const TROUBLE = { failed: 'the backup failed', busy: 'another job ran until the next one was due', deploy: 'a deploy was running until the next one was due', 'not recorded': 'the server recorded no backup' };
+  const NIGHT_STORY = {
+    worked: (r) => (r.cause ? 'the server recorded nothing, but a whole backup is there' : null),
+    'made good': (r) => `${TROUBLE[r.cause] ?? 'it did not work'}; one worked at ${nightText(r.at)}`,
+    'no copy in the bucket': (r) => (r.cause === 'upload' ? 'the backup is whole on the VPS, its upload failed' : 'its copy in the bucket is gone'),
+    'no copy left': () => 'a backup was made, no copy of it is left',
+    failed: () => 'the backup failed, and none replaced it',
+    missed: (r) => TROUBLE[r.cause],
+    'not run': (r) => TROUBLE[r.cause],
+    'not run yet': () => 'it was due and has not started',
+    'running now': () => 'a backup is running',
+  };
+  const COVERED = new Set(['worked', 'made good', 'no copy in the bucket']);
+  const EVERY = { hourly: 'every hour', every6h: 'every 6 hours', every12h: 'every 12 hours', daily: 'every day', weekly: 'every week', monthly: 'every month' };
+  const toLookAt = (r) => ACTION.has(WORD_TONE[r.result]);
+  const WEEK_MS = 7 * 86400000;
+
+  dash.calc('nightRows', {
+    inputs: ['snapshot'],
+    title: 'Due backups',
+    description: 'The last 30 times a backup was due: what came of it, where its copies are, and its size.',
+    fn: (snapshot) => (nightsPart(obj(snapshot))?.due ?? []).map((r) => ({ key: r.due, due: nightText(r.due), result: r.result, story: NIGHT_STORY[r.result]?.(r) ?? null, vps: r.vps, bucket: r.bucket, size: nightSize(r.bytes) })),
+  });
+  dash.calc('nightsToLookAt', {
+    inputs: ['nightRows'],
+    title: 'Due backups to look at',
+    description: 'The due backups whose result is orange or red.',
+    fn: (rows) => (rows ?? []).filter(toLookAt),
+  });
+
+  /** A place's cell: how many backups it holds, how many it keeps, their size. */
+  const placeCell = (kept, keeps) => [kept.sets, `Keeps the last ${keeps} · ${nightSize(kept.bytes)}`];
+  /** Since when the page can judge, when that changes what it shows. */
+  function nightNote({ schedule, due }) {
+    if (!schedule.since) return schedule.enabled ? '' : 'The schedule is off: no backup is due.';
+    if (!schedule.enabled) return `The schedule is off since ${nightText(schedule.since)}: no backup is due.`;
+    const older = due.some((r) => Date.parse(r.due) < Date.parse(schedule.since));
+    return older ? `The schedule was saved on ${nightText(schedule.since)}: before that, only the backups the server recorded show.` : '';
+  }
+  dash.calc('nights', {
+    inputs: ['snapshot', 'nightsToLookAt'],
+    title: 'Backups covered',
+    description: 'How many of the last due backups were covered, when the next one is due, what the VPS and the bucket keep, and how many to look at are of the last 7 days.',
+    fn: (snapshot, look) => {
+      const s = obj(snapshot);
+      const n = nightsPart(s);
+      if (!n) return [{ read: s?.backupNights ? 'failed' : 'missing', week: null }];
+      const counted = n.due.filter((r) => r.result !== 'running now');
+      const [vps, vpsText] = placeCell(n.kept.vps, n.schedule.keepsVps);
+      const [bucket, bucketText] = n.kept.bucket ? placeCell(n.kept.bucket, n.schedule.keepsBucket) : n.cloudRead === 'off' ? ['not used', 'No bucket is configured'] : [NOT_READ, 'The bucket did not answer'];
+      return [{
+        read: 'ok',
+        covered: counted.length ? `${counted.filter((r) => COVERED.has(r.result)).length} / ${counted.length}` : null,
+        next: n.schedule.enabled ? inParis(n.schedule.nextRunAt, { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'schedule off',
+        nextText: n.schedule.enabled ? `${inParis(n.schedule.nextRunAt, { day: 'numeric', month: 'short' })} · ${EVERY[n.schedule.frequency]}` : 'No backup is due',
+        vps, vpsText, bucket, bucketText,
+        // The list's own rows: the menu never counts by another rule.
+        week: (look ?? []).filter((r) => Date.parse(n.readAt) - Date.parse(r.key) <= WEEK_MS).length,
+        note: nightNote(n),
+        empty: n.due.length ? 'Nothing to look at: every due backup worked.' : n.historyRead === 'failed' ? 'The server could not read its own record of the backups.' : 'No backup is recorded yet.',
+      }];
+    },
   });
 
   dash.calc('certificates', {
@@ -949,10 +1073,10 @@
   /** The tones a cell can wear; any other word's tone (info, unknown) leaves it untoned. */
   const TONES = ['ok', 'warn', 'bad'];
   dash.calc('nav', {
-    inputs: ['overview', 'health', 'mapBoxes', 'logs'],
+    inputs: ['overview', 'health', 'mapBoxes', 'logs', 'nights'],
     title: "The sidebar's counts",
-    description: 'Problems waiting, health parts that warn or fail, containers running, the fewest days left on a certificate, and services with error lines.',
-    fn: (overview, health, mapBoxes, logs) => {
+    description: 'Problems waiting, health parts that warn or fail, containers running, the due backups to look at of the last 7 days, the fewest days left on a certificate, and services with error lines.',
+    fn: (overview, health, mapBoxes, logs, nights) => {
       const o = (overview ?? [])[0];
       if (!o) return [];
       return [{
@@ -962,6 +1086,7 @@
         running: o.containersRunning,
         // The map's colour, which counts a stop on purpose as no problem and a healed repair as healed.
         containersAct: (mapBoxes ?? []).some((b) => b.kind === 'service' && ACTION.has(b.tone)),
+        backups: (nights ?? [])[0]?.week ?? null,
         certDays: o.certDaysMin,
         certLow: typeof o.certDaysMin === 'number' && typeof o.certMinDays === 'number' && o.certDaysMin < o.certMinDays,
         logErrors: (logs ?? []).filter((l) => l.errorLines > 0).length,
@@ -1030,7 +1155,8 @@
         because(t.containers === 'warn', 'a container is starting', 'containers'),
         ...partReasons((p) => ACTION.has(WORD_TONE[p.status]), (p) => `${p.part}: ${p.status}`),
         because(t.certs === 'bad', 'a certificate is under its minimum', 'certs'),
-        because(ACTION.has(t.backup), `the last backup: ${o.backupStatus}`, 'backup'),
+        because(ACTION.has(WORD_TONE[o.lastBackup]), `the last backup: ${o.lastBackup}`, 'backup'),
+        because(o.scheduleOff, 'the backup schedule is off', 'backup'),
         because(monitorsDown > 0, `${count(monitorsDown, 'monitor')} down on UptimeRobot`, 'uptime'),
         because(o.internet === 'warning', 'the public names point at different servers', 'internet'),
       ].filter(Boolean);
@@ -1192,6 +1318,8 @@
   badge('nav-problems', 'nav', 'problems', (r) => r.problems > 0, true);
   badge('nav-unhealthy', 'nav', 'unhealthy', (r) => r.unhealthy !== 0, true);
   badge('nav-running', 'nav', 'running', (r) => r.containersAct, false);
+  // Shown, and never a colour (ruling 1603): a fresh backup is there.
+  badge('nav-backups', 'nav', 'backups', () => false, true);
   badge('nav-cert', 'nav', 'certDays', (r) => r.certLow, false);
   badge('nav-logs', 'nav', 'logErrors', () => false, true);
   badge('nav-cve', 'cveSummary', 'toHandle', (r) => r.toHandle > 0, true);
@@ -1623,9 +1751,10 @@
   /**
    * A table body: one row per data row, keyed by the table's data-row-key, each cell's text from
    * `cells`; a cell for which `toneOf` names a pill class shows its text in that pill. A failed load says
-   * so in the table's own place, and so does an empty table that names its `empty` words.
+   * so in the table's own place, and so does an empty table that names its words (or a function that picks them).
    */
-  const table = (name, id, cells, toneOf = () => ({}), empty = null) => dash.draw(name, (el) => {
+  const table = (name, id, cells, toneOf = () => ({}), emptyWords = null) => dash.draw(name, (el) => {
+    const empty = typeof emptyWords === 'function' ? emptyWords() : emptyWords;
     const d = dash.data(id);
     const tableEl = el.closest('table');
     const say = (words) => {
@@ -1668,6 +1797,43 @@
   table('container-rows', 'containers', (r) => [['service', r.service], ['state', r.state], ['health', r.health], ['exitCode', r.exitCode], ['status', r.status], ['version', r.version], ['repair', r.repair], ['address', r.address], ['ports', r.ports], ['cpu', r.cpu], ['memory', r.memory], ['restarts', r.restarts]], (r) => ({ state: toneClass(tone(r.state, r.health, r.exitCode)), health: toneClass(r.health), restarts: restartTone(r) }));
   table('docker-disk-rows', 'dockerDisk', (r) => [['type', r.type], ['total', r.total], ['active', r.active], ['size', r.size], ['reclaimable', r.reclaimable]], undefined, NOT_READ);
   table('version-rows', 'versions', (r) => [['group', r.group], ['label', r.label], ['version', r.version]]);
+  field('night-covered', 'covered', asText, 'nights');
+  for (const [key, textKey] of [['next', 'nextText'], ['vps', 'vpsText'], ['bucket', 'bucketText']]) {
+    field(`night-${key}`, key, asText, 'nights');
+    field(`night-${key}-text`, textKey, asText, 'nights');
+  }
+  const nightFacts = () => { const d = dash.data('nights'); return d.status === 'ok' ? d.data[0] : null; };
+  const nightCells = (r) => [['due', r.due], ['result', r.result], ['story', r.story], ['vps', r.vps], ['bucket', r.bucket], ['size', r.size]];
+  const nightTone = (r) => ({ result: toneClass(r.result) });
+  table('nights-look-rows', 'nightsToLookAt', nightCells, nightTone, () => nightFacts()?.empty ?? null);
+  table('nights-rows', 'nightRows', nightCells, nightTone, () => nightFacts()?.empty ?? null);
+  // Emptied, never hidden: a drawing that hides itself is never called again.
+  dash.draw('nights-note', (el) => { el.textContent = nightFacts()?.note ?? ''; });
+
+  /** Which sentence shows, and whether the bars and tables do. */
+  dash.draw('nights-state', (el) => {
+    const read = nightFacts()?.read ?? 'missing';
+    const page = el.closest('section');
+    for (const p of page.querySelectorAll('[data-nights-when]')) p.hidden = p.dataset.nightsWhen !== read;
+    page.querySelector('.mc-nights').hidden = read !== 'ok';
+  });
+
+  /** One bar per due backup, the oldest on the left; its colour is its result's, its title says it. */
+  dash.draw('nights-strip', (el) => {
+    const d = dash.data('nightRows');
+    const rows = d.status === 'ok' ? [...d.data].reverse() : [];
+    if (!rows.length) { el.replaceChildren(); return; }
+    const bars = document.createElement('div');
+    bars.className = 'mc-hist-slots';
+    bars.setAttribute('role', 'img');
+    bars.setAttribute('aria-label', `${rows.length} due backups, the oldest first: ${rows.filter((r) => COVERED.has(r.result)).length} covered, ${rows.filter(toLookAt).length} to look at`);
+    bars.append(...rows.map((r) => { const bar = document.createElement('span'); bar.className = `mc-hist-slot ${WORD_TONE[r.result] ? toneClass(r.result) : 'mc-hist-slot-empty'}`; bar.title = `${r.due}: ${r.result}`; return bar; }));
+    const ends = document.createElement('div');
+    ends.className = 'mc-night-ends mc-muted';
+    ends.append(...[rows[0], rows.at(-1)].map((r) => { const end = document.createElement('span'); end.textContent = r.due; return end; }));
+    el.replaceChildren(bars, ends);
+  });
+
   table('backup-rows', 'backups', (r) => [['what', r.what], ['value', r.value]], (r) => ({ value: /^failed/.test(r.value) ? 'mc-bad' : '' }));
   table('cert-rows', 'certificates', (r) => [['host', r.host], ['health', r.health], ['daysUntilExpiry', r.daysUntilExpiry], ['reachable', r.reachable ? 'yes' : 'no']], (r) => ({ health: toneClass(r.health), daysUntilExpiry: below(r.daysUntilExpiry, r.minDays) ? 'mc-bad' : '', reachable: r.reachable ? 'mc-ok' : 'mc-bad' }));
   table('outside-rows', 'outside', (r) => [['name', r.name], ['address', r.address], ['answer', r.answer], ['time', r.time], ['trusted', r.trusted]], (r) => ({ answer: toneClass(r.verdict), trusted: r.trusted ? (r.trusted === 'yes' ? 'mc-ok' : 'mc-info') : '' }), 'No outside check in this run.');

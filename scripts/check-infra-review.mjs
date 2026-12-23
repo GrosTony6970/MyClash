@@ -3015,15 +3015,25 @@ for (const expected of [
   // The container detail (ops dashboard slice 3): the door's read reaches this route only.
   "url.pathname === '/container-detail'",
   'readContainerDetail(spawnCaptureWithTimeout, COMPOSE_FLAGS)',
+  // The backup history (ops dashboard slice 5): the door's read reaches this route only.
+  "url.pathname === '/backup-history'",
+  'historyRecord(operation, { bucketUsed: s3Configured() })',
+  // The history is read before the files, in both answers: a backup that ends while the bucket is
+  // listed would else read as one that left no copy.
+  'const history = await readBackupHistory(ROOT_DIR);\n  const { backups, cloudRead } = await backupsResponse();',
+  "op.status === 'running',\n  );\n  const { backups: sets, cloudRead } = await backupsResponse();",
   // The cloud listing is bounded and tried twice, and the healthcheck's route lists no bucket
   // (incident 2026-12-07: a slow bucket marked the runner unhealthy).
   'spawnCaptureWithRetry',
   'CLOUD_LIST_TIMEOUT_MS',
   "url.pathname === '/ping'",
   // Cloud retention reads a failed listing as a failure, never as an empty bucket.
-  'const artifacts = await listCloudArtifacts({ throwOnFailure: true });\n  if (artifacts.length === 0) return { deletedSets: 0',
+  'const artifacts = await listCloudArtifacts();\n  if (artifacts.length === 0) return { deletedSets: 0',
   // A single cloud delete too: never "No backup artifacts found" for a bucket that did not answer.
-  'const artifacts = await listCloudArtifacts({ throwOnFailure: true });\n  const candidates = artifacts',
+  'const artifacts = await listCloudArtifacts();\n  const candidates = artifacts',
+  // And a failed listing throws there: the reads alone turn it into `cloudRead: 'failed'`.
+  'throw new Error(reason);\n  }\n  return parseAwsS3List(',
+  'await readBucket(\n    s3Configured(),\n    listCloudArtifacts,',
 ]) {
   requireContains(opsRunnerServerText, 'infra/ops-runner/server.mjs', expected);
 }

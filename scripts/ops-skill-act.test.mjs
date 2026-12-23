@@ -186,6 +186,7 @@ describe('door.mjs act: a backup and a renewal', () => {
         running,
         json(200, { runningOperation: null, lastBackup: { status: 'success' } }),
       ],
+      'backup-history': [json(200, {})],
     });
     deps.request = ((inner) => async (route, options) =>
       route === 'backups' && options.method === 'POST' ? started : inner(route, options))(
@@ -203,6 +204,40 @@ describe('door.mjs act: a backup and a renewal', () => {
     );
     await runAct(parseAct(['backup', 'd']), deps);
     assert.deepEqual(lines.slice(-2), ['after still-running', 'end done']);
+  });
+
+  const over = json(200, { runningOperation: null, lastBackup: { status: 'success' } });
+  /** `act backup` with these answers after its backup; the POST answers `started`. */
+  const backedUp = async (script) => {
+    const { deps, lines, saved } = door(script);
+    const inner = deps.request;
+    deps.request = async (route, options) =>
+      route === 'backups' && options.method === 'POST' ? started : inner(route, options);
+    const { end } = await runAct(parseAct(['backup', 'd']), deps);
+    return { lines, end, saved: Object.keys(saved).sort() };
+  };
+
+  it('a backup that is over leaves both backup reads again, beside the round files', async () => {
+    const history = json(200, { historyRead: 'ok' });
+    const { lines, saved } = await backedUp({ backups: [over], 'backup-history': [history] });
+    assert.deepEqual(saved, ['act-backup', 'backup-history-after', 'backups-after']);
+    assert.deepEqual(lines.slice(-2), ['after success', 'end done']);
+  });
+
+  it('a second read that fails leaves neither, says so, and changes nothing else', async () => {
+    const { lines, saved, end } = await backedUp({
+      backups: [over],
+      'backup-history': [refusal(404, 'NOT_FOUND')],
+    });
+    assert.deepEqual(saved, ['act-backup']);
+    assert.deepEqual(lines.slice(-3), [
+      'after success',
+      'not read again: backup-history, 404 NOT_FOUND',
+      'end done',
+    ]);
+    assert.equal(end, 'done');
+    const still = await backedUp({ backups: [running], 'backup-history': [json(200, {})] });
+    assert.deepEqual(still.saved, ['act-backup'], 'not over: nothing to read again');
   });
 
   it('a renewal reads the certificates 30 s after its answer', async () => {
