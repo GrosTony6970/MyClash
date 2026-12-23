@@ -78,8 +78,8 @@ call, and whether the outside watcher answers.
 3. **The repairs.** Only the faults in the list below, one attempt each, then it reads the result.
    A repair that did not heal is a problem.
 4. **The report.** One email to you, subject `MyClash ops · <type> · all good`, `<n> problem(s)` or
-   `platform unreachable`: a coloured band, then thirteen sections (Run, Running, Verdict, Decisions,
-   Problems, Notes, Health, Containers, Backups, Certificates, Host, Logs, Done by Claude). Decisions
+   `platform unreachable`: a coloured band, then fourteen sections (Run, Running, Verdict, Decisions,
+   Server, Problems, Notes, Health, Containers, Backups, Certificates, Host, Logs, Done by Claude). Decisions
    says how many people wait for you and since when, in orange from 3 days, and says so when nobody
    does (`decisions.mjs`, rulings 1615, 1616). It is never a problem: the subject can say "all good" on
    a morning when people wait. The plain text is in the same email.

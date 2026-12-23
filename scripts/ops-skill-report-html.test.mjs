@@ -12,6 +12,7 @@ const SECTIONS = [
   'Running',
   'Verdict',
   'Decisions',
+  'Server',
   'Problems (wait for you)',
   'Notes',
   'Health',
@@ -56,7 +57,7 @@ describe('the band, from the subject', () => {
 });
 
 describe('the sections', () => {
-  it('each of the thirteen names opens its own titled block', () => {
+  it('each of the fourteen names opens its own titled block', () => {
     const text = SECTIONS.map((name) => `${name}\nline of ${name}`).join('\n\n');
     const html = renderReportHtml(SUBJECT, text);
     assert.deepEqual(
@@ -146,7 +147,9 @@ describe('the sections', () => {
   it('names the sections it did not find', () => {
     const html = renderReportHtml(SUBJECT, 'Run\ndaily\nVerdict\nall good');
     assert.ok(
-      html.includes('Sections not found: Running, Decisions, Problems (wait for you), Notes,'),
+      html.includes(
+        'Sections not found: Running, Decisions, Server, Problems (wait for you), Notes,',
+      ),
     );
     const full = renderReportHtml(SUBJECT, SECTIONS.map((n) => `${n}\nx`).join('\n'));
     assert.equal(full.includes('Sections not found'), false);

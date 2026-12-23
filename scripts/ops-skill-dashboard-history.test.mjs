@@ -166,7 +166,7 @@ describe('the History in the run', () => {
     assert.ok(skill.includes("`health-history` (the monitor's readings of the last 7 days"));
     assert.ok(
       skill.includes(
-        'A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history`, `backup-history`, `activity`, `ci`, `waiting` or a log read',
+        'A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history`, `backup-history`, `activity`, `ci`, `waiting`, `server` or a log read',
       ),
     );
   });
