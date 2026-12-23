@@ -291,8 +291,8 @@ importers:
         specifier: ^3.12.0
         version: 3.12.0(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)
       '@mistralai/mistralai':
-        specifier: ^3.5.0
-        version: 3.5.0(@aws-sdk/client-s3@3.1195.0)(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
+        specifier: ^4.3.0
+        version: 4.3.0(@aws-sdk/client-s3@3.1195.0)(@opentelemetry/api@1.10.0)(supports-color@10.2.2)
       '@modelcontextprotocol/sdk':
         specifier: 1.32.3
         version: 1.32.3(supports-color@10.2.2)(zod@4.6.7)
@@ -2260,8 +2260,8 @@ packages:
   '@microsoft/tsdoc@0.17.1':
     resolution: {integrity: sha512-VHyYyyoH63jFoO3shpw9Zfijk5v/9p/VrClW35z0/q6ooK7sSmxpzOkS4iZPxs3vO4XtBW4H38HRAKkAMIK7DA==}
 
-  '@mistralai/mistralai@3.5.0':
-    resolution: {integrity: sha512-8nwJc1lySdkEWETw1Y4jOCAfFkzWQecZ12L3DYs+87G0/KcG+k/+r/CWLHPj8zL2vNigj8SCZQDRM9/ZoUaD0g==}
+  '@mistralai/mistralai@4.3.0':
+    resolution: {integrity: sha512-EyIV5ug+kNjlwR8XkGAWdFRn1rGfYG8PCup40kKHrCNTSi7Pj3h6WaB/fFjfZINiXbjtw8ukVLrX4tJYfOFwLA==}
     peerDependencies:
       '@aws-sdk/client-s3': ^3.300.0
       '@azure/identity': ^4.0.0
@@ -9142,7 +9142,7 @@ snapshots:
 
   '@microsoft/tsdoc@0.17.1': {}
 
-  '@mistralai/mistralai@3.5.0(@aws-sdk/client-s3@3.1195.0)(@opentelemetry/api@1.10.0)(supports-color@10.2.2)':
+  '@mistralai/mistralai@4.3.0(@aws-sdk/client-s3@3.1195.0)(@opentelemetry/api@1.10.0)(supports-color@10.2.2)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.3(supports-color@10.2.2)(zod@4.6.7)
       '@opentelemetry/semantic-conventions': 1.43.0
