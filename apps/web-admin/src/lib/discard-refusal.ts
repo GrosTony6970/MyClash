@@ -132,6 +132,8 @@ const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['referee_has_refereed', 'organizer.aiAssistant.rosterHasRefereed'],
   ['pools_changed_meanwhile', 'organizer.aiAssistant.poolsChangedMeanwhile'],
   ['pool_phase_exists', 'organizer.aiAssistant.poolPhaseExists'],
+  // The Pools page's own words: the format is repaired on the Tournament's Format tab.
+  ['format_damaged', 'organizer.pools.rounds.refusal.format_damaged'],
   ['round_already_drawn', 'organizer.aiAssistant.roundAlreadyDrawn'],
   ['round_changed_meanwhile', 'organizer.aiAssistant.roundChangedMeanwhile'],
   ['round_not_over', 'organizer.aiAssistant.roundNotOver'],
