@@ -27,7 +27,7 @@ export interface AgentActivityDto {
   /** Per series, 12 numbers, the oldest week first; the last is the 7 days that end now. */
   weeks: Record<(typeof SERIES)[number], number[] | null>;
   activePeople: number | null;
-  announcements: { sent: number | null; failed: number | null };
+  announcements: { recipients: number | null; undelivered: number | null };
   /** The last 30 days: on the key the operator pays, and on everybody else's. */
   ai: { platform: AiSpendDto; others: AiSpendDto };
   totals: Record<(typeof TOTALS)[number], number | null>;
@@ -68,8 +68,8 @@ export function maskActivity(answer: unknown, now: Date): AgentActivityDto {
     ) as AgentActivityDto['weeks'],
     activePeople: whole(a['activePeople']),
     announcements: {
-      sent: whole(announcements['sent']),
-      failed: whole(announcements['failed']),
+      recipients: whole(announcements['recipients']),
+      undelivered: whole(announcements['undelivered']),
     },
     ai: { platform: spendOf(ai['platform']), others: spendOf(ai['others']) },
     totals: Object.fromEntries(

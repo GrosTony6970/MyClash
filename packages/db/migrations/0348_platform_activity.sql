@@ -8,7 +8,10 @@
 -- WHAT COUNTS. A week is 7 days that end at `p_now`, the last of the 12 being the newest; a date
 -- after `p_now` counts nowhere, and one exactly 7 days old belongs to the older week. Test Events
 -- count nowhere; club Events do. A Match counts when it is completed and holds an Exchange that is
--- not voided. An Exchange is dated by the server (`recorded_at`), not by the tablet's clock.
+-- not voided. An Exchange is dated by the server (`recorded_at`), not by the tablet's clock. A
+-- Fighter counts once per Event, at the first Tournament an organiser entered them in: two
+-- Tournaments are two registrations of one Fighter. An announcement still `queued` was not
+-- delivered: a mail server that is down leaves it so, and only a person nobody can reach is `failed`.
 --
 -- WHAT A DEPLOY MAKES COUNTS NOWHERE (ruling 1613). A redeploy creates MyClash HQ, the sandbox's
 -- demo organisation and their accounts: an empty platform would read "2 new organisations".
@@ -69,8 +72,9 @@ begin
     ),
     -- Every row of the seven series, with its date.
     marks as (
-      select 'registrations' as series, r.created_at as at
+      select 'registrations' as series, min(r.created_at) as at
         from public.registrations r join tournaments t on t.id = r.tournament_id
+       group by r.person_id
       union all
       select 'accounts', a.created_at from accounts a
       union all
@@ -116,7 +120,8 @@ begin
              ) > p_now - interval '168 hours'
     ),
     recipients as (
-      select count(*) as sent, count(*) filter (where r.delivery_status = 'failed') as failed
+      select count(*) as recipients,
+             count(*) filter (where r.delivery_status <> 'delivered') as undelivered
         from public.event_broadcast_recipients r
         join public.event_broadcast_notifications b on b.id = r.broadcast_id
         join events e on e.id = b.event_id
@@ -148,7 +153,8 @@ begin
       'weeks', (select jsonb_object_agg(w.series, w.counts) from weekly w),
       'activePeople', (select a.n from active a),
       'announcements', (
-        select jsonb_build_object('sent', r.sent, 'failed', r.failed) from recipients r
+        select jsonb_build_object('recipients', r.recipients, 'undelivered', r.undelivered)
+          from recipients r
       ),
       'ai', (select jsonb_object_agg(a.payer, a.spent) from ai a),
       'totals', jsonb_build_object(

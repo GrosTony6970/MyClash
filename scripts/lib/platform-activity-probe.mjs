@@ -124,6 +124,7 @@ async function seedEvent(sp, event) {
     VALUES (${broadcast}, ${id(event.n)}, ${ACCOUNTS.returning.id}, 'info', 'all', 'Probe', 'Probe')`;
   await sp`INSERT INTO event_broadcast_recipients (broadcast_id, delivery_status, created_at) VALUES
     (${broadcast}, 'failed', ${TODAY}), (${broadcast}, 'delivered', ${TODAY}),
+    (${broadcast}, 'queued', ${TODAY}),
     (${broadcast}, 'failed', ${LAST_WEEK})`;
 }
 
@@ -177,6 +178,11 @@ async function seed(sp) {
   for (const event of Object.values(EVENTS)) await seedEvent(sp, event);
   await seedEdges(sp);
   const { standard } = EVENTS;
+  // The Fighter of 7 days ago enters a second Tournament today: one Fighter, counted once, then.
+  await sp`INSERT INTO tournaments (id, event_id, slug, name, created_at)
+    VALUES (${id(900)}, ${id(standard.n)}, 'sabre', 'Sabre', ${LAST_WEEK})`;
+  await sp`INSERT INTO registrations (tournament_id, person_id, created_at)
+    VALUES (${id(900)}, ${id(703)}, ${TODAY})`;
   // Closed by a forfeit before any Exchange; its only Exchange voided; still in play.
   await seedBout(sp, 801, standard, {});
   await seedBout(sp, 802, standard, { exchanges: [{ voided: true }] });
@@ -197,17 +203,17 @@ const EXPECTED = {
     accounts: weeksOf(1, 1, 1),
     organizations: weeksOf(0, 1, 0),
     events: weeksOf(0, 0, 2),
-    tournaments: weeksOf(0, 0, 2),
+    tournaments: weeksOf(0, 1, 2),
     matches: weeksOf(0, 0, 2),
     exchanges: weeksOf(0, 1, 2),
   },
   activePeople: 2,
-  announcements: { sent: 4, failed: 2 },
+  announcements: { recipients: 6, undelivered: 4 },
   ai: {
     platform: { costEur: 1.75, calls: 1, failedCalls: 1 },
     others: { costEur: 0.5, calls: 2, failedCalls: 0 },
   },
-  totals: { organizations: 1, events: 2, tournaments: 2, accounts: 3, fighters: 1 },
+  totals: { organizations: 1, events: 2, tournaments: 3, accounts: 3, fighters: 1 },
 };
 
 function countFailures(before, after) {

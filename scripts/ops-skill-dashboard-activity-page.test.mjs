@@ -221,7 +221,7 @@ describe('the seven cards', () => {
 describe('the small figures', () => {
   it('announcements, what the AI costs him, and the totals', () => {
     assert.deepEqual(cells(page()), [
-      ['Announcements not delivered', '12', 'Last 7 days · 214 sent'],
+      ['Announcements not delivered', '12', 'Last 7 days · of 214 recipients'],
       ['AI, on your key', '4.20 €', 'Last 30 days · 61 calls, 2 failed · 0.30 € on other keys'],
       ['Organizations in all', '9', '14 Events · 31 Tournaments'],
       ['Accounts in all', '312', '1 240 Fighters known'],
@@ -240,7 +240,7 @@ describe('the small figures', () => {
   });
 
   it('nothing on this page wears a colour of state, however bad', () => {
-    const p = page(activityWith((a) => (a.announcements = { sent: 10, failed: 10 })));
+    const p = page(activityWith((a) => (a.announcements = { recipients: 10, undelivered: 10 })));
     assert.equal(p.document.querySelectorAll('#activity :is(.mc-ok, .mc-warn, .mc-bad)').length, 0);
     assert.equal(p.document.querySelectorAll('#activity [class*="mc-tone-"]').length, 0);
   });

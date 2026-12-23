@@ -21,7 +21,7 @@ export const ACTIVITY = {
     exchanges: weeks({ 9: 1480, 11: 760 }),
   },
   activePeople: 18,
-  announcements: { sent: 214, failed: 12 },
+  announcements: { recipients: 214, undelivered: 12 },
   ai: {
     platform: { costEur: 4.2, calls: 61, failedCalls: 2 },
     others: { costEur: 0.3, calls: 4, failedCalls: 0 },
@@ -93,8 +93,9 @@ export const ciAnswer = ({ main = {}, production = {} } = {}) => ({
     reason: null,
     run: GREEN_RUN,
     jobs: greenJobs(),
-    newer: { count: 0, newest: null },
+    newer: null,
     lastGreen: GREEN_RUN,
+    lastGreenRead: 'ok',
     ...main,
   },
   production: {

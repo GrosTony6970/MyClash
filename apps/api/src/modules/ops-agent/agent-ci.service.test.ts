@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GithubClient } from '../admin/ci-health/github';
 import { AgentCiService } from './agent-ci.service';
 
@@ -102,8 +102,9 @@ describe('AgentCiService: main', () => {
           steps: [{ name: 'Lint all workspaces', conclusion: 'success' }],
         },
       ],
-      newer: { count: 0, newest: null },
+      newer: null,
       lastGreen: seven,
+      lastGreenRead: 'ok',
     });
     expect(JSON.stringify(answer)).not.toContain('marker');
     expect(asked).toContain(`workflows/ci.yml/runs?${MAIN_RUNS}`);
@@ -113,7 +114,7 @@ describe('AgentCiService: main', () => {
     ['running', { status: 'in_progress' }],
     ['running', { status: 'queued' }],
     ['cancelled', { conclusion: 'cancelled' }],
-  ])('passes over newer runs that say nothing yet (%s)', async (newest, options) => {
+  ])('passes over newer runs that say nothing yet (%s)', async (newer, options) => {
     const { answer } = await read({
       [MAIN_RUNS]: {
         workflow_runs: [
@@ -126,7 +127,7 @@ describe('AgentCiService: main', () => {
       'runs/7/jobs': jobsOf('Lint'),
     });
     expect(answer.main.run).toMatchObject({ sha: sha(7), conclusion: 'failure' });
-    expect(answer.main.newer).toEqual({ count: 2, newest });
+    expect(answer.main.newer).toBe(newer);
     // The last green one is in the same list: GitHub is not asked again.
     expect(answer.main.lastGreen).toMatchObject({ sha: sha(6) });
   });
@@ -157,8 +158,23 @@ describe('AgentCiService: main', () => {
       read: 'ok',
       run: null,
       jobs: null,
-      newer: { count: 1, newest: 'running' },
+      newer: 'running',
       lastGreen: null,
+      lastGreenRead: 'ok',
+    });
+  });
+
+  it('keeps a red main when only the last green run cannot be read', async () => {
+    const { answer } = await read({
+      [LAST_GREEN]: 403,
+      [MAIN_RUNS]: { workflow_runs: [run(7, { conclusion: 'failure' })] },
+      'runs/7/jobs': jobsOf('Lint'),
+    });
+    expect(answer.main).toMatchObject({
+      read: 'ok',
+      run: { conclusion: 'failure' },
+      lastGreen: null,
+      lastGreenRead: 'failed',
     });
   });
 
@@ -233,9 +249,30 @@ describe('AgentCiService: GitHub does not answer', () => {
   ])('%s is one word, with none of its text', async (reason, failure) => {
     const { answer } = await read({ 'api.github.com': failure });
     const failed = { read: 'failed', reason, run: null, jobs: null };
-    expect(answer.main).toEqual({ ...failed, newer: null, lastGreen: null });
+    expect(answer.main).toEqual({
+      ...failed,
+      newer: null,
+      lastGreen: null,
+      lastGreenRead: 'failed',
+    });
     expect(answer.production).toEqual({ ...failed, commit: PRODUCTION, state: 'unknown' });
     expect(JSON.stringify(answer)).not.toContain('marker');
+  });
+
+  it('gives up on each half at 25 s, though an answer that began has no bound of its own', async () => {
+    vi.useFakeTimers();
+    try {
+      const never = { json: () => new Promise(() => undefined), ok: true, headers: new Headers() };
+      const client = new GithubClient(REPO, null, (async () => never) as unknown as typeof fetch);
+      const answer = new AgentCiService(client, 'main', () => PRODUCTION).read(NOW);
+      await vi.advanceTimersByTimeAsync(24_999);
+      await expect(Promise.race([answer, Promise.resolve('waiting')])).resolves.toBe('waiting');
+      await vi.advanceTimersByTimeAsync(1);
+      const { main, production } = await answer;
+      expect([main.reason, production.reason]).toEqual(['timeout', 'timeout']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps main when only the read of production fails, and the other way round', async () => {

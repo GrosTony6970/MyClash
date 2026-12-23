@@ -6,7 +6,8 @@
  * a check renamed since the deploy "never reported"; this page must not.
  *
  * A check reads `passed`, `failed`, `cancelled`, `skipped`, `missing` (its job ran, or nothing
- * failed, and CI never reported it) or `not run` (its job never started, because another failed).
+ * failed, and CI never reported it) or `not run` (its job never started: something before it did
+ * not pass).
  * `red` counts the failed and the missing ones.
  */
 
@@ -86,7 +87,7 @@ const legOf = (gate, job) =>
     .split(/[,)]/u)[0];
 
 /** One expected check over a run's jobs: its verdict, and the red legs of a matrix. */
-function judge(gate, jobs) {
+function judge(gate, jobs, runFailed) {
   const own = jobsOf(gate, jobs);
   const seen = own.flatMap((job) =>
     list(job.steps)
@@ -94,7 +95,7 @@ function judge(gate, jobs) {
       .map((step) => ({ job, verdict: verdictOf(step.conclusion) })),
   );
   if (seen.length === 0) {
-    const never = own.length > 0 ? !own.some(started) : jobs.some((j) => isRed(j.conclusion));
+    const never = own.length > 0 ? !own.some(started) : runFailed;
     return { verdict: never ? 'not run' : 'missing', legs: [] };
   }
   const verdict = RANK.find((word) => seen.some((s) => s.verdict === word));
@@ -133,7 +134,10 @@ function halfOf(half, listAt) {
   const jobs = list(half.jobs);
   const gates = run?.sha ? listAt(run.sha) : null;
   const rows = run
-    ? [...(gates ?? []).map((g) => ({ ...g, ...judge(g, jobs) })), ...unlisted(gates ?? [], jobs)]
+    ? [
+        ...(gates ?? []).map((g) => ({ ...g, ...judge(g, jobs, run.conclusion !== 'success') })),
+        ...unlisted(gates ?? [], jobs),
+      ]
     : [];
   const how = (...words) => rows.filter((row) => words.includes(row.verdict)).length;
   const red = how('failed', 'missing');
@@ -150,14 +154,6 @@ function halfOf(half, listAt) {
     },
   };
 }
-
-const newerOf = (v) =>
-  isObject(v)
-    ? {
-        count: Number.isInteger(v.count) ? v.count : 0,
-        newest: ['running', 'cancelled'].includes(v.newest) ? v.newest : null,
-      }
-    : null;
 
 /** Both halves' rows as one: `main`'s order, then what only production's commit has. */
 function checksOf(main, production) {
@@ -187,8 +183,9 @@ export function ciPart(answer, listAt) {
     generatedAt: time(answer.generatedAt),
     main: {
       ...main.facts,
-      newer: newerOf(answer.main.newer),
+      newer: ['running', 'cancelled'].includes(answer.main.newer) ? answer.main.newer : null,
       lastGreen: runOf(answer.main.lastGreen),
+      lastGreenRead: answer.main.lastGreenRead === 'ok' ? 'ok' : 'failed',
     },
     production: {
       ...production.facts,

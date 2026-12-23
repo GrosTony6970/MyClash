@@ -37,7 +37,7 @@ describe('the use figures', () => {
     assert.equal(part.activePeople, null);
     assert.deepEqual(Object.values(part.weeks), Array(7).fill(null));
     assert.deepEqual(Object.values(part.totals), Array(5).fill(null));
-    assert.deepEqual(part.announcements, { sent: null, failed: null });
+    assert.deepEqual(part.announcements, { recipients: null, undelivered: null });
     assert.deepEqual(part.ai.others, { costEur: null, calls: null, failedCalls: null });
   });
 
