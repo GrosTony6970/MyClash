@@ -9,7 +9,7 @@
 #   runner  — minimal production image
 
 ARG NODE_VERSION=26
-ARG PNPM_VERSION=12.16.1
+ARG PNPM_VERSION=12.30.1
 
 # ── base ─────────────────────────────────────────────────────────────────────
 FROM node:${NODE_VERSION}-alpine AS base
