@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS auth.users (
   created_at timestamptz NOT NULL DEFAULT now(),
   last_sign_in_at timestamptz
 );
--- GoTrue makes this one at its first boot, after the migrations. `platform_activity` (0348) reads it
+-- GoTrue makes this one at its first boot, after the migrations. `platform_activity` (0349) reads it
 -- when it runs, so only the RLS probe needs it. `refreshed_at` has no zone in GoTrue either.
 CREATE TABLE IF NOT EXISTS auth.sessions (
   id           uuid PRIMARY KEY,

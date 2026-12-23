@@ -1,4 +1,4 @@
--- 0348: is MyClash being used? Every figure of the ops dashboard's Activity page, in one call
+-- 0349: is MyClash being used? Every figure of the ops dashboard's Activity page, in one call
 -- (operator rulings 1606 to 1613, the ops dashboard's slice 6).
 --
 -- THE NEED. The page shows what happened in the last 12 weeks. The console's counts answer 0 when a
@@ -30,7 +30,7 @@ alter table public.organizations
   add column if not exists made_by_deploy boolean not null default false;
 
 comment on column public.organizations.made_by_deploy is
-  'Made by a deploy script, not by a person: the ops dashboard''s Activity page leaves it out (0348).';
+  'Made by a deploy script, not by a person: the ops dashboard''s Activity page leaves it out (0349).';
 
 create or replace function public.platform_activity(p_now timestamptz)
 returns jsonb

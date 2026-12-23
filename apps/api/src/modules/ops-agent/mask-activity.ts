@@ -1,6 +1,6 @@
 import { amount, isoTime, whole } from './mask';
 
-/** The seven series of the Activity page, in the order `platform_activity` (0348) answers them. */
+/** The seven series of the Activity page, in the order `platform_activity` (0349) answers them. */
 const SERIES = [
   'registrations',
   'accounts',

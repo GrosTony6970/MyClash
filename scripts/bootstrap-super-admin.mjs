@@ -172,7 +172,7 @@ export async function bootstrapSuperAdmin({
     [userId],
   );
 
-  // `made_by_deploy` (0348): the ops dashboard counts what people make, never what a deploy makes.
+  // `made_by_deploy` (0349): the ops dashboard counts what people make, never what a deploy makes.
   const orgSlug = 'myclash-hq';
   const orgName = 'MyClash HQ';
   const [existingOrg] = await runSql(`SELECT id FROM organizations WHERE slug = $1`, [orgSlug]);

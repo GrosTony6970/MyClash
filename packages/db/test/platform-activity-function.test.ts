@@ -1,5 +1,5 @@
 /**
- * `platform_activity` hands the ops dashboard every figure of its Activity page (migration 0348,
+ * `platform_activity` hands the ops dashboard every figure of its Activity page (migration 0349,
  * operator rulings 1606 to 1613). It reads the `auth` schema, so it runs with its owner's rights,
  * and PostgREST serves every function of `public` at `/rpc/<name>`.
  *

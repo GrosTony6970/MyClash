@@ -2189,7 +2189,7 @@ made it: a fork's pull request can come from a branch that is also named `main`.
 
 Named, not fixed:
 
-- After a restore of a backup older than 0348, MyClash HQ, the demo organization and its owner count until
+- After a restore of a backup older than 0349, MyClash HQ, the demo organization and its owner count until
   the next deploy marks them again.
 - A Match is dated by `ended_at`, which for a bout sent late is the pad's own time.
 - The console's platform counts still answer 0 when a read fails.

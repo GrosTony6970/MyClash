@@ -63,7 +63,7 @@
  *      reserve closed leaves its bout one live record, names no reserve while open, and stays a
  *      cause of its Fighter's status (0295, `lib/replaced-forfeit-probe.mjs`); check 28:
  *      `platform_activity` is refused to the web roles and counts what the ops dashboard says it
- *      counts (0348, `lib/platform-activity-probe.mjs`).
+ *      counts (0349, `lib/platform-activity-probe.mjs`).
  * Since 0274 four of the five helper loops (ruling 111a left them) have no way back; the last,
  * `can_manage_penalty_ruleset` over `penalty_rulesets`, needs an account id under the anon role. No
  * table read as `authenticated` reaches any helper: checks 5, 7, 21 and 22 expect a refusal on

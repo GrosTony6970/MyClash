@@ -122,7 +122,7 @@ rights. Shadowing is impossible regardless, because `anon`/`authenticated` hold 
 default CREATE on the schema. The five functions that genuinely needed pinning, the `SECURITY
 DEFINER` ones, already have it: `admin_runtime_db_stats` (0156), `record_query_error` (0180),
 `record_device_sync_report` (0182), `account_emails` (0217: the addresses of a list of accounts,
-read from `auth.users` for the API alone) and `platform_activity` (0348: how much MyClash is used, as
+read from `auth.users` for the API alone) and `platform_activity` (0349: how much MyClash is used, as
 numbers and one date, for the API alone). The first three pin `public, pg_catalog`; the last two have
 an empty path, and spell every name with its schema.
 

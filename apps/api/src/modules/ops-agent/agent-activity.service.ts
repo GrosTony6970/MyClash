@@ -17,7 +17,7 @@ const CUT = { code: '57014' };
 
 /**
  * How much MyClash is used, for the ops dashboard's Activity page (slice 6). One call of
- * `platform_activity` (0348) answers every figure or none: the console's counts
+ * `platform_activity` (0349) answers every figure or none: the console's counts
  * (`AdminDashboardStatsService`) answer 0 when a read fails, and here that would read "nobody uses
  * MyClash".
  */

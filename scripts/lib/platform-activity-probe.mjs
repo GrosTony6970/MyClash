@@ -1,6 +1,6 @@
 /**
  * Check 28 of the RLS probe (`scripts/db-rls-probe.mjs`): who may call `platform_activity`, and what
- * it counts (migration 0348, operator rulings 1606 to 1613).
+ * it counts (migration 0349, operator rulings 1606 to 1613).
  *
  * The function reads `auth.users` and `auth.sessions` with its owner's rights, so it is closed to
  * the web roles. It is `plpgsql`, whose body Postgres reads only when it runs: a wrong column passes

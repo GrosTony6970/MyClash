@@ -85,7 +85,7 @@ test('syncs password for an existing super admin user', async () => {
   );
   assert.equal(runSql.calls.length, 4);
   assert.match(runSql.calls[0].sql, /ON CONFLICT \(user_id\) DO UPDATE SET role = EXCLUDED\.role/);
-  // The ops dashboard never counts what a deploy makes (0348).
+  // The ops dashboard never counts what a deploy makes (0349).
   assert.match(
     runSql.calls[2].sql,
     /^UPDATE organizations SET made_by_deploy = true WHERE id = \$1$/,
