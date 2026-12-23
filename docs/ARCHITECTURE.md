@@ -1148,11 +1148,16 @@ What is **not** derivable from the DDL, and so belongs here:
   teams and how many people left over; by rating the teams too, refused with no weapon of the catalog or no
   ratings read), `TeamStatusService.checkOut` (the Pool Matches it forfeits, the bracket Matches that stay) and
   `checkBack` (the forfeits taken back, those that put nothing back, the Matches forfeited again at once, and
-  whether the bracket is filled), `TeamCompositionService.checkRefresh` (how many people). `checkOut` and
-  `checkBack` also say what the last forfeit `ends` (`team-out-ends.ts`): the Pools, the Pools the bracket is
-  seeded from (the gate of `populateBracket`: no bracket Match started, and with levels and places the Upper
-  Pools alone), or the Tournament when its format ends with its Pools. It is a prediction: the numbers of
-  `checkBack` and `ends` are of Matches as the press will leave them.
+  whether the bracket stays as it is), `TeamCompositionService.checkRefresh` (how many people). `checkOut` and
+  `checkBack` also say what the last forfeit `ends` (`team-out-ends.ts`): the Pools, or one pool round of
+  several (`round`), or the Pools the bracket waits for, which MyClash then fills, or the Tournament. It is a
+  prediction, and it holds no rule: each owner is asked with the Matches as the press will leave them.
+  `TournamentCompletionService.completesOnce` asks `lastPartOver` with an `asIf` (a Match save sends none), so
+  a draft Tournament never completes. `fillsBracket` (`phases/bracket-fill-gate.ts`) runs the tests of
+  `populateBracket`: `poolStatusOf` (a voided Match, or a Pool with no Match, and the Pools are not over),
+  `lastRoundGate`, the refusal of the levels, and a start in the play-in or round 1. `fillsAgain`: that bracket
+  holds teams already, so one can take a seat and another lose its own; it is never said beside
+  `bracketStays`. `team-out-ends.parity.test.ts` presses, and compares what was said with what the owners did.
 - **Rule 8 sees a team through its members** (slice 1c-2a, ADR-016). Every named member of a team
   fights the whole team Match, a Reserve too (ruling 1106). The referee board reads a member
   through their Global Person (`apps/api/src/modules/referees/team-fighters.ts`), in Pools and in
@@ -10211,8 +10216,9 @@ press will do, asked before it"). S9 raised `MCP_SERVER_VERSION` to `1.19.0`.
   the teams are drawn and to read them with `tournament_teams`, never that Apply stopped.
 - **Out and back** (1076; the owner is §5.2, "A team can be out of its Tournament"). Withdrawn or disqualified is
   asked when it was not said, and never picked. The words are the counts of `checkOut` or `checkBack`, and what
-  the last forfeit ends only when it ends something: with a bracket to seed they also say that whoever referees
-  at the time of a bracket Match they come into loses that duty. A press that fails once the status is written
+  the last forfeit ends only when it ends something. When it fills the bracket, they also say that whoever comes
+  into a bracket Match loses a referee duty at its time, and no other duty changes; when that bracket holds teams
+  already, that it is filled again. A press that fails once the status is written
   answers the repair, `team_out_stopped` or `team_back_stopped` (`STOPPED`); the status is read again to know
   it. One the owner refused before its write answers `teams_changed_meanwhile`.
 - **Delete** names who is on the team and the Pools it leaves; a team that a Match or the bracket names is taken
