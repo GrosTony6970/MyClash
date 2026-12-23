@@ -199,8 +199,10 @@ describe('a word of a group this page did not load', () => {
 
   it('is reported once per key, with its route and never the address', async () => {
     const tab = await openReferees();
-    await act(async () => root.render(page(tab)));
-    given[0]?.('organizer.swiss.page.title');
+    // Not there yet, so each reading of the word finds it missing again.
+    loadWords.mockImplementation(() => new Promise(() => undefined));
+    act(() => root.render(page(tab)));
+    expect(given[0]?.('organizer.swiss.page.title')).toBe('…');
     const said = captureMessage.mock.calls.map(([message]) => message as string);
     expect(said).toHaveLength(2);
     expect(said[0]).toContain('organizer.swiss.page.title, on /org/[slug]/referees');
