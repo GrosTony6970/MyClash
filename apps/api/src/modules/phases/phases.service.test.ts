@@ -12,6 +12,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { restampAfterInsert } from './match-ruleset';
 import type * as MatchRuleset from './match-ruleset';
 import { PhasesService } from './phases.service';
@@ -39,10 +40,13 @@ const boutsInserted = (supabase: ReturnType<typeof mockSupabase>): number =>
     .flatMap((write) => [write.row].flat()).length;
 
 /** The bouts each re-stamp after an insert (R3) found already inserted, in call order. */
-function insertsWhenRestamped(supabase: ReturnType<typeof mockSupabase>): number[] {
+function insertsWhenRestamped(
+  supabase: ReturnType<typeof mockSupabase>,
+  written = () => boutsInserted(supabase),
+): number[] {
   const seen: number[] = [];
   vi.mocked(restampAfterInsert).mockImplementation(async () => {
-    seen.push(boutsInserted(supabase));
+    seen.push(written());
   });
   return seen;
 }
@@ -71,7 +75,9 @@ const mockOrgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
  * corrected on contact.
  */
 function makeService(seed: Record<string, TableSeed>) {
-  const supabase = mockSupabase(...withStampedRules(seed));
+  const generated = generatePoolsDouble();
+  const [tables, stamp] = withStampedRules(seed);
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
   // Doubled, not exercised: it reads the sheet, the phases and the strip's
   // occupants, none of which this file's fixtures carry. What it does is owned
   // by `match-placement.service.test.ts`; what this file owns is the batch
@@ -83,7 +89,7 @@ function makeService(seed: Record<string, TableSeed>) {
     undefined,
     mockOrgs as never,
   );
-  return { service, supabase, placement };
+  return { service, supabase, placement, generated };
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────
@@ -186,13 +192,10 @@ describe('PhasesService', () => {
      * A pool phase belonging to ANOTHER tournament, and the only row in its
      * table.
      *
-     * It does two jobs. It makes `.eq('tournament_id', …)` on the existing-phase
+     * It makes `.eq('tournament_id', …)` on the existing-phase
      * check load-bearing: drop that filter and a regeneration that should have
-     * proceeded finds this row and refuses with a 409. And it is a single row on
-     * purpose — the phase insert reads the same seeded table back through
-     * `.select('id').single()`, which is a PGRST116 on two rows, so a second
-     * decoy would fail the insert rather than the filter. Hence one decoy per
-     * test, each aimed at a different filter.
+     * proceeded finds this row and refuses with a 409. One decoy per test, each
+     * aimed at a different filter.
      */
     const POOL_PHASE_ELSEWHERE: SupabaseRow = {
       id: 'phase-elsewhere',
@@ -259,13 +262,9 @@ describe('PhasesService', () => {
       );
     });
 
-    it('deletes existing phase and regenerates when force=true', async () => {
-      const { service, supabase } = makeService({
-        // One row, the phase being replaced — the insert reads this table back.
+    it('replaces the existing phase when force=true', async () => {
+      const { service, supabase, generated } = makeService({
         phases: { rows: [{ id: 'old-phase', tournament_id: 'tournament-1', type: 'pool' }] },
-        // The tournament read moved AHEAD of the delete: the force path's
-        // scored-bout guard needs the owning org, and asking once the phase is
-        // gone is asking too late. It also embeds events(organization_id).
         tournaments: { rows: TOURNAMENTS },
         // Nothing in the old phase was ever fought, so force proceeds without
         // `discardScoredResults`. The completed bout belongs to another phase:
@@ -286,18 +285,16 @@ describe('PhasesService', () => {
             ...REG_DECOYS,
           ],
         },
-        pools: { rows: [{ id: 'pool-1' }] },
-        pool_members: { rows: [] },
       });
 
-      const restamped = insertsWhenRestamped(supabase);
+      const restamped = insertsWhenRestamped(supabase, () => generated.written.matches.length);
 
       // Should not throw
       await expect(
         service.generatePools('tournament-1', { poolCount: 2 }, true),
       ).resolves.toBeDefined();
 
-      // After both Pools' bouts are written, never between: a ruleset changed while it ran (R3).
+      // After the bouts are written, never before: a ruleset changed while it ran (R3).
       expect(restamped).toEqual([2]);
       expect(restampAfterInsert).toHaveBeenCalledWith(
         supabase.service,
@@ -305,12 +302,11 @@ describe('PhasesService', () => {
         expect.anything(),
       );
 
-      // The delete names the row it took, which is the whole of what stands
+      // The write names the phase it takes the place of, which is the whole of what stands
       // between a regeneration and another tournament's pools.
-      const [deleted, inserted] = writesTo(supabase, 'phases');
-      expect(deleted?.op).toBe('delete');
-      expect(scopedTo(deleted, 'id')).toBe('old-phase');
-      expect(inserted?.row).not.toHaveProperty('visibility_status');
+      expect(generated.calls.map((call) => [call.p_tournament, call.p_replaces])).toEqual([
+        ['tournament-1', 'old-phase'],
+      ]);
     });
 
     // ── force=true is not a licence to delete fought bouts ────────────────
@@ -339,8 +335,6 @@ describe('PhasesService', () => {
             ],
           },
           registrations: { rows: REG_DECOYS },
-          pools: { rows: [{ id: 'pool-1' }] },
-          pool_members: { rows: [] },
         });
       }
 
@@ -360,13 +354,13 @@ describe('PhasesService', () => {
         ).rejects.toBeInstanceOf(ConflictException);
       });
 
-      it('does not delete the phase when it refuses', async () => {
-        const { service, supabase } = seedForceRegeneration(scoredBouts(1));
+      it('sends no write when it refuses', async () => {
+        const { service, generated } = seedForceRegeneration(scoredBouts(1));
 
         await service.generatePools('tournament-1', {}, true, 'user-1').catch(() => undefined);
 
         // The whole point: the 409 has to land BEFORE the CASCADE.
-        expect(writesTo(supabase, 'phases')).toEqual([]);
+        expect(generated.calls).toEqual([]);
       });
 
       it('refuses the override for an admin — discarding results is an owner call', async () => {
@@ -523,12 +517,10 @@ describe('PhasesService', () => {
       });
     });
 
-    it("refuses another Event's Lice before the force delete takes the old phase", async () => {
-      // With force=true the old pool phase is deleted, and every bout under it
-      // with it. The refusal must land while that phase still exists. The Lice
-      // belongs to the decoy Tournament's Event, so a check against any Event but
-      // this one would pass.
-      const { service, supabase } = makeService({
+    it("refuses another Event's Lice, and sends no write", async () => {
+      // The Lice belongs to the decoy Tournament's Event, so a check against any
+      // Event but this one would pass.
+      const { service, generated } = makeService({
         phases: { rows: [{ id: 'old-phase', tournament_id: 'tournament-1', type: 'pool' }] },
         tournaments: { rows: TOURNAMENTS },
         // Never fought, so the scored-bout guard lets the force delete through.
@@ -544,7 +536,7 @@ describe('PhasesService', () => {
       await expect(
         service.generatePools('tournament-1', { poolCount: 1, liceId: 'lice-elsewhere' }, true),
       ).rejects.toThrow('Every Lice must belong to this event');
-      expect(supabase.writes).toEqual([]);
+      expect(generated.calls).toEqual([]);
     });
 
     it('caps poolCount so no pool is forced to be a singleton (5 fighters, targetSize=2 → 2 pools)', async () => {
@@ -561,9 +553,6 @@ describe('PhasesService', () => {
         registrations: {
           rows: [...Array.from({ length: 5 }, (_, i) => reg(`r${i + 1}`, i + 1)), ...REG_DECOYS],
         },
-        pools: { rows: [{ id: 'pool-x' }] },
-        pool_members: { rows: [] },
-        matches: { rows: [] },
       });
 
       const result = await service.generatePools('tournament-1', { targetSize: 2 }, false);
@@ -572,23 +561,23 @@ describe('PhasesService', () => {
 
     it('does not throw when a pool ends up with a single fighter (defensive guard)', async () => {
       // Corner case: operator stands up a layout with a single registration
-      // (e.g. preview before the rest of the roster lands). The pool gets
-      // written + the lone pool_member gets inserted, but bergerSchedule is
-      // skipped so we don't crash on n<2. totalMatches stays 0.
-      const { service } = makeService({
+      // (e.g. preview before the rest of the roster lands). The pool and its
+      // lone seat are written, but bergerSchedule is skipped so we don't crash
+      // on n<2. totalMatches stays 0.
+      const { service, generated } = makeService({
         // This decoy is the same tournament's BRACKET phase: drop
         // `.in('type', ['pool'])` and the check finds it and refuses.
         phases: { rows: [BRACKET_PHASE_HERE] },
         tournaments: { rows: TOURNAMENTS },
         registrations: { rows: [reg('r1', 1), ...REG_DECOYS] },
-        pools: { rows: [{ id: 'pool-1' }] },
-        pool_members: { rows: [] },
-        matches: { rows: [] },
       });
 
       const result = await service.generatePools('tournament-1', { poolCount: 1 }, false);
       expect(result.poolCount).toBe(1);
       expect(result.totalMatches).toBe(0);
+      expect(generated.calls[0]?.p_pools).toEqual([
+        { name: 'Pool 1', sortOrder: 0, members: ['r1'], bouts: [] },
+      ]);
       // Ruling 76: the warning at the draw rides in the answer; no programme here, so none.
       expect(result).toHaveProperty('overBlock', null);
     });
@@ -598,11 +587,7 @@ describe('PhasesService', () => {
       // poolCount walks straight past it. This is the guard that catches what it
       // lets through: 5 pools for 3 fighters would leave two of them empty and
       // silently gap the schedule.
-      //
-      // Nothing downstream is seeded on purpose. If the guard stops firing, pool
-      // generation proceeds and the double throws on the first unconfigured
-      // table — so this cannot pass by reaching a different refusal.
-      const { service, supabase } = makeService({
+      const { service, generated } = makeService({
         phases: { rows: [POOL_PHASE_ELSEWHERE] },
         tournaments: { rows: TOURNAMENTS },
         registrations: {
@@ -617,7 +602,7 @@ describe('PhasesService', () => {
       await expect(service.generatePools('tournament-1', { poolCount: 5 }, false)).rejects.toThrow(
         'Cannot create 5 pools with only 3 fighters',
       );
-      expect(writesTo(supabase, 'phases')).toEqual([]);
+      expect(generated.calls).toEqual([]);
     });
 
     it('an explicit poolCount equal to the field makes every pool a singleton, and no matches', async () => {
@@ -625,17 +610,12 @@ describe('PhasesService', () => {
       // three pools hold one fighter and the berger skip has to fire three times.
       // The existing singleton test reaches that guard once; this proves it holds
       // on repeat rather than by luck of there being a single pool.
-      //
-      // `matches` is deliberately not seeded: bergerSchedule(1) throws, and if the
-      // skip stopped firing the insert would hit an unconfigured table first.
       const { service } = makeService({
         phases: { rows: [BRACKET_PHASE_HERE] },
         tournaments: { rows: TOURNAMENTS },
         registrations: {
           rows: [...Array.from({ length: 3 }, (_, i) => reg(`r${i + 1}`, i + 1)), ...REG_DECOYS],
         },
-        pools: { rows: [{ id: 'pool-1' }] },
-        pool_members: { rows: [] },
       });
 
       const result = await service.generatePools('tournament-1', { poolCount: 3 }, false);
@@ -654,9 +634,6 @@ describe('PhasesService', () => {
         registrations: {
           rows: [...Array.from({ length: 7 }, (_, i) => reg(`r${i + 1}`, i + 1)), ...REG_DECOYS],
         },
-        pools: { rows: [{ id: 'pool-x' }] },
-        pool_members: { rows: [] },
-        matches: { rows: [] },
       });
 
       const result = await service.generatePools('tournament-1', { targetSize: 2 }, false);
@@ -665,23 +642,20 @@ describe('PhasesService', () => {
     });
 
     it('creates empty pools when there are zero registrations (operator pre-stages the layout)', async () => {
-      const { service, supabase } = makeService({
+      const { service, generated } = makeService({
         phases: { rows: [POOL_PHASE_ELSEWHERE] },
         tournaments: { rows: TOURNAMENTS },
         // Only the two decoys. Either one leaking in gives 3 pools for 1
         // fighter, which is the 400 below the count guard exists to raise.
         registrations: { rows: REG_DECOYS },
-        pools: { rows: [{ id: 'pool-1' }] },
-        pool_members: { rows: [] },
       });
 
       const result = await service.generatePools('tournament-1', { poolCount: 3 }, false);
       expect(result.poolCount).toBe(3);
       expect(result.totalMatches).toBe(0);
-      // pool_members.insert must NOT be called with [] (used to surface as a
-      // 500). `matches` is not seeded either — an empty pool writes to neither,
-      // and the double throws on a table nobody declared.
-      expect(writesTo(supabase, 'pool_members')).toEqual([]);
+      expect(generated.calls[0]?.p_pools).toEqual(
+        [1, 2, 3].map((n) => ({ name: `Pool ${n}`, sortOrder: n - 1, members: [], bouts: [] })),
+      );
     });
   });
 

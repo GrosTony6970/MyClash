@@ -1,8 +1,8 @@
 /**
  * "Generate Pools" through the one caller of the Pool writers (slice 9, rulings 1375, 1378; Calls
  * 15, 27, 28; Race 5). Marc takes Lyon out (or Anna withdraws) while the Pools are generated: after
- * the draw read Lyon in (R), before the bouts are inserted (I). The status door's follow found no
- * bout; the writer's follow after its last insert finds Lyon out and forfeits its new bouts.
+ * the draw read Lyon in (R), before the bouts are written (I). The status door's follow found no
+ * bout; the writer's follow after its write finds Lyon out and forfeits its new bouts.
  */
 import { ConflictException, Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,7 +32,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** `tournaments` answers `answer` once the writer has inserted its bouts: the scope read. */
+/** `tournaments` answers `answer` once the writer has written its bouts: the scope read. */
 function scopeReadAnswers(w: ReturnType<typeof boutWritesWorld>, answer: ChainResult) {
   const from = w.db.from.getMockImplementation()!;
   w.db.from.mockImplementation((table) =>
@@ -97,7 +97,7 @@ describe('Generate Pools: what follows, and what does not', () => {
     expect(answer).toEqual({
       phaseId: 'phase-new',
       poolCount: 1,
-      pools: [{ id: 'pool-new', name: 'Pool 1', matchCount: 3 }],
+      pools: [{ id: 'pool-new-1', name: 'Pool 1', matchCount: 3 }],
       totalMatches: 3,
       costReport: null,
       overBlock: null,

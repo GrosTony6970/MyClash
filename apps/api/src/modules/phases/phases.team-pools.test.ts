@@ -6,10 +6,11 @@ import {
   queriedTables,
   selectsFor,
   writesTo,
+  type ChainResult,
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
-import { failCall } from '../../common/testing/failing-call';
+import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 import { orderTeams } from './team-pool-draw';
@@ -39,8 +40,11 @@ const TEAMS = [
 ];
 const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
 
-function makeService(seed: Record<string, TableSeed>) {
-  const supabase = mockSupabase(...withStampedRules(seed));
+/** `refusal`: what the write of the Pools answers in place of `done`. */
+function makeService(seed: Record<string, TableSeed>, refusal?: ChainResult) {
+  const generated = generatePoolsDouble('team', refusal);
+  const [tables, stamp] = withStampedRules(seed);
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
   const placement = { placeMatches: vi.fn(() => Promise.resolve()) };
   const service = new PhasesService(
     supabase as never,
@@ -48,54 +52,45 @@ function makeService(seed: Record<string, TableSeed>) {
     undefined,
     orgs as never,
   );
-  return { service, supabase };
+  return { service, supabase, generated };
 }
 
 const generateSeed = (kind: 'team' | 'individual'): Record<string, TableSeed> => ({
-  phases: { rows: [], returning: { id: 'phase-new' } },
+  phases: { rows: [] },
   tournaments: {
     rows: [{ id: TEAM_T, weapon: null, event_id: null, entrant_kind: kind, ...TF }],
   },
   teams: { rows: TEAMS },
-  pools: { rows: [], returning: { id: 'pool-new' } },
-  pool_members: { rows: [] },
-  matches: { rows: [] },
 });
 
-const membersWritten = (supabase: ReturnType<typeof mockSupabase>) =>
-  writesTo(supabase, 'pool_members').flatMap((w) => [w.row].flat()) as SupabaseRow[];
 const boutsWritten = (supabase: ReturnType<typeof mockSupabase>) =>
   writesTo(supabase, 'matches')
     .filter((w) => w.op === 'insert')
     .flatMap((w) => [w.row].flat()) as SupabaseRow[];
-const configWritten = (supabase: ReturnType<typeof mockSupabase>) =>
-  (writesTo(supabase, 'phases').find((w) => w.op === 'insert')?.row as SupabaseRow)[
-    'config_json'
-  ] as SupabaseRow;
 
 describe('generatePools — a team Tournament', () => {
   it('seats teams by seed in a snake and pits team against team', async () => {
-    const { service, supabase } = makeService(generateSeed('team'));
+    const { service, supabase, generated } = makeService(generateSeed('team'));
 
     const result = await service.generatePools(TEAM_T, { poolCount: 2, teamSpread: 'seed' });
 
     expect(result.totalMatches).toBe(2);
-    expect(membersWritten(supabase)).toEqual([
-      { pool_id: 'pool-new', team_id: 'team-a', seed: 1 },
-      { pool_id: 'pool-new', team_id: 'team-d', seed: 2 },
-      { pool_id: 'pool-new', team_id: 'team-b', seed: 1 },
-      { pool_id: 'pool-new', team_id: 'team-c', seed: 2 },
+    // The function writes each id in the column of the Tournament's kind (0348).
+    expect(generated.calls[0]?.p_pools).toEqual([
+      {
+        name: 'Pool 1',
+        sortOrder: 0,
+        members: ['team-a', 'team-d'],
+        bouts: [{ label: 'L1-P1-M1', red: 'team-a', blue: 'team-d' }],
+      },
+      {
+        name: 'Pool 2',
+        sortOrder: 1,
+        members: ['team-b', 'team-c'],
+        bouts: [{ label: 'L1-P2-M1', red: 'team-b', blue: 'team-c' }],
+      },
     ]);
-    const bouts = boutsWritten(supabase);
-    expect(bouts.map((b) => [b['red_team_id'], b['blue_team_id']])).toEqual([
-      ['team-a', 'team-d'],
-      ['team-b', 'team-c'],
-    ]);
-    for (const bout of bouts) {
-      expect(bout).not.toHaveProperty('red_registration_id');
-      expect(bout).not.toHaveProperty('blue_registration_id');
-    }
-    expect(configWritten(supabase)).toEqual({
+    expect(generated.calls[0]?.p_config).toEqual({
       poolCount: 2,
       costReport: null,
       teamSpread: 'seed',
@@ -118,10 +113,10 @@ describe('generatePools — a team Tournament', () => {
 
   it('draws one order for one seed, from the teams in id order, and stores the seed', async () => {
     const draw = async (drawSeed: number) => {
-      const { service, supabase } = makeService(generateSeed('team'));
+      const { service, generated } = makeService(generateSeed('team'));
       await service.generatePools(TEAM_T, { poolCount: 1, teamSpread: 'random', seed: drawSeed });
-      expect(configWritten(supabase)).toMatchObject({ teamSpread: 'random', drawSeed });
-      return membersWritten(supabase).map((m) => m['team_id']);
+      expect(generated.calls[0]?.p_config).toMatchObject({ teamSpread: 'random', drawSeed });
+      return generated.calls[0]?.p_pools[0]?.members;
     };
     // The draw of the four teams in id order, a then b then c then d.
     const inIdOrder = ['team-a', 'team-b', 'team-c', 'team-d'].map((id) => ({
@@ -140,39 +135,38 @@ describe('generatePools — a team Tournament', () => {
   });
 
   it('draws its own seed when none is sent, stores it, and the draw replays from it', async () => {
-    const { service, supabase } = makeService(generateSeed('team'));
+    const { service, generated } = makeService(generateSeed('team'));
 
     await service.generatePools(TEAM_T, { poolCount: 1, teamSpread: 'random' });
 
-    const config = configWritten(supabase);
-    const drawSeed = config['drawSeed'] as number;
+    const drawSeed = generated.calls[0]?.p_config['drawSeed'] as number;
     expect(Number.isInteger(drawSeed)).toBe(true);
     const inIdOrder = ['team-a', 'team-b', 'team-c', 'team-d'].map((id) => ({
       id,
       seed: null,
       created_at: '',
     }));
-    expect(membersWritten(supabase).map((m) => m['team_id'])).toEqual(
+    expect(generated.calls[0]?.p_pools[0]?.members).toEqual(
       orderTeams(inIdOrder, { teamSpread: 'random', drawSeed }).map((t) => t.id),
     );
   });
 
   it('refuses a team Tournament with no spread, and writes nothing', async () => {
-    const { service, supabase } = makeService(generateSeed('team'));
+    const { service, generated } = makeService(generateSeed('team'));
 
     await expect(service.generatePools(TEAM_T, { poolCount: 2 })).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    expect(supabase.writes).toEqual([]);
+    expect(generated.calls).toEqual([]);
   });
 
   it('refuses a team spread on an individual Tournament, and writes nothing', async () => {
-    const { service, supabase } = makeService(generateSeed('individual'));
+    const { service, generated } = makeService(generateSeed('individual'));
 
     await expect(
       service.generatePools(TEAM_T, { poolCount: 2, teamSpread: 'random' }),
     ).rejects.toBeInstanceOf(BadRequestException);
-    expect(supabase.writes).toEqual([]);
+    expect(generated.calls).toEqual([]);
   });
 });
 
@@ -211,27 +205,21 @@ const seat = (teamId: string, seedNo: number, poolId: string): SupabaseRow => ({
 // gate read the Tournament. The database refuses the phase (0322); the door says it as the other
 // phase inserts do, a named 409 the Pools page words, never a fault.
 describe('generatePools — the format changed meanwhile', () => {
-  it("the database's refusal is a named 409, and no Pool is written", async () => {
-    const { service, supabase } = makeService(generateSeed('team'));
-    const refused = failCall(supabase.from, {
-      table: 'phases',
-      verb: 'insert',
-      answer: {
-        data: null,
-        error: { code: '23514', message: 'phase_not_in_format: pool phase of t-team' },
-      },
+  it("the database's refusal is a named 409", async () => {
+    const { service, generated } = makeService(generateSeed('team'), {
+      data: null,
+      error: { code: '23514', message: 'phase_not_in_format: pool phase of t-team' },
     });
 
     const error = await service
       .generatePools(TEAM_T, { poolCount: 2, teamSpread: 'seed' })
       .catch((e: unknown) => e);
 
-    expect(refused()).toBe(true);
+    expect(generated.calls).toHaveLength(1);
     expect(error).toBeInstanceOf(ConflictException);
     expect((error as ConflictException).getResponse()).toMatchObject({
       reason: 'phase_not_in_format',
     });
-    expect(writesTo(supabase, 'pools')).toEqual([]);
   });
 });
 

@@ -1,8 +1,10 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { ExchangeEditRequestRow, FrozenResultsGuard } from '../matches/frozen-results.guard';
 import type { OrganizationsService } from '../organizations/organizations.service';
 import type { SupabaseService } from '../supabase/supabase.service';
-import { databaseFailed } from '../../common/database-failed';
+import { databaseFailed, pagedReadOrFault } from '../../common/database-failed';
+import { READ_PAGE } from '../../common/postgrest-in-list';
+import { readEveryRowById } from '../../common/read-every-row-by-id';
 
 /**
  * A door that deletes a whole phase, and its fought bouts with it.
@@ -14,14 +16,31 @@ import { databaseFailed } from '../../common/database-failed';
  * as fought, the loss is the organisation OWNER's to accept (ruling 279), on
  * each door alike.
  *
- * "Reads as fought" is `PhasesService.scoredMatchesIn`: the bout's STATUS is
- * running, paused or completed. The bar is as wide as that predicate, no
- * wider: a voided bout keeps its hits and does not count. The status route
+ * "Reads as fought" is the bout's STATUS: running, paused or completed
+ * (`FOUGHT_STATUSES`). The bar is as wide as that list, no wider: a voided bout keeps its hits and does not count. The status route
  * no longer sets a bout back to `scheduled` (ruling 281).
+ *
+ * The two bracket doors delete here (`deletePhaseWithItsRequests`). Generate
+ * Pools deletes in the one write that makes the new Pools (`generate_pools`,
+ * 0348), which counts the fought bouts again under its locks.
  */
 
 /** The 409 of the three doors: fought bouts would go, and the yes did not name their count. */
 export const SCORED_BOUTS_WOULD_BE_DISCARDED = 'scored_bouts_would_be_discarded';
+
+/** That 409: a page tells it from "it already exists" by its code, and shows the count (280, 285). */
+export const foughtBoutsWouldGo = (phaseId: string, fought: number) =>
+  new ConflictException({
+    message:
+      `${fought} ${fought === 1 ? 'bout' : 'bouts'} in this phase ` +
+      'have been scored. This deletes them permanently, together with their ' +
+      'exchanges, penalties, match events, forfeits and referee assignments — there is ' +
+      `no undo. Re-send with discardScoredResults: ${fought} to proceed.`,
+    code: SCORED_BOUTS_WOULD_BE_DISCARDED,
+    phaseId,
+    scoredMatches: fought,
+  });
+
 /** An admin asked for it. The screens say this one in the reader's language. */
 export const DISCARD_REQUIRES_OWNER = 'discard_requires_owner';
 
@@ -101,6 +120,27 @@ export async function deletePhaseWithItsRequests(
   }
 }
 
-/** PostgREST puts `.in()` values in the URL; a Pool phase can hold several hundred bouts. */
+/**
+ * The correction requests waiting on any bout of a phase that Generate Pools is about to replace
+ * (rulings 276, 277): read before the write, which deletes them with their bouts, and recorded and
+ * told only once it answered `done` (`recordDeletedWithBouts`), as the draw of a round does. Closed
+ * before the write, a redraw that was then refused would have told who asked that her request was
+ * rejected. The race: a request filed between this read and the write goes with its bout, untold.
+ */
+export async function requestsWaitingOnPhase(
+  deps: { supabase: SupabaseService['service']; frozenResults?: FrozenResultsGuard },
+  phaseId: string,
+): Promise<ExchangeEditRequestRow[]> {
+  if (!deps.frozenResults) return [];
+  const { rows } = await pagedReadOrFault('the read of matches', () =>
+    readEveryRowById<{ id: string }>((after) => {
+      const page = deps.supabase.from('matches').select('id').eq('phase_id', phaseId).order('id');
+      return (after === undefined ? page : page.gt('id', after)).limit(READ_PAGE);
+    }),
+  );
+  return deps.frozenResults.pendingEditsOf(rows.map((bout) => bout.id));
+}
+
+/** PostgREST puts `.in()` values in the URL; a phase can hold several hundred bouts. */
 const IN_CHUNK = 200;
 const BOUT_DELETED = 'bout_deleted';

@@ -573,7 +573,8 @@ What is **not** derivable from the DDL, and so belongs here:
     one hand-off to the completion owner after the last. Nobody out: one read, and nothing else.
     The status door and the writer each read after their own write, so the one that runs second
     sees the other's write: a Take out or a Withdraw that lands while Generate Pools runs no longer
-    leaves new bouts unforfeited. A Pool made again gives its bouts new ids, so a bout of an out
+    leaves new bouts unforfeited. Generate Pools writes all its bouts in one transaction (0348,
+    §11quater.1), so its follow reads them all or none. A Pool made again gives its bouts new ids, so a bout of an out
     entrant put back by hand before the remake is forfeited again (ruling 1378). A Fighter's
     follow settles each out Fighter again with no change of hand. That settle also writes a stored
     status that was stale, with no audit row, as the follow of a rules change does. A write that
@@ -5204,8 +5205,32 @@ one owner, `existingPhase` (`phases/existing-phase.ts`), which Claude's `draft_p
 `draft_bracket` ask too (§28.5d). It fails CLOSED: a read error throws (a 5xx), and nothing is
 written. Read as "none", a database blip would let Generate Pools write a second Pool phase beside
 the first. Two Generate Pools at the same moment (two drafts applied at once) can both read "none";
-the second insert is then refused by `phases_one_pool_phase_per_round` (0313), one Pool phase per
-Tournament and round.
+the second write waits for the first, then is refused by `phases_one_pool_phase_per_round` (0313),
+one Pool phase per Tournament and round.
+
+**All the Pools or none** (ruling 1083, `generate_pools`, migration 0348). Marie presses "Generate
+Pools" for 40 people in 8 Pools and the database is lost at Pool 4. Nothing was written, and she
+presses again. The phase, every Pool, seat and bout, the numbers of the prepared rounds after it and,
+on a forced redraw, the delete of the old Pools are one transaction, called once
+(`phases/pool-rounds/generate-pools-write.ts`). The API decides who sits where and who meets whom;
+the function writes it.
+
+- **The order.** Every refusal and read comes first, then the count of the fought bouts (counted by
+  the database: PostgREST stops at 1000 rows), then the correction requests that wait on the old
+  bouts. The write counts the fought bouts again under its locks: a bout that starts in between is
+  refused with the new count (`scored_bouts_would_be_discarded`), never deleted unseen. The requests
+  are recorded and who asked is told only once the write is done (rulings 276, 277).
+- **The locks**, in one order: the Tournament's pool-round lock, the Tournament's row, the old phase,
+  its bouts by id, the teams to seat by id. A save of the rules or of a list of teams, a reserve's
+  seat, a draw and an Armoury call each take theirs in the same order, so the redraw waits and none
+  deadlocks (the header of 0348 names each, and what is left).
+- **Somebody else was first.** A forced redraw whose old Pools were replaced meanwhile, or a write
+  Postgres ended in a deadlock, is refused 409 `pools_changed_meanwhile`: nothing was changed. The
+  Pools page says so in EN and FR and shows the Pools as they now are; the assistant's Apply says so
+  too. A later round drawn meanwhile is `later_round_drawn`. An unforced press that comes second reads "a pool
+  phase already exists", as before.
+- **Not the bracket.** Generate Bracket still writes its phase, its slots and its bouts in calls of
+  their own.
 
 **Pool rounds 2 and 3** (S2 part 2, ADR-023). Generate Pools makes round 1. A later round is
 **prepared**, then **drawn** (`POST tournaments/:id/pool-rounds/:round/prepare` and `…/draw`,
@@ -5274,9 +5299,9 @@ Tournament and round.
   later round takes new numbers. A draw's check also names who goes on, per level, as the ranking
   has them, and whether another of the round before has that name. Claude's two drafts of §28.5j
   are built on them.
-- **One lock per Tournament.** `write_pool_round` and `renumber_prepared_rounds` take an advisory
-  lock of the Tournament's pool rounds before any row (0318), so two round writes queue and never
-  deadlock. A round stands on the round before: a Pool of round 3 is refused while round 2 has none,
+- **One lock per Tournament.** `write_pool_round`, `renumber_prepared_rounds` (0318) and
+  `generate_pools` (0348) take an advisory lock of the Tournament's pool rounds before any row, so two
+  round writes queue and never deadlock: round 1 is never made again under a round 2 being drawn. A round stands on the round before: a Pool of round 3 is refused while round 2 has none,
   and a round's last Pool is not deleted while a later round exists (`round-locks.ts`). The only
   Upper Pool of a drawn round is not deleted while a Lower Pool stays (`last_upper_pool`,
   `last-upper-pool.ts`): the round is drawn again, or deleted whole. Its words say what shuts once
@@ -6966,9 +6991,10 @@ server's count in a confirm whose yes sends the discard. At the three doors the 
 COUNT that confirm named (288): when the server finds another number, it refuses
 again with its count, so nothing goes on a number nobody read. The assistant's apply names who applied
 and never says the discard, so a draft over fought bouts is refused for everybody, the owner too
-(284). A request goes with its bout by the cascade, so each of these doors first closes the
+(284). A request goes with its bout by the cascade, so each bracket door first closes the
 requests that wait on the phase's bouts, as a reset does, with `answeredBy: 'bout_deleted'` in the
-audit line, and tells who asked once the delete has run (276, 277). A reopen that keeps the hits (a clock reopen, a status
+audit line, and tells who asked once the delete has run (276, 277). The Pools door reads them first,
+and writes the same audit line and tells who asked only once its one write is done (§11quater.1). A reopen that keeps the hits (a clock reopen, a status
 change) closes no request of that bout: the request still names a hit that counts, and it waits
 (260). These notices
 ring a phone only: they carry no email (256). A request's saved reason is read by a reviewer of
@@ -8532,7 +8558,7 @@ A draw and a refresh answer a `report` (`report.teams`, `report.ratings`), store
 
 **The teams that break a team rule** (slice 7a, Calls 25 and 44; §5.2, "Team rules"). An open draft that generates the Pools or the bracket of a team Tournament with team rules carries `teamsBreakingRules`: the names of the teams that break a rule or miss data. `[]` means every team meets the rules. `null` means MyClash could not check them: the stored list cannot be read, or a read failed. A Tournament with no rule carries no key: an absent key is never read as "every team meets". A closed draft is not judged and carries no key. The flag blocks nothing. The assistant page and the chat's proposal card show it as one line (`organizer-ai-assistant/broken-teams.ts`).
 
-**A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed` (`people_draft_closed` for a people draft MyClash closed itself). A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row; Generate Pools inserts the phase, then fails). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. A people draft MyClash closed itself reads `rejected` with `error: 'people_draft_closed'` (`PEOPLE_DRAFT_CLOSED_CODE`, `@myclash/types`) and no `rejected_by_user_id`: the page words the code in EN and FR, a later yes or no hears "MyClash closed this draft. Ask for a new one." (in a page that still shows the draft open too), and the Platform log words it as `info` and names nobody. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
+**A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed` (`people_draft_closed` for a people draft MyClash closed itself). A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row; Generate Bracket inserts the phase, then fails). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. A people draft MyClash closed itself reads `rejected` with `error: 'people_draft_closed'` (`PEOPLE_DRAFT_CLOSED_CODE`, `@myclash/types`) and no `rejected_by_user_id`: the page words the code in EN and FR, a later yes or no hears "MyClash closed this draft. Ask for a new one." (in a page that still shows the draft open too), and the Platform log words it as `info` and names nobody. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
 
 **A draft applies once** (`claimDraft`, ruling 996). Marie presses Apply in two tabs a second apart, and both reads find the draft `ready`. So Apply claims the draft before it runs any action, in one conditional update: `status: 'applied'`, `applied_at` and `applied_by_user_id`, on the row that still reads `status = 'ready'` AND still has the `updated_at` this Apply read. Only one Apply finds that row; the other answers 409 `draft_closed` and runs nothing. An edit between the read and the claim (4 Pools made 6) empties the claim the same way, so Apply never runs actions older than the row. The window, named: from the claim until the last action ends, the row reads `applied` while its actions run. A failed action turns it `failed` ("Partially applied n/m action(s) before failing: …"); a crash leaves it `applied`. It stays closed either way.
 
@@ -9526,7 +9552,7 @@ The races, named (`draft-gate.ts:11-18`):
   its rows are as before.
 - **Refusals are an allow-list.** `draft_closed`, `schedule_collision`, `event_changed` (§28.5f),
   the Event Publish button's `event_status_changed` (§5.5), and `lice_name_taken` and `lice_has_started_bouts` (§28.5g) pass in their own words at any time, for any draft, named by the body's `code` or its `reason` (review M1: only the message passes);
-  a kind's own codes pass only for a draft of that kind (`KIND_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, the delete's two rules for a delete (§28.5h), a registrations draft's two for it and a removal draft's three for it (§28.5i), and a pool round's
+  a kind's own codes pass only for a draft of that kind (`KIND_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, `pools_changed_meanwhile` for a Generate Pools draft (nothing was written, §11quater.1), the delete's two rules for a delete (§28.5h), a registrations draft's two for it and a removal draft's three for it (§28.5i), and a pool round's
   codes for its two drafts (§28.5j: `round_already_drawn` and `round_changed_meanwhile` for a
   prepare; the five of ruling 1062.9 for a draw), and the referee drafts' (§28.5k: `referee_board_locked`
   for the list, a Pool and auto-assign, `referee_has_refereed` for the list, `referee_pool_changed` for a

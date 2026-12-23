@@ -118,7 +118,8 @@ import { TournamentCompletionService } from '../tournament-completion/tournament
 import {
   assertOwnerDiscards,
   deletePhaseWithItsRequests,
-  SCORED_BOUTS_WOULD_BE_DISCARDED,
+  foughtBoutsWouldGo,
+  requestsWaitingOnPhase,
 } from './discard-fought-bouts';
 import { bracketCodeConfig, buildRoundCode } from '../matches/round-code.helper';
 import { fetchRefereeAssignmentIndex } from '../matches/referee-assignment-index';
@@ -282,6 +283,7 @@ import {
   type PoolPhase,
 } from './pool-phases';
 import { assertNotLastUpperPool } from './pool-rounds/last-upper-pool';
+import { newPools, poolPhaseExists, writeGeneratedPools } from './pool-rounds/generate-pools-write';
 import { roundHasTiers } from './pool-rounds/round-field';
 import {
   assertNoLaterRound,
@@ -349,12 +351,10 @@ export class PhasesService {
    */
   async generatePools(tournamentId: string, dto: GeneratePoolsDto, force = false, userId?: string) {
     // Round 1 is made again only while no later round is drawn (spec, call 9); a prepared one then
-    // takes the numbers after the new round 1.
+    // takes the numbers after the new round 1, in the same write.
     const phases = await poolPhasesOf(this.supabase.service, tournamentId);
     assertNoLaterRoundDrawn(phases, 1);
-    return thenRenumber(this.renumberDeps(), tournamentId, phases, () =>
-      this.generateRoundOne(tournamentId, dto, force, phaseOfRound(phases, 1), userId),
-    );
+    return this.generateRoundOne(tournamentId, dto, force, phaseOfRound(phases, 1), userId);
   }
 
   /** The database and logger `thenRenumber` reports through. */
@@ -374,15 +374,11 @@ export class PhasesService {
       `generatePools: tournament=${tournamentId} dto=${JSON.stringify(dto)} force=${force}`,
     );
     if (existing && !force) {
-      throw new ConflictException(
-        'A pool phase already exists for this tournament. Use ?force=true to regenerate.',
-      );
+      throw poolPhaseExists();
     }
 
-    // Read the tournament BEFORE the delete, not after: the override below
-    // needs the owning organisation, and asking for it once the phase is gone
-    // is asking too late. `weapon` and `event_id` are wanted further down
-    // anyway, so this is a move rather than an extra round-trip.
+    // The override below needs the owning organisation; `weapon` and `event_id` are wanted
+    // further down.
     const { data: tournament, error: tournamentError } = await this.supabase.service
       .from('tournaments')
       .select('weapon, event_id, entrant_kind, format_json, events(organization_id)')
@@ -393,7 +389,7 @@ export class PhasesService {
     // A team Tournament's Pools are drawn by seed, by rating or at random (rulings 971, 1109);
     // refused fields first.
     const teamDraw = teamDrawOf(kind, dto, () => randomInt(2 ** 31));
-    // Then the format (S3): Pools must be in it, refused before the delete of a forced redraw.
+    // Then the format (S3): Pools must be in it.
     const notInFormat = phaseNotInFormat(
       formatOrRefused((tournament as { format_json?: unknown } | null)?.format_json, tournamentId),
       'pool',
@@ -404,15 +400,12 @@ export class PhasesService {
     const organizationId =
       (tournament as { events?: { organization_id?: string } | null } | null)?.events
         ?.organization_id ?? null;
-    // Before the delete below, so a Lice of another Event is refused while
-    // nothing has changed yet.
     if (dto.liceId && eventId) {
       await assertLicesBelongToEvent(this.supabase.service, eventId, [dto.liceId]);
     }
 
-    // The phase a force replaces. Its delete waits until every refusal and read
-    // below has passed.
-    const replaced = existing && force ? (existing as { id: string }).id : null;
+    // The phase a force replaces: the write below deletes it.
+    const replaced = existing && force ? existing.id : null;
 
     // Fetch the entrants: the teams of a team Tournament that are in (ruling 1338), else the
     // active registrations.
@@ -522,109 +515,41 @@ export class PhasesService {
     }
 
     // Scoring resolves the engine from the bout's copy of its rules — stamp the
-    // tournament's (not a hardcoded TF_v1) or non-TF tournaments score wrong. Read
-    // before the force delete and the phase: a read that fails throws, and
-    // thrown after them the old phase was gone, or the new one stood with no
-    // Pools and the next try was refused as a second one.
-    const rulesetStamp = await matchRulesetForTournament(this.supabase.service, tournamentId);
+    // tournament's (not a hardcoded TF_v1) or non-TF tournaments score wrong.
+    const { match_rules_id: matchRulesId } = await matchRulesetForTournament(
+      this.supabase.service,
+      tournamentId,
+    );
 
-    // The first write. Every refusal above landed while the old phase stood.
-    // The count of fought bouts is asked just before it (ruling 288). The race
-    // left: a bout fought between that count and the delete, a few reads apart,
-    // goes with the phase beyond the count the yes named.
-    if (replaced) {
-      const confirmed = dto.discardScoredResults ?? 0;
-      await this.assertForceRegenerationAllowed(replaced, organizationId, userId, confirmed);
-      await this.deletePhaseAndBouts(replaced, userId);
-    }
+    // The count of fought bouts is asked just before the write (ruling 288), which counts again
+    // under its locks: a bout started in between is refused with the new count, never deleted
+    // beyond the count the yes named.
+    const discard = replaced
+      ? await this.assertForceRegenerationAllowed(
+          replaced,
+          organizationId,
+          userId,
+          dto.discardScoredResults ?? 0,
+        )
+      : 0;
+    const closure = { supabase: this.supabase.service, frozenResults: this.frozenResults };
+    const deleted = replaced ? await requestsWaitingOnPhase(closure, replaced) : [];
 
-    // Create phase
-    const { data: phase, error: phaseError } = await this.supabase.service
-      .from('phases')
-      .insert({
-        tournament_id: tournamentId,
-        type: 'pool',
-        sort_order: 1,
-        status: 'pending',
-        config_json: { poolCount, costReport, ...teamDraw },
-      })
-      .select('id')
-      .single();
-
-    // The trigger's refusal (0322) in the race the gate above cannot see: another organiser's
-    // format without Pools saved after the gate read the Tournament. A named 409, as the other
-    // phase inserts say it, never a fault.
-    if (phaseError || !phase) {
-      throw (
-        entrantKindRefusal(phaseError) ?? databaseFailed('the write of phases', phaseError ?? {})
-      );
-    }
-    const phaseId = (phase as { id: string }).id;
-
-    const createdPools: Array<{ id: string; name: string; matchCount: number }> = [];
-    // A team Tournament seats teams and pits team against team (0282).
-    const seatColumn = poolEntrantColumns(kind).member;
-
-    // Create pools + pool_members + matches
-    for (let i = 0; i < poolCount; i++) {
-      const poolName = `Pool ${i + 1}`;
-      const entrantIds = poolMap.get(i) ?? [];
-
-      const { data: pool, error: poolError } = await this.supabase.service
-        .from('pools')
-        .insert({ phase_id: phaseId, name: poolName, sort_order: i })
-        .select('id')
-        .single();
-
-      if (poolError || !pool) throw databaseFailed('the write of pools', poolError ?? {});
-      const poolId = (pool as { id: string }).id;
-
-      // Insert pool_members — only when this pool has fighters. PostgREST
-      // doesn't accept empty array inserts (used to surface as an opaque 500).
-      let bergerMatches: ReturnType<typeof bergerSchedule> = [];
-      if (entrantIds.length > 0) {
-        const memberRes = await this.supabase.service.from('pool_members').insert(
-          entrantIds.map((entrantId, seed) => ({
-            pool_id: poolId,
-            [seatColumn]: entrantId,
-            seed: seed + 1,
-          })),
-        );
-        if (memberRes.error) throw databaseFailed('the write of pool_members', memberRes.error);
-
-        // bergerSchedule throws for n < 2 ("Need at least 2 players for a
-        // round-robin"). The poolCount cap above prevents this on the
-        // auto-distribution path, but an explicit dto.poolCount can still
-        // land us here when fighterCount === 1. Skip match generation; the
-        // pool + lone pool_member row stand on their own.
-        if (entrantIds.length >= 2) {
-          // The Pool part of the label is its number, never a letter: past 26 Pools the letter
-          // was `[` (0313: round 2 goes on from round 1's last number).
-          bergerMatches = bergerSchedule(entrantIds.length, {
-            liceLabel: '1',
-            poolLabel: String(i + 1),
-          });
-
-          if (bergerMatches.length > 0) {
-            const matchInserts = bergerMatches.map((bm) => ({
-              phase_id: phaseId,
-              pool_id: poolId,
-              lice_id: dto.liceId ?? null,
-              ...poolBoutSides(kind, entrantIds, bm),
-              ...rulesetStamp,
-              match_number_label: bm.label,
-              status: 'scheduled',
-              red_score: 0,
-              blue_score: 0,
-            }));
-            const matchRes = await this.supabase.service.from('matches').insert(matchInserts);
-            if (matchRes.error) throw databaseFailed('the write of matches', matchRes.error);
-          }
-        }
-      }
-
-      createdPools.push({ id: poolId, name: poolName, matchCount: bergerMatches.length });
-    }
+    // The one write: every Pool or none (ruling 1083).
+    const { phaseId, pools } = await writeGeneratedPools(
+      this.supabase.service,
+      {
+        tournamentId,
+        replaces: replaced,
+        discard,
+        matchRulesId,
+        liceId: dto.liceId ?? null,
+        config: { poolCount, costReport, ...teamDraw },
+        pools: newPools(poolCount, poolMap),
+      },
+      force,
+    );
+    await this.frozenResults?.recordDeletedWithBouts(deleted, userId);
 
     await restampAfterInsert(this.supabase.service, { tournamentId }, this.logger);
     this.logger.log(`Generated ${poolCount} pools for tournament ${tournamentId}`);
@@ -632,8 +557,8 @@ export class PhasesService {
     return {
       phaseId,
       poolCount,
-      pools: createdPools,
-      totalMatches: createdPools.reduce((s, p) => s + p.matchCount, 0),
+      pools,
+      totalMatches: pools.reduce((s, p) => s + p.matchCount, 0),
       costReport,
       // Ruling 76: the minutes these bouts need beyond their programme block, or null.
       overBlock: await overBlockMinutes(this.supabase.service, tournamentId, {
@@ -2013,7 +1938,8 @@ export class PhasesService {
    * regenerate cascades through matches to their exchanges, cards, forfeits and
    * referee assignments, and drops every lice_id + scheduled_at with them, so
    * it is written in the audit trail. The count of fought bouts is asked just
-   * before (ruling 288); the race left is the one `generatePools` names.
+   * before (ruling 288). The race left: a bout fought between that count and the delete, a few
+   * reads apart, goes with the bracket beyond the count the yes named.
    */
   private async replaceBracket(
     phaseId: string,
@@ -2045,7 +1971,7 @@ export class PhasesService {
     });
   }
 
-  /** The one delete of the three doors that take a phase's bouts with it. */
+  /** The one delete of the two bracket doors. Generate Pools deletes in its own write (0348). */
   private async deletePhaseAndBouts(phaseId: string, userId: string | undefined): Promise<void> {
     const deps = { supabase: this.supabase.service, frozenResults: this.frozenResults };
     await deletePhaseWithItsRequests(deps, phaseId, userId);
@@ -2703,32 +2629,28 @@ export class PhasesService {
    * The message is the only thing between the operator and irreversible loss, so
    * it names the count, the cascade and the way through. API exception messages
    * are English and not i18n'd.
+   *
+   * It answers the count it read. Counted by the database, never by its rows: PostgREST stops at
+   * 1000 of them, and `generate_pools`, which counts again, would refuse a larger count for ever.
    */
   private async assertForceRegenerationAllowed(
     phaseId: string,
     organizationId: string | null,
     userId: string | undefined,
     confirmed: number,
-  ) {
-    const scored = await this.scoredMatchesIn('phase_id', phaseId);
-    if (scored.length === 0) return;
-
-    if (confirmed !== scored.length) {
-      throw new ConflictException({
-        message:
-          `${scored.length} ${scored.length === 1 ? 'bout' : 'bouts'} in this phase ` +
-          'have been scored. This deletes them permanently, together with their ' +
-          'exchanges, penalties, match events, forfeits and referee assignments — there is ' +
-          `no undo. Re-send with discardScoredResults: ${scored.length} to proceed.`,
-        // A page tells this 409 from "it already exists" by its code, and shows
-        // the count in a confirm (rulings 280, 285).
-        code: SCORED_BOUTS_WOULD_BE_DISCARDED,
-        phaseId,
-        scoredMatches: scored.length,
-      });
-    }
-
+  ): Promise<number> {
+    const { count, error } = await this.supabase.service
+      .from('matches')
+      .select('id', { count: 'exact', head: true })
+      .eq('phase_id', phaseId)
+      .in('status', [...FOUGHT_STATUSES]);
+    // No count is not "none fought": the delete of a bracket stands on this read alone.
+    if (error || typeof count !== 'number')
+      throw databaseFailed('the read of matches', error ?? {});
+    if (count === 0) return 0;
+    if (confirmed !== count) throw foughtBoutsWouldGo(phaseId, count);
     await assertOwnerDiscards(this.orgs, organizationId, userId);
+    return count;
   }
 
   private async assertPoolEditAuth(poolId: string, userId: string) {

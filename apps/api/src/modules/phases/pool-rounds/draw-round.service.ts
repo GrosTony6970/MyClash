@@ -56,10 +56,10 @@ const TRIES = 3;
  * duties. Its one caller is `BoutWritesService`, which then follows those who are out.
  *
  * The races named: two draws at once meet the lock, and the second reads `already_drawn`. Round 1
- * made again by its owner while round 2 is drawn: Generate Pools read "nothing later is drawn" a
- * few reads before its delete, so round 2 can stand drawn over a new round 1, and the Pools page
- * says they no longer agree (the same gap as Generate Pools today). The format changed during a
- * draw: the draw stands, and the page says the same.
+ * made again by its owner while round 2 is drawn: `generate_pools` (0348) takes the same lock, so
+ * the one that is second reads what the first wrote. The new round 1 reads `later_round_drawn`, or
+ * the draw reads a round 1 that is not over. The format changed during a draw: the draw stands, and
+ * the Pools page says that the two no longer agree.
  */
 @Injectable()
 export class DrawRoundService {

@@ -6,6 +6,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { PhasesService } from './phases.service';
 import { rulesOf, withStampedRules } from './match-rules.fixtures';
 
@@ -24,7 +25,11 @@ function makeService(seed: Record<string, TableSeed>, rulesetRead: 'fails' | 'wo
   const down = {
     stamp_match_rules: () => ({ data: null, error: { message: 'connection reset' } }),
   };
-  const supabase = mockSupabase(tables, rulesetRead === 'fails' ? down : stamp);
+  const generated = generatePoolsDouble();
+  const supabase = mockSupabase(tables, {
+    ...(rulesetRead === 'fails' ? down : stamp),
+    ...generated.answers,
+  });
   const placement = { placeMatches: vi.fn(() => Promise.resolve()) };
   const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
   const service = new PhasesService(
@@ -33,7 +38,7 @@ function makeService(seed: Record<string, TableSeed>, rulesetRead: 'fails' | 'wo
     undefined,
     orgs as never,
   );
-  return { service, supabase };
+  return { service, supabase, generated };
 }
 
 const registrations = (n: number): SupabaseRow[] =>
@@ -46,9 +51,9 @@ const registrations = (n: number): SupabaseRow[] =>
     persons: { club_id: null, global_persons: null },
   }));
 
-describe('generatePools — the ruleset is read before the force delete', () => {
+describe('generatePools — the ruleset is read before the write', () => {
   it('writes nothing, and keeps the old phase, when the ruleset cannot be read', async () => {
-    const { service, supabase } = makeService(
+    const { service, generated } = makeService(
       {
         phases: { rows: [{ id: 'old-phase', tournament_id: 'tournament-1', type: 'pool' }] },
         tournaments: {
@@ -73,13 +78,13 @@ describe('generatePools — the ruleset is read before the force delete', () => 
     await expect(service.generatePools('tournament-1', { poolCount: 2 }, true)).rejects.toThrow(
       RULESET_DOWN,
     );
-    expect(supabase.writes).toEqual([]);
+    expect(generated.calls).toEqual([]);
   });
 
-  // The count of fought bouts is asked last, just before the delete (ruling 288), as the
+  // The count of fought bouts is asked last, just before the write (ruling 288), as the
   // bracket's is below. Here the ruleset read, which comes before it, fails first.
-  it('asks the count of fought bouts after its reads, just before the delete', async () => {
-    const { service, supabase } = makeService(
+  it('asks the count of fought bouts after its reads, just before the write', async () => {
+    const { service, generated } = makeService(
       {
         phases: { rows: [{ id: 'old-phase', tournament_id: 'tournament-1', type: 'pool' }] },
         tournaments: {
@@ -96,13 +101,13 @@ describe('generatePools — the ruleset is read before the force delete', () => 
     await expect(service.generatePools('tournament-1', { poolCount: 2 }, true)).rejects.toThrow(
       RULESET_DOWN,
     );
-    expect(supabase.writes).toEqual([]);
+    expect(generated.calls).toEqual([]);
   });
 
-  // The force delete is the first write, after every refusal: a forced regeneration the
-  // field refuses used to take the old phase and make none.
+  // The write comes after every refusal: a forced regeneration the field refuses used to take
+  // the old phase and make none.
   it('keeps the old phase when a forced regeneration is refused for its Pool count', async () => {
-    const { service, supabase } = makeService(
+    const { service, generated } = makeService(
       {
         phases: { rows: [{ id: 'old-phase', tournament_id: 'tournament-1', type: 'pool' }] },
         tournaments: {
@@ -119,18 +124,15 @@ describe('generatePools — the ruleset is read before the force delete', () => 
     await expect(service.generatePools('tournament-1', { poolCount: 5 }, true)).rejects.toThrow(
       'Cannot create 5 pools with only 3 fighters',
     );
-    expect(supabase.writes).toEqual([]);
+    expect(generated.calls).toEqual([]);
   });
 
   // A bout is scored with the rules its copy holds: Pools of a Generic Tournament point at the
   // copy of the Tournament's rules, never a TF_v1 nobody chose. The row carries no pair of its own.
   it('Pools generated on a Generic Tournament point at the copy of its rules', async () => {
-    const { service, supabase } = makeService(
+    const { service, generated } = makeService(
       {
-        phases: [
-          { data: null, error: null }, // no pool phase yet
-          { data: { id: 'phase-new' }, error: null }, // the insert's id
-        ],
+        phases: { rows: [] },
         tournaments: {
           rows: [
             {
@@ -145,23 +147,14 @@ describe('generatePools — the ruleset is read before the force delete', () => 
           ],
         },
         registrations: { rows: registrations(4) },
-        pools: { data: { id: 'pool-new' }, error: null },
-        pool_members: { data: null, error: null },
-        matches: { rows: [] },
       },
       'works',
     );
 
     await service.generatePools('tournament-1', { poolCount: 1 }, false);
 
-    const bouts = writesTo(supabase, 'matches').flatMap((write) => write.row as SupabaseRow[]);
-    expect(bouts).toHaveLength(6);
-    for (const bout of bouts) {
-      expect(bout).toMatchObject({ match_rules_id: rulesOf('tournament-1') });
-      expect(bout).not.toHaveProperty('ruleset_code');
-      expect(bout).not.toHaveProperty('ruleset_version');
-      expect(bout).not.toHaveProperty('ruleset_content_hash');
-    }
+    expect(generated.calls[0]?.p_pools[0]?.bouts).toHaveLength(6);
+    expect(generated.calls[0]?.p_match_rules).toBe(rulesOf('tournament-1'));
   });
 });
 

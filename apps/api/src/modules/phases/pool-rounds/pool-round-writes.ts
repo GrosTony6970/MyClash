@@ -41,7 +41,7 @@ export type RoundWriteAnswer = 'done' | 'already_drawn' | 'not_over' | 'count_ch
 const ANSWERS: readonly string[] = ['done', 'already_drawn', 'not_over', 'count_changed', 'stale'];
 
 /** Two writes waited on each other and Postgres ended this one: nothing of it is written. */
-const DEADLOCK = '40P01';
+export const DEADLOCK = '40P01';
 
 /**
  * Writes a round that exists, under its lock; with no draw, its Pools and bouts only. Its seats lock

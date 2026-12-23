@@ -17,6 +17,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { withStampedRules } from './match-rules.fixtures';
 import { BEFORE_MADE, seedingWorld, T } from './phases.seeding-out.fixtures';
 import { slotsAfter, slotWrites, teamSeat } from './phases.seeding-writes.fixtures';
@@ -209,21 +210,21 @@ const IN_ONLY = [
 ];
 
 function makeService(seed: Record<string, TableSeed>) {
-  const supabase = mockSupabase(
-    ...withStampedRules({
-      tournaments: { rows: [TOURNAMENT] },
-      teams: { rows: TEAMS },
-      audit_log: { rows: [] },
-      ...seed,
-    }),
-  );
+  const generated = generatePoolsDouble('team');
+  const [tables, stamp] = withStampedRules({
+    tournaments: { rows: [TOURNAMENT] },
+    teams: { rows: TEAMS },
+    audit_log: { rows: [] },
+    ...seed,
+  });
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
   const service = new PhasesService(
     supabase as never,
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,
     undefined,
     { assertOrgRole: vi.fn(() => Promise.resolve()) } as never,
   );
-  return { service, supabase };
+  return { service, supabase, generated };
 }
 
 describe('a new draw leaves an out team out (ruling 1338)', () => {
@@ -247,22 +248,12 @@ describe('a new draw leaves an out team out (ruling 1338)', () => {
   });
 
   it('a Pool generation seats the three teams still in', async () => {
-    const { service, supabase } = makeService({
-      phases: { rows: [], returning: { id: 'phase-new' } },
-      pools: { rows: [], returning: { id: 'pool-new' } },
-      pool_members: { rows: [] },
-      matches: { rows: [] },
-    });
+    const { service, supabase, generated } = makeService({ phases: { rows: [] } });
 
     await service.generatePools(T, { poolCount: 1, teamSpread: 'seed' });
 
-    const seated = writesTo(supabase, 'pool_members').flatMap((w) => [w.row].flat());
     // Base: Lyon seated too.
-    expect(seated.map((member) => (member as SupabaseRow)['team_id'])).toEqual([
-      'paris',
-      'nice',
-      'metz',
-    ]);
+    expect(generated.calls[0]?.p_pools[0]?.members).toEqual(['paris', 'nice', 'metz']);
     expect(filtersFor(supabase.from, 'teams', 'is')).toEqual(IN_ONLY);
   });
 

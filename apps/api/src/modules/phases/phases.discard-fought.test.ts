@@ -7,7 +7,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
-import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
+import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 
@@ -26,8 +26,10 @@ import { withStampedRules } from './match-rules.fixtures';
  *     COUNT that confirm named (ruling 288): `phases.discard-count.test.ts`.
  *
  * Marie asked to void a hit of a semi-final. Her request waits on that hit. The
- * bout is deleted, and her request goes with it (ON DELETE CASCADE): so it is
- * closed first, and she is told once the delete has run.
+ * bout is deleted, and her request goes with it (ON DELETE CASCADE): so a bracket
+ * door closes it first, and tells her once the delete has run. Generate Pools
+ * reads it first, and records and tells it once its one write is done:
+ * `phases.generate-pools-write.test.ts`.
  */
 const OWNER = 'a0000000-0000-4000-8000-000000000001';
 const ADMIN = 'a0000000-0000-4000-8000-000000000002';
@@ -68,7 +70,9 @@ function bouts(phaseId: string, fought: boolean): SupabaseRow[] {
 }
 
 function setup(seed: Record<string, TableSeed>) {
-  const supabase = mockSupabase(...withStampedRules(seed));
+  const generated = generatePoolsDouble();
+  const [tables, stamp] = withStampedRules(seed);
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
   /** What had been written to `phases` when each step of the guard ran. */
   const seen = { atClose: -1, atTelling: -1 };
   const frozen = {
@@ -80,6 +84,8 @@ function setup(seed: Record<string, TableSeed>) {
       seen.atTelling = writesTo(supabase, 'phases').length;
       return Promise.resolve();
     }),
+    pendingEditsOf: vi.fn(() => Promise.resolve([])),
+    recordDeletedWithBouts: vi.fn(() => Promise.resolve()),
   };
   const service = new PhasesService(
     supabase as never,
@@ -93,7 +99,7 @@ function setup(seed: Record<string, TableSeed>) {
     undefined,
     frozen as never,
   );
-  return { service, supabase, frozen, seen };
+  return { service, supabase, frozen, seen, generated };
 }
 
 const refusal = async (attempt: Promise<unknown>) => {
@@ -119,9 +125,9 @@ beforeEach(() => {
 // ── Generate Pools again ──────────────────────────────────────────────────────
 
 describe('a forced "generate Pools again" over fought bouts', () => {
-  const pools = (fought: boolean, phases: TableSeed = { rows: [POOL_PHASE] }) =>
+  const pools = (fought: boolean) =>
     setup({
-      phases,
+      phases: { rows: [{ id: 'pool-phase', tournament_id: 'tournament-1', type: 'pool' }] },
       tournaments: {
         rows: [
           { id: 'tournament-1', weapon: 'longsword', event_id: 'event-1', events: ORG, ...TF },
@@ -130,7 +136,6 @@ describe('a forced "generate Pools again" over fought bouts', () => {
       matches: { rows: bouts('pool-phase', fought) },
       registrations: { rows: [] },
     });
-  const POOL_PHASE = { id: 'pool-phase', tournament_id: 'tournament-1', type: 'pool' };
   const ORG = { organization_id: 'org-1' };
   const generate = (s: ReturnType<typeof setup>, userId: string, discard?: number) =>
     s.service.generatePools(
@@ -152,8 +157,8 @@ describe('a forced "generate Pools again" over fought bouts', () => {
       phaseId: 'pool-phase',
       scoredMatches: 1,
     });
-    expect(s.supabase.writes).toEqual([]);
-    expect(s.frozen.rejectPendingEditsForMatch).not.toHaveBeenCalled();
+    expect(s.generated.calls).toEqual([]);
+    expect(s.frozen.pendingEditsOf).not.toHaveBeenCalled();
   });
 
   it('an admin who says the discard is told only the owner may', async () => {
@@ -165,8 +170,8 @@ describe('a forced "generate Pools again" over fought bouts', () => {
     expect(thrown).toBeInstanceOf(ForbiddenException);
     expect(body).toEqual(ONLY_THE_OWNER);
     expect(orgs.assertOrgRole).toHaveBeenCalledWith('org-1', ADMIN, 'owner');
-    expect(s.supabase.writes).toEqual([]);
-    expect(s.frozen.rejectPendingEditsForMatch).not.toHaveBeenCalled();
+    expect(s.generated.calls).toEqual([]);
+    expect(s.frozen.pendingEditsOf).not.toHaveBeenCalled();
   });
 
   // "Could not read the membership" is not "you are not the owner".
@@ -178,56 +183,31 @@ describe('a forced "generate Pools again" over fought bouts', () => {
 
     expect((thrown as Error).message).toBe('membership read failed: away');
     expect(body).toBeNull();
-    expect(s.supabase.writes).toEqual([]);
+    expect(s.generated.calls).toEqual([]);
   });
 
-  it('the owner’s discard closes the requests of every bout of the phase, then deletes it', async () => {
+  it('the owner’s discard passes: the write replaces the phase, with the count she named', async () => {
     letIn(OWNER);
     const s = pools(true);
 
-    // The generation that follows the delete is not this test's subject.
-    await generate(s, OWNER, 1).catch(() => undefined);
+    await generate(s, OWNER, 1);
 
-    expect(s.frozen.rejectPendingEditsForMatch.mock.calls).toEqual([
-      [['bout-fought', 'bout-unplayed'], OWNER, 'bout_deleted'],
+    expect(orgs.assertOrgRole).toHaveBeenCalledWith('org-1', OWNER, 'owner');
+    expect(s.generated.calls.map((call) => [call.p_replaces, call.p_discard])).toEqual([
+      ['pool-phase', 1],
     ]);
-    expect(s.seen.atClose).toBe(0);
-    const [dropped] = writesTo(s.supabase, 'phases');
-    expect(dropped?.op).toBe('delete');
-    expect(scopedTo(dropped, 'id')).toBe('pool-phase');
-    // Told once the bouts are gone: no step of the delete waits on a notice.
-    expect(s.frozen.tellClosedByReset.mock.calls).toEqual([[CLOSED]]);
-    expect(s.seen.atTelling).toBeGreaterThanOrEqual(1);
   });
 
-  it('a clean regeneration asks no owner, and still closes what waits on the phase', async () => {
+  it('a clean regeneration asks no owner', async () => {
     letIn(ADMIN);
     const s = pools(false);
 
-    await generate(s, ADMIN).catch(() => undefined);
+    await generate(s, ADMIN);
 
     expect(orgs.assertOrgRole).not.toHaveBeenCalledWith('org-1', ADMIN, 'owner');
-    expect(writesTo(s.supabase, 'phases')[0]?.op).toBe('delete');
-    expect(s.frozen.rejectPendingEditsForMatch.mock.calls).toEqual([
-      [['bout-fought', 'bout-unplayed'], ADMIN, 'bout_deleted'],
+    expect(s.generated.calls.map((call) => [call.p_replaces, call.p_discard])).toEqual([
+      ['pool-phase', 0],
     ]);
-  });
-
-  // The close is saved by then: who asked is told whatever the delete answers.
-  it('a delete that fails is an error, and who asked is still told', async () => {
-    quietFailedCalls();
-    letIn(OWNER);
-    const s = pools(true, [
-      { data: [POOL_PHASE], error: null },
-      { data: null, error: { message: 'the phase stayed' } },
-    ]);
-
-    const { thrown } = await refusal(generate(s, OWNER, 1));
-
-    expect((thrown as Error).message).toBe('the write of phases: no code');
-    // Stopped AT the delete: unchecked, the generation went on over the old bouts.
-    expect(writesTo(s.supabase, 'phases').map((write) => write.op)).toEqual(['delete']);
-    expect(s.frozen.tellClosedByReset.mock.calls).toEqual([[CLOSED]]);
   });
 });
 

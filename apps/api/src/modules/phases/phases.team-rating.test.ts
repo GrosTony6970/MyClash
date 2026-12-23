@@ -10,6 +10,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
@@ -77,25 +78,25 @@ const SLOT_HOLDER_IDS = ['h-anna', 'h-ben', 'h-eve', 'h-fanny', 'h-dan'];
 const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
 
 function makeService(weapon: string | null, seed: Record<string, TableSeed>) {
-  const supabase = mockSupabase(
-    ...withStampedRules({
-      tournaments: {
-        rows: [
-          {
-            id: TEAM_T,
-            weapon,
-            event_id: 'event-1',
-            entrant_kind: 'team',
-            events: { organization_id: 'org-1' },
-            ...TF,
-          },
-        ],
-      },
-      teams: { rows: TEAMS },
-      audit_log: { rows: [] },
-      ...seed,
-    }),
-  );
+  const generated = generatePoolsDouble('team');
+  const [tables, stamp] = withStampedRules({
+    tournaments: {
+      rows: [
+        {
+          id: TEAM_T,
+          weapon,
+          event_id: 'event-1',
+          entrant_kind: 'team',
+          events: { organization_id: 'org-1' },
+          ...TF,
+        },
+      ],
+    },
+    teams: { rows: TEAMS },
+    audit_log: { rows: [] },
+    ...seed,
+  });
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
   const hemaRatings = { resolveWeightedRatings: vi.fn(() => Promise.resolve(RATINGS)) };
   const service = new PhasesService(
     supabase as never,
@@ -103,35 +104,29 @@ function makeService(weapon: string | null, seed: Record<string, TableSeed>) {
     hemaRatings as never,
     orgs as never,
   );
-  return { service, supabase, hemaRatings };
+  return { service, supabase, hemaRatings, generated };
 }
 
 // ── Pools ──────────────────────────────────────────────────────────────────
 
-const POOLS_SEED: Record<string, TableSeed> = {
-  phases: { rows: [], returning: { id: 'phase-new' } },
-  pools: { rows: [], returning: { id: 'pool-new' } },
-  pool_members: { rows: [] },
-  matches: { rows: [] },
-};
-const membersWritten = (supabase: ReturnType<typeof mockSupabase>) =>
-  writesTo(supabase, 'pool_members').flatMap((w) => [w.row].flat()) as SupabaseRow[];
+const POOLS_SEED: Record<string, TableSeed> = { phases: { rows: [] } };
 
 describe('generatePools — a team Tournament spread by rating', () => {
   it('snakes the teams in rating order: Rome, Oslo, Lyon, then unrated Paris', async () => {
-    const { service, supabase, hemaRatings } = makeService('longsword', POOLS_SEED);
+    const { service, supabase, hemaRatings, generated } = makeService('longsword', POOLS_SEED);
 
     await service.generatePools(TEAM_T, { poolCount: 2, teamSpread: 'rating' });
 
-    expect(membersWritten(supabase)).toEqual([
-      { pool_id: 'pool-new', team_id: 'team-rome', seed: 1 },
-      { pool_id: 'pool-new', team_id: 'team-paris', seed: 2 },
-      { pool_id: 'pool-new', team_id: 'team-oslo', seed: 1 },
-      { pool_id: 'pool-new', team_id: 'team-lyon', seed: 2 },
+    expect(generated.calls[0]?.p_pools.map((pool) => pool.members)).toEqual([
+      ['team-rome', 'team-paris'],
+      ['team-oslo', 'team-lyon'],
     ]);
     // The spread is stored, never the ratings: they change with each sync.
-    const phase = writesTo(supabase, 'phases').find((w) => w.op === 'insert')?.row as SupabaseRow;
-    expect(phase['config_json']).toEqual({ poolCount: 2, costReport: null, teamSpread: 'rating' });
+    expect(generated.calls[0]?.p_config).toEqual({
+      poolCount: 2,
+      costReport: null,
+      teamSpread: 'rating',
+    });
     // The Slot holders' ids are rated once, by the Tournament's weapon.
     expect(hemaRatings.resolveWeightedRatings).toHaveBeenCalledTimes(1);
     expect(hemaRatings.resolveWeightedRatings).toHaveBeenCalledWith(SLOT_HOLDER_IDS, 'longsword');
@@ -149,15 +144,13 @@ describe('generatePools — a team Tournament spread by rating', () => {
   });
 
   it('with no weapon rates nobody and spreads in seed order, with no roster read', async () => {
-    const { service, supabase, hemaRatings } = makeService(null, POOLS_SEED);
+    const { service, supabase, hemaRatings, generated } = makeService(null, POOLS_SEED);
 
     await service.generatePools(TEAM_T, { poolCount: 2, teamSpread: 'rating' });
 
-    expect(membersWritten(supabase).map((m) => m['team_id'])).toEqual([
-      'team-paris',
-      'team-lyon',
-      'team-rome',
-      'team-oslo',
+    expect(generated.calls[0]?.p_pools.map((pool) => pool.members)).toEqual([
+      ['team-paris', 'team-lyon'],
+      ['team-rome', 'team-oslo'],
     ]);
     expect(hemaRatings.resolveWeightedRatings).not.toHaveBeenCalled();
     expect(selectsFor(supabase.from, 'teams')).toEqual([TEAMS_READ, TEAMS_READ]);

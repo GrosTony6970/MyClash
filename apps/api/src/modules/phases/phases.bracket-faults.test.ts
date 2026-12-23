@@ -34,6 +34,8 @@ const TIMEOUT: ChainResult = {
 const NO_ANSWER: ChainResult = { data: null, error: { message: 'fetch failed' } };
 const NONE: ChainResult = { data: null, error: null };
 const NO_ROWS: ChainResult = { data: [], error: null };
+/** The count of the fought bouts, counted by the database: none. */
+const NONE_FOUGHT: ChainResult = { data: null, error: null, count: 0 };
 
 const TOURNAMENT = {
   id: T,
@@ -162,7 +164,21 @@ describe('the bout count of a bracket delete is read before the delete', () => {
     const { service, supabase } = makeService({
       phases: { rows: [doubleElim(RESET_OFF)] },
       // Nothing fought; then the bouts to count cannot be read.
-      matches: [NO_ROWS, NO_ANSWER, NO_ROWS],
+      matches: [NONE_FOUGHT, NO_ANSWER, NO_ROWS],
+    });
+
+    await expect(service.deleteBracketPhase('phase-1', 'actor-1')).rejects.toThrow(
+      new OwnWordsError('the read of matches: no code'),
+    );
+    expect(supabase.writes).toEqual([]);
+  });
+
+  // An answer with no count is not "none fought": the delete stands on it.
+  it('deleteBracketPhase: a count that did not come back deletes nothing', async () => {
+    quietFailedCalls();
+    const { service, supabase } = makeService({
+      phases: { rows: [doubleElim(RESET_OFF)] },
+      matches: [{ data: null, error: null }, NO_ROWS],
     });
 
     await expect(service.deleteBracketPhase('phase-1', 'actor-1')).rejects.toThrow(
@@ -179,7 +195,7 @@ describe('the bout count of a bracket delete is read before the delete', () => {
         rows: [1, 2, 3, 4].map((n) => ({ id: `r${n}`, tournament_id: T, status: 'registered' })),
       },
       // Nothing fought; then the bouts to count cannot be read.
-      matches: [NO_ROWS, TIMEOUT, NO_ROWS],
+      matches: [NONE_FOUGHT, TIMEOUT, NO_ROWS],
     });
 
     await expect(service.generateBracket(T, {}, true)).rejects.toThrow(

@@ -2,9 +2,9 @@
  * A Tournament for the stories of the one caller of the Pool writers (slice 9, ruling 1375): Lyon
  * Blades, Paris Fers and Nice Lames for a team Tournament, Anna, Ben and Carla for an individual
  * one. The real `PhasesService` writes over one database double whose phases and bouts are the
- * ones it inserted (the double keeps a seeded table as it was; these tables read the writes back),
- * and the real status owners follow. `lateOut`: Lyon (or Anna) goes out at the first bout insert,
- * as Marc's press landing after the writer's draw read and before its insert (Race 5).
+ * ones its call of `generate_pools` wrote (the double keeps a seeded table as it was; these tables
+ * read the writes back), and the real status owners follow. `lateOut`: Lyon (or Anna) goes out as the
+ * bouts are written, as Marc's press landing after the writer's draw read and before its write (Race 5).
  */
 import { FFAMHE_FORFEIT_RULES } from '@myclash/types/forfeit-rules';
 import { vi, type Mock, type MockInstance } from 'vitest';
@@ -16,6 +16,10 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import {
+  generatePoolsDouble,
+  type GeneratePoolsDouble,
+} from '../../common/testing/generate-pools-double';
 import { fighterStatusOver, statusCollaborators } from '../matches/fighter-status.fixtures';
 import type { FighterStatusService } from '../matches/fighter-status.service';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
@@ -84,22 +88,18 @@ export interface WorldOptions {
   phaseExists?: boolean;
 }
 
-/** The writes recorded so far, read back as the database would hold them. */
-function written(writes: () => RecordedWrite[]) {
-  const inserted = (table: string) =>
-    writes()
-      .filter((w) => w.table === table && w.op === 'insert')
-      .flatMap((w) => [w.row].flat() as SupabaseRow[]);
+/** The bouts written so far, read back as the database would hold them. */
+function written(writes: () => RecordedWrite[], generated: GeneratePoolsDouble) {
   const updated = (row: SupabaseRow) =>
     writes()
       .filter((w) => w.table === 'matches' && w.op === 'update' && scopedTo(w, 'id') === row['id'])
       .reduce((now, w) => ({ ...now, ...(w.row as SupabaseRow) }), row);
   const bouts = () =>
-    inserted('matches').map((row, i) => updated({ ...UNFOUGHT, ...row, id: `m-${i + 1}` }));
-  return { inserted, bouts };
+    generated.written.matches.map((row, i) => updated({ ...UNFOUGHT, ...row, id: `m-${i + 1}` }));
+  return { bouts, phases: () => generated.written.phases };
 }
 
-/** The three entrants; the first goes out at the first bout insert when `lateOut`. */
+/** The three entrants; the first goes out as the bouts are written when `lateOut`. */
 function entrants(kind: Kind, late: () => boolean): Record<string, TableSeed> {
   const side = (id: string, seed: number): SupabaseRow =>
     kind === 'team'
@@ -169,12 +169,9 @@ function boutTables(
   return {
     phases: {
       get rows() {
-        return [...old, ...back.inserted('phases').map((row) => ({ ...row, id: 'phase-new' }))];
+        return [...old, ...back.phases()];
       },
-      returning: { id: 'phase-new' },
     },
-    pools: { rows: [], returning: { id: 'pool-new' } },
-    pool_members: { rows: [] },
     // No programme: the warning at the draw (ruling 76) finds no block and says nothing.
     event_programme_blocks: { rows: [] },
     matches: {
@@ -225,14 +222,15 @@ export function owners(db: ReturnType<typeof mockSupabase>): Owners {
 /** The world of `kind`: the database, the writer, the owners and `BoutWritesService` over them. */
 export function boutWritesWorld(kind: Kind, opts: WorldOptions = {}) {
   let writes: RecordedWrite[] = [];
-  const back = written(() => writes);
-  const late = () => opts.lateOut === true && back.inserted('matches').length > 0;
+  const generated = generatePoolsDouble(kind);
+  const back = written(() => writes, generated);
+  const late = () => opts.lateOut === true && back.bouts().length > 0;
   const [tables, rpcs] = withStampedRules({
     ...tournamentTables(kind),
     ...entrants(kind, late),
     ...boutTables(back, opts),
   });
-  const db = mockSupabase(tables, rpcs);
+  const db = mockSupabase(tables, { ...rpcs, ...generated.answers });
   writes = db.writes;
   const orgs = { assertOrgRole: vi.fn(async () => undefined) };
   const placement = { placeMatches: vi.fn(async () => undefined) };

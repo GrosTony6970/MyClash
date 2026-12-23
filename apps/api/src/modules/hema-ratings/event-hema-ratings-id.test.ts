@@ -30,6 +30,7 @@ import { PhasesService } from '../phases/phases.service';
 import { SwissSeedingService } from '../swiss/swiss-seeding.service';
 import { eventHemaRatingsId } from './event-hema-ratings-id';
 import { normalizePersonName } from './weapon-rating';
+import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { withStampedRules } from '../phases/match-rules.fixtures';
 
 const RATINGS = new Map([
@@ -58,14 +59,16 @@ beforeEach(() => {
 });
 
 function makeService(seed: Record<string, TableSeed>) {
-  const supabase = mockSupabase(...withStampedRules(seed));
+  const generated = generatePoolsDouble();
+  const [tables, stamp] = withStampedRules(seed);
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
   const service = new PhasesService(
     supabase as never,
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,
     { resolveWeightedRatings } as never,
     { assertOrgRole: vi.fn().mockResolvedValue(undefined) } as never,
   );
-  return { service, supabase };
+  return { service, supabase, generated };
 }
 
 const LONGSWORD: SupabaseRow = {
@@ -162,13 +165,10 @@ describe("the Pool readers rate a fighter by the roster row's id first", () => {
       status: 'registered',
       persons: { club_id: null, ...person },
     });
-    const { service, supabase } = makeService({
-      phases: { rows: [], returning: { id: 'phase-new' } },
+    const { service, supabase, generated } = makeService({
+      phases: { rows: [] },
       tournaments: { rows: [LONGSWORD] },
       registrations: { rows: [reg('rA', 1, PERSON_A), reg('rN', 2, UNRATED)] },
-      pools: { rows: [], returning: { id: 'pool-new' } },
-      pool_members: { rows: [] },
-      matches: { rows: [] },
     });
 
     await service.generatePools('tournament-1', { poolCount: 2 }, false);
@@ -176,10 +176,10 @@ describe("the Pool readers rate a fighter by the roster row's id first", () => {
     expect(resolveWeightedRatings).toHaveBeenCalledWith(['hA'], 'longsword');
     // One fighter per Pool: A's 1500 against nobody rated. Rated by the profile
     // alone, both are unrated and the Pools cannot differ in skill at all.
-    const inserted = writesTo(supabase, 'phases').find((write) => write.op === 'insert');
-    const config = (inserted?.row as { config_json: { costReport: { skillVariance: number } } })
-      .config_json;
-    expect(config.costReport.skillVariance).toBeGreaterThan(0);
+    const { costReport } = generated.calls[0]!.p_config as {
+      costReport: { skillVariance: number };
+    };
+    expect(costReport.skillVariance).toBeGreaterThan(0);
     expect(selectsFor(supabase.from, 'registrations')[0]).toBe(
       `id, seed, bib_number, persons(club_id, ${RATED_EMBED})`,
     );

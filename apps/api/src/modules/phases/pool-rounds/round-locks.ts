@@ -13,13 +13,15 @@ import { renumberPreparedRounds } from './pool-round-writes';
  */
 export function assertNoLaterRoundDrawn(phases: readonly PoolPhase[], round: PoolRound): void {
   const later = phases.find((phase) => phase.round > round && isDrawn(phase));
-  if (later) {
-    throw new ConflictException({
-      code: 'later_round_drawn',
-      message: `Pool round ${later.round} is drawn: the Pools of round ${round} no longer change.`,
-    });
-  }
+  if (later) throw laterRoundDrawn(round, `Pool round ${later.round}`);
 }
+
+/** The 409 of it. `later`: the round, when the caller knows which. */
+export const laterRoundDrawn = (round: PoolRound, later = 'A later pool round') =>
+  new ConflictException({
+    code: 'later_round_drawn',
+    message: `${later} is drawn: the Pools of round ${round} no longer change.`,
+  });
 
 /**
  * A prepared round's seats come with its draw, and nobody is in its bouts before it: refused 409
@@ -59,9 +61,9 @@ export function assertNoLaterRound(phases: readonly PoolPhase[], round: PoolRoun
 
 /**
  * Runs a write of a round's Pools, then numbers every prepared round after the rounds before it
- * (`renumber_prepared_rounds`), also when the write failed half-way: a round 1 made with 3 Pools
- * instead of 4 moves a prepared round 2 to Pools 4 to 6. A Tournament with no prepared round
- * renumbers nothing and calls nothing. A renumber that fails is logged and reported, never the
+ * (`renumber_prepared_rounds`), also when the write failed half-way. Round 1 with 3 Pools left of 4
+ * moves a prepared round 2 to Pools 4 to 6. For a Pool added or deleted: Generate Pools and the draw
+ * number in their own write. A Tournament with no prepared round renumbers nothing and calls nothing. A renumber that fails is logged and reported, never the
  * write's answer: the next write of a round numbers them again.
  */
 export async function thenRenumber<T>(

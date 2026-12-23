@@ -1,6 +1,12 @@
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockSupabase, writesTo, type SupabaseRow } from '../../common/testing/supabase-chain';
+import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
+import {
+  mockSupabase,
+  scopedTo,
+  writesTo,
+  type TableSeed,
+} from '../../common/testing/supabase-chain';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 
@@ -20,45 +26,41 @@ const orgs = { assertOrgRole: vi.fn(() => Promise.resolve()) };
 const frozen = {
   rejectPendingEditsForMatch: vi.fn(() => Promise.resolve([])),
   tellClosedByReset: vi.fn(() => Promise.resolve()),
+  pendingEditsOf: vi.fn(() => Promise.resolve([])),
+  recordDeletedWithBouts: vi.fn(() => Promise.resolve()),
 };
 
 /** `fought` bouts of the phase are fought; a fought bout of another phase is a decoy. */
+function tablesOf(type: 'pool' | 'single_elim', fought: number): Record<string, TableSeed> {
+  const event = { event_id: 'event-1', events: { organization_id: 'org-1' }, ...TF };
+  return {
+    phases: {
+      rows: [{ id: 'phase-1', tournament_id: 'tournament-1', type, tournaments: event }],
+    },
+    tournaments: { rows: [{ id: 'tournament-1', weapon: 'longsword', ...event }] },
+    matches: {
+      rows: [
+        { id: 'bout-1', phase_id: 'phase-1', status: fought >= 1 ? 'completed' : 'scheduled' },
+        { id: 'bout-2', phase_id: 'phase-1', status: fought >= 2 ? 'running' : 'scheduled' },
+        { id: 'bout-elsewhere', phase_id: 'phase-elsewhere', status: 'completed' },
+      ],
+    },
+    audit_log: { rows: [] },
+    // Two fighters: a bracket's delete comes after its own refusals, "at least 2" among them.
+    registrations: {
+      rows: ['reg-1', 'reg-2'].map((id) => ({
+        id,
+        tournament_id: 'tournament-1',
+        status: 'registered',
+      })),
+    },
+  };
+}
+
 function setup(type: 'pool' | 'single_elim', fought: number) {
-  const bouts: SupabaseRow[] = [
-    { id: 'bout-1', phase_id: 'phase-1', status: fought >= 1 ? 'completed' : 'scheduled' },
-    { id: 'bout-2', phase_id: 'phase-1', status: fought >= 2 ? 'running' : 'scheduled' },
-    { id: 'bout-elsewhere', phase_id: 'phase-elsewhere', status: 'completed' },
-  ];
-  const org = { organization_id: 'org-1' };
-  const supabase = mockSupabase(
-    ...withStampedRules({
-      phases: {
-        rows: [
-          {
-            id: 'phase-1',
-            tournament_id: 'tournament-1',
-            type,
-            tournaments: { event_id: 'event-1', events: org, ...TF },
-          },
-        ],
-      },
-      tournaments: {
-        rows: [
-          { id: 'tournament-1', weapon: 'longsword', event_id: 'event-1', events: org, ...TF },
-        ],
-      },
-      matches: { rows: bouts },
-      audit_log: { rows: [] },
-      // Two fighters: a bracket's delete comes after its own refusals, "at least 2" among them.
-      registrations: {
-        rows: ['reg-1', 'reg-2'].map((id) => ({
-          id,
-          tournament_id: 'tournament-1',
-          status: 'registered',
-        })),
-      },
-    }),
-  );
+  const generated = generatePoolsDouble();
+  const [tables, stamp] = withStampedRules(tablesOf(type, fought));
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
   const service = new PhasesService(
     supabase as never,
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,
@@ -71,7 +73,14 @@ function setup(type: 'pool' | 'single_elim', fought: number) {
     undefined,
     frozen as never,
   );
-  return { service, supabase };
+  /** The phases the door deletes: by a delete, or in the one write of the Pools (0348). */
+  const deleted = () => [
+    ...writesTo(supabase, 'phases')
+      .filter((write) => write.op === 'delete')
+      .map((write) => scopedTo(write, 'id')),
+    ...generated.calls.map((call) => [call.p_replaces, call.p_discard]),
+  ];
+  return { service, deleted, writes: supabase.writes };
 }
 
 type Door = (service: PhasesService, confirmed: number | undefined) => Promise<unknown>;
@@ -106,7 +115,7 @@ beforeEach(() => {
 
 describe.each(DOORS)('%s and the count of the yes (ruling 288)', (_door, type, door) => {
   it('a yes that named 1 is refused when 2 are fought, with the new count', async () => {
-    const { service, supabase } = setup(type, 2);
+    const { service, deleted, writes } = setup(type, 2);
 
     const thrown = await door(service, 1).then(
       () => null,
@@ -118,24 +127,25 @@ describe.each(DOORS)('%s and the count of the yes (ruling 288)', (_door, type, d
       code: 'scored_bouts_would_be_discarded',
       scoredMatches: 2,
     });
-    expect(supabase.writes).toEqual([]);
+    expect([...writes, ...deleted()]).toEqual([]);
     expect(orgs.assertOrgRole).not.toHaveBeenCalledWith('org-1', OWNER, 'owner');
   });
 
   it('a yes that named 2 passes when 2 are fought', async () => {
-    const { service, supabase } = setup(type, 2);
+    const { service, deleted } = setup(type, 2);
 
     // What follows the delete (a new generation) is not this test's subject.
     await door(service, 2).catch(() => undefined);
 
     expect(orgs.assertOrgRole).toHaveBeenCalledWith('org-1', OWNER, 'owner');
-    expect(writesTo(supabase, 'phases')[0]?.op).toBe('delete');
+    // Generate Pools hands the count on: its write counts again under its locks.
+    expect(deleted()).toEqual([type === 'pool' ? ['phase-1', 2] : 'phase-1']);
   });
 
   // A bout was reset while she read. The count is exact: were "at least" enough,
   // one large number would be a yes to everything.
   it('a yes that named 2 is refused when 1 is fought, with the count', async () => {
-    const { service, supabase } = setup(type, 1);
+    const { service, deleted, writes } = setup(type, 1);
 
     const thrown = await door(service, 2).then(
       () => null,
@@ -146,6 +156,6 @@ describe.each(DOORS)('%s and the count of the yes (ruling 288)', (_door, type, d
       code: 'scored_bouts_would_be_discarded',
       scoredMatches: 1,
     });
-    expect(supabase.writes).toEqual([]);
+    expect([...writes, ...deleted()]).toEqual([]);
   });
 });
