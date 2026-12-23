@@ -16,7 +16,7 @@ import { resetHarness, TOURNAMENT_1 } from './organizer-ai-assistant.harness';
 import { DRAFTS, EVENT } from './organizer-ai-assistant.row-drafts.fixtures';
 import { P, type Who } from './team-drafts.fixtures';
 import { DRAW_TEAMS, drawTeamsAction, type DrawAsk } from './team-draw-action';
-import type { DrawDraft } from './team-draw-draft';
+import type { DrawDraft, DrawOrder } from './team-draw-draft';
 import { TEAMS_CHANGED_MEANWHILE, TEAMS_OVER } from './team-kinds';
 import { applying, rostersOf, teamGround, type World } from './teams-save.fixtures';
 
@@ -134,6 +134,25 @@ describe('the draft of a draw by rating', () => {
     await expect(world.apply()).rejects.toMatchObject({ response: { code: 'event_changed' } });
     expect(drawCall(world)).toEqual([]);
   });
+});
+
+// The draft holds the people in name order. Sent to the owner as an order, that list would BE the teams, and
+// anybody who reads the draft could work them out before the yes.
+it.each<[DrawOrder, 'random' | 'order', Who[]]>([
+  ['random', 'random', ['jeanLyon', 'jeanParis', 'nils', 'zoe']],
+  ['byRating', 'order', ['zoe', 'jeanParis', 'nils', 'jeanLyon']],
+])('the owner is asked to deal a draft %s as "%s"', async (order, mode, people) => {
+  const draft = await draftIn(RATED, { order });
+  const world = applying(draft, RATED, 'team_draw');
+  const draw = vi.spyOn(world.owners.teamDraw, 'draw');
+  await world.apply();
+  const personIds = people.map((who) => P[who]);
+  expect(draw.mock.calls).toEqual([[TOURNAMENT_1, { personIds, mode, locale: 'en' }, 'user-1']]);
+  // By rating, the teams shown before the yes are the ones made.
+  if (order === 'byRating') {
+    const shown = draft.byRating!.teams.map((team) => team.map(({ personId }) => personId));
+    expect(membersOf(drawCall(world)[0])).toEqual(shown);
+  }
 });
 
 /** Paris B holds Nils since; and the rest of what moves between the words and the yes. */
