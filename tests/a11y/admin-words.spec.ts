@@ -152,7 +152,9 @@ test('refused files of words give the error page, and "Try again" loads the page
   const refused = new Map<string, number>();
   // A file of words is known by the mark the build writes in it, not by its name.
   await page.route(/\/_next\/static\/.*\.js/, async (route) => {
-    const response = await route.fetch();
+    // The dev server may close an idle connection as a request goes out on it (ECONNRESET, CI
+    // 2026-12-23). `maxRetries` asks again for that error alone.
+    const response = await route.fetch({ maxRetries: 3 });
     const body = await response.text();
     if (!refuse || !/words:fr:[\w.]+/.test(body)) return route.fulfill({ response, body });
     const file = new URL(route.request().url()).pathname;
