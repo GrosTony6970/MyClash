@@ -107,7 +107,7 @@ export interface McpToolDeps extends EventAuthzDeps {
 }
 
 /** The version of the tool set Claude sees in `serverInfo`. Raise it when a tool changes. */
-const MCP_SERVER_VERSION = '1.19.0';
+const MCP_SERVER_VERSION = '1.20.0';
 
 /**
  * One MCP server for one request (the door is stateless), with the caller already fixed: no tool
@@ -333,8 +333,9 @@ function registerEventTools(server: McpServer, caller: McpCaller, deps: McpToolD
         '`duels`: its `score` is the duels won, or, while it runs, the points of the duel on the ' +
         'piste (`duels.running` names it). A Tournament of two or three pool rounds shows one ' +
         'round: `round` (1 to 3), else the round being fought or the last drawn; `poolRound` ' +
-        "says which. In a round with levels, each Pool's `tier` says Upper or Lower. Refuses a " +
-        'Tournament the person cannot see.',
+        "says which. In a round with levels, each Pool's `tier` says Upper or Lower. A draft " +
+        'Tournament shows no Pools and no bracket until it is published, and `note` says so: ' +
+        'find_matches gives its bouts. Refuses a Tournament the person cannot see.',
       inputSchema: {
         event: slug,
         tournament: slug,

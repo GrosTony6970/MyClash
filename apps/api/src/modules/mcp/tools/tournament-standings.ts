@@ -9,8 +9,19 @@ import { mcpBoardOf, type McpDuels } from './duel-board';
 import { poolTableRows, type PoolTables } from '../../pool-standings/pool-table-rows';
 import { noEventRefusal, noTournamentRefusal, readableEventBySlug } from './readable-event';
 
+/**
+ * Said on a draft Tournament only: the public read hides its Pools and bracket from everyone, its
+ * organiser too, so an empty answer is not "there are none". The words are the same whether it has
+ * any: a member who is no organiser reads this Tournament too, and must learn nothing new.
+ */
+export const DRAFT_NOTE =
+  'This Tournament is a draft: its Pools and its bracket, if it has any, are not shown here until it ' +
+  'is published. find_matches gives its bouts, to those whom its organiser lets ask about it.';
+
 export interface TournamentStandingsAnswer {
   tournament: { name: string; status: string };
+  /** Only on a draft Tournament: why `pools` and `bracket` are empty. */
+  note?: string;
   /** The pool round the tables are of (S2 part 2); null when no Pool is shown. */
   poolRound: number | null;
   pools: {
@@ -178,6 +189,7 @@ export async function tournamentStandings(
       : null;
   return {
     tournament: { name: standings.tournament.name, status: standings.tournament.status },
+    ...(standings.tournament.status === 'draft' ? { note: DRAFT_NOTE } : {}),
     poolRound: tables?.pools[0]?.round ?? null,
     pools: tables ? poolTableRows(tables) : [],
     swiss: standings.swissPhaseId

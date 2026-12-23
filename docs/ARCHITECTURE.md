@@ -9043,6 +9043,12 @@ The rules:
   `swiss: { rounds, roundsCompleted }` (null when there is no Swiss phase) and nothing more of
   it. A double-elimination bracket keeps its last round whole: the bronze split is for
   single elimination only, as on the public page.
+- **A draft Tournament's empty tables are explained.** The public read hides the Pools and the bracket
+  of a draft from everyone, its organiser too. `tournament_standings` then answers a `note`: they
+  are not shown until it is published, and `find_matches` gives its bouts. The note never says
+  whether there are any: a member of the club who is no organiser reads a draft here, and
+  `find_matches` refuses them unless the Tournament's setting admits them. `MCP_SERVER_VERSION` is
+  `1.20.0` with it.
 - **A refusal names its owner.** `noEventRefusal` and `noTournamentRefusal` (`readable-event.ts`)
   are the one sentence each. `event_schedule` with a `tournament` slug the person cannot see
   (checked against `EventsService.listTournaments`, which leaves hidden ones out) refuses with the
