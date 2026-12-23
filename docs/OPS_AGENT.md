@@ -101,7 +101,9 @@ call, and whether the outside watcher answers.
    replace; a red `main` is a count in the menu, never a problem and never a push. Its Decisions page
    lists who waits for you, the longest wait first, with a link to the console page of each list; the
    data-quality findings are on a line of their own (ruling 1620), and a list that was not read is
-   named. The builder also looks up each public name and asks it for
+   named. Its Server page says if you must do something on the machine itself (rulings 1621-1632): a
+   restart or an update, and since when, in orange after 7 days; then its load, memory and disk, and
+   who signed in to it over SSH in the last 7 days (see "Who signs in to the server"). The builder also looks up each public name and asks it for
    its first page from outside the VPS, as a visitor does (`outside-view.mjs`, ruling 1030): a
    broken DNS record or a dead site shows on the map and the Certificates page. Only the names the
    cloud environment's network allows can be checked. Its address is in the task's prompt, never
@@ -111,6 +113,24 @@ call, and whether the outside watcher answers.
    environment must allow `stats.uptimerobot.com`. "Check now" at the top of the dashboard (ruling 1033) opens the "MyClash ops" routine on claude.ai, where you press Run now (a daily run: its
    email and push come too); the page shows a bar until the new snapshot arrives. The routine's
    address is in the dashboard's own `links.js`, never in the repo.
+
+## Who signs in to the server
+
+Every 5 minutes the worker asks the ops runner for the SSH sign-ins that are not on your list
+(rulings 1624-1632). One of them wakes the ops agent: you get the email and the push within minutes,
+once per account per day. The Overview is red for 26 hours; after that the sign-in stays marked on the
+Server page for the 7 days.
+
+- **Your list** is `HOST_KNOWN_LOGINS` in the server's `.env`: `account=SHA256:fingerprint`, one
+  for each key, with commas. A sign-in is normal when the account **and** its key are on it: a
+  password, or another key, is told on your own account too. `.env.example` says how to print a
+  fingerprint. A deploy applies a change. Put on it every account and key that you use, the ops
+  agent's included.
+- **No list** means that nobody is checked: the page and the email say so every morning.
+- **What it cannot see**: a sign-in on the provider's rescue console, a stolen copy of a listed key, and
+  what somebody erased from the log after getting in as root.
+- **What leaves the server**: the account, how, when, how many times, and half of the address. For
+  attempts that failed, and for banned addresses, only their number.
 
 ## The CVE watch (Mondays)
 
@@ -229,8 +249,7 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Not built yet
 
-- The dashboard's later pages: work waiting for you, web traffic, the host's load and logins
-  (ruling 1019).
+- The dashboard's page on web traffic (ruling 1019).
 - Housekeeping reads, and "resolve a query error" from the door.
 - Turning a production error into a fix commit. When it comes, a security fix is never pushed by an
   unattended run: it is emailed to you, and you decide.
@@ -250,15 +269,16 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Where it lives
 
-| Part                                     | Path                                                                                                                                         |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| The agent's instructions                 | `.claude/skills/myclash-ops/SKILL.md`                                                                                                        |
-| The round and the repairs (cloud side)   | `.claude/skills/myclash-ops/door.mjs`                                                                                                        |
-| The report email                         | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                                                                              |
-| The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`, `dashboard-history.mjs`, `dashboard-backups.mjs`, `outside-view.mjs`, `uptime-feed.mjs` |
-| The dashboard's page, look and stack map | `.claude/skills/myclash-ops/dashboard/index.html`, `mc.css`, `topology.json`                                                                 |
-| The Monday CVE watch                     | `.claude/skills/myclash-cve-watch/SKILL.md`, `cve-watch.mjs`                                                                                 |
-| The agent door (API)                     | `apps/api/src/modules/ops-agent/`                                                                                                            |
-| The alert wake-up and the watcher's ping | `apps/api/src/workers/ops-agent-wake.ts`, `apps/api/src/workers/watcher-ping.ts`                                                             |
-| The ops runner                           | `infra/ops-runner/`                                                                                                                          |
-| The key's seed on deploy                 | `scripts/bootstrap-ops-agent.mjs`, `infra/scripts/lib/ops-agent-seed.sh`                                                                     |
+| Part                                     | Path                                                                                                                                                                 |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The agent's instructions                 | `.claude/skills/myclash-ops/SKILL.md`                                                                                                                                |
+| The round and the repairs (cloud side)   | `.claude/skills/myclash-ops/door.mjs`                                                                                                                                |
+| The report email                         | `.claude/skills/myclash-ops/send-report.mjs`, `report-html.mjs`                                                                                                      |
+| The dashboard's snapshot                 | `.claude/skills/myclash-ops/dashboard-snapshot.mjs`, `dashboard-history.mjs`, `dashboard-backups.mjs`, `dashboard-server.mjs`, `outside-view.mjs`, `uptime-feed.mjs` |
+| The dashboard's page, look and stack map | `.claude/skills/myclash-ops/dashboard/index.html`, `mc.css`, `topology.json`                                                                                         |
+| The Monday CVE watch                     | `.claude/skills/myclash-cve-watch/SKILL.md`, `cve-watch.mjs`                                                                                                         |
+| The agent door (API)                     | `apps/api/src/modules/ops-agent/`                                                                                                                                    |
+| The 5-minute look at the sign-ins        | `apps/api/src/workers/sign-in-watch.ts`, `infra/ops-runner/host-logins.mjs`                                                                                          |
+| The alert wake-up and the watcher's ping | `apps/api/src/workers/ops-agent-wake.ts`, `apps/api/src/workers/watcher-ping.ts`                                                                                     |
+| The ops runner                           | `infra/ops-runner/`                                                                                                                                                  |
+| The key's seed on deploy                 | `scripts/bootstrap-ops-agent.mjs`, `infra/scripts/lib/ops-agent-seed.sh`                                                                                             |

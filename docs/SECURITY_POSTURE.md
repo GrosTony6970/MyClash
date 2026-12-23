@@ -10,6 +10,17 @@ This document records the production-review security posture for MyClash. It is 
 - Global validation is configured in `apps/api/src/common/http-bootstrap.ts` with `whitelist: true`, `forbidNonWhitelisted: true`, and `transform: true`.
 - Every uploaded file is read by `readUpload` / `readUploadParts` (`apps/api/src/common/read-upload.ts`), each route under its own limit (logos 10-15 MB, CSV imports 10 MB, archives 50 MB with their data at 25 MB, a backup upload's chunk 16 MiB), clamped to `MULTIPART_MAX_BYTES`, with one file and 8 parts at most. The read stops at the limit; over it the answer is a 413 coded `file_too_large`, not reported. `read-upload.guard.test.ts` fails on a multipart read written anywhere else, and `upload-limits.routes.test.ts` pins each route's limit.
 - A backup file arrives in chunks (`admin/backups/uploads`, super admin only): the ops runner owns the upload and refuses a file over `BACKUP_UPLOAD_MAX_BYTES` (2 GiB by default) or one the disk cannot hold, before a byte is sent (`infra/ops-runner/upload-chunks.mjs`).
+- The ops runner has six read-only windows on its host, under `/host` (`HOST_WINDOWS`, held by
+  `infra:review`). They give it no power that the Docker socket does not give it already, and they
+  are not harmless: read-only stops a write to a file, not a call to a control socket under `/run`; the
+  journal holds every service's log; `/etc/apt` could hold a private source's password. What counts is
+  what leaves it: figures, package names, and for a sign-in that succeeded its account, method, time and
+  half its address. Never a whole address, a name from a failed attempt, or a log line, and nothing of
+  it goes into the runner's own log, which the ops agent can read (`infra/ops-runner/host-logins.mjs`,
+  `apps/api/src/modules/ops-agent/mask-server.ts`).
+- An SSH sign-in whose account and key are not on `HOST_KNOWN_LOGINS` wakes the ops agent within
+  minutes (`apps/api/src/workers/sign-in-watch.ts`). With no list nobody is checked, and the daily email
+  says so. Somebody who is root can erase the log: the alarm is what helps then, not the page.
 - CORS is an explicit allowlist built by `buildCorsOrigins()`:
   - `https://${DOMAIN}`
   - `https://app.${DOMAIN}`

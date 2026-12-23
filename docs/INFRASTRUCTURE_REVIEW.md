@@ -45,7 +45,9 @@ Repo-verified controls:
 - App Dockerfiles use multi-stage builds and non-root runtime users.
 - `ops-runner` remains internal-only, has no Traefik router labels, and is
   documented as the privileged backup/restore exception because it mounts the
-  Docker socket.
+  Docker socket. Its six windows on the host (`/host/…`) are read-only;
+  `scripts/lib/ops-runner-mount-review.mjs` refuses one more, one less, or one
+  that can be written to.
 - Resource limits are set on production services.
 - Healthchecks exist for services with meaningful local readiness signals.
 
