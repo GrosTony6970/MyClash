@@ -142,6 +142,17 @@ describe.each(DOORS)('%s and the count of the yes (ruling 288)', (_door, type, d
     expect(deleted()).toEqual([type === 'pool' ? ['phase-1', 2] : 'phase-1']);
   });
 
+  // Both bouts were reset while she read: nothing fought is lost, so no owner is asked for.
+  it('a yes that named 2 passes when 0 are fought, and the write is told 0, not 2', async () => {
+    const { service, deleted } = setup(type, 0);
+
+    await door(service, 2).catch(() => undefined);
+
+    expect(orgs.assertOrgRole).not.toHaveBeenCalledWith('org-1', OWNER, 'owner');
+    // Told 2, `generate_pools` would count 0 and refuse.
+    expect(deleted()).toEqual([type === 'pool' ? ['phase-1', 0] : 'phase-1']);
+  });
+
   // A bout was reset while she read. The count is exact: were "at least" enough,
   // one large number would be a yes to everything.
   it('a yes that named 2 is refused when 1 is fought, with the count', async () => {
