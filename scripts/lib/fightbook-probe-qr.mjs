@@ -106,7 +106,8 @@ export async function scanning(tx) {
     );
     check('a scan burns its code', await codeLeft(q, hash), 0);
     check('the same code again', await word(q, (sp) => scan(sp, hash, F.paul)), 'bad_code');
-    const old = await showCode(q, F.julie, { expires: at(-1_000) });
+    // A minute: the probe is one transaction, so now() stands still from its start, seconds ago.
+    const old = await showCode(q, F.julie, { expires: at(-60_000) });
     check('a code past its five minutes', await refusedScan(q, old, F.paul), 'bad_code');
   });
 }
