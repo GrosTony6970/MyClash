@@ -140,6 +140,7 @@ describe('draft_team_out and draft_team_back over HTTP', () => {
       for (const words of [
         'MyClash then fills the bracket',
         'or that pool round is (`round`)',
+        'is filled AGAIN, so a team can take a seat in it and another lose its own: say it',
         // One sentence, so that "stay as they are" is never said alone.
         'The duties of the referees stay as they are, except that whoever comes into a Match of a bracket so ' +
           'filled loses a duty at its time.',

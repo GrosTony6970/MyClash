@@ -77,6 +77,7 @@ describe('the Apply of a team taken out or brought back', () => {
       'withdrawn',
       { ...IN, matches: [boutOf('m', LYON_A, NICE, { status: 'running' })] },
     ],
+    ['the bracket was filled since', IN, 'withdrawn', { ...IN, bracketFilled: true }],
     ['brought back by hand', OUT, null, IN],
     ['the other team went out since', OUT, null, { ...OUT, paris: { ...paris, over: WITHDRAWN } }],
     [

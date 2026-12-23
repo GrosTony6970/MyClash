@@ -3,7 +3,7 @@ import { boutsForfeitedOnceBack, boutsPutBackBy, boutsUnfoughtBy } from '../matc
 import type { SupabaseService } from '../supabase/supabase.service';
 import { bracketHoldsTeams } from './composition/refresh';
 import { liveStatusRecords, outOpponentTeams, teamSideOf, type TeamOut } from './team-out';
-import { pressEnds, type PressEnds } from './team-out-ends';
+import { pressEnds, type Press, type PressEnds } from './team-out-ends';
 import type { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 
 /**
@@ -30,6 +30,8 @@ export interface OutCheck {
   bracketLeft: number;
   /** What the last of those forfeits ends. */
   ends: PressEnds;
+  /** `bracket`, and it holds teams already: it is filled again, and one can take the seat of another. */
+  fillsAgain: boolean;
 }
 
 /** Bring back, as it will be. */
@@ -46,7 +48,9 @@ export interface BackCheck {
   forfeitedAgain: number;
   /** What the last of them ends. */
   ends: PressEnds;
-  /** The bracket holds teams already: it stays as it is, and the team is not put in it (Call 86). */
+  /** As in `OutCheck`: Lyon is back, its last Match is forfeited again, and it can have its seat again. */
+  fillsAgain: boolean;
+  /** The bracket holds teams, and the press does not fill it: the team is not put in it (Call 86). */
   bracketStays: boolean;
 }
 
@@ -70,6 +74,14 @@ async function bracketMatchesLeft(db: Client, team: TeamOut): Promise<number> {
   return (data ?? []).length;
 }
 
+/** What the press ends, and what comes of a bracket that holds teams already. */
+async function endsOf(deps: CheckDeps, { tournamentId }: TeamOut, press: Press) {
+  const ends = await pressEnds(deps, tournamentId, press);
+  const holds = await bracketHoldsTeams(deps.db, tournamentId);
+  const fills = ends === 'bracket';
+  return { ends, fillsAgain: holds && fills, bracketStays: holds && !fills };
+}
+
 export async function outCheckOf(deps: CheckDeps, team: TeamOut): Promise<OutCheck> {
   const { db } = deps;
   // The team goes out now, so no Match was put back by hand since: the press forfeits them all.
@@ -78,8 +90,8 @@ export async function outCheckOf(deps: CheckDeps, team: TeamOut): Promise<OutChe
     bracketMatchesLeft(db, team),
   ]);
   const forfeited = new Set(unfought.map((bout) => bout['id'] as string));
-  const ends = await pressEnds(deps, team.tournamentId, { forfeited });
-  return { name: team.name, forfeits: forfeited.size, bracketLeft, ends };
+  const { ends, fillsAgain } = await endsOf(deps, team, { forfeited });
+  return { name: team.name, forfeits: forfeited.size, bracketLeft, ends, fillsAgain };
 }
 
 export async function backCheckOf(deps: CheckDeps, team: TeamOut): Promise<BackCheck> {
@@ -98,10 +110,6 @@ export async function backCheckOf(deps: CheckDeps, team: TeamOut): Promise<BackC
     broughtBack: records.length,
     putNothingBack: records.length - putBack.length,
     forfeitedAgain: forfeitedAgain.size,
-    ends: await pressEnds(deps, team.tournamentId, {
-      forfeited: forfeitedAgain,
-      putBack: new Set(putBack),
-    }),
-    bracketStays: await bracketHoldsTeams(db, team.tournamentId),
+    ...(await endsOf(deps, team, { forfeited: forfeitedAgain, putBack: new Set(putBack) })),
   };
 }

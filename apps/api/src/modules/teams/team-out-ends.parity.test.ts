@@ -15,7 +15,7 @@ import { PoolRoundsService } from '../pool-standings/pool-rounds.service';
 import { PoolStandingsService } from '../pool-standings/pool-standings.service';
 import { liveTeamDoor, type LiveWorld } from './live-team-door.fixtures';
 import type { PressEnds } from './team-out-ends';
-import { CASES, worldOf, type Story } from './team-out-ends.fixtures';
+import { CASES, LYON_BACK_TO_A_SEAT, worldOf, type Story } from './team-out-ends.fixtures';
 import { BACK, LYON, NOW, T, tournamentCompletionOver, USER } from './team-status.fixtures';
 import { TeamStatusService } from './team-status.service';
 
@@ -85,6 +85,16 @@ async function both(story: Story): Promise<{ said: PressEnds; done: PressEnds }>
   const phasesOfEnded = rows['matches']!.filter(({ id }) => ended.has(id));
   return { said: ends, done: await done(new Set(phasesOfEnded.map((one) => one['phase_id']))) };
 }
+
+it('a bracket that holds teams already is filled again: Lyon, brought back, takes a seat in it', async () => {
+  const { db, door } = pressing(worldOf(LYON_BACK_TO_A_SEAT));
+  expect(await door.checkBack(T, LYON, 'withdrawn', USER)).toMatchObject({
+    ends: 'bracket',
+    ...{ fillsAgain: true, bracketStays: false },
+  });
+  await door.setOut(T, LYON, BACK, USER);
+  expect(JSON.stringify(writesTo(db, 'bracket_slots').map(({ row }) => row))).toContain(LYON);
+});
 
 describe('what the last forfeit ends: said before the press, and then done', () => {
   it.each(CASES)('%s: %s', async (_, ends, story) => {

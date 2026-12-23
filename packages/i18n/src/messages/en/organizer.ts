@@ -2500,6 +2500,8 @@ export const organizer = {
       teamEndsRound: 'That forfeit is the last bout of a pool round: that pool round is then over.',
       teamEndsBracket:
         'The Pools that the bracket waits for are then over, so MyClash fills the bracket.',
+      teamEndsBracketAgain:
+        'The Pools that the bracket waits for are then over, so MyClash fills the bracket AGAIN: a team can take a seat in it, and another can lose its seat.',
       teamEndsTournament: 'That forfeit is the last bout: the Tournament is then completed.',
       teamBackForfeits: 'Forfeits taken back: {count}',
       teamBackNoForfeit: 'It has no forfeit to take back.',

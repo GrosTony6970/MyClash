@@ -74,11 +74,13 @@ export interface Story {
   pools: SupabaseRow[];
   bouts: SupabaseRow[];
   status?: string;
+  /** Who holds a side of a slot of the bracket already, by the slot's id. */
+  seated?: Record<string, SupabaseRow>;
   /** Lyon is out: it comes back; `niceOut`: another team is out too. */
   back?: { niceOut: boolean };
 }
 
-export function worldOf({ format, phases, pools, bouts, status, back }: Story): LiveWorld {
+export function worldOf({ format, phases, pools, bouts, status, back, seated }: Story): LiveWorld {
   const tournament = { ...{ event_id: 'e-1', entrant_kind: 'team' }, format_json: format ?? null };
   const embed = { ...tournament, events: { organization_id: 'org-1' } };
   const rows: SupabaseRow[] = phases.map((phase) => ({
@@ -102,7 +104,7 @@ export function worldOf({ format, phases, pools, bouts, status, back }: Story): 
     })),
     forfeits: back ? [lyonsRecordOn('m-paris', PARIS), lyonsRecordOn('m-nice', NICE)] : [],
     ...(format && { format }),
-    slots: phases.includes(BRACKET) ? SLOTS : [],
+    slots: phases.includes(BRACKET) ? SLOTS.map((slot) => ({ ...slot, ...seated?.[slot.id] })) : [],
     tournament: {
       ...{ entrant_kind: 'team', status: status ?? 'running', scoring_config_json: null },
       ...{ ruleset_code: 'TF_v1', ruleset_version: '1.0.0', ruleset_config: {} },
@@ -129,6 +131,22 @@ const LEVELS = [pool('a', 'r1'), pool('u', 'r2', 'upper'), pool('l', 'r2', 'lowe
 const upper = (over: SupabaseRow = {}) => fight('m-u', 'u', { ...IN_2, ...over });
 const lower = (over: SupabaseRow = {}) => fight('m-l', 'l', { ...IN_2, ...over });
 const NO_LYON = { red_team_id: NICE };
+
+/**
+ * Zoé brings Lyon back. Paris and Nice are out too, so its two Matches are forfeited again at once, which ends
+ * the Pools; Metz has the only seat taken of a bracket where nothing started.
+ */
+export const LYON_BACK_TO_A_SEAT: Story = {
+  back: { niceOut: true },
+  phases: [R1, BRACKET],
+  pools: ONE_POOL,
+  seated: { R1P1: { team_a_id: METZ } },
+  bouts: [
+    lyonsForfeited('m-paris', PARIS, { phase_id: 'r1', pool_id: 'a' }),
+    lyonsForfeited('m-nice', NICE, { phase_id: 'r1', pool_id: 'a' }),
+    ...bracketBouts(),
+  ],
+};
 
 /** Each story, and what the last forfeit ends in it. */
 export const CASES: [string, PressEnds, Story][] = [

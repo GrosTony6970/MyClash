@@ -2497,6 +2497,8 @@ export const organizer = {
         "Ce forfait est le dernier combat d'un tour de poules : ce tour de poules est alors terminé.",
       teamEndsBracket:
         'Les poules que le tableau attend sont alors terminées, donc MyClash remplit le tableau.',
+      teamEndsBracketAgain:
+        'Les poules que le tableau attend sont alors terminées, donc MyClash remplit le tableau DE NOUVEAU : une équipe peut y prendre une place, et une autre perdre la sienne.',
       teamEndsTournament: 'Ce forfait est le dernier combat : le tournoi est alors terminé.',
       teamBackForfeits: 'Forfaits annulés : {count}',
       teamBackNoForfeit: "Elle n'a aucun forfait à annuler.",

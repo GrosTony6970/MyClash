@@ -122,7 +122,7 @@ export interface ReadableTeamOutDraft {
     putNothingBack: number;
     /** The Matches forfeited again at once: their other team is out too. */
     forfeitedAgain: number;
-    /** The bracket is filled, and the team is not put in it. */
+    /** The bracket is filled and is not filled again: the team is not put in it. */
     bracketStays: boolean;
     /** The teams in once it is back, and the maximum. Null: no maximum. */
     place: { teamsIn: number; cap: number } | null;
@@ -132,6 +132,8 @@ export interface ReadableTeamOutDraft {
    * MyClash then fills; the Tournament.
    */
   ends: 'pools' | 'round' | 'bracket' | 'tournament' | null;
+  /** The bracket holds teams already and is filled again: one can take a seat, and another lose one. */
+  fillsAgain: boolean;
 }
 
 /** Claude's draft that reads the ratings of everybody on a team again. No rating is in it. */

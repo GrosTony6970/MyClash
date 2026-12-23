@@ -94,6 +94,11 @@ const ENDS: Readonly<Record<NonNullable<ReadableTeamOutDraft['ends']>, string>> 
   tournament: 'organizer.aiAssistant.readable.teamEndsTournament',
 };
 
+const endsLines = ({ ends, fillsAgain }: ReadableTeamOutDraft, t: Translator) => {
+  if (!ends) return [];
+  return [t(fillsAgain ? 'organizer.aiAssistant.readable.teamEndsBracketAgain' : ENDS[ends])];
+};
+
 /** What a team that goes out forfeits, and what stays. */
 const takenOutLines = (
   { forfeits, bracketLeft }: NonNullable<ReadableTeamOutDraft['out']>,
@@ -137,7 +142,7 @@ export function TeamOutLines({ action, t }: { action: ReadableTeamOutDraft; t: T
         lines={[
           ...(out ? takenOutLines(out, t) : []),
           ...(back ? broughtBackLines(back, t) : []),
-          ...(ends ? [t(ENDS[ends])] : []),
+          ...endsLines(action, t),
           ends === 'bracket'
             ? t('organizer.aiAssistant.readable.teamOutRefereesFill')
             : t('organizer.aiAssistant.readable.teamOutReferees'),

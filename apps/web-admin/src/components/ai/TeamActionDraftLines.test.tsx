@@ -76,6 +76,7 @@ describe('the words of a team taken out or brought back', () => {
     ...{ tournament: 'Team Open', team: 'Lyon B', from: null, to: 'disqualified' },
     out: { forfeits: 4, bracketLeft: 1 },
     ends: 'bracket',
+    fillsAgain: false,
   };
 
   it('out: the word as it is, what it forfeits, what stays, and what the last forfeit ends', () => {
@@ -90,6 +91,17 @@ describe('the words of a team taken out or brought back', () => {
     const french = lines('fr', { ...OUT, to: 'withdrawn' });
     expect(french[0]).toBe('Sortir Lyon B de Team Open, avec la mention : Retirée');
     expect(french.join()).not.toMatch(FAULTY);
+  });
+
+  it('a bracket that holds teams already: it is filled again, and a team can lose its seat', () => {
+    const again = { ...OUT, fillsAgain: true };
+    expect(lines('en', again)[4]).toBe(
+      'The Pools that the bracket waits for are then over, so MyClash fills the bracket AGAIN: a team can take a seat in it, and another can lose its seat.',
+    );
+    expect(lines('fr', again)[4]).toBe(
+      'Les poules que le tableau attend sont alors terminées, donc MyClash remplit le tableau DE NOUVEAU : une équipe peut y prendre une place, et une autre perdre la sienne.',
+    );
+    expect(lines('en', again)).toHaveLength(lines('en', OUT).length);
   });
 
   it('out, at the end of round 1 of 2: that pool round is over, and never "the Pools"', () => {

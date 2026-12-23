@@ -56,6 +56,8 @@ const OUT = z.strictObject({
     .nullable(),
   /** What the last forfeit ends. */
   ends: z.enum(['pools', 'round', 'bracket', 'tournament']).nullable(),
+  /** The bracket holds teams already, and that forfeit fills it again. */
+  fillsAgain: z.boolean(),
 });
 type OutDraft = z.infer<typeof OUT>;
 
@@ -108,22 +110,24 @@ export async function setTeamOutAction(
   try {
     if (to !== null) {
       const asked = { outStatus: to, expected: from };
-      const { forfeits, bracketLeft, ends } = await owners.teamStatus.checkOut(
+      const { forfeits, bracketLeft, ends, fillsAgain } = await owners.teamStatus.checkOut(
         id,
         teamId,
         asked,
         actorUserId,
       );
-      return { action: { ...about, out: { forfeits, bracketLeft }, back: null, ends } };
+      const out = { forfeits, bracketLeft };
+      return { action: { ...about, out, back: null, ends, fillsAgain } };
     }
     const {
       name: _,
       ends,
+      fillsAgain,
       ...counts
     } = await owners.teamStatus.checkBack(...([id, teamId, from!, actorUserId] as const));
     const teamsIn = ground.teams.filter(({ outStatus }) => outStatus === null).length + 1;
     const place = cap === null ? null : { teamsIn, cap };
-    return { action: { ...about, out: null, back: { ...counts, place }, ends } };
+    return { action: { ...about, out: null, back: { ...counts, place }, ends, fillsAgain } };
   } catch (error) {
     const code = ownerRefusal(error)?.code ?? '';
     if (!Object.hasOwn(SAID, code)) throw error;
@@ -188,7 +192,7 @@ export const SET_TEAM_OUT: RowKind = {
 export function readableTeamOut(action: Action): ReadableDraftAction {
   const { data } = OUT.safeParse(action);
   if (!data) return { kind: 'unsupported' };
-  const { name, team, from, to, out, back, ends } = data;
+  const { name, team, from, to, out, back, ends, fillsAgain } = data;
   return {
     kind: 'set_team_out',
     tournament: shownName(name) ?? undefined,
@@ -196,6 +200,6 @@ export function readableTeamOut(action: Action): ReadableDraftAction {
     ...{ from, to },
     ...(out && { out }),
     ...(back && { back }),
-    ends,
+    ...{ ends, fillsAgain },
   };
 }

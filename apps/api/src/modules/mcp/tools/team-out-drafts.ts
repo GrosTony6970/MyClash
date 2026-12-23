@@ -57,7 +57,9 @@ export async function draftTeamBack(
 const BOTH =
   ' `ends`, only when it is not null: after that forfeit the Pools are over (`pools`), or that pool round is ' +
   '(`round`), or the Pools the bracket waits for are, and MyClash then fills the bracket (`bracket`), or the ' +
-  'Tournament is completed (`tournament`: its teams then change no more). The duties of the referees stay as ' +
+  'Tournament is completed (`tournament`: its teams then change no more). `fillsAgain` true: that bracket ' +
+  'holds teams already and is filled AGAIN, so a team can take a seat in it and another lose its own: say ' +
+  'it. The duties of the referees stay as ' +
   'they are, except that whoever comes into a Match of a bracket so filled loses a duty at its time. ' +
   '`event` and `tournament` are web addresses (event_info), `team` its whole name (tournament_teams). One ' +
   'team per draft: draft the next one after their yes.';
@@ -78,8 +80,8 @@ const BACK_DESCRIPTION =
   'no reject_draft, never without their answer. In `back`: `broughtBack`, the forfeits taken back; ' +
   '`forfeitedAgain`, the Matches forfeited again at once, because their other team is out too; ' +
   '`putNothingBack`, the forfeits whose Match stays as it is: it runs, was fought again, or a reserve has ' +
-  'the place. Say each that is not 0. `bracketStays`: the bracket is filled and stays so, the team is not ' +
-  'put in it. `place`: the teams in once it is back, and the maximum (null: none); it is refused when ' +
+  'the place. Say each that is not 0. `bracketStays` true: the bracket is filled and stays so, the team is ' +
+  'not put in it. `place`: the teams in once it is back, and the maximum (null: none); it is refused when ' +
   'there is no place.' +
   BOTH;
 

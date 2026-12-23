@@ -45,13 +45,24 @@ describe('draft_team_out', () => {
       to: 'disqualified',
       out: { forfeits: 2, bracketLeft: 1 },
       ends: null,
+      fillsAgain: false,
     });
   });
 
   it('says that the last forfeit fills the bracket, only when it is so', async () => {
     const matches = [boutOf('m-1', LYON_A, PARIS_B)];
     const ask = { team: 'Lyon A', status: 'withdrawn' } as const;
-    expect(await out.drafted(ask, { matches })).toMatchObject({ ends: 'bracket' });
+    expect(await out.drafted(ask, { matches })).toMatchObject({
+      ends: 'bracket',
+      fillsAgain: false,
+    });
+  });
+
+  it('says that a bracket that holds teams already is filled again', async () => {
+    const world = { matches: [boutOf('m-1', LYON_A, PARIS_B)], bracketFilled: true };
+    expect(await out.drafted({ team: 'Lyon A', status: 'withdrawn' }, world)).toMatchObject({
+      ...{ ends: 'bracket', fillsAgain: true },
+    });
   });
 
   it('asks for the word when it was not said', async () => {
@@ -122,6 +133,16 @@ describe('draft_team_back', () => {
         place: { teamsIn: 2, cap: 4 },
       },
       ends: null,
+      fillsAgain: false,
+    });
+  });
+
+  it('says that the bracket is filled again, and never that it stays too', async () => {
+    const [toNice, nicesForfeit] = [world.matches[1]!, world.forfeits[1]!];
+    const last = { ...world, matches: [toNice], forfeits: [nicesForfeit], bracketFilled: true };
+    expect(await back.drafted({ team: 'Lyon A' }, last)).toMatchObject({
+      back: { broughtBack: 1, forfeitedAgain: 1, bracketStays: false },
+      ...{ ends: 'bracket', fillsAgain: true },
     });
   });
 

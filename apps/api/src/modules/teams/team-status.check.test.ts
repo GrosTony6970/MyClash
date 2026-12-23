@@ -73,7 +73,13 @@ describe('Take out', () => {
   it('counts the Pool Matches of every round it forfeits, and the bracket Matches it leaves', async () => {
     const { service, db } = liveTeamDoor(world);
     const check = await service.checkOut(T, LYON, OUT, USER);
-    expect(check).toEqual({ name: LYON, forfeits: 2, bracketLeft: 1, ends: null });
+    expect(check).toEqual({
+      name: LYON,
+      forfeits: 2,
+      bracketLeft: 1,
+      ends: null,
+      fillsAgain: false,
+    });
     expect(db.writes).toEqual([]);
     const answer = await service.setOut(T, LYON, OUT, USER);
     expect(answer.forfeited).toBe(check.forfeits);
@@ -139,6 +145,7 @@ describe('Bring back', () => {
       name: LYON,
       ...{ broughtBack: 6, putNothingBack: 3, forfeitedAgain: 1 },
       ends: null,
+      fillsAgain: false,
       bracketStays: false,
     });
     expect(db.writes).toEqual([]);
@@ -230,9 +237,24 @@ describe('what the last forfeit ends', () => {
     expect(await ofBack(false)).toMatchObject({
       forfeitedAgain: 1,
       ends: null,
-      bracketStays: true,
+      ...{ bracketStays: true, fillsAgain: false },
     });
-    expect(await ofBack(true)).toMatchObject({ forfeitedAgain: 2, ends: 'bracket' });
+    // The bracket is filled again: it never "stays as it is" too.
+    expect(await ofBack(true)).toMatchObject({
+      forfeitedAgain: 2,
+      ends: 'bracket',
+      ...{ bracketStays: false, fillsAgain: true },
+    });
+  });
+
+  it('Take out: a bracket that holds teams already is filled again; an empty one is filled', async () => {
+    const fillsAgain = async (held: string | null) => {
+      const slots = [{ id: 's-1', 'phases.tournament_id': T, team_a_id: held, team_b_id: null }];
+      const world = lastOf({ phases: [POOL, BRACKET], slots }, [inBracket('scheduled')]);
+      return liveTeamDoor(world).service.checkOut(T, LYON, OUT, USER);
+    };
+    expect(await fillsAgain(METZ)).toMatchObject({ ends: 'bracket', fillsAgain: true });
+    expect(await fillsAgain(null)).toMatchObject({ ends: 'bracket', fillsAgain: false });
   });
 });
 
