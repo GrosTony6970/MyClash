@@ -29,10 +29,12 @@
       <a href="#certificates"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg><span>Certificates</span><span class="mc-badge" data-draw="nav-cert" data-source="nav" data-field="certDays" data-row="0"></span></a>
       <a href="#uptime"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/></svg><span>Uptime</span></a>
       <a href="#history"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg><span>History</span></a>
+      <a href="#activity"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Activity</span></a>
       <a href="#logs"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg><span>Logs</span><span class="mc-badge" data-draw="nav-logs" data-source="nav" data-field="logErrors" data-row="0"></span></a>
       <p class="mc-group">Security</p>
       <a href="#cve"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><span>Vulnerabilities (CVE)</span><span class="mc-badge" data-draw="nav-cve" data-source="cveSummary" data-field="toHandle" data-row="0"></span></a>
       <p class="mc-group">Tracking</p>
+      <a href="#ci"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg><span>CI checks</span><span class="mc-badge" data-draw="nav-ci" data-source="nav" data-field="ci" data-row="0"></span></a>
       <a href="#run"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span>Run</span></a>
     </nav>
   </aside>
@@ -266,6 +268,44 @@
     </div>
   </section>
 
+  <section id="activity" class="mc-page" hidden>
+    <h2 class="mc-h">Activity</h2>
+    <p class="mc-lead">Is MyClash being used? Numbers only, no name. Test Events are left out, and so is what a deploy makes by itself (MyClash HQ, the demo organization, their accounts). Teams and Workshop enrolments are not counted here.</p>
+    <span data-draw="activity-state" data-source="activity"></span>
+    <p data-activity-when="missing" hidden>Not in this snapshot: the next run reads the use figures.</p>
+    <p data-activity-when="failed" hidden>Not read: the run could not read the use figures; the round's notes say why.</p>
+    <div class="mc-use">
+      <p class="mc-use-lead" data-draw="activity-lead" data-source="activity" data-field="lead" data-row="0">—</p>
+      <p class="mc-muted" data-draw="activity-people" data-source="activity" data-field="people" data-row="0">—</p>
+      <p class="mc-muted" data-draw="activity-since" data-source="activity" data-field="since" data-row="0"></p>
+      <h3>People</h3>
+      <div class="mc-hist-grid mc-use-grid">
+        <div class="mc-hist-card"><h4>Fighters registered by organizers</h4><div data-draw="use-card" data-source="useCards" data-series="registrations"></div></div>
+        <div class="mc-hist-card"><h4>New accounts</h4><div data-draw="use-card" data-source="useCards" data-series="accounts"></div></div>
+      </div>
+      <h3>New organizers</h3>
+      <div class="mc-hist-grid mc-use-grid">
+        <div class="mc-hist-card"><h4>Organizations</h4><div data-draw="use-card" data-source="useCards" data-series="organizations"></div></div>
+        <div class="mc-hist-card"><h4>Events</h4><div data-draw="use-card" data-source="useCards" data-series="events"></div></div>
+        <div class="mc-hist-card"><h4>Tournaments</h4><div data-draw="use-card" data-source="useCards" data-series="tournaments"></div></div>
+      </div>
+      <h3>Fights scored</h3>
+      <div class="mc-hist-grid mc-use-grid">
+        <div class="mc-hist-card"><h4>Matches completed</h4><div data-draw="use-card" data-source="useCards" data-series="matches"></div></div>
+        <div class="mc-hist-card"><h4>Exchanges</h4><div data-draw="use-card" data-source="useCards" data-series="exchanges"></div></div>
+      </div>
+      <p class="mc-muted">Each bar is 7 days, and the last one ends when the run read the figures. Point at a bar for its dates and its number.</p>
+      <div class="mc-strip">
+       <div class="mc-cells" id="mc-use-cells">
+        <div class="mc-cell"><span class="mc-cell-label">Announcements not delivered</span><span class="mc-big" data-draw="announced" data-source="activity" data-field="announced" data-row="0">—</span><span class="mc-cell-text" data-draw="announced-text" data-source="activity" data-field="announcedText" data-row="0">—</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">AI, on your key</span><span class="mc-big" data-draw="aiCost" data-source="activity" data-field="aiCost" data-row="0">—</span><span class="mc-cell-text" data-draw="aiCost-text" data-source="activity" data-field="aiCostText" data-row="0">—</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">Organizations in all</span><span class="mc-big" data-draw="organizations" data-source="activity" data-field="organizations" data-row="0">—</span><span class="mc-cell-text" data-draw="organizations-text" data-source="activity" data-field="organizationsText" data-row="0">—</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">Accounts in all</span><span class="mc-big" data-draw="accounts" data-source="activity" data-field="accounts" data-row="0">—</span><span class="mc-cell-text" data-draw="accounts-text" data-source="activity" data-field="accountsText" data-row="0">—</span></div>
+       </div>
+      </div>
+    </div>
+  </section>
+
   <section id="host" class="mc-page" hidden>
     <h2 class="mc-h">Host and storage</h2>
     <p class="mc-lead">The VPS as the ops runner reads it over the Docker socket, and what Docker holds on its disk.</p>
@@ -333,6 +373,43 @@
     </div>
     <h3>Not looked up</h3>
     <ul class="mc-list" data-draw="cve-skipped" data-source="cveSkipped"></ul>
+  </section>
+
+  <section id="ci" class="mc-page" hidden>
+    <h2 class="mc-h">CI checks</h2>
+    <p class="mc-lead">Is main green, and what would a redeploy replace? A newer commit cancels the check of an older one, so the commit production runs may never have been checked to the end: that is said here, never guessed.</p>
+    <span data-draw="ci-state" data-source="ci"></span>
+    <p data-ci-when="missing" hidden>Not in this snapshot: the next run reads the CI runs.</p>
+    <p data-ci-when="failed" hidden>Not read: the run could not read the CI runs; the round's notes say why.</p>
+    <div class="mc-ci">
+      <p class="mc-use-lead" data-draw="ci-lead" data-source="ci" data-field="lead" data-row="0">—</p>
+      <div class="mc-strip">
+       <div class="mc-cells" id="mc-ci-cells">
+        <div class="mc-cell"><span data-draw="ci-tone" data-source="ci" data-tile="main"></span><span class="mc-cell-label">main</span><span class="mc-big" data-draw="main" data-source="ci" data-field="main" data-row="0">—</span><span class="mc-cell-text" data-draw="main-text" data-source="ci" data-field="mainText" data-row="0">—</span></div>
+        <div class="mc-cell"><span data-draw="ci-tone" data-source="ci" data-tile="production"></span><span class="mc-cell-label">What production runs</span><span class="mc-big" data-draw="production" data-source="ci" data-field="production" data-row="0">—</span><span class="mc-cell-text" data-draw="production-text" data-source="ci" data-field="productionText" data-row="0">—</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">Waiting for a redeploy</span><span class="mc-big" data-draw="waiting" data-source="ci" data-field="waiting" data-row="0">—</span><span class="mc-cell-text" data-draw="waiting-text" data-source="ci" data-field="waitingText" data-row="0">—</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">main was last green</span><span class="mc-big" data-draw="green" data-source="ci" data-field="green" data-row="0">—</span><span class="mc-cell-text" data-draw="green-text" data-source="ci" data-field="greenText" data-row="0">—</span></div>
+       </div>
+      </div>
+      <p data-draw="ci-links" data-source="ci"></p>
+      <h3>Checks to look at</h3>
+      <div class="mc-scroll">
+        <table id="mc-ci-look" data-source="ciLook" data-row-key="key">
+          <thead><tr><th data-field="check">Check</th><th data-field="job">Job</th><th data-field="main">On main</th><th data-field="production">On what production runs</th></tr></thead>
+          <tbody data-draw="ci-look-rows"></tbody>
+        </table>
+      </div>
+      <p class="mc-muted" data-draw="ci-note" data-source="ci" data-field="note" data-row="0"></p>
+      <details class="mc-hist-table">
+        <summary>Show every check</summary>
+      <div class="mc-scroll">
+        <table id="mc-ci-table" data-source="ciRows" data-row-key="key">
+          <thead><tr><th data-field="check">Check</th><th data-field="job">Job</th><th data-field="main">On main</th><th data-field="production">On what production runs</th></tr></thead>
+          <tbody data-draw="ci-rows"></tbody>
+        </table>
+      </div>
+      </details>
+    </div>
   </section>
 
   <section id="run" class="mc-page" hidden>
@@ -1066,6 +1143,192 @@
   lineCalc('roundLines', 'Round trace', (s) => s?.run?.round?.lines);
   lineCalc('actLines', 'Repairs trace', (s) => s?.run?.actions);
 
+  // The Activity page (slice 6, rulings 1606-1609, 1612, 1613): is MyClash being used?
+
+  /** Thousands apart with a narrow space: a French reader takes "1,480" for one and a half. */
+  const thousands = (n) => n.toLocaleString('en-GB').replaceAll(',', '\u202f');
+  const many = (n, one, more = `${one}s`) => `${thousands(n)} ${n === 1 ? one : more}`;
+  /** Words over figures that were all read, or "not read": one hole and the sentence would lie. */
+  const ifRead = (values, words) => (values.every((v) => num(v) !== null) ? words(...values) : NOT_READ);
+  const euros = (v) => `${v.toFixed(2)} €`;
+  /** The seven series, in the order the first line names them. */
+  const USE = {
+    registrations: { name: 'Fighters registered by organizers', words: (n) => `${many(n, 'Fighter')} registered` },
+    accounts: { name: 'New accounts', words: (n) => many(n, 'new account') },
+    organizations: { name: 'Organizations', words: (n) => many(n, 'new organization') },
+    events: { name: 'Events', words: (n) => many(n, 'new Event') },
+    tournaments: { name: 'Tournaments', words: (n) => many(n, 'new Tournament') },
+    matches: { name: 'Matches completed', words: (n) => many(n, 'Match', 'Matches') },
+    exchanges: { name: 'Exchanges', words: (n) => many(n, 'Exchange') },
+  };
+  const USE_WEEKS = 12;
+  /** The 12 weeks behind the bars, the oldest first: each is 7 days, and the last ends at the read. */
+  function useWeeks(a) {
+    const end = Date.parse(a.generatedAt);
+    const since = Date.parse(a.since ?? '');
+    return Array.from({ length: USE_WEEKS }, (_, i) => {
+      const to = end - (USE_WEEKS - 1 - i) * WEEK_MS;
+      return { from: DAY_DATE.format(to - WEEK_MS), to: DAY_DATE.format(to), counted: !(to <= since) };
+    });
+  }
+  function useLead(a) {
+    const series = Object.entries(USE).map(([id, s]) => ({ id, ...s, weeks: a.weeks[id] }));
+    const read = series.filter((s) => s.weeks);
+    const busy = read.filter((s) => s.weeks.at(-1) > 0);
+    if (busy.length) {
+      // Three at most, and Matches keep a place: they are the strongest sign.
+      const matches = busy.filter((s) => s.id === 'matches');
+      const first = busy.filter((s) => s.id !== 'matches').slice(0, 3 - matches.length);
+      const named = busy.filter((s) => first.includes(s) || matches.includes(s)).map((s) => s.words(s.weeks.at(-1)));
+      const last = named.pop();
+      return `Yes: ${named.length ? `${named.join(', ')} and ${last}` : last} in the last 7 days.`;
+    }
+    if (read.length < series.length) return 'Not every figure could be read, and the others are 0.';
+    const weeks = useWeeks(a);
+    const at = Math.max(...read.map((s) => s.weeks.findLastIndex((n) => n > 0)));
+    if (at >= 0) return `Quiet: nothing new in the last 7 days. Something last happened between ${weeks[at].from} and ${weeks[at].to}.`;
+    return weeks[0].counted ? 'Quiet: nothing new in the last 7 days, nor in the 11 weeks before.' : 'Quiet: nothing new yet.';
+  }
+  const usePeople = (n) => (num(n) === null ? 'How many people used MyClash with an account was not read.' : `${n === 0 ? 'Nobody' : many(n, 'person', 'people')} used MyClash with an account in the last 7 days.`);
+  /** After a wipe the figures start again (ruling 1613): said while the start is within the bars. */
+  function useSince(a) {
+    const since = Date.parse(a.since ?? '');
+    return Date.parse(a.generatedAt) - since < USE_WEEKS * WEEK_MS ? `Counting since ${inParis(a.since, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}.` : '';
+  }
+  dash.calc('activity', {
+    inputs: ['snapshot'],
+    title: 'How much MyClash is used',
+    description: 'What happened in the last 7 days in one sentence, the people who used an account, and the smaller figures: announcements not delivered, what the AI cost in 30 days, the totals.',
+    fn: (snapshot) => {
+      const s = obj(snapshot);
+      if (!ok(s?.activity)) return [{ read: s?.activity ? 'failed' : 'missing' }];
+      const a = s.activity;
+      const { sent, failed } = a.announcements;
+      const { platform, others } = a.ai;
+      const t = a.totals;
+      return [{
+        read: 'ok',
+        lead: useLead(a),
+        people: usePeople(a.activePeople),
+        since: useSince(a),
+        announced: ifRead([failed], thousands),
+        announcedText: ifRead([sent], (n) => `Last 7 days · ${thousands(n)} sent`),
+        aiCost: ifRead([platform.costEur], euros),
+        aiCostText: ifRead([platform.calls, platform.failedCalls, others.costEur], (calls, bad, other) => `Last 30 days · ${many(calls, 'call')}, ${thousands(bad)} failed · ${euros(other)} on other keys`),
+        organizations: ifRead([t.organizations], thousands),
+        organizationsText: ifRead([t.events, t.tournaments], (e, n) => `${many(e, 'Event')} · ${many(n, 'Tournament')}`),
+        accounts: ifRead([t.accounts], thousands),
+        accountsText: ifRead([t.fighters], (n) => `${many(n, 'Fighter')} known`),
+      }];
+    },
+  });
+  dash.calc('useCards', {
+    inputs: ['snapshot'],
+    title: 'Use, week by week',
+    description: 'Per figure: the last 7 days, and the 12 weeks behind the bars. A week before the count began has no number.',
+    fn: (snapshot) => {
+      const a = obj(snapshot)?.activity;
+      if (!ok(a)) return [];
+      const weeks = useWeeks(a);
+      return Object.entries(USE).map(([id, { name }]) => {
+        const counts = a.weeks[id];
+        return { id, name, now: counts ? thousands(counts.at(-1)) : NOT_READ, weeks: counts ? weeks.map((w, i) => ({ ...w, n: w.counted ? counts[i] : null })) : [] };
+      });
+    },
+  });
+
+  // The CI page (slice 6, rulings 1610, 1611): is main green, and what would a redeploy replace?
+
+  const CI_WORD = { missing: 'never reported', 'not run': 'never started' };
+  const CI_TONE = { passed: 'mc-ok', failed: 'mc-bad', missing: 'mc-bad', cancelled: 'mc-warn', skipped: 'mc-neutral', 'not run': 'mc-neutral' };
+  /** Worst first. A check that never started is not one to look at: the one that stopped it is. */
+  const CI_WORST = ['failed', 'missing', 'cancelled', 'skipped'];
+  const CI_REASON = { timeout: 'GitHub did not answer in time', rate_limited: "GitHub's limit for this hour was reached", refused: 'GitHub refused the read', unreachable: 'GitHub could not be reached' };
+  const CI_WAITING = {
+    cancelled: ['Not fully checked', 'A newer commit cancelled its check'],
+    running: ['Being checked', null],
+    none: ['Never checked', 'CI has no run of it'],
+  };
+  const sha7 = (sha) => (typeof sha === 'string' ? sha.slice(0, 7) : null);
+  const dotted = (...parts) => parts.filter(Boolean).join(' · ');
+  const redWords = (half) => (half.red ? many(half.red, 'red check') : 'Red');
+  const runWords = (run) => dotted(when(run.endedAt), sha7(run.sha));
+  const unreadHalf = (half) => [NOT_READ, CI_REASON[half.reason] ?? 'GitHub gave no answer'];
+  const mainCell = (main) => (main.read !== 'ok' ? unreadHalf(main) : !main.run ? ['No finished check', 'main has no run that ended'] : [main.state === 'green' ? 'Green' : redWords(main), runWords(main.run)]);
+  function productionCell(p) {
+    if (p.read !== 'ok') return unreadHalf(p);
+    if (p.run) return [p.state === 'green' ? 'Green' : redWords(p), runWords(p.run)];
+    const waiting = CI_WAITING[p.state];
+    return waiting ? [waiting[0], dotted(waiting[1], sha7(p.commit))] : [NOT_READ, 'Production did not say which commit it runs'];
+  }
+  function greenCell(main) {
+    if (main.read !== 'ok') return unreadHalf(main);
+    return main.lastGreen ? [when(main.lastGreen.endedAt), sha7(main.lastGreen.sha)] : ['None', 'No green run was found'];
+  }
+  function ciLead(main) {
+    if (main.read !== 'ok') return 'main could not be read.';
+    const word = !main.run ? 'has no finished check yet' : main.state === 'green' ? 'is green' : main.red ? `has ${redWords(main)}` : 'is red';
+    const newer = { running: ' A newer commit is still being checked.', cancelled: ' The check of a newer commit was cancelled.' }[main.newer?.newest] ?? '';
+    return `main ${word}.${newer}`;
+  }
+  /** What the tables cannot show: checks that never started, and a list that was not read. */
+  function ciNote(half, name) {
+    const never = half.notRun ? `${many(half.notRun, 'check')} of ${name} never started, because another one failed.` : null;
+    const unlisted = half.listRead === 'failed' ? `The list of checks of ${name} could not be read: a check that vanished cannot be seen.` : null;
+    return [never, unlisted].filter(Boolean);
+  }
+  const ciVerdict = (word, legs) => (word ? `${CI_WORD[word] ?? word}${legs.length ? `: ${legs.join(', ')}` : ''}` : null);
+  dash.calc('ciRows', {
+    inputs: ['snapshot'],
+    title: 'Every CI check',
+    description: 'Each check: what it said on main, and on the commit production runs.',
+    fn: (snapshot) => {
+      const ci = obj(snapshot)?.ci;
+      if (!ok(ci)) return [];
+      return ci.checks.map((c) => ({ key: `${c.job} / ${c.step}`, check: c.step ?? 'The whole job', job: c.job, main: ciVerdict(c.main, c.mainLegs), production: ciVerdict(c.production, c.productionLegs), words: [c.main, c.production] }));
+    },
+  });
+  const ciRank = (word) => { const i = CI_WORST.indexOf(word); return i < 0 ? CI_WORST.length : i; };
+  dash.calc('ciLook', {
+    inputs: ['ciRows'],
+    title: 'CI checks to look at',
+    description: 'The checks that did not pass on main or on the commit production runs, the worst first.',
+    fn: (rows) => (rows ?? [])
+      .map((r) => ({ ...r, worst: Math.min(...r.words.map(ciRank)) }))
+      .filter((r) => r.worst < CI_WORST.length)
+      .sort((x, y) => x.worst - y.worst || ciRank(x.words[0]) - ciRank(y.words[0])),
+  });
+  dash.calc('ci', {
+    inputs: ['snapshot', 'overview'],
+    title: 'CI, in short',
+    description: 'Whether main is green, how the commit production runs was checked, how many commits wait for a redeploy, and when main was last green.',
+    fn: (snapshot, overview) => {
+      const s = obj(snapshot);
+      if (!ok(s?.ci)) return [{ read: s?.ci ? 'failed' : 'missing', menu: null }];
+      const { main, production } = s.ci;
+      const behind = (overview ?? [])[0]?.behindMain;
+      const [mainWord, mainText] = mainCell(main);
+      const [productionWord, productionText] = productionCell(production);
+      const [green, greenText] = greenCell(main);
+      const whole = main.run && production.run && ![main, production].some((half) => half.listRead === 'failed');
+      return [{
+        read: 'ok',
+        lead: ciLead(main),
+        main: mainWord, mainText, mainTone: main.run ? (main.state === 'green' ? 'ok' : 'bad') : null,
+        // Red on what already runs is news, not an alarm: it works.
+        production: productionWord, productionText, productionTone: production.run ? (production.state === 'green' ? 'ok' : 'warn') : null,
+        waiting: typeof behind !== 'number' ? NOT_READ : behind === 0 ? 'None' : many(behind, 'commit'),
+        waitingText: behind === 0 ? 'Production runs the newest commit of main' : 'Between production and main',
+        green, greenText,
+        note: [...ciNote(main, 'main'), ...ciNote(production, 'what production runs')].join(' '),
+        empty: whole ? 'Nothing to look at: every check passed, on main and on what production runs.' : 'No red check in what was read.',
+        links: [["main's run on GitHub", main.run?.url], ["production's run on GitHub", production.run?.url]].filter(([, url]) => url),
+        // The menu's count (ruling 1611); a red run that names no check still counts as one.
+        menu: main.state === 'red' ? Math.max(main.red, 1) : 0,
+      }];
+    },
+  });
+
   // The sidebar's counts, each from the calc that owns the figure. The CVE badge reads the Monday
   // analysis on its own, so a failed analysis blanks only that badge.
 
@@ -1073,10 +1336,10 @@
   /** The tones a cell can wear; any other word's tone (info, unknown) leaves it untoned. */
   const TONES = ['ok', 'warn', 'bad'];
   dash.calc('nav', {
-    inputs: ['overview', 'health', 'mapBoxes', 'logs', 'nights'],
+    inputs: ['overview', 'health', 'mapBoxes', 'logs', 'nights', 'ci'],
     title: "The sidebar's counts",
-    description: 'Problems waiting, health parts that warn or fail, containers running, the due backups to look at of the last 7 days, the fewest days left on a certificate, and services with error lines.',
-    fn: (overview, health, mapBoxes, logs, nights) => {
+    description: 'Problems waiting, health parts that warn or fail, containers running, the due backups to look at of the last 7 days, the red CI checks of main, the fewest days left on a certificate, and services with error lines.',
+    fn: (overview, health, mapBoxes, logs, nights, ci) => {
       const o = (overview ?? [])[0];
       if (!o) return [];
       return [{
@@ -1087,6 +1350,7 @@
         // The map's colour, which counts a stop on purpose as no problem and a healed repair as healed.
         containersAct: (mapBoxes ?? []).some((b) => b.kind === 'service' && ACTION.has(b.tone)),
         backups: (nights ?? [])[0]?.week ?? null,
+        ci: (ci ?? [])[0]?.menu ?? null,
         certDays: o.certDaysMin,
         certLow: typeof o.certDaysMin === 'number' && typeof o.certMinDays === 'number' && o.certDaysMin < o.certMinDays,
         logErrors: (logs ?? []).filter((l) => l.errorLines > 0).length,
@@ -1320,6 +1584,8 @@
   badge('nav-running', 'nav', 'running', (r) => r.containersAct, false);
   // Shown, and never a colour (ruling 1603): a fresh backup is there.
   badge('nav-backups', 'nav', 'backups', () => false, true);
+  // Shown, and never a colour (ruling 1611): production works.
+  badge('nav-ci', 'nav', 'ci', () => false, true);
   badge('nav-cert', 'nav', 'certDays', (r) => r.certLow, false);
   badge('nav-logs', 'nav', 'logErrors', () => false, true);
   badge('nav-cve', 'cveSummary', 'toHandle', (r) => r.toHandle > 0, true);
@@ -1834,6 +2100,80 @@
     el.replaceChildren(bars, ends);
   });
 
+  // The Activity page: its sentences, its cells, its cards.
+  const rowOf = (id) => { const d = dash.data(id); return d.status === 'ok' ? (d.data[0] ?? null) : null; };
+  /** Which sentence shows, and whether the figures do: it sets `hidden` elsewhere, never on itself. */
+  const pageState = (name, id, attr, body) => dash.draw(name, (el) => {
+    const read = rowOf(id)?.read ?? 'missing';
+    const page = el.closest('section');
+    for (const p of page.querySelectorAll(`[data-${attr}-when]`)) p.hidden = p.getAttribute(`data-${attr}-when`) !== read;
+    page.querySelector(body).hidden = read !== 'ok';
+  });
+  pageState('activity-state', 'activity', 'activity', '.mc-use');
+  for (const key of ['lead', 'people', 'since']) field(`activity-${key}`, key, asText, 'activity');
+  for (const key of ['announced', 'aiCost', 'organizations', 'accounts']) {
+    field(key, key, asText, 'activity');
+    field(`${key}-text`, `${key}Text`, asText, 'activity');
+  }
+
+  const USE_NOW = 'in the last 7 days';
+  const weekTip = (w) => `${w.from} to ${w.to}: ${w.n === null ? 'no data' : thousands(w.n)}`;
+  function useLabel(card) {
+    const none = card.weeks.filter((w) => w.n === null).length;
+    const counts = card.weeks.filter((w) => w.n !== null).map((w) => thousands(w.n));
+    return `${card.name}, week by week, the oldest first: ${[none ? `${many(none, 'week')} with no data` : null, ...counts].filter((v) => v !== null).join(', ')}`;
+  }
+  /** One bar per week on the card's own scale from 0; 0 is a mark, and no data is a gap. */
+  function useBars(card) {
+    const top = Math.max(1, ...card.weeks.map((w) => w.n ?? 0));
+    const chart = document.createElement('div');
+    chart.className = 'mc-use-bars';
+    chart.setAttribute('role', 'img');
+    chart.setAttribute('aria-label', useLabel(card));
+    chart.append(...card.weeks.map((w, i) => {
+      const bar = document.createElement('span');
+      bar.className = ['mc-use-bar', w.n === null && 'mc-use-none', w.n === 0 && 'mc-use-zero', i === card.weeks.length - 1 && 'mc-use-last'].filter(Boolean).join(' ');
+      if (w.n) bar.style.height = `${Math.max(6, Math.round((w.n / top) * 100))}%`;
+      return bar;
+    }));
+    return chart;
+  }
+  /** A pointer names the week under it. A mouse clears it when it leaves; a tap keeps it. */
+  function pointsAWeek(chart, card, tip) {
+    const at = (e) => {
+      const r = chart.getBoundingClientRect();
+      if (r.width > 0) tip.textContent = weekTip(card.weeks[Math.min(USE_WEEKS - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * USE_WEEKS)))]);
+    };
+    chart.addEventListener('pointermove', at);
+    chart.addEventListener('pointerdown', at);
+    chart.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && e.pointerType !== 'pen') tip.textContent = USE_NOW; });
+  }
+  dash.draw('use-card', (el) => {
+    const d = dash.data('useCards');
+    const card = d.status === 'ok' ? d.data.find((c) => c.id === el.dataset.series) : null;
+    if (!card) { el.replaceChildren(); return; }
+    const now = para('mc-use-now', card.now);
+    const tip = para('mc-hist-tip', card.weeks.length ? USE_NOW : '');
+    if (!card.weeks.length) { el.replaceChildren(now, tip); return; }
+    const chart = useBars(card);
+    pointsAWeek(chart, card, tip);
+    el.replaceChildren(now, tip, chart);
+  });
+
+  // The CI page.
+  pageState('ci-state', 'ci', 'ci', '.mc-ci');
+  for (const key of ['lead', 'note']) field(`ci-${key}`, key, asText, 'ci');
+  for (const key of ['main', 'production', 'waiting', 'green']) {
+    field(key, key, asText, 'ci');
+    field(`${key}-text`, `${key}Text`, asText, 'ci');
+  }
+  dash.draw('ci-tone', (el) => markCell(cellOf(el), rowOf('ci')?.[`${el.dataset.tile}Tone`]));
+  dash.draw('ci-links', (el) => el.replaceChildren(...(rowOf('ci')?.links ?? []).flatMap(([text, url], i) => [...(i ? [document.createTextNode(' · ')] : []), linkTo(url, text)])));
+  const ciCells = (r) => [['check', r.check], ['job', r.job], ['main', r.main], ['production', r.production]];
+  const ciTones = (r) => ({ main: CI_TONE[r.words[0]], production: CI_TONE[r.words[1]] });
+  table('ci-look-rows', 'ciLook', ciCells, ciTones, () => rowOf('ci')?.empty ?? null);
+  table('ci-rows', 'ciRows', ciCells, ciTones);
+
   table('backup-rows', 'backups', (r) => [['what', r.what], ['value', r.value]], (r) => ({ value: /^failed/.test(r.value) ? 'mc-bad' : '' }));
   table('cert-rows', 'certificates', (r) => [['host', r.host], ['health', r.health], ['daysUntilExpiry', r.daysUntilExpiry], ['reachable', r.reachable ? 'yes' : 'no']], (r) => ({ health: toneClass(r.health), daysUntilExpiry: below(r.daysUntilExpiry, r.minDays) ? 'mc-bad' : '', reachable: r.reachable ? 'mc-ok' : 'mc-bad' }));
   table('outside-rows', 'outside', (r) => [['name', r.name], ['address', r.address], ['answer', r.answer], ['time', r.time], ['trusted', r.trusted]], (r) => ({ answer: toneClass(r.verdict), trusted: r.trusted ? (r.trusted === 'yes' ? 'mc-ok' : 'mc-info') : '' }), 'No outside check in this run.');
@@ -1963,7 +2303,7 @@
 
   // Pages on the hash; printing shows them all, so each one's drawings run first.
 
-  const PAGES = ['overview', 'map', 'health', 'containers', 'backups', 'certificates', 'uptime', 'history', 'host', 'logs', 'cve', 'run'];
+  const PAGES = ['overview', 'map', 'health', 'containers', 'backups', 'certificates', 'uptime', 'history', 'activity', 'host', 'logs', 'cve', 'ci', 'run'];
   // A cell that opens a page at one of its parts: the click only notes the part, since the page is
   // shown by the hashchange that follows the click.
   let scrollTo = null;
