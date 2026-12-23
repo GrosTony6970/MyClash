@@ -1,5 +1,6 @@
 import { boundedCall } from '../../../common/bounded-call';
 import { REDIS_CHECK_TIMEOUT_MS, redisGaveUp } from './redis-connection';
+import { SIGN_IN_STATE_KEY, type SignInState } from './sign-in-state';
 
 /**
  * The wake-up's own state (design §4; never the email's `runtime-health:alert-state`): the worker
@@ -58,6 +59,11 @@ export class OpsAgentTraceReader {
 
   readWatcher(): Promise<AgentWatcherReading> {
     return this.read<WatcherState>(WATCHER_STATE_KEY, 'outside watcher state');
+  }
+
+  /** For the ops agent's door: which unlisted sign-ins were told (ruling 1632). */
+  readSignIns(): Promise<AgentTraceReading<SignInState>> {
+    return this.read<SignInState>(SIGN_IN_STATE_KEY, 'sign-in state');
   }
 
   private async read<T>(key: string, what: string): Promise<AgentTraceReading<T>> {

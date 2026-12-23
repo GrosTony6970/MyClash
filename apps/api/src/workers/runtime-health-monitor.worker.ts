@@ -38,6 +38,7 @@ import {
   redisGaveUp,
 } from '../modules/admin/runtime-health/redis-connection';
 import type { OpsAgentWake } from './ops-agent-wake';
+import type { SignInWatch } from './sign-in-watch';
 import type { WatcherPing } from './watcher-ping';
 import { detailOf, keysAtLeast, statusOf } from './runtime-health-keys';
 
@@ -75,6 +76,8 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
     private readonly wake: OpsAgentWake,
     /** The outside watcher's ping (ruling 903): every tick, before anything that can stop it. */
     private readonly watcher: WatcherPing,
+    /** Who signed in to the server (ruling 1628): every tick, whatever the health read does. */
+    private readonly signIns: Pick<SignInWatch, 'tick'>,
     @Optional() private readonly redis?: Redis,
   ) {
     super();
@@ -101,6 +104,10 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
     if (this.isStopping()) return notRun();
     // First, and whatever follows: the watcher hears "alive" as long as the ticks run (ruling 903).
     await this.watcher.ping(now);
+    // A fault there costs one look at the sign-ins, never the health check.
+    await this.signIns
+      .tick(now)
+      .catch(() => this.logger.warn('The look at the server sign-ins failed'));
     const settings = await this.settingsService.getSettings();
     const { state, ok: stateOk } = await this.readState();
     const due = settings.enabled && emailCheckDue(state, settings, now);

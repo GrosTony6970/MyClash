@@ -38,8 +38,10 @@ import {
 } from './runtime-health-monitor.worker';
 import { TLS_CERT_MONITOR_QUEUE, TlsCertMonitorWorker } from './tls-cert-monitor.worker';
 import { isStopping } from '../common/graceful-stop';
+import { OpsRunnerClient } from '../modules/admin/ops-runner-client';
 import { processRole } from '../common/process-role';
 import { OpsAgentWake } from './ops-agent-wake';
+import { SignInWatch } from './sign-in-watch';
 import { WatcherPing } from './watcher-ping';
 
 @Module({
@@ -184,6 +186,12 @@ import { WatcherPing } from './watcher-ping';
           isStopping,
           wake,
           watcher,
+          new SignInWatch({
+            wake,
+            readRecent: () => new OpsRunnerClient().get('/server-logins/recent'),
+            redis,
+            logger: new Logger(SignInWatch.name),
+          }),
           redis,
         );
       },

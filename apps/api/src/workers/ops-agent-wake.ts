@@ -106,12 +106,13 @@ export class OpsAgentWake {
       this.deps.logger.warn(`agent wake-up: state not saved, no call this tick (${nameOf(error)})`);
       return 'skipped';
     }
-    const status = await this.fire(wakeText(snapshot, keys));
+    const status = await this.call(wakeText(snapshot, keys));
     await this.tryWrite({ ...firing, lastStatus: status });
     return status !== null && status >= 200 && status < 300 ? 'fired' : 'failed';
   }
 
-  private async fire(text: string): Promise<number | null> {
+  /** One call to the fire endpoint: its status, or null when it did not answer. Never throws. */
+  async call(text: string): Promise<number | null> {
     try {
       const response = await this.fetchFn(this.url, {
         method: 'POST',

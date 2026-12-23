@@ -56,6 +56,7 @@ export function makeDeps(opts: DepsOptions) {
   const samples = { record: vi.fn(async () => true), prune: vi.fn(async () => 0) };
   const collect = vi.fn(async () => ({ checkedAt: 'now', overall: 'healthy', ...opts.snapshot }));
   const { fire, pingFetch, wake, watcher } = agentWires(redis, opts);
+  const signIns = { tick: vi.fn(async (_now: number) => 'nothing' as const) };
   const worker = new RuntimeHealthMonitorWorker(
     { add: async () => undefined } as never, // queue (onModuleInit not exercised here)
     { collect } as never,
@@ -71,9 +72,10 @@ export function makeDeps(opts: DepsOptions) {
     opts.stopping ?? (() => false),
     wake,
     watcher,
+    signIns,
     redis as never,
   );
-  return { worker, mail, store, samples, collect, fire, pingFetch };
+  return { worker, mail, store, samples, collect, fire, pingFetch, signIns };
 }
 
 export const healthy = {
