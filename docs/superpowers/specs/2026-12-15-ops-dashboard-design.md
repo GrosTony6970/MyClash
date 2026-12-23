@@ -2692,3 +2692,29 @@ Named, not fixed:
   (light): no error, no page wider than a phone.
 - Live, after the operator's production deploy: `200 server`; the uptime, the updates and the restart flag
   agree with the server; his own sign-ins are there and marked known.
+
+## Live check of slices 4 to 7 and 9 (2026-12-23)
+
+The operator redeployed production on `0093633b7` at 22:20 Paris. A throwaway cloud run then read the
+door and published a snapshot (slice 0's note of the same day says why the ops run could not).
+
+- All 28 reads answered 200, among them `health-history`, `backup-history`, `activity`, `ci`,
+  `waiting` and `server`.
+- That snapshot in the page, rendered locally: no error, no page wider than a phone.
+- Backups: 30 of the last 30 due backups covered. CI: the same runs and verdicts as GitHub. Server: one
+  thing to do (a Docker update), both accounts that signed in read "listed key". Decisions: nothing waits.
+- History, Activity and "Counting since" start again at the wipe, as designed.
+- Not checked: the figures of `#activity` and `#decisions` against the console's, the bell, and a tap on
+  a chart of `#history` on a phone. These are the operator's to look at.
+
+Found by the check:
+
+- **A false alert during the deploy**: the new worker's first health check read Studio as dead while it
+  was still starting. Fixed: a worker reads no health in its first 4 minutes. That one reading stays red
+  on `#history` for 7 days.
+- **"Longest query" counts Realtime's replication stream** (named, not fixed). `admin_runtime_db_stats`
+  (0156) takes every active session of the database, and Realtime's stream never ends: the figure was 419
+  seconds, exactly the age of that connection, and it grows for as long as Realtime runs. It changes no
+  colour. The fix is a migration that counts client sessions only.
+- **The Monday CVE run uses the same two tools that are gone** (to fix before 2026-12-28).
+- Supabase Meta used 92 % of its 128 MB a quarter of an hour after its start, with no restart: to watch.
