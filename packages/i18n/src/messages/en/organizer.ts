@@ -2146,6 +2146,9 @@ export const organizer = {
     poolsChangedMeanwhile:
       'Somebody else was changing this tournament while this draft was applied, so its pools were not changed. Look at the Pools page, then ask for a new draft.',
     poolPhaseExists: 'This tournament already has its pools, and they were not changed.',
+    bracketChangedMeanwhile:
+      'Somebody else was changing this tournament while this draft was applied, so its bracket was not changed. Look at the Bracket page, then ask for a new draft.',
+    bracketExists: 'This tournament already has its bracket, and it was not changed.',
     roundNotOver:
       'The pool round before is not over any more, and every bout of it is finished before a draw. Look at the round on the Pools page, then ask for a new draft.',
     laterRoundDrawn: 'A later pool round is drawn, so this one can no longer change.',

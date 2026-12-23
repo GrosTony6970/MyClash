@@ -5251,7 +5251,7 @@ refuses a slot without one of its keys.
 - **The refusals**, all 409. `bracket_exists`: an unforced press while a bracket stands. The Bracket page
   asks to overwrite it, by that code alone. `bracket_changed_meanwhile`: the bracket was replaced
   meanwhile, or Postgres ended the write in a deadlock. Nothing was changed, and the page says so in EN and
-  FR. `scored_bouts_would_be_discarded`: the counted refusal.
+  FR. The assistant's Apply and Claude's say both too, each in its own words: the bracket was not changed. `scored_bouts_would_be_discarded`: the counted refusal.
 - **A fault after the write.** The answer is the bracket read back, and that read can fail: the bracket is
   there, and the page says that the generation failed. So the page reads the bracket again after every
   refusal and every fault, and shows it under the message.
@@ -9596,7 +9596,7 @@ The races, named (`draft-gate.ts:11-18`):
   its rows are as before.
 - **Refusals are an allow-list.** `draft_closed`, `schedule_collision`, `event_changed` (§28.5f),
   the Event Publish button's `event_status_changed` (§5.5), and `lice_name_taken` and `lice_has_started_bouts` (§28.5g) pass in their own words at any time, for any draft, named by the body's `code` or its `reason` (review M1: only the message passes);
-  a kind's own codes pass only for a draft of that kind (`KIND_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, `pools_changed_meanwhile`, `pool_phase_exists` and `later_round_drawn` for a Generate Pools draft (nothing was written, §11quater.1), the delete's two rules for a delete (§28.5h), a registrations draft's two for it and a removal draft's three for it (§28.5i), and a pool round's
+  a kind's own codes pass only for a draft of that kind (`KIND_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, `pools_changed_meanwhile`, `pool_phase_exists` and `later_round_drawn` for a Generate Pools draft and `bracket_changed_meanwhile` and `bracket_exists` for a Generate Bracket draft (nothing was written, §11quater.1), the delete's two rules for a delete (§28.5h), a registrations draft's two for it and a removal draft's three for it (§28.5i), and a pool round's
   codes for its two drafts (§28.5j: `round_already_drawn` and `round_changed_meanwhile` for a
   prepare; the five of ruling 1062.9 for a draw), and the referee drafts' (§28.5k: `referee_board_locked`
   for the list, a Pool and auto-assign, `referee_has_refereed` for the list, `referee_pool_changed` for a

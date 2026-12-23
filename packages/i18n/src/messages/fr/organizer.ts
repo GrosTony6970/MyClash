@@ -2138,6 +2138,9 @@ export const organizer = {
     poolsChangedMeanwhile:
       "Quelqu'un d'autre modifiait ce tournoi pendant l'application de ce brouillon : ses poules n'ont pas été modifiées. Regardez la page des poules, puis demandez un nouveau brouillon.",
     poolPhaseExists: "Ce tournoi a déjà ses poules : elles n'ont pas été modifiées.",
+    bracketChangedMeanwhile:
+      "Quelqu'un d'autre modifiait ce tournoi pendant l'application de ce brouillon : son tableau n'a pas été modifié. Regardez la page du tableau, puis demandez un nouveau brouillon.",
+    bracketExists: "Ce tournoi a déjà son tableau : il n'a pas été modifié.",
     roundNotOver:
       "Le tour de poules précédent n'est plus terminé, et tous ses combats doivent l'être avant un tirage. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
     laterRoundDrawn: 'Un tour de poules suivant est tiré : celui-ci ne peut plus changer.',

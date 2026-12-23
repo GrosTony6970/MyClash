@@ -64,7 +64,8 @@ const TEAM_CONFLICTS = new Set<string>([TEAMS_OVER.code, TEAMS_CHANGED_MEANWHILE
  * brought back (`team-out-action.ts`): the same two, and a press that stopped after it wrote the status, which
  * says how to repair it. A draft that generates the Pools (`generate-pools-write.ts`): another write of the
  * Tournament came first, the Tournament has its Pools already, or a later round is drawn; it wrote
- * nothing (ruling 1083).
+ * nothing (ruling 1083). A draft that generates the bracket (`generate-bracket-write.ts`): another write came
+ * first, or the Tournament has its bracket already; it wrote nothing (ruling 1087).
  */
 const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string, Set<string>>([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
@@ -97,6 +98,7 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string,
     'generate_pools',
     new Set(['pools_changed_meanwhile', 'pool_phase_exists', 'later_round_drawn']),
   ],
+  ['generate_bracket', new Set(['bracket_changed_meanwhile', 'bracket_exists'])],
   ['prepare_pool_round', new Set(['round_already_drawn', 'round_changed_meanwhile'])],
   ['draw_pool_round', new Set(Object.keys(ROUND_REFUSALS))],
   ['update_referees', new Set(['referee_has_refereed', 'referee_board_locked'])],
