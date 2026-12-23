@@ -23,9 +23,14 @@ updates:
         update-types: [minor, patch]
         exclude-patterns: ['next', '@next/*', '@nestjs/*', '@sentry/*']
     ignore:
-      # TypeScript waits for 7.1: 7.1 is offered again, 7.0.x never is.
+      # TypeScript 7 waits for typescript-eslint and Nest's CLI: on 2026-12-23 their newest releases
+      # stop below 6.1 and 7. Delete this once both take 7.
       - dependency-name: typescript
-        versions: ['7.0.x']
+        versions: ['7.x']
+      # Vitest 5.1.2 cannot read a Blob of jsdom 31.3 (vitest #12288): every CSV download test throws.
+      # Delete this with the next Vitest, and raise jsdom's `~31.2.0` in the four package.json files.
+      - dependency-name: jsdom
+        versions: ['31.3.x']
 
   - package-ecosystem: github-actions
     directory: '/'
