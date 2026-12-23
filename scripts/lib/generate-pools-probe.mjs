@@ -331,14 +331,18 @@ async function refusedByTheTables(conns) {
   );
 }
 
-/** The web roles may not run it: 42501 before any read. */
+/** The web roles may not run it: refused at the function's door, not by a table it would read. */
 async function closedToTheWebRoles({ watch, check }) {
   for (const role of ['anon', 'authenticated']) {
     const result = await rolledBack(watch, async (tx) => {
       await tx.unsafe(`SET LOCAL ROLE ${role}`);
       return generate(tx, { id: NOWHERE, copy: NOWHERE }, []);
     });
-    check(`${role} may not run generate_pools`, result.error?.code === '42501', said(result));
+    check(
+      `${role} may not run generate_pools`,
+      result.error?.message === 'permission denied for function generate_pools',
+      said(result),
+    );
   }
 }
 
