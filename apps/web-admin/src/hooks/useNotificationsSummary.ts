@@ -56,10 +56,11 @@ export function useNotificationsSummary(apiUrl: string, enabled: boolean): BellC
         '/api/v1/admin/notifications/summary',
       );
       if (cancelled) return;
-      if (r.ok) setSummary(r.data);
+      // An older API's answer, for the minute of a deploy, has no `notRead`: it is no count.
+      if (r.ok && Array.isArray(r.data?.notRead)) setSummary(r.data);
       // Still refused: the count is no longer known, so none is shown. A network hiccup keeps
       // the last count: the bell is informational, and the next interval tries again.
-      else if (r.kind === 'unauthenticated') setSummary(null);
+      else if (!r.ok && r.kind === 'unauthenticated') setSummary(null);
       // Nothing was ever read: a quiet bell would say that nothing waits (ruling 1619).
       else setSummary((last) => last ?? 'not read');
     }

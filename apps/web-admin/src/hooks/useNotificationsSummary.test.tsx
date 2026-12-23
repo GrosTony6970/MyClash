@@ -81,6 +81,23 @@ describe('the super-admin bell after the login hour', () => {
     await vi.waitFor(() => expect(shown()).toBe('3'));
   });
 
+  // During a deploy the new console meets the old API for a minute, whose answer has no `notRead`.
+  // The bell read it anyway, and the whole console fell with it (CI, 2026-12-23).
+  it.each([[{ reviewQueue: 2, total: 2 }], [[]], [null]])(
+    'an answer that is not the bell’s is no count: %j',
+    async (body) => {
+      answer([() => json(200, body), () => json(200, SUMMARY), () => json(200, body)]);
+      await act(async () => root.render(<Bell />));
+      await vi.waitFor(() => expect(shown()).toBe('not read'));
+
+      await act(async () => vi.advanceTimersByTimeAsync(60_000));
+      await vi.waitFor(() => expect(shown()).toBe('3'));
+      await act(async () => vi.advanceTimersByTimeAsync(60_000));
+      expect(vi.mocked(fetch)).toHaveBeenCalledTimes(3);
+      expect(shown()).toBe('3');
+    },
+  );
+
   it('keeps the last count through a network failure', async () => {
     answer([() => json(200, SUMMARY), () => Promise.reject(new TypeError('Failed to fetch'))]);
     await act(async () => root.render(<Bell />));
