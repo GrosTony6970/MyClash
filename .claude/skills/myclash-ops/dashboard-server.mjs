@@ -260,6 +260,8 @@ const AT_ONCE =
 /** The sender's colour for a line of the Server section: `bad`, `warn`, or null. */
 export function serverLineTone(line) {
   if (line.startsWith('Told already, not on your list: ')) return 'bad';
+  // Nobody is checked while the sign-ins are not read, as with no list.
+  if (line === 'Not read.' || /^Not read: .*the sign-ins/u.test(line)) return 'warn';
   const late = Number(WAIT.exec(line)?.[1] ?? 0) >= LATE_AFTER_DAYS;
   return late || AT_ONCE.test(line) ? 'warn' : null;
 }

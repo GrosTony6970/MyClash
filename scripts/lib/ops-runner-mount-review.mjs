@@ -68,9 +68,12 @@ export function hostWindowFindings(service) {
     if (lines.filter((one) => one === line).length !== 1)
       findings.push(`the window \`${line}\` must be there once`);
   }
-  const mounts = lines.filter((line) => /^(- [^#]*:|target: )\/host(\/|$|:)/u.test(line));
-  if (mounts.length !== HOST_WINDOWS.length)
-    findings.push(`${mounts.length} mounts under /host, not ${HOST_WINDOWS.length}`);
+  // The repo, the Docker socket, and the windows: one mount more is a finding wherever it points.
+  const volumes =
+    /^ {4}volumes:\n((?: {5,}.*\n|\n)*)/mu.exec(service.replaceAll('\r', ''))?.[1] ?? '';
+  const mounts = volumes.match(/^ {6}- /gmu)?.length ?? 0;
+  if (mounts !== HOST_WINDOWS.length + 2)
+    findings.push(`${mounts} mounts, not ${HOST_WINDOWS.length + 2}`);
   return findings.map((what) => `ops-runner: ${what} (ruling 1625, HOST_WINDOWS).`);
 }
 

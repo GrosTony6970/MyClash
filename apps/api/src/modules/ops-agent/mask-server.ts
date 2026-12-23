@@ -1,4 +1,4 @@
-import { accountHash, type SignInState } from '../admin/runtime-health/sign-in-state';
+import { accountHash, isCovered, type SignInState } from '../admin/runtime-health/sign-in-state';
 import { isoTime, whole } from './mask';
 
 type NotRead = { read: 'failed' };
@@ -31,7 +31,7 @@ export interface AgentSignInDto {
   how: string;
   /** On the operator's list (ruling 1631); null when there is no list. */
   known: boolean | null;
-  /** Whether the operator was woken for this account in the last 26 hours (ruling 1632). */
+  /** Whether the operator was told of the last one (ruling 1632, `isCovered`). */
   told: boolean;
   count: number | null;
   last: string | null;
@@ -58,7 +58,6 @@ export interface AgentServerDto {
 
 type Fields = Record<string, unknown>;
 const FAILED: NotRead = { read: 'failed' };
-const TOLD_MS = 26 * 60 * 60 * 1000;
 const PACKAGE = /^[a-z0-9][a-z0-9+.-]{0,100}$/;
 const ACCOUNT = /^[a-z_][a-z0-9_.-]{0,31}\$?$/i;
 const HOW = /^[a-z][a-z /-]{0,40}$/;
@@ -135,10 +134,8 @@ export function maskServerLogins(
   const logins = fieldsOf(answer);
   const listSet = logins['listSet'] === true;
   const rows = logins['read'] === 'ok' && Array.isArray(logins['rows']) ? logins['rows'] : null;
-  const wasTold = (account: string | null) => {
-    const at = Date.parse(told[accountHash(account)]?.toldAt ?? '');
-    return now.getTime() - at < TOLD_MS;
-  };
+  const wasTold = (account: string | null, last: string | null) =>
+    isCovered(told[accountHash(account)], last ? Date.parse(last) : now.getTime());
   return {
     read: rows ? 'ok' : 'failed',
     listSet,
@@ -147,13 +144,14 @@ export function maskServerLogins(
     rows: (rows ?? []).map(fieldsOf).map((row) => {
       const account = matching(row['account'], ACCOUNT);
       const known = row['known'] === true ? true : listSet ? false : null;
+      const last = isoTime(row['last']);
       return {
         account,
         how: matching(row['how'], HOW) ?? 'unknown',
         known,
-        told: known === false && wasTold(account),
+        told: known === false && wasTold(account, last),
         count: whole(row['count']),
-        last: isoTime(row['last']),
+        last,
         from: matching(row['from'], HALF_ADDRESS),
       };
     }),

@@ -6,6 +6,7 @@ import {
 import {
   SIGN_IN_STATE_KEY,
   accountHash,
+  isCovered,
   type SignInNotice,
   type SignInState,
 } from '../modules/admin/runtime-health/sign-in-state';
@@ -56,7 +57,7 @@ export class SignInWatch {
   /** Never throws: the health check of the same tick runs whatever happens here. */
   async tick(now: number): Promise<SignInOutcome> {
     if (this.deps.wake.config !== 'configured') return 'off';
-    const strangers = await this.strangers();
+    const strangers = await this.strangers(now);
     if (!strangers) return 'not-read';
     if (strangers.length === 0) return 'nothing';
     let state: SignInState;
@@ -89,14 +90,14 @@ export class SignInWatch {
   }
 
   /** Who is not on the list, or null when that was not read. Its reason is never logged. */
-  private async strangers(): Promise<Stranger[] | null> {
+  private async strangers(now: number): Promise<Stranger[] | null> {
     try {
       const answer = (await this.deps.readRecent()) as RecentAnswer | null;
       if (answer?.read !== 'ok' || !Array.isArray(answer.strangers)) return this.unread();
       return answer.strangers.map((row: { account?: unknown; at?: unknown }) => ({
         account: typeof row.account === 'string' ? row.account : null,
         // A date of another shape is still a sign-in: it counts as now.
-        at: Date.parse(String(row.at)) || Number.POSITIVE_INFINITY,
+        at: Date.parse(String(row.at)) || now,
       }));
     } catch {
       return this.unread();
@@ -136,14 +137,11 @@ function recentTries(notice: SignInNotice | undefined, now: number): number | nu
   return notice && now - Date.parse(notice.triedAt) < DAY_MS ? notice.tries : null;
 }
 
-/** The accounts to tell now: a sign-in newer than the last notice, and no notice for a day. */
+/** The accounts to tell now: a sign-in that no notice covers, and tries left. */
 function dueNow(strangers: Stranger[], state: SignInState, now: number): string[] {
   const due = strangers.filter(({ account, at }) => {
     const notice = state[accountHash(account)];
-    if ((recentTries(notice, now) ?? 0) >= MAX_TRIES) return false;
-    if (!notice?.toldAt) return true;
-    const toldAt = Date.parse(notice.toldAt);
-    return now - toldAt >= DAY_MS && at > toldAt;
+    return (recentTries(notice, now) ?? 0) < MAX_TRIES && !isCovered(notice, at);
   });
   return [...new Set(due.map(({ account }) => accountHash(account)))];
 }

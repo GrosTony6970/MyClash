@@ -1453,7 +1453,7 @@
     description: 'The first line, the processor, the memory, the disk and the uptime, how many attempts to sign in failed, and what was not read.',
     fn: (snapshot, overview) => {
       const s = serverOf(snapshot);
-      if (!ok(s)) return [{ read: s ? 'failed' : 'missing', menu: s ? '?' : null, act: false, strangers: 0 }];
+      if (!ok(s)) return [{ read: s ? 'failed' : 'missing', menu: s ? '?' : null, act: false, strangers: 0, blind: Boolean(s) }];
       const m = s.machine ?? {};
       const o = (overview ?? [])[0] ?? {};
       const at = Date.parse(s.generatedAt);
@@ -1577,8 +1577,7 @@
       const stranger = because(strangers > 0, strangers === 1 ? 'a sign-in to the server is not on your list' : `${strangers} sign-ins to the server are not on your list`);
       if (down.length) return [{ state: 'down', reasons: [...down, stranger].filter(Boolean) }];
       const monitorsDown = uptimeCounts?.[0]?.down;
-      // Blind to a stranger is not "healthy". The whole route failing is the menu's "?": production
-      // may not have it yet.
+      // Blind to a stranger is not "healthy", whatever failed; an old snapshot never asked.
       const blind = (server ?? [])[0]?.blind ?? false;
       const degraded = [
         because(o.roundEnd !== 'done', `the round did not finish (${o.roundEnd})`),

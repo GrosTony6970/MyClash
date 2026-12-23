@@ -118,14 +118,16 @@ call, and whether the outside watcher answers.
 
 Every 5 minutes the worker asks the ops runner for the SSH sign-ins that are not on your list
 (rulings 1624-1632). One of them wakes the ops agent: you get the email and the push within minutes,
-once per account per day. The Overview is red for 26 hours; after that the sign-in stays marked on the
+once per account per day; a later sign-in of that account is in the next email. "Told already" means
+that the wake-up was accepted: if that run then died, the red line and the red Overview still say it. The Overview is red for 26 hours; after that the sign-in stays marked on the
 Server page for the 7 days.
 
 - **Your list** is `HOST_KNOWN_LOGINS` in the server's `.env`: `account=SHA256:fingerprint`, one
   for each key, with commas. A sign-in is normal when the account **and** its key are on it: a
-  password, or another key, is told on your own account too. `.env.example` says how to print a
+  password, or another key, is told on your own account too. Keep the double quotes, and no space. `.env.example` says how to print a
   fingerprint. A deploy applies a change. Put on it every account and key that you use, the ops
   agent's included.
+- **When the sign-ins cannot be read**, the email says so in orange and the Overview is "Degraded".
 - **No list** means that nobody is checked: the page and the email say so every morning.
 - **What it cannot see**: a sign-in on the provider's rescue console, a stolen copy of a listed key, and
   what somebody erased from the log after getting in as root.

@@ -39,6 +39,11 @@ test('the runner sees six folders of the host and can change none', () => {
     ['- /etc/apt:/host/etc/apt:ro', '- /etc:/host/etc:ro'],
     ['- /etc/apt:/host/etc/apt:ro', '- /etc/apt:/host/etc/apt:ro\n      - /root:/host/root:ro'],
     ['- /etc/apt:/host/etc/apt:ro', '- /etc/apt:/host/etc/apt:ro\n      - /:/host:ro'],
+    ['- /etc/apt:/host/etc/apt:ro', '- /etc/apt:/host/etc/apt:ro\n      - /:/hostfs'],
+    [
+      '- /etc/apt:/host/etc/apt:ro',
+      '- /etc/apt:/host/etc/apt:ro\n      - { type: bind, source: /root, target: /host/root }',
+    ],
     ['      - /var/lib/dpkg:/host/var/lib/dpkg:ro\n', ''],
     ['read_only: true', 'read_only: false'],
     ['bind: { recursive: disabled }', 'bind: {}'],

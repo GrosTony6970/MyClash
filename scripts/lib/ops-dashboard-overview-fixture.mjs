@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { publicNames } from '../../.claude/skills/myclash-ops/outside-view.mjs';
 import { CVE, TOPOLOGY, open, roundWith, snapshotOf, text } from './ops-dashboard-page-harness.mjs';
+import { quietAnswer } from './ops-server-fixture.mjs';
 import { uptimeFeed } from './ops-uptime-feed-fixture.mjs';
 
 const SERVICES = TOPOLOGY.boxes.filter((b) => b.kind === 'service').map((b) => b.id);
@@ -29,6 +30,7 @@ export const calm = (change = () => {}) =>
       exitCode: null,
     }));
     r['runtime-health.json'].disk.status = 'healthy';
+    r['server.json'] = quietAnswer();
     r['report.txt'] = r['report.txt'].replace('worker: exited 1', 'Nothing');
     change(r);
   });

@@ -54,13 +54,7 @@ function build() {
   // Ruling 904: a silent run reads when the worker last pinged the outside watcher.
   const traces = { readWatcher: vi.fn().mockResolvedValue({ read: 'not_checked' }) };
   const history = historyDoubles();
-  // Slices 6, 7 and 9: these services mask their own answer, so the controller passes it on as it is.
-  const use = {
-    activity: { read: vi.fn().mockResolvedValue({ activePeople: 18 }) },
-    ci: { read: vi.fn().mockResolvedValue({ main: { read: 'ok' } }) },
-    waiting: { read: vi.fn().mockResolvedValue({ generatedAt: 'now' }) },
-    server: { read: vi.fn().mockResolvedValue({ state: { read: 'failed' } }) },
-  };
+  const use = maskedDoubles();
   const controller = new OpsAgentController(
     runtime as never,
     host as never,
@@ -80,6 +74,16 @@ function build() {
   );
   const reads = { runtime, host, versions, backups, tls };
   return { controller, runner, eventsLive, systemActions, use, ...reads, ...history };
+}
+
+/** Slices 6, 7 and 9: these services mask their own answer, so the controller passes it on as it is. */
+function maskedDoubles() {
+  return {
+    activity: { read: vi.fn().mockResolvedValue({ activePeople: 18 }) },
+    ci: { read: vi.fn().mockResolvedValue({ main: { read: 'ok' } }) },
+    waiting: { read: vi.fn().mockResolvedValue({ generatedAt: 'now' }) },
+    server: { read: vi.fn().mockResolvedValue({ state: { read: 'failed' } }) },
+  };
 }
 
 /** Slice 4 of the ops dashboard: the history read and the alert settings it takes limits from. */

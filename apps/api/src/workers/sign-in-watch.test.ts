@@ -86,6 +86,17 @@ describe('a sign-in that is not on the list', () => {
     expect(texts()).toHaveLength(3);
   });
 
+  it('is not told a day later of a sign-in made in the day after the notice', async () => {
+    const { watch, runner, texts } = build();
+    runner.answer = answer(signedIn('mallory', NOW));
+    await watch.tick(NOW);
+    // Half an hour later once more, and never again: the next email says it, not the phone.
+    runner.answer = answer(signedIn('mallory', NOW + HOUR / 2));
+    for (const hours of [1, 24, 25, 26])
+      await expect(watch.tick(NOW + hours * HOUR)).resolves.toBe('nothing');
+    expect(texts()).toHaveLength(1);
+  });
+
   it('is not told twice when one read between two failed', async () => {
     const { watch, runner, texts, said } = build();
     const stranger = answer(signedIn('mallory', NOW));
@@ -139,6 +150,7 @@ describe('a sign-in that is not on the list', () => {
     const { watch, runner } = build();
     runner.answer = answer({ account: 'mallory', at: 'never' });
     await expect(watch.tick(NOW)).resolves.toBe('told');
+    await expect(watch.tick(NOW + 5 * MINUTE)).resolves.toBe('nothing');
   });
 
   it('makes no call it could not remember', async () => {

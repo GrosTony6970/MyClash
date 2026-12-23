@@ -20,11 +20,9 @@ export class AgentServerService {
 
   async read(now: Date = new Date()): Promise<AgentServerDto> {
     const half = (route: string) => this.ops.get<unknown>(route).catch(() => null);
-    const [state, logins, told] = await Promise.all([
-      half('/server-state'),
-      half('/server-logins'),
-      this.traces.readSignIns(),
-    ]);
+    // One after the other: the search through the log would count in the processor's figure.
+    const state = await half('/server-state');
+    const [logins, told] = await Promise.all([half('/server-logins'), this.traces.readSignIns()]);
     return {
       generatedAt: now.toISOString(),
       state: maskServerState(state),

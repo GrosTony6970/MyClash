@@ -23,7 +23,7 @@ import {
   readMachine,
   readRestartFlag,
 } from './host-machine.mjs';
-import { serverState } from './host-server.mjs';
+import { recentStrangers, serverLogins, serverState } from './host-server.mjs';
 import { seenPath, updateSeen } from './host-seen.mjs';
 import { UPDATES_TIMEOUT_MS, aptArgs, parseUpgradable, readUpdates } from './host-updates.mjs';
 import { streamLines } from './spawn-capture.mjs';
@@ -214,7 +214,14 @@ describe('the waiting updates', () => {
 
 describe('since when it waits', () => {
   const state = (rootDir, root, stdout, now = NOW) =>
-    serverState({ rootDir, root, run: answering(stdout), now, machine: async () => 'figures' });
+    serverState({
+      rootDir,
+      root,
+      run: answering(stdout),
+      now,
+      machine: async () => ({ bootedAt }),
+    });
+  const bootedAt = daysAgo(20);
 
   it('keeps the first day of each package by its name, and forgets what is gone', async () => {
     const rootDir = temp();
@@ -222,7 +229,7 @@ describe('since when it waits', () => {
     const day = (n) => new Date(NOW.getTime() + n * DAY);
     const first = await state(rootDir, root, APT);
     assert.equal(first.updates.packages[1].since, NOW.toISOString());
-    assert.deepEqual([first.machine, first.generatedAt], ['figures', NOW.toISOString()]);
+    assert.deepEqual([first.machine, first.generatedAt], [{ bootedAt }, NOW.toISOString()]);
     // A newer bash, no Docker any more.
     const newer = 'Listing...\nbash/stable 5.2.38-1 amd64 [upgradable from: 5.2.36-1]\n';
     const later = await state(rootDir, root, newer, day(8));
@@ -244,6 +251,32 @@ describe('since when it waits', () => {
     assert.deepEqual(done.restart, { read: 'ok', needed: false, since: null });
     const next = await state(rootDir, hostRoot({ flag: NOW.toISOString() }), APT);
     assert.equal(next.restart.since, NOW.toISOString());
+  });
+
+  it('a restart that was done and asked for again between two reads is a new wait', async () => {
+    const rootDir = temp();
+    await state(rootDir, hostRoot({ flag: daysAgo(9) }), APT);
+    const root = hostRoot({ flag: daysAgo(0) });
+    const run = answering(APT);
+    const machine = async () => ({ bootedAt: daysAgo(1) });
+    const again = await serverState({ rootDir, root, run, now: NOW, machine });
+    assert.equal(again.restart.since, NOW.toISOString());
+  });
+
+  it('watches the processor before apt starts', async () => {
+    const order = [];
+    await serverState({
+      rootDir: temp(),
+      root: hostRoot(),
+      now: NOW,
+      machine: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        order.push('machine');
+        return { bootedAt };
+      },
+      run: async () => (order.push('apt'), answering(APT)()),
+    });
+    assert.deepEqual(order, ['machine', 'apt']);
   });
 
   it('a read that failed forgets nothing', async () => {
@@ -279,6 +312,38 @@ describe('since when it waits', () => {
     writeFileSync(path.join(blocked, 'data'), 'a file where the folder goes');
     const answer = await updateSeen(blocked, { restart: null, packages: ['a'] }, NOW);
     assert.equal(answer.packages.get('a'), NOW.toISOString());
+  });
+});
+
+describe('the routes', () => {
+  const source = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+
+  it('are asked by the names the runner answers to', () => {
+    const server = source('infra/ops-runner/server.mjs');
+    const door = 'apps/api/src/modules/ops-agent/agent-server.service.ts';
+    for (const [route, caller] of [
+      ['/server-state', door],
+      ['/server-logins', door],
+      ['/server-logins/recent', 'apps/api/src/workers/workers.module.ts'],
+    ]) {
+      assert.ok(server.includes(`url.pathname === '${route}'`), route);
+      assert.ok(source(caller).includes(`'${route}'`), `${caller}: ${route}`);
+    }
+  });
+
+  it('take the operator’s list from HOST_KNOWN_LOGINS', async () => {
+    const before = process.env.HOST_KNOWN_LOGINS;
+    process.env.HOST_KNOWN_LOGINS = 'a line that cannot be read';
+    try {
+      const stream = async () => ({ code: 1, stderr: '', timedOut: false, stopped: false });
+      const options = { root: hostRoot(), now: NOW, stream };
+      const week = await serverLogins(options);
+      assert.deepEqual([week.listSet, week.listUnreadable], [true, 1]);
+      assert.equal((await recentStrangers(options)).listSet, true);
+    } finally {
+      if (before === undefined) delete process.env.HOST_KNOWN_LOGINS;
+      else process.env.HOST_KNOWN_LOGINS = before;
+    }
   });
 });
 

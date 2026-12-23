@@ -11,7 +11,7 @@ import { ANN, MALLORY, hoursAgo, quietAnswer, serverAnswer } from './lib/ops-ser
 
 const page = (answer = serverAnswer(), hash = 'host', cve = CVE) => {
   const round = calm();
-  if (answer) round['server.json'] = answer;
+  round['server.json'] = answer;
   return open(hash, { snapshot: snapshotOf(round, ALL_ON), cve });
 };
 const said = (p, name) => text(p.$(`#host [data-draw="${name}"]`));
@@ -195,14 +195,19 @@ describe('a sign-in that is not on the list', () => {
     }
   });
 
-  it('the sign-ins not read: the Overview is not "Healthy"; no route yet: it is', () => {
+  it('the sign-ins not read, or the whole route: the Overview is not "Healthy"', () => {
     const blind = quietAnswer((a) => (a.logins = { read: 'failed' }));
-    assert.deepEqual(badge(page(blind, 'overview', NO_CVE)), {
-      word: 'Degraded',
-      tone: 'warn',
-      why: 'not read: who signed in to the server',
-    });
-    assert.equal(badge(page(null, 'overview', NO_CVE)).word, 'Healthy');
+    for (const answer of [blind, null]) {
+      assert.deepEqual(badge(page(answer, 'overview', NO_CVE)), {
+        word: 'Degraded',
+        tone: 'warn',
+        why: 'not read: who signed in to the server',
+      });
+    }
+    // A snapshot from before the page never asked.
+    const old = snapshotOf(calm(), ALL_ON);
+    delete old.server;
+    assert.equal(badge(open('overview', { snapshot: old, cve: NO_CVE })).word, 'Healthy');
   });
 
   it('a stranger on a server that is down: down, and both are said', () => {

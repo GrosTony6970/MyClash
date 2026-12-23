@@ -299,6 +299,47 @@ describe('the email', () => {
   });
 });
 
+describe('one colour for the page and the email', () => {
+  it('every line of "to do" is orange in the email when it is on the page', () => {
+    const everything = (days, listSet) =>
+      serverPart(
+        serverAnswer((a) => {
+          a.state.restart.since = daysAgo(days);
+          a.state.machine.memoryAvailableBytes = 1;
+          a.state.updates.packages = ['security', 'docker', 'other'].map((kind) =>
+            update(`p-${kind}`, kind, days),
+          );
+          a.state.updates.installerRanAt = daysAgo(3);
+          Object.assign(a.logins, { listSet, listUnreadable: 1 });
+        }),
+        'warning',
+      );
+    const seen = new Set();
+    for (const got of [everything(2, true), everything(8, true), everything(8, false)]) {
+      const { lines } = serverLines(got);
+      assert.equal(got.todo.length, 8);
+      got.todo.forEach((one, i) => {
+        seen.add(one.id);
+        assert.equal(serverLineTone(lines[i]), one.late ? 'warn' : null, lines[i]);
+      });
+    }
+    assert.equal(seen.size, 8);
+  });
+
+  it('a check that is blind is orange too; another part not read is a plain line', () => {
+    const tones = (change) => serverLines(part(change)).lines.map(serverLineTone);
+    assert.deepEqual(
+      tones((a) => (a.logins = failed)),
+      [null, 'warn'],
+    );
+    assert.deepEqual(
+      tones((a) => (a.state.updates = failed)),
+      [null, null],
+    );
+    assert.deepEqual(serverLines(serverPart(null)).lines.map(serverLineTone), ['warn']);
+  });
+});
+
 describe('the read in the run', () => {
   it('is a health read, saved as server.json, and becomes the snapshot’s part', () => {
     assert.equal(HEALTH_READS.at(-1), 'server');

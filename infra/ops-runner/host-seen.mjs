@@ -24,9 +24,14 @@ async function readSeen(rootDir) {
 
 const earliest = (...dates) => dates.filter(isDate).sort()[0] ?? null;
 
-/** What waits now, with its first day; `null` for a part that was not read keeps what is known. */
-export function remember(seen, { restart, packages }, now) {
+/**
+ * What waits now, with its first day; `null` for a part that was not read keeps what is known. A
+ * restart asked for before `bootedAt` was done: a new request starts a new wait.
+ */
+export function remember(known, { restart, packages, bootedAt = null }, now) {
   const today = now.toISOString();
+  const done = bootedAt !== null && known.restart !== null && known.restart < bootedAt;
+  const seen = done ? { ...known, restart: null } : known;
   return {
     restart:
       restart === null

@@ -1177,6 +1177,12 @@ for (const line of [
 ]) {
   requireLine(services.get('worker') ?? '', 'prod worker', line);
 }
+// Whose sign-in to the server is normal (slice 9, ruling 1631): without it nobody is checked.
+requireLine(
+  services.get('ops-runner') ?? '',
+  'prod ops-runner',
+  'HOST_KNOWN_LOGINS: ${HOST_KNOWN_LOGINS:-}',
+);
 // The worker's stop waits for its job in flight. Every bound wrapped around a stop must pass the
 // grace that stop gives, or the bound cuts it (rulings 811, 814, 815, 818):
 //   deploy:  the 5m stop_grace_period < the deploy scripts' drain bound (a recreate killed

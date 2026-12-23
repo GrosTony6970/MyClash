@@ -12,8 +12,9 @@ import { streamLines } from './spawn-capture.mjs';
 const generatedAt = (now) => now.toISOString();
 
 export async function serverState({ rootDir, run, root, now = new Date(), machine = readMachine }) {
-  const [figures, flag, updates] = await Promise.all([
-    machine(),
+  // First and alone: apt's own work would read as the server's.
+  const figures = await machine();
+  const [flag, updates] = await Promise.all([
     readRestartFlag({ root }),
     readUpdates({ run, root }),
   ]);
@@ -22,6 +23,7 @@ export async function serverState({ rootDir, run, root, now = new Date(), machin
     {
       restart: flag.read === 'ok' ? flag : null,
       packages: updates.read === 'ok' ? updates.packages.map((one) => one.name) : null,
+      bootedAt: figures.bootedAt,
     },
     now,
   );

@@ -162,7 +162,7 @@ describe('maskServerLogins', () => {
     expect([answer.listSet, answer.rows[0]!.known]).toEqual([false, null]);
   });
 
-  it('says which stranger was told, for 26 hours', () => {
+  it('says which stranger was told: a notice covers the day after it, and no more', () => {
     const told = (hours: number) => ({
       [accountHash('mallory')]: { toldAt: ago(hours), tries: 0, triedAt: ago(hours) },
       [accountHash('ann')]: { toldAt: ago(1), tries: 0, triedAt: ago(1) },
@@ -170,8 +170,14 @@ describe('maskServerLogins', () => {
     const rowsAt = (hours: number) =>
       maskServerLogins(LOGINS, told(hours), NOW).rows.map((row) => row.told);
     // `ann` came in by a listed key: there was nothing to tell.
-    expect(rowsAt(25)).toEqual([true, false]);
-    expect(rowsAt(27)).toEqual([false, false]);
+    const lastAgo = (NOW.getTime() - Date.parse(stranger.last)) / 3_600_000;
+    expect(rowsAt(lastAgo - 1)).toEqual([true, false]);
+    expect(rowsAt(lastAgo + 23)).toEqual([true, false]);
+    // Told more than a day before this sign-in: the call for this one failed, so nobody said it.
+    expect(rowsAt(lastAgo + 25)).toEqual([false, false]);
+    const undated = { ...LOGINS, rows: [{ ...stranger, last: 'never' }] };
+    expect(maskServerLogins(undated, told(23), NOW).rows[0]!.told).toBe(true);
+    expect(maskServerLogins(undated, told(25), NOW).rows[0]!.told).toBe(false);
     const failed = { [accountHash('mallory')]: { toldAt: null, tries: 3, triedAt: ago(1) } };
     expect(maskServerLogins(LOGINS, failed, NOW).rows[0]!.told).toBe(false);
   });
