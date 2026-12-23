@@ -107,6 +107,18 @@ describe('the organiser asks the League to take a Tournament', () => {
     });
   });
 
+  // The row is one per League and Tournament, so a second request finds the first one's date: the
+  // Review queue and the ops dashboard would say it waited since then (operator ruling 1616).
+  it('starts a new wait each time it is asked', async () => {
+    const { db, service } = harness();
+
+    await service.requestTournamentLink('league-fr', 't-long', 'u-lyon');
+
+    const row = writesTo(db, 'league_tournament_links')[0]?.row as Record<string, unknown>;
+    expect(row['created_at']).toEqual(expect.any(String));
+    expect(row['created_at']).toBe(row['updated_at']);
+  });
+
   it('answers the named 409 when the database refuses the request', async () => {
     const { service } = harness(TRIGGER_REFUSAL);
 

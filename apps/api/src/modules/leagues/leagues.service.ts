@@ -915,6 +915,7 @@ export class LeaguesService {
     await this.orgs.assertOrgRole(String(tournament['organization_id']), userId, 'admin');
     if (storedKind(tournament['entrant_kind']) === 'team') throw teamTournamentLeague();
     if (groupId) await this.assertGroupBelongsToLeague(groupId, leagueId);
+    const askedAt = new Date().toISOString();
     const { data, error } = await this.supabase.service
       .from('league_tournament_links')
       .upsert(
@@ -924,7 +925,9 @@ export class LeaguesService {
           status: 'requested',
           requested_by_user_id: userId,
           group_id: groupId ?? null,
-          updated_at: new Date().toISOString(),
+          // Asked again, the row is the first request's: without this it would wait since then.
+          created_at: askedAt,
+          updated_at: askedAt,
         },
         { onConflict: 'league_id,tournament_id' },
       )
