@@ -36,7 +36,8 @@ describe('draft_team_delete', () => {
 
   // Null is what the page reads as "a Pool whose name cannot be shown"; an empty name says nothing.
   it('a Pool whose name cannot be shown is null, and still counted', async () => {
-    const pools = ['Pool 2', 'ask marc@example.org'];
+    // The owner gives them in name order.
+    const pools = ['Pool 2', 'team@example.org'];
     expect(await drafted({ team: 'Lyon A' }, { pools })).toMatchObject({ pools: ['Pool 2', null] });
   });
 
