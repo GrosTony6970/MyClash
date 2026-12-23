@@ -78,6 +78,46 @@ export async function flagsPage(tx) {
   });
 }
 
+// ── fightbook_flags_waiting (0350) ──────────────────────────────────────────
+const waiting = (q, callers) =>
+  q`SELECT created_at FROM public.fightbook_flags_waiting(${callers}::uuid[]) ORDER BY 1`.then(
+    (rows) => rows.map((row) => row.created_at.toISOString()),
+  );
+
+/** What waits for a decision: a report nobody handled, that EVERY reader of the count may see. */
+export async function flagsWaiting(tx) {
+  await scenario(tx, async (q) => {
+    await claim(q, F.paul, null);
+    await claim(q, F.paul, A.root);
+    const handled = await rawFlag(q, { subject: F.julie, at: minute(1) });
+    await mark(q, A.platAdmin, null, handled, true, minute(9));
+    await rawFlag(q, { subject: F.julie, at: minute(3) });
+    await rawFlag(q, { subject: F.julie, org: ORG2, at: minute(2) });
+    await rawFlag(q, { subject: F.paul, at: minute(4) });
+    const both = [minute(2), minute(3)];
+
+    check('the reports not handled, of every club, dates alone', await waiting(q, [A.owner]), [
+      ...both,
+      minute(4),
+    ]);
+    check('a report about the reader is not in their count', await waiting(q, [A.root]), both);
+    check(
+      'nor in a count they read with somebody else, in either order',
+      [await waiting(q, [A.owner, A.root]), await waiting(q, [A.root, A.owner])],
+      [both, both],
+    );
+    await claim(q, F.paul, null);
+    await claim(q, G.s, A.referee);
+    await mergeInto(q, F.paul, G.s);
+    check('nor one on a profile merged into the reader’s own', await waiting(q, [A.referee]), both);
+    check(
+      'no reader, or one who is not known: no row, never the full count',
+      [await waiting(q, []), await waiting(q, null), await waiting(q, [A.owner, null])],
+      [[], [], []],
+    );
+  });
+}
+
 // ── fightbook_flag_mark ─────────────────────────────────────────────────────
 const mark = (q, caller, org, flagId, handled, now) =>
   q`SELECT public.fightbook_flag_mark(${caller}, ${org}::uuid, ${flagId}, ${handled},
@@ -330,6 +370,7 @@ export const FLAG_FUNCTIONS = [
   'public.fightbook_flag_shown(uuid, uuid, boolean)',
   'public.fightbook_flag(uuid, uuid, text, text, timestamp with time zone)',
   'public.fightbook_flags_page(uuid, uuid, integer, integer)',
+  'public.fightbook_flags_waiting(uuid[])',
   'public.fightbook_flag_mark(uuid, uuid, uuid, boolean, timestamp with time zone)',
   'public.fightbook_flag_recipients(uuid, text[])',
   'public.fightbook_flags_erase(uuid, uuid[])',

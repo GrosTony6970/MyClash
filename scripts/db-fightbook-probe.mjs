@@ -76,6 +76,7 @@ import {
   flagRecipients,
   flagsErase,
   flagsPage,
+  flagsWaiting,
 } from './lib/fightbook-probe-flag-readers.mjs';
 import {
   FLOOR_FUNCTIONS,
@@ -153,6 +154,7 @@ try {
       await profileFamily(tx);
       await flagShown(tx);
       await flagsPage(tx);
+      await flagsWaiting(tx);
       await flagMark(tx);
       await flagRecipients(tx);
       await flagsErase(tx);

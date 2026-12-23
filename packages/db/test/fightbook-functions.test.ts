@@ -40,6 +40,35 @@ for (const { name, types, returns } of FUNCTIONS)
     });
   });
 
+// 0350, operator rulings 1617 and 1619: what the text shows; what it counts is the probe's.
+describe('public.fightbook_flags_waiting', () => {
+  const body = functionStatement(sql, 'fightbook_flags_waiting');
+
+  it('answers dates alone, with the caller’s rights and a pinned search path', () => {
+    expect(body).toContain('(p_callers uuid[]) returns table (created_at timestamptz)');
+    expect(body).toContain('language sql stable set search_path = public, pg_catalog');
+    expect(body).not.toContain('security definer');
+  });
+
+  it('asks the one owner of "who must never read this report", and decides nothing itself', () => {
+    expect(body).toContain('not public.fightbook_flag_shown(f.id, c.id, false)');
+    expect(body).not.toContain('subject_');
+  });
+
+  it('only the service role may call it, the public roles revoked by name', () => {
+    const sig = 'public.fightbook_flags_waiting(uuid[])';
+    const named = flat(sql)
+      .split(';')
+      .map((s) => s.trim())
+      .filter((s) => /^(grant|revoke)/.test(s) && s.includes('fightbook_flags_waiting'));
+    expect(named).toEqual([
+      `revoke all on function ${sig} from public`,
+      `revoke execute on function ${sig} from anon, authenticated`,
+      `grant execute on function ${sig} to service_role`,
+    ]);
+  });
+});
+
 describe('the pair lock comes before any read', () => {
   it.each(['fightbook_ask', 'fightbook_block'])('%s', (name) => {
     const body = functionStatement(sql, name);
