@@ -2571,8 +2571,10 @@ the list, beside the health check and even when that one fails. It keeps a state
 the health keys: per account, a hash of the name (the console returns such states whole), when it was
 told, and how often the call failed.
 
-- An account that was not told in the last 24 hours wakes the ops agent. The text is `alert sign-in`: no
-  name, no address. A call that fails is tried again on the next check, three times at most.
+- A sign-in that no notice covers wakes the ops agent; a notice covers its account's sign-ins until a day
+  after it, by the time of the sign-in (`isCovered`, which the door uses too). The text is
+  `alert sign-in`: no name, no address. A call that fails is tried again on the next check, three times
+  at most.
 - A read that fails wakes nobody and forgets nothing.
 
 **F. The run.** `server` joins `HEALTH_READS`; a failed read is a note, but **a problem in a run that was
@@ -2588,9 +2590,8 @@ woken for a sign-in**: "a sign-in that is not on your list, and it could not be 
 
 **G. The page, "Server"** (in place of "Host and storage", same place in the menu).
 
-- **First line**: "2 things to do on the server", "Nothing to do on the server", or, in red, "An account
-  that is not on your list signed in" (or "Your account was used with a key that is not on your list"), for
-  26 hours. After that it stays marked in the table for the 7 days. Then when it was read.
+- **First line**: "2 things to do on the server", "Nothing to do on the server", or, in red, "A sign-in to
+  the server is not on your list", for 26 hours. After that it stays marked in the table for the 7 days. Then when it was read.
 - **To do**, only when there is something: a restart; security updates still there after the installer ran,
   or for more than a day (one line, with their number); Docker; other updates (one line, with their
   number); the disk at its warning; memory under 10 % available; lists not refreshed, or an installer that
@@ -2604,8 +2605,9 @@ woken for a sign-in**: "a sign-in that is not on your list, and it could not be 
   "normal for a server on the internet".
 - **Docker's disk** and the identity of the machine (system, version, processors) stay below, as today.
 - **The menu** counts the things to do; orange when one is orange. **The Overview** changes only for a
-  sign-in that is not on the list, for 26 hours: it turns red, told or not.
-- **Before the redeploy** the route answers 404: "Not read".
+  sign-in that is not on the list, for 26 hours: it turns red, told or not. When the sign-ins were not
+  read it is "Degraded", as for every other read.
+- **Before the redeploy** the route answers 404: "Not read", and the Overview is "Degraded" until then.
 
 **H. Docs.** `OPS_AGENT.md` (the page, the list, the alarm), `ARCHITECTURE.md`, `SECURITY_POSTURE.md`
 (the windows, and what never leaves), `INFRASTRUCTURE_REVIEW.md`, `.env.example`.
@@ -2620,6 +2622,33 @@ woken for a sign-in**: "a sign-in that is not on your list, and it could not be 
 4. **The page never offers to restart or update.** It says what waits; he does it.
 5. **Somebody who gets in as root can erase the log.** The alarm within minutes is what helps there; the
    page is not a proof that nobody came. So does a stolen copy of a listed key: that sign-in looks normal.
+
+### After the build and the review (slice 9)
+
+The updates come from `apt list --upgradable`, not from a simulated upgrade, which fails as soon as one
+package is broken and hides a new kernel. The door reads the two halves one after the other.
+
+A fresh review of the whole slice found no critical fault, and four important ones, all fixed:
+
+- **A second alarm a day later** for a sign-in made half an hour after the first one, against ruling 1632.
+- **"Told already" of a sign-in whose wake-up had failed.** Both had one cause: the 5-minute check and the
+  daily run each had a rule of their own. They share one now.
+- **A space in `HOST_KNOWN_LOGINS` stopped the deploy and the nightly backup**, which read `.env` as shell.
+  `.env.example` shows a whole line, in double quotes.
+- **A check that was blind had no colour.** It is orange in the email and "Degraded" on the Overview. An
+  automated security review asked for the same on the Overview.
+
+Also changed: a restart done and asked for again between two reads is a new wait; the processor is watched
+before the other reads start; `infra:review` counts every mount of the runner, and pins the line that hands
+it the list.
+
+Named, not fixed:
+
+- Two pushes for one sign-in when it falls in the few minutes before the daily run, or in the two hours
+  before it while the wake-up is off. Both are on the safe side.
+- "Told already" means that the wake-up was accepted. If that run dies before its email, the red line and
+  the red Overview still say it.
+- apt calls a refresh done when a mirror did not answer, so a mirror that is broken for weeks is not seen.
 
 ### Left to the builder (slice 9)
 
@@ -2646,5 +2675,12 @@ woken for a sign-in**: "a sign-in that is not on your list, and it could not be 
 - Each test seen red with its guard removed. A local render at 1440, 1100 and 420 px (dark) and 1440 px
   (light), no page wider than a phone.
 - The runner's image built and started with the windows in throwaway containers.
+- Done 2026-12-23: `host-logins.test.mjs`, `host-server.test.mjs`, `ops-runner-mount-review.test.mjs`,
+  `sign-in-watch.test.ts`, `agent-server.service.test.ts`, the door's walls,
+  `scripts/ops-skill-server.test.mjs` and `ops-skill-dashboard-server-page.test.mjs`. Every guard broken in
+  turn turned a test red (141 breaks). The runner's real image over a real Debian 13 with sshd, fail2ban
+  and waiting updates, all in throwaway containers: the three routes right, a write into a window refused,
+  nothing of a sign-in in the runner's log. A local render at 1440, 1100 and 420 px (dark) and 1440 px
+  (light): no error, no page wider than a phone.
 - Live, after the operator's production deploy: `200 server`; the uptime, the updates and the restart flag
   agree with the server; his own sign-ins are there and marked known.
