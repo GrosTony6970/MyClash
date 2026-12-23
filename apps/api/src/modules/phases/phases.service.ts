@@ -2552,7 +2552,7 @@ export class PhasesService {
    *                      wrong "no" is a played result silently discarded.
    *   scoredMatchesIn    is scoring under way RIGHT NOW? Guards pool layout and
    *                      schedule edits (a wrong "yes" blocks an organiser) and
-   *                      the three delete doors (a wrong "no" loses results).
+   *                      the delete of Pools (a wrong "no" loses results).
    *
    * Agreeing today is not a reason to merge them. Widening this one to match
    * `hasBeenFought` if that disjunct ever starts firing is a behaviour change

@@ -36,8 +36,10 @@
 --   5. The teams to seat FOR KEY SHARE, in id order, before the seats. A Person's force delete locks her
 --      teams in id order (0304). The orders of a team bout (0301) lock the bout, then its teams.
 -- What can still wait on this in a circle, and Postgres then ends one of the two (40P01, nothing of it
--- written): the delete of one old Pool or of an entrant, which locks its own row before its bouts, and a
--- referee swap (0341), which locks the duty before its bout. The API says "press again".
+-- written): the delete of one old Pool, of an entrant, or of the piste the new bouts go on, which locks
+-- its own row before its bouts; one statement that moves several bouts in another order than by id, such
+-- as the piste of a whole Pool; and a referee swap (0341), which locks the duty before its bout. The API
+-- says "press again".
 -- A round 2 being prepared at the same moment (`prepare_pool_round`, 0320, takes no lock 1) can keep the
 -- numbers after the old round 1, as before: the next write of a round numbers it again.
 --
