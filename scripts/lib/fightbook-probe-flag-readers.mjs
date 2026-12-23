@@ -110,6 +110,12 @@ export async function flagsWaiting(tx) {
     await claim(q, G.s, A.referee);
     await mergeInto(q, F.paul, G.s);
     check('nor one on a profile merged into the reader’s own', await waiting(q, [A.referee]), both);
+    await rawFlag(q, { subject: G.x, holder: null, at: minute(5) });
+    check(
+      'a report on a profile no account holds counts: super admins alone see it (ruling 696)',
+      await waiting(q, [A.referee]),
+      [...both, minute(5)],
+    );
     check(
       'no reader, or one who is not known: no row, never the full count',
       [await waiting(q, []), await waiting(q, null), await waiting(q, [A.owner, null])],

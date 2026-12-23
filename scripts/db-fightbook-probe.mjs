@@ -112,7 +112,7 @@ if (!databaseUrl) {
 }
 
 const sql = postgres(databaseUrl, { max: 1, onnotice: () => {} });
-const EXPECTED_CHECKS = 226;
+const EXPECTED_CHECKS = 235;
 
 async function onlyTheServiceRole(tx) {
   const roles = [
