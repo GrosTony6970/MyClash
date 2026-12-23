@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { buildSnapshot } from '../../.claude/skills/myclash-ops/dashboard-snapshot.mjs';
+import { GATES } from './ops-activity-fixture.mjs';
 
 export const DIR = '.claude/skills/myclash-ops/dashboard';
 export const HTML = readFileSync(`${DIR}/index.html`, 'utf8');
@@ -39,6 +40,7 @@ export const snapshotOf = (round, options = {}) =>
     logServices: ['api', 'worker'],
     restartable: new Set(['worker']),
     topology: TOPOLOGY,
+    checksAt: () => GATES,
     ...options,
   });
 export const SNAPSHOT = snapshotOf(ROUND);

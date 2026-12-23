@@ -22,7 +22,9 @@
  * `MYCLASH_UPTIME_PAGE=<status page id>` it also reads that UptimeRobot page's feed (`uptime-feed.mjs`,
  * slice 3c). The round's `health-history.json` becomes `history`, one row per UTC hour
  * (`dashboard-history.mjs`, slice 4), and `backup-history.json` becomes `backupNights`, one row per
- * due backup (`dashboard-backups.mjs`, slice 5).
+ * due backup (`dashboard-backups.mjs`, slice 5). `activity.json` becomes `activity`
+ * (`dashboard-activity.mjs`) and `ci.json` becomes `ci`, judged by the list of checks of each run's
+ * own commit, read from the clone (`dashboard-ci.mjs`, slice 6).
  *
  * Plain Node on purpose: the cloud run is a fresh clone with no `node_modules` and no build.
  * Exit codes: 0 written, 2 usage error, 1 a crash (a folder that does not exist).
@@ -41,7 +43,9 @@ import {
   liveDeps,
   publicNames,
 } from './outside-view.mjs';
+import { activityPart } from './dashboard-activity.mjs';
 import { backupNightsPart } from './dashboard-backups.mjs';
+import { ciPart, gateLists } from './dashboard-ci.mjs';
 import { historyPart } from './dashboard-history.mjs';
 import { splitSections } from './report-html.mjs';
 import { uptimeFeed, uptimePart } from './uptime-feed.mjs';
@@ -517,6 +521,8 @@ export function buildSnapshot(files, options) {
     outside: outsidePart(options.outside),
     uptime: uptimePart(options.uptime, options.builtAt),
     history: historyPart(files['health-history.json']),
+    activity: activityPart(files['activity.json']),
+    ci: ciPart(files['ci.json'], options.checksAt),
   };
 }
 
@@ -558,6 +564,8 @@ const JSON_FILES = [
   'container-detail',
   'health-history',
   'backup-history',
+  'activity',
+  'ci',
   'backups-after',
   'backup-history-after',
 ];
@@ -637,6 +645,7 @@ async function main([dir, type, subject = '']) {
     topology,
     outside,
     uptime,
+    checksAt: gateLists(cloneGit, () => fetchMain(cloneGit)),
   });
   const body = JSON.stringify(snapshot);
   writeFileSync(path.join(dir, 'snapshot.json'), body);

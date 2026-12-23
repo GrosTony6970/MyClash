@@ -94,10 +94,12 @@ It reads, one after another: `versions`, `runtime-health`, `containers`, `events
 `events-live.json`), `backups`, `tls`, `host`, `container-detail` (each container's network
 addresses, ports, CPU, memory and restarts, for the dashboard), `health-history` (the monitor's readings of the last 7 days
 and the alert limits, for the dashboard's History), `backup-history` (the backup schedule, the
-recorded backups and what each backup set holds, for the dashboard's Backups page),
+recorded backups and what each backup set holds, for the dashboard's Backups page), `activity`
+(how much MyClash is used: numbers only, for the dashboard's Activity page), `ci` (the CI runs of
+`main` and of the commit production runs, for its CI page),
 then the last 200 error lines of each log service of `AGENT_LOG_SERVICES`
 (`apps/api/src/modules/ops-agent/agent-log-services.ts`). It writes each 2xx answer to
-`/tmp/myclash-ops/<name>.json` (`versions.json` … `backup-history.json`, `log-<service>.json`); a read that
+`/tmp/myclash-ops/<name>.json` (`versions.json` … `ci.json`, `log-<service>.json`); a read that
 failed leaves no file. It prints one line per read as it goes, and appends the same lines to
 `/tmp/myclash-ops/round.txt`: `200 <route> <n> bytes`, `401 key refused`, `503 <code>`,
 `<status> <code>`, or `unreachable <code>`. The last line says how the round ended:
@@ -123,7 +125,7 @@ A **problem** waits for the operator and causes a push. A **note** goes in the e
 
 | What you read            | Problem                                                                                                     | Note                                                                                                                                                                                                                       |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The round                | Any last line but `end done`, or no `end` line; any non-2xx on `versions`, `runtime-health` or `containers` | A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history`, `backup-history` or a log read                                                                                                 |
+| The round                | Any last line but `end done`, or no `end` line; any non-2xx on `versions`, `runtime-health` or `containers` | A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history`, `backup-history`, `activity`, `ci` or a log read                                                                               |
 | A repair (§7)            | It failed, or a symptom was held back (a live Event, a deploy, read-only, busy)                             | A container stopped on purpose (exit code 0 or 143)                                                                                                                                                                        |
 | `runtime-health.overall` | `critical` or `unavailable`                                                                                 | `warning` (name the metric); a disk `warning` is also a repair (§7)                                                                                                                                                        |
 | `containers[]`           | `state` is not `running` (but see the note), `health` is `unhealthy`, or an expected service is missing     | `exited` with exit code 0 or 143: stopped on purpose (ruling 887); `exited` with exit code `null`: unknown (§7)                                                                                                            |
@@ -149,6 +151,8 @@ Not a problem and not a note:
 - A certificate whose `health` is `staging`. Production keeps its test certificate on purpose.
   The door checks the issuer before the expiry, so a staging certificate never reads
   `expiringSoon`: judge the expiry by `daysUntilExpiry`, as the table says.
+- What `activity.json` and `ci.json` say: they are the dashboard's. Never report a red check of
+  `ci.json` or a quiet week of `activity.json` (rulings 1606, 1611); only a failed read is a note.
 - `withheld` in an error field. The door hides error texts on purpose.
 
 ## 5. The report
