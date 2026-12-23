@@ -145,8 +145,8 @@ fi
 # Repo-wide checks that are cheap, or that the changed areas can break.
 gate complexity pnpm quality:complexity
 if [ -s "$OUT/changed-workspaces.txt" ]; then gate side-readers pnpm quality:side-readers; else skip side-readers "no workspace changed"; fi
-if has '^(packages/(types|rules|ui)|apps/web-staff)/|^docs/ARCHITECTURE.md|check-package-purity'; then gate package-purity pnpm quality:package-purity; else skip package-purity "unchanged"; fi
-if has '^apps/api/'; then gate test-code-leak pnpm quality:test-code-leak; else skip test-code-leak "unchanged"; fi
+if has '^(packages/(types|rules|ui)|apps/web-staff)/|^docs/ARCHITECTURE.md|check-package-purity|^scripts/lib/(emit-program|relative-imports)'; then gate package-purity pnpm quality:package-purity; else skip package-purity "unchanged"; fi
+if has '^(apps/api|packages)/|check-test-code-leak|^scripts/lib/(emit-program|relative-imports)'; then gate test-code-leak pnpm quality:test-code-leak; else skip test-code-leak "unchanged"; fi
 # The explicit-any check reads every .ts under its roots, comments included (`scannedFiles` in
 # scripts/check-shared-type-leaks.mjs); scripts/gates-select-shared-types.test.mjs holds this
 # pattern to that list.
