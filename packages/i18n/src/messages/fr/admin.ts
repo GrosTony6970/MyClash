@@ -1991,7 +1991,7 @@ export const admin = {
     source: {
       reviewQueue: 'File de revue',
       profileClaims: 'Revendications de profil',
-      penaltyRulesets: 'Règlements de pénalités à partager',
+      penaltyRulesets: 'Rulesets de pénalités à partager',
       scoringRulesets: 'Rulesets de score à partager',
       safetyReports: 'Signalements de sécurité',
       broadcastFailures: 'Envois échoués',
