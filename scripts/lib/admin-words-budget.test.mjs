@@ -83,6 +83,14 @@ test('the heaviest page is named, in its language', () => {
   assert.match(logs[2], /own words, \/bracket \(en, 2 files\)/);
 });
 
+test('the median page is printed beside the heaviest one', () => {
+  // '/' has no words of its own, '/swiss' one file, '/bracket' that file and a heavy one.
+  const { logs } = check({ ...allWords(), 'en2.js': wordChunk('en:organizer.pools', 900) });
+  const [, heaviest, median] = /are (\d+) bytes .*; the median page's are (\d+)\./.exec(logs[2]);
+  assert.ok(Number(median) > 100 && Number(median) < 300, `the median is ${median}`);
+  assert.ok(Number(heaviest) > 900, `the heaviest is ${heaviest}`);
+});
+
 test('common words above their ceiling fail, with the place to look', () => {
   const words = { ...allWords(), 'fr0.js': wordChunk('fr:core', 5000) };
   const { failures } = check(words);

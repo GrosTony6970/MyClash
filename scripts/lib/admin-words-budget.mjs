@@ -71,7 +71,7 @@ function buildFaults(name, chunks, groups, everyPage) {
 
 /**
  * The words of a page load: `core` in the heavier language, which every page pays, and the heaviest
- * page's own groups. `words` is the budget's `{ routes, coreBytes, routeBytes }`; `everyPage` the
+ * page's own groups, with the median page's beside them for scale. `words` is the budget's `{ routes, coreBytes, routeBytes }`; `everyPage` the
  * chunks the page-load budget weighed already.
  */
 export function weighWords({ name, chunksDir, everyPage, words }) {
@@ -87,15 +87,17 @@ export function weighWords({ name, chunksDir, everyPage, words }) {
   const filesOf = (locale, groups) => groups.flatMap((g) => chunks.get(`words:${locale}:${g}`));
   const weigh = (locale, groups) => ({ locale, bytes: weightOf(filesOf(locale, groups)) });
   const core = heaviest(LOCALES.map((locale) => weigh(locale, ['core'])));
-  const page = heaviest(
-    lists.flatMap(({ route, groups }) =>
-      LOCALES.map((locale) => ({ route, files: groups.length, ...weigh(locale, groups) })),
-    ),
-  );
+  const pages = lists.map(({ route, groups }) => ({
+    route,
+    files: groups.length,
+    ...heaviest(LOCALES.map((locale) => weigh(locale, groups))),
+  }));
+  const page = heaviest(pages);
+  const median = pages.map(({ bytes }) => bytes).sort((a, b) => a - b)[pages.length >> 1];
   const logs = [
     `${name}: the words of every page (${core.locale}) are ${core.bytes} bytes gzip (budget ${words.coreBytes}).`,
     `${name}: the heaviest page's own words, ${page.route} (${page.locale}, ${page.files} files), are ` +
-      `${page.bytes} bytes gzip (budget ${words.routeBytes}).`,
+      `${page.bytes} bytes gzip (budget ${words.routeBytes}); the median page's are ${median}.`,
   ];
   if (core.bytes > words.coreBytes) {
     failures.push(

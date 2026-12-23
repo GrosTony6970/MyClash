@@ -107,6 +107,8 @@ export const budgets = [
     app: 'web-admin',
     budgetBytes: 320 * 1024,
     // Weighed apart, and `core` in the page load too: `scripts/lib/admin-words-budget.mjs`.
+    // The bracket is the heaviest page. When it goes over `routeBytes`, do not raise the ceiling: cut
+    // `organizer.aiAssistant` finer in DEEPER_GROUPS (`packages/i18n/src/word-groups.ts`).
     words: { routes: builtRoutes, coreBytes: 14 * 1024, routeBytes: 78 * 1024 },
   },
 ];
