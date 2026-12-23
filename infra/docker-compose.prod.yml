@@ -174,7 +174,7 @@ services:
 
   # ── Postgres (primary data store) ────────────────────────────────
   db:
-    image: supabase/postgres:17.6.1.160
+    image: supabase/postgres:17.12.0.012
     container_name: myclash-db
     restart: unless-stopped
     environment:
