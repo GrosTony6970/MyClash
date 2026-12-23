@@ -2317,13 +2317,14 @@ starts a new wait. The Review queue already shows and sorts by that column, so i
   slow read is logged and is `null`, never 0.
 - One request gives the exact count and the oldest date (the date column, oldest first, one row). A second
   one counts the late rows, for the door only: the bell asks every minute and does not need it.
-- `late` is the number that waited more than 3 days (3 × 24 hours, ruling 1616). `LATE_AFTER_DAYS` is one
-  constant. `dataFindings` has a count alone (ruling 1620).
+- `late` is the number that waited 3 full days or more (3 × 24 hours, ruling 1616), so an age written
+  "3 days" is always orange. `LATE_AFTER_DAYS` is one constant; the run's script holds a copy, kept equal
+  by a test. `dataFindings` has a count alone (ruling 1620).
 - The claims use an inner join with the rule of their page (`REACHABLE_COLUMNS`); the safety reports use
   the function of A.
 - `ReviewQueueService.countPending` goes away; its five lists are rows of this service.
 
-**D. The door.** `GET /ops-agent/waiting` answers `generatedAt`, `lateAfterDays` and the ten lists, masked
+**D. The door.** `GET /ops-agent/waiting` answers `generatedAt` and the ten lists, masked
 field by field: numbers and dates, no name, no reason, no id. The callers of the safety reports are every
 `super_admin` row of `platform_roles`; when that read fails **or finds nobody**, `safetyReports` is
 `null`, never 0. The route answers 200 with some lists `null`; the walls, the generated client and the
@@ -2361,8 +2362,8 @@ report, 1 new club.` in the page's order.
 **H. The page: "Decisions"** (menu: after Overview; layout A).
 
 - **First line**, as in the email: "4 decisions wait, the oldest for 5 days", "Nothing waits for a
-  decision", or "1 decision waits, and 1 list was not read". Below it, small: how many waited more than 3
-  days, the lists not read ("The number can be higher"), and when the run read them.
+  decision", or "1 decision waits, and 1 list was not read". Below it, small: how many waited 3 days or
+  more, the lists not read ("The number can be higher"), and when the run read them.
 - **The list**: what waits, how many, the oldest, who can decide, and a link to its console page. The
   longest wait is first. Only lists where somebody waits; on a quiet morning there is no table. An age is
   in full days, "today" under one day, orange when late.
@@ -2410,7 +2411,7 @@ one.
 - The migration's text test, and on a replayed Postgres (`db:rls-probe`): refused to both web roles; a
   handled report, a report about one caller of two, a report on a merged profile, no caller.
 - API: for each list its table, its filter, its date column and its select string; a failed and a slow
-  read are `null` beside nine good ones; exactly 3 days is not late; a claim on an erased profile; the
+  read are `null` beside nine good ones; exactly 3 days is late, a minute less is not; a claim on an erased profile; the
   door's mask; the callers handed to the function, and no super admin found; the bell for each platform
   tier, and with one of the Review queue's lists failed; a League asked again starts a new wait, and a
   request sorted into a group keeps its date.

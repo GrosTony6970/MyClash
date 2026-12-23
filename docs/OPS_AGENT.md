@@ -78,9 +78,11 @@ call, and whether the outside watcher answers.
 3. **The repairs.** Only the faults in the list below, one attempt each, then it reads the result.
    A repair that did not heal is a problem.
 4. **The report.** One email to you, subject `MyClash ops · <type> · all good`, `<n> problem(s)` or
-   `platform unreachable`: a coloured band, then thirteen sections (Run, Running, Verdict, Decisions, Problems,
-   Notes, Health, Containers, Backups, Certificates, Host, Logs, Done by Claude). The plain text is in
-   the same email.
+   `platform unreachable`: a coloured band, then thirteen sections (Run, Running, Verdict, Decisions,
+   Problems, Notes, Health, Containers, Backups, Certificates, Host, Logs, Done by Claude). Decisions
+   says how many people wait for you and since when, in orange from 3 days, and says so when nobody
+   does (`decisions.mjs`, rulings 1615, 1616). It is never a problem: the subject can say "all good" on
+   a morning when people wait. The plain text is in the same email.
 5. **The push.** Only when there is a problem, or when the email could not be sent. The push says
    only "an incident needs you, read your email" or "the ops report could not be sent, open the
    run": no figure, no name, no log line.
@@ -96,7 +98,10 @@ call, and whether the outside watcher answers.
    orange. Its Activity page says whether MyClash is being used (rulings 1606-1613): numbers only,
    beside their last 12 weeks, without test Events and without what a deploy makes; after a wipe it
    says since when it counts. Its CI page says whether `main` is green and what a redeploy would
-   replace; a red `main` is a count in the menu, never a problem and never a push. The builder also looks up each public name and asks it for
+   replace; a red `main` is a count in the menu, never a problem and never a push. Its Decisions page
+   lists who waits for you, the longest wait first, with a link to the console page of each list; the
+   data-quality findings are on a line of their own (ruling 1620), and a list that was not read is
+   named. The builder also looks up each public name and asks it for
    its first page from outside the VPS, as a visitor does (`outside-view.mjs`, ruling 1030): a
    broken DNS record or a dead site shows on the map and the Certificates page. Only the names the
    cloud environment's network allows can be checked. Its address is in the task's prompt, never
