@@ -5428,6 +5428,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/ops-agent/waiting': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How many wait for a decision in each list, and since when: never a name */
+    get: operations['OpsAgentController_waiting'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/ops-agent/events/live': {
     parameters: {
       query?: never;
@@ -22538,6 +22555,23 @@ export interface operations {
     };
   };
   OpsAgentController_ci: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  OpsAgentController_waiting: {
     parameters: {
       query?: never;
       header?: never;

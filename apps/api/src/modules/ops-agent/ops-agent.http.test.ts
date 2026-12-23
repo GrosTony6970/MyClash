@@ -26,6 +26,7 @@ import { AgentActivityService } from './agent-activity.service';
 import { AgentCiService } from './agent-ci.service';
 import { AgentEventsLiveService } from './agent-events-live.service';
 import { AgentLogsService } from './agent-logs.service';
+import { AgentWaitingService } from './agent-waiting.service';
 import { OpsAgentController } from './ops-agent.controller';
 
 const agentLogs = {
@@ -54,6 +55,7 @@ beforeAll(async () => {
       { provide: AgentEventsLiveService, useValue: {} },
       { provide: AgentActivityService, useValue: {} },
       { provide: AgentCiService, useValue: {} },
+      { provide: AgentWaitingService, useValue: {} },
       { provide: AdminSystemActionsService, useValue: systemActions },
       { provide: RuntimeHealthSamplesService, useValue: {} },
       { provide: RuntimeHealthAlertSettingsService, useValue: {} },

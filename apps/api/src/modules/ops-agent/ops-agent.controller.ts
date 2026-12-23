@@ -33,6 +33,7 @@ import { AgentActivityService } from './agent-activity.service';
 import { AgentCiService } from './agent-ci.service';
 import { AgentEventsLiveService } from './agent-events-live.service';
 import { AgentLogsService } from './agent-logs.service';
+import { AgentWaitingService } from './agent-waiting.service';
 import {
   AgentContainerActionParamDto,
   type AgentActionResultDto,
@@ -56,9 +57,10 @@ import {
 import type { AgentActivityDto } from './mask-activity';
 import { maskBackupHistory, type AgentBackupHistoryDto } from './mask-backup-history';
 import type { AgentCiDto } from './mask-ci';
+import type { AgentWaitingDto } from './mask-waiting';
 
 /**
- * The ops agent's door: thirteen reads and four actions (the ops agent's design, section 2). Only the agent key opens
+ * The ops agent's door: fourteen reads and four actions (the ops agent's design, section 2). Only the agent key opens
  * it (`AgentDoor`). Five read the platform's health; their error texts are withheld
  * (`withoutErrorText`, ruling 870). Three read the containers: their state; their detail (network
  * addresses, ports, CPU, memory, restarts, copied field by field, ruling 1026); and the last lines of
@@ -69,7 +71,9 @@ import type { AgentCiDto } from './mask-ci';
  * settings also list the email addresses of the people who receive alerts, and those never pass.
  * One gives the recorded backups and what each set holds (its Backups page, slice 5), without a
  * file name or an error text. Two serve its Activity and CI pages (slice 6): how much MyClash is
- * used, as numbers only, and the CI runs of `main` and of the commit production runs. One read says whether an Event is live (rulings 882, 883). The actions (slice 4) restart or start one
+ * used, as numbers only, and the CI runs of `main` and of the commit production runs. One serves its
+ * Decisions page and the morning email (slice 7): how many wait for a decision in each list, and since
+ * when. One read says whether an Event is live (rulings 882, 883). The actions (slice 4) restart or start one
  * listed container, never stop it; run a backup; renew the certificates; free disk space (slice
  * 4b: the build cache and the dangling images, ruling 884). Each writes its audit
  * row under the key's own account (`AgentActor`), and answers no shell output or error text.
@@ -98,6 +102,7 @@ export class OpsAgentController {
     private readonly alertSettings: RuntimeHealthAlertSettingsService,
     private readonly agentActivity: AgentActivityService,
     private readonly agentCi: AgentCiService,
+    private readonly agentWaiting: AgentWaitingService,
   ) {}
 
   @Get('runtime-health')
@@ -186,6 +191,14 @@ export class OpsAgentController {
   @ApiOperation({ summary: 'The CI runs of main and of the commit production runs' })
   ci(): Promise<AgentCiDto> {
     return this.agentCi.read();
+  }
+
+  @Get('waiting')
+  @ApiOperation({
+    summary: 'How many wait for a decision in each list, and since when: never a name',
+  })
+  waiting(): Promise<AgentWaitingDto> {
+    return this.agentWaiting.read();
   }
 
   @Get('events/live')
