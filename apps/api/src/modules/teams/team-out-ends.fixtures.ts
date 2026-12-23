@@ -232,6 +232,21 @@ export const CASES: [string, PressEnds, Story][] = [
     null,
     { phases: [R1, BRACKET], pools: ONE_POOL, bouts: [FOUGHT_1, ...bracketBouts()] },
   ],
+  [
+    'no Match to forfeit, 1 round that is all of it',
+    null,
+    { format: POOLS_ONLY, phases: [R1], pools: ONE_POOL, bouts: [FOUGHT_1] },
+  ],
+  [
+    'a Match of round 1, round 2 of 2 over already: only a Match of the last round fills the bracket',
+    'pools',
+    {
+      format: TWO,
+      phases: [R1, DRAWN, BRACKET],
+      pools: TWO_ROUNDS,
+      bouts: [LAST, other('m-2', 'b', { ...IN_2, ...WON }), ...bracketBouts()],
+    },
+  ],
   // Two rounds, and the forfeit ends round 1.
   ...(
     [
