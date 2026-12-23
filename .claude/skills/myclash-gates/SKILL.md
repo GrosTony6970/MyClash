@@ -139,6 +139,8 @@ that depends on them (`--filter="...[BASE]"`).
   `eslint-rules/` or any `package.json` changed. Otherwise, when a test in `apps/*` or
   `packages/*`, or the script itself, changed, it runs the script's own tests alone
   (`scripts/gates-select-*.test.mjs`).
+- It runs the test of web-admin's word map when `apps/web-admin/` or `packages/` changed (ruling
+  1085). When it is red, run `pnpm i18n:routes`, then build `packages/i18n`.
 - It runs `quality:shared-types` when a `.ts` file under `apps/api/src/` or `packages/` changed: the
   check reads comments too (ruling 1321). `scripts/gates-select-shared-types.test.mjs` holds the
   pattern to the check's own file list.

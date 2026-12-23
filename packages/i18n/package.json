@@ -26,13 +26,25 @@
       "types": "./dist/surfaces/admin.d.ts",
       "default": "./dist/surfaces/admin.js"
     },
+    "./word-groups": {
+      "types": "./dist/word-groups.d.ts",
+      "default": "./dist/word-groups.js"
+    },
+    "./admin-routes": {
+      "types": "./dist/surfaces/admin-routes.d.ts",
+      "default": "./dist/surfaces/admin-routes.js"
+    },
+    "./words/*": {
+      "types": "./dist/words/word-file.d.ts",
+      "default": "./dist/words/*.js"
+    },
     "./messages/*": {
       "types": "./dist/messages/*.d.ts",
       "default": "./dist/messages/*.js"
     }
   },
   "scripts": {
-    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc --project tsconfig.build.json && node scripts/write-words.mjs",
     "lint": "echo 'lint: no sources yet'",
     "typecheck": "tsc --noEmit",
     "test": "tsc --project tsconfig.json --outDir dist-test && node dist-test/index.test.js && node dist-test/encoding.test.js && node dist-test/no-literal-string-rule.test.js && node dist-test/t-key-references.test.js && node dist-test/rules-change-readers.test.js"

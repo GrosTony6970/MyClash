@@ -172,11 +172,18 @@ fi
 # Otherwise, a changed test or this script runs this script's own tests alone (the readers list,
 # the shared-types pattern).
 if has '^(scripts|infra/ops-runner|eslint-rules)/|(^|/)package\.json$'; then
+  SCRIPT_TESTS=1
   gate script-tests pnpm test:scripts
 elif has '^(apps|packages)/.*\.test\.(ts|tsx|mjs)$|^\.claude/skills/myclash-gates/gates-select\.sh$'; then
   gate gates-select-tests node --import tsx --test "scripts/gates-select-*.test.mjs"
 else
   skip script-tests "no script, rule, manifest, test or readers list changed"
+fi
+# The map of web-admin's pages to their words is read from the app and from every package it imports
+# (ruling 1085). A word of a new group in one of them makes the map stale; the full script tests
+# above hold the same test.
+if [ -z "$SCRIPT_TESTS" ] && has '^(apps/web-admin|packages)/'; then
+  gate admin-words node --import tsx --test scripts/lib/admin-word-routes.test.mjs
 fi
 if has '^packages/db/migrations/'; then echo "note a migration changed: replay it (pnpm db:migrations:replay) and run the DB probes" >> "$OUT/summary.txt"; fi
 

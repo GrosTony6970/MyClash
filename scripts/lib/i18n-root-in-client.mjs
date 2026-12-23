@@ -85,7 +85,7 @@ export function valueImportsOf(source, fileName = 'module.tsx') {
   return specifiers;
 }
 
-function resolveLocal(appRoot, from, specifier) {
+export function resolveLocal(appRoot, from, specifier) {
   let base;
   if (specifier.startsWith('./') || specifier.startsWith('../')) {
     base = resolve(dirname(from), specifier);
