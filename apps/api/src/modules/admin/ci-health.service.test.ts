@@ -2,7 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminCiHealthService } from './ci-health.service';
 import { CI_GATES } from './ci-health/gates';
-import type { GithubClient, GithubJob, GithubRun } from './ci-health/github';
+import { GithubClient, type GithubJob, type GithubRun } from './ci-health/github';
 
 /**
  * The behaviour under test is the JOIN, not the HTTP.
@@ -82,6 +82,23 @@ function serviceWith(
 ): AdminCiHealthService {
   return new AdminCiHealthService(config, () => client, now);
 }
+
+describe('the runs the card asks GitHub for', () => {
+  it("asks for pushes only: a fork's pull request can come from a branch of the same name", async () => {
+    const asked: string[] = [];
+    const fetchImpl = async (url: string) => {
+      asked.push(url);
+      return new Response(JSON.stringify({ workflow_runs: [] }));
+    };
+    const client = new GithubClient('owner/repo', null, fetchImpl as unknown as typeof fetch);
+    await client.latestRun('main');
+    await client.lastAllGreenRun('main');
+    expect(asked.map((url) => url.split('?')[1])).toEqual([
+      'branch=main&event=push&per_page=1',
+      'branch=main&event=push&status=success&per_page=1',
+    ]);
+  });
+});
 
 describe('AdminCiHealthService', () => {
   it('reports one row per expected gate, in workflow order', async () => {
