@@ -96,10 +96,11 @@ addresses, ports, CPU, memory and restarts, for the dashboard), `health-history`
 and the alert limits, for the dashboard's History), `backup-history` (the backup schedule, the
 recorded backups and what each backup set holds, for the dashboard's Backups page), `activity`
 (how much MyClash is used: numbers only, for the dashboard's Activity page), `ci` (the CI runs of
-`main` and of the commit production runs, for its CI page),
+`main` and of the commit production runs, for its CI page), `waiting` (how many people wait for a
+decision of the operator, for §5's Decisions and the page of that name),
 then the last 200 error lines of each log service of `AGENT_LOG_SERVICES`
 (`apps/api/src/modules/ops-agent/agent-log-services.ts`). It writes each 2xx answer to
-`/tmp/myclash-ops/<name>.json` (`versions.json` … `ci.json`, `log-<service>.json`); a read that
+`/tmp/myclash-ops/<name>.json` (`versions.json` … `waiting.json`, `log-<service>.json`); a read that
 failed leaves no file. It prints one line per read as it goes, and appends the same lines to
 `/tmp/myclash-ops/round.txt`: `200 <route> <n> bytes`, `401 key refused`, `503 <code>`,
 `<status> <code>`, or `unreachable <code>`. The last line says how the round ended:
@@ -125,7 +126,7 @@ A **problem** waits for the operator and causes a push. A **note** goes in the e
 
 | What you read            | Problem                                                                                                     | Note                                                                                                                                                                                                                       |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The round                | Any last line but `end done`, or no `end` line; any non-2xx on `versions`, `runtime-health` or `containers` | A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history`, `backup-history`, `activity`, `ci` or a log read                                                                               |
+| The round                | Any last line but `end done`, or no `end` line; any non-2xx on `versions`, `runtime-health` or `containers` | A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history`, `backup-history`, `activity`, `ci`, `waiting` or a log read                                                                    |
 | A repair (§7)            | It failed, or a symptom was held back (a live Event, a deploy, read-only, busy)                             | A container stopped on purpose (exit code 0 or 143)                                                                                                                                                                        |
 | `runtime-health.overall` | `critical` or `unavailable`                                                                                 | `warning` (name the metric); a disk `warning` is also a repair (§7)                                                                                                                                                        |
 | `containers[]`           | `state` is not `running` (but see the note), `health` is `unhealthy`, or an expected service is missing     | `exited` with exit code 0 or 143: stopped on purpose (ruling 887); `exited` with exit code `null`: unknown (§7)                                                                                                            |
@@ -153,6 +154,8 @@ Not a problem and not a note:
   `expiringSoon`: judge the expiry by `daysUntilExpiry`, as the table says.
 - What `activity.json` and `ci.json` say: they are the dashboard's. Never report a red check of
   `ci.json` or a quiet week of `activity.json` (rulings 1606, 1611); only a failed read is a note.
+- What `waiting.json` says: somebody who waits is never a problem, however long, and never a push
+  (ruling 1616). §5's Decisions says it; only a failed read is a note.
 - `withheld` in an error field. The door hides error texts on purpose.
 
 ## 5. The report
@@ -179,15 +182,24 @@ line per item. The sender colours the email from those names; it also sends your
    start late).
 2. **Running** — the commit and the deploy time, from `versions`.
 3. **Verdict** — "all good", or the number of problems.
-4. **Problems (wait for you)** — one line each: what, which component, the figure.
-5. **Notes** — one line each.
-6. **Health** — overall, then each metric's status and its main figure.
-7. **Containers** — how many run; then each one that is not running and healthy.
-8. **Backups** — the last backup's time, status and age; local and cloud copies.
-9. **Certificates** — each host: issuer, `health`, days left.
-10. **Host** — disk used and free (from `diskUsedBytes`, `diskAvailBytes`), in GB.
-11. **Logs** — per service, the number of error lines; then the distinct lines.
-12. **Done by Claude** — each repair: its `act` line and its `after` line, and whether it healed.
+4. **Decisions** — who waits for the operator. Copy the lines this command prints, all of them, word
+   for word, in every run type (it needs only the round's files):
+
+   ```bash
+   node .claude/skills/myclash-ops/decisions.mjs /tmp/myclash-ops
+   ```
+
+   They change neither the verdict nor the subject.
+
+5. **Problems (wait for you)** — one line each: what, which component, the figure.
+6. **Notes** — one line each.
+7. **Health** — overall, then each metric's status and its main figure.
+8. **Containers** — how many run; then each one that is not running and healthy.
+9. **Backups** — the last backup's time, status and age; local and cloud copies.
+10. **Certificates** — each host: issuer, `health`, days left.
+11. **Host** — disk used and free (from `diskUsedBytes`, `diskAvailBytes`), in GB.
+12. **Logs** — per service, the number of error lines; then the distinct lines.
+13. **Done by Claude** — each repair: its `act` line and its `after` line, and whether it healed.
     Or "Nothing". Then each repair you held back, and why (§7).
 
 ## 6. The push

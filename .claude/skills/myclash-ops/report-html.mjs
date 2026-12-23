@@ -1,11 +1,13 @@
 /**
  * The HTML part of the ops report (ruling 910): the sender dresses the agent's plain text. The
- * agent writes the twelve sections of SKILL.md §5, each name alone on a line; this splits the text
+ * agent writes the thirteen sections of SKILL.md §5, each name alone on a line; this splits the text
  * on those names and lays it out in the platform emails' look (`mail-templates.ts`: inline styles
  * only, a table layout, 600 px). The text part of the email stays the agent's text.
  *
  * Plain Node on purpose: the cloud run is a fresh clone with no `node_modules` and no build.
  */
+
+import { isLateLine } from './dashboard-waiting.mjs';
 
 /**
  * The platform's one escaper is `escapeHtml` in `packages/types/src/html.ts`. The cloud clone has
@@ -33,6 +35,7 @@ const SECTIONS = [
   'Run',
   'Running',
   'Verdict',
+  'Decisions',
   'Problems (wait for you)',
   'Notes',
   'Health',
@@ -150,6 +153,7 @@ const NO_PROBLEM = /^(none|nothing|no problems?)\b(?! of\b)/i;
 /** Short styles: Gmail clips a message over 102 KB, and every log row repeats its style. */
 function rowStyle(name, line) {
   if (name === PROBLEMS && !NO_PROBLEM.test(line)) return `color:${COLOUR.danger};font-weight:bold`;
+  if (name === 'Decisions' && isLateLine(line)) return `color:${COLOUR.warning};font-weight:bold`;
   if (name === 'Logs') return 'font-family:monospace;word-break:break-all;font-size:12px';
   return 'font-size:14px';
 }
@@ -167,7 +171,7 @@ function renderBlock({ name, rows }) {
   return `${title}${lines}`;
 }
 
-/** The grey line under the band: what the sender could not find. Empty when all twelve are there. */
+/** The grey line under the band: what the sender could not find. Empty when all thirteen are there. */
 function notice(blocks) {
   const found = new Set(blocks.map((block) => block.name));
   const missing = SECTIONS.filter((name) => !found.has(name));

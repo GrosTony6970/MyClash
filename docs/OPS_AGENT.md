@@ -78,7 +78,7 @@ call, and whether the outside watcher answers.
 3. **The repairs.** Only the faults in the list below, one attempt each, then it reads the result.
    A repair that did not heal is a problem.
 4. **The report.** One email to you, subject `MyClash ops · <type> · all good`, `<n> problem(s)` or
-   `platform unreachable`: a coloured band, then twelve sections (Run, Running, Verdict, Problems,
+   `platform unreachable`: a coloured band, then thirteen sections (Run, Running, Verdict, Decisions, Problems,
    Notes, Health, Containers, Backups, Certificates, Host, Logs, Done by Claude). The plain text is in
    the same email.
 5. **The push.** Only when there is a problem, or when the email could not be sent. The push says

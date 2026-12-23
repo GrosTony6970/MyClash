@@ -58,7 +58,7 @@ function build() {
   const use = {
     activity: { read: vi.fn().mockResolvedValue({ activePeople: 18 }) },
     ci: { read: vi.fn().mockResolvedValue({ main: { read: 'ok' } }) },
-    waiting: { read: vi.fn().mockResolvedValue({ lateAfterDays: 3 }) },
+    waiting: { read: vi.fn().mockResolvedValue({ generatedAt: 'now' }) },
   };
   const controller = new OpsAgentController(
     runtime as never,
@@ -226,7 +226,7 @@ describe('OpsAgentController', () => {
     const { controller, use } = build();
     await expect(controller.activity()).resolves.toEqual({ activePeople: 18 });
     await expect(controller.ci()).resolves.toEqual({ main: { read: 'ok' } });
-    await expect(controller.waiting()).resolves.toEqual({ lateAfterDays: 3 });
+    await expect(controller.waiting()).resolves.toEqual({ generatedAt: 'now' });
     expect(Object.values(use).map(({ read }) => read.mock.calls)).toEqual([[[]], [[]], [[]]]);
   });
 

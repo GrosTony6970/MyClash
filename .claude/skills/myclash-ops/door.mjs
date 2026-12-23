@@ -54,6 +54,9 @@ export const HEALTH_READS = Object.freeze([
   // dashboard's Activity and CI pages (slice 6): a failed read is a note.
   'activity',
   'ci',
+  // Who waits for a decision, for the email's Decisions section and the dashboard's page of that name
+  // (slice 7): a failed read is a note, and the section says "Not read.".
+  'waiting',
 ]);
 
 /** The door's routes, as `ops-agent.controller.ts` declares them (a test holds the two equal). */

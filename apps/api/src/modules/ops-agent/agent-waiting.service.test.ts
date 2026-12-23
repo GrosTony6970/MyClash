@@ -16,10 +16,9 @@ const LISTS = WAITING_LISTS.map((id, n) => ({
 }));
 
 describe('maskWaiting', () => {
-  it('passes the ten lists, when they were read, and what "late" means', () => {
+  it('passes the ten lists, and when they were read', () => {
     expect(maskWaiting(LISTS, NOW)).toEqual({
       generatedAt: '2026-12-23T05:05:00.000Z',
-      lateAfterDays: 3,
       lists: LISTS,
     });
   });
@@ -89,7 +88,7 @@ describe('AgentWaitingService', () => {
     ['empty', () => Promise.resolve({ data: [], error: null })],
   ])('names nobody when that read is %s, and still reads the lists', async (_name, roles) => {
     const { service, read } = build(roles);
-    await expect(service.read(NOW)).resolves.toMatchObject({ lateAfterDays: 3 });
+    await expect(service.read(NOW)).resolves.toEqual(maskWaiting(LISTS, NOW));
     expect(read.mock.calls[0]![1]).toEqual({ callers: [], lateAt: NOW });
   });
 
@@ -100,7 +99,7 @@ describe('AgentWaitingService', () => {
     await vi.advanceTimersByTimeAsync(9_999);
     expect(read).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    await expect(answer).resolves.toMatchObject({ lateAfterDays: 3 });
+    await expect(answer).resolves.toEqual(maskWaiting(LISTS, NOW));
     expect(read.mock.calls[0]![1]).toEqual({ callers: [], lateAt: NOW });
   });
 });

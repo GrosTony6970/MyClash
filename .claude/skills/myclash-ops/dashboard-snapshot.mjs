@@ -24,7 +24,8 @@
  * (`dashboard-history.mjs`, slice 4), and `backup-history.json` becomes `backupNights`, one row per
  * due backup (`dashboard-backups.mjs`, slice 5). `activity.json` becomes `activity`
  * (`dashboard-activity.mjs`) and `ci.json` becomes `ci`, judged by the list of checks of each run's
- * own commit, read from the clone (`dashboard-ci.mjs`, slice 6).
+ * own commit, read from the clone (`dashboard-ci.mjs`, slice 6). `waiting.json` becomes `waiting`
+ * (`dashboard-waiting.mjs`, slice 7).
  *
  * Plain Node on purpose: the cloud run is a fresh clone with no `node_modules` and no build.
  * Exit codes: 0 written, 2 usage error, 1 a crash (a folder that does not exist).
@@ -47,6 +48,7 @@ import { activityPart } from './dashboard-activity.mjs';
 import { backupNightsPart } from './dashboard-backups.mjs';
 import { ciPart, gateLists } from './dashboard-ci.mjs';
 import { historyPart } from './dashboard-history.mjs';
+import { waitingHeadline, waitingPart } from './dashboard-waiting.mjs';
 import { splitSections } from './report-html.mjs';
 import { uptimeFeed, uptimePart } from './uptime-feed.mjs';
 
@@ -523,7 +525,17 @@ export function buildSnapshot(files, options) {
     history: historyPart(files['health-history.json']),
     activity: activityPart(files['activity.json']),
     ci: ciPart(files['ci.json'], options.checksAt),
+    waiting: decisionsPart(files['waiting.json']),
   };
+}
+
+/** The console: the `admin` host of the map's `web-admin` box (a test holds the two equal). */
+const CONSOLE = `https://admin.${DOMAIN}`;
+
+/** What waits for a decision, with the page's first line and links to the console (slice 7). */
+function decisionsPart(answer) {
+  const part = waitingPart(answer, CONSOLE);
+  return part.read === 'ok' ? { ...part, headline: waitingHeadline(part) } : part;
 }
 
 /**
@@ -566,6 +578,7 @@ const JSON_FILES = [
   'backup-history',
   'activity',
   'ci',
+  'waiting',
   'backups-after',
   'backup-history-after',
 ];

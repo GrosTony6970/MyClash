@@ -85,14 +85,14 @@ describe('both reads in the run', () => {
   });
 
   it('the round reads them last of the health reads: what repairs need comes first', () => {
-    assert.deepEqual(HEALTH_READS.slice(-3), ['backup-history', 'activity', 'ci']);
+    assert.deepEqual(HEALTH_READS.slice(-4), ['backup-history', 'activity', 'ci', 'waiting']);
   });
 
   it('SKILL.md names both reads, a failed one as a note, and a red CI as nothing to report', () => {
     const skill = readFileSync('.claude/skills/myclash-ops/SKILL.md', 'utf8').replace(/\s+/gu, ' ');
     assert.ok(skill.includes('`activity` (how much MyClash is used'));
     assert.ok(skill.includes('`ci` (the CI runs of `main` and of the commit production runs'));
-    assert.ok(skill.includes('`backup-history`, `activity`, `ci` or a log read'));
+    assert.ok(skill.includes('`backup-history`, `activity`, `ci`, `waiting` or a log read'));
     assert.ok(
       skill.includes('Never report a red check of `ci.json` or a quiet week of `activity.json`'),
     );
