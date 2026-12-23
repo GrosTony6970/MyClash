@@ -20,7 +20,7 @@
 services:
   # ── Reverse proxy ────────────────────────────────────────────────
   traefik:
-    image: traefik:v3.8.2
+    image: traefik:v3.8.3
     container_name: myclash-traefik
     restart: unless-stopped
     command:
@@ -239,7 +239,7 @@ services:
 
   # ── Supabase Auth (GoTrue) ────────────────────────────────────────
   supabase-auth:
-    image: supabase/gotrue:v2.198.0
+    image: supabase/gotrue:v2.200.0
     container_name: myclash-supabase-auth
     restart: unless-stopped
     environment:
@@ -330,7 +330,7 @@ services:
 
   # ── Supabase Realtime ─────────────────────────────────────────────
   supabase-realtime:
-    image: supabase/realtime:v2.124.1
+    image: supabase/realtime:v2.190.20
     container_name: myclash-supabase-realtime
     restart: unless-stopped
     environment:
@@ -422,7 +422,7 @@ services:
 
   # ── Supabase Storage ──────────────────────────────────────────────
   supabase-storage:
-    image: supabase/storage-api:v1.68.9
+    image: supabase/storage-api:v1.112.8
     container_name: myclash-supabase-storage
     restart: unless-stopped
     environment:
@@ -461,7 +461,7 @@ services:
 
   # ── PostgREST (Supabase REST API) ────────────────────────────────
   supabase-rest:
-    image: postgrest/postgrest:v14.16
+    image: postgrest/postgrest:v14.18
     container_name: myclash-supabase-rest
     restart: unless-stopped
     environment:
@@ -500,7 +500,7 @@ services:
 
   # ── Postgres meta API (Studio's only route to the database) ───────
   supabase-meta:
-    image: supabase/postgres-meta:v0.96.8
+    image: supabase/postgres-meta:v1.1.1
     container_name: myclash-supabase-meta
     restart: unless-stopped
     environment:
@@ -553,7 +553,7 @@ services:
   # TRAEFIK_PLUGINS=off, and a plugin outage must never be able to publish an
   # unauthenticated superuser SQL console.
   supabase-studio:
-    image: supabase/studio:2026.08.03-sha-022b374
+    image: supabase/studio:2026.12.21-sha-0ceff90
     container_name: myclash-supabase-studio
     restart: unless-stopped
     environment:

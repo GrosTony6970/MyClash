@@ -9,7 +9,7 @@
 # Writing it every time also repairs a tenant restored from a backup made under another
 # DB_ENC_KEY or SUPABASE_JWT_SECRET (its secrets are stored encrypted with DB_ENC_KEY).
 #
-# Written for supabase/realtime:v2.124.1. It starts the image's own entrypoint script
+# Written for supabase/realtime:v2.190.20. It starts the image's own entrypoint script
 # (/app/run.sh, which runs the migrations and then execs the server) and sends the body the
 # image's priv/repo/seeds.exs writes, with one change: jwt_secret is the socket secret
 # (MYCLASH_REALTIME_SOCKET_SECRET = SUPABASE_JWT_SECRET), not API_JWT_SECRET. infra:review pins the

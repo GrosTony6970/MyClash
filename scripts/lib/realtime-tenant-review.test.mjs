@@ -165,7 +165,7 @@ test('a healthcheck with a token, without the tenant Host, or elsewhere is a fin
 
 test('a new image tag trips the re-check', () => {
   assert.match(
-    prodWith('image: supabase/realtime:v2.124.1', 'image: supabase/realtime:v2.125.0').join(),
+    prodWith('image: supabase/realtime:v2.190.20', 'image: supabase/realtime:v2.191.0').join(),
     /Re-check infra\/realtime\/start\.sh/u,
   );
 });

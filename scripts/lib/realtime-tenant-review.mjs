@@ -13,7 +13,7 @@
 import { SECRET_NAME } from './argv-secrets.mjs';
 
 /** Reviewed against this image; a bump re-checks start.sh against its run.sh and seeds.exs. */
-export const REALTIME_IMAGE = 'supabase/realtime:v2.124.1';
+export const REALTIME_IMAGE = 'supabase/realtime:v2.190.20';
 
 const ENTRYPOINT =
   "entrypoint: ['/usr/bin/tini', '-s', '-g', '--', '/bin/bash', '/myclash/realtime-start.sh']";
