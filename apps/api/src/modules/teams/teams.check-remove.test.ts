@@ -1,5 +1,5 @@
 /**
- * What the delete of a team will take, asked before it (`checkRemove`, the plan's Task 6): who is on it and
+ * What the delete of a team will take, asked before it (`checkRemove`): who is on it and
  * the Pools it leaves. It refuses what `remove` refuses, through the same first half.
  */
 import { describe, expect, it } from 'vitest';

@@ -1,5 +1,5 @@
 /**
- * What a Team draw will make, asked before it (`checkDraw`, the plan's Task 6): the counts at random, the
+ * What a Team draw will make, asked before it (`checkDraw`): the counts at random, the
  * teams too by rating. It refuses what the draw refuses, through the same first half, and `draw` refuses
  * before it calls the database.
  */

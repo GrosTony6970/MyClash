@@ -6,6 +6,8 @@ draft), **1050** (approved; one branch `feat/mcp-event-setup`), **1051** (four s
 **1052** (Event slug unique across MyClash), **1053** (emails through Claude, wiped after).
 Operator, 2026-12-18. Built on recon of 2026-12-18 and a cold review (§4b).
 
+Status: **built, S1 to S9, by 2026-12-23**; `docs/ARCHITECTURE.md` §28.5 says what the code does now.
+
 ## 1. In plain words
 
 An organiser connects Claude and says, in her own words, what she wants: "create the Lyon Open,

@@ -1,5 +1,5 @@
 /**
- * How many people "Refresh ratings" will read again, asked before it (`checkRefresh`, the plan's Task 6).
+ * How many people "Refresh ratings" will read again, asked before it (`checkRefresh`).
  * It refuses what the refresh refuses, through the same first half (`team-composition.refresh.test.ts`
  * holds each refusal), and writes nothing.
  */

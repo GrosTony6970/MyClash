@@ -1,5 +1,5 @@
 -- 0346: several teams of a Tournament saved in one call, all or none (slice S9 of the MCP server's Event
--- setup; ruling 1080.2, the plan's Task 5a).
+-- setup; ruling 1080.2).
 --
 -- "Move Paul to Paris B and Tom to Lyon A." The roster write (0291, 0344) saves one team, and refuses a
 -- Person who is on another one. So Paul cannot join Paris before he leaves Lyon, and Tom cannot join Lyon

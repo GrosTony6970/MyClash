@@ -1,5 +1,5 @@
 -- 0344: a roster save says what it read, and a stale one is refused (slice S9 of the MCP server's Event
--- setup; ruling 1080, the plan's Task 1a).
+-- setup; ruling 1080).
 --
 -- Marc opens Lyon A at 9:58. At 10:00 Ann adds Paul as a Reserve. At 10:01 Marc makes Anna the Captain
 -- and saves. The roster write replaces the whole roster, so Marc's save wrote the roster of 9:58, and

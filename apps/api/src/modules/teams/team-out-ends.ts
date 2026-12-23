@@ -9,7 +9,7 @@ import type { TournamentCompletionService } from '../tournament-completion/tourn
 type Client = SupabaseService['service'];
 
 /**
- * What the last forfeit of a press will end (ruling 109, the plan's Task 12): the Pools (`round`: one pool
+ * What the last forfeit of a press will end (ruling 109): the Pools (`round`: one pool
  * round, of a format with several); or the Pools the bracket takes, and MyClash then fills it; or the
  * Tournament. Null: nothing, as nearly always.
  *

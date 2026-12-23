@@ -1,5 +1,5 @@
 /**
- * What a press will do, asked before it (ruling 1080, the plan's Task 6): on one double, the numbers of
+ * What a press will do, asked before it (ruling 1080): on one double, the numbers of
  * `checkOut` and `checkBack` are the ones `setOut` then answers, and a check refuses what the press
  * refuses, with nothing written.
  */

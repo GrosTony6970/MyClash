@@ -9555,7 +9555,7 @@ The races, named (`draft-gate.ts:11-18`):
 An organiser asks Claude about MyClash itself: "can I run Pools of 8, then the top 4 of each Pool
 in a second round?", "which rulesets can I use at the Lyon Open?". Three read-only tools answer
 from the rules MyClash checks, so the answer cannot drift from the app (design
-`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S2, rulings 1047, 1050). Code:
+`docs/superpowers/archive/specs/2026-12-18-mcp-event-setup-design.md` S2, rulings 1047, 1050). Code:
 `modules/mcp/tools/help-tools.ts` registers them; S2 raised `MCP_SERVER_VERSION` to `1.10.0`.
 
 | Tool              | Input                       | Answers                                                                                                                             | Owner                                                                                                               |
@@ -9610,7 +9610,7 @@ An organiser says "create the Lyon Open, 13-14 February 2027 in Lyon". Claude sh
 words and asks. A "yes" creates it as a draft Event, not public yet. Later "move it to the 20th"
 or "make it a club Event" is a settings draft, and "publish it" a status draft. Every change waits
 for the person's "yes" (rulings 1049, 1050, 1052; design
-`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S3). Code: `modules/mcp/tools/draft-event.ts`,
+`docs/superpowers/archive/specs/2026-12-18-mcp-event-setup-design.md` S3). Code: `modules/mcp/tools/draft-event.ts`,
 `create-drafted-event.ts` and `event-drafts.ts`; the checks of the two Event kinds live in the draft
 engine, `organizer-ai-assistant/event-actions.ts`. S3 raised `MCP_SERVER_VERSION` to `1.11.0`.
 
@@ -9724,7 +9724,7 @@ in-app form never offers them, and the engine refuses them to any source but `mc
 Marie tells Claude "add four pistes: Piste 1 to Piste 4, Piste 1 in red", later "rename Piste 4
 to Finals piste", "delete Piste 3" and "use our venue Gymnase Jean Moulin". Each is a draft in
 words with a confirmation (§28.5d), and nothing changes before her "yes" (rulings 1049, 1050,
-1057; design `docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S4). Code:
+1057; design `docs/superpowers/archive/specs/2026-12-18-mcp-event-setup-design.md` S4). Code:
 `modules/mcp/tools/lice-drafts.ts` and `venue-drafts.ts`; the checks live in the draft engine
 (§26.4), `organizer-ai-assistant/lice-actions.ts`. `event_info` lists the Event's pistes by name,
 in the board's order (`sort_order`, then `id`), so Claude can name one (ruling 1057 choice 7). S4
@@ -9789,7 +9789,7 @@ raised `MCP_SERVER_VERSION` to `1.12.0`.
 Marie tells Claude "publish the Longsword Open": until then it is a hidden draft, also on a
 published Event, and nobody can register. It is a draft in words with a confirmation (§28.5d), and
 nothing changes before her "yes" (rulings 1049, 1050, 1058, 1059; design
-`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S5). S5a built the status draft and
+`docs/superpowers/archive/specs/2026-12-18-mcp-event-setup-design.md` S5). S5a built the status draft and
 the read; S5b a new Tournament's every setting and a Tournament's settings; S5c its delete. Code:
 `modules/mcp/tools/tournament-drafts.ts`; the checks live in the draft engine (§26.4),
 `organizer-ai-assistant/tournament-status-action.ts`.
@@ -9945,7 +9945,7 @@ registrations (every status, the waiting list and the withdrawn too), its teams 
 Marie pastes 24 fighters into Claude, some with an email address, and says "add them to the Lyon
 Open". It is a draft in words with a confirmation (§28.5d), and nothing changes before her "yes"
 (rulings 1049, 1050, 1053, 1060, 1061; design
-`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S6). Later she asks "who is on the
+`docs/superpowers/archive/specs/2026-12-18-mcp-event-setup-design.md` S6). Later she asks "who is on the
 Event but in no Tournament?", and says "register them in the Longsword Open", or "take Jean Martin out
 of it". Code: `modules/mcp/tools/people-drafts.ts`, `registration-drafts.ts`,
 `registration-removal-drafts.ts` and `event-people.ts`; the checks live in the draft engine (§26.4),
@@ -10055,7 +10055,7 @@ list.
 On Friday Marie tells Claude "prepare round 2 of the Longsword Open in four Pools"; on Saturday, once
 round 1 is over, "draw round 2". Each is a draft in words with a confirmation (§28.5d), and nothing
 changes before her "yes" (rulings 1049, 1050, 1062; design
-`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S7). Code:
+`docs/superpowers/archive/specs/2026-12-18-mcp-event-setup-design.md` S7). Code:
 `modules/mcp/tools/pool-round-drafts.ts`, `pool-round-draw-draft.ts`, `pool-round-ties.ts` and
 `pool-round-gate.ts`; the kinds live in the draft engine (§26.4), `organizer-ai-assistant/
 pool-round-action.ts`, `pool-round-prepare-action.ts` and `pool-round-draw-action.ts`; the owners'
@@ -10113,7 +10113,7 @@ checks in `phases/pool-rounds/` (§11quater.1, "Pool rounds 2 and 3", "The check
 On Friday Marie tells Claude "Paul, Anna and Léo referee; Paul is director; Léo only on Saturday, until
 16:00", then "fill the referees", then "Marc is director of Pool 3", then "send it to them". Each is a draft
 in words with a confirmation (§28.5d), and nothing changes before her "yes" (rulings 1049, 1050, 1063 to
-1072; design `docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S8). Code: the tools in
+1072; design `docs/superpowers/archive/specs/2026-12-18-mcp-event-setup-design.md` S8). Code: the tools in
 `modules/mcp/tools/` (`event-referees.ts`, `referee-roster-draft.ts`, `pool-crew-draft.ts`,
 `auto-assign-draft.ts`, `referee-lock-drafts.ts`); the kinds in the draft engine (§26.4),
 `organizer-ai-assistant/`; the owners in `modules/referees/` (§11quater.2). S8 raised `MCP_SERVER_VERSION`
@@ -10185,7 +10185,7 @@ Named, not built:
 Zoé tells Claude "Lyon A is Marc, Paul and Hugo, Anna in reserve, Marc is captain", "move Paul to Paris B and
 Tom to Lyon A", "draw the other 18 at random", then "Lyon B is going home". Each is a draft in words with a
 confirmation (§28.5d), and nothing changes before her "yes" (rulings 1049, 1050, 1076 to 1078, 1080; design
-`docs/superpowers/specs/2026-12-18-mcp-event-setup-design.md` S9). Code: the tools in `modules/mcp/tools/`
+`docs/superpowers/archive/specs/2026-12-18-mcp-event-setup-design.md` S9). Code: the tools in `modules/mcp/tools/`
 (`tournament-teams.ts`, `teams-draft.ts`, `team-delete-draft.ts`, `team-draw-draft.ts`, `team-out-drafts.ts`,
 `team-ratings-draft.ts`; `team-gate.ts` is what they ask first); the kinds in the draft engine (§26.4),
 `organizer-ai-assistant/`; the owners in `modules/teams/` (§5.2, "Several teams saved at once" and "What a

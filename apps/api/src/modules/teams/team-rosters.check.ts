@@ -39,7 +39,7 @@ import type { CheckedTeam, TeamToSave, TeamsCheck } from './team-rosters.types';
 import { isTeamSizeLocked } from './team-size-lock';
 
 /**
- * The check of several teams before they are saved (ruling 1080.2, the plan's Task 5b): it reads and
+ * The check of several teams before they are saved (ruling 1080.2): it reads and
  * judges, and writes nothing. Which check belongs to which part of a team:
  *
  * - its name, colour and seed: the name only, when it changes, on the final names of the list. A team that

@@ -7,7 +7,7 @@ import { pressEnds, type Press, type PressEnds } from './team-out-ends';
 import type { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 
 /**
- * What a press on "Take out" or "Bring back" will do, read before it (ruling 1080, the plan's Task 6): the
+ * What a press on "Take out" or "Bring back" will do, read before it (ruling 1080): the
  * counts of the words an organiser says yes to. No rule is here: which Matches a status forfeits, and
  * which come back, is `matches/out-bouts.ts`, which the press asks too. A Match written between the count
  * and the press moves the count; the caller compares them again before it presses.
