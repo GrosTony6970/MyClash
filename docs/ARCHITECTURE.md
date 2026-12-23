@@ -1148,8 +1148,8 @@ What is **not** derivable from the DDL, and so belongs here:
   teams and how many people left over; by rating the teams too, refused with no weapon of the catalog or no
   ratings read), `TeamStatusService.checkOut` (the Pool Matches it forfeits, the bracket Matches that stay) and
   `checkBack` (the forfeits taken back, those that put nothing back, the Matches forfeited again at once, and
-  whether the bracket stays as it is, with a slot that still names the team or none: `bracketStays`), `TeamCompositionService.checkRefresh` (how many people). `checkOut` and
-  `checkBack` also say what the last forfeit `ends` (`team-out-ends.ts`): the Pools, or one pool round of
+  whether the bracket stays as it is, with a slot that still names the team or none: `bracketStays`),
+  `TeamCompositionService.checkRefresh` (how many people). `checkOut` and `checkBack` also say what the last forfeit `ends` (`team-out-ends.ts`): the Pools, or one pool round of
   several (`round`), or the Pools the bracket waits for, which MyClash then fills, or the Tournament. It is a
   prediction, and it holds no rule: each owner is asked with the Matches as the press will leave them.
   `TournamentCompletionService.completesOnce` asks `lastPartOver` with an `asIf` (a Match save sends none), so
