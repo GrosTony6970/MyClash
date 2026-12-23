@@ -201,8 +201,7 @@ function noticeLines(one: ReadableSavedTeam, team: string, t: Translator) {
 
 /**
  * Claude's draft of teams (slice S9, ruling 1080.4): team by team, what changes, then the whole team after it.
- * Every line starts with its team: "seat 3: nobody" is said of several. A person's name goes through
- * `personName` (`namesOf`); a team's stands as it was typed.
+ * Every line starts with its team: "seat 3: nobody" is said of several.
  */
 function SavedTeamsLines({ action, t }: { action: ReadableTeamsDraft; t: Translator }) {
   const { teams, rulesUnreadable } = action;

@@ -1,7 +1,7 @@
 /**
  * draft-names.ts — an erased person's name leaves the history of Claude's drafts (ruling 1067). The
  * story: Marie's Event has a draft "register Paul Martin (Lyon) in Longsword Open". Paul is erased. The
- * draft then says "Removed profile 1a2b3c4d", and one that still waited for Marie's answer is closed, so
+ * draft then says "Anonym. 1a2b3c4d", and one that still waited for Marie's answer is closed, so
  * nobody applies it to them. The addresses of a draft are `draft-addresses.ts`'s; the write that closes a
  * draft is its `closedDraft`, and the write on a draft as it was read its `writeDraftAsRead`, one owner each.
  *

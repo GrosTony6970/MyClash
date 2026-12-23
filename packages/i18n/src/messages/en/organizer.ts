@@ -2375,7 +2375,6 @@ export const organizer = {
       addPeopleOne: 'Add 1 person to the Event:',
       addPeople: 'Add {count} people to the Event:',
       personNoName: 'a person whose name cannot be shown',
-      personErased: 'Removed profile {code}',
       personHemaRatings: 'HEMA Ratings {id}',
       peopleWithEmail: '{count} with an email address',
       peopleSameName:

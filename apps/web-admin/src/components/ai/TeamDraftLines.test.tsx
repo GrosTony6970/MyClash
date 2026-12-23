@@ -11,7 +11,7 @@ import { DraftActionsView } from './DraftActionsView';
  * whole team after it, each line with its team. These words are what Marie says yes to.
  */
 type Locale = 'en' | 'fr';
-const MARKER = 'Removed profile 1a2b3c4d';
+const MARKER = 'Anonym. 1a2b3c4d';
 
 function draft(locale: Locale, ...teams: ReadableSavedTeam[]): string[] {
   const action: ReadableTeamsDraft = {
@@ -159,22 +159,21 @@ describe('the words of a draft of teams', () => {
     ]);
   });
 
-  it('say an erased person in French, and leave a team its name', () => {
-    const person = { name: MARKER };
-    const lines = draft(
-      'fr',
-      team({
-        team: MARKER,
-        leaves: [{ ...person, seat: 2 }],
-        after: { seats: [{ seat: 1, person }], reserves: [person], captain: person },
-      }),
-    ).slice(1);
-    for (const line of lines) {
-      expect(line.startsWith(MARKER)).toBe(true);
-      expect(line.slice(MARKER.length)).toContain('Profil supprimé 1a2b3c4d');
-    }
-    expect(lines).toHaveLength(4);
-  });
+  it.each(['en', 'fr'] as const)(
+    'name an erased person as stored in %s (ruling 1086)',
+    (locale) => {
+      const person = { name: MARKER };
+      const lines = draft(
+        locale,
+        team({
+          leaves: [{ ...person, seat: 2 }],
+          after: { seats: [{ seat: 1, person }], reserves: [person], captain: person },
+        }),
+      ).slice(1);
+      expect(lines).toHaveLength(4);
+      for (const line of lines) expect(line).toContain(MARKER);
+    },
+  );
 });
 
 describe('a draft of teams refused', () => {

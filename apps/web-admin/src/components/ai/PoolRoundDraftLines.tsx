@@ -136,7 +136,7 @@ function PrepareRoundLines({ action, t }: { action: PrepareRound; t: Translator 
 /** Who goes on, best first, by level when the round has some, and whoever is alone in the Lower one. */
 function goOnLines({ goOn, goOnLower, pools, teams }: DrawRound, t: Translator): string[] {
   const hidden = t('organizer.aiAssistant.readable.roundTeamNoName');
-  // A team's name is not a person's: it is never put in another language.
+  // A team whose name cannot be shown is said to be a team, not a person.
   const names = (entrants: readonly ReadablePerson[]) =>
     teams ? entrants.map(({ name }) => name ?? hidden).join(', ') : namesOf(entrants, t);
   if (pools.every((pool) => pool.tier === null)) {

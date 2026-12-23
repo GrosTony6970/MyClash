@@ -6759,10 +6759,12 @@ Five details that matter:
 - **A name in the drafts** (ruling 1067; `privacy/draft-names.ts`, who is who in `draft-name-walk.ts`).
   Both erasures replace the person's name in the stored actions of every draft, open or closed, of the
   Events where they have a Person, are on the referee list or have a referee role, or where an open draft
-  holds their address, by "Removed profile 1a2b3c4d" (`pseudonymFor`), and take out the club and the HEMA
-  Ratings id beside it. The results keep the name after a deletion (ruling 106); the drafts do not. An
-  `assign_referee` action holds no name: its words read the referee list, and say the marker for a deleted
-  account (`readReferees`).
+  holds their address, by the marker "Anonym. 1a2b3c4d" (`pseudonymFor`), and take out the club and the HEMA
+  Ratings id beside it. An anonymisation stores the same marker as the person's name. It reads the same in
+  English and in French, so no page, pad, TV, print, email or CSV file translates it (ruling 1086;
+  `@myclash/types/removed-profile`). The results keep the name after a deletion (ruling 106); the drafts do
+  not. An `assign_referee` action holds no name: its words read the referee list, and say the marker for a
+  deleted account (`readReferees`).
   - **Who is them.** Any id a draft keeps, wherever it stands: the Person (`personId` of a Registration
     draft), the profile (`personId` of a referee draft, `userId`), the Registration (`registrationId`,
     `entrantId`). With no id, a name is a person's only in the lists that hold people
@@ -6785,9 +6787,8 @@ Five details that matter:
     again before it clears the address of a roster row. Every draft is read before
     the first write, and those that teach a name are written last, so a try that fails half-way leaves the
     name where the next one learns it. The receipt counts `organizer_ai_assistant_drafts` (closed) and
-    `organizer_ai_assistant_drafts.names` (a name replaced), a draft once in each. The page says the marker
-    in the reader's language wherever a draft names a person (`personName`); the name of a Club, a team or
-    a piste stands as it was typed.
+    `organizer_ai_assistant_drafts.names` (a name replaced), a draft once in each. An
+    organiser's page prints the marker as the draft stores it.
   - **What it does not reach.** The free text of a draft (`prompt`, `summary`, the warnings of
     `validation_state`) and the in-app chat's messages: an organiser or an AI wrote them. A draft of an
     Event where every link to the person (the Person, the referee list, the referee roles) was deleted

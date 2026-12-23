@@ -10,7 +10,7 @@ import { DecisionLines } from './DecisionLines';
  * language. The report is stored nowhere: these lines are the one place that has it.
  */
 type Locale = 'en' | 'fr';
-const MARKER = 'Removed profile 1a2b3c4d';
+const MARKER = 'Anonym. 1a2b3c4d';
 
 /** The sentence, then each of its lines. */
 function shown(locale: Locale, page: ReactNode): string[] {
@@ -69,13 +69,13 @@ describe('the report of a Team draw, beside "Draft applied."', () => {
   it('says each team, the rules it does not meet, and who stayed out', () => {
     expect(after('en', MADE)).toEqual([
       'Teams drawn: 1',
-      'Équipe 1: Marc Duval, Removed profile 1a2b3c4d',
+      'Équipe 1: Marc Duval, Anonym. 1a2b3c4d',
       'Équipe 1: Women on the seats: 0; at least 1.',
       'Left out: Zoé Lambert.',
       'HEMA Ratings could not be read, so the drawn people have no rating taken. Press "Refresh ratings" later.',
     ]);
     const french = after('fr', MADE);
-    expect(french[1]).toBe('Équipe 1 : Marc Duval, Profil supprimé 1a2b3c4d');
+    expect(french[1]).toBe('Équipe 1 : Marc Duval, Anonym. 1a2b3c4d');
     expect(french.join()).not.toMatch(FAULTY);
   });
 

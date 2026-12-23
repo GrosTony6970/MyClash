@@ -25,7 +25,7 @@ import { idsBesideTheirName, withoutPerson, type ErasedPerson } from './draft-na
  * A person erased from a stored draft of teams (slice S9; rulings 1067, 1080): wherever the draft names
  * them, their name goes. A team that has their name keeps it.
  */
-const MARKER = 'Removed profile 1a2b3c4d';
+const MARKER = 'Anonym. 1a2b3c4d';
 const erasing = (who: Who, over: Partial<ErasedPerson> = {}): ErasedPerson => ({
   marker: MARKER,
   ids: new Set([P[who]]),

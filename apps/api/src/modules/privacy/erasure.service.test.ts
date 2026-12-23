@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { removedProfileCode } from '@myclash/types/removed-profile';
 import { ErasureService } from './erasure.service';
 import { AUDIT_PII_KEYS, REDACTED, pseudonymFor, scrubPii, slugFor } from './erasure-redaction';
 
@@ -137,12 +138,12 @@ describe('pseudonym', () => {
     // global_persons covers referees and instructors, so "Fighter #…" would be
     // wrong for most of the people this can apply to.
     expect(pseudonymFor('abc')).toBe(pseudonymFor('abc'));
-    expect(pseudonymFor('abc')).toMatch(/^Removed profile [0-9a-f]{8}$/);
+    expect(pseudonymFor('abc')).toMatch(/^Anonym\. [0-9a-f]{8}$/);
     expect(pseudonymFor('abc')).not.toBe(pseudonymFor('xyz'));
   });
 
   it('derives the slug from the id so rotation cannot collide', () => {
-    expect(slugFor('abc')).toBe(`removed-profile-${pseudonymFor('abc').split(' ')[2]}`);
+    expect(slugFor('abc')).toBe(`removed-profile-${removedProfileCode(pseudonymFor('abc'))}`);
   });
 });
 

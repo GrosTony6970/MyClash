@@ -11,8 +11,7 @@ import type { Translator } from '@myclash/next-i18n/client';
 import { DetailList, namesOf } from './PeopleDraftLines';
 
 /**
- * Claude's drafts of what an organiser does to a team, or to all of them (slice S9; rulings 1076, 1080). A
- * person's name goes through `personName` (`namesOf`); a team's stands as it was typed.
+ * Claude's drafts of what an organiser does to a team, or to all of them (slice S9; rulings 1076, 1080).
  */
 const OUT_WORDS: Readonly<Record<TeamOutStatus, string>> = {
   withdrawn: 'organizer.teams.out.withdrawn',

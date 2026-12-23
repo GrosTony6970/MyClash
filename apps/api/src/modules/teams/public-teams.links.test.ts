@@ -78,7 +78,7 @@ describe('a team`s page: the links to the fighter pages (call 19)', () => {
     expect(team.members).toEqual([
       { name: pseudonymFor(GP_KIM), position: 1, captain: false, fighterSlug: null },
     ]);
-    expect(team.members[0]!.name).toMatch(/^Removed profile [0-9a-f]{8}$/);
+    expect(team.members[0]!.name).toMatch(/^Anonym\. [0-9a-f]{8}$/);
     expect(JSON.stringify(team)).not.toContain(KIM);
   });
 });

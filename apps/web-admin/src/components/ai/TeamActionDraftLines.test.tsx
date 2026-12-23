@@ -10,7 +10,7 @@ import { DraftActionsView } from './DraftActionsView';
  * everything the yes does is in these lines.
  */
 type Locale = 'en' | 'fr';
-const MARKER = 'Removed profile 1a2b3c4d';
+const MARKER = 'Anonym. 1a2b3c4d';
 
 /** The sentence, then each of its lines. */
 function shown(locale: Locale, page: ReactNode): string[] {
@@ -202,10 +202,11 @@ describe('the words of a delete of a team', () => {
     ]);
   });
 
-  it('say an erased person in French, and leave the team its name', () => {
-    const erased = { ...DELETE, team: MARKER, members: [{ name: MARKER }] };
-    const [sentence, , members] = lines('fr', erased);
-    expect(sentence).toContain(MARKER);
-    expect(members).toContain('Profil supprimé 1a2b3c4d');
-  });
+  it.each(['en', 'fr'] as const)(
+    'name an erased person as stored in %s (ruling 1086)',
+    (locale) => {
+      const [, , members] = lines(locale, { ...DELETE, members: [{ name: MARKER }] });
+      expect(members).toContain(MARKER);
+    },
+  );
 });

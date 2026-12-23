@@ -130,9 +130,8 @@ export const deletedAccountProfile = () => ({ ...erasedProfile(), fightbook_enab
  * Stable, role-agnostic label for an anonymised profile.
  *
  * `global_persons` covers referees, instructors and workshop participants as
- * well as fighters, so "Fighter #…" would be wrong for most of them. UI
- * surfaces that know about the flag render a translated string instead; this
- * value is the fallback for CSV/PDF exports that have no locale.
+ * well as fighters, so "Fighter #…" would be wrong for most of them. Every
+ * surface prints it as it is stored, in every language (ruling 1086).
  */
 export function pseudonymFor(globalPersonId: string): string {
   return removedProfileName(shortCode(globalPersonId));

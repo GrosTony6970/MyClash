@@ -42,7 +42,7 @@ const OPEN = [
   { method: 'in', args: ['status', ['draft', 'ready', 'failed']] },
   { method: 'is', args: ['applied_at', null] },
 ];
-const MARKER = 'Removed profile 1a2b3c4d';
+const MARKER = 'Anonym. 1a2b3c4d';
 const erased = () => ({
   marker: MARKER,
   renamed: new Set<string>(),

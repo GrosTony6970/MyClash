@@ -9,7 +9,6 @@ import type {
 } from '@myclash/types';
 import { useI18n, type Translator } from '@myclash/next-i18n/client';
 import type { DraftType } from './assistant-draft';
-import { personName } from './person-name';
 
 type AddPeople = Extract<ReadableDraftAction, { kind: 'add_people' }>;
 type Register = Extract<ReadableDraftAction, { kind: 'register' }>;
@@ -23,8 +22,7 @@ type Named = { name?: string };
  * is said to be hidden.
  */
 function personWords({ name }: Named, details: readonly string[], t: Translator): string {
-  const shown =
-    name === undefined ? t('organizer.aiAssistant.readable.personNoName') : personName(name, t);
+  const shown = name ?? t('organizer.aiAssistant.readable.personNoName');
   return details.length > 0 ? `${shown} (${details.join(', ')})` : shown;
 }
 

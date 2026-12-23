@@ -13,7 +13,7 @@ const PROFILE = '3b1f6c1e-0a55-4c2e-9a10-000000000002';
 const ENTRY = '3b1f6c1e-0a55-4c2e-9a10-000000000003';
 const OTHER = '3b1f6c1e-0a55-4c2e-9a10-000000000009';
 const DELETED = '3b1f6c1e-0a55-4c2e-9a10-00000000000a';
-const MARKER = 'Removed profile 1a2b3c4d';
+const MARKER = 'Anonym. 1a2b3c4d';
 
 const paul = {
   marker: MARKER,
@@ -250,6 +250,6 @@ it('a second time changes nothing, whichever marker stands there', () => {
     },
   ]).actions;
   expect(erase(once).actions).toEqual(once);
-  const { actions } = withoutPerson(once, { ...paul, marker: 'Removed profile ffffffff' });
+  const { actions } = withoutPerson(once, { ...paul, marker: 'Anonym. ffffffff' });
   expect(actions).toEqual(once);
 });
