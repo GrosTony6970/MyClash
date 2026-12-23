@@ -258,6 +258,14 @@ here.
   fails with TS2882 while a local run, which has a generated file, stays green.
   Do not make `typecheck` run `next typegen` first: it loads `next.config.ts` as a production
   build, and the required-env guard throws without the build-time `NEXT_PUBLIC_*` values.
+- No manifest of Next names a chunk that `import()` loads. When web-admin's words moved behind an
+  `import()` (ruling 1085), a budget that reads the manifests would have gone down by 240 KB because
+  it stopped looking. What a page always loads that way needs a mark the minifier keeps
+  (`exports.id = "words:fr:core"`), and a budget that finds the chunk by its mark and fails when it
+  finds none (`scripts/lib/admin-words-budget.mjs`).
+- Keep the promise of a refused `import()` when `use()` waits on it. React draws again and asks for
+  the promise again, and a cache that forgets a refused file asks the server without end (69 requests
+  in 4 seconds, in a scratch app). Turbopack asks a second time by itself, once.
 
 ## Identity & auth
 
