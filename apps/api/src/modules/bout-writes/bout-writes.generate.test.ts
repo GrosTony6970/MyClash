@@ -78,11 +78,13 @@ describe('Generate Pools: what follows, and what does not', () => {
     const w = boutWritesWorld('team', { phaseExists: true });
     const follow = vi.spyOn(w.teams, 'followOutTeams');
 
-    await expect(w.generate()).rejects.toThrow(
-      new ConflictException(
-        'A pool phase already exists for this tournament. Use ?force=true to regenerate.',
-      ),
-    );
+    const thrown = await w.generate().catch((cause: unknown) => cause);
+    expect(thrown).toBeInstanceOf(ConflictException);
+    expect((thrown as ConflictException).getResponse()).toEqual({
+      code: 'pool_phase_exists',
+      message:
+        'This Tournament already has its Pools, and they were not changed. Look at them on the Pools page of MyClash.',
+    });
     expect(queriedTables(w.db.from)).toEqual(['phases']);
     expect(follow).not.toHaveBeenCalled();
   });

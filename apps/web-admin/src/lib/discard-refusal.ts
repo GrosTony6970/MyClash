@@ -71,7 +71,8 @@ export function discardFailureMessage(
  * refused with `teams_over`. A team whose way out or back stopped half-way is refused with
  * `team_out_stopped` or `team_back_stopped`: its status is written, and the words say the repair. A
  * draft that generates the Pools and met another write of the Tournament is refused with
- * `pools_changed_meanwhile`: its Pools are as they were (ruling 1083).
+ * `pools_changed_meanwhile`, and one whose Tournament has its Pools already with `pool_phase_exists`:
+ * its Pools are as they were (ruling 1083).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -130,6 +131,7 @@ const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['referee_no_place', 'organizer.aiAssistant.refereeNoPlace'],
   ['referee_has_refereed', 'organizer.aiAssistant.rosterHasRefereed'],
   ['pools_changed_meanwhile', 'organizer.aiAssistant.poolsChangedMeanwhile'],
+  ['pool_phase_exists', 'organizer.aiAssistant.poolPhaseExists'],
   ['round_already_drawn', 'organizer.aiAssistant.roundAlreadyDrawn'],
   ['round_changed_meanwhile', 'organizer.aiAssistant.roundChangedMeanwhile'],
   ['round_not_over', 'organizer.aiAssistant.roundNotOver'],

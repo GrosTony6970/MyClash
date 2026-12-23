@@ -10,6 +10,9 @@ import { refusalSentence } from './round-actions';
  */
 const API = resolve(process.cwd(), '../api/src/modules/phases/pool-rounds');
 
+/** Asked about ("overwrite them?"), never said: `page.regenerate.test.tsx` holds it. */
+const ASKED = 'pool_phase_exists';
+
 const codesOfApi = (): string[] => {
   const codes = new Set<string>();
   for (const file of readdirSync(API).filter((f) => f.endsWith('.ts') && !f.includes('.test.'))) {
@@ -17,6 +20,7 @@ const codesOfApi = (): string[] => {
       codes.add(code!);
     }
   }
+  codes.delete(ASKED);
   return [...codes].sort();
 };
 

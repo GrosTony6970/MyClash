@@ -60,18 +60,23 @@ type GenerateAnswer =
   | { answer: 'later_round_drawn' }
   | { answer: 'count_changed'; fought: number };
 
-/** An unforced press while round 1 stands: the Pools page offers to overwrite it. */
+/** An unforced press while round 1 stands: the Pools page reads the code and offers to overwrite. */
 export const poolPhaseExists = () =>
-  new ConflictException(
-    'A pool phase already exists for this tournament. Use ?force=true to regenerate.',
-  );
+  new ConflictException({
+    code: 'pool_phase_exists',
+    message:
+      'This Tournament already has its Pools, and they were not changed. Look at them on the Pools page of MyClash.',
+  });
 
-/** Another write of the Tournament came first, and this one wrote nothing. */
+/**
+ * Another write of the Tournament came first, and this one wrote nothing. Claude says this sentence
+ * (the pages have their own), and a draft is closed once it was tried.
+ */
 const changedMeanwhile = () =>
   new ConflictException({
     code: 'pools_changed_meanwhile',
     message:
-      'Somebody else was changing this Tournament at that moment, so nothing was changed. Look at its Pools, then try again.',
+      'Somebody else was changing this Tournament at that moment, so nothing was changed. Look at its Pools, then ask for a new draft.',
   });
 
 export async function writeGeneratedPools(

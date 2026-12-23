@@ -197,7 +197,7 @@ describe('Generate Pools: the refusals of the write', () => {
     expect(bodyOf(await thrownBy(w.press()))).toEqual({
       code: 'pools_changed_meanwhile',
       message:
-        'Somebody else was changing this Tournament at that moment, so nothing was changed. Look at its Pools, then try again.',
+        'Somebody else was changing this Tournament at that moment, so nothing was changed. Look at its Pools, then ask for a new draft.',
     });
     // Asked once: with one order of locks a second try has no ordinary case to serve.
     expect(w.generated.calls).toHaveLength(1);
@@ -214,7 +214,12 @@ describe('Generate Pools: the refusals of the write', () => {
 
     const thrown = await thrownBy(late.press(false));
     expect(bodyOf(thrown)).toEqual(bodyOf(await thrownBy(read.press(false))));
-    expect(thrown?.message).toContain('A pool phase already exists for this tournament.');
+    // The Pools page asks to overwrite by this code; Claude says the sentence.
+    expect(bodyOf(thrown)).toEqual({
+      code: 'pool_phase_exists',
+      message:
+        'This Tournament already has its Pools, and they were not changed. Look at them on the Pools page of MyClash.',
+    });
     expect(read.generated.calls).toEqual([]);
   });
 

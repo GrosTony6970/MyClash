@@ -29,7 +29,7 @@ import { StandingsTab } from './_tabs/StandingsTab';
 import { RefereesTab } from './_tabs/RefereesTab';
 import { parseHashTab } from './parse-hash-tab';
 import { RegenerateConfirms } from './RegenerateConfirms';
-import { namedRefusal, refusalSentence } from './_rounds/round-actions';
+import { codeOf, namedRefusal, refusalSentence } from './_rounds/round-actions';
 import { namesOf } from './_rounds/round-names';
 import { PreparedPools } from './_rounds/PreparedPools';
 import { PoolLevel } from './_rounds/PoolLevel';
@@ -356,21 +356,15 @@ export default function PoolsPage() {
    * A refusal the page answers with a confirm, not with a message.
    *
    * Fought bouts would go: the second confirm names how many, and its yes sends
-   * that count (rulings 280, 288). Else a 409 of an UNFORCED call means Pools already
-   * exist, and the page offers to overwrite them. A forced call's other 409 is
-   * said: asked again, it would be refused again, for ever. So is a refusal of the
-   * Tournament's kind, forced or not, and one with a name of its own (`namedRefusal`): another
-   * write came first (ruling 1083), or a later round is drawn.
+   * that count (rulings 280, 288). None is fought any more, the bouts her yes named
+   * reset meanwhile: the first confirm, which sends 0. Pools exist, by their code,
+   * which only an unforced call gets: the first confirm too. Any other refusal is
+   * said: asked again, it would be refused again, for ever.
    */
-  function asksToConfirm(refusal: ApiFailure, force: boolean): boolean {
+  function asksToConfirm(refusal: ApiFailure): boolean {
     const fought = foughtBoutsAtStake(refusal);
-    const poolsExist =
-      refusal.kind === 'http' &&
-      refusal.status === 409 &&
-      !kindRefusal(refusal, t) &&
-      !namedRefusal(refusal, t);
-    if (fought !== null) setFoughtAtStake(fought);
-    else if (!force && poolsExist) setShowForceConfirm(true);
+    if (fought) setFoughtAtStake(fought);
+    else if (fought === 0 || codeOf(refusal) === 'pool_phase_exists') setShowForceConfirm(true);
     else return false;
     return true;
   }
@@ -420,7 +414,7 @@ export default function PoolsPage() {
 
       if (!r.ok) {
         // Before the overwrite question: a format without Pools is no "Pools exist" (S3).
-        if (saidNotInFormat(r) || asksToConfirm(r, force)) return;
+        if (saidNotInFormat(r) || asksToConfirm(r)) return;
         const message = await refusalSaid(r);
         if (message) throw new Error(message);
         return;

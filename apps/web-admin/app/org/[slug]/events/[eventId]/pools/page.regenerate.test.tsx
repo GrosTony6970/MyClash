@@ -55,7 +55,7 @@ const refused = (status: number, code: string, details: Record<string, unknown> 
   details,
   validationErrors: null,
 });
-const EXISTS = refused(409, 'CONFLICT');
+const EXISTS = refused(409, 'pool_phase_exists');
 const FOUGHT = refused(409, 'scored_bouts_would_be_discarded', { scoredMatches: 2 });
 const MEANWHILE = refused(409, 'pools_changed_meanwhile');
 const NOT_THE_OWNER = refused(403, 'discard_requires_owner');
@@ -143,6 +143,7 @@ async function tap(label: string) {
 
 const FOUGHT_SENTENCE =
   '2 bouts of these pools have already been fought. Their results and their exchanges go with them.';
+const OVERWRITE = 'Existing pools and all their matches will be deleted.';
 const page = () => document.body.textContent ?? '';
 
 describe('Pools page: regenerate over fought bouts (ruling 280)', () => {
@@ -182,6 +183,27 @@ describe('Pools page: regenerate over fought bouts (ruling 280)', () => {
     expect(page()).not.toContain(FOUGHT_SENTENCE);
   });
 
+  // Her yes named 2; both were reset before the write, which counts again and finds none.
+  it('none is fought any more: the plain question comes back, never "0 bouts"', async () => {
+    const NONE = refused(409, 'scored_bouts_would_be_discarded', { scoredMatches: 0 });
+    serve([EXISTS, FOUGHT, NONE, { ok: true, data: {} }]);
+    await openPage();
+
+    await tap('Generate empty pools');
+    await tap('Yes, regenerate');
+    await tap('Yes, regenerate');
+
+    expect(page()).toContain(OVERWRITE);
+    expect(page()).not.toContain('bouts of these pools have already been fought');
+
+    await tap('Yes, regenerate');
+
+    expect(sent.at(-1)?.path).toBe(`${GENERATE}?force=true`);
+    expect(sent.at(-1)?.body).not.toHaveProperty('discardScoredResults');
+    expect(sent).toHaveLength(4);
+    expect(page()).not.toContain(OVERWRITE);
+  });
+
   it('an admin who is not the owner is told so, and no confirm comes back', async () => {
     serve([EXISTS, FOUGHT, NOT_THE_OWNER]);
     await openPage();
@@ -207,6 +229,45 @@ describe('Pools page: regenerate over fought bouts (ruling 280)', () => {
 
     expect(page()).toContain('An English sentence from the API.');
     expect(page()).not.toContain('Existing pools and all their matches will be deleted.');
+  });
+
+  // Pools exist by their code alone: a 409 nobody names is no "overwrite them?".
+  it.each([
+    ['Pools that exist', EXISTS, true],
+    ['a 409 with no code of its own', refused(409, 'CONFLICT'), false],
+  ])('a first press that meets %s', async (_what, answer, asked) => {
+    serve([answer]);
+    await openPage();
+
+    await tap('Generate empty pools');
+
+    expect(page().includes(OVERWRITE)).toBe(asked);
+    expect(page().includes('An English sentence from the API.')).toBe(!asked);
+  });
+
+  // The stored format was damaged after the page read it: there may be no Pools to overwrite.
+  it.each([
+    [
+      'en',
+      'Generate empty pools',
+      OVERWRITE,
+      "This tournament's format cannot be read. Repair it on its Format tab.",
+    ],
+    [
+      'fr',
+      'Générer des poules vides',
+      'Les poules existantes et tous leurs matchs seront supprimés',
+      'Le format de ce tournoi est illisible. Réparez-le dans son onglet Format.',
+    ],
+  ] as const)('a format that cannot be read is said (%s)', async (locale, press, ask, words) => {
+    serve([refused(409, 'format_damaged')]);
+    await openPage(locale);
+
+    await tap(press);
+
+    expect(page()).toContain(words);
+    expect(page()).not.toContain(ask);
+    expect(page()).not.toContain('An English sentence from the API.');
   });
 
   // Both presses: an unforced 409 was read as "Pools exist", and offered to overwrite them.

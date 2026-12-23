@@ -113,6 +113,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
   later_round_drawn: 'organizer.pools.rounds.refusal.later_round_drawn',
   // Generate Pools (`generate-pools-write.ts`): another write of the Tournament came first.
   pools_changed_meanwhile: 'organizer.pools.rounds.refusal.pools_changed_meanwhile',
+  // Any draw, and Generate Pools: the Tournament's stored format is damaged (`format-damaged.ts`).
+  format_damaged: 'organizer.pools.rounds.refusal.format_damaged',
   later_round_exists: 'organizer.pools.rounds.refusal.later_round_exists',
   pool_size_below_two: 'organizer.pools.rounds.refusal.pool_size_below_two',
   seat_gone: 'organizer.pools.rounds.refusal.seat_gone',

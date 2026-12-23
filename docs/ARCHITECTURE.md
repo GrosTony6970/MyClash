@@ -5227,8 +5227,9 @@ the function writes it.
 - **Somebody else was first.** A forced redraw whose old Pools were replaced meanwhile, or a write
   Postgres ended in a deadlock, is refused 409 `pools_changed_meanwhile`: nothing was changed. The
   Pools page says so in EN and FR and shows the Pools as they now are; the assistant's Apply says so
-  too. A later round drawn meanwhile is `later_round_drawn`. An unforced press that comes second reads "a pool
-  phase already exists", as before.
+  too. A later round drawn meanwhile is `later_round_drawn`. An unforced press while the Pools
+  stand, or one that comes second, is `pool_phase_exists`: the page asks to overwrite them, by that code
+  alone, and the assistant's Apply says that they were not changed.
 - **Not the bracket.** Generate Bracket still writes its phase, its slots and its bouts in calls of
   their own.
 
@@ -9553,7 +9554,7 @@ The races, named (`draft-gate.ts:11-18`):
   its rows are as before.
 - **Refusals are an allow-list.** `draft_closed`, `schedule_collision`, `event_changed` (§28.5f),
   the Event Publish button's `event_status_changed` (§5.5), and `lice_name_taken` and `lice_has_started_bouts` (§28.5g) pass in their own words at any time, for any draft, named by the body's `code` or its `reason` (review M1: only the message passes);
-  a kind's own codes pass only for a draft of that kind (`KIND_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, `pools_changed_meanwhile` for a Generate Pools draft (nothing was written, §11quater.1), the delete's two rules for a delete (§28.5h), a registrations draft's two for it and a removal draft's three for it (§28.5i), and a pool round's
+  a kind's own codes pass only for a draft of that kind (`KIND_CONFLICTS`): the Tournament Publish button's `tournament_status_changed` (§5.5) for a Tournament status draft only, the settings codes for a settings draft, `pools_changed_meanwhile`, `pool_phase_exists` and `later_round_drawn` for a Generate Pools draft (nothing was written, §11quater.1), the delete's two rules for a delete (§28.5h), a registrations draft's two for it and a removal draft's three for it (§28.5i), and a pool round's
   codes for its two drafts (§28.5j: `round_already_drawn` and `round_changed_meanwhile` for a
   prepare; the five of ruling 1062.9 for a draw), and the referee drafts' (§28.5k: `referee_board_locked`
   for the list, a Pool and auto-assign, `referee_has_refereed` for the list, `referee_pool_changed` for a

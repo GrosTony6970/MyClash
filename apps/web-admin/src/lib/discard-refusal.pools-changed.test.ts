@@ -6,15 +6,16 @@ import { applyFailureMessage } from './discard-refusal';
 /**
  * A draft that generates the Pools and met another write of the Tournament (ruling 1083): the
  * assistant's Apply says it in the reader's language, by its code, and that the Pools are as they were.
+ * So it does for one that comes second: two drafts that generate the Pools, applied at once.
  */
-const MEANWHILE: ApiFailure = {
+const refused = (code: string): ApiFailure => ({
   kind: 'http',
   status: 409,
   detail: 'An English sentence from the API.',
-  code: 'pools_changed_meanwhile',
+  code,
   details: null,
   validationErrors: null,
-};
+});
 
 describe('a Generate Pools draft refused because another write came first', () => {
   it.each([
@@ -28,6 +29,14 @@ describe('a Generate Pools draft refused because another write came first', () =
     ],
   ] as const)('is said in the reader’s language (%s)', (locale, words) => {
     const t = createTranslator(getMessages(locale));
-    expect(applyFailureMessage(MEANWHILE, t, 'fallback')).toBe(words);
+    expect(applyFailureMessage(refused('pools_changed_meanwhile'), t, 'fallback')).toBe(words);
+  });
+
+  it.each([
+    ['en', 'This tournament already has its pools, and they were not changed.'],
+    ['fr', "Ce tournoi a déjà ses poules : elles n'ont pas été modifiées."],
+  ] as const)('the Pools exist already (%s)', (locale, words) => {
+    const t = createTranslator(getMessages(locale));
+    expect(applyFailureMessage(refused('pool_phase_exists'), t, 'fallback')).toBe(words);
   });
 });

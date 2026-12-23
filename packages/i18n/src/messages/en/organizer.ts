@@ -2145,6 +2145,7 @@ export const organizer = {
       'Something about these teams or their people changed while this draft was applied, so none of it was saved. Look at the Teams page, then ask for a new draft.',
     poolsChangedMeanwhile:
       'Somebody else was changing this tournament while this draft was applied, so its pools were not changed. Look at the Pools page, then ask for a new draft.',
+    poolPhaseExists: 'This tournament already has its pools, and they were not changed.',
     roundNotOver:
       'The pool round before is not over any more, and every bout of it is finished before a draw. Look at the round on the Pools page, then ask for a new draft.',
     laterRoundDrawn: 'A later pool round is drawn, so this one can no longer change.',
@@ -4331,6 +4332,7 @@ export const organizer = {
         // Generate Pools met another write of the Tournament (ruling 1083).
         pools_changed_meanwhile:
           'Somebody else was changing this tournament at that moment. Nothing was changed. Look at the pools, then press again.',
+        format_damaged: "This tournament's format cannot be read. Repair it on its Format tab.",
         later_round_exists: 'A later round exists: delete it first.',
         pool_size_below_two: 'Too many Pools for the Fighters: a Pool would have fewer than 2.',
         seat_gone: 'This Fighter has no seat in the round any more.',
