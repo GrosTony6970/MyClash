@@ -95,6 +95,46 @@ describe('the wake-up checks on every tick, whatever the email settings (rulings
   });
 });
 
+describe('a worker that has just started looks at nothing (a deploy is still starting the rest)', () => {
+  // 2026-12-23, 22:20: the worker was 41 s old, Studio was "created" and started 21 s later.
+  const studioCreated = {
+    ...healthy,
+    containers: {
+      status: 'critical',
+      problems: [{ service: 'supabase-studio', state: 'created', exitCode: 0, health: null }],
+    },
+  };
+  const env = {
+    wakeEnv: { OPS_AGENT_WAKE_URL: 'https://fire.example/x', OPS_AGENT_WAKE_TOKEN: 't' },
+    pingEnv: { OPS_AGENT_WATCHER_PING_URL: 'https://hc-ping.example/uuid' },
+  };
+
+  it('no read, no wake-up, no email, no sample; the ping and the sign-ins still run', async () => {
+    const deps = makeDeps({ snapshot: studioCreated, uptime: () => 41, ...env });
+    await expect(deps.worker.tick(Date.now())).resolves.toEqual({
+      ran: false,
+      emailed: false,
+      criticalKeys: [],
+    });
+    expect(deps.collect).not.toHaveBeenCalled();
+    expect(deps.fire).not.toHaveBeenCalled();
+    expect(deps.mail.sendNotification).not.toHaveBeenCalled();
+    expect(deps.samples.record).not.toHaveBeenCalled();
+    expect(deps.pingFetch).toHaveBeenCalledOnce();
+    expect(deps.signIns.tick).toHaveBeenCalledOnce();
+  });
+
+  it('a container still dead at the next tick wakes the agent and emails', async () => {
+    let uptime = 239;
+    const deps = makeDeps({ snapshot: studioCreated, uptime: () => uptime, ...env });
+    await deps.worker.tick(1_000_000);
+    expect(deps.fire).not.toHaveBeenCalled();
+    uptime = 240;
+    await expect(deps.worker.tick(1_300_000)).resolves.toMatchObject({ ran: true, emailed: true });
+    expect(deps.fire).toHaveBeenCalledOnce();
+  });
+});
+
 describe('each tick pings the outside watcher (ruling 903)', () => {
   const pingEnv = { OPS_AGENT_WATCHER_PING_URL: 'https://hc-ping.example/uuid' };
   const notDue = (now: number) => ({ lastCriticalKeys: [], lastEmailedAt: 0, lastCheckedAt: now });

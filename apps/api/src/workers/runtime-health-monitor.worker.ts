@@ -45,6 +45,13 @@ import { detailOf, keysAtLeast, statusOf } from './runtime-health-keys';
 export const RUNTIME_HEALTH_MONITOR_QUEUE = 'runtime-health-monitor';
 export const RUNTIME_HEALTH_MONITOR_JOB = 'tick';
 const STATE_KEY = 'runtime-health:alert-state';
+/**
+ * A deploy stops the worker first, then starts every container (`worker-drain.sh`): the first tick
+ * after it would read the ones still starting as dead, and wake the operator (2026-12-23). So a
+ * worker looks at nothing this long after its start: the bound of deploy.sh's `up -d`, and under the
+ * tick's 5 minutes, so at most one tick is skipped.
+ */
+const SETTLE_SECONDS = 240;
 
 interface AlertState {
   lastCriticalKeys: string[];
@@ -52,7 +59,7 @@ interface AlertState {
   lastCheckedAt: number;
 }
 
-/** A tick that checks nothing: alerts off, or the worker stopping. */
+/** A tick that checks nothing: alerts off, or the worker stopping or just started. */
 const notRun = () => ({ ran: false, emailed: false, criticalKeys: [] as string[] });
 
 @Processor(RUNTIME_HEALTH_MONITOR_QUEUE)
@@ -72,6 +79,8 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
      * again after it, since the read can outlast the signal.
      */
     private readonly isStopping: () => boolean,
+    /** How long this process has run (`process.uptime`). */
+    private readonly uptimeSeconds: () => number,
     /** The alert wake-up (rulings 901, 902): it reads every tick, whatever the email settings. */
     private readonly wake: OpsAgentWake,
     /** The outside watcher's ping (ruling 903): every tick, before anything that can stop it. */
@@ -108,6 +117,10 @@ export class RuntimeHealthMonitorWorker extends WorkerHost implements OnModuleIn
     await this.signIns
       .tick(now)
       .catch(() => this.logger.warn('The look at the server sign-ins failed'));
+    if (this.uptimeSeconds() < SETTLE_SECONDS) {
+      this.logger.log('Runtime health not read: the worker has just started');
+      return notRun();
+    }
     const settings = await this.settingsService.getSettings();
     const { state, ok: stateOk } = await this.readState();
     const due = settings.enabled && emailCheckDue(state, settings, now);

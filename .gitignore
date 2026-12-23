@@ -65,6 +65,10 @@ test-results/
 # Page snapshots dumped by the Playwright MCP server during agent sessions.
 .playwright-mcp/
 
+# The ops run's copy of the server snapshot, for the dashboard's upload (myclash-ops SKILL.md §9).
+# Never commit it: a cloud run's hook asks to commit any untracked file, and this repo is public.
+.ops-run/
+
 # ── Editor / OS ──────────────────────────────────────────────────
 .DS_Store
 *.swp

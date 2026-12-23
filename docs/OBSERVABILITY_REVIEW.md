@@ -61,7 +61,7 @@ Expected alert routing: owner phone/email through Better Stack, UptimeRobot, or 
 
 The worker has no public address: it serves `/health` on `127.0.0.1` only, so no external check reaches it. Docker's healthcheck and the queue tile below watch it. The Event-photo bucket (Scaleway, `PHOTO_BUCKET_*`) is an external dependency of the API and the worker; the photo-storage tile below is its only check.
 
-The Runtime Health card (`/admin/system-versions`, super admin) reads five collectors in `apps/api/src/modules/admin/runtime-health/`: the database, the disk, photo storage, the queues and Redis. A job in the worker runs the same collection every 5 minutes and emails the operator when a metric reaches the configured alert level. The queue tile names each queue and who works it, and goes red when a queue has no consumer; a queue read at 0 is read once more before it counts (ruling 840). A worker that is stopping sends no such alarm (ruling 830).
+The Runtime Health card (`/admin/system-versions`, super admin) reads five collectors in `apps/api/src/modules/admin/runtime-health/`: the database, the disk, photo storage, the queues and Redis. A job in the worker runs the same collection every 5 minutes and emails the operator when a metric reaches the configured alert level. The queue tile names each queue and who works it, and goes red when a queue has no consumer; a queue read at 0 is read once more before it counts (ruling 840). A worker that is stopping sends no such alarm (ruling 830), and one that started less than 4 minutes ago checks nothing: a deploy may still be starting the other containers.
 
 VPS-local evidence remains:
 

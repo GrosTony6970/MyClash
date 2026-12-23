@@ -38,6 +38,14 @@ the dashboard's `snapshot` dataset at it; the watched session read both back. Fa
   gives the dataset and its version; `ArtifactData {action: "update", collection, doc_id,
 if_version, url, data}` merges `data` into it.
 
+**Changed by the cloud on 2026-12-23** (the run of 22 December still published). The run has no
+`Artifact` and no `ArtifactData` any more: `upload_asset`, `db_get` and `db_write` of the
+`claude-artifacts` server replace them, allowed by the same `allowed_tools`. `upload_asset` takes a
+file of the clone and refuses one from `/tmp`, so three runs sent their email and left the dashboard
+as it was. A throwaway run proved the new road: a copy in `.ops-run/`, then the three calls. Its
+stop hook asked it to commit the copy, so git ignores that folder. SKILL.md §9 holds the calls; the
+ones named above and in §4 below are history.
+
 ## Goals (slice 1)
 
 - The operator opens one page and sees what the morning run saw: the verdict, the problems and
@@ -2684,3 +2692,29 @@ Named, not fixed:
   (light): no error, no page wider than a phone.
 - Live, after the operator's production deploy: `200 server`; the uptime, the updates and the restart flag
   agree with the server; his own sign-ins are there and marked known.
+
+## Live check of slices 4 to 7 and 9 (2026-12-23)
+
+The operator redeployed production on `0093633b7` at 22:20 Paris. A throwaway cloud run then read the
+door and published a snapshot (slice 0's note of the same day says why the ops run could not).
+
+- All 28 reads answered 200, among them `health-history`, `backup-history`, `activity`, `ci`,
+  `waiting` and `server`.
+- That snapshot in the page, rendered locally: no error, no page wider than a phone.
+- Backups: 30 of the last 30 due backups covered. CI: the same runs and verdicts as GitHub. Server: one
+  thing to do (a Docker update), both accounts that signed in read "listed key". Decisions: nothing waits.
+- History, Activity and "Counting since" start again at the wipe, as designed.
+- Not checked: the figures of `#activity` and `#decisions` against the console's, the bell, and a tap on
+  a chart of `#history` on a phone. These are the operator's to look at.
+
+Found by the check:
+
+- **A false alert during the deploy**: the new worker's first health check read Studio as dead while it
+  was still starting. Fixed: a worker reads no health in its first 4 minutes. That one reading stays red
+  on `#history` for 7 days.
+- **"Longest query" counts Realtime's replication stream** (named, not fixed). `admin_runtime_db_stats`
+  (0156) takes every active session of the database, and Realtime's stream never ends: the figure was 419
+  seconds, exactly the age of that connection, and it grows for as long as Realtime runs. It changes no
+  colour. The fix is a migration that counts client sessions only.
+- **The Monday CVE run uses the same two tools that are gone** (to fix before 2026-12-28).
+- Supabase Meta used 92 % of its 128 MB a quarter of an hour after its start, with no restart: to watch.

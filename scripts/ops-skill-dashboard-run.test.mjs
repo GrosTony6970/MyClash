@@ -165,7 +165,9 @@ describe('the skill', () => {
     'That is never a problem, never a push, never',
     "the dashboard builder's",
     'artifact tools write only the dashboard named in your prompt',
-    '`if_version`: the version you read',
+    '`ifVersion`: the version you read',
+    'mkdir -p .ops-run && cp /tmp/myclash-ops/snapshot.json .ops-run/snapshot.json',
+    'select:mcp__claude-artifacts__get_artifact,mcp__claude-artifacts__upload_asset,mcp__claude-artifacts__db_get,mcp__claude-artifacts__db_write',
     '`at`: the time after `built` in the builder',
     '- `daily`: the round (§3), the repairs (§7), the report (§5), the dashboard (§9).',
   ]) {
@@ -173,6 +175,16 @@ describe('the skill', () => {
       assert.ok(skill.includes(text));
     });
   }
+
+  // Since 2026-12-23 the cloud has no `Artifact` nor `ArtifactData`, and its upload refuses /tmp.
+  it('names no tool the cloud run no longer has', () => {
+    assert.doesNotMatch(skill, /`Artifact`|ArtifactData|file_path/u);
+  });
+
+  it('the copy of the snapshot is in a folder git ignores: the repo is public', () => {
+    const run = spawnSync('git', ['check-ignore', '--no-index', '-q', '.ops-run/snapshot.json']);
+    assert.equal(run.status, 0);
+  });
 
   it('names no dashboard address and no status page id: the repo is public', () => {
     assert.doesNotMatch(skill, /claude\.ai\/artifact\//u);

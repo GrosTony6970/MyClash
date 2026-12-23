@@ -153,8 +153,8 @@ import { WatcherPing } from './watcher-ping';
     photoStoreProvider,
     {
       provide: RuntimeHealthMonitorWorker,
-      // useFactory because two constructor params have no Nest token: the process's
-      // isStopping (graceful-stop) and a raw ioredis connection — a plain provider
+      // useFactory because some constructor params have no Nest token: the process's
+      // isStopping (graceful-stop), its uptime, a raw ioredis connection — a plain provider
       // would fail DI on them. Mirrors AdminSystemActionsService's factory pattern.
       useFactory: (
         queue: Queue,
@@ -184,6 +184,7 @@ import { WatcherPing } from './watcher-ping';
           samples,
           mail,
           isStopping,
+          () => process.uptime(),
           wake,
           watcher,
           new SignInWatch({
