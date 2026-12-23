@@ -1465,7 +1465,7 @@
       const things = s.todo.length + strangers;
       return [{
         read: 'ok',
-        lead: `${s.headline}.`, strangers,
+        lead: `${s.headline}.`, strangers, blind: !l,
         unread: s.notRead.length ? `Not read: ${s.notRead.join(', ')}.` : '',
         some: s.todo.length > 0,
         pending: s.pending > 0 ? `${many(s.pending, 'security update')} ${s.pending === 1 ? 'waits: the server installs it' : 'wait: the server installs them'} by itself, once a day.` : '',
@@ -1577,9 +1577,13 @@
       const stranger = because(strangers > 0, strangers === 1 ? 'a sign-in to the server is not on your list' : `${strangers} sign-ins to the server are not on your list`);
       if (down.length) return [{ state: 'down', reasons: [...down, stranger].filter(Boolean) }];
       const monitorsDown = uptimeCounts?.[0]?.down;
+      // Blind to a stranger is not "healthy". The whole route failing is the menu's "?": production
+      // may not have it yet.
+      const blind = (server ?? [])[0]?.blind ?? false;
       const degraded = [
         because(o.roundEnd !== 'done', `the round did not finish (${o.roundEnd})`),
         because(o.unread.length > 0, `not read: ${o.unread.join(', ')}`),
+        because(blind, 'not read: who signed in to the server'),
         because(o.problems > 0, `${count(o.problems, 'problem')} waiting`, 'problems'),
         because(t.containers === 'warn', 'a container is starting', 'containers'),
         ...partReasons((p) => ACTION.has(WORD_TONE[p.status]), (p) => `${p.part}: ${p.status}`),

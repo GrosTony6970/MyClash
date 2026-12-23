@@ -195,6 +195,25 @@ describe('a sign-in that is not on the list', () => {
     }
   });
 
+  it('the sign-ins not read: the Overview is not "Healthy"; no route yet: it is', () => {
+    const blind = quietAnswer((a) => (a.logins = { read: 'failed' }));
+    assert.deepEqual(badge(page(blind, 'overview', NO_CVE)), {
+      word: 'Degraded',
+      tone: 'warn',
+      why: 'not read: who signed in to the server',
+    });
+    assert.equal(badge(page(null, 'overview', NO_CVE)).word, 'Healthy');
+  });
+
+  it('a stranger on a server that is down: down, and both are said', () => {
+    const round = calm();
+    round['runtime-health.json'].database.status = 'critical';
+    round['server.json'] = strange();
+    const got = badge(open('overview', { snapshot: snapshotOf(round, ALL_ON), cve: NO_CVE }));
+    assert.equal(got.word, 'Down');
+    assert.match(got.why, /critical.*a sign-in to the server is not on your list/u);
+  });
+
   it('a restart that waits for weeks does not touch the Overview', () => {
     const quiet = badge(page(quietAnswer(), 'overview', NO_CVE));
     assert.deepEqual(badge(page(serverAnswer(), 'overview', NO_CVE)), quiet);
