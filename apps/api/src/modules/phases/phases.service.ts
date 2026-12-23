@@ -264,6 +264,7 @@ const swissIsOver = (standings: SwissStandingsResponse): boolean =>
 import { PoolRoundsService, type RankingAfter } from '../pool-standings/pool-rounds.service';
 import { lastRoundGate, lastRoundSeating, tiersSeatingRefusal } from './last-round-seeding';
 import { assertLicesBelongToEvent } from '../lices/lices-in-event';
+import { SEED_ROUNDS, startedOf } from './bracket-fill-gate';
 import { seatSlotMatch } from './bracket-match-sync';
 import { existingPhase } from './existing-phase';
 import {
@@ -1222,7 +1223,7 @@ export class PhasesService {
         'id, round, position, source_a_ref, source_b_ref, registration_a_id, registration_b_id, team_a_id, team_b_id',
       )
       .eq('phase_id', phaseId)
-      .in('round', [0, 1])
+      .in('round', SEED_ROUNDS)
       .order('round', { ascending: true })
       .order('position', { ascending: true });
     // A fault is not "no Round-1 slot": the started check below would then look at nothing.
@@ -1247,33 +1248,26 @@ export class PhasesService {
     }));
 
     // 5. Refuse if any R1 match has already started.
-    if (slots.length > 0) {
-      const slotIds = slots.map((s) => s.id);
-      const { data: blockingMatches, error: blockingErr } = await this.supabase.service
-        .from('matches')
-        .select('id, bracket_slot_id, status')
-        .in('bracket_slot_id', slotIds)
-        .not('status', 'eq', 'scheduled')
-        .not('status', 'eq', 'voided');
-      // A fault is not "none started": the populate would reseed a bracket under way.
-      if (blockingErr) throw databaseFailed('the read of matches', blockingErr);
-      if ((blockingMatches ?? []).length > 0) {
-        if (options.silentIfGateNotMet) {
-          return {
-            phaseId,
-            seedingMode,
-            slotsSeeded: 0,
-            moved: false,
-            skipped: 'r1_already_started',
-            source: 'pool-standings',
-            warnings: [],
-          };
-        }
-        throw new ConflictException({
-          message: 'Cannot populate Round 1 — at least one match has already started.',
-          blockingMatchIds: (blockingMatches ?? []).map((m) => (m as { id: string }).id),
-        });
+    const blockingMatches = await startedOf(
+      this.supabase.service,
+      slots.map((s) => s.id),
+    );
+    if (blockingMatches.length > 0) {
+      if (options.silentIfGateNotMet) {
+        return {
+          phaseId,
+          seedingMode,
+          slotsSeeded: 0,
+          moved: false,
+          skipped: 'r1_already_started',
+          source: 'pool-standings',
+          warnings: [],
+        };
       }
+      throw new ConflictException({
+        message: 'Cannot populate Round 1 — at least one match has already started.',
+        blockingMatchIds: blockingMatches.map((m) => m.id),
+      });
     }
 
     // 6. Resolve rankings. The strategy stamped by generateBracket decides the

@@ -26,8 +26,13 @@ import { isDrawn, phaseOfRound } from './pool-phases';
  */
 
 /** The way back of the levels the last round was drawn with; null without levels. */
-const backOf = (after: RankingAfter): WayBack | null =>
+const backOf = (after: Pick<RankingAfter, 'format' | 'round'>): WayBack | null =>
   after.format.cuts[after.round - 2]?.tiers?.back ?? null;
+
+/** The last round as its gate reads it: each Pool's level and status, and no standings. */
+type LastRound = Pick<RankingAfter, 'format' | 'phases' | 'round'> & {
+  byPool: ReadonlyArray<Pick<RankingAfter['byPool'][number], 'tier' | 'status'>>;
+};
 
 /** Ids in order, ranked 1…n. */
 const ranked = (ids: readonly string[]): RankedEntrant[] =>
@@ -40,7 +45,7 @@ const ranked = (ids: readonly string[]): RankedEntrant[] =>
  * "no pool data", never "every Pool is done": a last round left without an Upper Pool would fill the
  * bracket with nobody.
  */
-export function lastRoundGate(after: RankingAfter): 'ready' | 'no_pool_data' | 'not_finished' {
+export function lastRoundGate(after: LastRound): 'ready' | 'no_pool_data' | 'not_finished' {
   const phase = phaseOfRound(after.phases, after.round);
   if (!phase || !isDrawn(phase)) return 'not_finished';
   const pools = seedingPools(after);
@@ -53,7 +58,10 @@ export function lastRoundGate(after: RankingAfter): 'ready' | 'no_pool_data' | '
  * rule is `bracketTakesUpperOnly`'s, which Claude's bracket draft reads too: `after` is always
  * the ranking after the format's last round (`rankingAfter(t, 'last')`).
  */
-function seedingPools(after: RankingAfter): RankingAfter['byPool'] {
+function seedingPools<P extends LastRound['byPool'][number]>(after: {
+  format: RankingAfter['format'];
+  byPool: readonly P[];
+}): P[] {
   const upperOnly = bracketTakesUpperOnly(after.format);
   return after.byPool.filter((pool) => !upperOnly || pool.tier === 'upper');
 }
@@ -134,7 +142,7 @@ export function lastRoundPools(after: RankingAfter): PoolRanking[] {
  * other seeding refusals, so the bracket page words them.
  */
 export function tiersSeatingRefusal(
-  after: RankingAfter,
+  after: Pick<RankingAfter, 'format' | 'round'>,
   ask: { seatCount: number; seedingMode: 'overall' | 'by-pool-place' },
 ): BadRequestException | null {
   const back = backOf(after);

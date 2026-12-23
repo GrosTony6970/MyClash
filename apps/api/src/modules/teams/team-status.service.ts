@@ -7,6 +7,7 @@ import { FrozenResultsGuard } from '../matches/frozen-results.guard';
 import { ScoringService } from '../matches/scoring.service';
 import { MatchCompletionService } from '../phases/match-completion.service';
 import { SupabaseService } from '../supabase/supabase.service';
+import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 import type { BoutDeps } from '../matches/fighter-bouts';
 import type { ForfeitVoidActor } from '../matches/forfeit-void';
 import { bringBackRecords, takeOutBouts, type TakenOut } from '../matches/out-bouts';
@@ -27,7 +28,13 @@ import {
   type TeamOut,
   type TeamSpell,
 } from './team-out';
-import { backCheckOf, outCheckOf, type BackCheck, type OutCheck } from './team-out-check';
+import {
+  backCheckOf,
+  outCheckOf,
+  type BackCheck,
+  type CheckDeps,
+  type OutCheck,
+} from './team-out-check';
 import { teamOutSwitch, teamStatusChanged, teamWithdrawBoutRunning } from './team-refusals';
 
 /** How many times the bouts follow a status that moves while they do, before a 5xx. */
@@ -67,6 +74,7 @@ export class TeamStatusService {
     private readonly scoring: ScoringService,
     private readonly matchCompletion: MatchCompletionService,
     private readonly frozenResults: FrozenResultsGuard,
+    private readonly tournamentCompletion: TournamentCompletionService,
   ) {}
 
   /** Every refusal of a press (Call 84 steps 1 to 6), before its first write: `setOut` and the checks. */
@@ -93,7 +101,7 @@ export class TeamStatusService {
     userId: string,
   ): Promise<OutCheck> {
     const { team } = await this.ready(tournamentId, teamId, dto, userId);
-    return outCheckOf(this.supabase.service, team);
+    return outCheckOf(this.checkDeps, team);
   }
 
   /** What `setOut` to bring the team back will do, or the refusal it will answer (a full Tournament). */
@@ -104,7 +112,7 @@ export class TeamStatusService {
     userId: string,
   ): Promise<BackCheck> {
     const { team } = await this.ready(tournamentId, teamId, { outStatus: null, expected }, userId);
-    return backCheckOf(this.supabase.service, team);
+    return backCheckOf(this.checkDeps, team);
   }
 
   /** Take the team out, or bring it back (Call 84; its audit line, Call 88, after the write). */
@@ -283,6 +291,10 @@ export class TeamStatusService {
     for (const matchId of followed.boutPerUnit.values()) {
       await this.matchCompletion.onMatchCompleted(matchId);
     }
+  }
+
+  private get checkDeps(): CheckDeps {
+    return { db: this.supabase.service, completion: this.tournamentCompletion };
   }
 
   private get boutDeps(): BoutDeps {

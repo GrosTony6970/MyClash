@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
 // A value import: Nest needs the runtime class for DI metadata.
 import { NotificationEventsService } from '../notifications/event-handlers/notification-events.service';
-import { FormatProgressService } from '../format-progress/format-progress.service';
+import { FormatProgressService, type AsIfBouts } from '../format-progress/format-progress.service';
 
 /** The statuses a Tournament completes from. A draft stays a draft: completing it would show it. */
 const OPEN_STATUSES = ['published', 'running'] as const;
@@ -71,6 +71,12 @@ export class TournamentCompletionService {
   private async completeIfOverFrom(tournamentId: string, status: string | undefined) {
     if (!isOpen(status) || !(await this.progress.lastPartOver(tournamentId)).over) return false;
     return this.complete(tournamentId, status, true);
+  }
+
+  /** Whether rule 1 completes the Tournament once its bouts are `asIf`. Asked before a press; writes nothing. */
+  async completesOnce(tournamentId: string, asIf: AsIfBouts): Promise<boolean> {
+    if (!isOpen(await this.statusOf(tournamentId))) return false;
+    return (await this.progress.lastPartOver(tournamentId, asIf)).over;
   }
 
   /**

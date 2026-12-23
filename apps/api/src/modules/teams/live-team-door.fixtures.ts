@@ -1,6 +1,14 @@
-import type { SupabaseRow } from '../../common/testing/supabase-chain';
+import type { SupabaseRow, TableSeed } from '../../common/testing/supabase-chain';
 import type { RecordedWrite } from '../../common/testing/supabase-chain-internals';
-import { teamDoor } from './team-status.fixtures';
+import type { TeamOutStatus } from '@myclash/types/team-out';
+import {
+  bout,
+  LYON,
+  lyonRow,
+  lyonsRecord,
+  PARIS_FORFEITED,
+  teamDoor,
+} from './team-status.fixtures';
 
 /**
  * The team status door over tables that KEEP what a press writes, so a check and then the press can be
@@ -13,6 +21,12 @@ export interface LiveWorld {
   bouts: SupabaseRow[];
   forfeits: SupabaseRow[];
   phases?: SupabaseRow[];
+  /** The Pools; by default one of each Pool phase, `poolIdOf` it, which its Matches are in. */
+  pools?: SupabaseRow[];
+  /** More columns of the Tournament. */
+  tournament?: SupabaseRow;
+  /** More tables. */
+  more?: Readonly<Record<string, TableSeed>>;
   /** `tournaments.max_participants`. */
   cap?: number;
   /** `tournaments.format_json`; none: one pool round, then a bracket. */
@@ -20,6 +34,28 @@ export interface LiveWorld {
   /** `bracket_slots`, as the read of a drawn bracket filters them. */
   slots?: SupabaseRow[];
 }
+
+/** A team of the Tournament, named by its id: in, or out since. */
+export const teamRow = (
+  id: string,
+  status: TeamOutStatus | null = null,
+  since: string | null = null,
+) => ({ ...lyonRow(status, since), id, name: id });
+
+/** Lyon's live status record on `matchId`, against `winner`. */
+export const lyonsRecordOn = (matchId: string, winner: string, over: SupabaseRow = {}) =>
+  lyonsRecord({
+    id: `f-${matchId}`,
+    match_id: matchId,
+    winner_team_id: winner,
+    resulting_match_state: { ...PARIS_FORFEITED, winner_team_id: winner },
+    ...over,
+  });
+/** The Match that record forfeited. */
+export const lyonsForfeited = (matchId: string, opponent: string, over: SupabaseRow = {}) =>
+  bout(matchId, LYON, opponent, { ...PARIS_FORFEITED, winner_team_id: opponent, ...over });
+
+export const poolIdOf = (phaseId: unknown) => `pool-of-${String(phaseId)}`;
 
 type Filter = { method: string; args: readonly unknown[] };
 
@@ -36,6 +72,27 @@ function isHit(row: SupabaseRow, filters: readonly Filter[]): boolean {
 
 type Rows = Record<string, SupabaseRow[]>;
 
+const phasesOf = (world: LiveWorld): SupabaseRow[] =>
+  world.phases ?? [{ id: 'p-pool', tournament_id: world.teams[0]!['tournament_id'], type: 'pool' }];
+
+/** The Matches with their Pool, and the columns of their phase that a read filters on. */
+const boutsOf = (world: LiveWorld): SupabaseRow[] =>
+  world.bouts.map((bout) => {
+    const phase = phasesOf(world).find((one) => one['id'] === bout['phase_id']) ?? {};
+    return {
+      pool_id: phase['type'] === 'pool' ? poolIdOf(phase['id']) : null,
+      'phases.tournament_id': phase['tournament_id'],
+      'phases.type': phase['type'],
+      ...bout,
+    };
+  });
+
+const poolsOf = (world: LiveWorld): SupabaseRow[] =>
+  world.pools ??
+  phasesOf(world)
+    .filter((phase) => phase['type'] === 'pool')
+    .map(({ id }) => ({ id: poolIdOf(id), phase_id: id, tier: null }));
+
 /** The door over `rows`, which it reads as they are at each query. */
 function doorOver(rows: Rows, world: LiveWorld) {
   const id = world.teams[0]!['tournament_id'];
@@ -48,22 +105,24 @@ function doorOver(rows: Rows, world: LiveWorld) {
         rows: rows['match_forfeits']!,
         returning: (row) => ({ ...row, id: `f-${String(row['match_id'])}` }),
       },
-      phases: {
-        rows: world.phases ?? [{ id: 'p-pool', tournament_id: id, type: 'pool' }],
-      },
+      phases: { rows: phasesOf(world) },
+      pools: { rows: poolsOf(world) },
       tournaments: {
         rows: [
           {
             id,
             event_id: 'e-1',
+            status: 'published',
             penalty_ruleset_id: null,
             forfeit_rules: null,
             max_participants: world.cap ?? null,
             format_json: world.format ?? null,
+            ...world.tournament,
           },
         ],
       },
       bracket_slots: { rows: world.slots ?? [] },
+      ...world.more,
     },
   });
 }
@@ -103,7 +162,7 @@ const teamWriteOn = (teams: SupabaseRow[]) => (change: SupabaseRow) => {
 export function liveTeamDoor(world: LiveWorld) {
   const rows: Rows = structuredClone({
     teams: world.teams,
-    matches: world.bouts,
+    matches: boutsOf(world),
     match_forfeits: world.forfeits,
   });
   const door = doorOver(rows, world);

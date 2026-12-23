@@ -142,6 +142,19 @@ describe('settleAfterBout: rule 1, the last part of the format is over', () => {
     expect(progress.lastPartOver).not.toHaveBeenCalled();
   });
 
+  it('says before a press whether it completes the Tournament: asks as if, writes nothing', async () => {
+    const press = { over: new Set(['m-1']), toFight: new Set<string>() };
+    const asked = async (status: string, over: boolean) => {
+      const { service, writes, progress } = harness(world({ status }), { over });
+      const answer = await service.completesOnce('t-1', press);
+      expect(writes()).toEqual([]);
+      return { answer, calls: progress.lastPartOver.mock.calls };
+    };
+    expect(await asked('running', true)).toEqual({ answer: true, calls: [['t-1', press]] });
+    expect(await asked('published', false)).toMatchObject({ answer: false });
+    expect(await asked('draft', true)).toEqual({ answer: false, calls: [] });
+  });
+
   it('sends nothing when the status moved meanwhile (the other last bout, an organiser)', async () => {
     const { service, resultsPublished } = harness(world({ status: 'running', moved: false }), {
       over: true,

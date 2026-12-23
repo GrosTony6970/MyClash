@@ -322,6 +322,30 @@ describe('lastPartOver: the last pool round is the last part', () => {
   });
 });
 
+describe('lastPartOver, asked as if a press was made', () => {
+  const none = new Set<string>();
+
+  it('leaves out the bouts it ends, beside the set-aside ones, and asks the rest as always', async () => {
+    const phases = [POOL_PHASE, { id: 's1', type: 'swiss', config_json: FINALISED }];
+    const answer = world({ format: POOLS_ONLY, phases, left: 1, setAside: ['m-9'] });
+    const { service, queries } = harness(answer);
+    const press = { over: new Set(['m-1', 'm-2']), toFight: none };
+    expect((await service.lastPartOver('t-1', press)).over).toBe(true);
+    const left = queries.find((q) => q.select === 'id, phases!inner(tournament_id)')!;
+    expect(left.filters).toEqual([
+      ['eq', 'phases.tournament_id', 't-1'],
+      ['not', 'status', 'in', '("completed","voided")'],
+      ['not', 'id', 'in', '(m-9,m-1,m-2)'],
+    ]);
+  });
+
+  it('counts the bouts it puts back: they are to fight again', async () => {
+    const { service } = harness(world({ format: POOLS_ONLY, phases: [POOL_PHASE] }));
+    const press = { over: none, toFight: new Set(['m-3']) };
+    expect((await service.lastPartOver('t-1', press)).over).toBe(false);
+  });
+});
+
 describe('lastPartOver: a damaged format', () => {
   it('is not over, names the Tournament in a warning, and reads nothing else', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);

@@ -8,6 +8,7 @@ import { hitsByMatch } from './hits-by-match';
 import { applyRanking, type StandingsRow } from '@myclash/rules/results';
 import { sideKey } from '@myclash/types/side-key';
 import { withSideOf, type CompletedBout, type PoolWithMembers } from './pool-rows';
+import { poolStatusOf } from './pool-status';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import ON PURPOSE — `import type` erases the DI metadata Nest needs to
 // resolve the provider (see modules/matches/di-wiring.regression.test.ts).
@@ -239,10 +240,7 @@ export class PoolStandingsService {
       const completed = poolMatches
         .filter((m) => m.status === 'completed')
         .map((m) => ({ ...m, forfeit_policy: forfeitPolicyByMatch.get(m.id) ?? null }));
-      const poolStatus: 'in_progress' | 'completed' =
-        poolMatches.length > 0 && completed.length === poolMatches.length
-          ? 'completed'
-          : 'in_progress';
+      const poolStatus = poolStatusOf(poolMatches);
       const rows = this.computeRows(
         pool,
         completed,

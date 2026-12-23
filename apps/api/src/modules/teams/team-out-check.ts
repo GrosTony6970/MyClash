@@ -4,6 +4,7 @@ import type { SupabaseService } from '../supabase/supabase.service';
 import { bracketHoldsTeams } from './composition/refresh';
 import { liveStatusRecords, outOpponentTeams, teamSideOf, type TeamOut } from './team-out';
 import { pressEnds, type PressEnds } from './team-out-ends';
+import type { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 
 /**
  * What a press on "Take out" or "Bring back" will do, read before it (ruling 1080, the plan's Task 6): the
@@ -13,6 +14,12 @@ import { pressEnds, type PressEnds } from './team-out-ends';
  */
 
 type Client = SupabaseService['service'];
+
+/** The database, and who completes a Tournament: asked what the press will end. */
+export interface CheckDeps {
+  db: Client;
+  completion: Pick<TournamentCompletionService, 'completesOnce'>;
+}
 
 /** Take out, as it will be. */
 export interface OutCheck {
@@ -63,18 +70,20 @@ async function bracketMatchesLeft(db: Client, team: TeamOut): Promise<number> {
   return (data ?? []).length;
 }
 
-export async function outCheckOf(db: Client, team: TeamOut): Promise<OutCheck> {
+export async function outCheckOf(deps: CheckDeps, team: TeamOut): Promise<OutCheck> {
+  const { db } = deps;
   // The team goes out now, so no Match was put back by hand since: the press forfeits them all.
   const [unfought, bracketLeft] = await Promise.all([
     boutsUnfoughtBy(db, teamSideOf(team)),
     bracketMatchesLeft(db, team),
   ]);
   const forfeited = new Set(unfought.map((bout) => bout['id'] as string));
-  const ends = await pressEnds(db, team.tournamentId, { forfeited });
+  const ends = await pressEnds(deps, team.tournamentId, { forfeited });
   return { name: team.name, forfeits: forfeited.size, bracketLeft, ends };
 }
 
-export async function backCheckOf(db: Client, team: TeamOut): Promise<BackCheck> {
+export async function backCheckOf(deps: CheckDeps, team: TeamOut): Promise<BackCheck> {
+  const { db } = deps;
   const records = await liveStatusRecords(db, team);
   const putBack = await boutsPutBackBy(db, records);
   // One Match once: two other teams that are out can both be on one left unfought, and the first
@@ -89,7 +98,7 @@ export async function backCheckOf(db: Client, team: TeamOut): Promise<BackCheck>
     broughtBack: records.length,
     putNothingBack: records.length - putBack.length,
     forfeitedAgain: forfeitedAgain.size,
-    ends: await pressEnds(db, team.tournamentId, {
+    ends: await pressEnds(deps, team.tournamentId, {
       forfeited: forfeitedAgain,
       putBack: new Set(putBack),
     }),

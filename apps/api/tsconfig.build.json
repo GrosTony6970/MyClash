@@ -158,6 +158,7 @@
     // The team status door over tables that keep its writes, and the lists of teams saved at once
     // (slice S9). Imported by tests and nothing else.
     "src/modules/teams/live-team-door.fixtures.ts",
+    "src/modules/teams/team-out-ends.fixtures.ts",
     "src/modules/teams/team-rosters.fixtures.ts",
     // The doubles of the two roster functions of the database, which import the Supabase double.
     "src/modules/teams/roster-write.fixtures.ts",

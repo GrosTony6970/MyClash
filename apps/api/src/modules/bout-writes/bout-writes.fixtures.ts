@@ -214,6 +214,7 @@ export function owners(db: ReturnType<typeof mockSupabase>): Owners {
     undefined as never,
     completion as never,
     guard,
+    undefined as never,
   );
   const fighters = fighterStatusOver(db, statusCollaborators());
   const settled = { before: 'withdrawn', after: 'withdrawn', forfeited: 1, broughtBack: 0 };

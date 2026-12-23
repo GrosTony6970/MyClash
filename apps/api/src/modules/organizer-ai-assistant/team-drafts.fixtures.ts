@@ -10,7 +10,9 @@ import { HemaRatingsService } from '../hema-ratings/hema-ratings.service';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { RosterTables } from '../teams/roster-write.fixtures';
 import { teamsWrite } from '../teams/save-teams.fixtures';
+import { FormatProgressService } from '../format-progress/format-progress.service';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
+import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 import { TeamCompositionService } from '../teams/team-composition.service';
 import { TeamDrawService } from '../teams/team-draw.service';
 import { TeamRostersService } from '../teams/team-rosters.service';
@@ -45,6 +47,7 @@ export const PARIS_B = uuid('a', 102);
 /** The phases of the Tournament: its Pools, then its bracket. */
 export const POOL_PHASE = uuid('c', 101);
 export const BRACKET_PHASE = uuid('c', 102);
+const POOL = uuid('c', 103);
 const PENALTY_RULES = {
   id: 'built-in',
   built_in: true,
@@ -63,7 +66,7 @@ export const boutOf = (
   id,
   phase_id: POOL_PHASE,
   swiss_round_id: null,
-  pools: { tier: null },
+  pool_id: POOL,
   red_registration_id: null,
   red_team_id: red,
   blue_registration_id: null,
@@ -267,6 +270,10 @@ const rpcsOver = (rows: RosterTables) => ({
   },
 });
 
+/** The Matches: the count of those left filters them by the Tournament of their phase. */
+const matchRows = ({ matches, tournamentId }: TeamWorld) =>
+  (matches ?? []).map((one) => ({ 'phases.tournament_id': tournamentId, ...one }));
+
 /** The tables of a world, for a Supabase double, and `save_teams` and `draw_teams` over the same rows. */
 export function teamTables(world: TeamWorld) {
   const rows = rowsOf(world);
@@ -276,7 +283,8 @@ export function teamTables(world: TeamWorld) {
     persons: { rows: rows.persons },
     team_member_ratings: { rows: rows.ratings },
     team_rule_exceptions: { rows: rows.exceptions },
-    matches: { rows: world.matches ?? [] },
+    pools: { rows: [{ id: POOL, phase_id: POOL_PHASE, tier: null }] },
+    matches: { rows: matchRows(world) },
     team_slots: { rows: [] },
     // Canned: the reads of a drawn Tournament filter on an embed, which a seeded table does not model.
     pool_members: {
@@ -329,6 +337,7 @@ export function teamOwners(service: unknown) {
       supabase,
       ...([undefined, undefined, undefined] as never as [never, never, never]),
       new FrozenResultsGuard(supabase, {} as never),
+      new TournamentCompletionService(supabase, {} as never, new FormatProgressService(supabase)),
     ),
   };
 }

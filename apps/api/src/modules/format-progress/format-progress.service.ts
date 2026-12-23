@@ -23,6 +23,15 @@ export interface LastPartProgress {
   livePhaseId: string | null;
 }
 
+/**
+ * A press that is not made yet, for a caller that asks what it will end: the bouts it will leave
+ * over, and the ended ones it will leave to fight. No bout is in both.
+ */
+export interface AsIfBouts {
+  over: ReadonlySet<string>;
+  toFight: ReadonlySet<string>;
+}
+
 const isElimination = (phase: PhaseRow) =>
   (ELIMINATION_PHASES as readonly string[]).includes(phase.type);
 
@@ -51,7 +60,8 @@ export class FormatProgressService {
 
   constructor(private readonly supabase: SupabaseService) {}
 
-  async lastPartOver(tournamentId: string): Promise<LastPartProgress> {
+  /** With `asIf`, the answer once the bouts are so; without it, as they are. */
+  async lastPartOver(tournamentId: string, asIf?: AsIfBouts): Promise<LastPartProgress> {
     const format = formatOrDamaged(await this.storedFormat(tournamentId));
     if (format === 'damaged') {
       this.logger.warn(
@@ -64,7 +74,7 @@ export class FormatProgressService {
     const own = phaseOfPart(phases, lastPart);
     const latest = [...phases].sort((a, b) => phaseOrderOf(b) - phaseOrderOf(a))[0];
     const livePhaseId = own[0]?.id ?? latest?.id ?? null;
-    const left = async () => this.countLeft(tournamentId, await this.setAsideOf(phases));
+    const left = async () => this.countLeft(tournamentId, await this.setAsideOf(phases), asIf);
     return { over: await this.partOver(tournamentId, lastPart, own, left), lastPart, livePhaseId };
   }
 
@@ -119,17 +129,22 @@ export class FormatProgressService {
     return new Set(((data ?? []) as Array<{ id: string }>).map((bout) => bout.id));
   }
 
-  private async countLeft(tournamentId: string, setAside: Set<string>): Promise<number> {
+  private async countLeft(
+    tournamentId: string,
+    setAside: ReadonlySet<string>,
+    asIf?: AsIfBouts,
+  ): Promise<number> {
+    const notLeft = asIf ? [...setAside, ...asIf.over] : [...setAside];
     let query = this.db()
       .from('matches')
       .select('id, phases!inner(tournament_id)', { count: 'exact', head: true })
       .eq('phases.tournament_id', tournamentId)
       .not('status', 'in', '("completed","voided")');
-    if (setAside.size > 0) query = query.not('id', 'in', `(${[...setAside].join(',')})`);
+    if (notLeft.length > 0) query = query.not('id', 'in', `(${notLeft.join(',')})`);
     const { count, error } = await query;
     if (error) throw databaseFailed('the count of matches', error);
     // No count is no answer: read as a bout left, so nothing completes on it.
-    return count ?? 1;
+    return (count ?? 1) + (asIf?.toFight.size ?? 0);
   }
 
   private async hasBouts(phaseId: string): Promise<boolean> {

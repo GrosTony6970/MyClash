@@ -8,7 +8,9 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { FormatProgressService } from '../format-progress/format-progress.service';
 import { FrozenResultsGuard } from '../matches/frozen-results.guard';
+import { TournamentCompletionService } from '../tournament-completion/tournament-completion.service';
 import type { SetTeamOutDto } from './dto/teams.dto';
 import { TeamStatusService } from './team-status.service';
 
@@ -124,6 +126,14 @@ interface Setup {
   more?: Readonly<Record<string, TableSeed>>;
 }
 
+/** The real owner of "a Tournament completes by itself" over `db`; its results notice is a double. */
+export const tournamentCompletionOver = (db: unknown) =>
+  new TournamentCompletionService(
+    db as never,
+    { resultsPublished: vi.fn(async () => undefined) } as never,
+    new FormatProgressService(db as never),
+  );
+
 /** The door over the Pool above, the real over-Event guard and the completion owner as spies. */
 export function teamDoor(setup: Setup) {
   const db = mockSupabase({
@@ -168,6 +178,7 @@ export function teamDoor(setup: Setup) {
     undefined as never,
     completion as never,
     new FrozenResultsGuard(db as never, {} as never),
+    tournamentCompletionOver(db),
   );
   const press = (body: SetTeamOutDto) => service.setOut(T, LYON, body, USER);
   return { db, service, completion, press };
