@@ -84,15 +84,26 @@ describe('the words of a team taken out or brought back', () => {
       'Pool bouts not fought yet, forfeited at once, in every round drawn so far: 4',
       'Bracket bouts that are not over: 1. They stay: forfeit them on the bracket page if needed.',
       'The team stays on the Teams page, marked, and frees its place.',
-      'That forfeit is the last Pool bout: MyClash then seeds the bracket from the results. Whoever referees at the time of a bracket bout they come into loses that duty.',
-      'The duties of the referees stay as they are.',
+      'The Pools that the bracket waits for are then over, so MyClash fills the bracket.',
+      'The duties of the referees stay as they are, except that whoever comes into a bracket bout loses a duty at the time of that bout.',
     ]);
     const french = lines('fr', { ...OUT, to: 'withdrawn' });
     expect(french[0]).toBe('Sortir Lyon B de Team Open, avec la mention : Retirée');
     expect(french.join()).not.toMatch(FAULTY);
   });
 
-  it.each(['pools', 'tournament', null] as const)(
+  it('out, at the end of round 1 of 2: that pool round is over, and never "the Pools"', () => {
+    const round = { ...OUT, ends: 'round' as const };
+    expect(lines('en', round).slice(4)).toEqual([
+      'That forfeit is the last bout of a pool round: that pool round is then over.',
+      'The duties of the referees stay as they are.',
+    ]);
+    expect(lines('fr', round)[4]).toBe(
+      "Ce forfait est le dernier combat d'un tour de poules : ce tour de poules est alors terminé.",
+    );
+  });
+
+  it.each(['pools', 'round', 'tournament', null] as const)(
     'out, ending %s: one line more, or none',
     (ends) => {
       for (const locale of ['en', 'fr'] as const) {

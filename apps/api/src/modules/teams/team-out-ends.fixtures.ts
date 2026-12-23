@@ -239,7 +239,7 @@ export const CASES: [string, PressEnds, Story][] = [
   ],
   [
     'a Match of round 1, round 2 of 2 over already: only a Match of the last round fills the bracket',
-    'pools',
+    'round',
     {
       format: TWO,
       phases: [R1, DRAWN, BRACKET],
@@ -259,17 +259,17 @@ export const CASES: [string, PressEnds, Story][] = [
     return [
       [
         `end of round 1 of 2, round 2 not prepared, ${after}`,
-        'pools',
+        'round',
         { ...about, phases: [R1, ...bracket], pools: ONE_POOL, bouts: [LAST, ...more] },
       ],
       [
         `end of round 1 of 2, round 2 prepared with no Match, ${after}`,
-        'pools',
+        'round',
         { ...about, phases: [R1, PREPARED, ...bracket], bouts: [LAST, ...more] },
       ],
       [
         `end of round 1 of 2, round 2 prepared, ${after}`,
-        'pools',
+        'round',
         { ...about, phases: [R1, PREPARED, ...bracket], bouts: [LAST, EMPTY, ...more] },
       ],
       [
@@ -326,7 +326,7 @@ export const CASES: [string, PressEnds, Story][] = [
   ],
   [
     'the last Match, and the Lower seats would take every seat: the bracket is not filled',
-    'pools',
+    'round',
     {
       format: levels({ way: 'seats', seats: 4 }),
       phases: [R1, DRAWN, BRACKET],

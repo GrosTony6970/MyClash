@@ -127,8 +127,11 @@ export interface ReadableTeamOutDraft {
     /** The teams in once it is back, and the maximum. Null: no maximum. */
     place: { teamsIn: number; cap: number } | null;
   };
-  /** What the last forfeit ends: the Pools; the Pools that seed the bracket; the Tournament. */
-  ends: 'pools' | 'bracket' | 'tournament' | null;
+  /**
+   * What the last forfeit ends: the Pools; one pool round of several; the Pools the bracket waits for, which
+   * MyClash then fills; the Tournament.
+   */
+  ends: 'pools' | 'round' | 'bracket' | 'tournament' | null;
 }
 
 /** Claude's draft that reads the ratings of everybody on a team again. No rating is in it. */

@@ -65,7 +65,7 @@ function pressing(world: LiveWorld) {
     for (const phase of world.phases!.filter(({ id }) => endedIn.has(id))) {
       // A format that cannot be read is refused by the ranking.
       const after = await rounds.rankingAfter(T, phase['round'] as 1).catch(() => null);
-      if (after?.roundOver) return 'pools';
+      if (after?.roundOver) return after.format.poolRounds === 1 ? 'pools' : 'round';
     }
     return null;
   };

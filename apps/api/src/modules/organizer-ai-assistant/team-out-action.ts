@@ -55,7 +55,7 @@ const OUT = z.strictObject({
     })
     .nullable(),
   /** What the last forfeit ends. */
-  ends: z.enum(['pools', 'bracket', 'tournament']).nullable(),
+  ends: z.enum(['pools', 'round', 'bracket', 'tournament']).nullable(),
 });
 type OutDraft = z.infer<typeof OUT>;
 

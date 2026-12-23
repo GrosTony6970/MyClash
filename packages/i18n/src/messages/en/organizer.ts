@@ -2494,9 +2494,12 @@ export const organizer = {
         'Bracket bouts that are not over: {count}. They stay: forfeit them on the bracket page if needed.',
       teamOutStays: 'The team stays on the Teams page, marked, and frees its place.',
       teamOutReferees: 'The duties of the referees stay as they are.',
+      teamOutRefereesFill:
+        'The duties of the referees stay as they are, except that whoever comes into a bracket bout loses a duty at the time of that bout.',
       teamEndsPools: 'That forfeit is the last Pool bout: the Pools are then over.',
+      teamEndsRound: 'That forfeit is the last bout of a pool round: that pool round is then over.',
       teamEndsBracket:
-        'That forfeit is the last Pool bout: MyClash then seeds the bracket from the results. Whoever referees at the time of a bracket bout they come into loses that duty.',
+        'The Pools that the bracket waits for are then over, so MyClash fills the bracket.',
       teamEndsTournament: 'That forfeit is the last bout: the Tournament is then completed.',
       teamBackForfeits: 'Forfeits taken back: {count}',
       teamBackNoForfeit: 'It has no forfeit to take back.',

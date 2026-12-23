@@ -112,7 +112,7 @@ describe('the words of a draft of teams', () => {
     expect(lines[0]).toBe('Enregistrer ces équipes de Team Open, toutes ou aucune :');
     expect(lines).toContain('Lyon A, qui arrive : Jean Martin (Lyon AMHE) (place 1)');
     expect(lines).toContain(
-      "Lyon A : si une personne qui arrive ou change de place devait arbitrer à l'heure d'un assaut de cette équipe, MyClash lui retire cet arbitrage",
+      "Lyon A : si une personne qui arrive ou change de place devait arbitrer à l'heure d'un combat de cette équipe, MyClash lui retire cet arbitrage",
     );
     expect(lines).toContain(
       'Lyon A est acceptée malgré ceci : Femmes sur les places : 0 ; au moins 1.',

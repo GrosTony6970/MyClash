@@ -2467,7 +2467,7 @@ export const organizer = {
       teamInNoPool:
         "{team} : les poules ou le tableau sont déjà tirés, donc cette nouvelle équipe n'y est pas tant que vous ne la placez pas",
       teamMayMoveReferees:
-        "{team} : si une personne qui arrive ou change de place devait arbitrer à l'heure d'un assaut de cette équipe, MyClash lui retire cet arbitrage",
+        "{team} : si une personne qui arrive ou change de place devait arbitrer à l'heure d'un combat de cette équipe, MyClash lui retire cet arbitrage",
       teamNotFullyChecked:
         "{team} : MyClash ne peut pas vérifier toute l'équipe face aux arbitres (une place vide, ou un membre sans profil MyClash). Cela ne bloque rien.",
       deleteTeam: "Supprimer l'équipe {team} de {tournament}. C'est définitif.",
@@ -2490,9 +2490,13 @@ export const organizer = {
         'Combats du tableau pas encore terminés : {count}. Ils restent : déclarez-les forfaits sur la page du tableau si besoin.',
       teamOutStays: "L'équipe reste sur la page Équipes, marquée, et libère sa place.",
       teamOutReferees: 'Les affectations des arbitres restent comme elles sont.',
+      teamOutRefereesFill:
+        "Les affectations des arbitres restent comme elles sont, sauf qu'une personne qui entre dans un combat du tableau perd un arbitrage à l'heure de ce combat.",
       teamEndsPools: 'Ce forfait est le dernier combat de poule : les poules sont alors terminées.',
+      teamEndsRound:
+        "Ce forfait est le dernier combat d'un tour de poules : ce tour de poules est alors terminé.",
       teamEndsBracket:
-        "Ce forfait est le dernier combat de poule : MyClash remplit alors le tableau selon les résultats. Une personne qui arbitre à l'heure d'un combat du tableau où elle entre perd cet arbitrage.",
+        'Les poules que le tableau attend sont alors terminées, donc MyClash remplit le tableau.',
       teamEndsTournament: 'Ce forfait est le dernier combat : le tournoi est alors terminé.',
       teamBackForfeits: 'Forfaits annulés : {count}',
       teamBackNoForfeit: "Elle n'a aucun forfait à annuler.",

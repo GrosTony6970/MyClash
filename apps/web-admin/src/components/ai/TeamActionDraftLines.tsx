@@ -89,6 +89,7 @@ export function TeamDrawLines({ action, t }: { action: ReadableTeamDrawDraft; t:
 /** What the last forfeit of the draft ends. Whole literal keys, for the i18n sweep. */
 const ENDS: Readonly<Record<NonNullable<ReadableTeamOutDraft['ends']>, string>> = {
   pools: 'organizer.aiAssistant.readable.teamEndsPools',
+  round: 'organizer.aiAssistant.readable.teamEndsRound',
   bracket: 'organizer.aiAssistant.readable.teamEndsBracket',
   tournament: 'organizer.aiAssistant.readable.teamEndsTournament',
 };
@@ -137,7 +138,9 @@ export function TeamOutLines({ action, t }: { action: ReadableTeamOutDraft; t: T
           ...(out ? takenOutLines(out, t) : []),
           ...(back ? broughtBackLines(back, t) : []),
           ...(ends ? [t(ENDS[ends])] : []),
-          t('organizer.aiAssistant.readable.teamOutReferees'),
+          ends === 'bracket'
+            ? t('organizer.aiAssistant.readable.teamOutRefereesFill')
+            : t('organizer.aiAssistant.readable.teamOutReferees'),
         ]}
       />
     </>

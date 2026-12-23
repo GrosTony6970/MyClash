@@ -48,7 +48,7 @@ describe('draft_team_out', () => {
     });
   });
 
-  it('says that the last forfeit seeds the bracket, only when it is so', async () => {
+  it('says that the last forfeit fills the bracket, only when it is so', async () => {
     const matches = [boutOf('m-1', LYON_A, PARIS_B)];
     const ask = { team: 'Lyon A', status: 'withdrawn' } as const;
     expect(await out.drafted(ask, { matches })).toMatchObject({ ends: 'bracket' });

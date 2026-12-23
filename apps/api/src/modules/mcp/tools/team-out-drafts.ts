@@ -55,11 +55,12 @@ export async function draftTeamBack(
 
 /** What the last forfeit ends, and how a team is named: both tools say it. */
 const BOTH =
-  ' `ends`, only when it is not null: that forfeit is the last Match of the Pools (`pools`), and MyClash ' +
-  'then seeds the bracket from their results (`bracket`: whoever referees at the time of a Match they come ' +
-  'into loses that duty), or it completes the Tournament (`tournament`: its teams then change no more). ' +
-  'The duties of the referees stay as they are. `event` and `tournament` are web addresses (event_info), ' +
-  '`team` its whole name (tournament_teams). One team per draft: draft the next one after their yes.';
+  ' `ends`, only when it is not null: after that forfeit the Pools are over (`pools`), or that pool round is ' +
+  '(`round`), or the Pools the bracket waits for are, and MyClash then fills the bracket (`bracket`), or the ' +
+  'Tournament is completed (`tournament`: its teams then change no more). The duties of the referees stay as ' +
+  'they are, except that whoever comes into a Match of a bracket so filled loses a duty at its time. ' +
+  '`event` and `tournament` are web addresses (event_info), `team` its whole name (tournament_teams). One ' +
+  'team per draft: draft the next one after their yes.';
 
 const OUT_DESCRIPTION =
   'Draft taking one team out of a team Tournament, as withdrawn or disqualified: nothing changes before ' +

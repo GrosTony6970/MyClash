@@ -9,15 +9,16 @@ import type { TournamentCompletionService } from '../tournament-completion/tourn
 type Client = SupabaseService['service'];
 
 /**
- * What the last forfeit of a press will end (ruling 109, the plan's Task 12): the Pools of a round; or the
- * Pools the bracket takes, and MyClash then fills it; or the Tournament. Null: nothing, as nearly always.
+ * What the last forfeit of a press will end (ruling 109, the plan's Task 12): the Pools (`round`: one pool
+ * round, of a format with several); or the Pools the bracket takes, and MyClash then fills it; or the
+ * Tournament. Null: nothing, as nearly always.
  *
  * A PREDICTION of what `onMatchCompleted` does once the forfeits are written, in its order: the bracket, then
  * the Tournament. No rule is here. Each owner is asked its own question with the Matches as the press will
  * leave them: `fillsBracket` (the gate of `populateBracket`) and `TournamentCompletionService.completesOnce`.
  * A format that cannot be read predicts nothing. `team-out-ends.parity.test.ts` presses, and compares.
  */
-export type PressEnds = 'pools' | 'bracket' | 'tournament' | null;
+export type PressEnds = 'pools' | 'round' | 'bracket' | 'tournament' | null;
 
 /** The Matches a press ends, and the ones it puts back; one put back and forfeited again is in both. */
 export interface Press {
@@ -80,5 +81,6 @@ export async function pressEnds(
   if (await completion.completesOnce(tournamentId, { over: forfeited, toFight })) {
     return 'tournament';
   }
-  return pressed.some((phase) => phase.bouts.every(isOver)) ? 'pools' : null;
+  if (!pressed.some((phase) => phase.bouts.every(isOver))) return null;
+  return format.poolRounds === 1 ? 'pools' : 'round';
 }
