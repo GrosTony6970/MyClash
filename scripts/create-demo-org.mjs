@@ -130,17 +130,19 @@ export async function createDemoOrg({
 
   // ── 3. SELECT-or-INSERT the org (status 'active' — CHECK allows
   //       only 'active'/'suspended'). No platform_roles: the owner is
-  //       a plain organizer, not a super-admin. ──────────────────────
+  //       a plain organizer, not a super-admin. `made_by_deploy` (0348):
+  //       the ops dashboard never counts what a deploy makes. ─────────
   const [existingOrg] = await runSql(`SELECT id FROM organizations WHERE slug = $1`, [SLUG]);
 
   let orgId;
   let orgCreated = false;
   if (existingOrg) {
     orgId = existingOrg.id;
+    await runSql(`UPDATE organizations SET made_by_deploy = true WHERE id = $1`, [orgId]);
   } else {
     const [newOrg] = await runSql(
-      `INSERT INTO organizations (name, slug, status, created_by_user_id)
-       VALUES ($1, $2, 'active', $3)
+      `INSERT INTO organizations (name, slug, status, created_by_user_id, made_by_deploy)
+       VALUES ($1, $2, 'active', $3, true)
        RETURNING id`,
       [NAME, SLUG, userId],
     );

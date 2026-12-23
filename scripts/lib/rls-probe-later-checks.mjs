@@ -13,6 +13,7 @@ import { forfeitRulesFailures } from './forfeit-rules-probe.mjs';
 import { functionDoorFailures } from './function-door-probe.mjs';
 import { globalPersonsDoorFailures } from './global-persons-door-probe.mjs';
 import { matchRulesFailures } from './match-rules-probe.mjs';
+import { platformActivityFailures } from './platform-activity-probe.mjs';
 import { programmeWritesFailures } from './programme-writes-probe.mjs';
 import { pushAddressFailures } from './push-address-probe.mjs';
 import { replacedForfeitFailures } from './replaced-forfeit-probe.mjs';
@@ -51,5 +52,6 @@ export async function laterCheckFailures(tx) {
     ...(await teamTablesFailures(tx)),
     ...(await aiUsageStatusFailures(tx)),
     ...(await replacedForfeitFailures(tx)),
+    ...(await platformActivityFailures(tx)),
   ];
 }
