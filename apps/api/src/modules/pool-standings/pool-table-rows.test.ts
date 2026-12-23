@@ -17,7 +17,7 @@ const tables = (rows: unknown[]) =>
       { key: 'score', label: 'Score', type: 'number' },
       { key: 'wins', label: 'Wins', type: 'number' },
     ],
-    pools: [{ poolId: 'p1', poolName: 'Pool A', status: 'in_progress', rows }],
+    pools: [{ poolId: 'p1', poolName: 'Pool A', status: 'in_progress', started: true, rows }],
   }) as unknown as PoolTables;
 
 describe('poolTableRows', () => {
@@ -29,6 +29,13 @@ describe('poolTableRows', () => {
       ['Score', 5],
       ['Wins', 2],
     ]);
+  });
+
+  it('says not_started for a Pool where no bout has started, which the public read calls in progress', () => {
+    const drawn = tables([row({})]);
+    drawn.pools[0]!.started = false;
+
+    expect(poolTableRows(drawn)[0]!.status).toBe('not_started');
   });
 
   it('names the club by its abbreviation, else its name, else null', () => {

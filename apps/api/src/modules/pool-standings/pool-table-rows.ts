@@ -8,7 +8,8 @@ export interface PoolTableRows {
   name: string;
   /** Its level in a round with levels (S2 part 3); absent in any other, as the by-pool read. */
   tier?: PoolTier;
-  status: string;
+  /** `not_started` until a bout of it starts: the public page's `status` says `in_progress` then. */
+  status: 'not_started' | 'in_progress' | 'completed';
   rows: {
     rank: number;
     name: string;
@@ -26,7 +27,7 @@ export function poolTableRows(tables: PoolTables): PoolTableRows[] {
   return tables.pools.map((pool) => ({
     name: pool.poolName,
     ...(pool.tier ? { tier: pool.tier } : {}),
-    status: pool.status,
+    status: pool.started ? pool.status : 'not_started',
     rows: pool.rows.map((row) => ({
       rank: row.rank,
       name: row.displayName,

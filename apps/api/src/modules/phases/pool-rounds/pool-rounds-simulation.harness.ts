@@ -171,6 +171,7 @@ export function playRound(
       round,
       ...(tiers[i] ? { tier: tiers[i] } : {}),
       status: 'completed' as const,
+      started: true,
       rows: applyRanking(rows, CHAIN) as PoolStandingsRow[],
     };
   });

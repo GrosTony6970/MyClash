@@ -9049,6 +9049,9 @@ The rules:
   whether there are any: a member of the club who is no organiser reads a draft here, and
   `find_matches` refuses them unless the Tournament's setting admits them. `MCP_SERVER_VERSION` is
   `1.20.0` with it.
+- **A Pool where no bout has started says `not_started`.** In `tournament_standings` only
+  (`poolTableRows`): the public page's `status` stays `in_progress` until the last bout is over. The
+  by-Pool read (`getPoolStandings`) says `started` beside it, from the bouts it reads already.
 - **A refusal names its owner.** `noEventRefusal` and `noTournamentRefusal` (`readable-event.ts`)
   are the one sentence each. `event_schedule` with a `tournament` slug the person cannot see
   (checked against `EventsService.listTournaments`, which leaves hidden ones out) refuses with the

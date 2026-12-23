@@ -8,7 +8,7 @@ import { hitsByMatch } from './hits-by-match';
 import { applyRanking, type StandingsRow } from '@myclash/rules/results';
 import { sideKey } from '@myclash/types/side-key';
 import { withSideOf, type CompletedBout, type PoolWithMembers } from './pool-rows';
-import { poolStatusOf } from './pool-status';
+import { poolStartedOf, poolStatusOf } from './pool-status';
 import { SupabaseService } from '../supabase/supabase.service';
 // Value import ON PURPOSE — `import type` erases the DI metadata Nest needs to
 // resolve the provider (see modules/matches/di-wiring.regression.test.ts).
@@ -60,6 +60,8 @@ export type PoolStandingsResponse =
         /** Its level in a round with levels (0320); absent otherwise, so one round answers as before. */
         tier?: PoolTier;
         status: 'in_progress' | 'completed';
+        /** A bout of it is running, paused or completed: `status` says `in_progress` before that too. */
+        started: boolean;
         rows: PoolStandingsRow[];
       }>;
     };
@@ -261,6 +263,7 @@ export class PoolStandingsService {
         round: poolRound,
         ...(pool.tier ? { tier: pool.tier } : {}),
         status: poolStatus,
+        started: poolStartedOf(poolMatches),
         rows,
       };
     });

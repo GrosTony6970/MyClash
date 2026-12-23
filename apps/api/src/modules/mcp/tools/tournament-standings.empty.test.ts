@@ -58,4 +58,12 @@ describe('tournament_standings with nothing to show', () => {
   it('a published Tournament with no Pools yet has no note: there are none', async () => {
     expect(await askedOf('published').answer()).not.toHaveProperty('note');
   });
+
+  it('a Pool drawn and not fought yet says not_started, where the public page says in progress', async () => {
+    const { answer, getPoolStandings } = askedOf('published', [{}]);
+    const drawn = { poolName: 'Pool 1', round: 1, status: 'in_progress', started: false, rows: [] };
+    getPoolStandings.mockResolvedValue({ columns: [], pools: [drawn] });
+
+    expect(await answer()).toMatchObject({ pools: [{ name: 'Pool 1', status: 'not_started' }] });
+  });
 });

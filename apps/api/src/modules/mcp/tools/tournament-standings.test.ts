@@ -94,6 +94,7 @@ const poolStandings = {
       poolName: 'Pool 1',
       round: 1,
       status: 'in_progress',
+      started: true,
       rows: [
         {
           rank: 1,

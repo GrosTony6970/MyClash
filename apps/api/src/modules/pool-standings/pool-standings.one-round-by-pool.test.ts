@@ -1,7 +1,7 @@
 /**
  * A Tournament of one pool round gives the standings it gave before 0313 (spec, Done when 1): the
  * inline snapshots were taken on the code of before, and the new code answers the same, but for
- * the `round` each Pool now carries.
+ * the `round` and the `started` each Pool now carries.
  */
 import { describe, expect, it } from 'vitest';
 import { standings } from './pool-rounds.fixtures';
@@ -150,6 +150,7 @@ describe('one pool round: the answers of before, by Pool', () => {
                 "status": "completed",
               },
             ],
+            "started": true,
             "status": "completed",
           },
           {
@@ -212,6 +213,7 @@ describe('one pool round: the answers of before, by Pool', () => {
                 "status": "completed",
               },
             ],
+            "started": true,
             "status": "completed",
           },
         ],

@@ -40,6 +40,7 @@ export function oneRoundAfter(
     poolName: `Pool ${k + 1}`,
     round: 1 as const,
     status: pool.status ?? ('completed' as const),
+    started: true,
     rows: pool.ids.map((id, i) => row(id, i + 1)),
   }));
   const rows = overall.map((id, i) => row(id, i + 1));
