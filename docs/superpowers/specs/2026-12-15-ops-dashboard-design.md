@@ -2228,3 +2228,198 @@ Named, not fixed:
   render at 1440, 1100 and 420 px (dark) and 1440 px (light): no error, no page wider than a phone.
 - Live, after the operator's production deploy: `200 activity` and `200 ci`; the totals agree with the
   console's, less what the deploy made; the CI page agrees with GitHub.
+
+## Slice 7 — the Decisions page: what waits for the operator (design)
+
+### Why (slice 7)
+
+On Monday Marie asks to claim their Fighter profile. Nobody is told. The operator opens the console on
+Saturday, and Marie has waited five days. The console keeps these requests on five different pages; its
+bell leaves four kinds out; only a safety report sends an alert. The dashboard and the morning email say
+**who waits for a decision, and since when**.
+
+### Rulings (slice 7)
+
+| Ruling | Story                                                                                                                                                                                         | Ruling                                                                                                                  |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| 1614   | Marie's claim waits from Monday to Saturday. It could be a page he looks at, something that comes to him, or both.                                                                            | **Both: a page, and a line in the morning email.**                                                                      |
+| 1615   | Most mornings nothing waits. The email could stay silent then, or always say it.                                                                                                              | **Always one line** ("Nothing waits."). A list that could not be read is named.                                         |
+| 1616   | Nobody answered Marie. The wait could turn orange after 3 days, after 7 days, or never.                                                                                                       | **Orange after 3 days**, on the page and in the email. It never makes the server look unhealthy and never sends a push. |
+| 1617   | Some requests only the platform can decide. A League's managers can decide its own requests, a club's admins handle its safety reports, and nobody waits for a data finding. Count these too? | **Count them all**: League requests, a club's safety reports, and serious data findings.                                |
+| 1618   | Two drawings were shown in a mockup: one list, the longest wait first (A), and nine cards that never move (B).                                                                                | **A, one list.**                                                                                                        |
+| 1619   | Marie's claim waits while the console's bell shows 0: the bell does not count claims, rulesets to share, or safety reports, and shows 0 for a list it could not read.                         | **Fix the bell in this slice too**: the same lists as the dashboard, and "not read" instead of 0.                       |
+| 1620   | The nightly scan leaves 18 serious findings open for weeks, and nobody waits for them. In one number, Marie is 1 in 19, and no morning is ever quiet.                                         | **Findings are on a line of their own**: not in the number, not in the menu's count, never orange.                      |
+
+### What recon found (slice 7)
+
+1. **Nine lists hold a person's request, and a tenth holds the scan's findings**, on six console pages.
+   Each has its own word for "waiting" and its own date:
+
+   | List (`id`)         | Rows that wait                                                                   | Waiting since                    | Console page                           |
+   | ------------------- | -------------------------------------------------------------------------------- | -------------------------------- | -------------------------------------- |
+   | `deletions`         | `deletion_requests`, `pending`                                                   | `created_at`                     | `/admin/review-queue`                  |
+   | `exchangeEdits`     | `exchange_edit_requests`, `pending`                                              | `created_at`                     | `/admin/review-queue`                  |
+   | `clubs`             | `club_review_requests`, `pending`                                                | `created_at`                     | `/admin/review-queue`                  |
+   | `leagueTournaments` | `league_tournament_links`, `requested`                                           | `created_at` (see 2)             | `/admin/review-queue`                  |
+   | `leagueMemberships` | `league_membership_requests`, `requested`                                        | `requested_at`                   | `/admin/review-queue`                  |
+   | `profileClaims`     | `global_person_claim_requests`, `pending`, for a reachable profile               | `requested_at`                   | `/admin/global-persons/pending-claims` |
+   | `penaltyRulesets`   | `penalty_rulesets`, `public_visibility_request_status = 'pending'`               | `public_visibility_requested_at` | `/admin/rulesets/penalty`              |
+   | `scoringRulesets`   | `custom_rulesets`, `submitted_for_review_at` not null                            | `submitted_for_review_at`        | `/admin/rulesets/scoring`              |
+   | `safetyReports`     | `spar_flags` whose `spar_flag_admin.handled_at` is null, that the reader may see | `created_at`                     | `/admin/fightbook-flags`               |
+   | `dataFindings`      | `ai_data_quality_findings`, `open`, severity `high` or `critical`                | not shown                        | `/admin/data-quality`                  |
+
+   The operator was asked about penalty rulesets only; the scoring ones are the same request through the
+   same buttons, and count under ruling 1617. He was told.
+
+2. **A Tournament that asks a League again keeps its first `created_at`**: `requestTournamentLink`
+   upserts the row. `updated_at` is no better: `reviewTournamentLink` writes it when a manager only
+   sorts a waiting request into a group.
+3. **The claims page hides a claim on an erased, deleted or merged profile** (ruling 106,
+   `isReachableEmbed`). A plain count would say 1 where the page shows none.
+4. **A person never learns that a safety report is about them** (rulings 656, 692), a super admin
+   included. `fightbook_flag_shown` is the one owner of that rule. A plain count on the dashboard would
+   tell the operator that a report exists which the console hides from them.
+5. **The bell answers 0 when a read fails** (`countPending`, `NotificationsSummaryService`), and its test
+   and comments call that deliberate. Every platform tier reads the bell; the safety reports' page is for
+   a super admin only.
+6. **The Overview says "Nothing waits for you."** when there is no problem with the server. With a page
+   of decisions beside it, that sentence would be false.
+7. The plan of slice 7 also named the HEMA Ratings `health` read. It asks hemaratings.com whether it
+   answers now. That is no decision, so it is left out.
+8. `POST /organizations` writes the status `pending_approval`, which the table's check refuses, and no
+   screen calls it. No organization can wait for approval.
+
+### Approaches (slice 7)
+
+1. **One service reads the ten lists apart; the dashboard and the bell both use it (chosen).** A list
+   that fails says "not read" and the others still show. One owner for "what waits". It costs one small
+   SQL function, for the safety reports only.
+2. **One database function for all, like `platform_activity`.** One call, but one fault loses every list,
+   and the bell would run it every minute.
+3. **Pass on the bell's summary.** Nothing new to read, but it has no dates, it misses four lists, and it
+   has the false zeros of finding 5.
+
+### Design (slice 7)
+
+**A. The database.** A migration (the next free number) adds `public.fightbook_flags_waiting(p_callers
+uuid[])`, `returns table (created_at timestamptz)`: the reports with no `handled_at` that
+`fightbook_flag_shown(id, caller, false)` shows to **every** caller given; no caller, no row. `language
+sql`, `stable`, `security invoker`, search path pinned, closed to `public`, `anon` and `authenticated`,
+granted to `service_role`, as the other functions of 0269.
+
+**B. The date of a League request.** `requestTournamentLink` writes `created_at` too, so asking again
+starts a new wait. The Review queue already shows and sorts by that column, so it and the dashboard agree.
+
+**C. The API: `WaitingWorkService`** (`apps/api/src/modules/admin/`), the one owner of the ten lists.
+
+- For each list it answers `{ id, count, oldest }`, and `late` when asked for, or `{ id, count: null }`
+  when a read failed. All lists are read at the same time, each with a limit of 10 seconds. A failed or
+  slow read is logged and is `null`, never 0.
+- One request gives the exact count and the oldest date (the date column, oldest first, one row). A second
+  one counts the late rows, for the door only: the bell asks every minute and does not need it.
+- `late` is the number that waited more than 3 days (3 × 24 hours, ruling 1616). `LATE_AFTER_DAYS` is one
+  constant. `dataFindings` has a count alone (ruling 1620).
+- The claims use an inner join with the rule of their page (`REACHABLE_COLUMNS`); the safety reports use
+  the function of A.
+- `ReviewQueueService.countPending` goes away; its five lists are rows of this service.
+
+**D. The door.** `GET /ops-agent/waiting` answers `generatedAt`, `lateAfterDays` and the ten lists, masked
+field by field: numbers and dates, no name, no reason, no id. The callers of the safety reports are every
+`super_admin` row of `platform_roles`; when that read fails **or finds nobody**, `safetyReports` is
+`null`, never 0. The route answers 200 with some lists `null`; the walls, the generated client and the
+route ledger follow, as in slice 6.
+
+**E. The bell** (`GET /admin/notifications/summary`).
+
+- `reviewQueue` stays one number: the sum of its lists that were read. New: `profileClaims`,
+  `rulesetSharing` (penalty and scoring together) and `safetyReports`, counted for the person who asks
+  and only for a super admin; for another tier that field is absent.
+- `notRead` names each source that was not read whole. Its number is what was read, or `null` when
+  nothing was. `total` adds what was read.
+- The closed bell shows the total; with a total of 0 and something not read it shows "?". The open one
+  lists each source above 0, and each one not read ("Review queue: 4, not read whole"). "All clear" shows
+  only when every source was read and is 0.
+- The side menu gives Profile claims and FightBook reports a count, as Review queue has.
+- `aiFindings`, `broadcastFailures` and `aiScanCrashes` stay in the bell as they are, with the same
+  `null`. The last two are not decisions and are not on the dashboard. The words go in `en` and `fr`.
+
+**F. The run.** `waiting` joins `HEALTH_READS`. A failed read of the route, or of a list, is a **note**.
+Nothing that waits is ever a problem: it changes neither the verdict, nor the subject, nor the push.
+
+**G. The email.** A thirteenth section, **Decisions**, between Verdict and Problems, in every run type.
+
+- The run does not write it by itself: a script (`decisions.mjs`) prints the lines from `waiting.json`,
+  and `SKILL.md` §5 says to copy them exactly.
+- Somebody waits: `4 wait, the oldest for 5 days.` then `2 Fighter profile claims, 1 FightBook safety
+report, 1 new club.` in the page's order.
+- Nobody waits: `Nothing waits.` With a list not read: `Nothing waits in the lists that were read.`
+- A list not read adds `Not read: Fighter profile claims.` No list read, or the route failed: `Not read.`
+- Open findings add a last line: `Data findings to look at: 18.` At 0 the line is left out.
+- The sender colours the first line orange when something is late. The script and the sender share one
+  test of that line.
+
+**H. The page: "Decisions"** (menu: after Overview; layout A).
+
+- **First line**, as in the email: "4 decisions wait, the oldest for 5 days", "Nothing waits for a
+  decision", or "1 decision waits, and 1 list was not read". Below it, small: how many waited more than 3
+  days, the lists not read ("The number can be higher"), and when the run read them.
+- **The list**: what waits, how many, the oldest, who can decide, and a link to its console page. The
+  longest wait is first. Only lists where somebody waits; on a quiet morning there is no table. An age is
+  in full days, "today" under one day, orange when late.
+- **Who can decide**: "You"; "You, or the League's managers" for the two League lists; "You, or the
+  club's admins" for the safety reports.
+- **"Data findings to look at: 18"**, a line of its own with its link, in plain text.
+- **Small lines under it**: "Nothing waits in: …" with the lists read and empty, and one that is there
+  every day: "A safety report about a super admin is never counted here."
+- **The menu** counts the decisions, without the findings; orange when something is late, and "?" when no
+  list was read.
+- **The Overview keeps its colours and its health word.** Its two sentences about problems change, so
+  they no longer speak of everything that waits: "Problems with the server: 0" and "No problem with the
+  server."
+- **The links** are built by the run's script from the map's `web-admin` host, through the page's
+  `linkTo`.
+- **Before the redeploy** the route answers 404: the page says "Not read" in one sentence, and the email
+  says `Not read.`
+
+**I. Docs.** `ARCHITECTURE.md` (the service, the function, the door, the bell), `docs/OPS_AGENT.md`,
+`docs/DATABASE_REVIEW.md`, and `docs/SECURITY_POSTURE.md` where it lists the door's reads.
+
+### My calls (slice 7)
+
+1. **The page is called "Decisions"**, not "Waiting for you": the email already has "Problems (wait for
+   you)", and the two must not be mixed up.
+2. **The email's subject does not change.** "All good" is about the server, so a morning can say "all
+   good" and "4 wait".
+3. **A test Event's requests count**, because the console's pages list them too: a link never leads to a
+   list with fewer rows than the dashboard said.
+4. **A safety report about any super admin is left out for all of them**: the email and the page have
+   one reader, and the run cannot know which super admin reads.
+5. **No history and no "since yesterday"**: the page shows the state of the morning.
+
+Named, not fixed: the console also lets in a super admin known only by a claim of the login
+(`app_metadata.role`), with no `platform_roles` row. The door cannot list such an account, so a report
+about it would be counted. `bootstrap-super-admin.mjs` writes the row, so the operator's own account has
+one.
+
+### Left to the builder (slice 7)
+
+- Sizes and spacing within `mc.css`; the phone fold of the table; the exact words in French.
+
+### Verification (slice 7)
+
+- The migration's text test, and on a replayed Postgres (`db:rls-probe`): refused to both web roles; a
+  handled report, a report about one caller of two, a report on a merged profile, no caller.
+- API: for each list its table, its filter, its date column and its select string; a failed and a slow
+  read are `null` beside nine good ones; exactly 3 days is not late; a claim on an erased profile; the
+  door's mask; the callers handed to the function, and no super admin found; the bell for each platform
+  tier, and with one of the Review queue's lists failed; a League asked again starts a new wait, and a
+  request sorted into a group keeps its date.
+- `decisions.mjs`: each sentence, singular and plural; one list, all lists and the route not read; only
+  findings open; no finding.
+- The page: each first line; the order; late against not late; findings that change neither the number
+  nor the menu; the menu's count; the Overview's colours unchanged with a late decision.
+- The bell: the "?" of the closed bell; a row not read whole; "All clear" only when all was read.
+- Each count equals its console page on one seeded database, a claim on an erased profile included.
+- Each test seen red with its guard removed. A local render at 1440, 1100 and 420 px (dark) and 1440 px
+  (light), no page wider than a phone.
+- Live, after the operator's production deploy: `200 waiting`; the counts agree with the console's pages.

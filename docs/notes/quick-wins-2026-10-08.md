@@ -4382,7 +4382,12 @@ the spec): the Activity page answers "is MyClash being used?" first, by four sig
 last 12 weeks as bars, drawn as cards; CI has a page of its own, and a red `main` is a count in the
 menu that changes no colour; Fighters registered by organizers and new accounts are two cards, and
 Workshop enrolments and Teams are not shown; after a wipe the page says since when it counts, and
-leaves out what a deploy makes. **Rulings 1601 to 1699 belong to the ops dashboard track.**
+leaves out what a deploy makes. Rulings 1614 to 1620, 2026-12-23 (slice 7, in the spec): what waits for
+a decision has a page and a section in the morning email, which is there even when nothing waits; a
+wait turns orange after 3 days and never touches the server's health or the push; League requests, a
+club's safety reports and serious data findings count too; layout A, one list, the longest wait first;
+the console's bell counts the same lists and says when one was not read; the findings are on a line
+of their own, outside the number, and never orange. **Rulings 1601 to 1699 belong to the ops dashboard track.**
 
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 
