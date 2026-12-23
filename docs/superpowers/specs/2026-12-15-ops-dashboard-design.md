@@ -2333,11 +2333,12 @@ route ledger follow, as in slice 6.
 **E. The bell** (`GET /admin/notifications/summary`).
 
 - `reviewQueue` stays one number: the sum of its lists that were read. New: `profileClaims`,
-  `rulesetSharing` (penalty and scoring together) and `safetyReports`, counted for the person who asks
-  and only for a super admin; for another tier that field is absent.
+  `penaltyRulesets` and `scoringRulesets`, each with the link of its own page, and `safetyReports`,
+  counted for the person who asks and only for a super admin; for another tier that field is absent.
 - `notRead` names each source that was not read whole. Its number is what was read, or `null` when
   nothing was. `total` adds what was read.
-- The closed bell shows the total; with a total of 0 and something not read it shows "?". The open one
+- The closed bell shows the total; with a total of 0 and something not read, or when its first read
+  fails, it shows "?". The open one
   lists each source above 0, and each one not read ("Review queue: 4, not read whole"). "All clear" shows
   only when every source was read and is 0.
 - The side menu gives Profile claims and FightBook reports a count, as Review queue has.
@@ -2355,7 +2356,8 @@ Nothing that waits is ever a problem: it changes neither the verdict, nor the su
 report, 1 new club.` in the page's order.
 - Nobody waits: `Nothing waits.` With a list not read: `Nothing waits in the lists that were read.`
 - A list not read adds `Not read: Fighter profile claims.` No list read, or the route failed: `Not read.`
-- Open findings add a last line: `Data findings to look at: 18.` At 0 the line is left out.
+- Open findings add a last line: `Data findings to look at: 18.` At 0 the line is left out. Not read, it
+  says `Data findings: not read.`; they are never in the number, so they never make it unsure.
 - The sender colours the first line orange when something is late. The script and the sender share one
   test of that line.
 
@@ -2366,7 +2368,7 @@ report, 1 new club.` in the page's order.
   more, the lists not read ("The number can be higher"), and when the run read them.
 - **The list**: what waits, how many, the oldest, who can decide, and a link to its console page. The
   longest wait is first. Only lists where somebody waits; on a quiet morning there is no table. An age is
-  in full days, "today" under one day, orange when late.
+  in full days, "less than a day" under one, orange when late.
 - **Who can decide**: "You"; "You, or the League's managers" for the two League lists; "You, or the
   club's admins" for the safety reports.
 - **"Data findings to look at: 18"**, a line of its own with its link, in plain text.
@@ -2402,6 +2404,26 @@ Named, not fixed: the console also lets in a super admin known only by a claim o
 about it would be counted. `bootstrap-super-admin.mjs` writes the row, so the operator's own account has
 one.
 
+### After the build and the review (slice 7)
+
+A fresh review of the whole slice found no critical fault and no leak, and four important faults, all
+fixed:
+
+- **PostgREST was not told of the new function**: on a deploy over a running stack the safety reports
+  would have read "not read" until its next restart.
+- **Findings that were not read made the number of people unsure** ("The number can be higher", "?" in
+  the menu), though they are never in it (ruling 1620).
+- **"Since today" was false** for whoever asked the afternoon before: it is "for less than a day".
+- **The bell's one line for rulesets opened the scoring page** when only a penalty ruleset waited: each
+  kind has its own line and page.
+
+Also changed: a bell whose first read fails shows "?", not a quiet bell; its two other counts give up
+after 10 seconds; its label says the count to a screen reader; `SKILL.md` says what to write when
+`decisions.mjs` fails.
+
+Named, not fixed: a League asked again through the API while the first request still waits starts a new
+wait. The console does not offer it.
+
 ### Left to the builder (slice 7)
 
 - Sizes and spacing within `mc.css`; the phone fold of the table; the exact words in French.
@@ -2423,4 +2445,12 @@ one.
 - Each count equals its console page on one seeded database, a claim on an erased profile included.
 - Each test seen red with its guard removed. A local render at 1440, 1100 and 420 px (dark) and 1440 px
   (light), no page wider than a phone.
+- Done 2026-12-23: `waiting-work.service.test.ts`, `notifications-summary.service.test.ts`,
+  `agent-waiting.service.test.ts`, `NotificationBell.test.tsx`, `leagues.team-link.test.ts`,
+  `fightbook-functions.test.ts`, the FightBook probe (`flagsWaiting`), the door's walls, and
+  `scripts/ops-skill-decisions.test.mjs` and `ops-skill-dashboard-decisions-page.test.mjs`. Every guard
+  broken in turn turned a test red (96 breaks, 6 of them in the SQL function). On a replayed database
+  behind production's PostgREST (v14.18), the ten counts equal what the services behind the console's
+  pages list, a claim on an erased profile and a report about one super admin included. A local render
+  at 1440, 1100 and 420 px (dark) and 1440 px (light): no error, no page wider than a phone.
 - Live, after the operator's production deploy: `200 waiting`; the counts agree with the console's pages.
