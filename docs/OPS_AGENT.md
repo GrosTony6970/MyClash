@@ -93,7 +93,10 @@ call, and whether the outside watcher answers.
    and Docker's disk on their boxes). Its Backups page says for each of the last 30 due backups
    whether it was covered (`dashboard-backups.mjs`, rulings 1601-1605): the ones to look at come
    first, the menu counts those of the last 7 days, and a schedule that is off turns the Overview
-   orange. The builder also looks up each public name and asks it for
+   orange. Its Activity page says whether MyClash is being used (rulings 1606-1613): numbers only,
+   beside their last 12 weeks, without test Events and without what a deploy makes; after a wipe it
+   says since when it counts. Its CI page says whether `main` is green and what a redeploy would
+   replace; a red `main` is a count in the menu, never a problem and never a push. The builder also looks up each public name and asks it for
    its first page from outside the VPS, as a visitor does (`outside-view.mjs`, ruling 1030): a
    broken DNS record or a dead site shows on the map and the Certificates page. Only the names the
    cloud environment's network allows can be checked. Its address is in the task's prompt, never
@@ -138,6 +141,8 @@ It sends no email and no push. When production's versions change after a Monday,
 | Read each container's network addresses, published ports, CPU, memory, restarts and start time, and Docker's disk use, for the dashboard.   | The runner's `docker inspect` prints three named fields only (ruling 1026); the door copies field by field.                     |
 | Read the backup schedule, the last 50 recorded backups and what each backup set holds, for the dashboard's Backups page.                    | The door copies field by field: no file name, no path, no error text.                                                           |
 | Read the monitor's health readings of the last 7 days and the eight alert limits, for the dashboard's History.                              | The door copies field by field; of the alert settings only the limit numbers pass, never who receives the alerts (ruling 1043). |
+| Read how much MyClash is used, for the dashboard's Activity page: counts per week, totals, AI spending.                                     | One database function answers numbers and one date; the door copies field by field: no name, no address, no id.                 |
+| Read the CI runs of `main` and of the commit production runs, for the dashboard's CI page.                                                  | From GitHub's public API; the door copies field by field, and never GitHub's error text.                                        |
 | Read whether an Event is live (status, a bout running or paused, or today between its dates; never a test Event).                           | Its own route; an unreadable answer counts as live.                                                                             |
 | Read the error lines of 14 services, scrubbed: no email, IP addresses cut in half, no pass code, no phone, no secret in a link.             | The door's scrub, and the log list (`db` and `supabase-meta` are not on it).                                                    |
 | **Start** a crashed container (exit code other than 0 and 143), or **restart** an unhealthy one, among the 12 restartable services.         | A fixed list of 12 services on the door; anything else is refused.                                                              |
@@ -219,8 +224,8 @@ agent cannot change it; install again after a change to `infra/ops-agent/`.
 
 ## Not built yet
 
-- The dashboard's later pages: CI and platform figures, work waiting for you, web traffic, the
-  host's load and logins (ruling 1019).
+- The dashboard's later pages: work waiting for you, web traffic, the host's load and logins
+  (ruling 1019).
 - Housekeeping reads, and "resolve a query error" from the door.
 - Turning a production error into a fix commit. When it comes, a security fix is never pushed by an
   unattended run: it is emailed to you, and you decide.
