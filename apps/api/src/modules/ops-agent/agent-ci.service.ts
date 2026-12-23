@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { boundedCall, BoundedCallTimeout } from '../../common/bounded-call';
 import {
   GithubError,
   type GithubClient,
@@ -15,6 +16,14 @@ const hasVerdict = (run: GithubRun): boolean =>
   run.status === 'completed' && run.conclusion !== null && VERDICTS.has(run.conclusion);
 const waitingState = (run: GithubRun): 'running' | 'cancelled' =>
   run.status === 'completed' ? 'cancelled' : 'running';
+
+/**
+ * Per half, both read at once. `GithubClient` bounds a request until its answer begins, not to its
+ * end, and past 60 s the run calls the whole platform unreachable (`door.mjs`).
+ */
+const HALF_LIMIT_MS = 25_000;
+const bounded = <T>(read: () => Promise<T>): Promise<T> =>
+  boundedCall(read, HALF_LIMIT_MS, (ms) => `GitHub was not read in ${ms} ms`);
 
 type JobsOf = (run: GithubRun) => Promise<AgentCiJobDto[]>;
 
@@ -42,13 +51,14 @@ export class AgentCiService {
     const failed = { read: 'failed', run: null, jobs: null } as const;
     // The two halves fail apart: a budget that ends half-way leaves the other one readable.
     const [main, production] = await Promise.all([
-      this.main(jobsOf).catch((error: unknown) => ({
+      bounded(() => this.main(jobsOf)).catch((error: unknown) => ({
         ...failed,
         reason: this.reasonOf(error, 'main'),
         newer: null,
         lastGreen: null,
+        lastGreenRead: 'failed' as const,
       })),
-      this.production(commit, jobsOf).catch((error: unknown) => ({
+      bounded(() => this.production(commit, jobsOf)).catch((error: unknown) => ({
         ...failed,
         reason: this.reasonOf(error, 'production'),
         commit,
@@ -62,18 +72,30 @@ export class AgentCiService {
     const runs = await this.github.recentRuns(this.branch);
     const at = runs.findIndex(hasVerdict);
     const run = runs[at];
-    const newer = at < 0 ? runs : runs.slice(0, at);
-    const green =
-      runs.find((r) => hasVerdict(r) && r.conclusion === 'success') ??
-      (await this.github.lastAllGreenRun(this.branch)).data;
+    const newest = runs[0];
     return {
       read: 'ok',
       reason: null,
       run: run ? maskRun(run) : null,
       jobs: run ? await jobsOf(run) : null,
-      newer: { count: newer.length, newest: newer[0] ? waitingState(newer[0]) : null },
-      lastGreen: green ? maskRun(green) : null,
+      newer: newest && at !== 0 ? waitingState(newest) : null,
+      ...(await this.lastGreen(runs)),
     };
+  }
+
+  /** Asked apart when no recent run is green: its failure must not hide that `main` is red. */
+  private async lastGreen(
+    runs: GithubRun[],
+  ): Promise<Pick<AgentCiDto['main'], 'lastGreen' | 'lastGreenRead'>> {
+    try {
+      const green =
+        runs.find((run) => hasVerdict(run) && run.conclusion === 'success') ??
+        (await this.github.lastAllGreenRun(this.branch)).data;
+      return { lastGreen: green ? maskRun(green) : null, lastGreenRead: 'ok' };
+    } catch (error) {
+      this.reasonOf(error, 'the last green one');
+      return { lastGreen: null, lastGreenRead: 'failed' };
+    }
   }
 
   private async production(
@@ -100,8 +122,9 @@ export class AgentCiService {
   }
 
   private reasonOf(error: unknown, half: string): GithubFailure {
-    if (!(error instanceof GithubError)) throw error;
+    const late = error instanceof BoundedCallTimeout;
+    if (!late && !(error instanceof GithubError)) throw error;
     this.logger.warn(`the CI runs of ${half} are unreadable: ${error.message}`);
-    return error.reason;
+    return late ? 'timeout' : error.reason;
   }
 }

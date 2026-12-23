@@ -108,6 +108,17 @@ describe('the CI page', () => {
     const p = page(redMain(greenJobs()));
     assert.equal(lead(p), 'main is red.');
     assert.equal(cells(p)[0][0], 'Red');
+    // Production's own red check is the only row; with none at all, the page must not say "passed".
+    const alone = allGreen();
+    alone.main.run = { ...alone.main.run, conclusion: 'failure' };
+    assert.deepEqual(rows(page(alone), 'mc-ci-look'), [
+      ['No check says what went wrong: open the run on GitHub.'],
+    ]);
+    const other = allGreen();
+    other.production.run = { ...other.production.run, conclusion: 'failure' };
+    assert.deepEqual(rows(page(other), 'mc-ci-look'), [
+      ['No check says what went wrong: open the run on GitHub.'],
+    ]);
     assert.equal(toneClassOf(cellEls(p)[0]), 'bad');
     assert.equal(text(menu(p)), '1');
   });
@@ -123,7 +134,7 @@ describe('the CI page', () => {
     assert.equal(lead(p), 'main has 1 red check.');
     assert.equal(rows(p, 'mc-ci-look').filter((r) => r[2] !== '—').length, 2);
     assert.equal(rows(p, 'mc-ci-look')[0][0], 'Build packages');
-    assert.equal(note(p), '4 checks of main never started, because another one failed.');
+    assert.equal(note(p), '4 checks of main never started.');
     assert.equal(text(menu(p)), '1');
     const single = page(
       redMain([
@@ -132,7 +143,7 @@ describe('the CI page', () => {
         ...greenJobs().slice(3),
       ]),
     );
-    assert.equal(note(single), '1 check of main never started, because another one failed.');
+    assert.equal(note(single), '1 check of main never started.');
   });
 
   it('a whole job that ended red has its row', () => {
@@ -141,7 +152,7 @@ describe('the CI page', () => {
   });
 
   it('says what a newer commit is waiting for', () => {
-    const newer = (newest) => lead(page(ciAnswer({ main: { newer: { count: 1, newest } } })));
+    const newer = (newest) => lead(page(ciAnswer({ main: { newer: newest } })));
     assert.equal(newer('running'), 'main is green. A newer commit is still being checked.');
     assert.equal(newer('cancelled'), 'main is green. The check of a newer commit was cancelled.');
   });
@@ -151,7 +162,7 @@ describe('the CI page', () => {
       cells(page(ciAnswer({ production: { state, run: null, jobs: null } })))[1];
     assert.deepEqual(production('cancelled'), [
       'Not fully checked',
-      'A newer commit cancelled its check · bbbbbbb',
+      'Its check was cancelled before the end · bbbbbbb',
     ]);
     assert.deepEqual(production('running'), ['Being checked', 'bbbbbbb']);
     assert.deepEqual(production('none'), ['Never checked', 'CI has no run of it · bbbbbbb']);
@@ -168,7 +179,7 @@ describe('the CI page', () => {
   it('main with no run that ended', () => {
     const p = page(
       ciAnswer({
-        main: { run: null, jobs: null, lastGreen: null, newer: { count: 1, newest: 'running' } },
+        main: { run: null, jobs: null, lastGreen: null, newer: 'running' },
       }),
     );
     assert.equal(lead(p), 'main has no finished check yet. A newer commit is still being checked.');
@@ -187,7 +198,8 @@ describe('the CI page', () => {
   ]) {
     it(`a half that was not read says why: ${reason}`, () => {
       const failed = { read: 'failed', reason, run: null, jobs: null };
-      const p = page(ciAnswer({ main: { ...failed, newer: null, lastGreen: null } }));
+      const main = { ...failed, newer: null, lastGreen: null, lastGreenRead: 'failed' };
+      const p = page(ciAnswer({ main }));
       assert.equal(lead(p), 'main could not be read.');
       assert.deepEqual(
         [cells(p)[0], cells(p)[3]],
@@ -202,6 +214,12 @@ describe('the CI page', () => {
       assert.deepEqual(rows(other, 'mc-ci-look'), [['No red check in what was read.']]);
     });
   }
+
+  it('a last green run that was not read is not "none"', () => {
+    const p = page(redMain(greenJobs(), { lastGreen: null, lastGreenRead: 'failed' }));
+    assert.deepEqual(cells(p)[3], ['not read', 'GitHub gave no answer']);
+    assert.equal(cells(p)[0][0], 'Red');
+  });
 
   it('without the list of checks, says that a missing one cannot be seen', () => {
     const p = page(ciAnswer(), { checksAt: (sha) => (sha === PRODUCTION ? GATES : null) });

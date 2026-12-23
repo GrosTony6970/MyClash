@@ -22,7 +22,7 @@ const ANSWER = {
     exchanges: twelve(760),
   },
   activePeople: 18,
-  announcements: { sent: 214, failed: 12 },
+  announcements: { recipients: 214, undelivered: 12 },
   ai: {
     platform: { costEur: 4.205, calls: 61, failedCalls: 2 },
     others: { costEur: 0.3, calls: 4, failedCalls: 0 },
@@ -72,7 +72,7 @@ describe('maskActivity', () => {
     const empty = maskActivity({}, NOW);
     expect(empty.activePeople).toBeNull();
     expect(empty.since).toBeNull();
-    expect(empty.announcements).toEqual({ sent: null, failed: null });
+    expect(empty.announcements).toEqual({ recipients: null, undelivered: null });
     expect(empty.ai.platform).toEqual({ costEur: null, calls: null, failedCalls: null });
     expect(empty.ai.others).toEqual({ costEur: null, calls: null, failedCalls: null });
     expect(Object.values(empty.totals)).toEqual([null, null, null, null, null]);
@@ -90,6 +90,21 @@ describe('AgentActivityService', () => {
     const { rpc, service } = build({ data: ANSWER, error: null });
     await expect(service.read(NOW)).resolves.toEqual(maskActivity(ANSWER, NOW));
     expect(rpc.mock.calls).toEqual([['platform_activity', { p_now: '2026-12-23T05:05:00.000Z' }]]);
+  });
+
+  it('gives up at 20 s: past 60 s the run would call the whole platform unreachable', async () => {
+    vi.useFakeTimers();
+    try {
+      const rpc = vi.fn(() => new Promise(() => undefined));
+      const service = new AgentActivityService({ service: { rpc } } as never);
+      const failure = service.read(NOW).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(19_999);
+      await expect(Promise.race([failure, Promise.resolve('waiting')])).resolves.toBe('waiting');
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(failure).resolves.toBeInstanceOf(OperationalUnavailableException);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([

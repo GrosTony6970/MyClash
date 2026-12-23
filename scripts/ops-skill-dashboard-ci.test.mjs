@@ -197,6 +197,20 @@ describe('a verdict for each check', () => {
     assert.deepEqual([absent.main.red, absent.main.notRun], [1, 4]);
   });
 
+  it('a run that broke before any job started: nothing ran, and nothing vanished', () => {
+    // A workflow file GitHub cannot read ends the run with no job at all.
+    const { main, checks } = part(redMain([]));
+    assert.deepEqual([main.state, main.red, main.notRun], ['red', 0, 4]);
+    assert.ok(checks.every((c) => c.main !== 'missing'));
+  });
+
+  it('a cancelled set-up job stops the rest too', () => {
+    const { main } = part(
+      redMain([job('Build shared packages', [['Build packages', 'cancelled']], 'cancelled')]),
+    );
+    assert.deepEqual([main.red, main.notRun], [0, 4]);
+  });
+
   it('a red job with no red step still has its row', () => {
     const answer = redMain(jobsWith('Test', job('Test', ['Run tests'], 'timed_out')));
     const ci = part(answer);
@@ -278,7 +292,7 @@ describe('what was not checked, or not read', () => {
   it('main with no ended run is none, with what runs since', () => {
     const ci = part(
       ciAnswer({
-        main: { run: null, jobs: null, lastGreen: null, newer: { count: 2, newest: 'running' } },
+        main: { run: null, jobs: null, lastGreen: null, newer: 'running' },
       }),
     );
     assert.deepEqual(ci.main, {
@@ -289,8 +303,9 @@ describe('what was not checked, or not read', () => {
       notRun: 0,
       listRead: null,
       run: null,
-      newer: { count: 2, newest: 'running' },
+      newer: 'running',
       lastGreen: null,
+      lastGreenRead: 'ok',
     });
   });
 
@@ -331,7 +346,8 @@ describe('what was not checked, or not read', () => {
     answer.main.marker = 'marker';
     answer.main.run = { ...answer.main.run, marker: 'marker', url: 'https://example.test/marker' };
     answer.main.jobs[0].marker = 'marker';
-    answer.main.newer.marker = 'marker';
+    answer.main.newer = 'marker';
+    answer.main.lastGreenRead = 'marker';
     const ci = part(answer);
     assert.ok(!JSON.stringify(ci).includes('marker'));
     assert.equal(ci.main.run.url, null);

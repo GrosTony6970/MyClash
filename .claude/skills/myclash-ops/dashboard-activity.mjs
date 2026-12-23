@@ -42,8 +42,8 @@ export function activityPart(answer) {
     weeks: Object.fromEntries(SERIES.map((id) => [id, weeksOf(answer.weeks?.[id])])),
     activePeople: count(answer.activePeople),
     announcements: {
-      sent: count(answer.announcements?.sent),
-      failed: count(answer.announcements?.failed),
+      recipients: count(answer.announcements?.recipients),
+      undelivered: count(answer.announcements?.undelivered),
     },
     ai: { platform: spendOf(answer.ai?.platform), others: spendOf(answer.ai?.others) },
     totals: Object.fromEntries(TOTALS.map((id) => [id, count(answer.totals?.[id])])),

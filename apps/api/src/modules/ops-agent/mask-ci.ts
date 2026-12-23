@@ -26,9 +26,11 @@ interface AgentCiHalfDto {
 export interface AgentCiDto {
   generatedAt: string;
   main: AgentCiHalfDto & {
-    /** The runs newer than `run`, which say nothing yet. */
-    newer: { count: number; newest: 'running' | 'cancelled' | null } | null;
+    /** What the newest run says when it is newer than `run`: nothing yet, and why. */
+    newer: 'running' | 'cancelled' | null;
     lastGreen: AgentCiRunDto | null;
+    /** `failed`: there may be a green run, and GitHub did not say. */
+    lastGreenRead: 'ok' | 'failed';
   };
   production: AgentCiHalfDto & {
     commit: string | null;

@@ -1203,7 +1203,7 @@
       const s = obj(snapshot);
       if (!ok(s?.activity)) return [{ read: s?.activity ? 'failed' : 'missing' }];
       const a = s.activity;
-      const { sent, failed } = a.announcements;
+      const { recipients, undelivered } = a.announcements;
       const { platform, others } = a.ai;
       const t = a.totals;
       return [{
@@ -1211,8 +1211,8 @@
         lead: useLead(a),
         people: usePeople(a.activePeople),
         since: useSince(a),
-        announced: ifRead([failed], thousands),
-        announcedText: ifRead([sent], (n) => `Last 7 days · ${thousands(n)} sent`),
+        announced: ifRead([undelivered], thousands),
+        announcedText: ifRead([recipients], (n) => `Last 7 days · of ${many(n, 'recipient')}`),
         aiCost: ifRead([platform.costEur], euros),
         aiCostText: ifRead([platform.calls, platform.failedCalls, others.costEur], (calls, bad, other) => `Last 30 days · ${many(calls, 'call')}, ${thousands(bad)} failed · ${euros(other)} on other keys`),
         organizations: ifRead([t.organizations], thousands),
@@ -1245,7 +1245,7 @@
   const CI_WORST = ['failed', 'missing', 'cancelled', 'skipped'];
   const CI_REASON = { timeout: 'GitHub did not answer in time', rate_limited: "GitHub's limit for this hour was reached", refused: 'GitHub refused the read', unreachable: 'GitHub could not be reached' };
   const CI_WAITING = {
-    cancelled: ['Not fully checked', 'A newer commit cancelled its check'],
+    cancelled: ['Not fully checked', 'Its check was cancelled before the end'],
     running: ['Being checked', null],
     none: ['Never checked', 'CI has no run of it'],
   };
@@ -1262,18 +1262,18 @@
     return waiting ? [waiting[0], dotted(waiting[1], sha7(p.commit))] : [NOT_READ, 'Production did not say which commit it runs'];
   }
   function greenCell(main) {
-    if (main.read !== 'ok') return unreadHalf(main);
+    if (main.lastGreenRead !== 'ok') return unreadHalf(main);
     return main.lastGreen ? [when(main.lastGreen.endedAt), sha7(main.lastGreen.sha)] : ['None', 'No green run was found'];
   }
   function ciLead(main) {
     if (main.read !== 'ok') return 'main could not be read.';
     const word = !main.run ? 'has no finished check yet' : main.state === 'green' ? 'is green' : main.red ? `has ${redWords(main)}` : 'is red';
-    const newer = { running: ' A newer commit is still being checked.', cancelled: ' The check of a newer commit was cancelled.' }[main.newer?.newest] ?? '';
+    const newer = { running: ' A newer commit is still being checked.', cancelled: ' The check of a newer commit was cancelled.' }[main.newer] ?? '';
     return `main ${word}.${newer}`;
   }
   /** What the tables cannot show: checks that never started, and a list that was not read. */
   function ciNote(half, name) {
-    const never = half.notRun ? `${many(half.notRun, 'check')} of ${name} never started, because another one failed.` : null;
+    const never = half.notRun ? `${many(half.notRun, 'check')} of ${name} never started.` : null;
     const unlisted = half.listRead === 'failed' ? `The list of checks of ${name} could not be read: a check that vanished cannot be seen.` : null;
     return [never, unlisted].filter(Boolean);
   }
@@ -1310,7 +1310,8 @@
       const [mainWord, mainText] = mainCell(main);
       const [productionWord, productionText] = productionCell(production);
       const [green, greenText] = greenCell(main);
-      const whole = main.run && production.run && ![main, production].some((half) => half.listRead === 'failed');
+      const halves = [main, production];
+      const whole = halves.every((half) => half.state === 'green' && half.listRead === 'ok');
       return [{
         read: 'ok',
         lead: ciLead(main),
@@ -1321,7 +1322,7 @@
         waitingText: behind === 0 ? 'Production runs the newest commit of main' : 'Between production and main',
         green, greenText,
         note: [...ciNote(main, 'main'), ...ciNote(production, 'what production runs')].join(' '),
-        empty: whole ? 'Nothing to look at: every check passed, on main and on what production runs.' : 'No red check in what was read.',
+        empty: whole ? 'Nothing to look at: every check passed, on main and on what production runs.' : halves.some((half) => half.state === 'red') ? 'No check says what went wrong: open the run on GitHub.' : 'No red check in what was read.',
         links: [["main's run on GitHub", main.run?.url], ["production's run on GitHub", production.run?.url]].filter(([, url]) => url),
         // The menu's count (ruling 1611); a red run that names no check still counts as one.
         menu: main.state === 'red' ? Math.max(main.red, 1) : 0,
