@@ -11,11 +11,11 @@
  * (tsconfig.json, tests included) and an emit config (tsconfig.build.json,
  * tests excluded). This gate is what stops that split rotting.
  *
- * It resolves each tsconfig.build.json through the TypeScript API rather than
- * guessing from filenames, because the emit surface is a PROGRAM, not a glob:
- * `exclude` only prunes the ROOT set, so a helper that an included file imports
- * is pulled back in and emitted with the exclusion still sitting there looking
- * correct.
+ * It asks `scripts/lib/emit-program.mjs` what each tsconfig.build.json compiles
+ * rather than guessing from filenames, because the emit surface is a PROGRAM, not
+ * a glob: `exclude` only prunes the ROOT set, so a helper that an included file
+ * imports is pulled back in and emitted with the exclusion still sitting there
+ * looking correct.
  *
  * Four rules:
  *
@@ -23,7 +23,8 @@
  *   2. Nothing in the emit program reaches a test runner, transitively. This is
  *      the crash rule — it is exactly the set of modules that die on `require`
  *      in a --prod container.
- *   3. No module that only tests import. Name-independent, and the reason this
+ *   3. No module that only tests use, directly or through other helpers (a
+ *      fixture's own helper counts). Name-independent, and the reason this
  *      is a program walk and not a glob: the six test-only modules found so far
  *      used FIVE different conventions (*-test-helpers.ts, common/testing/**,
  *      *.fixtures.ts, *.harness.ts), so the next one will invent a sixth.
@@ -32,11 +33,11 @@
  *      unscanned, since forgetting is the regression.
  */
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
-import ts from 'typescript';
+import { join, resolve } from 'node:path';
 
 import { defineGate } from './lib/gate.mjs';
 import { emitProgramFiles } from './lib/emit-program.mjs';
+import { readImports } from './lib/relative-imports.mjs';
 import { toRepoPath, walkRepoFiles } from './lib/repo-scan.mjs';
 
 const root = process.cwd();
@@ -71,10 +72,6 @@ export function isTestFile(path) {
 
 export function isTestRunnerSpecifier(specifier) {
   return TEST_RUNNER.test(specifier);
-}
-
-export function isRelativeSpecifier(specifier) {
-  return specifier.startsWith('./') || specifier.startsWith('../');
 }
 
 // ── Workspace discovery ──────────────────────────────────────────────────────
@@ -161,44 +158,12 @@ export function entryPointSources(manifest) {
 
 // ── Import graph ─────────────────────────────────────────────────────────────
 
-/**
- * Resolve a relative specifier the way Node/TS would for a .ts source tree.
- * `exists` is injected so this stays unit-testable without a filesystem.
- */
-export function resolveRelativeImport(fromFile, specifier, exists) {
-  const base = resolve(dirname(fromFile), specifier);
-  const stripped = base.replace(/\.(js|mjs|cjs)$/, '');
-  const candidates = [
-    `${stripped}.ts`,
-    `${stripped}.tsx`,
-    `${base}.ts`,
-    `${base}.tsx`,
-    join(base, 'index.ts'),
-    join(base, 'index.tsx'),
-    base,
-  ];
-  return candidates.find((candidate) => /\.tsx?$/.test(candidate) && exists(candidate)) ?? null;
-}
-
 function buildImportGraph(files) {
-  const fileSet = new Set(files);
-  const exists = (path) => fileSet.has(path) || existsSync(path);
   const imports = new Map();
   const bare = new Map();
-
   for (const file of files) {
-    const { importedFiles } = ts.preProcessFile(readFileSync(file, 'utf8'), true, true);
-    const resolved = new Set();
-    const packages = new Set();
-    for (const { fileName: specifier } of importedFiles) {
-      if (isRelativeSpecifier(specifier)) {
-        const target = resolveRelativeImport(file, specifier, exists);
-        if (target) resolved.add(target);
-      } else {
-        packages.add(specifier);
-      }
-    }
-    imports.set(file, resolved);
+    const { relative, packages } = readImports(file);
+    imports.set(file, relative);
     bare.set(file, packages);
   }
   return { imports, bare };
@@ -225,6 +190,37 @@ export function reachesTestRunner(files, imports, bare) {
     }
   }
   return direct;
+}
+
+/** `seeds` and all they import, however far. A test file is never entered from another file. */
+function reachableFrom(seeds, imports) {
+  const reached = new Set(seeds);
+  for (const file of reached) {
+    for (const target of imports.get(file) ?? []) {
+      if (!isTestFile(target)) reached.add(target);
+    }
+  }
+  return reached;
+}
+
+/**
+ * The emitted modules that tests reach and production code does not.
+ *
+ * Production code is an entry point, an allowed module, a module no test reaches
+ * (zero importers is normal — controllers wired by decorators, barrels), and
+ * whatever one of those imports. So a helper of a fixture is as test-only as the
+ * fixture, and two helpers that import each other do not vouch for each other.
+ */
+function testOnlyModules({ emitFiles, allFiles, imports, entries, allowed, label }) {
+  const files = [...new Set([...allFiles, ...emitFiles])];
+  const byTests = reachableFrom(files.filter(isTestFile), imports);
+  const byProduction = reachableFrom(
+    files.filter((file) => !byTests.has(file) || entries.has(file) || label(file) in allowed),
+    imports,
+  );
+  return emitFiles.filter(
+    (file) => !isTestFile(file) && byTests.has(file) && !byProduction.has(file),
+  );
 }
 
 /**
@@ -262,22 +258,10 @@ export function findLeaks({
   }
 
   // Rule 3 — a module only tests use.
-  for (const file of emitFiles) {
-    if (isTestFile(file) || entries.has(file)) continue;
-    let fromTests = 0;
-    let fromOthers = 0;
-    for (const candidate of allFiles) {
-      if (candidate === file || !imports.get(candidate)?.has(file)) continue;
-      if (isTestFile(candidate)) fromTests += 1;
-      else fromOthers += 1;
-    }
-    // Zero importers is normal — controllers wired by decorators, barrels,
-    // entry points. Only "tests use it and nothing else does" is a leak.
-    if (fromTests > 0 && fromOthers === 0 && !(label(file) in allowed)) {
-      violations.push(
-        `${label(file)}: imported by ${fromTests} test file(s) and nothing else — exclude it in tsconfig.build.json, or add a reasoned entry to TEST_ONLY_ALLOWED if it is production code with no caller yet`,
-      );
-    }
+  for (const file of testOnlyModules({ emitFiles, allFiles, imports, entries, allowed, label })) {
+    violations.push(
+      `${label(file)}: only tests use it, directly or through other helpers — exclude it in tsconfig.build.json, or add a reasoned entry to TEST_ONLY_ALLOWED if it is production code with no caller yet`,
+    );
   }
 
   return violations;
@@ -347,7 +331,8 @@ export const gate = defineGate({
         .join('\n'),
       remedy:
         'The emit surface is what apps/api/Dockerfile copies into production, where\n' +
-        'vitest is not installed. Exclude these in the workspace tsconfig.build.json.',
+        'vitest is not installed. Exclude these in the workspace tsconfig.build.json.\n' +
+        'One that is excluded already is pulled back in by a file that is not: exclude that file.',
     };
   },
 });

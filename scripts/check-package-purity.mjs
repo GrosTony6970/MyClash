@@ -43,7 +43,8 @@
  *
  * The emit program is the honest set: exactly the files that end up in `dist`,
  * which is exactly what a consuming app resolves. `scripts/lib/emit-program.mjs`
- * asks the TypeScript compiler for it.
+ * works it out: the root files the TypeScript compiler reads from the config, and
+ * every file they import.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

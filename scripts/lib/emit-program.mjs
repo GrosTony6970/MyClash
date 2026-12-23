@@ -5,8 +5,14 @@
  * ── Why a program and not a glob ────────────────────────────────────────────
  * `exclude` only prunes the ROOT set. A helper that an included file imports is
  * pulled back into the program and emitted with the exclusion still sitting in
- * the config looking correct. So the only honest answer comes from asking the
- * TypeScript compiler itself, which is what this does.
+ * the config looking correct. So the answer has two halves: the TypeScript
+ * compiler reads the config and gives the root files, then this follows their
+ * relative imports to every file they pull in.
+ *
+ * It follows them with `readImports` and does not build a `ts.createProgram`,
+ * which would load every dependency's types to give the same list. The price: a
+ * file reached only through a `paths` alias or a `/// <reference>` is not seen.
+ * No workspace that builds with tsc uses either.
  *
  * ── Why it lives here ───────────────────────────────────────────────────────
  * `check-test-code-leak.mjs` worked this out first, for the rule that no test
@@ -23,10 +29,13 @@ import { resolve } from 'node:path';
 
 import ts from 'typescript';
 
+import { readImports } from './relative-imports.mjs';
 import { toRepoPath } from './repo-scan.mjs';
 
 /**
- * Absolute paths of every file in `configPath`'s program.
+ * Absolute paths of every file `configPath` compiles: its root files, and what
+ * they reach through relative imports. A `.d.ts` is read for its imports and left
+ * out of the list, because nothing is emitted for it.
  *
  * Throws rather than returning an empty list on a config it cannot read — an
  * unreadable tsconfig is a broken gate, and a gate that reports "0 files, all
@@ -54,5 +63,10 @@ export function emitProgramFiles(configPath, root = process.cwd()) {
     throw new Error(`${toRepoPath(configPath, root)}: ${detail}`);
   }
 
-  return parsed.fileNames.map((file) => resolve(file));
+  const program = new Set(parsed.fileNames.map((file) => resolve(file)));
+  // A Set hands the loop the entries added while it runs, so this walks the whole chain.
+  for (const file of program) {
+    for (const target of readImports(file).relative) program.add(target);
+  }
+  return [...program].filter((file) => !file.endsWith('.d.ts'));
 }

@@ -1,16 +1,18 @@
 import assert from 'node:assert/strict';
-import { resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   buildsWithTsc,
   entryPointSources,
   findLeaks,
-  isRelativeSpecifier,
   isTestFile,
   isTestRunnerSpecifier,
   parseWorkspaceGlobs,
   reachesTestRunner,
-  resolveRelativeImport,
 } from './check-test-code-leak.mjs';
 
 // ── File classification ──────────────────────────────────────────────────────
@@ -43,13 +45,6 @@ test('recognises test-runner specifiers, not lookalikes', () => {
   for (const s of ['vitest-fetch-mock', 'my-vitest', '@myclash/types', 'node:fs', 'testing']) {
     assert.equal(isTestRunnerSpecifier(s), false, s);
   }
-});
-
-test('separates relative specifiers from package names', () => {
-  assert.equal(isRelativeSpecifier('./x'), true);
-  assert.equal(isRelativeSpecifier('../x'), true);
-  assert.equal(isRelativeSpecifier('@myclash/types'), false);
-  assert.equal(isRelativeSpecifier('vitest'), false);
 });
 
 // ── Workspace discovery ──────────────────────────────────────────────────────
@@ -101,31 +96,6 @@ test('maps dist entry points in main/types/exports back to src', () => {
 test('treats src/main.ts as an entry even with no manifest fields', () => {
   // Nest apps declare no `main`; the Dockerfile runs `node dist/main.js`.
   assert.equal(entryPointSources({}).has('src/main.ts'), true);
-});
-
-// ── Import resolution ────────────────────────────────────────────────────────
-
-// resolveRelativeImport returns platform-native absolute paths (path.resolve
-// prepends a drive letter on Windows), so expectations are built the same way
-// rather than written as literals.
-const abs = (...parts) => resolve('/w/src', ...parts);
-
-test('resolves relative imports through extension and index probing', () => {
-  const files = new Set([abs('a.ts'), abs('b.tsx'), abs('dir/index.ts')]);
-  const exists = (p) => files.has(p);
-  const at = (specifier) => resolveRelativeImport(abs('entry.ts'), specifier, exists);
-  assert.equal(at('./a'), abs('a.ts'));
-  assert.equal(at('./b'), abs('b.tsx'));
-  assert.equal(at('./dir'), abs('dir/index.ts'));
-  assert.equal(at('./missing'), null);
-});
-
-test('resolves a .js specifier to its .ts source (node16 ESM style)', () => {
-  const files = new Set([abs('a.ts')]);
-  assert.equal(
-    resolveRelativeImport(abs('entry.ts'), './a.js', (p) => files.has(p)),
-    abs('a.ts'),
-  );
 });
 
 // ── Taint propagation ────────────────────────────────────────────────────────
@@ -195,7 +165,7 @@ test('rule 3: flags a module only tests import', () => {
     label: identity,
   });
   assert.equal(found.length, 1);
-  assert.match(found[0], /imported by 1 test file\(s\) and nothing else/);
+  assert.match(found[0], /^harness\.ts: only tests use it/);
 });
 
 test('rule 3: a module with any production importer is fine', () => {
@@ -265,6 +235,45 @@ test('rule 3: an allowlisted production module is not flagged', () => {
   assert.deepEqual(findLeaks({ ...args, allowed: { 'contract.ts': 'why' } }), []);
 });
 
+/** The modules rule 3 names, for a graph written as `{ file: [what it imports] }`. */
+function testOnly(graph, { emit, ...rest } = {}) {
+  const files = Object.keys(graph);
+  return findLeaks({
+    emitFiles: emit ?? files.filter((file) => !/\.test\.ts$/.test(file)),
+    allFiles: files,
+    imports: new Map(files.map((file) => [file, new Set(graph[file])])),
+    bare: noBare(files),
+    label: identity,
+    ...rest,
+  }).map((line) => line.split(':')[0]);
+}
+
+test('rule 3: a helper used only by a fixture that only tests use is flagged', () => {
+  const graph = { 'helper.ts': [], 'a.fixtures.ts': ['helper.ts'], 'a.test.ts': ['a.fixtures.ts'] };
+  // The fixture is excluded, as it would be: the helper is the one still emitted.
+  assert.deepEqual(testOnly(graph, { emit: ['helper.ts'] }), ['helper.ts']);
+  // One production importer and the same helper is production code.
+  assert.deepEqual(
+    testOnly({ ...graph, 'svc.ts': ['helper.ts'] }, { emit: ['helper.ts', 'svc.ts'] }),
+    [],
+  );
+});
+
+test('rule 3: two helpers that import each other do not vouch for each other', () => {
+  const graph = { 'a.ts': ['b.ts'], 'b.ts': ['a.ts'], 'a.test.ts': ['a.ts'] };
+  assert.deepEqual(testOnly(graph), ['a.ts', 'b.ts']);
+  assert.deepEqual(testOnly({ ...graph, 'svc.ts': ['b.ts'] }), []);
+  // The same pair with no test near it is a module nothing uses yet, not test code.
+  assert.deepEqual(testOnly({ 'a.ts': ['b.ts'], 'b.ts': ['a.ts'] }), []);
+});
+
+test('rule 3: what an entry point or an allowed module imports is production code', () => {
+  const graph = { 'door.ts': ['part.ts'], 'part.ts': [], 'door.test.ts': ['door.ts', 'part.ts'] };
+  assert.deepEqual(testOnly(graph), ['door.ts', 'part.ts']);
+  assert.deepEqual(testOnly(graph, { entries: new Set(['door.ts']) }), []);
+  assert.deepEqual(testOnly(graph, { allowed: { 'door.ts': 'why' } }), []);
+});
+
 test('a clean workspace reports nothing', () => {
   // The realistic shape: a service imported by its Nest module AND its test.
   // A service imported ONLY by its own test is genuinely uncalled, and rule 3
@@ -284,4 +293,37 @@ test('a clean workspace reports nothing', () => {
     }),
     [],
   );
+});
+
+// ── The whole gate, on a real folder ─────────────────────────────────────────
+
+test('an excluded file that an emitted one pulls back in is caught with its test runner', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'test-code-leak-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const files = {
+    'pnpm-workspace.yaml': "packages:\n  - 'apps/*'\n",
+    'apps/api/package.json': JSON.stringify({ scripts: { build: 'tsc -p tsconfig.build.json' } }),
+    'apps/api/tsconfig.build.json': JSON.stringify({
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.test.ts', 'src/testing/**/*.ts'],
+    }),
+    // No test imports the fixture, so only the crash rule can name it.
+    'apps/api/src/foo.fixtures.ts': "import { x } from './testing/x';\nexport const foo = x;\n",
+    'apps/api/src/testing/x.ts': "import { vi } from 'vitest';\nexport const x = vi.fn();\n",
+  };
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
+
+  const gate = fileURLToPath(new URL('./check-test-code-leak.mjs', import.meta.url));
+  const run = spawnSync(process.execPath, [gate], { cwd: root, encoding: 'utf8' });
+  const output = run.stdout + run.stderr;
+  assert.equal(run.status, 1, output);
+  for (const file of ['foo.fixtures.ts', 'testing/x.ts']) {
+    assert.ok(
+      output.includes(`apps/api/src/${file}: emitted module reaches a test runner`),
+      output,
+    );
+  }
 });
