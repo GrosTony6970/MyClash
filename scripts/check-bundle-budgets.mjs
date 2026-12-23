@@ -104,12 +104,14 @@ export const budgets = [
   // 475, 500, 525, 550 KiB. Ruling 1085 (operator, 2026-12-23) ended that: a page loads its own
   // words, in one language (measured 538,147 before, 311,393 after). A new sentence now weighs on
   // the pages that show it. Each ceiling below is the measure of that day plus 5%.
+  // The page load's raised later that day (operator), by the same rule: 326,188 with Sentry 11.29
+  // (15 KB, as above), 1,492 bytes under 320 KiB. 335 KiB. The words' ceilings did not move.
   {
     name: 'web-admin every page load',
     type: 'page-load',
     root: join('apps', 'web-admin'),
     app: 'web-admin',
-    budgetBytes: 320 * 1024,
+    budgetBytes: 335 * 1024,
     // Weighed apart, and `core` in the page load too: `scripts/lib/admin-words-budget.mjs`.
     // The bracket is the heaviest page. When it goes over `routeBytes`, do not raise the ceiling: cut
     // `organizer.aiAssistant` finer in DEEPER_GROUPS (`packages/i18n/src/word-groups.ts`).
