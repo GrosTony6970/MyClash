@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 
 /**
  * Runs a command and captures its output, killing it after `timeoutMs` with a `timedOut: true`
@@ -42,6 +43,48 @@ export function spawnCaptureWithTimeout(
       clearTimeout(timer);
       resolve({ code: 1, stdout, stderr: error.message, timedOut, capped });
     });
+  });
+}
+
+/**
+ * Runs a command and hands each line of its output to `onLine`, holding none: a week of a host's
+ * journal can be larger than this container. `onLine` may answer false to stop (`stopped: true`). An
+ * `onLine` that throws ends the command and rejects.
+ */
+export function streamLines(command, args, timeoutMs, onLine) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stderr = '';
+    let timedOut = false;
+    let stopped = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGKILL');
+    }, timeoutMs);
+    const end = (finish) => {
+      clearTimeout(timer);
+      finish();
+    };
+    const lines = createInterface({ input: child.stdout });
+    const drained = new Promise((done) => lines.once('close', done));
+    lines.on('line', (line) => {
+      if (stopped) return;
+      try {
+        if (onLine(line) !== false) return;
+      } catch (error) {
+        end(() => reject(error));
+      }
+      stopped = true;
+      child.kill('SIGKILL');
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr = `${stderr}${chunk}`.slice(0, 2_000);
+    });
+    child.on('error', (error) => end(() => reject(error)));
+    // The last lines can still be in the reader when the process is gone.
+    child.on('close', (code) =>
+      drained.then(() => end(() => resolve({ code, stderr, timedOut, stopped }))),
+    );
   });
 }
 

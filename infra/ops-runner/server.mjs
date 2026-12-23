@@ -31,6 +31,7 @@ import { readContainerDetail } from './container-detail.mjs';
 import { readContainerLog, readContainers } from './container-logs.mjs';
 import { parseDfOutput } from './disk.mjs';
 import { parseDockerInfo } from './host-info.mjs';
+import { recentStrangers, serverLogins, serverState } from './host-server.mjs';
 import { acquireOpsLock, readOpsLockState, releaseOpsLock, withOpsLock } from './ops-lock.mjs';
 import { createOperationRunner, startOrRefuse } from './operation-runner.mjs';
 import { createScheduledBackup, missedBackupRecord } from './scheduled-backup.mjs';
@@ -264,6 +265,19 @@ const server = createServer(async (req, res) => {
     // Addresses, ports, CPU, memory, restarts and Docker's disk (container-detail.mjs, ruling 1026).
     if (req.method === 'GET' && url.pathname === '/container-detail') {
       sendJson(res, 200, await readContainerDetail(spawnCaptureWithTimeout, COMPOSE_FLAGS));
+      return;
+    }
+    // The server under the containers, through read-only windows (host-server.mjs, slice 9).
+    if (req.method === 'GET' && url.pathname === '/server-state') {
+      sendJson(res, 200, await serverState({ rootDir: ROOT_DIR, run: spawnCaptureWithTimeout }));
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/server-logins') {
+      sendJson(res, 200, await serverLogins());
+      return;
+    }
+    if (req.method === 'GET' && url.pathname === '/server-logins/recent') {
+      sendJson(res, 200, await recentStrangers());
       return;
     }
     const logMatch = /^\/logs\/([^/]*)$/u.exec(url.pathname);

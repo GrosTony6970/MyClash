@@ -22,6 +22,7 @@ RUN apt-get update \
       docker-compose-plugin \
       gpg \
       gzip \
+      systemd \
       tar \
  && rm -rf /var/lib/apt/lists/*
 
@@ -29,6 +30,9 @@ RUN apt-get update \
 # the runtime symptom is a misreported "DB container not running", which cost a
 # stretch of storage-only backups before anyone noticed.
 RUN docker compose version
+# systemd is here for `journalctl` alone, which reads the host's journal for the SSH sign-ins
+# (host-logins.mjs); nothing starts it. A build without it would read as "sign-ins not read" for ever.
+RUN journalctl --version
 # The disk prune's `docker builder prune` (container-actions.mjs): without buildx the CLI falls back
 # to its legacy builder command, which it says is deprecated and will be removed. With it, the
 # prune is buildx's on the host's own builder, the one deploy.sh builds with.

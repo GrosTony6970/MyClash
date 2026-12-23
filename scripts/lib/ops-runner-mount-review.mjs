@@ -39,6 +39,41 @@ export function opsRunnerMountFindings(service) {
   );
 }
 
+/** The windows on the host, each read-only (ruling 1625): what the server page is read from. */
+export const HOST_WINDOWS = [
+  '/run',
+  '/var/log/journal',
+  '/var/lib/fail2ban',
+  '/var/lib/apt',
+  '/var/lib/dpkg',
+  '/etc/apt',
+];
+
+/**
+ * The runner sees exactly the folders of `HOST_WINDOWS` of its host, under `/host`, and can change
+ * none of them. `/run` is written in the long form, without the mounts inside it. One window more is
+ * a decision (ruling 1625), and one that can be written to is a way into the host.
+ * @param {string} service the ops-runner service block of the prod compose file
+ * @returns {string[]}
+ */
+export function hostWindowFindings(service) {
+  const lines = trimmedLines(service);
+  const at = lines.indexOf('source: /run');
+  const run = at < 1 ? '' : lines.slice(at - 1, at + 4).join(' | ');
+  const wanted =
+    '- type: bind | source: /run | target: /host/run | read_only: true | bind: { recursive: disabled }';
+  const findings = run === wanted ? [] : ['the window on /run must be: ' + wanted];
+  for (const folder of HOST_WINDOWS.slice(1)) {
+    const line = `- ${folder}:/host${folder}:ro`;
+    if (lines.filter((one) => one === line).length !== 1)
+      findings.push(`the window \`${line}\` must be there once`);
+  }
+  const mounts = lines.filter((line) => /^(- [^#]*:|target: )\/host(\/|$|:)/u.test(line));
+  if (mounts.length !== HOST_WINDOWS.length)
+    findings.push(`${mounts.length} mounts under /host, not ${HOST_WINDOWS.length}`);
+  return findings.map((what) => `ops-runner: ${what} (ruling 1625, HOST_WINDOWS).`);
+}
+
 /**
  * A restore only stopped containers: its restart starts them again and never re-creates one. A
  * re-created ops runner ends the restore that runs inside it, whatever made the settings differ.

@@ -66,6 +66,7 @@ import {
 } from './lib/dockerfile-workspaces.mjs';
 import {
   envExampleRootDirFindings,
+  hostWindowFindings,
   opsRunnerMountFindings,
   restoreRestartFindings,
 } from './lib/ops-runner-mount-review.mjs';
@@ -918,10 +919,11 @@ for (const [label, service, routerCompose, wsRouterName] of [
   const opsRunner = services.get('ops-runner');
   errors.push(
     ...(opsRunner === undefined ? [] : opsRunnerMountFindings(opsRunner)),
+    ...(opsRunner === undefined ? [] : hostWindowFindings(opsRunner)),
     ...(isMissingPinnedFile(restoreText) ? [] : restoreRestartFindings(restoreText)),
     ...(isMissingPinnedFile(envExampleText) ? [] : envExampleRootDirFindings(envExampleText)),
   );
-  assertionsRun += 3;
+  assertionsRun += 4;
 }
 
 // Ruling 420: Realtime's other /api routes are its tenant management, which takes any token

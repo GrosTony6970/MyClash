@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ROOT_DIR_VALUE,
   envExampleRootDirFindings,
+  hostWindowFindings,
   opsRunnerMountFindings,
   restoreRestartFindings,
 } from './ops-runner-mount-review.mjs';
@@ -24,6 +25,26 @@ function opsRunnerBlock() {
 
 test('the prod ops runner mounts and works at MYCLASH_ROOT_DIR', () => {
   assert.deepEqual(opsRunnerMountFindings(opsRunnerBlock()), []);
+});
+
+test('the runner sees six folders of the host and can change none', () => {
+  const block = opsRunnerBlock();
+  assert.deepEqual(hostWindowFindings(block), []);
+  const broken = (from, to) => {
+    assert.equal(block.split(from).length, 2, from);
+    return hostWindowFindings(block.replace(from, to)).length > 0;
+  };
+  for (const [from, to] of [
+    ['- /etc/apt:/host/etc/apt:ro', '- /etc/apt:/host/etc/apt'],
+    ['- /etc/apt:/host/etc/apt:ro', '- /etc:/host/etc:ro'],
+    ['- /etc/apt:/host/etc/apt:ro', '- /etc/apt:/host/etc/apt:ro\n      - /root:/host/root:ro'],
+    ['- /etc/apt:/host/etc/apt:ro', '- /etc/apt:/host/etc/apt:ro\n      - /:/host:ro'],
+    ['      - /var/lib/dpkg:/host/var/lib/dpkg:ro\n', ''],
+    ['read_only: true', 'read_only: false'],
+    ['bind: { recursive: disabled }', 'bind: {}'],
+    ['source: /run', 'source: /'],
+  ])
+    assert.equal(broken(from, to), true, to);
 });
 
 test('restore.sh restarts with up -d --no-recreate', () => {

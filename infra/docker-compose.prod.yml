@@ -1016,10 +1016,26 @@ services:
       BACKUP_SCW_BUCKET: ${BACKUP_SCW_BUCKET:-}
       BACKUP_SCW_REGION: ${BACKUP_SCW_REGION:-fr-par}
       BACKUP_SCW_ENDPOINT: ${BACKUP_SCW_ENDPOINT:-}
+      # Whose SSH sign-in is normal (ruling 1631). Empty: nobody is checked, and the email says so.
+      HOST_KNOWN_LOGINS: ${HOST_KNOWN_LOGINS:-}
       TZ: ${TZ}
     volumes:
       - ../:${MYCLASH_ROOT_DIR:?set by infra/scripts/lib/compose.sh - run compose through infra/scripts}
       - /var/run/docker.sock:/var/run/docker.sock
+      # Windows on the host, read-only, for the ops dashboard's server page (ruling 1625): the restart
+      # flag, the SSH sign-ins, fail2ban's bans and the waiting updates. infra:review holds this list
+      # (scripts/lib/ops-runner-mount-review.mjs). /run and not its reboot-required: Docker makes a
+      # folder of a missing source, and a folder of that name would itself ask for a restart.
+      - type: bind
+        source: /run
+        target: /host/run
+        read_only: true
+        bind: { recursive: disabled }
+      - /var/log/journal:/host/var/log/journal:ro
+      - /var/lib/fail2ban:/host/var/lib/fail2ban:ro
+      - /var/lib/apt:/host/var/lib/apt:ro
+      - /var/lib/dpkg:/host/var/lib/dpkg:ro
+      - /etc/apt:/host/etc/apt:ro
     healthcheck:
       test:
         [
