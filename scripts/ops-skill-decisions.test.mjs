@@ -113,6 +113,12 @@ describe('the snapshot’s part', () => {
     assert.equal(decisionLines(part({ clubs: [2, undefined] }))[0], '2 wait.');
   });
 
+  it('how many are late is not known when one list does not say', () => {
+    const answer = waitingAnswer({ clubs: [2, 4, 2], deletions: [2, 5, null] });
+    assert.equal(waitingPart(answer, SITE).lateCount, null);
+    assert.equal(part({ clubs: [2, 4, 2], deletions: [2, 5, 1] }).lateCount, 3);
+  });
+
   it('no answer, one of another shape, or no list read, is a failed read', () => {
     for (const bad of [
       undefined,

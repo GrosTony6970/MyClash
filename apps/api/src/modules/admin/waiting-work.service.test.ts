@@ -203,6 +203,7 @@ describe('WaitingWorkService', () => {
   it.each([
     ['refuses', () => ({ count: null, error: { code: '42501' } })],
     ['answers no count', () => ({ count: null, error: null })],
+    ['refuses beside a count', () => ({ count: 1, error: { code: '42501' } })],
     ['throws', () => Promise.reject(new Error('marker-message'))],
   ])('a list whose read %s is not read, and the nine others are', async (_name, fault) => {
     const { service } = client((query) =>
