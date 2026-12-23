@@ -150,6 +150,11 @@ overrides:
   # (excessive CPU on a deeply nested document). svgo 4.1.0 (^6.0.0), under astro, is its one
   # consumer: it runs in the marketing build, on our own files. Goes once svgo asks for 7 itself.
   'svgo>css-select': ^7.0.0
+  # >=8.1.0 clears GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff (raw CSS
+  # delimiters kept in a selector, and two stack overflows on deeply nested ones). css-select 7
+  # asks for 8 itself; svgo 4.1.0 asks ^7.0.0 beside it, and 7.x has no fix. The one break of 8 is
+  # ESM only, and svgo imports it as ESM. Goes with the line above, once svgo asks for 8.
+  'svgo>css-what': ^8.1.0
   picomatch: ^4.0.7
   # >=0.35.0 cleared GHSA-f88m-g3jw-g9cj (four inherited libvips CVEs); >=0.35.4
   # clears GHSA-rgj7-g3m4-5g8c (two more, in libheif). next asks ^0.35.5 and astro 7
@@ -233,8 +238,14 @@ overrides:
   # only through dynamic imports of its client modules (extra/connectors.js), and the MCP SDK
   # imports hono only in server/streamableHttp.js and its examples (operator rulings 794 and
   # 798, 2026-11-15). A tilde: each fix is a patch of its line.
-  'hono@4': ~4.13.18
-  '@hono/node-server@2': ~2.1.8
+  # >=4.13.26 clears GHSA-fchq-xxfc-3c5m (the Host header in the AWS Lambda adapters, which nothing
+  # here uses).
+  'hono@4': ~4.13.27
+  '@hono/node-server@2': ~2.1.13
+  # >=7.6.6 clears GHSA-vr58-973w-rrxh (unbounded recursion in Any.fromObject) and
+  # GHSA-85hq-9rm8-3w8q (malformed input decoded across message boundaries). @google/genai asks
+  # ^7.6.5, which admits the vulnerable version; it ships in the API image. A tilde: a patch.
+  'protobufjs@7': ~7.6.6
   # >=8.23.0 clears GHSA-37g9-w4hg-h9qr (CVE-2026-140009: memory exhaustion through unbounded
   # automatic pong answers). The Mistral SDK (^8.18.0) and @google/genai (^8.21.0) ask for it,
   # and openai takes it as a peer: all three ship in the api image, which Trivy scans. A tilde:
@@ -253,7 +264,8 @@ overrides:
   # a regression of 11.0.0). @nestjs/cli 12.0.13 asks for exactly 11.0.5; eslint 10.15, its
   # config-array and glob 14 ask ^11.0.5 and @typescript-eslint/typescript-estree 8.73 ^11.0.1:
   # each admits a vulnerable version. Build and lint tooling. A tilde: the fix is a patch of 11.0.
-  'minimatch@11': ~11.0.7
+  # >=11.0.10 clears GHSA-3924-r96c-gp9w (a key that skips the shared matcher cache's weighting).
+  'minimatch@11': ~11.0.10
   # minimatch 5 (an exact 5.1.9 from @redocly/openapi-core, past GHSA-23c5's 5.1.8) needs no
   # key: the version it asks for is past the advisory. minimatch 10
   # left the tree with typescript-eslint 8.73, and its key with it: 10.x has no fix for
@@ -282,6 +294,14 @@ overrides:
   # allowed the fix while the lockfile sat on 7.29.0): lint tooling. A tilde,
   # as vite's: the fix is a patch.
   '@babel/core@7': ~7.29.6
+  # >=6.3.2 clears GHSA-rfgr-cjwv-66j6. @babel/core 7 and its helper-compilation-targets ask
+  # ^6.3.1, which admits the vulnerable version: lint and build tooling. Keyed to a major, as
+  # above: every other consumer is on semver 7.
+  'semver@6': ^6.3.2
+  # >=5.51.3 clears GHSA-6jpm-p5cq-9q44 (the text of an input source map leaks into the output).
+  # Through terser-webpack-plugin (under webpack: @nestjs/cli and Sentry's build plugins) and as
+  # an optional peer of vite: build tooling. A tilde: the fix is a patch of 5.51.
+  'terser@5': ~5.51.4
   # >=3.5.0 clears GHSA-hrxw-jjj6-2g2j (a SAFE_FOR_TEMPLATES bypass). Only mermaid asks for
   # it (^3.4.17, which already allowed the fix while the lockfile sat on 3.4.17), a root
   # devDependency behind `pnpm docs:mermaid`: docs tooling. A tilde, as vite's: 3.5.1 is a
