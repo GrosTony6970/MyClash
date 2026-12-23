@@ -19,8 +19,8 @@ import { PhasesService } from './phases.service';
  *
  * Marie generates the bracket of Anna, Ben and Carla again. Léa asked to void a hit of Anna's bout, and
  * her request waits: it goes with the bout. So it is read before the write, and recorded and told only
- * once the write is done. A redraw that was refused, or that failed, touches no request, tells nobody,
- * and leaves no line in the audit trail.
+ * once the write is done. A redraw that was refused, or that failed before it, touches no request, tells
+ * nobody, and leaves no line in the audit trail.
  */
 const T = 't-longsword';
 const MARIE = 'a0000000-0000-4000-8000-000000000001';

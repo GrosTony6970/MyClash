@@ -325,6 +325,7 @@ export function poolTables() {
         poolId: POOL_A,
         poolName: 'Pool A',
         status: 'completed' as const,
+        started: true,
         rows: [
           row(1, REG_GRACE_H, 'Grace Hopper', 1, 9, {
             id: uuid(51),
@@ -338,6 +339,7 @@ export function poolTables() {
         poolId: POOL_B,
         poolName: 'Pool B',
         status: 'in_progress' as const,
+        started: false,
         rows: [row(1, REG_LONELY, '', 0, 0)],
       },
     ],

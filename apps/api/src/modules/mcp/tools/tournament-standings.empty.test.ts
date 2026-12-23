@@ -50,7 +50,9 @@ describe('tournament_standings with nothing to show', () => {
       bracket: [],
     });
     expect(DRAFT_NOTE).toContain('not shown here until it is published');
-    expect(DRAFT_NOTE).toContain('find_matches');
+    expect(DRAFT_NOTE).toContain(
+      'find_matches gives its bouts, if its organiser lets you ask about it.',
+    );
     // It never reads whether there are any: a member who is no organiser hears the same words.
     expect(getPoolStandings).not.toHaveBeenCalled();
   });

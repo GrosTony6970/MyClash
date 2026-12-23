@@ -16,7 +16,7 @@ import { noEventRefusal, noTournamentRefusal, readableEventBySlug } from './read
  */
 export const DRAFT_NOTE =
   'This Tournament is a draft: its Pools and its bracket, if it has any, are not shown here until it ' +
-  'is published. find_matches gives its bouts, to those whom its organiser lets ask about it.';
+  'is published. find_matches gives its bouts, if its organiser lets you ask about it.';
 
 export interface TournamentStandingsAnswer {
   tournament: { name: string; status: string };

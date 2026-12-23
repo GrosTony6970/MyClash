@@ -5243,7 +5243,11 @@ refuses a slot without one of its keys.
 - **The order** is the Pools': every refusal and read, the count of the fought bouts, the correction
   requests that wait, then the write, which counts again under its locks. Then the audit line
   `phase.bracket_regenerated` with the numbers the write counted, then the requests: recorded, and who
-  asked is told. A redraw that is refused or fails tells nobody and leaves no line.
+  asked is told. A redraw that is refused, or that fails before the write is done, tells nobody and leaves
+  no line.
+- **The answer lost** (named, not closed). The connection can drop after the database wrote and before the API
+  reads `done`. The bracket is new, but there is no audit line, and the requests that went with the old bouts
+  are neither recorded nor told. Generate Pools has the same window.
 - **The locks**: the Tournament's row, the old bracket, its bouts by id. A second press waits on the first
   and finds its bracket: no page could repair two. The Tournament's row is held FOR NO KEY UPDATE, so a card
   given on a pad, which names the Tournament, does not wait (hard rule 3). The header of 0351 names what can
@@ -5254,7 +5258,7 @@ refuses a slot without one of its keys.
   FR. The assistant's Apply and Claude's say both too, each in its own words: the bracket was not changed. `scored_bouts_would_be_discarded`: the counted refusal.
 - **A fault after the write.** The answer is the bracket read back, and that read can fail: the bracket is
   there, and the page says that the generation failed. So the page reads the bracket again after every
-  refusal and every fault, and shows it under the message.
+  refusal and every fault, and shows it under the message. The same when the answer of the write was lost.
 
 **Pool rounds 2 and 3** (S2 part 2, ADR-023). Generate Pools makes round 1. A later round is
 **prepared**, then **drawn** (`POST tournaments/:id/pool-rounds/:round/prepare` and `…/draw`,
@@ -9068,7 +9072,7 @@ The rules:
   single elimination only, as on the public page.
 - **A draft Tournament's empty tables are explained.** The public read hides the Pools and the bracket
   of a draft from everyone, its organiser too. `tournament_standings` then answers a `note`: they
-  are not shown until it is published, and `find_matches` gives its bouts. The note never says
+  are not shown until it is published, and `find_matches` gives its bouts, if its organiser lets you ask about it. The note never says
   whether there are any: a member of the club who is no organiser reads a draft here, and
   `find_matches` refuses them unless the Tournament's setting admits them. `MCP_SERVER_VERSION` is
   `1.20.0` with it.

@@ -337,7 +337,7 @@ function registerEventTools(server: McpServer, caller: McpCaller, deps: McpToolD
         "Pool's `status` is not_started until one of its bouts starts, then in_progress, then " +
         'completed. A draft ' +
         'Tournament shows no Pools and no bracket until it is published, and `note` says so: ' +
-        'find_matches gives its bouts. Refuses a Tournament the person cannot see.',
+        'find_matches gives its bouts, if its organiser lets you ask. Refuses a Tournament the person cannot see.',
       inputSchema: {
         event: slug,
         tournament: slug,

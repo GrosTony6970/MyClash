@@ -75,6 +75,11 @@ const changedMeanwhile = () =>
       'Somebody else was changing this Tournament at that moment, so nothing was changed. Look at its bracket, then ask for a new draft.',
   });
 
+/**
+ * The window left: the connection drops after the database wrote and before `done` is read. This throws a
+ * fault, the bracket is new, and what follows `done` never runs: no audit line, and the correction requests
+ * that went with the old bouts are neither recorded nor told. `generate_pools` has the same one.
+ */
 export async function writeGeneratedBracket(
   db: SupabaseClient,
   args: {
