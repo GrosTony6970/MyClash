@@ -38,6 +38,14 @@ the dashboard's `snapshot` dataset at it; the watched session read both back. Fa
   gives the dataset and its version; `ArtifactData {action: "update", collection, doc_id,
 if_version, url, data}` merges `data` into it.
 
+**Changed by the cloud on 2026-12-23** (the run of 22 December still published). The run has no
+`Artifact` and no `ArtifactData` any more: `upload_asset`, `db_get` and `db_write` of the
+`claude-artifacts` server replace them, allowed by the same `allowed_tools`. `upload_asset` takes a
+file of the clone and refuses one from `/tmp`, so three runs sent their email and left the dashboard
+as it was. A throwaway run proved the new road: a copy in `.ops-run/`, then the three calls. Its
+stop hook asked it to commit the copy, so git ignores that folder. SKILL.md §9 holds the calls; the
+ones named above and in §4 below are history.
+
 ## Goals (slice 1)
 
 - The operator opens one page and sees what the morning run saw: the verdict, the problems and
