@@ -112,15 +112,20 @@ test('syncs an existing owner and reuses an existing org', async () => {
     body: { email: 'test@test.com', password: 'e2e-secret-password' },
   });
 
-  // Existing org → SELECT + owner-membership upsert only (2 calls).
-  assert.equal(runSql.calls.length, 2);
+  // Existing org → SELECT + the deploy's mark + owner-membership upsert only (3 calls).
+  assert.equal(runSql.calls.length, 3);
   assert.match(runSql.calls[0].sql, /SELECT id FROM organizations WHERE slug = \$1/);
   assert.deepEqual(runSql.calls[0].params, ['test-ai-org']);
   assert.match(
     runSql.calls[1].sql,
+    /^UPDATE organizations SET made_by_deploy = true WHERE id = \$1$/,
+  );
+  assert.deepEqual(runSql.calls[1].params, ['org-existing']);
+  assert.match(
+    runSql.calls[2].sql,
     /INSERT INTO organization_members[\s\S]*ON CONFLICT \(organization_id, user_id\) DO UPDATE SET role = EXCLUDED\.role/,
   );
-  assert.deepEqual(runSql.calls[1].params, ['org-existing', 'user-existing']);
+  assert.deepEqual(runSql.calls[2].params, ['org-existing', 'user-existing']);
 
   // Regression guard: the owner must NOT be a super-admin.
   assert.equal(
@@ -164,7 +169,10 @@ test('creates the owner and the org when neither exists', async () => {
 
   // New org → SELECT + INSERT..RETURNING + owner-membership upsert (3 calls).
   assert.equal(runSql.calls.length, 3);
-  assert.match(runSql.calls[1].sql, /INSERT INTO organizations[\s\S]*'active'[\s\S]*RETURNING id/);
+  assert.match(
+    runSql.calls[1].sql,
+    /INSERT INTO organizations \(name, slug, status, created_by_user_id, made_by_deploy\)\s+VALUES \(\$1, \$2, 'active', \$3, true\)\s+RETURNING id/,
+  );
   assert.deepEqual(runSql.calls[1].params, ['test ai org', 'test-ai-org', 'user-created']);
   assert.match(
     runSql.calls[2].sql,

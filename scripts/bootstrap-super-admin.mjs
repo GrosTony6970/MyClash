@@ -172,6 +172,7 @@ export async function bootstrapSuperAdmin({
     [userId],
   );
 
+  // `made_by_deploy` (0348): the ops dashboard counts what people make, never what a deploy makes.
   const orgSlug = 'myclash-hq';
   const orgName = 'MyClash HQ';
   const [existingOrg] = await runSql(`SELECT id FROM organizations WHERE slug = $1`, [orgSlug]);
@@ -179,10 +180,11 @@ export async function bootstrapSuperAdmin({
   let orgId;
   if (existingOrg) {
     orgId = existingOrg.id;
+    await runSql(`UPDATE organizations SET made_by_deploy = true WHERE id = $1`, [orgId]);
   } else {
     const [newOrg] = await runSql(
-      `INSERT INTO organizations (name, slug, status, created_by_user_id)
-       VALUES ($1, $2, 'active', $3)
+      `INSERT INTO organizations (name, slug, status, created_by_user_id, made_by_deploy)
+       VALUES ($1, $2, 'active', $3, true)
        RETURNING id`,
       [orgName, orgSlug, userId],
     );

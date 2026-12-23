@@ -36,7 +36,15 @@ CREATE SCHEMA IF NOT EXISTS auth;
 CREATE TABLE IF NOT EXISTS auth.users (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   email      text,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_sign_in_at timestamptz
+);
+-- GoTrue makes this one at its first boot, after the migrations. `platform_activity` (0348) reads it
+-- when it runs, so only the RLS probe needs it. `refreshed_at` has no zone in GoTrue either.
+CREATE TABLE IF NOT EXISTS auth.sessions (
+  id           uuid PRIMARY KEY,
+  user_id      uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  refreshed_at timestamp
 );
 
 -- ── auth.role() — only when the real Supabase function is absent ─────────────

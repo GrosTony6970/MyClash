@@ -11,12 +11,12 @@ const baseEnv = {
   SEED_ADMIN_PASSWORD: 'super-secret-password',
 };
 
-function makeSqlMock() {
+function makeSqlMock({ orgExists = true } = {}) {
   const calls = [];
   const runSql = async (sql, params = []) => {
     calls.push({ sql, params });
     if (sql.includes('SELECT id FROM organizations')) {
-      return [{ id: 'org-existing' }];
+      return orgExists ? [{ id: 'org-existing' }] : [];
     }
     if (sql.includes('DELETE FROM organization_members')) {
       return [{ organization_id: 'org-existing' }];
@@ -83,13 +83,36 @@ test('syncs password for an existing super admin user', async () => {
     gotrueCalls.some((call) => call.path === '/admin/user/user-existing'),
     false,
   );
-  assert.equal(runSql.calls.length, 3);
+  assert.equal(runSql.calls.length, 4);
   assert.match(runSql.calls[0].sql, /ON CONFLICT \(user_id\) DO UPDATE SET role = EXCLUDED\.role/);
+  // The ops dashboard never counts what a deploy makes (0348).
+  assert.match(
+    runSql.calls[2].sql,
+    /^UPDATE organizations SET made_by_deploy = true WHERE id = \$1$/,
+  );
+  assert.deepEqual(runSql.calls[2].params, ['org-existing']);
   // A super-admin must never be an org member: the bootstrap un-seeds the legacy
   // `owner` membership instead of granting one.
-  assert.match(runSql.calls[2].sql, /DELETE FROM organization_members/);
-  assert.deepEqual(runSql.calls[2].params, ['org-existing', 'user-existing']);
+  assert.match(runSql.calls[3].sql, /DELETE FROM organization_members/);
+  assert.deepEqual(runSql.calls[3].params, ['org-existing', 'user-existing']);
   assert.equal(JSON.stringify(result).includes('super-secret-password'), false);
+});
+
+test('marks MyClash HQ as made by a deploy when it creates it', async () => {
+  const gotrue = async (method) =>
+    method === 'GET'
+      ? { ok: true, data: { users: [{ id: 'user-existing', email: 'admin@myclash.fr' }] } }
+      : { ok: true, data: { id: 'user-existing', access_token: 'verified-token' } };
+  const runSql = makeSqlMock({ orgExists: false });
+
+  await bootstrapSuperAdmin({ env: baseEnv, gotrue, runSql });
+
+  const insert = runSql.calls.find((call) => call.sql.includes('INSERT INTO organizations'));
+  assert.match(
+    insert.sql,
+    /\(name, slug, status, created_by_user_id, made_by_deploy\)\s+VALUES \(\$1, \$2, 'active', \$3, true\)/,
+  );
+  assert.deepEqual(insert.params, ['MyClash HQ', 'myclash-hq', 'user-existing']);
 });
 
 test('never grants the super admin an organization membership', async () => {
@@ -177,7 +200,7 @@ test('creates the super admin when no user exists', async () => {
       user_metadata: { display_name: 'Super Admin' },
     },
   });
-  assert.equal(runSql.calls.length, 3);
+  assert.equal(runSql.calls.length, 4);
   assert.equal(JSON.stringify(result).includes('super-secret-password'), false);
 });
 
