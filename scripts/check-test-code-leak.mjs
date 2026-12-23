@@ -218,9 +218,7 @@ function testOnlyModules({ emitFiles, allFiles, imports, entries, allowed, label
     files.filter((file) => !byTests.has(file) || entries.has(file) || label(file) in allowed),
     imports,
   );
-  return emitFiles.filter(
-    (file) => !isTestFile(file) && byTests.has(file) && !byProduction.has(file),
-  );
+  return emitFiles.filter((file) => !isTestFile(file) && !byProduction.has(file));
 }
 
 /**
