@@ -77,6 +77,13 @@ describe('maskServerState', () => {
 
   it.each([
     ['a part that failed', { restart: { read: 'failed' }, updates: { read: 'failed' } }],
+    [
+      'a part that failed and still says something',
+      {
+        restart: { ...STATE.restart, read: 'failed' },
+        updates: { ...STATE.updates, read: 'failed' },
+      },
+    ],
     ['a part of another shape', { restart: { read: 'ok' }, updates: { read: 'ok' } }],
     [
       'a package it cannot name',
@@ -183,7 +190,8 @@ describe('maskServerLogins', () => {
   });
 
   it('a read that failed has no row and no 0, and keeps what is known of the list', () => {
-    for (const bad of [null, { read: 'failed', listSet: true, listUnreadable: 2 }, { read: 'ok' }])
+    const cut = { ...LOGINS, read: 'failed' };
+    for (const bad of [null, cut, { read: 'failed', listSet: true }, { read: 'ok' }])
       expect(maskServerLogins(bad, {}, NOW)).toMatchObject({
         read: 'failed',
         rows: [],

@@ -72,7 +72,7 @@ describe('the machine', () => {
   };
   const stats = [
     'cpu  100 0 50 800 50 0 0 0 9 9\ncpu0 1 1 1 1 1\n',
-    'cpu  130 0 60 850 60 0 0 0 9 9\n',
+    'cpu  130 0 60 850 60 0 0 0 39 9\n',
   ];
   const reader = (extra = {}) => {
     const left = [...stats];
@@ -303,6 +303,12 @@ describe('since when it waits', () => {
     const saved = JSON.parse(readFileSync(seenPath(rootDir), 'utf8'));
     assert.deepEqual(Object.keys(saved.packages), ['a', 'b']);
     assert.deepEqual(readdirSync(path.dirname(seenPath(rootDir))), ['server-seen.json']);
+
+    // The second starts from what the first saved, not from what it found.
+    const twice = temp();
+    const at = (now) => updateSeen(twice, { restart: null, packages: ['a'] }, now);
+    const [, second] = await Promise.all([at(NOW), at(new Date(NOW.getTime() + DAY))]);
+    assert.equal(second.packages.get('a'), NOW.toISOString());
 
     writeFileSync(seenPath(rootDir), '{"packages":');
     const later = new Date(NOW.getTime() + DAY);

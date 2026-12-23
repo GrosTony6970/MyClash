@@ -71,12 +71,11 @@ export async function readMachine({ read = readFile, sleep, now = () => new Date
 export async function readRestartFlag({ root = HOST_ROOT } = {}) {
   const run = path.posix.join(root, 'run');
   try {
-    if ((await readdir(run)).length === 0) return { read: 'failed' };
-    const flag = await stat(path.posix.join(run, 'reboot-required')).catch((error) => {
-      if (error.code === 'ENOENT') return null;
-      throw error;
-    });
-    return { read: 'ok', needed: flag !== null, since: flag?.mtime.toISOString() ?? null };
+    const names = await readdir(run);
+    if (names.length === 0) return { read: 'failed' };
+    if (!names.includes('reboot-required')) return { read: 'ok', needed: false, since: null };
+    const flag = await stat(path.posix.join(run, 'reboot-required'));
+    return { read: 'ok', needed: true, since: flag.mtime.toISOString() };
   } catch {
     return { read: 'failed' };
   }

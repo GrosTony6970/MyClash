@@ -45,6 +45,8 @@ export const NOISE = [
   // Another program that copies sshd's words, as a user and as root.
   line(45, byKey('forged', OTHER), { _UID: '1000', _EXE: undefined }),
   line(45, byKey('forged', OTHER), { _EXE: '/usr/bin/logger' }),
+  // sshd's own program, run by a user of the server.
+  line(45, byKey('forged', OTHER), { _UID: '1000' }),
 ];
 
 function matches(entry, args) {

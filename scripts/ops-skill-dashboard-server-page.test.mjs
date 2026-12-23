@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { ALL_ON, NO_CVE, badge, calm } from './lib/ops-dashboard-overview-fixture.mjs';
+import { ALL_ON, NO_CVE, badge, calm, row } from './lib/ops-dashboard-overview-fixture.mjs';
 import { CVE, open, snapshotOf, text } from './lib/ops-dashboard-page-harness.mjs';
 import { ANN, MALLORY, hoursAgo, quietAnswer, serverAnswer } from './lib/ops-server-fixture.mjs';
 
@@ -186,7 +186,10 @@ describe('a sign-in that is not on the list', () => {
 
   it('turns the Overview red, told or not, and says why (ruling 1629)', () => {
     for (const told of [false, true]) {
-      const got = badge(page(strange({ told }), 'overview', NO_CVE));
+      const p = page(strange({ told }), 'overview', NO_CVE);
+      const got = badge(p);
+      // No cell is red for it: the ring's Other arc is.
+      assert.equal(row(p, 'hub').other, 'bad');
       assert.deepEqual(got, {
         word: 'Check it',
         tone: 'bad',

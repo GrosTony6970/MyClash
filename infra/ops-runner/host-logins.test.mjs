@@ -224,6 +224,7 @@ describe('the light read of the 5-minute check', () => {
       line(2, byKey('mallory', OTHER)),
       line(1, byPassword('ann')),
       line(1, byKey('ann', LISTED)),
+      line(1, byKey('ops', OTHER)),
     ]);
     assert.deepEqual(answer, {
       read: 'ok',
@@ -233,7 +234,8 @@ describe('the light read of the 5-minute check', () => {
         { account: 'ann', at: hoursAgo(1) },
       ],
     });
-    // A night of attempts is not read.
+    // A night of attempts is not read, nor a line that only quotes a success.
+    assert.ok(calls.some(([, args]) => args.includes('--grep=^Accepted ')));
     assert.equal(
       calls.some(([, args]) => args.some((arg) => arg.includes('closed'))),
       false,
@@ -260,6 +262,15 @@ describe('the light read of the 5-minute check', () => {
 });
 
 describe('the small parts', () => {
+  it('takes a line from its first word, and a key only as a key', async () => {
+    const quoted = `Invalid user ${byKey('root', LISTED)}`;
+    assert.equal(parseAccepted(JSON.stringify(line(1, quoted))), null);
+    // Another way in that names a listed fingerprint is not the listed key.
+    const other = byKey('ann', LISTED).replace('publickey', 'hostbased');
+    const { answer } = await read([...NOISE, line(1, other)]);
+    assert.deepEqual([answer.rows[0].how, answer.rows[0].known], ['hostbased', false]);
+  });
+
   it('halves an address of every kind', () => {
     for (const [address, half] of [
       ['203.0.113.5', '203.0.x.x'],

@@ -151,6 +151,20 @@ describe('a sign-in that is not on the list', () => {
     runner.answer = answer({ account: 'mallory', at: 'never' });
     await expect(watch.tick(NOW)).resolves.toBe('told');
     await expect(watch.tick(NOW + 5 * MINUTE)).resolves.toBe('nothing');
+    await expect(watch.tick(NOW + 25 * HOUR)).resolves.toBe('told');
+  });
+
+  it('forgets a notice after three days', async () => {
+    const { watch, runner, store } = build();
+    const kept = () => Object.keys(JSON.parse(store.get(SIGN_IN_STATE_KEY)!) as object).length;
+    const tick = async (account: string, at: number) => {
+      runner.answer = answer(signedIn(account, at));
+      await expect(watch.tick(at)).resolves.toBe('told');
+      return kept();
+    };
+    expect(await tick('mallory', NOW)).toBe(1);
+    expect(await tick('root', NOW + 71 * HOUR)).toBe(2);
+    expect(await tick('eve', NOW + 73 * HOUR)).toBe(2);
   });
 
   it('makes no call it could not remember', async () => {
