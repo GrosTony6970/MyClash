@@ -18,6 +18,9 @@ import { poolsRead } from './pools-read.fixtures';
  * Now the first confirm is followed by a second one that names the count of
  * fought bouts. Yes sends the discard. An admin who is not the owner is then
  * told so, in the reader's language.
+ *
+ * A Generate that met another write of the Tournament changed nothing (ruling 1083): it is said, forced
+ * or not, never "overwrite the Pools?".
  */
 
 vi.mock('next/navigation', () => ({
@@ -54,20 +57,25 @@ const refused = (status: number, code: string, details: Record<string, unknown> 
 });
 const EXISTS = refused(409, 'CONFLICT');
 const FOUGHT = refused(409, 'scored_bouts_would_be_discarded', { scoredMatches: 2 });
+const MEANWHILE = refused(409, 'pools_changed_meanwhile');
 const NOT_THE_OWNER = refused(403, 'discard_requires_owner');
 
 /** Each generate call, as the page sent it. */
 let sent: Array<{ path: string; body: unknown }>;
+/** How many times the page read the Pools. */
+let poolReads: number;
 
 /** Answers the page's reads; the generate calls are answered from `answers`, in order. */
 function serve(answers: unknown[]) {
   sent = [];
+  poolReads = 0;
   vi.mocked(apiRequest).mockImplementation(
     async (_base: string, path: string, init?: { body?: unknown }) => {
       if (path === '/api/v1/events/ev1/tournaments') {
         return { ok: true, data: [{ id: 't1', name: 'Longsword' }] };
       }
       if (path === '/api/v1/tournaments/t1/pools') {
+        poolReads += 1;
         return { ok: true, data: poolsRead('phase-1') };
       }
       if (path === '/api/v1/tournaments/t1/unassigned-fighters') return { ok: true, data: [] };
@@ -110,10 +118,10 @@ afterEach(() => {
   container.remove();
 });
 
-async function openPage() {
+async function openPage(locale: 'en' | 'fr' = 'en') {
   await act(async () => {
     root.render(
-      <I18nProvider locale="en">
+      <I18nProvider locale={locale}>
         <ToastProvider>
           <PoolsPage />
         </ToastProvider>
@@ -199,6 +207,48 @@ describe('Pools page: regenerate over fought bouts (ruling 280)', () => {
 
     expect(page()).toContain('An English sentence from the API.');
     expect(page()).not.toContain('Existing pools and all their matches will be deleted.');
+  });
+
+  // Both presses: an unforced 409 was read as "Pools exist", and offered to overwrite them.
+  it.each([
+    ['a first press', [MEANWHILE], 1],
+    ['a forced one', [EXISTS, MEANWHILE], 2],
+  ])('%s that met another write is said, and the Pools are read again', async (_w, answers, n) => {
+    serve(answers);
+    await openPage();
+    const before = poolReads;
+
+    await tap('Generate empty pools');
+    if (n === 2) await tap('Yes, regenerate');
+
+    expect(page()).toContain(
+      'Somebody else was changing this tournament at that moment. Nothing was changed. Look at the pools, then press again.',
+    );
+    expect(page()).not.toContain('Existing pools and all their matches will be deleted.');
+    expect(page()).not.toContain('An English sentence from the API.');
+    expect(sent).toHaveLength(n);
+    expect(poolReads).toBe(before + 1);
+  });
+
+  it('a later round drawn meanwhile is said too, never "overwrite them?"', async () => {
+    serve([refused(409, 'later_round_drawn')]);
+    await openPage();
+
+    await tap('Generate empty pools');
+
+    expect(page()).toContain('A later round is drawn: this round can no longer change.');
+    expect(page()).not.toContain('Existing pools and all their matches will be deleted.');
+  });
+
+  it('it is said in French', async () => {
+    serve([MEANWHILE]);
+    await openPage('fr');
+
+    await tap('Générer des poules vides');
+
+    expect(page()).toContain(
+      "Quelqu'un d'autre modifiait ce tournoi au même moment. Rien n'a été modifié. Regardez les poules, puis réessayez.",
+    );
   });
 
   it('cancel on the second confirm sends nothing more', async () => {

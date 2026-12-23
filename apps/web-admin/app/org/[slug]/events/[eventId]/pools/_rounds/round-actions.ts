@@ -111,6 +111,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
   round_not_in_format: 'organizer.pools.rounds.refusal.round_not_in_format',
   round_before_missing: 'organizer.pools.rounds.refusal.round_before_missing',
   later_round_drawn: 'organizer.pools.rounds.refusal.later_round_drawn',
+  // Generate Pools (`generate-pools-write.ts`): another write of the Tournament came first.
+  pools_changed_meanwhile: 'organizer.pools.rounds.refusal.pools_changed_meanwhile',
   later_round_exists: 'organizer.pools.rounds.refusal.later_round_exists',
   pool_size_below_two: 'organizer.pools.rounds.refusal.pool_size_below_two',
   seat_gone: 'organizer.pools.rounds.refusal.seat_gone',
@@ -155,17 +157,22 @@ export const codeOf = (r: ApiFailure): string | undefined =>
   r.kind === 'http' ? (r.code ?? undefined) : undefined;
 
 /**
- * A refusal said in the reader's words: a named one by its code (to a team Tournament, its team
- * twin when it has one), else the API's own sentence.
+ * A named refusal in the reader's words, by its code (to a team Tournament, its team twin when it has
+ * one); undefined for one with no words here.
  */
+export function namedRefusal(r: ApiFailure, t: Translate, team = false): string | undefined {
+  const code = codeOf(r);
+  if (code && team && Object.hasOwn(TEAM_REFUSALS, code)) return t(TEAM_REFUSALS[code]!);
+  if (code && Object.hasOwn(REFUSALS, code)) return t(REFUSALS[code]!);
+  return undefined;
+}
+
+/** A refusal said in the reader's words: a named one, else the API's own sentence. */
 export function refusalSentence(
   r: ApiFailure,
   t: Translate,
   fallback: string,
   team = false,
 ): string | null {
-  const code = codeOf(r);
-  if (code && team && Object.hasOwn(TEAM_REFUSALS, code)) return t(TEAM_REFUSALS[code]!);
-  if (code && Object.hasOwn(REFUSALS, code)) return t(REFUSALS[code]!);
-  return failureMessage(r, t, fallback);
+  return namedRefusal(r, t, team) ?? failureMessage(r, t, fallback);
 }

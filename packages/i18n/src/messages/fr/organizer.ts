@@ -2135,6 +2135,8 @@ export const organizer = {
       "Ce tournoi est terminé ou archivé : on ne peut plus changer ses équipes. Rien n'a été modifié.",
     teamsChangedMeanwhile:
       "Quelque chose a changé dans ces équipes ou chez leurs membres pendant l'application de ce brouillon : rien n'a été enregistré. Regardez la page Équipes, puis demandez un nouveau brouillon.",
+    poolsChangedMeanwhile:
+      "Quelqu'un d'autre modifiait ce tournoi pendant l'application de ce brouillon : ses poules n'ont pas été modifiées. Regardez la page des poules, puis demandez un nouveau brouillon.",
     roundNotOver:
       "Le tour de poules précédent n'est plus terminé, et tous ses combats doivent l'être avant un tirage. Regardez le tour sur la page des poules, puis demandez un nouveau brouillon.",
     laterRoundDrawn: 'Un tour de poules suivant est tiré : celui-ci ne peut plus changer.',
@@ -4278,6 +4280,8 @@ export const organizer = {
         round_not_in_format: 'Ce tour ne fait pas partie de la formule du tournoi.',
         round_before_missing: "Le tour précédent n'a pas encore de poules : créez-les d'abord.",
         later_round_drawn: 'Un tour suivant est tiré : ce tour ne peut plus changer.',
+        pools_changed_meanwhile:
+          "Quelqu'un d'autre modifiait ce tournoi au même moment. Rien n'a été modifié. Regardez les poules, puis réessayez.",
         later_round_exists: "Un tour suivant existe : supprimez-le d'abord.",
         pool_size_below_two:
           'Trop de poules pour les combattants : une poule aurait moins de 2 combattants.',

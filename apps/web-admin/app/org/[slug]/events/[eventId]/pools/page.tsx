@@ -29,7 +29,7 @@ import { StandingsTab } from './_tabs/StandingsTab';
 import { RefereesTab } from './_tabs/RefereesTab';
 import { parseHashTab } from './parse-hash-tab';
 import { RegenerateConfirms } from './RegenerateConfirms';
-import { refusalSentence } from './_rounds/round-actions';
+import { namedRefusal, refusalSentence } from './_rounds/round-actions';
 import { namesOf } from './_rounds/round-names';
 import { PreparedPools } from './_rounds/PreparedPools';
 import { PoolLevel } from './_rounds/PoolLevel';
@@ -359,16 +359,31 @@ export default function PoolsPage() {
    * that count (rulings 280, 288). Else a 409 of an UNFORCED call means Pools already
    * exist, and the page offers to overwrite them. A forced call's other 409 is
    * said: asked again, it would be refused again, for ever. So is a refusal of the
-   * Tournament's kind, forced or not.
+   * Tournament's kind, forced or not, and one with a name of its own (`namedRefusal`): another
+   * write came first (ruling 1083), or a later round is drawn.
    */
   function asksToConfirm(refusal: ApiFailure, force: boolean): boolean {
     const fought = foughtBoutsAtStake(refusal);
     const poolsExist =
-      refusal.kind === 'http' && refusal.status === 409 && !kindRefusal(refusal, t);
+      refusal.kind === 'http' &&
+      refusal.status === 409 &&
+      !kindRefusal(refusal, t) &&
+      !namedRefusal(refusal, t);
     if (fought !== null) setFoughtAtStake(fought);
     else if (!force && poolsExist) setShowForceConfirm(true);
     else return false;
     return true;
+  }
+
+  /**
+   * The words of a generation refused and not asked again. A named refusal says "look at the
+   * pools": the page then reads the ones the other write left.
+   */
+  async function refusalSaid(r: ApiFailure): Promise<string | null> {
+    const named = namedRefusal(r, t);
+    if (!named) return discardFailureMessage(r, t, t('admin.common.poolGenerationFailed'));
+    await loadPools(selectedTournament);
+    return named;
   }
 
   /** A generation starts: what the last one said or asked goes. */
@@ -406,7 +421,7 @@ export default function PoolsPage() {
       if (!r.ok) {
         // Before the overwrite question: a format without Pools is no "Pools exist" (S3).
         if (saidNotInFormat(r) || asksToConfirm(r, force)) return;
-        const message = discardFailureMessage(r, t, t('admin.common.poolGenerationFailed'));
+        const message = await refusalSaid(r);
         if (message) throw new Error(message);
         return;
       }

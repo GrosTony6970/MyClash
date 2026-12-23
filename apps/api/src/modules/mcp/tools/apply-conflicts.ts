@@ -62,7 +62,8 @@ const TEAM_CONFLICTS = new Set<string>([TEAMS_OVER.code, TEAMS_CHANGED_MEANWHILE
  * (`team-delete-action.ts`), a Team draw (`team-draw-action.ts`) and the ratings read again
  * (`team-ratings-action.ts`). A team taken out or
  * brought back (`team-out-action.ts`): the same two, and a press that stopped after it wrote the status, which
- * says how to repair it.
+ * says how to repair it. A draft that generates the Pools (`generate-pools-write.ts`): another write of the
+ * Tournament came first, and this one wrote nothing (ruling 1083).
  */
 const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string, Set<string>>([
   ['set_tournament_status', new Set(['tournament_status_changed'])],
@@ -91,6 +92,7 @@ const KIND_CONFLICTS: ReadonlyMap<string, ReadonlySet<string>> = new Map<string,
     'unregister',
     new Set(['registration_has_started_bouts', 'registration_in_forfeit', 'referee_board_locked']),
   ],
+  ['generate_pools', new Set(['pools_changed_meanwhile'])],
   ['prepare_pool_round', new Set(['round_already_drawn', 'round_changed_meanwhile'])],
   ['draw_pool_round', new Set(Object.keys(ROUND_REFUSALS))],
   ['update_referees', new Set(['referee_has_refereed', 'referee_board_locked'])],

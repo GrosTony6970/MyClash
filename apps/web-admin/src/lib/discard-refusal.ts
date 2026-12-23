@@ -69,7 +69,9 @@ export function discardFailureMessage(
  * `referee_has_refereed` (slice S8). A draft of teams whose save was refused after the yes is refused with
  * `teams_changed_meanwhile`: none of its teams was saved (slice S9). One of a Tournament that is over is
  * refused with `teams_over`. A team whose way out or back stopped half-way is refused with
- * `team_out_stopped` or `team_back_stopped`: its status is written, and the words say the repair.
+ * `team_out_stopped` or `team_back_stopped`: its status is written, and the words say the repair. A
+ * draft that generates the Pools and met another write of the Tournament is refused with
+ * `pools_changed_meanwhile`: its Pools are as they were (ruling 1083).
  */
 export function applyFailureMessage(
   failure: ApiFailure,
@@ -115,8 +117,8 @@ export function applyFailureMessage(
 }
 
 /**
- * What holds somebody in their Tournament or on the referee list, and why a later pool round or a list of
- * teams is not written, by code. Whole literal keys, for the i18n sweep.
+ * What holds somebody in their Tournament or on the referee list, and why the Pools, a later pool round or
+ * a list of teams are not written, by code. Whole literal keys, for the i18n sweep.
  */
 const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['registration_has_started_bouts', 'organizer.aiAssistant.removalStartedBouts'],
@@ -127,6 +129,7 @@ const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   // A draft has no page to reload: its own words (`refereeBoard.noPlace` is the referee screens').
   ['referee_no_place', 'organizer.aiAssistant.refereeNoPlace'],
   ['referee_has_refereed', 'organizer.aiAssistant.rosterHasRefereed'],
+  ['pools_changed_meanwhile', 'organizer.aiAssistant.poolsChangedMeanwhile'],
   ['round_already_drawn', 'organizer.aiAssistant.roundAlreadyDrawn'],
   ['round_changed_meanwhile', 'organizer.aiAssistant.roundChangedMeanwhile'],
   ['round_not_over', 'organizer.aiAssistant.roundNotOver'],

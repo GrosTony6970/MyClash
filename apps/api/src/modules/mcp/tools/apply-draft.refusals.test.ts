@@ -312,6 +312,7 @@ describe('apply_draft refuses', () => {
     ['prepare_pool_round', 'round_already_drawn', failsBeforeClaim],
     ['prepare_pool_round', 'round_already_drawn', failsAfterClaim],
     ['prepare_pool_round', 'round_changed_meanwhile', failsAfterClaim],
+    ['generate_pools', 'pools_changed_meanwhile', failsAfterClaim],
   ])('a draft of %s refused with %s, in its words', async (kind, code, fail) => {
     shownAs(kind);
     fail(conflict(code, `Refused: ${code}.`));
