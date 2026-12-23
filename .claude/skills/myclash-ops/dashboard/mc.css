@@ -126,6 +126,20 @@
 }
 
 /* The header and each page's head */
+#mc-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--cds-gap-lg);
+}
+#mc-top > :not(.mc-logo) {
+  grid-column: 2;
+}
+/* The logo in one colour, the text's: its red is too dark for the dark theme. */
+.mc-logo {
+  grid-row: 1 / 4;
+  height: 112px;
+  fill: currentColor;
+}
 .mc-eyebrow {
   margin: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -940,6 +954,13 @@ a.mc-cell:hover {
   }
   .mc h1 {
     font-size: calc(var(--cds-font-size-title) * 1.25);
+  }
+  .mc-logo {
+    grid-row: 1 / 3;
+    height: 64px;
+  }
+  #mc-top > #mc-facts {
+    grid-column: 1 / -1;
   }
   .mc table {
     font-size: var(--cds-font-size-caption);
