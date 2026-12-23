@@ -303,11 +303,6 @@ overrides:
   # Through terser-webpack-plugin (under webpack: @nestjs/cli and Sentry's build plugins) and as
   # an optional peer of vite: build tooling. A tilde: the fix is a patch of 5.51.
   'terser@5': ~5.51.4
-  # >=3.5.0 clears GHSA-hrxw-jjj6-2g2j (a SAFE_FOR_TEMPLATES bypass). Only mermaid asks for
-  # it (^3.4.17, which already allowed the fix while the lockfile sat on 3.4.17), a root
-  # devDependency behind `pnpm docs:mermaid`: docs tooling. A tilde, as vite's: 3.5.1 is a
-  # patch of the fixed line.
-  'dompurify@3': ~3.5.2
 
 # Advisories the Dependency audit does not fail on (operator ruling,
 # 2026-10-03). Each has NO fixed release to install and reaches no running

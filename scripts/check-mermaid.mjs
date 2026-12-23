@@ -6,16 +6,11 @@
  * formatting quirk and survives review indefinitely. Prettier does not parse
  * fence contents, so nothing else catches it.
  *
- * Mermaid's parser needs a DOM even for `parse()` (no rendering happens here),
- * hence the jsdom shim.
- *
  * Usage: node scripts/check-mermaid.mjs [file ...]   (defaults to docs/**\/*.md)
  */
 import { readFile } from 'node:fs/promises';
 import { glob } from 'node:fs/promises';
 import path from 'node:path';
-import { JSDOM } from 'jsdom';
-
 import { defineGate } from './lib/gate.mjs';
 
 const rootDir = path.resolve(import.meta.dirname, '..');
@@ -26,26 +21,6 @@ async function targets(argv) {
   for await (const entry of glob('docs/**/*.md', { cwd: rootDir })) found.push(entry);
   found.push('README.md', 'CONTRIBUTING.md');
   return found.sort();
-}
-
-function installDom() {
-  const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true });
-  // Node defines some of these as getter-only globals, so assignment throws.
-  const define = (name, value) =>
-    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-  for (const name of [
-    'window',
-    'document',
-    'navigator',
-    'HTMLElement',
-    'SVGElement',
-    'Element',
-    'Node',
-    'getComputedStyle',
-  ]) {
-    define(name, name === 'window' ? dom.window : dom.window[name]);
-  }
-  define('requestAnimationFrame', (cb) => setTimeout(cb, 0));
 }
 
 /**
@@ -101,11 +76,8 @@ export const gate = defineGate({
   name: 'Mermaid diagrams',
   entry: import.meta.url,
   run: async ({ argv }) => {
-    // The DOM shim and the parser load HERE rather than at module scope. Mermaid
-    // needs a DOM even to parse, and installing one defines eight globals on
-    // globalThis — a side effect no importer of this file should inherit just
-    // for reading extractFences.
-    installDom();
+    // The parser loads here, not at module scope: an importer that only reads extractFences
+    // does not pay for it.
     const { default: mermaid } = await import('mermaid');
     mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
 
