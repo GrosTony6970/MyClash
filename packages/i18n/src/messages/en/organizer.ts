@@ -2509,6 +2509,7 @@ export const organizer = {
       teamBackNothing:
         'Forfeits taken back whose bout stays as it is (it runs, was fought again, or a reserve has the place): {count}',
       teamBackBracketStays: 'The bracket is filled, and stays as it is: the team is not put in it.',
+      teamBackHasSeat: 'The bracket stays as it is: the team still has its seat.',
       teamBackPlace: 'It takes a place again. Teams in: {teamsIn}, at most {cap}.',
       // A Team draw (ruling 1078): the translator has no plurals, so each count stands after a colon.
       drawTeamsRandom:

@@ -122,8 +122,8 @@ export interface ReadableTeamOutDraft {
     putNothingBack: number;
     /** The Matches forfeited again at once: their other team is out too. */
     forfeitedAgain: number;
-    /** The bracket is filled and is not filled again: the team is not put in it. */
-    bracketStays: boolean;
+    /** The bracket is filled and is not filled again: the team still has its seat, or is not put in it. */
+    bracketStays: 'withTeam' | 'withoutTeam' | null;
     /** The teams in once it is back, and the maximum. Null: no maximum. */
     place: { teamsIn: number; cap: number } | null;
   };

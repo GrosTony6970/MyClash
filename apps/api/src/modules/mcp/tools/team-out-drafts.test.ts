@@ -128,7 +128,7 @@ describe('draft_team_back', () => {
       to: null,
       back: {
         ...{ broughtBack: 3, forfeitedAgain: 1, putNothingBack: 1 },
-        bracketStays: true,
+        bracketStays: 'withoutTeam',
         // Paris B is in, and Lyon A again.
         place: { teamsIn: 2, cap: 4 },
       },
@@ -137,11 +137,18 @@ describe('draft_team_back', () => {
     });
   });
 
+  it('says that the team still has its seat, in a bracket that stays and names it', async () => {
+    const seated = { ...world, bracketFilled: LYON_A };
+    expect(await back.drafted({ team: 'Lyon A' }, seated)).toMatchObject({
+      back: { bracketStays: 'withTeam' },
+    });
+  });
+
   it('says that the bracket is filled again, and never that it stays too', async () => {
     const [toNice, nicesForfeit] = [world.matches[1]!, world.forfeits[1]!];
     const last = { ...world, matches: [toNice], forfeits: [nicesForfeit], bracketFilled: true };
     expect(await back.drafted({ team: 'Lyon A' }, last)).toMatchObject({
-      back: { broughtBack: 1, forfeitedAgain: 1, bracketStays: false },
+      back: { broughtBack: 1, forfeitedAgain: 1, bracketStays: null },
       ...{ ends: 'bracket', fillsAgain: true },
     });
   });

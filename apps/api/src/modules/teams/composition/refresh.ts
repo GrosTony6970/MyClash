@@ -60,16 +60,18 @@ export async function isDrawn(db: SupabaseClient, tournamentId: string): Promise
   return (pooled.data ?? []).length > 0 || bracketHoldsTeams(db, tournamentId);
 }
 
-/** Whether a slot of the Tournament's bracket holds a team. */
+/** Whether a slot of the Tournament's bracket holds a team; with `teamId`, that one. */
 export async function bracketHoldsTeams(
   db: SupabaseClient,
   tournamentId: string,
+  teamId?: string,
 ): Promise<boolean> {
+  const held = teamId === undefined ? 'not.is.null' : `eq.${teamId}`;
   const slotted = await db
     .from('bracket_slots')
     .select(SLOT_SELECT)
     .eq('phases.tournament_id', tournamentId)
-    .or('team_a_id.not.is.null,team_b_id.not.is.null')
+    .or(`team_a_id.${held},team_b_id.${held}`)
     .limit(1);
   if (slotted.error) throw databaseFailed('the read of bracket_slots', slotted.error);
   return (slotted.data ?? []).length > 0;

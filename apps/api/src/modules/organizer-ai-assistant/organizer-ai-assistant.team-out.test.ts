@@ -87,6 +87,12 @@ describe('the Apply of a team taken out or brought back', () => {
       { ...OUT, forfeits: [{ ...forfeitOf('m-1', LYON_A, PARIS_B), replaced_at: 'x' }] },
     ],
     ['the bracket was filled', OUT, null, { ...OUT, bracketFilled: true }],
+    [
+      'its seat in the bracket was given away',
+      { ...OUT, bracketFilled: LYON_A },
+      null,
+      { ...OUT, bracketFilled: true },
+    ],
     ['the Tournament is full', OUT, null, { ...OUT, tournament: { max_participants: 2 } }],
   ])('%s: "ask again", and nothing is pressed', async (_, before, to, now) => {
     const { apply, setOut, db } = await applied(before, to, now);

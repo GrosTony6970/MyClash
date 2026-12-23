@@ -113,6 +113,14 @@ const takenOutLines = (
   t('organizer.aiAssistant.readable.teamOutStays'),
 ];
 
+/** A bracket that is not filled again, by whether it has a seat for the team. Whole literal keys. */
+const STAYS: Readonly<
+  Record<NonNullable<NonNullable<ReadableTeamOutDraft['back']>['bracketStays']>, string>
+> = {
+  withTeam: 'organizer.aiAssistant.readable.teamBackHasSeat',
+  withoutTeam: 'organizer.aiAssistant.readable.teamBackBracketStays',
+};
+
 /** What a team that comes back finds: its Matches, its place, and a bracket that does not wait for it. */
 function broughtBackLines(back: NonNullable<ReadableTeamOutDraft['back']>, t: Translator) {
   const { broughtBack, forfeitedAgain, putNothingBack, bracketStays, place } = back;
@@ -123,7 +131,7 @@ function broughtBackLines(back: NonNullable<ReadableTeamOutDraft['back']>, t: Tr
       : t('organizer.aiAssistant.readable.teamBackNoForfeit'),
     ...some('organizer.aiAssistant.readable.teamBackAgain', forfeitedAgain),
     ...some('organizer.aiAssistant.readable.teamBackNothing', putNothingBack),
-    ...(bracketStays ? [t('organizer.aiAssistant.readable.teamBackBracketStays')] : []),
+    ...(bracketStays ? [t(STAYS[bracketStays])] : []),
     ...(place ? [t('organizer.aiAssistant.readable.teamBackPlace', place)] : []),
   ];
 }

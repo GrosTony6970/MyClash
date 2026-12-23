@@ -49,7 +49,7 @@ const OUT = z.strictObject({
       broughtBack: count,
       putNothingBack: count,
       forfeitedAgain: count,
-      bracketStays: z.boolean(),
+      bracketStays: z.enum(['withTeam', 'withoutTeam']).nullable(),
       /** The teams in once it is back, under the maximum; null: no maximum. */
       place: z.strictObject({ teamsIn: count, cap: count }).nullable(),
     })

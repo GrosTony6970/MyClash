@@ -1148,7 +1148,7 @@ What is **not** derivable from the DDL, and so belongs here:
   teams and how many people left over; by rating the teams too, refused with no weapon of the catalog or no
   ratings read), `TeamStatusService.checkOut` (the Pool Matches it forfeits, the bracket Matches that stay) and
   `checkBack` (the forfeits taken back, those that put nothing back, the Matches forfeited again at once, and
-  whether the bracket stays as it is), `TeamCompositionService.checkRefresh` (how many people). `checkOut` and
+  whether the bracket stays as it is, with a slot that still names the team or none: `bracketStays`), `TeamCompositionService.checkRefresh` (how many people). `checkOut` and
   `checkBack` also say what the last forfeit `ends` (`team-out-ends.ts`): the Pools, or one pool round of
   several (`round`), or the Pools the bracket waits for, which MyClash then fills, or the Tournament. It is a
   prediction, and it holds no rule: each owner is asked with the Matches as the press will leave them.
@@ -10225,8 +10225,9 @@ press will do, asked before it"). S9 raised `MCP_SERVER_VERSION` to `1.19.0`.
   asked when it was not said, and never picked. The words are the counts of `checkOut` or `checkBack`, and what
   the last forfeit ends only when it ends something. When it fills the bracket, they also say that whoever comes
   into a bracket Match loses a referee duty at its time, and no other duty changes; when that bracket holds teams
-  already, that it is filled again. A press that fails once the status is written
-  answers the repair, `team_out_stopped` or `team_back_stopped` (`STOPPED`); the status is read again to know
+  already, that it is filled again. When a bracket that holds teams is not filled again, they tell a team that comes
+  back that it still has its seat, as a slot names it, or that it is not put in the bracket. A press that fails
+  once the status is written answers the repair, `team_out_stopped` or `team_back_stopped` (`STOPPED`); the status is read again to know
   it. One the owner refused before its write answers `teams_changed_meanwhile`.
 - **Delete** names who is on the team and the Pools it leaves; a team that a Match or the bracket names is taken
   out instead. **The ratings read again** say how many people, and the report which teams accepted as they are

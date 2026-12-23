@@ -131,7 +131,7 @@ describe('draft_team_out and draft_team_back over HTTP', () => {
     for (const words of [
       'forfeited again at once, because their other team is out too',
       'the forfeits whose Match stays as it is',
-      'the team is not put in it',
+      'the team still has its seat in it (`withTeam`), or is not put in it (`withoutTeam`)',
       'it is refused when there is no place',
     ]) {
       expect(back).toContain(words);

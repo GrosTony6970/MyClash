@@ -80,9 +80,9 @@ const BACK_DESCRIPTION =
   'no reject_draft, never without their answer. In `back`: `broughtBack`, the forfeits taken back; ' +
   '`forfeitedAgain`, the Matches forfeited again at once, because their other team is out too; ' +
   '`putNothingBack`, the forfeits whose Match stays as it is: it runs, was fought again, or a reserve has ' +
-  'the place. Say each that is not 0. `bracketStays` true: the bracket is filled and stays so, the team is ' +
-  'not put in it. `place`: the teams in once it is back, and the maximum (null: none); it is refused when ' +
-  'there is no place.' +
+  'the place. Say each that is not 0. `bracketStays`, only when it is not null: the bracket is filled and ' +
+  'stays so; the team still has its seat in it (`withTeam`), or is not put in it (`withoutTeam`). ' +
+  '`place`: the teams in once it is back, and the maximum (null: none); it is refused when there is no place.' +
   BOTH;
 
 export function registerTeamOutDrafts(

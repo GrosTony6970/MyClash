@@ -129,7 +129,8 @@ describe('the words of a team taken out or brought back', () => {
   it('back: each count that is not 0, the bracket that stays, and its place', () => {
     const { out: _, ...about } = OUT;
     const back = {
-      ...{ broughtBack: 4, putNothingBack: 1, forfeitedAgain: 2, bracketStays: true },
+      ...{ broughtBack: 4, putNothingBack: 1, forfeitedAgain: 2 },
+      bracketStays: 'withoutTeam' as const,
       place: { teamsIn: 8, cap: 12 },
     };
     const draft = { ...about, from: 'withdrawn' as const, to: null, back, ends: null };
@@ -142,8 +143,13 @@ describe('the words of a team taken out or brought back', () => {
       'It takes a place again. Teams in: 8, at most 12.',
       'The duties of the referees stay as they are.',
     ]);
+    const seated = { ...draft, back: { ...back, bracketStays: 'withTeam' as const } };
+    expect(lines('en', seated)[4]).toBe('The bracket stays as it is: the team still has its seat.');
+    expect(lines('fr', seated)[4]).toBe(
+      "Le tableau reste comme il est : l'équipe y garde sa place.",
+    );
     const none = {
-      ...{ broughtBack: 0, putNothingBack: 0, forfeitedAgain: 0, bracketStays: false },
+      ...{ broughtBack: 0, putNothingBack: 0, forfeitedAgain: 0, bracketStays: null },
       place: null,
     };
     expect(lines('en', { ...draft, back: none }).slice(1)).toEqual([

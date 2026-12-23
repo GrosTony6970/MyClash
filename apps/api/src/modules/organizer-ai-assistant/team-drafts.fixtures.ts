@@ -152,8 +152,8 @@ export interface TeamWorld {
   forfeits?: SupabaseRow[];
   /** The forfeit rules of the penalty ruleset; FFAMHE's by default. */
   forfeitRules?: object;
-  /** The bracket holds teams. */
-  bracketFilled?: boolean;
+  /** The bracket holds teams: Paris B, or the one of this id. */
+  bracketFilled?: boolean | string;
   /** A Pool of the Tournament holds a team. */
   drawn?: boolean;
   /** The Pools that Lyon A is in, by name: the Tournament is drawn. */
@@ -274,6 +274,13 @@ const rpcsOver = (rows: RosterTables) => ({
 const matchRows = ({ matches, tournamentId }: TeamWorld) =>
   (matches ?? []).map((one) => ({ 'phases.tournament_id': tournamentId, ...one }));
 
+/** The slot of the bracket that holds a team, with the column of its phase that a read filters on. */
+const slotRows = ({ bracketFilled, tournamentId }: TeamWorld) => {
+  if (!bracketFilled) return [];
+  const team_a_id = bracketFilled === true ? PARIS_B : bracketFilled;
+  return [{ id: 'slot-1', 'phases.tournament_id': tournamentId, team_a_id, team_b_id: null }];
+};
+
 /** The tables of a world, for a Supabase double, and `save_teams` and `draw_teams` over the same rows. */
 export function teamTables(world: TeamWorld) {
   const rows = rowsOf(world);
@@ -294,7 +301,7 @@ export function teamTables(world: TeamWorld) {
       ],
       error: null,
     },
-    bracket_slots: { data: world.bracketFilled ? [{ id: 'slot-1' }] : [], error: null },
+    bracket_slots: { rows: slotRows(world) },
     phases: {
       rows: [
         { id: POOL_PHASE, tournament_id: world.tournamentId, type: 'pool', round: null },

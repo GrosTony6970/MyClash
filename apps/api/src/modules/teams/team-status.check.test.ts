@@ -146,7 +146,7 @@ describe('Bring back', () => {
       ...{ broughtBack: 6, putNothingBack: 3, forfeitedAgain: 1 },
       ends: null,
       fillsAgain: false,
-      bracketStays: false,
+      bracketStays: null,
     });
     expect(db.writes).toEqual([]);
 
@@ -221,7 +221,7 @@ describe('what the last forfeit ends', () => {
   });
 
   it('Bring back: a Match left to fight again ends nothing; all forfeited again, the Pools', async () => {
-    const world = (niceOut: boolean): LiveWorld => ({
+    const world = (niceOut: boolean, held: string): LiveWorld => ({
       teams: [
         team(LYON, 'withdrawn', LYON_SINCE),
         team(PARIS, 'withdrawn', LYON_SINCE),
@@ -230,21 +230,24 @@ describe('what the last forfeit ends', () => {
       phases: [POOL, BRACKET],
       bouts: [forfeited('m-paris', PARIS), forfeited('m-nice', NICE), inBracket('scheduled')],
       forfeits: [record('m-paris', PARIS), record('m-nice', NICE)],
-      slots: [{ id: 's-1', 'phases.tournament_id': T, team_a_id: PARIS, team_b_id: null }],
+      slots: [{ id: 's-1', 'phases.tournament_id': T, team_a_id: PARIS, team_b_id: held }],
     });
-    const ofBack = async (niceOut: boolean) =>
-      liveTeamDoor(world(niceOut)).service.checkBack(T, LYON, 'withdrawn', USER);
+    const ofBack = async (niceOut: boolean, held: string = METZ) =>
+      liveTeamDoor(world(niceOut, held)).service.checkBack(T, LYON, 'withdrawn', USER);
     expect(await ofBack(false)).toMatchObject({
       forfeitedAgain: 1,
       ends: null,
-      ...{ bracketStays: true, fillsAgain: false },
+      ...{ bracketStays: 'withoutTeam', fillsAgain: false },
     });
+    // Its bracket Matches stayed when it went out (ruling 1340), so a slot still names it.
+    expect(await ofBack(false, LYON)).toMatchObject({ bracketStays: 'withTeam' });
     // The bracket is filled again: it never "stays as it is" too.
     expect(await ofBack(true)).toMatchObject({
       forfeitedAgain: 2,
       ends: 'bracket',
-      ...{ bracketStays: false, fillsAgain: true },
+      ...{ bracketStays: null, fillsAgain: true },
     });
+    expect(await ofBack(true, LYON)).toMatchObject({ bracketStays: null, fillsAgain: true });
   });
 
   it('Take out: a bracket that holds teams already is filled again; an empty one is filled', async () => {

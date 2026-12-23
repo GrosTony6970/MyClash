@@ -2508,6 +2508,7 @@ export const organizer = {
         'Forfaits annulés dont le combat reste comme il est (il est en cours, a été disputé de nouveau, ou un remplaçant a pris la place) : {count}',
       teamBackBracketStays:
         "Le tableau est rempli et reste comme il est : l'équipe n'y est pas remise.",
+      teamBackHasSeat: "Le tableau reste comme il est : l'équipe y garde sa place.",
       teamBackPlace: 'Elle reprend une place. Équipes présentes : {teamsIn}, au plus {cap}.',
       drawTeamsRandom:
         'Tirer au sort des équipes de {tournament}. Personnes : {people} → équipes de {size} : {teams}.',

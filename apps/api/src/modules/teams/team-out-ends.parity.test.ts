@@ -90,7 +90,7 @@ it('a bracket that holds teams already is filled again: Lyon, brought back, take
   const { db, door } = pressing(worldOf(LYON_BACK_TO_A_SEAT));
   expect(await door.checkBack(T, LYON, 'withdrawn', USER)).toMatchObject({
     ends: 'bracket',
-    ...{ fillsAgain: true, bracketStays: false },
+    ...{ fillsAgain: true, bracketStays: null },
   });
   await door.setOut(T, LYON, BACK, USER);
   expect(JSON.stringify(writesTo(db, 'bracket_slots').map(({ row }) => row))).toContain(LYON);

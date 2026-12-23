@@ -50,8 +50,11 @@ export interface BackCheck {
   ends: PressEnds;
   /** As in `OutCheck`: Lyon is back, its last Match is forfeited again, and it can have its seat again. */
   fillsAgain: boolean;
-  /** The bracket holds teams, and the press does not fill it: the team is not put in it (Call 86). */
-  bracketStays: boolean;
+  /**
+   * The bracket holds teams, and the press does not fill it: the team is not put in it (Call 86), or
+   * still has the seat it had, as nothing empties it when a team goes out (ruling 1340). Null: neither.
+   */
+  bracketStays: 'withTeam' | 'withoutTeam' | null;
 }
 
 /** The Matches of a bracket of the Tournament that name the team and are not over. */
@@ -79,7 +82,7 @@ async function endsOf(deps: CheckDeps, { tournamentId }: TeamOut, press: Press) 
   const ends = await pressEnds(deps, tournamentId, press);
   const holds = await bracketHoldsTeams(deps.db, tournamentId);
   const fills = ends === 'bracket';
-  return { ends, fillsAgain: holds && fills, bracketStays: holds && !fills };
+  return { ends, fillsAgain: holds && fills, stays: holds && !fills };
 }
 
 export async function outCheckOf(deps: CheckDeps, team: TeamOut): Promise<OutCheck> {
@@ -105,11 +108,17 @@ export async function backCheckOf(deps: CheckDeps, team: TeamOut): Promise<BackC
     const bouts = await boutsForfeitedOnceBack(db, teamSideOf(opponent), opponent.facing);
     for (const id of bouts) forfeitedAgain.add(id);
   }
+  const press = { forfeited: forfeitedAgain, putBack: new Set(putBack) };
+  const { ends, fillsAgain, stays } = await endsOf(deps, team, press);
+  const seated = stays && (await bracketHoldsTeams(db, team.tournamentId, team.id));
+  const inIt = seated ? 'withTeam' : 'withoutTeam';
   return {
     name: team.name,
     broughtBack: records.length,
     putNothingBack: records.length - putBack.length,
     forfeitedAgain: forfeitedAgain.size,
-    ...(await endsOf(deps, team, { forfeited: forfeitedAgain, putBack: new Set(putBack) })),
+    ends,
+    fillsAgain,
+    bracketStays: stays ? inIt : null,
   };
 }
