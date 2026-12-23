@@ -4377,8 +4377,12 @@ script makes the hours; the door sends the eight alert limit numbers, never the 
 Rulings 1601 to 1605, 2026-12-22 (slice 5, in the spec): the Backups page answers "was every night
 covered?" first; layout C, the bad nights first and the full table folded; an older bad night is a
 count in the menu and changes no colour; a schedule that is off is orange at once; a backup whole on
-the VPS whose upload failed is covered, in orange. **Rulings 1601 to 1699 belong to the ops
-dashboard track.**
+the VPS whose upload failed is covered, in orange. Rulings 1606 to 1613, 2026-12-23 (slice 6, in
+the spec): the Activity page answers "is MyClash being used?" first, by four signs, each beside its
+last 12 weeks as bars, drawn as cards; CI has a page of its own, and a red `main` is a count in the
+menu that changes no colour; Fighters registered by organizers and new accounts are two cards, and
+Workshop enrolments and Teams are not shown; after a wipe the page says since when it counts, and
+leaves out what a deploy makes. **Rulings 1601 to 1699 belong to the ops dashboard track.**
 
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 

@@ -1959,3 +1959,236 @@ rulings register gains 1601 to 1605 and this track's block, 1601-1699.
   dashboard wider than a phone.
 - Live, after the operator's production deploy: one run reads `200 backup-history`; the page's nights
   agree with the console's list and with `myclash-backup-history` where it is installed.
+
+## Slice 6 — the Activity page and the CI page (design)
+
+### Why (slice 6)
+
+Asked what the new page should tell him first, the operator answered (2026-12-23): **is MyClash being
+used?** The dashboard knows whether the server is healthy and says nothing about the people on it. The
+console shows totals ("9 organizations") that never say whether anything happened this week. CI is a
+second question, asked on another day: **is `main` green, and what am I about to replace?**
+
+### Rulings (slice 6)
+
+| Ruling | Story                                                                                                                                                                                                                                                     | Ruling                                                                                                                                                                            |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1606   | It is 8 a.m. and he opens the page. It could lead with "can I redeploy", "is MyClash being used", "did something fail for a user", or "what does the AI cost".                                                                                            | **It answers "is MyClash being used?" first.**                                                                                                                                    |
+| 1607   | Two clubs hear about MyClash on Monday. On Friday, what says "yes, it is used"?                                                                                                                                                                           | **Four signs: people signing up (registrations, new accounts), new organizers (organizations, Events, Tournaments), fights scored (Matches, Exchanges), and people coming back.** |
+| 1608   | "34 registrations": good or bad? It could stand beside the week before, the 30 days before, the last 12 weeks as bars, or nothing.                                                                                                                        | **The last 12 weeks, as bars.**                                                                                                                                                   |
+| 1609   | Two drawings were shown in a mockup: one card per number (A), and lines that share one time axis (B).                                                                                                                                                     | **A, the cards.**                                                                                                                                                                 |
+| 1610   | On Friday evening he wants to redeploy and looks for CI: on a page of its own, under the use figures, or in "This run".                                                                                                                                   | **A CI page of its own**, with four figures and the full list of checks, the red ones first.                                                                                      |
+| 1611   | `main` goes red in the night while production works. The Overview could turn orange, turn orange only for production's own commit, or stay green.                                                                                                         | **The Overview stays green; the CI entry of the menu counts the red checks** (the rule of 1603).                                                                                  |
+| 1612   | Only an organizer can register a Fighter to a Tournament. Marie types 34 names; 5 people create an account by themselves. "34 people signed up" would be false. The page could show two groups, only what people did themselves, or reword the two cards. | **The two cards stay, reworded: "Fighters registered by organizers" and "New accounts".** Workshop enrolments and Teams are not shown.                                            |
+| 1613   | He wipes the server on Friday; on Saturday every figure starts again from zero. The page could say since when it counts, or keep the past weeks itself.                                                                                                   | **It says "counting since Friday".** Older weeks are drawn as "no data", not as zero, and what a deploy creates by itself is left out.                                            |
+
+### What recon found (slice 6)
+
+1. **The console's platform counts answer 0 when a read fails** (`countRows`,
+   `admin-dashboard-stats.service.ts`; `notifications-summary.service.ts`). On a dashboard, a database
+   that is down would read "nobody uses MyClash". The new read does not go through them. The console's
+   own fault is named to the operator, not fixed here.
+2. **"Failed broadcasts" is a running total**: nothing clears a failed recipient, so last year's
+   failure reads as today's. The new read counts by date.
+3. **The console judges `main` with production's list of checks** (`CI_GATES` is built into the API). A
+   check renamed since the last deploy reads "never reported". Production was 485 commits behind on
+   2026-12-23.
+4. **A run in progress reads as failed** in the console (`verdictFor(null)`), and it reads the newest
+   run only. CI cancels an older run when a newer commit arrives (7 of the last 40), so the newest run
+   is often running or cancelled, and **the commit production runs may never have had a full check**.
+5. **"People coming back" has no past.** `auth.users.last_sign_in_at` moves only on a sign-in, and a
+   session lives about 30 days. `auth.sessions.refreshed_at` moves each time an open session is used
+   after an hour. Both hold only the latest date, so this sign is one number, with no bars.
+6. **Proved on production's own images** (throwaway containers, 2026-12-23): migrations run before
+   GoTrue's first boot, when `auth.sessions` does not exist. A `language sql` function that names it is
+   refused at creation; a `plpgsql` one is accepted, and reads the table once GoTrue made it, as
+   `supabase_admin` (production's migrating user) and through `service_role`. `refreshed_at` is a
+   `timestamp` without zone, in UTC, and is null until the first renewal.
+7. **A deploy creates activity by itself**: MyClash HQ, the demo organization of the sandbox tests, their
+   accounts (signed in once, to check the password) and the ops agent's account. An empty platform
+   would read "2 new organizations". Nothing in the database marks the demo organization: its short
+   name is only in the server's `.env.e2e`.
+8. **A team Tournament refuses Fighter registrations** (0281), so its entries show nowhere here.
+9. **A job that never started reports no steps.** If "Build shared packages" fails, 32 checks were never
+   run. The console calls them "never reported", as if they had vanished from CI.
+10. No visitor count exists anywhere: a person who only reads the public site is not seen until slice 8.
+
+### Approaches (slice 6)
+
+1. **One database function gives every use figure in one call; the API gives CI as facts, and the run's
+   script judges it with `main`'s own list of checks (chosen).** One read is whole or failed, so no
+   figure can be a false 0, and a renamed check raises no false alarm. It costs a migration.
+2. **Pass on the console's four reads.** No new SQL, but it carries faults 1 to 4, and has no weeks.
+3. **Count week by week over PostgREST.** No migration, but 84 requests for the bars alone, and each may
+   fail on its own.
+4. **The cloud run asks GitHub itself.** It would work while production is down, but the run's network
+   and its lack of a token are unproved, and the API already holds a client and a token setting.
+
+### Design (slice 6)
+
+**A. The database.** A new migration adds `public.platform_activity(p_now timestamptz)`, `returns
+jsonb`, `plpgsql`, `stable`, `security definer`, `search_path = ''`, closed to `public`, `anon` and
+`authenticated`, granted to `service_role`, on the model of 0217. It answers numbers, and one date:
+
+- `since`: the `created_at` of the oldest account. After a wipe it is the redeploy; after a restore it is
+  the old date. A week that ended before it is no data, not 0.
+
+- `weeks`: for each of the seven series, 12 numbers, oldest first. The last covers the 7 days that end
+  at `p_now`; a date after `p_now` counts nowhere. An instant exactly 7 days old belongs to the older
+  week.
+
+  | Series          | Counts                                                                 | By            |
+  | --------------- | ---------------------------------------------------------------------- | ------------- |
+  | `registrations` | `registrations` (a Fighter in a Tournament), whatever their status now | `created_at`  |
+  | `accounts`      | `auth.users`                                                           | `created_at`  |
+  | `organizations` | `organizations`                                                        | `created_at`  |
+  | `events`        | `events`                                                               | `created_at`  |
+  | `tournaments`   | `tournaments`                                                          | `created_at`  |
+  | `matches`       | `matches` with status `completed` and at least one Exchange not voided | `ended_at`    |
+  | `exchanges`     | `exchanges` not voided                                                 | `recorded_at` |
+
+- `activePeople`: accounts whose latest of `last_sign_in_at` and any session's `refreshed_at` is within
+  7 days. An account counts once, whatever its number of sessions.
+- `announcements`: recipients of organizers' announcements in the last 7 days: `sent` (all of them) and
+  `failed`, by the recipient's `created_at`.
+- `ai`: over the last 30 days, twice: `platform` (`platform_ai_usage_log`, the key the operator pays)
+  and `others` (`ai_usage_log` and `fighter_ai_usage_log`, the organizations' and Fighters' own keys).
+  Each has `costEur`, `calls` and `failedCalls`, by the one counting rule of `ai-usage.service.ts`: a
+  `failed` row is not a call, and every sum keeps it (ruling 1166). A test Event's calls count: the
+  euros are real.
+- `totals`: `organizations`, `events`, `tournaments`, `accounts`, `fighters` (`global_persons` with
+  `is_fighter`).
+
+Every series and total that hangs on an Event leaves out test Events (`event_kind = 'test'`) and keeps
+club Events. (The console does so too, but for registrations, which it counts whole.)
+
+**What a deploy makes is left out (ruling 1613).** `organizations` gains `made_by_deploy` (false by
+default); `bootstrap-super-admin.mjs` and `create-demo-org.mjs` set it, on a row that exists too. Such an
+organization, and every Event under it, counts nowhere. Nor do these accounts, in `accounts`,
+`activePeople` and the totals: one with a platform role, one that holds an agent key, and one that
+created such an organization. The operator's own super-admin account is therefore not an active person.
+
+**B. The API.** Two door reads, each masked field by field in a file of its own:
+
+- `GET /ops-agent/activity` calls the function once with the API's clock and answers `generatedAt` and
+  the figures. A database error is a failed read (the door's 5xx), never a zero. The mask gives a list
+  only when it holds exactly 12 whole numbers, else `null`; a number that is not one is `null`.
+- `GET /ops-agent/ci` reads GitHub through `GithubClient`, which gains "the recent runs of a branch" and
+  "the runs of a commit". It answers facts, no verdict:
+  - `main`: the newest run of `main` that ended in success or failure (a `timed_out` or
+    `startup_failure` run is a failure), with its jobs; `newer`: how many runs are newer than it, and
+    whether the newest is `running` or `cancelled`; `lastGreen`: the newest run that passed.
+  - `production`: the commit the API runs, and its own newest run that ended in success or failure, with
+    its jobs. Without one, `state` says `cancelled`, `running` or `none`; with no known commit, `unknown`.
+  - A run is its commit, conclusion, start, end and address on GitHub (kept only when it is an `https`
+    GitHub run address). A job is its name, its conclusion and its steps (name and conclusion).
+  - `GithubClient` throws typed errors to carry that reason; the console's sentences do not change.
+  - GitHub down, slow or out of budget: `read: "failed"` and one reason word (`timeout`, `rate_limited`,
+    `refused`, `unreachable`), never GitHub's text. The route itself answers 200. The two halves fail
+    apart: a failed read of production's run leaves `main` readable.
+  - No cache: one run a day calls it, with at most five requests to GitHub.
+
+The console's `AdminCiHealthService` and its card do not change.
+
+**C. The run.** `activity` and `ci` join `HEALTH_READS`. A failed read of either is a **note** in the
+report, never a problem, and changes neither the verdict nor the email's subject. `SKILL.md` §3, §4 and
+§9 name them.
+
+**D. The snapshot.** Two new modules, so `dashboard-snapshot.mjs` does not grow:
+
+- `dashboard-activity.mjs` (`activityPart`): copies the figures field by field, with `read`.
+- `dashboard-ci.mjs` (`ciPart`): joins each run's steps with the list of checks of **its own commit**:
+  `gates.ts` read from the clone with `git show <commit>:…`, parsed as `logServices` parses its list.
+  Each check reads `passed`, `failed`, `cancelled`, `skipped`, `not run` (its job was skipped or
+  never started, because another one failed) or `missing` (its job ran and never reported it, or the
+  job itself is gone from a run where nothing failed). A
+  matrix check takes its worst leg. A red step that is not in the list (a set-up step), or a red job
+  with no red step, gets a row of its own, so a red run never shows zero red checks. When the list
+  cannot be read, the red steps still show and `listRead: "failed"` says that a missing check cannot be
+  seen. A test feeds the same jobs to the console (`collect()` with a fake client) and to this one, and
+  holds them equal, except where the console says `not_reported` and this one says `not run`.
+
+**E. The Activity page** (menu: after History; layout A).
+
+- **First line**: "Yes: 34 Fighters registered, 1 new organization and 112 Matches in the last 7 days".
+  It names at most three series above 0, in this order: Fighters registered, new accounts, new
+  organizations, new Events, new Tournaments, Matches, Exchanges; Matches always keep a place when they
+  are above 0. When all seven are 0: "Quiet: nothing new in the last 7 days", and the last week that had
+  something, or "nothing yet".
+- **Second line**: "18 people used MyClash with an account in the last 7 days. Test Events are left out." When
+  `since` is within the 12 weeks: "Counting since Fri 26 Dec." A third, small line says what is not
+  here: Workshop enrolments and Teams (ruling 1612).
+- **Seven cards** in three groups (People: "Fighters registered by organizers",
+  "New accounts"; New organizers; Fights scored): the name, the
+  number of the last 7 days, 12 bars. Each card scales its own bars from 0. A week at 0 shows a thin
+  grey mark; a week before `since` shows none and says "no data". The bars are one neutral blue, the last one lighter;
+  no figure of this page has a status colour. A pointer or a tap on a bar names its dates and number.
+  An `aria-label` says each card in one sentence.
+- **Four small figures**: announcements not delivered (with the number sent), the AI cost over 30
+  days on the operator's key (its calls, how many failed, and what the others spent on their own keys),
+  and two cells of totals.
+- **A figure that was not read** says "not read", never 0.
+- **Low use changes nothing else**: no menu count, no colour on the Overview.
+
+**F. The CI page** (menu: after Security (CVE)).
+
+- **First line**: "main is green" or "main has 2 red checks". A newer run adds "a newer commit is still
+  being checked" or "a newer check was cancelled".
+- **Four figures**: `main` (its state, when, the commit); what production runs (green, the number of red
+  checks, "not fully checked" for a cancelled run, "never checked", "being checked", or "not read");
+  commits waiting for a redeploy (the figure `deploy.behindMain` already holds, one owner); the last
+  time everything was green.
+- **To look at**: each check that did not pass on `main` or on production's commit, with both results,
+  worst first (failed, missing, cancelled, skipped), and a link to the run. The checks `not run` are one
+  line under it ("32 checks never started"), and are not counted. None: one sentence.
+- **Every check**, folded.
+- **The menu (ruling 1611)** counts the checks `failed` or `missing` on `main`. The Overview and the
+  health word do not change.
+
+**G. Before the redeploy** both reads answer 404: both pages say "Not read" in one sentence, as slices 4
+and 5 do.
+
+**H. Docs.** `ARCHITECTURE.md` (the function, the door), `docs/OPS_AGENT.md`, `docs/SECURITY_POSTURE.md`
+and `docs/DATABASE_REVIEW.md` where they list the definer functions, the ruling register.
+
+### My calls (slice 6)
+
+1. **"The last 7 days", not "this week".** The page is filled at 06:05; on a Monday, "this week" would
+   say 0. Each bar is 7 days that end at the time of the run.
+2. **Numbers only.** No name of an organization, an Event or a person leaves the server, not even inside
+   an AI figure.
+3. **A Match counts when it is completed and holds at least one Exchange**, whatever its kind. A forfeit
+   before the first Exchange, and a winner typed in by hand, were not scored with MyClash. A forfeit
+   half-way counts. A Match between two Teams is one Match.
+4. **Exchanges count by the server's date, not the tablet's**: a tablet with a wrong clock would put a
+   fight in another week.
+5. **A deleted Event takes its figures with it**, in past weeks too.
+6. **The AI figure leads with what the operator pays**; the others' spending is the small text.
+7. **CodeQL and Dependabot stay out.** The CVE page covers advisories.
+8. **CI is read from production**, so it is not read while production is down; the run says so.
+
+### Left to the builder (slice 6)
+
+- Sizes, spacing and the height of the bars within `mc.css`; the wording of tips; the phone fold.
+- The names of the two API services, and whether History's bar classes can serve.
+
+### Verification (slice 6)
+
+- The migration's test, as 0217's: the last definition's rights, search path, grants. On a replayed
+  Postgres (`scripts/db-rls-probe.mjs`): refused to `anon` and to a signed-in user; the figures of a
+  seeded set (the probe's baseline gains `auth.sessions` and the columns the function reads), with an
+  organization made by a deploy, the accounts left out, a week before `since`, a test Event, a club Event, a voided Exchange, a forfeit, a date on each edge of a
+  week and in the future, an account with two sessions, and one with none.
+- Once on production's own images: the function created before GoTrue boots and read after.
+- API: the RPC's name and argument; a database error is no zero; the masks pass only named fields; the
+  GitHub runs picked for success, failure, running, cancelled, several newer runs, no run and a failed
+  half; each reason word; the door's walls and the generated client.
+- `dashboard-ci.mjs`: each verdict, a matrix's worst leg, a red set-up step, a red job with no red step, a
+  failed shared build (one red row, the rest `not run`),
+  a list that cannot be read, a check renamed between production and `main`, equality with the console.
+- The page: both first lines, singular and plural, nothing in 12 weeks; a figure not read against 0; the
+  order of "To look at"; the menu's count; no change on the Overview with a red `main`.
+- Each test seen red with its guard removed. A local render at 1440, 1100 and 420 px (dark) and 1440 px
+  (light), no page wider than a phone.
+- Live, after the operator's production deploy: `200 activity` and `200 ci`; the totals agree with the
+  console's, less what the deploy made; the CI page agrees with GitHub.
