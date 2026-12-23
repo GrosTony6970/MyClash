@@ -1,86 +1,147 @@
-/**
- * notifications-summary.service.test.ts
- *
- * One happy-path test that proves the aggregation:
- *   - reviewQueue from ReviewQueueService.countPending()
- *   - broadcastFailures from event_broadcast_recipients
- *   - aiFindings from ai_data_quality_findings (open + critical/high)
- *   - aiScanCrashes from ai_data_quality_scans (failed)
- *   - total = sum
- * Plus a tolerance check that one failing source doesn't poison the rest.
- */
-
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
+import type { PlatformRole } from '@myclash/types';
+import { NotificationsSummaryController } from './notifications-summary.controller';
 import { NotificationsSummaryService } from './notifications-summary.service';
+import type { WaitingListId } from './waiting-work.service';
 
-function makeChain(result: { count: number | null; error: { message: string } | null }) {
-  // Match the Supabase head-count call shape:
-  //   .from(table).select('id', { count: 'exact', head: true })
-  //     .eq(col, val) [.in(col, [...])]?
-  // The terminal awaitable returns { count, error, data: null }.
-  const terminal = Promise.resolve({ ...result, data: null });
-  const chain: Record<string, unknown> = {};
-  Object.assign(chain, {
-    select: vi.fn().mockReturnValue(chain),
-    eq: vi.fn().mockReturnValue(chain),
-    in: vi.fn().mockReturnValue(chain),
-    then: terminal.then.bind(terminal),
-  });
-  return chain;
+// The bell counts what the ops dashboard counts, and a source it could not read is named, never a 0
+// (ops dashboard slice 7, operator ruling 1619).
+
+const ME = '00000000-0000-4000-8000-000000000001';
+const COUNTS: Record<WaitingListId, number | null> = {
+  deletions: 1,
+  exchangeEdits: 2,
+  clubs: 3,
+  leagueTournaments: 4,
+  leagueMemberships: 5,
+  profileClaims: 6,
+  penaltyRulesets: 7,
+  scoringRulesets: 8,
+  safetyReports: 9,
+  dataFindings: 10,
+};
+
+function build(
+  counts: Partial<Record<WaitingListId, number | null>> = {},
+  failed: Record<string, number | null> = {},
+) {
+  const read = vi.fn((ids: readonly WaitingListId[], _options: { callers: readonly string[] }) =>
+    Promise.resolve(
+      ids.map((id) => ({
+        id,
+        count: id in counts ? counts[id]! : COUNTS[id],
+        oldest: null,
+        late: null,
+      })),
+    ),
+  );
+  const tables: Record<string, number | null> = {
+    event_broadcast_recipients: 20,
+    ai_data_quality_scans: 30,
+    ...failed,
+  };
+  const queries: unknown[][] = [];
+  const from = vi.fn((table: string) => ({
+    select: (...columns: unknown[]) => ({
+      eq: (...filter: unknown[]) => {
+        queries.push([table, ...columns, ...filter]);
+        const count = tables[table] ?? null;
+        return Promise.resolve({ count, error: count === null ? { code: '42P01' } : null });
+      },
+    }),
+  }));
+  const service = new NotificationsSummaryService(
+    { service: { from } } as never,
+    { read } as never,
+  );
+  return { service, read, queries };
 }
 
+const asked = (role: PlatformRole | null) => ({ userId: ME, role });
+
 describe('NotificationsSummaryService', () => {
-  it('aggregates counts from review queue + broadcasts + AI findings + AI scan crashes', async () => {
-    const reviewQueueStub = { countPending: vi.fn().mockResolvedValue(3) };
+  beforeEach(() => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => vi.restoreAllMocks());
 
-    const fromMock = vi.fn((table: string) => {
-      if (table === 'event_broadcast_recipients') {
-        return makeChain({ count: 2, error: null });
-      }
-      if (table === 'ai_data_quality_findings') {
-        return makeChain({ count: 1, error: null });
-      }
-      if (table === 'ai_data_quality_scans') {
-        return makeChain({ count: 4, error: null });
-      }
-      throw new Error(`unexpected table: ${table}`);
+  it('adds up the lists of each source, and the sources', async () => {
+    const { service, queries } = build();
+    await expect(service.getSummary(asked('super_admin'))).resolves.toEqual({
+      reviewQueue: 15,
+      profileClaims: 6,
+      rulesetSharing: 15,
+      safetyReports: 9,
+      aiFindings: 10,
+      broadcastFailures: 20,
+      aiScanCrashes: 30,
+      notRead: [],
+      total: 105,
     });
-    const supabase = { service: { from: fromMock } };
-
-    const service = new NotificationsSummaryService(supabase as never, reviewQueueStub as never);
-
-    const summary = await service.getSummary();
-
-    expect(summary).toEqual({
-      reviewQueue: 3,
-      broadcastFailures: 2,
-      aiFindings: 1,
-      aiScanCrashes: 4,
-      total: 10,
-    });
-    expect(reviewQueueStub.countPending).toHaveBeenCalledOnce();
+    expect(queries).toEqual([
+      [
+        'event_broadcast_recipients',
+        'id',
+        { count: 'exact', head: true },
+        'delivery_status',
+        'failed',
+      ],
+      ['ai_data_quality_scans', 'id', { count: 'exact', head: true }, 'status', 'failed'],
+    ]);
   });
 
-  it('tolerates a missing data source — the failing count becomes 0, surviving counts surface', async () => {
-    // Simulate ai_data_quality_findings table missing on a partial
-    // fresh deploy. The bell must still surface the other counts
-    // rather than 500-ing.
-    const reviewQueueStub = { countPending: vi.fn().mockResolvedValue(5) };
+  it('counts the safety reports for the person who asks, and nobody else', async () => {
+    const { service, read } = build();
+    await service.getSummary(asked('super_admin'));
+    expect(read).toHaveBeenCalledOnce();
+    expect(read.mock.calls[0]![0]).toContain('safetyReports');
+    // No late count: the bell asks every minute, and shows no age.
+    expect(read.mock.calls[0]![1]).toEqual({ callers: [ME] });
+  });
 
-    const fromMock = vi.fn((table: string) => {
-      if (table === 'event_broadcast_recipients') return makeChain({ count: 1, error: null });
-      if (table === 'ai_data_quality_findings') {
-        return makeChain({ count: null, error: { message: 'relation does not exist' } });
-      }
-      if (table === 'ai_data_quality_scans') return makeChain({ count: 2, error: null });
-      throw new Error(`unexpected table: ${table}`);
+  it.each(['platform_admin', 'platform_viewer', null] as const)(
+    'never tells a %s that safety reports exist',
+    async (role) => {
+      const { service, read } = build({ safetyReports: null });
+      const summary = await service.getSummary(asked(role));
+      expect(read.mock.calls[0]![0]).not.toContain('safetyReports');
+      expect(Object.keys(summary)).not.toContain('safetyReports');
+      expect(summary.notRead).toEqual([]);
+      expect(summary.total).toBe(96);
+    },
+  );
+
+  it('a source read in part shows what was read, and says it is not whole', async () => {
+    const { service } = build({ clubs: null });
+    const summary = await service.getSummary(asked('super_admin'));
+    expect(summary).toMatchObject({ reviewQueue: 12, notRead: ['reviewQueue'], total: 102 });
+  });
+
+  it('a source not read at all is null, never 0', async () => {
+    const { service } = build(
+      { penaltyRulesets: null, scoringRulesets: null, dataFindings: null },
+      { event_broadcast_recipients: null, ai_data_quality_scans: null },
+    );
+    await expect(service.getSummary(asked('super_admin'))).resolves.toEqual({
+      reviewQueue: 15,
+      profileClaims: 6,
+      rulesetSharing: null,
+      safetyReports: 9,
+      aiFindings: null,
+      broadcastFailures: null,
+      aiScanCrashes: null,
+      notRead: ['rulesetSharing', 'aiFindings', 'broadcastFailures', 'aiScanCrashes'],
+      total: 30,
     });
-    const supabase = { service: { from: fromMock } };
+  });
+});
 
-    const service = new NotificationsSummaryService(supabase as never, reviewQueueStub as never);
-
-    const summary = await service.getSummary();
-    expect(summary.aiFindings).toBe(0);
-    expect(summary.total).toBe(5 + 1 + 0 + 2);
+describe('NotificationsSummaryController', () => {
+  it('hands over who asks and their tier, as the guard stamped them', async () => {
+    const getSummary = vi.fn().mockResolvedValue({ total: 0 });
+    const controller = new NotificationsSummaryController({ getSummary } as never);
+    await controller.getSummary({ actorUserId: ME, platformRole: 'platform_viewer' } as never);
+    expect(getSummary.mock.calls).toEqual([[{ userId: ME, role: 'platform_viewer' }]]);
   });
 });

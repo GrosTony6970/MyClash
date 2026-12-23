@@ -9,6 +9,7 @@ import { NotificationsSummaryController } from './notifications-summary.controll
 import { NotificationsSummaryService } from './notifications-summary.service';
 import { ReviewQueueController } from './review-queue.controller';
 import { ReviewQueueService } from './review-queue.service';
+import { WaitingWorkService } from './waiting-work.service';
 
 @Module({
   // ExchangeEditRequestsAdminService is registered here AND in AdminModule, and
@@ -19,6 +20,7 @@ import { ReviewQueueService } from './review-queue.service';
   providers: [
     ReviewQueueService,
     NotificationsSummaryService,
+    WaitingWorkService,
     ExchangeEditRequestsAdminService,
     PlatformRoleGuard,
   ],

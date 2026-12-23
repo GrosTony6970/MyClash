@@ -11,7 +11,7 @@ import { useNotificationsSummary } from './useNotificationsSummary';
  * the last one.
  */
 const API = 'https://api.test';
-const SUMMARY = { reviewQueue: 2, broadcastFailures: 0, aiFindings: 1, aiScanCrashes: 0, total: 3 };
+const SUMMARY = { reviewQueue: 2, aiFindings: 1, notRead: [], total: 3 };
 
 function Bell() {
   const summary = useNotificationsSummary(API, true);

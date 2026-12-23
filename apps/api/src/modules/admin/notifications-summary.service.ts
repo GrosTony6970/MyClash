@@ -1,28 +1,47 @@
 /**
- * notifications-summary.service.ts — aggregate counts for the super-admin
- * notification bell + the Review Queue sidebar badge.
+ * notifications-summary.service.ts — the counts of the super-admin notification bell and of the side
+ * menu's badges.
  *
- * Polled every 60 s by the web-admin shell, so every count source uses
- * Supabase's `head: true, count: 'exact'` to avoid pulling row data.
- * Tolerant to a missing source: any table that errors (e.g. partial
- * fresh deploy where a migration hasn't landed) contributes 0 and a
- * `logger.warn`, so the bell still surfaces surviving counts.
+ * Polled every 60 s by the web-admin shell, so no source sends more than one row. What waits for a
+ * decision is counted by `WaitingWorkService`, the owner of those lists: the bell and the ops
+ * dashboard never disagree (operator ruling 1619). A source that cannot be read is named in
+ * `notRead` and is never a 0: a bell that shows nothing means that nothing waits.
  */
 
 import { Injectable, Logger } from '@nestjs/common';
+import type { PlatformRole } from '@myclash/types';
+import { databaseReason } from '../../common/log-reason';
 import { SupabaseService } from '../supabase/supabase.service';
-import { ReviewQueueService } from './review-queue.service';
+import { WaitingWorkService, type WaitingListId } from './waiting-work.service';
+
+/** The bell's lines that are lists of `WaitingWorkService`, and the lists each one adds up. */
+const WAITING_SOURCES = {
+  /** The five lists of the Review queue page. */
+  reviewQueue: ['deletions', 'exchangeEdits', 'clubs', 'leagueTournaments', 'leagueMemberships'],
+  profileClaims: ['profileClaims'],
+  rulesetSharing: ['penaltyRulesets', 'scoringRulesets'],
+  safetyReports: ['safetyReports'],
+  /** Open findings of high or critical severity. */
+  aiFindings: ['dataFindings'],
+} as const satisfies Record<string, readonly WaitingListId[]>;
+type WaitingSource = keyof typeof WAITING_SOURCES;
+export type NotificationSource = WaitingSource | 'broadcastFailures' | 'aiScanCrashes';
 
 export interface NotificationsSummary {
-  /** Pending items across the six review-queue sources. */
-  reviewQueue: number;
+  /** What was read of each source; null when none of it was. */
+  reviewQueue: number | null;
+  profileClaims: number | null;
+  rulesetSharing: number | null;
+  /** For a super admin alone, who has the page: no other tier learns that reports exist. */
+  safetyReports?: number | null;
+  aiFindings: number | null;
   /** event_broadcast_recipients with delivery_status = 'failed'. */
-  broadcastFailures: number;
-  /** ai_data_quality_findings status='open' AND severity IN ('critical','high'). */
-  aiFindings: number;
-  /** ai_data_quality_scans status='failed'. */
-  aiScanCrashes: number;
-  /** Sum of the four counts above — drives the bell pill. */
+  broadcastFailures: number | null;
+  /** ai_data_quality_scans status = 'failed'. */
+  aiScanCrashes: number | null;
+  /** The sources above that were not read, or not whole: their number can be higher. */
+  notRead: NotificationSource[];
+  /** The sum of what was read. */
   total: number;
 }
 
@@ -32,67 +51,58 @@ export class NotificationsSummaryService {
 
   constructor(
     private readonly supabase: SupabaseService,
-    private readonly reviewQueue: ReviewQueueService,
+    private readonly waiting: WaitingWorkService,
   ) {}
 
-  async getSummary(): Promise<NotificationsSummary> {
-    const [reviewQueue, broadcastFailures, aiFindings, aiScanCrashes] = await Promise.all([
-      this.reviewQueue.countPending().catch((err: unknown) => {
-        this.logger.warn(`reviewQueue count failed — ${asMessage(err)}; returning 0.`);
-        return 0;
-      }),
-      this.countBroadcastFailures(),
-      this.countAiFindings(),
-      this.countAiScanCrashes(),
+  /** `caller` reads the bell: a safety report about them is not in their count (ruling 692). */
+  async getSummary(caller: {
+    userId: string;
+    role: PlatformRole | null;
+  }): Promise<NotificationsSummary> {
+    const sources = (Object.keys(WAITING_SOURCES) as WaitingSource[]).filter(
+      (source) => source !== 'safetyReports' || caller.role === 'super_admin',
+    );
+    const [lists, broadcastFailures, aiScanCrashes] = await Promise.all([
+      this.waiting.read(
+        sources.flatMap((source): readonly WaitingListId[] => WAITING_SOURCES[source]),
+        { callers: [caller.userId] },
+      ),
+      this.countRows('event_broadcast_recipients', 'delivery_status'),
+      this.countRows('ai_data_quality_scans', 'status'),
     ]);
 
-    return {
-      reviewQueue,
+    const counts: Partial<Record<NotificationSource, number | null>> = {
       broadcastFailures,
-      aiFindings,
       aiScanCrashes,
-      total: reviewQueue + broadcastFailures + aiFindings + aiScanCrashes,
+    };
+    const notRead: NotificationSource[] = [];
+    for (const source of sources) {
+      const ids: readonly WaitingListId[] = WAITING_SOURCES[source];
+      const own = lists.filter((list) => ids.includes(list.id)).map((list) => list.count);
+      const read = own.filter((count): count is number => count !== null);
+      counts[source] = read.length > 0 ? read.reduce((sum, count) => sum + count, 0) : null;
+      if (read.length < ids.length) notRead.push(source);
+    }
+    if (broadcastFailures === null) notRead.push('broadcastFailures');
+    if (aiScanCrashes === null) notRead.push('aiScanCrashes');
+
+    return {
+      ...(counts as Omit<NotificationsSummary, 'notRead' | 'total'>),
+      notRead,
+      total: Object.values(counts).reduce<number>((sum, count) => sum + (count ?? 0), 0),
     };
   }
 
-  private async countBroadcastFailures(): Promise<number> {
+  /** How many rows of `table` failed; null when the count could not be read. */
+  private async countRows(table: string, statusColumn: string): Promise<number | null> {
     const { count, error } = await this.supabase.service
-      .from('event_broadcast_recipients')
+      .from(table)
       .select('id', { count: 'exact', head: true })
-      .eq('delivery_status', 'failed');
-    if (error) {
-      this.logger.warn(`event_broadcast_recipients count failed — ${error.message}; returning 0.`);
-      return 0;
+      .eq(statusColumn, 'failed');
+    if (error || count === null) {
+      this.logger.warn(`${table} not read: ${databaseReason(error ?? {})}`);
+      return null;
     }
-    return count ?? 0;
+    return count;
   }
-
-  private async countAiFindings(): Promise<number> {
-    const { count, error } = await this.supabase.service
-      .from('ai_data_quality_findings')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'open')
-      .in('severity', ['critical', 'high']);
-    if (error) {
-      this.logger.warn(`ai_data_quality_findings count failed — ${error.message}; returning 0.`);
-      return 0;
-    }
-    return count ?? 0;
-  }
-
-  private async countAiScanCrashes(): Promise<number> {
-    const { count, error } = await this.supabase.service
-      .from('ai_data_quality_scans')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'failed');
-    if (error) {
-      this.logger.warn(`ai_data_quality_scans count failed — ${error.message}; returning 0.`);
-      return 0;
-    }
-    return count ?? 0;
-  }
-}
-
-function asMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }

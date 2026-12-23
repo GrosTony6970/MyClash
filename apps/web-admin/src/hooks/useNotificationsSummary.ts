@@ -3,19 +3,31 @@
 import { apiRequest } from '@myclash/api-client';
 import { useEffect, useState } from 'react';
 
-export interface NotificationsSummary {
-  reviewQueue: number;
-  broadcastFailures: number;
-  aiFindings: number;
-  aiScanCrashes: number;
+export type NotificationSource =
+  | 'reviewQueue'
+  | 'profileClaims'
+  | 'rulesetSharing'
+  | 'safetyReports'
+  | 'aiFindings'
+  | 'broadcastFailures'
+  | 'aiScanCrashes';
+
+/** What the API answers: a count that was not read is null and named in `notRead`, never 0. */
+export type NotificationsSummary = Record<
+  Exclude<NotificationSource, 'safetyReports'>,
+  number | null
+> & {
+  /** Absent below super admin. */
+  safetyReports?: number | null;
+  notRead: NotificationSource[];
   total: number;
-}
+};
 
 const POLL_INTERVAL_MS = 60_000;
 
 /**
  * Polls /api/v1/admin/notifications/summary every 60 s. Drives the
- * Review-Queue sidebar badge and the header notification bell.
+ * sidebar's counts and the header notification bell.
  *
  * `enabled` is the super-admin gate — the SuperAdminShell already
  * confirms admin status against /me, so consumers can pass true once

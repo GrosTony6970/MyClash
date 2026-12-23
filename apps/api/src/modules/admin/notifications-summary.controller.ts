@@ -1,5 +1,7 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { FastifyRequest } from 'fastify';
+import { getActorId, getPlatformRole } from '../../common/auth/actor';
 import { PlatformRoleGuard } from './guards/platform-role.guard';
 import { NotificationsSummaryService } from './notifications-summary.service';
 
@@ -15,7 +17,7 @@ export class NotificationsSummaryController {
     summary:
       'Aggregated pending-attention counts for the super-admin notification bell + sidebar badge',
   })
-  async getSummary() {
-    return this.summary.getSummary();
+  async getSummary(@Req() req: FastifyRequest) {
+    return this.summary.getSummary({ userId: getActorId(req), role: getPlatformRole(req) });
   }
 }
