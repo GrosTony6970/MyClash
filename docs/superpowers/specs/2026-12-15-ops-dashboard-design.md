@@ -2037,20 +2037,20 @@ jsonb`, `plpgsql`, `stable`, `security definer`, `search_path = ''`, closed to `
   at `p_now`; a date after `p_now` counts nowhere. An instant exactly 7 days old belongs to the older
   week.
 
-  | Series          | Counts                                                                 | By            |
-  | --------------- | ---------------------------------------------------------------------- | ------------- |
-  | `registrations` | `registrations` (a Fighter in a Tournament), whatever their status now | `created_at`  |
-  | `accounts`      | `auth.users`                                                           | `created_at`  |
-  | `organizations` | `organizations`                                                        | `created_at`  |
-  | `events`        | `events`                                                               | `created_at`  |
-  | `tournaments`   | `tournaments`                                                          | `created_at`  |
-  | `matches`       | `matches` with status `completed` and at least one Exchange not voided | `ended_at`    |
-  | `exchanges`     | `exchanges` not voided                                                 | `recorded_at` |
+  | Series          | Counts                                                                 | By                     |
+  | --------------- | ---------------------------------------------------------------------- | ---------------------- |
+  | `registrations` | each Fighter once per Event, whatever their status now                 | the first `created_at` |
+  | `accounts`      | `auth.users`                                                           | `created_at`           |
+  | `organizations` | `organizations`                                                        | `created_at`           |
+  | `events`        | `events`                                                               | `created_at`           |
+  | `tournaments`   | `tournaments`                                                          | `created_at`           |
+  | `matches`       | `matches` with status `completed` and at least one Exchange not voided | `ended_at`             |
+  | `exchanges`     | `exchanges` not voided                                                 | `recorded_at`          |
 
 - `activePeople`: accounts whose latest of `last_sign_in_at` and any session's `refreshed_at` is within
   7 days. An account counts once, whatever its number of sessions.
-- `announcements`: recipients of organizers' announcements in the last 7 days: `sent` (all of them) and
-  `failed`, by the recipient's `created_at`.
+- `announcements`: of the last 7 days, by the recipient's `created_at`: `recipients`, and `undelivered`,
+  each one whose status is not `delivered`.
 - `ai`: over the last 30 days, twice: `platform` (`platform_ai_usage_log`, the key the operator pays)
   and `others` (`ai_usage_log` and `fighter_ai_usage_log`, the organizations' and Fighters' own keys).
   Each has `costEur`, `calls` and `failedCalls`, by the one counting rule of `ai-usage.service.ts`: a
@@ -2076,8 +2076,8 @@ created such an organization. The operator's own super-admin account is therefor
 - `GET /ops-agent/ci` reads GitHub through `GithubClient`, which gains "the recent runs of a branch" and
   "the runs of a commit". It answers facts, no verdict:
   - `main`: the newest run of `main` that ended in success or failure (a `timed_out` or
-    `startup_failure` run is a failure), with its jobs; `newer`: how many runs are newer than it, and
-    whether the newest is `running` or `cancelled`; `lastGreen`: the newest run that passed.
+    `startup_failure` run is a failure), with its jobs; `newer`: what the newest run
+    says when it is a later one, `running` or `cancelled`; `lastGreen`: the newest run that passed.
   - `production`: the commit the API runs, and its own newest run that ended in success or failure, with
     its jobs. Without one, `state` says `cancelled`, `running` or `none`; with no known commit, `unknown`.
   - A run is its commit, conclusion, start, end and address on GitHub (kept only when it is an `https`
@@ -2167,6 +2167,33 @@ and `docs/DATABASE_REVIEW.md` where they list the definer functions, the ruling 
 7. **CodeQL and Dependabot stay out.** The CVE page covers advisories.
 8. **CI is read from production**, so it is not read while production is down; the run says so.
 
+### After the build and the review (slice 6)
+
+A fresh review of the whole slice found no critical fault and five important ones, all fixed:
+
+- **A slow read is one failed read, never a dead platform.** `door.mjs` waits 60 s for a read, then ends
+  the round as "the platform did not answer at all", with a push. `activity` gives up at 20 s
+  (`ACTIVITY_UNREADABLE`) and each half of `ci` at 25 s (`timeout`).
+- **A Fighter counts once per Event**, at the first Tournament they were entered in: entered in Longsword
+  and in Sabre, one Fighter read "2 Fighters registered", and ruling 1612's words were false.
+- **An announcement still queued is not delivered.** With the mail server down the rows stay `queued`, and
+  the page said "0 not delivered". Only a person nobody can reach is ever `failed`.
+- **A run that broke before any job started** (a workflow file GitHub cannot read) is red with every check
+  `not run`; it read "47 red checks, never reported".
+- **"Every check passed" needs two green runs.** A red run that names no check says so instead.
+
+Also changed: a last green run that cannot be read no longer hides that `main` is red
+(`lastGreenRead`); a cancelled check no longer claims that a newer commit cancelled it; the number of
+newer runs, which nothing showed, is gone. In the console's card too, a run counts only when a push
+made it: a fork's pull request can come from a branch that is also named `main`.
+
+Named, not fixed:
+
+- After a restore of a backup older than 0348, MyClash HQ, the demo organization and its owner count until
+  the next deploy marks them again.
+- A Match is dated by `ended_at`, which for a bout sent late is the pad's own time.
+- The console's platform counts still answer 0 when a read fails.
+
 ### Left to the builder (slice 6)
 
 - Sizes, spacing and the height of the bars within `mc.css`; the wording of tips; the phone fold.
@@ -2190,5 +2217,14 @@ and `docs/DATABASE_REVIEW.md` where they list the definer functions, the ruling 
   order of "To look at"; the menu's count; no change on the Overview with a red `main`.
 - Each test seen red with its guard removed. A local render at 1440, 1100 and 420 px (dark) and 1440 px
   (light), no page wider than a phone.
+- Done 2026-12-23: check 28 of the RLS probe (`scripts/lib/platform-activity-probe.mjs`),
+  `packages/db/test/platform-activity-function.test.ts`, the two deploy scripts' tests,
+  `agent-activity.service.test.ts`, `agent-ci.service.test.ts`, the controller and route walls, and
+  `scripts/ops-skill-dashboard-{activity,ci}{,-page}.test.mjs`. Every guard broken in turn turned a test
+  red (177 breaks; the two that open the function to a web role are held by the migration's text test).
+  On production's own images all migrations ran, then GoTrue, then the function answered, and refused
+  `anon`. The real CI runs of that day, read through the API's own service and judged by the lists of
+  their commits: `main` 47 of 47 passed, production's commit 46 and one failed image scan. A local
+  render at 1440, 1100 and 420 px (dark) and 1440 px (light): no error, no page wider than a phone.
 - Live, after the operator's production deploy: `200 activity` and `200 ci`; the totals agree with the
   console's, less what the deploy made; the CI page agrees with GitHub.

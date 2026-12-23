@@ -227,6 +227,8 @@ describe('the CI page', () => {
       note(p),
       'The list of checks of main could not be read: a check that vanished cannot be seen.',
     );
+    const green = page(allGreen(), { checksAt: () => null });
+    assert.deepEqual(rows(green, 'mc-ci-look'), [['No red check in what was read.']]);
   });
 
   it('commits waiting that could not be counted are not read', () => {
