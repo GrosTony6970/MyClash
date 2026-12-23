@@ -129,6 +129,7 @@ describe('RuntimeHealthMonitorWorker.tick', () => {
       { record: async () => true, prune: async () => 0 } as never,
       mail as never,
       () => false,
+      () => 3_600,
       new OpsAgentWake({ env: {}, logger: console, redis, processRole: 'worker' }),
       new WatcherPing({ env: {}, logger: console, redis }),
       { tick: async () => 'off' },
@@ -216,5 +217,7 @@ describe('a stopping worker sends no queue alarm (ruling 830)', () => {
     const config = { get: (_key: string, fallback?: unknown) => fallback };
     const worker = factory?.({}, {}, {}, {}, {}, config);
     expect((worker as unknown as { isStopping: unknown }).isStopping).toBe(isStopping);
+    const { uptimeSeconds } = worker as unknown as { uptimeSeconds: () => number };
+    expect(Math.abs(uptimeSeconds() - process.uptime())).toBeLessThan(5);
   });
 });

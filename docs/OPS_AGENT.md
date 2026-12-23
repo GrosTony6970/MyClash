@@ -62,6 +62,10 @@ key.
 | `alert`  | The worker, when its 5-minute health check finds a NEW set of critical readings. The same set never wakes it twice.                         | Exactly what `daily` does. The readings that woke it are quoted in the report, as data.                          |
 | `silent` | healthchecks.io, when the worker's 5-minute pings stop past a 10-minute grace (the worker, Redis or the host died, or a deploy is running). | It first waits up to 9 minutes for the platform and the worker's ping to come back, then does what `daily` does. |
 
+A deploy does not raise an alert for the parts it is still starting: the worker makes no health check
+in the first 4 minutes after its own start. A part that is still down at the next check, 5 minutes
+later, raises the alert as usual.
+
 The alert wake-up does not follow your email alert settings: switching emails off does not switch
 the agent off. The System page's **Ops agent** tile says whether the wake-up is configured, its last
 call, and whether the outside watcher answers.

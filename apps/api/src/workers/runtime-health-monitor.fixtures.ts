@@ -10,6 +10,8 @@ interface DepsOptions {
   snapshot: Record<string, { status: string }>;
   state?: Record<string, unknown> | null;
   stopping?: () => boolean;
+  /** How long the worker has run, in seconds; an hour by default. */
+  uptime?: () => number;
   /** The wake-up's keys; none by default (not configured). */
   wakeEnv?: Record<string, string>;
   /** The outside watcher's ping URL; none by default. */
@@ -70,6 +72,7 @@ export function makeDeps(opts: DepsOptions) {
     samples as never,
     mail as never,
     opts.stopping ?? (() => false),
+    opts.uptime ?? (() => 3_600),
     wake,
     watcher,
     signIns,
