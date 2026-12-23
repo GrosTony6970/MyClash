@@ -378,7 +378,7 @@ describe('@Public() route surface', () => {
 
   beforeAll(async () => {
     rows = await collectRoutes();
-  }, 60_000);
+  }, 180_000);
 
   it('finds the controller metadata at all (guards the reflection itself)', () => {
     // If this breaks, every other assertion here silently passes on an empty set.

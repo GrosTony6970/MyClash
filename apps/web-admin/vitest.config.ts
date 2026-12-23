@@ -20,6 +20,10 @@ export default defineConfig({
     fsModuleCachePath: 'node_modules/.vitest-cache',
     globals: true,
     environment: 'jsdom',
+    // Vitest's default is 5 s. Beside the other packages' tests a page that takes 1 s alone went
+    // past it, and the tests after it in the file failed with it. Only a test that hangs is slower.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     setupFiles: ['./vitest.setup.ts'],
     include: ['app/**/*.test.ts', 'app/**/*.test.tsx', 'src/**/*.test.ts', 'src/**/*.test.tsx'],
     coverage: {

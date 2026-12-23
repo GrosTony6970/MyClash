@@ -169,7 +169,7 @@ describe('frontend → API route contract', () => {
   beforeAll(async () => {
     routes = await realRoutes();
     calls = frontendCalls();
-  }, 60_000);
+  }, 180_000);
 
   it('parses the API routes and the frontend calls at all', () => {
     // Without this, a parsing regression makes every assertion below pass

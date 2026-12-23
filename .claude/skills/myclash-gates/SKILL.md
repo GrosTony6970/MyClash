@@ -168,9 +168,10 @@ the base (a separate worktree at that commit, or commit your work first). Never 
 rather than absorbing someone else's failure into your slice.
 
 **Known flakes** (green alone, red under the load of the full run): run a red one alone before you
-debug it.
+debug it. The API and web-admin give a test 30 s, and the three API files that start the whole API
+180 s (2026-12-23: 5 s and 60 s were too short under load), so a time-out there is worth a look now.
 
-- `apps/api/src/modules/admin/system-versions.service.test.ts` (5 s timeout)
+- `apps/api/src/modules/admin/system-versions.service.test.ts`
 - `apps/web-admin/app/admin/backups/page.upload.test.tsx`
 - `apps/api/src/common/http-edge.logs.http.test.ts` (ECONNRESET)
 - `apps/web-admin/app/org/[slug]/events/[eventId]/pools/page.seat-edit.test.tsx`

@@ -93,7 +93,7 @@ describe('AppModule', () => {
     } finally {
       await app.close();
     }
-  }, 60_000);
+  }, 180_000);
 
   it('maps the routes of every controller, as any Nest middleware would need', async () => {
     const { AppModule } = await import('./app.module.js');
@@ -110,7 +110,7 @@ describe('AppModule', () => {
     } finally {
       await app.close();
     }
-  }, 60_000);
+  }, 180_000);
 
   it("maps the worker's /health and no other route", async () => {
     const { WorkerHealthModule } = await import('./workers/worker-health.module.js');
@@ -126,7 +126,7 @@ describe('AppModule', () => {
     } finally {
       await app.close();
     }
-  }, 60_000);
+  }, 180_000);
 });
 
 /** Each class, and the dependencies it must hold once built. Imported after the env is set. */
