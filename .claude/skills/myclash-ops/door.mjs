@@ -50,6 +50,10 @@ export const HEALTH_READS = Object.freeze([
   // The schedule, the recorded backups and what each set holds, for the dashboard's Backups page
   // (slice 5): a failed read is a note.
   'backup-history',
+  // How much MyClash is used, and the CI runs of `main` and of production's commit, for the
+  // dashboard's Activity and CI pages (slice 6): a failed read is a note.
+  'activity',
+  'ci',
 ]);
 
 /** The door's routes, as `ops-agent.controller.ts` declares them (a test holds the two equal). */

@@ -167,7 +167,7 @@ describe('buildSnapshot, the container detail', () => {
     assert.ok(skill.includes('`tls`, `host`, `container-detail` (each container'));
     assert.ok(
       skill.includes(
-        'A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history`, `backup-history` or a log read',
+        'A non-2xx on `backups`, `tls`, `host`, `events/live`, `container-detail`, `health-history`, `backup-history`, `activity`, `ci` or a log read',
       ),
     );
   });
