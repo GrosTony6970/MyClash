@@ -190,11 +190,14 @@ export class GithubClient {
     return (await this.runs(`head_sha=${sha}&event=push&per_page=10`)).data;
   }
 
-  /** The most recent CI run on `branch`, or null when the workflow never ran. */
+  /**
+   * The most recent CI run on `branch`, or null when the workflow never ran. Pushes only: a pull
+   * request from a fork whose own branch has that name answers to `branch` too.
+   */
   async latestRun(branch: string): Promise<GithubReply<GithubRun | null>> {
     const reply = await this.get<unknown>(
       `/repos/${this.repo}/actions/workflows/ci.yml/runs` +
-        `?branch=${encodeURIComponent(branch)}&per_page=1`,
+        `?branch=${encodeURIComponent(branch)}&event=push&per_page=1`,
     );
     const runs = asRecord(reply.data)['workflow_runs'];
     const first = Array.isArray(runs) ? runs[0] : null;
@@ -205,7 +208,7 @@ export class GithubClient {
   async lastAllGreenRun(branch: string): Promise<GithubReply<GithubRun | null>> {
     const reply = await this.get<unknown>(
       `/repos/${this.repo}/actions/workflows/ci.yml/runs` +
-        `?branch=${encodeURIComponent(branch)}&status=success&per_page=1`,
+        `?branch=${encodeURIComponent(branch)}&event=push&status=success&per_page=1`,
     );
     const runs = asRecord(reply.data)['workflow_runs'];
     const first = Array.isArray(runs) ? runs[0] : null;
