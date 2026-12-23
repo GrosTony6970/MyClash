@@ -25,7 +25,7 @@
       <a href="#map"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg><span>Map</span></a>
       <a href="#health"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span>Health</span><span class="mc-badge" data-draw="nav-unhealthy" data-source="nav" data-field="unhealthy" data-row="0"></span></a>
       <a href="#containers"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z"/><path d="m7 16.5-4.74-2.85"/><path d="m7 16.5 5-3"/><path d="M7 16.5v5.17"/><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z"/><path d="m17 16.5-5-3"/><path d="m17 16.5 4.74-2.85"/><path d="M17 16.5v5.17"/><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z"/><path d="M12 8 7.26 5.15"/><path d="m12 8 4.74-2.85"/><path d="M12 13.5V8"/></svg><span>Containers</span><span class="mc-badge" data-draw="nav-running" data-source="nav" data-field="running" data-row="0"></span></a>
-      <a href="#host"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></svg><span>Host and storage</span></a>
+      <a href="#host"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></svg><span>Server</span><span class="mc-badge" data-draw="nav-server" data-source="nav"></span></a>
       <a href="#backups"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg><span>Backups</span><span class="mc-badge" data-draw="nav-backups" data-source="nav" data-field="backups" data-row="0"></span></a>
       <a href="#certificates"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg><span>Certificates</span><span class="mc-badge" data-draw="nav-cert" data-source="nav" data-field="certDays" data-row="0"></span></a>
       <a href="#uptime"><svg class="mc-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 4v16"/></svg><span>Uptime</span></a>
@@ -332,8 +332,42 @@
   </section>
 
   <section id="host" class="mc-page" hidden>
-    <h2 class="mc-h">Host and storage</h2>
-    <p class="mc-lead">The VPS as the ops runner reads it over the Docker socket, and what Docker holds on its disk.</p>
+    <h2 class="mc-h">Server</h2>
+    <p class="mc-lead">The machine under MyClash: what you should do on it, how it is, and who signed in to it over SSH.</p>
+    <span data-draw="server-state" data-source="server"></span>
+    <p data-server-when="missing" hidden>Not in this snapshot: the next run reads the server.</p>
+    <p data-server-when="failed" hidden>Not read: the run could not read the server; the round's notes say why.</p>
+    <div class="mc-server">
+      <p class="mc-use-lead" data-draw="server-lead" data-source="server">—</p>
+      <p data-draw="server-unread" data-source="server" data-field="unread" data-row="0"></p>
+      <div class="mc-scroll">
+        <table id="mc-server-todo" data-source="serverTodo" data-row-key="id">
+          <thead><tr><th data-field="what">To do</th><th data-field="waiting">Waiting</th><th data-field="means">What it means</th></tr></thead>
+          <tbody data-draw="server-todo-rows"></tbody>
+        </table>
+      </div>
+      <p class="mc-muted" data-draw="server-pending" data-source="server" data-field="pending" data-row="0"></p>
+      <h3>The machine</h3>
+      <div class="mc-strip">
+       <div class="mc-cells" id="mc-server-cells">
+        <div class="mc-cell"><span class="mc-cell-label">Processor</span><span class="mc-big" data-draw="server-cpu" data-source="server" data-field="cpu" data-row="0">—</span><span class="mc-cell-text" data-draw="server-cpu-text" data-source="server" data-field="cpuText" data-row="0">—</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">Memory</span><span class="mc-big" data-draw="server-memory" data-source="server" data-field="memory" data-row="0">—</span><span class="mc-cell-text" data-draw="server-memory-text" data-source="server" data-field="memoryText" data-row="0">—</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">Disk</span><span class="mc-big" data-draw="server-disk" data-source="server" data-field="disk" data-row="0">—</span><span class="mc-cell-text" data-draw="server-disk-text" data-source="server" data-field="diskText" data-row="0">—</span></div>
+        <div class="mc-cell"><span class="mc-cell-label">Running for</span><span class="mc-big" data-draw="server-up" data-source="server" data-field="up" data-row="0">—</span><span class="mc-cell-text" data-draw="server-up-text" data-source="server" data-field="upText" data-row="0">—</span></div>
+       </div>
+      </div>
+      <h3>Who signed in</h3>
+      <p class="mc-lead" data-draw="server-since" data-source="server" data-field="since" data-row="0"></p>
+      <div class="mc-scroll">
+        <table id="mc-server-logins" data-source="serverLogins" data-row-key="key">
+          <thead><tr><th data-field="account">Account</th><th data-field="how">How</th><th data-field="count">Times</th><th data-field="last">The last time</th><th data-field="from">From</th></tr></thead>
+          <tbody data-draw="server-login-rows"></tbody>
+        </table>
+      </div>
+      <p class="mc-muted" data-draw="server-counts" data-source="server" data-field="counts" data-row="0"></p>
+      <p class="mc-muted" data-draw="server-at" data-source="server" data-field="at" data-row="0"></p>
+    </div>
+    <h3>What it is</h3>
     <div class="mc-scroll">
       <table id="mc-host-table" data-source="host" data-row-key="what">
         <thead><tr><th data-field="what">What</th><th data-field="value">Value</th></tr></thead>
@@ -348,7 +382,6 @@
         <tbody data-draw="docker-disk-rows"></tbody>
       </table>
     </div>
-    <p class="mc-lead" style="margin-top: var(--cds-gap-md)">CPU load, memory in use, pending updates, fail2ban and SSH logins need a new read of the host: a later version.</p>
   </section>
 
   <section id="logs" class="mc-page" hidden>
@@ -1125,7 +1158,7 @@
     },
   });
 
-  pairs('host', 'Host and storage', 'The VPS facts the ops runner reads over the Docker socket; never its name.', (s) => {
+  pairs('host', 'What the server is', 'The VPS facts the ops runner reads over the Docker socket; never its name.', (s) => {
     const h = s.host;
     if (!ok(h)) return [['Read', 'failed']];
     return [
@@ -1392,6 +1425,68 @@
     },
   });
 
+  // The server under the containers (slice 9). The run's script wrote the first line, what to do and
+  // what it means: the morning email says the same words (dashboard-server.mjs).
+
+  const serverOf = (snapshot) => obj(snapshot)?.server;
+  dash.calc('serverTodo', {
+    inputs: ['snapshot'],
+    title: 'What to do on the server',
+    description: 'Each thing that waits for the operator on the server, for how long, and what it means.',
+    fn: (snapshot) => {
+      const s = serverOf(snapshot);
+      return ok(s) ? s.todo.map((one) => ({ id: one.id, what: one.what, waiting: dayWords(one.days), late: one.late, means: one.means })) : [];
+    },
+  });
+  dash.calc('serverLogins', {
+    inputs: ['snapshot'],
+    title: 'Who signed in to the server',
+    description: 'Each account that signed in over SSH in the last 7 days and how, the ones that are not on the operator\'s list first; half of the address it came from.',
+    fn: (snapshot) => {
+      const s = serverOf(snapshot);
+      return ok(s) && s.logins ? s.logins.rows.map((r) => ({ key: `${r.account} ${r.how}`, account: r.account ?? 'an unreadable name', how: r.known === false ? `${r.how}, not on your list` : r.how, strange: r.known === false, count: r.count, last: r.last ? when(r.last) : null, from: r.from })) : [];
+    },
+  });
+  dash.calc('server', {
+    inputs: ['snapshot', 'overview'],
+    title: 'The server, in short',
+    description: 'The first line, the processor, the memory, the disk and the uptime, how many attempts to sign in failed, and what was not read.',
+    fn: (snapshot, overview) => {
+      const s = serverOf(snapshot);
+      if (!ok(s)) return [{ read: s ? 'failed' : 'missing', menu: s ? '?' : null, act: false, strangers: 0 }];
+      const m = s.machine ?? {};
+      const o = (overview ?? [])[0] ?? {};
+      const at = Date.parse(s.generatedAt);
+      const used = m.memoryTotalBytes && m.memoryAvailableBytes != null ? m.memoryTotalBytes - m.memoryAvailableBytes : null;
+      const upDays = m.bootedAt ? Math.floor((at - Date.parse(m.bootedAt)) / 86400000) : null;
+      const l = s.logins;
+      const figure = (n) => (n == null ? NOT_READ : thousands(n));
+      const strangers = s.strangers.length;
+      const things = s.todo.length + strangers;
+      return [{
+        read: 'ok',
+        lead: `${s.headline}.`, strangers,
+        unread: s.notRead.length ? `Not read: ${s.notRead.join(', ')}.` : '',
+        some: s.todo.length > 0,
+        pending: s.pending > 0 ? `${many(s.pending, 'security update')} ${s.pending === 1 ? 'waits: the server installs it' : 'wait: the server installs them'} by itself, once a day.` : '',
+        cpu: m.cpuPercent == null ? NOT_READ : `${m.cpuPercent} %`,
+        cpuText: m.load && m.cpuCount ? `Load ${m.load[2]} on ${many(m.cpuCount, 'processor')}` : NOT_READ,
+        memory: used === null ? NOT_READ : `${Math.round((used / m.memoryTotalBytes) * 100)} %`,
+        memoryText: used === null ? NOT_READ : `${gb(used)} of ${gb(m.memoryTotalBytes)} GB in use`,
+        disk: typeof o.diskUsePercent === 'number' ? `${o.diskUsePercent} %` : NOT_READ,
+        diskText: typeof o.diskFreeGb === 'number' && typeof o.diskSizeGb === 'number' ? `${o.diskFreeGb} GB free of ${o.diskSizeGb} GB` : NOT_READ,
+        up: upDays === null ? NOT_READ : dayWords(upDays), upText: m.bootedAt ? `Since ${when(m.bootedAt)}` : NOT_READ,
+        since: !l ? '' : l.since && at - Date.parse(l.since) < WEEK_MS - 3600000 ? `Since ${when(l.since)}, when the server’s log starts.` : 'The last 7 days.',
+        counts: l ? `Failed attempts: ${figure(l.failures)}. Addresses banned in the last 24 hours: ${figure(l.bans)}. Both are normal for a server on the internet.` : '',
+        noLogins: l ? 'Nobody signed in.' : 'Not read: who signed in is not known.',
+        at: `Read ${when(s.generatedAt)} (Paris).`,
+        // A 0 of parts that were not all read is not known to be 0.
+        menu: things === 0 && s.notRead.length ? '?' : things,
+        act: s.late || strangers > 0,
+      }];
+    },
+  });
+
   // The sidebar's counts, each from the calc that owns the figure. The CVE badge reads the Monday
   // analysis on its own, so a failed analysis blanks only that badge.
 
@@ -1399,10 +1494,10 @@
   /** The tones a cell can wear; any other word's tone (info, unknown) leaves it untoned. */
   const TONES = ['ok', 'warn', 'bad'];
   dash.calc('nav', {
-    inputs: ['overview', 'health', 'mapBoxes', 'logs', 'nights', 'ci', 'decisions'],
+    inputs: ['overview', 'health', 'mapBoxes', 'logs', 'nights', 'ci', 'decisions', 'server'],
     title: "The sidebar's counts",
     description: 'Problems waiting, people who wait for a decision, health parts that warn or fail, containers running, the due backups to look at of the last 7 days, the red CI checks of main, the fewest days left on a certificate, and services with error lines.',
-    fn: (overview, health, mapBoxes, logs, nights, ci, decisions) => {
+    fn: (overview, health, mapBoxes, logs, nights, ci, decisions, server) => {
       const o = (overview ?? [])[0];
       if (!o) return [];
       return [{
@@ -1416,6 +1511,8 @@
         ci: (ci ?? [])[0]?.menu ?? null,
         decisions: (decisions ?? [])[0]?.menu ?? null,
         decisionsAct: (decisions ?? [])[0]?.act ?? false,
+        server: (server ?? [])[0]?.menu ?? null,
+        serverAct: (server ?? [])[0]?.act ?? false,
         certDays: o.certDaysMin,
         certLow: typeof o.certDaysMin === 'number' && typeof o.certMinDays === 'number' && o.certDaysMin < o.certMinDays,
         logErrors: (logs ?? []).filter((l) => l.errorLines > 0).length,
@@ -1459,10 +1556,10 @@
   /** A reason when `when` holds: its words, and the counted cell that shows it, or none. */
   const because = (when, text, cell = null) => (when ? { text, cell } : null);
   dash.calc('general', {
-    inputs: ['overview', 'tiles', 'health', 'uptimeCounts'],
+    inputs: ['overview', 'tiles', 'health', 'uptimeCounts', 'server'],
     title: 'General health',
-    description: 'Down, degraded or healthy, with the reasons, each with the cell that shows it. The CVE watch is not counted (ruling 1034); the containers are the map\'s, after the repairs.',
-    fn: (overview, tiles, health, uptimeCounts) => {
+    description: 'Down, to check at once (a sign-in to the server that is not on the list), degraded or healthy, with the reasons, each with the cell that shows it. The CVE watch is not counted (ruling 1034); the containers are the map\'s, after the repairs.',
+    fn: (overview, tiles, health, uptimeCounts, server) => {
       const o = (overview ?? [])[0];
       const t = (tiles ?? [])[0];
       if (!o || !t || !Array.isArray(health)) return [];
@@ -1475,7 +1572,10 @@
         because(t.containers === 'bad', 'a container is crashed, unhealthy or missing', 'containers'),
         ...partReasons((p) => p.status === 'critical', (p) => `${p.part} is critical`),
       ].filter(Boolean);
-      if (down.length) return [{ state: 'down', reasons: down }];
+      // Told or not, for 26 hours (ruling 1629).
+      const strangers = (server ?? [])[0]?.strangers ?? 0;
+      const stranger = because(strangers > 0, strangers === 1 ? 'a sign-in to the server is not on your list' : `${strangers} sign-ins to the server are not on your list`);
+      if (down.length) return [{ state: 'down', reasons: [...down, stranger].filter(Boolean) }];
       const monitorsDown = uptimeCounts?.[0]?.down;
       const degraded = [
         because(o.roundEnd !== 'done', `the round did not finish (${o.roundEnd})`),
@@ -1489,6 +1589,7 @@
         because(monitorsDown > 0, `${count(monitorsDown, 'monitor')} down on UptimeRobot`, 'uptime'),
         because(o.internet === 'warning', 'the public names point at different servers', 'internet'),
       ].filter(Boolean);
+      if (stranger) return [{ state: 'stranger', reasons: [stranger, ...degraded] }];
       return [{ state: degraded.length ? 'degraded' : 'healthy', reasons: degraded }];
     },
   });
@@ -1508,7 +1609,7 @@
       const arcs = HUB.map((cell) => ({ cell, tone: t[cell] ?? null, needs: ACTION.has(t[cell]) }));
       const lit = new Set(arcs.filter((a) => a.needs).map((a) => a.cell));
       // Every reason lights an arc: one whose cell is not orange or red lights the Other arc.
-      const other = g.reasons.some((r) => !lit.has(r.cell)) ? (g.state === 'down' ? 'bad' : 'warn') : null;
+      const other = g.reasons.some((r) => !lit.has(r.cell)) ? (['down', 'stranger'].includes(g.state) ? 'bad' : 'warn') : null;
       const judged = arcs.filter((a) => a.tone).length;
       const unchecked = HUB.length - judged;
       // A cell with no tone was not judged: it leaves the count and is named after it.
@@ -1647,6 +1748,8 @@
   badge('nav-problems', 'nav', 'problems', (r) => r.problems > 0, true);
   // Orange when somebody waited 3 days (ruling 1616); the Overview never changes for it.
   badge('nav-decisions', 'nav', 'decisions', (r) => r.decisionsAct, true);
+  // Orange for what waits too long on the server (ruling 1629); a stranger also turns the Overview red.
+  badge('nav-server', 'nav', 'server', (r) => r.serverAct, true);
   badge('nav-unhealthy', 'nav', 'unhealthy', (r) => r.unhealthy !== 0, true);
   badge('nav-running', 'nav', 'running', (r) => r.containersAct, false);
   // Shown, and never a colour (ruling 1603): a fresh backup is there.
@@ -1702,7 +1805,7 @@
   });
 
   // The general health (ruling 1034): its reasons, or the sentence the HTML holds; the ring says its word.
-  const GENERAL = { healthy: ['Healthy', 'ok'], degraded: ['Degraded', 'warn'], down: ['Down', 'bad'] };
+  const GENERAL = { healthy: ['Healthy', 'ok'], degraded: ['Degraded', 'warn'], stranger: ['Check it', 'bad'], down: ['Down', 'bad'] };
   const generalRow = () => { const d = dash.data('general'); return { status: d.status, row: d.status === 'ok' ? (d.data[0] ?? null) : null }; };
   dash.draw('general-why', (el) => {
     const { status, row } = generalRow();
@@ -2237,6 +2340,23 @@
     el.replaceChildren(...(r?.findings ? [linkTo(r.findingsHref, r.findings)] : []));
   });
   table('decisions-rows', 'decisionRows', (r) => [['what', r.what], ['count', r.count], ['oldest', r.oldest], ['who', r.who], ['page', { href: r.href, text: r.page }]], (r) => ({ oldest: r.late ? 'mc-warn' : '' }));
+
+  // The Server page.
+  pageState('server-state', 'server', 'server', '.mc-server');
+  for (const key of ['unread', 'pending', 'since', 'counts', 'at']) field(`server-${key}`, key, asText, 'server');
+  for (const key of ['cpu', 'memory', 'disk', 'up']) {
+    field(`server-${key}`, key, asText, 'server');
+    field(`server-${key}-text`, `${key}Text`, asText, 'server');
+  }
+  dash.draw('server-lead', (el) => {
+    const r = rowOf('server');
+    el.textContent = r?.lead ?? DASH;
+    setTone(el, r?.strangers > 0 ? 'bad' : null);
+    // Nothing to do is a sentence, not an empty table.
+    document.getElementById('mc-server-todo')?.closest('.mc-scroll')?.toggleAttribute('hidden', !r?.some);
+  });
+  table('server-todo-rows', 'serverTodo', (r) => [['what', r.what], ['waiting', r.waiting], ['means', r.means]], (r) => ({ waiting: r.late ? 'mc-warn' : '' }));
+  table('server-login-rows', 'serverLogins', (r) => [['account', r.account], ['how', r.how], ['count', r.count], ['last', r.last], ['from', r.from]], (r) => ({ how: r.strange ? 'mc-bad' : '' }), () => rowOf('server')?.noLogins ?? null);
 
   // The CI page.
   pageState('ci-state', 'ci', 'ci', '.mc-ci');

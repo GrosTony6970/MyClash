@@ -862,6 +862,10 @@ a.mc-cell:hover {
   font-size: var(--cds-font-size-heading);
   font-weight: var(--cds-font-weight-medium);
 }
+/* A sign-in that is not on the list (slice 9) */
+.mc-use-lead.mc-tone-bad {
+  color: var(--mc-tone);
+}
 .mc-use-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 }
@@ -896,10 +900,10 @@ a.mc-cell:hover {
 .mc-use-bar.mc-use-none {
   height: 0;
 }
-.mc-decisions > p:empty {
+:is(.mc-decisions, .mc-server) > p:empty {
   margin: 0;
 }
-.mc-decisions > .mc-scroll {
+:is(.mc-decisions, .mc-server) > :is(.mc-scroll, .mc-strip) {
   margin: var(--cds-gap-md) 0;
 }
 .mc-ci .mc-hist-table,
