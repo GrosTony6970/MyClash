@@ -1,6 +1,11 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AdminModule } from '../admin/admin.module';
+import { githubSettings } from '../admin/ci-health.service';
+import { GithubClient } from '../admin/ci-health/github';
 import { AdminAgentKeysController } from './admin-agent-keys.controller';
+import { AgentActivityService } from './agent-activity.service';
+import { AgentCiService } from './agent-ci.service';
 import { AgentEventsLiveService } from './agent-events-live.service';
 import { AgentKeyGuard } from './agent-key.guard';
 import { AgentKeysService } from './agent-keys.service';
@@ -18,6 +23,15 @@ import { OpsAgentController } from './ops-agent.controller';
     AgentKeyGuard,
     AgentKeysService,
     AgentEventsLiveService,
+    AgentActivityService,
+    {
+      provide: AgentCiService,
+      useFactory: (config: ConfigService) => {
+        const { repo, token, branch } = githubSettings(config);
+        return new AgentCiService(new GithubClient(repo, token), branch);
+      },
+      inject: [ConfigService],
+    },
     // useFactory: the constructor's options parameter is an interface, which Nest cannot inject
     // (admin.module.ts, AdminSystemActionsService).
     { provide: AgentLogsService, useFactory: () => new AgentLogsService() },

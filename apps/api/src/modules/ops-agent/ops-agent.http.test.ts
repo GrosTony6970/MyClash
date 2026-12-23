@@ -22,6 +22,8 @@ import { AdminSystemActionsService } from '../admin/system-actions.service';
 import { AdminTlsStatusService } from '../admin/tls-status.service';
 import { OpsAgentTraceReader } from '../admin/runtime-health/agent-trace-reader';
 import { AgentKeyGuard } from './agent-key.guard';
+import { AgentActivityService } from './agent-activity.service';
+import { AgentCiService } from './agent-ci.service';
 import { AgentEventsLiveService } from './agent-events-live.service';
 import { AgentLogsService } from './agent-logs.service';
 import { OpsAgentController } from './ops-agent.controller';
@@ -50,6 +52,8 @@ beforeAll(async () => {
       { provide: AdminTlsStatusService, useValue: {} },
       { provide: AgentLogsService, useValue: agentLogs },
       { provide: AgentEventsLiveService, useValue: {} },
+      { provide: AgentActivityService, useValue: {} },
+      { provide: AgentCiService, useValue: {} },
       { provide: AdminSystemActionsService, useValue: systemActions },
       { provide: RuntimeHealthSamplesService, useValue: {} },
       { provide: RuntimeHealthAlertSettingsService, useValue: {} },

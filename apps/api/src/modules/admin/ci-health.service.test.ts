@@ -16,8 +16,10 @@ const RUN: GithubRun = {
   id: 31370699208,
   runNumber: 1249,
   sha: 'd5d49694f621',
+  status: 'completed',
   conclusion: 'failure',
   createdAt: '2026-08-10T08:34:57Z',
+  updatedAt: '2026-08-10T09:01:12Z',
   url: 'https://github.com/GrosTony6970/MyClash/actions/runs/31370699208',
 };
 
