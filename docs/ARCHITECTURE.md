@@ -4647,15 +4647,20 @@ asks for it:
 - **Which rating is a weapon's.** `weapon_catalog.hema_ratings_names` (`0342`) holds the names HEMA
   Ratings writes a weapon by: "Sword and Buckler" for Sword & Buckler. A rating row is the weapon's
   when its heading is the weapon's own name or one of these names. Case, accents, spaces and
-  punctuation do not count. Of the rows that match, the one competed most recently is taken, and none
-  older than two years. Every rating the API looks up by weapon goes through this link
+  punctuation do not count. Of the rows that match, a mixed one comes before a women's one, whatever
+  their dates (ruling 1508); then the one competed most recently is taken, and none
+  older than two years: HEMA Ratings gives a month, so a rating counts to that month's end (ruling
+  1510). Every rating the API looks up by weapon goes through this link
   (`ratingNamesOf`, `hema-ratings/weapon-names.ts`): draws, seeding, team rules and the ratings on
-  the participants list. The medal proposals below read it too. A weapon that is not in the catalogue
+  the participants list. The medal proposals below read it too. The
+  participants list rates a person who has a number by that number alone, never by name (ruling 1509);
+  a person with none is found by name, when one person only has that name on HEMA Ratings. A weapon that is not in the catalogue
   matches by its own name alone. A catalogue that cannot be read stops a draw by rating, as a
   snapshot that cannot be read does; a screen that only shows ratings then matches by the weapon's
   own name. A super admin or a platform admin edits the names on `/admin/weapons`, and a name that another weapon has is
-  refused (409). The weapon tabs of a profile in web-public do not read the link: they match by a
-  rule of their own (`matchHemaRating`).
+  refused (409). The weapon tabs of a profile in web-public show the rating a draw reads: the
+  profile gives one per weapon, under the catalogue's name (`byWeapon`, `ratingsByWeapon`). They still
+  show one too old for a draw when there is no other.
 - **Medal proposals.** `GET /fighters/me/hema-ratings/medal-proposals`
   (`fighters/medal-proposals.service.ts`) reads the page of the number on the caller's own profile;
   the request names no number. It answers a list and writes nothing. The Fighter ticks medals, they

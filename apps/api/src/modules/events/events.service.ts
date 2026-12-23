@@ -2345,43 +2345,30 @@ export class EventsService {
       }
     }
 
-    // HEMA rating per tournament weapon, resolved by linked id OR a unique name
-    // match. One resolve() per distinct weapon; ids + names gathered from all
-    // persons. No-ops gracefully when HemaRatingsService isn't provided.
+    // HEMA rating per tournament weapon: by the linked id, or by a unique name match for a
+    // person with no id. One call for all the weapons. No-ops gracefully when
+    // HemaRatingsService isn't provided.
     const displayNameById = new Map(
       persons.map((p) => [p.id, `${p.given_name} ${p.family_name}`.trim()]),
     );
-    const ratingsByWeapon = new Map<
-      string,
-      { byId: Map<string, WeaponRating>; byName: Map<string, WeaponRating> }
-    >();
-    if (this.hemaRatings) {
-      const hemaIds = Array.from(
+    const ratingsByWeapon = await this.hemaRatings?.resolveWeaponRatings(
+      Array.from(
         new Set(persons.map((p) => eventHemaRatingsId(p)).filter((id): id is string => !!id)),
-      );
-      const allNames = Array.from(new Set(displayNameById.values()));
-      const weapons = Array.from(
-        new Set(tournaments.map((t) => t.weapon).filter((w): w is string => !!w)),
-      );
-      for (const weapon of weapons) {
-        ratingsByWeapon.set(
-          weapon,
-          await this.hemaRatings.resolveWeaponRatings(hemaIds, allNames, weapon, {
-            bestEffort: true,
-          }),
-        );
-      }
-    }
+      ),
+      persons.filter((p) => !eventHemaRatingsId(p)).map((p) => displayNameById.get(p.id) ?? ''),
+      Array.from(new Set(tournaments.map((t) => t.weapon).filter((w): w is string => !!w))),
+      { bestEffort: true },
+    );
     const ratingFor = (
       person: RatedPerson & { id: string },
       weapon: string | null,
     ): WeaponRating | null => {
       if (!weapon) return null;
-      const maps = ratingsByWeapon.get(weapon);
+      const maps = ratingsByWeapon?.get(weapon);
       if (!maps) return null;
       const hemaRatingsId = eventHemaRatingsId(person);
-      const byId = hemaRatingsId ? maps.byId.get(hemaRatingsId) : undefined;
-      if (byId) return byId;
+      // Once linked, never by name: that rating may be another person's (ruling 1509).
+      if (hemaRatingsId) return maps.byId.get(hemaRatingsId) ?? null;
       const name = displayNameById.get(person.id);
       if (!name) return null;
       return maps.byName.get(normalizePersonName(name)) ?? null;

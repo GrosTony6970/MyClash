@@ -148,10 +148,15 @@ const RATINGS: Record<string, Array<[string, { weightedRating: number; rank: num
   ],
   sabre: [['hr-p-anna', { weightedRating: 1700, rank: 3 }]],
 };
-const resolveWeaponRatings = vi.fn(async (_ids: string[], _names: string[], weapon: string) => ({
-  byId: new Map(RATINGS[weapon] ?? []),
-  byName: new Map(),
-}));
+const resolveWeaponRatings = vi.fn(
+  async (_ids: string[], _names: string[], weapons: string[]) =>
+    new Map(
+      weapons.map((weapon) => [
+        weapon,
+        { byId: new Map(RATINGS[weapon] ?? []), byName: new Map() },
+      ]),
+    ),
+);
 
 function build(overrides: Parameters<typeof mockSupabase>[0] = {}) {
   db = mockSupabase({ ...SEED, ...overrides });

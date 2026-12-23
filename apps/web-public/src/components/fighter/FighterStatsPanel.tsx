@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { useI18n } from '@myclash/next-i18n/client';
 import {
   ZERO_WEAPON_STAT,
-  matchHemaRating,
+  hemaRatingOfTab,
   weaponKey,
   type FighterMedal,
   type FighterPlacement,
+  type HemaRatings,
   type TFn,
   type WeaponStat,
 } from '@/lib/weapon-stats';
@@ -22,10 +23,7 @@ export interface FighterStatsPanelData {
       weapon_catalog?: { id?: string | null; slug?: string | null; name?: string | null } | null;
     }>;
     hemaRatingsId: string | null;
-    hemaRatings: {
-      detailsUrl?: string;
-      ratings: Array<{ weapon: string; rank: number | null; weightedRating: number }>;
-    } | null;
+    hemaRatings: HemaRatings | null;
     medals: FighterMedal[];
   } | null;
   career: {
@@ -119,13 +117,13 @@ export function FighterStatsPanel({ fighter, career, refereeStats }: FighterStat
   const hasMedals = medals.gold + medals.silver + medals.bronze > 0;
 
   // HEMA rank re-scopes with the weapon; on Global we surface the top-rated one.
-  const ratings = fighter?.hemaRatings?.ratings ?? [];
+  const ratings = (fighter?.hemaRatings?.byWeapon ?? []).map((one) => one.rating);
   const hema =
     statTab === 'global'
       ? ratings.length > 0
-        ? [...ratings].sort((a, b) => b.weightedRating - a.weightedRating)[0]
+        ? ratings.sort((a, b) => b.weightedRating - a.weightedRating)[0]
         : null
-      : matchHemaRating(statTab, ratings);
+      : hemaRatingOfTab(statTab, fighter?.hemaRatings);
   const hemaHref =
     fighter?.hemaRatings?.detailsUrl ??
     (fighter?.hemaRatingsId

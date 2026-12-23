@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import type { FighterMedal, FighterPlacement, WeaponStat } from '@/lib/weapon-stats';
+import type { FighterMedal, FighterPlacement, HemaRatings, WeaponStat } from '@/lib/weapon-stats';
 
 /** Fighter profile slice used by the stats panel (weapons, HEMA, imported medals). */
 export interface MemberFighter {
@@ -10,10 +10,7 @@ export interface MemberFighter {
     weapon_catalog?: { id?: string | null; slug?: string | null; name?: string | null } | null;
   }>;
   hemaRatingsId: string | null;
-  hemaRatings: {
-    detailsUrl?: string;
-    ratings: Array<{ weapon: string; rank: number | null; weightedRating: number }>;
-  } | null;
+  hemaRatings: HemaRatings | null;
   medals: FighterMedal[];
 }
 

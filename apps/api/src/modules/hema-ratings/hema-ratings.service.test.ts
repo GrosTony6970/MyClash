@@ -475,7 +475,7 @@ describe('HemaRatingsService', () => {
         ],
       },
     ];
-    const from = vi.fn().mockReturnValue(
+    const from = besideWeapons(
       makeLatestSnapshotChain({
         data: { synced_at: '2026-05-02T00:00:00.000Z', fighters },
         error: null,
@@ -484,6 +484,7 @@ describe('HemaRatingsService', () => {
     const service = new HemaRatingsService({ service: { from } } as never);
 
     await expect(service.getProfile('990001')).resolves.toEqual({
+      byWeapon: [{ weapon: 'Longsword', rating: fighters[0]!.ratings[0] }],
       id: '990001',
       name: 'Oscar Lindqvist',
       club: 'Smart HEMA Clubs',
@@ -500,6 +501,34 @@ describe('HemaRatingsService', () => {
         },
       ],
     });
+  });
+
+  // A profile only shows ratings: a catalogue that cannot be read must not take the page down.
+  it('gives the profile under the HEMA Ratings names when the catalogue cannot be read', async () => {
+    quietFailedCalls();
+    const rating = {
+      weapon: 'Single Rapier',
+      category: 'Mixed Steel Single Rapier',
+      rank: 5,
+      weightedRating: 1500,
+      lastCompeted: '2026-03-01',
+    };
+    const db = mockSupabase({
+      hema_ratings_snapshots: {
+        rows: [
+          {
+            synced_at: '2026-05-02T00:00:00.000Z',
+            fighters: [{ id: 990001, name: 'Oscar Lindqvist', ratings: [rating] }],
+          },
+        ],
+      },
+      weapon_catalog: { data: null, error: { message: 'secret db text', code: '57014' } },
+    });
+    const service = new HemaRatingsService(db as never);
+
+    const profile = await service.getProfile('990001');
+
+    expect(profile.byWeapon).toEqual([{ weapon: 'Single Rapier', rating }]);
   });
 
   it('resolves same-weapon weighted ratings and ignores stale rows', async () => {
@@ -593,17 +622,31 @@ describe('HemaRatingsService', () => {
       expect(selectsFor(db.from, 'weapon_catalog')).toEqual(['name, hema_ratings_names']);
     });
 
-    it('rates by number and by name alike, for one read of the catalogue', async () => {
+    it('rates by number and by name alike, for one read of each table whatever the weapons', async () => {
       const { db, service } = buckler();
       const rating = { weightedRating: 1500, rank: 163 };
 
       await expect(
-        service.resolveWeaponRatings(['990001'], ['Invented Fencer'], 'Sword & Buckler', { now }),
-      ).resolves.toEqual({
-        byId: new Map([['990001', rating]]),
-        byName: new Map([['fencer invented', rating]]),
-      });
-      expect(selectsFor(db.from, 'weapon_catalog')).toEqual(['name, hema_ratings_names']);
+        service.resolveWeaponRatings(
+          ['990001'],
+          ['Invented Fencer'],
+          ['Sword & Buckler', 'Longsword'],
+          { now },
+        ),
+      ).resolves.toEqual(
+        new Map([
+          [
+            'Sword & Buckler',
+            {
+              byId: new Map([['990001', rating]]),
+              byName: new Map([['fencer invented', rating]]),
+            },
+          ],
+          ['Longsword', { byId: new Map(), byName: new Map() }],
+        ]),
+      );
+      // The snapshot holds everybody on HEMA Ratings: read once, not once per weapon.
+      expect(queriedTables(db.from)).toEqual(['hema_ratings_snapshots', 'weapon_catalog']);
     });
   });
 
@@ -654,8 +697,8 @@ describe('HemaRatingsService', () => {
         service.resolveWeightedRatings(['1'], 'longsword', { bestEffort: true }),
       ).resolves.toEqual(new Map());
       await expect(
-        service.resolveWeaponRatings(['1'], ['Jean'], 'longsword', { bestEffort: true }),
-      ).resolves.toEqual({ byId: new Map(), byName: new Map() });
+        service.resolveWeaponRatings(['1'], ['Jean'], ['longsword'], { bestEffort: true }),
+      ).resolves.toEqual(new Map([['longsword', { byId: new Map(), byName: new Map() }]]));
 
       const said = warn.mock.calls.map((call) => String(call[0]));
       expect(said).toEqual(
@@ -669,7 +712,7 @@ describe('HemaRatingsService', () => {
       const from = vi.fn().mockReturnValue(failed('57014'));
       const service = new HemaRatingsService({ service: { from } } as never);
 
-      await expect(service.resolveWeaponRatings(['1'], ['Jean'], 'longsword')).rejects.toThrow(
+      await expect(service.resolveWeaponRatings(['1'], ['Jean'], ['longsword'])).rejects.toThrow(
         'the read of hema_ratings_snapshots: query_canceled (57014)',
       );
     });
@@ -679,6 +722,7 @@ describe('HemaRatingsService', () => {
       const service = new HemaRatingsService({ service: { from } } as never);
 
       await expect(service.resolveWeightedRatings(['1'], null)).resolves.toEqual(new Map());
+      await expect(service.resolveWeaponRatings(['1'], ['Jean'], [])).resolves.toEqual(new Map());
       expect(from).not.toHaveBeenCalled();
       await expect(service.resolveWeightedRatings(['1'], 'longsword')).resolves.toEqual(new Map());
       expect(queriedTables(from as never)).toEqual(['hema_ratings_snapshots', 'weapon_catalog']);

@@ -52,7 +52,17 @@ const dashboard = {
     id: '1234',
     name: 'Anna',
     detailsUrl: 'https://hemaratings.com/fighters/details/1234/',
-    ratings: [{ weapon: 'Longsword', rank: 42, weightedRating: 1500, category: 'open' }],
+    // Two rows of one weapon: the answer holds the one a draw reads, under the weapon's own name.
+    ratings: [
+      { weapon: 'Long Sword', rank: 42, weightedRating: 1500, category: 'Mixed' },
+      { weapon: 'Long Sword', rank: 3, weightedRating: 1600, category: "Women's" },
+    ],
+    byWeapon: [
+      {
+        weapon: 'Longsword',
+        rating: { weapon: 'Long Sword', rank: 42, weightedRating: 1500, category: 'Mixed' },
+      },
+    ],
   },
 };
 

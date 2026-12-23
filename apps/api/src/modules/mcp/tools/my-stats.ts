@@ -70,10 +70,10 @@ export async function myStats(
       roles: { ...refereeStats.roles },
       cards: { ...refereeStats.cards },
     },
-    hemaRatings: (hemaRatings?.ratings ?? []).map((r) => ({
-      weapon: r.weapon,
-      rank: r.rank,
-      weightedRating: r.weightedRating,
+    hemaRatings: (hemaRatings?.byWeapon ?? []).map(({ weapon, rating }) => ({
+      weapon,
+      rank: rating.rank,
+      weightedRating: rating.weightedRating,
     })),
   };
 }
