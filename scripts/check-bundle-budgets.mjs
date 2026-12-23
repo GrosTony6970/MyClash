@@ -111,12 +111,15 @@ export const budgets = [
   // Raised on 2026-12-16 (operator, wizard ruling 70): S3's format cards and their faults (EN+FR)
   // measured 512,303 against 500 KiB, 303 bytes over. 525 KiB (537,600) keeps the guard against a
   // library on every page; the root fix, a dictionary per page, is a slice of its own.
+  // Raised on 2026-12-23 (operator, ruling 1085): the drafts of teams from Claude (EN+FR) measured
+  // 537,779 against 525 KiB, 179 bytes over; words, not a library. 550 KiB (563,200). The operator
+  // ruled the root fix too: a dictionary per page, after which this goes down again.
   {
     name: 'web-admin every page load',
     type: 'page-load',
     root: join('apps', 'web-admin'),
     app: 'web-admin',
-    budgetBytes: 525 * 1024,
+    budgetBytes: 550 * 1024,
   },
 ];
 

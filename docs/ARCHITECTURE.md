@@ -1182,7 +1182,7 @@ What is **not** derivable from the DDL, and so belongs here:
   archive keeps a team's named member (`apps/api/src/modules/exports/archive.tables.ts`). The Teams
   dialog names the members, the Reserves and the Captain
   (`TeamMembers.tsx` in the Teams page folder of web-admin). The
-  web-admin page budget is 475 KiB (ruling 1122).
+  web-admin page budget is in `scripts/check-bundle-budgets.mjs`, with each raise and its ruling.
 - **Who is on the piste** (slice 2a, rulings 1178-1199; the pad that records it is slice 2b). A team
   Match records which member fights for each team, and nothing of it reaches the score: no ruleset
   reads a line-up or a stamp, so the score is the same with them and without (hard rule 1).
