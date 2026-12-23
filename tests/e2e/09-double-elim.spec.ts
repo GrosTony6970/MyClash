@@ -31,7 +31,7 @@ import {
  * The in-memory harness (`double-elim-simulation.harness.ts`) catches ref
  * mismatches, but re-implements propagation itself. Only a real playthrough
  * exercises:
- *   - `createInitialBracketMatches` pre-creating a placeholder match per slot but
+ *   - `generate_bracket` (0351) pre-creating a placeholder match per slot but
  *     EXCLUDING the conditional grand-final reset, which must then be created on
  *     demand when the losers-bracket entrant wins (scenario A);
  *   - `grandFinalEndsBracket` short-circuiting on a real `registration_a_id`, so

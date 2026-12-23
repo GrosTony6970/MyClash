@@ -4071,6 +4071,9 @@ export const organizer = {
     tournamentTabsLabel: 'Tournaments',
     breadcrumbEvent: 'Event',
     breadcrumbBracket: 'Bracket',
+    // Generate Bracket met another write of the Tournament (ruling 1087).
+    changedMeanwhile:
+      'Somebody else was changing this tournament at that moment. Nothing was changed. Look at the bracket, then press again.',
     title: 'Bracket management',
     backToPools: '← Pools',
     sectionsAria: 'Bracket sections',

@@ -10,7 +10,7 @@ const ELIMINATION_TYPES: ReadonlySet<unknown> = new Set(['single_elim', 'double_
 const THE_RESTORED_TOURNAMENT = Symbol('the Tournament a Tournament archive restores');
 
 /**
- * A Tournament has one bracket. Generate Bracket refuses a second (`existingPhase`), and every
+ * A Tournament has one bracket. Generate Bracket refuses a second (`generate_bracket`, 0351), and every
  * one-row read of the bracket phase fails on two. A restore writes `phases` as the archive holds
  * them, so it is the one writer that could make two: an archive taken from a database that held
  * two, or an edited one. Refused before anything is written. Not trimmed to the newest: an archive

@@ -59,7 +59,7 @@ import {
   podiumPayload,
   type PodiumOptionsValue,
 } from './DoubleElimPodiumOptions';
-import { apiRequest, failureMessage, type ApiFailure } from '@myclash/api-client';
+import { apiRequest, failureCode, failureMessage, type ApiFailure } from '@myclash/api-client';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { slotRoleName } from '@/lib/referee-role-name';
 import { withTournament } from '@/lib/tournament-choice';
@@ -753,19 +753,17 @@ export default function BracketPage() {
 
   // ── Generate bracket ────────────────────────────────────────────────────────
 
-  /** A refused generation: what the screen says or asks. */
-  function sayGenerateRefusal(r: ApiFailure, force: boolean) {
+  /** A generation refused, or failed: what the screen says or asks. */
+  function sayGenerateRefusal(r: ApiFailure) {
     // A bracket the format does not run (S3) is no "it exists": said with its Format tab.
     const missing = phaseNotInFormat(r, phaseType);
     if (missing) return setNotInFormat(missing);
-    // NOT a message: a 409 means a bracket exists, and the screen offers to overwrite it. Only
-    // for a call that did not force: a forced one is past that question. A refusal of the
-    // Tournament's kind (a team Tournament takes no double elimination) is no such 409: said below.
-    if (!force && r.kind === 'http' && r.status === 409 && !kindRefusal(r, t)) {
-      return setShowForceConfirm(true);
-    }
-    // Fought bouts would go: the server's count is asked, not this page's (ruling 285).
     const atStake = foughtBoutsAtStake(r);
+    // NOT a message: a bracket stands, by its code, which only an unforced call gets, and the screen
+    // offers to overwrite it. The same question when the bouts her yes named were reset meanwhile
+    // (a count of 0). Any other refusal is said: asked again, it would be refused again, for ever.
+    if (failureCode(r) === 'bracket_exists' || atStake === 0) return setShowForceConfirm(true);
+    // Fought bouts would go: the server's count is asked, not this page's (ruling 285).
     if (atStake !== null) setFoughtAsk({ door: 'regenerate', count: atStake });
     else setError(discardFailureMessage(r, t, t('admin.common.generationFailed')));
   }
@@ -795,7 +793,12 @@ export default function BracketPage() {
         { method: 'POST', body },
       );
 
-      if (!r.ok) return sayGenerateRefusal(r, force);
+      if (!r.ok) {
+        // The bracket is read again after any refusal or fault: another organiser made or changed it
+        // meanwhile, or this write landed and its answer was lost. She then sees it under the words.
+        refreshBracket();
+        return sayGenerateRefusal(r);
+      }
       const result = r.data;
       setBracket(result);
       const over = (result as { overBlock?: OverBlock }).overBlock ?? null;

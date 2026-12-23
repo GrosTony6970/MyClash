@@ -10,6 +10,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { generateBracketDouble } from '../../common/testing/generate-bracket-double';
 import { OwnWordsError } from '../../common/log-reason';
 import { quietFailedCalls } from '../../common/testing/quiet-failed-calls';
 import { PhasesService } from './phases.service';
@@ -91,13 +92,13 @@ const TEAMS_RANKING_READ = Array(2).fill('id, seed, created_at, out_status, out_
 const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
 
 function makeService(seed: Record<string, TableSeed>, poolStandings?: unknown) {
-  const supabase = mockSupabase(
-    ...withStampedRules({
-      tournaments: { rows: [{ id: TEAM_T, ...TEAM_TOURNAMENT }] },
-      audit_log: { rows: [] },
-      ...seed,
-    }),
-  );
+  const generated = generateBracketDouble();
+  const [tables, stamp] = withStampedRules({
+    tournaments: { rows: [{ id: TEAM_T, ...TEAM_TOURNAMENT }] },
+    audit_log: { rows: [] },
+    ...seed,
+  });
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
   const service = new PhasesService(
     supabase as never,
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,
@@ -106,7 +107,7 @@ function makeService(seed: Record<string, TableSeed>, poolStandings?: unknown) {
     undefined,
     poolStandings as never,
   );
-  return { service, supabase };
+  return { service, supabase, generated };
 }
 
 /** Each slot's written sides, by slot id. */
@@ -333,13 +334,11 @@ describe('reseedBracketRoundOne — a team Tournament', () => {
 });
 
 describe('generateBracket — a team Tournament', () => {
-  it('sizes the bracket by its teams and names the team columns of slots and bouts', async () => {
-    const { service, supabase } = makeService({
-      phases: { rows: [], returning: { id: 'phase-new' } },
+  it('sizes the bracket by its teams', async () => {
+    const { service, supabase, generated } = makeService({
+      phases: { rows: [] },
       // A team Tournament holds no Registration (0281): counted by them, it has no entrant.
       registrations: { rows: [] },
-      bracket_slots: { rows: [], returning: (_row, i) => ({ id: `slot-${i}` }) },
-      matches: { rows: [] },
       teams: {
         rows: [
           OTHER_TEAM,
@@ -352,24 +351,7 @@ describe('generateBracket — a team Tournament', () => {
 
     await service.generateBracket(TEAM_T, {}, false, 'actor-1');
 
-    const phase = writesTo(supabase, 'phases').find((write) => write.op === 'insert');
-    expect((phase?.row as SupabaseRow)['config_json']).toMatchObject({ fighterCount: 3 });
-    const slots = writesTo(supabase, 'bracket_slots')[0]?.row as SupabaseRow[];
-    expect(slots.length).toBeGreaterThan(0);
-    for (const slot of slots) {
-      expect(slot).toMatchObject({
-        registration_a_id: null,
-        registration_b_id: null,
-        team_a_id: null,
-        team_b_id: null,
-      });
-    }
-    expect(selectsFor(supabase.from, 'bracket_slots')).toEqual([
-      'id, phase_id, round, position, source_a_type, source_b_type, registration_a_id, registration_b_id, team_a_id, team_b_id',
-    ]);
-    const bouts = writesTo(supabase, 'matches')[0]?.row as SupabaseRow[];
-    expect(bouts.length).toBeGreaterThan(0);
-    for (const bout of bouts) expect(bout).toMatchObject(teamBout(null, null));
+    expect(generated.calls[0]?.p_config).toMatchObject({ fighterCount: 3 });
     expect(selectsFor(supabase.from, 'teams')).toEqual(TEAMS_READ);
     expect(selectsFor(supabase.from, 'tournaments')).toEqual([
       'id, entrant_kind, format_json, events!inner(organization_id)',

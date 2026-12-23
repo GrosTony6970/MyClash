@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  mockSupabase,
-  selectsFor,
-  writesTo,
-  type SupabaseRow,
-} from '../../common/testing/supabase-chain';
+import { generateBracketDouble } from '../../common/testing/generate-bracket-double';
+import { mockSupabase, selectsFor, writesTo } from '../../common/testing/supabase-chain';
 import { ORGANIZER_CHAT_TOOLS } from '../organizer-chat/organizer-chat.tools';
 import { withStampedRules } from '../phases/match-rules.fixtures';
 import { PhasesService } from '../phases/phases.service';
@@ -57,17 +53,15 @@ const TEAMS = [
 ];
 
 function makeAssistant(phaseType?: 'double_elim') {
-  const supabase = mockSupabase(
-    ...withStampedRules({
-      organizer_ai_assistant_drafts: { rows: [draft(phaseType)] },
-      tournaments: { rows: [TEAM_TOURNAMENT] },
-      phases: { rows: [], returning: { id: 'phase-new' } },
-      bracket_slots: { rows: [], returning: (_row, i) => ({ id: `slot-${i}` }) },
-      matches: { rows: [] },
-      teams: { rows: TEAMS },
-      audit_log: { rows: [] },
-    }),
-  );
+  const generated = generateBracketDouble();
+  const [tables, stamp] = withStampedRules({
+    organizer_ai_assistant_drafts: { rows: [draft(phaseType)] },
+    tournaments: { rows: [TEAM_TOURNAMENT] },
+    phases: { rows: [] },
+    teams: { rows: TEAMS },
+    audit_log: { rows: [] },
+  });
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
   const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
   const phases = new PhasesService(
     supabase as never,
@@ -97,20 +91,20 @@ function makeAssistant(phaseType?: 'double_elim') {
     {} as never,
     {} as never,
   );
-  return { assistant, supabase, orgs };
+  return { assistant, supabase, orgs, generated };
 }
 
 describe('the assistant generates a team bracket', () => {
   it('applies a single elimination of the three teams through the one bracket door', async () => {
-    const { assistant, supabase, orgs } = makeAssistant();
+    const { assistant, supabase, orgs, generated } = makeAssistant();
 
     const applied = await assistant.applyDraft('event-1', 'draft-1', 'user-1');
 
     expect(applied).toMatchObject({ status: 'applied' });
     expect(orgs.assertOrgRole).toHaveBeenCalledWith('org-1', 'user-1', 'admin');
-    const phase = writesTo(supabase, 'phases').find((write) => write.op === 'insert');
-    expect(phase?.row).toMatchObject({ tournament_id: TEAM_T, type: 'single_elim' });
-    expect((phase?.row as SupabaseRow)['config_json']).toMatchObject({ fighterCount: 3 });
+    expect(generated.calls).toMatchObject([
+      { p_tournament: TEAM_T, p_type: 'single_elim', p_config: { fighterCount: 3 } },
+    ]);
     // The count reads the format for its pool rounds, for both kinds (ruling 1427).
     expect(selectsFor(supabase.from, 'tournaments')).toEqual([
       'id',
@@ -120,12 +114,12 @@ describe('the assistant generates a team bracket', () => {
   });
 
   it('is refused a double elimination, and marks the draft failed with nothing written', async () => {
-    const { assistant, supabase } = makeAssistant('double_elim');
+    const { assistant, supabase, generated } = makeAssistant('double_elim');
 
     await expect(assistant.applyDraft('event-1', 'draft-1', 'user-1')).rejects.toMatchObject({
       response: { reason: 'team_tournament_not_supported' },
     });
-    expect(writesTo(supabase, 'phases')).toEqual([]);
+    expect(generated.calls).toEqual([]);
     // The claim (`applied`, ruling 996), then the failure mark (ruling 997).
     const drafts = writesTo(supabase, 'organizer_ai_assistant_drafts').map((w) => w.row);
     expect(drafts).toMatchObject([{ status: 'applied' }, { status: 'failed' }]);

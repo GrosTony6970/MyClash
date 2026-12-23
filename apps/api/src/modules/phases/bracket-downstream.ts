@@ -142,7 +142,7 @@ async function clearFedSides(supabase: Client, downstream: Downstream): Promise<
  * Un-make the grand-final reset once the grand final has ENDED the bracket.
  *
  * The reset is the one slot generated without a placeholder `matches` row
- * (`phases.service.ts` createInitialBracketMatches skips it, and
+ * (`newSlots` in `generate-bracket-write.ts` gives it no bout, and
  * `syncGrandFinalResetSlot` relies on the same assumption), because it is only
  * played when the losers-bracket entrant wins. So when they do, the row is
  * created on demand — and when that result is later changed to a

@@ -2,11 +2,11 @@ import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   mockSupabase,
-  scopedTo,
   writesTo,
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { generateBracketDouble } from '../../common/testing/generate-bracket-double';
 import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
@@ -26,10 +26,10 @@ import { withStampedRules } from './match-rules.fixtures';
  *     COUNT that confirm named (ruling 288): `phases.discard-count.test.ts`.
  *
  * Marie asked to void a hit of a semi-final. Her request waits on that hit. The
- * bout is deleted, and her request goes with it (ON DELETE CASCADE): so a bracket
- * door closes it first, and tells her once the delete has run. Generate Pools
- * reads it first, and records and tells it once its one write is done:
- * `phases.generate-pools-write.test.ts`.
+ * bout is deleted, and her request goes with it (ON DELETE CASCADE): so "Delete
+ * bracket" closes it first, and tells her once the delete has run. The two
+ * generations read it first, and record and tell it once their one write is done:
+ * `phases.generate-pools-write.test.ts`, `phases.generate-bracket-write.test.ts`.
  */
 const OWNER = 'a0000000-0000-4000-8000-000000000001';
 const ADMIN = 'a0000000-0000-4000-8000-000000000002';
@@ -71,8 +71,9 @@ function bouts(phaseId: string, fought: boolean): SupabaseRow[] {
 
 function setup(seed: Record<string, TableSeed>) {
   const generated = generatePoolsDouble();
+  const redrawn = generateBracketDouble();
   const [tables, stamp] = withStampedRules(seed);
-  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers, ...redrawn.answers });
   /** What had been written to `phases` when each step of the guard ran. */
   const seen = { atClose: -1, atTelling: -1 };
   const frozen = {
@@ -99,7 +100,7 @@ function setup(seed: Record<string, TableSeed>) {
     undefined,
     frozen as never,
   );
-  return { service, supabase, frozen, seen, generated };
+  return { service, supabase, frozen, seen, generated, redrawn };
 }
 
 const refusal = async (attempt: Promise<unknown>) => {
@@ -227,8 +228,9 @@ describe('"Regenerate bracket" over fought bouts (ruling 279)', () => {
         rows: [{ id: 'tournament-1', events: { organization_id: 'org-1' }, ...TF }],
       },
       matches: { rows: bouts('bracket-phase', fought) },
+      bracket_slots: { rows: [] },
       audit_log: { rows: [] },
-      // Two fighters: the delete comes after the bracket's own refusals, "at least 2" among them.
+      // Two fighters: the write comes after the bracket's own refusals, "at least 2" among them.
       registrations: { rows: FIGHTERS },
     });
   const regenerate = (s: ReturnType<typeof setup>, userId?: string, discard?: number) =>
@@ -252,7 +254,8 @@ describe('"Regenerate bracket" over fought bouts (ruling 279)', () => {
       scoredMatches: 1,
     });
     expect(s.supabase.writes).toEqual([]);
-    expect(s.frozen.rejectPendingEditsForMatch).not.toHaveBeenCalled();
+    expect(s.redrawn.calls).toEqual([]);
+    expect(s.frozen.pendingEditsOf).not.toHaveBeenCalled();
   });
 
   it('an admin who says the discard is told only the owner may, and the bracket stays', async () => {
@@ -264,32 +267,32 @@ describe('"Regenerate bracket" over fought bouts (ruling 279)', () => {
     expect(thrown).toBeInstanceOf(ForbiddenException);
     expect(body).toEqual(ONLY_THE_OWNER);
     expect(s.supabase.writes).toEqual([]);
-    expect(s.frozen.rejectPendingEditsForMatch).not.toHaveBeenCalled();
+    expect(s.redrawn.calls).toEqual([]);
+    expect(s.frozen.pendingEditsOf).not.toHaveBeenCalled();
   });
 
-  it('the owner passes: the requests are closed, the bracket is deleted, who asked is told', async () => {
+  it('the owner passes: the write replaces the bracket, with the count she named', async () => {
     letIn(OWNER);
     const s = bracket(true);
 
-    await regenerate(s, OWNER, 1).catch(() => undefined);
+    await regenerate(s, OWNER, 1);
 
     expect(orgs.assertOrgRole).toHaveBeenCalledWith('org-1', OWNER, 'owner');
-    expect(s.frozen.rejectPendingEditsForMatch.mock.calls).toEqual([
-      [['bout-fought', 'bout-unplayed'], OWNER, 'bout_deleted'],
+    expect(s.redrawn.calls.map((call) => [call.p_replaces, call.p_discard])).toEqual([
+      ['bracket-phase', 1],
     ]);
-    expect(s.seen.atClose).toBe(0);
-    expect(scopedTo(writesTo(s.supabase, 'phases')[0], 'id')).toBe('bracket-phase');
-    expect(s.frozen.tellClosedByReset.mock.calls).toEqual([[CLOSED]]);
   });
 
   it('a bracket with no fought bout stays an admin’s to redraw', async () => {
     letIn(ADMIN);
     const s = bracket(false);
 
-    await regenerate(s, ADMIN).catch(() => undefined);
+    await regenerate(s, ADMIN);
 
     expect(orgs.assertOrgRole).not.toHaveBeenCalledWith('org-1', ADMIN, 'owner');
-    expect(writesTo(s.supabase, 'phases')[0]?.op).toBe('delete');
+    expect(s.redrawn.calls.map((call) => [call.p_replaces, call.p_discard])).toEqual([
+      ['bracket-phase', 0],
+    ]);
   });
 
   // No route sends it: the default actor names nobody who can accept the loss.
@@ -299,7 +302,7 @@ describe('"Regenerate bracket" over fought bouts (ruling 279)', () => {
     const { thrown } = await refusal(regenerate(s, undefined, 1));
 
     expect(thrown).toBeInstanceOf(ForbiddenException);
-    expect(s.supabase.writes).toEqual([]);
+    expect(s.redrawn.calls).toEqual([]);
   });
 });
 

@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   mockSupabase,
-  writesTo,
-  type ChainResult,
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { generateBracketDouble } from '../../common/testing/generate-bracket-double';
 import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { PhasesService } from './phases.service';
 import { rulesOf, withStampedRules } from './match-rules.fixtures';
@@ -26,9 +25,11 @@ function makeService(seed: Record<string, TableSeed>, rulesetRead: 'fails' | 'wo
     stamp_match_rules: () => ({ data: null, error: { message: 'connection reset' } }),
   };
   const generated = generatePoolsDouble();
+  const bracket = generateBracketDouble();
   const supabase = mockSupabase(tables, {
     ...(rulesetRead === 'fails' ? down : stamp),
     ...generated.answers,
+    ...bracket.answers,
   });
   const placement = { placeMatches: vi.fn(() => Promise.resolve()) };
   const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
@@ -38,7 +39,7 @@ function makeService(seed: Record<string, TableSeed>, rulesetRead: 'fails' | 'wo
     undefined,
     orgs as never,
   );
-  return { service, supabase, generated };
+  return { service, supabase, generated, bracket };
 }
 
 const registrations = (n: number): SupabaseRow[] =>
@@ -160,7 +161,7 @@ describe('generatePools — the ruleset is read before the write', () => {
 
 describe('generateBracket — the ruleset of its bouts', () => {
   it('writes nothing, and keeps the old bracket, when the ruleset cannot be read', async () => {
-    const { service, supabase } = makeService(
+    const { service, supabase, bracket } = makeService(
       {
         phases: {
           rows: [{ id: 'old-bracket', tournament_id: 'tournament-1', type: 'single_elim' }],
@@ -175,14 +176,15 @@ describe('generateBracket — the ruleset of its bouts', () => {
     );
 
     await expect(service.generateBracket('tournament-1', {}, true)).rejects.toThrow(RULESET_DOWN);
+    expect(bracket.calls).toEqual([]);
     expect(supabase.writes).toEqual([]);
   });
 
-  // The count of fought bouts is asked last, just before the delete (ruling 288): asked first,
+  // The count of fought bouts is asked last, just before the write (ruling 288): asked first,
   // a bout fought during the reads in between went with the bracket beyond the count the yes
   // named. Here the ruleset read, which comes before it, fails first.
-  it('asks the count of fought bouts after its reads, just before the delete', async () => {
-    const { service, supabase } = makeService(
+  it('asks the count of fought bouts after its reads, just before the write', async () => {
+    const { service, supabase, bracket } = makeService(
       {
         phases: {
           rows: [{ id: 'old-bracket', tournament_id: 'tournament-1', type: 'single_elim' }],
@@ -195,11 +197,12 @@ describe('generateBracket — the ruleset of its bouts', () => {
     );
 
     await expect(service.generateBracket('tournament-1', {}, true)).rejects.toThrow(RULESET_DOWN);
+    expect(bracket.calls).toEqual([]);
     expect(supabase.writes).toEqual([]);
   });
 
   it('keeps the old bracket when a forced regeneration has too few fighters', async () => {
-    const { service, supabase } = makeService(
+    const { service, supabase, bracket } = makeService(
       {
         phases: {
           rows: [{ id: 'old-bracket', tournament_id: 'tournament-1', type: 'single_elim' }],
@@ -214,36 +217,19 @@ describe('generateBracket — the ruleset of its bouts', () => {
     await expect(service.generateBracket('tournament-1', {}, true)).rejects.toThrow(
       'Need at least 2 fighters to generate a bracket',
     );
+    expect(bracket.calls).toEqual([]);
     expect(supabase.writes).toEqual([]);
   });
 
   /**
    * A bout is scored with the rules of ITS copy. A bracket of a Tournament on another engine than
-   * TF_v1 must point every bout at the copy of that Tournament's rules, and write no pair of its
-   * own on the row.
+   * TF_v1 must point every bout at the copy of that Tournament's rules.
    */
-  it("stamps a non-TF Tournament's ruleset on every bout it makes", async () => {
-    const phases: ChainResult[] = [
-      { data: null, error: null }, // no elim phase yet
-      { data: { id: 'phase-new' }, error: null }, // the insert's id
-      { data: null, error: null }, // the bronze slot's config update
-      { data: { id: 'phase-new', type: 'single_elim', config_json: {} }, error: null },
-      { data: null, error: null }, // the pool gate of the read-back
-    ];
-    const { service, supabase } = makeService(
+  it("hands the write the copy of a non-TF Tournament's rules", async () => {
+    const { service, bracket } = makeService(
       {
-        phases,
+        phases: { rows: [] },
         registrations: { rows: registrations(4) },
-        bracket_slots: {
-          rows: Array.from({ length: 4 }, (_, i) => ({
-            id: `s${i}`,
-            phase_id: 'phase-new',
-            round: i < 2 ? 1 : 2,
-            position: i,
-            source_b_type: 'seed',
-          })),
-        },
-        matches: { rows: [] },
         tournaments: {
           rows: [
             {
@@ -262,13 +248,6 @@ describe('generateBracket — the ruleset of its bouts', () => {
 
     await service.generateBracket('tournament-1', {}, false);
 
-    const bouts = writesTo(supabase, 'matches')[0]?.row as SupabaseRow[];
-    expect(bouts).toHaveLength(4);
-    for (const bout of bouts) {
-      expect(bout).toMatchObject({ match_rules_id: rulesOf('tournament-1') });
-      expect(bout).not.toHaveProperty('ruleset_code');
-      expect(bout).not.toHaveProperty('ruleset_version');
-      expect(bout).not.toHaveProperty('ruleset_content_hash');
-    }
+    expect(bracket.calls[0]?.p_match_rules).toBe(rulesOf('tournament-1'));
   });
 });

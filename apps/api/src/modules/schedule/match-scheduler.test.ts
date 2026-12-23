@@ -675,7 +675,7 @@ describe('scheduleMatches — bracket-branch affinity', () => {
     }
   });
 
-  // A bracket placeholder's sides are not known yet (`bracket-placeholder-match.ts`): each has a
+  // A bracket placeholder's sides are not known yet (`generate-bracket-write.ts`): each has a
   // key of its own, so two placeholder bouts run at once on two free pistes.
   it('runs two bracket placeholders side by side: an unknown side blocks nobody else', () => {
     const placeholder = (id: string): SchedulerMatch => ({

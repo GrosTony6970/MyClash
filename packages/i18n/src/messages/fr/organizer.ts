@@ -4026,6 +4026,8 @@ export const organizer = {
     tournamentTabsLabel: 'Tournois',
     breadcrumbEvent: 'Événement',
     breadcrumbBracket: 'Tableau',
+    changedMeanwhile:
+      "Quelqu'un d'autre modifiait ce tournoi au même moment. Rien n'a été modifié. Regardez le tableau, puis réessayez.",
     title: 'Gestion du tableau',
     backToPools: '← Poules',
     sectionsAria: 'Sections du tableau',

@@ -15,7 +15,8 @@ import { TournamentPlacementService } from '../tournament-placement/tournament-p
 import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
 
 /**
- * Ruling 1162: a bracket's build, edit, delete and read dropped the error of nine calls. A
+ * Ruling 1162: a bracket's edit, delete and read dropped the error of their calls (its build is one call
+ * since ruling 1087, `phases.generate-bracket-write.test.ts`). A
  * failed read then looked like "nothing there" (no bout completed, no reset slot, no bout to
  * count), and a failed write looked done. Each case fails one call as PostgREST answers it
  * (`{ data: null, error }`, resolved).
@@ -32,7 +33,6 @@ const TIMEOUT: ChainResult = {
 };
 /** A fetch that failed: supabase-js answers it with no code. */
 const NO_ANSWER: ChainResult = { data: null, error: { message: 'fetch failed' } };
-const NONE: ChainResult = { data: null, error: null };
 const NO_ROWS: ChainResult = { data: [], error: null };
 /** The count of the fought bouts, counted by the database: none. */
 const NONE_FOUGHT: ChainResult = { data: null, error: null, count: 0 };
@@ -47,7 +47,7 @@ const TOURNAMENT = {
   events: { organization_id: 'org-1' },
 };
 
-function makeService(seed: Record<string, TableSeed>) {
+function makeService(seed: Record<string, TableSeed>, frozenResults?: unknown) {
   const supabase = mockSupabase(
     ...withStampedRules({ tournaments: { rows: [TOURNAMENT] }, audit_log: { rows: [] }, ...seed }),
   );
@@ -56,46 +56,18 @@ function makeService(seed: Record<string, TableSeed>) {
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,
     undefined,
     { assertOrgRole: vi.fn().mockResolvedValue(undefined) } as never,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    frozenResults as never,
   );
   return { service, supabase };
 }
 
 afterEach(() => {
   vi.restoreAllMocks();
-});
-
-describe('generateBracket — a failed write of the bronze slot id is a fault', () => {
-  it('is met after the bouts are made: the bracket is whole but for the stamp', async () => {
-    quietFailedCalls();
-    const { service, supabase } = makeService({
-      phases: [NONE, { data: { id: 'phase-new' }, error: null }, NO_ANSWER, NONE],
-      registrations: {
-        rows: [1, 2, 3, 4].map((n) => ({ id: `r${n}`, tournament_id: T, status: 'registered' })),
-      },
-      bracket_slots: {
-        data: [
-          { id: 's-1', phase_id: 'phase-new', round: 1, position: 1, source_b_type: 'seed' },
-          { id: 's-2', phase_id: 'phase-new', round: 1, position: 2, source_b_type: 'seed' },
-          { id: 's-3', phase_id: 'phase-new', round: 2, position: 1, source_b_type: 'winner_of' },
-          {
-            id: 's-bronze',
-            phase_id: 'phase-new',
-            round: 2,
-            position: 2,
-            source_a_type: 'loser_of',
-            source_b_type: 'loser_of',
-          },
-        ],
-        error: null,
-      },
-      matches: { rows: [] },
-    });
-
-    await expect(service.generateBracket(T, {})).rejects.toThrow(
-      new OwnWordsError('the write of phases: no code'),
-    );
-    expect(writesTo(supabase, 'matches').map((write) => write.op)).toEqual(['insert']);
-  });
 });
 
 /** The bracket phase as `getPhaseWithOrg` and the config read see it. */
@@ -189,19 +161,23 @@ describe('the bout count of a bracket delete is read before the delete', () => {
 
   it('generateBracket with force: a failed read of the old bouts keeps the old bracket', async () => {
     quietFailedCalls();
-    const { service, supabase } = makeService({
-      phases: { rows: [{ id: 'old-bracket', tournament_id: T, type: 'single_elim' }] },
-      registrations: {
-        rows: [1, 2, 3, 4].map((n) => ({ id: `r${n}`, tournament_id: T, status: 'registered' })),
+    const { service, supabase } = makeService(
+      {
+        phases: { rows: [{ id: 'old-bracket', tournament_id: T, type: 'single_elim' }] },
+        registrations: {
+          rows: [1, 2, 3, 4].map((n) => ({ id: `r${n}`, tournament_id: T, status: 'registered' })),
+        },
+        // Nothing fought; then the bouts whose correction requests go with them cannot be read.
+        matches: [NONE_FOUGHT, TIMEOUT, NO_ROWS],
       },
-      // Nothing fought; then the bouts to count cannot be read.
-      matches: [NONE_FOUGHT, TIMEOUT, NO_ROWS],
-    });
+      { pendingEditsOf: vi.fn(), recordDeletedWithBouts: vi.fn() },
+    );
 
     await expect(service.generateBracket(T, {}, true)).rejects.toThrow(
       new OwnWordsError('the read of matches: query_canceled (57014)'),
     );
     expect(supabase.writes).toEqual([]);
+    expect(supabase.rpc.mock.calls.map(([name]) => name)).not.toContain('generate_bracket');
   });
 });
 

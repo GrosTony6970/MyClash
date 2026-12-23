@@ -20247,7 +20247,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Bracket phase already exists (use ?force=true) */
+      /** @description Refused, nothing changed: a bracket stands (bracket_exists; ?force=true replaces it), another write came first (bracket_changed_meanwhile), fought bouts would go without their count (scored_bouts_would_be_discarded), or the Tournament takes no such bracket */
       409: {
         headers: {
           [name: string]: unknown;

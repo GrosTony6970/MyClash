@@ -652,8 +652,8 @@ describe('BracketAdvanceService.advanceFromSlot — fails loud', () => {
 });
 
 // When advanceFromSlot resolves a downstream slot, the corresponding matches
-// row already exists (pre-created at bracket generation in phases.service.ts
-// createInitialBracketMatches). The advance flow must UPDATE that row rather
+// row already exists (pre-created at bracket generation, `generate_bracket`,
+// 0351). The advance flow must UPDATE that row rather
 // than INSERT a fresh one — otherwise the operator's schedule (lice_id +
 // scheduled_at) attached to the placeholder row is lost, and the partial unique
 // index on (bracket_slot_id WHERE status <> 'voided') rejects the duplicate.

@@ -11,11 +11,12 @@ import {
   filtersFor,
   mockSupabase,
   selectsFor,
-  writesTo,
   type SupabaseRow,
 } from '../../common/testing/supabase-chain';
+import { generateBracketDouble } from '../../common/testing/generate-bracket-double';
 import { withStampedRules } from './match-rules.fixtures';
 import { PhasesService } from './phases.service';
+import { EMPTY_SLOT_SIDES } from './seat-columns';
 import { BEFORE_MADE, FIELD, FOUR, seedingWorld, T } from './phases.seeding-out.fixtures';
 import { BASE_4, seat, slotsAfter, slotWrites } from './phases.seeding-writes.fixtures';
 
@@ -50,18 +51,16 @@ async function generatedSlots(qualifyCount: number): Promise<SupabaseRow[]> {
     ruleset_code: 'TF_v1',
     ruleset_version: '1.1.0',
   };
-  const db = mockSupabase(
-    ...withStampedRules({
-      tournaments: { rows: [tournament] },
-      // Five registered at Generate: a qualify count above them is refused (ruling 1373).
-      registrations: {
-        rows: FIVE.map((id) => ({ id, tournament_id: T, status: 'registered' })),
-      },
-      phases: { rows: [], returning: { id: 'bracket-1' } },
-      bracket_slots: { rows: [], returning: (_row, i) => ({ id: `new-${i}` }) },
-      matches: { rows: [] },
-    }),
-  );
+  const generated = generateBracketDouble();
+  const [tables, stamp] = withStampedRules({
+    tournaments: { rows: [tournament] },
+    // Five registered at Generate: a qualify count above them is refused (ruling 1373).
+    registrations: {
+      rows: FIVE.map((id) => ({ id, tournament_id: T, status: 'registered' })),
+    },
+    phases: { rows: [] },
+  });
+  const db = mockSupabase(tables, { ...stamp, ...generated.answers });
   const service = new PhasesService(
     db as never,
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,
@@ -69,13 +68,17 @@ async function generatedSlots(qualifyCount: number): Promise<SupabaseRow[]> {
     { assertOrgRole: vi.fn(() => Promise.resolve()) } as never,
   );
   await service.generateBracket(T, { qualifyCount, seedingStrategy: 'by-rating' }, false, 'user-1');
-  const written = writesTo(db, 'bracket_slots').find((write) => write.op === 'insert');
-  return (written?.row as SupabaseRow[])
-    .filter((slot) => (slot['round'] as number) <= 1)
-    .map((slot) => ({
-      ...slot,
-      id: `${slot['round'] === 0 ? 'r0-' : ''}slot-${String(slot['position'])}`,
-    }));
+  return generated.calls[0]!.p_slots.filter((slot) => slot.round <= 1).map((slot) => ({
+    phase_id: 'bracket-1',
+    round: slot.round,
+    position: slot.position,
+    source_a_type: slot.sourceAType,
+    source_a_ref: slot.sourceARef,
+    source_b_type: slot.sourceBType,
+    source_b_ref: slot.sourceBRef,
+    ...EMPTY_SLOT_SIDES,
+    id: `${slot.round === 0 ? 'r0-' : ''}slot-${slot.position}`,
+  }));
 }
 
 /** Straight to the bracket, no Pool phase: by rating or by stored seed. */

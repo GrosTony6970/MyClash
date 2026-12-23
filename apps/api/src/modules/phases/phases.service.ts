@@ -102,11 +102,12 @@ import { knownSeedingMode, type PopulateBracketDto } from './dto/populate-bracke
 // Value import (not `import type`): NestJS DI dependency. A type-only import is
 // erased at runtime so the @Optional() param silently resolves to `undefined`.
 import { BracketAdvanceService } from './bracket-advance.service';
-import { placeholderMatchRow } from './bracket-placeholder-match';
 import { buildBracketShape, refuseBracketAboveEntrants } from './bracket-shape';
+import { bracketExists, newSlots, writeGeneratedBracket } from './generate-bracket-write';
 import {
   doubleElimConfigJson,
   doubleElimOptionsFromDto,
+  singleElimConfigJson,
   structuralConfigChanges,
 } from './double-elim-config';
 import { MatchPlacementService } from '../matches/match-placement.service';
@@ -576,10 +577,11 @@ export class PhasesService {
    *
    * Creates:
    *   - 1 Phase (type='single_elim' or 'double_elim')
-   *   - bracket_slots rows (one per match slot)
-   *   - Populates seed registrations and creates first-round matches
+   *   - bracket_slots rows (one per match slot), with nobody in them
+   *   - one Match per slot that is fought, so that the schedule can place it
    *
-   * Idempotent: returns 409 if an elim phase already exists, unless force=true.
+   * Refused 409 `bracket_exists` if a bracket already stands, unless force=true. The bracket is
+   * written whole or not at all, in one call (`generate_bracket`, 0351; ruling 1087).
    */
   async generateBracket(
     tournamentId: string,
@@ -596,21 +598,15 @@ export class PhasesService {
       actorUserId,
       { phaseType: dto.phaseType, seedingStrategy },
     );
-    const isDoubleElim = phaseType === 'double_elim';
 
     const existing = await existingPhase(this.supabase.service, tournamentId, [
       'single_elim',
       'double_elim',
     ]);
-    if (existing && !force) {
-      throw new ConflictException(
-        'An elimination phase already exists. Use ?force=true to regenerate.',
-      );
-    }
+    if (existing && !force) throw bracketExists();
 
-    // The bracket a force replaces. Its delete waits until every refusal and
-    // read below has passed.
-    const replaced = existing && force ? (existing as { id: string }).id : null;
+    // The bracket a force replaces: the write below deletes it.
+    const replaced = existing?.id ?? null;
 
     // Ruling 1373: no qualify count above the entrants still in, no size where two byes meet.
     const entrantsIn = await countBracketEntrants(this.supabase.service, tournamentId, kind);
@@ -630,127 +626,56 @@ export class PhasesService {
     // Generate bracket structure
     const shape = buildBracketShape(qualifyCount, { ...dto, phaseType });
 
-    let configJson: Record<string, unknown>;
-    let slotInserts: Array<Record<string, unknown>>;
-    // Absolute round of the double-elim reset slot, when one is generated.
-    // The reset is CONDITIONAL — it is only played when the losers-bracket
-    // entrant wins the grand final — so unlike every other slot it must NOT
-    // get a placeholder match at generation time.
-    let resetRound: number | null = null;
+    const config =
+      shape.phaseType === 'double_elim'
+        ? doubleElimConfigJson(shape.bracket, seedingStrategy)
+        : singleElimConfigJson(shape.bracket, seedingStrategy);
 
-    if (shape.phaseType === 'double_elim') {
-      const { bracket } = shape;
-      configJson = doubleElimConfigJson(bracket, seedingStrategy);
-      if (bracket.grandFinalReset) resetRound = bracket.wbRounds + bracket.lbRounds + 2;
-      slotInserts = bracket.slots.map((slot) => ({
-        phase_id: '__PHASE_ID__',
-        round: slot.round,
-        position: slot.position,
-        source_a_type: slot.sourceAType,
-        source_a_ref: slot.homeSource,
-        source_b_type: slot.sourceBType,
-        source_b_ref: slot.awaySource,
-        ...EMPTY_SLOT_SIDES,
-      }));
-    } else {
-      const { bracket } = shape;
-      configJson = {
-        bracketSize: bracket.bracketSize,
-        mainBracketSize: bracket.mainBracketSize,
-        fighterCount: bracket.fighterCount,
-        byeCount: bracket.byeCount,
-        byeSeedCount: bracket.byeSeedCount,
-        playInMatchCount: bracket.playInMatchCount,
-        hasPlayInRound: bracket.hasPlayInRound,
-        rounds: bracket.rounds,
-        autoAdvance: true,
-        seedingStrategy,
-      };
-      slotInserts = bracket.slots.map((slot) => ({
-        phase_id: '__PHASE_ID__',
-        round: slot.round,
-        position: slot.position,
-        source_a_type: slot.sourceAType,
-        source_a_ref: slot.homeSource,
-        source_b_type: slot.sourceBType,
-        source_b_ref: slot.awaySource,
-        ...EMPTY_SLOT_SIDES,
-      }));
-    }
+    // Read before the count and the write, as every refusal above: a read that fails throws, and
+    // the old bracket stands. A refused bracket reads nothing here.
+    const { match_rules_id: matchRulesId } = await matchRulesetForTournament(
+      this.supabase.service,
+      tournamentId,
+    );
 
-    // The ruleset its bouts are stamped with, read BEFORE the force delete and the phase and
-    // its slots: a read that fails throws, and thrown after them the old bracket was gone, or
-    // the new one stood with no bouts. A refused bracket, above, reads nothing.
-    const rulesetStamp = await matchRulesetForTournament(this.supabase.service, tournamentId);
+    // The count of fought bouts is asked just before the write (ruling 288), which counts again under
+    // its locks: a bout started in between is refused with the new count, never deleted beyond the
+    // count the yes named.
+    const actor = actorUserId === 'system' ? undefined : actorUserId;
+    const discard = replaced
+      ? await this.assertForceRegenerationAllowed(
+          replaced,
+          organizationId,
+          actor,
+          dto.discardScoredResults ?? 0,
+        )
+      : 0;
+    const closure = { supabase: this.supabase.service, frozenResults: this.frozenResults };
+    const deleted = replaced ? await requestsWaitingOnPhase(closure, replaced) : [];
 
-    // The first write. Every refusal above landed while the old bracket stood.
-    if (replaced) {
-      await this.replaceBracket(replaced, tournamentId, {
-        organizationId,
-        actorUserId: actorUserId === 'system' ? undefined : actorUserId,
-        confirmed: dto.discardScoredResults ?? 0,
-      });
-    }
-
-    // Create phase
-    const { data: phase, error: phaseError } = await this.supabase.service
-      .from('phases')
-      .insert({
-        tournament_id: tournamentId,
-        type: phaseType,
-        sort_order: 2,
-        status: 'pending',
-        config_json: configJson,
-      })
-      .select('id')
-      .single();
-
-    // A switch to team that committed after the kind check above: the database refuses a team
-    // Tournament's double elimination (0290), and the door names it as its own check does.
-    if (phaseError) {
-      throw entrantKindRefusal(phaseError) ?? databaseFailed('the write of phases', phaseError);
-    }
-    if (!phase) throw new BadRequestException('Failed to create phase');
-    const phaseId = (phase as { id: string }).id;
-
-    // Insert bracket slots with real phase ID
-    const finalInserts = slotInserts.map((s) => ({ ...s, phase_id: phaseId }));
-    const { data: insertedSlots, error: slotInsertError } = await this.supabase.service
-      .from('bracket_slots')
-      .insert(finalInserts)
-      .select(
-        'id, phase_id, round, position, source_a_type, source_b_type, registration_a_id, registration_b_id, team_a_id, team_b_id',
-      );
-
-    if (slotInsertError) {
-      throw databaseFailed('the write of bracket_slots', slotInsertError);
-    }
-
-    await this.createInitialBracketMatches(insertedSlots ?? [], rulesetStamp, resetRound);
+    // The one write: the whole bracket or nothing (ruling 1087).
+    const written = await writeGeneratedBracket(
+      this.supabase.service,
+      {
+        tournamentId,
+        replaces: replaced,
+        discard,
+        phaseType,
+        matchRulesId,
+        config,
+        slots: newSlots(shape),
+      },
+      force,
+    );
+    if (replaced) await this.auditReplacedBracket(replaced, tournamentId, actor, written.replaced);
+    await this.frozenResults?.recordDeletedWithBouts(deleted, actor);
     await restampAfterInsert(this.supabase.service, { tournamentId }, this.logger);
-
-    // Single-elim: identify the bronze slot (source_a_type === 'loser_of') and
-    // record its id in config_json so the frontend can locate it directly. Last: a write that
-    // fails leaves a bracket with its bouts, which the organiser generates again.
-    if (!isDoubleElim) {
-      const bronzeSlot = (insertedSlots ?? []).find(
-        (s) => (s as { source_a_type?: string }).source_a_type === 'loser_of',
-      ) as { id: string } | undefined;
-      if (bronzeSlot) {
-        configJson['bronzeSlotId'] = bronzeSlot.id;
-        const { error: bronzeErr } = await this.supabase.service
-          .from('phases')
-          .update({ config_json: configJson })
-          .eq('id', phaseId);
-        if (bronzeErr) throw databaseFailed('the write of phases', bronzeErr);
-      }
-    }
 
     // Note: bye advancement moved to populateBracket — it only
     // makes sense once R1 has registrations.
 
     this.logger.log(
-      `Generated ${phaseType} bracket structure (size ${(configJson['bracketSize'] as number) ?? qualifyCount}, ${(configJson['byeCount'] as number) ?? 0} byes) for tournament ${tournamentId} — call POST /populate-bracket to seed R1`,
+      `Generated ${phaseType} bracket structure (size ${shape.bracket.bracketSize}, ${shape.bracket.byeCount} byes) for tournament ${tournamentId} — call POST /populate-bracket to seed R1`,
     );
 
     // Read back the canonical bracket so the response shape matches the GET
@@ -821,39 +746,33 @@ export class PhasesService {
     return { kind, organizationId, phaseType };
   }
 
-  private async createInitialBracketMatches(
-    insertedSlots: unknown[],
-    rulesetStamp: MatchRulesetStamp,
-    resetRound: number | null = null,
+  /**
+   * "Regenerate bracket" in the audit trail, right after its write: the old bracket took its bouts, with
+   * their exchanges, cards, forfeits, referees, pistes and times. The write counted them under its locks.
+   * The bracket is made by then, so a line that cannot be written is logged and refuses nothing.
+   */
+  private async auditReplacedBracket(
+    phaseId: string,
+    tournamentId: string,
+    actorUserId: string | undefined,
+    replaced: { matches: number; played: number },
   ): Promise<void> {
-    // Pre-create a placeholder matches row for EVERY non-bye bracket
-    // slot at generation time, regardless of whether its registrations
-    // are resolved yet. Downstream slots whose fighters won't be known
-    // until upstream rounds complete carry null registrations on the
-    // row; bracket-advance later UPDATEs the registrations into the
-    // existing row instead of INSERTing a fresh one. Bye slots stay
-    // excluded — no match is ever played at a bye.
-    //
-    // The schedule grid keys off `matches` rows existing; pre-creating
-    // them is what lets an operator drag every R2/QF/SF/F/Bronze slot
-    // onto the day's grid before any match has been played.
-    // The double-elim reset slot is the one exception: it is only played
-    // when the losers-bracket entrant wins the grand final, so it stays
-    // match-less until BracketAdvanceService decides it is needed.
-    const readySlots = (insertedSlots as Array<Record<string, unknown>>).filter(
-      (slot) =>
-        slot['source_b_type'] !== 'bye' &&
-        (resetRound === null || slot['round'] !== resetRound) &&
-        typeof slot['id'] === 'string' &&
-        typeof slot['phase_id'] === 'string',
-    );
-
-    if (readySlots.length === 0) return;
-
-    const { error } = await this.supabase.service
-      .from('matches')
-      .insert(readySlots.map((slot) => placeholderMatchRow(slot, rulesetStamp)));
-    if (error) throw databaseFailed('the write of matches', error);
+    const { error } = await insertAuditLog(this.supabase.service, {
+      actorUserId: actorUserId ?? null,
+      action: 'phase.bracket_regenerated',
+      entityType: 'phase',
+      entityId: phaseId,
+      payload: {
+        tournamentId,
+        matchCount: replaced.matches,
+        playedMatchCount: replaced.played,
+      },
+    });
+    if (error) {
+      this.logger.error(
+        `The audit line of the bracket replaced for Tournament ${tournamentId} was not written: ${databaseReason(error)}`,
+      );
+    }
   }
 
   /**
@@ -958,7 +877,7 @@ export class PhasesService {
    * endpoint writing config only, so turning the option on afterwards flipped
    * the flag without ever creating the slot it controls — the bracket then had
    * no reset to play and the flag was a lie. The reset slot deliberately
-   * carries no `matches` row (`createInitialBracketMatches` skips it), so
+   * carries no `matches` row (`newSlots` gives it no bout), so
    * adding or dropping it destroys no history.
    *
    * The slot is taken from the generator rather than hand-written here: the
@@ -1296,7 +1215,7 @@ export class PhasesService {
       if (!stored || !holdsSeats(stored, seats)) moved = true;
 
       // Match row: push whatever sides we know into the placeholder row
-      // pre-created at generation (createInitialBracketMatches), inserting
+      // pre-created at generation (`newSlots`), inserting
       // only as a fallback when that row is missing.
       //
       // Writing ONLY when both sides are known was wrong, because a slot
@@ -1919,7 +1838,8 @@ export class PhasesService {
     const matchIds = ((matchRows ?? []) as Array<{ id: string }>).map((m) => m.id);
 
     // Drop the phase — bracket_slots, matches, and match_events cascade.
-    await this.deletePhaseAndBouts(phaseId, actorUserId);
+    const deps = { supabase: this.supabase.service, frozenResults: this.frozenResults };
+    await deletePhaseWithItsRequests(deps, phaseId, actorUserId);
 
     await insertAuditLog(this.supabase.service, {
       actorUserId,
@@ -1929,52 +1849,6 @@ export class PhasesService {
       payload: { phaseType, matchCount: matchIds.length },
     });
     await this.completeAfterDelete(phase['tournament_id'] as string);
-  }
-
-  /**
-   * "Regenerate bracket": the old bracket goes, with its bouts.
-   *
-   * Counted before the delete, because afterwards there is nothing to count. A
-   * regenerate cascades through matches to their exchanges, cards, forfeits and
-   * referee assignments, and drops every lice_id + scheduled_at with them, so
-   * it is written in the audit trail. The count of fought bouts is asked just
-   * before (ruling 288). The race left: a bout fought between that count and the delete, a few
-   * reads apart, goes with the bracket beyond the count the yes named.
-   */
-  private async replaceBracket(
-    phaseId: string,
-    tournamentId: string,
-    by: { organizationId: string | null; actorUserId: string | undefined; confirmed: number },
-  ): Promise<void> {
-    const { organizationId, actorUserId, confirmed } = by;
-    await this.assertForceRegenerationAllowed(phaseId, organizationId, actorUserId, confirmed);
-    const { data: doomed, error: doomedErr } = await this.supabase.service
-      .from('matches')
-      .select('id, status')
-      .eq('phase_id', phaseId);
-    // Read before the delete, so a fault stops it: the audit trail would count no bout gone.
-    if (doomedErr) throw databaseFailed('the read of matches', doomedErr);
-    const doomedRows = (doomed ?? []) as Array<{ status: string }>;
-
-    await this.deletePhaseAndBouts(phaseId, actorUserId);
-
-    await insertAuditLog(this.supabase.service, {
-      actorUserId: actorUserId ?? null,
-      action: 'phase.bracket_regenerated',
-      entityType: 'phase',
-      entityId: phaseId,
-      payload: {
-        tournamentId,
-        matchCount: doomedRows.length,
-        playedMatchCount: doomedRows.filter((m) => m.status !== 'scheduled').length,
-      },
-    });
-  }
-
-  /** The one delete of the two bracket doors. Generate Pools deletes in its own write (0348). */
-  private async deletePhaseAndBouts(phaseId: string, userId: string | undefined): Promise<void> {
-    const deps = { supabase: this.supabase.service, frozenResults: this.frozenResults };
-    await deletePhaseWithItsRequests(deps, phaseId, userId);
   }
 
   async getTournamentBracket(tournamentId: string) {
@@ -2631,7 +2505,8 @@ export class PhasesService {
    * are English and not i18n'd.
    *
    * It answers the count it read. Counted by the database, never by its rows: PostgREST stops at
-   * 1000 of them, and `generate_pools`, which counts again, would refuse a larger count for ever.
+   * 1000 of them, and `generate_pools` and `generate_bracket`, which count again, would refuse a
+   * larger count for ever.
    */
   private async assertForceRegenerationAllowed(
     phaseId: string,

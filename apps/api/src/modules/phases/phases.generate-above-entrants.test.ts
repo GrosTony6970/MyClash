@@ -11,10 +11,10 @@ import {
   filtersFor,
   mockSupabase,
   selectsFor,
-  writesTo,
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { generateBracketDouble } from '../../common/testing/generate-bracket-double';
 import { withStampedRules } from './match-rules.fixtures';
 import { T } from './phases.seeding-out.fixtures';
 import { PhasesService } from './phases.service';
@@ -48,23 +48,20 @@ const TEAMS = [team('lyon', 1, 'withdrawn'), team('paris', 2), team('nice', 3), 
 function makeService(kind: 'individual' | 'team', ending?: 'double_elim') {
   const entrants: Record<string, TableSeed> =
     kind === 'team' ? { teams: { rows: TEAMS } } : { registrations: { rows: REGISTRATIONS } };
-  const supabase = mockSupabase(
-    ...withStampedRules({
-      tournaments: { rows: [tournament(kind, ending)] },
-      ...entrants,
-      phases: { rows: [], returning: { id: 'phase-new' } },
-      bracket_slots: { rows: [], returning: (_row, i) => ({ id: `slot-${i}` }) },
-      matches: { rows: [] },
-      audit_log: { rows: [] },
-    }),
-  );
+  const generated = generateBracketDouble();
+  const [tables, stamp] = withStampedRules({
+    tournaments: { rows: [tournament(kind, ending)] },
+    ...entrants,
+    phases: { rows: [] },
+  });
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
   const service = new PhasesService(
     supabase as never,
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,
     undefined,
     { assertOrgRole: vi.fn(() => Promise.resolve()) } as never,
   );
-  return { service, supabase };
+  return { service, supabase, generated };
 }
 
 type Db = ReturnType<typeof makeService>['supabase'];
@@ -76,11 +73,10 @@ async function refusalOf(attempt: Promise<unknown>) {
   return (error as BadRequestException).getResponse();
 }
 
-/** Nothing written: no phase, no slot, no bout. */
+/** Nothing written: the one write is not sent, and there is no other. */
 function expectNoWrite(db: Db) {
-  expect(writesTo(db, 'phases')).toEqual([]);
-  expect(writesTo(db, 'bracket_slots')).toEqual([]);
-  expect(writesTo(db, 'matches')).toEqual([]);
+  expect(db.rpc.mock.calls.map(([name]) => name)).not.toContain('generate_bracket');
+  expect(db.writes).toEqual([]);
 }
 
 /** The count read of the Registrations still in: one paged read, its page and the empty one. */
@@ -132,11 +128,10 @@ describe('a qualify count above the entrants still in', () => {
   });
 
   it('six registered, qualify 6: the count read once (the base read none), and made', async () => {
-    const { service, supabase } = makeService('individual');
+    const { service, supabase, generated } = makeService('individual');
     await service.generateBracket(T, { qualifyCount: 6 }, false, 'u-1');
     expectOneCountRead(supabase);
-    const phase = writesTo(supabase, 'phases').find((write) => write.op === 'insert');
-    expect((phase?.row as SupabaseRow)['config_json']).toMatchObject({ fighterCount: 6 });
+    expect(generated.calls[0]?.p_config).toMatchObject({ fighterCount: 6 });
   });
 });
 
@@ -171,10 +166,9 @@ describe('a bracket size where two byes meet', () => {
   });
 
   it('six registered, Auto: the count read once, as the base, and made for six', async () => {
-    const { service, supabase } = makeService('individual');
+    const { service, supabase, generated } = makeService('individual');
     await service.generateBracket(T, {}, false, 'u-1');
     expectOneCountRead(supabase);
-    const phase = writesTo(supabase, 'phases').find((write) => write.op === 'insert');
-    expect((phase?.row as SupabaseRow)['config_json']).toMatchObject({ fighterCount: 6 });
+    expect(generated.calls[0]?.p_config).toMatchObject({ fighterCount: 6 });
   });
 });

@@ -180,7 +180,11 @@ export class PhasesController {
     description: 'Overwrite existing bracket phase',
   })
   @ApiResponse({ status: 201, description: 'Bracket phase created' })
-  @ApiResponse({ status: 409, description: 'Bracket phase already exists (use ?force=true)' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Refused, nothing changed: a bracket stands (bracket_exists; ?force=true replaces it), another write came first (bracket_changed_meanwhile), fought bouts would go without their count (scored_bouts_would_be_discarded), or the Tournament takes no such bracket',
+  })
   async generateBracket(
     @Param('tournamentId', ParseUUIDPipe) tournamentId: string,
     @Body() dto: GenerateBracketDto,

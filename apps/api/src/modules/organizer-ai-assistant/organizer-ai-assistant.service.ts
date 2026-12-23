@@ -79,7 +79,7 @@ import {
  * Why a draft is closed, as `draftClosed` takes it, or null while it is open. A draft whose Apply
  * started is closed too, even when an action then failed: the claim set `applied_at`, the failure
  * keeps it, and the row reads `failed` ("Partially applied 1/2…"). Part of it may have run, the first action's own
- * writes too (Generate Bracket inserts the phase, then fails), so an edit back to `ready` and a
+ * writes too (a schedule batch writes row by row), so an edit back to `ready` and a
  * second Apply could run that again (the Tournament created twice). It cannot be rejected
  * either (ruling 997): it stays `failed`, and the page says Apply stopped before it finished. A
  * draft that failed the shape check never ran: it has no `applied_at` and stays open.
@@ -817,9 +817,9 @@ export class OrganizerAIAssistantService {
    * The failure mark of an Apply whose claim landed, after `applied` of its actions completed.
    * The claim's `applied_at` and `applied_by_user_id` stay, so the draft stays closed (ruling
    * 997, `closedReason`), even when `applied` is 0: an action that did not complete may still
-   * have written part of its work (a schedule batch writes row by row; Generate Bracket inserts the
-   * phase, then fails), and a second Apply would run that again. Generate Pools writes all or
-   * nothing (0348), but another action of the draft may have written.
+   * have written part of its work (a schedule batch writes row by row), and a second Apply would run
+   * that again. Generate Pools (0348) and Generate Bracket (0351) write all or nothing, but another
+   * action of the draft may have written.
    *
    * The draft's page and the Platform log show the stored reason, so it is a refusal's words or
    * ours, never a message from below (`storedReason`): a failed read's can hold a value.

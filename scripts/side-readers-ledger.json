@@ -316,11 +316,6 @@
       "hits": 2,
       "why": "the bout of a slot is read with both kinds of each side and compared, column by column, with the slot's sides it writes (`boutSidesOfSlot`, `holdsSeats`); a bout is made once both sides are known by `sidesOf`"
     },
-    "apps/api/src/modules/phases/bracket-placeholder-match.ts": {
-      "verdict": "side-key",
-      "hits": 4,
-      "why": "copies both columns of each side from the generated slot (`boutSidesOfSlot`): a Registration or a team, null at generation"
-    },
     "apps/api/src/modules/phases/bracket-refs.ts": {
       "verdict": "side-key",
       "hits": 5,
@@ -359,7 +354,7 @@
     },
     "apps/api/src/modules/phases/phases.service.ts": {
       "verdict": "side-key",
-      "hits": 49,
+      "hits": 47,
       "why": "the bracket writers name a side by kind (`seatColumns`), and a populate compares both kinds of each slot and bout side with what it writes (`holdsSeats`); a team bracket is sized and seeded by its teams; a team Tournament takes single elimination only, checked for every caller at generation, fill and reseed (`assertTeamBracket`, call 2). The Pools take teams (`poolEntrantColumns`, `poolSeatOf`). The bracket read (`getTournamentBracket`, also the pad's) reads both kinds of each slot side and the bout's two winner columns, and names each side through `bracketSlotSides` (`sideLabel`, keyed with `sideKey`); its seeding drift (`computeSeedingDrift`) compares the slots by side key (`slotSideKeys`). The Registration ids stay on the wire under their own names, null on a team side"
     },
     "apps/api/src/modules/phases/pool-entrant.ts": {

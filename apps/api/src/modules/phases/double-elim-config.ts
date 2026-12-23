@@ -11,11 +11,15 @@
  * once. Those changes are refused with a pointer to regenerate instead.
  *
  * `grandFinalReset` is the one safe edit: the reset slot carries no match (it
- * is deliberately excluded from `createInitialBracketMatches`), so it can be
+ * is deliberately given no bout by `newSlots`), so it can be
  * added or removed in place.
  */
 
-import type { DoubleElimBracket, DoubleElimOptions } from '@myclash/rules/scheduling';
+import type {
+  DoubleElimBracket,
+  DoubleElimOptions,
+  SingleElimBracket,
+} from '@myclash/rules/scheduling';
 
 /** The subset of the generate/edit DTOs this module reads. */
 export interface DoubleElimOptionInput {
@@ -77,6 +81,25 @@ export function doubleElimConfigJson(
     // Derived once here so every reader (ranking, UI, exports) agrees on which
     // winners-bracket rounds eliminate outright.
     repechageEntryRound: bracket.repechageEntryRound,
+    seedingStrategy,
+  };
+}
+
+/** The same for a generated single-elim phase; `generate_bracket` adds `bronzeSlotId` (0351). */
+export function singleElimConfigJson(
+  bracket: SingleElimBracket,
+  seedingStrategy: string,
+): Record<string, unknown> {
+  return {
+    bracketSize: bracket.bracketSize,
+    mainBracketSize: bracket.mainBracketSize,
+    fighterCount: bracket.fighterCount,
+    byeCount: bracket.byeCount,
+    byeSeedCount: bracket.byeSeedCount,
+    playInMatchCount: bracket.playInMatchCount,
+    hasPlayInRound: bracket.hasPlayInRound,
+    rounds: bracket.rounds,
+    autoAdvance: true,
     seedingStrategy,
   };
 }

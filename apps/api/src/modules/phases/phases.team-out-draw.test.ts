@@ -17,6 +17,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { generateBracketDouble } from '../../common/testing/generate-bracket-double';
 import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { withStampedRules } from './match-rules.fixtures';
 import { BEFORE_MADE, seedingWorld, T } from './phases.seeding-out.fixtures';
@@ -211,35 +212,31 @@ const IN_ONLY = [
 
 function makeService(seed: Record<string, TableSeed>) {
   const generated = generatePoolsDouble('team');
+  const bracket = generateBracketDouble();
   const [tables, stamp] = withStampedRules({
     tournaments: { rows: [TOURNAMENT] },
     teams: { rows: TEAMS },
     audit_log: { rows: [] },
     ...seed,
   });
-  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers, ...bracket.answers });
   const service = new PhasesService(
     supabase as never,
     { placeMatches: vi.fn(() => Promise.resolve()) } as never,
     undefined,
     { assertOrgRole: vi.fn(() => Promise.resolve()) } as never,
   );
-  return { service, supabase, generated };
+  return { service, supabase, generated, bracket };
 }
 
 describe('a new draw leaves an out team out (ruling 1338)', () => {
   it('the bracket size counts the three teams still in', async () => {
-    const { service, supabase } = makeService({
-      phases: { rows: [], returning: { id: 'phase-new' } },
-      bracket_slots: { rows: [], returning: (_row, i) => ({ id: `slot-${i}` }) },
-      matches: { rows: [] },
-    });
+    const { service, supabase, bracket } = makeService({ phases: { rows: [] } });
 
     await service.generateBracket(T, {}, false, 'actor-1');
 
-    const phase = writesTo(supabase, 'phases').find((write) => write.op === 'insert');
     // Base: a bracket sized for four.
-    expect((phase?.row as SupabaseRow)['config_json']).toMatchObject({ fighterCount: 3 });
+    expect(bracket.calls[0]?.p_config).toMatchObject({ fighterCount: 3 });
     expect(selectsFor(supabase.from, 'teams')).toEqual([
       'id, seed, created_at',
       'id, seed, created_at',

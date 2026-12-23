@@ -11,6 +11,7 @@ import type { SwissPairingService } from '../swiss/swiss-pairing.service';
 import type { SwissSeedingService } from '../swiss/swiss-seeding.service';
 import type { GenerateSwissDto } from '../swiss/dto/swiss.dto';
 import { SwissService } from '../swiss/swiss.service';
+import { generateBracketDouble } from '../../common/testing/generate-bracket-double';
 import { PhasesService } from './phases.service';
 import { withStampedRules } from './match-rules.fixtures';
 import { DEFAULT_FORMAT } from '@myclash/types/tournament-format';
@@ -225,7 +226,7 @@ describe('generateSwiss — a team Tournament', () => {
  * (`phase_fits_entrant_kind`, 0290). Paul is told what his own check would have said: the named
  * 409, not a 400 with the trigger's raw text.
  */
-describe('a switch to team between the kind check and the phase insert', () => {
+describe('a switch to team between the kind check and the write of the phase', () => {
   const REFUSED = {
     code: '23514',
     message:
@@ -238,20 +239,20 @@ describe('a switch to team between the kind check and the phase insert', () => {
   ];
 
   it('generateBracket answers the named 409, not a 400', async () => {
-    const supabase = mockSupabase(
-      ...withStampedRules({
-        tournaments: { rows: [tournament('individual')] },
-        phases: phases(),
-        // Four in: the qualify count of 4 passes the count of the entrants still in.
-        registrations: {
-          rows: ['a', 'b', 'c', 'd'].map((id) => ({
-            id,
-            tournament_id: 't-1',
-            status: 'registered',
-          })),
-        },
-      }),
-    );
+    const generated = generateBracketDouble({ data: null, error: REFUSED });
+    const [tables, stamp] = withStampedRules({
+      tournaments: { rows: [tournament('individual')] },
+      phases: { rows: [] },
+      // Four in: the qualify count of 4 passes the count of the entrants still in.
+      registrations: {
+        rows: ['a', 'b', 'c', 'd'].map((id) => ({
+          id,
+          tournament_id: 't-1',
+          status: 'registered',
+        })),
+      },
+    });
+    const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
     const orgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
     const service = new PhasesService(supabase as never, {} as never, undefined, orgs as never);
 
@@ -268,7 +269,7 @@ describe('a switch to team between the kind check and the phase insert', () => {
       reason: 'team_tournament_not_supported',
       message: 'A team Tournament takes no double elimination and no Swiss phase yet.',
     });
-    expect(writesTo(supabase, 'phases').map((write) => write.op)).toEqual(['insert']);
+    expect(generated.calls.map((call) => call.p_type)).toEqual(['double_elim']);
     expect(queriedTables(supabase.from)).not.toContain('bracket_slots');
   });
 

@@ -12,6 +12,7 @@ import {
   type SupabaseRow,
   type TableSeed,
 } from '../../common/testing/supabase-chain';
+import { generateBracketDouble } from '../../common/testing/generate-bracket-double';
 import { generatePoolsDouble } from '../../common/testing/generate-pools-double';
 import { restampAfterInsert } from './match-ruleset';
 import type * as MatchRuleset from './match-ruleset';
@@ -76,8 +77,9 @@ const mockOrgs = { assertOrgRole: vi.fn().mockResolvedValue(undefined) };
  */
 function makeService(seed: Record<string, TableSeed>) {
   const generated = generatePoolsDouble();
+  const bracket = generateBracketDouble();
   const [tables, stamp] = withStampedRules(seed);
-  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers });
+  const supabase = mockSupabase(tables, { ...stamp, ...generated.answers, ...bracket.answers });
   // Doubled, not exercised: it reads the sheet, the phases and the strip's
   // occupants, none of which this file's fixtures carry. What it does is owned
   // by `match-placement.service.test.ts`; what this file owns is the batch
@@ -89,7 +91,7 @@ function makeService(seed: Record<string, TableSeed>) {
     undefined,
     mockOrgs as never,
   );
-  return { service, supabase, placement, generated };
+  return { service, supabase, placement, generated, bracket };
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────
@@ -896,11 +898,11 @@ describe('PhasesService', () => {
      * The answers `generateBracket` wants from `phases`, in the order it asks.
      *
      * This one table stays a per-table QUEUE rather than a `{ rows }` seed,
-     * because its four reads want four different things: nothing on the
-     * existence check, the new id back from the insert, the stored config on
-     * the read-back, and nothing again on the pool gate. A seeded table is a
+     * because its three reads want three different things: nothing on the
+     * existence check, the stored config on the read-back, and nothing again
+     * on the pool gate. A seeded table is a
      * fixture and not a database — a write does not change what the next read
-     * of the same table returns — so no single seed can answer all four.
+     * of the same table returns — so no single seed can answer all three.
      *
      * The ordering that leaves behind is real, but it is scoped to ONE table
      * and written next to its own answers. A new query on bracket_slots,
@@ -909,14 +911,11 @@ describe('PhasesService', () => {
      */
     const phasesQueue = (
       config: Record<string, unknown>,
-      opts: { type?: string; bronzeUpdate?: boolean } = {},
+      opts: { type?: string } = {},
     ): ChainResult[] => [
       { data: null, error: null }, // 1. existence check — no elim phase yet
-      { data: { id: 'phase-new' }, error: null }, // 2. insert … .select('id').single()
-      // 3. the bronzeSlotId config update, whose result the service discards
-      ...(opts.bronzeUpdate ? [{ data: null, error: null }] : []),
       {
-        // 5. getTournamentBracket reads the phase back
+        // 2. getTournamentBracket reads the phase back
         data: {
           id: 'phase-new',
           type: opts.type ?? 'single_elim',
@@ -924,7 +923,7 @@ describe('PhasesService', () => {
         },
         error: null,
       },
-      { data: null, error: null }, // 6. pool gate — straight-to-bracket
+      { data: null, error: null }, // 3. pool gate — straight-to-bracket
     ];
 
     it.each(['single_elim', 'double_elim'])(
@@ -973,9 +972,6 @@ describe('PhasesService', () => {
         registrations: { rows: qualifiers(1) },
       });
 
-      // Named, not just typed: either decoy leaking into the count also ends in
-      // a BadRequestException — from the phase insert, several steps later —
-      // so only the message distinguishes the guard from the wreckage.
       await expect(service.generateBracket('tournament-1', {}, false)).rejects.toThrow(
         'Need at least 2 fighters to generate a bracket',
       );
@@ -995,7 +991,7 @@ describe('PhasesService', () => {
     });
 
     it('creates bracket with correct structure for 8 fighters', async () => {
-      const { service, supabase } = makeService({
+      const { service, supabase, bracket } = makeService({
         // Trailing reads come from the post-write getTournamentBracket()
         // delegation: generateBracket reads the canonical shape back so the
         // response matches what GET /tournaments/:id/bracket returns.
@@ -1027,19 +1023,18 @@ describe('PhasesService', () => {
         tournaments: { rows: [{ id: 'tournament-1', event_id: null, ...TF }] },
       });
 
-      const restamped = insertsWhenRestamped(supabase);
+      const restamped = insertsWhenRestamped(supabase, () => bracket.calls.length);
 
       const result = await service.generateBracket('tournament-1', {}, false);
       // Ruling 76: the warning at the draw rides in the answer; no programme here, so none.
       expect(result).toHaveProperty('overBlock', null);
-      // Once, after the last bout is written (R3).
-      expect(restamped).toEqual([boutsInserted(supabase)]);
+      // Once, after the write (R3).
+      expect(restamped).toEqual([1]);
       expect(restampAfterInsert).toHaveBeenCalledWith(
         supabase.service,
         { tournamentId: 'tournament-1' },
         expect.anything(),
       );
-      expect(writesTo(supabase, 'phases')[0]?.row).not.toHaveProperty('visibility_status');
       expect((result as { bracketSize: number }).bracketSize).toBe(8);
       expect((result as { rounds: number }).rounds).toBe(3);
       expect((result as { byeCount: number }).byeCount).toBe(0);
@@ -1077,96 +1072,27 @@ describe('PhasesService', () => {
       expect((result as { byeCount: number }).byeCount).toBe(2); // 8-6=2 byes
     });
 
-    it('persists play-in metadata in config_json and slot rows (matches are deferred to populate-bracket)', async () => {
-      const regs = Array.from({ length: 18 }, (_, i) => ({
-        id: `r${i + 1}`,
-        seed: i + 1,
-        bib_number: null,
-      }));
-
-      void regs; // explicit qualifyCount in DTO; registrations fetch no longer happens
-
-      const { service, supabase } = makeService({
-        phases: phasesQueue({
-          bracketSize: 16,
-          mainBracketSize: 16,
-          fighterCount: 18,
-          byeCount: 14,
-          byeSeedCount: 14,
-          playInMatchCount: 2,
-          hasPlayInRound: true,
-          rounds: 4,
-        }),
-        // createInitialBracketMatches pre-creates a matches row for every
-        // non-bye slot, play-in slots with null registrations included, so
-        // these two are what come back from `insert(...).select(...)`.
-        bracket_slots: {
-          rows: [
-            {
-              id: 'slot-playin-1',
-              phase_id: 'phase-new',
-              round: 0,
-              position: 1,
-              source_b_type: 'seed',
-              registration_a_id: null,
-              registration_b_id: null,
-            },
-            {
-              id: 'slot-playin-2',
-              phase_id: 'phase-new',
-              round: 0,
-              position: 2,
-              source_b_type: 'seed',
-              registration_a_id: null,
-              registration_b_id: null,
-            },
-          ],
-        },
-        matches: { rows: [] },
+    it('sends the play-in metadata in the settings, and answers it', async () => {
+      const metadata = {
+        bracketSize: 16,
+        mainBracketSize: 16,
+        fighterCount: 18,
+        byeCount: 14,
+        byeSeedCount: 14,
+        playInMatchCount: 2,
+        hasPlayInRound: true,
+      };
+      const { service, bracket } = makeService({
+        phases: phasesQueue({ ...metadata, rounds: 4 }),
+        bracket_slots: { rows: [] },
         tournaments: { rows: [{ id: 'tournament-1', event_id: null, ...TF }] },
         registrations: { rows: qualifiers(18) },
       });
 
       const result = await service.generateBracket('tournament-1', { qualifyCount: 18 }, false);
 
-      expect(writesTo(supabase, 'phases')[0]?.row).toMatchObject({
-        config_json: expect.objectContaining({
-          bracketSize: 16,
-          mainBracketSize: 16,
-          fighterCount: 18,
-          byeCount: 14,
-          byeSeedCount: 14,
-          playInMatchCount: 2,
-          hasPlayInRound: true,
-        }),
-      });
-      expect(writesTo(supabase, 'bracket_slots')[0]?.row).toEqual(
-        expect.arrayContaining([
-          // R1 slots are now created EMPTY by generateBracket — populate-bracket
-          // seeds them from pool standings (or registrations) after pools finish.
-          expect.objectContaining({
-            round: 0,
-            position: 1,
-            registration_a_id: null,
-            registration_b_id: null,
-          }),
-          expect.objectContaining({
-            round: 1,
-            source_b_ref: 'winner of R0P1',
-          }),
-          expect.objectContaining({
-            round: 1,
-            source_b_ref: 'winner of R0P2',
-          }),
-        ]),
-      );
-      // No matches are inserted at generation now — populateBracket creates
-      // them once R1 (and play-in) slots actually have registrations.
-      expect(result).toMatchObject({
-        bracketSize: 16,
-        byeCount: 14,
-        playInMatchCount: 2,
-      });
+      expect(bracket.calls[0]?.p_config).toMatchObject(metadata);
+      expect(result).toMatchObject({ bracketSize: 16, byeCount: 14, playInMatchCount: 2 });
     });
 
     it('accepts every seeding strategy and stamps it onto config_json', async () => {
@@ -1175,10 +1101,9 @@ describe('PhasesService', () => {
       // by populateBracket. This replaces the old 501 guard.
       for (const strategy of ['by-rating', 'random', 'by-pool-rank'] as const) {
         // A service per strategy, so nothing has to be reset between them.
-        const { service, supabase } = makeService({
+        const { service, bracket } = makeService({
           phases: phasesQueue({ bracketSize: 8, seedingStrategy: strategy }),
           registrations: { rows: qualifiers(8) },
-          // No slots come back, so no placeholder matches.
           bracket_slots: { rows: [] },
           tournaments: { rows: [{ id: 'tournament-1', event_id: null, ...TF }] },
         });
@@ -1189,15 +1114,13 @@ describe('PhasesService', () => {
           false,
         );
 
-        expect(writesTo(supabase, 'phases')[0]?.row).toMatchObject({
-          config_json: expect.objectContaining({ seedingStrategy: strategy }),
-        });
+        expect(bracket.calls[0]?.p_config).toMatchObject({ seedingStrategy: strategy });
         expect((result as { seedingStrategy: string }).seedingStrategy).toBe(strategy);
       }
     });
 
-    it('persists seedingStrategy and grandFinalReset into phases.config_json', async () => {
-      const { service, supabase } = makeService({
+    it('sends seedingStrategy and grandFinalReset in the settings', async () => {
+      const { service, bracket } = makeService({
         phases: phasesQueue(
           {
             bracketSize: 8,
@@ -1221,100 +1144,25 @@ describe('PhasesService', () => {
         false,
       );
 
-      expect(writesTo(supabase, 'phases')[0]?.row).toMatchObject({
-        config_json: expect.objectContaining({
-          grandFinalReset: true,
-          seedingStrategy: 'snake',
-        }),
+      expect(bracket.calls[0]?.p_config).toMatchObject({
+        grandFinalReset: true,
+        seedingStrategy: 'snake',
       });
       expect((result as { grandFinalReset: boolean }).grandFinalReset).toBe(true);
       expect((result as { seedingStrategy: string }).seedingStrategy).toBe('snake');
     });
 
-    /**
-     * This path fans out to phases, bracket_slots and matches in an order that
-     * shifts whenever a lookup is added, which is why only `phases` keeps a
-     * queue here and it sits beside its own answers.
-     */
-    it('generates a play-in round and leaves the conditional reset match uncreated', async () => {
-      const dto = { phaseType: 'double_elim', grandFinalReset: true } as const;
-      const registrations = { rows: qualifiers(12) };
-      const tournaments = {
-        rows: [{ id: 'tournament-1', event_id: null, ...TF, format_json: POOLS_DOUBLE }],
-      };
-
-      /**
-       * Run it once with no slots seeded, purely to record what the generator
-       * emits.
-       *
-       * PostgREST hands the inserted rows back, ids and all, from
-       * `insert(...).select(...)`; a seeded table cannot, because it is a
-       * fixture and not a database. So the echo is built HERE from the
-       * generator's own output rather than from a literal that could quietly
-       * drift away from it — and the second pass below replays the same call
-       * against it.
-       */
-      const probe = makeService({
-        phases: phasesQueue({ bracketSize: 8 }, { type: 'double_elim' }),
-        registrations,
-        bracket_slots: { rows: [] },
-        tournaments,
-      });
-      await probe.service.generateBracket('tournament-1', dto, false);
-      const emitted = writesTo(probe.supabase, 'bracket_slots')[0]?.row as Array<
-        Record<string, unknown>
-      >;
-      // Annotated: spreading a Record<string, unknown> narrows to `{ id: string }`
-      // on inference, and the round lookups below then stop compiling.
-      const slotRows: SupabaseRow[] = emitted.map((row, i) => ({ ...row, id: `slot-${i}` }));
-
-      const { service, supabase } = makeService({
-        phases: phasesQueue({ bracketSize: 8 }, { type: 'double_elim' }),
-        registrations,
-        bracket_slots: { rows: slotRows },
-        matches: { rows: [] },
-        tournaments,
-      });
-      await service.generateBracket('tournament-1', dto, false);
-
-      // 12 fighters trim to an 8-bracket, so 4 play-in matches sit at round 0.
-      expect(emitted.filter((s) => s['round'] === 0).length).toBe(4);
-      // No byes: a bye has no loser, and the losers bracket feeds off WB losers.
-      expect(emitted.some((s) => s['source_a_ref'] === 'bye')).toBe(false);
-
-      // wbRounds=3, lbRounds=4 → GF is round 8 and the reset round 9. The reset
-      // is only PLAYED when the losers-bracket entrant wins the grand final, so
-      // it must not get a placeholder match at generation time.
-      const resetSlotIds = slotRows.filter((r) => r['round'] === 9).map((r) => r['id']);
-      expect(resetSlotIds.length).toBe(1);
-      const matchSlotIds = (
-        writesTo(supabase, 'matches')[0]?.row as Array<{ bracket_slot_id: string }>
-      ).map((m) => m.bracket_slot_id);
-      expect(matchSlotIds).not.toContain(resetSlotIds[0]);
-      // Every other slot does get one.
-      expect(matchSlotIds.length).toBe(slotRows.length - 1);
-    });
-
-    it('captures bronzeSlotId on single-elim and exposes it on the bracket read', async () => {
-      const { service, supabase } = makeService({
-        // createInitialBracketMatches pre-creates a matches row for every
-        // non-bye slot (R1, R2+, bronze) even with registrations still null,
-        // so both the bronze config update and the matchRulesetForPhase lookup
-        // land between the insert and the read-back.
-        phases: phasesQueue(
-          {
-            bracketSize: 8,
-            fighterCount: 8,
-            byeCount: 0,
-            rounds: 3,
-            seedingStrategy: 'snake',
-            bronzeSlotId: 'slot-bronze',
-          },
-          { bronzeUpdate: true },
-        ),
+    it('answers the bronzeSlotId that the write stored', async () => {
+      const { service } = makeService({
+        phases: phasesQueue({
+          bracketSize: 8,
+          fighterCount: 8,
+          byeCount: 0,
+          rounds: 3,
+          seedingStrategy: 'snake',
+          bronzeSlotId: 'slot-bronze',
+        }),
         registrations: { rows: qualifiers(8) },
-        // The insert reads these back, and the bronze slot is the one carrying
-        // source_a_type='loser_of'.
         bracket_slots: {
           rows: [
             {
@@ -1345,14 +1193,6 @@ describe('PhasesService', () => {
 
       const result = await service.generateBracket('tournament-1', {}, false);
 
-      const [inserted, updated] = writesTo(supabase, 'phases');
-      expect(inserted?.op).toBe('insert');
-      expect(updated?.op).toBe('update');
-      expect(updated?.row).toMatchObject({
-        config_json: expect.objectContaining({ bronzeSlotId: 'slot-bronze' }),
-      });
-      // The update names the phase it stamps, not every phase in the table.
-      expect(scopedTo(updated, 'id')).toBe('phase-new');
       expect((result as { bronzeSlotId: string | null }).bronzeSlotId).toBe('slot-bronze');
     });
   });
@@ -2114,154 +1954,6 @@ describe('PhasesService', () => {
       const found = result!.slots[0]!;
       expect(found['liceName']).toBeNull();
       expect(found['referees']).toEqual([]);
-    });
-  });
-
-  describe('createInitialBracketMatches', () => {
-    // Bracket matches must carry `match_number_label` (just the slot
-    // position, stringified) so consumers downstream resolve the same
-    // canonical round code the bracket view shows. Without this stamp,
-    // the scoreboard fell through to "B{round}" — divergent from the
-    // bracket card label.
-    /** The stamp `generateBracket` read before it wrote anything, handed in. */
-    const STAMP = { match_rules_id: 'rules-now' };
-
-    it('stamps match_number_label = String(slot.position) on every inserted row', async () => {
-      const { service, supabase } = makeService({
-        matches: { rows: [] },
-      });
-
-      const slots = [
-        {
-          id: 'slot-1',
-          phase_id: 'phase-1',
-          round: 1,
-          position: 1,
-          source_b_type: 'seed',
-          registration_a_id: 'reg-a1',
-          registration_b_id: 'reg-b1',
-        },
-        {
-          id: 'slot-2',
-          phase_id: 'phase-1',
-          round: 1,
-          position: 2,
-          source_b_type: 'seed',
-          registration_a_id: 'reg-a2',
-          registration_b_id: 'reg-b2',
-        },
-      ];
-
-      // createInitialBracketMatches is private; reach in via the index
-      // type to test it in isolation without orchestrating a full
-      // generateBracket fixture.
-      await (service as unknown as Record<string, (s: unknown, t: unknown) => Promise<void>>)[
-        'createInitialBracketMatches'
-      ]!(slots, STAMP);
-
-      const rows = writesTo(supabase, 'matches')[0]?.row as Record<string, unknown>[];
-      // A bout's engine pair and hash live in its copy only (0232).
-      for (const row of rows) {
-        expect(row).not.toHaveProperty('ruleset_code');
-        expect(row).not.toHaveProperty('ruleset_version');
-        expect(row).not.toHaveProperty('ruleset_content_hash');
-      }
-      expect(rows).toEqual([
-        expect.objectContaining({
-          bracket_slot_id: 'slot-1',
-          match_number_label: '1',
-          match_rules_id: 'rules-now',
-        }),
-        expect.objectContaining({
-          bracket_slot_id: 'slot-2',
-          match_number_label: '2',
-          match_rules_id: 'rules-now',
-        }),
-      ]);
-    });
-
-    // Pre-create placeholder match rows for every non-bye slot at
-    // bracket-generation time — including R2+ rows whose registrations
-    // resolve later. This is what lets the schedule grid render every
-    // downstream slot as a draggable chip immediately after a bracket
-    // is generated, so an operator can time-block the whole day before
-    // any match has been played. Bye slots stay excluded (no match
-    // played at a bye), and resolved-later sides carry null
-    // registrations that get UPDATEd in by bracket-advance.
-    it('inserts a row for every non-bye slot, including R2+ rows with null registrations', async () => {
-      const { service, supabase } = makeService({
-        matches: { rows: [] },
-      });
-
-      const slots = [
-        // R1 played match — both fighters known
-        {
-          id: 'slot-r1p1',
-          phase_id: 'phase-1',
-          round: 1,
-          position: 1,
-          source_b_type: 'seed',
-          registration_a_id: 'reg-a1',
-          registration_b_id: 'reg-b1',
-        },
-        // R1 bye — no match is ever played here; must NOT get a row
-        {
-          id: 'slot-r1p2-bye',
-          phase_id: 'phase-1',
-          round: 1,
-          position: 2,
-          source_b_type: 'bye',
-          registration_a_id: 'reg-a2',
-          registration_b_id: null,
-        },
-        // R2 final — both sides resolve from upstream winners; null today,
-        // but must STILL get a placeholder match row so it shows up in the
-        // schedule grid pre-played.
-        {
-          id: 'slot-r2p1',
-          phase_id: 'phase-1',
-          round: 2,
-          position: 1,
-          source_b_type: 'winner',
-          registration_a_id: null,
-          registration_b_id: null,
-        },
-        // Bronze final — also resolves from upstream losers; same rule.
-        {
-          id: 'slot-bronze',
-          phase_id: 'phase-1',
-          round: 2,
-          position: 2,
-          source_b_type: 'loser',
-          registration_a_id: null,
-          registration_b_id: null,
-        },
-      ];
-
-      await (service as unknown as Record<string, (s: unknown, t: unknown) => Promise<void>>)[
-        'createInitialBracketMatches'
-      ]!(slots, STAMP);
-
-      const inserted = writesTo(supabase, 'matches')[0]?.row as Array<Record<string, unknown>>;
-      expect(inserted).toEqual([
-        expect.objectContaining({
-          bracket_slot_id: 'slot-r1p1',
-          red_registration_id: 'reg-a1',
-          blue_registration_id: 'reg-b1',
-        }),
-        expect.objectContaining({
-          bracket_slot_id: 'slot-r2p1',
-          red_registration_id: null,
-          blue_registration_id: null,
-        }),
-        expect.objectContaining({
-          bracket_slot_id: 'slot-bronze',
-          red_registration_id: null,
-          blue_registration_id: null,
-        }),
-      ]);
-      // Bye slot must not appear.
-      expect(inserted.find((row) => row['bracket_slot_id'] === 'slot-r1p2-bye')).toBeUndefined();
     });
   });
 

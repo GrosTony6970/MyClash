@@ -66,7 +66,7 @@ export function groupIdOf(unit: AssignmentBoardPool): string | null {
 /**
  * The block a unit's fighters are busy for: its group, or its Tournament's bracket. A bracket is a
  * span, never a group: `own_pool_span` fires while the person is still in it, `own_pool` never.
- * One elimination phase per Tournament (`generateBracket` refuses a second).
+ * One elimination phase per Tournament (`generate_bracket`, 0351, refuses a second).
  */
 export function spanIdOf(unit: AssignmentBoardPool): string | null {
   const group = groupIdOf(unit);

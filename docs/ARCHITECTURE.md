@@ -5199,14 +5199,15 @@ a Pool bout with nobody in it 409 `round_not_drawn` too (below, "Pool rounds 2 a
 as Generate Pools does, and answers `outFollowFailed`.
 
 Generate Pools refuses a Tournament that already has a Pool phase, unless `?force=true`. Generate
-Bracket does the same for an elimination phase of either type, and Add Pool adds to the Pool phase
+Bracket does the same for a bracket of either type, and Add Pool adds to the Pool phase
 it finds, or makes one. The question "does this Tournament have its Pools (or its bracket) yet" has
 one owner, `existingPhase` (`phases/existing-phase.ts`), which Claude's `draft_pools` and
 `draft_bracket` ask too (§28.5d). It fails CLOSED: a read error throws (a 5xx), and nothing is
 written. Read as "none", a database blip would let Generate Pools write a second Pool phase beside
 the first. Two Generate Pools at the same moment (two drafts applied at once) can both read "none";
 the second write waits for the first, then is refused by `phases_one_pool_phase_per_round` (0313),
-one Pool phase per Tournament and round.
+one Pool phase per Tournament and round. Two Generate Bracket do the same: the second write waits, then
+finds the first's bracket (`exists`, 0351).
 
 **All the Pools or none** (ruling 1083, `generate_pools`, migration 0348). Marie presses "Generate
 Pools" for 40 people in 8 Pools and the database is lost at Pool 4. Nothing was written, and she
@@ -5230,8 +5231,30 @@ the function writes it.
   too. A later round drawn meanwhile is `later_round_drawn`. An unforced press while the Pools
   stand, or one that comes second, is `pool_phase_exists`: the page asks to overwrite them, by that code
   alone, and the assistant's Apply says that they were not changed.
-- **Not the bracket.** Generate Bracket still writes its phase, its slots and its bouts in calls of
-  their own.
+
+**The whole bracket or nothing** (ruling 1087, `generate_bracket`, migration 0351). Marie presses
+"Generate bracket" and the database is lost while the bouts are written. Nothing was written, and she
+presses again. The phase, every slot, one Match for each slot that is fought, the bronze slot's id in the
+settings and, on a forced redraw, the delete of the old bracket are one transaction, called once
+(`phases/generate-bracket-write.ts`). The API makes the slots (`newSlots`): it decides who meets whom,
+which slot has a Match and which one is the bronze match; the function holds no rule of a bracket, and
+refuses a slot without one of its keys.
+
+- **The order** is the Pools': every refusal and read, the count of the fought bouts, the correction
+  requests that wait, then the write, which counts again under its locks. Then the audit line
+  `phase.bracket_regenerated` with the numbers the write counted, then the requests: recorded, and who
+  asked is told. A redraw that is refused or fails tells nobody and leaves no line.
+- **The locks**: the Tournament's row, the old bracket, its bouts by id. A second press waits on the first
+  and finds its bracket: no page could repair two. The Tournament's row is held FOR NO KEY UPDATE, so a card
+  given on a pad, which names the Tournament, does not wait (hard rule 3). The header of 0351 names what can
+  still end in a deadlock: a referee swap, the clear of the programme.
+- **The refusals**, all 409. `bracket_exists`: an unforced press while a bracket stands. The Bracket page
+  asks to overwrite it, by that code alone. `bracket_changed_meanwhile`: the bracket was replaced
+  meanwhile, or Postgres ended the write in a deadlock. Nothing was changed, and the page says so in EN and
+  FR. `scored_bouts_would_be_discarded`: the counted refusal.
+- **A fault after the write.** The answer is the bracket read back, and that read can fail: the bracket is
+  there, and the page says that the generation failed. So the page reads the bracket again after every
+  refusal and every fault, and shows it under the message.
 
 **Pool rounds 2 and 3** (S2 part 2, ADR-023). Generate Pools makes round 1. A later round is
 **prepared**, then **drawn** (`POST tournaments/:id/pool-rounds/:round/prepare` and `…/draw`,
@@ -5535,7 +5558,7 @@ The auto-assign is **one-click + always overridable**. The expected workflow:
 
 ### 11sexies.1 Overview
 
-When a match completes, `BracketAdvanceService.onMatchCompleted(matchId)` fires automatically (fire-and-forget, errors logged). It looks up the match's `bracket_slot_id`, resolves the slot's position within the phase, and writes the winner (and loser, for bronze/LB routes) into downstream `bracket_slots`. Bracket generation already created a `scheduled` match for every slot that is not a bye, so the schedule grid can place it early; advancement writes the fighters into that match (`syncMatchToSlot`, `bracket-match-sync.ts`). Only the double-elimination reset slot has no match at generation; it gets one when both its sides are filled. This gives referees a zero-touch experience: complete match → next match appears automatically.
+When a match completes, `BracketAdvanceService.onMatchCompleted(matchId)` fires automatically (fire-and-forget, errors logged). It looks up the match's `bracket_slot_id`, resolves the slot's position within the phase, and writes the winner (and loser, for bronze/LB routes) into downstream `bracket_slots`. Bracket generation already created a `scheduled` match for every slot that is not a bye, in the one write that makes the bracket (§11quater.1), so the schedule grid can place it early; advancement writes the fighters into that match (`syncMatchToSlot`, `bracket-match-sync.ts`). Only the double-elimination reset slot has no match at generation; it gets one when both its sides are filled. This gives referees a zero-touch experience: complete match → next match appears automatically.
 
 ### 11sexies.2 Bracket types
 
@@ -6995,10 +7018,10 @@ server's count in a confirm whose yes sends the discard. At the three doors the 
 COUNT that confirm named (288): when the server finds another number, it refuses
 again with its count, so nothing goes on a number nobody read. The assistant's apply names who applied
 and never says the discard, so a draft over fought bouts is refused for everybody, the owner too
-(284). A request goes with its bout by the cascade, so each bracket door first closes the
+(284). A request goes with its bout by the cascade, so "Delete bracket" first closes the
 requests that wait on the phase's bouts, as a reset does, with `answeredBy: 'bout_deleted'` in the
-audit line, and tells who asked once the delete has run (276, 277). The Pools door reads them first,
-and writes the same audit line and tells who asked only once its one write is done (§11quater.1). A reopen that keeps the hits (a clock reopen, a status
+audit line, and tells who asked once the delete has run (276, 277). The two generations read them first,
+and write the same audit line and tell who asked only once their one write is done (§11quater.1). A reopen that keeps the hits (a clock reopen, a status
 change) closes no request of that bout: the request still names a hit that counts, and it waits
 (260). These notices
 ring a phone only: they carry no email (256). A request's saved reason is read by a reviewer of
@@ -8570,7 +8593,7 @@ A draw and a refresh answer a `report` (`report.teams`, `report.ratings`), store
 
 **The teams that break a team rule** (slice 7a, Calls 25 and 44; §5.2, "Team rules"). An open draft that generates the Pools or the bracket of a team Tournament with team rules carries `teamsBreakingRules`: the names of the teams that break a rule or miss data. `[]` means every team meets the rules. `null` means MyClash could not check them: the stored list cannot be read, or a read failed. A Tournament with no rule carries no key: an absent key is never read as "every team meets". A closed draft is not judged and carries no key. The flag blocks nothing. The assistant page and the chat's proposal card show it as one line (`organizer-ai-assistant/broken-teams.ts`).
 
-**A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed` (`people_draft_closed` for a people draft MyClash closed itself). A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row; Generate Bracket inserts the phase, then fails). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. A people draft MyClash closed itself reads `rejected` with `error: 'people_draft_closed'` (`PEOPLE_DRAFT_CLOSED_CODE`, `@myclash/types`) and no `rejected_by_user_id`: the page words the code in EN and FR, a later yes or no hears "MyClash closed this draft. Ask for a new one." (in a page that still shows the draft open too), and the Platform log words it as `info` and names nobody. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
+**A closed draft stays as it is** (`closedReason`, rulings 994, 997). A draft is closed once it is applied, once it is rejected, or once an Apply of it started (`applied_at` is set: the claim writes it, and nothing clears it). An edit, an Apply or a Reject of a closed draft answers 409 `draft_closed` (`people_draft_closed` for a people draft MyClash closed itself). A draft whose Apply started and then failed reads `failed`, but part of it may have run, even when no action completed: the first action can write part of its work before it fails (a schedule batch writes row by row). An edit back to `ready` and a second Apply could run that again (the Tournament created twice). So it can be neither edited, applied again, nor rejected (ruling 997), whatever the count of completed actions. The failure mark (`markApplyFailed`) writes `failed` and the error, keeps `applied_at` and `applied_by_user_id`, and matches the id, the Event and `status = 'applied'`, so it cannot overwrite a row another path changed since the claim. A draft that failed the shape check never ran: it has no `applied_at` and stays open. A people draft MyClash closed itself reads `rejected` with `error: 'people_draft_closed'` (`PEOPLE_DRAFT_CLOSED_CODE`, `@myclash/types`) and no `rejected_by_user_id`: the page words the code in EN and FR, a later yes or no hears "MyClash closed this draft. Ask for a new one." (in a page that still shows the draft open too), and the Platform log words it as `info` and names nobody. The edit's write is conditional too (an open status, `applied_at` null): an Apply or a Reject in another tab can land between the edit's read and its write, and the write then matches no row and refuses.
 
 **A draft applies once** (`claimDraft`, ruling 996). Marie presses Apply in two tabs a second apart, and both reads find the draft `ready`. So Apply claims the draft before it runs any action, in one conditional update: `status: 'applied'`, `applied_at` and `applied_by_user_id`, on the row that still reads `status = 'ready'` AND still has the `updated_at` this Apply read. Only one Apply finds that row; the other answers 409 `draft_closed` and runs nothing. An edit between the read and the claim (4 Pools made 6) empties the claim the same way, so Apply never runs actions older than the row. The window, named: from the claim until the last action ends, the row reads `applied` while its actions run. A failed action turns it `failed` ("Partially applied n/m action(s) before failing: …"); a crash leaves it `applied`. It stays closed either way.
 

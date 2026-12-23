@@ -5,6 +5,9 @@ import { statusRefusal } from './event-status-refusal';
 import { kindRefusal } from './named-refusal';
 import { rulesChangeRefusal } from './rules-change-refusal';
 
+/** The Pools page's own words: the format is repaired on the Tournament's Format tab. */
+const FORMAT_DAMAGED = 'organizer.pools.rounds.refusal.format_damaged';
+
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /**
@@ -19,7 +22,8 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
  * A generation is also refused for the Tournament's kind of entrant (a team
  * Tournament takes no double elimination; a field or a seat of the other kind): said in
  * the reader's language too (`kindRefusal`). So is a bracket bigger than the field
- * (`bracketSizeRefusal`, ruling 1373).
+ * (`bracketSizeRefusal`, ruling 1373), one that met another write of the Tournament (ruling 1087), and a
+ * stored format that cannot be read.
  */
 export function discardFailureMessage(
   failure: ApiFailure,
@@ -29,6 +33,10 @@ export function discardFailureMessage(
   if (failureCode(failure) === 'discard_requires_owner') {
     return t('admin.common.discardRequiresOwner');
   }
+  if (failureCode(failure) === 'bracket_changed_meanwhile') {
+    return t('organizer.bracketPage.changedMeanwhile');
+  }
+  if (failureCode(failure) === 'format_damaged') return t(FORMAT_DAMAGED);
   return (
     bracketSizeRefusal(failure, t) ??
     kindRefusal(failure, t) ??
@@ -132,8 +140,7 @@ const LIST_REFUSALS: ReadonlyMap<string, string> = new Map([
   ['referee_has_refereed', 'organizer.aiAssistant.rosterHasRefereed'],
   ['pools_changed_meanwhile', 'organizer.aiAssistant.poolsChangedMeanwhile'],
   ['pool_phase_exists', 'organizer.aiAssistant.poolPhaseExists'],
-  // The Pools page's own words: the format is repaired on the Tournament's Format tab.
-  ['format_damaged', 'organizer.pools.rounds.refusal.format_damaged'],
+  ['format_damaged', FORMAT_DAMAGED],
   ['round_already_drawn', 'organizer.aiAssistant.roundAlreadyDrawn'],
   ['round_changed_meanwhile', 'organizer.aiAssistant.roundChangedMeanwhile'],
   ['round_not_over', 'organizer.aiAssistant.roundNotOver'],

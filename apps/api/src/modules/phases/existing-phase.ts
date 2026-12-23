@@ -8,8 +8,9 @@ export type BracketPhaseType = 'single_elim' | 'double_elim';
  * The Tournament's bracket phase of one of `types`, or null. A Tournament has one bracket; its Pool
  * phases, one per pool round (0313), are read by `poolPhasesOf` (`pool-phases.ts`).
  *
- * The one read of "does this Tournament have a bracket yet". Generate Bracket creates the phase when
- * it answers none, and Claude's draft tools refuse on it before they save a draft that Apply would
+ * The one read of "does this Tournament have a bracket yet". Generate Bracket makes the bracket when
+ * it answers none, in a write that asks again under its lock (`generate_bracket`, 0351): two presses at
+ * once can both read none. Claude's draft tools refuse on it before they save a draft that Apply would
  * refuse.
  *
  * A failed read THROWS, never "none". Read as "none", a database blip made Generate Pools write a
