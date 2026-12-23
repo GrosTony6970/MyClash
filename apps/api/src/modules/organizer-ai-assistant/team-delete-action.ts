@@ -97,6 +97,6 @@ export function readableTeamDelete(action: Action): ReadableDraftAction {
     team: shownName(data.team) ?? undefined,
     ...(data.out && { out: data.out }),
     members: data.members.map((one) => readablePerson(one)),
-    pools: data.pools.map((pool) => shownName(pool) ?? ''),
+    pools: data.pools.map((pool) => shownName(pool)),
   };
 }
