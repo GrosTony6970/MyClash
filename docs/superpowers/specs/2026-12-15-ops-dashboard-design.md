@@ -2454,3 +2454,197 @@ wait. The console does not offer it.
   pages list, a claim on an erased profile and a report about one super admin included. A local render
   at 1440, 1100 and 420 px (dark) and 1440 px (light): no error, no page wider than a phone.
 - Live, after the operator's production deploy: `200 waiting`; the counts agree with the console's pages.
+
+## Slice 9 — the server page: must I do something, and who got in? (design)
+
+### Why (slice 9)
+
+On 15 December the server had run for 159 days, asked for a restart, and 6 updates waited. No page and no
+email said so; it was seen by hand, over SSH. The dashboard knows the containers and says nothing about
+the machine under them, nor about who signs in to it.
+
+### Rulings (slice 9)
+
+| Ruling | Story                                                                                                                                                                 | Ruling                                                                                                                                                                      |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1621   | Slice 8 (web traffic) comes next in the plan; the server page interests him more.                                                                                     | **Slice 9 before slice 8.**                                                                                                                                                 |
+| 1622   | It is 8 a.m. and he opens the page. It could lead with what to do, with the load, or with who tries to get in.                                                        | **"Must I do something?"** Most mornings: nothing.                                                                                                                          |
+| 1623   | A restart waits for weeks and nobody says it. Orange at once, after a while, or never.                                                                                | **A restart or an update is orange after 7 days**, on the page and in the email, never a push. A security update at once (changed by 1630).                                 |
+| 1624   | Strangers try passwords all night. If one gets in, that is serious.                                                                                                   | **Each successful sign-in with its account, time and half an address; only numbers for failures and bans.** An account that is not on his list is a problem, with the push. |
+| 1625   | The ops runner is a container and sees neither updates, nor the restart flag, nor sign-ins. Read-only windows, or a script he installs once.                          | **Read-only windows**, which come with a redeploy.                                                                                                                          |
+| 1626   | Whose sign-in is normal?                                                                                                                                              | **His own account and the ops agent's**, each with its keys (1631). Root is not on the list. The names stay in the server's `.env`.                                         |
+| 1627   | Two drawings: one page, or "Server" and "Sign-ins" apart.                                                                                                             | **One page**, in place of "Host and storage".                                                                                                                               |
+| 1628   | A stranger signs in at 07:00; the run reads at 06:05 the next day.                                                                                                    | **He learns it within minutes**: the 5-minute check looks too, and wakes the ops agent.                                                                                     |
+| 1629   | The restart has waited 9 days. Should the Overview turn orange?                                                                                                       | **No: an orange count in the menu.** A stranger who got in does turn it red.                                                                                                |
+| 1630   | The server installs security updates by itself in the hour after 06:00; the run reads at 06:05. Orange at once would ask for something that is done 20 minutes later. | **Orange when the update is still there after the server had its turn to install it.** Then something is broken.                                                            |
+| 1631   | A stranger guesses or steals the way in to his own account. By name alone it looks normal.                                                                            | **Normal is a listed account with a listed key.** A password, or another key, is a problem on his own account too.                                                          |
+| 1632   | A stranger signs in 10 times in one night, or it was him with a new key.                                                                                              | **One push per account per day.** Later sign-ins of that account show on the page and in the next email.                                                                    |
+
+### What recon found (slice 9)
+
+1. **Seen on the server on 2026-12-23** (read only, no log opened, with his "yes"): Debian 13, up since
+   16 December, no restart flag, one update waiting (Docker, from Docker's own source). `/var/log/journal`
+   exists, `/var/log/auth.log` does not: sign-ins are in the journal only. `/var/lib/fail2ban/` holds its
+   database. The facts of 15 December were a week old, and still in the notes.
+2. **Load, memory and uptime need no window**: `/proc/loadavg`, `/proc/stat`, `/proc/meminfo` and
+   `/proc/uptime` show the host's own figures inside a container.
+3. **Proved in throwaway containers** (a Debian 13 host, the runner's base image `node:26-bookworm-slim`,
+   folders mounted read-only): `apt-get -s upgrade` over the host's folders lists the waiting update
+   with its origin; `journalctl` 252 reads a journal written by systemd 257; `node:sqlite` counts the
+   bans; a write into a window is refused. `journalctl` is not in the image today.
+4. **What proves a sign-in.** Any program can write a line that looks like sshd's, and can choose its own
+   process name. `_EXE` and `_UID` are journald's own fields, and on Debian 13 the program is
+   `/usr/lib/openssh/sshd-session`. A name typed at a sign-in is a stranger's text, and with a talkative
+   log level sshd writes `Accepted key …` before the key is proved. So a success is a line of that
+   program, as root, of the whole shape `Accepted <method> for <account> from <address> port <n>`; it also
+   names the key's fingerprint.
+5. **A window on a file that does not exist creates a folder of that name on the host**, and a folder
+   `/run/reboot-required` would itself be a restart flag. So `/run` is the window, not the file.
+6. **fail2ban keeps one day of bans** in its database (`dbpurgeage`), and a ban lasts an hour.
+7. **The server installs updates by itself** (`unattended-upgrades`), once a day, in the hour
+   after 06:00: Debian's security updates, and its ordinary ones too. Docker's it never installs, and
+   installing one restarts every container. So another update that waits 7 days often means that the
+   installer has stopped.
+8. **The runner already holds the Docker socket**, so read-only windows give it no power it lacks. The
+   new risk is what leaves it, not what it can read.
+9. **The 5-minute check exists** (`RuntimeHealthMonitorWorker`) and wakes the ops agent on a new set of
+   critical keys (`OpsAgentWake`), never twice for the same set. It cannot simply take one more key: its
+   text reads each key as a health figure and would throw after the state was saved, and it forgets a key
+   as soon as one read misses it, so the same stranger would alarm twice.
+10. **`apt-get -s upgrade` hides an update that needs a new package**, a new kernel first of all. And apt
+    gives a list the date of the mirror's file, not of the download: the time of the last refresh is apt's
+    own stamp under `/var/lib/apt/periodic/`.
+11. **Docker creates a window's folder when the host has none**, so an empty folder is a window that
+    shows nothing, never "nobody signed in".
+12. **The door hides the server's login names today** (`maskVersions` drops who deployed). Ruling 1624
+    changes that for successful sign-ins only.
+
+### Approaches (slice 9)
+
+1. **Read-only windows on the ops runner; it answers figures (chosen, 1625).**
+2. **A script on the host writes a file of figures.** The runner sees less, but he installs it by hand on
+   every server, and two earlier scripts were never installed.
+3. **SSH from the run.** Ruled out: no SSH in a run nobody watches (1014).
+
+### Design (slice 9)
+
+**A. The windows** (`infra/docker-compose.prod.yml`, `ops-runner`), all `:ro`, under `/host/`:
+`/run`, `/var/log/journal`, `/var/lib/fail2ban`, `/var/lib/apt`, `/var/lib/dpkg`, `/etc/apt`. The dev
+stack has none. `infra:review` holds the list: exactly these, each read-only; `/run` without the mounts
+inside it. The image gains Debian's `systemd` package, for `journalctl` only. Read-only stops a write to
+a file, not a call to a socket: `/run` shows live control sockets, `/etc/apt` could hold a password of a
+private source, and the journal holds every service's log. The runner could reach all of it through the
+Docker socket already; `SECURITY_POSTURE.md` says so, and does not call the windows harmless.
+
+**B. The runner: three reads.** Each part answers `{ read: 'ok' | 'failed' }` on its own. A window that is
+missing or empty, an output that was cut, a command that ran out of time, and a week with no line of sshd
+at all are `failed`, never "nothing". No log line, no name and no error text of these tools goes into
+the runner's own log, which the door can read.
+
+- `GET /server-state`: load (1, 5, 15 minutes) and processors; processor use over one second; memory
+  total and available; up since; the restart flag; the updates, new packages and held ones included
+  (`package`, `to`, `kind`: `security`, `docker` for every package of Docker's source, `other`); when the
+  lists were last refreshed, and when the installer last ran.
+- `GET /server-logins`: how far back the journal goes; the successful SSH sign-ins of the last 7 days, by
+  account and key (the count, the last time, the method, the address **cut in half**: `82.64.x.x`, the
+  first two groups of an IPv6), the ones not on the list first, at most 50 rows; the number of failed
+  connections in that time; the number of addresses banned in the last 24 hours. An account whose name has
+  an odd shape is "an unreadable name", and still counts. No name from a failed attempt.
+- `GET /server-logins/recent`: only the sign-ins of the last 26 hours that are not on the list: a light
+  read for the 5-minute check, so a busy night of attempts cannot make the alarm time out.
+- **"Waiting since".** The runner keeps the first day it saw each waiting package, by its name alone (a
+  newer version does not start the wait again), and the restart flag, in `data/server-seen.json` beside
+  its other files, and forgets what is gone. The flag's own date counts when it is older. This file
+  outlives the operator's usual wipe; a new clone starts it again.
+
+**C. The list.** `HOST_KNOWN_LOGINS` in the server's `.env`: `account=SHA256:fingerprint`, one for each key,
+with commas. A fingerprint is public. `.env.example` explains it, how to print a fingerprint, and that the
+account of `pnpm deploy:prod` belongs on it. A sign-in is `known` when the account and the key are on
+one line and the method is a key. An empty list: no alarm, and the page **and the email** say "No list of
+known sign-ins is set: nobody is checked."
+
+**D. The door.** `GET /ops-agent/server` answers both reads, masked field by field. The two halves fail
+apart.
+
+**E. The 5-minute check (1628, 1632).** The worker asks the runner for the recent sign-ins that are not on
+the list, beside the health check and even when that one fails. It keeps a state of its own, apart from
+the health keys: per account, a hash of the name (the console returns such states whole), when it was
+told, and how often the call failed.
+
+- An account that was not told in the last 24 hours wakes the ops agent. The text is `alert sign-in`: no
+  name, no address. A call that fails is tried again on the next check, three times at most.
+- A read that fails wakes nobody and forgets nothing.
+
+**F. The run.** `server` joins `HEALTH_READS`; a failed read is a note, but **a problem in a run that was
+woken for a sign-in**: "a sign-in that is not on your list, and it could not be read".
+
+- **Problem** (the email, and the push): a sign-in of the last 26 hours that is not on the list, in the
+  run woken for it, or in any run when he was not told yet (the wake-up is off, or its call failed). The
+  email names the account, the time, the method and the half address.
+- **Told already**: a red line in the email's Server section, no push (1632).
+- Everything else is a line of the email's new section, **Server**, after Decisions, printed by a script:
+  `Restart the server: waiting for 9 days.`, `Update Docker: waiting for 3 days.`, or `Nothing to do.`; orange
+  as 1623 and 1630 say. `Not read.` when it was not.
+
+**G. The page, "Server"** (in place of "Host and storage", same place in the menu).
+
+- **First line**: "2 things to do on the server", "Nothing to do on the server", or, in red, "An account
+  that is not on your list signed in" (or "Your account was used with a key that is not on your list"), for
+  26 hours. After that it stays marked in the table for the 7 days. Then when it was read.
+- **To do**, only when there is something: a restart; security updates still there after the installer ran,
+  or for more than a day (one line, with their number); Docker; other updates (one line, with their
+  number); the disk at its warning; memory under 10 % available; lists not refreshed, or an installer that
+  did not run, for 3 days ("the server may not know of new updates"); no list of known sign-ins.
+  A security update that waits for its turn is a plain line under the table. Each
+  with how long it waits, orange as 1623 and 1630 say, and one sentence that says what it means.
+- **The machine**: processor, memory, disk, up since.
+- **Who got in, last 7 days** (or since when the journal starts): account, with a listed key or how else,
+  how many times, the last time, from. An account that is not on the
+  list has a red pill. Below: failed attempts (7 days) and banned addresses (24 hours), in plain text:
+  "normal for a server on the internet".
+- **Docker's disk** and the identity of the machine (system, version, processors) stay below, as today.
+- **The menu** counts the things to do; orange when one is orange. **The Overview** changes only for a
+  sign-in that is not on the list, for 26 hours: it turns red, told or not.
+- **Before the redeploy** the route answers 404: "Not read".
+
+**H. Docs.** `OPS_AGENT.md` (the page, the list, the alarm), `ARCHITECTURE.md`, `SECURITY_POSTURE.md`
+(the windows, and what never leaves), `INFRASTRUCTURE_REVIEW.md`, `.env.example`.
+
+### My calls (slice 9)
+
+1. **A stranger's sign-in is red for 26 hours, not 7 days.** He is woken within minutes and sees it the
+   next morning, even when that run starts late; after that it stays marked in the table.
+2. **Only SSH.** A sign-in on the host's rescue console, or an account change on the server (`sudo`), is not
+   here.
+3. **Bans are of the last 24 hours**, because fail2ban keeps no more; failures are of 7 days.
+4. **The page never offers to restart or update.** It says what waits; he does it.
+5. **Somebody who gets in as root can erase the log.** The alarm within minutes is what helps there; the
+   page is not a proof that nobody came. So does a stolen copy of a listed key: that sign-in looks normal.
+
+### Left to the builder (slice 9)
+
+- The exact wordings; sizes within `mc.css`; the names of the runner's modules.
+- Which journal lines count as a failed attempt, as long as one connection counts once.
+
+### Verification (slice 9)
+
+- The runner's readers over files made by the real tools in a throwaway Debian 13 container: a forged line
+  from another program, `Accepted key`, a stranger's name that quotes "Accepted publickey", a real sshd's
+  own lines, a password sign-in, an IPv6, an account with 300 sign-ins, a name of an odd shape, a journal
+  that starts yesterday; no window, an empty one, a cut output and a cut database.
+- `apt` over the host's folders: a security update before and after the installer's turn, a new kernel, a
+  held package, a Docker update, none; a refresh 4 days old by apt's stamp while the lists look newer.
+- `server-seen.json`: a first day kept, an update gone and back, a cut file, two reads at once.
+- `infra:review`: a window without `:ro`, one more, one less.
+- The door's mask: no whole address, no name of a failed attempt, no log line, at any depth.
+- The check: a stranger wakes once a day, another account wakes again, a listed account with another key
+  wakes; a listed key, a failed read and an empty list never; a failed read then a good one does not wake
+  twice; a failed call is tried again, three times; the state holds no name.
+- The run: woken for a sign-in and `server` not read is a problem; told already is no push; not told is one.
+- The page and the email: each first line and each line of "to do", 6 and 7 days, a security update on its
+  first day; the menu; the Overview unchanged by a restart, red for a stranger.
+- Each test seen red with its guard removed. A local render at 1440, 1100 and 420 px (dark) and 1440 px
+  (light), no page wider than a phone.
+- The runner's image built and started with the windows in throwaway containers.
+- Live, after the operator's production deploy: `200 server`; the uptime, the updates and the restart flag
+  agree with the server; his own sign-ins are there and marked known.

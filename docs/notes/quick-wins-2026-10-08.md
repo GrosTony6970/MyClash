@@ -4387,7 +4387,14 @@ a decision has a page and a section in the morning email, which is there even wh
 wait turns orange after 3 days and never touches the server's health or the push; League requests, a
 club's safety reports and serious data findings count too; layout A, one list, the longest wait first;
 the console's bell counts the same lists and says when one was not read; the findings are on a line
-of their own, outside the number, and never orange. **Rulings 1601 to 1699 belong to the ops dashboard track.**
+of their own, outside the number, and never orange. Rulings 1621 to 1632, 2026-12-23 (slice 9, in the spec, built
+before slice 8): the server page answers "must I do something?" first; a restart or an update is
+orange after 7 days, a security update when the server did not install it by itself, in the menu and the email and never on the Overview or as
+a push; each successful SSH sign-in is shown with half an address, failures and bans as numbers; a
+sign-in that is not a listed account with a listed key is a problem, told within minutes, once per
+account per day; the ops
+runner reads the host through read-only windows; one page, in place of "Host and storage".
+**Rulings 1601 to 1699 belong to the ops dashboard track.**
 
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 
