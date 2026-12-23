@@ -86,10 +86,13 @@ describe('the words of a team taken out or brought back', () => {
       'Bracket bouts that are not over: 1. They stay: forfeit them on the bracket page if needed.',
       'The team stays on the Teams page, marked, and frees its place.',
       'The Pools that the bracket waits for are then over, so MyClash fills the bracket.',
-      'The duties of the referees stay as they are, except that whoever comes into a bracket bout loses a duty at the time of that bout.',
+      'The duties of the referees stay as they are, except that whoever comes into a bracket bout loses any duty they have at that time.',
     ]);
     const french = lines('fr', { ...OUT, to: 'withdrawn' });
     expect(french[0]).toBe('Sortir Lyon B de Team Open, avec la mention : Retirée');
+    expect(french.at(-1)).toBe(
+      "Les affectations des arbitres restent comme elles sont, sauf qu'une personne qui entre dans un combat du tableau perd l'arbitrage qu'elle aurait à l'heure de ce combat.",
+    );
     expect(french.join()).not.toMatch(FAULTY);
   });
 

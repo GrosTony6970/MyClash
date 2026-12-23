@@ -2495,7 +2495,7 @@ export const organizer = {
       teamOutStays: 'The team stays on the Teams page, marked, and frees its place.',
       teamOutReferees: 'The duties of the referees stay as they are.',
       teamOutRefereesFill:
-        'The duties of the referees stay as they are, except that whoever comes into a bracket bout loses a duty at the time of that bout.',
+        'The duties of the referees stay as they are, except that whoever comes into a bracket bout loses any duty they have at that time.',
       teamEndsPools: 'That forfeit is the last Pool bout: the Pools are then over.',
       teamEndsRound: 'That forfeit is the last bout of a pool round: that pool round is then over.',
       teamEndsBracket:

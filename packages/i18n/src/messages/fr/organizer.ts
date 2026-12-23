@@ -2491,7 +2491,7 @@ export const organizer = {
       teamOutStays: "L'équipe reste sur la page Équipes, marquée, et libère sa place.",
       teamOutReferees: 'Les affectations des arbitres restent comme elles sont.',
       teamOutRefereesFill:
-        "Les affectations des arbitres restent comme elles sont, sauf qu'une personne qui entre dans un combat du tableau perd un arbitrage à l'heure de ce combat.",
+        "Les affectations des arbitres restent comme elles sont, sauf qu'une personne qui entre dans un combat du tableau perd l'arbitrage qu'elle aurait à l'heure de ce combat.",
       teamEndsPools: 'Ce forfait est le dernier combat de poule : les poules sont alors terminées.',
       teamEndsRound:
         "Ce forfait est le dernier combat d'un tour de poules : ce tour de poules est alors terminé.",

@@ -55,12 +55,12 @@ export async function draftTeamBack(
 
 /** What the last forfeit ends, and how a team is named: both tools say it. */
 const BOTH =
-  ' `ends`, only when it is not null: after that forfeit the Pools are over (`pools`), or that pool round is ' +
-  '(`round`), or the Pools the bracket waits for are, and MyClash then fills the bracket (`bracket`), or the ' +
+  ' `ends`, only when it is not null: after the last of these forfeits the Pools are over (`pools`), or that ' +
+  'pool round is (`round`), or the Pools the bracket waits for are, and MyClash then fills the bracket (`bracket`), or the ' +
   'Tournament is completed (`tournament`: its teams then change no more). `fillsAgain` true: that bracket ' +
   'holds teams already and is filled AGAIN, so a team can take a seat in it and another lose its own: say ' +
-  'it. The duties of the referees stay as ' +
-  'they are, except that whoever comes into a Match of a bracket so filled loses a duty at its time. ' +
+  'it. The duties of the referees stay as they are, except that whoever comes into a Match of a bracket so ' +
+  'filled loses any duty they have at that time. ' +
   '`event` and `tournament` are web addresses (event_info), `team` its whole name (tournament_teams). One ' +
   'team per draft: draft the next one after their yes.';
 

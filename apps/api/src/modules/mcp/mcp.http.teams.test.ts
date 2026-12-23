@@ -139,11 +139,11 @@ describe('draft_team_out and draft_team_back over HTTP', () => {
     for (const description of [out, back]) {
       for (const words of [
         'MyClash then fills the bracket',
-        'or that pool round is (`round`)',
+        'after the last of these forfeits the Pools are over (`pools`), or that pool round is (`round`)',
         'is filled AGAIN, so a team can take a seat in it and another lose its own: say it',
         // One sentence, so that "stay as they are" is never said alone.
         'The duties of the referees stay as they are, except that whoever comes into a Match of a bracket so ' +
-          'filled loses a duty at its time.',
+          'filled loses any duty they have at that time.',
         'One team per draft',
       ]) {
         expect(description).toContain(words);

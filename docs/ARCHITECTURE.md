@@ -10224,11 +10224,12 @@ press will do, asked before it"). S9 raised `MCP_SERVER_VERSION` to `1.19.0`.
 - **Out and back** (1076; the owner is §5.2, "A team can be out of its Tournament"). Withdrawn or disqualified is
   asked when it was not said, and never picked. The words are the counts of `checkOut` or `checkBack`, and what
   the last forfeit ends only when it ends something. When it fills the bracket, they also say that whoever comes
-  into a bracket Match loses a referee duty at its time, and no other duty changes; when that bracket holds teams
-  already, that it is filled again. When a bracket that holds teams is not filled again, they tell a team that comes
-  back that it still has its seat, as a slot names it, or that it is not put in the bracket. A press that fails
-  once the status is written answers the repair, `team_out_stopped` or `team_back_stopped` (`STOPPED`); the status is read again to know
-  it. One the owner refused before its write answers `teams_changed_meanwhile`.
+  into a bracket Match loses any referee duty they have at that time, and no other duty changes; when that
+  bracket holds teams already, that it is filled again. When a bracket that holds teams is not filled again, they
+  tell a team that comes back that it still has its seat, as a slot names it, or that it is not put in the
+  bracket. A press that fails once the status is written answers the repair, `team_out_stopped` or
+  `team_back_stopped` (`STOPPED`); the status is read again to know it. One the owner refused before its write
+  answers `teams_changed_meanwhile`.
 - **Delete** names who is on the team and the Pools it leaves; a team that a Match or the bracket names is taken
   out instead. **The ratings read again** say how many people, and the report which teams accepted as they are
   have other numbers now.
