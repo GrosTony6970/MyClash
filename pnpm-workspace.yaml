@@ -266,7 +266,7 @@ overrides:
   # config-array and glob 14 ask ^11.0.5 and @typescript-eslint/typescript-estree 8.73 ^11.0.1:
   # each admits a vulnerable version. Build and lint tooling. A tilde: the fix is a patch of 11.0.
   # >=11.0.10 clears GHSA-3924-r96c-gp9w (a key that skips the shared matcher cache's weighting).
-  'minimatch@11': ~11.0.10
+  'minimatch@11': ~11.0.22
   # minimatch 5 (an exact 5.1.9 from @redocly/openapi-core, past GHSA-23c5's 5.1.8) needs no
   # key: the version it asks for is past the advisory. minimatch 10
   # left the tree with typescript-eslint 8.73, and its key with it: 10.x has no fix for
@@ -335,3 +335,18 @@ overrides:
 auditConfig:
   ignoreGhsas:
     - GHSA-fc5q-39xc-vjpf
+
+# Ten releases under a day old, taken on 2026-12-23 (operator: the one-day rule waived for that day's
+# update). Each has its usual publisher and no install script. Delete the list from 2026-12-25 on:
+# every entry is past the rule then.
+minimumReleaseAgeExclude:
+  - '@anthropic-ai/sdk@1.25.0'
+  - '@aws-sdk/client-s3@3.1196.0'
+  - '@aws-sdk/s3-request-presigner@3.1196.0'
+  - '@isaacs/nonrecursive-glob-match@1.1.10'
+  - bullmq@6.9.1
+  - lucide-react@1.96.0
+  - minimatch@11.0.22
+  - openai@7.82.1
+  - react-easy-crop@6.3.0
+  - resend@6.51.1
