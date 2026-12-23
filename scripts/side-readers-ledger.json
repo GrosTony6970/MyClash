@@ -1170,6 +1170,21 @@
       "hits": 3,
       "why": "the probe of a team Tournament's pool round (0327) reads both kinds of each seat and bout side, and asserts the Registration columns stay empty"
     },
+    "packages/db/migrations/0348_generate_pools.sql": {
+      "verdict": "side-key",
+      "hits": 3,
+      "why": "Generate Pools in one call (ruling 1083): `generate_pools` reads the Tournament's kind once and writes each seat and each bout side in that kind's column (a team, or a Registration)"
+    },
+    "scripts/lib/generate-pools-probe.mjs": {
+      "verdict": "side-key",
+      "hits": 4,
+      "why": "the probe of Generate Pools (0348) reads both kinds of each seat and bout side, and asserts the columns of the other kind stay empty"
+    },
+    "scripts/lib/generate-pools-race.mjs": {
+      "verdict": "individual-only",
+      "hits": 1,
+      "why": "the races of Generate Pools (0348) take one Fighter's seat away to make a reserve; the team races name teams by their own id"
+    },
     "packages/db/migrations/0328_team_pool_seats.sql": {
       "verdict": "side-key",
       "hits": 21,
