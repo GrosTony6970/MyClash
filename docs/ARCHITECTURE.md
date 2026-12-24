@@ -5098,7 +5098,8 @@ fighter, drops it (§11septies.10).
   way a bout ends, a void and the bouts of a Fighter or team who goes out included, and for a bout put back
   or reset;
   `MatchAlertRefresherService`, for a bout that is moved or whose Fighter has just become known. It does not
-  ask what happened: it reads the piste as it stands (`nextUp`), so a call too many sends nothing twice. It never fails its caller, and the clock and the completion owner do not wait for it (hard rule 3); the retime seam does, to queue this message before the planned alerts. A Halt, a
+  ask what happened: it reads the piste as it stands (`nextUp`), so a call too many sends nothing twice. It never fails its caller, and none of
+  them waits for it (hard rule 3). A Halt, a
   Resume and a Reopen do not call it: they make nobody next, and a bout has a Halt and a Resume at every hit.
   - The message waits 15 seconds, then the piste is read once more (`alert-at-piste.ts`): a pad back from
     offline sends its presses one by one, and a bout that has started since calls nobody. It is a phone
@@ -5112,7 +5113,10 @@ fighter, drops it (§11septies.10).
     only who read "your piste is late, we will tell you" is told.
   - A bout that was told "next" and goes to another piste, or more than 30 minutes later than what was told,
     starts again: its planned alert rings, and "You are next" can come again.
-  - Named, not closed. With two worker processes both alerts can ring in one minute. A pad that needs more than 15 seconds to send one bout again calls the next one's Fighters, though it was fought. A piste that runs past midnight reads the new day's bouts: one planned before midnight gets its planned alert, and no "next". An account with no phone set up counts as told. The piste a moved bout
+  - Named, not closed. With two worker processes both alerts can ring in one minute. On a late piste where one bout is skipped, the Fighters of the two bouts fought next read that it is late, and
+    no "next": the skipped bout still counts until both have started (ruling 1708). When the organiser shifts
+    the plan by about 20 minutes or more, the bout in play keeps its old time, and the gap to the next one
+    reads as a planned break: that one bout gets its planned alert, and no "next". A pad that needs more than 15 seconds to send one bout again calls the next one's Fighters, though it was fought. A piste that runs past midnight reads the new day's bouts: one planned before midnight gets its planned alert, and no "next". An account with no phone set up counts as told. The piste a moved bout
     LEFT is not looked at: its next Start or End is. A planned alert that rang for nobody (the bout was over at its minute, and was put back since) is made up for by "You are next", but for the first bout of the day. Results of a piste run on
     paper, typed in one go afterwards, can call people to bouts already fought. A team's bout alerts nobody,
     as before.
@@ -5122,7 +5126,8 @@ fighter, drops it (§11septies.10).
   and one set of rules serves them. The follow's own switch decides, read again as each message fires. A
   follower is told although the Fighter is fighting on that piste. His planned alert stays in the queue for a
   day too, so a name that arrives on the other side looks at what it answered: one that was sent is not set
-  again. A tap on a switch removes only what still waits: what he was told stays known. Named, not closed: he
+  again. A tap on a switch removes what still waits, and keeps what he was told once the bout's time has come;
+  before it, his planned alert is set again and rings again, as it did before. Named, not closed: he
   follows both Fighters and unfollows the one the message names in the 15 seconds before it goes.
 - A referee's duty follows its piste too, until it starts (ruling 1703; `apps/api/src/workers/duty-at-piste.ts`).
   A duty on a Pool, a Swiss round or a bracket bout opens with its earliest placed bout that waits. At his

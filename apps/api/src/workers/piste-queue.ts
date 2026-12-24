@@ -86,6 +86,10 @@ export function lateBy(queue: readonly PisteBout[], boutId: string, now: Date): 
   return passed.length >= 2 ? before.length : 0;
 }
 
+/** The place of the first bout that waits, one that was skipped apart; -1 when none does. */
+const firstToWait = (queue: readonly PisteBout[]): number =>
+  queue.findIndex((bout, place) => boutWaits(bout) && !overtaken(queue, place));
+
 /** The bouts being fought on the piste now. */
 export const inPlay = <B extends PisteBout>(queue: readonly B[]): B[] =>
   queue.filter((bout, place) => isLiveStatus(bout.status) && !overtaken(queue, place));
@@ -106,7 +110,7 @@ export interface NextUp<B> {
  * goes out and forfeits the bout of 14:00, and the one of 14:08 is not called to an empty piste.
  */
 export function nextUp<B extends PisteBout>(queue: readonly B[], now: Date): NextUp<B> | null {
-  const place = queue.findIndex((bout, at) => boutWaits(bout) && !overtaken(queue, at));
+  const place = firstToWait(queue);
   const bout = queue[place];
   if (!bout) return null;
   // Every bout of the queue has a planned start: it is read by its day.
@@ -129,7 +133,7 @@ export function nextUp<B extends PisteBout>(queue: readonly B[], now: Date): Nex
 export function atHand<B extends PisteBout & Ended>(queue: readonly B[], now: Date): B[] {
   const playing = inPlay(queue);
   if (playing.length > 0) return playing;
-  const place = queue.findIndex((bout, at) => boutWaits(bout) && !overtaken(queue, at));
+  const place = firstToWait(queue);
   const next = queue[place];
   const attended = queue.slice(0, Math.max(place, 0)).filter((bout) =>
     wasAttended({

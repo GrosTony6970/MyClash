@@ -90,25 +90,26 @@ export class MatchAlertRefresherService {
    * reads, such as the followers' preferences. The duties are handed in pieces of
    * the same size, for the same reason: their referees' holders are read by id.
    *
-   * First, who is next on the pistes they are on now (`NextOnPisteService`): "You are next" is queued
-   * before the planned alerts are set again, so a planned one that is due at once sees it, and one phone
-   * rings once. The piste a bout LEFT is not known here: its next Start or End tells.
+   * Last, who is next on the pistes they are on now (`NextOnPisteService`), and nobody waits for it: the
+   * pairing of a Swiss round comes through here inside the pad's save. One phone still rings once: "You are
+   * next" looks at the planned alert as it fires. The piste a bout LEFT is not known here: its next Start or
+   * End tells.
    */
   async refresh(matchIds: readonly string[]): Promise<void> {
     const ids = Array.from(new Set(matchIds.filter(Boolean)));
-    if (ids.length > 0) await this.nextOnPiste.tellNextOf(ids);
     for (const chunk of inListChunks(ids)) {
       await this.personal.scheduleMatchStartingMany(chunk);
       await this.follows.scheduleMatchStartingMany(chunk);
     }
     await this.refreshDuties(ids, lockedDutiesOfBouts);
+    if (ids.length > 0) this.nextOnPiste.movedOn(...ids);
   }
 
   /**
    * The one thing to call when only NAMES entered bouts that keep their time and piste (the worker's
    * check of new names): the alerts of the sides named here, and of nobody else who was told already.
    * A bout placed before its Fighters were known had nobody to tell. It may be the next one of its piste
-   * already, so who is next is asked first, as in `refresh`. No duty is asked: a name moves no duty's start.
+   * already, so who is next is asked last, as in `refresh`. No duty is asked: a name moves no duty's start.
    */
   async refreshNames(
     names: ReadonlyArray<{ matchId: string; registrationId: string }>,
@@ -116,11 +117,11 @@ export class MatchAlertRefresherService {
     const newSides = new Set(names.map((name) => newSideKey(name.matchId, name.registrationId)));
     const now = new Date();
     const ids = [...new Set(names.map((name) => name.matchId))];
-    await this.nextOnPiste.tellNextOf(ids);
     for (const chunk of inListChunks(ids)) {
       await this.personal.scheduleMatchStartingMany(chunk, now, { newSides });
       await this.follows.scheduleMatchStartingMany(chunk, now, undefined, { newSides });
     }
+    this.nextOnPiste.movedOn(...ids);
   }
 
   /**

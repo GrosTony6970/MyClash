@@ -81,6 +81,20 @@ describe('a referee who works on that piste already (ruling 1709)', () => {
     ]);
   });
 
+  it('put on the bout in play while "next" waits to be sent: it is not sent', async () => {
+    const other = duty({ pool_id: 'pool-3', person_id: 'gp-anna' }, 'pool-3-crew');
+    const day = refereeDay(BOUTS(), [other, duty()]);
+    for (const id of ['m1', 'm2']) Object.assign(day.bout(id), { status: 'completed' });
+    await day.start('10:24', 'm3');
+    day.duties[0]!['person_id'] = 'gp-paul';
+    await day.until('10:30');
+
+    expect(day.readBy('paul')).toEqual([]);
+    expect(Logger.prototype.log).toHaveBeenCalledWith(
+      'Dropped referee_next for paul-4: at work on that piste',
+    );
+  });
+
   it('a break between his two duties: he is not there any more, and his planned ring comes', async () => {
     const day = refereeDay(BOUTS(), [POOL_3(), duty()]);
     Object.assign(day.bout('m4'), { scheduled_at: at('14:00') });

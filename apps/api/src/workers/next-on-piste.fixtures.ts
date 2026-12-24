@@ -58,8 +58,11 @@ function schedulers(db: ReturnType<typeof mockSupabase>, queue: ReturnType<typeo
   const own = new NotificationSchedulerService(queue as never, db as never);
   const followers = new FollowNotificationSchedulerService(queue as never, db as never);
   const step = new NextOnPisteService(queue as never, db as never, own, followers);
-  const seam = new MatchAlertRefresherService(own, followers, db as never, step);
-  return { own, followers, step, seam };
+  // The seam waits for nobody: `settled` is the end of the steps it started.
+  const steps: Array<Promise<void>> = [];
+  const started = { movedOn: (...ids: string[]) => void steps.push(step.tellNextOf(ids)) };
+  const seam = new MatchAlertRefresherService(own, followers, db as never, started as never);
+  return { own, followers, step, seam, settled: () => Promise.all(steps) };
 }
 
 /** The rows of the day, which its tests change, and the database that reads them. */
@@ -114,7 +117,6 @@ export function pisteDay(
     },
     start: (time: string, id: string) =>
       write(time, id, { status: 'running', started_at: at(time) }),
-    /** With `end_reason: 'forfeit'` too, when the test says so. */
     end: (time: string, id: string, how: SupabaseRow = {}) =>
       write(time, id, { status: 'completed', ended_at: at(time), ...how }),
     /** The organiser gives these bouts another time or piste: the seam every such write goes through. */
@@ -122,6 +124,7 @@ export function pisteDay(
       await until(time);
       for (const [id, columns] of Object.entries(to)) Object.assign(bout(id), columns);
       await app.seam.refresh(Object.keys(to));
+      await app.settled();
     },
     readBy: (who: string) =>
       sent.read.filter(([, name]) => name === who).map(([time, , words]) => [time, words]),

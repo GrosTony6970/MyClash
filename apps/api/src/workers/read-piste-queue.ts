@@ -37,9 +37,9 @@ export interface QueueBout extends PisteBout, Record<string, unknown> {
 const BOUT =
   'id, status, scheduled_at, started_at, match_number_label, red_registration_id, blue_registration_id, ended_at, end_reason';
 const PISTE = 'lice_id, lices(name,events(timezone))';
-export const BOUT_AT_PISTE_COLUMNS = `${BOUT}, ${PISTE}, ${ROUND_CODE_INPUTS}`;
+const BOUT_AT_PISTE_COLUMNS = `${BOUT}, ${PISTE}, ${ROUND_CODE_INPUTS}`;
 /** One `phases` embed for the code and the Tournament's status: named twice, one of the two is dropped. */
-export const PISTE_QUEUE_COLUMNS = `${BOUT}, phases(config_json,tournaments(weapon,status,events(status))), ${ROUND_CODE_EMBEDS}`;
+const PISTE_QUEUE_COLUMNS = `${BOUT}, phases(config_json,tournaments(weapon,status,events(status))), ${ROUND_CODE_EMBEDS}`;
 
 /**
  * A bout that still waits in a Tournament already completed will not be fought: the organiser closed it with

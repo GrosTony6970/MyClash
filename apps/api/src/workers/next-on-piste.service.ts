@@ -31,7 +31,7 @@ import { type Piste, type QueueBout, readPisteQueue, readPistesOf } from './read
  * fires, and by then bout 6 has started: its Fighters are not called to a bout fought ten minutes ago. A pad
  * that needs longer than this to send one whole bout again still calls them (named, not closed).
  */
-export const NEXT_SETTLE_MS = 15_000;
+const NEXT_SETTLE_MS = 15_000;
 
 /** Someone to tell, and whom the message is about. */
 interface Reader {
@@ -75,10 +75,8 @@ function readerOfDuty(
  * ends; `MatchAlertRefresherService`, for a bout that is moved, or whose Fighter has just become known.
  * `next-on-piste-coverage.test.ts` holds the first; the second has its own census (`di-wiring.regression`).
  *
- * It never fails its caller. The clock and the completion owner do not wait for it. The seam does, so that
- * this message is queued before the planned alerts: a write that places bouts waits for these reads, the
- * pairing of the next Swiss round as a bout ends among them. What it could not do is logged: the planned
- * alert still comes (ruling 1702).
+ * It never fails its caller, and none of them waits for it. What it could not do is logged: the planned alert
+ * still comes (ruling 1702).
  */
 @Injectable()
 export class NextOnPisteService {

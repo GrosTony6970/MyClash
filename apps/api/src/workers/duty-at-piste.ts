@@ -7,6 +7,7 @@
  * Only locked duties: an unlocked board is being planned again, and tells nobody (ruling 220). A read that fails
  * throws.
  */
+import { databaseReason, OwnWordsError } from '../common/log-reason';
 import {
   lockedDutiesOfBouts,
   LOCKED_DUTY_COLUMNS,
@@ -39,8 +40,9 @@ async function asTheyStand(db: Db, rows: readonly LockedDuty[]): Promise<DutyNow
 }
 
 /**
- * The earliest placed bout of the duty that waits; null when none does. Of two at one start on two pistes, the
- * lowest id: every door picks the same one, so one piste alone tells him.
+ * The earliest placed bout of the duty that waits; null when none does. Of two at one start, on two pistes, the lowest
+ * id: every door picks the same one, so one piste alone tells him. Named, not closed: two placed at one start on
+ * ONE piste, where the queue may take the other one first; he then gets his planned ring alone.
  */
 export function firstBoutOf({ next, waiting, boutStarts }: DutyNow['ring']): string | null {
   if (!next) return null;
@@ -76,7 +78,11 @@ export async function readDutyNow(db: Db, rowId: string): Promise<DutyNow | null
     .select(LOCKED_DUTY_COLUMNS)
     .eq('id', rowId)
     .maybeSingle();
-  if (error) throw new Error(`alert referee duty at its piste read failed: ${error.message}`);
+  if (error) {
+    throw new OwnWordsError(
+      `alert referee duty at its piste read failed: ${databaseReason(error)}`,
+    );
+  }
   if (!data) return null;
   const rows = await lockedRowsOfDuty(db, data as unknown as LockedDuty, LOCKED_DUTY_COLUMNS);
   return (await asTheyStand(db, rows))[0] ?? null;

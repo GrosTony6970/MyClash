@@ -190,6 +190,7 @@ describe('another Fighter takes her place', () => {
     await day.until('10:30');
     Object.assign(day.bout('m4'), { red_registration_id: 'reg-m5-red' });
     await day.seam.refreshNames([{ matchId: 'm4', registrationId: 'reg-m5-red' }]);
+    await day.settled();
     await day.until('10:35');
 
     expect(day.readBy('marc')).toEqual([
