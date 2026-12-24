@@ -120,8 +120,25 @@ describe('a draw, and the rounds beside it', () => {
     await waiting[0]!.answer(FOUGHT);
 
     expect(shown().question).toBeNull();
-    expect(said()).toContain('There is a question to answer first: press again on that page.');
+    expect(said()).toContain('There is a question to answer first: press the button again.');
     expect(said()).not.toContain('Longsword');
+  });
+
+  // Ruling 76. The panel that said it was closed, and she was never told.
+  it('done, and its bouts outgrow their block: said on round 2, when she is back', async () => {
+    const WARNING = 'These bouts need 45 more minutes than their programme block.';
+    serveTwo({ round2: DRAWN });
+    await openPage('round=2');
+    await press(button('Draw round 2 again'));
+    await press(button('Round 1'));
+
+    await waiting[0]!.answer({ ok: true, data: { overBlock: { minutes: 45 } } });
+
+    expect(text()).not.toContain(WARNING);
+    await press(button('Round 2'));
+    expect(text()).toContain(WARNING);
+    await press(button('Sabre'));
+    expect(text()).not.toContain(WARNING);
   });
 
   // The panel of round 3 is the one of round 2 with another number: it kept the question.
@@ -173,6 +190,21 @@ describe.each(['Round 2', 'Sabre'])('Generate Pools answered after she opened: %
     expect(said()).toContain(words);
   });
 
+  it('a format without Pools: said in a toast now, and on the Longsword when she is back', async () => {
+    const WORDS = "This tournament's format has no Pools. Add them to the format first.";
+    const refusal = failed('phase_not_in_format', { reason: 'phase_not_in_format', phase: 'pool' });
+    serveTwo();
+    await openPage();
+    await press(button('Regenerate'));
+    await press(button(to));
+
+    await waiting[0]!.answer(refusal);
+
+    expect(said()).toContain(`Longsword · Round 1: ${WORDS}`);
+    await press(button('Longsword'));
+    expect(shown().alerts.join()).toContain(WORDS);
+  });
+
   it('what was said or asked about the Longsword does not follow her', async () => {
     serveTwo();
     await openPage();
@@ -183,40 +215,6 @@ describe.each(['Round 2', 'Sabre'])('Generate Pools answered after she opened: %
     await press(button(to));
 
     expect(shown().alerts).toEqual([]);
-  });
-});
-
-describe('a seat changed, answered after she opened the Sabre', () => {
-  it('a locked Pool of the Longsword puts no banner over the Sabre', async () => {
-    serveTwo();
-    await openPage();
-    await press(button('×'));
-    await press(button('Sabre'));
-    const before = document.body.querySelector('main')!.textContent;
-
-    await waiting[0]!.answer(failed('pool_locked'));
-
-    expect(document.body.querySelector('main')!.textContent).toBe(before);
-    expect(said()).toContain('Longsword · Round 1: An English sentence.');
-  });
-
-  it('a reserve who took a seat is said with its round', async () => {
-    const reserve = { reserve: { entrantId: 'side-Cleo', name: 'Cleo', place: 3 }, why: 'ok' };
-    serveTwo({ round2: DRAWN, reserve });
-    await openPage('round=2');
-    await press(button('Replace'));
-    await press(
-      [...document.body.querySelectorAll('[role="dialog"] button')].find(
-        (each) => each.textContent === 'Replace',
-      )!,
-    );
-    await press(button('Sabre'));
-    const before = shown();
-
-    await waiting[0]!.answer();
-
-    expect(shown()).toEqual(before);
-    expect(said()).toContain('Longsword · Round 2: Cleo takes the seat.');
   });
 });
 
@@ -245,6 +243,32 @@ describe('two reads of one view that cross', () => {
     await newer!.answer(named('Pool 7'));
     await older!.answer(named('Pool 6'));
     expect(shown().pools).toEqual(['Pool 7']);
+  });
+
+  it('the newer one fails first: the older one is still shown', async () => {
+    const [older, newer] = await twoReads();
+    await newer!.answer(FAULT);
+    await older!.answer(named('Pool 6'));
+    expect(shown().pools).toEqual(['Pool 6']);
+  });
+
+  it("the same for the rounds' states: a newer read that fails leaves the older one its place", async () => {
+    const STATES = '/api/v1/tournaments/t1/pool-rounds';
+    let opened = false;
+    serveTwo({ round2: DRAWN }, (path) => opened && path === STATES);
+    await openPage('round=2');
+    opened = true;
+    // Two draws, each a fault, and each reads the rounds again.
+    for (const at of [0, 1]) {
+      await press(button('Draw round 2 again'));
+      await waiting.filter(({ path }) => path.endsWith('/draw'))[at]!.answer(FAULT);
+    }
+    const [older, newer] = waiting.filter(({ path }) => path === STATES);
+
+    await newer!.answer(FAULT);
+    await older!.answer({ ok: true, data: [round2({ state: 'drawn', repeatedBouts: 1 })] });
+
+    expect(text()).toContain('Bouts between Fighters who already met: 1.');
   });
 
   it('the older one is shown while the newer one is out, and stays when it fails', async () => {

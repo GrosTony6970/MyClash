@@ -51,7 +51,7 @@ import { useEventStatus } from '../_hooks/useEventStatus';
 import { apiRequest, failureMessage, type ApiFailure, type ApiResult } from '@myclash/api-client';
 import { discardFailureMessage, foughtBoutsAtStake } from '@/lib/discard-refusal';
 import { kindRefusal } from '@/lib/named-refusal';
-import { phaseNotInFormat } from '@/lib/phase-not-in-format';
+import { NOT_IN_FORMAT_KEYS, phaseNotInFormat } from '@/lib/phase-not-in-format';
 import { pageFormat, phaseChoices } from '@/lib/tournaments-using';
 import { PhaseNotInFormat } from '@/components/PhaseNotInFormat';
 import { getPublicApiUrl } from '@/lib/api-url';
@@ -210,11 +210,13 @@ export default function PoolsPage() {
     phase: PhaseType;
   } | null>(null);
   const notInFormat = refusedPhase?.tournamentId === selectedTournament ? refusedPhase.phase : null;
-  /** A refusal of the format, said with its Format tab; whether it was one. */
+  /** A refusal of the format, said with its Format tab, and in a toast once she left; whether it was one. */
   const saidNotInFormat = (failure: ApiFailure): boolean => {
     const phase = phaseNotInFormat(failure, 'pool');
-    if (phase) setRefusedPhase({ tournamentId: selectedTournament, phase });
-    return phase !== null;
+    if (!phase) return false;
+    setRefusedPhase({ tournamentId: selectedTournament, phase });
+    if (!view.isShown()) toast.error(view.said(t(NOT_IN_FORMAT_KEYS[phase])));
+    return true;
   };
   const [schoolSep, setSchoolSep] = useState(true);
   const [skillBalance, setSkillBalance] = useState(true);
@@ -227,10 +229,10 @@ export default function PoolsPage() {
   // tab until the next one taken or a Tournament switch. A refused one leaves it: the bouts are as
   // said.
   const [outFollowFailed, setOutFollowFailed] = useState(false);
-  /** The warning at the last Generate (ruling 76), kept with its Tournament. */
-  const [overBlock, setOverBlock] = useState<{ tournamentId: string; over: OverBlock } | null>(
-    null,
-  );
+  /** The warning at the last Generate or draw (ruling 76) of each view, kept under its key. */
+  const [overBlocks, setOverBlocks] = useState<Readonly<Record<string, OverBlock>>>({});
+  const keepOverBlock = (over: OverBlock) =>
+    setOverBlocks((kept) => ({ ...kept, [view.key]: over }));
   const [showForceConfirm, setShowForceConfirm] = useState(false);
   // How many fought bouts a forced regeneration would delete; null = not asked.
   const [foughtAtStake, setFoughtAtStake] = useState<number | null>(null);
@@ -311,7 +313,7 @@ export default function PoolsPage() {
         { signal },
       ),
     ]);
-    if (!keeps()) return;
+    if (!keeps(poolsRes.ok)) return;
 
     if (poolsRes.ok) {
       const data = poolsRes.data;
@@ -467,7 +469,7 @@ export default function PoolsPage() {
 
       if (view.isShown()) setExistingPhase(true);
       sayFollow(r.data.outFollowFailed);
-      setOverBlock({ tournamentId: selectedTournament, over: r.data.overBlock ?? null });
+      keepOverBlock(r.data.overBlock);
       await loadPools(selectedTournament);
 
       // Check conflicts
@@ -708,7 +710,8 @@ export default function PoolsPage() {
         setPools((prev) =>
           prev ? prev.map((p) => (p.id === poolId ? { ...p, name: next } : p)) : prev,
         );
-        setRenamingPoolId(null);
+        // Another Pool may be renamed by now: that one stays open.
+        setRenamingPoolId((now) => (now === poolId ? null : now));
       }
     } finally {
       setRenameBusy(false);
@@ -857,9 +860,7 @@ export default function PoolsPage() {
           {t('admin.common.outFollowFailed')}
         </div>
       )}
-      {overBlock?.tournamentId === selectedTournament && (
-        <OverBlockNotice overBlock={overBlock.over} />
-      )}
+      <OverBlockNotice overBlock={overBlocks[view.key]} />
       {/* The teams that break a team rule (Call 23), on the tab that generates: it blocks nothing. */}
       {activeTab === 'configure' && !outside && seatKind === 'team' && (
         <TeamRulesNotice rules={selectedTournamentObj?.team_rules} list={teamList} />
@@ -1091,7 +1092,7 @@ export default function PoolsPage() {
                 // A panel per view: its picks, its question and its warning are of one round.
                 <RoundPanel
                   key={view.key}
-                  page={{ view, onChanged: roundChanged }}
+                  page={{ view, onChanged: roundChanged, onOverBlock: keepOverBlock }}
                   tournamentId={selectedTournament}
                   state={rounds.state}
                   drawnAt={poolsRead?.rounds.find((r) => r.round === round)?.drawnAt ?? null}

@@ -20,8 +20,9 @@ export function roundOfAddress(asked: string | null, rounds: number): PoolRound 
  * (`GET …/pool-rounds`), and the round shown, kept in the address (`?round=2`; the hash stays the
  * tab's). A Tournament of one round reads nothing: the page is the one of before.
  *
- * The race named: a read that answers after a newer one started is dropped. So a write of a Tournament
- * she left reads nothing here: its read would be the newest, and drop the one of the Tournament shown.
+ * The race named: of two reads that cross, the one that started later wins, and one that fails drops
+ * nothing (as `useShownView`). So a write of a Tournament she left reads nothing here: its read would be
+ * the newest, and take the place of the one of the Tournament shown.
  * Round 1's last bout ending while round 2 is open is `RoundBeforeWatch`'s.
  */
 export function usePoolRounds(tournamentId: string, rounds: number) {
@@ -29,7 +30,7 @@ export function usePoolRounds(tournamentId: string, rounds: number) {
   const searchParams = useSearchParams();
   const [read, setRead] = useState<{ tournamentId: string; states: PoolRoundState[] } | null>(null);
   const [picked, setPicked] = useState<PoolRound | null>(null);
-  const latest = useRef(0);
+  const reads = useRef({ started: 0, painted: 0 });
   const shown = useRef(tournamentId);
   useEffect(forgetLanded, [searchParams]);
   // Before the read below.
@@ -39,12 +40,14 @@ export function usePoolRounds(tournamentId: string, rounds: number) {
 
   const reload = useCallback(() => {
     if (!tournamentId || rounds < 2 || shown.current !== tournamentId) return;
-    const at = ++latest.current;
+    const at = ++reads.current.started;
     void apiRequest<PoolRoundState[]>(
       apiUrl,
       `/api/v1/tournaments/${tournamentId}/pool-rounds`,
     ).then((r) => {
-      if (at === latest.current && r.ok) setRead({ tournamentId, states: r.data });
+      if (!r.ok || at < reads.current.painted) return;
+      reads.current.painted = at;
+      setRead({ tournamentId, states: r.data });
     });
   }, [tournamentId, rounds]);
   useEffect(() => reload(), [reload]);

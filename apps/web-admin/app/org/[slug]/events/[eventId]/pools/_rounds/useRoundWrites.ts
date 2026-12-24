@@ -37,6 +37,8 @@ function useIsOpen(): () => boolean {
 export interface RoundPage {
   view: ShownView;
   onChanged: () => void;
+  /** The warning at a draw (ruling 76), kept by the page: this panel may be closed by then. */
+  onOverBlock: (over: OverBlock) => void;
 }
 
 /**
@@ -119,7 +121,7 @@ function tiesAfter(r: ApiFailure): PoolRoundTie[] | null | undefined {
 function useRoundDraw(
   tournamentId: string,
   round: PoolRound,
-  { view, onChanged }: RoundPage,
+  { view, onChanged, onOverBlock }: RoundPage,
   onTies: (ties: PoolRoundTie[] | null) => void,
   { run, say, refuseSize }: ReturnType<typeof useBusyWrite>,
 ) {
@@ -127,8 +129,6 @@ function useRoundDraw(
   const toast = useToast();
   const isOpen = useIsOpen();
   const [asked, setAsked] = useState<{ body: DrawBody; fought: number } | null>(null);
-  /** The warning at the last draw (ruling 76): its bouts outgrow their programme block. */
-  const [overBlock, setOverBlock] = useState<OverBlock>(null);
 
   async function draw(body: DrawBody) {
     setAsked(null);
@@ -137,7 +137,7 @@ function useRoundDraw(
     onChanged();
     if (r.ok) {
       toast.success(view.said(t('organizer.pools.rounds.drawnToast', { round })));
-      return setOverBlock((r.data as { overBlock?: OverBlock }).overBlock ?? null);
+      return onOverBlock((r.data as { overBlock?: OverBlock }).overBlock);
     }
     const fought = foughtBoutsAtStake(r);
     if (fought !== null && isOpen()) return setAsked({ body, fought });
@@ -153,7 +153,6 @@ function useRoundDraw(
 
   return {
     foughtAtStake: asked?.fought ?? null,
-    overBlock,
     draw,
     discard: () => {
       if (!asked?.body.again) return;

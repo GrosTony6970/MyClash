@@ -18,8 +18,8 @@ export interface ShownView {
   key: string;
   /** Does the page still show it? */
   isShown: () => boolean;
-  /** Starts a read of it. `keeps()`, asked once the answer is there: may it be painted? */
-  startRead: () => () => boolean;
+  /** Starts a read of it. `keeps(ok)`, asked with its answer, a good one or a failure: may it be painted? */
+  startRead: () => (ok: boolean) => boolean;
   /** `message`, after the name of its Tournament and round when the page shows another view by now. */
   said: (message: string) => string;
 }
@@ -30,8 +30,8 @@ export interface ShownView {
  * it reads again, and what it says, are about that view and not about the one now shown.
  *
  * So a read is painted only over its own view. Of two reads of one view, the one that STARTED later wins:
- * an answer older than the one painted is dropped, as `conflict-checks.ts` does. An older answer that comes
- * first is painted, so a later read that fails does not empty the page.
+ * an answer older than the one painted is dropped, as `conflict-checks.ts` does. A read that fails paints
+ * nothing, so it drops nothing: the older answer is shown, whether it comes before the failure or after.
  */
 export function useShownView({ tournamentId, tournamentName, round, rounds }: View): ShownView {
   const { t } = useI18n();
@@ -48,9 +48,9 @@ export function useShownView({ tournamentId, tournamentName, round, rounds }: Vi
     isShown,
     startRead: () => {
       const at = ++now.current.started;
-      return () => {
+      return (ok) => {
         if (!isShown() || at < now.current.painted) return false;
-        now.current.painted = at;
+        if (ok) now.current.painted = at;
         return true;
       };
     },

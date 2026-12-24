@@ -14,7 +14,7 @@ const DONE = { ok: true, data: {} };
 /** Reads and writes whose answers the test gives by hand, by path; a write waits always. */
 export let waiting: Array<{ path: string; answer: (r?: unknown) => Promise<void> }>;
 
-/** Two Tournaments over the one of `serve`: `t2`, "Sabre", reads the same with its own Pool names. */
+/** Two Tournaments over the one of `serve`: `t2`, "Sabre", reads the same with its own Pools. */
 export function serveTwo(w: World = {}, hold: (path: string) => boolean = () => false, rounds = 2) {
   serve(w);
   waiting = [];
@@ -52,7 +52,9 @@ function ofTournament(path: string, r: { ok: boolean; data: never }, rounds: num
     return { ok: true, data: [...states, { ...states[1], round: 3 }] };
   }
   return path.includes('/t2/')
-    ? JSON.parse(JSON.stringify(r).replaceAll('"Pool ', '"Sabre Pool '))
+    ? JSON.parse(
+        JSON.stringify(r).replaceAll('"Pool ', '"Sabre Pool ').replaceAll('"id":"p', '"id":"s'),
+      )
     : r;
 }
 

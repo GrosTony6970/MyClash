@@ -4397,7 +4397,7 @@ export const organizer = {
       // "Longsword" or "Longsword · Round 2".
       saidOfAnother: '{where}: {message}',
       questionWaits:
-        'Nothing was changed. There is a question to answer first: press again on that page.',
+        'Nothing was changed. There is a question to answer first: press the button again.',
       toBracket: 'Bracket →',
       refereeImpossibleTitle: '⛔ Referees who cannot take their duty (hard rule)',
       refereeDiscouragedTitle: '⚠ Referee duties that need confirmation',

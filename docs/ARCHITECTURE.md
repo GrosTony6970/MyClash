@@ -5344,9 +5344,10 @@ refuses a slot without one of its keys.
 - **A late answer on the Pools page** (ruling 1089; `_rounds/useShownView.ts`). A draw or a Generate can
   be answered 18 seconds after the press, and Marie may have opened another round or Tournament by then.
   A read is painted only over the Tournament and the round it was made for; of two reads of one view, the
-  one that started later wins. A message about the view she left names it ("Longsword · Round 2: …"), and
-  a question of that view is not asked: she is told to press again on that page, since her yes would go to the
-  Tournament now shown.
+  one that started later wins, and one that fails drops nothing. A message about the view she left names
+  it ("Longsword · Round 2: …"), and a question of that view is not asked: she is told to press the button
+  again, since her yes would go to the Tournament now shown. The warning that a draw outgrows its
+  programme block waits on its own round.
 - **After the draw** the Pools page compares the round with the ranking at each read
   (`roundAgreement`): a round 1 result corrected meanwhile shows "no longer agrees", and nobody
   moves until a new draw. Until a Fighter's first bout of the round starts, and while the round is

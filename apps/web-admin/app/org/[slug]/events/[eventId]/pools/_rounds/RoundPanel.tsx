@@ -12,7 +12,6 @@ const SIZE_BOUNDS = { min: POOL_SIZES.min, max: POOL_SIZES.max };
 import { ChoiceFields } from './ChoiceFields';
 import { TiePick, tiesPicked } from './TiePick';
 import { useRoundWrites, type RoundPage } from './useRoundWrites';
-import { OverBlockNotice } from '@/components/OverBlockNotice';
 import { useTiePicks } from './useTiePicks';
 
 const NO_SIZE: RoundSize = {
@@ -59,7 +58,6 @@ export function RoundPanel({
   return (
     <div className="space-y-4">
       <RoundStatus state={state} team={team} />
-      <OverBlockNotice overBlock={writes.overBlock} />
       {state.state !== 'drawn' && (
         <SizeFields
           size={size}
