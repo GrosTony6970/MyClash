@@ -1,7 +1,8 @@
 # Head-to-head: have these two fighters met before? — design
 
-Date: 2026-12-23. Status: design, waiting for the operator's approval. Nothing is built. The closing
-slice moves this file to `docs/superpowers/archive/specs/`.
+Date: 2026-12-23. Status: approved by the operator on 2026-12-23, being built. Rulings 1740 and 1741
+(`docs/notes/quick-wins-2026-10-08.md`). Plan: `docs/superpowers/plans/2026-12-24-head-to-head.md`.
+The closing slice moves this file to `docs/superpowers/archive/specs/`.
 
 ## In plain words
 
@@ -54,12 +55,12 @@ A fighter's history gains the same block for one opponent: each line has a "Meet
 
 ## What the operator decided (2026-12-23)
 
-| #   | Story                                                                                                                                   | Decision                                                                                                                                                                     |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A   | Martin won 7-5 in 2023. Dupont won 6-4 in 2024. In 2025 Dupont withdrew injured before the bout and Martin won by forfeit, with no hit. | **Fought bouts only: "Martin 1 · Dupont 1".** The forfeit is in the list, marked "forfeit", and not in the count. A bout stopped by a forfeit after it started still counts. |
-| B   | Martin and Dupont are club-mates. They met ten times in their club's own CLUB Events and twice in open Tournaments.                     | **"They have met 2 times": the count is from open Events, as the career statistics.** The ten club bouts are in the list, marked "club", and not in the count.               |
+| #        | Story                                                                                                                                   | Decision                                                                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A (1740) | Martin won 7-5 in 2023. Dupont won 6-4 in 2024. In 2025 Dupont withdrew injured before the bout and Martin won by forfeit, with no hit. | **Fought bouts only: "Martin 1 · Dupont 1".** The forfeit is in the list, marked "forfeit", and not in the count. A bout stopped by a forfeit after it started still counts. |
+| B (1741) | Martin and Dupont are club-mates. They met ten times in their club's own CLUB Events and twice in open Tournaments.                     | **"They have met 2 times": the count is from open Events, as the career statistics.** The ten club bouts are in the list, marked "club", and not in the count.               |
 
-The ruling numbers are taken from the next free block when the first commit registers them.
+The numbers in brackets are the rulings, in the register.
 
 ## Goals
 
@@ -115,7 +116,11 @@ Input: the bouts between fighter A and fighter B. Output: the lines, and the cou
   double losses are shown only when there is one: "Martin 1 · Dupont 1 · 1 double loss". A double
   loss is a fought bout, so it is in the heading's number.
 - **The heading** counts the fought lines: "They have met 2 times". With lines but none fought:
-  "They have not fought each other yet", then the list.
+  "They have not fought each other yet", then the list. Two who fought in CLUB Events only did fight:
+  for them it says "They have not fought each other in an open Event yet".
+- **One bout is read wrong**, and no column can say it: scored on a pad with no network, and given as
+  a forfeit at the desk before the pad's Start arrives. That Start is refused, so `started_at` stays
+  empty and the line reads "forfeit".
 
 ### The read
 
@@ -130,7 +135,9 @@ an empty list) when:
 
 - a side is a team, or has no entry yet;
 - an entry's Person is linked to no profile;
-- either profile is hidden (ruling 174), by the same check as today's (`isHiddenProfile`);
+- either profile is hidden (ruling 174), by the same check as today's (`publiclyKnownProfileIds`), or
+  was merged away or erased: the two rules of a fighter's public page;
+- a slug is unknown: a hidden profile must answer exactly as an unknown one;
 - the two fighters are the same profile.
 
 The bout's own Tournament must be public for the first door, by the gate the bout's other public
@@ -141,8 +148,13 @@ has three segments and does not collide; the builder checks it against the routi
 
 ### The bout's page
 
-- The page asks the first door on the server, with its other reads. A failed read hides the block
-  and is logged; the page still renders.
+- The page asks the first door on the server, after the bout's own read (beside it, a bout that ends
+  between the two would show "completed" over a count without it). A failed read hides the block and
+  is logged; the page still renders.
+- The answer names the two fighters itself, so the count is never under a name read at another time.
+- While the page is open, the block is read once more when the bout ends, is corrected, reopened or
+  voided, after a wait of up to 3 seconds that each page takes at random; and at once when a side
+  changes. The block of the old pair never stays under a new name.
 - "Nothing to show" renders nothing.
 - No earlier meeting: one line, "First meeting on MyClash".
 - The bout being looked at is in the list once it is completed, marked "this bout".

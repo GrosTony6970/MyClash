@@ -4416,6 +4416,15 @@ one, 1740 to 1759 head-to-head, 1760 to 1799 the public app with no network.
 | 1708   | A bout that was skipped, or left paused, stops counting once two later bouts of its piste have started: it is no longer next, and makes no piste late.                                 |
 | 1709   | A referee who works on that piste already hears nothing of his next duty there: no planned ring and no "next". Who follows him does. If he has left the piste since, "next" tells him. |
 
+### Rulings — operator, 2026-12-23: head-to-head, the bouts between two fighters
+
+Taken while the design was written. The block 1740 to 1759 is this one's (see the section above).
+
+| Ruling | Ruling                                                                                                                                                                |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1740   | Only fought bouts count. A forfeit given before the bout started is listed, marked "forfeit", and not counted. A bout that a forfeit stopped after it started counts. |
+| 1741   | The count comes from open Events, as the career statistics. A bout of a CLUB Event is listed, marked "club", and not counted.                                         |
+
 ### Rulings — operator, 2026-12-13 to 2026-12-18: the multi-weapon team Tournament (the armoury)
 
 Lyon AMHE's team relay, where each Fighter rolls for her weapon before a Match. Taken from the
