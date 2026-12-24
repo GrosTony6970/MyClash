@@ -120,7 +120,9 @@ export function SwissRoundsView({
   if (!data && failed) {
     return <ReadFailed title={t('publicApp.tournament.partFailed')} onRetry={() => void load()} />;
   }
-  if (!data || data.rounds.length === 0) {
+  if (!data)
+    return <p className="text-sm italic text-muted">{t('publicApp.tournament.loading')}</p>;
+  if (data.rounds.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
         {t('publicApp.tournament.swiss.pending')}

@@ -98,6 +98,15 @@ describe.each(PARTS)('%s', (_name, hash, part) => {
 });
 
 it.each(PARTS.filter(([name]) => name !== 'a Pool`s standings'))(
+  '%s: says it is loading while its read hangs, nothing about the Tournament',
+  async (_name, hash, part) => {
+    const text = await draw(part, hash, () => new Promise(() => undefined));
+    expect(text).toMatch(/Loading|being computed/);
+    expect(text).not.toMatch(/appear|published/);
+  },
+);
+
+it.each(PARTS.filter(([name]) => name !== 'a Pool`s standings'))(
   '%s: Retry asks again',
   async (_name, hash, part) => {
     await draw(part, hash, () => Promise.reject(new TypeError('Failed to fetch')));

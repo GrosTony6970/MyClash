@@ -27,7 +27,8 @@ function podiumOf(rows: SwissStandingsWireRow[]): PodiumData {
 
 export function SwissPodiumPanel({ tournamentId }: { tournamentId: string }) {
   const { t } = useI18n();
-  const [podium, setPodium] = useState<PodiumData | null>(null);
+  // Undefined until a read lands; null when the standings hold nobody yet.
+  const [podium, setPodium] = useState<PodiumData | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [asked, setAsked] = useState(0);
 
@@ -41,7 +42,7 @@ export function SwissPodiumPanel({ tournamentId }: { tournamentId: string }) {
       .then((data) => {
         setFailed(!data);
         const rows = (data as { rows?: SwissStandingsWireRow[] } | null)?.rows ?? [];
-        if (rows.length > 0) setPodium(podiumOf(rows));
+        if (data) setPodium(rows.length > 0 ? podiumOf(rows) : null);
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
@@ -58,6 +59,9 @@ export function SwissPodiumPanel({ tournamentId }: { tournamentId: string }) {
     );
   }
 
+  if (podium === undefined) {
+    return <p className="text-sm italic text-muted">{t('publicApp.tournament.loading')}</p>;
+  }
   if (!podium) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
