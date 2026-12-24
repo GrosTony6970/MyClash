@@ -25,6 +25,8 @@ interface Asked {
   origin?: string;
   /** The page that asks, as the browser tells it. */
   referrer?: string;
+  /** The browser tab that asks. */
+  tab?: string;
 }
 
 export interface PublicWorker {
@@ -46,7 +48,7 @@ export interface PublicWorker {
   /** The storage the phone gives, which a test may change on the way. */
   phone: Phone;
   /** Sends the worker a page's message, and waits for what it does. */
-  tell: (data: object) => Promise<void>;
+  tell: (data: object, tab?: string) => Promise<void>;
   groupOf: (pathname: string) => string;
   staticFilesOf: (html: string) => string[];
 }
@@ -143,10 +145,11 @@ function eventsOf(
     await Promise.all(work);
   };
   return {
-    tell: async (data) => {
+    tell: async (data, tab = 'tab-1') => {
       const work: Promise<unknown>[] = [];
       handlers.get('message')!({
         data,
+        source: { id: tab },
         waitUntil: (promise: Promise<unknown>) => work.push(promise),
       });
       await Promise.all(work);
@@ -158,11 +161,19 @@ function eventsOf(
     activate: lifecycle('activate'),
     ask: (
       path,
-      { mode = 'navigate', method = 'GET', headers = {}, origin = ORIGIN, referrer = '' } = {},
+      {
+        mode = 'navigate',
+        method = 'GET',
+        headers = {},
+        origin = ORIGIN,
+        referrer = '',
+        tab = 'tab-1',
+      } = {},
     ) => {
       let answer: Promise<Response> | undefined;
       handlers.get('fetch')!({
         request: { url: origin + path, mode, method, headers: new Headers(headers), referrer },
+        clientId: tab,
         respondWith: (promise: Promise<Response>) => {
           answer = promise;
         },

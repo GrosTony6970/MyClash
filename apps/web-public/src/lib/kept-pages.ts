@@ -57,10 +57,10 @@ export function keepThisPage(address: string): void {
   );
 }
 
-/** Tells the worker that the reader left a page: a tap on it that still waits is no longer his. */
-export function leavePage(path: string): void {
+/** Tells the worker which page the reader is on: a tap on another one that still waits is no longer his. */
+export function tellPage(path: string): void {
   if ('serviceWorker' in navigator)
-    navigator.serviceWorker.controller?.postMessage({ type: 'left', path });
+    navigator.serviceWorker.controller?.postMessage({ type: 'here', path });
 }
 
 /**

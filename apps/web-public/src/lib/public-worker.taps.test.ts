@@ -82,21 +82,91 @@ describe('a tap on a page the phone holds', () => {
     expect(next.came).toContain('data-kept-at');
   });
 
-  it('goes on when he turned away meanwhile: a failure would load its page over the one he is on', async () => {
-    const end = stalled(DATA);
-    const seen = follow(tap());
-    await vi.advanceTimersByTimeAsync(1_500);
-    await worker.tell({ type: 'left', path: HOME });
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(seen.came).toBe('');
-    end('last');
-    await vi.advanceTimersByTimeAsync(0);
-    expect(seen.came).toBe('first,last');
-    // The next tap on that page is his again.
-    stalled(DATA);
-    const again = follow(tap());
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(again.came).toBe('failed');
+  describe('from which he turned away meanwhile: a failure would load its page over the one he is on', () => {
+    const TEAM = '/e/fal/t/l/team/lyon';
+    const goesOn = async (seen: { came: string }) => {
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(seen.came).toBe('');
+    };
+    beforeEach(async () => {
+      worker.network.set(TEAM, wholePage('the team'));
+      worker.network.set('/?tab=leagues', wholePage('the leagues'));
+      vi.useRealTimers();
+      for (const path of [TEAM, '/?tab=leagues']) {
+        await (await worker.ask(path)!).text();
+        await worker.settled();
+      }
+      vi.useFakeTimers();
+    });
+
+    it('its address was on screen, and he went Back', async () => {
+      const end = stalled(DATA);
+      const seen = follow(tap());
+      await worker.tell({ type: 'here', path: HOME });
+      await vi.advanceTimersByTimeAsync(1_500);
+      await worker.tell({ type: 'here', path: '/e/fal/tournaments' });
+      await goesOn(seen);
+      end('last');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(seen.came).toBe('first,last');
+    });
+
+    it('its address never was, and he went Back from the page he was on', async () => {
+      stalled(`${TEAM}?_rsc=1`);
+      const seen = follow(tap(`${TEAM}?_rsc=1`, { from: '/e/fal/t/l' }));
+      await vi.advanceTimersByTimeAsync(1_000);
+      await worker.tell({ type: 'here', path: HOME });
+      await goesOn(seen);
+    });
+
+    it('he tapped on another page, or on another tab of the list of Events', async () => {
+      stalled('/?tab=leagues&_rsc=1');
+      stalled('/?tab=fighters&_rsc=1');
+      const seen = follow(tap('/?tab=leagues&_rsc=1', { from: '/' }));
+      await vi.advanceTimersByTimeAsync(1_000);
+      follow(tap('/?tab=fighters&_rsc=1', { from: '/' }));
+      await goesOn(seen);
+    });
+
+    it('but not once he is there again, nor for a second tap on the same link', async () => {
+      stalled(DATA);
+      const seen = follow(tap());
+      await worker.tell({ type: 'here', path: '/e/fal/tournaments' });
+      await worker.tell({ type: 'here', path: HOME });
+      stalled(DATA);
+      const again = follow(tap());
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect([seen.came, again.came]).toEqual(['failed', 'failed']);
+    });
+
+    it('and another browser tab says nothing of this one', async () => {
+      stalled(DATA);
+      const seen = follow(tap());
+      await worker.tell({ type: 'here', path: '/e/fal/tournaments' }, 'tab-2');
+      follow(worker.ask(`${TEAM}?_rsc=1`, { mode: 'cors', headers: RSC, tab: 'tab-2' }));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(seen.came).toBe('failed');
+    });
+
+    it('a tap on an Event`s own address is wanted on its home', async () => {
+      stalled('/e/fal?_rsc=1');
+      const seen = follow(tap('/e/fal?_rsc=1', { from: '/fighters/anna' }));
+      await worker.tell({ type: 'here', path: '/e/fal' });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(seen.came).toBe('failed');
+    });
+
+    it('a tap on a tab of the list of Events is wanted on that page: a page does not tell its tab', async () => {
+      stalled('/?tab=leagues&_rsc=1');
+      const seen = follow(tap('/?tab=leagues&_rsc=1', { from: '/fighters' }));
+      await worker.tell({ type: 'here', path: '/' });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(seen.came).toBe('failed');
+    });
+
+    it('a page told before any tap is no fault', async () => {
+      await expect(worker.tell({ type: 'here', path: HOME })).resolves.toBeUndefined();
+    });
   });
 
   it('given up, with no load at once after it: a Retry on a network that is back waits for its page', async () => {

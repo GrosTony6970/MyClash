@@ -255,7 +255,7 @@ self.addEventListener('fetch', (event) => {
     const group = groupOf(url.pathname);
     if (group === 'kept') event.respondWith(keptPage(event, url));
     if (group === 'online') event.respondWith(needsTheNetwork(event));
-  } else if (isTap(request, url)) event.respondWith(tap(request, addressOf(url)));
+  } else if (isTap(request, url)) event.respondWith(tap(event, addressOf(url)));
 });
 
 // ── The kept pages ────────────────────────────────────────────────────────────
@@ -408,19 +408,22 @@ const gaveUp = new Map();
 const FOLLOWS_MS = 1_000;
 
 /**
- * The pages the reader left, by path, since he last tapped on them (`leavePage`, `src/lib/kept-pages.ts`). A
- * tap he turned away from must not fail: Next would load its page over the one he is on.
+ * The last tap of each browser tab, and whether the reader still wants it: not once he taps on another page, or
+ * is on another one (`tellPage`, `src/lib/kept-pages.ts`). A tap he turned away from must not fail: Next would
+ * load its page over the one he is on.
  */
-const left = new Set();
+const taps = new Map();
 
 /**
  * Next puts no limit on a tap, and loads the address as a page when its request fails. So with a copy on the
  * phone, an answer that has not all come after 5 seconds is a failed one: the load gives the copy. With no
  * copy there is nothing better to show, and the answer passes as it comes.
  */
-async function tap(request, address) {
-  const path = plain(new URL(request.url).pathname);
-  left.delete(path);
+async function tap({ request, clientId }, address) {
+  const before = taps.get(clientId);
+  if (before && before.address !== address) before.isWanted = false;
+  const mine = { address, isWanted: true };
+  taps.set(clientId, mine);
   if (!(await copyOf(address))) return fetch(request);
   const whole = fetch(request).then(async (page) => {
     await page.clone().arrayBuffer();
@@ -429,7 +432,7 @@ async function tap(request, address) {
   const late = new Promise((done) => setTimeout(() => done(null), COPY_AFTER_MS));
   const page = await Promise.race([whole, late]);
   if (page) return page;
-  if (left.has(path)) return whole;
+  if (!mine.isWanted) return whole;
   gaveUp.set(address, Date.now());
   return Response.error();
 }
@@ -491,7 +494,12 @@ async function keepByAsking(path) {
 self.addEventListener('message', (event) => {
   const { type, path } = event.data ?? {};
   if (type === 'keep' && answersRequests()) event.waitUntil(keepByAsking(path));
-  if (type === 'left') left.add(plain(path));
+  if (type === 'here') {
+    const last = taps.get(event.source.id);
+    // By the path alone: a page does not tell its tab.
+    if (last)
+      last.isWanted = last.address.split('?')[0] === addressOf(new URL(path, self.location.origin));
+  }
   if (type === 'forget') {
     round += 1;
     asking = new Set();

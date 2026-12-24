@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { Button } from '@myclash/ui';
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
-import { keptAt, leavePage, onMove } from '@/lib/kept-pages';
+import { keptAt, onMove, tellPage } from '@/lib/kept-pages';
 
 const notOnTheServer = () => null;
 
@@ -27,7 +27,7 @@ export function KeptPageBanner() {
   useEffect(() => {
     if (keptAt(path) === null) document.documentElement.removeAttribute('data-kept-at');
   }, [at, path]);
-  useEffect(() => () => leavePage(path), [path]);
+  useEffect(() => tellPage(path), [path]);
   if (at === null) return null;
   const kept = new Date(at);
   const today = kept.toDateString() === new Date().toDateString();
