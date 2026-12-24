@@ -12,11 +12,12 @@
 -- (`p_replaces`, null on a first press), the new phase, its slots, their bouts, the bronze slot's id in the
 -- settings and, on a redraw, the history line, in one transaction. The API's Generate Bracket is its one
 -- caller. `p_slots` is `[{ round, position, sourceAType, sourceARef, sourceBType, sourceBRef, bout, bronze }]`,
--- in the order of the rows. Who meets whom, which slot has a bout and which one is the bronze match are the API's (`@myclash/rules`): this
--- function holds no rule of a bracket. What the API must have made is refused (P0004) before anything is
--- deleted: no slot at all, a type that is no bracket's, settings that are no object, which would replace the
--- bracket by one with nothing in it; and a slot without one of the eight keys: the `source_*` columns take
--- null, so a key misspelt in the API would write slots that nobody feeds.
+-- in the order of the rows. Who meets whom, which slot has a bout and which one is the bronze match are the
+-- API's (`@myclash/rules`): this function holds no rule of a bracket. What the API must have made is refused
+-- (P0004) before anything is deleted: no slot at all, no slot with a bout, a type that is no bracket's,
+-- settings that are no object, which would replace the bracket by one where nothing is fought; and a slot
+-- without one of the eight keys, or with no type for one of its sides: the `source_*` columns take null, so
+-- a key misspelt in the API would write slots that nobody feeds.
 --
 -- THE SAME CALL TWICE (ruling 1088). The connection can drop after the commit and before the API reads the
 -- answer: it cannot know whether the bracket was saved. So the API makes the id of the new phase (`p_phase`)
@@ -100,9 +101,15 @@ begin
   if exists (select 1 from jsonb_array_elements(p_slots) as s(slot)
               where not s.slot ?& array['round', 'position', 'sourceAType', 'sourceARef',
                                         'sourceBType', 'sourceBRef', 'bout', 'bronze']
+                 or jsonb_typeof(s.slot -> 'sourceAType') is distinct from 'string'
+                 or jsonb_typeof(s.slot -> 'sourceBType') is distinct from 'string'
                  or jsonb_typeof(s.slot -> 'bout') is distinct from 'boolean'
                  or jsonb_typeof(s.slot -> 'bronze') is distinct from 'boolean') then
     raise exception 'a slot of the bracket misses a key' using errcode = 'P0004';
+  end if;
+  if not exists (select 1 from jsonb_array_elements(p_slots) as s(slot)
+                  where (s.slot ->> 'bout')::boolean) then
+    raise exception 'no slot of the bracket has a bout' using errcode = 'P0004';
   end if;
 
   -- 1. The Tournament.

@@ -8,8 +8,8 @@
  *     double elimination with a play-in and the reset: every column of the phase, the slots and the bouts,
  *     and the answer. The slots sent are the fixture that the API's own test reads too;
  *   - a slot without one of its keys, or with the generator's names: refused, and nothing stands;
- *   - no slot at all, a type that is no bracket's, settings that are no object: refused on a redraw, and the
- *     OLD bracket stands;
+ *   - no slot at all, none with a bout, a side with no type, a type that is no bracket's, settings that are
+ *     no object: refused on a redraw, and the OLD bracket stands;
  *   - a slot or a bout that cannot be written: no phase stands, and on a redraw the OLD bracket stays, its
  *     bouts with their times, pistes, referees and the correction request that waits on one;
  *   - a redraw that lands and its history line, and the same call sent twice (ruling 1088):
@@ -183,6 +183,9 @@ async function nothingSent(conns) {
     ['an empty list of slots', { slots: [] }],
     ['no list of slots (SQL null)', { slots: null }],
     ['no list of slots (JSON null)', { slots: JSON_NULL }],
+    ['no slot with a bout', { slots: SINGLE.map((slot) => ({ ...slot, bout: false })) }],
+    ['a side A with no type', { slots: SINGLE.map((slot) => ({ ...slot, sourceAType: null })) }],
+    ['a side B with no type', { slots: SINGLE.map((slot) => ({ ...slot, sourceBType: null })) }],
     ['the type of a Pool phase', { type: 'pool' }],
     ['no type', { type: null }],
     ['no settings (SQL null)', { config: null }],
