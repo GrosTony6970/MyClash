@@ -66,6 +66,13 @@ const OPERATIONAL_CODES = new Set([
   '40001', // serialization_failure
   '40P01', // deadlock_detected
   '08006', // connection_failure
+  '57P01', // admin_shutdown — the database restarts
+  '57P02', // crash_shutdown
+  '57P03', // cannot_connect_now
+  'PGRST000', // PostgREST cannot reach the database
+  'PGRST001', // PostgREST lost its connection
+  'PGRST002', // PostgREST cannot read the schema: the database is away
+  'PGRST003', // no free connection in time
 ]);
 
 export type QueryErrorClass = 'contract' | 'runtime' | 'operational';

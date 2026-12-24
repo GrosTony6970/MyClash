@@ -65,6 +65,14 @@ describe('classifyQueryError', () => {
     expect(severityFor('operational')).toBe('warning');
   });
 
+  // A database that restarts filled the operator's list with "the query is wrong" (ruling 1088).
+  it.each(['57P01', '57P02', '57P03', 'PGRST000', 'PGRST001', 'PGRST002', 'PGRST003'])(
+    'treats %s as operational: a connection lost, or none free',
+    (code) => {
+      expect(classifyQueryError(code, 503)).toBe('operational');
+    },
+  );
+
   it('treats a codeless 5xx as operational — that is a gateway, not PostgREST', () => {
     expect(classifyQueryError(null, 502)).toBe('operational');
     expect(classifyQueryError(null, 503)).toBe('operational');
