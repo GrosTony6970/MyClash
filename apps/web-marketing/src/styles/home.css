@@ -35,8 +35,8 @@ body {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  /* Hero_myclash.png carries the MyClash crest on its left third. The headline
-     sits on the left too, so the crop keeps the hall on the right; the crest is
+  /* Hero_myclash.png carries the MyClash seal on its left third. The headline
+     sits on the left too, so the crop keeps the hall on the right; the logo is
      already in the nav. */
   object-position: right center;
   transform: scale(1.04);
@@ -403,7 +403,7 @@ body {
 
 /* ── BANNER ───────────────────────────────────── */
 /*
- * Banner.png is the crest beside the wordmark and the "HEMA EVENT MANAGER"
+ * Banner.png is the emblem beside the wordmark and the "HEMA EVENT MANAGER"
  * line, on its own dark navy background, at 1774x887 (2:1).
  *
  * An earlier version of this band poured the artwork into a 240px-tall strip

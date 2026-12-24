@@ -80,7 +80,7 @@ is a compile error.
   scrapers, browsers and crawlers address directly. The favicon is also the picture Claude shows for
   the MyClash connector: it takes Google's copy of this domain's icon (seen by users, not documented),
   never one the connector sends. Everything else goes through `src/assets/` so
-  Astro can hash and re-encode it (the hero is 2.43 MB as a PNG and 25 to 115 kB as an AVIF, by
+  Astro can hash and re-encode it (the hero is 2.54 MB as a PNG and 22 to 116 kB as an AVIF, by
   width).
 - **Scroll-reveal is opt-in via a `.js` class** on `<html>`. Starting content at `opacity: 0`
   unconditionally meant the whole features section rendered blank without JavaScript.

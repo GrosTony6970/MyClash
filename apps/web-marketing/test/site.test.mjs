@@ -334,7 +334,7 @@ test('the landing page stays within its first-paint budget', () => {
 
 test('the banner is shown whole, not cropped to a strip', () => {
   /*
-   * Banner.png is the crest and wordmark at 2:1. An earlier version poured it
+   * Banner.png is the emblem and wordmark at 2:1. An earlier version poured it
    * into a 240px full-bleed strip with `object-fit: cover`, so the browser
    * scaled it up and kept a middle slice through the letterforms.
    *

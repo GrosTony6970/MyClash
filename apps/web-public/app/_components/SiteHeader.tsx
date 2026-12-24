@@ -98,7 +98,7 @@ export function SiteHeader() {
           <Image
             src="/brand/Banner_nobackground.png"
             alt=""
-            width={139}
+            width={130}
             height={48}
             priority
             className="h-9 w-auto sm:h-12"
