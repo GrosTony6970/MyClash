@@ -5253,13 +5253,15 @@ refuses a slot without one of its keys.
 - **The answer lost** (ruling 1088), for the bracket and the Pools alike. The connection can drop after the
   database wrote and before the API reads `done`; PostgREST answers a cut at the commit as a 400 with an
   empty code. So the API makes the id of the new phase, and sends the same call again when nobody answered it
-  (`phases/call-until-answered.ts`): three times more at most, after 1, 3 and 6 seconds. The function finds
+  (`phases/call-until-answered.ts`): four times more at most, after 1, 3, 6 and 8 seconds. The function finds
   the phase of that id under its first lock and answers `done` with nothing written, so the requests are
   recorded and told once. A refusal, a deadlock or a statement ended by its time limit is an answer: never
   sent again.
 - **What the tries cover**, measured with ten warm connections in PostgREST. The connection of the write cut
-  alone: the second try is answered, after a second. All ten cut at once, or the database restarted for a
-  second: PostgREST waits 1, 2, 4, then 8 seconds before it is back, 16 in all, and every try is lost.
+  alone: the second try is answered, after a second. All ten cut at once, or the database restarted:
+  PostgREST waits 1, 2, 4, then 8 seconds, is back after 16, and the fifth try is answered, after 18 (10 runs
+  of 10). The same cut again soon after a first one: PostgREST waits longer each time, is back after 20 to 45
+  seconds, and every try is lost (3 runs of 3).
 - **What stays open**, named:
   - The API stops between the save and the telling, or every try is lost. The history line stands, but the
     requests have no line of their own and who asked is not told, and the new Matches do not take a rules

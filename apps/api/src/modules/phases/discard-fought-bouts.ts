@@ -128,7 +128,7 @@ export async function deletePhaseWithItsRequests(
  * does. Closed before the write, a redraw that was then refused would have told who asked that her
  * request was rejected. The races, between this read and the write that lands: a request filed goes with
  * its bout, untold; one answered in Review is told twice, by its answer and then as rejected. A lost
- * answer stretches the gap: that write can be a later try, up to ten seconds after (`callUntilAnswered`).
+ * answer stretches the gap: that write can be a later try, up to 18 seconds after (`callUntilAnswered`).
  */
 export async function requestsWaitingOnPhase(
   deps: { supabase: SupabaseService['service']; frozenResults?: FrozenResultsGuard },

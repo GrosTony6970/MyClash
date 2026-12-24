@@ -328,13 +328,13 @@ describe('Generate Pools: the correction requests on the old bouts (rulings 276,
     ]);
   });
 
-  it('every answer lost: a fault after four tries, and nobody is told', async () => {
-    const w = world({ refusal: [LOST, LOST_AT_COMMIT, LOST_AT_COMMIT, LOST] });
+  it('every answer lost: a fault after five tries, and nobody is told', async () => {
+    const w = world({ refusal: [LOST, LOST_AT_COMMIT, LOST, LOST_AT_COMMIT, LOST] });
 
     expect((await thrownBy(w.press()))?.message).toBe(lostOf('the call of generate_pools'));
 
     expect(new Set(w.generated.calls.map((call) => call.p_phase)).size).toBe(1);
-    expect(w.generated.calls).toHaveLength(4);
+    expect(w.generated.calls).toHaveLength(5);
     expect(w.steps).toEqual([['read', 0]]);
   });
 

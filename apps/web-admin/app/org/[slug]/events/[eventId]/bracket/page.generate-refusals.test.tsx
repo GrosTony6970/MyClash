@@ -249,7 +249,7 @@ describe('Bracket page: what each refusal of a generation says (ruling 1087)', (
     expect(sent.map((call) => call.discard)).toEqual([undefined, 1, undefined]);
   });
 
-  // The API can wait ten seconds for a lost answer (ruling 1088): the button only went grey.
+  // The API can wait 18 seconds for a lost answer (ruling 1088): the button only went grey.
   it('"Regenerate" says that it works while it waits, then its own words again', async () => {
     let land!: (answer: unknown) => void;
     const waiting = new Promise((resolve) => (land = resolve));

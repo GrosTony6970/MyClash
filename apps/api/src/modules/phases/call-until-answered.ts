@@ -9,12 +9,13 @@ interface Answer {
 }
 
 /**
- * The waits before the next try, about 10 seconds in all. Measured with ten warm connections in PostgREST:
- * the connection of the write cut alone, the second try is answered. All ten cut, or the database restarted
- * for a second: PostgREST draws one dead connection after another, and reads its schema again after 1, 2, 4
- * and 8 seconds. It is back after 16, and these tries are all lost.
+ * The waits before the next try, 18 seconds in all. Measured with ten warm connections in PostgREST. The
+ * connection of the write cut alone: the second try is answered. All ten cut, or the database restarted:
+ * PostgREST reads its schema again after 1, 2, 4 and 8 seconds and is back after 16, and the fifth try is
+ * answered (10 runs of 10). The same cut again soon after a first one: its back-off has grown, it is back
+ * after 20 to 45 seconds, and every try is lost (3 runs of 3).
  */
-const WAITS_MS = [1_000, 3_000, 6_000];
+const WAITS_MS = [1_000, 3_000, 6_000, 8_000];
 
 const logger = new Logger('Database');
 
@@ -31,7 +32,7 @@ function unanswered({ data, error }: Answer): boolean {
 }
 
 /**
- * Sends one write of the database until it is answered: four tries at most (ruling 1088). ONLY for a
+ * Sends one write of the database until it is answered: five tries at most (ruling 1088). ONLY for a
  * function that knows its own call when it meets it again and answers `done` without writing
  * (`generate_bracket`, 0351; `generate_pools`, 0352): the first try may have landed, or may still be
  * running.
