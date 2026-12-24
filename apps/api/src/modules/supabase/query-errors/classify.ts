@@ -90,6 +90,11 @@ export function classifyQueryError(code: string | null, status: number): QueryEr
   // operational fact, and never evidence that the query was malformed.
   if (!code && status >= 500) return 'operational';
 
+  // An EMPTY code is PostgREST's own answer when its connection to the database dropped under the call: a
+  // 400, whatever was asked (seen with the connection cut at the commit, ruling 1088). No code at all with
+  // a 400 (null) is nobody's known answer, and stays loud.
+  if (code === '') return 'operational';
+
   return 'contract';
 }
 

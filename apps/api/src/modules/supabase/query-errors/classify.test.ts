@@ -70,6 +70,11 @@ describe('classifyQueryError', () => {
     expect(classifyQueryError(null, 503)).toBe('operational');
   });
 
+  it('treats an empty code as a connection that dropped, whatever the status', () => {
+    expect(classifyQueryError('', 400)).toBe('operational');
+    expect(classifyQueryError('', 503)).toBe('operational');
+  });
+
   /** Fail loud: a code nobody has triaged surfaces rather than disappearing. */
   it('defaults an unrecognised code to contract', () => {
     expect(classifyQueryError('PGRST999', 400)).toBe('contract');
