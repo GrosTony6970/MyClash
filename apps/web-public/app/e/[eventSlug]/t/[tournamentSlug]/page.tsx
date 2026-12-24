@@ -15,6 +15,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { apiRequest, failureDetail } from '@myclash/api-client';
 import { getServerApiUrl } from '@/lib/api-url';
+import { everyReadCame, readFailed } from '@/lib/page-reads';
+import { WholePage } from '@/components/WholePage';
 import { requestLoginHeader } from '@/lib/login-cookie';
 import { getServerT, resolveServerLocale } from '@myclash/next-i18n/server';
 import { DEFAULT_EVENT_TIMEZONE } from '@myclash/time';
@@ -278,6 +280,7 @@ export default async function TournamentPage({ params }: Props) {
 
   return (
     <main className="mx-auto flex max-w-6xl flex-col px-4 py-6">
+      {everyReadCame() && <WholePage />}
       <BackLink
         href={`/e/${eventSlug}/home`}
         label={t('publicApp.tournament.backToEventHome')}
@@ -503,9 +506,11 @@ async function fetchPublishedRecap(tournamentId: string, apiUrl: string): Promis
     `/api/v1/public/generated-content/tournament_recap/${tournamentId}?locale=en`,
     { cache: 'no-store' },
   );
+  if (!result.ok) readFailed();
   return result.ok ? (result.data?.content ?? null) : null;
 }
 
+/** Sent with the login: a member's draft or test Event answers anybody else "not found". */
 async function fetchTournamentParticipants(
   eventSlug: string,
   tournamentSlug: string,
@@ -531,9 +536,12 @@ async function fetchTournamentParticipants(
   const result = await apiRequest<ParticipantRow[]>(
     apiUrl,
     `/api/v1/events/${encodeURIComponent(eventSlug)}/participants`,
-    { cache: 'no-store' },
+    { cache: 'no-store', headers: await requestLoginHeader() },
   );
-  if (!result.ok) return [];
+  if (!result.ok) {
+    readFailed();
+    return [];
+  }
 
   const entries: ParticipantsTabEntry[] = [];
   for (const person of result.data) {

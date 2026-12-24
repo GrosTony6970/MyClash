@@ -69,7 +69,9 @@ describe('the live board asks these two rules', () => {
   });
 
   it('stamps a read only when it landed', () => {
-    expect(hook).toMatch(/if \(result\.ok\) \{\s+setState\(result\.data\);\s+setLastUpdateAt\(/);
+    expect(hook).toMatch(
+      /if \(result\.ok\) \{\s+setState\(result\.data\);\s+setLanded\(true\);\s+setLastUpdateAt\(/,
+    );
     expect(hook.match(/setLastUpdateAt\(/g)).toHaveLength(1);
   });
 });

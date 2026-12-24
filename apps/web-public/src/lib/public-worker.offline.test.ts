@@ -85,10 +85,10 @@ describe('what a bad network left undone', () => {
     const worker = publicWorker();
     await worker.install();
     online(worker);
-    worker.network.set('/', page('home'));
-    await Promise.all([worker.ask('/'), worker.ask('/')]);
+    worker.network.set('/login', page('sign in'));
+    await Promise.all([worker.ask('/login'), worker.ask('/login')]);
     await worker.settled();
-    await worker.ask('/');
+    await worker.ask('/login');
     await worker.settled();
     expect(worker.asked.filter((path) => path === '/offline')).toHaveLength(2);
     cut(worker);

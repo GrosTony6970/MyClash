@@ -93,7 +93,17 @@ describe('the banner above a kept page', () => {
     expect(await banner()).toBe('');
   });
 
-  it('stays when React draws <html> again and takes the worker`s attribute off', async () => {
+  it('takes the worker`s attribute off with the first move: it hides the live scores of a copy', async () => {
+    const mark = () => document.documentElement.dataset['keptAt'];
+    load(new Date(2026, 11, 24, 10, 42));
+    await banner();
+    expect(mark()).toBeDefined();
+    path = '/e/fal/t/longsword';
+    await banner();
+    expect(mark()).toBeUndefined();
+  });
+
+  it('is read once: it stays without the attribute', async () => {
     load(new Date(2026, 11, 24, 10, 42));
     await banner();
     delete document.documentElement.dataset['keptAt'];
@@ -107,6 +117,28 @@ describe('the banner above a kept page', () => {
     expect(await banner()).toBe('');
     path = '/e/fal/pass';
     expect(await banner()).toBe('');
+  });
+});
+
+describe('two tabs of the list of Events: two pages under one path', () => {
+  it('each is kept under its own address, and the banner of a copy goes with a tap on the other', async () => {
+    path = '/';
+    workerStart = 12;
+    load(new Date());
+    const { KeptPageBanner } = await import('./KeptPageBanner');
+    const { WholePage } = await import('./WholePage');
+    const page = (address: string) => (
+      <>
+        <KeptPageBanner />
+        <WholePage address={address} />
+      </>
+    );
+    await draw(page('/'));
+    expect(container.textContent).toContain('No network');
+    expect(post).not.toHaveBeenCalled();
+    await draw(page('/?tab=leagues'));
+    expect(container.textContent).toBe('');
+    expect(post.mock.calls).toEqual([[{ type: 'keep', path: '/?tab=leagues' }]]);
   });
 });
 

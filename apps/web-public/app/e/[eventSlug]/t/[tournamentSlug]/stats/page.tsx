@@ -12,6 +12,7 @@
 
 import type { Metadata } from 'next';
 import { getServerApiUrl } from '@/lib/api-url';
+import { WholePage } from '@/components/WholePage';
 import { requestLoginHeader } from '@/lib/login-cookie';
 import { getServerT } from '@myclash/next-i18n/server';
 import Link from 'next/link';
@@ -102,12 +103,14 @@ export default async function StatsPage({ params }: Props) {
     );
   }
 
-  const { overview, fighters, afterblow, targets } = await fetchTournamentStats(header.id, apiUrl, {
+  const stats = await fetchTournamentStats(header.id, apiUrl, {
     headers: await requestLoginHeader(),
   });
+  const { overview, fighters, afterblow, targets } = stats;
 
   return (
     <main className="px-4 py-6 max-w-6xl mx-auto">
+      {!stats.failed && <WholePage />}
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>

@@ -1955,12 +1955,14 @@ back to `test` after (deleted with `E2E_CLEANUP=1`): eight teams seeded 1 to 8, 
 Event of its own, deleted after, and cuts the network of a browser. It needs a production build: in
 development the public app's worker answers no request.
 
-| step | what it proves                                                                                        |
-| ---- | ----------------------------------------------------------------------------------------------------- |
-| 1    | a guest reaches her pass and her schedule by taps; closed and with no network, both open, with an age |
-| 2    | her pass as the first page of a browser, before any worker, is kept too                               |
-| 3    | she ends her guest session: nothing of hers opens any more, or is listed                              |
-| 4    | a signed-in fighter's two pages, until she logs out (skips without `E2E_FIGHTER_A_*`)                 |
+| step | what it proves                                                                                           |
+| ---- | -------------------------------------------------------------------------------------------------------- |
+| 1    | a guest reaches her pass and her schedule by taps; closed and with no network, both open, with an age    |
+| 2    | her pass as the first page of a browser, before any worker, is kept too                                  |
+| 3    | she ends her guest session: nothing of hers opens any more, or is listed                                 |
+| 4    | a signed-in fighter's two pages, until she logs out (skips without `E2E_FIGHTER_A_*`)                    |
+| 5    | the Event's pages a visitor opened, each cold; no live score; the live board and a bout need the network |
+| 6    | a team's page, which draws itself again on a timer, does not load itself again                           |
 
 ## The organiser guide's screenshots (by hand)
 

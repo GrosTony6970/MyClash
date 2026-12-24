@@ -12,6 +12,8 @@ import { createTranslator, getMessages } from '@myclash/i18n';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { BackLink } from '@/components/BackLink';
 import { getServerApiUrl } from '@/lib/api-url';
+import { everyReadCame } from '@/lib/page-reads';
+import { WholePage } from '@/components/WholePage';
 import { isCancelledSession } from '@/components/workshops/session-cancelled';
 import { resolveServerLocale } from '@myclash/next-i18n/server';
 import { EventBackLink } from './_components/EventBackLink';
@@ -112,6 +114,7 @@ export async function PublicHome({ eventSlug, personalShell = false }: Props) {
       tabIndex={-1}
       className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 py-6 lg:max-w-6xl"
     >
+      {everyReadCame() && <WholePage />}
       {personalShell ? (
         <BackLink href="/me/events" label={tr('publicApp.eventHome.backToEvents')} />
       ) : (

@@ -5,6 +5,8 @@ import { localeToBcp47 } from '@myclash/time';
 import { formatCountryName, type Translator } from '@myclash/ui';
 import { getServerApiUrl } from '@/lib/api-url';
 import { requestLoginHeader } from '@/lib/login-cookie';
+import { everyReadCame, readFailed } from '@/lib/page-reads';
+import { WholePage } from '@/components/WholePage';
 import { getServerT, resolveServerLocale } from '@myclash/next-i18n/server';
 import { FollowOrganizerButton } from '../../../_components/FollowOrganizerButton';
 import type { EventInfo } from '../_components/EventHeader';
@@ -36,10 +38,11 @@ async function fetchParticipants(eventSlug: string, t: Translator): Promise<Part
       `${apiUrl}/api/v1/events/${encodeURIComponent(eventSlug)}/participants?includeStaff=true`,
       { cache: 'no-store', headers: await requestLoginHeader() },
     );
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rows = (await res.json()) as ParticipantLike[];
     return rows.map((row) => ({ ...row, displayName: participantName(row, t) }));
   } catch {
+    readFailed();
     return [];
   }
 }
@@ -88,6 +91,7 @@ export default async function ParticipantsPage({
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6">
+      {everyReadCame() && <WholePage />}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start">
         {(event.logoUrl || event.organizationLogoUrl) && (
           <div className="flex items-center gap-2">

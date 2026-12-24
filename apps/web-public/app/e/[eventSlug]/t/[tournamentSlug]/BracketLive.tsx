@@ -20,13 +20,27 @@ import {
   type ColorToken,
   type PodiumData,
 } from '@myclash/ui';
-import { extractBronzeMatch } from '@myclash/types';
+import { extractBronzeMatch, isLiveStatus } from '@myclash/types';
+import { useKeptAt } from '@/components/KeptPageBanner';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
 import { refereeRoleLabel } from '@/components/me/referee-role';
 import { podiumLabels } from './podium-labels';
 import type { BracketSlot } from './page';
+
+/** A bout in play, as it was before it started. */
+function withNoLiveScore(slot: BracketSlot): BracketSlot {
+  if (!isLiveStatus(slot.status)) return slot;
+  return {
+    ...slot,
+    status: 'scheduled',
+    redScore: 0,
+    blueScore: 0,
+    redRoundWins: 0,
+    blueRoundWins: 0,
+  };
+}
 
 interface Props {
   eventSlug: string;
@@ -106,7 +120,14 @@ export function BracketLive({
 }: Props) {
   const { t } = useI18n();
   const router = useRouter();
-  const [slots, setSlots] = useState<BracketSlot[]>(initialSlots);
+  const [read, setRead] = useState<BracketSlot[] | null>(null);
+  // In a page the phone kept, the scores of the bouts in play are old ones (ruling 1761).
+  const inCopy = useKeptAt() !== null;
+  const slots = useMemo(
+    () => read ?? (inCopy ? initialSlots.map(withNoLiveScore) : initialSlots),
+    [read, inCopy, initialSlots],
+  );
+  const scoresNeedNetwork = !read && inCopy && initialSlots.some((s) => isLiveStatus(s.status));
   const [showReferees, setShowReferees] = useState(personalView);
   const [, startTransition] = useTransition();
 
@@ -120,11 +141,17 @@ export function BracketLive({
       );
       if (!res.ok) return;
       const data = (await res.json()) as TournamentDataLike;
-      startTransition(() => setSlots(data.bracketSlots));
+      startTransition(() => setRead(data.bracketSlots));
     } catch {
       // Swallow — keep the previous slot data.
     }
   }
+
+  // A copy asks at once: a channel that connects at the first try reads nothing.
+  useEffect(() => {
+    if (inCopy) void refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page is known to be a copy
+  }, [inCopy]);
 
   // Flag-aware (disable_realtime kill-switch) + polling fallback on WS loss.
   const slotIds = initialSlots.map((s) => s.id);
@@ -269,6 +296,9 @@ export function BracketLive({
             labels={podiumLabels(t)}
           />
         </div>
+      )}
+      {scoresNeedNetwork && (
+        <p className="mb-4 text-sm text-foreground-secondary">{t('publicApp.noNetwork.live')}</p>
       )}
       {hasReferees && (
         <div className="mb-4 flex justify-end">

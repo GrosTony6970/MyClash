@@ -7,6 +7,7 @@
  */
 
 import { requestLoginHeader } from '@/lib/login-cookie';
+import { readFailed } from '@/lib/page-reads';
 import type { ListBoard } from '@myclash/types/screen-board';
 import type { LiveState } from '../../live/use-live-board';
 
@@ -102,6 +103,12 @@ interface ParticipantRow {
   tournaments: Array<{ registrationState: 'active' | 'waitlist' }>;
 }
 
+/** What stands for a read that failed: the page draws it as nothing, and is not one to keep. */
+function none<T>(nothing: T): T {
+  readFailed();
+  return nothing;
+}
+
 export async function fetchTournaments(eventId: string, apiUrl: string): Promise<Tournament[]> {
   if (!eventId) return [];
   try {
@@ -109,10 +116,10 @@ export async function fetchTournaments(eventId: string, apiUrl: string): Promise
       cache: 'no-store',
       headers: await requestLoginHeader(),
     });
-    if (!res.ok) return [];
+    if (!res.ok) return none([]);
     return (await res.json()) as Tournament[];
   } catch {
-    return [];
+    return none([]);
   }
 }
 
@@ -122,10 +129,10 @@ export async function fetchWorkshops(eventSlug: string, apiUrl: string): Promise
       `${apiUrl}/api/v1/events/${encodeURIComponent(eventSlug)}/public-workshops`,
       { cache: 'no-store', headers: await requestLoginHeader() },
     );
-    if (!res.ok) return [];
+    if (!res.ok) return none([]);
     return (await res.json()) as PublicWorkshop[];
   } catch {
-    return [];
+    return none([]);
   }
 }
 
@@ -138,10 +145,10 @@ export async function fetchWorkshopBreaks(
       `${apiUrl}/api/v1/events/${encodeURIComponent(eventSlug)}/public-workshop-breaks`,
       { cache: 'no-store', headers: await requestLoginHeader() },
     );
-    if (!res.ok) return [];
+    if (!res.ok) return none([]);
     return (await res.json()) as PublicWorkshopBreak[];
   } catch {
-    return [];
+    return none([]);
   }
 }
 
@@ -154,10 +161,10 @@ export async function fetchVenues(eventSlug: string, apiUrl: string): Promise<Pu
         headers: await requestLoginHeader(),
       },
     );
-    if (!res.ok) return [];
+    if (!res.ok) return none([]);
     return (await res.json()) as PublicVenue[];
   } catch {
-    return [];
+    return none([]);
   }
 }
 
@@ -170,7 +177,7 @@ export async function fetchParticipantsCounts(
       `${apiUrl}/api/v1/events/${encodeURIComponent(eventSlug)}/participants`,
       { cache: 'no-store', headers: await requestLoginHeader() },
     );
-    if (!res.ok) return { active: 0, waitlist: 0 };
+    if (!res.ok) return none({ active: 0, waitlist: 0 });
     const rows = (await res.json()) as ParticipantRow[];
     // Distinct people: `active` if they have at least one active entry (a team
     // seat is always one, ruling 1246), else `waitlist`. Avoids double-counting
@@ -183,7 +190,7 @@ export async function fetchParticipantsCounts(
     }
     return { active, waitlist };
   } catch {
-    return { active: 0, waitlist: 0 };
+    return none({ active: 0, waitlist: 0 });
   }
 }
 
@@ -214,8 +221,8 @@ export async function fetchLiveState(eventSlug: string, apiUrl: string): Promise
       headers: await requestLoginHeader(),
     });
     // No first picture: the browser's first read draws the block.
-    return res.ok ? ((await res.json()) as LiveState) : null;
+    return res.ok ? ((await res.json()) as LiveState) : none(null);
   } catch {
-    return null;
+    return none(null);
   }
 }

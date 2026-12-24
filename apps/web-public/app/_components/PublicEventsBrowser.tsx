@@ -1,4 +1,6 @@
 import { getServerApiUrl } from '@/lib/api-url';
+import { everyReadCame, readFailed } from '@/lib/page-reads';
+import { WholePage } from '@/components/WholePage';
 import { getServerT } from '@myclash/next-i18n/server';
 import { HomeTabs } from './HomeTabs';
 import type { PublicLeague } from './PublicLeaguesSections';
@@ -7,6 +9,7 @@ import type { DirectoryApiFighter } from '../fighters/fighter-row-model';
 import {
   DEFAULT_CATALOG_TAB,
   EMPTY_EVENT_FILTERS,
+  toCatalogQueryString,
   toEventQueryString,
   type CatalogTab,
   type EventFilters,
@@ -107,6 +110,7 @@ async function fetchPublicLeagues(): Promise<PublicLeague[]> {
         status: res.status,
         statusText: res.statusText,
       });
+      readFailed();
       return [];
     }
     return (await res.json()) as PublicLeague[];
@@ -115,6 +119,7 @@ async function fetchPublicLeagues(): Promise<PublicLeague[]> {
       target,
       error: err instanceof Error ? { name: err.name, message: err.message } : err,
     });
+    readFailed();
     return [];
   }
 }
@@ -126,11 +131,12 @@ async function fetchTopFighters(): Promise<DirectoryApiFighter[]> {
     const res = await fetch(`${apiUrl}/api/v1/fighters/public?limit=${FIGHTER_PREVIEW_SIZE}`, {
       cache: 'no-store',
     });
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return ((await res.json()) as { items?: DirectoryApiFighter[] }).items ?? [];
   } catch {
     // Soft-fail like the leagues and weapons fetches: an empty preview tab is
     // better than taking the events tab down with it.
+    readFailed();
     return [];
   }
 }
@@ -139,17 +145,37 @@ async function fetchWeapons(): Promise<WeaponOption[]> {
   const apiUrl = getServerApiUrl();
   try {
     const res = await fetch(`${apiUrl}/api/v1/weapons?active=true`, { cache: 'no-store' });
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as WeaponOption[];
   } catch {
     // Soft-fail like the leagues fetch: losing the weapon catalogue should
     // cost the user one filter option, not the whole page.
+    readFailed();
     return [];
   }
 }
 
 /** Enough to show the tab is real without reproducing the directory. */
 const FIGHTER_PREVIEW_SIZE = 8;
+
+function CatalogUnavailable({ t }: { t: Awaited<ReturnType<typeof getServerT>> }) {
+  return (
+    <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+      <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
+        {t('publicApp.home.unavailableTitle')}
+      </h2>
+      <p className="mt-2 text-sm leading-6 text-foreground-secondary">
+        {t('publicApp.home.unavailableDescription')}
+      </p>
+    </section>
+  );
+}
+
+/** Each tab is a page of its own for the phone that keeps it; a filtered list is not one to keep. */
+function addressOf(tab: CatalogTab): string {
+  const query = toCatalogQueryString(EMPTY_EVENT_FILTERS, tab);
+  return query ? `/?${query}` : '/';
+}
 
 export async function PublicEventsBrowser({
   filters = EMPTY_EVENT_FILTERS,
@@ -158,7 +184,6 @@ export async function PublicEventsBrowser({
   filters?: EventFilters;
   tab?: CatalogTab;
 } = {}) {
-  const t = await getServerT();
   const [{ events, unavailable }, leagues, weapons, fighters] = await Promise.all([
     fetchPublicEvents(filters),
     fetchPublicLeagues(),
@@ -170,18 +195,7 @@ export async function PublicEventsBrowser({
   // empty platform: the tabs would be lying, the filters would return nothing
   // whatever the reader typed, and "Browse organisers" would send them to
   // another page served by the same broken API.
-  if (unavailable) {
-    return (
-      <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
-        <h2 className="font-display font-semibold text-lg sm:text-xl text-foreground">
-          {t('publicApp.home.unavailableTitle')}
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-foreground-secondary">
-          {t('publicApp.home.unavailableDescription')}
-        </p>
-      </section>
-    );
-  }
+  if (unavailable) return <CatalogUnavailable t={await getServerT()} />;
 
   // Everything else keeps the tabs, the filter bar and the organisers link
   // mounted. An empty platform used to unmount all three at once, stranding a
@@ -189,13 +203,16 @@ export async function PublicEventsBrowser({
   // lives INSIDE the listing (see shouldCollapseEmptySections) rather than
   // replacing it.
   return (
-    <HomeTabs
-      events={events}
-      leagues={leagues}
-      fighters={fighters}
-      weapons={weapons}
-      filters={filters}
-      tab={tab}
-    />
+    <>
+      {!toEventQueryString(filters) && everyReadCame() && <WholePage address={addressOf(tab)} />}
+      <HomeTabs
+        events={events}
+        leagues={leagues}
+        fighters={fighters}
+        weapons={weapons}
+        filters={filters}
+        tab={tab}
+      />
+    </>
   );
 }

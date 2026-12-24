@@ -40,6 +40,7 @@ vi.mock('next/navigation', () => ({
     throw new Error('NEXT_NOT_FOUND');
   },
   useRouter: () => ({ refresh: () => undefined }),
+  usePathname: () => '/e/open/t/team-open/team/lyon',
 }));
 vi.mock('next/link', () => ({
   default: ({

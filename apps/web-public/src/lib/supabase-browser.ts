@@ -139,6 +139,8 @@ export function useRealtimeWithFallback(opts: UseRealtimeOptions): string | null
           } else {
             console.info(`[realtime] connected: ${opts.channelName}`);
             wasConnectedRef.current = true;
+            // It polled until now, in vain perhaps (no network): the last read is still to come.
+            if (pollTimerRef.current !== null) opts.onFallbackPoll();
           }
           stopPolling();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {

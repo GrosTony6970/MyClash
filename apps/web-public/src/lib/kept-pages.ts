@@ -6,7 +6,7 @@ const PAGES_CACHE = 'myclash-public-pages';
 
 /**
  * The page that was loaded: its address, and when it was kept if the worker served a copy. Read once, when
- * this file loads: React may draw `<html>` again, and takes the worker's attribute off then.
+ * this file loads: the attribute goes when the reader leaves the copy (`KeptPageBanner`).
  */
 const loaded =
   typeof document === 'undefined'
@@ -16,6 +16,15 @@ const loaded =
         at: Number(document.documentElement.dataset['keptAt']) || null,
       };
 let left = false;
+/** The kept page shown last, by its address: two tabs of `/` are two pages under one path. */
+let shown: string | null = null;
+const watching = new Set<() => void>();
+
+/** Calls `moved` at each kept page shown: it may be another one under the same path. */
+export function onMove(moved: () => void): () => void {
+  watching.add(moved);
+  return () => watching.delete(moved);
+}
 
 /**
  * When the page on screen was kept (ms), or null for one the network gave. Null for good once the reader
@@ -36,11 +45,15 @@ function workerGaveIt(path: string): boolean {
  * Asks the worker to keep the page on screen: a tap brought its data and no page, or it was the first page
  * of a visit, before any worker. The worker keeps it only when it is on its list.
  */
-export function keepThisPage(path: string): void {
+export function keepThisPage(address: string): void {
+  const path = address.split('?')[0]!;
   keptAt(path);
+  if (shown !== null && shown !== address) left = true;
+  shown = address;
+  for (const moved of [...watching]) moved();
   if (!('serviceWorker' in navigator) || workerGaveIt(path)) return;
   void navigator.serviceWorker.ready.then((registration) =>
-    registration.active?.postMessage({ type: 'keep', path }),
+    registration.active?.postMessage({ type: 'keep', path: address }),
   );
 }
 

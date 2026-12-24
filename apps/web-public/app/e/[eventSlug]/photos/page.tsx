@@ -8,6 +8,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BackLink } from '@/components/BackLink';
 import { getServerApiUrl } from '@/lib/api-url';
+import { everyReadCame } from '@/lib/page-reads';
+import { WholePage } from '@/components/WholePage';
 import { titled } from '@/lib/page-metadata';
 import { getServerT } from '@myclash/next-i18n/server';
 import { photosShown } from '@myclash/types';
@@ -36,6 +38,7 @@ export default async function PhotosPage({ params }: Props) {
 
   return (
     <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 py-6">
+      {everyReadCame() && <WholePage />}
       <BackLink
         href={`/e/${eventSlug}/home`}
         label={t('publicApp.eventHome.backToHome')}

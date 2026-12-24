@@ -10,6 +10,8 @@
 import type { Metadata } from 'next';
 import { createTranslator, getMessages } from '@myclash/i18n';
 import { getServerApiUrl } from '@/lib/api-url';
+import { everyReadCame } from '@/lib/page-reads';
+import { WholePage } from '@/components/WholePage';
 import { BackLink } from '@/components/BackLink';
 import { EventHeader } from '../../_components/EventHeader';
 import { eventOrNotFound } from '../../_lib/event-or-not-found';
@@ -47,6 +49,7 @@ export default async function WorkshopSchedulePage({ params }: Props) {
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6">
+      {everyReadCame() && <WholePage />}
       <BackLink
         href={`/e/${eventSlug}/home`}
         label={tr('publicApp.eventHome.backToHome')}

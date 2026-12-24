@@ -11,6 +11,8 @@ import { BackLink } from '@/components/BackLink';
 import { getServerApiUrl } from '@/lib/api-url';
 import { titled } from '@/lib/page-metadata';
 import { requestLoginHeader } from '@/lib/login-cookie';
+import { everyReadCame, readFailed } from '@/lib/page-reads';
+import { WholePage } from '@/components/WholePage';
 import { getServerT } from '@myclash/next-i18n/server';
 import { WorkshopsBrowser, type WorkshopListItem } from './WorkshopsBrowser';
 import { eventOrNotFound } from '../_lib/event-or-not-found';
@@ -27,9 +29,10 @@ async function fetchWorkshops(eventSlug: string, apiUrl: string): Promise<Worksh
       cache: 'no-store',
       headers: await requestLoginHeader(),
     });
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as WorkshopListItem[];
   } catch {
+    readFailed();
     return [];
   }
 }
@@ -45,6 +48,7 @@ export default async function WorkshopsPage({ params }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6">
+      {everyReadCame() && <WholePage />}
       <BackLink
         href={`/e/${eventSlug}/home`}
         label={t('publicApp.eventHome.backToHome')}

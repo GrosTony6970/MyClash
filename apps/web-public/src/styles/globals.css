@@ -7,3 +7,9 @@
  * TournamentColorDot, etc.) make it into the generated CSS.
  */
 @source "../../../../packages/ui/src/**/*.{ts,tsx}";
+
+/* A page the phone kept (`public/sw.js` writes the attribute): the live scores in it, and "Live now", are
+   old. Before any script runs; then `LiveScore` and the live block say so in words. */
+html[data-kept-at] [data-live-score] {
+  display: none;
+}

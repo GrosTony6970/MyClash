@@ -5,6 +5,8 @@
 
 import { createTranslator, getMessages } from '@myclash/i18n';
 import { getServerApiUrl } from '@/lib/api-url';
+import { everyReadCame } from '@/lib/page-reads';
+import { WholePage } from '@/components/WholePage';
 import { titled } from '@/lib/page-metadata';
 import { BackLink } from '@/components/BackLink';
 import { EventHeader } from '../_components/EventHeader';
@@ -30,6 +32,7 @@ export default async function TournamentsListPage({ params }: Props) {
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 lg:max-w-6xl">
+      {everyReadCame() && <WholePage />}
       <BackLink
         href={`/e/${eventSlug}/home`}
         label={tr('publicApp.eventHome.backToHome')}

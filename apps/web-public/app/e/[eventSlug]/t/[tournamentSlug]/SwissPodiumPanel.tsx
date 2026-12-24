@@ -25,8 +25,7 @@ function podiumOf(rows: SwissStandingsWireRow[]): PodiumData {
   return { gold: at(0), silver: at(1), bronze: at(2), fourth: at(3) };
 }
 
-export function SwissPodiumPanel({ tournamentId }: { tournamentId: string }) {
-  const { t } = useI18n();
+function useSwissPodium(tournamentId: string) {
   // Undefined until a read lands; null when the standings hold nobody yet.
   const [podium, setPodium] = useState<PodiumData | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
@@ -49,14 +48,15 @@ export function SwissPodiumPanel({ tournamentId }: { tournamentId: string }) {
       });
     return () => controller.abort();
   }, [tournamentId, asked]);
+  return { podium, failed, retry: () => setAsked((n) => n + 1) };
+}
+
+export function SwissPodiumPanel({ tournamentId }: { tournamentId: string }) {
+  const { t } = useI18n();
+  const { podium, failed, retry } = useSwissPodium(tournamentId);
 
   if (failed) {
-    return (
-      <ReadFailed
-        title={t('publicApp.tournament.partFailed')}
-        onRetry={() => setAsked((n) => n + 1)}
-      />
-    );
+    return <ReadFailed title={t('publicApp.tournament.partFailed')} onRetry={retry} />;
   }
 
   if (podium === undefined) {

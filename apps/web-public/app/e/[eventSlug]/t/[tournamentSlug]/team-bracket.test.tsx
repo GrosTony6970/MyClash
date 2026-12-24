@@ -19,7 +19,10 @@ const placesOf = (slots: BracketSlot[]) => ({
   livePhaseId: null,
 });
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/e/fal/t/longsword',
+}));
 // The live refetch needs a websocket; the bracket is drawn from one read.
 vi.mock('../../../../../src/lib/supabase-browser', () => ({ useRealtimeWithFallback: () => {} }));
 

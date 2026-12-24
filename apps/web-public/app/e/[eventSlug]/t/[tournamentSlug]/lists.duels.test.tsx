@@ -7,7 +7,10 @@ import { BracketLive } from './BracketLive';
 import { PoolMatchesView } from './PoolMatchesView';
 import type { BracketSlot } from './tournament-data';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/e/fal/t/longsword',
+}));
 // The live refetch needs a websocket; these lists are drawn from one read.
 vi.mock('../../../../../src/lib/supabase-browser', () => ({ useRealtimeWithFallback: () => {} }));
 

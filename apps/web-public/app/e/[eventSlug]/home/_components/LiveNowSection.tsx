@@ -21,6 +21,7 @@ import { useMemo } from 'react';
 import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { isLiveStatus } from '@myclash/types';
 import { FreshnessChip, useClientClock } from '@myclash/ui';
+import { useKeptAt } from '@/components/KeptPageBanner';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { useI18n } from '@myclash/next-i18n/client';
 import { useLiveBoard, type LiveState } from '../../live/use-live-board';
@@ -46,7 +47,9 @@ export function LiveNowSection({ eventSlug, initialState, workshops, tz, nowIso 
   const apiUrl = getPublicApiUrl();
 
   // ── Matches: seed from SSR, then the live board's reads (with the login). ─────
-  const { state, freshness } = useLiveBoard(eventSlug, initialState);
+  const { state, freshness, landed } = useLiveBoard(eventSlug, initialState);
+  // In a page the phone kept, the server's picture holds old scores (ruling 1761).
+  const old = useKeptAt() !== null && !landed;
   const highlights = highlightsOf(state);
 
   // Paused counts as live: the fighters are on the strip waiting to resume,
@@ -68,16 +71,22 @@ export function LiveNowSection({ eventSlug, initialState, workshops, tz, nowIso 
     <>
       {hasLive && (
         <section>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-success">
-              <span className="inline-block h-2 w-2 rounded-full bg-success motion-safe:animate-pulse" />
-              {t('publicApp.eventHome.liveNow')}
-            </h2>
-            {/* Says nothing while live; says it when the scores may be old (quick win F5's rule). */}
-            <FreshnessChip freshness={freshness} t={t} quietWhenLive />
-          </div>
-          <div className="flex flex-col gap-3">
-            {liveMatches.map((m) => (
+          {/* In a copy only a Workshop is known to be live, by the clock. */}
+          {(!old || liveWs.length > 0) && (
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-success">
+                <span className="inline-block h-2 w-2 rounded-full bg-success motion-safe:animate-pulse" />
+                {t('publicApp.eventHome.liveNow')}
+              </h2>
+              {/* Says nothing while live; says it when the scores may be old (quick win F5's rule). */}
+              <FreshnessChip freshness={freshness} t={t} quietWhenLive />
+            </div>
+          )}
+          {old && liveMatches.length > 0 && (
+            <p className="text-sm text-foreground-secondary">{t('publicApp.noNetwork.live')}</p>
+          )}
+          <div className="flex flex-col gap-3" data-live-score={landed ? undefined : ''}>
+            {(old ? [] : liveMatches).map((m) => (
               <LiveMatchCard
                 key={m.id}
                 match={m}

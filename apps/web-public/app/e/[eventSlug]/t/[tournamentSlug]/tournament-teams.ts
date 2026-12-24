@@ -1,6 +1,7 @@
 import { apiRequest, failureDetail } from '@myclash/api-client';
 import type { PublicTeam } from '@myclash/types/public-team';
 import { requestLoginHeader } from '@/lib/login-cookie';
+import { readFailed } from '@/lib/page-reads';
 
 /**
  * The teams list of a team Tournament (slice 4 plan, A7): the Teams tab and every team link of
@@ -19,6 +20,7 @@ export async function fetchTournamentTeams(
     { cache: 'no-store', headers: await requestLoginHeader() },
   );
   if (result.ok) return result.data;
+  readFailed();
   console.error('[tournament-page] the teams list read failed', {
     eventSlug,
     tournamentSlug,

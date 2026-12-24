@@ -58,8 +58,8 @@ describe('the read itself', () => {
   it('on the server it sends the login, once per request, and a missing Event is the not-found page', () => {
     const server = read('_lib', 'event-or-not-found.ts');
     expect(server).toMatch(/export const readEventOnce = cache\(/);
-    expect(server).toContain(
-      'fetchEventInfo(eventSlug, getServerApiUrl(), { headers: await requestLoginHeader() })',
+    expect(server).toMatch(
+      /fetchEventInfo\(eventSlug, getServerApiUrl\(\), \{\s+headers: await requestLoginHeader\(\),\s+\}\)/,
     );
     expect(server).toMatch(/if \(read\.kind === 'notFound'\) notFound\(\);\s+throw new Error\(/);
   });

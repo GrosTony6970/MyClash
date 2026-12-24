@@ -2,8 +2,20 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef } from 'react';
+import { keptAt } from '@/lib/kept-pages';
 import { useRealtimeWithFallback } from '@/lib/supabase-browser';
 import { refreshThrottle, type RefreshThrottle } from './refresh-throttle';
+
+/** Does the host this page came from answer? Any answer will do. */
+async function networkAnswers(): Promise<boolean> {
+  try {
+    // raw-fetch-exempt: a small file of this site, not the API, whose reads are counted per hall.
+    await fetch('/manifest.json', { method: 'HEAD', cache: 'no-store' });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** The gap between two draws of the page: at most 6 a minute per open page. */
 export const TEAM_PAGE_REFRESH_GAP_MS = 10_000;
@@ -22,14 +34,26 @@ export const TEAM_PAGE_REFRESH_GAP_MS = 10_000;
  * would draw whatever page the visitor went to. Each mount builds its own throttle in the effect
  * and stops it for good in the cleanup, so a late event pokes a stopped throttle (closing review
  * 2, M7). StrictMode's mount, unmount and mount in development builds a second one.
+ *
+ * With no network, Next turns a refresh that fails into a load of the page, and the phone gives its copy:
+ * again and again, every 10 seconds. So a small read goes first, and no answer means no draw.
  */
 export function TeamPageRefresh({ teamId }: { teamId: string }) {
   const router = useRouter();
   const throttle = useRef<RefreshThrottle | null>(null);
   useEffect(() => {
-    const own = refreshThrottle(() => router.refresh(), TEAM_PAGE_REFRESH_GAP_MS);
+    let left = false;
+    const draw = async () => {
+      // A page the phone kept stays as it was, under its banner, whose Retry loads the page of now.
+      if (keptAt(window.location.pathname) !== null) return;
+      if ((await networkAnswers()) && !left) router.refresh();
+    };
+    const own = refreshThrottle(() => void draw(), TEAM_PAGE_REFRESH_GAP_MS);
     throttle.current = own;
-    return () => own.stop();
+    return () => {
+      left = true;
+      own.stop();
+    };
   }, [router]);
   const poke = useCallback(() => throttle.current?.poke(), []);
 

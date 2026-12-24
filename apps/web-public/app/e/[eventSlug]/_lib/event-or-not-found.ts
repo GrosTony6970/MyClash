@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { getServerApiUrl } from '@/lib/api-url';
 import { requestLoginHeader } from '@/lib/login-cookie';
+import { readFailed } from '@/lib/page-reads';
 import { eventTitles } from '@/lib/page-title';
 import { fetchEventInfo, type EventInfo } from '../_components/EventHeader';
 import type { EventRead } from './event-read';
@@ -13,9 +14,13 @@ import type { EventRead } from './event-read';
  * It sends the visitor's login, so a club member reads their own draft or test
  * Event. For a server component only.
  */
-export const readEventOnce = cache(async (eventSlug: string): Promise<EventRead> =>
-  fetchEventInfo(eventSlug, getServerApiUrl(), { headers: await requestLoginHeader() }),
-);
+export const readEventOnce = cache(async (eventSlug: string): Promise<EventRead> => {
+  const read = await fetchEventInfo(eventSlug, getServerApiUrl(), {
+    headers: await requestLoginHeader(),
+  });
+  if (read.kind === 'failed') readFailed();
+  return read;
+});
 
 /**
  * What every tab under an Event ends with: the Event's NAME (`eventTitles`).

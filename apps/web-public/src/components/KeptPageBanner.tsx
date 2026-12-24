@@ -1,19 +1,18 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { Button } from '@myclash/ui';
 import { localeToBcp47 } from '@myclash/time';
 import { useI18n } from '@myclash/next-i18n/client';
-import { keptAt } from '@/lib/kept-pages';
+import { keptAt, onMove } from '@/lib/kept-pages';
 
-const noChange = () => () => undefined;
 const notOnTheServer = () => null;
 
 /** When the page on screen was kept, or null for one the network gave. */
 export function useKeptAt(): number | null {
   const path = usePathname();
-  return useSyncExternalStore(noChange, () => keptAt(path), notOnTheServer);
+  return useSyncExternalStore(onMove, () => keptAt(path), notOnTheServer);
 }
 
 /**
@@ -22,7 +21,12 @@ export function useKeptAt(): number | null {
  */
 export function KeptPageBanner() {
   const { t, locale } = useI18n();
+  const path = usePathname();
   const at = useKeptAt();
+  // The reader left the copy: the live scores of the page he is on now show (`globals.css`).
+  useEffect(() => {
+    if (keptAt(path) === null) document.documentElement.removeAttribute('data-kept-at');
+  }, [at, path]);
   if (at === null) return null;
   const kept = new Date(at);
   const today = kept.toDateString() === new Date().toDateString();

@@ -202,12 +202,15 @@ describe('a page reached by a tap', () => {
     },
   );
 
-  it('is read once for two asks at once, and not again within a minute', async () => {
+  it('is read once for two asks at once, and not again within 10 minutes', async () => {
     worker.asked.length = 0;
     await Promise.all([keep(PASS), keep(PASS)]);
     await keep(PASS);
     expect(worker.asked.filter((path) => path === PASS)).toHaveLength(1);
-    vi.useFakeTimers({ now: Date.now() + 60_001, toFake: ['Date'] });
+    vi.useFakeTimers({ now: Date.now() + 599_000, toFake: ['Date'] });
+    await keep(PASS);
+    expect(worker.asked.filter((path) => path === PASS)).toHaveLength(1);
+    vi.setSystemTime(Date.now() + 2_000);
     await keep(PASS);
     expect(worker.asked.filter((path) => path === PASS)).toHaveLength(2);
   });

@@ -44,6 +44,8 @@ export interface LiveBoardView {
   loading: boolean;
   /** How fresh `state` is: the page SAYS it (quick win F5). */
   freshness: Freshness;
+  /** A read of this browser landed: `state` is no longer the server's first picture. */
+  landed: boolean;
 }
 
 /**
@@ -77,6 +79,7 @@ export function useLiveBoard(eventSlug: string, seed: LiveState | null = null): 
   const apiUrl = getPublicApiUrl();
   const [state, setState] = useState<LiveState | null>(seed);
   const [loading, setLoading] = useState(seed === null);
+  const [landed, setLanded] = useState(false);
   // Stamped only when a read LANDS: a poll that fires and fails must not look
   // like one that works. The server's picture landed when the page opened, on
   // this phone's clock: unstamped, a phone that lost the network after the
@@ -89,6 +92,7 @@ export function useLiveBoard(eventSlug: string, seed: LiveState | null = null): 
     });
     if (result.ok) {
       setState(result.data);
+      setLanded(true);
       setLastUpdateAt(Date.now());
     }
     setLoading(false);
@@ -116,5 +120,5 @@ export function useLiveBoard(eventSlug: string, seed: LiveState | null = null): 
 
   const now = useSecondsWhile(boardIsDegraded({ realtimeDisabled, channelStatus }));
   const freshness = boardFreshness({ realtimeDisabled, channelStatus, lastUpdateAt, now });
-  return { state, loading, freshness };
+  return { state, loading, freshness, landed };
 }

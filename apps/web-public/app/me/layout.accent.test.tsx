@@ -10,6 +10,7 @@ import PersonalSpaceLayout from './layout';
  * red. A dialog is drawn in `<body>`, outside the shell that sets the accent, so it must carry the
  * accent itself. The shell's sign-in read and menus are not the subject: it is a plain wrapper here.
  */
+vi.mock('next/navigation', () => ({ usePathname: () => '/me' }));
 vi.mock('../../src/components/PublicPersonalShell', () => ({
   PublicPersonalShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));

@@ -11,6 +11,7 @@
  */
 
 import { requestLoginHeader } from '@/lib/login-cookie';
+import { readFailed } from '@/lib/page-reads';
 import { hhmmToMinutes, zonedDay } from '@myclash/time';
 import {
   buildScheduleBlocks,
@@ -155,9 +156,10 @@ export interface TournamentScheduleData {
 async function fetchJson<T>(url: string): Promise<T | null> {
   try {
     const res = await fetch(url, { cache: 'no-store', headers: await requestLoginHeader() });
-    if (!res.ok) return null;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as T;
   } catch {
+    readFailed();
     return null;
   }
 }

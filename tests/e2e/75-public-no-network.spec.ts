@@ -1,7 +1,8 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { runContext } from './_context';
 import { apiFor, type Api } from './_api';
-import { ensureRoster } from './_bracket';
+import { ensureRoster, openForScoring } from './_bracket';
+import { randomUUID } from 'node:crypto';
 import { FIGHTER_LOGINS, publicBase } from './_fighters';
 
 /**
@@ -13,6 +14,9 @@ import { FIGHTER_LOGINS, publicBase } from './_fighters';
  *   - Her pass as the very first page of a browser, before any worker, is kept too.
  *   - She ends her guest session: nothing of hers opens, or is listed, on that phone any more.
  *   - A signed-in fighter does the same with the two pages of her personal space, and logs out.
+ *   - Bob, a visitor, opens the Event's pages, then the network goes: each one he opened is there, and the
+ *     score of the bout in play is on none of them. The live board and the bout's page need the network.
+ *   - A team's page, which draws itself again on a timer, does not load itself again and again.
  *
  * The signed-in story signs in as `E2E_FIGHTER_A_*` (`_fighters.ts`), and skips without it.
  *
@@ -25,6 +29,8 @@ const PAGES = 'myclash-public-pages';
 
 let event: { id: string; slug: string; name: string };
 let nia: { id: string };
+/** The bout in play, red ahead 3 to 0. */
+let bout: { id: string };
 
 /** A phone nobody is signed in on: never the organiser's session the config gives each context. */
 const aPhone = (browser: Browser) =>
@@ -87,6 +93,8 @@ test.describe('the public app with no network', () => {
     ];
     await api.ok(await api.post(`events/${made.id}/publish`, { data: {} }));
     if (FIGHTER_LOGINS[0]) await enter(api, FIGHTER_LOGINS[0].email);
+    bout = await aBoutInPlay(api);
+    await aTeam(api);
     await request.dispose();
   });
 
@@ -222,6 +230,89 @@ test.describe('the public app with no network', () => {
     await expect(page.getByText(event.name)).toHaveCount(0);
     await phone.close();
   });
+
+  test('a visitor reads the Event`s pages he opened, and no live score', async ({ browser }) => {
+    test.setTimeout(120_000);
+    const phone = await aPhone(browser);
+    let page = await phone.newPage();
+    const base = `/e/${event.slug}`;
+    const pages: [string, string | RegExp][] = [
+      ['/', 'Public event catalog'],
+      [`${base}/home`, event.name],
+      [`${base}/tournaments`, 'Longsword Cup'],
+      [`${base}/t/longsword-cup`, 'Longsword Cup'],
+      [`${base}/participants`, 'Ines Offline'],
+      [`${base}/workshops`, 'Workshops'],
+      [`${base}/schedule/tournaments`, 'Tournament schedule'],
+      [`${base}/schedule/workshops`, 'Workshop schedule'],
+      [`${base}/t/longsword-cup/stats`, 'Statistics'],
+    ];
+    // The worker comes with the first page; each page after it goes through the worker.
+    await page.goto(`${publicBase}/`);
+    await waitForKept(page, ['/']);
+    for (const [path] of pages) await page.goto(`${publicBase}${path}`);
+    // The score is live while there is a network.
+    await page.goto(`${publicBase}${base}/home`);
+    const live = page.locator('[data-live-score]').filter({ hasText: '3' }).first();
+    await expect(live).toBeVisible();
+    // What a copy is before any script runs: the worker's attribute alone hides it.
+    await page.evaluate(() => document.documentElement.setAttribute('data-kept-at', '1'));
+    await expect(live).toBeHidden();
+    await page.evaluate(() => document.documentElement.removeAttribute('data-kept-at'));
+    await waitForKept(
+      page,
+      pages.map(([path]) => path),
+    );
+
+    for (const [path, words] of pages) {
+      page = await openCold(phone, path);
+      await expect(banner(page), path).toBeVisible();
+      await expect(page.getByText(words).filter({ visible: true }).first(), path).toBeVisible();
+    }
+    // The Event's own address leads to its home.
+    page = await openCold(phone, base);
+    await expect(page).toHaveURL(`${publicBase}${base}/home`);
+    await expect(page.getByText('The live scores need the network.').first()).toBeVisible();
+    await expect(page.locator('[data-live-score]').filter({ visible: true })).toHaveCount(0);
+    // The network is back, and he taps on: a live score shows again on the next page.
+    await phone.setOffline(false);
+    await page
+      .locator(`a[href="${base}/tournaments"], a[href="${base}/t/longsword-cup"]`)
+      .first()
+      .click();
+    await expect(banner(page)).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-kept-at');
+    for (const path of [`${base}/live`, `${base}/match/${bout.id}`]) {
+      page = await openCold(phone, path);
+      await expect(noNetwork(page), path).toBeVisible();
+      await expect(page.getByText('The live scores need the network.'), path).toBeVisible();
+    }
+    // A tap on a page he never opened.
+    page = await openCold(phone, `${base}/participants`);
+    await page.locator(`a[href*="/people/"]`).filter({ visible: true }).first().click();
+    await expect(noNetwork(page)).toBeVisible();
+    await phone.close();
+  });
+
+  test('a team`s page draws itself again on a timer, and loads once with no network', async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const phone = await aPhone(browser);
+    const path = `/e/${event.slug}/t/team-cup/team/lyon`;
+    const first = await phone.newPage();
+    await first.goto(`${publicBase}${path}`);
+    await waitForKept(first, [path]);
+    const page = await openCold(phone, path);
+    await expect(banner(page)).toBeVisible();
+    let loads = 0;
+    page.on('load', () => (loads += 1));
+    // The channel is down, so it polls: every 30 seconds, and the page is drawn at most every 10.
+    await page.waitForTimeout(35_000);
+    expect(loads).toBe(0);
+    await expect(page.getByRole('heading', { name: 'Lyon' })).toBeVisible();
+    await phone.close();
+  });
 });
 
 const organiser = (playwright: { request: typeof import('@playwright/test').request }) =>
@@ -238,4 +329,69 @@ async function enter(api: Api, email: string) {
       data: { givenName: 'Fia', familyName: 'Offline', email },
     }),
   );
+}
+
+/** A published Tournament of two Fighters, their Pool bout in play, red ahead 3 to 0. */
+async function aBoutInPlay(api: Api): Promise<{ id: string }> {
+  const fighters = await ensureRoster(api, event.id, [
+    { givenName: 'Ines', familyName: 'Offline' },
+    { givenName: 'Leo', familyName: 'Offline' },
+  ]);
+  const tournament = await api.json<{ id: string }>(
+    await api.post(`events/${event.id}/tournaments`, {
+      data: { name: 'Longsword Cup', slug: 'longsword-cup', weapon: 'longsword', color: 'red' },
+    }),
+  );
+  for (const { id } of fighters)
+    await api.ok(
+      await api.post(`tournaments/${tournament.id}/registrations`, { data: { personId: id } }),
+    );
+  await api.ok(await api.post(`tournaments/${tournament.id}/publish`, { data: {} }));
+  await api.ok(
+    await api.post(`tournaments/${tournament.id}/generate-pools`, { data: { poolCount: 1 } }),
+  );
+  const [pool] = await api.json<{ matches: { id: string }[] }[]>(
+    await api.get(`tournaments/${tournament.id}/pools-with-matches`),
+  );
+  const match = pool!.matches[0];
+  // On a piste: "Live now" tells of the pistes.
+  const lice = await api.json<{ id: string }>(
+    await api.post(`events/${event.id}/lices`, { data: { name: 'Piste 1' } }),
+  );
+  await api.ok(await api.patch(`matches/${match!.id}/schedule`, { data: { liceId: lice.id } }));
+  await openForScoring(api, match!.id);
+  await api.ok(
+    await api.post(`matches/${match!.id}/exchanges`, {
+      data: {
+        clientUuid: randomUUID(),
+        sequence: 1,
+        type: 'clean',
+        occurredAt: new Date().toISOString(),
+        clockTimeMs: 4_000,
+        firstStrikerColor: 'red',
+        firstStrikeValue: 3,
+      },
+    }),
+  );
+  return match!;
+}
+
+/** A published team Tournament with one team, Lyon. */
+async function aTeam(api: Api) {
+  const tournament = await api.json<{ id: string }>(
+    await api.post(`events/${event.id}/tournaments`, {
+      data: {
+        name: 'Team Cup',
+        slug: 'team-cup',
+        weapon: 'longsword',
+        color: 'blue',
+        entrantKind: 'team',
+        teamDefaultSize: 3,
+      },
+    }),
+  );
+  await api.ok(
+    await api.post(`tournaments/${tournament.id}/teams`, { data: { name: 'Lyon', seed: 1 } }),
+  );
+  await api.ok(await api.post(`tournaments/${tournament.id}/publish`, { data: {} }));
 }

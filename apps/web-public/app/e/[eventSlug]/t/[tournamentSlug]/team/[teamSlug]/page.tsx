@@ -21,10 +21,14 @@ import type {
   PublicTeamPage,
   PublicTeamScorers,
 } from '@myclash/types/public-team';
+import { isLiveStatus } from '@myclash/types';
 import { TeamChip, type Translator } from '@myclash/ui';
+import { LiveScore } from '@/components/LiveScore';
 import { BackLink } from '@/components/BackLink';
 import { ShareButton } from '@/components/ShareButton';
 import { getServerApiUrl } from '@/lib/api-url';
+import { everyReadCame } from '@/lib/page-reads';
+import { WholePage } from '@/components/WholePage';
 import { boutPageHref } from '@/lib/bout-page';
 import { requestLoginHeader } from '@/lib/login-cookie';
 import { publicCanOpenTournament } from '@/lib/share-link';
@@ -78,6 +82,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/** Share only what the public can open. The Event is the layout's read, asked again at no cost. */
+async function publicCanOpen(eventSlug: string, tournamentStatus: string): Promise<boolean> {
+  const read = await readEventOnce(eventSlug);
+  return publicCanOpenTournament(read.kind === 'found' ? read.event : null, tournamentStatus);
+}
+
 export default async function TeamPage({ params }: Props) {
   const { eventSlug, tournamentSlug, teamSlug } = await params;
   const t = createTranslator(getMessages(await resolveServerLocale()));
@@ -92,15 +102,11 @@ export default async function TeamPage({ params }: Props) {
   const tournamentHref = `/e/${eventSlug}/t/${tournamentSlug}`;
   // The one builder of this page's address: what Share sends, and where a bout's Back returns.
   const teamPath = teamPagePath(eventSlug, tournamentSlug, team.slug);
-  // Share only what the public can open. The Event is the layout's read, asked again at no cost.
-  const eventRead = await readEventOnce(eventSlug);
-  const shareable = publicCanOpenTournament(
-    eventRead.kind === 'found' ? eventRead.event : null,
-    tournament.status,
-  );
+  const shareable = await publicCanOpen(eventSlug, tournament.status);
 
   return (
     <main className="mx-auto flex max-w-6xl flex-col px-4 py-6 sm:px-6 lg:px-8">
+      {everyReadCame() && <WholePage />}
       <TeamPageRefresh teamId={team.sideId} />
       <BackLink
         href={tournamentHref}
@@ -245,7 +251,11 @@ function Bouts({
               <span className="block font-mono text-xs text-muted">{bout.roundCode}</span>
             </span>
             <span className="shrink-0 font-semibold tabular-nums text-foreground">
-              {boutResult(bout, t)}
+              {bout.outcome === null && isLiveStatus(bout.status) ? (
+                <LiveScore>{boutResult(bout, t)}</LiveScore>
+              ) : (
+                boutResult(bout, t)
+              )}
             </span>
           </Link>
         </li>

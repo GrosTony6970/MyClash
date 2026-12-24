@@ -70,7 +70,13 @@ const STATIC_CACHE = 'myclash-public-static';
 const PAGES_CACHE = 'myclash-public-pages';
 
 /** The pages the phone keeps a copy of. Each one draws `<WholePage />`. */
-const KEPT = [/^\/e\/[^/]+\/(pass|my-schedule)$/, /^\/me\/events\/[^/]+(\/schedule)?$/];
+const KEPT = [
+  /^\/$/,
+  /^\/e\/[^/]+(\/(home|tournaments|participants|workshops|photos|pass|my-schedule))?$/,
+  /^\/e\/[^/]+\/schedule\/(tournaments|workshops)$/,
+  /^\/e\/[^/]+\/t\/[^/]+(\/(stats|team\/[^/]+))?$/,
+  /^\/me\/events\/[^/]+(\/schedule)?$/,
+];
 
 /**
  * Addresses of this host the worker never answers: the TV screens (the same two as
@@ -88,6 +94,12 @@ const UNTOUCHED = [
 
 /** An address with no slash at its end: one page, one copy. */
 const plain = (pathname) => pathname.replace(/\/+$/, '') || '/';
+
+/** What a page is kept under: its path alone. Each tab of the list of Events is a page of its own. */
+function addressOf({ pathname, searchParams }) {
+  const tab = pathname === '/' && searchParams.get('tab');
+  return tab ? `/?tab=${encodeURIComponent(tab)}` : plain(pathname);
+}
 
 /**
  * What the worker does with a page of this address: `untouched`, `kept`, or `online`, which needs the
@@ -237,8 +249,11 @@ const WHOLE = 'data-whole-page="yes"';
 const KEPT_AT = 'x-kept-at';
 /** How long a page may take while the phone holds a copy of it (ruling 1762). */
 const COPY_AFTER_MS = 5_000;
-/** A page asked for again within this time is not read again: a reader goes back and forth. */
-const FRESH_MS = 60_000;
+/**
+ * A page reached by a tap is read once more to keep it, and not again within this time: a hall of phones
+ * shares one server, and one count of its reads (`docs/ARCHITECTURE.md` §14.3).
+ */
+const FRESH_MS = 600_000;
 
 /** Moved each time a person leaves this phone: a page asked for before is shown, and not kept. */
 let round = 0;
@@ -246,6 +261,8 @@ let round = 0;
 let asking = new Set();
 
 const copyOf = async (address) => kept(await openCache(PAGES_CACHE), address);
+/** When the copy was asked for, 0 with none. */
+const keptSince = async (address) => Number((await copyOf(address))?.headers.get(KEPT_AT) ?? 0);
 
 /** The answer once it has all come: `html` is null for what is no good page (an error, a redirect). */
 async function wholeAnswer(request) {
@@ -261,16 +278,20 @@ async function wholeAnswer(request) {
   return { answer: new Response(html, { status, statusText, headers }), html };
 }
 
-/** Keeps a page with every file it names, or not at all: half a page would open dead. */
-async function keepPage(address, html, askedIn) {
+/**
+ * Keeps a page with every file it names, or not at all: half a page would open dead. `at`: when it was
+ * asked, so a slow answer never takes the place of a page asked after it.
+ */
+async function keepPage(address, html, askedIn, at) {
   if (!html?.includes(WHOLE) || full) return;
   const files = await openCache(STATIC_CACHE);
   if (!files) return;
   const names = [...staticFilesOf(html), ...logosOf(html)];
   const came = await Promise.all(names.map((url) => keepFile(files, url)));
   const pages = await openCache(PAGES_CACHE);
-  if (came.some((status) => status !== 200) || askedIn !== round) return;
-  const headers = { 'content-type': 'text/html; charset=utf-8', [KEPT_AT]: String(Date.now()) };
+  if (came.some((status) => status !== 200) || (await keptSince(address)) > at) return;
+  if (askedIn !== round) return;
+  const headers = { 'content-type': 'text/html; charset=utf-8', [KEPT_AT]: String(at) };
   await pages
     ?.put(address, new Response(html, { headers }))
     .catch((error) => notKept(address, error));
@@ -291,8 +312,10 @@ async function servedCopy(copy) {
  * the next time.
  */
 async function keptPage(event, url) {
-  const address = plain(url.pathname);
-  const askedIn = round;
+  const address = addressOf(url);
+  // An Event's own address only leads to its home, which the phone may hold.
+  if (/^\/e\/[^/]+$/.test(address)) return Response.redirect(`${url.origin}${address}/home`);
+  const [askedIn, at] = [round, Date.now()];
   const fresh = wholeAnswer(event.request).catch(() => null);
   event.waitUntil(
     fresh.then((page) => {
@@ -300,14 +323,17 @@ async function keptPage(event, url) {
       event.waitUntil(tryToKeepOfflinePage());
       // An address with a query (an emailed pass holds its token there, and Next writes it into the
       // page): the plain one is read in its place.
-      return url.search ? keepByAsking(address) : keepPage(address, page.html, askedIn);
+      if (url.pathname + url.search !== address) return keepByAsking(address);
+      return keepPage(address, page.html, askedIn, at);
     }),
   );
   const copy = await copyOf(address);
   const late = new Promise((done) => setTimeout(() => done(null), COPY_AFTER_MS));
   const page = await (copy ? Promise.race([fresh, late]) : fresh);
   if (page) return page.answer;
-  return copy ? servedCopy(copy) : offlinePage();
+  // She may have left while it was waited for.
+  if (copy && askedIn === round) return servedCopy(copy);
+  return offlinePage();
 }
 
 /**
@@ -315,16 +341,16 @@ async function keptPage(event, url) {
  * the worker: `WholePage` asks for both.
  */
 async function keepByAsking(path) {
-  const { origin, pathname } = new URL(path, self.location.origin);
-  const address = plain(pathname);
-  if (origin !== self.location.origin || groupOf(address) !== 'kept' || asking.has(address)) return;
-  const [askedIn, mine] = [round, asking];
+  const url = new URL(path, self.location.origin);
+  const address = addressOf(url);
+  if (url.origin !== self.location.origin || groupOf(url.pathname) !== 'kept') return;
+  if (asking.has(address)) return;
+  const [askedIn, mine, at] = [round, asking, Date.now()];
   mine.add(address);
   try {
-    const at = Number((await copyOf(address))?.headers.get(KEPT_AT) ?? 0);
-    if (Date.now() - at < FRESH_MS) return;
+    if (at - (await keptSince(address)) < FRESH_MS) return;
     const { html } = await wholeAnswer(address);
-    await keepPage(address, html, askedIn);
+    await keepPage(address, html, askedIn, at);
   } catch (error) {
     notKept(address, error);
   } finally {

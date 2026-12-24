@@ -227,13 +227,17 @@ export function EventHeader({
                 <Link
                   href={`/e/${eventSlug}/live`}
                   aria-label={t('publicApp.eventHome.viewLiveBoard')}
+                  data-live-score
                   className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-success/60 bg-success/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-success transition-colors hover:bg-success/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-success/40"
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-success motion-safe:animate-pulse" />
                   {t('publicApp.eventHome.liveNow')}
                 </Link>
               ) : (
-                <span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-success/60 bg-success/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-success">
+                <span
+                  data-live-score
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-success/60 bg-success/10 px-3 py-1 text-xs font-bold uppercase tracking-wide text-success"
+                >
                   <span className="h-1.5 w-1.5 rounded-full bg-success motion-safe:animate-pulse" />
                   {t('publicApp.eventHome.liveNow')}
                 </span>
