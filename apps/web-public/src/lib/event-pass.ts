@@ -80,6 +80,19 @@ export function clearStoredPass(eventSlug: string): void {
   }
 }
 
+/** The Events this device holds a pass for that still opens the door, by address. */
+export function heldPassSlugs(): string[] {
+  try {
+    return Object.keys(window.localStorage).flatMap((key) => {
+      const slug = key.startsWith(KEY_PREFIX) ? key.slice(KEY_PREFIX.length) : '';
+      return slug && readStoredPass(slug) ? [slug] : [];
+    });
+  } catch {
+    // See readRaw.
+    return [];
+  }
+}
+
 /**
  * Parse a stored entry defensively.
  *

@@ -333,7 +333,7 @@ describe('the wiring of the screens', () => {
   it('"Turn on" waits for the check, then saves under the account', () => {
     const source = read('app/notifications/NotificationSettingsClient.tsx');
     expect(source).toMatch(
-      /await dropForeignAddress\(apiUrl\);\s+const registration = await navigator\.serviceWorker\.ready;/,
+      /await dropForeignAddress\(apiUrl\);\s+const registration = await workerReady\(\);/,
     );
     expect(source).toContain('`${apiUrl}/api/v1/notifications/me/subscribe`');
   });

@@ -2054,6 +2054,16 @@ export const publicApp = {
     deepTargetsCaption: 'Cible la plus profonde ({points} pts)',
     pointDistributionTitle: 'Zones de cible',
   },
+  // The page shown in place of one that did not come (ruling 1760, 1761).
+  noNetwork: {
+    title: 'Pas de réseau',
+    body: 'Cette page a besoin du réseau.',
+    live: 'Les scores en direct ont besoin du réseau.',
+    retry: 'Réessayer',
+    onThisPhone: 'Sur ce téléphone',
+    pass: 'Mon pass',
+    schedule: 'Mon planning',
+  },
   // The bouts between two fighters (rulings 1740, 1741): on a bout's page and in a history.
   headToHead: {
     met: 'Déjà {count} rencontres',

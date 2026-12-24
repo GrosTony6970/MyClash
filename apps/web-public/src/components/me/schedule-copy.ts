@@ -57,6 +57,19 @@ export function keepSchedule<T>(
   }
 }
 
+/** The Events whose schedule this phone holds, by the key each page keeps it under. */
+export function heldScheduleKeys(store: Store | null = phoneStore()): string[] {
+  try {
+    const keys = Array.from({ length: store?.length ?? 0 }, (_, index) => store?.key(index) ?? '');
+    return keys.flatMap((key) => {
+      const event = key.startsWith(PREFIX) ? key.slice(PREFIX.length) : '';
+      return event && keptSchedule(event, store) ? [event] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
 export function forgetSchedule(eventKey: string, store: Store | null = phoneStore()): void {
   try {
     store?.removeItem(`${PREFIX}${eventKey}`);

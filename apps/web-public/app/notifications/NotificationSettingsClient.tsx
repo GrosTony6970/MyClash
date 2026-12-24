@@ -6,7 +6,12 @@ import { formatInZone, localeToBcp47 } from '@myclash/time';
 import { Button, Skeleton } from '@myclash/ui';
 import { useI18n } from '@myclash/next-i18n/client';
 import { getPublicApiUrl } from '../../src/lib/api-url';
-import { dropForeignAddress, savedForMe, turnOffPhoneAlerts } from '../../src/lib/phone-alerts';
+import {
+  dropForeignAddress,
+  savedForMe,
+  turnOffPhoneAlerts,
+  workerReady,
+} from '../../src/lib/phone-alerts';
 import { signInAgainHere } from '../../src/lib/sign-in-return';
 import { markBroadcastsSeen } from '../../src/components/me/useUnreadBroadcasts';
 
@@ -81,9 +86,11 @@ export default function NotificationSettingsClient() {
       }
 
       setPermission(Notification.permission);
-      navigator.serviceWorker
-        .register('/sw.js')
-        .then((registration) => registration.pushManager.getSubscription())
+      workerReady()
+        .then((registration) => {
+          if (!registration) throw new Error('no worker in this browser');
+          return registration.pushManager.getSubscription();
+        })
         .then(async (subscription) => {
           // The browser holds one address whoever is signed in: only the server knows whether
           // it rings for THIS account (ruling 238).
@@ -144,7 +151,8 @@ export default function NotificationSettingsClient() {
 
       const { publicKey } = (await keyResponse.json()) as { publicKey: string };
       await dropForeignAddress(apiUrl);
-      const registration = await navigator.serviceWorker.ready;
+      const registration = await workerReady();
+      if (!registration) throw new Error(t('publicApp.notifications.errEnable'));
       const existing = await registration.pushManager.getSubscription();
       const subscription =
         existing ??

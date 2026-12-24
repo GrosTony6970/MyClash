@@ -122,14 +122,25 @@ The **"My Schedule"** view is the unified personal view (matches the beta compan
 
 **Installing it.** Android installs the public app from its manifest
 (`apps/web-public/public/manifest.json`, linked by the root layout's metadata).
-The public app has no offline copy: installing it gives a home-screen icon and
-a window with no address bar, nothing more. Chrome says an app can be installed
+Installing it gives a home-screen icon and a window with no address bar. Chrome says an app can be installed
 with ONE event, `beforeinstallprompt`, soon after load; an inline script
 (`InstallOfferCapture`, `packages/ui/src/hooks/install-offer.ts`) keeps it
 before React runs, and cancels Chrome's own bar, so the app's button is the
 only ask. `InstallAppButton` shows while an offer is kept: here in the footer
 of every page but the TV displays, on the staff app on its sign-in screen
 (§10.4). Safari sends no such event, so an iPhone never sees the button.
+
+**With no network** (rulings 1760, 1761), the public app's worker (`apps/web-public/public/sw.js`, a plain
+file with no build step) answers a page that did not come with the "No network" page (`app/offline`): why,
+Retry, and the pass and the schedule this phone holds (`src/lib/held-events.ts`). For the live board, a bout or
+a piste it says "The live scores need the network". It keeps that page only with every file it names, so the
+page a phone holds is always whole: at the install, for 5 seconds at most, and else after the next page the
+network gives. A deploy met on bad wifi leaves the page of the version before. The root layout registers the
+worker on every page but the TV screens (`WorkerRegistration`), as `/sw.js?v=<commit served>`; nothing else
+does, and the alert settings wait for it. `v=dev` in development: that worker shows alerts and answers no
+request. It leaves alone everything that is no page, no static file and not our logo, and the addresses of its
+`UNTOUCHED` list (the TV screens, `/oauth`, the services the host also serves). It is another worker than the
+staff app's (§10.4), and no copy of a page is kept yet.
 
 Reference design: `DESIGN.md` at the repo root (the "Tournament Manual" language: Fraunces, Geist and JetBrains Mono, tokens in `packages/ui/src/theme.css`). It is **canonical**. The prototype HTML this line used to name (Cinzel + Inter) was deleted on 2026-08-06; only the marketing site still carries that older look (`docs/design/known-deviations.md`, D4). Beta companion app at `https://myfal.lyonamhe.fr/` is the reference for "My Schedule" interaction.
 

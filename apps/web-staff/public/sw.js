@@ -91,6 +91,8 @@ function shellFor(pathname) {
 /**
  * The static files a page's HTML names: its scripts, its styles, its fonts.
  *
+ * The public app's worker holds a copy of this function (`apps/web-public/public/sw.js`): correct both.
+ *
  * A shell is no use with no network when its scripts are not on the tablet,
  * and until now they were kept only after a page had asked for them. The HTML
  * names them twice: as addresses (`/_next/static/…`, or `/staff/_next/static/…`

@@ -2,7 +2,7 @@
 
 > Delta against [`/DESIGN.md`](../../DESIGN.md). Only what this surface changes. The language, tokens and rules come from the root file — read it first.
 
-`app.myclash.fr` · port 3001 · Next.js App Router · a website, not an installed app: there is no manifest, and its one service worker (`public/sw.js`) only shows push notifications and is registered from the notification settings alone
+`app.myclash.fr` · port 3001 · Next.js App Router · a website that Android can install (`public/manifest.json`); its one service worker (`public/sw.js`) shows push notifications and, with no network, the "No network" page (`app/offline`), registered by the root layout on every page but the TV screens
 
 ## The reference, shifted
 

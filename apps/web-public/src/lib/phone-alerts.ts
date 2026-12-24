@@ -15,7 +15,7 @@ import { forgetSchedules } from '../components/me/schedule-copy';
 
 /**
  * The address this browser holds, or null. Null is also the answer of a browser with no push, or
- * with no worker yet: `/sw.js` is registered by the alert settings page alone, so
+ * with no worker yet: a browser that refuses workers never has one, so
  * `serviceWorker.ready` would wait for ever here.
  */
 export async function browserAddress(): Promise<PushSubscription | null> {
@@ -24,6 +24,22 @@ export async function browserAddress(): Promise<PushSubscription | null> {
     return (await registration?.pushManager.getSubscription()) ?? null;
   } catch {
     return null;
+  }
+}
+
+/** How long the alert settings wait for the worker the root layout registers (`WorkerRegistration`). */
+const WORKER_WAIT_MS = 10_000;
+
+/** The worker's registration, or null when none came: a browser that refuses workers never says so. */
+export async function workerReady(): Promise<ServiceWorkerRegistration | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const none = new Promise<null>((done) => {
+    timer = setTimeout(() => done(null), WORKER_WAIT_MS);
+  });
+  try {
+    return await Promise.race([navigator.serviceWorker.ready, none]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
