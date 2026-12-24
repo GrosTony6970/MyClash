@@ -1,3 +1,5 @@
+import { clearStoredPasses } from '../../lib/event-pass';
+
 /**
  * The copy of a person's schedule this phone keeps, so the page still shows it
  * in a hall with no signal (quick win F10; the personal space kept one already).
@@ -78,28 +80,84 @@ export function forgetSchedule(eventKey: string, store: Store | null = phoneStor
   }
 }
 
+/** Written at each departure: the other tabs of this phone read it, and hear of it. */
+const DEPARTED = 'myclash:departed';
+/** The account this phone's things are of, once the server has named one. */
+const WHOSE = 'myclash:whose';
+
 let departures = 0;
+const watching = new Set<() => void>();
 
 /**
- * How many times a person left this phone since the page loaded. A schedule
- * page notes it when it starts to read, and takes no answer once it moved: a
- * read that was out when she left would write her schedule back after
- * `forgetSchedules` removed it.
+ * Changes each time a person leaves this phone, in this tab or in another one. A page notes it when it asks
+ * for something of hers, and takes no answer once it moved: an answer that was out when she left would be
+ * written back after `forgetSchedules` removed it. Read from the store, so it needs no event to land first.
  */
-export function departuresSoFar(): number {
-  return departures;
+export function departureMark(store: Store | null = phoneStore()): string {
+  try {
+    return `${departures} ${store?.getItem(DEPARTED) ?? ''}`;
+  } catch {
+    return String(departures);
+  }
 }
 
-/** Every Event's copy: the person on this phone is leaving, or is another one now. */
+/**
+ * Calls `leave` when a person left this phone while the page was open: what is on its screen is hers. In
+ * this tab, in another one, or while the page was put away and is shown again with Back.
+ */
+export function onDeparture(leave: () => void): () => void {
+  let mark = departureMark();
+  const look = () => {
+    const now = departureMark();
+    if (now === mark) return;
+    mark = now;
+    leave();
+  };
+  watching.add(look);
+  window.addEventListener('storage', look);
+  window.addEventListener('pageshow', look);
+  return () => {
+    watching.delete(look);
+    window.removeEventListener('storage', look);
+    window.removeEventListener('pageshow', look);
+  };
+}
+
+/**
+ * The ONE step for "the person on this phone is leaving, or is another one now": every Event's schedule
+ * and every stored pass go.
+ */
 export function forgetSchedules(store: Store | null = phoneStore()): void {
   departures += 1;
   try {
-    if (!store) return;
-    const keys = Array.from({ length: store.length }, (_, index) => store.key(index));
-    for (const key of keys) {
-      if (key?.startsWith(PREFIX)) store.removeItem(key);
+    if (store) {
+      const keys = Array.from({ length: store.length }, (_, index) => store.key(index));
+      for (const key of keys) {
+        if (key?.startsWith(PREFIX)) store.removeItem(key);
+      }
+      clearStoredPasses(store);
+      store.removeItem(WHOSE);
+      // Never the same value twice, or the other tabs would hear nothing: each page counts from 0.
+      store.setItem(DEPARTED, `${Date.now()} ${Math.random()}`);
     }
   } catch {
     // Nothing was kept.
+  }
+  for (const look of [...watching]) look();
+}
+
+/**
+ * The server named the account signed in here. The login is shared with the organiser's app and the staff
+ * app, and she may have left there, where this phone's things are not known: when it is another account
+ * than the last one, that is a departure. Nobody signed in is not one: a login that ended reads the same.
+ */
+export function thisPhoneIsOf(account: string, store: Store | null = phoneStore()): void {
+  try {
+    const before = store?.getItem(WHOSE) ?? null;
+    if (before === account) return;
+    if (before !== null) forgetSchedules(store);
+    store?.setItem(WHOSE, account);
+  } catch {
+    // Nothing is kept on this phone.
   }
 }

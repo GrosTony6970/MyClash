@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useI18n } from '@myclash/next-i18n/client';
 import { NewPasswordForm } from '@/components/NewPasswordForm';
 import { SignInWithNewPassword } from '@/components/SignInWithNewPassword';
+import { forgetSchedules } from '@/components/me/schedule-copy';
 
 type Phase = 'idle' | 'submitting' | 'done' | 'sign-in';
 
@@ -58,11 +59,15 @@ function ResetPassword() {
       }
       // The door says whether it handed a login for the new password (ruling 358).
       const body = (await res.json().catch(() => null)) as { signedIn?: unknown } | null;
+      // An answer nobody can read may have signed her in all the same.
+      if (!body) forgetSchedules();
       if (body?.signedIn !== true) {
         setPhase('sign-in');
         return;
       }
       setPhase('done');
+      // Signed in now, on a phone that may have been somebody else's.
+      forgetSchedules();
       router.replace('/me?password_reset=1');
     } catch (err) {
       console.error('[reset-password]', err);

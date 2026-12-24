@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
-  departuresSoFar,
+  departureMark,
   forgetSchedule,
   forgetSchedules,
   keepSchedule,
   keptSchedule,
+  thisPhoneIsOf,
   type ScheduleCopy,
 } from './schedule-copy';
 import {
@@ -131,15 +132,53 @@ describe('the copy', () => {
     for (const key of ['a', 'b', 'c']) expect(keptSchedule(key, store)).toBeNull();
   });
 
-  it('forgetting one Event leaves the others; forgetting all leaves what is not a schedule', () => {
+  it('forgetting one Event leaves the others; forgetting all takes the passes too, and nothing else', () => {
     const store = fakeStore({ mc_theme: 'dark' });
     keepSchedule('a', copyOfPaul, store);
     keepSchedule('b', copyOfPaul, store);
     forgetSchedule('a', store);
     expect([...store.held.keys()]).toEqual(['mc_theme', 'myclash:schedule:b']);
     keepSchedule('a', copyOfPaul, store);
+    store.setItem('mc_event_pass:a', '{"token":"t"}');
+    store.setItem('mc_event_pass:b', '{"token":"t"}');
     forgetSchedules(store);
-    expect([...store.held.keys()]).toEqual(['mc_theme']);
+    expect([...store.held.keys()]).toEqual(['mc_theme', 'myclash:departed']);
+  });
+
+  it('a departure is said to the other tabs each time, each from a page of its own', async () => {
+    const store = fakeStore();
+    const said: unknown[] = [];
+    vi.useFakeTimers();
+    for (let page = 0; page < 3; page += 1) {
+      vi.resetModules();
+      (await import('./schedule-copy')).forgetSchedules(store);
+      said.push(store.held.get('myclash:departed'));
+    }
+    vi.useRealTimers();
+    // The clock did not move between them, and each page counts from its start.
+    expect(new Set(said).size).toBe(3);
+    expect(said).not.toContain(undefined);
+  });
+
+  it('another account than the last one is a departure; the same one, or the first, is not', () => {
+    const store = fakeStore();
+    const held = () => keptSchedule('a', store) !== null;
+    keepSchedule('a', copyOfPaul, store);
+    thisPhoneIsOf('anna', store);
+    thisPhoneIsOf('anna', store);
+    expect(held()).toBe(true);
+    thisPhoneIsOf('ben', store);
+    expect(held()).toBe(false);
+    // Ben is known now, and what he keeps stays.
+    keepSchedule('a', copyOfPaul, store);
+    thisPhoneIsOf('ben', store);
+    expect(held()).toBe(true);
+    // After a sign-out nobody is: the next account is the first one.
+    forgetSchedules(store);
+    keepSchedule('a', copyOfPaul, store);
+    thisPhoneIsOf('carl', store);
+    expect(held()).toBe(true);
+    expect(() => thisPhoneIsOf('x', null)).not.toThrow();
   });
 
   it('works with no store at all, and with one that throws', () => {
@@ -168,14 +207,14 @@ describe('the copy', () => {
   });
 });
 
-/** This package's vitest does not compile TSX, so the doors are read as text. */
+/** The doors, read as text. */
 describe('the copy leaves the phone with its person', () => {
   const WP = join(__dirname, '..', '..', '..');
   const read = (...path: string[]) => readFileSync(join(WP, ...path), 'utf8');
 
   it('at sign-out, after the login ended and before the page changes', () => {
     expect(read('src', 'lib', 'phone-alerts.ts')).toMatch(
-      /'\/api\/v1\/auth\/logout', \{ method: 'POST' \}\);\s+forgetSchedules\(\);\s+window\.location\.assign\(to\);/,
+      /'\/api\/v1\/auth\/logout', \{\s+method: 'POST',\s+signal: AbortSignal\.timeout\(SIGN_OUT_WAIT_MS\),\s+\}\);\s+forgetSchedules\(\);\s+window\.location\.assign\(to\);/,
     );
   });
 
@@ -190,20 +229,43 @@ describe('the copy leaves the phone with its person', () => {
       /if \(code === 'ok'\) \{\s+(\/\/[^\n]*\s+)*forgetSchedules\(\);\s+router\.replace\(landing\);/,
     );
     expect(read('app', 'auth', 'oauth', 'callback', 'page.tsx')).toMatch(
-      /phase = 'redirecting';\s+(\/\/[^\n]*\s+)*forgetSchedules\(\);\s+router\.replace\(/,
+      /throw new ServerRejectedError\([^)]*\);\s+\}\s+(\/\/[^\n]*\s+)*forgetSchedules\(\);\s+let result/,
+    );
+  });
+
+  it('when a mailed link chooses a password, saved or not', () => {
+    expect(read('app', 'auth', 'choose-password', 'page.tsx')).toMatch(
+      /result\.kind === 'signed-in' \|\| result\.kind === 'not-saved' \|\| result\.kind === 'unknown'\) \{\s+(\/\/[^\n]*\s+)*forgetSchedules\(\);/,
+    );
+  });
+
+  it('when the header hears of another account', () => {
+    expect(read('app', '_components', 'SiteHeader.tsx')).toContain(
+      'if (account) thisPhoneIsOf(account);',
+    );
+  });
+
+  it('when a new password signs somebody in', () => {
+    expect(read('app', 'reset-password', 'page.tsx')).toMatch(
+      /forgetSchedules\(\);\s+router\.replace\('\/me\?password_reset=1'\);/,
     );
   });
 
   it('and a read that was out when she left writes nothing back', () => {
-    const before = departuresSoFar();
-    forgetSchedules(fakeStore({}));
-    expect(departuresSoFar()).toBe(before + 1);
+    const store = fakeStore({});
+    const before = departureMark(store);
+    forgetSchedules(store);
+    const after = departureMark(store);
+    expect(after).not.toBe(before);
     // One Event's copy ended by a 401 is not a person leaving the phone.
-    forgetSchedule('a', fakeStore({}));
-    expect(departuresSoFar()).toBe(before + 1);
+    forgetSchedule('a', store);
+    expect(departureMark(store)).toBe(after);
+    // Another tab's departure is read from the store: no event has to land first.
+    store.held.set('myclash:departed', 'in another tab');
+    expect(departureMark(store)).not.toBe(after);
 
     expect(read('src', 'components', 'me', 'use-my-schedule.ts')).toMatch(
-      /const since = departuresSoFar\(\);[\s\S]+?\(answer\) => \{\s+(\/\/[^\n]*\s+)*if \(departuresSoFar\(\) !== since\) return;/,
+      /const since = departureMark\(\);[\s\S]+?\(answer\) => \{\s+(\/\/[^\n]*\s+)*if \(departureMark\(\) !== since\) return;/,
     );
   });
 

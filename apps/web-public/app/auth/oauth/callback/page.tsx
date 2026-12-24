@@ -144,6 +144,8 @@ function PublicOAuthCallback() {
               throw new ServerRejectedError(response.status, response.statusText);
             }
 
+            // The phone is this person's now, whatever its answer says next: what it kept was somebody else's.
+            forgetSchedules();
             let result: OAuthResponse;
             try {
               result = (await response.json()) as OAuthResponse;
@@ -153,8 +155,6 @@ function PublicOAuthCallback() {
             }
 
             phase = 'redirecting';
-            // The phone is this person's now: a schedule it kept was somebody else's.
-            forgetSchedules();
             router.replace(result.next ?? next);
             return null;
           } catch (err) {

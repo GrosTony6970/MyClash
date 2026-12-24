@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { readMySchedule } from './read-my-schedule';
-import { departuresSoFar, forgetSchedule, keepSchedule, keptSchedule } from './schedule-copy';
+import {
+  departureMark,
+  forgetSchedule,
+  keepSchedule,
+  keptSchedule,
+  onDeparture,
+} from './schedule-copy';
 import {
   copyAfterRead,
   SCHEDULE_LOADING,
@@ -41,6 +47,9 @@ export function useMySchedule<T = PersonSchedule>(eventKey: string | null): MySc
     setAsked((n) => n + 1);
   }, []);
 
+  // She left while the page was open: her schedule leaves the screen, and the next person's is read.
+  useEffect(() => onDeparture(retry), [retry]);
+
   useEffect(() => {
     if (!eventKey) return;
     // The phone's copy first (it works with no signal), unless a schedule is on screen already.
@@ -49,12 +58,13 @@ export function useMySchedule<T = PersonSchedule>(eventKey: string | null): MySc
     if (copy) setShown((before) => (before.schedule ? before : scheduleFromCopy(copy)));
 
     const apiUrl = getPublicApiUrl();
-    const since = departuresSoFar();
+    // Noted once: a departure starts this effect again (above), and with it a new note.
+    const since = departureMark();
     return watchSchedule<T>(
       (signal) => readMySchedule<T>(apiUrl, eventKey, signal),
       (answer) => {
         // She left this phone while the read was out: its answer is not kept, and not shown.
-        if (departuresSoFar() !== since) return;
+        if (departureMark() !== since) return;
         const now = Date.now();
         const kept = copyAfterRead(answer, now);
         if (kept === 'forget') forgetSchedule(eventKey);

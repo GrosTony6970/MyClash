@@ -133,7 +133,7 @@ describe('the screens that speak after a password write', () => {
     const page = read('..', '..', 'reset-password', 'page.tsx');
 
     expect(page).toMatch(
-      /if \(body\?\.signedIn !== true\) \{[^}]*setPhase\('sign-in'\);\s+return;\s+\}\s+setPhase\('done'\);\s+router\.replace\('\/me\?password_reset=1'\);/,
+      /if \(body\?\.signedIn !== true\) \{[^}]*setPhase\('sign-in'\);\s+return;\s+\}\s+setPhase\('done'\);\s+(\/\/[^\n]*\s+)*forgetSchedules\(\);\s+router\.replace\('\/me\?password_reset=1'\);/,
     );
     expect(page).toMatch(
       /if \(phase === 'sign-in'\) \{\s+return \(\s+<SignInWithNewPassword\s+t=\{t\}\s+title=\{t\('publicApp\.resetPassword\.title'\)\}\s+message=\{t\('publicApp\.resetPassword\.doneSignIn'\)\}/,

@@ -8,6 +8,7 @@ import { fetchMe } from '@myclash/api-client';
 import { loginHref } from '@/lib/sign-in-return';
 import { getPublicApiUrl } from '@/lib/api-url';
 import { signOut } from '@/lib/phone-alerts';
+import { thisPhoneIsOf } from '@/components/me/schedule-copy';
 import {
   resolvePublicPersonal,
   type PublicPersonalDecision,
@@ -76,6 +77,8 @@ export function SiteHeader() {
     const controller = new AbortController();
     void fetchMe(apiUrl, { signal: controller.signal }).then((result) => {
       if (!result.ok && result.kind === 'aborted') return;
+      const account = result.ok && result.data.type === 'claimed' ? result.data.user?.id : null;
+      if (account) thisPhoneIsOf(account);
       setVisitor(resolvePublicPersonal(result.ok ? result.data : null, result.ok));
     });
     return () => controller.abort();

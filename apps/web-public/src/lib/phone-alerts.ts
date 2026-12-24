@@ -43,6 +43,9 @@ export async function workerReady(): Promise<ServiceWorkerRegistration | null> {
   }
 }
 
+/** How long a sign-out waits for each of its two requests: her things leave the phone all the same. */
+const SIGN_OUT_WAIT_MS = 5_000;
+
 /** Takes the address out of the browser. False when the browser refused. */
 async function forget(address: PushSubscription): Promise<boolean> {
   try {
@@ -105,6 +108,7 @@ export async function turnOffPhoneAlerts(apiUrl: string): Promise<boolean> {
   await apiRequest<unknown>(apiUrl, '/api/v1/notifications/me/unsubscribe', {
     method: 'POST',
     body: { endpoint: held.endpoint },
+    signal: AbortSignal.timeout(SIGN_OUT_WAIT_MS),
   });
   return gone;
 }
@@ -127,7 +131,10 @@ export async function leaveDeletedAccount(to: string): Promise<void> {
  */
 export async function signOut(apiUrl: string, to: string): Promise<void> {
   await turnOffPhoneAlerts(apiUrl);
-  await apiRequest<unknown>(apiUrl, '/api/v1/auth/logout', { method: 'POST' });
+  await apiRequest<unknown>(apiUrl, '/api/v1/auth/logout', {
+    method: 'POST',
+    signal: AbortSignal.timeout(SIGN_OUT_WAIT_MS),
+  });
   forgetSchedules();
   window.location.assign(to);
 }

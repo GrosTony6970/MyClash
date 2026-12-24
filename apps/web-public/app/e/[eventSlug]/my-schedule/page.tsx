@@ -342,6 +342,8 @@ export default function MySchedulePage() {
                 void fetch(`${apiUrl}/api/v1/guest-sessions/me`, {
                   method: 'DELETE',
                   credentials: 'include',
+                  // On wifi that hangs, her things leave the phone all the same.
+                  signal: AbortSignal.timeout(5_000),
                 }).finally(() => {
                   // "This is not me": her schedule leaves the phone with her.
                   forgetSchedules();

@@ -12,6 +12,10 @@
  * The trade-off, stated plainly: opening the pass on a SECOND device issues a
  * fresh token and retires this one. Name search at the desk is the fallback, and
  * it is also the desk's primary path — nobody is stranded.
+ *
+ * It is one person's door, on a phone that may change hands: it leaves with that person, by the one step
+ * `forgetSchedules` (`components/me/schedule-copy.ts`). Who signs out and in again gets a new pass at the
+ * next visit with a network, and the QR code of before stops working.
  */
 
 const KEY_PREFIX = 'mc_event_pass:';
@@ -77,6 +81,14 @@ export function clearStoredPass(eventSlug: string): void {
     window.localStorage.removeItem(keyFor(eventSlug));
   } catch {
     // See writeStoredPass.
+  }
+}
+
+/** Every pass this phone holds: its person is leaving. The one step that calls it is `forgetSchedules`. */
+export function clearStoredPasses(store: Pick<Storage, 'key' | 'length' | 'removeItem'>): void {
+  const keys = Array.from({ length: store.length }, (_, index) => store.key(index));
+  for (const key of keys) {
+    if (key?.startsWith(KEY_PREFIX)) store.removeItem(key);
   }
 }
 

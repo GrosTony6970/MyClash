@@ -268,6 +268,20 @@ describe('signing out', () => {
     expect(assign).toHaveBeenCalledWith('/');
   });
 
+  it('leaves the page on wifi that hangs: each request is ended after 5 seconds', async () => {
+    const waits = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort());
+    // An answer that never comes, unless the request is ended.
+    fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.signal?.aborted
+        ? Promise.reject(new DOMException('ended', 'AbortError'))
+        : new Promise(() => undefined),
+    );
+    await signOut(API, '/login');
+    expect(waits.mock.calls).toEqual([[5_000], [5_000]]);
+    expect(assign).toHaveBeenCalledWith('/login');
+    waits.mockRestore();
+  });
+
   it('still leaves the page when nothing reaches the server', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await signOut(API, '/login');

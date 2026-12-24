@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { BackLink } from '@/components/BackLink';
 import { getPublicApiUrl } from '@/lib/api-url';
+import { departureMark, onDeparture } from '@/components/me/schedule-copy';
 import { readStoredPass, writeStoredPass, type StoredPass } from '@/lib/event-pass';
 import { useI18n } from '@myclash/next-i18n/client';
 
@@ -119,6 +120,7 @@ function resolveOwnPass(
   const stored = readStoredPass(eventSlug);
   if (stored) return Promise.resolve({ state: 'ready', pass: stored });
 
+  const since = departureMark();
   return fetch(`${getPublicApiUrl()}/api/v1/events/${eventSlug}/pass`, {
     method: 'POST',
     credentials: 'include',
@@ -131,6 +133,8 @@ function resolveOwnPass(
         };
       }
       const pass = (await res.json()) as StoredPass;
+      // She left this phone while it was issued: her pass is not kept, and not shown.
+      if (departureMark() !== since) return { state: 'unauthenticated' as const, pass: null };
       writeStoredPass(eventSlug, pass);
       return { state: 'ready' as const, pass };
     })
@@ -140,6 +144,17 @@ function resolveOwnPass(
 function useOwnPass(eventSlug: string) {
   const [pass, setPass] = useState<StoredPass | null>(null);
   const [state, setState] = useState<OwnPassState>('loading');
+  const [asked, setAsked] = useState(0);
+
+  // She left while her code was on screen: it goes, and the next person's is asked for.
+  useEffect(
+    () =>
+      onDeparture(() => {
+        setState('loading');
+        setAsked((n) => n + 1);
+      }),
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -151,7 +166,7 @@ function useOwnPass(eventSlug: string) {
     return () => {
       cancelled = true;
     };
-  }, [eventSlug]);
+  }, [eventSlug, asked]);
 
   return { pass, state };
 }
@@ -180,6 +195,7 @@ function previewPass(token: string): Promise<PassPreview | null> {
  */
 function EmailedPass({ eventSlug, token }: { eventSlug: string; token: string }) {
   const { t } = useI18n();
+  const router = useRouter();
   const [preview, setPreview] = useState<PassPreview | null>(null);
   const [checked, setChecked] = useState(false);
 
@@ -194,6 +210,9 @@ function EmailedPass({ eventSlug, token }: { eventSlug: string; token: string })
       cancelled = true;
     };
   }, [token]);
+
+  // She left while her code was on screen: the page goes on without it.
+  useEffect(() => onDeparture(() => router.replace(`/e/${eventSlug}/pass`)), [router, eventSlug]);
 
   // Keep it, so returning to /e/<slug>/pass without the link still works.
   useEffect(() => {
