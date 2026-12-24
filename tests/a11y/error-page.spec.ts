@@ -17,6 +17,10 @@ test('a bout page that fails offers Try again and the way to the Event home', as
 
   const alert = page.getByRole('alert').filter({ hasText: 'Try again' });
   await expect(alert.getByRole('button', { name: 'Try again' })).toBeVisible();
+  // The alert is IN the main area: on it, the role would take the landmark away.
+  await expect(page.locator('#main-content').and(page.getByRole('main'))).toContainText(
+    'Try again',
+  );
   await expect(alert.getByRole('link', { name: 'Back to event home' })).toHaveAttribute(
     'href',
     '/e/test-event/home',

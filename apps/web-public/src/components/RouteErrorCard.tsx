@@ -32,17 +32,20 @@ export function RouteErrorCard({ error, reset }: RouteErrorProps) {
   }, [error]);
 
   return (
-    <main role="alert" className="mx-auto max-w-lg px-4 py-12 text-center">
-      <h1 className="text-lg font-semibold text-foreground">{t('common.error')}</h1>
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-        <button
-          type="button"
-          onClick={reset}
-          className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover"
-        >
-          {t('offline.tryAgain')}
-        </button>
-        <BackLink href={home.href} label={t(home.labelKey)} />
+    <main id="main-content" tabIndex={-1} className="mx-auto max-w-lg px-4 py-12 text-center">
+      {/* In a box of its own: `role="alert"` on the main area would take its landmark away. */}
+      <div role="alert">
+        <h1 className="text-lg font-semibold text-foreground">{t('common.error')}</h1>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={reset}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-foreground hover:bg-accent-hover"
+          >
+            {t('offline.tryAgain')}
+          </button>
+          <BackLink href={home.href} label={t(home.labelKey)} />
+        </div>
       </div>
     </main>
   );
