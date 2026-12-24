@@ -49,8 +49,17 @@ async function openPage(page: Page, url: string, answers: Answer[] = []) {
   return { requested, posts };
 }
 
-const pick = (page: Page, name: string, buffer: Buffer) =>
-  page.getByTestId('photo-picker').setInputFiles({ name, mimeType: 'image/jpeg', buffer });
+/**
+ * A file set before React runs is lost: Send then stays disabled. No person can do it, the button
+ * that opens the picker is disabled until then, so wait for it as they do.
+ */
+async function pickAll(page: Page, files: { name: string; buffer: Buffer }[]) {
+  await expect(page.getByRole('button', { name: 'Choose photos' })).toBeEnabled();
+  await page
+    .getByTestId('photo-picker')
+    .setInputFiles(files.map((file) => ({ ...file, mimeType: 'image/jpeg' })));
+}
+const pick = (page: Page, name: string, buffer: Buffer) => pickAll(page, [{ name, buffer }]);
 const rows = (page: Page) => page.getByTestId('photo-row');
 const send = (page: Page) => page.getByRole('button', { name: 'Send', exact: true });
 
@@ -244,9 +253,9 @@ test('a closed window closes the form, and the next photo is not sent', async ({
     answer(403, { code: 'photos_window_closed', detail: 'Photos are not open for this Event.' }),
   ]);
 
-  await page.getByTestId('photo-picker').setInputFiles([
-    { name: 'a.jpg', mimeType: 'image/jpeg', buffer: JPEG },
-    { name: 'b.jpg', mimeType: 'image/jpeg', buffer: JPEG },
+  await pickAll(page, [
+    { name: 'a.jpg', buffer: JPEG },
+    { name: 'b.jpg', buffer: JPEG },
   ]);
   await send(page).click();
 
